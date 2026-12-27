@@ -300,3 +300,34 @@ void rasterizer_debug_string_get(char *buffer, long buffer_size)
 {
 	csstrnzcpy(buffer, rasterizer_debug_string_globals.string, buffer_size);
 }
+
+void rasterizer_debug_display_bitmap(char const *name)
+{
+	tag_iterator iterator;
+	long tag_index = NONE;
+
+	rasterizer_debug_options.debug_bitmap = NULL;
+	tag_iterator_new(&iterator, BITMAP_GROUP_TAG);
+
+	while ((tag_index = tag_iterator_next(&iterator)) != NONE)
+	{
+		bitmap_group *bitmap_group = (::bitmap_group *)tag_get(BITMAP_GROUP_TAG, tag_index);
+		char const *tag_name = tag_get_name(tag_index);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 290, bitmap_group)->bitmaps, 0, bitmap_data);
+
+		if (strstr(tag_name, name))
+		{
+			console_printf("%s", tag_name);
+			rasterizer_debug_options.debug_bitmap = bitmap;
+			break;
+		}
+	}
+}
+
+void rasterizer_debug_vector(real_point3d const *point, real_vector3d const *vector, real scale, real_argb_color const *color)
+{
+	real_point3d q;
+
+	point_from_line3d(point, vector, scale, &q);
+	rasterizer_debug_line(point, &q, color, color);
+}

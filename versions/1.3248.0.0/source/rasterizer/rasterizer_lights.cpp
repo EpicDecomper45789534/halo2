@@ -24,7 +24,6 @@
 #include "visibility/visibility_collection.h"
 #include "visibility/visibility_projections_and_volumes.h"
 
-
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\rasterizer_lights.cpp"
@@ -39,6 +38,8 @@ enum
 /* ---------- prototypes */
 
 void rasterizer_build_light_constants(light_state const *light_state, light_definition const *definition, light_geometry const *geometry, real_rgb_color const *color_diffuse, real_rgb_color const *color_specular, real shadow_extrusion, real brightness, long *overbrighten_scale, rasterizer_light_constants *constants, real_vector4d *shadow_buffer_xform_x, real_vector4d *shadow_buffer_xform_y);
+
+void rasterizer_light_debug(light_datum const *light, light_state const *state, light_definition const *definition, light_geometry const *geometry, rasterizer_light_constants const *constants, bitmap_data const *gel_bitmap, real gel_aspect_ratio);
 
 /* ---------- code */
 
@@ -269,4 +270,139 @@ void rasterizer_build_light_constants(light_state const *light_state, light_defi
 	{
 		match_assert(THIS_FILE, 425, intermediate_frustum);
 	}
+}
+
+void rasterizer_light_begin(long light_index, light_state const *state, light_definition const *light_definition, light_geometry const *geometry, real shadow_extrusion, bool cast_shadows, real light_scale)
+{
+	light_datum const *light = light_index == NONE ? NULL : DATUM_GET(light_data, light_index, light_datum const);
+	c_visibility_collection *camera_collection = visibility_collection_get_global_camera_collection();
+	s_visibility_region *region = camera_collection->get_region();
+
+	match_assert(THIS_FILE, 583, !global_rasterizer_state.light.valid);
+
+	global_rasterizer_state.light.valid = true;
+	global_rasterizer_state.light.definition = light_definition;
+	global_rasterizer_state.light.attached_object_index = light == NULL || light->object_attachment_index == NONE ? NONE : light->attached_object_index;
+	global_rasterizer_state.light.diffuse_color = state->diffuse_color;
+	global_rasterizer_state.light.specular_color = rasterizer_debug_options.force_specular ? global_real_argb_white->rgb : state->specular_color;
+	global_rasterizer_state.light.brightness = state->brightness;
+	global_rasterizer_state.light.unknownA4 = 0.0f;
+	global_rasterizer_state.light.type = geometry->geometry_type;
+	global_rasterizer_state.light.debug_name = light == NULL ? "fake light" : tag_name_strip_path(tag_get_name(light->definition_index));
+
+	match_assert(THIS_FILE, 601, light_geometry_is_valid(global_rasterizer_state.light.debug_name, light_definition, geometry));
+
+	if (light != NULL)
+	{
+		global_rasterizer_state.light.shadow_fade = state->shadow_fade;
+		global_rasterizer_state.light.diffuse_scale = state->illumination_fade * light_scale;
+		global_rasterizer_state.light.specular_scale = MIN(state->specular_fade, state->illumination_fade);
+		global_rasterizer_state.light.shadow_quality_fade = state->shadow_quality_fade;
+		global_rasterizer_state.light.shadow_tap_fade = state->shadow_tap_fade;
+		global_rasterizer_state.light.diffuse_color.red = global_rasterizer_state.light.diffuse_color.red * global_rasterizer_state.light.diffuse_scale;
+		global_rasterizer_state.light.diffuse_color.green = global_rasterizer_state.light.diffuse_color.green * global_rasterizer_state.light.diffuse_scale;
+		global_rasterizer_state.light.diffuse_color.blue = global_rasterizer_state.light.diffuse_color.blue * global_rasterizer_state.light.diffuse_scale;
+		global_rasterizer_state.light.specular_color.red = global_rasterizer_state.light.specular_color.red * global_rasterizer_state.light.specular_scale;
+		global_rasterizer_state.light.specular_color.green = global_rasterizer_state.light.specular_color.green * global_rasterizer_state.light.specular_scale;
+		global_rasterizer_state.light.specular_color.blue = global_rasterizer_state.light.specular_color.blue * global_rasterizer_state.light.specular_scale;
+	}
+	else
+	{
+		global_rasterizer_state.light.shadow_fade = 1.0f;
+		global_rasterizer_state.light.shadow_quality_fade = 1.0f;
+		global_rasterizer_state.light.diffuse_scale = 1.0f;
+		global_rasterizer_state.light.specular_scale = 1.0f;
+		global_rasterizer_state.light.shadow_tap_fade = 0.0f;
+	}
+
+	rasterizer_build_light_constants(state, light_definition, geometry,
+		&global_rasterizer_state.light.diffuse_color,
+		&global_rasterizer_state.light.specular_color,
+		shadow_extrusion,
+		global_rasterizer_state.light.brightness,
+		&global_rasterizer_state.light.overbrighten_scale,
+		&global_rasterizer_state.light.constants,
+		&global_rasterizer_state.light.shadow_buffer_xform_x,
+		&global_rasterizer_state.light.shadow_buffer_xform_y);
+
+	if (light != NULL)
+	{
+		rectangle2d const *screen_bounds = &rasterizer_globals.screen_bounds;
+		real_rectangle2d const *frustum_bounds = &region->projections[0].volume.frustum_bounds;
+		real_rectangle3d bounds;
+		bool projected = visibility_project_sphere(&region->projections[0], &light->lod_sphere_center, light->lod_sphere_radius, &bounds);
+
+		if (projected &&
+			frustum_bounds->x1 != frustum_bounds->x0 &&
+			frustum_bounds->y1 != frustum_bounds->y0 &&
+			bounds.x0 <= frustum_bounds->x1 &&
+			bounds.x1 >= frustum_bounds->x0 &&
+			bounds.y0 <= frustum_bounds->y1 &&
+			bounds.y1 >= frustum_bounds->y0)
+		{
+			real y0 = bounds.y0;
+
+			bounds.x0 = PIN(bounds.x0, frustum_bounds->x0, frustum_bounds->x1);
+			bounds.x1 = PIN(bounds.x1, frustum_bounds->x0, frustum_bounds->x1);
+			bounds.y0 = PIN(-bounds.y1, frustum_bounds->y0, frustum_bounds->y1);
+			bounds.y1 = PIN(-y0, frustum_bounds->y0, frustum_bounds->y1);
+			bounds.x0 = screen_bounds->x0 + (screen_bounds->x1 - screen_bounds->x0) * (bounds.x0 - frustum_bounds->x0) / (frustum_bounds->x1 - frustum_bounds->x0);
+			bounds.x1 = screen_bounds->x0 + (screen_bounds->x1 - screen_bounds->x0) * (bounds.x1 - frustum_bounds->x0) / (frustum_bounds->x1 - frustum_bounds->x0);
+			bounds.y0 = screen_bounds->y0 + (screen_bounds->y1 - screen_bounds->y0) * (bounds.y0 - frustum_bounds->y0) / (frustum_bounds->y1 - frustum_bounds->y0);
+			bounds.y1 = screen_bounds->y0 + (screen_bounds->y1 - screen_bounds->y0) * (bounds.y1 - frustum_bounds->y0) / (frustum_bounds->y1 - frustum_bounds->y0);
+			global_rasterizer_state.light.projected_bounds = bounds;
+		}
+		else
+		{
+			global_rasterizer_state.light.projected_bounds.x0 = screen_bounds->x0;
+			global_rasterizer_state.light.projected_bounds.x1 = screen_bounds->x1;
+			global_rasterizer_state.light.projected_bounds.y0 = screen_bounds->y0;
+			global_rasterizer_state.light.projected_bounds.y1 = screen_bounds->y1;
+			global_rasterizer_state.light.projected_bounds.z0 = -region->projections[0].far_distance;
+			global_rasterizer_state.light.projected_bounds.z1 = -region->projections[0].near_distance;
+		}
+	}
+	else
+	{
+		rectangle2d const *screen_bounds = &rasterizer_globals.screen_bounds;
+
+		global_rasterizer_state.light.projected_bounds.x0 = screen_bounds->x0;
+		global_rasterizer_state.light.projected_bounds.x1 = screen_bounds->x1;
+		global_rasterizer_state.light.projected_bounds.y0 = screen_bounds->y0;
+		global_rasterizer_state.light.projected_bounds.y1 = screen_bounds->y1;
+		global_rasterizer_state.light.projected_bounds.z0 = -region->projections[0].far_distance;
+		global_rasterizer_state.light.projected_bounds.z1 = -region->projections[0].near_distance;
+	}
+
+	match_assert(THIS_FILE, 788, global_rasterizer_state.light.projected_bounds.x1>=global_rasterizer_state.light.projected_bounds.x0);
+	match_assert(THIS_FILE, 789, global_rasterizer_state.light.projected_bounds.y1>=global_rasterizer_state.light.projected_bounds.y0);
+	match_assert(THIS_FILE, 790, global_rasterizer_state.light.projected_bounds.z1>=global_rasterizer_state.light.projected_bounds.z0);
+
+	if (light == NULL)
+	{
+		global_rasterizer_state.light.bounding_sphere_valid = false;
+	}
+	else
+	{
+		global_rasterizer_state.light.bounding_sphere_valid = true;
+		global_rasterizer_state.light.bounding_center = light->bounding_center;
+		global_rasterizer_state.light.bounding_radius = light->bounding_radius;
+
+		if (stencilshadow_control.debug && stencilshadow_control.debug_lights)
+		{
+			bitmap_data const *gel_bitmap = NULL;
+			real gel_aspect_ratio = 1.0f;
+
+			if (light_definition->gel.map.index != NONE)
+			{
+				gel_bitmap = TAG_BLOCK_GET_ELEMENT(&_assert_return(bitmap_group_get(light_definition->gel.map.index), "((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((light_definition->gel.map.index))))", THIS_FILE, 814)->bitmaps, 0, bitmap_data);
+				gel_aspect_ratio = (real)gel_bitmap->width / (real)gel_bitmap->height;
+			}
+
+			rasterizer_light_debug(light, state, light_definition, geometry, &global_rasterizer_state.light.constants, gel_bitmap, gel_aspect_ratio);
+		}
+	}
+
+	global_rasterizer_state.light.cast_shadows = cast_shadows;
+	rasterizer_light_submit();
 }

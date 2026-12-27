@@ -436,3 +436,24 @@ void collision_log_enable(bool enable)
 	global_collision_log_switch_pending = true;
 	global_collision_log_switch_pending_value = enable;
 }
+
+short collision_log_function_from_bsp(collision_bsp const *bsp)
+{
+	short collision_function;
+
+	if (bsp == global_collision_bsp)
+	{
+		collision_function = _collision_function_vector_intersect_bsp_structure;
+	}
+	else if (address_from_pointer(bsp) >= address_from_pointer(tag_block_get_address(&global_structure_bsp->instanced_geometry_definitions)) &&
+		address_from_pointer(bsp) < address_from_pointer(tag_block_get_address(&global_structure_bsp->instanced_geometry_definitions)) + global_structure_bsp->instanced_geometry_definitions.count * sizeof(structure_instanced_geometry_definition))
+	{
+		collision_function = _collision_function_vector_intersect_bsp_instance;
+	}
+	else
+	{
+		collision_function = _collision_function_vector_intersect_bsp_object;
+	}
+
+	return collision_function;
+}

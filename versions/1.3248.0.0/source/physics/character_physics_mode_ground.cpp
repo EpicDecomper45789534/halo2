@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "physics/havok_component.h"
+#include "physics/havok.h"
 #include "game/game_time.h"
 #include "game/materials.h"
 #include "math/real_math.h"
@@ -167,3 +169,46 @@ real c_character_physics_mode_ground_datum::get_landing_velocity()
 }
 
 /* ---------- private code */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\character_physics_mode_ground.cpp"
+static real const k_minimum_contact_point_distance = -0.1f;
+static real const k_minimum_localized_contact_point_distance = -0.25f;
+static real const k_maximum_airborne_contact_point_distance = 0.1f;
+static real const k_maximum_contact_point_distance = 0.2f;
+
+bool contact_point_within_range(real_point3d const *position, real collision_radius, bool localized_physics, real_vector3d const *localized_physics_velocity, bool airborne, c_havok_contact_point const *havok_contact_point)
+{
+	match_assert(THIS_FILE, 1305, position!=NULL);
+	match_assert(THIS_FILE, 1306, havok_contact_point!=NULL);
+	match_assert(THIS_FILE, 1307, localized_physics_velocity!=NULL);
+
+	real const collision_center_z = position->z + collision_radius;
+	bool within_range;
+
+	if (position->z < collision_center_z - k_valid_real_epsilon)
+	{
+		real_vector3d range_vector;
+		real_point3d offset_position;
+		real_point3d contact_point_position = *havok_contact_point->get_position();
+
+		if (localized_physics)
+		{
+			point_from_line3d(&contact_point_position, localized_physics_velocity, (game_tick_length()), &contact_point_position);
+		}
+
+		set_real_point3d(&offset_position, position->x, position->y, position->z + collision_radius);
+		vector_from_points3d(&offset_position, &contact_point_position, &range_vector);
+
+		real distance = magnitude3d(&range_vector) - collision_radius;
+
+		within_range = PIN(distance,
+			localized_physics ? k_minimum_localized_contact_point_distance : k_minimum_contact_point_distance,
+			airborne ? k_maximum_airborne_contact_point_distance : k_maximum_contact_point_distance) == distance;
+	}
+	else
+	{
+		within_range = _tmpl_IN_RANGE<real>(havok_contact_point->get_distance(), k_minimum_contact_point_distance, get_havok_constants()->havok_collision_tolerance);
+	}
+
+	return within_range;
+}

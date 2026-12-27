@@ -649,3 +649,22 @@ void rasterizer_cinematics_clear(void)
 		rasterizer_cinematic_globals->gamma_power = 1.0f;
 	}
 }
+
+void rasterizer_set_cinematic_environment_map_bitmap(long bitmap_index)
+{
+	if (rasterizer_cinematic_globals && bitmap_index != NONE)
+	{
+		bitmap_group *bitmap_group = bitmap_group_get(bitmap_index);
+		match_assert(THIS_FILE, 775, bitmap_group);
+
+		if (bitmap_group->type == _bitmap_type_cube_map && bitmap_group->bitmaps.count > 0)
+		{
+			rasterizer_cinematic_globals->environment_map_bitmap_enabled = true;
+			rasterizer_cinematic_globals->environment_map_bitmap_index = bitmap_index;
+		}
+		else
+		{
+			error(_error_silent, "### ERROR cinematic environment map '%s' isn't a cubemap", tag_name_strip_path(tag_get_name(bitmap_index)));
+		}
+	}
+}

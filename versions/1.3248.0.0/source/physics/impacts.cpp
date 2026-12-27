@@ -22,6 +22,7 @@
 #include "objects/objects.h"
 
 #include "physics/havok_component.h"
+#include "physics/havok.h"
 #include "physics/impacts.h"
 #include "render/render_debug.h"
 #include "scenario/scenario.h"
@@ -35,6 +36,10 @@
 __declspec(noinline) real normalize3d(real_vector3d *v);
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\impacts.cpp"
+
+static real const g_maximum_contact_point_distance_in_impact_squared = 16.0f;
+static real const g_maximum_contact_point_distance_in_impact_without_checking_normal_squared = 0.25f;
+static real const g_minimum_contact_point_dot_normal_in_impact = cosine(45.0f);
 
 static real const g_impacts_playing_effects_score_scale = 1.5f;
 static real const g_minimum_time_between_collision_effects = 0.2f;
@@ -676,4 +681,36 @@ long c_impact::get_vehicle_friction_point_index() const
 real_vector3d const *c_impact::get_normal() const
 {
 	return &m_normal;
+}
+
+__declspec(noinline) bool c_impact::included_in_impact_space(real_point3d const *position_a, real_vector3d const *normal_a, real_point3d const *position_b, real_vector3d const *normal_b, real *distance_squared)
+{
+	match_assert(THIS_FILE, 1152, position_a != NULL);
+	match_assert(THIS_FILE, 1153, normal_a != NULL);
+	match_assert(THIS_FILE, 1154, position_b != NULL);
+	match_assert(THIS_FILE, 1155, normal_b != NULL);
+	match_assert(THIS_FILE, 1156, distance_squared != NULL);
+
+	bool included = false;
+	real_vector3d distance_vector;
+
+	vector_from_points3d(position_a, position_b, &distance_vector);
+	*distance_squared = magnitude_squared3d(&distance_vector);
+
+	match_assert(THIS_FILE, 1161, g_maximum_contact_point_distance_in_impact_without_checking_normal_squared < g_maximum_contact_point_distance_in_impact_squared);
+
+	if (*distance_squared < g_maximum_contact_point_distance_in_impact_without_checking_normal_squared)
+	{
+		included = true;
+	}
+	else if (*distance_squared < g_maximum_contact_point_distance_in_impact_squared)
+	{
+		real dot_product = dot_product3d(normal_b, normal_a);
+		if (dot_product > g_minimum_contact_point_dot_normal_in_impact)
+		{
+			included = true;
+		}
+	}
+
+	return included;
 }

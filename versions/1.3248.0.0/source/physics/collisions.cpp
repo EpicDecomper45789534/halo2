@@ -3,9 +3,6 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#ifndef TAG_BUILD
-#include "input/input.h" /* only for the number of its declarations: it decides the registers in some functions */
-#endif
 #include "ai/sector.h"
 #include "game/materials.h"
 #include "math/real_math.h"
@@ -33,6 +30,14 @@
 
 /* ---------- constants */
 
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\collisions.cpp"
+
+#define M_SQRT1_2 0.70710678118654752440f
+#define M_SQRT1_3 0.57735026918962576451f
+
+/* 40 degrees */
+#define MINIMUM_FIXED_PILL_GROUND_NORMAL_K 0.76604444f
+
 /* s_object_cluster_payload.object_collision_cull_flags */
 enum
 {
@@ -53,6 +58,7 @@ bool object_test_point(long object_index, unsigned long flags, real_point3d cons
 bool object_test_point_internal(long object_index, bool early_rejection_success, unsigned long flags, real_point3d const *point, long first_ignore_object_index, long second_ignore_object_index);
 void build_collision_result_from_bsp_result(collision_result *collision, collision_bsp_test_vector_result const *result, real_matrix4x3 const *transform);
 unsigned long build_bsp_flags_from_collision_flags(unsigned long flags);
+void collision_fix_pill_nudge_collision(unsigned long flags, real_point3d const *point, real_vector3d const *vector, long first_ignore_object_index, long second_ignore_object_index, collision_plane *collision);
 word collision_compute_cull_flags(unsigned long flags);
 
 /* ---------- code */
@@ -145,6 +151,109 @@ short collision_move_sphere(
 	return collision_move_pill(flags, old_position, old_velocity, 0.0f, radius, first_ignore_object_index, second_ignore_object_index, new_position, new_velocity, maximum_collision_count, collisions);
 }
 
+bool collision_fix_pill(
+	unsigned long flags,
+	real_point3d const *old_position,
+	real distance,
+	real height,
+	real width,
+	long first_ignore_object_index,
+	long second_ignore_object_index,
+	real_point3d *new_position)
+{
+	bool result = false;
+	collision_feature_list features;
+	collision_plane collision;
+
+	collision_log_begin_user(THIS_FILE, 1869, _collision_user_bipeds);
+
+	{
+		real_point3d test_center;
+		real test_radius;
+
+		set_real_point3d(&test_center, old_position->x, old_position->y, old_position->z + 0.5f * height);
+		test_radius = 0.5f * height + width + distance;
+		collision_get_features_in_sphere(flags, &test_center, test_radius, height, width, first_ignore_object_index, second_ignore_object_index, &features);
+	}
+
+	if (collision_features_test_point(&features, old_position, &collision) || collision_test_point(flags, old_position, first_ignore_object_index, second_ignore_object_index))
+	{
+		static real_vector3d const offsets[] =
+		{
+			{ -1.0f, 0.0f, 0.0f },
+			{ 1.0f, 0.0f, 0.0f },
+			{ 0.0f, -1.0f, 0.0f },
+			{ 0.0f, 1.0f, 0.0f },
+			{ -M_SQRT1_2, -M_SQRT1_2, 0.0f },
+			{ M_SQRT1_2, M_SQRT1_2, 0.0f },
+			{ M_SQRT1_2, -M_SQRT1_2, 0.0f },
+			{ -M_SQRT1_2, M_SQRT1_2, 0.0f },
+			{ 0.0f, 0.0f, 1.0f },
+			{ -M_SQRT1_2, 0.0f, M_SQRT1_2 },
+			{ M_SQRT1_2, 0.0f, M_SQRT1_2 },
+			{ 0.0f, -M_SQRT1_2, M_SQRT1_2 },
+			{ 0.0f, M_SQRT1_2, M_SQRT1_2 },
+			{ -M_SQRT1_3, -M_SQRT1_3, M_SQRT1_3 },
+			{ M_SQRT1_3, M_SQRT1_3, M_SQRT1_3 },
+			{ M_SQRT1_3, -M_SQRT1_3, M_SQRT1_3 },
+			{ -M_SQRT1_3, M_SQRT1_3, M_SQRT1_3 }
+		};
+		bool found_valid_air_position = false;
+		real_point3d valid_air_position;
+		short offset_index;
+
+		for (offset_index = 0; offset_index < NUMBEROF(offsets); offset_index++)
+		{
+			real_point3d position;
+			collision_plane local_collision;
+
+			point_from_line3d(old_position, &offsets[offset_index], distance, &position);
+
+			if (!collision_features_test_point(&features, &position, &local_collision) && !collision_test_point(flags, &position, first_ignore_object_index, second_ignore_object_index))
+			{
+				real_vector3d vector;
+
+				scale_vector3d(global_down3d, distance, &vector);
+
+				if (collision_features_test_vector(&features, &position, &vector, &local_collision) && local_collision.plane.n.k > MINIMUM_FIXED_PILL_GROUND_NORMAL_K)
+				{
+					collision_fix_pill_nudge_collision(flags, &position, &vector, first_ignore_object_index, second_ignore_object_index, &local_collision);
+					*new_position = local_collision.point;
+					result = true;
+					break;
+				}
+
+				if (!found_valid_air_position)
+				{
+					valid_air_position = position;
+					found_valid_air_position = true;
+				}
+			}
+		}
+
+		if (!result && found_valid_air_position)
+		{
+			collision_plane local_collision;
+			real_vector3d vector;
+
+			vector_from_points3d(&valid_air_position, old_position, &vector);
+			collision_features_test_vector(&features, &valid_air_position, &vector, &local_collision);
+			collision_fix_pill_nudge_collision(flags, &valid_air_position, &vector, first_ignore_object_index, second_ignore_object_index, &local_collision);
+			*new_position = local_collision.point;
+			result = true;
+		}
+	}
+	else
+	{
+		*new_position = *old_position;
+		result = true;
+	}
+
+	collision_log_end_user(THIS_FILE, 1974);
+
+	return result;
+}
+
 word collision_compute_cull_flags(unsigned long flags)
 {
 	word cull_flags = 0;
@@ -158,4 +267,24 @@ word collision_compute_cull_flags(unsigned long flags)
 	SET_BIT(cull_flags, _object_collision_cull_non_aoe_blocking_crates_bit, TEST_BIT(flags, _collision_test_ignore_geometry_that_ignores_aoe_bit));
 
 	return cull_flags;
+}
+
+void collision_fix_pill_nudge_collision(
+	unsigned long flags,
+	real_point3d const *point,
+	real_vector3d const *vector,
+	long first_ignore_object_index,
+	long second_ignore_object_index,
+	collision_plane *collision)
+{
+	while (collision->t > 0.0f && collision_test_point(flags, &collision->point, first_ignore_object_index, second_ignore_object_index))
+	{
+		collision->t -= 1.0f / 32.0f;
+		point_from_line3d(point, vector, collision->t, &collision->point);
+	}
+
+	if (collision->t <= 0.0f)
+	{
+		collision->point = *point;
+	}
 }

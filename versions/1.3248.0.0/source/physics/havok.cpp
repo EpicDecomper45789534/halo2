@@ -6,8 +6,11 @@
 #include "game/game_time.h"
 #include "interface/terminal.h"
 #include "objects/scenery_definitions.h"
+#include "objects/objects.h"
 #include "tag_files/tag_group_tags.h"
 #include "visibility/visibility_collection.h"
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok.cpp"
 
 class hkMonitorCaptureStreamUtility;
 
@@ -25,6 +28,9 @@ struct s_havok_globals
 };
 
 extern s_havok_globals g_havok_globals;
+extern hkWorld *g_havok_world;
+
+void havok_object_delete_internal(long object_index);
 
 bool havok_must_rebuild_environtment_when_tag_of_this_group_changes(unsigned long group_tag)
 {
@@ -80,4 +86,66 @@ bool havok_collision_damage_is_disabled()
 	}
 
 	return disabled;
+}
+
+void havok_object_new_recursive(long ultimate_parent_object_index, long object_index)
+{
+	object_datum *object = object_get(object_index);
+	long child_object_index = object->object.first_child_object_index;
+
+	if (object->object.havok_component_index == NONE)
+	{
+		havok_object_new(object_index);
+	}
+
+	while (child_object_index != NONE)
+	{
+		object_datum *child_object = object_get(child_object_index);
+		if (child_object_index == ultimate_parent_object_index)
+		{
+			match_vassert(THIS_FILE, 1261, false, csnzprintf(temporary, sizeof(temporary), "object %s is in a circular loop with itself", object_describe(object_index)));
+			break;
+		}
+
+		havok_object_new_recursive(ultimate_parent_object_index, child_object_index);
+		child_object_index = child_object->object.next_object_index;
+	}
+}
+
+void havok_object_delete_recursive(long ultimate_parent_object_index, long object_index)
+{
+	object_datum *object = object_get(object_index);
+	long child_object_index = object->object.first_child_object_index;
+
+	havok_object_delete_internal(object_index);
+
+	while (child_object_index != NONE)
+	{
+		object_datum *child_object = object_get(child_object_index);
+		if (child_object_index == ultimate_parent_object_index)
+		{
+			match_vassert(THIS_FILE, 1374, false, csnzprintf(temporary, sizeof(temporary), "object %s is in a circular loop with itself", object_describe(object_index)));
+			break;
+		}
+
+		havok_object_delete_recursive(ultimate_parent_object_index, child_object_index);
+		child_object_index = child_object->object.next_object_index;
+	}
+}
+
+bool havok_garbage_collection_locked()
+{
+	return g_havok_globals.garbage_collection_locked;
+}
+
+void havok_garbage_collection_lock(bool lock)
+{
+	match_assert(THIS_FILE, 3504, g_havok_globals.garbage_collection_locked!=lock);
+	g_havok_globals.garbage_collection_locked = lock;
+}
+
+bool havok_rigid_bodies_are_active()
+{
+	match_assert(THIS_FILE, 3514, !g_havok_globals.rigid_bodies_active || g_havok_world!=NULL);
+	return g_havok_globals.rigid_bodies_active;
 }
