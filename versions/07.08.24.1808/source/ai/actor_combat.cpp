@@ -704,10 +704,11 @@ void actor_combat_update(
 			break;
 		}
 
-		if (new_target ||
-			actor->control.fire_state == _actor_fire_state_holding ||
-			actor->control.fire_state == _actor_fire_state_wild ||
-			actor->control.fire_state == _actor_fire_state_none)
+		if (new_target || actor->control.fire_state == _actor_fire_state_holding || actor->control.fire_state == _actor_fire_state_wild)
+		{
+			actor->control.accuracy = accuracy_params->starting_accuracy;
+		}
+		else if (actor->control.fire_state == _actor_fire_state_none)
 		{
 			actor->control.accuracy = accuracy_params->starting_accuracy;
 		}

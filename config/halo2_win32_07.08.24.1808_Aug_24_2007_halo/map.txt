@@ -22900,7 +22900,7 @@ base 00400000
 008abd20 f code blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_extract_mipmap@@YAPAUbitmap_data@@PBU1@F@Z
 008abf70 f hand blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_add@@YAXPBUbitmap_data@@PAU1@@Z
 008ac240 f text blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_convert_signed_components@@YAXPAUbitmap_data@@@Z
-008ac360 f text blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_fade@@YAXPAUbitmap_data@@KM_N@Z
+008ac360 f code blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_fade@@YAXPAUbitmap_data@@KM_N@Z
 008ac640 fs hand blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_2d_smooth@@YAXPAUbitmap_data@@FPBF@Z
 008acb00 fs hand blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_3d_smooth@@YAXPAUbitmap_data@@FPBF@Z
 008ad270 fs hand blamlibWin32Halo2PC_Cache_Debug:bitmap_utilities.obj ?bitmap_cm_smooth@@YAXPAUbitmap_data@@FPBF@Z
@@ -32885,6 +32885,9 @@ base 00400000
 00b8616c d hand -:- ??_C@_0DA@KONPHKPO@index?5?$DM?5k_random_seed_count_per_@
 00b8619c d hand -:- ??_C@_0CN@KLKPBMKF@e?3?2h2v?2main?2source?2effects?2parti@
 00b861d0 d hand -:- __real@3ef0001000100010
+00b861dc d hand -:- ??_7c_particle_definition_interface@@6B@
+00b86234 d hand -:- ??_7c_particle_model_definition_interface@@6B@
+00b8628c d hand -:- ??_7c_particle_sprite_definition_interface@@6B@
 00b862e0 d hand -:- ??_C@_0CI@GGHKKKKN@TEST_BIT?$CIm_updated_states?0?5state@
 00b86308 d hand -:- ??_C@_0DI@DNGOICCK@state_index?$DO?$DN0?5?$CG?$CG?5state_index?$DMc_@
 00b86340 d hand -:- ??_C@_0N@FKKICJBA@error_report?$AA@
@@ -51050,6 +51053,8 @@ base 00400000
 00ce1810 ds ref -:- _map_repository_registry_value
 00ce1818 ds ref -:- _local_player_missing_map_text
 00ce183c ds ref -:- _party_member_missing_map_text
+00ce1ac0 ds ref -:- _g_particle_sprite_definition_interface
+00ce1acc ds ref -:- _g_particle_model_definition_interface
 00ce1b3c ds ref -:- ?last_error_time@?BM@??create@c_particle_system@@SAJPBVc_particle_system_definition@@JJKJ@Z@4JA
 00ce1b40 ds ref -:- ?profile_section_create@?1??create@c_particle_system@@SAJPBVc_particle_system_definition@@JJKJ@Z@4Uprofile_section@@A
 00ce2158 ds ref -:- ?profile_section_destroy@?1??destroy@c_particle_system@@SAXJ@Z@4Uprofile_section@@A
@@ -51901,7 +51906,7 @@ base 00400000
 00d47280 ds ref -:- _g_profile_actor_delete
 00d47898 ds ref -:- _g_profile_actor_died
 00d47eb0 d hand -:- ?g_dialogue_names@@3PAPBDA
-00d481e0 ds hand blamlibWin32Halo2PC_Cache_Debug:ai_dialogue.obj _profile_section_ai_dialogue_event_internal
+00d481e0 ds ref -:- _profile_section_ai_dialogue_event_internal
 00d487f8 ds ref -:- _profile_section_ai_dialogue_event
 00d48e10 ds ref -:- _joint_status_names
 00d48e30 d hand -:- ?global_actor_type_names@@3PAPBDA

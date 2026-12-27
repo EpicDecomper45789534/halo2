@@ -742,32 +742,30 @@ static void player_control_get_controller_input(long input_user_index, e_control
 				angular_velocity.pitch *= stun_multiplier;
 			}
 
+			s_aim_assist_control_result aim_assist_control;
+
+			player_aim_assist(input_user_index, &aim_assist_control, &input->aim_assist_targeting);
+			if (!aim_is_instantaneous)
 			{
-				s_aim_assist_control_result aim_assist_control;
+				player_control->magnetism_active = aim_assist_control.magnetism_level > 0.0f;
 
-				player_aim_assist(input_user_index, &aim_assist_control, &input->aim_assist_targeting);
-				if (!aim_is_instantaneous)
+				if (player_control->magnetism_active
+					&& world_seconds_elapsed > 0.0f
+					&& (fabs(angular_velocity.yaw) > _real_epsilon
+						|| fabs(angular_velocity.pitch) > _real_epsilon
+						|| fabs(input->throttle.i) > _real_epsilon
+						|| fabs(input->throttle.j) > _real_epsilon))
 				{
-					player_control->magnetism_active = aim_assist_control.magnetism_level > 0.0f;
+					real time_scale = game_seconds_elapsed / world_seconds_elapsed;
+					real friction_fraction = 1.0f - aim_assist_control.magnetism_level * PIN(constants->magnetism_friction, 0.0f, 1.0f);
+					real adhesion_fraction = aim_assist_control.magnetism_level * PIN(constants->magnetism_adhesion, 0.0f, 1.0f);
 
-					if (player_control->magnetism_active
-						&& world_seconds_elapsed > 0.0f
-						&& (fabs(angular_velocity.yaw) > _real_epsilon
-							|| fabs(angular_velocity.pitch) > _real_epsilon
-							|| fabs(input->throttle.i) > _real_epsilon
-							|| fabs(input->throttle.j) > _real_epsilon))
-					{
-						real time_scale = game_seconds_elapsed / world_seconds_elapsed;
-						real friction_fraction = 1.0f - aim_assist_control.magnetism_level * PIN(constants->magnetism_friction, 0.0f, 1.0f);
-						real adhesion_fraction = aim_assist_control.magnetism_level * PIN(constants->magnetism_adhesion, 0.0f, 1.0f);
-
-						aim_assist_control.target_angular_velocity.yaw *= time_scale;
-						aim_assist_control.target_angular_velocity.pitch *= time_scale;
-						aim_assist_control.target_angular_velocity.yaw = PIN(aim_assist_control.target_angular_velocity.yaw, -_pi, _pi);
-						aim_assist_control.target_angular_velocity.pitch = PIN(aim_assist_control.target_angular_velocity.pitch, -_pi / 2.0f, _pi / 2.0f);
-						angular_velocity.yaw = friction_fraction * angular_velocity.yaw + adhesion_fraction * aim_assist_control.target_angular_velocity.yaw;
-						angular_velocity.pitch = friction_fraction * angular_velocity.pitch + adhesion_fraction * aim_assist_control.target_angular_velocity.pitch;
-					}
+					aim_assist_control.target_angular_velocity.yaw *= time_scale;
+					aim_assist_control.target_angular_velocity.pitch *= time_scale;
+					aim_assist_control.target_angular_velocity.yaw = PIN(aim_assist_control.target_angular_velocity.yaw, -_pi, _pi);
+					aim_assist_control.target_angular_velocity.pitch = PIN(aim_assist_control.target_angular_velocity.pitch, -_pi / 2.0f, _pi / 2.0f);
+					angular_velocity.yaw = friction_fraction * angular_velocity.yaw + adhesion_fraction * aim_assist_control.target_angular_velocity.yaw;
+					angular_velocity.pitch = friction_fraction * angular_velocity.pitch + adhesion_fraction * aim_assist_control.target_angular_velocity.pitch;
 				}
 			}
 
