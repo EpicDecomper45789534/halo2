@@ -340,7 +340,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 
 	if (blend_into_output)
 	{
-		output = &g_settings.destination_orientation_list[0];
+		output = g_settings.destination_orientation_list;
 		g_workspace.output = &g_orientation;
 	}
 	else
@@ -352,7 +352,8 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	source_node_index = 0;
 	while (source_node_index < total_nodes_to_process)
 	{
-		long flags = *bit_vector++;
+		long flags = *bit_vector;
+		bit_vector++;
 		if (flags == 0)
 		{
 			source_node_index += CHAR_BITS;
@@ -388,7 +389,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 					}
 					else if (DESTINATION_MASK)
 					{
-						process_node = g_settings.destination_node_mask->test(destination_node_index);
+						process_node = g_settings.destination_node_mask->test(destination_node_index) != false;
 					}
 
 					if (process_node)
@@ -434,7 +435,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 						}
 					}
 
-					g_workspace.rotation_node_index++;
+					++g_workspace.rotation_node_index;
 				}
 
 				if (REMAP_NODES == k_no_remapping)
@@ -509,7 +510,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 					}
 					else if (DESTINATION_MASK)
 					{
-						process_node = g_settings.destination_node_mask->test(destination_node_index);
+						process_node = g_settings.destination_node_mask->test(destination_node_index) != false;
 					}
 
 					if (process_node)
@@ -627,7 +628,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 					}
 					else if (DESTINATION_MASK)
 					{
-						process_node = g_settings.destination_node_mask->test(destination_node_index);
+						process_node = g_settings.destination_node_mask->test(destination_node_index) != false;
 					}
 
 					if (process_node)
