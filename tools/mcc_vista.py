@@ -297,6 +297,7 @@ struct s_cache_file_header
         text = text.replace("long m_event_type;\n\tlong m_event;", "long m_event_type;\n\tlong m_event;\n\tlong m_mode;")
     if name == "achievements/achievement_manager.h":
         text = text.replace("void update_player_minimum(void);", "void update_player_minimum(void);\n\tvoid update_local_player_indices(void);")
+        text = text.replace("void send_event_to_achievements(s_achievement_event const *event);", "void send_event_to_achievements(s_achievement_event const *event, long player_index);")
         # The constructor and disable loop address 144 pointers starting at 0x18.
         text = '#include "memory/static_arrays.h"\n' + text
         text = text.replace("achievement_base *m_achievements[k_achievement_count];\n\tachievement_live_interface *m_live_interface;",
@@ -633,10 +634,10 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         datum = re.sub(r"\tword latched_action_flags;[^\n]*\n", "", datum)
         datum = datum.replace("word flags;", "short spawn_count;\n\tword latched_action_flags;\n\tword flags;")
         datum = datum[:datum.index("\tbyte illegal_position_timer;")] + datum[datum.index("\ts_player_configuration configuration;"):]
-        datum = datum.replace("long aim_assist_object_index;", "byte unknown154[4];\n\tlong aim_assist_object_index;")
+        datum = datum.replace("long aim_assist_object_index;", "long unknown154;\n\tlong aim_assist_object_index;")
         datum = datum.replace("\tshort vehicle_ban_timer;\n", "")
         datum = datum.replace("long cached_target_untargeted_ticks;", "short vehicle_ban_timer;\n\tlong cached_target_untargeted_ticks;")
-        datum = datum.replace("multiplayer_player_info multiplayer;", "byte unknown17C[20];\n\tmultiplayer_player_info multiplayer;")
+        datum = datum.replace("multiplayer_player_info multiplayer;", "long unknown17C;\n\tbyte unknown180[16];\n\tmultiplayer_player_info multiplayer;")
         datum = datum.replace("byte unknown1BC[0x8];", "byte unknown1B0[0x14];")
         datum = datum.replace("long text_chat_destination;", "byte illegal_position_timer;\n\tchar sword_exploit_timer;\n\tshort melee_suppression_timer;\n\tlong text_chat_destination;")
         text = text[:start] + datum + text[end:]
@@ -857,6 +858,7 @@ struct s_game_engine_globals""", 1)
                             "s_simulation_queued_update *m_update_queue_tail;\n"
                             "\tc_simulation_queue m_bookkeeping_simulation_queue;\n\tc_simulation_queue m_game_simulation_queue;")
         text = text.replace("long get_world_type() const", """bool simulation_queues_empty() const;
+	void simulation_queue_allocate(long type, long data_size, s_simulation_queue_element **element_out);
 	void simulation_queue_enqueue(s_simulation_queue_element *element);
 	void simulation_queue_deallocate(s_simulation_queue_element *element);
 	void build_update_queues(struct simulation_update *update);
@@ -870,6 +872,8 @@ struct s_game_engine_globals""", 1)
 	}
 
 	bool is_distributed() const""")
+        text = text.replace("void send_player_acknowledgements(bool",
+                            "friend void simulation_notify_reset_complete();\n\tvoid send_player_acknowledgements(bool")
         text = text.replace("void build_update(struct simulation_update *update);",
                             "void build_update(bool in_progress, struct simulation_update *update);")
     elif name == "simulation/simulation_update.h":
@@ -913,6 +917,8 @@ struct simulation_update
 	mutable c_simulation_queue bookkeeping_simulation_queue;""" + text[end:]
         text += '\nstatic_assert(sizeof(struct simulation_update) == 0x14B0, "simulation_update");\n'
     elif name == "simulation/simulation_view.h":
+        text = text.replace("void send_message(long message_type, long message_size, void const *message_payload) const;",
+                            "void send_message(long message_type, long message_size, void const *message_payload, bool out_of_band) const;")
         text = re.sub(r"(SIMULATION_VIEW_H, )(\d+)",
                       lambda m: m[1] + str(int(m[2]) + 12) if 379 <= int(m[2]) <= 619 else m[0], text)
     elif name == "ai/actors.h":
@@ -930,6 +936,11 @@ struct simulation_update
     elif name == "effects/particle_states.h":
         text = '#include "math/integer_math.h"\n' + re.sub(
             r"__asm\s*\{\s*bsf ecx, states\s*mov state_index, ecx\s*\}", "_BitScanForward(&state_index, states);", text)
+    elif name == "shaders/shader_postprocess_definitions.h":
+        text = text.replace("SHADER_POSTPROCESS_DEFINITIONS_H, 1120,", "SHADER_POSTPROCESS_DEFINITIONS_H, 1128,")
+        text = text.replace("/* ---------- inline code */", "extern long g_vertex_shader_platform;")
+        text = text.replace("&shader_template->postprocess_definition, 0, s_shader_template_postprocess_definition_new",
+                            "&shader_template->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new")
     elif name == "render/render_objects.h":
         text = text.replace("unsigned long region_section_indices_count", "size_t region_section_indices_count")
     elif name == "interface/first_person_weapons.h":
