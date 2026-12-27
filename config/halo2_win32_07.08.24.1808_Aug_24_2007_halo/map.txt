@@ -310,7 +310,7 @@ base 00400000
 0040b0a0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??_Gc_screen_main_menu@@UAEPAXI@Z
 0040b0c0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?load@c_screen_main_menu@@SAPAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@Z
 0040b1e0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?get_load_function@c_screen_main_menu@@UAEP6APAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@ZXZ
-0040b1f0 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_line_count@c_user_interface_text_chat_receiver@@QAEJXZ
+0040b1f0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_type@c_user_interface_widget@@QAE?AW4e_widget_type@@XZ
 0040b200 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_parent@c_user_interface_widget@@QAEPAV1@XZ
 0040b210 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_children@c_user_interface_widget@@QAEPAV1@XZ
 0040b220 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_next@c_user_interface_widget@@QAEPAV1@XZ
@@ -5843,7 +5843,7 @@ base 00400000
 00509960 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getTransform@hkRigidBody@@QBEABVhkTransform@@XZ
 00509970 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getMotionType@hkRigidBody@@QBE?AW4MotionType@hkRigidBodyCinfo@@XZ
 00509980 f hand blamlibWin32Halo2PC_Cache_Debug:havok_utilities.obj ?getHits@hkAllCdPointCollector@@QAEAAV?$hkArray@UhkRootCdPoint@@@@XZ
-00509990 f none blamlibWin32Halo2PC_Cache_Debug:havok_utilities.obj halo07_sub_00509990
+00509990 f hand blamlibWin32Halo2PC_Cache_Debug:havok_utilities.obj ?getSize@?$hkArray@UhkRootCdPoint@@@@QBEHXZ
 005099a0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??3hkBroadPhase@@SAXPAX@Z
 005099c0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??0hkCastAabbInput@hkBroadPhase@@QAE@XZ
 005099d0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??2hkWorld@@SAPAXI@Z
@@ -19653,7 +19653,7 @@ base 00400000
 00836454 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_last_message_time@c_user_interface_text_chat_receiver@@QAEKXZ
 00836458 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?set_last_message_time@c_user_interface_text_chat_receiver@@QAEXK@Z
 00836462 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_last_visible_message@c_user_interface_text_chat_receiver@@QAEJXZ
-00836466 f hand blamlibWin32Halo2PC_Cache_Debug:havok_utilities.obj ?getSize@?$hkArray@UhkRootCdPoint@@@@QBEHXZ
+00836466 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_line_count@c_user_interface_text_chat_receiver@@QAEJXZ
 0083646a f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?get_message_count@c_user_interface_text_chat_receiver@@QAEJXZ
 0083646d f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?text_entry_get_commands@@YAPAPBGXZ
 00836473 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj ?clear@c_text_entry_widget@@QAEXXZ
