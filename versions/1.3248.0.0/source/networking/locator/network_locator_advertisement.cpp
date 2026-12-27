@@ -11,6 +11,8 @@
 #include "networking/network_game_definitions.h"
 #include "networking/network_time.h"
 
+#undef memset
+
 /* ---------- constants */
 
 static unsigned long const k_locator_advertisement_error_backoff_minimum_msec = 1000;
@@ -55,9 +57,51 @@ static c_network_locator_advertisement g_network_locator_advertisement;
 
 /* ---------- public code */
 
+void network_locator_advertisement_initialize(void)
+{
+	g_network_locator_advertisement.initialize();
+}
+
 void network_locator_advertisement_dispose(void)
 {
 	g_network_locator_advertisement.dispose();
+}
+
+void network_locator_advertisement_process(void)
+{
+	g_network_locator_advertisement.update();
+}
+
+void network_locator_advertisement_stop(void)
+{
+	g_network_locator_advertisement.stop();
+}
+
+bool c_network_locator_advertisement::unadvertise()
+{
+	memset(&m_overlapped, 0, sizeof(m_overlapped));
+
+	long result = XLocatorServerUnAdvertise(0, &m_overlapped);
+
+	if (result < 0 && result != k_locator_result_io_pending)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("locator:advertise: XLocatorServerUnAdvertise failed, hr=0x%08x", result));
+		return false;
+	}
+
+	return true;
+}
+
+void c_network_locator_advertisement::initialize()
+{
+	m_state = _state_idle;
+	memset(m_desired_owner_gamertag, 0, sizeof(m_desired_owner_gamertag));
+	memset(&m_desired_status_data, 0, sizeof(m_desired_status_data));
+	memset(m_owner_gamertag, 0, sizeof(m_owner_gamertag));
+	memset(&m_status_data, 0, sizeof(m_status_data));
+	memset(&m_overlapped, 0, sizeof(m_overlapped));
+	m_desired_advertise = false;
+	clear_error_backoff();
 }
 
 void c_network_locator_advertisement::dispose()
@@ -75,4 +119,28 @@ void c_network_locator_advertisement::dispose()
 void c_network_locator_advertisement::stop()
 {
 	m_desired_advertise = false;
+}
+
+void c_network_locator_advertisement::recover_after_error(
+	long recovery_state)
+{
+	if (m_error_backoff_msec == 0)
+	{
+		m_error_backoff_msec = k_locator_advertisement_error_backoff_minimum_msec;
+	}
+	else
+	{
+		m_error_backoff_msec = MIN(m_error_backoff_msec * 2, k_locator_advertisement_error_backoff_maximum_msec);
+	}
+
+	NETWORK_EVENT(_network_event_level_error, ("locator:advertise: error backoff set to %dms", m_error_backoff_msec));
+
+	m_state_timestamp = network_time_get();
+	m_state = _state_waiting_to_recover;
+	m_recovery_state = recovery_state;
+}
+
+void c_network_locator_advertisement::clear_error_backoff()
+{
+	m_error_backoff_msec = 0;
 }

@@ -221,6 +221,29 @@ void simulation_add_view_to_world(long view_type, s_machine_identifier const *re
 	}
 }
 
+void simulation_remove_view_from_world(c_simulation_view *view)
+{
+	if (view)
+	{
+		if (view->exists())
+		{
+			if (view->get_observer_channel() != NONE)
+			{
+				view->detach_observer_channel();
+			}
+
+			if (view->get_world())
+			{
+				view->detach_from_world();
+			}
+
+			view->destroy_view();
+		}
+
+		network_memory_delete_simulation_view(view);
+	}
+}
+
 bool simulation_get_machine_is_host(s_machine_identifier const *machine_identifier)
 {
 	match_assert(THIS_FILE, 1595, simulation_globals.watcher);
@@ -290,4 +313,12 @@ e_simulation_status simulation_get_status()
 	}
 
 	return status;
+}
+
+void simulation_abort_immediate(e_simulation_abort_reason abort_reason);
+
+void simulation_end(long reason)
+{
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation: ending simulation [reason %d]", reason));
+	simulation_abort_immediate(static_cast<e_simulation_abort_reason>(reason));
 }

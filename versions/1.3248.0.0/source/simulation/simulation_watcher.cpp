@@ -401,6 +401,21 @@ e_simulation_status c_simulation_watcher::describe_status_simple() const
 	return status;
 }
 
+void c_simulation_watcher::notify_channel_connection(long observer_channel_index, unsigned long connection_identifier, bool connected)
+{
+#ifdef DEBUG
+	if (m_world != NULL && !connected)
+	{
+		c_simulation_view *view = m_world->get_view_by_observer(observer_channel_index);
+		if (view != NULL)
+		{
+			match_assert(THIS_FILE, 2102, view->get_observer_channel()==observer_channel_index);
+			match_assert(THIS_FILE, 2103, view->get_connection_identifier()!=connection_identifier);
+		}
+	}
+#endif
+}
+
 void c_simulation_watcher::notify_channel_died(long observer_channel_index)
 {
 #ifdef DEBUG
@@ -410,4 +425,56 @@ void c_simulation_watcher::notify_channel_died(long observer_channel_index)
 		match_assert(THIS_FILE, 2126, view==NULL);
 	}
 #endif
+}
+
+bool c_simulation_watcher::maintain_simulation_client(long session_host_peer_index)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 2268, m_session);
+	match_assert(THIS_FILE, 2269, m_session->established());
+
+	{
+		c_simulation_view *view = m_world->get_authority_view();
+		if (view != NULL)
+		{
+			long death_reason;
+			if (view->is_dead(&death_reason))
+			{
+				NETWORK_EVENT(_network_event_level_message, ("simulation:watcher: maintain-client: view of remote authority has died (%s)", c_simulation_view::get_death_reason_string(death_reason)));
+				m_world->disconnect();
+				view = NULL;
+			}
+			else
+			{
+				long machine_index = view->get_machine_index();
+			}
+		}
+		else
+		{
+			m_world->disconnect();
+		}
+	}
+
+	if (m_world->get_state() != _simulation_world_state_dead)
+	{
+		if (m_world->get_authority_view() == NULL)
+		{
+			long local_peer_index;
+			long local_host_peer_index;
+			s_network_session_membership const *membership = m_session->get_session_membership(&local_peer_index, &local_host_peer_index);
+
+			match_assert(THIS_FILE, 2328, local_host_peer_index>=0 && local_host_peer_index<membership->peer_count);
+			match_assert(THIS_FILE, 2329, local_host_peer_index!=local_peer_index);
+
+			long observer_channel_index = m_session->get_peer_observer_channel(local_host_peer_index);
+			setup_view(local_host_peer_index, &membership->peers[local_host_peer_index], observer_channel_index);
+		}
+	}
+	else
+	{
+		success = false;
+	}
+
+	return success;
 }

@@ -123,12 +123,69 @@ void c_simulation_view::no_longer_authority()
 }
 #endif
 
+void c_simulation_view::failed_to_join()
+{
+	match_assert(THIS_FILE, 557, exists());
+	match_assert(THIS_FILE, 558, is_client_view());
+	match_assert(THIS_FILE, 559, m_world!=NULL);
+
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s failed to join remote authority, dying", get_view_description()));
+
+	kill_view(_simulation_view_reason_failed_to_join);
+}
+
+unsigned long c_simulation_view::get_acknowledged_player_mask() const
+{
+	match_assert(THIS_FILE, 978, exists());
+	match_assert(THIS_FILE, 979, is_client_view());
+	match_assert(THIS_FILE, 980, established());
+
+	return m_simulation_player_acknowledged_mask;
+}
+
+void c_simulation_view::force_unacknowledge_player(long player_index)
+{
+	match_assert(THIS_FILE, 989, exists());
+	match_assert(THIS_FILE, 990, is_client_view());
+	match_assert(THIS_FILE, 991, established());
+	match_assert(THIS_FILE, 995, m_world);
+	match_assert(THIS_FILE, 996, !TEST_BIT(m_world->get_player_active_mask(), player_index));
+	match_assert(THIS_FILE, 998, player_index>=0 && player_index<k_maximum_players);
+
+	SET_BIT(m_simulation_player_acknowledged_mask, player_index, false);
+	m_world->verify_player_activation();
+}
+
 long c_simulation_view::synchronous_client_get_acknowledged_update_number()
 {
 	match_assert(THIS_FILE, 1628, exists());
 	match_assert(THIS_FILE, 1629, m_view_type==_simulation_view_type_synchronous_to_remote_client);
 
 	return m_synchronous_acknowledged_update_number;
+}
+
+bool c_simulation_view::distributed_join_initiate()
+{
+	match_assert(THIS_FILE, 2285, is_distributed());
+	match_assert(THIS_FILE, 2286, m_distributed_view);
+
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s distributed-join initiated", get_view_description()));
+
+	m_distributed_view->m_entity_view.start_replication();
+	return true;
+}
+
+void c_simulation_view::distributed_join_terminate()
+{
+	match_assert(THIS_FILE, 2350, is_distributed());
+	match_assert(THIS_FILE, 2351, m_distributed_view);
+
+	if (m_distributed_view->m_entity_view.is_replicating())
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s distributed-join terminated", get_view_description()));
+
+		m_distributed_view->m_entity_view.stop_replication();
+	}
 }
 
 c_replication_control_view *c_simulation_view::get_control_view()

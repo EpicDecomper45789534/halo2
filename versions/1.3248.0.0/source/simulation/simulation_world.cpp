@@ -151,6 +151,22 @@ void c_simulation_world::advance_update(struct simulation_update const *update)
 	m_next_update_number = update->update_number + 1;
 }
 
+void c_simulation_world::attach_to_map()
+{
+	match_assert(THIS_FILE, 792, !m_attached_to_map);
+	match_assert(THIS_FILE, 793, m_view_count==0);
+
+	m_attached_to_map = true;
+}
+
+void c_simulation_world::detach_from_map()
+{
+	match_assert(THIS_FILE, 803, m_attached_to_map);
+
+	remove_all_views();
+	m_attached_to_map = false;
+}
+
 void c_simulation_world::time_start(long next_update_number)
 {
 	match_assert(THIS_FILE, 815, exists());
@@ -260,6 +276,49 @@ void c_simulation_world::set_machine_index(long machine_index)
 	m_local_machine_index = machine_index;
 }
 
+long c_simulation_world::attach_view(c_simulation_view *view)
+{
+	match_assert(THIS_FILE, 997, exists());
+
+	match_assert(THIS_FILE, 999, view);
+	match_assert(THIS_FILE, 1000, view->exists());
+	match_assert(THIS_FILE, 1001, view->get_world()==NULL);
+	match_assert(THIS_FILE, 1002, view->get_world_view_index()==NONE);
+
+	match_assert(THIS_FILE, 1004, m_view_count<k_simulation_world_maximum_views);
+
+	long view_index;
+	for (view_index = 0; view_index < k_simulation_world_maximum_views; view_index++)
+	{
+		if (m_views[view_index] == NULL)
+		{
+			m_views[view_index] = view;
+			m_view_count++;
+			break;
+		}
+	}
+
+	match_assert(THIS_FILE, 1016, view_index>=0 && view_index<k_simulation_world_maximum_views);
+
+	return view_index;
+}
+
+void c_simulation_world::detach_view(c_simulation_view *view, long view_index)
+{
+	match_assert(THIS_FILE, 1026, exists());
+
+	match_assert(THIS_FILE, 1028, view);
+	match_assert(THIS_FILE, 1029, view->exists());
+	match_assert(THIS_FILE, 1030, view->get_world()==this);
+
+	match_assert(THIS_FILE, 1032, m_view_count>0);
+	match_assert(THIS_FILE, 1033, view_index>=0 && view_index<k_simulation_world_maximum_views);
+	match_assert(THIS_FILE, 1034, m_views[view_index]==view);
+
+	m_views[view_index] = NULL;
+	m_view_count--;
+}
+
 void c_simulation_world::remove_all_views()
 {
 	match_assert(THIS_FILE, 1049, exists());
@@ -313,6 +372,69 @@ bool c_simulation_world::iterator_next(s_simulation_world_view_iterator *iterato
 	}
 
 	return success;
+}
+
+void c_simulation_world::delete_player(long player_index)
+{
+	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	match_assert(THIS_FILE, 1222, player_absolute_index>=0 && player_absolute_index<NUMBEROF(m_players));
+
+	c_simulation_player *player = &m_players[player_absolute_index];
+	match_assert(THIS_FILE, 1225, player->exists());
+
+	player->destroy();
+
+	s_simulation_world_view_iterator iterator;
+	c_simulation_view *view;
+	iterator_begin(&iterator, k_simulation_view_mask_client);
+	while (iterator_next(&iterator, &view))
+	{
+		match_assert(THIS_FILE, 1066, view);
+		if (view->established())
+		{
+			view->force_unacknowledge_player(player_absolute_index);
+		}
+	}
+}
+
+bool c_simulation_world::player_exists(long player_index, s_player_identifier *player_identifier) const
+{
+	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	bool player_exists = false;
+
+	match_assert(THIS_FILE, 1302, exists());
+
+	if (player_absolute_index >= 0 && player_absolute_index < NUMBEROF(m_players))
+	{
+		c_simulation_player const *player = &m_players[player_absolute_index];
+		if (player->exists())
+		{
+			if (player_identifier)
+			{
+				player->get_identifier(player_identifier);
+			}
+			player_exists = true;
+		}
+	}
+
+	return player_exists;
+}
+
+bool c_simulation_world::player_is_active(long player_index) const
+{
+	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	bool active = false;
+
+	match_assert(THIS_FILE, 1362, exists());
+	match_assert(THIS_FILE, 1363, player_absolute_index>=0 && player_absolute_index<NUMBEROF(m_players));
+
+	c_simulation_player const *player = &m_players[player_absolute_index];
+	if (player->exists())
+	{
+		active = player->active();
+	}
+
+	return active;
 }
 
 unsigned long c_simulation_world::get_player_active_mask() const
@@ -397,6 +519,33 @@ long c_simulation_world::synchronous_authority_get_maximum_updates()
 	}
 
 	return maximum_updates;
+}
+
+long c_simulation_world::control_stream_get_unit_index(long control_index) const
+{
+	long unit_index = NONE;
+
+	if (control_index < k_maximum_players)
+	{
+		long player_index = control_index;
+		player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, player_index);
+		if (player)
+		{
+			unit_index = player->unit_index;
+		}
+	}
+	else if (control_index < k_maximum_players + k_network_maximum_actors_per_simulation)
+	{
+		long simulation_actor_index = control_index - k_maximum_players;
+		match_assert(THIS_FILE, 1692, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+
+		if (m_actors[simulation_actor_index].exists())
+		{
+			unit_index = m_actors[simulation_actor_index].get_unit_index();
+		}
+	}
+
+	return unit_index;
 }
 
 void c_simulation_world::update_authority_join_initiate()
@@ -1007,6 +1156,15 @@ bool c_simulation_world::view_has_acknowledged_active_players(c_simulation_view 
 	return acknowledged_all_players;
 }
 
+void c_simulation_world::get_player_machine(long player_index, s_machine_identifier *machine_identifier) const
+{
+	match_assert(THIS_FILE, 2639, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 2640, machine_identifier);
+
+	match_assert(THIS_FILE, 2642, m_players[player_index].exists());
+	m_players[player_index].get_machine_identifier(machine_identifier);
+}
+
 unsigned long c_simulation_world::get_acknowledged_player_mask() const
 {
 	unsigned long player_acknowledged_mask = 0;
@@ -1068,6 +1226,28 @@ void c_simulation_world::send_player_acknowledgements(bool force_acknowledgement
 			}
 
 			view->send_message(_network_message_player_acknowledge, sizeof(message), &message);
+		}
+	}
+}
+
+void c_simulation_world::delete_all_players()
+{
+	for (long player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		if (m_players[player_index].exists())
+		{
+			m_players[player_index].destroy();
+		}
+	}
+}
+
+void c_simulation_world::delete_all_actors()
+{
+	for (long actor_index = 0; actor_index < k_network_maximum_actors_per_simulation; actor_index++)
+	{
+		if (m_actors[actor_index].exists())
+		{
+			m_actors[actor_index].destroy();
 		}
 	}
 }
@@ -1186,6 +1366,50 @@ c_simulation_view *c_simulation_world::get_client_view_by_machine_index(long rem
 	{
 		match_assert(THIS_FILE, 3256, test_view!=NULL);
 		if (test_view->get_machine_index() == remote_machine_index)
+		{
+			view = test_view;
+			break;
+		}
+	}
+
+	return view;
+}
+
+c_simulation_view *c_simulation_world::get_view_by_channel(long channel_index)
+{
+	c_simulation_view *view = NULL;
+
+	match_assert(THIS_FILE, 3513, exists());
+
+	s_simulation_world_view_iterator iterator;
+	c_simulation_view *test_view;
+	iterator_begin(&iterator, ULONG_MAX);
+	while (iterator_next(&iterator, &test_view))
+	{
+		match_assert(THIS_FILE, 3310, test_view!=NULL);
+		if (test_view->get_channel() == channel_index)
+		{
+			view = test_view;
+			break;
+		}
+	}
+
+	return view;
+}
+
+c_simulation_view *c_simulation_world::get_view_by_observer(long observer_channel_index)
+{
+	c_simulation_view *view = NULL;
+
+	match_assert(THIS_FILE, 3537, exists());
+
+	s_simulation_world_view_iterator iterator;
+	c_simulation_view *test_view;
+	iterator_begin(&iterator, ULONG_MAX);
+	while (iterator_next(&iterator, &test_view))
+	{
+		match_assert(THIS_FILE, 3334, test_view!=NULL);
+		if (test_view->get_observer_channel() == observer_channel_index)
 		{
 			view = test_view;
 			break;
@@ -1341,6 +1565,16 @@ void c_simulation_world::change_state_dead()
 	}
 }
 
+void c_simulation_world::change_state_leaving()
+{
+	match_assert(THIS_FILE, 4140, exists());
+
+	if ((is_connected() || is_joining()) && m_world_state != _simulation_world_state_leaving)
+	{
+		change_state_internal(_simulation_world_state_leaving);
+	}
+}
+
 char const *c_simulation_world::get_state_string(long world_state)
 {
 	char const *state_string = "<unknown>";
@@ -1371,4 +1605,35 @@ char const *c_simulation_world::get_state_string(long world_state)
 	}
 
 	return state_string;
+}
+
+bool c_simulation_world::get_failure_status(long *failure_count, long *failure_timeout) const
+{
+	bool potential_failure = false;
+
+	match_assert(THIS_FILE, 4251, failure_count);
+	match_assert(THIS_FILE, 4252, failure_timeout);
+	match_assert(THIS_FILE, 4253, exists());
+
+	if (!is_active() && !is_dead())
+	{
+		*failure_count = m_unsuccessful_join_attempts;
+		*failure_timeout = network_time_since(m_last_active_timestamp);
+		potential_failure = true;
+	}
+
+	return potential_failure;
+}
+
+void c_simulation_world::get_disconnected_status(long *disconnected_time_elapsed, long *disconnected_time_to_failure) const
+{
+	long time_since_last_active = network_time_since(m_last_active_timestamp);
+
+	match_assert(THIS_FILE, 4364, disconnected_time_elapsed);
+	match_assert(THIS_FILE, 4365, disconnected_time_to_failure);
+	match_assert(THIS_FILE, 4366, exists());
+	match_assert(THIS_FILE, 4367, m_world_state==_simulation_world_state_disconnected);
+
+	*disconnected_time_elapsed = network_time_since(m_world_state_data.disconnected_timestamp);
+	*disconnected_time_to_failure = g_network_configuration.simulation.world.client_activation_failure_timeout - time_since_last_active;
 }
