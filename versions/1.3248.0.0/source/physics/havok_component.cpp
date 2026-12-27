@@ -9,7 +9,11 @@
 #include "objects/objects.h"
 #include "physics/character_physics.h"
 #include "physics/havok.h"
+#include "models/model_definitions.h"
+#include "physics/collision_bsp_definitions.h"
 #include "physics/havok_component.h"
+#include "units/biped_definitions.h"
+#include "units/bipeds.h"
 #include "physics/impacts.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
@@ -194,4 +198,140 @@ void c_havok_component::build_machine_component()
 
 	SET_BIT(m_flags, _is_keyframed_bit, true);
 	m_maximum_rigid_body_size = build_physics_model_component(false, true, false);
+}
+
+void c_havok_component::DEBUG_validate()
+{
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		real_matrix4x3 matrix;
+		get_rigid_body_transform(rigid_body_index, &matrix);
+		match_assert_valid_real_matrix4x3(THIS_FILE, 850, &matrix);
+	}
+}
+
+bool c_havok_component::has_dynamic_object_position_controlling_rigid_body()
+{
+	long rigid_body_index = get_object_postion_controlling_rigid_body_index();
+	bool has_dynamic_object_position_controlling_rigid_body = false;
+	if (rigid_body_index != NONE)
+	{
+		has_dynamic_object_position_controlling_rigid_body = !get_rigid_body_is_keyframed(rigid_body_index) && !get_rigid_body_is_fixed(rigid_body_index);
+	}
+	return has_dynamic_object_position_controlling_rigid_body;
+}
+
+void c_havok_component::notify_deactivated()
+{
+	match_assert(THIS_FILE, 2759, havok_can_modify_state());
+
+	if (is_connected_to_world())
+	{
+		for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+		{
+			update_rigid_body_pre_simulation_state(rigid_body_index);
+		}
+	}
+}
+
+void c_havok_component::calculate_object_transform(real_matrix4x3 *object_transform)
+{
+	real_matrix4x3 object_space_rigid_body_transform;
+	match_assert(THIS_FILE, 3990, havok_can_modify_state());
+
+	if (get_object_postion_controlling_rigid_body_index() != NONE)
+	{
+		get_rigid_body_transform(get_object_postion_controlling_rigid_body_index(), &object_space_rigid_body_transform);
+	}
+	else
+	{
+		object_get_world_matrix(get_object_index(), &object_space_rigid_body_transform);
+	}
+	calculate_object_transform(object_transform, &object_space_rigid_body_transform);
+}
+
+void c_havok_component::build_biped_component()
+{
+	biped_datum *biped = biped_get(get_object_index());
+	biped_definition *definition = biped_definition_get(biped->definition_index);
+	match_assert(THIS_FILE, 5492, definition);
+	s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, definition->object.model.index);
+	bool const crouching = biped->unit.flags.test(_unit_crouching_bit) || biped_is_running_invisible_crouched_uber_melee(get_object_index());
+	bool const is_dead = biped->biped.physics.get_mode() == c_character_physics_component::_mode_dead;
+	match_assert(THIS_FILE, 5498, havok_can_modify_state());
+
+	if (is_dead && model_definition->physics_model.index != NONE &&
+		(biped->biped.relaxation_state == _biped_relaxation_state_in_progress || definition->biped.flags.test(_biped_always_ragdoll_when_dead_bit)))
+	{
+		m_maximum_rigid_body_size = build_physics_model_component(false, false, true);
+		if (get_rigid_body_count() == 0)
+		{
+			clear_rigid_bodies();
+			build_character_component(&definition->biped.physics, &biped->biped.physics, _havok_group_bipeds, _havok_group_dead_bipeds, crouching, is_dead);
+		}
+		else
+		{
+			SET_BIT(m_flags, _automatic_conveyor_motion_disabled_bit, true);
+		}
+	}
+	else
+	{
+		build_character_component(&definition->biped.physics, &biped->biped.physics, _havok_group_bipeds,
+			biped->biped.relaxation_state == _biped_relaxation_state_finished ? _havok_group_ragdoll_bipeds : _havok_group_dead_bipeds, crouching, is_dead);
+	}
+}
+
+real c_havok_contact_point::get_distance() const
+{
+	return m_distance;
+}
+
+real c_havok_contact_point::get_instantaneous_acceleration_applied() const
+{
+	return m_instantaneous_acceleration_applied;
+}
+
+real_point3d const *c_havok_contact_point::get_position() const
+{
+	return &m_position;
+}
+
+real_vector3d const *c_havok_contact_point::get_normal() const
+{
+	return &m_normal;
+}
+
+bool c_havok_contact_point::is_surface_climbable() const
+{
+	return TEST_BIT(m_surface_flags, _collision_surface_climbable_bit);
+}
+
+bool c_havok_contact_point::is_physics_only_surface() const
+{
+	return TEST_BIT(m_surface_flags, _collision_surface_invisible_bit);
+}
+
+bool c_havok_contact_point::is_conveyor_surface() const
+{
+	return TEST_BIT(m_surface_flags, _collision_surface_conveyor_bit);
+}
+
+bool c_havok_contact_point::is_breakable_surface() const
+{
+	return TEST_BIT(m_surface_flags, _collision_surface_breakable_bit);
+}
+
+long c_havok_contact_point::get_contact_point_object_index() const
+{
+	return m_contact_point_object_index;
+}
+
+long c_havok_contact_point::get_contact_havok_component_index() const
+{
+	return m_contact_havok_component_index;
+}
+
+long c_havok_contact_point::get_contact_surfce_index() const
+{
+	return m_surface_index;
 }
