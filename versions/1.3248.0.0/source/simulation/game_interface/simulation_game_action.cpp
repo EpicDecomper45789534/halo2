@@ -1935,4 +1935,140 @@ void simulation_action_damage_aftermath(long object_index, s_damage_aftermath_re
 	}
 }
 
+/* predicted_impact_result is NONE when nothing was hit; its name and that of the last parameter are ours */
+void simulation_action_weapon_fire(long weapon_index, long barrel_index, bool barrel_should_recover, long impact_object_index, long predicted_impact_node_index, long predicted_impact_result, real_point3d *predicted_impact_position, bool unused)
+{
+	match_assert(THIS_FILE, 955, predicted_impact_position);
+
+	if (game_is_distributed() && !game_is_playback())
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		struct weapon_definition *actual_weapon_definition = weapon_definition;
+
+		match_assert(THIS_FILE, 961, weapon_definition);
+
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.barrels, barrel_index, weapon_barrel_definition);
+
+		match_assert(THIS_FILE, 962, barrel_definition);
+		match_assert(THIS_FILE, 964, predicted_impact_position);
+
+		ice_cream_flavor_get_scarab_weapon(weapon_index, &actual_weapon_definition, &barrel_definition);
+
+		if (barrel_definition->barrel_prediction_type == _barrel_prediction_type_continuous)
+		{
+			// continuous barrels do not generate fire events
+		}
+		else
+		{
+			long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+			long owner_unit_inventory_index = weapon_get_owner_unit_inventory_index(weapon_index);
+			long reference_object_indices[2] = { NONE, NONE };
+			long predictive_query_index = NONE;
+			long exclude_player_index = NONE;
+			long gunner_unit_index = NONE;
+
+			if (owner_unit_index != NONE && owner_unit_inventory_index >= 0 && owner_unit_inventory_index < k_maximum_weapons_per_unit)
+			{
+				unit_datum *owner_unit = unit_get(owner_unit_index);
+
+				reference_object_indices[0] = owner_unit_index;
+				gunner_unit_index = owner_unit->unit.weapon_control_unit_index != NONE ? owner_unit->unit.weapon_control_unit_index : owner_unit_index;
+			}
+			else if (owner_unit_index == NONE && owner_unit_inventory_index == NONE)
+			{
+				reference_object_indices[0] = weapon_index;
+			}
+
+			predictive_query_index = reference_object_indices[0];
+			if (object_get_type(reference_object_indices[0]) == _object_type_vehicle)
+			{
+				unit_datum *unit = unit_get(reference_object_indices[0]);
+				long unit_weapon_control_unit_index = unit->unit.weapon_control_unit_index;
+				long player_index = NONE;
+
+				if (unit_weapon_control_unit_index != NONE)
+				{
+					player_index = unit_get(unit_weapon_control_unit_index)->unit.player_index;
+				}
+
+				if (player_index == NONE)
+				{
+					predictive_query_index = vehicle_get_ultimate_parent(reference_object_indices[0]);
+				}
+			}
+
+			if (predictive_query_index != NONE && simulation_query_predictive_event(predictive_query_index, _simulation_query_control_weapon, &exclude_player_index))
+			{
+				s_simulation_weapon_fire_event_data event_data;
+
+				memset(&event_data, 0, sizeof(event_data));
+				event_data.unit_inventory_index = owner_unit_inventory_index;
+				event_data.weapon_definition_index = weapon->definition_index;
+				event_data.barrel_index = barrel_index;
+				event_data.barrel_should_recover = barrel_should_recover;
+				event_data.predicted_aim_assist.primary_autoaim_level = 0.0f;
+				event_data.predicted_aim_assist.secondary_autoaim_level = 0.0f;
+				event_data.predicted_aim_assist.entity_index = NONE;
+				event_data.predicted_aim_assist.model_target_index = NONE;
+				event_data.aiming_vector = *global_forward3d;
+
+				if (impact_object_index != NONE)
+				{
+					match_assert(THIS_FILE, 1051, predicted_impact_node_index != NONE);
+
+					reference_object_indices[1] = impact_object_index;
+					event_data.impact_node_index = (short)predicted_impact_node_index;
+					event_data.impact_position = *predicted_impact_position;
+					event_data.projectile_impact = _weapon_fire_projectile_impact_valid;
+				}
+				else if (predicted_impact_result != NONE)
+				{
+					event_data.projectile_impact = _weapon_fire_projectile_impact_some;
+				}
+
+				if (gunner_unit_index != NONE)
+				{
+					unit_datum *gunner_unit = unit_get(gunner_unit_index);
+					s_aim_assist_targeting_result *aim_assist = &gunner_unit->unit.aim_assist_data;
+
+					simulation_game_build_predicted_aim_assist(aim_assist, &event_data.predicted_aim_assist);
+					unit_get_aiming_vector(gunner_unit_index, &event_data.aiming_vector);
+				}
+
+				if (barrel_definition->flags.test(_weapon_barrel_fires_locked_projectiles_bit) && weapon->weapon.tracked_object_index != NONE)
+				{
+					long tracked_entity_index = NONE;
+
+					if (game_is_predicted())
+					{
+						tracked_entity_index = simulation_object_get_predictive_entity(weapon->weapon.tracked_object_index);
+					}
+					else
+					{
+						tracked_entity_index = simulation_object_get_authoritative_entity(weapon->weapon.tracked_object_index);
+					}
+
+					if (tracked_entity_index == NONE)
+					{
+						NETWORK_EVENT(_network_event_level_error, ("simulation:action: weapon fire event with a lock on object (%s) that has no simulation entity!", object_describe(weapon->weapon.tracked_object_index)));
+					}
+					else
+					{
+						match_assert(THIS_FILE, 1095, weapon->weapon.tracked_model_target_index != NONE);
+
+						event_data.tracked_entity_index = tracked_entity_index;
+						event_data.tracked_model_target_index = weapon->weapon.tracked_model_target_index;
+						event_data.tracked_projectile_data_valid = true;
+					}
+				}
+
+				simulation_event_generate(_simulation_event_type_weapon_fire, NUMBEROF(reference_object_indices), reference_object_indices, exclude_player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_weapon_fire].cancel_timer_milliseconds, NONE);
+
+				NETWORK_EVENT(_network_event_level_verbose, ("simulation:weapon: weapon-fire generate %s %s 0x%08X player 0x%08X p-autoaim %.2f s-autoaim %.2f at entity 0x%08X", game_is_predicted() ? "predicted" : "authority", tag_name_strip_path(tag_get_name(weapon->definition_index)), reference_object_indices[0], exclude_player_index, event_data.predicted_aim_assist.primary_autoaim_level, event_data.predicted_aim_assist.secondary_autoaim_level, event_data.predicted_aim_assist.entity_index));
+			}
+		}
+	}
+}
+
 #pragma pop_macro("memset")

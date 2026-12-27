@@ -2525,6 +2525,63 @@ void c_simulation_world::send_synchronous_updates()
 	}
 }
 
+void c_simulation_world::simulation_queue_allocate(long type, long data_size, s_simulation_queue_element **element_out)
+{
+	match_assert(THIS_FILE, 4509, type != _simulation_queue_element_type_none);
+	match_assert(THIS_FILE, 4510, data_size > 0);
+	match_assert(THIS_FILE, 4511, element_out);
+
+	if (runs_simulation())
+	{
+		long allocated_count;
+		long allocated_size;
+		long allocated_encoded_size;
+
+		*element_out = NULL;
+		if (FLAG(type) & k_simulation_queue_bookkeeping_element_mask)
+		{
+			m_bookkeeping_simulation_queue.allocate(data_size, element_out);
+			allocated_count = m_bookkeeping_simulation_queue.allocated_count();
+			allocated_size = m_bookkeeping_simulation_queue.allocated_size_in_bytes();
+			allocated_encoded_size = m_bookkeeping_simulation_queue.allocated_encoded_size_in_bytes();
+		}
+		else
+		{
+			bool allocation_allowed = true;
+
+			if (!(FLAG(type) & k_simulation_queue_required_element_mask))
+			{
+				real size_fraction = 0.0f;
+				real count_fraction = 0.0f;
+
+				m_game_simulation_queue.get_statistics(&size_fraction, &count_fraction);
+				if (size_fraction > g_network_configuration.simulation.queue_allocated_size_fraction_to_restrict || count_fraction > g_network_configuration.simulation.queue_allocated_count_fraction_to_restrict)
+				{
+					QUEUE_ALLOCATION_ERROR(("networking:simulation:world: game simulation queue in danger, restricting allocations [%f/%f]", size_fraction, count_fraction));
+					allocation_allowed = false;
+				}
+			}
+
+			if (allocation_allowed)
+			{
+				m_game_simulation_queue.allocate(data_size, element_out);
+			}
+			allocated_count = m_game_simulation_queue.allocated_count();
+			allocated_size = m_game_simulation_queue.allocated_size_in_bytes();
+			allocated_encoded_size = m_game_simulation_queue.allocated_encoded_size_in_bytes();
+		}
+
+		if (*element_out == NULL)
+		{
+			QUEUE_ALLOCATION_ERROR(("networking:simulation:world: allocations are failing for simulation event queue [req. size %d] [count %d size %d enc. size %d]", data_size, allocated_count, allocated_size, allocated_encoded_size));
+		}
+		else
+		{
+			(*element_out)->type = type;
+		}
+	}
+}
+
 void c_simulation_world::simulation_queue_enqueue(s_simulation_queue_element *element)
 {
 	match_assert(THIS_FILE, 4626, element);
