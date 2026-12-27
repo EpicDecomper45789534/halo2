@@ -621,6 +621,15 @@ void rasterizer_occlusion_link(
 	}
 }
 
+/* the name is a guess */
+bool rasterizer_occlusion_is_first_person(
+	void const *occlusion_data)
+{
+	s_rasterizer_occlusion const *occlusion= (s_rasterizer_occlusion const *)occlusion_data;
+
+	return occlusion ? occlusion->first_person : false;
+}
+
 void rasterizer_occlusion_iterate(
 	long player_window_index,
 	unsigned long attachment_type_mask,

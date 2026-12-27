@@ -20,36 +20,9 @@ void profile_exit(void);
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/dx11/rasterizer_dx11.h"
-#include "rasterizer/dx11/rasterizer_dx11_constants.h"
+#include "rasterizer/dx11/rasterizer_dx11_constants.inl"
 #include "rasterizer/dx11/rasterizer_dx11_context.h"
 
-template<unsigned int size>
-inline bool c_shader_constants<size>::set(unsigned int index, void const *values, unsigned int count)
-{
-	s_register const *src = (s_register const *)values;
-	unsigned int i;
-	for (i = 0; i < count; i++)
-	{
-		unsigned int reg = index + i;
-		if (((registers[reg].data[0] ^ src[i].data[0]) |
-			(registers[reg].data[1] ^ src[i].data[1]) |
-			(registers[reg].data[2] ^ src[i].data[2]) |
-			(registers[reg].data[3] ^ src[i].data[3])) != 0)
-		{
-			break;
-		}
-	}
-	if (i < count)
-	{
-		for (unsigned int j = i; j < count; j++)
-		{
-			registers[index + j] = src[j];
-		}
-		up_to_date = up_to_date && (count - i == 0);
-		return true;
-	}
-	return false;
-}
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"

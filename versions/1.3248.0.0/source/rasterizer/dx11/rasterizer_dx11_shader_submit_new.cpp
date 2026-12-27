@@ -1255,7 +1255,6 @@ void rasterizer_debug_crap_pixel_shader(bool enable)
 	g_shader_submit_crap_pixel_shader = enable;
 }
 
-extern ID3D11PixelShader *g_crap_pixel_shader_183ed46c0;
 extern void const *shader_submit_new_pixel_shader_bytecode[NUMBER_OF_SHADER_SUBMIT_SHADERS];
 
 #ifndef TAG_BUILD
@@ -1269,7 +1268,7 @@ void c_shader_submission_interface_new::submit_pixel_shader()
 	}
 	else
 	{
-		rasterizer_get_context()->PSSetShader(g_crap_pixel_shader_183ed46c0, NULL, 0);
+		rasterizer_get_context()->PSSetShader(lens_flare_pixel_shaders[_shader_sun_texture], NULL, 0);
 	}
 
 	m_pixel_shader_is_new = false;

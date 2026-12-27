@@ -45,6 +45,20 @@ bool rasterizer_fog_initialize(void)
 	return success;
 }
 
+bool rasterizer_fog_dispose(void)
+{
+	for (long shader = 0; shader < _NUM_rasterizer_fog_shaders; shader++)
+	{
+		if (local_fog_pixel_shaders[shader])
+		{
+			local_fog_pixel_shaders[shader]->Release();
+			local_fog_pixel_shaders[shader] = NULL;
+		}
+	}
+
+	return true;
+}
+
 bool rasterizer_fog_set_pixel_shader(long shader)
 {
 	bool success = true;

@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#define RASTERIZER_DX11_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11.h"
+
 // D3D11 declarations used by the original engine.
 enum D3D11_USAGE
 {

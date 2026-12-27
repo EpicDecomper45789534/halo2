@@ -181,7 +181,6 @@ struct s_rasterizer_debug_options
 	bool water_mipmapping;
 	bool active_camouflage;
 	bool active_camouflage_multipass;
-	bool plasma_energy;
 	bool lens_flares_occlusion;
 	bool lens_flares_occlusion_debug;
 	bool ray_of_buddha;
@@ -332,6 +331,7 @@ struct s_rasterizer_debug_options
 	real decal_depth_bias;
 	real decal_depth_bias_slope_scale;
 };
+static_assert(offsetof(s_rasterizer_debug_options, ray_of_buddha) == 0x55, "wrong offset of s_rasterizer_debug_options::ray_of_buddha");
 static_assert(offsetof(s_rasterizer_debug_options, decal_depth_bias) == 0x2CC, "wrong offset of s_rasterizer_debug_options::decal_depth_bias");
 
 struct render_screen_effect

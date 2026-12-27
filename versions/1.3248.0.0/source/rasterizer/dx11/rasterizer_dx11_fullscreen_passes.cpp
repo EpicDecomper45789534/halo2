@@ -410,3 +410,9 @@ void rasterizer_fullscreen_quad_dispose(void)
 		fullscreen_quad = NULL;
 	}
 }
+
+/* the name is a guess */
+ID3D11Buffer *rasterizer_fullscreen_quad_get_vertex_buffer(void)
+{
+	return fullscreen_quad;
+}

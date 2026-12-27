@@ -655,8 +655,6 @@ bool rasterizer_set_texture_direct(short stage, long bitmap_group_index, short b
 	return texture_found;
 }
 
-#define RASTERIZER_DX11_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11.h"
-
 enum { D3D11_BIND_CONSTANT_BUFFER = 4 };
 
 template<unsigned int size>
@@ -1213,7 +1211,7 @@ void rasterizer_screen_effect_dispose(void);
 void rasterizer_vertex_shaders_unused_dispose(void);
 void rasterizer_dispose_helper_18122f000(void);
 void render_weather_release_pixel_shaders(void);
-void rasterizer_dispose_helper_18120c6f0(void);
+void rasterizer_lens_flare_dispose(void);
 void rasterizer_dispose_helper_18118af90(void);
 void rasterizer_debug_dispose(void);
 void rasterizer_text_cache_dispose(void);
@@ -1280,7 +1278,7 @@ void rasterizer_dispose(void)
 	rasterizer_vertex_shaders_unused_dispose();
 	rasterizer_dispose_helper_18122f000();
 	render_weather_release_pixel_shaders();
-	rasterizer_dispose_helper_18120c6f0();
+	rasterizer_lens_flare_dispose();
 	rasterizer_debug_dispose();
 	rasterizer_text_cache_dispose();
 	rasterizer_profile_dispose();

@@ -78,7 +78,6 @@ s_rasterizer_debug_options rasterizer_debug_options =
 	/* water_mipmapping */ false,
 	/* active_camouflage */ true,
 	/* active_camouflage_multipass */ true,
-	/* plasma_energy */ true,
 	/* lens_flares_occlusion */ true,
 	/* lens_flares_occlusion_debug */ false,
 	/* ray_of_buddha */ true,
