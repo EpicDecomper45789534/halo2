@@ -161,6 +161,35 @@ def verify(image, address, bound, path, owner, name, state, cleanup, expected):
             raise ValueError(f"Bytes differ for {sym} at {va:x}")
 
 
+def adjacent_vcall(ranges, path, address, owner, target, size):
+    """A compiler vcall thunk can start on a four-byte boundary after a destructor."""
+    end = target + size
+    start = (end + 3) & ~3
+    if start == end or start % 16 == 0 or not owner.startswith("??0"):
+        return False
+    image = ranges.image
+    pad = image.offset(end - image.base)
+    if pad is None or not image.data.startswith(b"\xcc" * (start - end), pad):
+        return False
+    # Only accept the constructor's own vcall target, independently referenced
+    # by a RIP-relative LEA. Verify the emitted thunk without counting its code.
+    prefix = "??_9" + owner[3:].split("@@", 1)[0] + "@@"
+    for _, code, refs in mcc.object_functions(path, {owner}):
+        for offset, kind, symbol, local in refs:
+            if kind != 4 or local is not None or address.get(symbol) != start or not symbol.startswith(prefix):
+                continue
+            if offset < 3 or code[offset - 2] != 0x8d or code[offset - 1] & 0xc7 != 5:
+                continue
+            if code[offset:offset + 4] != bytes(4):
+                continue
+            for _, thunk, relocations in mcc.object_functions(path, {symbol}):
+                if relocations or not thunk:
+                    continue
+                if image.data.startswith(thunk, pad + start - end) and ranges.boundary(target, start + len(thunk) - target):
+                    return True
+    return False
+
+
 def run(map_path, note_path, objects):
     image = mcc.Image(mcc.DLL)
     if hashlib.sha256(image.data).hexdigest() != mcc.DIGEST:
@@ -176,12 +205,15 @@ def run(map_path, note_path, objects):
             owner, _ = bodies[va]
             if label != destructor_label(name) or bounds.get(va) != info:
                 raise ValueError(f"Wrong destructor label or unwind location for {target:x}")
-            if owner not in units[unit] or not ranges.boundary(target, units[unit][name]):
+            if owner not in units[unit]:
                 raise ValueError(f"Missing owner or incomplete destructor at {target:x}")
             path = ((objects or Path(temp)) / unit).with_suffix(".obj")
             if objects is None and not path.exists():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 mcc.compile_unit(mcc.SOURCE / unit, path)
+            length = units[unit][name]
+            if not ranges.boundary(target, length) and not adjacent_vcall(ranges, path, address, owner, target, length):
+                raise ValueError(f"Incomplete destructor at {target:x}")
             verify(image, address, info, path, owner, name, state, cleanup, units[unit])
             size += units[unit][name]
             count += 1
