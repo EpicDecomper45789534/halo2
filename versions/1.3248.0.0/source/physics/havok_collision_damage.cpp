@@ -54,7 +54,8 @@ struct s_game_globals_collision_damage
 	long unused[8];
 };
 
-bool havok_collision_damage_can_apply_to_object(long object_index);
+__declspec(noinline) bool havok_collision_damage_can_apply_to_object(long object_index);
+__declspec(noinline) bool havok_collision_damage_object_is_running_melee_physics(long object_index);
 
 c_debug_collision_damage_cache_entry g_debug_collision_damage_cache_entries[k_max_debug_collision_damage_cache_count];
 long g_debug_collision_damage_current_entry_index;
@@ -321,4 +322,39 @@ bool havok_collision_damage_apply_absolute_damage(real_point3d const *origin, lo
 real_point3d const *c_debug_collision_damage_cache_entry::get_position()
 {
 	return &m_position;
+}
+
+bool havok_collision_damage_can_apply_to_object(long object_index)
+{
+	bool can_apply = true;
+
+	if (TEST_BIT(_object_mask_biped, object_get_type(object_index)))
+	{
+		biped_datum *biped = (biped_datum *)object_get_and_verify_type(object_index, _object_mask_biped);
+
+		if (biped->biped.physics.is_immune_to_collision_damage())
+		{
+			/* An original bug: this is not returned, so the immunity does nothing here. */
+			can_apply = false;
+		}
+	}
+
+	return !havok_collision_damage_object_is_running_melee_physics(object_index);
+}
+
+bool havok_collision_damage_object_is_running_melee_physics(long object_index)
+{
+	bool melee_phyiscs = false;
+
+	if (TEST_BIT(_object_mask_biped, object_get_type(object_index)))
+	{
+		biped_datum *biped = (biped_datum *)object_get_and_verify_type(object_index, _object_mask_biped);
+
+		if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_melee)
+		{
+			melee_phyiscs = true;
+		}
+	}
+
+	return melee_phyiscs;
 }

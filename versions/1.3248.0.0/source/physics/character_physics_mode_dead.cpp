@@ -145,3 +145,41 @@ long c_character_physics_mode_dead_datum::get_dead_size() const
 
 	return m_dead_size;
 }
+
+void c_character_physics_mode_dead_datum::snap_facing(real_vector3d *forward, real_vector3d *up, s_character_physics_update_input_datum const *physics_input)
+{
+	if (!TEST_BIT(physics_input->flags, s_character_physics_update_input_datum::_physically_controlled_rotation_bit))
+	{
+		real cos_rotation = dot_product3d(&physics_input->up, &physics_input->dead.resting_surface_normal);
+		cos_rotation = PIN(cos_rotation, -1.0f, 1.0f);
+
+		if (!((real)fabs(cos_rotation - 1.0f) < k_real_epsilon))
+		{
+			real rotation = arccosine(cos_rotation);
+
+			if (rotation != 0.0f)
+			{
+				real_vector3d rotation_axis;
+
+				cross_product3d(&physics_input->up, &physics_input->dead.resting_surface_normal, &rotation_axis);
+
+				if (normalize3d(&rotation_axis) != 0.0f)
+				{
+					*up = physics_input->up;
+					*forward = physics_input->forward;
+
+					rotate_vector_about_axis(up, &rotation_axis, sine(rotation), cosine(rotation));
+					rotate_vector_about_axis(forward, &rotation_axis, sine(rotation), cosine(rotation));
+
+					normalize3d(up);
+					normalize3d(forward);
+				}
+			}
+		}
+	}
+	else
+	{
+		*forward = physics_input->forward;
+		*up = physics_input->up;
+	}
+}
