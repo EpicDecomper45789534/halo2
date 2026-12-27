@@ -45,6 +45,7 @@ struct s_object_scripting_state
 
 /* ---------- prototypes */
 
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 bool object_scripting_get_function_variable(long object_index, string_id function_variable_string, real *value, long *result_variable_index);
 bool cache_file_suppresses_weather_callback(void);
 
@@ -350,6 +351,33 @@ long object_scripting_get_parent(long object_index)
 	}
 
 	return parent_object_index;
+}
+
+long object_at_marker(long parent_object_index, string_id parent_marker_name_id)
+{
+	if (parent_object_index != NONE)
+	{
+		object_datum const *parent_object = object_get(parent_object_index);
+		object_marker parent_marker;
+		long child_object_index = parent_object->object.first_child_object_index;
+
+		object_get_markers_by_string_id(parent_object_index, parent_marker_name_id, &parent_marker, 1);
+
+		while (child_object_index != NONE)
+		{
+			object_datum const *child_object = object_get(child_object_index);
+
+			if (child_object->object.parent_node_index == parent_marker.node_index
+				&& distance3d(&parent_marker.node_matrix.position, &child_object->object.relative_position) < 1.0f)
+			{
+				return child_object_index;
+			}
+
+			child_object_index = child_object->object.next_object_index;
+		}
+	}
+
+	return NONE;
 }
 
 void objects_scripting_detach(long parent_object_index, long child_object_index)
