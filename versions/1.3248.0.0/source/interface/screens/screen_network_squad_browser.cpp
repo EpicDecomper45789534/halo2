@@ -1341,7 +1341,7 @@ void c_network_squad_list::format_create_new_game(c_list_item_widget *item, bool
 
 	if (is_create_new_game)
 	{
-		text->set_string_from_string_id((string_id)0x0f000244);
+		text->set_string_from_string_id(_string_id_create_new_game);
 	}
 	text->set_visible(is_create_new_game);
 }
@@ -1502,6 +1502,9 @@ void c_network_squad_list::format_item(c_list_item_widget *item, e_list_item_ski
 			case _game_engine_type_ctf:
 				texts[_squad_item_text_game_type]->set_string_from_string_id(_string_id_capture_the_flag);
 				break;
+			case _game_engine_type_assault:
+				texts[_squad_item_text_game_type]->set_string_from_string_id(_string_id_assault);
+				break;
 			case _game_engine_type_slayer:
 				texts[_squad_item_text_game_type]->set_string_from_string_id(_string_id_slayer);
 				break;
@@ -1516,9 +1519,6 @@ void c_network_squad_list::format_item(c_list_item_widget *item, e_list_item_ski
 				break;
 			case _game_engine_type_territories:
 				texts[_squad_item_text_game_type]->set_string_from_string_id(_string_id_territories);
-				break;
-			case _game_engine_type_assault:
-				texts[_squad_item_text_game_type]->set_string_from_string_id(_string_id_assault);
 				break;
 			default:
 				texts[_squad_item_text_game_type]->set_string_from_string_id((string_id)0x07000188);
@@ -1543,10 +1543,10 @@ void c_network_squad_list::format_item(c_list_item_widget *item, e_list_item_ski
 			user_interface_available_squad_exists(list_item->advertised_squad_index) &&
 			status != NULL)
 		{
-			wchar_t map_name_buffer[32];
+			c_static_array<wchar_t, 32> map_name_buffer;
 			bool map_name_buffer_used = false;
-			wchar_t const *map_name = user_interface_squad_status_get_map_name(status, 0, map_name_buffer, NUMBEROF(map_name_buffer), &map_name_buffer_used);
-			texts[_squad_item_text_map_name]->set_string(map_name_buffer_used ? map_name_buffer : map_name);
+			wchar_t const *map_name = user_interface_squad_status_get_map_name(status, 0, map_name_buffer.get_elements(), map_name_buffer.get_count(), &map_name_buffer_used);
+			texts[_squad_item_text_map_name]->set_string(map_name_buffer_used ? map_name_buffer.get_elements() : map_name);
 			texts[_squad_item_text_map_name]->get_text()->set_unknown3(true);
 		}
 
@@ -1592,71 +1592,71 @@ void c_network_squad_list::format_item(c_list_item_widget *item, e_list_item_ski
 					case _life_cycle_state_none:
 						if (squad_open)
 						{
-							status_string = (string_id)0x09000246;
+							status_string = _string_id_none_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x0b00024d;
+							status_string = _string_id_none_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x0b000254;
+							status_string = _string_id_none_closed;
 						}
 						break;
 					case _life_cycle_state_pre_game:
 						if (squad_open)
 						{
-							status_string = (string_id)0x09000247;
+							status_string = _string_id_idle_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x0b00024e;
+							status_string = _string_id_idle_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x0b000255;
+							status_string = _string_id_idle_closed;
 						}
 						break;
 					case _life_cycle_state_start_game:
 						if (squad_open)
 						{
-							status_string = (string_id)0x1200024a;
+							status_string = _string_id_pregame_ready_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x14000251;
+							status_string = _string_id_pregame_ready_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x14000258;
+							status_string = _string_id_pregame_ready_closed;
 						}
 						break;
 					case _life_cycle_state_in_game:
 						if (squad_open)
 						{
-							status_string = (string_id)0x0b00024b;
+							status_string = _string_id_ingame_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x0d000252;
+							status_string = _string_id_ingame_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x0d000259;
+							status_string = _string_id_ingame_closed;
 						}
 						break;
 					case _life_cycle_state_post_game:
 						if (squad_open)
 						{
-							status_string = (string_id)0x0d00024c;
+							status_string = _string_id_postgame_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x0f000253;
+							status_string = _string_id_postgame_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x0f00025a;
+							status_string = _string_id_postgame_closed;
 						}
 						break;
 					}
@@ -1916,12 +1916,11 @@ void c_screen_network_squad_browser::update(void)
 
 	if (game_type_text != NULL && game_type_bitmap != NULL)
 	{
-		short sprite_frame = _gametype_sprite_unknown;
-		string_id game_type_string = (string_id)0x07000188;
-
 		if (session_text != NULL)
 		{
+			string_id game_type_string;
 			string_id search_string = _string_id_empty_string;
+			short sprite_frame = _gametype_sprite_unknown;
 
 			if (game_data != NULL)
 			{
@@ -1930,6 +1929,10 @@ void c_screen_network_squad_browser::update(void)
 				case _game_engine_type_ctf:
 					game_type_string = _string_id_capture_the_flag;
 					sprite_frame = _gametype_sprite_ctf;
+					break;
+				case _game_engine_type_assault:
+					game_type_string = _string_id_assault;
+					sprite_frame = _gametype_sprite_assault;
 					break;
 				case _game_engine_type_slayer:
 					game_type_string = _string_id_slayer;
@@ -1943,9 +1946,6 @@ void c_screen_network_squad_browser::update(void)
 					game_type_string = _string_id_koth;
 					sprite_frame = _gametype_sprite_king;
 					break;
-				case _game_engine_type_headhunter:
-					game_type_string = _string_id_headhunter;
-					break;
 				case _game_engine_type_juggernaut:
 					game_type_string = _string_id_juggernaut;
 					sprite_frame = _gametype_sprite_juggernaut;
@@ -1954,30 +1954,41 @@ void c_screen_network_squad_browser::update(void)
 					game_type_string = _string_id_territories;
 					sprite_frame = _gametype_sprite_territories;
 					break;
-				case _game_engine_type_assault:
-					game_type_string = _string_id_assault;
-					sprite_frame = _gametype_sprite_assault;
-					break;
 				case _game_engine_type_medic:
 					game_type_string = (string_id)0x05000116;
+					sprite_frame = _gametype_sprite_unknown;
 					break;
-				case _game_engine_type_vip:
-					game_type_string = (string_id)0x03000118;
+				case _game_engine_type_headhunter:
+					game_type_string = _string_id_headhunter;
+					sprite_frame = _gametype_sprite_unknown;
 					break;
 				case _game_engine_type_infection:
 					game_type_string = (string_id)0x09000117;
+					sprite_frame = _gametype_sprite_unknown;
+					break;
+				case _game_engine_type_vip:
+					game_type_string = (string_id)0x03000118;
+					sprite_frame = _gametype_sprite_unknown;
+					break;
+				default:
+					game_type_string = (string_id)0x07000188;
 					break;
 				}
 			}
-			else if (m_list.server_list_empty())
+			else
 			{
-				if (m_xbox_live && !user_interface_available_squads_is_search_complete())
+				sprite_frame = _gametype_sprite_unknown;
+				game_type_string = (string_id)0x07000188;
+				if (m_list.server_list_empty())
 				{
-					search_string = (string_id)0x1200098a;
-				}
-				else
-				{
-					search_string = (string_id)0x08000242;
+					if (m_xbox_live && !user_interface_available_squads_is_search_complete())
+					{
+						search_string = _string_id_search_in_progress;
+					}
+					else
+					{
+						search_string = _string_id_no_games;
+					}
 				}
 			}
 
@@ -1991,11 +2002,11 @@ void c_screen_network_squad_browser::update(void)
 				static wchar_t x_number[512];
 				long focused_index = m_list.get_focused_item_index();
 
-				_ltow_s(focused_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(focused_index) + 1 : 0, x_number, NUMBEROF(x_number), 10);
-				session_text->set_string_from_string_id((string_id)0x0d0007d1);
+				_ltow_s(focused_index == NONE ? 0 : DATUM_INDEX_TO_ABSOLUTE_INDEX(focused_index) + 1, x_number, NUMBEROF(x_number), 10);
+				session_text->set_string_from_string_id(_string_id_host_gamename);
 				text->append_string(L" [");
 				text->append_string(x_number);
-				session_text->append_string_from_string_id((string_id)0x0e000980);
+				session_text->append_string_from_string_id(_string_id_preposition_of);
 				_ltow_s(m_list.get_squad_count(), x_number, NUMBEROF(x_number), 10);
 				text->append_string(x_number);
 				text->append_string(L"]");
@@ -2007,7 +2018,7 @@ void c_screen_network_squad_browser::update(void)
 			c_user_interface_text *text = game_type_text->get_text();
 			c_static_wchar_string<512> string;
 
-			get_string_by_string_id((string_id)0x0e00088c, &string);
+			get_string_by_string_id(_string_id_preposition_on, &string);
 			text->append_string(string);
 
 			game_type_bitmap = (c_bitmap_widget *)try_and_get_nth_widget_of_type(_widget_type_bitmap, _browser_bitmap_map, false);
@@ -2025,11 +2036,11 @@ void c_screen_network_squad_browser::update(void)
 			}
 			else if (game_data != NULL)
 			{
-				texts[_browser_text_help]->set_string_from_string_id((string_id)0x0e000997);
+				texts[_browser_text_help]->set_string_from_string_id(_string_id_help_join_game);
 			}
 			else
 			{
-				texts[_browser_text_help]->set_string_from_string_id((string_id)0x100007d8);
+				texts[_browser_text_help]->set_string_from_string_id(_string_id_help_create_game);
 			}
 
 			if (game_data != NULL)
@@ -2072,9 +2083,9 @@ void c_screen_network_squad_browser::update(void)
 					s_available_session const *session = user_interface_available_squad_get(item->advertised_squad_index);
 
 					c_user_interface_text *ping = ping_text->get_text();
-					ping_text->set_string_from_string_id((string_id)0x08000913);
+					ping_text->set_string_from_string_id(_string_id_qos_ping);
 					c_user_interface_text *median_ping = median_ping_text->get_text();
-					median_ping_text->set_string_from_string_id((string_id)0x0f000914);
+					median_ping_text->set_string_from_string_id(_string_id_qos_median_ping);
 
 					if (session != NULL && session->qos_successful)
 					{
@@ -2089,7 +2100,7 @@ void c_screen_network_squad_browser::update(void)
 					{
 						c_static_wchar_string<512> not_available;
 
-						get_string_by_string_id((string_id)0x1100090f, &not_available);
+						get_string_by_string_id(_string_id_qos_not_available, &not_available);
 						ping->append_string(not_available);
 						median_ping->append_string(not_available);
 					}
@@ -2104,71 +2115,71 @@ void c_screen_network_squad_browser::update(void)
 					case _life_cycle_state_none:
 						if (squad_open)
 						{
-							status_string = (string_id)0x09000246;
+							status_string = _string_id_none_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x0b00024d;
+							status_string = _string_id_none_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x0b000254;
+							status_string = _string_id_none_closed;
 						}
 						break;
 					case _life_cycle_state_pre_game:
 						if (squad_open)
 						{
-							status_string = (string_id)0x09000247;
+							status_string = _string_id_idle_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x0b00024e;
+							status_string = _string_id_idle_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x0b000255;
+							status_string = _string_id_idle_closed;
 						}
 						break;
 					case _life_cycle_state_start_game:
 						if (squad_open)
 						{
-							status_string = (string_id)0x1200024a;
+							status_string = _string_id_pregame_ready_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x14000251;
+							status_string = _string_id_pregame_ready_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x14000258;
+							status_string = _string_id_pregame_ready_closed;
 						}
 						break;
 					case _life_cycle_state_in_game:
 						if (squad_open)
 						{
-							status_string = (string_id)0x0b00024b;
+							status_string = _string_id_ingame_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x0d000252;
+							status_string = _string_id_ingame_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x0d000259;
+							status_string = _string_id_ingame_closed;
 						}
 						break;
 					case _life_cycle_state_post_game:
 						if (squad_open)
 						{
-							status_string = (string_id)0x0d00024c;
+							status_string = _string_id_postgame_open;
 						}
 						else if (squad_invite_only)
 						{
-							status_string = (string_id)0x0f000253;
+							status_string = _string_id_postgame_invite;
 						}
 						else if (squad_is_closed)
 						{
-							status_string = (string_id)0x0f00025a;
+							status_string = _string_id_postgame_closed;
 						}
 						break;
 					}

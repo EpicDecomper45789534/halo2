@@ -16,21 +16,20 @@ struct s_halo_guid
 
 	unsigned __int64 tail() const
 	{
-		unsigned __int64 value = 0;
-		value = (value << 8) | data4[0];
-		value = (value << 8) | data4[1];
-		value = (value << 8) | data4[2];
-		value = (value << 8) | data4[3];
-		value = (value << 8) | data4[4];
-		value = (value << 8) | data4[5];
-		value = (value << 8) | data4[6];
-		value = (value << 8) | data4[7];
-		return value;
+		unsigned __int64 high = (unsigned __int64)data4[0] << 24 | (unsigned __int64)data4[1] << 16 | (unsigned __int64)data4[2] << 8 | (unsigned __int64)data4[3];
+		high <<= 32;
+		unsigned __int64 low = (unsigned __int64)data4[4] << 24 | (unsigned __int64)data4[5] << 16 | (unsigned __int64)data4[6] << 8 | (unsigned __int64)data4[7];
+		return high | low;
+	}
+
+	bool is_empty() const
+	{
+		return data1 == 0 && data2 == 0 && data3 == 0 && tail() == 0;
 	}
 
 	__declspec(noinline) bool IsNull() const
 	{
-		return data1 == 0 && data2 == 0 && data3 == 0 && tail() == 0;
+		return is_empty();
 	}
 
 	bool IsNotNull() const;

@@ -8,9 +8,23 @@ template<typename t_type>
 class c_wrapped_array
 {
 public:
+	c_wrapped_array() = default;
+
+	c_wrapped_array(t_type *elements, long element_count) :
+		m_element_count(element_count),
+		m_elements(elements)
+	{
+		match_assert(WRAPPED_ARRAYS_H, 231, element_count>=0);
+	}
+
 	bool valid_index(long index) const
 	{
 		return (unsigned long)index < (unsigned long)m_element_count;
+	}
+
+	bool valid(long index) const
+	{
+		return valid_index(index);
 	}
 
 	t_type &operator[](long index)
