@@ -164,7 +164,7 @@ void light_volume_submit(long object_index, long widget_index, render_lighting c
 
 			if (definition->far_fade_distance == 0.0f || dot_product3d(&render.camera.forward, &eye_to_marker_vector) < definition->far_fade_distance)
 			{
-				rasterizer_widget_submit(object_index, widget_index, &marker.matrix.position, light_volume_render);
+				rasterizer_widget_submit(object_index, widget_index, &marker.matrix.position, light_volume_render, NULL);
 			}
 		}
 	}

@@ -42,6 +42,7 @@ public:
 	short m_queued_packet_count;
 	short m_channel_type;
 	bool m_properties_valid;
+	bool m_can_show_in_debug;
 	real m_gain;
 	real m_pitch;
 	real m_first_person_gain;

@@ -88,7 +88,9 @@ void actor_combat_update(long actor_index)
 	short new_state = NONE;
 	bool clear_to_fire = false;
 	bool hold_burst_start = false;
+#ifdef DEBUG
 	actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
+#endif
 	short firing_decision = NONE;
 
 	if (actor->control.fire_state_timer > 0)
@@ -434,7 +436,9 @@ void actor_combat_update(long actor_index)
 			{
 				clear_to_fire = true;
 				actor->control.aiming_at_fire_target = true;
+#ifdef DEBUG
 				actor_debug->fire_alignment_time = game_time_get();
+#endif
 
 				{
 					real_vector3d weapon_vector;
@@ -458,12 +462,14 @@ void actor_combat_update(long actor_index)
 						hold_burst_start = true;
 					}
 
+#ifdef DEBUG
 					actor_debug->fire_alignment_weapon_vector = weapon_vector;
 					actor_debug->fire_alignment_aim_vector = actor->control.current_fire_target_aim_vector;
 					actor_debug->fire_alignment_threshold = acceptable_firing_deviation;
 					actor_debug->fire_alignment_dot_product = current_firing_deviation;
 					actor_debug->fire_alignment_aligned = current_firing_deviation >= acceptable_firing_deviation;
 					actor_debug->fire_alignment_ignored = false;
+#endif
 				}
 			}
 		}
@@ -474,6 +480,7 @@ void actor_combat_update(long actor_index)
 		actor->control.fire_state = _actor_fire_state_none;
 	}
 
+#ifdef DEBUG
 	if (actor->control.fire_state != _actor_fire_state_none)
 	{
 		match_assert(THIS_FILE, 573, firing_decision == NONE);
@@ -501,6 +508,7 @@ void actor_combat_update(long actor_index)
 				break;
 		}
 	}
+#endif
 
 	switch (actor->control.fire_state)
 	{
@@ -596,15 +604,19 @@ void actor_combat_update(long actor_index)
 			match_assert(THIS_FILE, 697, weapon_index != NONE);
 
 			actor->control.burst_origin = actor->control.burst_initial_position;
+#ifdef DEBUG
 			actor_debug->burst_tracked_position = actor->control.burst_origin;
 			actor_debug->burst_lead_vector = *global_zero_vector3d;
+#endif
 
 			if (actor->control.current_fire_target_type == _actor_fire_target_prop)
 			{
 				prop_ref_datum *target_prop = prop_ref_get(actor->control.current_fire_target_prop_index);
 				prop_state *state = prop_state_get(target_prop);
 
+#ifdef DEBUG
 				actor_debug->burst_last_known_position = state->center_of_mass;
+#endif
 				line_of_fire_ignore_unit_index = state->parent_object_index;
 
 				{
@@ -623,7 +635,9 @@ void actor_combat_update(long actor_index)
 					}
 				}
 
+#ifdef DEBUG
 				actor_debug->burst_tracked_position = actor->control.burst_origin;
+#endif
 
 				{
 					real target_lead_fraction;
@@ -638,7 +652,9 @@ void actor_combat_update(long actor_index)
 						real_vector3d lead_vector;
 
 						scale_vector3d(&state->velocity, lead_time, &lead_vector);
+#ifdef DEBUG
 						actor_debug->burst_lead_vector = lead_vector;
+#endif
 						point_from_line3d(&actor->control.burst_origin, &lead_vector, (weapon_properties->target_lead_fraction), &actor->control.burst_origin);
 					}
 				}
@@ -646,7 +662,9 @@ void actor_combat_update(long actor_index)
 			else
 			{
 				match_assert(THIS_FILE, 763, actor->control.current_fire_target_type == _actor_fire_target_manual_point);
+#ifdef DEBUG
 				actor_debug->burst_last_known_position = actor->control.burst_origin;
+#endif
 			}
 
 			add_vectors3d(&actor->control.burst_adjustment, &actor->control.burst_relative_position, &actor->control.burst_relative_position);
@@ -797,7 +815,9 @@ void actor_combat_update(long actor_index)
 						rate_of_fire *= firing_pattern->rate_of_fire_modifier;
 					}
 
+#ifdef DEBUG
 					actor_debug->shooting_rof = rate_of_fire;
+#endif
 					delay = (short)real_to_long_round(TICKS_PER_SECOND / rate_of_fire);
 					actor->control.trigger_delay_timer = MAX(ACTOR_COMBAT_MINIMUM_TRIGGER_DELAY_TICKS, delay);
 				}
@@ -824,7 +844,9 @@ void actor_combat_update(long actor_index)
 		}
 	}
 
+#ifdef DEBUG
 	actor_debug->firing_decision = firing_decision;
+#endif
 }
 
 static bool actor_combat_enable_special_fire_situation(long actor_index, short special_fire_situation)
@@ -937,9 +959,11 @@ long actor_aim_projectile(long actor_index, real_point3d const *origin, real_vec
 
 	if (actor->control.fire_state == _actor_fire_state_bursting)
 	{
+#ifdef DEBUG
 		actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 
 		actor_debug->aim_last_time = game_time_get();
+#endif
 
 		if (actor->control.current_fire_target_type == _actor_fire_target_prop && actor->control.current_fire_target_prop_index != NONE)
 		{
@@ -953,8 +977,10 @@ long actor_aim_projectile(long actor_index, real_point3d const *origin, real_vec
 
 		match_assert(THIS_FILE, 1133, vector);
 
+#ifdef DEBUG
 		actor_debug->aim_last_by_vector = actor->control.burst_aim_by_vector;
 		actor_debug->aim_last_origin = *origin;
+#endif
 
 		if (actor->control.burst_aim_by_vector)
 		{
@@ -962,14 +988,18 @@ long actor_aim_projectile(long actor_index, real_point3d const *origin, real_vec
 		}
 		else
 		{
+#ifdef DEBUG
 			actor_debug->aim_last_target = actor->control.burst_target;
+#endif
 			vector_from_points3d(origin, &actor->control.burst_target, vector);
 			normalize3d(vector);
 		}
 
 		match_assert_valid_real_normal3d(THIS_FILE, 1152, vector);
 
+#ifdef DEBUG
 		actor_debug->aim_last_vector = *vector;
+#endif
 
 		{
 			real_vector3d weapon_vector;
@@ -1000,14 +1030,18 @@ long actor_aim_projectile(long actor_index, real_point3d const *origin, real_vec
 					rotate_vector_about_axis(vector, &rotation_axis, 0.5f, 0.8660254f);
 				}
 
+#ifdef DEBUG
 				actor_debug->aim_last_rotated = true;
 				actor_debug->aim_last_rotated_original_vector = weapon_vector;
 				actor_debug->aim_last_rotated_vector = *vector;
+#endif
 			}
+#ifdef DEBUG
 			else
 			{
 				actor_debug->aim_last_rotated = false;
 			}
+#endif
 		}
 
 		*error_reference = actor->control.burst_error;
@@ -1818,23 +1852,25 @@ bool actor_combat_plan_grenade_trajectory(long actor_index, short trajectory_typ
 				&aim_speed,
 				&arc_time,
 				&arc_initial_velocity,
-				&arc_acceleration) &&
-			ai_test_ballistic_line_of_fire(
-				actor_index,
-				&origin,
-				arc_time,
-				&arc_initial_velocity,
-				arc_acceleration,
-				grenade_ignore_object_index,
-				actor->input.vehicle_index != NONE))
+				&arc_acceleration))
 		{
-			actor->control.grenade_current_target = *grenade_target;
-			actor->control.grenade_current_prop_index = grenade_target_prop_index;
-			actor->control.grenade_current_ignore_object_index = grenade_ignore_object_index;
-			actor->control.grenade_current_aim_vector = aim_vector;
-			actor->control.grenade_current_aim_speed = aim_speed;
-			actor->control.grenade_current_lob = false;
-			success = true;
+			if (ai_test_ballistic_line_of_fire(
+					actor_index,
+					&origin,
+					arc_time,
+					&arc_initial_velocity,
+					arc_acceleration,
+					grenade_ignore_object_index,
+					actor->input.vehicle_index != NONE))
+			{
+				actor->control.grenade_current_target = *grenade_target;
+				actor->control.grenade_current_prop_index = grenade_target_prop_index;
+				actor->control.grenade_current_ignore_object_index = grenade_ignore_object_index;
+				actor->control.grenade_current_aim_vector = aim_vector;
+				actor->control.grenade_current_aim_speed = aim_speed;
+				actor->control.grenade_current_lob = false;
+				success = true;
+			}
 		}
 	}
 

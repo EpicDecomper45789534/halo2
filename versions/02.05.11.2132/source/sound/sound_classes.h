@@ -94,6 +94,7 @@ struct sound_class_definition
 	real gain_lower_bound;
 	real gain_upper_bound;
 	unsigned char disabled;
+	bool suppress_channel_debug;
 };
 
 /* ---------- globals */

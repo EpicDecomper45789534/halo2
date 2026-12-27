@@ -6,6 +6,10 @@
 #include "memory/data.h"
 #include <string.h>
 
+#ifndef DEBUG
+#define data_verify(data) ((void)0)
+#endif
+
 /* ---------- constants */
 
 #define THIS_FILE "\\prophets\\source\\memory\\data.cpp"
@@ -631,6 +635,7 @@ bool memory_is_set(void *memory, byte value, long length)
 	return is_equal;
 }
 
+#ifdef DEBUG
 void data_verify(s_data_array const *data)
 {
 	match_assert(THIS_FILE, 794, data);
@@ -655,6 +660,7 @@ void data_verify(s_data_array const *data)
 		match_vassert(THIS_FILE, 810, false, csprintf(temporary, "%s data array @%p is bad or not allocated", data->name, data));
 	}
 }
+#endif
 
 static void data_verify_slow(s_data_array const *data)
 {
