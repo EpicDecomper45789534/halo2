@@ -49,7 +49,9 @@ struct s_cache_file_header
 	char name[32];
 	byte unknownD0[0x204];
 	long tags_header_size;
-	byte unknown2D8[0x24];
+	byte unknown2D8[0x14];
+	long custom_sound_gestalt_index;
+	byte unknown2F0[0xC];
 	unsigned long checksum;
 	byte unknown300[8];
 	s_cache_file_compression_info compression_info;

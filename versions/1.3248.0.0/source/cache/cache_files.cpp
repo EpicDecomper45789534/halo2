@@ -1,10 +1,10 @@
 #define CSERIES_ASSERT_ACTION_LOOP
 #include "cseries/allocation.h"
-#include "cache/cache_file_header.h"
+#include "cache/cache_file_memory_globals.h"
 #include "cseries/cseries_errors.h"
 #include "memory/data.h"
-#include "memory/wrapped_arrays.h"
 #include "tag_files/files.h"
+#include "sound/sound_cache_file_definitions.h"
 
 #define TAG_GROUP_ACCESS_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\tag_files\\tag_group_access.h"
 
@@ -165,17 +165,6 @@ struct tag_iterator
 	void *datum;
 	s_data_iterator iterator;
 	unsigned long key_group_tag;
-};
-
-struct s_cache_file_memory_globals
-{
-	bool tags_loaded;
-	bool custom_map;
-	void *tag_cache_base_address;
-	s_cache_file_header *header;
-	cache_file_tags_header *tags_header;
-	c_wrapped_array<long> debug_tag_name_offsets;
-	c_wrapped_array<char> debug_tag_name_strings_buffer;
 };
 
 static_assert(sizeof(cache_file_tag_instance) == 16);
@@ -865,31 +854,6 @@ void scenario_structure_bsp_unload(short structure_bsp_index, scenario_structure
 }
 
 /* ---------- shared resources */
-
-struct sound_definition
-{
-	word flags;
-};
-
-enum
-{
-	_sound_class_multilingual_bit = 7
-};
-
-struct sound_class_definition
-{
-	short maximum_number_per_definition;
-	short maximum_number_per_object;
-	long preemption_time;
-	word internal_flags;
-
-	bool is_multilingual() const
-	{
-		return TEST_BIT(internal_flags, _sound_class_multilingual_bit);
-	}
-};
-
-sound_class_definition const *sound_class_get(sound_definition const *sound);
 
 inline unsigned long tag_get_group_tag(long tag_index)
 {
