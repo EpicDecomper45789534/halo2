@@ -52206,11 +52206,11 @@ base 00400000
 00d8f094 d hand -:- ?global_tag_instances@@3PAUcache_file_tag_instance@@A
 00d8f0a0 d hand -:- ?g_cache_file_memory_globals@@3Us_cache_file_memory_globals@@A
 012852b0 ds ref -:- ?map_directory@?1??cache_files_map_directory@@YAPBGXZ@4PBGB
-012852b4 ds hand blamlibWin32Halo2PC_Cache_Debug:cache_files.obj ?event@?CO@??cache_file_load_tags@@YA_NPBD@Z@4Vc_network_event@@A
-012852c0 ds hand blamlibWin32Halo2PC_Cache_Debug:cache_files.obj ?event@?CE@??cache_file_load_tags@@YA_NPBD@Z@4Vc_network_event@@A
-012852cc ds hand blamlibWin32Halo2PC_Cache_Debug:cache_files.obj ?event@?BI@??cache_file_load_tags@@YA_NPBD@Z@4Vc_network_event@@A
-012852d8 ds hand blamlibWin32Halo2PC_Cache_Debug:cache_files.obj ?event@?M@??cache_file_load_tags@@YA_NPBD@Z@4Vc_network_event@@A
-012852e4 ds hand blamlibWin32Halo2PC_Cache_Debug:cache_files.obj ?$S1@?M@??cache_file_load_tags@@YA_NPBD@Z@4IA
+012852b4 ds ref -:- ?event@?CO@??cache_file_load_tags@@YA_NPBD@Z@4Vc_network_event@@A
+012852c0 ds ref -:- ?event@?CE@??cache_file_load_tags@@YA_NPBD@Z@4Vc_network_event@@A
+012852cc ds ref -:- ?event@?BI@??cache_file_load_tags@@YA_NPBD@Z@4Vc_network_event@@A
+012852d8 ds ref -:- ?event@?M@??cache_file_load_tags@@YA_NPBD@Z@4Vc_network_event@@A
+012852e4 ds ref -:- ?$S1@?M@??cache_file_load_tags@@YA_NPBD@Z@4IA
 012852e8 ds ref -:- _input_vibrations
 012852f8 ds ref -:- _dinput_enumerator
 01285300 ds ref -:- _all_input_devices
