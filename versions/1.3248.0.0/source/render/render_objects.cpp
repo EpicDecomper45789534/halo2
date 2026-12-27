@@ -15,6 +15,7 @@
 #include "game/game_time.h"
 #include "game/players.h"
 #include "interface/first_person_weapons.h"
+#include "main/halo_frame_interpolator.h"
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "memory/data.h"
@@ -64,6 +65,7 @@ static void interpolate_vector(real_vector3d *current, real_vector3d *desired, r
 
 /* ---------- globals */
 
+extern long g_vertex_shader_platform;
 s_render_object_globals render_object_globals;
 bool debug_objects;
 bool debug_inactive_objects;
@@ -97,6 +99,52 @@ void render_objects_dispose_from_old_map(void)
 void render_objects_dispose(void)
 {
 	cached_object_render_states = NULL;
+}
+
+void render_objects_prepare_for_window(void)
+{
+	render_object_globals.first_person_camera_object_index = NONE;
+	render_object_globals.first_person_model_count = 0;
+
+	if (render_object_globals.first_person_camera_object_index == NONE)
+	{
+		render_object_globals.first_person_camera_object_index = scripted_camera_get_first_person_camera_object();
+	}
+
+	if (render_object_globals.first_person_camera_object_index == NONE)
+	{
+		render_object_globals.first_person_camera_object_index = rasterizer_dynamic_reflect_get_camera_object();
+	}
+
+	if (render_object_globals.first_person_camera_object_index == NONE && render.user_index != NONE)
+	{
+		bool first_person = director_get_perspective(render.user_index) == _director_perspective_first_person;
+
+#ifndef TAG_BUILD
+		if (debug_first_person_models)
+		{
+			first_person = true;
+		}
+
+#endif
+		if (first_person)
+		{
+			render_object_globals.first_person_camera_object_index = player_get_unit_index_from_user_index(render.user_index);
+#ifdef TAG_BUILD
+			render_object_globals.first_person_model_count = 0;
+#else
+			render_object_globals.first_person_model_count = first_person_weapon_build_models(
+				render.user_index,
+				render_object_globals.first_person_camera_object_index,
+				&render.camera.position,
+				&render.camera.forward,
+				&render.camera.up,
+				MAXIMUM_NUMBER_OF_FIRST_PERSON_MODELS,
+				render_object_globals.first_person_models,
+				false);
+#endif
+		}
+	}
 }
 
 void render_objects_reset_render_state(long game_state_proc_flags)
@@ -219,6 +267,108 @@ void render_object_adjust_skinning_for_sky(long object_index, long skinning_matr
 	object = object_get(object_index);
 	vector_from_points3d(&object->object.relative_position, global_origin3d, &offset);
 	render_sky_modify_node_matrices(&offset, object_skinning_matrices, out_object_skinning_matrices, skinning_matrix_count);
+}
+
+void render_object_get_render_model_from_index(long object_index, bool first_person, short render_model_index_index, long *flags, long *render_model_object_index, long *render_model_index, real_matrix4x3 const **object_node_matrices, long *object_node_matrix_count)
+{
+	match_assert(THIS_FILE, 339, flags && object_index && render_model_index && object_node_matrices && object_node_matrix_count);
+	match_assert(THIS_FILE, 340, render_model_index_index>=0);
+	match_assert(THIS_FILE, 341, render_model_index_index<MAXIMUM_NUMBER_OF_FIRST_PERSON_MODELS);
+	match_assert(THIS_FILE, 342, render_model_index_index<render_object_globals.first_person_model_count || !first_person);
+
+	if (first_person)
+	{
+		render_first_person_model const *first_person_model = &render_object_globals.first_person_models[render_model_index_index];
+		render_model_definition const *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, first_person_model->render_model_index);
+		match_assert(THIS_FILE, 348, render_model);
+
+		if (render_model->nodes.count > NUMBEROF(first_person_model->node_matrices))
+		{
+			match_vwarn(THIS_FILE, 353, false, "too many nodes in the first-person model - must increase MAXIMUM_NODES_PER_FIRST_PERSON_MODEL and tell Bernie");
+		}
+
+		*render_model_index = first_person_model->render_model_index;
+		*object_node_matrices = first_person_model->node_matrices;
+		*object_node_matrix_count = _tmpl_MIN<long>(render_model->nodes.count, NUMBEROF(first_person_model->node_matrices));
+		*flags = first_person_model->flags;
+		*render_model_object_index = first_person_model->object_index;
+	}
+	else
+	{
+		object_datum const *object = object_get(object_index);
+		object_definition const *object_definition = object_definition_get(object->definition_index);
+		match_assert(THIS_FILE, 366, object_definition);
+		s_model_definition const *model_definition = model_definition_get(object_definition->object.model.index);
+		match_assert(THIS_FILE, 368, model_definition);
+		render_model_definition const *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, model_definition->render_model.index);
+		match_assert(THIS_FILE, 370, render_model);
+
+		match_assert(THIS_FILE, 372, render_model_index_index==0);
+
+		*render_model_index = model_definition->render_model.index;
+		real_matrix4x3 const *interpolated_node_matrices = NULL;
+		if (halo_frame_interpolator_get_object_node_matrices(object_index, &interpolated_node_matrices, object_node_matrix_count))
+		{
+			*object_node_matrices = interpolated_node_matrices;
+		}
+		else
+		{
+			*object_node_matrices = object_get_node_matrices(object_index, object_node_matrix_count);
+			*object_node_matrix_count = render_model->nodes.count;
+		}
+		match_assert(THIS_FILE, 387, render_model->nodes.count == *object_node_matrix_count);
+		*flags = 0;
+		*render_model_object_index = object_index;
+	}
+}
+
+void render_objects_cache_first_person_models(void)
+{
+	for (long model_index = 0; model_index < render_object_globals.first_person_model_count; model_index++)
+	{
+		render_first_person_model const *first_person_model = &render_object_globals.first_person_models[model_index];
+		render_model_definition const *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, first_person_model->render_model_index);
+		match_assert(THIS_FILE, 402, render_model);
+
+		for (long section_index = 0; section_index < render_model->sections.count; section_index++)
+		{
+			render_model_section *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
+
+			geometry_cache_block_important_precache(&section->block_info);
+		}
+
+		for (long material_index = 0; material_index < render_model->materials.count; material_index++)
+		{
+			geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&render_model->materials, material_index, geometry_material);
+
+			if (material->shader.index != NONE)
+			{
+				s_shader_definition const *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, material->shader.index);
+				s_shader_postprocess_definition_new const *postprocess_def = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, g_vertex_shader_platform, s_shader_postprocess_definition_new);
+				match_assert(THIS_FILE, 418, postprocess_def);
+
+				for (long postprocess_bitmap_index = 0; postprocess_bitmap_index < postprocess_def->bitmaps.count; postprocess_bitmap_index++)
+				{
+					s_shader_postprocess_bitmap_new const *postprocess_bitmap = postprocess_def->get_bitmap(postprocess_bitmap_index);
+
+					if (postprocess_bitmap->bitmap_group_index != NONE)
+					{
+						bitmap_group const *bitmap_group = bitmap_group_get(postprocess_bitmap->bitmap_group_index);
+
+						for (long bitmap_index = 0; bitmap_index < bitmap_group->bitmaps.count; bitmap_index++)
+						{
+							bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 417, bitmap_group)->bitmaps, bitmap_index, bitmap_data);
+
+							if (bitmap)
+							{
+								texture_cache_bitmap_high_resolution_important_precache(bitmap);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
 }
 
 bool render_object_should_be_visible(long object_index, bool *is_first_person_object)
@@ -859,6 +1009,51 @@ long render_model_allocate_and_fill_skinning_matrices(long render_model_index, b
 	}
 
 	return cpu_memory_designator;
+}
+
+void render_model_compute_region_section_indices(long object_index, long render_model_index, byte level_of_detail, byte *region_section_indices, size_t region_section_indices_count)
+{
+	char *region_render_permutation_indices = NULL;
+	render_model_definition const *render_model = NULL;
+	long region_index;
+
+	match_assert(THIS_FILE, 1203, level_of_detail>=0 && level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
+	match_assert(THIS_FILE, 1204, region_section_indices);
+
+	render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
+	match_assert(THIS_FILE, 1207, render_model);
+
+	if (object_index != NONE)
+	{
+		long region_count;
+
+		object_get_region_information(object_index, &region_count, NULL, &region_render_permutation_indices, NULL);
+		match_assert(THIS_FILE, 1215, region_count==render_model->regions.count);
+		region_render_permutation_indices = render_object_get_render_state_last_permutations(object_index);
+	}
+
+	match_assert(THIS_FILE, 1219, render_model->regions.count <= region_section_indices_count);
+
+	for (region_index = 0; region_index < render_model->regions.count; region_index++)
+	{
+		render_model_region const *region = TAG_BLOCK_GET_ELEMENT(&render_model->regions, region_index, render_model_region);
+		long permutation_index = region_render_permutation_indices == NULL ? 0 : region_render_permutation_indices[region_index];
+
+		if (permutation_index != NONE)
+		{
+			render_model_permutation const *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, PIN(permutation_index, 0, region->permutations.count - 1), render_model_permutation);
+			match_assert(THIS_FILE, 1230, permutation);
+			long section_index = permutation->section_indices[level_of_detail];
+
+			match_assert(THIS_FILE, 1233, section_index>=0 && section_index<render_model->sections.count);
+
+			region_section_indices[region_index] = (byte)section_index;
+		}
+		else
+		{
+			region_section_indices[region_index] = NONE;
+		}
+	}
 }
 
 void interpolate_pixel32(pixel32 *current, pixel32 *desired, real maximum_speed)

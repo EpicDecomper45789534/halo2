@@ -44,7 +44,8 @@ enum
 /* What render_object_get_render_model_from_index says about a model. */
 enum
 {
-	_render_model_first_person_scale_hack_bit = 0
+	_render_model_first_person_scale_hack_bit = 0,
+	_render_model_use_model_object_permutations_bit
 };
 
 /* ---------- prototypes */
@@ -52,7 +53,7 @@ enum
 short render_object_get_object_render_info(long object_index, real lod_distance, render_lod_info *info, long collection_type, bool *first_person, bool ignore_first_person, char *desired_object_lod);
 void render_lod_new_get_region_zsort_offsets(long object_index, long render_model_count, long model_definition_index, render_lod_info *info);
 static short render_lod_new_find_lightmap_object_index(long object_index);
-static bool render_lod_new_find_geometry(long object_index, bool first_person, long render_model_index, short *desired_level_of_detail, char last_level_of_detail, byte *section_indices, long *region_count, bool *using_old_permutation);
+static bool render_lod_new_find_geometry(long object_index, render_lod_info const *info, long model_flags, long model_object_index, long render_model_index, short *desired_level_of_detail, char last_level_of_detail, byte *section_indices, long *region_count, bool *using_old_permutation);
 bool render_lod_new_geometry_in_cache(long render_model_index, char const *region_permutation_indices, char *last_region_permutation_indices, long level_of_detail, bool load, byte *section_indices, bool *using_old_permutation);
 long render_lod_new_compute_level_of_detail(long object_index, s_model_level_of_detail const *lod, real lod_distance, real *level_of_detail_fraction);
 bool render_lod_distances_valid(real const *max_distances);
@@ -639,4 +640,333 @@ void render_lod_new_set_last_level_of_detail_rendered(
 	{
 		match_assert_return(THIS_FILE, 1161, render_object_get_render_state_last_level_of_detail(object_index))[render_globals.player_window_index] = level_of_detail;
 	}
+}
+
+void render_lod_new_get_model_info(
+	long object_index,
+	long collection_type,
+	real lod_distance,
+	real screen_pixels,
+	render_lod_info *info,
+	real_point3d const *object_center,
+	bool ignore_first_person,
+	bool sky)
+{
+	long render_model_count;
+	long skipped_render_model_count = 0;
+	char desired_object_lod = NONE;
+	long source_render_model_index;
+
+	render_model_count = render_object_get_object_render_info(object_index, lod_distance, info, collection_type, &info->first_person, ignore_first_person, &desired_object_lod);
+
+	info->level_of_detail = desired_object_lod;
+	match_assert(THIS_FILE, 82, render_model_count>=0 && render_model_count<MAXIMUM_RENDER_MODELS_PER_OBJECT);
+
+	if (info->first_person && render.user_index != NONE && player_control_get_zoom_level(render.user_index) != NONE)
+	{
+		render_model_count = 0;
+	}
+
+	info->render_model_count = 0;
+	info->lightmap_object_index = render_lod_new_find_lightmap_object_index(object_index);
+
+	for (source_render_model_index = 0; source_render_model_index < render_model_count; source_render_model_index++)
+	{
+		real_matrix4x3 const *object_skinning_matrices;
+		long object_skinning_matrix_count;
+		real_matrix4x3 sky_object_skinning_matrices[MAXIMUM_NODES_PER_MODEL];
+		long model_flags;
+		bool geometry_available;
+		bool already_rendered;
+		char last_level_of_detail;
+		long render_model_storage_index = source_render_model_index - skipped_render_model_count;
+		bool using_previous_loaded_permutation;
+		bool lod_changed = false;
+		char *last_rendered_permutation_indices;
+		bool success = true;
+
+		render_object_get_render_model_from_index(
+			object_index,
+			info->first_person,
+			(short)source_render_model_index,
+			&model_flags,
+			&info->object_index[render_model_storage_index],
+			&info->render_model_index[render_model_storage_index],
+			&object_skinning_matrices,
+			&object_skinning_matrix_count);
+		last_level_of_detail = render_lod_new_get_last_level_of_detail_rendered(info->object_index[render_model_storage_index]);
+		last_rendered_permutation_indices = render_object_get_render_state_last_permutations(info->object_index[render_model_storage_index]);
+		info->render_info[render_model_storage_index] = render_object_get_render_state_info(info->object_index[render_model_storage_index]);
+		match_assert(THIS_FILE, 122, !info->render_info[render_model_storage_index] || info->render_info[render_model_storage_index]->context==info->object_index[render_model_storage_index]);
+		byte first_person_scale_hack = (model_flags & FLAG(_render_model_first_person_scale_hack_bit));
+		info->first_person_scale_hack[render_model_storage_index] = first_person_scale_hack;
+
+		already_rendered = last_level_of_detail != NONE
+			&& info->render_info[render_model_storage_index]
+			&& info->render_info[render_model_storage_index]->skinning_memory_index != NONE
+			&& frame_is_current_frame(info->render_info[render_model_storage_index]->render_frame_allocated);
+#ifndef _XBOX
+		/* The Windows programs do not use the skinning of an earlier pass again. */
+		already_rendered = false;
+#endif
+		if (already_rendered)
+		{
+			info->level_of_detail = last_level_of_detail;
+		}
+
+		geometry_available = render_lod_new_find_geometry(
+			object_index,
+			info,
+			model_flags,
+			info->object_index[render_model_storage_index],
+			info->render_model_index[render_model_storage_index],
+			&info->level_of_detail,
+			last_level_of_detail,
+			info->region_section_indices[render_model_storage_index],
+			&info->region_count[render_model_storage_index],
+			&using_previous_loaded_permutation);
+		already_rendered &= !using_previous_loaded_permutation;
+
+		lod_changed = info->level_of_detail != desired_object_lod;
+		if (already_rendered && lod_changed)
+		{
+			already_rendered = false;
+		}
+		if (source_render_model_index > 0 && info->level_of_detail != desired_object_lod)
+		{
+			geometry_available = false;
+		}
+
+		if (geometry_available)
+		{
+			long skinning_matrix_count = render_model_get_skinning_matrix_count(info->render_model_index[render_model_storage_index], info->level_of_detail, info->region_section_indices[render_model_storage_index]);
+
+			info->skinning_matrix_count[render_model_storage_index] = (byte)skinning_matrix_count;
+			info->skinning_memory_index[render_model_storage_index] = NONE;
+
+			if (!already_rendered || info->first_person)
+			{
+				long skinning_size = render_model_get_skinning_size_in_bytes(skinning_matrix_count);
+
+				info->skinning_memory_index[render_model_storage_index] = rasterizer_memory_allocate(_rasterizer_memory_pool_CPU, 1, skinning_size);
+				if (info->skinning_memory_index[render_model_storage_index] != NONE)
+				{
+					if (info->render_info[render_model_storage_index]
+						&& info->skinning_memory_index[render_model_storage_index] != NONE
+						&& !info->first_person
+						&& !using_previous_loaded_permutation
+						&& !lod_changed)
+					{
+						info->render_info[render_model_storage_index]->render_frame_allocated = get_current_frame_designator();
+						info->render_info[render_model_storage_index]->skinning_memory_index = info->skinning_memory_index[render_model_storage_index];
+					}
+
+					if (sky)
+					{
+						render_object_adjust_skinning_for_sky(object_index, object_skinning_matrix_count, object_skinning_matrices, sky_object_skinning_matrices);
+						object_skinning_matrices = sky_object_skinning_matrices;
+					}
+
+					render_model_build_skinning(
+						object_index,
+						info->render_model_index[render_model_storage_index],
+						object_skinning_matrices,
+						info->region_section_indices[render_model_storage_index],
+						info->level_of_detail,
+						info->first_person,
+						skinning_matrix_count,
+						(s_model_skinning *)rasterizer_memory_get(info->skinning_memory_index[render_model_storage_index]));
+				}
+				else
+				{
+					success = false;
+				}
+			}
+
+			if (!already_rendered && success)
+			{
+				if (TEST_BIT(info->effect_flags, _render_object_effect_prt_bit))
+				{
+					render_model_definition const *render_model = render_model_definition_get(info->render_model_index[render_model_storage_index]);
+					prt_info *model_prt_info = TAG_BLOCK_GET_ELEMENT(&render_model->prt_info, 0, prt_info);
+
+					success = c_prt_manager::precompute_pca_new(
+						*object_center,
+						model_prt_info,
+						info->level_of_detail,
+						info->object_index[render_model_storage_index],
+						(s_model_skinning *)rasterizer_memory_get(info->skinning_memory_index[render_model_storage_index]),
+						info->region_count[render_model_storage_index],
+						info->region_section_indices[render_model_storage_index],
+						info->render_model_index[render_model_storage_index]);
+				}
+
+				render_object_update_change_colors(info->object_index[render_model_storage_index], false);
+				if (info->render_info[render_model_storage_index])
+				{
+					info->render_info[render_model_storage_index]->lighting = *object_update_cached_render_lighting(info->object_index[render_model_storage_index], screen_pixels);
+				}
+			}
+			else if (success)
+			{
+				match_assert(THIS_FILE, 236, render_globals.player_window_index>=NONE && render_globals.player_window_index<MAXIMUM_PLAYER_WINDOWS);
+				if (!info->first_person && render_globals.player_window_index != NONE)
+				{
+					match_assert(THIS_FILE, 239, render_globals.player_window_index==(long)(info->render_info[render_model_storage_index]->render_frame_allocated>>30));
+					info->skinning_memory_index[render_model_storage_index] = info->render_info[render_model_storage_index]->skinning_memory_index;
+				}
+			}
+
+			if (success)
+			{
+				info->render_model_count++;
+
+				object_datum const *object = object_get(info->object_index[render_model_storage_index]);
+
+				if (object->object.cached_render_state_index != NONE)
+				{
+					object_render_state *state = DATUM_GET(cached_object_render_states, object->object.cached_render_state_index, object_render_state);
+
+					if (state->object_index == info->object_index[render_model_storage_index])
+					{
+						state->render_frame_index = render_globals.frame_index;
+					}
+				}
+			}
+			else
+			{
+				skipped_render_model_count++;
+			}
+		}
+		else
+		{
+#ifdef DEBUG
+			if (!info->first_person && render_globals.player_window_index >= 0 && render_globals.frame_index > 0)
+			{
+				if (info->render_info[render_model_storage_index]->render_frame_allocated == ((render_globals.player_window_index << k_render_frame_designator_window_shift) | ((render_globals.frame_index - 1) & k_render_frame_designator_frame_mask))
+					|| info->render_info[render_model_storage_index]->render_frame_allocated == get_current_frame_designator())
+				{
+					if (g_warn_about_missing_geometry)
+					{
+						error(_error_silent, "Geometry not availble, but was rendered last frame %s lod %d, desird lod %d, valid %d, using previous %d",
+							tag_get_name(info->render_model_index[render_model_storage_index]),
+							info->level_of_detail,
+							desired_object_lod,
+							already_rendered,
+							using_previous_loaded_permutation);
+						g_warn_about_missing_geometry = false;
+						g_missing_geometry_warning_delay = k_missing_geometry_warning_delay_in_frames;
+					}
+
+					if (g_missing_geometry_warning_delay > 0 && !--g_missing_geometry_warning_delay)
+					{
+						g_warn_about_missing_geometry = true;
+					}
+				}
+			}
+#endif
+
+			skipped_render_model_count++;
+		}
+	}
+}
+
+static short render_lod_new_find_lightmap_object_index(
+	long object_index)
+{
+	short lightmap_object_index = NONE;
+
+	if (object_get_type(object_index) == _object_type_scenery)
+	{
+		scenery_datum const *scenery = scenery_get(object_index);
+
+		lightmap_object_index = (short)scenery->scenery.lightmap_object_index;
+	}
+
+	return lightmap_object_index;
+}
+
+static bool render_lod_new_find_geometry(
+	long object_index,
+	render_lod_info const *info,
+	long model_flags,
+	long model_object_index,
+	long render_model_index,
+	short *desired_level_of_detail,
+	char last_level_of_detail,
+	byte *section_indices,
+	long *region_count,
+	bool *using_old_permutation)
+{
+	bool in_cache = false;
+	render_model_definition const *render_model = render_model_definition_get(render_model_index);
+	match_assert(THIS_FILE, 821, render_model);
+
+	match_assert(THIS_FILE, 823, desired_level_of_detail && section_indices && region_count && using_old_permutation);
+	match_assert(THIS_FILE, 824, *desired_level_of_detail>=0 && *desired_level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
+
+	{
+		char *desired_permutation_indices;
+		char *last_rendered_permutation_indices;
+		char desired_first_person_permutations[MAXIMUM_REGIONS_PER_MODEL];
+
+		long permutation_object_index = NONE;
+		bool use_model_object_permutations = TEST_BIT(model_flags, _render_model_use_model_object_permutations_bit);
+		if (use_model_object_permutations)
+		{
+			permutation_object_index = model_object_index;
+		}
+		else if (!info->first_person)
+		{
+			permutation_object_index = object_index;
+		}
+
+		if (permutation_object_index != NONE)
+		{
+			object_get_region_information(permutation_object_index, region_count, &desired_permutation_indices, &last_rendered_permutation_indices, NULL);
+			match_assert(THIS_FILE, 851, *region_count==render_model->regions.count);
+			last_rendered_permutation_indices = render_object_get_render_state_last_permutations(object_index);
+		}
+		else
+		{
+			memset(desired_first_person_permutations, 0, sizeof(desired_first_person_permutations));
+			*region_count = render_model->regions.count;
+			last_rendered_permutation_indices = desired_first_person_permutations;
+			desired_permutation_indices = last_rendered_permutation_indices;
+		}
+
+		in_cache = render_lod_new_geometry_in_cache(render_model_index, desired_permutation_indices, last_rendered_permutation_indices, *desired_level_of_detail, true, section_indices, using_old_permutation);
+		if (!in_cache && last_level_of_detail != NONE)
+		{
+			in_cache = render_lod_new_geometry_in_cache(render_model_index, desired_permutation_indices, last_rendered_permutation_indices, last_level_of_detail, false, section_indices, using_old_permutation);
+			if (in_cache)
+			{
+				*desired_level_of_detail = last_level_of_detail;
+			}
+		}
+		else
+		{
+			render_lod_new_set_last_level_of_detail_rendered(object_index, (char)*desired_level_of_detail);
+		}
+
+		if (!in_cache)
+		{
+			render_lod_new_set_last_level_of_detail_rendered(object_index, NONE);
+		}
+
+		return in_cache;
+	}
+}
+
+static bool frame_is_current_frame(
+	unsigned long frame_designator)
+{
+	return frame_designator == get_current_frame_designator();
+}
+
+static unsigned long get_current_frame_designator(void)
+{
+	unsigned long frame_designator = (render_globals.player_window_index << k_render_frame_designator_window_shift) | (render_globals.frame_index & k_render_frame_designator_frame_mask);
+
+	return frame_designator;
 }
