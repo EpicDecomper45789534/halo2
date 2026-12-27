@@ -114,10 +114,7 @@ public:
 
 	void setZero4()
 	{
-		x = 0.0f;
-		y = 0.0f;
-		z = 0.0f;
-		w = 0.0f;
+		x = y = z = w = 0.0f;
 	}
 
 	void setInt24W(long value)
@@ -170,14 +167,25 @@ static_assert(sizeof(hkVector4) == 0x10);
 class hkMatrix3
 {
 public:
+	hkVector4 &getColumn(long column)
+	{
+		return (&m_col0)[column];
+	}
+
+	hkReal &operator()(long row, long column)
+	{
+		return getColumn(column)(row);
+	}
+
 	void setIdentity()
 	{
-		m_col0.setZero4();
-		m_col1.setZero4();
-		m_col2.setZero4();
-		m_col0(0) = 1.0f;
-		m_col1(1) = 1.0f;
-		m_col2(2) = 1.0f;
+		getColumn(0).setZero4();
+		getColumn(1).setZero4();
+		getColumn(2).setZero4();
+		hkReal const one = 1.0f;
+		(*this)(0, 0) = one;
+		(*this)(1, 1) = one;
+		(*this)(2, 2) = one;
 	}
 
 private:
@@ -301,7 +309,7 @@ public:
 		return m_referenceCount;
 	}
 
-	void removeReference() const
+	__forceinline void removeReference() const
 	{
 		if (--m_referenceCount == 0)
 		{

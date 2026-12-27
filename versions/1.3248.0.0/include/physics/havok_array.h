@@ -70,7 +70,7 @@ public:
 
 	~hkArray()
 	{
-		if (m_capacity_and_flags >= 0)
+		if ((m_capacity_and_flags & k_dont_deallocate_flag) == 0)
 		{
 			hkDeallocateChunk(m_data, getCapacity(), k_havok_memory_class_array);
 		}
@@ -126,16 +126,21 @@ public:
 		}
 	}
 
+	void reserve(long size)
+	{
+		if (getCapacity() < size)
+		{
+			long const doubled_capacity = 2 * getCapacity();
+			hkArrayUtil::reserve(this, size < doubled_capacity ? doubled_capacity : size, (long)sizeof(T));
+		}
+	}
+
 	void setSize(long size, T const &fill)
 	{
-		long const old_size = m_size;
-		if (size > old_size)
+		if (size > m_size)
 		{
-			if (getCapacity() < size)
-			{
-				long const doubled_capacity = 2 * getCapacity();
-				hkArrayUtil::reserve(this, size < doubled_capacity ? doubled_capacity : size, (long)sizeof(T));
-			}
+			long old_size = m_size;
+			reserve(size);
 			for (long i = old_size; i < size; i++)
 			{
 				m_data[i] = fill;
@@ -148,7 +153,9 @@ public:
 	{
 		if (getCapacity() < size)
 		{
-			hkArrayUtil::reserve(this, size < 2 * getCapacity() ? 2 * getCapacity() : size, (long)sizeof(T));
+			long const doubled_capacity = 2 * getCapacity();
+			long const new_capacity = size < doubled_capacity ? doubled_capacity : size;
+			hkArrayUtil::reserve(this, new_capacity, (long)sizeof(T));
 		}
 		m_size = size;
 	}
@@ -173,17 +180,21 @@ public:
 	T *expandBy(long count)
 	{
 		long const old_size = m_size;
-		long const size = old_size + count;
-		if (getCapacity() < size)
-		{
-			long const doubled_capacity = 2 * getCapacity();
-			hkArrayUtil::reserve(this, size < doubled_capacity ? doubled_capacity : size, (long)sizeof(T));
-		}
-		m_size = size;
+		setSize(old_size + count);
 		return m_data + old_size;
 	}
 
 	void pushBack(T const &element)
+	{
+		if (m_size == getCapacity())
+		{
+			hkArrayUtil::reserve_more(this, (long)sizeof(T));
+		}
+		m_data[m_size++] = element;
+	}
+
+	/* pushBack for elements that are only a pointer: the new size is stored after the element */
+	void pushBackPointer(T const &element)
 	{
 		if (m_size == getCapacity())
 		{

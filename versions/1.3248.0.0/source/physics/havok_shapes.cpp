@@ -94,6 +94,12 @@ public:
 		return display_geometry;
 	}
 
+	static void operator delete(void *p)
+	{
+		hkDisplayConvex *display_geometry = static_cast<hkDisplayConvex *>(p);
+		g_visibility_query_memory->chunkFree(display_geometry, display_geometry->m_memSizeAndFlags, k_havok_memory_class_display);
+	}
+
 private:
 	byte unknown10[0x50];
 };
@@ -350,6 +356,27 @@ static long get_bsp_surface_count(collision_bsp const *bsp)
 	}
 
 	return surface_count;
+}
+
+void __cdecl c_collision_surface_shape::build_shape_display(hkShape const *shape, hkTransform const &transform, hkArray<hkDisplayGeometry *> &display_geometries, hkShapeDisplayBuilder *builder)
+{
+	c_collision_surface_shape const *collision_surface_shape = static_cast<c_collision_surface_shape const *>(shape);
+	hkGeometry *geometry = new hkGeometry();
+	hkArray<hkTriangle> triangles_indices;
+
+	match_assert(THIS_FILE, 404, IN_RANGE(collision_surface_shape->m_point_count, 0, MAXIMUM_VERTICES_PER_COLLISION_SURFACE));
+
+	triangles_indices.setSize(collision_surface_shape->m_point_count - 2);
+	for (long triangle_index = 0; triangle_index < triangles_indices.getSize(); triangle_index++)
+	{
+		triangles_indices[triangle_index].set(0, triangle_index + 1, triangle_index + 2);
+	}
+
+	geometry->m_vertices.setSize(collision_surface_shape->m_point_count, collision_surface_shape->m_points[0]);
+	geometry->m_triangles.setSize(triangles_indices.getSize(), triangles_indices[0]);
+
+	hkDisplayConvex *display_geometry = new hkDisplayConvex(geometry);
+	((hkArray<hkDisplayConvex *> &)display_geometries).pushBackPointer(display_geometry);
 }
 
 c_collision_surface_shape::c_collision_surface_shape(collision_bsp const *bsp, bool structure_bsp_surface, long model_definition_index, long surface_index, real_matrix4x3 const *transform, long user_data) :
@@ -770,6 +797,67 @@ void c_environment_mopp_bv_tree_shape::queryObb(hkTransform const &bounding_volu
 
 				long first_instance_hit_index = hits.getSize();
 				((hkMoppBvTreeShape const *)&bsp_physics->mopp_bv_tree_shape)->queryObb(obb_transform, extent, tolerance, hits);
+
+				for (long instance_hit_index = first_instance_hit_index; instance_hit_index < hits.getSize(); instance_hit_index++)
+				{
+					hkShapeKey key = shape_key_from_values(index_value, hits[instance_hit_index], c_environment_surface_shape::_identifier_key_virtual_poop_surface);
+
+					if (m_environment_surface_shape->is_key_alive(key))
+					{
+						hits[instance_hit_index] = key;
+					}
+					else
+					{
+						hits.removeAtAndCopy(instance_hit_index);
+						instance_hit_index--;
+					}
+				}
+			}
+		}
+	}
+}
+
+void c_environment_mopp_bv_tree_shape::queryAabb(hkAabb const &aabb, hkArray<hkShapeKey> &hits) const
+{
+	hkMoppBvTreeShape::queryAabb(aabb, hits);
+	filter_hits(hits);
+
+	for (long hit_index = 0; hit_index < hits.getSize(); hit_index++)
+	{
+		long index_value;
+		long sub_index_value;
+		long identifier_value;
+
+		values_from_shape_key(&index_value, &sub_index_value, &identifier_value, hits[hit_index]);
+
+		if (identifier_value == c_environment_surface_shape::_identifier_key_poop)
+		{
+			structure_instanced_geometry_instance const *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, index_value, structure_instanced_geometry_instance);
+			match_assert(THIS_FILE, 972, instanced_geometry_instance);
+			structure_instanced_geometry_definition const *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
+			match_assert(THIS_FILE, 974, instanced_geometry_definition);
+
+			if (instanced_geometry_definition->bsp.surfaces.count <= k_sub_index_key_maximum_count)
+			{
+				s_collision_bsp_physics_definition const *bsp_physics = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp_physics, 0, s_collision_bsp_physics_definition);
+				hkTransform instanced_geometry_transform;
+				hkTransform aabb_transform;
+				hkTransform obb_transform;
+				hkVector4 extent;
+				hkVector4 half_extent;
+
+				hkTransform_from_matrix4x3(&instanced_geometry_transform, &instanced_geometry_instance->world_transform);
+				extent.setSub4(aabb.m_max, aabb.m_min);
+				half_extent.setMul4(0.5f, extent);
+				aabb_transform.setIdentity();
+				aabb_transform.getTranslation().setAdd4(aabb.m_min, half_extent);
+				obb_transform.setMulInverseMul(instanced_geometry_transform, aabb_transform);
+
+				hits.removeAtAndCopy(hit_index);
+				hit_index--;
+
+				long first_instance_hit_index = hits.getSize();
+				((hkMoppBvTreeShape const *)&bsp_physics->mopp_bv_tree_shape)->queryObb(obb_transform, half_extent, 0.0001f, hits);
 
 				for (long instance_hit_index = first_instance_hit_index; instance_hit_index < hits.getSize(); instance_hit_index++)
 				{
@@ -1297,3 +1385,111 @@ inline long c_environment_surface_shape::get_next_valid_scenery_index(long index
 	return index;
 }
 
+hkShape const *c_environment_surface_shape::getChildShape(hkShapeKey key, AllocBuffer &buffer) const
+{
+	hkShape const *shape = NULL;
+
+	if (is_key_alive(key))
+	{
+		long index_key;
+		long sub_index_key;
+		long identifier_key;
+
+		values_from_shape_key(&index_key, &sub_index_key, &identifier_key, key);
+
+		if (identifier_key == _identifier_key_surface)
+		{
+			match_assert(THIS_FILE, 1833, sizeof(c_collision_surface_shape)<=HK_GET_SHAPE_BUFFER_SIZE);
+
+			collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&global_collision_bsp_get()->surfaces, index_key, collision_surface);
+			match_assert(THIS_FILE, 1837, surface);
+
+			match_assert(THIS_FILE, 1843, !TEST_BIT(surface->flags, _collision_surface_breakable_bit) || breakable_surface_extant(NONE, surface->breakable_surface_index));
+
+			shape = new (buffer) c_collision_surface_shape(global_collision_bsp_get(), true, NONE, index_key, NULL, key);
+		}
+		else if (identifier_key == _identifier_key_poop)
+		{
+			structure_instanced_geometry_instance const *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, index_key, structure_instanced_geometry_instance);
+			match_assert(THIS_FILE, 1851, instanced_geometry_instance);
+			structure_instanced_geometry_definition const *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
+			s_collision_bsp_physics_definition const *collision_bsp_physics_definition = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp_physics, 0, s_collision_bsp_physics_definition);
+			hkShape const *sub_shape = &collision_bsp_physics_definition->convex_welder_shape;
+			hkTransformShape *transform_shape = new (buffer) hkTransformShape(sub_shape);
+
+			match_assert(THIS_FILE, 1857, sub_shape->getReferenceCount()>1);
+			sub_shape->removeReference();
+
+			hkTransform_from_matrix4x3(&transform_shape->getTransform(), &instanced_geometry_instance->world_transform);
+			shape = transform_shape;
+		}
+		else if (identifier_key == _identifier_key_virtual_poop_surface)
+		{
+			structure_instanced_geometry_instance const *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, index_key, structure_instanced_geometry_instance);
+			structure_instanced_geometry_definition const *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
+			c_collision_geometry_shape const *geometry_shape_collection = &TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp_physics, 0, s_collision_bsp_physics_definition)->collision_geometry_shape;
+
+			shape = geometry_shape_collection->get_child_shape(sub_index_key, buffer, &instanced_geometry_instance->world_transform, key);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 1875, identifier_key==_identifier_key_physics_model || identifier_key==_identifier_key_collision_model);
+
+			shape = get_child_object_shape(key, buffer);
+		}
+	}
+	else
+	{
+		class c_null_shape :
+			public hkShape
+		{
+		public:
+			static void *operator new(size_t size, void *buffer) noexcept
+			{
+				return buffer;
+			}
+
+			static void operator delete(void *shape, void *buffer) noexcept
+			{
+			}
+
+			static void operator delete(void *shape)
+			{
+				g_visibility_query_memory->chunkFree(shape, (long)sizeof(c_null_shape), k_havok_memory_class_shape);
+			}
+
+			virtual void getAabb(hkTransform const &local_to_world, hkReal tolerance, hkAabb &out) const
+			{
+			}
+
+			virtual hkReal getMaximumProjection(hkVector4 const &direction) const
+			{
+				return 0.0f;
+			}
+
+			virtual hkShapeType getType() const
+			{
+				return HK_SHAPE_USER3;
+			}
+
+			virtual hkBool castRay(hkShapeRayCastInput const &input, hkShapeRayCastOutput &output) const
+			{
+				return false;
+			}
+
+			virtual void castRay(hkShapeRayCastInput const &input, hkCdBody const &body, hkRayHitCollector &collector) const
+			{
+			}
+
+			virtual void castRayWithCollector(hkShapeRayCastInput const &input, hkCdBody const &body, hkRayHitCollector &collector) const
+			{
+			}
+		};
+
+		shape = new (buffer) c_null_shape;
+	}
+
+	match_assert(THIS_FILE, 1899, shape!=NULL);
+
+	return shape;
+}

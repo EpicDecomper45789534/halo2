@@ -149,6 +149,7 @@ enum hkMotionType;
 class hkRigidBody;
 class hkSimpleShapePhantom;
 class hkAabbPhantom;
+class hkCollidable;
 class hkConstraint;
 class hkTransform;
 class hkEntity;
@@ -389,6 +390,7 @@ public:
 	void notify_matrices_clean();
 	void move_simple_shape_phantom(real_matrix4x3 const *matrix);
 	hkRigidBody *DEBUG_get_rigid_body(long rigid_body_index);
+	hkCollidable const *get_rigid_body_collidable(long rigid_body_index);
 	hkSimpleShapePhantom *get_simple_shape_phantom();
 	hkAabbPhantom *get_aabb_phantom();
 	void get_rigid_body_inverse_inertia_tensor(long rigid_body_index, real_matrix3x3 *inverse_inertia_tensor);

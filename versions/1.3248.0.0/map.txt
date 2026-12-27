@@ -772,9 +772,16 @@
 # 180e6d160 ??0s_hs_unit_seat_mapping by hs_parse_unit_seat_mapping at 180e6b9c0 + 0x104
 # 180e70eb0 ?hs_unit_seat_mappings_match by hs_parse_unit_seat_mapping at 180e6b9c0 + 0x381
 # 180e71450 ?1hkClassRegistry by the cleanup code of the constructor of hkDefaultClassRegistry, which calls it
+# 180e7a520 ?1hkShapeCollection by constructor cleanup of c_collision_geometry_shape 1815fbd90
+# 180e7b3f0 ?castRay by vtable of c_null_shape (RTTI) slot 8
+# 180e7b400 ?castRay by vtable of c_null_shape (RTTI) slot 10
+# 180e7b410 ?castRayWithCollector by vtable of c_null_shape (RTTI) slot 9
 # 180e7b6e0 ?getAabb by c_collision_geometry_shape vtable 181856c28 slot 6
 # 180e7b830 ?getAabb by c_environment_surface_shape vtable 181856d18 slot 6
+# 180e7b860 ?getAabb by vtable of c_null_shape (RTTI) slot 6
+# 180e7be60 ?getMaximumProjection by vtable of c_null_shape (RTTI) slot 7
 # 180e7c690 ?getType by c_collision_surface_shape vtable 181856ba0 slot 5
+# 180e7c6a0 ?getType by vtable of c_null_shape (RTTI) slot 5
 # 180e7d8b0 ?get_surface_index by add_contact_point_to_havok_component
 # 180e7dcc0 ?havok_shapes_dispose_from_old_map by havok_dispose_from_old_map
 # 180e7dcd0 ?havok_shapes_dispose_mopp_object_index_array by havok_dispose_environment_rigid_bodies and neighbours
@@ -11837,6 +11844,8 @@
 180e73620  175 game/materials.cpp ?resolve_material_name@c_global_material_type@@AEAAFPEBUs_game_globals@@W4string_id@@@Z
 180e736d0  750 physics/havok_utilities.cpp ??0c_runtime_node_to_havok_component_rigid_body_index_mapping@@QEAA@J@Z
 180e739c0 1194 physics/havok_utilities.cpp ??0c_runtime_node_to_physics_model_rigid_body_index_mapping@@QEAA@J_N@Z
+180e73e80   62 physics/havok_utilities.cpp ??1?$hkArray@UhkRootCdPoint_layout@@@@QEAA@XZ
+180e73ee0   86 physics/havok_utilities.cpp ??1hkAllCdPointCollector@@UEAA@XZ
 180e74140 1193 physics/havok_utilities.cpp ?addCdPoint@c_point_collector@?6??havok_calculate_features_in_simple_shape_phantom@@YAXJMPEAUs_havok_sphere_test@@J@Z@UEAAXAEBUhkCdPoint_layout@@@Z
 180e74740    - f ?calculate_bounding_sphere_recursive@@YAMPEBVhkShape@@MAEBVhkTransform_layout@@PEAM2@Z
 180e74740    - f ?calculate_bounding_sphere_recursive@@YAMPEBVhkShape@@MAEBVhkTransform@@PEAM2@Z
@@ -11859,7 +11868,7 @@
 180e77540  153 physics/havok_utilities.cpp ?hkAabb_from_real_rectangle3d@@YAXPEAVhkAabb@@PEBTreal_rectangle3d@@@Z
 180e775e0  131 physics/havok_utilities.cpp ?hkMatrix3_from_matrix3x3@@YAXPEAVhkMatrix3@@PEBUreal_matrix3x3@@@Z
 180e77670  206 physics/havok_utilities.cpp ?hkQuaternion_from_real_quaternion@@YAXPEAVhkQuaternion@@PEBUreal_quaternion@@@Z
-180e77740    - f ?hkTransform_from_matrix4x3@@YAXPEAVhkTransform@@PEBUreal_matrix4x3@@@Z
+180e77740 2032 physics/havok_utilities.cpp ?hkTransform_from_matrix4x3@@YAXPEAVhkTransform@@PEBUreal_matrix4x3@@@Z
 180e77f30  276 physics/havok_utilities.cpp ?hkVector4_from_real_point3d@@YAXPEAVhkVector4@@PEBTreal_point3d@@@Z
 180e78050  165 physics/havok_utilities.cpp ?hkVector4_from_real_rectangle3d_center@@YAXPEAVhkVector4@@PEBTreal_rectangle3d@@@Z
 180e78100  165 physics/havok_utilities.cpp ?hkVector4_from_real_rectangle3d_half_extents@@YAXPEAVhkVector4@@PEBTreal_rectangle3d@@@Z
@@ -11888,32 +11897,43 @@
 180e79d40  713 physics/havok_shapes.cpp ??0c_collision_surface_shape@@QEAA@PEBUcollision_bsp@@_NJJPEBUreal_matrix4x3@@J@Z
 180e7a010  143 physics/havok_shapes.cpp ??0c_environment_mopp_bv_tree_shape@@QEAA@PEBVc_environment_surface_shape@@PEBVhkMoppCode@@@Z
 180e7a0a0  520 physics/havok_shapes.cpp ??0c_environment_surface_shape@@QEAA@XZ
+180e7a2b0   63 physics/havok_shapes.cpp ??1?$hkArray@UhkTriangle@@@@QEAA@XZ
 180e7a2f0  316 physics/havok_shapes.cpp ??1c_environment_mopp_bv_tree_shape@@UEAA@XZ
 180e7a430  238 physics/havok_shapes.cpp ??1c_environment_surface_shape@@UEAA@XZ
+180e7a520   76 physics/havok_shapes.cpp ??1hkShapeCollection@@UEAA@XZ
+180e7a570   46 physics/havok_shapes.cpp ??3hkDisplayConvex@@SAXPEAX@Z
 180e7a5a0  159 physics/havok_shapes.cpp ??_Gc_collision_geometry_shape@@UEAAPEAXI@Z
 180e7a640  159 physics/havok_shapes.cpp ??_Gc_collision_surface_shape@@UEAAPEAXI@Z
 180e7a6e0  407 physics/havok_shapes.cpp ??_Gc_environment_mopp_bv_tree_shape@@UEAAPEAXI@Z
 180e7a880  321 physics/havok_shapes.cpp ??_Gc_environment_surface_shape@@UEAAPEAXI@Z
-180e7aa70    - f ?build_shape_display@c_collision_surface_shape@@SAXPEBVhkShape@@AEBVhkTransform@@AEAV?$hkArray@PEAVhkDisplayGeometry@@@@PEAVhkShapeDisplayBuilder@@@Z
+180e7a9d0  158 physics/havok_shapes.cpp ??_Gc_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z@UEAAPEAXI@Z
+180e7aa70  900 physics/havok_shapes.cpp ?build_shape_display@c_collision_surface_shape@@SAXPEBVhkShape@@AEBVhkTransform@@AEAV?$hkArray@PEAVhkDisplayGeometry@@@@PEAVhkShapeDisplayBuilder@@@Z
 180e7ae00 1511 physics/havok_shapes.cpp ?castRay@c_collision_surface_shape@@UEBA?AVhkBool@@AEBUhkShapeRayCastInput@@AEAUhkShapeRayCastOutput@@@Z
+180e7b3f0    7 physics/havok_shapes.cpp ?castRay@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z@UEBA?AVhkBool@@AEBUhkShapeRayCastInput@@AEAUhkShapeRayCastOutput@@@Z
+180e7b400    3 physics/havok_shapes.cpp ?castRay@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z@UEBAXAEBUhkShapeRayCastInput@@AEBUhkCdBody@@AEAVhkRayHitCollector@@@Z
+180e7b410    3 physics/havok_shapes.cpp ?castRayWithCollector@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z@UEBAXAEBUhkShapeRayCastInput@@AEBUhkCdBody@@AEAVhkRayHitCollector@@@Z
 180e7b420  281 physics/havok_shapes.cpp ?convertVertexIdsToVertices@c_collision_surface_shape@@UEBAXPEBGHPEAVhkCdVertex@@@Z
 180e7b540  180 physics/havok_shapes.cpp ?encode_scenery_shape_sub_index@@YAJJJ@Z
 180e7b600  222 physics/havok_shapes.cpp ?filter_hits@c_environment_mopp_bv_tree_shape@@AEBAXAEAV?$hkArray@I@@@Z
 180e7b6e0   36 physics/havok_shapes.cpp ?getAabb@c_collision_geometry_shape@@UEBAXAEBVhkTransform@@MAEAVhkAabb@@@Z
 180e7b710  273 physics/havok_shapes.cpp ?getAabb@c_collision_surface_shape@@UEBAXAEBVhkTransform@@MAEAVhkAabb@@@Z
 180e7b830   36 physics/havok_shapes.cpp ?getAabb@c_environment_surface_shape@@UEBAXAEBVhkTransform@@MAEAVhkAabb@@@Z
+180e7b860    3 physics/havok_shapes.cpp ?getAabb@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z@UEBAXAEBVhkTransform@@MAEAVhkAabb@@@Z
 180e7b870   84 physics/havok_shapes.cpp ?getChildShape@c_collision_geometry_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z
+180e7b8d0 1017 physics/havok_shapes.cpp ?getChildShape@c_environment_surface_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z
 180e7bcd0   74 physics/havok_shapes.cpp ?getCollisionSpheres@c_collision_surface_shape@@UEBAPEBVhkSphere@@PEAV2@@Z
 180e7bd20   69 physics/havok_shapes.cpp ?getCollisionSpheresInfo@c_collision_surface_shape@@UEBAXAEAUhkCollisionSpheresInfo@hkSphereRepShape@@@Z
 180e7bd70   29 physics/havok_shapes.cpp ?getFirstKey@c_collision_geometry_shape@@UEBAIXZ
 180e7bd90   80 physics/havok_shapes.cpp ?getFirstKey@c_environment_surface_shape@@UEBAIXZ
 180e7bde0  114 physics/havok_shapes.cpp ?getFirstVertex@c_collision_surface_shape@@UEBAXAEAVhkVector4@@@Z
+180e7be60    4 physics/havok_shapes.cpp ?getMaximumProjection@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z@UEBAMAEBVhkVector4@@@Z
 180e7be70   39 physics/havok_shapes.cpp ?getNextKey@c_collision_geometry_shape@@UEBAII@Z
 180e7bea0 1147 physics/havok_shapes.cpp ?getNextKey@c_environment_surface_shape@@UEBAII@Z
 180e7c320    9 physics/havok_shapes.cpp ?getNumChildShapes@c_collision_geometry_shape@@UEBAHXZ
 180e7c330   74 physics/havok_shapes.cpp ?getNumChildShapes@c_environment_surface_shape@@UEBAHXZ
 180e7c380  769 physics/havok_shapes.cpp ?getSupportingVertex@c_collision_surface_shape@@UEBAXAEBVhkVector4@@AEAVhkCdVertex@@@Z
 180e7c690    6 physics/havok_shapes.cpp ?getType@c_collision_surface_shape@@UEBA?AW4hkShapeType@@XZ
+180e7c6a0    6 physics/havok_shapes.cpp ?getType@c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z@UEBA?AW4hkShapeType@@XZ
 180e7c6b0  121 physics/havok_shapes.cpp ?get_bsp_surface_count@@YAJPEBUcollision_bsp@@@Z
 180e7c730 1509 physics/havok_shapes.cpp ?get_child_object_shape@c_environment_surface_shape@@AEBAPEBVhkShape@@IAEAY0BAA@D@Z
 180e7cd20   83 physics/havok_shapes.cpp ?get_child_shape@c_collision_geometry_shape@@QEBAPEBVhkShape@@IAEAY0BAA@DPEBUreal_matrix4x3@@J@Z
@@ -11946,6 +11966,7 @@
 180e7e3b0   11 physics/havok_shapes.cpp ?notify_mopp_object_created@c_environment_surface_shape@@SAXJJ@Z
 180e7e3c0   12 physics/havok_shapes.cpp ?notify_mopp_object_deleted@c_environment_surface_shape@@SAXJJ@Z
 180e7e3d0  267 physics/havok_shapes.cpp ?object_is_in_mopp_objects_list@@YA_NJ@Z
+180e7e4e0 1413 physics/havok_shapes.cpp ?queryAabb@c_environment_mopp_bv_tree_shape@@UEBAXAEBVhkAabb@@AEAV?$hkArray@I@@@Z
 180e7ea70 1169 physics/havok_shapes.cpp ?queryObb@c_environment_mopp_bv_tree_shape@@UEBAXAEBVhkTransform@@AEBVhkVector4@@MAEAV?$hkArray@I@@@Z
 180e7ef10   22 physics/havok_shapes.cpp ?querySphere@c_environment_mopp_bv_tree_shape@@UEBAXAEBVhkSphere@@AEAV?$hkArray@I@@@Z
 180e7ef30 1208 physics/havok_shapes.cpp ?query_sphere@c_environment_mopp_bv_tree_shape@@QEBAXAEBVhkSphere@@AEAV?$hkArray@I@@_N2@Z
@@ -22960,6 +22981,7 @@
 181265450    - f ??0hkConvexSweepShape@@QEAA@PEBVhkConvexShape@@PEAVhkRigidBody@@M@Z
 181265b90    - f ?updateFromCinfo@hkConvexSweepShape@@QEAAXAEBUhkConvexSweepShapeCinfo@@@Z
 181266ea0    - f ?registerUserShapeDisplayBuilder@hkUserShapeDisplayBuilder@@QEAAXP6AXPEBVhkShape@@AEBVhkTransform@@AEAV?$hkArray@PEAVhkDisplayGeometry@@@@PEAVhkShapeDisplayBuilder@@@ZW4hkShapeType@@@Z
+181266f40    - f ??0hkDisplayConvex@@QEAA@PEAUhkGeometry@@@Z
 181267960    - f ?addViewer@hkVisualDebugger@@QEAAXPEBD@Z
 181267a20    - f ?capture@hkVisualDebugger@@QEAAXPEBD@Z
 181267c70    - f ?create@hkVisualDebugger@@SAPEAV1@PEAVhkWorld@@PEAX1@Z
@@ -22968,6 +22990,7 @@
 18127ea50    - f ?getReferenceCount@hkMoppCode@@QEBAHXZ
 18127f400    - f ??0hkMoppBvTreeShape@@QEAA@PEBVhkShapeCollection@@PEBVhkMoppCode@@@Z
 18127f450    - f ??1hkMoppBvTreeShape@@UEAA@XZ
+18127f550    - f ?queryAabb@hkMoppBvTreeShape@@UEBAXAEBVhkAabb@@AEAV?$hkArray@I@@@Z
 18127f570    - f ?queryObb@hkMoppBvTreeShape@@UEBAXAEBVhkTransform@@AEBVhkVector4@@MAEAV?$hkArray@I@@@Z
 18127f5b0    - f ?querySphere@hkMoppBvTreeShape@@UEBAXAEBVhkSphere@@AEAV?$hkArray@I@@@Z
 1812a2fc0    - f ?setUseAabbCaching@hkBvTreeAgent@@SAX_N@Z
@@ -30909,6 +30932,8 @@
 181855d90    - d ??_C@_0CI@HHMMHOKG@identifier_value_test?$DN?$DNidentifi@
 181855db8    - d ??_C@_0DA@HFPCBKMJ@?$CIindex_value?$CB?$DNNULL?$CJ?5?$CG?$CG?5?$CIidentif@
 181855df0    - d ??_C@_0EO@JKJIKDOE@shape_key_from_values?$CI?$CKindex_va@
+181855e48    - d ??_7hkCdPointCollector@@6B@
+181855e60    - d ??_7hkAllCdPointCollector@@6B@
 181855e90    - d ??_C@_0ED@CLNAKACF@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181855ee0    - d ??_C@_0EC@CJBFBKPJ@physics_model?9?$DOnodes?4count?$DMNUMB@
 181855f28    - d ??_C@_0DM@GJCFLMAL@node_index?$DN?$DNNONE?5?$HM?$HM?5IN_RANGE?$CIno@
@@ -30932,6 +30957,7 @@
 181856190    - d ??_C@_06DGCNNFPG@v?5?$CG?$CG?5p@
 181856198    - d ??_C@_06EONJKFCF@v?5?$CG?$CG?5b@
 1818561a0    - d ??_C@_0P@OADDLCPE@aabb?5?$CG?$CG?5bounds@
+1818561b0    - d ??_C@_0BE@OPFOBCFN@transform?5?$CG?$CG?5matrix@
 1818561c8    - d ??_C@_0BD@HGOIMOLC@rotation?5?$CG?$CG?5matrix@
 1818561e0    - d ??_C@_0BP@MNKDLLLI@havok_quaternion?5?$CG?$CG?5quaternion@
 181856200    - d ??_C@_0BF@LJEMJBAO@world_position?$CB?$DNNULL@
@@ -30979,6 +31005,7 @@
 181857030    - d ??_C@_0ED@FEAMIGLO@found?5at?5least?5two?5objects?5with@
 181857078    - d ??_C@_0CM@PNPBFMPK@environment_shape_key?$CB?$DNHK_INVAL@
 1818570a8    - d ??_C@_0M@JGKDDGLH@bsp?5?$CB?$DN?5NULL@
+1818570c0    - d ??_C@_0FM@DJMKBJM@IN_RANGE?$CIcollision_surface_shap@
 181857120    - d ??_C@_0DF@OBNBPIBE@m_point_count?$DMMAXIMUM_VERTICES_@
 181857158    - d ??_C@_0CP@NHIIIEAE@m_point_count?5?$DO?$DN?5k_vertices_per@
 181857190    - d ??_C@_0ED@OPJCGFKJ@IN_RANGE?$CIm_point_count?0?50?0?5MAXI@
@@ -31013,6 +31040,10 @@
 181857798    - d ??_C@_0BM@HOMFMOG@key?5?$CB?$DN?5HK_INVALID_SHAPE_KEY@
 1818577b8    - d ??_C@_0BE@DCCJHJJO@sub_index_key?$CB?$DNNONE@
 1818577d0    - d ??_C@_08CBDEPMJE@index?$DO?$DN0@
+1818577e8    - d ??_7c_null_shape@?GI@??getChildShape@c_environment_surface_shape@@UEBAPEBVhkShape@@IAEAY0BAA@D@Z@6B@
+181857840    - d ??_C@_0IA@KKBPHGFL@?$CBTEST_BIT?$CIsurface?9?$DOflags?0?5_coll@
+1818578c0    - d ??_C@_0CB@OAONFKAA@sub_shape?9?$DOgetReferenceCount?$CI?$CJ?$DO@
+1818578f0    - d ??_C@_0GB@EHCJALEO@identifier_key?$DN?$DN_identifier_key@
 181857958    - d ??_C@_0DP@LBCMIAOP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181857998    - d ??_C@_0M@DGPKDJOI@?$CBg_debugger@
 1818579b0    - d ??_C@_0GM@KIGAJCCA@0?5?$CG?$CG?5?$CCFORCE_MALLOC?5is?5not?5defin@
