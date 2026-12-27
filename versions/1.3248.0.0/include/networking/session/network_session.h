@@ -275,6 +275,10 @@ public:
 		return established;
 	}
 
+	/* the two names are ours */
+	bool out_of_sync() const;
+	bool out_of_sync_determinism_failure() const;
+
 	bool host_established() const
 	{
 		return current_local_state() == _network_session_state_host_established;

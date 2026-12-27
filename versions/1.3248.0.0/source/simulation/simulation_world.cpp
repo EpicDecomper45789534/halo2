@@ -2343,7 +2343,7 @@ void c_simulation_world::reset_world()
 
 	m_time_immediate_update = false;
 	m_out_of_sync = false;
-	m_world_clean = false;
+	m_out_of_sync_determinism_failure = false;
 	m_gamestate_flushed = false;
 
 	if (is_distributed())
