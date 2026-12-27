@@ -22,6 +22,11 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name == "sound/game_sound_definitions.h":
+        text = text.replace("static real_decibel const k_maximum_sound_gain_db = { 0.0f };",
+                            "extern real_decibel const k_maximum_sound_gain_db;")
+        text = text.replace("static real_decibel const k_minimum_sound_gain_db = { -64.0f };",
+                            "extern real_decibel const k_minimum_sound_gain_db;")
     if name == "networking/messages/network_message_gateway.h":
         text = text.replace("virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);",
                             "virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);\n"
