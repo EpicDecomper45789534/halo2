@@ -1094,14 +1094,9 @@ bool s_input_preset_options::swap_buttons() const
 bool s_input_preset_options::use_alternate_mode() const
 {
 	bool alternate = false;
-	switch (mode)
+	if ((signed char)mode != 0 && mode <= 2)
 	{
-	case 0:
-		break;
-	case 1:
-	case 2:
 		alternate = true;
-		break;
 	}
 	return alternate;
 }

@@ -1480,3 +1480,10 @@ bool utf32_character_drawn(utf32 character)
 
 	return drawn;
 }
+
+extern real new_hud_screen_scale;
+
+real draw_string_get_hud_scale(real scale)
+{
+	return new_hud_screen_scale * scale;
+}
