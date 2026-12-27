@@ -507,6 +507,15 @@ bool weapon_can_zoom(long weapon_index)
 	return weapon_rotate_zoom_level(weapon_index, NONE) != NONE;
 }
 
+bool weapon_is_zoomable(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	match_assert(THIS_FILE, 3054, weapon_definition);
+
+	return weapon_definition->weapon.zoom_level_count > 0;
+}
+
 short weapon_rotate_zoom_level(long weapon_index, short zoom_level)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
@@ -576,6 +585,22 @@ short weapon_get_multiplayer_type(long weapon_index)
 	match_assert(THIS_FILE, 3187, weapon_definition);
 
 	return weapon_definition->weapon.multiplayer_weapon_type;
+}
+
+bool weapon_is_melee_only(long weapon_index)
+{
+	bool melee_only = false;
+
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 3211, weapon_definition);
+
+		melee_only = weapon_definition->weapon.flags.test(_weapon_melee_only_bit);
+	}
+
+	return melee_only;
 }
 
 bool weapon_reload(long weapon_index, long magazine_index)

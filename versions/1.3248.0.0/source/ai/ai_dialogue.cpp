@@ -1769,3 +1769,55 @@ char const *vocalization_get_line(short vocalization_index)
 	}
 	return "NULL";
 }
+
+
+
+
+void ai_dialogue_log_dump(char const *filename)
+{
+	ai_dialogue_definitions *dialogue_globals = ai_dialogue_globals_get();
+	if (dialogue_globals)
+	{
+		bool valid = false;
+		unsigned long file_error_code;
+		s_file_reference log_file;
+		file_reference_create_from_path(&log_file, filename, false);
+		if (file_exists(&log_file))
+		{
+			valid = file_open(&log_file, FLAG(_permission_read_bit) | FLAG(_permission_write_bit), &file_error_code);
+		}
+		else
+		{
+			valid = file_create(&log_file);
+		}
+
+		if (valid)
+		{
+			for (short vocalization_index = 0; vocalization_index < dialogue_globals->vocalizations.count; vocalization_index++)
+			{
+				vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
+				char vocalization_name[128];
+				string_id_get_string(vocalization->vocalization_name, vocalization_name);
+				file_printf(&log_file, "%s, %i\n", vocalization_name, g_vocalization_log[vocalization_index]);
+			}
+
+			for (short team_index = 0; team_index < k_dialogue_team_count; team_index++)
+			{
+				file_printf(&log_file, "\n");
+				file_printf(&log_file, "\n");
+				file_printf(&log_file, "TEAM %i\n", team_index);
+				file_printf(&log_file, "\n");
+
+				for (short vocalization_index = 0; vocalization_index < dialogue_globals->vocalizations.count; vocalization_index++)
+				{
+					vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
+					char vocalization_name[128];
+					string_id_get_string(vocalization->vocalization_name, vocalization_name);
+					file_printf(&log_file, "%s, %i\n", vocalization_name, g_vocalization_log_by_team[team_index][vocalization_index]);
+				}
+			}
+
+			file_close(&log_file);
+		}
+	}
+}

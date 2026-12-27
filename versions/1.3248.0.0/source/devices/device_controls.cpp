@@ -20,6 +20,23 @@ void control_toggle(long control_index);
 
 /* ---------- public code */
 
+void control_place(long control_index, s_scenario_control *scenario_control)
+{
+	control_datum *control = control_get(control_index);
+
+	if (TEST_FLAG(scenario_control->control.flags, _scenario_control_usable_from_both_sides_bit))
+	{
+		SET_FLAG(control->control.flags, _control_usable_from_both_sides_bit, true);
+	}
+
+	if (TEST_FLAG(scenario_control->control.flags, _scenario_device_not_usable_bit))
+	{
+		SET_FLAG(control->control.flags, _control_not_usable_bit, true);
+	}
+
+	control->control.hud_override_index = scenario_control->control.hud_override_string_list_index - 1;
+}
+
 void control_touched(long control_index, long unit_index)
 {
 	control_datum const *control = control_get(control_index);

@@ -1762,3 +1762,130 @@ bool actor_moving_vehicle_test_destination(
 
 	return result;
 }
+
+
+
+
+void actor_get_stopping_distances(
+	long actor_index,
+	real *current_stopping_distance_reference,
+	real *maximum_stopping_distance_reference)
+{
+	actor_datum *actor = actor_get(actor_index);
+	real maximum_velocity;
+	real acceleration_delta;
+	real deceleration_delta;
+	real current_velocity;
+
+	current_velocity = 0.0f;
+	maximum_velocity = 2.5f;
+	acceleration_delta = 15.0f;
+	deceleration_delta = 24.0f;
+
+	if (actor->input.root_vehicle_index != NONE)
+	{
+		switch (actor->input.vehicle_driver_type)
+		{
+		case _actor_vehicle_driver_nondirectional_ground:
+			{
+				unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(actor->input.root_vehicle_index, _object_mask_vehicle);
+				vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+				match_assert(THIS_FILE, 799, vehicle_definition);
+				current_velocity = dot_product3d(&vehicle->object.translational_velocity, &vehicle->object.forward);
+				maximum_velocity = vehicle_definition->vehicle.speed.maximum_forward_speed;
+				acceleration_delta = vehicle_definition->vehicle.speed.acceleration;
+				deceleration_delta = acceleration_delta;
+			}
+			break;
+		}
+	}
+	else if (actor->meta.unit_index != NONE)
+	{
+		biped_datum *biped = biped_try_and_get(actor->meta.unit_index);
+		if (biped != NULL)
+		{
+			struct biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+			current_velocity = dot_product3d(&biped->object.translational_velocity, &biped->object.forward);
+			if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_flying)
+			{
+				maximum_velocity = match_assert_return(THIS_FILE, 821, biped_definition)->biped.physics.flying.flying_velocity;
+				acceleration_delta = biped_definition->biped.physics.flying.flying_acceleration;
+				deceleration_delta = biped_definition->biped.physics.flying.flying_deceleration;
+				if (actor->control.crouching && biped_definition->biped.physics.flying.flying_crouch_velocity_modifier > 0.0f)
+				{
+					maximum_velocity *= biped_definition->biped.physics.flying.flying_crouch_velocity_modifier;
+					acceleration_delta *= biped_definition->biped.physics.flying.flying_crouch_velocity_modifier;
+					deceleration_delta *= biped_definition->biped.physics.flying.flying_crouch_velocity_modifier;
+				}
+			}
+		}
+	}
+
+	if (current_stopping_distance_reference != NULL)
+	{
+		*current_stopping_distance_reference = (current_velocity * current_velocity) / (2.0f * deceleration_delta);
+	}
+
+	if (maximum_stopping_distance_reference != NULL)
+	{
+		maximum_velocity = (current_velocity > maximum_velocity) ? current_velocity : maximum_velocity;
+		*maximum_stopping_distance_reference =
+			((maximum_velocity * maximum_velocity) - (current_velocity * current_velocity)) / (2.0f * acceleration_delta) +
+			(maximum_velocity * maximum_velocity) / (2.0f * deceleration_delta);
+	}
+}
+
+bool actor_get_movement_ground_direction(
+	long actor_index,
+	real_point3d *position,
+	real_vector3d *direction)
+{
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+	unit_datum *unit = unit_get(actor->meta.unit_index);
+
+	if (unit->object.object_identifier.get_type() == _object_type_biped)
+	{
+		biped_datum *biped = (biped_datum *)unit;
+		c_enum<e_unit_posture, short, _unit_posture_none, k_unit_posture_count> posture = unit_action_get_current_posture(actor->meta.unit_index);
+		if (posture == _unit_posture_wall_lean || posture == _unit_posture_wall_lean_open)
+		{
+			if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_posture)
+			{
+				c_character_physics_mode_sentinel_datum *sentinel = biped->biped.physics.get_mode_sentinel();
+				if (sentinel != NULL)
+				{
+					real_point3d const *sentinel_position = sentinel->get_sentinel_physics_position();
+					/* an original bug: result stays false, so the caller does not use this direction and may replace the position */
+					*position = *sentinel_position;
+					*direction = *global_down3d;
+				}
+			}
+		}
+		else
+		{
+			string_id mode;
+			string_id state;
+			unit_animation_get_seat_and_state(actor->meta.unit_index, &mode, &state);
+			if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_climbing ||
+				posture == _unit_posture_perch ||
+				mode == _string_id_climb)
+			{
+				scale_vector3d(&biped->object.forward, -1.0f, direction);
+				result = true;
+			}
+			else if (actor->input.in_midair && game_time_get() < actor->control.perch_attach_time)
+			{
+				real_point3d attach_point;
+				ai_point_get_position(&actor->control.perch_attach_point, &attach_point);
+				vector_from_points3d(&actor->input.position.body_position, &attach_point, direction);
+				if (normalize3d(direction) > 0.0f)
+				{
+					result = true;
+				}
+			}
+		}
+	}
+
+	return result;
+}

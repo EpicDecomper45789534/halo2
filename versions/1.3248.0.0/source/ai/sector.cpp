@@ -76,6 +76,42 @@ bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, lon
 
 /* ---------- code */
 
+bool pathfinding_data_all_valid(long scenario_index)
+{
+	return pathfinding_data_valid(scenario_index, NONE);
+}
+
+bool pathfinding_data_valid(long scenario_index, short test_structure_index)
+{
+	scenario *scenario = (struct scenario *)tag_get(SCENARIO_GROUP_TAG, scenario_index);
+	match_assert(THIS_FILE, 767, scenario);
+	bool valid = true;
+	short bsp_index;
+
+	for (bsp_index = 0; bsp_index < scenario->structure_bsp_references.count; bsp_index++)
+	{
+		if (test_structure_index == NONE || bsp_index == test_structure_index)
+		{
+			scenario_structure_bsp_reference *structure_ref = TAG_BLOCK_GET_ELEMENT(&scenario->structure_bsp_references, bsp_index, scenario_structure_bsp_reference);
+			if (structure_ref->structure_bsp.index != NONE)
+			{
+				structure_bsp *structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, structure_ref->structure_bsp.index);
+				pathfinding_data *pf_data = NULL;
+				if (structure->pathfinding_data.count > 0)
+				{
+					pf_data = TAG_BLOCK_GET_ELEMENT(&structure->pathfinding_data, 0, pathfinding_data);
+				}
+				if (pf_data == NULL || structure->import_info_checksum != pf_data->structure_checksum)
+				{
+					valid = false;
+					break;
+				}
+			}
+		}
+	}
+	return valid;
+}
+
 long collision_surface_get_sector(long surface_index, long instanced_geometry_index, long object_index, dword bsp_reference, real_point3d const *point);
 
 bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, long surface_index, long object_index, dword bsp_reference)

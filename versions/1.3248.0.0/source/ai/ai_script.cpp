@@ -106,6 +106,81 @@ ai_script_context global_script_context;
 
 /* ---------- code */
 
+bool ai_index_from_string(scenario *scenario, char const *ai_string, long *ai_index_reference)
+{
+	bool success = false;
+	long ai_index = NONE;
+	long squad_index = NONE;
+	long squad_group_index = NONE;
+
+	match_assert(THIS_FILE, 122, ai_string && ai_index_reference);
+
+	if (csstricmp(ai_string, "none") == 0)
+	{
+		success = true;
+	}
+	else if (csstricmp(ai_string, "*") == 0)
+	{
+		if (ai_globals->last_squad_placed != NONE)
+		{
+			ai_index = ai_globals->last_squad_placed;
+			success = true;
+		}
+		else
+		{
+			success = false;
+		}
+	}
+	else
+	{
+		char const *separator = strrchr(ai_string, '/');
+		if (separator == NULL || separator - ai_string >= 32)
+		{
+			squad_index = squad_get_by_name(scenario, ai_string);
+			if (squad_index != NONE)
+			{
+				ai_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index) | (_ai_index_squad << 30);
+				success = true;
+			}
+			else
+			{
+				squad_group_index = squad_group_get_by_name(scenario, ai_string);
+				if (squad_group_index != NONE)
+				{
+					ai_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_group_index) | (_ai_index_squad_group << 30);
+					success = true;
+				}
+			}
+		}
+		else
+		{
+			char namebuf[32];
+			strncpy_s(namebuf, sizeof(namebuf), ai_string, separator - ai_string);
+			namebuf[separator - ai_string] = '\0';
+			squad_index = squad_get_by_name(scenario, namebuf);
+			if (squad_index != NONE)
+			{
+				struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), struct squad_definition);
+				for (short starting_location_index = 0; starting_location_index < squad_definition->starting_locations.count; starting_location_index++)
+				{
+					actor_starting_location_definition *starting_location = TAG_BLOCK_GET_ELEMENT(&squad_definition->starting_locations, starting_location_index, actor_starting_location_definition);
+					if (starting_location->name.is_string(separator + 1))
+					{
+						ai_index = ((squad_index & 0x3FFF) << 16)
+							| (_ai_index_starting_location << 30)
+							| DATUM_INDEX_TO_ABSOLUTE_INDEX(starting_location_index);
+						success = true;
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	*ai_index_reference = ai_index;
+	return success;
+}
+
 void ai_index_to_string(long ai_index, scenario *scenario, char *buffer, long bufsize)
 {
 	if (ai_index == NONE)

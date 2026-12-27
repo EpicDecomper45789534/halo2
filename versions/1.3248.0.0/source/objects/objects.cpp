@@ -1282,6 +1282,23 @@ bool object_is_connected_to_map(long object_index)
 	return TEST_BIT(parent_object_header->flags, _object_header_connected_to_map_bit);
 }
 
+void object_set_shadowless(long object_index, bool shadowless)
+{
+	object_datum *object = object_get(object_index);
+
+	if (shadowless)
+	{
+		object->object.flags.set(_object_shadowless_bit, true);
+	}
+	else
+	{
+		object_definition const *object_definition = (struct object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		match_assert(THIS_FILE, 3746, object_definition);
+
+		object->object.flags.set(_object_shadowless_bit, object_definition->object.flags.test(_object_does_not_cast_shadow_bit));
+	}
+}
+
 real_point3d *object_get_origin(long object_index, real_point3d *origin)
 {
 	object_datum *object = object_get(object_index);
@@ -1361,6 +1378,15 @@ location *object_get_location(long object_index, location *location)
 }
 
 void object_start_interpolation(long object_index, real interpolation_time);
+
+void object_reset_interpolation(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &match_assert_return(THIS_FILE, 4075, object)->object.animation_manager);
+
+	animation_manager->animation_interpolator()->disable();
+	object_wake(object_index);
+}
 
 long object_get_variant_index(long object_index)
 {

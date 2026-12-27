@@ -915,6 +915,36 @@ void lights_submit_lens_flares(void)
 	render_visible_lights_iterate(light_submit_lens_flares, NONE);
 }
 
+long light_index_from_name_index(short name_index)
+{
+	long light_index = NONE;
+
+	if (name_index >= 0 && name_index < MAXIMUM_OBJECT_NAMES_PER_SCENARIO)
+	{
+		scenario *current_scenario = global_scenario_get();
+		c_data_iterator<light_datum> light_iterator;
+
+		light_iterator.begin(light_data);
+		while (light_iterator.next())
+		{
+			light_datum const *light = light_iterator.get_datum();
+
+			if (light->scenario_light_index != NONE)
+			{
+				s_scenario_light const *scenario_light_object = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3126, current_scenario)->lights, light->scenario_light_index, s_scenario_light const);
+
+				if (scenario_light_object->header.name_index == name_index)
+				{
+					light_index = light_iterator.get_index();
+					break;
+				}
+			}
+		}
+	}
+
+	return light_index;
+}
+
 long lights_get_first_person_light_indices_for_window(long window_index, long *first_person_light_indices, long maximum_light_count)
 {
 	long light_count = 0;

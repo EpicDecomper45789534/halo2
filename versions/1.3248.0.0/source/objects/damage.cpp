@@ -183,6 +183,12 @@ static profile_section object_apply_damage_aftermath_section = { "object_apply_d
 
 /* ---------- code */
 
+void damage_initialize_for_new_map(void)
+{
+	debug_damage_this_event = false;
+	global_debug_damage_object_index = NONE;
+}
+
 s_model_damage_info const *object_get_damage_info(long object_index)
 {
 	s_model_damage_info const *damage_info = NULL;

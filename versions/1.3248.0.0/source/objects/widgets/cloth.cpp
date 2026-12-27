@@ -206,6 +206,73 @@ bool cloth_new_attachment(long cloth_datum_index, long object_index)
 	return success;
 }
 
+bool cloth_setup_attachments(long cloth_datum_index)
+{
+	cloth_datum *cloth = DATUM_GET(cloth_data, cloth_datum_index, cloth_datum);
+	match_assert(THIS_FILE, 481, cloth);
+	cloth_definition const *cloth_definition = (::cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, cloth->definition_index);
+	match_assert(THIS_FILE, 483, cloth_definition);
+	object_marker marker[k_maximum_attachments_per_cloth];
+	long order[k_maximum_attachments_per_cloth] = { 0, 1, 2, 3 };
+	long position_sort_index;
+
+	cloth->attachment_count = object_get_markers_by_string_id(cloth->object_index, cloth_definition->marker_attach_name, marker, NUMBEROF(marker));
+	position_sort_index = 2;
+
+	if (TEST_BIT(cloth_definition->flags, _cloth_uses_grid_attach_top_bit))
+	{
+		position_sort_index = 0;
+	}
+
+	for (long marker_index = 0; marker_index < cloth->attachment_count; marker_index++)
+	{
+		for (long marker_other_index = marker_index + 1; marker_other_index < cloth->attachment_count; marker_other_index++)
+		{
+			if (marker[marker_index].matrix.position.n[position_sort_index] > marker[marker_other_index].matrix.position.n[position_sort_index])
+			{
+				object_marker temp = marker[marker_index];
+
+				marker[marker_index] = marker[marker_other_index];
+				marker[marker_other_index] = temp;
+
+				long order_swap = order[marker_index];
+
+				order[marker_index] = order[marker_other_index];
+				order[marker_other_index] = order_swap;
+			}
+		}
+	}
+
+	if (cloth->attachment_count > 0)
+	{
+		real increment = (real)cloth_definition->grid[1] / (real)cloth->attachment_count;
+
+		for (long marker_index = 0; marker_index < cloth->attachment_count; marker_index++)
+		{
+			long index;
+			cloth_vertex_attachment *attachment = &cloth->attachments[marker_index];
+
+			if (marker_index == 0)
+			{
+				index = 0;
+			}
+			else if (marker_index == cloth->attachment_count - 1)
+			{
+				index = (cloth_definition->grid[1] - 1) * cloth_definition->grid[0];
+			}
+			else
+			{
+				index = (long)(ceilf((real)marker_index * increment) * cloth_definition->grid[0]);
+			}
+
+			attachment->marker_index = (short)order[marker_index];
+			attachment->vertex_index = (short)index;
+		}
+	}
+
+	return cloth->attachment_count > 0;
+}
+
 void cloth_enforce_attachments(long cloth_datum_index)
 {
 	cloth_datum *cloth = DATUM_GET(cloth_data, cloth_datum_index, cloth_datum);
