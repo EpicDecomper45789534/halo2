@@ -3191,7 +3191,41 @@ long plane3d_clip_polygon(real_plane3d const *plane, bool clip_above, real epsil
 	return clipped_point_count;
 }
 
+enum e_shell_application_type
+{
+	_shell_application_tool = 0,
+	_shell_application_editor,
+	_shell_application_game,
+	k_shell_application_count
+};
+
+e_shell_application_type shell_application_type(void);
+extern "C" unsigned int _mm_getcsr(void);
+extern "C" void _mm_setcsr(unsigned int);
+extern "C" __declspec(dllimport) int _set_FMA3_enable(int);
+extern "C" __declspec(dllimport) int _controlfp_s(unsigned int *, unsigned int, unsigned int);
+
+void real_math_initialize(void)
+{
+	_set_FMA3_enable(0);
+	_controlfp_s(NULL, 0x01000000, 0x03000000);
+	real_math_reset_precision();
+	periodic_functions_initialize();
+}
+
 void real_math_dispose(void)
 {
 	periodic_functions_dispose();
+}
+
+void real_math_reset_precision(void)
+{
+	// The x87 control word calculated in the original code is unused on x64.
+	unsigned long control_word = 0x0008001f;
+	if (shell_application_type() != _shell_application_game)
+	{
+		control_word &= ~(0x10 | 0x08 | 0x04);
+	}
+
+	_mm_setcsr(_mm_getcsr() | 0x1F80);
 }
