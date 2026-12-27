@@ -55793,7 +55793,7 @@ base 00400000
 01db7104 ds hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_settings.obj _g_initializing_video_settings
 01db7108 ds ref -:- _g_resolution_modes
 01db710c ds ref -:- _g_resolution_modes_count
-01db7110 ds ref -:- _g_video_settings
+01db7110 d hand -:- ?g_video_settings@@3Us_video_settings@@A
 01db7140 ds ref -:- _g_resolution_modes_enumerated
 01db7148 d hand -:- ?global_scene_parameters@@3Urasterizer_scene_begin_parameters@@A
 01db7154 d hand -:- ?global_rasterizer_data@@3PBUs_game_globals_rasterizer_data@@B

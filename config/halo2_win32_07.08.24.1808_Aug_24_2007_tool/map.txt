@@ -63171,7 +63171,7 @@ base 00400000
 0188dbd0 d ref -:- _g_initializing_video_settings
 0188dbd4 d ref -:- _g_resolution_modes
 0188dbd8 d ref -:- _g_resolution_modes_count
-0188dbdc d ref -:- _g_video_settings
+0188dbdc d hand -:- ?g_video_settings@@3Us_video_settings@@A
 0188dc0c d ref -:- _g_resolution_modes_enumerated
 0188dc10 d ref -:- _rasterizer_transparent_globals
 0188dc24 ds ref graphicslibWin32H2Toolset_Symbols:rasterizer_transparent_geometry.obj _transparent_plane_hash_table

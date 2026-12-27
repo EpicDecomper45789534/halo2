@@ -239,7 +239,7 @@ _g_sun_occlusion_bounds = 0x018AF474 - size:0x10
 _g_supported_resolutions = 0x0122A040 rasterizer_settings.obj size:0x84
 _g_total_statistics = 0x014A9BE0 animation_compression_stats.obj size:0x74
 _g_video_setting_table = 0x01229EC0 rasterizer_settings.obj size:0x180
-_g_video_settings = 0x0186012C - size:0x2C
+?g_video_settings@@3Us_video_settings@@A = 0x0186012C - size:0x2C
 _game_state_globals = 0x012C8EC8 game_state.obj size:0x2620
 _game_time_statistics = 0x012EB8C8 - size:0xC
 _game_variant_globals = 0x012CC7EC game_variant.obj size:0x8
@@ -574,8 +574,8 @@ outside 0x0130839E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in 
 outside 0x013083AE collision_usage.obj ?global_current_collision_users@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0x7E
 outside 0x0131F9AA bitmaps_quantitize.obj ?reversed_bits_per_channel@?1??bitmap_quantitize@@YAXPAUbitmap_data@@PBF@Z@4PAFA -0x2 in ?bitmap_quantitize@@YAXPAUbitmap_data@@PBF@Z at 0x1B2
 outside 0x017DB72E bitmap_utilities.obj ?filter_coefficients@?1??bitmap_smooth@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_smooth@@YAXPAUbitmap_data@@M@Z at 0x173
-outside 0x01860158 rasterizer_settings.obj _g_video_settings +0x2C in ?rasterizer_settings_get_level_of_detail@@YAJXZ at 0x4
-outside 0x01860158 rasterizer_settings.obj _g_video_settings +0x2C in ?rasterizer_settings_set_level_of_detail@@YAXPBJ@Z at 0x18
+outside 0x01860158 rasterizer_settings.obj ?g_video_settings@@3Us_video_settings@@A +0x2C in ?rasterizer_settings_get_level_of_detail@@YAJXZ at 0x4
+outside 0x01860158 rasterizer_settings.obj ?g_video_settings@@3Us_video_settings@@A +0x2C in ?rasterizer_settings_set_level_of_detail@@YAXPBJ@Z at 0x18
 constant 0x100030C tag_files.obj
 constant 0x1000310 tag_files.obj
 constant 0x40B000 game_state_pc.obj

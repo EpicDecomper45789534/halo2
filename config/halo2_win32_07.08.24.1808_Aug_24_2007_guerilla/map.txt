@@ -64186,7 +64186,7 @@ base 00400000
 01860120 d ref -:- _g_initializing_video_settings
 01860124 d ref -:- _g_resolution_modes
 01860128 d ref -:- _g_resolution_modes_count
-0186012c d ref -:- _g_video_settings
+0186012c d hand -:- ?g_video_settings@@3Us_video_settings@@A
 01860158 d ref -:- _local_pixel_shaders
 0186015c d ref -:- _g_resolution_modes_enumerated
 01860160 d ref -:- ?lens_flare_pixel_shaders@@3PAPAUIDirect3DPixelShader9@@A

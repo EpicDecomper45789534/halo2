@@ -60685,7 +60685,7 @@ base 00400000
 016ce46c d ref -:- _g_initializing_video_settings
 016ce470 d ref -:- _g_resolution_modes
 016ce474 d ref -:- _g_resolution_modes_count
-016ce478 d ref -:- _g_video_settings
+016ce478 d hand -:- ?g_video_settings@@3Us_video_settings@@A
 016ce4a8 d ref -:- _g_resolution_modes_enumerated
 016ce4a9 ds ref blamlibWin32H2Toolset_Symbols:bitmaps.obj ?warned@?4??bitmap_get_pixel_internal@@YAKPBXJPAEFFFFFG@Z@4_NA
 016ce4b0 d ref -:- ?rasterizer_debug_string_globals@@3Us_rasterizer_debug_string_globals@@A

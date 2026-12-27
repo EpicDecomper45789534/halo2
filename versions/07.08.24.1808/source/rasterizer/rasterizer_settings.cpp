@@ -107,7 +107,7 @@ static s_video_settings g_default_video_settings =
 static bool g_initializing_video_settings;
 static s_resolution_mode *g_resolution_modes;
 static long g_resolution_modes_count;
-static s_video_settings g_video_settings = g_default_video_settings;
+s_video_settings g_video_settings = g_default_video_settings;
 static bool g_resolution_modes_enumerated;
 
 static s_video_setting g_video_setting_table[k_video_setting_count] =
