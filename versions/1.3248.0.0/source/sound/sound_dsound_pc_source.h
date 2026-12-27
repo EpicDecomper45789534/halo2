@@ -90,7 +90,7 @@ public:
 	void update_3d(bool force);
 	void update_volume(bool force);
 	void set_low_pass_filter(long frequency);
-	void set_speaker_levels(c_static_array<real_decibel, k_number_of_positional_speakers> const *gain_db);
+	void set_speaker_levels(c_static_array<real_decibel, k_number_of_positional_speakers> gain_db);
 	void set_speaker_mode(long speaker_mode, long lfe_mode);
 	void set_parametric_eq(real center_frequency, real gain, long q_coefficient);
 	void set_gain_block(real const *rail_gain, real const *midpoint_gain, real const *base_gain);
@@ -134,6 +134,11 @@ public:
 	bool is_mono() const
 	{
 		return m_format.nChannels == 1;
+	}
+
+	bool is_3d() const
+	{
+		return is_mono() || is_weapon_sound();
 	}
 
 	void set_position(real_point3d const *position)

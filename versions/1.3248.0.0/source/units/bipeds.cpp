@@ -64,6 +64,7 @@ BIPEDS.CPP
 #include "physics/havok.h"
 #include "physics/havok_component.h"
 #include "physics/havok_constants.h"
+#include "physics/havok_shapes.h"
 
 #include "physics/havok_utilities.h"
 #include "physics/physics_constants.h"
@@ -2160,7 +2161,7 @@ void biped_died(long biped_index, long death_acceleration_node_index, real_vecto
 		animation_manager->go_to_end_of_state_animation();
 		animation_manager->pause_playback(true);
 		animation_manager->stop_interpolation();
-		biped->biped.flags.set(_biped_created_dead_bit, true);
+		biped->biped.flags.set_unsafe(biped->biped.flags.get_unsafe() | FLAG(_biped_created_dead_bit));
 	}
 }
 
@@ -5309,35 +5310,6 @@ bool biped_update_relaxation(long biped_index)
 	return awake;
 }
 
-void values_from_shape_key(long *index_value, long *sub_index_value, long *identifier_value, unsigned int shape_key);
-
-class c_environment_surface_shape
-{
-public:
-	enum
-	{
-		_identifier_key_surface = 1,
-		_identifier_key_poop,
-		_identifier_key_physics_model,
-		_identifier_key_collision_model,
-		_identifier_key_virtual_poop_surface
-	};
-
-	static long get_object_array_index(long key_index);
-};
-
-static inline long encode_scenery_shape_sub_index(long region_index, long permutation_index)
-{
-	return region_index | (permutation_index << 5);
-}
-
-static inline void decode_scenery_shape_sub_index(long sub_index, long *region_index, long *permutation_index)
-{
-	*region_index = sub_index & ((1 << 5) - 1);
-	*permutation_index = (sub_index >> 5) & ((1 << 8) - 1);
-	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_shapes.h", 291, encode_scenery_shape_sub_index(*region_index, *permutation_index)==sub_index);
-}
-
 static void biped_bumped_object(long biped_index, long object_index, real_vector3d const *old_velocity)
 {
 	biped_datum *biped = biped_get(biped_index);
@@ -5500,25 +5472,22 @@ void biped_move(long biped_index)
 
 						case c_environment_surface_shape::_identifier_key_virtual_poop_surface:
 						{
-							structure_bsp *structure = global_structure_bsp_get();
-							long instance_index = index_value;
-							structure_instanced_geometry_instance *instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, instance_index, structure_instanced_geometry_instance);
+							structure_instanced_geometry_instance *instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, index_value, structure_instanced_geometry_instance);
 							structure_instanced_geometry_definition *geometry_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
 							s_collision_bsp_physics_definition *collision_bsp_physics_definition = TAG_BLOCK_GET_ELEMENT(&geometry_definition->bsp_physics, 0, s_collision_bsp_physics_definition);
 							collision_bsp const *bsp = collision_bsp_physics_definition->bsp;
-							long surface_index = sub_index_value;
 
-							if (!biped_collision_surface_is_double_sided(bsp, surface_index))
+							if (!biped_collision_surface_is_double_sided(bsp, sub_index_value))
 							{
-								biped->biped.pathfinding_instanced_geometry_index = instance_index;
-								biped->biped.pathfinding_surface_index = surface_index;
+								biped->biped.pathfinding_instanced_geometry_index = index_value;
+								biped->biped.pathfinding_surface_index = sub_index_value;
 								biped->biped.pathfinding_object_index = NONE;
 								biped->biped.pathfinding_bsp_reference = NONE;
 								biped->biped.pathfinding_sector_index = NONE;
 							}
 							else
 							{
-								biped->biped.pathfinding_instanced_geometry_index = instance_index;
+								biped->biped.pathfinding_instanced_geometry_index = index_value;
 							}
 							found_surface = true;
 							break;
