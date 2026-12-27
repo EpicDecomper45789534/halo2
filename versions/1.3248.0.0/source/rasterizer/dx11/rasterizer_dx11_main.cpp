@@ -8,7 +8,7 @@
 #include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
 #include "shell/shell.h"
 #include <windows.h>
-#include "rasterizer_dx11_constants.h"
+#include "rasterizer_dx11_constants.inl"
 #include "cache/cache_files.h"
 #include "tag_files/tag_files.h"
 #include "rasterizer_dx11_states.h"

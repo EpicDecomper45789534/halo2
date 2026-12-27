@@ -17,6 +17,7 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/rasterizer_vertex_shader_definitions.h"
+#include "rasterizer/dx11/rasterizer_dx11_constants.h"
 #include "rasterizer/dx9/rasterizer_dx9.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit_new.h"
@@ -52,26 +53,9 @@ struct s_particle_model_render_context
 	long color_register_index;
 };
 
-template<unsigned int size>
-class c_shader_constants
-{
-public:
-	bool set(unsigned int index, void const *values, unsigned int count);
-
-private:
-	struct s_register
-	{
-		unsigned int data[4];
-	};
-	s_register registers[size];
-	struct ID3D11Buffer *buffer;
-	bool up_to_date;
-};
-
 /* ---------- externals */
 
 extern long g_vertex_shader_platform;
-extern c_shader_constants<256> g_vertex_shader_constants;
 bool rasterizer_submit_indices(unsigned long type, long hardware_format, long start, long index_count, long min_vertex, long max_vertex, long shader_index);
 
 /* ---------- inline code */

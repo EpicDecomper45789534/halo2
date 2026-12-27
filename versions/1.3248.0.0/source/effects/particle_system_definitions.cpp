@@ -332,3 +332,13 @@ real c_particle_system_definition::calc_lod_amount(
 
 	return result;
 }
+
+c_particle_movement_definition const *c_particle_emitter_definition::get_particle_movement(void) const
+{
+	if (m_particle_movement.index != NONE)
+	{
+		return c_particle_movement_definition::get(m_particle_movement.index);
+	}
+
+	return NULL;
+}

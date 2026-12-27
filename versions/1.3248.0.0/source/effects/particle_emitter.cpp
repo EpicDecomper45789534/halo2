@@ -593,3 +593,27 @@ void c_particle_emitter::add_to_list(long *head, long *tail)
 	}
 	*tail = self;
 }
+
+void c_particle_emitter::get_render_orientation(real_matrix3x3 const **orientation, real_point3d const **position, bool first_person, real_matrix3x3 *orientation_buffer, real_point3d *position_buffer) const
+{
+	if (first_person)
+	{
+		real_matrix3x3 camera;
+
+		*orientation_buffer = m_orientation;
+		*position_buffer = m_position;
+		matrix3x3_from_forward_and_up(&camera, &global_window_parameters.saved_camera.forward, &global_window_parameters.saved_camera.up);
+		matrix3x3_multiply(&camera, orientation_buffer, orientation_buffer);
+		matrix3x3_transform_vector(&camera, (real_vector3d const *)position_buffer, (real_vector3d *)position_buffer);
+		position_buffer->x += global_window_parameters.saved_camera.position.x;
+		position_buffer->y += global_window_parameters.saved_camera.position.y;
+		position_buffer->z += global_window_parameters.saved_camera.position.z;
+		*orientation = orientation_buffer;
+		*position = position_buffer;
+	}
+	else
+	{
+		*orientation = get_orientation();
+		*position = get_position();
+	}
+}
