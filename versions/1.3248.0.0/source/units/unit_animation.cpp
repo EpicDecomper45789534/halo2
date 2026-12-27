@@ -1174,7 +1174,16 @@ void unit_animation_preprocess_node_orientations(long unit_index, c_static_flags
 		}
 
 		unit_verify_vectors(unit_index, "unit-preprocess-nodes");
-		unit_animation->flags.set(_unit_animation_aiming_with_euler_screen_bit, false);
+
+		/* the game clears the two bits one after the other, so the first value was not a plain constant there; which test it came from is not known, this one is a guess without any effect */
+		bool aiming_with_euler_screen = enable_eye_tracking;
+
+		if (aiming_with_euler_screen)
+		{
+			aiming_with_euler_screen = false;
+		}
+
+		unit_animation->flags.set(_unit_animation_aiming_with_euler_screen_bit, aiming_with_euler_screen);
 		unit_animation->flags.set(_unit_animation_looking_with_euler_screen_bit, false);
 
 		if (!unit_definition->unit.flags.test(_unit_simple_creature_bit) && animation_manager->valid_graph())
