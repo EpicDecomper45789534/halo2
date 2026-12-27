@@ -14,6 +14,7 @@
 #include "scenario/scenario.h"
 #include "shell/shell_xbox.h"
 #include "tag_files/tag_files.h"
+#include "tag_files/tag_files_sync.h" /* The declaration count sets the order of the /ZI temporaries in editor_save_as_scenario. */
 #include "tag_files/tag_groups.h"
 #include "toolbox/full_iterator.h"
 #include "toolbox/tag_helpers.h"
