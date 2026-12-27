@@ -16,14 +16,14 @@ ID_FILE = 'tag_files/string_ids.h'
 # MCC inserted string IDs in a few places, so the shift only grows. Between two proven IDs with the same shift nothing was inserted.
 # First and last proven Vista index, shift in MCC.
 STATIC_ID_SHIFTS = (
-    (0x12A, 0x159, 4),
-    (0x182, 0x1D1, 7),
+    (0x12A, 0x15D, 4),
+    (0x181, 0x1D1, 7),
     (0x1D2, 0x1DB, 10),
     (0x1DC, 0x279, 13),
     (0x282, 0x6F0, 14),
     (0x6F4, 0x72E, 17),
     (0x72F, 0x783, 19),
-    (0x784, 0x985, 23),
+    (0x784, 0x986, 23),
 )
 
 

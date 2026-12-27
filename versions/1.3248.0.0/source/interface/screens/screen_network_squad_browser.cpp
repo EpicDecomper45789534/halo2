@@ -1521,7 +1521,7 @@ void c_network_squad_list::format_item(c_list_item_widget *item, e_list_item_ski
 				texts[_squad_item_text_game_type]->set_string_from_string_id(_string_id_territories);
 				break;
 			default:
-				texts[_squad_item_text_game_type]->set_string_from_string_id((string_id)0x07000188);
+				texts[_squad_item_text_game_type]->set_string_from_string_id(_string_id_unknown);
 				break;
 			}
 			texts[_squad_item_text_game_type]->get_text()->set_unknown3(true);
@@ -1971,14 +1971,14 @@ void c_screen_network_squad_browser::update(void)
 					sprite_frame = _gametype_sprite_unknown;
 					break;
 				default:
-					game_type_string = (string_id)0x07000188;
+					game_type_string = _string_id_unknown;
 					break;
 				}
 			}
 			else
 			{
 				sprite_frame = _gametype_sprite_unknown;
-				game_type_string = (string_id)0x07000188;
+				game_type_string = _string_id_unknown;
 				if (m_list.server_list_empty())
 				{
 					if (m_xbox_live && !user_interface_available_squads_is_search_complete())
@@ -2188,7 +2188,7 @@ void c_screen_network_squad_browser::update(void)
 			}
 			else
 			{
-				get_string_by_string_id((string_id)0x07000188, &string);
+				get_string_by_string_id(_string_id_unknown, &string);
 				text->append_string(string);
 			}
 		}

@@ -108,6 +108,57 @@ c_main_menu_list::c_main_menu_list(short controller_mask) :
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_main_menu_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 84, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = static_cast<short>(DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index));
+	c_text_widget *text;
+
+	/* the first text is for items that can be selected, the second one for the others */
+	for (long i = 0; i < 2; i++)
+	{
+		text = item->try_and_get_nth_text_widget(i);
+		match_assert(THIS_FILE, 94, text);
+		text->set_visible(false);
+	}
+
+	text = item->try_and_get_nth_text_widget(0);
+	item->set_selectable(true);
+
+	string_id text_id;
+	if (text != NULL)
+	{
+		switch (index)
+		{
+		case _main_menu_item_campaign:
+			text_id = _string_id_campaign;
+			break;
+		case _main_menu_item_xbox_live:
+			text_id = _string_id_xbox_live;
+			break;
+		case _main_menu_item_system_link:
+			text_id = _string_id_systemlink;
+			break;
+		case _main_menu_item_settings:
+			text_id = _string_id_settings;
+			break;
+		case _main_menu_item_guide:
+			text_id = _string_id_guide;
+			break;
+		case _main_menu_item_quit:
+			text_id = _string_id_quit;
+			break;
+		default:
+			text_id = _string_id_invalid;
+			break;
+		}
+		text->set_string_from_string_id(text_id);
+		text->set_visible(true);
+	}
+}
+
 void c_main_menu_list::item_selected(s_event_record * const &event, long const &datum_index)
 {
 	e_main_menu_item item = static_cast<e_main_menu_item>(DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index));
