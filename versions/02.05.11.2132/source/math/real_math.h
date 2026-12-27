@@ -118,7 +118,7 @@ static real k_eighth_circle = k_quarter_pi;
 		(left)->i, (left)->j, (left)->k))
 
 /* The game stops in the debugger, the tools only write it to the log. */
-#ifdef _XBOX
+#if defined(_XBOX) && defined(ASSERTS_ENABLED)
 #define match_real_math_vwarn(line, expression, string) match_vwarn(REAL_MATH_H, line, expression, string)
 #else
 #define match_real_math_vwarn(line, expression, string) \

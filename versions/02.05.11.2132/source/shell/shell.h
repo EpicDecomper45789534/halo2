@@ -9,7 +9,7 @@
 /* ---------- constants */
 
 #define BUILD_NUMBER 1968
-#define BUILD_STRING "02.05.03.1968"
+#define BUILD_STRING "02.05.11.2132"
 #ifdef _XBOX
 #ifdef DEBUG
 #define BUILD_CONFIGURATION "symbols"

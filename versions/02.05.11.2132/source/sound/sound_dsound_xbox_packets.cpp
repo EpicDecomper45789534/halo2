@@ -93,10 +93,13 @@ void c_sound_packet_manager::queue_sound_permutation(sound_permutation const *so
 		}
 	}
 
-	sound_cache_sound_add_reference((sound_permutation *)sound);
-	m_sounds[next_write_index] = sound;
-	m_sound_refcounts[next_write_index] = 0;
-	m_sound_count += 1;
+	if (IN_RANGE(m_sound_count, 0, k_sound_packet_manager_permutation_count - 1))
+	{
+		sound_cache_sound_add_reference((sound_permutation *)sound);
+		m_sounds[next_write_index] = sound;
+		m_sound_refcounts[next_write_index] = 0;
+		m_sound_count += 1;
+	}
 
 	match_assert(THIS_FILE, 103, IN_RANGE(m_sound_count, 0, k_sound_packet_manager_permutation_count));
 }

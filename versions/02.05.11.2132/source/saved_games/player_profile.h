@@ -18,7 +18,7 @@ enum
 	k_player_profile_single_player_level_count = 16,
 	k_number_of_default_profiles = 2,
 
-	k_default_look_sensitivity = 3
+	k_default_look_sensitivity = 1
 };
 
 /* player_profile.flags; the high byte is the index of a default profile */

@@ -88,7 +88,7 @@ void c_user_interface_text::render(rectangle2d const *text_rect, rectangle2d con
 
 		if (m_rendered_length >= 0)
 		{
-			unsigned long current_time = system_milliseconds();
+			unsigned long current_time = user_interface_milliseconds();
 
 			match_assert(THIS_FILE, 101, m_rendered_length<m_actual_length);
 			m_rendered_length = CEILING(m_rendered_length, k_maximum_user_interface_text_rendered_length - 1);
@@ -121,7 +121,7 @@ void c_user_interface_text::render(rectangle2d const *text_rect, rectangle2d con
 		{
 			real k_pulse_frequency = 3.0f;
 			real k_seconds_per_millisecond = 0.001f;
-			real pulse_alpha = (cosine((real)system_milliseconds() * k_seconds_per_millisecond * k_pulse_frequency) + 1.0f) * 0.5f;
+			real pulse_alpha = (cosine((real)user_interface_milliseconds() * k_seconds_per_millisecond * k_pulse_frequency) + 1.0f) * 0.5f;
 
 			alpha *= pulse_alpha;
 		}

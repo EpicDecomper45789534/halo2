@@ -111,7 +111,7 @@ static struct
 	/* the map that is copied to the hard disk */
 	cache_file_header copy_file_header;
 	cache_file_priority copy_priority;
-	async_copy_progress copy_progress;
+	async_copy_progress volatile copy_progress;
 	long volatile copy_bytes_transferred;
 	long copy_task_id;
 	cache_copy_state copy_state;
@@ -591,12 +591,13 @@ void cache_files_copy_do_work(void)
 				cache_file_globals.copy_progress.bytes_copied = sizeof(cache_file_globals.copy_file_header);
 				cache_file_globals.copy_progress.total_bytes = NONE;
 				cache_file_globals.copy_task_id = async_background_copy_file_from_existing_file(*(file_handle *)&cache_file_globals.source_file_handle, map_file->handle,
-					_async_category_background_copy, _async_priority_background, &cache_file_globals.copy_progress, &cache_file_globals.copy_canceled, &cache_file_globals.copy_task_is_done);
+					_async_category_background_copy, _async_priority_background, (async_copy_progress *)&cache_file_globals.copy_progress, &cache_file_globals.copy_canceled, &cache_file_globals.copy_task_is_done);
 				next_state = _cache_copy_state_copy_map_data;
 			}
 			else
 			{
 				error(_error_silent, "cache_files_copy_do_work: failed to write header for hdd copy of cache file");
+				success = false;
 			}
 		}
 		break;

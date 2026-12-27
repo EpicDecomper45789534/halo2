@@ -24,6 +24,7 @@
 #include "rasterizer/rasterizer_dynamic_screen_geometry.h"
 #include "rasterizer/rasterizer_profile.h"
 #include "rasterizer/rasterizer_text.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "render/render.h"
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
@@ -43,6 +44,10 @@ enum
 {
 	k_quad_vertex_count = 4
 };
+
+/* ---------- prototypes */
+
+void rasterizer_global_bloom_enter_cinematics(bool enter);
 
 /* ---------- globals */
 
@@ -85,6 +90,7 @@ void cinematic_start(void)
 	cinematic_globals->letter_box_last_game_time = game_time_get();
 	cinematic_globals->cinematic_in_progress = true;
 	projectiles_delete_all();
+	rasterizer_global_bloom_enter_cinematics(true);
 }
 
 bool cinematic_can_be_skipped(void)
@@ -417,6 +423,7 @@ void cinematic_stop(void)
 	cinematic_globals->cinematic_in_progress = false;
 	rasterizer_cinematics_clear();
 	rasterizer_set_near_clip_distance(0.0f);
+	rasterizer_global_bloom_enter_cinematics(false);
 }
 
 bool cinematic_in_progress(void)

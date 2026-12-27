@@ -32,7 +32,7 @@ static void generate_random_direction_table(void);
 static long global_random_seed_allow_use_count;
 static unsigned long global_local_random_seed;
 static unsigned long global_random_seed;
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 static FILE *random_seed_debug_file;
 static bool random_seed_debug_log_enabled;
 #endif
@@ -52,7 +52,7 @@ void random_math_initialize(void)
 
 	generate_random_direction_table();
 
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 	random_seed_debug_file = fopen(RANDOM_SEED_DEBUG_FILE_NAME, "w");
 	if (random_seed_debug_file)
 	{
@@ -64,7 +64,7 @@ void random_math_initialize(void)
 
 void random_math_dispose(void)
 {
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 	if (random_seed_debug_file)
 	{
 		fclose(random_seed_debug_file);
@@ -107,6 +107,7 @@ unsigned long *get_global_local_random_seed_address(void)
 	return &global_local_random_seed;
 }
 
+#ifdef DEBUG
 void global_random_seed_allow_use(void)
 {
 	global_random_seed_allow_use_count++;
@@ -117,13 +118,14 @@ void global_random_seed_disallow_use(void)
 	match_vassert(THIS_FILE, 153, global_random_seed_allow_use_count > 0, "unmatched call to global_random_seed_disallow() somewhere");
 	global_random_seed_allow_use_count--;
 }
+#endif
 
 bool global_random_seed_usable(void)
 {
 	return global_random_seed_allow_use_count > 0;
 }
 
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 
 void random_seed_debug_log(bool enable)
 {

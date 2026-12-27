@@ -1041,7 +1041,11 @@ struct shader_stencilshadow
 
 /* ---------- prototypes */
 
+#ifdef DEBUG
 shader *shader_get_and_verify_type(shader const *shader, short shader_type);
+#else
+#define shader_get_and_verify_type(s, shader_type) ((struct shader *)(s))
+#endif
 
 /* ---------- globals */
 

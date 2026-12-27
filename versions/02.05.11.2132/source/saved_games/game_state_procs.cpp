@@ -10,6 +10,7 @@
 #include "interface/hud_messaging.h"
 #include "physics/havok.h"
 #include "rasterizer/rasterizer_decals.h"
+#include "render/render_objects.h"
 #include "saved_games/game_state.h"
 #include "saved_games/game_state_procs.h"
 #include "scenario/scenario.h"
@@ -49,6 +50,7 @@ static game_state_after_load_proc after_load_procs[] =
 	observer_initialize_for_new_map,
 	update_queues_reset_time,
 	rasterizer_decals_update_function_pointers,
+	render_objects_rendered_model_storage_reset,
 	recorded_animations_clear_debug_storage,
 	ai_debug_initialize_for_new_map,
 	structure_detail_objects_flush,

@@ -115,6 +115,7 @@ private:
 	tag_reference m_emitter;
 	tag_reference m_particle;
 	unsigned long m_flags;
+	unsigned long m_unused_pad;
 };
 
 /* ---------- globals */

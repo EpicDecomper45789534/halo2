@@ -13,7 +13,11 @@
 #define BUILD_DATUM_INDEX(identifier, absolute_index) ((absolute_index) | ((identifier) << 16))
 #define DATUM_IS_FREE(header) ((header)->identifier == 0)
 
+#ifdef DEBUG
 #define DATUM_GET(data, index, type) ((type *)datum_get(data, index))
+#else
+#define DATUM_GET(array, index, type) (&((type *)(array)->data)[DATUM_INDEX_TO_ABSOLUTE_INDEX(index)])
+#endif
 
 enum
 {
@@ -51,7 +55,9 @@ struct s_data_iterator
 	s_data_array *data;
 	long index;
 	long absolute_index;
+#ifdef DEBUG
 	unsigned long signature;
+#endif
 };
 
 /* ---------- prototypes */

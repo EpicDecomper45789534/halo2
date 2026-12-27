@@ -63,10 +63,12 @@ bool c_bitstream::would_overflow(long desired_value_size_in_bits) const
 {
 	match_assert(THIS_FILE, 91, reading() || writing());
 
+#ifdef DEBUG
 	if (m_consistency_checks_stored_inline)
 	{
 		desired_value_size_in_bits += m_human_readable_padding_enabled ? k_consistency_check_padded_bits : k_consistency_check_bits;
 	}
+#endif
 
 	return m_current_bit_position + desired_value_size_in_bits > m_data_size_bytes * CHAR_BITS;
 }
@@ -75,10 +77,12 @@ bool c_bitstream::error_occurred() const
 {
 	bool has_error = overflowed();
 
+#ifdef DEBUG
 	if (m_consistency_check_error_detected)
 	{
 		has_error = true;
 	}
+#endif
 
 	if (m_data_error_detected)
 	{
@@ -115,30 +119,38 @@ void c_bitstream::push_position()
 	match_assert(THIS_FILE, 162, m_position_stack_depth<k_bitstream_maximum_position_stack_size);
 
 	m_position_stack[m_position_stack_depth].bit_position = m_current_bit_position;
+#ifdef DEBUG
 	m_position_stack[m_position_stack_depth].value_description_position = m_value_description_position;
+#endif
 	m_position_stack_depth++;
 }
 
 void c_bitstream::pop_position(bool reset_to_pushed_state)
 {
 	long stored_bit_position;
+#ifdef DEBUG
 	long stored_value_description_position;
+#endif
 
 	match_assert(THIS_FILE, 182, reading() || writing());
 	match_assert(THIS_FILE, 185, m_position_stack_depth>0);
 
 	m_position_stack_depth--;
 	stored_bit_position = m_position_stack[m_position_stack_depth].bit_position;
+#ifdef DEBUG
 	stored_value_description_position = m_position_stack[m_position_stack_depth].value_description_position;
+#endif
 
 	if (reset_to_pushed_state)
 	{
 		if (writing())
 		{
+#ifdef DEBUG
 			if (stored_value_description_position < m_value_description_position)
 			{
 				m_value_description_count = stored_value_description_position;
 			}
+#endif
 
 			if (stored_bit_position < m_current_bit_position)
 			{
@@ -161,10 +173,13 @@ void c_bitstream::pop_position(bool reset_to_pushed_state)
 		}
 
 		m_current_bit_position = stored_bit_position;
+#ifdef DEBUG
 		m_value_description_position = stored_value_description_position;
+#endif
 	}
 }
 
+#ifdef DEBUG
 void c_bitstream::write_identifier(char const *debug_string)
 {
 	match_assert(THIS_FILE, 244, writing());
@@ -178,6 +193,7 @@ void c_bitstream::read_identifier(char const *debug_string)
 
 	perform_consistency_check(debug_string, _bitstream_value_identifier, LONG_BITS);
 }
+#endif
 
 void c_bitstream::begin_writing(long data_size_alignment, long bitstream_debug_mode)
 {
@@ -196,6 +212,7 @@ void c_bitstream::begin_writing(long data_size_alignment, long bitstream_debug_m
 
 	m_data_size_alignment = data_size_alignment;
 
+#ifdef DEBUG
 	if (bitstream_debug_mode >= 0 && bitstream_debug_mode < k_bitstream_debug_count)
 	{
 		m_debug_mode = bitstream_debug_mode;
@@ -205,6 +222,7 @@ void c_bitstream::begin_writing(long data_size_alignment, long bitstream_debug_m
 		error(_error_silent, "### ERROR unknown bitstream debug mode '%d'", bitstream_debug_mode);
 		m_debug_mode = _bitstream_debug_mode_none;
 	}
+#endif
 
 	reset(_bitstream_state_write);
 }
@@ -216,6 +234,7 @@ void c_bitstream::begin_reading()
 	reset(_bitstream_state_read);
 }
 
+#ifdef DEBUG
 bool c_bitstream::begin_consistency_check()
 {
 	match_assert(THIS_FILE, 320, !writing());
@@ -224,6 +243,7 @@ bool c_bitstream::begin_consistency_check()
 
 	return true;
 }
+#endif
 
 void c_bitstream::finish_writing(long *bits_wasted)
 {
@@ -239,7 +259,9 @@ void c_bitstream::finish_writing(long *bits_wasted)
 		m_data_size_bytes += m_data_size_alignment - m_data_size_bytes % m_data_size_alignment;
 	}
 
+#ifdef DEBUG
 	m_value_descriptions_available = true;
+#endif
 	m_state = _bitstream_state_write_finished;
 
 	if (bits_wasted)
@@ -255,12 +277,14 @@ void c_bitstream::finish_reading()
 		"bitstream overflowed (%d bits > %d max-size), reading has failed",
 		m_current_bit_position, m_data_size_bytes << CHAR_BITS_BITS));
 
+#ifdef DEBUG
 	if (m_value_descriptions_available)
 	{
 		match_vassert(THIS_FILE, 380, m_value_description_position==m_value_description_count, csprintf(temporary,
 			"bitstream finish_reading: there are still values not read from the stream (read %d of %d total)",
 			m_value_description_position, m_value_description_count));
 	}
+#endif
 
 	if (m_current_bit_position < m_data_size_bytes * CHAR_BITS)
 	{
@@ -286,14 +310,18 @@ void c_bitstream::finish_reading()
 	m_state = _bitstream_state_read_finished;
 }
 
+#ifdef DEBUG
 void c_bitstream::finish_consistency_check()
 {
 	finish_reading();
 }
+#endif
 
 void c_bitstream::data_is_untrusted(bool untrusted_data)
 {
+#ifdef DEBUG
 	m_untrusted_data = untrusted_data;
+#endif
 }
 
 void c_bitstream::write_integer(char const *debug_string, unsigned long value, long size_in_bits)
@@ -306,7 +334,9 @@ void c_bitstream::write_integer(char const *debug_string, unsigned long value, l
 		match_assert(THIS_FILE, 443, value < (1 << size_in_bits));
 	}
 
+#ifdef DEBUG
 	store_consistency_check(debug_string, _bitstream_value_integer, size_in_bits);
+#endif
 	write_value_internal(value, size_in_bits);
 }
 
@@ -319,7 +349,9 @@ void c_bitstream::write_signed_integer(char const *debug_string, long value, lon
 	match_assert(THIS_FILE, 463, size_in_bits>0 && size_in_bits<=LONG_BITS);
 	match_assert(THIS_FILE, 464, value>=-range && value<range);
 
+#ifdef DEBUG
 	store_consistency_check(debug_string, _bitstream_value_signed_integer, size_in_bits);
+#endif
 
 	raw_value = value;
 	raw_value &= MASK(size_in_bits);
@@ -330,7 +362,9 @@ void c_bitstream::write_bool(char const *debug_string, bool value)
 {
 	match_assert(THIS_FILE, 481, writing());
 
+#ifdef DEBUG
 	store_consistency_check(debug_string, _bitstream_value_bool, 1);
+#endif
 	write_bit_internal(value);
 }
 
@@ -338,7 +372,9 @@ void c_bitstream::write_raw_data(char const *debug_string, byte const *raw_data,
 {
 	match_assert(THIS_FILE, 494, writing());
 
+#ifdef DEBUG
 	store_consistency_check(debug_string, _bitstream_value_raw_data, size_in_bytes * CHAR_BITS);
+#endif
 	write_bytes_internal(raw_data, size_in_bytes);
 }
 
@@ -351,7 +387,9 @@ void c_bitstream::write_string(char const *debug_string, char const *string, lon
 	match_assert(THIS_FILE, 511, max_string_size>0);
 	match_vassert(THIS_FILE, 512, csstrnlen(string, max_string_size) < max_string_size, "strnlen(string, max_string_size)<max_string_size");
 
+#ifdef DEBUG
 	store_consistency_check(debug_string, _bitstream_value_string, max_string_size * CHAR_BITS);
+#endif
 
 	for (character_index = 0; character_index < max_string_size; character_index++)
 	{
@@ -374,7 +412,9 @@ void c_bitstream::write_string_wchar(char const *debug_string, wchar_t const *st
 	match_assert(THIS_FILE, 538, string);
 	match_assert(THIS_FILE, 539, max_string_size>0);
 
+#ifdef DEBUG
 	store_consistency_check(debug_string, _bitstream_value_string_wchar, max_string_size * SHORT_BITS);
+#endif
 
 	for (character_index = 0; character_index < max_string_size; character_index++)
 	{
@@ -396,7 +436,9 @@ unsigned long c_bitstream::read_integer(char const *debug_string, long size_in_b
 	match_assert(THIS_FILE, 563, reading());
 	match_assert(THIS_FILE, 564, size_in_bits>0 && size_in_bits<=LONG_BITS);
 
+#ifdef DEBUG
 	perform_consistency_check(debug_string, _bitstream_value_integer, size_in_bits);
+#endif
 	value = read_value_internal(size_in_bits);
 
 	if (size_in_bits < LONG_BITS)
@@ -416,7 +458,9 @@ long c_bitstream::read_signed_integer(char const *debug_string, long size_in_bit
 	match_assert(THIS_FILE, 585, reading());
 	match_assert(THIS_FILE, 586, size_in_bits>0 && size_in_bits<=LONG_BITS);
 
+#ifdef DEBUG
 	perform_consistency_check(debug_string, _bitstream_value_signed_integer, size_in_bits);
+#endif
 	raw_value = read_value_internal(size_in_bits);
 
 	if (size_in_bits < LONG_BITS && (raw_value & FLAG(size_in_bits - 1)))
@@ -437,7 +481,9 @@ bool c_bitstream::read_bool(char const *debug_string)
 {
 	match_assert(THIS_FILE, 609, reading());
 
+#ifdef DEBUG
 	perform_consistency_check(debug_string, _bitstream_value_bool, 1);
+#endif
 
 	return read_bit_internal();
 }
@@ -446,7 +492,9 @@ void c_bitstream::read_raw_data(char const *debug_string, byte *raw_data, long s
 {
 	match_assert(THIS_FILE, 621, reading());
 
+#ifdef DEBUG
 	perform_consistency_check(debug_string, _bitstream_value_raw_data, size_in_bytes * CHAR_BITS);
+#endif
 	read_bytes_internal(raw_data, size_in_bytes);
 }
 
@@ -458,7 +506,9 @@ void c_bitstream::read_string(char const *debug_string, char *string, long max_s
 	match_assert(THIS_FILE, 637, string);
 	match_assert(THIS_FILE, 638, max_string_size>0);
 
+#ifdef DEBUG
 	perform_consistency_check(debug_string, _bitstream_value_string, max_string_size * CHAR_BITS);
+#endif
 
 	for (character_index = 0; character_index < max_string_size; character_index++)
 	{
@@ -474,6 +524,7 @@ void c_bitstream::read_string(char const *debug_string, char *string, long max_s
 	{
 		string[max_string_size - 1] = '\0';
 
+#ifdef DEBUG
 		if (m_untrusted_data)
 		{
 			/* bad data is expected here */
@@ -486,6 +537,7 @@ void c_bitstream::read_string(char const *debug_string, char *string, long max_s
 		{
 			error(_error_silent, "bitstream reading string '%s': string appears to be corrupt (size > %d)", debug_string, max_string_size);
 		}
+#endif
 
 		m_data_error_detected = true;
 	}
@@ -499,7 +551,9 @@ void c_bitstream::read_string_wchar(char const *debug_string, wchar_t *string, l
 	match_assert(THIS_FILE, 687, string);
 	match_assert(THIS_FILE, 688, max_string_size>0);
 
+#ifdef DEBUG
 	perform_consistency_check(debug_string, _bitstream_value_string_wchar, max_string_size * SHORT_BITS);
+#endif
 
 	for (character_index = 0; character_index < max_string_size; character_index++)
 	{
@@ -515,6 +569,7 @@ void c_bitstream::read_string_wchar(char const *debug_string, wchar_t *string, l
 	{
 		string[max_string_size - 1] = L'\0';
 
+#ifdef DEBUG
 		if (m_untrusted_data)
 		{
 			/* bad data is expected here */
@@ -527,6 +582,7 @@ void c_bitstream::read_string_wchar(char const *debug_string, wchar_t *string, l
 		{
 			error(_error_silent, "bitstream reading wchar string '%s': string appears to be corrupt (size > %d)", debug_string, max_string_size);
 		}
+#endif
 
 		m_data_error_detected = true;
 	}
@@ -549,6 +605,7 @@ void c_bitstream::reset(long state)
 	m_position_stack_depth = 0;
 	m_data_error_detected = false;
 
+#ifdef DEBUG
 	if (writing())
 	{
 		write_value_internal(m_debug_mode, k_bitstream_debug_mode_bits);
@@ -608,6 +665,7 @@ void c_bitstream::reset(long state)
 		m_value_descriptions_available = false;
 		m_value_description_count = 0;
 	}
+#endif
 }
 
 void c_bitstream::write_bit_internal(bool value)
@@ -852,6 +910,7 @@ char const *c_bitstream::value_type_to_string(long value_type)
 	return name;
 }
 
+#ifdef DEBUG
 void c_bitstream::write_consistency_check_internal(unsigned long debug_tag, long value_type, long value_size_in_bits)
 {
 	match_assert(THIS_FILE, 1142, m_consistency_checks_stored_inline);
@@ -1105,9 +1164,11 @@ void c_bitstream::perform_consistency_check(char const *debug_string, long value
 		m_consistency_check_error_detected = true;
 	}
 }
+#endif
 
 void c_bitstream::handle_value_alignment()
 {
+#ifdef DEBUG
 	match_assert(THIS_FILE, 1448, reading() || writing());
 
 	if (m_human_readable_padding_enabled)
@@ -1136,4 +1197,5 @@ void c_bitstream::handle_value_alignment()
 
 		match_assert(THIS_FILE, 1476, m_current_bit_position%CHAR_BITS == 0);
 	}
+#endif
 }

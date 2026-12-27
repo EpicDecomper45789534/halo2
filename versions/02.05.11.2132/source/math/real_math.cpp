@@ -125,12 +125,14 @@ void real_math_reset_precision(void)
 {
 	unsigned long control_word = _CW_DEFAULT;
 
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 	control_word &= ~(_EM_INVALID | _EM_ZERODIVIDE | _EM_OVERFLOW);
 #endif
 	_control87(control_word, 0xFFFFF);
 
+#if defined(_XBOX) && defined(DEBUG)
 	__asm fwait
+#endif
 }
 
 real signed_angle_between_vectors2d(real_vector2d const *a, real_vector2d const *b)

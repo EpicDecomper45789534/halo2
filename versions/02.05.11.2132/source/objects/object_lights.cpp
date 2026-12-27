@@ -100,6 +100,7 @@ render_lighting const default_object_lighting =
 {
 	{ 0.2f, 0.2f, 0.2f },
 	2,
+	{ 0, 0 },
 	{
 		{ { 1.0f, 1.0f, 1.0f }, { -0.577f, -0.577f, -0.577f } },
 		{ { 0.4f, 0.4f, 0.5f }, { 0.0f, 0.0f, 1.0f } }

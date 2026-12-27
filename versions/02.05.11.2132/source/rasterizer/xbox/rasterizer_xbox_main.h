@@ -175,6 +175,7 @@ void rasterizer_end_visibility_test(long visibility_test_index);
 long rasterizer_get_visibility_test_result(long visibility_test_index, bool wait, unsigned __int64 *out_timestamp);
 void rasterizer_flush_palettes_for_bsp_load(void);
 long rasterizer_build_hack_palette(unsigned long *palette_data);
+void rasterizer_global_bloom_enter_cinematics(bool enter);
 
 /* ---------- globals */
 

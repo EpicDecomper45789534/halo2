@@ -1175,6 +1175,7 @@ static void shader_transparent_plasma_postprocess(shader *base_shader, bool for_
 
 #endif
 
+#ifdef DEBUG
 shader *shader_get_and_verify_type(shader const *shader, short shader_type)
 {
 	match_assert(THIS_FILE, 2447, shader);
@@ -1182,6 +1183,7 @@ shader *shader_get_and_verify_type(shader const *shader, short shader_type)
 
 	return (struct shader *)shader;
 }
+#endif
 
 #ifdef TAG_BUILD
 

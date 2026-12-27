@@ -51,7 +51,9 @@ public:
 	c_bitstream(byte *data, long data_length)
 	{
 		m_data_size_alignment = 1;
+#ifdef DEBUG
 		m_untrusted_data = false;
+#endif
 		set_data(data, data_length);
 	}
 
@@ -71,14 +73,27 @@ public:
 	void set_data(byte *data, long data_length);
 	void push_position();
 	void pop_position(bool reset_to_pushed_state);
+#ifdef DEBUG
 	void write_identifier(char const *debug_string);
 	void read_identifier(char const *debug_string);
+#else
+	void write_identifier(char const *debug_string) {}
+	void read_identifier(char const *debug_string) {}
+#endif
 	void begin_writing(long data_size_alignment, long bitstream_debug_mode);
 	void begin_reading();
+#ifdef DEBUG
 	bool begin_consistency_check();
+#else
+	bool begin_consistency_check() { return false; }
+#endif
 	void finish_writing(long *bits_wasted);
 	void finish_reading();
+#ifdef DEBUG
 	void finish_consistency_check();
+#else
+	void finish_consistency_check() {}
+#endif
 	void data_is_untrusted(bool untrusted_data);
 	void write_integer(char const *debug_string, unsigned long value, long size_in_bits);
 	void write_signed_integer(char const *debug_string, long value, long size_in_bits);
@@ -109,7 +124,9 @@ private:
 	struct s_bitstream_position_stack_entry
 	{
 		long bit_position;
+#ifdef DEBUG
 		long value_description_position;
+#endif
 	};
 
 	void reset(long state);
@@ -135,6 +152,7 @@ private:
 	long m_state;
 	long m_current_bit_position;
 	bool m_data_error_detected;
+#ifdef DEBUG
 	bool m_value_descriptions_available;
 	long m_value_description_count;
 	long m_value_description_position;
@@ -144,6 +162,7 @@ private:
 	bool m_consistency_check_error_detected;
 	bool m_untrusted_data;
 	bool m_human_readable_padding_enabled;
+#endif
 	long m_position_stack_depth;
 	s_bitstream_position_stack_entry m_position_stack[k_bitstream_maximum_position_stack_size];
 };

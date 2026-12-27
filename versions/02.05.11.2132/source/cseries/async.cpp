@@ -662,9 +662,7 @@ void async_statistics_display(void)
 		"background",
 		"predicted resources",
 		"stalls",
-		"generic blocking",
-		"save game",
-		"blocking bsp switch",
+		"blocking",
 		"sound",
 		"blocking render",
 		"blocking sound"

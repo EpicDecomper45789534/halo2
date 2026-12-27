@@ -583,39 +583,37 @@ static void bink_decompress_video_frame(void)
 
 static void bink_draw_frame(void)
 {
+	rectangle2d bounds;
+	dynamic_screen_vertex vertices[4];
+	short vertex_index;
+
+	rasterizer_get_screen_bounds(&bounds);
+	if (!TEST_FLAG(bink_globals.playback_flags, _bink_playback_full_screen_bit))
 	{
-		rectangle2d bounds;
-		dynamic_screen_vertex vertices[4];
-		short vertex_index;
+		short width = bounds.x1 - bounds.x0;
+		short height = bounds.y1 - bounds.y0;
 
-		rasterizer_get_screen_bounds(&bounds);
-		if (!TEST_FLAG(bink_globals.playback_flags, _bink_playback_full_screen_bit))
-		{
-			short width = bounds.x1 - bounds.x0;
-			short height = bounds.y1 - bounds.y0;
-
-			bounds.x0 = (width - bink_globals.bink_frame_width) / 2;
-			bounds.x1 = (width + bink_globals.bink_frame_width) / 2;
-			bounds.y0 = (height - bink_globals.bink_frame_height) / 2;
-			bounds.y1 = (height + bink_globals.bink_frame_height) / 2;
-		}
-
-		for (vertex_index = 0; vertex_index < 4; vertex_index++)
-		{
-			real u = ((vertex_index + 1) & 2) ? (real)bink_globals.bink_frame_width : 0.0f;
-			real v = vertex_index > 1 ? (real)bink_globals.bink_frame_height : 0.0f;
-			real x = ((vertex_index + 1) & 2) ? (real)bounds.x1 : (real)bounds.x0;
-			real y = vertex_index > 1 ? (real)bounds.y1 : (real)bounds.y0;
-
-			vertices[vertex_index].position.x = x;
-			vertices[vertex_index].position.y = y;
-			vertices[vertex_index].texcoord.u = u;
-			vertices[vertex_index].texcoord.v = v;
-			vertices[vertex_index].color = 0xFFFFFFFF;
-		}
-
-		rasterizer_psuedo_dynamic_screen_quad_draw(&bink_globals.screen_geometry_parameters, vertices);
+		bounds.x0 = (width - bink_globals.bink_frame_width) / 2;
+		bounds.x1 = (width + bink_globals.bink_frame_width) / 2;
+		bounds.y0 = (height - bink_globals.bink_frame_height) / 2;
+		bounds.y1 = (height + bink_globals.bink_frame_height) / 2;
 	}
+
+	for (vertex_index = 0; vertex_index < 4; vertex_index++)
+	{
+		real u = ((vertex_index + 1) & 2) ? (real)bink_globals.bink_frame_width : 0.0f;
+		real v = vertex_index > 1 ? (real)bink_globals.bink_frame_height : 0.0f;
+		real x = ((vertex_index + 1) & 2) ? (real)bounds.x1 : (real)bounds.x0;
+		real y = vertex_index > 1 ? (real)bounds.y1 : (real)bounds.y0;
+
+		vertices[vertex_index].position.x = x;
+		vertices[vertex_index].position.y = y;
+		vertices[vertex_index].texcoord.u = u;
+		vertices[vertex_index].texcoord.v = v;
+		vertices[vertex_index].color = 0xFFFFFFFF;
+	}
+
+	rasterizer_psuedo_dynamic_screen_quad_draw(&bink_globals.screen_geometry_parameters, vertices);
 
 	if (debug_bink)
 	{

@@ -447,6 +447,7 @@ static async_completion async_read_position_callback(async_task *in_task)
 	BOOL read_file_success;
 	unsigned long set_file_pointer_result = SetFilePointer(read_task->file, read_task->offset, NULL, FILE_BEGIN);
 
+#ifdef DEBUG
 	if (set_file_pointer_result == INVALID_SET_FILE_POINTER)
 	{
 		unsigned long error_code = GetLastError();
@@ -465,15 +466,18 @@ static async_completion async_read_position_callback(async_task *in_task)
 
 		match_vassert(THIS_FILE, 432, false, "INVALID_SET_FILE_POINTER != set_file_pointer_result");
 	}
+#endif
 
 	read_size = MIN(read_task->size - read_task->total_bytes_read, k_maximum_async_read_size);
 	read_file_success = ReadFile(read_task->file, offset_pointer(read_task->buffer, read_task->total_bytes_read), read_size, &bytes_read, NULL);
+#ifdef DEBUG
 	if (!read_file_success)
 	{
 		unsigned long error_code = GetLastError();
 
 		match_assert(THIS_FILE, 447, read_file_success);
 	}
+#endif
 
 	read_task->total_bytes_read += bytes_read;
 	read_task->offset += bytes_read;
@@ -511,20 +515,24 @@ static async_completion async_write_position_callback(async_task *in_task)
 	BOOL write_file_success;
 	unsigned long set_file_pointer_result = SetFilePointer(write_task->file, write_task->offset, NULL, FILE_BEGIN);
 
+#ifdef DEBUG
 	if (set_file_pointer_result == INVALID_SET_FILE_POINTER)
 	{
 		unsigned long error_code = GetLastError();
 
 		match_assert(THIS_FILE, 508, INVALID_SET_FILE_POINTER != set_file_pointer_result);
 	}
+#endif
 
 	write_file_success = WriteFile(write_task->file, write_task->buffer, write_task->size, &bytes_written, NULL);
+#ifdef DEBUG
 	if (!write_file_success)
 	{
 		unsigned long error_code = GetLastError();
 
 		match_assert(THIS_FILE, 523, write_file_success);
 	}
+#endif
 
 	if (write_task->bytes_written != NULL)
 	{

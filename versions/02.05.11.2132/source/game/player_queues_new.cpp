@@ -175,7 +175,7 @@ void update_server_start(long update_number)
 
 		match_assert(THIS_FILE, 206, queue_index!=NONE);
 
-		update_server_queue *queue = (update_server_queue *)datum_get(update_server_globals.queues, queue_index);
+		update_server_queue *queue = DATUM_GET(update_server_globals.queues, queue_index, update_server_queue);
 
 		queue->next_update_number = update_number;
 	}
@@ -237,7 +237,7 @@ void update_server_build_server_update(long machine_index, game_update *update, 
 	{
 		match_assert(THIS_FILE, 286, machine_index<MAXIMUM_NETWORK_MACHINE_COUNT);
 
-		queue = (update_server_queue *)datum_get(update_server_globals.queues, machine_index);
+		queue = DATUM_GET(update_server_globals.queues, machine_index, update_server_queue);
 
 		if (queue->next_update_number < update_server_globals.next_update_number_to_build)
 		{
@@ -476,7 +476,7 @@ void update_server_handle_client_update(long machine_index, player_action_collec
 		if (player_index != NONE)
 		{
 			player_action *action = &action_collection->actions[action_index++];
-			update_server_queue *queue = (update_server_queue *)datum_get(update_server_globals.queues, player_index);
+			update_server_queue *queue = DATUM_GET(update_server_globals.queues, player_index, update_server_queue);
 
 			match_assert(THIS_FILE, 608, player_action_valid(action));
 

@@ -691,21 +691,21 @@ bool c_animation2_graph_navigator::update_impulse_navigator(c_animation2_impulse
 	bool result = false;
 	c_animation2_impulse_definition *impulse = impulse_navigator->get_impulse(this);
 
-	if (impulse)
+	if (impulse && TEST_FLAG(impulse->m_flags, _impulse_parallel_impulse_bit))
 	{
-		if (TEST_FLAG(impulse->m_flags, _impulse_parallel_impulse_bit))
+		if (!TEST_FLAG(impulse->m_flags, _impulse_modeless_bit))
 		{
-			if (!TEST_FLAG(impulse->m_flags, _impulse_modeless_bit))
-			{
-				result = find_parallel_impulse(impulse_navigator, weapon, impulse->m_name);
-			}
-
-			result = true;
+			result = find_parallel_impulse(impulse_navigator, weapon, impulse->m_name);
 		}
 		else
 		{
-			impulse_navigator->reset();
+			result = true;
 		}
+	}
+
+	if (!result)
+	{
+		impulse_navigator->reset();
 	}
 
 	return result;

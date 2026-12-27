@@ -102,7 +102,7 @@ bool c_user_interface_widget::can_handle_events(void)
 
 void c_user_interface_widget::update(void)
 {
-	animate(system_milliseconds());
+	animate(user_interface_milliseconds());
 	for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
 	{
 		child->update();
@@ -116,7 +116,7 @@ bool c_user_interface_widget::should_render(void)
 
 bool c_user_interface_widget::widget_animation_delay_in_effect(void)
 {
-	return (unsigned long)m_current_animation.delayed_start_time > system_milliseconds();
+	return (unsigned long)m_current_animation.delayed_start_time > user_interface_milliseconds();
 }
 
 void c_user_interface_widget::render(rectangle2d const *window_bounds)
@@ -366,7 +366,7 @@ void c_user_interface_widget::get_animation(short animation_index, e_widget_anim
 			&direction,
 			&number_of_keyframes);
 		animation->direction = SGN(direction) < 0 ? -1 : 1;
-		animation->delayed_start_time = system_milliseconds();
+		animation->delayed_start_time = user_interface_milliseconds();
 		animation->period_milliseconds = period;
 		animation->number_of_keyframes = number_of_keyframes;
 		animation->keyframes = keyframes;
@@ -450,7 +450,7 @@ void c_user_interface_widget::set_current_animation(s_widget_animation const *an
 	m_current_animation.flags = animation->flags;
 	m_current_animation.delay_milliseconds = animation->delay_milliseconds;
 	m_current_animation.loop_mode = animation->loop_mode;
-	m_current_animation.delayed_start_time = system_milliseconds() + animation->delay_milliseconds;
+	m_current_animation.delayed_start_time = user_interface_milliseconds() + animation->delay_milliseconds;
 	m_current_animation.period_milliseconds = animation->period_milliseconds;
 	m_current_animation.current_position.z = 0.0f;
 	m_current_animation.current_position.y = 0.0f;
@@ -554,6 +554,7 @@ void c_user_interface_widget::add_child_widget(c_user_interface_widget *child)
 	match_assert(THIS_FILE, 712, child->get_previous() == NULL);
 	match_assert(THIS_FILE, 713, child->get_next() == NULL);
 
+#ifdef DEBUG
 	e_widget_type parent_type = get_type();
 	e_widget_type child_type = child->get_type();
 	switch (child_type)
@@ -597,6 +598,7 @@ void c_user_interface_widget::add_child_widget(c_user_interface_widget *child)
 		match_unreachable(THIS_FILE, 772);
 		break;
 	}
+#endif
 
 	if (child->get_parent() != NULL)
 	{

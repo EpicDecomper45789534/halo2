@@ -554,10 +554,13 @@ void c_network_message_handler::handle_session_update(long channel_index, s_netw
 
 void c_network_message_handler::handle_connect_request(transport_address const *incoming_address, s_network_message_connect_request const *message)
 {
-	network_game_server *server = global_network_game_server_get();
-	long refuse_reason = _network_connect_refuse_reason_none;
+	network_game_server *server;
+	long refuse_reason;
 	long channel_index = NONE;
 	bool create_channel;
+
+	server = global_network_game_server_get();
+	refuse_reason = _network_connect_refuse_reason_none;
 
 	{
 		char stringbuf[256];

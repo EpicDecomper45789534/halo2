@@ -9,6 +9,7 @@
 #include "game/game_options.h"
 #include "game/game_time.h"
 #include "game/players.h"
+#include "hs/hs_runtime.h"
 #include "input/input_xbox.h"
 #include "interface/user_interface.h"
 #include "main/game_preferences.h"
@@ -93,7 +94,13 @@ void main_game_launch_default(void)
 
 			if (fgets(buffer, sizeof(buffer) - 1, file))
 			{
+				char *end = strpbrk(buffer, "\r\n\t");
 				game_options options;
+
+				if (end)
+				{
+					*end = '\0';
+				}
 
 				game_options_new(&options);
 				options.game_mode = _game_mode_campaign;
@@ -538,9 +545,36 @@ static bool main_game_start(long game_connection, game_options const *options, u
 
 	if (scenario_switch_initial_structure_bsp())
 	{
+		FILE *file;
+
 		game_time_start(game_connection);
 		game_initial_pulse();
 		success = true;
+
+#ifdef _XBOX
+		file = fopen("d:\\launch.txt", "r");
+#else
+		file = fopen("launch.txt", "r");
+#endif
+
+		if (file)
+		{
+			char buffer[256];
+
+			if (fgets(buffer, sizeof(buffer) - 1, file) && fgets(buffer, sizeof(buffer) - 1, file))
+			{
+				char *end = strpbrk(buffer, "\r\n\t");
+
+				if (end)
+				{
+					*end = '\0';
+				}
+
+				hs_wake_by_name(buffer);
+			}
+
+			fclose(file);
+		}
 	}
 
 	return success;

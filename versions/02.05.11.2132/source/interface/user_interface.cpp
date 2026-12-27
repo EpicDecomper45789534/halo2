@@ -71,6 +71,7 @@ struct s_user_interface_globals
 	c_error_dialog_channel error_dialog_channels[k_number_of_render_windows];
 	c_screen_widget *screens_to_dispose[k_maximum_screens_to_dispose];
 	long online_logon_task_index;
+	unsigned long milliseconds;
 };
 
 #ifndef _XBOX
@@ -308,8 +309,9 @@ void user_interface_unload_tags(void)
 	g_user_interface_globals.tag_globals = NULL;
 }
 
-void user_interface_update(void)
+void user_interface_update(real shell_seconds_elapsed)
 {
+	g_user_interface_globals.milliseconds += (unsigned long)(shell_seconds_elapsed * 1000.0f);
 	user_interface_update_tag_globals();
 	user_interface_controller_update();
 
@@ -356,6 +358,11 @@ void user_interface_update(void)
 			break;
 		}
 	}
+}
+
+unsigned long user_interface_milliseconds(void)
+{
+	return g_user_interface_globals.milliseconds;
 }
 
 void user_interface_render_begin()

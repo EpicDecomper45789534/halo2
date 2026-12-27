@@ -40,6 +40,11 @@ enum
 
 #ifdef _XBOX
 #define STACK_WALK_ERROR_PRIORITY _error_delayed
+#ifdef DEBUG
+#define CODE_MAP_FILENAME "d:\\halo2symbols.map"
+#else
+#define CODE_MAP_FILENAME "d:\\halo2profile.map"
+#endif
 #else
 #define STACK_WALK_ERROR_PRIORITY _error_log
 
@@ -52,10 +57,10 @@ enum
 #else
 #define CODE_MAP_FILENAME ".\\bin\\tooldebug.map"
 #endif
+#endif
 
 /* The original has __TIMESTAMP__ here. */
 #define CODE_MAP_TIMESTAMP "Thu May  1 10:20:01 2003"
-#endif
 
 /* ---------- types */
 
@@ -134,9 +139,7 @@ void stack_walk_initialize(void)
 {
 	csmemset(&stack_walk_globals, 0, sizeof(stack_walk_globals));
 	initialize_section_table();
-#ifndef _XBOX
 	load_symbol_table(CODE_MAP_FILENAME, &stack_walk_globals.symbol_table, CODE_MAP_TIMESTAMP);
-#endif
 }
 
 void stack_walk_dispose(void)

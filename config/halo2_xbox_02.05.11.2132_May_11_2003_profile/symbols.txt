@@ -436,3 +436,138 @@ _xbox_sound_cache_globals = 0x00585E84 xbox_sound_cache.obj size:0x10
 _texture_cache_block_start_time = 0x005E4018 xbox_texture_cache.obj size:0x4
 _xbox_texture_cache_globals = 0x005E46C8 xbox_texture_cache.obj size:0x14
 _texture_cache_print_blocks = 0x005E46E8 xbox_texture_cache.obj size:0x3
+
+# async.obj
+?async_priority_names@?1??async_statistics_display@@YIXXZ@4PAPBDA = 0x002D2868 async.obj size:0x1C
+?delta_statistics@@3Uasync_statistics@@A = 0x003628D8 async.obj size:0x20
+?cached_statistics@@3Uasync_statistics@@A = 0x003628F8 async.obj size:0x20
+_g_async_priority_statistics = 0x00362940 async.obj size:0x58
+?free_list_blocks@@3PAUasync_queue_element@@A = 0x00362D28 async.obj size:0x2580
+?async_task_timing_lines@@3PAUstatus_line@@A = 0x003652A8 async.obj size:0x7C4
+?async_status_lines@@3PAUstatus_line@@A = 0x00365A70 async.obj size:0x11C0
+?async_display_statistics@@3_NA = 0x00366C30 async.obj size:0x1
+?async_display_timings@@3_NA = 0x00366C31 async.obj size:0x3
+?free_list@@3PAUasync_queue_element@@A = 0x00366C38 async.obj size:0x4
+?last_time@?1??async_statistics_display@@YIXXZ@4JA = 0x00367464 async.obj size:0x4
+
+# behavior.obj
+?profile_section_ai_action_selection_deactivate_behavior@?1??behavior_change@@YI_NJFFPAUbehavior_state@@@Z@4Uprofile_section@@A = 0x00309A48 behavior.obj size:0x5F8
+?profile_section_ai_action_selection_activate_behavior@?1??behavior_change@@YI_NJFFPAUbehavior_state@@@Z@4Uprofile_section@@A = 0x0030A040 behavior.obj size:0x5F8
+
+# behavior_formation.obj
+_k_behavior_return_none = 0x00321BE4 behavior_formation.obj size:0x4
+_k_behavior_return_continue = 0x00321BE8 behavior_formation.obj size:0x4
+
+# behavior_vehicle.obj
+_k_behavior_return_none = 0x00321CA0 behavior_vehicle.obj size:0x4
+_k_behavior_return_continue = 0x00321CA4 behavior_vehicle.obj size:0x4
+
+# bink_playback.obj
+?debug_bink@@3_NA = 0x00775DE4 bink_playback.obj size:0x4
+
+# breakable_surfaces.obj
+?breakable_surface_effect_enabled@@3_NA = 0x003006B0 breakable_surfaces.obj size:0x1
+
+# clump.obj
+?profile_section_ai_clump_update@?1??clumps_update@@YIXXZ@4Uprofile_section@@A = 0x00315D28 clump.obj size:0x5F8
+
+# cseries_errors.obj
+?error_count@?4??error_va@@YAXW4error_priority@@PBDPAD@Z@4JA = 0x0035F1B4 cseries_errors.obj size:0x4
+?last_error_time@?4??error_va@@YAXW4error_priority@@PBDPAD@Z@4JA = 0x0035F1B8 cseries_errors.obj size:0x4
+
+# damage.obj
+?global_damage_control_flags@@3JA = 0x002F7668 damage.obj size:0x4
+?profile_section_object_cause_damage@?1??object_cause_damage@@YIXPAUdamage_data@@JFFFPBTreal_vector3d@@@Z@4Uprofile_section@@A = 0x002F7C68 damage.obj size:0x5F8
+?debug_damage_disable_damage_info@@3_NA = 0x009AEE7C damage.obj size:0x1
+?debug_damage@@3_NA = 0x009AEE7F damage.obj size:0x1
+
+# event_handling.obj
+?profile_section_ai_general_handle_sound@?1??handle_sound@@YIXJJF_NPAUai_sound_data@@@Z@4Uprofile_section@@A = 0x00312100 event_handling.obj size:0x5F8
+
+# font_group.obj
+_font_header_globals = 0x00361698 font_group.obj size:0x1220
+
+# game.obj
+?profile_section_game_update@?1??game_tick@@YIXXZ@4Uprofile_section@@A = 0x002DB430 game.obj size:0x5F8
+
+# game_preferences.obj
+?global_preference_initialized@@3_NA = 0x009C7008 game_preferences.obj size:0x1
+
+# game_state_procs.obj
+_after_load_procs = 0x002E251C game_state_procs.obj size:0x3C
+
+# hud_draw.obj
+?theta@?BH@??hud_draw_multitexture_overlay@@YIXJPBUmultitexture_overlay_hud_element_definition@@PBTpoint2d@@PBTreal_rectangle2d@@2PBTreal_vector2d@@MK@Z@4MA = 0x009CF6A4 hud_draw.obj size:0x4
+
+# joint_behavior.obj
+?profile_section_ai_action_selection_joint_activate@?1??joint_primitive_behavior_activate@@YI_NJPAUbehavior_state@@@Z@4Uprofile_section@@A = 0x00321F20 joint_behavior.obj size:0x5F8
+
+# main_render.obj
+_player_windows = 0x007755E0 main_render.obj size:0x460
+?debug_force_all_player_views_to_default_player@@3_NA = 0x00775B21 main_render.obj size:0x3
+
+# network_globals.obj
+?network_internal_globals@@3Us_network_internal_globals@@A = 0x00776B40 network_globals.obj size:0x573D8
+
+# particle_systems.obj
+_system_update_functions = 0x0027908C particle_systems.obj size:0x8
+_particle_update_functions = 0x002790A0 particle_systems.obj size:0x4
+
+# particles.obj
+?profile_section_particles_update@?1??particles_update@@YIXM@Z@4Uprofile_section@@A = 0x002EB510 particles.obj size:0x5F8
+
+# physics.obj
+?scales@?CA@??physics_compute_biped_collision@@YI_NPAUcollision_model_instance@@J@Z@4PAMA = 0x00303260 physics.obj size:0xC
+
+# player_control.obj
+?profile_section_player_control_update@?1??player_control_update@@YI_NM@Z@4Uprofile_section@@A = 0x002E7568 player_control.obj size:0x5F8
+
+# props.obj
+?profile_section_ai_prop_state_refresh@?1??prop_state_refresh@@YI_NPAUprop_state@@JFPAUactor_position_data@@@Z@4Uprofile_section@@A = 0x0030DD88 props.obj size:0x5F8
+
+# random_math.obj
+_random_direction_table = 0x0026EAE0 random_math.obj size:0x3018
+
+# rasterizer_xbox_decals.obj
+_last_decal_index_queried_by_lruv_cache = 0x002ECD64 rasterizer_xbox_decals.obj size:0x4
+
+# sound_manager.obj
+?profile_section_sound_channel_update_impulse@?1??update_channels@@YIXXZ@4Uprofile_section@@A = 0x002CAAE0 sound_manager.obj size:0x5F8
+?profile_section_sound_channel_update_loop@?1??update_channels@@YIXXZ@4Uprofile_section@@A = 0x002CB0D8 sound_manager.obj size:0x5F8
+?profile_section_sound_channel_update_spat@?1??update_channels@@YIXXZ@4Uprofile_section@@A = 0x002CB6D0 sound_manager.obj size:0x5F8
+?profile_section_sound_calculate_fade@?1??update_channels@@YIXXZ@4Uprofile_section@@A = 0x002CBCC8 sound_manager.obj size:0x5F8
+?profile_section_sound_get_platform_status@?1??update_channels@@YIXXZ@4Uprofile_section@@A = 0x002CC2C0 sound_manager.obj size:0x5F8
+?use_player_spatialization@@3_NA = 0x0035FBD4 sound_manager.obj size:0x2
+
+# unit_action_system.obj
+_unit_action_vehicle_enter_definition = 0x002F8C70 unit_action_system.obj size:0x10
+_unit_action_vehicle_exit_definition = 0x002F8C80 unit_action_system.obj size:0x10
+_unit_action_vehicle_exit_immediate_definition = 0x002F8C90 unit_action_system.obj size:0x10
+_unit_action_grenade_definition = 0x002F8CA0 unit_action_system.obj size:0x10
+_unit_action_weapon_primary_recoil_definition = 0x002F8CB0 unit_action_system.obj size:0x10
+_unit_action_weapon_secondary_recoil_definition = 0x002F8CC0 unit_action_system.obj size:0x10
+_unit_action_weapon_primary_chamber_definition = 0x002F8CD0 unit_action_system.obj size:0x10
+_unit_action_weapon_secondary_chamber_definition = 0x002F8CE0 unit_action_system.obj size:0x10
+_unit_action_weapon_primary_reload_definition = 0x002F8CF0 unit_action_system.obj size:0x10
+_unit_action_weapon_secondary_reload_definition = 0x002F8D00 unit_action_system.obj size:0x10
+_unit_action_weapon_primary_charged_definition = 0x002F8D10 unit_action_system.obj size:0x10
+_unit_action_weapon_secondary_charged_definition = 0x002F8D20 unit_action_system.obj size:0x10
+_unit_action_weapon_ready_definition = 0x002F8D30 unit_action_system.obj size:0x10
+_unit_action_weapon_switch_definition = 0x002F8D40 unit_action_system.obj size:0x10
+_unit_action_weapon_drop_definition = 0x002F8D50 unit_action_system.obj size:0x10
+_unit_action_open_definition = 0x002F8D60 unit_action_system.obj size:0x10
+_unit_action_close_definition = 0x002F8D70 unit_action_system.obj size:0x10
+_unit_action_ai_impulse_definition = 0x002F8D80 unit_action_system.obj size:0x10
+_unit_action_melee_definition = 0x002F8D90 unit_action_system.obj size:0x10
+_unit_action_vehicle_board_definition = 0x002F8DA0 unit_action_system.obj size:0x10
+_unit_action_vehicle_ejection_definition = 0x002F8DB0 unit_action_system.obj size:0x10
+
+# user_interface_widget_list.obj
+??_7c_list_widget@@6B@ = 0x00295D60 user_interface_widget_list.obj size:0x44
+
+# voice_xbox.obj
+??_7xbox_voice_engine@@6B@ = 0x0027BFB4 voice_xbox.obj size:0xC
+
+# xbox_sound_cache.obj
+?assertion_count@@3FA = 0x00585E80 xbox_sound_cache.obj size:0x2
+?debug_sound_reference_counts@@3_NA = 0x00585E82 xbox_sound_cache.obj size:0x2

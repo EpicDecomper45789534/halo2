@@ -218,6 +218,7 @@ private:
 	long m_previous_sibling_index;
 	long m_location_index;
 	location m_location;
+	unsigned long m_unused_pad;
 	unsigned long m_allocated_particle_count;
 	unsigned long m_definition_index;
 	long m_event_index;

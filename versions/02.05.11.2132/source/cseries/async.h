@@ -34,15 +34,15 @@ enum async_category
 enum async_priority
 {
 	_async_priority_background = 0,
-	_async_priority_predicted_resources,
-	_async_priority_stalls,
-	_async_priority_generic_blocking,
-	_async_priority_save_game,
-	_async_priority_blocking_bsp_switch,
-	_async_priority_sound,
-	_async_priority_blocking_render,
-	_async_priority_blocking_sound,
-	NUMBER_OF_ASYNC_PRIORITIES
+	_async_priority_stalls = 1,
+	_async_priority_predicted_resources = 2,
+	_async_priority_generic_blocking = 3,
+	_async_priority_save_game = 3,
+	_async_priority_blocking_bsp_switch = 3,
+	_async_priority_sound = 4,
+	_async_priority_blocking_render = 5,
+	_async_priority_blocking_sound = 6,
+	NUMBER_OF_ASYNC_PRIORITIES = 7
 };
 
 enum e_yield_reason

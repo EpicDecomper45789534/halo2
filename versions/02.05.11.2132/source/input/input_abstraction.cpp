@@ -381,8 +381,8 @@ static bool controller_currently_used_to_pilot_aircraft(char controller_index)
 
 static void input_abstraction_initialize_player_controller_settings_to_default(gamepad_input_preferences *preferences)
 {
-	preferences->pitch_rate = 60.0f;
-	preferences->yaw_rate = 120.0f;
+	preferences->pitch_rate = 40.0f;
+	preferences->yaw_rate = 80.0f;
 	preferences->control_to_gamepad_button_mapping[_button_jump] = _gamepad_analog_button_a;
 	preferences->control_to_gamepad_button_mapping[_button_switch_grenade] = _gamepad_analog_button_black;
 	preferences->control_to_gamepad_button_mapping[_button_action_reload] = _gamepad_analog_button_x;

@@ -29,7 +29,7 @@ void errors_dispose(void);
 bool errors_add_fatal_error_callback(void (*proc)(void));
 void call_fatal_error_callbacks(void);
 void error(error_priority priority, char const *format, ...);
-void error_va(error_priority priority, char const *format, char *arglist);
+void __cdecl error_va(error_priority priority, char const *format, char *arglist);
 void errors_output_to_debug_file(bool output_to_debug_file);
 void errors_overflow_suppression_enable(bool overflow_suppression);
 char const *error_get(void);

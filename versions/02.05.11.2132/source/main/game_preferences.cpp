@@ -115,7 +115,7 @@ void global_preferences_write(void)
 {
 	global_preferences_init();
 
-	if (csmemcmp(&global_preferences_internals.current, &global_preferences_internals.writing.preferences, sizeof(global_preferences_internals.current)) == 0)
+	if (0 == csmemcmp(&global_preferences_internals.current, &global_preferences_internals.writing.preferences, sizeof(global_preferences_internals.current)))
 	{
 		return;
 	}

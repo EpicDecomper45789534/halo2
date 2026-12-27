@@ -136,7 +136,7 @@ void error(error_priority priority, char const *format, ...)
 	va_end(arglist);
 }
 
-void error_va(error_priority priority, char const *format, char *arglist)
+void __cdecl error_va(error_priority priority, char const *format, char *arglist)
 {
 	bool suppress = false;
 

@@ -406,7 +406,9 @@ void data_iterator_begin(s_data_iterator *iterator, s_data_array *data)
 	iterator->data = data;
 	iterator->absolute_index = NONE;
 	iterator->index = NONE;
+#ifdef DEBUG
 	iterator->signature = (unsigned long)data ^ DATA_ITERATOR_SIGNATURE;
+#endif
 }
 
 /* Finds the first datum in use, from absolute_index on. */
@@ -463,7 +465,9 @@ void *data_iterator_next(s_data_iterator *iterator)
 	long next_absolute_index;
 	s_data_array *data = iterator->data;
 
+#ifdef DEBUG
 	match_vassert(THIS_FILE, 552, iterator->signature == ((unsigned long)iterator->data ^ DATA_ITERATOR_SIGNATURE), "uninitialized iterator passed to iterator_next()");
+#endif
 
 	data_verify(data);
 	match_assert(THIS_FILE, 555, data->valid);

@@ -478,6 +478,7 @@ void hud_render_timer(long user_index)
 		}
 	}
 
+#ifdef DEBUG
 	if (time_code_time != NONE)
 	{
 		short tab_stop = 640;
@@ -488,6 +489,7 @@ void hud_render_timer(long user_index)
 		sprintf(temporary, "%d", elapsed_time);
 		OLD_render_debug_string(temporary);
 	}
+#endif // DEBUG
 }
 
 void hud_set_state_message(long user_index, short message_index)

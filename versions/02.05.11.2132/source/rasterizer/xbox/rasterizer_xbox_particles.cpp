@@ -86,6 +86,8 @@ bool rasterizer_particle_group_begin(long billboard_type, long level_of_detail, 
 	match_assert(THIS_FILE, 44, rasterizer_particle_globals.inside_block==false);
 	rasterizer_particle_globals.inside_block= true;
 
+	rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, FALSE);
+
 	if (g_pushing_vertices)
 	{
 		rasterizer_submit_vertex_shader(_rasterizer_global_vertex_shader_particle_drawprim);

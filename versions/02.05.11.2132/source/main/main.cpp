@@ -247,7 +247,7 @@ static void main_loop_body(void)
 		console_update(shell_seconds_elapsed);
 		telnet_console_process();
 		remote_command_process();
-		user_interface_update();
+		user_interface_update(shell_seconds_elapsed);
 		bink_playback_update();
 		network_receive();
 		network_update();
