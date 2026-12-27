@@ -145,7 +145,7 @@ static void *try_get_object_for_interpolation(long object_index, long *out_absol
 
 /* ---------- globals */
 
-bool g_interpolation_enabled = true;
+static bool g_interpolation_enabled = true;
 s_frame_data *g_frame_data_storage = NULL;
 s_frame_data *g_frame_data_prev = NULL;
 s_frame_data *g_frame_data_curr = NULL;
@@ -654,14 +654,9 @@ static void interpolate_matrix4x3(real_matrix4x3 const *a, real_matrix4x3 const 
 
 static void *try_get_object_for_interpolation(long object_index, long *out_absolute_index)
 {
-	if (!g_interpolation_enabled)
-	{
-		*out_absolute_index = NONE;
-		return NULL;
-	}
-
 	*out_absolute_index = NONE;
-	if (cinematic_in_progress())
+
+	if (!g_interpolation_enabled || cinematic_in_progress())
 	{
 		return NULL;
 	}

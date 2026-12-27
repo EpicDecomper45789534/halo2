@@ -5,12 +5,13 @@
 #include "cseries/cseries.h"
 #include "game/game_globals.h"
 #include "main/level_definitions.h"
+#include "main/mcc_levels.h"
 #include "scenario/scenario.h"
 #include <stddef.h>
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\main\\level_definitions.cpp"
 
-struct s_halo_guid;
+struct s_campaign_level_id;
 
 long legacy_map_id_from_guid(s_halo_guid const &map);
 
@@ -160,6 +161,89 @@ s_campaign_ui_level_definition const *levels_get_ui_campaign_map(s_halo_guid con
 				result = level;
 				break;
 			}
+		}
+	}
+
+	return result;
+}
+
+/* the name is a guess: a map that is neither built in nor empty */
+static bool map_id_is_custom(s_halo_guid const &map)
+{
+	return !map.IsBuiltInMapAndInsertionPointPair() && (map.data1 != 0 || map.data2 != 0 || map.data3 != 0 || map.tail() != 0);
+}
+
+static s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level_internal(s_halo_guid const &map)
+{
+	s_ui_levels_definition *ui_level_definitions = ui_get_level_definitions();
+	s_multiplayer_ui_level_definition *result = NULL;
+
+	if (map_id_is_custom(map))
+	{
+		return result;
+	}
+
+	if (ui_level_definitions != NULL)
+	{
+		e_map_id legacy_map_id = (e_map_id)legacy_map_id_from_guid(map);
+
+		for (long i = 0; i < ui_level_definitions->multiplayer_levels.count; i++)
+		{
+			s_multiplayer_ui_level_definition *level = ui_global_get_multiplayer_level(i);
+
+			match_assert(THIS_FILE, 347, level);
+
+			if (level->map_id == legacy_map_id)
+			{
+				result = level;
+				break;
+			}
+		}
+	}
+
+	return result;
+}
+s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level(s_campaign_level_id const *map_id)
+{
+	return levels_get_multiplayer_ui_level_internal(*reinterpret_cast<s_halo_guid const *>(map_id));
+}
+
+bool levels_get_multiplayer_team_count(s_halo_guid const &map, long game_engine_index, long *team_count)
+{
+	bool result = false;
+
+	if (map.IsBuiltInMapAndInsertionPointPair() && PIN(game_engine_index, 1, 13) == game_engine_index)
+	{
+		s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&map));
+
+		if (level != NULL)
+		{
+			*team_count = level->maximum_teams[game_engine_index];
+			result = true;
+		}
+	}
+	else if (map_id_is_custom(map))
+	{
+		s_mcc_level level;
+
+		if (levels_get_campaign_level(map, &level) || levels_get_multiplayer_level(map, &level))
+		{
+			*team_count = level.maximum_teams[game_engine_index];
+			result = true;
+		}
+	}
+
+	if ((unsigned long)*team_count <= 1)
+	{
+		if (game_engine_index == 11 || game_engine_index == 12)
+		{
+			*team_count = 8;
+			result = true;
+		}
+		else if (game_engine_index == 13)
+		{
+			*team_count = 2;
+			result = true;
 		}
 	}
 

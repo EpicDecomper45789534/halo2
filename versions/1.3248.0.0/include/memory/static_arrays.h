@@ -798,7 +798,7 @@ public:
 
 	long length() const
 	{
-		return ustrnlen(m_string, k_maximum_count - 1);
+		return ustrnlen(m_string, k_maximum_count);
 	}
 
 	wchar_t const *get_string() const
