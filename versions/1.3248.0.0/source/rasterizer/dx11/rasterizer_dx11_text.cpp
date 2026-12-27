@@ -13,6 +13,7 @@
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "rasterizer_dx11_context.h"
+#include "text/host_font.h"
 #undef memcpy
 
 #define global_d3d_device (*rasterizer_get_device_address())
@@ -29,26 +30,6 @@ enum
 	_shader_text_default_text= 0,
 	_shader_text_box,
 	NUMBER_OF_TEXT_SHADERS
-};
-
-struct s_text_rasterizer_host
-{
-#define TEXT_ENGINE_SLOT(n) virtual void unknown_##n() = 0
-#define TEXT_ENGINE_SLOTS(n) \
-	TEXT_ENGINE_SLOT(n##0); TEXT_ENGINE_SLOT(n##1); TEXT_ENGINE_SLOT(n##2); TEXT_ENGINE_SLOT(n##3); TEXT_ENGINE_SLOT(n##4); \
-	TEXT_ENGINE_SLOT(n##5); TEXT_ENGINE_SLOT(n##6); TEXT_ENGINE_SLOT(n##7); TEXT_ENGINE_SLOT(n##8); TEXT_ENGINE_SLOT(n##9)
-	TEXT_ENGINE_SLOTS(0);
-	TEXT_ENGINE_SLOTS(1);
-	TEXT_ENGINE_SLOTS(2);
-	TEXT_ENGINE_SLOTS(3);
-	TEXT_ENGINE_SLOTS(4);
-	TEXT_ENGINE_SLOTS(5);
-	TEXT_ENGINE_SLOT(60);
-	TEXT_ENGINE_SLOT(61);
-	TEXT_ENGINE_SLOT(62);
-	virtual ID3D11ShaderResourceView *get_font_texture(long index) = 0;
-#undef TEXT_ENGINE_SLOTS
-#undef TEXT_ENGINE_SLOT
 };
 
 struct s_rasterizer_dx11_text_globals
@@ -69,7 +50,6 @@ static ID3D11PixelShader *text_pixel_shaders[NUMBER_OF_TEXT_SHADERS];
 extern void const *rasterizer_text[NUMBER_OF_TEXT_SHADERS];
 extern size_t const rasterizer_text_length[NUMBER_OF_TEXT_SHADERS];
 
-void *shell_get_game_engine(void);
 bool rasterizer_submit_texture(unsigned long stage, ID3D11ShaderResourceView *texture);
 void rasterizer_set_texture_resolution(long stage, long width, long height);
 bool rasterizer_submit_primitive_up(unsigned long type, unsigned long primitive_count, void const *vertex_data, UINT vertex_stride, ID3D11Buffer *vertex_buffer);
@@ -148,11 +128,11 @@ void rasterizer_text_dispose(void)
 	}
 }
 
-static void rasterizer_text_draw_and_flush(void)
+void rasterizer_text_draw_and_flush(void)
 {
 	if (rasterizer_dx11_text_globals.string_vertex_index>0)
 	{
-		s_text_rasterizer_host *host = static_cast<s_text_rasterizer_host *>(shell_get_game_engine());
+		s_text_game_engine *host = static_cast<s_text_game_engine *>(shell_get_game_engine());
 		if (host && rasterizer_dx11_text_globals.font_texture_index >= 0)
 		{
 			rasterizer_submit_texture(0, host->get_font_texture(rasterizer_dx11_text_globals.font_texture_index));

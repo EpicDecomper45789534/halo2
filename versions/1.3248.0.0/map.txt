@@ -610,7 +610,12 @@
 # 180f753c0 ??_Gc_screen_network_squad_browser by vtable 181878920 slot 0
 # 180f76fb0 ?get_list_item_array by vtable 181878848 slot 22
 # 180f76fc0 ?get_list_item_array_count by vtable 181878848 slot 23
+# 180f77380 ?handle_automation_mode_system_link_auto inferred by COFF section 48 between 180f77360 and 180f77490
+# 180f774e0 ?handle_automation_mode_system_link_auto_join inferred by COFF section 50 between 180f77490 and 180f77590
+# 180f775e0 ?handle_automation_mode_xbox_live_auto inferred by COFF section 52 between 180f77590 and 180f776f0
+# 180f77740 ?handle_automation_mode_xbox_live_auto_join inferred by COFF section 54 between 180f776f0 and 180f777f0
 # 180f78460 ?receive by vtable 181878838 slot 0
+# 180f79ac0 connect<c_bungie_news_list> inferred by COFF sections 3/4/8 before ctor 180f79ae0 and dtor 180f79c50, slot vtable 181879068, Vista 8239e6
 # 180f79c50 ~c_slot2<c_bungie_news_list> by owner 180f79ae0 unwind 181c1b590 state 2 cleanup 1815fd6b0
 # 180f79c60 ??_Gc_bungie_news_list by vtable 181879078 slot 0
 # 180f79d90 ?get_list_item_array by vtable 181879078 slot 22
@@ -652,6 +657,7 @@
 # 180fa5b80 ?get_list_item_array_count by vtable 181882190 slot 23
 # 180fa5fa0 ?receive by vtable 181882180 slot 0
 # 180fa6430 ?attract_mode_start by attract_mode_start_evaluate at 180e61b70
+# 180fa8f20 connect<c_custom_game_map_list> inferred by COFF sections 4/5/9 before ctor 180fa8f40 and dtor 180fa9120, slot vtable 181882e78, Vista 83a4ab
 # 180fa9120 ~c_slot2<c_custom_game_map_list> by owner 180fa8f40 unwind 181c20020 state 2 cleanup 1815fddb0
 # 180fa91a0 ??_Gc_custom_game_map_list by vtable 181882e88 slot 0
 # 180fa94b0 ?get_list_item_array by vtable 181882e88 slot 22
@@ -838,6 +844,7 @@
 # 180fc8970 ?get_list_item_array by vtable 18188add8 slot 22
 # 180fc8980 ?get_list_item_array_count by vtable 18188add8 slot 23
 # 180fc8990 ?receive by vtable 18188adc8 slot 0
+# 180fc8a10 connect<c_custom_game_custom_map_list> inferred by COFF sections 3/4/8 before ctor 180fc8a30 and dtor 180fc8c50, slot vtable 18188af88, Vista 85347d
 # 180fc8c50 ~c_slot2<c_custom_game_custom_map_list> by owner 180fc8a30 unwind 181c24174 state 2 cleanup 1815ff2c0
 # 180fc8c70 ??_Gc_custom_game_custom_map_list by vtable 18188af98 slot 0
 # 180fc8f00 ?get_list_item_array by vtable 18188af98 slot 22
@@ -1159,6 +1166,7 @@
 # 180fe0640 ?get_list_item_array by vtable 181894b78 slot 22
 # 180fe0650 ?get_list_item_array_count by vtable 181894b78 slot 23
 # 180fe0660 ?receive by vtable 181894b68 slot 0
+# 180fe06f0 connect<c_choose_emblem_list> inferred by COFF sections 3/4/8 before ctor 180fe0710 and dtor 180fe09a0, slot vtable 181894d08, Vista 86479f
 # 180fe09a0 ~c_slot2<c_choose_emblem_list> by owner 180fe0710 unwind 181c28668 state 2 cleanup 181601ad0
 # 180fe09b0 ??_Gc_choose_emblem_list by vtable 181894d18 slot 0
 # 180fe0b60 ?get_list_item_array by vtable 181894d18 slot 22
@@ -1249,6 +1257,7 @@
 # 181109cc0 ?state_data_size by vtable 1818e6e38 slot 2
 # 181109cd0 ?update_flag_count by vtable 1818e6e38 slot 4
 # 181109ce0 ?initial_update_mask by vtable 1818e6e38 slot 5
+# 181109e60 ?entity_update_encode by vtable 1818e6e38 slot 16
 # 18110a100 ?entity_state_lossy_compare by vtable 1818e6e38 slot 18
 # 18110a110 ?entity_type by vtable 1818e7010 slot 0
 # 18110a140 ?creation_data_size by vtable 1818e7010 slot 3
@@ -1283,6 +1292,46 @@
 # 18110dd70 ?update_flag_count by vtable 1818e8500 slot 4
 # 18110dd80 ?initial_update_mask by vtable 1818e8500 slot 5
 # 18110e260 ?entity_state_lossy_compare by vtable 1818e8500 slot 18
+# 18110e270 ?entity_type by vtable 1818e8708 slot 0
+# 18110e280 ?entity_type_name by vtable 1818e8708 slot 1
+# 18110e290 ?state_data_size by vtable 1818e8708 slot 2
+# 18110e2a0 ?update_flag_count by vtable 1818e8708 slot 4
+# 18110e2b0 ?initial_update_mask by vtable 1818e8708 slot 5
+# 18110e2c0 ?update_minimum_required_bits by vtable 1818e8708 slot 12
+# 18110e310 ?write_update_description_to_string by vtable 1818e8708 slot 13
+# 18110e410 ?entity_update_encode by vtable 1818e8708 slot 16
+# 18110e5f0 ?entity_update_decode by vtable 1818e8708 slot 17
+# 18110e7b0 ?entity_state_lossy_compare by vtable 1818e8708 slot 18
+# 18110e7c0 ?entity_type by vtable 1818e88f0 slot 0
+# 18110e7d0 ?entity_type_name by vtable 1818e88f0 slot 1
+# 18110e7e0 ?state_data_size by vtable 1818e88f0 slot 2
+# 18110e7f0 ?update_flag_count by vtable 1818e88f0 slot 4
+# 18110e800 ?initial_update_mask by vtable 1818e88f0 slot 5
+# 18110e810 ?update_minimum_required_bits by vtable 1818e88f0 slot 12
+# 18110e880 ?write_update_description_to_string by vtable 1818e88f0 slot 13
+# 18110e980 ?entity_update_encode by vtable 1818e88f0 slot 16
+# 18110eab0 ?entity_update_decode by vtable 1818e88f0 slot 17
+# 18110ec20 ?entity_state_lossy_compare by vtable 1818e88f0 slot 18
+# 18110ec30 ?entity_type by vtable 1818e8ac0 slot 0
+# 18110ec40 ?entity_type_name by vtable 1818e8ac0 slot 1
+# 18110ec50 ?state_data_size by vtable 1818e8ac0 slot 2
+# 18110ec60 ?update_flag_count by vtable 1818e8ac0 slot 4
+# 18110ec70 ?initial_update_mask by vtable 1818e8ac0 slot 5
+# 18110ec80 ?update_minimum_required_bits by vtable 1818e8ac0 slot 12
+# 18110ecd0 ?write_update_description_to_string by vtable 1818e8ac0 slot 13
+# 18110edd0 ?entity_update_encode by vtable 1818e8ac0 slot 16
+# 18110efb0 ?entity_update_decode by vtable 1818e8ac0 slot 17
+# 18110f170 ?entity_state_lossy_compare by vtable 1818e8ac0 slot 18
+# 18110f180 ?entity_type by vtable 1818e8c98 slot 0
+# 18110f190 ?entity_type_name by vtable 1818e8c98 slot 1
+# 18110f1a0 ?state_data_size by vtable 1818e8c98 slot 2
+# 18110f1b0 ?update_flag_count by vtable 1818e8c98 slot 4
+# 18110f1c0 ?initial_update_mask by vtable 1818e8c98 slot 5
+# 18110f1d0 ?update_minimum_required_bits by vtable 1818e8c98 slot 12
+# 18110f240 ?write_update_description_to_string by vtable 1818e8c98 slot 13
+# 18110f340 ?entity_update_encode by vtable 1818e8c98 slot 16
+# 18110f470 ?entity_update_decode by vtable 1818e8c98 slot 17
+# 18110f5e0 ?entity_state_lossy_compare by vtable 1818e8c98 slot 18
 # 18110f5f0 ?entity_type by vtable 1818e8e68 slot 0
 # 18110f600 ?entity_type_name by vtable 1818e8e68 slot 1
 # 18110f610 ?state_data_size by vtable 1818e8e68 slot 2
@@ -6958,6 +7007,7 @@
 180dd0410  100 text/draw_string.cpp ?draw_string_get_color@@YAXPEATreal_argb_color@@@Z
 180dd0480   16 text/draw_string.cpp ?draw_string_get_hud_scale@@YAMM@Z
 180dd0490    - f ?draw_string_get_line_height@@YAFXZ
+180dd04a0    9 text/draw_string.cpp ?draw_string_get_scale@@YAMXZ
 180dd04b0   93 text/draw_string.cpp ?draw_string_get_shadow_color@@YA_NPEATreal_argb_color@@@Z
 180dd0520   38 text/draw_string.cpp ?draw_string_initialize_for_new_map@@YAXXZ
 180dd0550   38 text/draw_string.cpp ?draw_string_reset_state@@YAXXZ
@@ -17082,20 +17132,22 @@
 1811fe580  347 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_get_resolution@@YA_NJPEAJ0@Z
 1811fe6e0   97 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_is_allocated@@YA_NJ@Z
 1811fe750  115 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_is_usable@@YA_NJ@Z
+1811ff410    - f ?cache_hardware_format_character@@YAXW4e_character_data_index@@@Z
 1811ffbb0   96 rasterizer/rasterizer_text.cpp ?hardware_character_get@@YAPEAUs_hardware_character@@J@Z
+1811ffc10  833 rasterizer/rasterizer_text.cpp ?rasterizer_draw_character@@YAXPEAUs_parse_string_state@@W4e_font_id@@Uutf32@@KKMMMMMMMP6A_NPEAUdynamic_screen_vertex@@PEAX@Z4@Z
 1811fff60   33 rasterizer/rasterizer_text.cpp ?rasterizer_draw_string@@YAXPEBTrectangle2d@@0PEATpoint2d@@FPEBD@Z
 1811fff90  174 rasterizer/rasterizer_text.cpp ?rasterizer_draw_string@@YAXPEBTrectangle2d@@0PEATpoint2d@@FPEBDPEBTreal_rgb_color@@@Z
 181200040   32 rasterizer/rasterizer_text.cpp ?rasterizer_draw_string_lite@@YAXPEBTrectangle2d@@PEBD@Z
 181200060   75 rasterizer/rasterizer_text.cpp ?rasterizer_draw_utf32_string@@YAXPEBTrectangle2d@@0PEATpoint2d@@FPEBUutf32@@PEBTreal_rgb_color@@_N@Z
 1812000b0   65 rasterizer/rasterizer_text.cpp ?rasterizer_draw_utf32_string@@YAXPEBTrectangle2d@@0PEATpoint2d@@FPEBUutf32@@_N@Z
-181200100    - f ?rasterizer_draw_utf32_string_scaled@@YAXPEBTrectangle2d@@0PEATpoint2d@@FPEBUutf32@@MPEBTreal_rgb_color@@3_N@Z
+181200100  788 rasterizer/rasterizer_text.cpp ?rasterizer_draw_utf32_string_scaled@@YAXPEBTrectangle2d@@0PEATpoint2d@@FPEBUutf32@@MPEBTreal_rgb_color@@3_N@Z
 181200420   53 rasterizer/rasterizer_text.cpp ?rasterizer_draw_wchar_string_lite@@YAXPEBTrectangle2d@@PEB_W@Z
 181200460  183 rasterizer/rasterizer_text.cpp ?rasterizer_draw_wchar_string_scaled@@YAXPEBTrectangle2d@@0PEATpoint2d@@FPEB_WMPEBTreal_rgb_color@@3@Z
 181200520  151 rasterizer/rasterizer_text.cpp ?rasterizer_draw_wchar_string_shader@@YAXPEBTrectangle2d@@PEB_WM@Z
 1812005c0   86 rasterizer/rasterizer_text.cpp ?rasterizer_non_blocking_draw_wchar_string_lite@@YAXPEBTrectangle2d@@PEB_W@Z
 181200620  144 rasterizer/rasterizer_text.cpp ?rasterizer_non_blocking_draw_wchar_string_scaled@@YAXPEBTrectangle2d@@0PEATpoint2d@@FPEB_WMPEBTreal_rgb_color@@3@Z
 1812007f0   17 rasterizer/rasterizer_text.cpp ?rasterizer_text_cache_get_bitmap@@YAPEAUbitmap_data@@XZ
-181200a00    - f ?rasterizer_text_flush_hardware_character@@YAXJ@Z
+181200a00  208 rasterizer/rasterizer_text.cpp ?rasterizer_text_flush_hardware_character@@YAXJ@Z
 181200ad0  121 rasterizer/rasterizer_text.cpp ?verify_hardware_character@@YAXJ@Z
 181200b50    - f ?rasterizer_dispose_from_old_map@@YAXXZ
 181200ba0    - f ?rasterizer_dispose_from_old_structure_bsp@@YAXXZ
@@ -17106,6 +17158,7 @@
 181200ec0    - f ?rasterizer_interface_draw@@YAXXZ
 1812010a0  314 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_screen_box_draw@@YAXPEBTrectangle2d@@PEBTreal_argb_color@@@Z
 1812011e0    3 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_screen_box_end@@YAXXZ
+1812011f0    - f ?rasterizer_text_begin@@YAXPEBUrasterizer_dynamic_screen_geometry_parameters@@@Z
 1812016f0  125 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_dispose@@YAXXZ
 181201770  214 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_draw_and_flush@@YAXXZ
 181201850  266 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_draw_character@@YAXPEBUdynamic_screen_vertex@@J@Z
@@ -28522,6 +28575,8 @@
 18190cf50    - d ??_C@_0FD@HJMABOPD@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190d1d8    - d ??_C@_0DD@JLPINIDF@mipmap_index?$DMNUMBEROF?$CItarget?9?$DOd@
 18190d210    - d ??_C@_0EE@FNDHJNPM@rasterizer_target?$DO?$DN0?5?$CG?$CG?5rasteri@
+18190d280    - d ??_C@_0EG@JGJMIBCM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18190d330    - d ??_C@_0GO@LEBFPMEN@character_data_get_hardware_blo@
 18190dc78    - d ?rasterizer_text_length@@3QB_KB
 18190dc90    - d ??_C@_0FA@DJPJHCBP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190dce0    - d ??_C@_0GM@IPHNIECB@global_d3d?9?$DOCreatePixelShader?$CIr@
@@ -29336,6 +29391,7 @@
 181ce97d0    - d ?g_reversed_depth@@3_NA
 181ce97d4    - d ?g_max_anisotropy@@3KA
 181ce97e0    - d ?g_render_states@@3PAUs_render_state@@A
+181ce9e20    - d ?magic_number@@3FA
 181ce9e38    - d ?rasterizer_text@@3PAPEBXA
 181ce9e50    - d ?g_topology@@3PAIA
 181ce9e6c    - d ?first_time@?1??rasterizer_submit_initialize@@YAXXZ@4_NA
