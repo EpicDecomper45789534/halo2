@@ -7,6 +7,8 @@
 # 180d29cd0 ?valid_real_plane2d by neighbours
 # 180da2790 ?system_heap_validate by neighbours
 # 180da2900 ?system_memory_get_alignment_bits by neighbours and Vista call graph
+# 180dac3d0 ?profile_enter by calls around profiled code
+# 180dac3e0 ?profile_exit by calls around profiled code
 # 180db48d0 ??0c_hash by neighbours
 # 180db4a70 ?get_hash by neighbours
 # 180db53d0 ?hash_table_set_functions by neighbours
@@ -32,6 +34,9 @@
 # 180eb82c0 ?move by character physics dispatch
 # 180ec6ee0 ?size by neighbours and Vista call graph
 # 180f14880 ?get_backend_allocation_size by neighbours
+# 1810adb80 ?attach_handler by neighbours and field access
+# 1810adcb0 ?get_last_receive_time by gateway vtable and timestamp field
+# 1810c7130 ?space_required_bits by queue vtable
 # 1810e0b40 ?dispose by message registration
 # 1810efe90 ?encode by message registration
 # 1810f7980 ?dispose by message registration
