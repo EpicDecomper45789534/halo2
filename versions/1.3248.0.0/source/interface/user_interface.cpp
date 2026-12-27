@@ -145,7 +145,6 @@ struct s_user_interface_globals
 	c_game_error_dialog_channel game_error_channel[k_number_of_render_windows];
 	c_dialog_channel dialog_history_channel[k_number_of_render_windows];
 	c_hardware_error_dialog_channel hardware_error_dialog_channel;
-	byte unknown948[8];
 	c_user_interface_channel virtual_keyboard_channel;
 	c_screen_widget *screens_pending_disposal[k_maximum_deferred_screen_disposals];
 	s_target_online_player target_online_player;

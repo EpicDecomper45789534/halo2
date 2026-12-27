@@ -15,6 +15,8 @@ GAMESHELL_BACKGROUND_CHANNEL.CPP
 #include "scenario/scenario.h"
 #include "shell/shell.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\gameshell_background_channel.cpp"
@@ -34,11 +36,25 @@ c_gameshell_background_channel::c_gameshell_background_channel() :
 {
 }
 
+void c_gameshell_background_channel::initialize()
+{
+	memset(m_keyframes, 0, sizeof(m_keyframes));
+	m_current_state = _gameshell_background_state_none;
+	c_user_interface_channel::initialize();
+}
+
 void c_gameshell_background_channel::initialize_for_new_map()
 {
 	load_appropriate_screen();
 	m_current_state = _gameshell_background_state_none;
 	c_user_interface_channel::initialize_for_new_map();
+}
+
+void c_gameshell_background_channel::dispose_from_old_map()
+{
+	c_user_interface_channel::dispose_from_old_map();
+	memset(m_keyframes, 0, sizeof(m_keyframes));
+	m_current_state = _gameshell_background_state_none;
 }
 
 void c_gameshell_background_channel::update()
@@ -172,11 +188,34 @@ void c_gameshell_background_channel::recover_from_tag_load()
 	initialize_for_new_map();
 }
 
-#undef memset
-
-void c_gameshell_background_channel::dispose_from_old_map()
+void c_gameshell_background_channel::load_appropriate_screen()
 {
-	c_user_interface_channel::dispose_from_old_map();
-	memset(m_keyframes, 0, sizeof(m_keyframes));
-	m_current_state = _gameshell_background_state_none;
+	if (!game_in_editor())
+	{
+		c_screen_widget_setup_parameters parameters;
+
+		match_assert(THIS_FILE, 209, m_active_screen==NULL);
+
+		parameters.initialize(
+			0,
+			_user_interface_channel_gameshell_background,
+			_console_window,
+			NULL);
+
+		if (user_interface_get_loaded_scenario_type() == _scenario_type_main_menu &&
+			shell_application_type() != _shell_application_tool)
+		{
+			parameters.m_load_function = c_screen_background_pane::load;
+		}
+
+		if (parameters.m_load_function != NULL)
+		{
+			m_active_screen = parameters.load();
+
+			if (m_active_screen != NULL)
+			{
+				m_active_screen->initialize(&parameters);
+			}
+		}
+	}
 }

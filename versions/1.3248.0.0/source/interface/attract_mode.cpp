@@ -32,7 +32,11 @@ enum
 	k_bink_movie_refresh_rate = 60
 };
 
-#define k_movie_path_format "movie\\%s_%d.wmv"
+#define k_movie_path_format "%smovie\\%s_%d.wmv"
+
+/* ---------- prototypes */
+
+char const *shell_get_data_directory(void);
 
 /* ---------- globals */
 
@@ -66,14 +70,9 @@ bool attract_mode_should_start()
 	return start_attract_mode;
 }
 
-void attract_mode_reset_timer()
+bool attract_mode_should_music_be_playing()
 {
-	g_attract_mode_countdown_timer = user_interface_milliseconds();
-}
-
-void attract_mode_start()
-{
-	/* the version for Windows has no attract movie */
+	return g_should_music_be_playing;
 }
 
 void attract_mode_set_countdown_length(long countdown_length)
@@ -81,7 +80,83 @@ void attract_mode_set_countdown_length(long countdown_length)
 	g_attract_mode_countdown_length = countdown_length * 1000;
 }
 
-bool attract_mode_should_music_be_playing()
+void attract_mode_start()
 {
-	return g_should_music_be_playing;
+	/* the version for Windows has no attract movie */
+}
+
+void game_end_credits_start()
+{
+	sound_stop_all(0);
+
+	c_static_string<256> movie_path;
+	if (attract_mode_get_built_in_movie_path(_bink_outro_movie, &movie_path))
+	{
+		bink_playback_start(
+			movie_path,
+			FLAG(_bink_playback_button_click_stops_movie_bit) | FLAG(_bink_playback_prevent_events_to_ui_bit) | FLAG(_bink_playback_dont_render_ui_bit) | FLAG(_bink_playback_return_to_main_menu_when_finished_bit));
+	}
+}
+
+void attract_mode_reset_timer()
+{
+	g_attract_mode_countdown_timer = user_interface_milliseconds();
+}
+
+bool attract_mode_get_built_in_movie_path(e_movie_type movie, c_static_string<256> *out_fullpath)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 126, movie>=0 && movie<k_bink_movie_count);
+	match_assert(THIS_FILE, 127, out_fullpath);
+
+	bool low_quality = g_system_capabilities.cpu_speed < 2900;
+
+	switch (movie)
+	{
+	case _bink_attract_movie:
+		break;
+
+	case _bink_intro_movie:
+		if (low_quality)
+		{
+			success = attract_mode_get_movie_path("intro_low", out_fullpath);
+		}
+		if (!success)
+		{
+			success = attract_mode_get_movie_path("intro", out_fullpath);
+		}
+		break;
+
+	case _bink_outro_movie:
+		success = attract_mode_get_movie_path("credits", out_fullpath);
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 145);
+		break;
+	}
+
+	return success;
+}
+
+bool attract_mode_get_movie_path(char const *movie_name, c_static_string<256> *out_fullpath)
+{
+	match_assert(THIS_FILE, 156, out_fullpath);
+	match_assert(THIS_FILE, 157, movie_name);
+
+	bool success = true;
+	out_fullpath->print(k_movie_path_format, shell_get_data_directory(), movie_name, k_bink_movie_refresh_rate);
+
+	if (success)
+	{
+		s_file_reference movie_file;
+		if (!file_exists(file_reference_create_from_path(&movie_file, *out_fullpath, false)))
+		{
+			error(_error_delayed, "wmv movie '%s' does not exist", out_fullpath->get_string());
+			success = false;
+		}
+	}
+
+	return true;
 }
