@@ -563,32 +563,34 @@ static bool network_search_begin(
 				else if (criteria == NULL)
 				{
 					search_begun = true;
-					goto done;
 				}
 			}
 
-			if (restart)
+			if (!search_begun)
 			{
-				csmemset(g_network_search_globals.available_sessions, 0, g_network_search_globals.maximum_sessions * sizeof(s_available_session));
-				csmemset(g_network_search_globals.qos_status, 0, g_network_search_globals.maximum_sessions * sizeof(s_network_search_qos_status));
-				g_network_search_aggregator.start(criteria);
-				g_network_search_globals.update_number++;
-				g_network_search_globals.available_sessions_count = 0;
-				g_network_search_globals.last_search_timestamp = network_time_get();
-				g_network_search_globals.last_search_maximum_sessions = g_network_search_globals.maximum_sessions;
-				if (criteria != NULL)
+				if (restart)
 				{
-					g_network_search_globals.last_search_criteria_valid = true;
-					csmemcpy(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria));
+					csmemset(g_network_search_globals.available_sessions, 0, g_network_search_globals.maximum_sessions * sizeof(s_available_session));
+					csmemset(g_network_search_globals.qos_status, 0, g_network_search_globals.maximum_sessions * sizeof(s_network_search_qos_status));
+					g_network_search_aggregator.start(criteria);
+					g_network_search_globals.update_number++;
+					g_network_search_globals.available_sessions_count = 0;
+					g_network_search_globals.last_search_timestamp = network_time_get();
+					g_network_search_globals.last_search_maximum_sessions = g_network_search_globals.maximum_sessions;
+					if (criteria != NULL)
+					{
+						g_network_search_globals.last_search_criteria_valid = true;
+						csmemcpy(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria));
+					}
+					else
+					{
+						g_network_search_globals.last_search_criteria_valid = false;
+					}
+					g_network_search_globals.qos_pending_count = 0;
 				}
-				else
-				{
-					g_network_search_globals.last_search_criteria_valid = false;
-				}
-				g_network_search_globals.qos_pending_count = 0;
-			}
 
-			search_begun = true;
+				search_begun = true;
+			}
 		}
 		else
 		{
@@ -605,7 +607,6 @@ static bool network_search_begin(
 		network_search_free();
 	}
 
-done:
 	return search_begun;
 }
 
