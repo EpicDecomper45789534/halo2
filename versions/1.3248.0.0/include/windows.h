@@ -72,6 +72,8 @@ struct IUnknown
 #define VK_CONTROL 17
 #define VK_ESCAPE 27
 #define VK_SPACE 32
+#define VK_PRIOR 33
+#define VK_NEXT 34
 #define FILE_SHARE_READ 1
 #define GENERIC_READ 0x80000000UL
 #define OPEN_EXISTING 3

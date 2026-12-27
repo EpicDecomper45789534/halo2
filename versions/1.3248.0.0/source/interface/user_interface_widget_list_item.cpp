@@ -18,6 +18,8 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\user_interface_widget_list_item.cpp"
 
 /* ---------- globals */
@@ -176,6 +178,68 @@ void c_list_item_widget::received_focus(e_user_interface_focus focus)
 	}
 
 	m_focused_signal.send();
+}
+
+void c_list_item_widget::lost_focus(e_user_interface_focus focus)
+{
+	if (!get_current_animation_transitioning() && get_parent() != NULL)
+	{
+		match_assert(THIS_FILE, 268, get_parent()->get_type()==_widget_type_list);
+
+		c_list_widget *parent_list = static_cast<c_list_widget *>(get_parent());
+		short scroll_direction = parent_list->get_scroll_direction(); /* the game reads it in this file, but nothing uses the result: the place is a guess */
+
+		if (get_previous() == NULL && user_interface_milliseconds() - m_current_animation.delayed_start_time <= 1)
+		{
+			s_widget_animation animation;
+			memset(&animation, 0, sizeof(animation));
+			animation.state = _widget_animation_state_idle;
+			animation.direction = 1;
+			animation.loop_mode = _widget_animation_loop_mode_none;
+			set_current_animation_recursive(&animation);
+		}
+		else
+		{
+			e_list_item_animation list_item_animation;
+
+			switch (focus)
+			{
+			case _user_interface_focus_controller:
+				list_item_animation = has_focus(_user_interface_focus_mouse) ? _list_item_animation_controller_to_mouse_focus : _list_item_animation_lost_focus;
+				break;
+			case _user_interface_focus_mouse:
+				if (has_focus(_user_interface_focus_controller))
+				{
+					return;
+				}
+				list_item_animation = _list_item_animation_lost_mouse_focus;
+				break;
+			default:
+				match_unreachable(THIS_FILE, 312);
+				break;
+			}
+
+			s_single_animation_reference *animation_reference = parent_list->get_list_item_animation(list_item_animation);
+			match_assert(THIS_FILE, 320, animation_reference!=NULL);
+
+			s_widget_animation animation;
+			memset(&animation, 0, sizeof(animation));
+			animation.state = _widget_animation_state_idle;
+			animation.keyframes = TAG_BLOCK_GET_ELEMENT(&animation_reference->keyframes, 0, s_animation_keyframe_reference);
+			animation.number_of_keyframes = (short)animation_reference->keyframes.count;
+			animation.current_keyframe_index = 0;
+			animation.direction = 1;
+			animation.flags = 0;
+			animation.delay_milliseconds = 0;
+			animation.loop_mode = _widget_animation_loop_mode_none;
+			animation.start_time = 0;
+			animation.delayed_start_time = 0;
+			animation.period_milliseconds = animation_reference->period_milliseconds;
+			animation.current_position.x = animation.current_position.y = animation.current_position.z = 0.0f;
+			animation.current_alpha = 1.0f;
+			set_current_animation_recursive(&animation);
+		}
+	}
 }
 
 bool c_list_item_widget::can_receive_mouse_focus()

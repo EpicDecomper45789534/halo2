@@ -27,6 +27,8 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\user_interface_widget_list.cpp"
 
 enum
@@ -219,6 +221,201 @@ void c_list_widget::update()
 	}
 
 	c_user_interface_widget::update();
+}
+
+void c_list_widget::render(rectangle2d const *window_bounds)
+{
+	short x_offset;
+	short y_offset;
+	user_interface_splitscreen_title_safe_calculate_render_offsets(window_bounds, &x_offset, &y_offset);
+
+	if (!get_current_animation_transitioning())
+	{
+		e_list_item_skin skin_index = get_skin();
+		s_list_item_skin_definition const *skin = user_interface_get_list_item_skin(skin_index);
+		if (skin != NULL)
+		{
+			long bitmap_frame = NONE;
+			real alpha;
+			unsigned long color;
+			rectangle2d list_rect;
+			real_rectangle2d dest_rect;
+			real_rectangle2d source_rect;
+			bitmap_data *bitmap;
+			struct bitmap_group *bitmap_group;
+			real depth;
+
+			bitmap_group = static_cast<struct bitmap_group *>(tag_get(BITMAP_GROUP_TAG, skin->arrows_bitmap.index));
+			bitmap = NULL;
+			depth = get_rendered_depth();
+			m_up_arrow_visible = false;
+			m_down_arrow_visible = false;
+			get_unprojected_bounds(&list_rect);
+
+			if (skin->arrows_bitmap.index != NONE)
+			{
+				if (list_has_more_items_up())
+				{
+					bitmap_frame = 0;
+					m_up_arrow_visible = true;
+					if (m_up_arrow_highlight_frames != 0)
+					{
+						alpha = 1.0f;
+					}
+					else
+					{
+						alpha = 0.5f;
+					}
+					match_assert(THIS_FILE, 292, bitmap_group);
+					bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, bitmap_frame, bitmap_data);
+					match_warn(THIS_FILE, 293, bitmap);
+					if (bitmap != NULL)
+					{
+						long blend_function = 0;
+						source_rect.x0 = source_rect.y0 = 0.0f;
+						source_rect.x1 = (real)bitmap->width;
+						source_rect.y1 = (real)bitmap->height;
+
+						m_up_arrow_bounds.x0 = (real)(list_rect.x0 + skin->up_arrow_offset.x);
+						m_up_arrow_bounds.x1 = m_up_arrow_bounds.x0 + (real)bitmap->width;
+						m_up_arrow_bounds.y0 = (real)(list_rect.y1 + skin->up_arrow_offset.y);
+						m_up_arrow_bounds.y1 = m_up_arrow_bounds.y0 - (real)bitmap->height;
+
+						offset_real_rectangle2d(&m_up_arrow_bounds, (real)x_offset, (real)y_offset);
+						dest_rect = m_up_arrow_bounds;
+						user_interface_transform_real_rectangle2d(&dest_rect, depth, window_bounds);
+
+						color = (real_to_long_round(alpha * 255.0f) << 24) | 0xFF0000 | 0x00FF00 | 0x0000FF;
+						draw_bitmap(bitmap, &source_rect, &dest_rect, color, false, blend_function);
+					}
+				}
+
+				if (list_has_more_items_down())
+				{
+					bitmap_frame = 1;
+					m_down_arrow_visible = true;
+					if (m_down_arrow_highlight_frames != 0)
+					{
+						alpha = 1.0f;
+					}
+					else
+					{
+						alpha = 0.5f;
+					}
+					match_assert(THIS_FILE, 338, bitmap_group);
+					bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, bitmap_frame, bitmap_data);
+					if (bitmap != NULL)
+					{
+						long blend_function = 0;
+						source_rect.x0 = source_rect.y0 = 0.0f;
+						source_rect.x1 = (real)bitmap->width;
+						source_rect.y1 = (real)bitmap->height;
+
+						m_down_arrow_bounds.x0 = (real)(list_rect.x0 + skin->down_arrow_offset.x);
+						m_down_arrow_bounds.x1 = m_down_arrow_bounds.x0 + (real)bitmap->width;
+						m_down_arrow_bounds.y0 = (real)(list_rect.y1 + skin->down_arrow_offset.y);
+						m_down_arrow_bounds.y1 = m_down_arrow_bounds.y0 - (real)bitmap->height;
+
+						offset_real_rectangle2d(&m_down_arrow_bounds, (real)x_offset, (real)y_offset);
+						dest_rect = m_down_arrow_bounds;
+						user_interface_transform_real_rectangle2d(&dest_rect, depth, window_bounds);
+
+						color = (real_to_long_round(alpha * 255.0f) << 24) | 0xFF0000 | 0x00FF00 | 0x0000FF;
+						draw_bitmap(bitmap, &source_rect, &dest_rect, color, false, blend_function);
+					}
+				}
+			}
+		}
+	}
+
+	c_user_interface_widget::render(window_bounds);
+}
+
+bool c_list_widget::handle_event(s_event_record *event)
+{
+	bool handled = false;
+	bool select_focused_item = false;
+
+	switch (event->type)
+	{
+	case _event_type_tab_up:
+	case _event_type_scroll_up:
+		advance_list(-1);
+		handled = true;
+		break;
+
+	case _event_type_tab_down:
+	case _event_type_scroll_down:
+		advance_list(1);
+		handled = true;
+		break;
+
+	case _event_type_button_press:
+		switch (event->component)
+		{
+		case _controller_component_button_left_trigger:
+			advance_page(true, NONE);
+			handled = true;
+			break;
+
+		case _controller_component_button_right_trigger:
+			advance_page(false, NONE);
+			handled = true;
+			break;
+
+		case _controller_component_button_a:
+		case _controller_component_button_start:
+			select_focused_item = true;
+			break;
+		}
+		break;
+
+	case _event_type_character:
+		switch (event->component)
+		{
+		case VK_TAB:
+			advance_list(1);
+			handled = true;
+			break;
+
+		case VK_PRIOR:
+			advance_page(true, NONE);
+			handled = true;
+			break;
+
+		case VK_NEXT:
+			advance_page(false, NONE);
+			handled = true;
+			break;
+		}
+		break;
+
+	case _event_type_mouse_click:
+		select_focused_item = true;
+		break;
+	}
+
+	if (select_focused_item && !widget_has_other_interface_overlayed())
+	{
+		c_user_interface_widget *focused = get_focused_child();
+		if (focused != NULL)
+		{
+			long data_index = get_list_item_data_index(focused);
+			m_item_selected_signal.send(event, data_index);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 457, get_children()==NULL);
+		}
+		handled = true;
+	}
+
+	if (!handled)
+	{
+		handled = c_user_interface_widget::handle_event(event);
+	}
+
+	return handled;
 }
 
 void c_list_widget::received_focus(e_user_interface_focus focus)
@@ -742,6 +939,58 @@ void c_list_widget::set_focused_item_index(long index)
 	}
 }
 
+void c_list_widget::restore_focused_list_item_by_datum_index(long datum_index)
+{
+	c_user_interface_widget *focused_item = get_list_item_widget_from_item_data_index(datum_index);
+	if (focused_item == NULL)
+	{
+		long num_visible_items = get_number_of_list_items();
+		long data_count = m_list_data != NULL ? m_list_data->actual_count : 0;
+		if (data_count > num_visible_items)
+		{
+			long current_data_index = data_next_index(m_list_data, NONE);
+			long index = 0;
+			for (;
+				current_data_index != NONE;
+				current_data_index = data_next_index(m_list_data, current_data_index), index++)
+			{
+				if (current_data_index == datum_index)
+				{
+					focused_item = get_nth_list_item(index > num_visible_items - 1 ? num_visible_items - 1 : index);
+					break;
+				}
+			}
+		}
+	}
+
+	if (focused_item != NULL)
+	{
+		transfer_focus_to_child(focused_item);
+		set_focused_item_index(datum_index);
+	}
+}
+
+void c_list_widget::restore_focused_list_item_by_absolute_index(short absolute_index)
+{
+	match_assert(THIS_FILE, 1268, absolute_index>=0);
+
+	long data_index;
+	for (data_index = data_next_index(m_list_data, NONE);
+		data_index != NONE;
+		data_index = data_next_index(m_list_data, data_index))
+	{
+		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(data_index) == absolute_index)
+		{
+			break;
+		}
+	}
+
+	if (data_index != NONE)
+	{
+		restore_focused_list_item_by_datum_index(data_index);
+	}
+}
+
 c_user_interface_widget *c_list_widget::get_list_item_widget_from_item_data_index(long data_index)
 {
 	c_user_interface_widget *child;
@@ -1098,4 +1347,54 @@ bool c_list_widget::handle_mouse_button_press()
 	m_list_items_wrap = list_items_wrap;
 
 	return handled;
+}
+
+bool c_list_widget::advance_page(bool up, long item_count)
+{
+	s_event_record event;
+	memset(&event, 0, sizeof(event));
+
+	if (item_count == NONE)
+	{
+		s_list_reference const *definition = get_list_definition();
+		if (definition == NULL)
+		{
+			return false;
+		}
+		item_count = definition->number_of_visible_items;
+	}
+
+	long focused_index = get_focused_item_index();
+	if (focused_index == NONE)
+	{
+		return true;
+	}
+
+	long new_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(focused_index);
+	long absolute_index = new_absolute_index;
+	new_absolute_index += up ? -item_count : item_count;
+	new_absolute_index = PIN(new_absolute_index, 0, m_list_data->actual_count - 1);
+	long distance = abs(new_absolute_index - absolute_index);
+
+	if (!up)
+	{
+		m_down_arrow_highlight_frames = k_arrow_highlight_frames;
+	}
+
+	char direction = up ? -1 : 1;
+	if (distance <= 0)
+	{
+		return true;
+	}
+
+	/* the last step is an event, so that screens see it */
+	distance--;
+	while (distance-- != 0)
+	{
+		advance_list(direction);
+	}
+
+	event.type = up ? _event_type_tab_up : _event_type_tab_down;
+
+	return handle_event(&event);
 }
