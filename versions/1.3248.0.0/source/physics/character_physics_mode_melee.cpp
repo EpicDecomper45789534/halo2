@@ -70,8 +70,12 @@ void c_character_physics_mode_melee_datum::update(s_character_physics_update_out
 
 	if (has_early_mover == true)
 	{
-		subtract_vectors3d(&velocity, &localized_velocity, &velocity);
-		subtract_vectors3d(&target_velocity, &localized_velocity, &target_velocity);
+		velocity.i -= localized_velocity.i;
+		velocity.j -= localized_velocity.j;
+		velocity.k -= localized_velocity.k;
+		target_velocity.i -= localized_velocity.i;
+		target_velocity.j -= localized_velocity.j;
+		target_velocity.k -= localized_velocity.k;
 	}
 
 	limit3d(&target_velocity, maximum_target_speed);

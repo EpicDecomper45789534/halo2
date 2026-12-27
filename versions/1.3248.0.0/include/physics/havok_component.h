@@ -192,6 +192,11 @@ public:
 		}
 	}
 
+	short const get_object_postion_controlling_node_index() const
+	{
+		return m_object_postion_controlling_node_index;
+	}
+
 	void get_rigid_body_transform(long rigid_body_index, real_matrix4x3 *matrix);
 	void get_rigid_body_linear_velocity_at_point(long rigid_body_index, real_vector3d *linear_velocity, real_point3d const *world_point);
 	__declspec(noinline) e_rigid_body_size get_maximum_rigid_body_size() const;
@@ -325,6 +330,7 @@ public:
 	void move_aabb_phantom(real_matrix4x3 const *matrix, real_rectangle3d const *aabb);
 	void clear_rigid_bodies();
 	void get_rigid_body_linear_velocity(long rigid_body_index, real_vector3d *linear_velocity);
+	void get_rigid_body_conveyor_belt_velocity(long rigid_body_index, real_vector3d *conveyor_belt_velocity);
 	__declspec(noinline) void get_rigid_body_angular_velocity(long rigid_body_index, real_vector3d *angular_velocity);
 	void get_rigid_body_world_center_of_mass(long rigid_body_index, real_point3d *center_of_mass);
 	void set_rigid_body_transform(long rigid_body_index, real_matrix4x3 const *matrix);
