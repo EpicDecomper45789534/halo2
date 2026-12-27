@@ -174,6 +174,9 @@ static char const *control_names[NUMBER_OF_EXTENDED_CONTROL_BUTTONS] =
 	"ui_scroll_up",
 	"ui_scroll_down",
 	"button team voice",
+	"roster",
+	"ping_navpoints",
+	"show_scoreboard",
 	"flip_vehicle",
 	"touch_device",
 	"enter_vehicle",
@@ -730,7 +733,7 @@ void input_abstraction_preferences_to_controller_settings(gamepad_input_preferen
 		}
 	}
 	controller_settings->flags.set(_controller_settings_flag_unknown14, preferences->unknown17C1);
-	controller_settings->flags.set(_controller_settings_flag_unknown10, preferences->invert_look);
+	controller_settings->flags.set(_controller_settings_flag_unknown10, preferences->unknown18);
 }
 
 void input_abstraction_get_controller_preferences(e_controller_index controller_index, gamepad_input_preferences *preferences)
@@ -870,11 +873,11 @@ void input_abstraction_controller_settings_to_preferences(gamepad_input_preferen
 	preferences->unknown17C1 = controller_settings->flags.test(_controller_settings_flag_unknown14);
 	if (shell_get_game_engine() && static_cast<s_input_game_engine *>(shell_get_game_engine())->get_unknown318())
 	{
-		preferences->invert_look = true;
+		preferences->unknown18 = true;
 	}
 	else
 	{
-		preferences->invert_look = controller_settings->flags.test(_controller_settings_flag_unknown10);
+		preferences->unknown18 = controller_settings->flags.test(_controller_settings_flag_unknown10);
 	}
 }
 
@@ -1204,4 +1207,260 @@ void input_abstraction_update(void)
 
 		update_input_state(controller_index, preferences, gamepad, &left_stick, &right_stick, input);
 	}
+}
+
+void input_abstraction_read_control_file(FILE *f, gamepad_input_preferences *preferences)
+{
+	match_assert(THIS_FILE, 1131, f);
+
+	long error_code = fseek(f, 0, SEEK_END);
+	match_vassert(THIS_FILE, 1133, error_code == 0, "Error seeking in file");
+	long file_size = ftell(f);
+	error_code = fseek(f, 0, SEEK_SET);
+	match_vassert(THIS_FILE, 1136, error_code == 0, "Error seeking in file");
+
+	char *file_data = (char *)match_malloc(THIS_FILE, 1139, file_size);
+	unsigned long bytes_read = fread(file_data, 1, file_size, f);
+	file_parser fp(file_data, bytes_read, "\r\n");
+	long device = NONE;
+
+	while (fp.try_to_advance_line() && !fp.end_of_line)
+	{
+		if (fp.get_first_character() == ';')
+		{
+			continue;
+		}
+		else if (fp.get_first_character() == '[')
+		{
+			char raw_heading[MAXIMUM_CONTROL_FILE_FIELD_LENGTH];
+
+			fp.get_string(raw_heading, sizeof(raw_heading), ']');
+
+			char const *heading = &raw_heading[1];
+
+			if (!csstricmp("keyboard_button_map", heading))
+			{
+				device = _input_device_keyboard;
+			}
+			else if (!csstricmp("mouse_button_map", heading))
+			{
+				device = _input_device_mouse;
+			}
+			else if (!csstricmp("gamepad_button_map", heading))
+			{
+				device = _input_device_gamepad;
+			}
+			else if (!csstricmp("general", heading))
+			{
+				device = NONE;
+			}
+			else
+			{
+				error(_error_silent, "invalid heading: \"[%s]\"", heading);
+				device = NONE;
+			}
+		}
+		else
+		{
+			char var[MAXIMUM_CONTROL_FILE_FIELD_LENGTH];
+			char val[MAXIMUM_CONTROL_FILE_FIELD_LENGTH];
+
+			fp.get_string(var, sizeof(var), '=');
+
+			if (!fp.end_of_line)
+			{
+				if (device == NONE)
+				{
+					if (!csstricmp("debug_keys_enabled", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						debug_keys_enable(temp != 0);
+					}
+					else if (!csstricmp("mouse_acceleration", var))
+					{
+						fp.get_real(&preferences->mouse_acceleration, '\t');
+					}
+					else if (!csstricmp("mouse_yaw_rate", var))
+					{
+						fp.get_real(&preferences->mouse_yaw_rate, '\t');
+					}
+					else if (!csstricmp("mouse_pitch_rate", var))
+					{
+						fp.get_real(&preferences->mouse_pitch_rate, '\t');
+					}
+					else if (!csstricmp("gamepad_yaw_rate", var))
+					{
+						fp.get_real(&preferences->yaw_rate, '\t');
+					}
+					else if (!csstricmp("gamepad_pitch_rate", var))
+					{
+						fp.get_real(&preferences->pitch_rate, '\t');
+					}
+					else if (!csstricmp("binary_yaw_rate", var))
+					{
+						fp.get_real(&preferences->binary_yaw_rate, '\t');
+					}
+					else if (!csstricmp("binary_pitch_rate", var))
+					{
+						fp.get_real(&preferences->binary_pitch_rate, '\t');
+					}
+					else if (!csstricmp("gamepad_axial_deadzone_left_x", var))
+					{
+						fp.get_short_integer(&preferences->dead_zone_left[0], '\t');
+					}
+					else if (!csstricmp("gamepad_axial_deadzone_left_y", var))
+					{
+						fp.get_short_integer(&preferences->dead_zone_left[1], '\t');
+					}
+					else if (!csstricmp("gamepad_axial_deadzone_right_x", var))
+					{
+						fp.get_short_integer(&preferences->dead_zone_right[0], '\t');
+					}
+					else if (!csstricmp("gamepad_axial_deadzone_right_y", var))
+					{
+						fp.get_short_integer(&preferences->dead_zone_right[1], '\t');
+					}
+					else if (!csstricmp("stick_threshold", var))
+					{
+						fp.get_real(&preferences->stick_threshold, '\t');
+					}
+					else if (!csstricmp("mouse_delta_threshold", var))
+					{
+						fp.get_real(&preferences->mouse_delta_threshold, '\t');
+					}
+					else if (!csstricmp("mouse_wheel_threshold", var))
+					{
+						fp.get_real(&preferences->mouse_wheel_threshold, '\t');
+					}
+					else if (!csstricmp("gamepad_invert_look", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						preferences->invert_look = temp ? true : false;
+					}
+					else if (!csstricmp("mouse_invert_look", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						preferences->mouse_invert_look = temp ? true : false;
+					}
+					else if (!csstricmp("invert_aircraft_control", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						preferences->invert_aircraft_control = temp ? true : false;
+					}
+					else if (!csstricmp("invert_dual_wield", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						preferences->invert_dual_wield = temp ? true : false;
+					}
+					else
+					{
+						error(_error_silent, "invalid [general] variable: \"%s\"", var);
+					}
+				}
+				else
+				{
+					long game_control = NONE;
+
+					for (long control_index = 0; control_index < NUMBEROF(control_names); control_index++)
+					{
+						if (!csstricmp(control_names[control_index], var))
+						{
+							game_control = control_index;
+							break;
+						}
+					}
+
+					if (game_control != NONE)
+					{
+						char const **current_input_strings = NULL;
+						long current_input_strings_count = 0;
+
+						get_input_strings(device, &current_input_strings, &current_input_strings_count);
+						fp.get_string(val, sizeof(val), '>');
+
+						char *space = strchr(val, ' ');
+
+						if (space)
+						{
+							*space = '\0';
+						}
+
+						space = strchr(val, '\t');
+
+						if (space)
+						{
+							*space = '\0';
+						}
+
+						bool found = false;
+
+						for (long button = 0; button < current_input_strings_count; button++)
+						{
+							if (!csstricmp(current_input_strings[button], val))
+							{
+								long msec_held = 0;
+
+								if (!fp.end_of_line)
+								{
+									fp.get_long_integer(&msec_held, '\t');
+								}
+
+								if (msec_held)
+								{
+									switch (device)
+									{
+									case _input_device_mouse:
+										if (button >= _mouse_delta_x_left && button <= _mouse_delta_w_back)
+										{
+											error(_error_silent, "button \"%s\" cannot be held", val);
+										}
+										break;
+									case _input_device_gamepad:
+										if (button >= _gamepad_left_stick_up && button <= _gamepad_right_stick_right)
+										{
+											error(_error_silent, "button \"%s\" cannot be held", val);
+										}
+										break;
+									}
+								}
+
+								bool added = preferences->controls[game_control].add_button(device, button, msec_held, true);
+
+								if (!added)
+								{
+									error(_error_silent, "Too many buttons assigned to game function \"%s\".  Could not assign \"%s\"", var, val);
+								}
+
+								found = true;
+								break;
+							}
+						}
+
+						if (!found)
+						{
+							error(_error_silent, "bad button: \"%s\"", val);
+							error(_error_silent, "perhaps this line belongs under another device heading");
+						}
+					}
+					else
+					{
+						error(_error_silent, "bad game function: \"%s\"", var);
+					}
+				}
+			}
+		}
+	}
+
+	preferences->active_input = _input_type_mouse_and_keyboard;
+	match_free(THIS_FILE, 1368, file_data);
 }

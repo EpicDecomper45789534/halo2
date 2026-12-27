@@ -322,12 +322,20 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("CONTROLLERS_H, 43,", "CONTROLLERS_H, 45,")
     elif name == "input/input_abstraction.h":
         # 0x17C4 bytes per controller. The mapping array begins at 0x1C.
-        text = text.replace("_extended_button_scoreboard = _button_back", "_extended_button_scoreboard = 33")
-        text = text.replace("\tNUMBER_OF_CONTROL_BUTTONS,", "\tNUMBER_OF_CONTROL_BUTTONS = 48,")
-        text = text.replace("bool invert_look;", "real unknown10;\n\treal unknown14;\n\tbool invert_look;")
+        text = text.replace("\t_button_flip_vehicle,", "\t_button_roster,\n\t_button_ping_navpoints,\n\t_button_show_scoreboard,\n\t_button_flip_vehicle,")
+        text = text.replace("_extended_button_scoreboard = _button_back", "_extended_button_scoreboard = _button_show_scoreboard")
+        text = text.replace("bool invert_look;", "real unknown10;\n\tbool invert_look;")
+        text = text.replace("bool invert_aircraft_control;",
+                            "bool invert_aircraft_control;\n\tbool mouse_invert_aircraft_control;\n\tbool unknown18;")
+        text = text.replace("bool invert_dual_wield;", "bool invert_dual_wield;\n\tbool gamepad_invert_dual_wield;")
         text = text.replace("real mouse_acceleration;", "real mouse_acceleration;\n\treal unknown17AC;\n\treal unknown17B0;")
-        text = text.replace("\t\tword unknown167E; // the name before this file was converted\n\t};",
-                            "\t\tword unknown167E;\n\t};\n\tbyte unknown17BC[4];\n\tbool unknown17C0;\n\tbool unknown17C1;")
+        start = text.index("\tunion\n\t{\n\t\tword dead_zone_left_x;")
+        end = text.index("\n};", start)
+        text = text[:start] + """	// Axial X, axial Y and radial dead zones per stick.
+	short dead_zone_left[3];
+	short dead_zone_right[3];
+	bool unknown17C0;
+	bool unknown17C1;""" + text[end:]
         text += '\nstatic_assert(sizeof(gamepad_input_preferences) == 0x17c4, "gamepad_input_preferences");\n'
         text += 'static_assert(sizeof(game_input_state) == 0xc0, "game_input_state");\n'
     elif name == "saved_games/player_profile.h":
@@ -490,7 +498,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "struct s_network_search_criteria\n{")
         text = text.replace("s_network_game_description game;", "s_network_search_game_description game;")
     elif name == "networking/session/network_session.h":
-        text = text.replace("bool get_map(s_halo_guid *", "bool get_game_map(wchar_t const **scenario_path) const;\n\tbool get_map(s_halo_guid *")
+        text = text.replace("bool get_map(s_halo_guid *", "bool get_game_map(wchar_t const **scenario_path) const;\n\tbool get_map(e_campaign_id *campaign_id, e_map_id *map_id, wchar_t const **scenario_path) const;\n\tbool get_map(s_halo_guid *")
         text = re.sub(r"(NETWORK_SESSION_H, )(1271|1280|1288|1296|1304|1319|1339|1344|1424)(?=[,)])",
                       lambda m: m[1] + str(int(m[2]) + 108), text)
         text = text.replace("_network_session_mode_post_game,",

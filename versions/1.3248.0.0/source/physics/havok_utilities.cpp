@@ -184,3 +184,119 @@ void real_vector3d_from_hkVector4(real_vector3d *v, hkVector4 const *w)
 	set_real_vector3d(v, components[0], components[1], components[2]);
 	match_assert_valid_real_vector3d(THIS_FILE, 383, v);
 }
+
+void real_point3d_from_hkVector4(real_point3d *p, hkVector4 const *v)
+{
+	match_assert(THIS_FILE, 366, p && v);
+
+	real const *components = reinterpret_cast<real const *>(v);
+	set_real_point3d(p, components[0], components[1], components[2]);
+	match_assert_valid_real_point3d(THIS_FILE, 370, p);
+}
+
+// The game passes four floats per vector, with the fourth component
+// cleared for 3D points and directions.
+static inline void store_vector_components(real *components, real x, real y, real z)
+{
+	components[0] = x;
+	components[1] = y;
+	components[2] = z;
+	components[3] = 0.0f;
+}
+
+void real_rectangle3d_from_hkVector4_half_extents(real_rectangle3d *b, hkVector4 const *v)
+{
+	match_assert(THIS_FILE, 392, b && v);
+
+	real x = reinterpret_cast<real const *>(v)[0];
+	real y = reinterpret_cast<real const *>(v)[1];
+	real z = reinterpret_cast<real const *>(v)[2];
+
+	set_real_rectangle3d(b, -x, x, -y, y, -z, z);
+}
+
+void real_rectangle3d_from_hkAabb(real_rectangle3d *bounds, hkAabb const *aabb)
+{
+	match_assert(THIS_FILE, 407, bounds && aabb);
+
+	real const *minimum = reinterpret_cast<real const *>(aabb);
+	real const *maximum = minimum + 4;
+	bounds->x0 = minimum[0];
+	bounds->x1 = maximum[0];
+	bounds->y0 = minimum[1];
+	bounds->y1 = maximum[1];
+	bounds->z0 = minimum[2];
+	bounds->z1 = maximum[2];
+}
+
+void matrix3x3_from_hkMatrix3(real_matrix3x3 *matrix, hkMatrix3 const *rotation)
+{
+	match_assert(THIS_FILE, 420, matrix && rotation);
+
+	real_vector3d_from_hkVector4(&matrix->forward, reinterpret_cast<hkVector4 const *>(rotation));
+	real_vector3d_from_hkVector4(&matrix->left, reinterpret_cast<hkVector4 const *>(reinterpret_cast<real const *>(rotation) + 4));
+	real_vector3d_from_hkVector4(&matrix->up, reinterpret_cast<hkVector4 const *>(reinterpret_cast<real const *>(rotation) + 8));
+}
+
+void real_quaternion_from_hkQuaternion(real_quaternion *quaternion, hkQuaternion const *havok_quaternion)
+{
+	match_assert(THIS_FILE, 447, quaternion && havok_quaternion);
+
+	quaternion->v.i = reinterpret_cast<real const *>(havok_quaternion)[0];
+	quaternion->v.j = reinterpret_cast<real const *>(havok_quaternion)[1];
+	quaternion->v.k = reinterpret_cast<real const *>(havok_quaternion)[2];
+	quaternion->w = reinterpret_cast<real const *>(havok_quaternion)[3];
+
+	if (quaternion->w < 0.0f)
+	{
+		quaternion->w = -quaternion->w;
+		negate_vector3d(&quaternion->v, &quaternion->v);
+	}
+}
+
+void hkVector4_from_real_point3d(hkVector4 *v, real_point3d const *p)
+{
+	match_assert(THIS_FILE, 478, v && p);
+	match_assert_valid_real_point3d(THIS_FILE, 479, p);
+
+	store_vector_components(reinterpret_cast<real *>(v), p->x, p->y, p->z);
+}
+
+void hkVector4_from_real_vector3d(hkVector4 *v, real_vector3d const *w)
+{
+	match_assert(THIS_FILE, 490, v && w);
+	match_assert_valid_real_vector3d(THIS_FILE, 491, w);
+
+	store_vector_components(reinterpret_cast<real *>(v), w->i, w->j, w->k);
+}
+
+void hkVector4_from_real_rectangle3d_center(hkVector4 *v, real_rectangle3d const *b)
+{
+	match_assert(THIS_FILE, 502, v && b);
+
+	store_vector_components(reinterpret_cast<real *>(v), (b->x0 + b->x1) * 0.5f, (b->y0 + b->y1) * 0.5f, (b->z0 + b->z1) * 0.5f);
+}
+
+void hkVector4_from_real_rectangle3d_half_extents(hkVector4 *v, real_rectangle3d const *b)
+{
+	match_assert(THIS_FILE, 513, v && b);
+
+	store_vector_components(reinterpret_cast<real *>(v), (b->x1 - b->x0) * 0.5f, (b->y1 - b->y0) * 0.5f, (b->z1 - b->z0) * 0.5f);
+}
+
+void hkAabb_from_real_rectangle3d(hkAabb *aabb, real_rectangle3d const *bounds)
+{
+	match_assert(THIS_FILE, 524, aabb && bounds);
+
+	store_vector_components(reinterpret_cast<real *>(aabb), bounds->x0, bounds->y0, bounds->z0);
+	store_vector_components(reinterpret_cast<real *>(aabb) + 4, bounds->x1, bounds->y1, bounds->z1);
+}
+
+void hkMatrix3_from_matrix3x3(hkMatrix3 *rotation, real_matrix3x3 const *matrix)
+{
+	match_assert(THIS_FILE, 549, rotation && matrix);
+
+	hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(rotation), &matrix->forward);
+	hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(reinterpret_cast<real *>(rotation) + 4), &matrix->left);
+	hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(reinterpret_cast<real *>(rotation) + 8), &matrix->up);
+}

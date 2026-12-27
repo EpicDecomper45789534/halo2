@@ -332,3 +332,25 @@ real_matrix4x3 const *c_character_physics_mode_ground_datum::get_support_havok_c
 {
 	return &m_support_havok_component_matrix;
 }
+
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < k_real_epsilon)
+
+void c_character_physics_mode_ground_datum::set_contact(long havok_component_index, long contact_point_index, real_vector3d const *ground_plane)
+{
+	c_havok_component *havok_component = havok_component_get(havok_component_index);
+
+	m_ground_plane = *ground_plane;
+	if (contact_point_index != NONE)
+	{
+		c_havok_contact_point const *havok_contact_point = havok_component->get_contact_point(contact_point_index);
+
+		m_ground_material_type = havok_contact_point->get_global_material_type_b();
+	}
+	else
+	{
+		m_ground_material_type = k_global_material_type_default;
+	}
+
+	match_assert(THIS_FILE, 752, realcmp(magnitude3d(&m_ground_plane), 1.0f));
+}

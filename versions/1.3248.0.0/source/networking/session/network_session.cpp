@@ -4267,3 +4267,89 @@ bool c_network_session::get_map(s_halo_guid *mcc_campaign_id, s_halo_guid *mcc_m
 
 	return result;
 }
+
+e_campaign_id campaign_id_from_guid(s_halo_guid const &campaign);
+long legacy_map_id_from_guid(s_halo_guid const &map);
+
+bool c_network_session::get_map(e_campaign_id *campaign_id, e_map_id *map_id, wchar_t const **scenario_path) const
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 2140, map_id);
+	match_assert(THIS_FILE, 2141, scenario_path);
+
+	if (established() && m_session_parameters.game.next_game[0].mcc_map_id.is_valid() &&
+		m_session_parameters.game.next_game[0].mcc_map_id.data3 == 0x8888 && !m_session_parameters.game.next_game[0].mcc_map_id.tail() &&
+		m_session_parameters.game.scenario_path[0] != L'\0')
+	{
+		*campaign_id = campaign_id_from_guid(m_session_parameters.mcc_campaign_id);
+		*map_id = (e_map_id)legacy_map_id_from_guid(m_session_parameters.game.next_game[0].mcc_map_id);
+		*scenario_path = m_session_parameters.game.scenario_path;
+		result = true;
+	}
+
+	return result;
+}
+
+bool c_network_session::map_is_custom() const
+{
+	bool result = false;
+
+	if (established() &&
+		(m_session_parameters.game.next_game[0].mcc_map_id.IsNull() ||
+		m_session_parameters.game.scenario_path[0] == L'\0') &&
+		m_session_parameters.game.next_game[0].custom_map_id.map_name[0] != L'\0')
+	{
+		result = true;
+	}
+
+	return result;
+}
+
+bool c_network_session::get_map_file_path(
+	wchar_t *map_file_path,
+	long maximum_length) const
+{
+	bool result = false;
+
+	if (map_is_custom())
+	{
+		s_map_id const *map_id;
+		if (get_custom_map_id(&map_id))
+		{
+			map_descriptor *map_details;
+			if (g_map_manager.get_map_details(map_id, &map_details))
+			{
+				if (wcsncpy_s(map_file_path, maximum_length, map_details->file_path, _TRUNCATE) == 0)
+				{
+					result = true;
+				}
+			}
+		}
+	}
+	else
+	{
+		wchar_t const *scenario_path;
+		s_halo_guid campaign_id;
+		s_halo_guid map_id;
+		if (get_map(&campaign_id, &map_id, &scenario_path))
+		{
+			wchar_t const *map_name = tag_name_strip_path(scenario_path);
+			result = wcscpy_s(map_file_path, maximum_length, L"maps\\") == 0 && wcscat_s(map_file_path, maximum_length, map_name) == 0;
+			if (result)
+			{
+				wchar_t *extension = wcsrchr(map_file_path, L'.');
+				wchar_t *pathsep = wcsrchr(map_file_path, L'\\');
+				match_assert(THIS_FILE, 14059, pathsep);
+				if (extension != NULL && pathsep < extension)
+				{
+					*extension = L'\0';
+				}
+
+				result = wcscat_s(map_file_path, maximum_length, L".map") == 0;
+			}
+		}
+	}
+
+	return result;
+}

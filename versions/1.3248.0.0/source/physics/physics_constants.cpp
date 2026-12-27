@@ -5,6 +5,8 @@
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "game/game_time.h"
+#include "game/game_engine_internal.h"
+#include "game/game_engine_util.h"
 #include "math/real_math.h"
 #include "physics/physics_constants.h"
 #include "saved_games/game_state.h"
@@ -15,6 +17,7 @@
 
 /* ---------- prototypes */
 
+__declspec(noinline) void physics_constants_reset(void);
 void physics_constants_set_gravity_absolute(real meters_per_second_squared);
 real global_standard_gravity_get(void);
 s_physics_constants const *global_physics_constants_get(void);
@@ -23,6 +26,8 @@ s_physics_constants const *global_physics_constants_get(void);
 
 s_physics_constants *g_physics_constants;
 
+static real const k_standard_water_density = 1.0f;
+static real const k_standard_air_density = 0.0011f;
 static real const k_standard_gravity = 4.1712594f;
 static real const k_physics_character_ground_adhesion_force_maximum_disable_time = 5.0f;
 
@@ -126,4 +131,20 @@ struct location;
 real global_gravity_get(location const *position)
 {
 	return g_physics_constants->gravity;
+}
+
+void physics_constants_reset(void)
+{
+	match_assert(THIS_FILE, 69, g_physics_constants!=NULL);
+
+	real gravity = k_standard_gravity;
+	if (current_game_engine())
+	{
+		current_game_engine()->unknown130(&gravity);
+	}
+	g_physics_constants->gravity = gravity;
+	g_physics_constants->water_density = k_standard_water_density;
+	g_physics_constants->air_density = k_standard_air_density;
+	g_physics_constants->character_ground_adhesion_forces_enable_time = 0;
+	g_physics_constants->velocity_frame = *global_zero_vector3d;
 }

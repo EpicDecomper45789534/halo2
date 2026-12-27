@@ -61,7 +61,7 @@ bool stream_expansion_compare_candidates(long candidate1_index, long candidate2_
 
 /* ---------- globals */
 
-extern unsigned short g_network_port_channel;
+extern long g_network_port_channel;
 
 static inline long observer_round(real x)
 {
