@@ -99,10 +99,6 @@ void c_particle_emitter::destroy(long emitter_index)
 	datum_delete(g_particle_emitter_data_array, emitter_index);
 }
 
-/* The original compiled this function without optimization in its release versions as well. */
-#pragma optimize("", off)
-#pragma optimize("", on)
-
 void c_particle_emitter::spawn_particle(c_particle_state_list *particle_states, c_particle_system *parent_system, c_particle_emitter_definition const *emitter_def, unsigned long tint_color, real particle_t, real dt, real scale)
 {
 	long effect_index = parent_system->get_effect_index();
