@@ -158,6 +158,33 @@ void c_character_physics_mode_flying_datum::snap_facing(real_vector3d *forward, 
 	match_assert_valid_real_vector3d_axes2(THIS_FILE, 163, forward, up);
 }
 
+void c_character_physics_mode_flying_datum::update_animation(s_character_physics_update_output_datum *character_physics_update_output_datum, s_character_physics_update_input_datum const *character_physics_update_input_datum)
+{
+	character_physics_update_output_datum->animation_state = s_character_physics_update_output_datum::_state_idle;
+	if ((real)fabs(character_physics_update_input_datum->throttle.i) < (real)fabs(character_physics_update_input_datum->throttle.j))
+	{
+		if (character_physics_update_input_datum->throttle.j < -0.0001f)
+		{
+			character_physics_update_output_datum->animation_state = s_character_physics_update_output_datum::_state_move_right;
+		}
+		else if (character_physics_update_input_datum->throttle.j > 0.0001f)
+		{
+			character_physics_update_output_datum->animation_state = s_character_physics_update_output_datum::_state_move_left;
+		}
+	}
+	else
+	{
+		if (character_physics_update_input_datum->throttle.i < -0.0001f)
+		{
+			character_physics_update_output_datum->animation_state = s_character_physics_update_output_datum::_state_move_back;
+		}
+		else if (character_physics_update_input_datum->throttle.i > 0.0001f)
+		{
+			character_physics_update_output_datum->animation_state = s_character_physics_update_output_datum::_state_move_front;
+		}
+	}
+}
+
 void c_character_physics_mode_flying_datum::move(s_character_physics_move_output_datum *character_physics_move_output_datum, s_character_physics_move_input_datum const *character_physics_move_input_datum)
 {
 }

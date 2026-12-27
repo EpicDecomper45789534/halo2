@@ -16,6 +16,9 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\character_physics_mode_sentinel.cpp"
 
+/* always expanded in this file */
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
+
 /* ---------- public code */
 
 void c_character_physics_mode_sentinel_datum::initialize(bool climbing, real_point3d const *sentinel_physics_position)
@@ -28,6 +31,43 @@ void c_character_physics_mode_sentinel_datum::initialize(bool climbing, real_poi
 	m_sentinel_velocity = *global_zero_vector3d;
 	m_climbing = climbing;
 	m_animation_id.clear();
+}
+
+void c_character_physics_mode_sentinel_datum::update(s_character_physics_update_output_datum *physics_output, s_character_physics_update_input_datum const *physics_input)
+{
+	real_vector3d desired_movement;
+	real_vector3d desired_velocity;
+	real_vector3d velocity_difference;
+	real_point3d desired_position;
+
+	update_origin(physics_output, physics_input);
+
+	point_from_line3d(&physics_input->sentinel.animation_position, &physics_input->sentinel.desired_velocity, (game_tick_length()), &desired_position);
+
+	vector_from_points3d(&physics_input->sentinel.position, &desired_position, &desired_movement);
+
+	scale_vector3d(&desired_movement, (real)game_tick_rate(), &desired_velocity);
+
+	subtract_vectors3d(&desired_velocity, &physics_input->sentinel.desired_velocity, &velocity_difference);
+
+	real velocity_difference_squared = magnitude_squared3d(&velocity_difference);
+	real maximum_instantaneous_acceleration = 0.5f * game_tick_length();
+	match_assert(THIS_FILE, 89, maximum_instantaneous_acceleration>_valid_real_epsilon);
+
+	if (velocity_difference_squared < SQR(maximum_instantaneous_acceleration) ||
+		m_animation_id != physics_input->sentinel.animation_id)
+	{
+		physics_output->new_velocity = desired_velocity;
+	}
+	else
+	{
+		real_vector3d sentinel_acceleration;
+		scale_vector3d(&velocity_difference, maximum_instantaneous_acceleration / (game_tick_length() * square_root(velocity_difference_squared)), &sentinel_acceleration);
+		add_vectors3d(&physics_input->sentinel.desired_velocity, &sentinel_acceleration, &physics_output->new_velocity);
+	}
+
+	m_sentinel_velocity = physics_input->sentinel.desired_velocity;
+	m_animation_id = physics_input->sentinel.animation_id;
 }
 
 void c_character_physics_mode_sentinel_datum::move(s_character_physics_move_output_datum *physics_output, s_character_physics_move_input_datum const *physics_input)
@@ -57,6 +97,31 @@ void c_character_physics_mode_sentinel_datum::update_animation(s_character_physi
 bool c_character_physics_mode_sentinel_datum::is_climbing() const
 {
 	return m_climbing;
+}
+
+void c_character_physics_mode_sentinel_datum::update_origin(s_character_physics_update_output_datum *physics_output, s_character_physics_update_input_datum const *physics_input)
+{
+	match_assert(THIS_FILE, 152, physics_output!=NULL);
+	match_assert(THIS_FILE, 153, physics_input!=NULL);
+
+	if (m_animation_id != physics_input->sentinel.animation_id)
+	{
+	}
+	else
+	{
+		real lag_squared = distance_squared3d(&physics_input->sentinel.animation_position, &physics_input->sentinel.position);
+		if (lag_squared > 0.1f * 0.1f && !debug_objects_sentinel_physics_ignore_lag)
+		{
+			SET_BIT(physics_output->flags, s_character_physics_update_output_datum::_mode_failed_bit, true);
+		}
+	}
+
+	if (m_accumulated_sentinel_physics_translation_flag)
+	{
+		point_from_line3d(&physics_input->position, &m_accumulated_sentinel_physics_translation, 1.0f, &physics_output->sentinel.translated_origin);
+		physics_output->sentinel.is_origin_translated_flag = true;
+		m_accumulated_sentinel_physics_translation_flag = false;
+	}
 }
 
 void c_character_physics_mode_sentinel_datum::snap_facing(real_vector3d *forward, real_vector3d *up, s_character_physics_update_input_datum const *physics_input)
