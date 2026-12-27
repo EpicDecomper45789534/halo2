@@ -2148,55 +2148,56 @@ bool c_screen_multiplayer_pregame_lobby::handle_automation_event(s_event_record 
 
 				if (can_proceed && is_leader && event->event_value == _automation_mode_matchmaking && desired_local_player_count < desired_network_player_count)
 				{
-					if (!m_automation_gathering)
+					if (!m_automation_gathering &&
+						!user_interface_join_squad_active() &&
+						user_interface_squad_get_player_count() < desired_network_player_count)
 					{
-						if (!user_interface_join_squad_active() &&
-							user_interface_squad_get_player_count() < desired_network_player_count)
+						s_transport_secure_address local_secure_address;
+						bool have_local_address = transport_secure_address_get(&local_secure_address, NULL);
+
+						if (!m_available_squads_initialized)
 						{
-							s_transport_secure_address local_secure_address;
-							bool have_local_address = transport_secure_address_get(&local_secure_address, NULL);
+							user_interface_available_squads_initialize(true, NULL);
+							m_available_squads_initialized = true;
+						}
 
-							if (!m_available_squads_initialized)
+						long squad_index = user_interface_available_squads_iterate(m_last_available_squad_index);
+						while (squad_index != NONE)
+						{
+							s_network_squad_status_data const *status = user_interface_available_squad_get_status(squad_index);
+							s_available_session *session = user_interface_available_squad_get(squad_index);
+							if (session != NULL && session->connect_established && session->status_data_valid)
 							{
-								user_interface_available_squads_initialize(true, NULL);
-								m_available_squads_initialized = true;
-							}
-
-							long squad_index = user_interface_available_squads_iterate(m_last_available_squad_index);
-							while (squad_index != NONE)
-							{
-								s_network_squad_status_data const *status = user_interface_available_squad_get_status(squad_index);
-								s_available_session *session = user_interface_available_squad_get(squad_index);
-								if (session != NULL && session->connect_established && session->status_data_valid)
+								bool suitable = true;
+								if (!network_build_is_compatible(status->executable_type, status->executable_version, status->compatible_version))
 								{
-									bool suitable = true;
-									if (!network_build_is_compatible(status->executable_type, status->executable_version, status->compatible_version))
-									{
-										suitable = false;
-									}
-									if (!have_local_address || transport_secure_address_compare(&status->host_address, &local_secure_address))
-									{
-										suitable = false;
-									}
-									if (status->current_public_players + status->open_public_slot_count != desired_network_player_count)
-									{
-										suitable = false;
-									}
-									if (status->open_public_slot_count < desired_local_player_count)
-									{
-										suitable = false;
-									}
-									if (suitable)
-									{
-										user_interface_join_available_squad(squad_index, event->controller);
-										m_last_available_squad_index = squad_index;
-										break;
-									}
+									suitable = false;
 								}
-								squad_index = user_interface_available_squads_iterate(squad_index);
+								if (!have_local_address || transport_secure_address_compare(&status->host_address, &local_secure_address))
+								{
+									suitable = false;
+								}
+								if (status->open_public_slot_count + status->current_public_players != desired_network_player_count)
+								{
+									suitable = false;
+								}
+								if (status->open_public_slot_count < desired_local_player_count)
+								{
+									suitable = false;
+								}
+								if (suitable)
+								{
+									user_interface_join_available_squad(squad_index, event->controller);
+									m_last_available_squad_index = squad_index;
+									break;
+								}
 							}
+							squad_index = user_interface_available_squads_iterate(squad_index);
+						}
 
-							if (squad_index == NONE && user_interface_available_squads_is_search_complete())
+						if (squad_index == NONE)
+						{
+							if (user_interface_available_squads_is_search_complete())
 							{
 								NETWORK_EVENT(_network_event_level_message, (
 									"matchmaking:automation: failed to find squad gathering %d players (we have %d local players) ... switching to gathering",
