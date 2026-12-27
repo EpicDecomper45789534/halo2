@@ -44,6 +44,7 @@ enum e_game_variant_type
 	_game_variant_type_vip,
 	_game_variant_type_infection,
 	_game_variant_type_headhunter,
+	_game_variant_type_unknown11,
 	k_game_variant_type_count
 };
 
@@ -106,6 +107,11 @@ enum e_game_engine_flags
 	_game_engine_players_extra_damage_bit,
 	_game_engine_players_damage_resistant_bit,
 	_game_engine_force_even_teams_bit,
+	_game_engine_unknown15_bit,
+	_game_engine_infinite_ammo_bit,
+	_game_engine_unknown17_bit,
+	_game_engine_bottomless_clip_bit,
+	_game_engine_unknown19_bit,
 	k_game_engine_flag_count
 };
 
@@ -160,6 +166,46 @@ enum e_juggernaut_variant_flags
 	_juggernaut_variant_infinite_ammo_bit,
 	_juggernaut_variant_damage_resistant_bit,
 	k_juggernaut_variant_flag_count
+};
+
+/* the bits that no function names are called after their number */
+enum e_medic_variant_flags
+{
+	_medic_variant_invisible_bit = 0,
+	_medic_variant_unknown1_bit,
+	_medic_variant_unknown2_bit,
+	_medic_variant_unknown3_bit,
+	_medic_variant_unknown4_bit,
+	k_medic_variant_flag_count
+};
+
+enum e_vip_variant_flags
+{
+	_vip_variant_invisible_bit = 0,
+	_vip_variant_damage_resistant_bit,
+	_vip_variant_extra_damage_bit,
+	_vip_variant_unknown3_bit,
+	_vip_variant_unknown4_bit,
+	_vip_variant_team_damage_resistant_bit,
+	_vip_variant_team_invisible_bit,
+	_vip_variant_team_extra_damage_bit,
+	k_vip_variant_flag_count
+};
+
+enum e_infection_variant_flags
+{
+	_infection_variant_invisible_bit = 0,
+	_infection_variant_damage_resistant_bit,
+	_infection_variant_extra_damage_bit,
+	_infection_variant_unknown3_bit,
+	k_infection_variant_flag_count
+};
+
+enum e_headhunter_variant_flags
+{
+	_headhunter_variant_point_multiplier_bit = 0,
+	_headhunter_variant_unknown1_bit,
+	k_headhunter_variant_flag_count
 };
 
 enum e_game_variant_round_setting
@@ -420,6 +466,28 @@ struct s_territories_variant
 	short territory_capture_time;
 };
 
+struct s_medic_variant
+{
+	unsigned long flags;
+	short unknown4;
+	short unknown6;
+};
+
+struct s_vip_variant
+{
+	unsigned long flags;
+};
+
+struct s_infection_variant
+{
+	unsigned long flags;
+};
+
+struct s_headhunter_variant
+{
+	unsigned long flags;
+};
+
 struct s_game_variant
 {
 	word flags;
@@ -433,7 +501,9 @@ struct s_game_variant
 	long score_to_win_round;
 	long round_time_limit;
 	long join_in_progress;
-	long unused5C[6];
+	short unknown5C;
+	short unused5E;
+	long unused60[5];
 
 	long maximum_players;
 	long maximum_living_players;
@@ -441,14 +511,18 @@ struct s_game_variant
 	long respawn_time;
 	long suicide_penalty;
 	long shield_setting;
-	long unused8C[6];
+	short unknown8C;
+	short unused8E;
+	long unused90[5];
 
 	long team_score_setting;
 	long team_respawn_setting;
 	long betrayal_penalty;
 	long unusedB0;
 	long maximum_allowable_teams;
-	long unusedB8[5];
+	long unusedB8[4];
+	short unknownC8;
+	short unusedCA;
 
 	char vehicle_respawn_setting;
 	char primary_light_land_vehicle;
@@ -463,7 +537,9 @@ struct s_game_variant
 	char weapon_respawn_setting;
 	char starting_equipment_primary;
 	char starting_equipment_secondary;
-	long unusedD8[6];
+	long unusedD8[2];
+	unsigned long ice_cream_flavor_flags;
+	long unusedE4[3];
 
 	union
 	{
@@ -473,6 +549,10 @@ struct s_game_variant
 		s_king_variant king;
 		s_juggernaut_variant juggernaut;
 		s_territories_variant territories;
+		s_medic_variant medic;
+		s_vip_variant vip;
+		s_infection_variant infection;
+		s_headhunter_variant headhunter;
 		long unused[16];
 	} game_engine_variant;
 };

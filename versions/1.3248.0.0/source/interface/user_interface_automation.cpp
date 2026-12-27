@@ -63,6 +63,7 @@ struct s_automation_settings
 
 /* ---------- prototypes */
 
+extern s_halo_guid legacy_map_id_to_guid(long map_id);
 void user_interface_sign_in_controllers_automatically(short count);
 
 /* ---------- globals */
@@ -70,6 +71,40 @@ void user_interface_sign_in_controllers_automatically(short count);
 s_automation_settings g_user_interface_automation_globals;
 
 /* ---------- public code */
+
+void user_interface_automation_update(void)
+{
+	if (g_user_interface_automation_globals.mode != g_user_interface_automation_globals.desired_mode)
+	{
+		error(_error_delayed, "Setting automation mode from %d to %d.",
+			g_user_interface_automation_globals.mode,
+			g_user_interface_automation_globals.desired_mode);
+		g_user_interface_automation_globals.mode = g_user_interface_automation_globals.desired_mode;
+
+		if (g_user_interface_automation_globals.mode != _automation_mode_none &&
+			g_user_interface_automation_globals.mode != _automation_mode_matchmaking &&
+			g_user_interface_automation_globals.desired_local_user_count > 0)
+		{
+			user_interface_sign_in_controllers_automatically(g_user_interface_automation_globals.desired_local_user_count);
+		}
+	}
+
+	if (g_user_interface_automation_globals.mode != _automation_mode_none)
+	{
+		unsigned long current_time = user_interface_milliseconds();
+
+		if (current_time - g_user_interface_automation_globals.last_event_time_milliseconds >= k_automation_event_interval_milliseconds)
+		{
+			s_event_record event;
+			event.type = _event_type_automation;
+			event.controller = _controller0;
+			event.component = _controller_component_button_a;
+			event.event_value = (short)g_user_interface_automation_globals.mode;
+			user_interface_queue_event(&event);
+			g_user_interface_automation_globals.last_event_time_milliseconds = current_time;
+		}
+	}
+}
 
 void user_interface_set_automation_mode(e_user_interface_automation_mode mode)
 {
@@ -80,6 +115,33 @@ void user_interface_set_automation_mode(e_user_interface_automation_mode mode)
 	else
 	{
 		error(_error_silent, "invalid automation mode (must be between 0 and %d inclusive)", k_automation_mode_count - 1);
+	}
+}
+
+void user_interface_set_automation_variant_type_and_map(short variant_type, unsigned long map_id)
+{
+	/* an original bug: <= lets the count itself pass, which build_default_game_variant turns into slayer */
+	if (variant_type >= 0 && variant_type <= k_game_variant_type_count)
+	{
+		g_user_interface_automation_globals.desired_variant_type = (e_game_variant_type)variant_type;
+		s_halo_guid map_guid = legacy_map_id_to_guid(map_id);
+		g_user_interface_automation_globals.desired_variant_map_id = map_guid;
+	}
+	else
+	{
+		error(_error_silent, "invalid automation desired variant type (must be between %d and %d inclusive)", 0, k_game_variant_type_count - 1);
+	}
+}
+
+void user_interface_set_automation_desired_local_user_count(short count)
+{
+	count = (short)PIN(count, 1, k_number_of_controllers);
+	g_user_interface_automation_globals.desired_local_user_count = count;
+
+	if (g_user_interface_automation_globals.mode != _automation_mode_none &&
+		g_user_interface_automation_globals.desired_local_user_count > 0)
+	{
+		user_interface_sign_in_controllers_automatically(g_user_interface_automation_globals.desired_local_user_count);
 	}
 }
 
@@ -117,6 +179,91 @@ void user_interface_set_automation_desired_controller_team(short controller, sho
 	{
 		error(_error_silent, "user_interface_set_automation_desired_controller_team: controller index invalid");
 	}
+}
+
+void user_interface_set_automation_desired_controller_player_profile(
+	short controller,
+	char const *profile_name,
+	char const *gamertag)
+{
+	if (controller >= 0 &&
+		controller < k_number_of_controllers &&
+		!user_interface_active_on_channel_in_any_window(_user_interface_channel_game_error))
+	{
+		saved_game_files_memory_initialize_for_automation();
+
+		if (profile_name[0] != '\0')
+		{
+			usnzprintf(g_user_interface_automation_globals.controllers[controller].player_profile_name,
+				k_saved_game_file_display_name_length,
+				L"%hs",
+				profile_name);
+		}
+
+		if (gamertag[0] != '\0')
+		{
+			csstrnzcpy(g_user_interface_automation_globals.controllers[controller].gamertag,
+				gamertag,
+				XONLINE_GAMERTAG_SIZE);
+		}
+
+		s_player_profile profile;
+		long profile_index;
+		if (!player_profile_get_by_name(
+			g_user_interface_automation_globals.controllers[controller].player_profile_name,
+			&profile,
+			&profile_index))
+		{
+			error(_error_silent, "failed to find existing profile w/ name '%s'; attempting to create it...", profile_name);
+			profile_index = player_profile_new(
+				(e_controller_index)controller,
+				g_user_interface_automation_globals.controllers[controller].player_profile_name);
+			if (profile_index != NONE)
+			{
+				if (!player_profile_get(profile_index, &profile))
+				{
+					error(_error_silent, "failed to retrieve player profile '%s'", profile_name);
+				}
+			}
+			else
+			{
+				error(_error_silent, "failed to create new player profile named '%s'", profile_name);
+			}
+		}
+
+		if (profile_index != NONE)
+		{
+			if (g_user_interface_automation_globals.controllers[controller].gamertag[0] != '\0')
+			{
+				_XONLINE_USER online_user;
+				if (online_get_online_user_by_gamertag(
+					g_user_interface_automation_globals.controllers[controller].gamertag,
+					&online_user))
+				{
+					user_interface_controller_sign_in_profile((e_controller_index)controller, profile_index, false);
+				}
+				else
+				{
+					error(_error_silent, "failed to locate an online account by the name of '%s'", gamertag);
+				}
+			}
+			else
+			{
+				user_interface_controller_sign_in_profile((e_controller_index)controller, profile_index, false);
+			}
+		}
+
+		saved_game_files_memory_dispose_from_automation();
+	}
+	else
+	{
+		error(_error_silent, "user_interface_set_automation_desired_controller_team: controller index invalid");
+	}
+}
+
+wchar_t const *user_interface_get_automation_desired_network_session_name(void)
+{
+	return g_user_interface_automation_globals.desired_network_session_name;
 }
 
 short user_interface_get_automation_desired_team_index_for_controller(e_controller_index controller)
