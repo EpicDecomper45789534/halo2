@@ -101,3 +101,202 @@ void c_game_engine::build_global_baseline(s_game_engine_state_data *state_data) 
 }
 
 #pragma pop_macro("memset")
+
+long c_game_engine::get_type() const
+{
+	return _game_engine_type_none;
+}
+
+bool c_game_engine::initialize_for_new_map() const
+{
+	return true;
+}
+
+void c_game_engine::dispose_from_old_map() const
+{
+}
+
+bool c_game_engine::initialize_for_new_round() const
+{
+	return true;
+}
+
+bool c_game_engine::validate_team_designator_for_new_map(long team_designator) const
+{
+	return true;
+}
+
+void c_game_engine::player_added(long player_index) const
+{
+}
+
+void c_game_engine::player_activated(long player_index) const
+{
+}
+
+void c_game_engine::player_left(long player_index) const
+{
+}
+
+void c_game_engine::player_rejoined(long player_index) const
+{
+}
+
+void c_game_engine::player_changed_indices(long player_old_index, long player_new_index) const
+{
+}
+
+void c_game_engine::player_changed_teams(long player_index) const
+{
+}
+
+void c_game_engine::game_ending() const
+{
+}
+
+void c_game_engine::game_starting() const
+{
+}
+
+void c_game_engine::render(long player_index) const
+{
+}
+
+bool c_game_engine::allow_weapon_pickup(long player_index, long weapon_index) const
+{
+	return true;
+}
+
+void c_game_engine::player_nearby_multiplayer_weapon(long player_index, long weapon_index) const
+{
+}
+
+void c_game_engine::update() const
+{
+}
+
+real c_game_engine::get_desired_player_speed(long player_index) const
+{
+	return 1.0f;
+}
+
+long c_game_engine::object_get_emblem_player(long object_index) const
+{
+	return NONE;
+}
+
+void c_game_engine::multiplayer_weapon_register(long weapon_index) const
+{
+}
+
+void c_game_engine::multiplayer_weapon_deregister(long weapon_index) const
+{
+}
+
+void c_game_engine::multiplayer_weapon_picked_up(long weapon_index, long unit_index) const
+{
+}
+
+void c_game_engine::multiplayer_weapon_dropped(long weapon_index, long unit_index) const
+{
+}
+
+long c_game_engine::get_time_left_in_ticks(long time_left, bool during_update, bool allow_overtime) const
+{
+	return time_left;
+}
+
+long c_game_engine::get_primary_team_index() const
+{
+	return NONE;
+}
+
+bool c_game_engine::team_is_enemy(short our_team, short other_team) const
+{
+	return our_team != other_team;
+}
+
+void c_game_engine::score_header_string(c_static_wchar_string<512> *text) const
+{
+	game_engine_get_universal_string(_string_id_mp_score, text);
+}
+
+void c_game_engine::player_damaged_player(long attacking_player_index, long damaged_player_index, bool friendly_fire) const
+{
+}
+
+void c_game_engine::player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const
+{
+}
+
+long c_game_engine::player_killed_player_get_kill_message(long killing_player_index, long dead_player_index, bool friendly_fire) const
+{
+	return NONE;
+}
+
+void c_game_engine::build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers) const
+{
+}
+
+bool c_game_engine::static_spawn_zone_is_valid_for_player(long player_index, s_static_spawn_zone const *spawn_zone) const
+{
+	return true;
+}
+
+bool c_game_engine::test_flag(long flag) const
+{
+	return false;
+}
+
+void c_game_engine::prepare_for_new_state(long new_state) const
+{
+}
+
+long c_game_engine::get_player_state_index(long player_index, bool *state_is_overridable) const
+{
+	*state_is_overridable = true;
+
+	return NONE;
+}
+
+bool c_game_engine::should_purge_multiplayer_item(long item_index) const
+{
+	return false;
+}
+
+long c_game_engine::get_simulation_entity_type() const
+{
+	return NONE;
+}
+
+void c_game_engine::promote_to_simulation_authority() const
+{
+}
+
+void c_game_engine::build_simulation_baseline(long state_data_size, void *state_data) const
+{
+}
+
+bool c_game_engine::apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const
+{
+	return update_mask == 0;
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+void c_game_engine::build_player_baseline(short player_absolute_index, long state_data_size, void *state_data) const
+{
+	s_simulation_game_engine_player_state_data *player_state = static_cast<s_simulation_game_engine_player_state_data *>(state_data);
+
+	memset(player_state, 0, sizeof(*player_state));
+	player_state->speed_multiplier = 1.0f;
+	player_state->last_betrayer_absolute_index = NONE;
+}
+
+#pragma pop_macro("memset")
+
+long c_game_engine::parse_multiplayer_string_token(wchar_t const *token, long token_length, s_game_engine_event_data const *event, wchar_t *destination, long available_characters_to_write) const
+{
+	return 0;
+}

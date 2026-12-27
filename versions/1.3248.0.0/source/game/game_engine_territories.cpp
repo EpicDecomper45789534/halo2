@@ -484,7 +484,7 @@ void territories_update_player_territory_timers(void)
 	}
 }
 
-void territories_update_flag_color(long weapon_index)
+__declspec(noinline) void territories_update_flag_color(long weapon_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	long territory_index = weapon->weapon.multiplayer_weapon_identifier;
@@ -579,4 +579,50 @@ void c_territories_engine::build_simulation_update(unsigned long *update_mask, l
 	}
 
 	*update_mask = actual_update_mask;
+}
+
+long c_territories_engine::get_type() const
+{
+	return _game_engine_type_territories;
+}
+
+void c_territories_engine::player_changed_indices(long old_player_index, long new_player_index) const
+{
+}
+
+void c_territories_engine::render(long player_index) const
+{
+}
+
+void c_territories_engine::player_update(long player_index) const
+{
+	c_game_engine::player_update(player_index);
+}
+
+void c_territories_engine::multiplayer_weapon_register(long weapon_index) const
+{
+	territories_update_flag_color(weapon_index);
+}
+
+bool c_territories_engine::test_flag(long flag) const
+{
+	bool result = false;
+
+	return result;
+}
+
+bool c_territories_engine::test_trait(long player_index, long trait) const
+{
+	bool result = c_game_engine::test_trait(player_index, trait);
+
+	return result;
+}
+
+long c_territories_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_territories_engine_globals;
+}
+
+void c_territories_engine::promote_to_simulation_authority() const
+{
 }

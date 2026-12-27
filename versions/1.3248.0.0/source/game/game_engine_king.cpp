@@ -669,3 +669,21 @@ bool c_king_engine::apply_simulation_update(unsigned long update_mask, long stat
 
 	return update_success;
 }
+
+void c_king_engine::game_starting() const
+{
+}
+
+void c_king_engine::score_header_string(c_static_wchar_string<512> *text) const
+{
+	game_engine_get_universal_string(_string_id_mp_time, text);
+}
+
+long c_king_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_king_engine_globals;
+}
+
+void c_king_engine::promote_to_simulation_authority() const
+{
+}

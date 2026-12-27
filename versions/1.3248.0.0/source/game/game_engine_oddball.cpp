@@ -206,3 +206,37 @@ bool c_oddball_engine::apply_simulation_update(unsigned long update_mask, long s
 
 	return update_success;
 }
+
+long c_oddball_engine::get_type() const
+{
+	return _game_engine_type_oddball;
+}
+
+void c_oddball_engine::game_starting() const
+{
+}
+
+void c_oddball_engine::multiplayer_weapon_register(long weapon_index) const
+{
+}
+
+void c_oddball_engine::score_header_string(c_static_wchar_string<512> *text) const
+{
+	game_engine_get_universal_string(_string_id_mp_time, text);
+}
+
+bool c_oddball_engine::test_flag(long flag) const
+{
+	bool result = false;
+
+	return result;
+}
+
+long c_oddball_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_oddball_engine_globals;
+}
+
+void c_oddball_engine::promote_to_simulation_authority() const
+{
+}
