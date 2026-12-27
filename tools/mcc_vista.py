@@ -83,9 +83,22 @@ def adapt_header(name, text):
         # observer_update_command compares the relative identifier at 0x84.
         # observer_set_camera resets the timer at 0x8C and parameter timers at 0x98.
         text = text.replace("110.0f * k_degrees_to_radians;", "120.0f * k_degrees_to_radians;")
-        text = text.replace("long relative_space_identifier;", "long relative_space_identifier;\n\tlong unknown88;")
+        text = text.replace("long relative_space_identifier;", "long relative_space_identifier;\n\treal field_of_view_override;")
+        text = text.replace("_observer_command_relative_bit,", "_observer_command_relative_bit,\n\t_observer_command_field_of_view_override_bit,")
         text += '\nstatic_assert(sizeof(s_observer_command) == 0xb0);\n'
     if name == "sound/miles_sound_system.h":
+        text = text.replace("AIL_set_sample_channel_levels(HSAMPLE sample, real const *levels", "AIL_set_sample_channel_levels(HSAMPLE sample, long const *channels, long const *speakers, real const *levels")
+        text = re.sub(r"struct AILSOUNDINFO\n\{.*?\n\};", """struct AILSOUNDINFO
+{
+	long format;
+	void const *data_ptr;
+	unsigned long data_len;
+	unsigned long rate;
+	long bits;
+	long channels;
+	unsigned long channel_mask;
+	unsigned long unknown24[5];
+};""", text, flags=re.S)
         text = text.replace("AIL_sample_buffer_ready(", "AIL_sample_buffer_available(")
         text = text.replace("typedef unsigned long HPROVIDER;", "typedef unsigned __int64 HPROVIDER;")
         text = text.replace("char const *name, void *before_value", "char const *name, long channel, void *before_value")
@@ -138,7 +151,31 @@ def adapt_header(name, text):
         text = text.replace("s_emblem_info emblem_info;", "s_emblem_info emblem_info;\n\tbyte unknown10[4];")
         text += '\nstatic_assert(sizeof(s_simulation_object_creation_data) == 0x14, "s_simulation_object_creation_data");\n'
     if name == "simulation/simulation_entity_database.h":
-        text = text.replace("long object_index;", "long gamestate_index;\n\tlong object_index;", 1)
+        # The game-state index occupies +0xC, following the byte fields at +8/+9.
+        text = text.replace("short entity_type;", "long entity_type;", 1)
+        text = text.replace("long object_index;", "long gamestate_index;", 1)
+        text += '\nstatic_assert(sizeof(s_simulation_entity) == 0x40, "s_simulation_entity");\n'
+    if name == "networking/replication/replication_entity.h":
+        text = text.replace("\tlong collection_next_entity_index;\n", "")
+        text += '\nstatic_assert(sizeof(s_replication_entity_data) == 4, "s_replication_entity_data");\n'
+    if name == "networking/replication/replication_entity_manager.h":
+        for line in range(208, 212):
+            text = text.replace(f"REPLICATION_ENTITY_MANAGER_H, {line},", f"REPLICATION_ENTITY_MANAGER_H, {line - 11},")
+    if name == "networking/replication/replication_event.h":
+        text = text.replace("long m_entity_references[", "long unknown10;\n\tlong m_entity_references[")
+        text = text.replace("REPLICATION_EVENT_H, 164,", "REPLICATION_EVENT_H, 178,")
+    if name == "simulation/simulation_view.h":
+        # The telemetry provider starts at +0x60B0 in attach_observer_channel.
+        text = text.replace("c_simulation_view_telemetry_provider m_telemetry_provider;",
+                            "byte unknown6030[0x80];\n\tc_simulation_view_telemetry_provider m_telemetry_provider;")
+    if name == "simulation/simulation_entity_definition.h":
+        text = text.replace("virtual bool entity_can_be_created(",
+                            "virtual void unknown_slot_8();\n\tvirtual bool entity_can_be_created(")
+        text = text.replace("virtual bool create_game_entity(",
+                            "virtual void unknown_slot_24();\n\tvirtual void unknown_slot_25();\n\tvirtual bool create_game_entity(")
+    if name == "simulation/simulation_event_definition.h":
+        text = text.replace("virtual bool apply_game_event(",
+                            "virtual void unknown_slot_11();\n\tvirtual bool apply_game_event(")
     if name == "interface/screens/screen_postgame_statistics.h":
         text = text.replace("long m_unknown7F80;", "byte unknown_end[12];")
         text += '\nstatic_assert(sizeof(c_screen_pcr) == 0x9b38);\n'
@@ -160,6 +197,14 @@ def adapt_header(name, text):
 #else
 struct s_cache_file_header
 {""", 1).replace("struct s_cache_file_tag_group\n{", "#endif\n\nstruct s_cache_file_tag_group\n{", 1)
+    if name == "game/game_results.h":
+        text = text.replace("_game_results_statistic_juggernaut_kills,",
+                            "_game_results_statistic_vip_takedowns,\n\t_game_results_statistic_vip_kills_as_vip,\n"
+                            "\t_game_results_statistic_vip_guard_time,\n\t_game_results_statistic_vip_time_as_vip,\n"
+                            "\t_game_results_statistic_vip_lives_as_vip,\n\t_game_results_statistic_juggernaut_kills,")
+    if name == "achievements/achievement_manager.h":
+        text = text.replace("void handle_event(s_achievement_event const *event);",
+                            "void handle_event(s_achievement_event const *event, long player_index = NONE);")
     if name == "sound/platform_sound.h":
         text = text.replace("c_static_flags<128> sources_by_state", "c_static_flags<256> sources_by_state")
     elif name == "sound/sound_manager.h":
@@ -609,9 +654,9 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                 return m[1] + str(old + 29)
             if old == 548:
                 return m[1] + "592"
-            if 556 <= old <= 565:
+            if 556 <= old <= 573:
                 return m[1] + str(old + 56)
-            if 573 <= old <= 633:
+            if 574 <= old <= 633:
                 return m[1] + str(old + 64)
             return m[0]
         text = re.sub(r'(simulation_world\.h", )(\d+)', world_line, text)
@@ -620,6 +665,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("if (!is_authority())", "if (!is_authority() || is_playback())")
         text = text.replace("void iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long view_type_mask) const;",
                             "static void iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long view_type_mask);")
+        text = text.replace("long get_world_type() const", "bool simulation_queues_empty() const;\n\n\tlong get_world_type() const")
     elif name == "simulation/simulation_update.h":
         # The simulation queue copies 0x14B0 bytes per update. Its two
         # embedded queues are also used by the synchronous message codec.
@@ -705,6 +751,12 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "\tshort isolated_next_identifier;\n\t__int64 data_ofs;\n"
                             "\t__int64 in_use_bit_vector_ofs;\n};\n"
                             'static_assert(sizeof(s_data_array) == 0x58, "s_data_array");')
+    elif name == "render/shader_extern_info.h":
+        # add_object_geometry_sections_to_be_rendered compares the full context values.
+        text = text.replace("long context;", "ptrdiff_t context;")
+    elif name == "visibility/visibility_collection.h":
+        # Flags are at +0x2A80, the sphere center at +0x2A88 and collection type at +0x2A98.
+        text = text.replace("s_visible_items m_items;", "s_visible_items m_items;\n\tlong unknown2A7C;")
     elif name == "render/render_cameras.h":
         # Visibility and lighting callers request the normalized sphere diameter.
         text = text.replace(
