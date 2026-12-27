@@ -398,24 +398,27 @@ static bool cache_file_load_shared_tags(cache_file_tags_header *shared_tags_head
 
 bool cache_file_load_tags(char const *name)
 {
+	s_cache_file_header &header = g_cache_file_memory_globals.header;
+	void *&base = g_cache_file_memory_globals.tag_cache_base_address;
+	long &tag_virtual_base_address = g_cache_file_memory_globals.header.tag_virtual_base_address;
 	long tag_index = NONE;
 	bool success = cache_file_header_verify_and_version(&g_cache_file_memory_globals.header, name, g_cache_file_memory_globals.custom_map, false);
 
 	if (success)
 	{
 		g_cache_file_memory_globals.header.total_tags_size = cache_file_round_up_read_size(g_cache_file_memory_globals.header.total_tags_size);
-		g_cache_file_memory_globals.tag_cache_base_address = _physical_memory_malloc(_memory_stage_level_initialize, "tag cache",
-			g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size, FLAG(_physical_memory_fixed_address_bit), THIS_FILE, 505);
-		success = g_cache_file_memory_globals.tag_cache_base_address != NULL;
+		base = _physical_memory_malloc(_memory_stage_level_initialize, "tag cache",
+			tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size, FLAG(_physical_memory_fixed_address_bit), THIS_FILE, 505);
+		success = base != NULL;
 
 		if (success)
 		{
-			csmemset(g_cache_file_memory_globals.tag_cache_base_address, 0, g_cache_file_memory_globals.header.total_tags_size + g_cache_file_memory_globals.header.tag_virtual_base_address);
-			tag_address_set_base(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size);
+			csmemset(base, 0, g_cache_file_memory_globals.header.total_tags_size + tag_virtual_base_address);
+			tag_address_set_base(base, tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size);
 
-			success = cache_file_blocking_read(NONE, g_cache_file_memory_globals.header.tags_offset,
+			success = cache_file_blocking_read(NONE, header.tags_offset,
 				cache_file_round_up_read_size(g_cache_file_memory_globals.header.tags_header_size),
-				offset_pointer(g_cache_file_memory_globals.tag_cache_base_address, g_cache_file_memory_globals.header.tag_virtual_base_address));
+				offset_pointer(base, tag_virtual_base_address));
 
 			if (!success)
 			{
@@ -434,10 +437,10 @@ bool cache_file_load_tags(char const *name)
 	if (success)
 	{
 		success = cache_file_blocking_read(NONE,
-			g_cache_file_memory_globals.header.tags_offset + g_cache_file_memory_globals.header.tags_header_size,
+			header.tags_offset + g_cache_file_memory_globals.header.tags_header_size,
 			cache_file_round_up_read_size(g_cache_file_memory_globals.header.tag_data_size),
-			offset_pointer(g_cache_file_memory_globals.tag_cache_base_address,
-				g_cache_file_memory_globals.header.tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size - g_cache_file_memory_globals.header.tag_data_size));
+			offset_pointer(base,
+				tag_virtual_base_address + g_cache_file_memory_globals.header.total_tags_size - g_cache_file_memory_globals.header.tag_data_size));
 
 		if (!success)
 		{
