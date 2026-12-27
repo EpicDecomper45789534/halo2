@@ -205,7 +205,7 @@ real c_simulation_device_touch_event_definition::calculate_relevance(
 void c_simulation_device_touch_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	match_assert(THIS_FILE, 896, payload_size==0);
 	match_assert(THIS_FILE, 897, payload==NULL);
@@ -215,7 +215,7 @@ void c_simulation_device_touch_event_definition::event_payload_encode(
 bool c_simulation_device_touch_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	match_assert(THIS_FILE, 912, payload_size==0);
 	match_assert(THIS_FILE, 913, payload==NULL);

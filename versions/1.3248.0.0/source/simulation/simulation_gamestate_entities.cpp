@@ -257,3 +257,10 @@ void simulation_gamestate_entities_build_delete_flags(c_static_flags<k_maximum_s
 		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:gamestate: foung %d entities already marked for deletion, which I don't think should happen", already_marked_count));
 	}
 }
+
+bool simulation_gamestate_index_valid(long gamestate_index)
+{
+	if (gamestate_index != NONE)
+		return datum_try_and_get(simulation_gamestate_entity_data, gamestate_index) != NULL;
+	return false;
+}

@@ -304,7 +304,7 @@ void c_simulation_game_engine_event_definition::write_description_to_string(c_re
 	csnzprintf(buffer, buffer_length, "game engine");
 }
 
-void c_simulation_game_engine_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_game_engine_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	s_game_engine_event_data const *event_data = (s_game_engine_event_data const *)payload;
 
@@ -369,7 +369,7 @@ void c_simulation_game_engine_event_definition::event_payload_encode(long payloa
 	}
 }
 
-bool c_simulation_game_engine_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_game_engine_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	s_game_engine_event_data *event_data = (s_game_engine_event_data *)payload;
 
@@ -529,7 +529,7 @@ void c_simulation_game_engine_request_boot_player_event_definition::write_descri
 	csnzprintf(buffer, buffer_length, "game engine request boot player");
 }
 
-void c_simulation_game_engine_request_boot_player_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_game_engine_request_boot_player_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	s_game_engine_request_boot_player_event_data const *event_data = (s_game_engine_request_boot_player_event_data const *)payload;
 
@@ -541,7 +541,7 @@ void c_simulation_game_engine_request_boot_player_event_definition::event_payloa
 	packet->write_integer("booting-player-index", event_data->booting_player_index, 4);
 }
 
-bool c_simulation_game_engine_request_boot_player_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_game_engine_request_boot_player_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	s_game_engine_request_boot_player_event_data *event_data = (s_game_engine_request_boot_player_event_data *)payload;
 
