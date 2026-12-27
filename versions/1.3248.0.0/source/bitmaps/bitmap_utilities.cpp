@@ -709,15 +709,15 @@ bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short scale, sho
 							char alpha;
 						};
 
-						real average[4];
+						real_argb_color average;
 						long used_pixel_count = 0;
 						short local_z;
 						signed_pixel32 *destination_address = (signed_pixel32 *)bitmap_3d_address(destination_bitmap, shrunk_x, shrunk_y, shrunk_z, 0);
 
-						average[0] = 0.0f;
-						average[1] = 0.0f;
-						average[2] = 0.0f;
-						average[3] = 0.0f;
+						average.blue = 0.0f;
+						average.green = 0.0f;
+						average.red = 0.0f;
+						average.alpha = 0.0f;
 
 						for (local_z = 0; local_z < scale_z; local_z++)
 						{
@@ -734,10 +734,10 @@ bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short scale, sho
 
 									if (PIXEL32_ALPHA(*(pixel32 *)&pixel) || !ignore_zero_alpha)
 									{
-										average[0] += pixel.blue;
-										average[1] += pixel.green;
-										average[2] += pixel.red;
-										average[3] += pixel.alpha;
+										average.blue += pixel.blue;
+										average.green += pixel.green;
+										average.red += pixel.red;
+										average.alpha += pixel.alpha;
 										used_pixel_count++;
 									}
 								}
@@ -746,10 +746,10 @@ bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short scale, sho
 
 						if (used_pixel_count)
 						{
-							destination_address->blue = PIN((long)((average[0] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
-							destination_address->green = PIN((long)((average[1] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
-							destination_address->red = PIN((long)((average[2] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
-							destination_address->alpha = PIN((long)((average[3] + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->blue = PIN((long)((average.blue + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->green = PIN((long)((average.green + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->red = PIN((long)((average.red + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+							destination_address->alpha = PIN((long)((average.alpha + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
 						}
 						else
 						{

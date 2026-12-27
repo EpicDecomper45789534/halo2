@@ -90,9 +90,34 @@ bitmap_data *bitmap_group_try_and_get_bitmap(long bitmap_group_index, short bitm
 	return bitmap;
 }
 
-#ifdef TAG_BUILD
+real_rectangle2d const *bitmap_group_get_bounding_rect_from_sequence(long bitmap_group_index, short sequence_index, short frame_index)
+{
+	real_rectangle2d const *bitmap_rect = NULL;
 
-#endif
+	if (bitmap_group_index != NONE)
+	{
+		match_assert(THIS_FILE, 1557, sequence_index>=0 && frame_index>=0);
+
+		struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
+
+		if (group)
+		{
+			if (group->sequences.count > 0)
+			{
+				bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1517, group)->sequences, sequence_index % group->sequences.count, bitmap_group_sequence);
+
+				if (sequence->sprites.count != 0)
+				{
+					bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1521, sequence)->sprites, frame_index % sequence->sprites.count, bitmap_group_sprite);
+
+					bitmap_rect = &sprite->bounds;
+				}
+			}
+		}
+	}
+
+	return bitmap_rect;
+}
 
 long bitmap_group_get_bitmap_index_from_sequence(long bitmap_group_index, short sequence_index, short frame_index)
 {

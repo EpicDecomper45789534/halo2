@@ -124,7 +124,7 @@ struct s_cache_geometry : s_cache_buffer
 	long maximum_geometry_size;
 
 	void dispose();
-	bool allocate(unsigned long bytes);
+	__declspec(noinline) bool allocate(unsigned long bytes);
 	bool load(s_cache_map const *map)
 	{
 		long offset = map->header.geometry_data_offset;
@@ -518,6 +518,36 @@ void s_cache_map::close()
 	header.dispose_compression();
 	invalidate_file_handle(&cache_file_handle);
 	memset(&header, 0, sizeof(header));
+}
+
+bool s_cache_geometry::allocate(unsigned long bytes)
+{
+	bool allocation_needed = true;
+
+	if (capacity)
+	{
+		if (capacity >= bytes)
+		{
+			allocation_needed = false;
+		}
+		else
+		{
+			dispose();
+		}
+	}
+
+	if (allocation_needed)
+	{
+		*(s_cache_buffer *)this = s_cache_buffer((byte *)g_normal_allocation->allocate(bytes, WRAPPED_ARRAYS_FILE, 1003, NULL, NULL, NULL), bytes);
+	}
+
+	if (capacity < bytes)
+	{
+		return false;
+	}
+
+	size = bytes;
+	return true;
 }
 
 void s_cache_geometry::dispose()
