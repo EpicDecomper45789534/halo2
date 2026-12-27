@@ -377,3 +377,76 @@ void c_dsound_source::set_band_pass_filter(real filter_frequency_center, real fi
 		m_filters_set[1] = true;
 	}
 }
+
+void c_dsound_source::advance_buffer()
+{
+	m_buffer_pending = false;
+	m_ready_buffer_index = (m_ready_buffer_index + 1) % k_sound_source_buffer_count;
+}
+
+void c_dsound_source::update()
+{
+	if (m_state == _sound_source_idle)
+	{
+		return;
+	}
+
+	bool started = false;
+	bool stopped = false;
+	long previous_state;
+
+	do
+	{
+		previous_state = m_buffer_state;
+
+		if (m_buffer_state != _sound_source_buffer_finishing && !m_buffer_pending)
+		{
+			m_buffer_pending = AIL_sample_buffer_available(m_sample) != 0;
+		}
+
+		switch (m_buffer_state)
+		{
+		case _sound_source_buffer_starting:
+			load_chunk(m_playing_chunk, m_ready_buffer_index, true);
+			started = true;
+			advance_buffer();
+			m_buffer_state = _sound_source_buffer_playing;
+			break;
+
+		case _sound_source_buffer_playing:
+			if (m_buffer_pending)
+			{
+				if (m_queued_chunk)
+				{
+					load_chunk(m_queued_chunk, m_ready_buffer_index, !started);
+					advance_buffer();
+					m_buffer_state = _sound_source_buffer_queued;
+				}
+				else if (m_complete)
+				{
+					load_chunk(NULL, m_ready_buffer_index, !started);
+					m_buffer_pending = false;
+					m_buffer_state = _sound_source_buffer_finishing;
+				}
+			}
+			break;
+
+		case _sound_source_buffer_queued:
+			if (m_buffer_pending)
+			{
+				release_loaded_chunk(m_ready_buffer_index);
+				m_buffer_state = _sound_source_buffer_playing;
+			}
+			break;
+
+		case _sound_source_buffer_finishing:
+			if (!started && AIL_sample_status(m_sample) != _miles_sample_status_playing)
+			{
+				stop();
+				stopped = true;
+			}
+			break;
+		}
+	}
+	while (m_buffer_state != previous_state && !stopped);
+}

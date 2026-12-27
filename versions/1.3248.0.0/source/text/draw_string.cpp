@@ -121,7 +121,7 @@ struct s_text_bounds_globals
 long rasterizer_settings_get_screen_width(void);
 long rasterizer_settings_get_screen_height(void);
 
-__declspec(noinline) long font_get_size(e_font_id font)
+long font_get_size(e_font_id font)
 {
 	long font_size_lookup[] = { 9, 24, 22, 48, 26, 18, 26, 26, 14, 26, 26, 18 };
 	match_assert(THIS_FILE, 181, NUMBEROF(font_size_lookup) >= font);
@@ -195,6 +195,17 @@ e_font_id font_get_low_resolution_font(e_font_id normal_font)
 
 // The host can provide font metrics for the active typeface.
 void *shell_get_game_engine(void);
+struct s_host_font_character
+{
+	byte unknown00[0xC];
+	short bitmap_width;
+	short bitmap_height;
+	short bitmap_origin_y;
+	short bitmap_origin_x;
+	short character_width;
+	byte unknown16[0xA];
+};
+
 struct s_text_game_engine
 {
 #define TEXT_ENGINE_SLOT(n) virtual void unknown_##n() = 0
@@ -218,10 +229,10 @@ struct s_text_game_engine
 	TEXT_ENGINE_SLOT(59);
 	TEXT_ENGINE_SLOT(60);
 	TEXT_ENGINE_SLOT(61);
-	TEXT_ENGINE_SLOT(62);
+	virtual bool get_font_character(wchar_t character, s_host_font_character *metrics, long size, real scale, char const *name) = 0;
 	TEXT_ENGINE_SLOT(63);
 	TEXT_ENGINE_SLOT(64);
-	TEXT_ENGINE_SLOT(65);
+	virtual long get_kerning_pair_offset(wchar_t previous, wchar_t character, long size, real scale, char const *name) = 0;
 	TEXT_ENGINE_SLOT(66);
 	virtual void get_font_metrics(long size, real scale, char const *name, short *ascending, short *descending) = 0;
 #undef TEXT_ENGINE_SLOTS
@@ -235,7 +246,7 @@ static bool use_host_fonts()
 	return engine && engine->get_setting(6, &enabled, 0) && enabled;
 }
 
-static char const *font_get_name(e_font_id font)
+char const *font_get_name(e_font_id font)
 {
 	switch (font)
 	{
@@ -250,6 +261,18 @@ static char const *font_get_name(e_font_id font)
 	default:
 		return "ConduitMed";
 	}
+}
+
+bool font_get_host_character(wchar_t character, s_host_font_character *metrics, real scale)
+{
+	if (use_host_fonts())
+	{
+		s_text_game_engine *engine = static_cast<s_text_game_engine *>(shell_get_game_engine());
+		e_font_id font = font_drawing_globals.current_font;
+		return engine->get_font_character(character, metrics, font_get_size(font), scale, font_get_name(font));
+	}
+
+	return false;
 }
 
 void draw_string_initialize_for_new_map(void)
@@ -280,7 +303,6 @@ void draw_wchar_string_compute_bounds(rectangle2d const *bounds, wchar_t const *
 void draw_utf32_string_compute_bounds(rectangle2d const *bounds, utf32 const *string, rectangle2d *text_bounds, rectangle2d *cursor_bounds, real scale)
 {
 	s_font_header const *font_header = font_get_header(font_get_style(font_drawing_globals.current_font, font_drawing_globals.current_style));
-	point2d cursor;
 
 	text_bounds_globals.bounds.x0 = text_bounds_globals.bounds.y0 = SHORT_MAX;
 	text_bounds_globals.bounds.x1 = text_bounds_globals.bounds.y1 = SHORT_MIN;
@@ -299,6 +321,7 @@ void draw_utf32_string_compute_bounds(rectangle2d const *bounds, utf32 const *st
 		}
 	}
 
+	point2d cursor;
 	draw_utf32_string(text_bounds_draw_character, bounds, &cursor, NULL, 0, scale, string);
 
 	cursor_bounds->x0 = cursor.x;
@@ -705,4 +728,221 @@ bool precache_utf32_string_for_font(utf32 const *string, e_font_id font)
 	}
 
 	return string_ready;
+}
+
+void text_bounds_draw_character(
+	s_parse_string_state *parse_state,
+	e_font_id font,
+	utf32 character,
+	unsigned long color,
+	unsigned long shadow_color,
+	real screen_x,
+	real screen_y,
+	real bitmap_xoffset,
+	real bitmap_yoffset,
+	real bitmap_width,
+	real bitmap_height,
+	real scale,
+	draw_character_permutation_proc permutation_proc,
+	void *permutation_context)
+{
+	s_font_header const *font_header = font_get_header(font);
+	real x1 = screen_x + (scale * bitmap_width) + 1.0f;
+	real y1 = screen_y + (scale * bitmap_height) + 1.0f;
+
+	s_host_font_character metrics;
+	if (font_get_host_character((wchar_t)parse_state->character.character, &metrics, font_drawing_globals.scale))
+	{
+		screen_y -= (font_drawing_globals.ascending_height - metrics.bitmap_origin_y) * font_drawing_globals.scale;
+		if (y1 > text_bounds_globals.maximum_y)
+		{
+			text_bounds_globals.maximum_y = (short)y1;
+		}
+		y1 = screen_y + (font_drawing_globals.descending_height + font_drawing_globals.ascending_height) * font_drawing_globals.scale + 1.0f;
+	}
+
+	if (screen_x < text_bounds_globals.bounds.x0)
+	{
+		text_bounds_globals.bounds.x0 = (short)screen_x;
+	}
+	if (screen_y < text_bounds_globals.bounds.y0)
+	{
+		text_bounds_globals.bounds.y0 = (short)screen_y;
+	}
+	if (x1 > text_bounds_globals.bounds.x1)
+	{
+		text_bounds_globals.bounds.x1 = (short)x1;
+	}
+	if (y1 > text_bounds_globals.bounds.y1)
+	{
+		text_bounds_globals.bounds.y1 = (short)y1;
+	}
+	if (font_header)
+	{
+		if (use_host_fonts())
+		{
+			text_bounds_globals.ascending_height = font_drawing_globals.ascending_height;
+			text_bounds_globals.descending_height = font_drawing_globals.descending_height;
+		}
+		else
+		{
+			text_bounds_globals.ascending_height = font_header->ascending_height;
+			text_bounds_globals.descending_height = font_header->descending_height;
+		}
+	}
+}
+
+short draw_string_get_maximum_y(short y)
+{
+	return use_host_fonts() ? text_bounds_globals.maximum_y : y;
+}
+
+bool precache_string_for_font(char const *string, e_font_id font, real scale)
+{
+	bool result = false;
+	if (use_host_fonts())
+	{
+		wchar_t text[k_maximum_draw_string_buffer_size];
+		ascii_string_to_wchar_string(string, text, NUMBEROF(text));
+		result = precache_wchar_string_for_font(text, font, scale);
+	}
+	return result;
+}
+
+s_line_results build_one_line_of_text_to_draw(real_point2d const *cursor, real_rectangle2d const *local_bounds, real scale, long justification, s_parse_string_state *parse_state)
+{
+	s_line_results results;
+	e_parse_string_state last_parse_state_result = _parsed_none;
+	long line_length = 0;
+	real line_width = 0.0f;
+	real truncated_line_width;
+	long word_wrap_length = 0;
+	real word_wrap_width;
+
+	parse_state->truncated_string_index = NONE;
+	font_drawing_globals.scale = scale;
+
+	long characters_in_span = 0;
+	bool done = false;
+	real truncated_space = scale * k_truncated_space;
+
+	while (!done)
+	{
+		bool wrap = false;
+
+		parse_string(parse_state);
+		if (parse_state->result == _parsed_character)
+		{
+			s_font_character const *character;
+			s_font_character host_character;
+			s_host_font_character metrics;
+			scale = font_drawing_globals.scale;
+			if (font_get_host_character((wchar_t)parse_state->character.character, &metrics, scale))
+			{
+				host_character.character_width = metrics.character_width - metrics.bitmap_origin_x;
+				host_character.bitmap_width = metrics.bitmap_width;
+				host_character.bitmap_height = metrics.bitmap_height;
+				host_character.initial_offset = metrics.bitmap_origin_x;
+				host_character.bitmap_origin_y = metrics.bitmap_origin_y;
+				if (!is_private_use_character((wchar_t)parse_state->character.character))
+					scale = 1.0f;
+				character = &host_character;
+			}
+			else
+			{
+				character = font_cache_character_load(parse_state->font, parse_state->character);
+			}
+
+			if (character)
+			{
+				real kerning_offset;
+				if (use_host_fonts())
+				{
+					s_text_game_engine *engine = static_cast<s_text_game_engine *>(shell_get_game_engine());
+					kerning_offset = engine->get_kerning_pair_offset((wchar_t)parse_state->previous_character.character, (wchar_t)parse_state->character.character, font_get_size(parse_state->font), 1.0f, font_get_name(parse_state->font)) * scale;
+				}
+				else
+				{
+					kerning_offset = font_get_kerning_pair_offset(parse_state->font_header, parse_state->previous_character.character, parse_state->character.character) * scale;
+				}
+				real initial_offset = character->initial_offset * scale;
+				real character_width = character->character_width * scale;
+				real character_bitmap_width = character->character_width * scale;
+
+				if (parse_state->can_line_break_before_current_character)
+				{
+					word_wrap_length = line_length;
+					word_wrap_width = line_width;
+				}
+
+				if (cursor->x + line_width + kerning_offset + initial_offset + character_bitmap_width < local_bounds->x1 || characters_in_span == 0 || justification == _text_justification_custom_text_entry)
+				{
+					if (font_drawing_globals.truncate_text && parse_state->truncated_string_index == NONE &&
+						cursor->x + line_width + kerning_offset + initial_offset + character_bitmap_width > local_bounds->x1 - truncated_space)
+					{
+						parse_state->truncated_string_index = parse_state->string_index - 1;
+						truncated_line_width = line_width + kerning_offset + initial_offset + character_width;
+					}
+					else
+					{
+						line_width += kerning_offset + initial_offset + character_width;
+						characters_in_span++;
+					}
+				}
+				else if (font_drawing_globals.truncate_text)
+				{
+					done = true;
+					wrap = true;
+					line_length = parse_state->truncated_string_index;
+					parse_state->result = _parsed_end_of_string;
+					line_width = truncated_line_width;
+				}
+				else if (TEST_FLAG(font_drawing_globals.current_flags, _draw_text_wrap_horizontally_bit))
+				{
+					if (word_wrap_length > 0)
+					{
+						line_length = word_wrap_length;
+						line_width = word_wrap_width;
+						wrap = true;
+					}
+					done = true;
+				}
+
+				/* the text on the icon of a key takes no space of its own */
+				if (!done && utf32_is_key_icon(parse_state->character))
+				{
+					parse_string(parse_state);
+					while (!done && !utf32_is_key_icon(parse_state->character))
+					{
+						if (parse_state->result == _parsed_end_of_string)
+						{
+							done = true;
+							continue;
+						}
+
+						parse_string(parse_state);
+					}
+					line_length = parse_state->string_index;
+					continue;
+				}
+			}
+		}
+		else
+		{
+			done = true;
+		}
+
+		if (!wrap)
+		{
+			line_length = parse_state->string_index;
+		}
+		last_parse_state_result = parse_state->result;
+	}
+
+	results.length = line_length;
+	results.width = line_width;
+
+	if (use_host_fonts() && font_drawing_globals.current_font == _subtitle_font)
+		results.width /= scale;
+	return results;
 }

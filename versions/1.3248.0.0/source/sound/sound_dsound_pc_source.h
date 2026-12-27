@@ -178,6 +178,7 @@ public:
 
 private:
 	void reset_properties();
+	void advance_buffer();
 	void dequeue_sound(s_sound_permutation_chunk *finished_sound);
 	void release_loaded_chunk(long n);
 	void load_empty_buffer(long buffer_index);

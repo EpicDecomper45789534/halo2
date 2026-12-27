@@ -619,3 +619,8 @@ void platform_sound_get_status(s_platform_sound_status *out_platform_status)
 		out_platform_status->source_last_indices[channel_type] = g_dsound_globals->source_last_indices[channel_type];
 	}
 }
+
+long dsound_get_speaker_count(void)
+{
+	return g_dsound_globals->speaker_count;
+}
