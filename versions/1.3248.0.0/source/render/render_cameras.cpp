@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#undef memcpy
 #include "camera/observer.h"
 #include "cutscene/cinematics.h"
 #include "math/color_math.h"
@@ -28,6 +30,43 @@ bool debug_no_frustum_clip = false;
 bool debug_camera_projection = false;
 
 /* ---------- public code */
+
+void render_view_compute_arrangement(long view_count, long arrangement, point2d *out_view_array_size)
+{
+	long x = 1;
+	long y = 1;
+	bool is_vertical = arrangement == _player_window_arrangement_vertical;
+
+	match_assert(THIS_FILE, 118, out_view_array_size);
+	match_assert(THIS_FILE, 119, (view_count > 0) && (view_count <= 4));
+
+	while (x * y < view_count)
+	{
+		bool add_column;
+
+		if (is_vertical)
+		{
+			add_column = x < y;
+		}
+		else
+		{
+			add_column = x <= y;
+		}
+
+		if (add_column)
+		{
+			x++;
+		}
+		else
+		{
+			x = 1;
+			y++;
+		}
+	}
+
+	out_view_array_size->x = (short)x;
+	out_view_array_size->y = (short)y;
+}
 
 void render_view_compute_placement(long view_index, long view_count, long arrangement, point2d const *view_array_size, point2d *out_view_location, point2d *out_view_size)
 {
@@ -74,6 +113,139 @@ void render_view_compute_placement(long view_index, long view_count, long arrang
 
 	out_view_location->x = (short)((view_index + view_offset) % view_array_size->x);
 	out_view_location->y = (short)((view_index + view_offset) / view_array_size->x);
+}
+
+void render_view_compute_bounds(point2d const *view_array_size, point2d const *view_location, point2d const *view_size, rectangle2d *out_viewport_bounds, rectangle2d *out_window_bounds)
+{
+	long const border_size = 4;
+	rectangle2d screen_bounds;
+	rectangle2d frame_bounds;
+	rectangle2d view_bounds;
+	point2d view_dimensions;
+
+	match_assert(THIS_FILE, 228, (view_size->x >= 1) && (view_size->y >= 1));
+	match_assert(THIS_FILE, 229, (view_location->x >= 0) && (view_location->x + view_size->x <= view_array_size->x));
+	match_assert(THIS_FILE, 230, (view_location->y >= 0) && (view_location->y + view_size->y <= view_array_size->y));
+	match_assert(THIS_FILE, 231, out_viewport_bounds);
+	match_assert(THIS_FILE, 232, out_window_bounds);
+
+	render_view_compute_fullscreen_bounds(&screen_bounds, &frame_bounds);
+
+	view_dimensions.x = (frame_bounds.x1 - frame_bounds.x0) / view_array_size->x;
+	view_dimensions.y = (frame_bounds.y1 - frame_bounds.y0) / view_array_size->y;
+	view_bounds.x0 = frame_bounds.x0 + view_dimensions.x * view_location->x;
+	view_bounds.x1 = frame_bounds.x0 + view_dimensions.x * (view_location->x + view_size->x);
+	view_bounds.y0 = frame_bounds.y0 + view_dimensions.y * view_location->y;
+	view_bounds.y1 = frame_bounds.y0 + view_dimensions.y * (view_location->y + view_size->y);
+
+	*out_viewport_bounds = view_bounds;
+	*out_window_bounds = view_bounds;
+
+	if (view_location->x == 0)
+	{
+		out_viewport_bounds->x0 = screen_bounds.x0;
+	}
+	else
+	{
+		out_window_bounds->x0 += border_size;
+	}
+
+	if (view_location->x + view_size->x >= view_array_size->x)
+	{
+		out_viewport_bounds->x1 = screen_bounds.x1;
+	}
+	else
+	{
+		out_window_bounds->x1 -= border_size;
+	}
+
+	if (view_location->y == 0)
+	{
+		out_viewport_bounds->y0 = screen_bounds.y0;
+	}
+	else
+	{
+		out_window_bounds->y0 += border_size;
+	}
+
+	if (view_location->y + view_size->y >= view_array_size->y)
+	{
+		out_viewport_bounds->y1 = screen_bounds.y1;
+	}
+	else
+	{
+		out_window_bounds->y1 -= border_size;
+	}
+}
+
+void render_view_compute_fullscreen_bounds(rectangle2d *viewport_bounds, rectangle2d *window_bounds)
+{
+	rasterizer_get_screen_bounds(viewport_bounds);
+	rasterizer_get_frame_bounds(window_bounds);
+}
+
+void render_camera_mirror(render_camera const *camera, render_mirror const *mirror, render_camera *result)
+{
+	real_plane3d plane = mirror->plane;
+
+	*result = *camera;
+
+	match_assert(THIS_FILE, 423, camera->viewport_bounds.x0==0);
+	match_assert(THIS_FILE, 424, camera->viewport_bounds.y0==0);
+	match_assert(THIS_FILE, 425, camera->viewport_bounds.x1==rasterizer_get_target_width());
+	match_assert(THIS_FILE, 426, camera->viewport_bounds.y1==rasterizer_get_target_height());
+
+	if (mirror->index_of_refraction == 0.0f)
+	{
+		real const minimum_reflection_dot = 0.0125f;
+		real const reflection_adjust_factor = 0.005859375f;
+		real_plane3d adjusted_plane;
+
+		if (fabs(dot_product3d(&plane.n, &camera->forward)) < minimum_reflection_dot)
+		{
+			real_vector3d adjusted_normal;
+			real_point3d point;
+
+			point_from_line3d(&camera->position, &plane.n, -plane3d_distance_to_point(&plane, &camera->position), &point);
+			point_from_line3d((real_point3d const *)(&plane.n), &camera->forward, reflection_adjust_factor, (real_point3d *)(&adjusted_normal));
+			normalize3d(&adjusted_normal);
+			plane3d_from_point_and_normal(&adjusted_plane, &point, &adjusted_normal);
+			match_assert(THIS_FILE, 461, valid_real_plane3d(&adjusted_plane));
+		}
+		else
+		{
+			adjusted_plane = plane;
+		}
+
+		reflect_vector3d(&camera->forward, &adjusted_plane.n, &result->forward);
+		reflect_vector3d(&camera->up, &adjusted_plane.n, &result->up);
+		match_assert(THIS_FILE, 471, valid_real_vector3d(&result->forward));
+		match_assert(THIS_FILE, 472, valid_real_vector3d(&result->up));
+
+		point_from_line3d(&camera->position, &adjusted_plane.n, plane3d_distance_to_point(&adjusted_plane, &camera->position) * -2.0f, &result->position);
+		result->mirrored = !camera->mirrored;
+		negate_vector3d(&result->up, &result->up);
+	}
+	else
+	{
+		real eye_displacement;
+
+		{
+			real incident_magnitude = magnitude3d(&camera->forward);
+			real one_over_incident_magnitude = 1.0f / incident_magnitude;
+			real sine_incident = cross_product_magnitude3d(&camera->forward, &plane.n) * one_over_incident_magnitude;
+			real cosine_incident = dot_product3d(&camera->forward, &plane.n) * one_over_incident_magnitude;
+			real sine_refraction = mirror->index_of_refraction * sine_incident;
+			real cosine_refraction = square_root(1.0f - sine_refraction * sine_refraction);
+
+			eye_displacement = sine_incident != 0.0f ? -mirror->depth * (sine_refraction * cosine_incident) / (cosine_refraction * sine_incident) : 0.0f;
+		}
+
+		point_from_line3d(&camera->position, &plane.n, eye_displacement, &result->position);
+	}
+
+	result->z_near = 0.0f;
+	result->mirror_plane = plane;
 }
 
 bool render_camera_build_viewport_frustum_bounds(render_camera const *camera, real_rectangle2d *frustum_bounds)
@@ -163,6 +335,153 @@ bool render_camera_build_clipped_frustum_bounds(render_camera const *camera, rea
 	}
 
 	return !zero_area;
+}
+
+void render_camera_build_view_parameters(render_camera const *camera, real_rectangle2d const *frustum_bounds, render_view_parameters *parameters)
+{
+	real tangent_vertical_field_of_view_over_two;
+	real viewport_aspect;
+
+	match_assert(THIS_FILE, 648, camera);
+	match_assert(THIS_FILE, 649, parameters);
+
+	match_assert(THIS_FILE, 651, camera->vertical_field_of_view<_pi - _real_epsilon);
+	match_vassert(THIS_FILE, 630, camera->vertical_field_of_view > _real_epsilon, csnzprintf(temporary, sizeof(temporary),
+		"### FATAL ERROR: field of view set to %f (0x%x)", camera->vertical_field_of_view, *(long *)&camera->vertical_field_of_view));
+	match_assert(THIS_FILE, 654, camera->z_near>=0.0f);
+	match_assert(THIS_FILE, 655, camera->z_far>camera->z_near);
+
+	match_assert(THIS_FILE, 659, camera->viewport_bounds.x0<camera->viewport_bounds.x1);
+	match_assert(THIS_FILE, 660, camera->viewport_bounds.y0<camera->viewport_bounds.y1);
+
+	parameters->viewport_size.i = (real)(camera->viewport_bounds.x1 - camera->viewport_bounds.x0);
+	parameters->viewport_size.j = (real)(camera->viewport_bounds.y1 - camera->viewport_bounds.y0);
+
+	if (frustum_bounds == NULL)
+	{
+		parameters->frustum_bounds.y0 = -1.0f;
+		parameters->frustum_bounds.x0 = -1.0f;
+		parameters->frustum_bounds.y1 = 1.0f;
+		parameters->frustum_bounds.x1 = 1.0f;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 674, frustum_bounds->x0<frustum_bounds->x1);
+		match_assert(THIS_FILE, 675, frustum_bounds->y0<frustum_bounds->y1);
+		parameters->frustum_bounds = *frustum_bounds;
+	}
+
+	parameters->projection_scale.i = (parameters->frustum_bounds.x1 - parameters->frustum_bounds.x0) * 0.5f;
+	parameters->projection_scale.j = (parameters->frustum_bounds.y1 - parameters->frustum_bounds.y0) * 0.5f;
+	parameters->projection_offset.i = -(parameters->frustum_bounds.x1 + parameters->frustum_bounds.x0) * 0.5f / parameters->projection_scale.i;
+	parameters->projection_offset.j = -(parameters->frustum_bounds.y1 + parameters->frustum_bounds.y0) * 0.5f / parameters->projection_scale.j;
+
+	tangent_vertical_field_of_view_over_two = tangent(camera->vertical_field_of_view * 0.5f);
+	viewport_aspect = parameters->viewport_size.i / parameters->viewport_size.j;
+
+	if (rasterizer_get_is_widescreen())
+	{
+		if (cinematic_in_progress())
+		{
+			real tangent_horizontal_field_of_view_over_two = tangent_vertical_field_of_view_over_two * (4.0f / 3.0f);
+
+			tangent_vertical_field_of_view_over_two = tangent_horizontal_field_of_view_over_two * (9.0f / 16.0f);
+		}
+	}
+	else if (cinematic_in_progress())
+	{
+		real percentage = parameters->viewport_size.j / (real)RASTERIZER_TARGET_HEIGHT;
+
+		parameters->frustum_bounds.y0 *= percentage;
+		parameters->frustum_bounds.y1 *= percentage;
+	}
+
+	parameters->projection_coefficients.i = 1.0f / (viewport_aspect * parameters->projection_scale.i * tangent_vertical_field_of_view_over_two);
+	parameters->projection_coefficients.j = 1.0f / (parameters->projection_scale.j * tangent_vertical_field_of_view_over_two);
+
+	parameters->projection_bounds.x0 = -(parameters->projection_offset.i + 1.0f) / parameters->projection_coefficients.i;
+	parameters->projection_bounds.x1 = -(parameters->projection_offset.i - 1.0f) / parameters->projection_coefficients.i;
+	parameters->projection_bounds.y0 = -(parameters->projection_offset.j + 1.0f) / parameters->projection_coefficients.j;
+	parameters->projection_bounds.y1 = -(parameters->projection_offset.j - 1.0f) / parameters->projection_coefficients.j;
+	match_assert(THIS_FILE, 705, parameters->projection_bounds.x0<parameters->projection_bounds.x1);
+	match_assert(THIS_FILE, 706, parameters->projection_bounds.y0<parameters->projection_bounds.y1);
+}
+
+void render_camera_build_projection(render_camera const *camera, real_rectangle2d const *frustum_bounds, render_projection *projection)
+{
+	render_view_parameters parameters;
+	real_plane3d clip_plane;
+
+	match_assert(THIS_FILE, 793, camera);
+	match_assert(THIS_FILE, 794, projection);
+
+	render_camera_build_view_parameters(camera, frustum_bounds, &parameters);
+
+	{
+		real_vector3d x_axis;
+		real_vector3d y_axis;
+		real_vector3d z_axis;
+
+		cross_product3d(&camera->forward, &camera->up, &x_axis);
+		cross_product3d(&x_axis, &camera->forward, &y_axis);
+		negate_vector3d(&camera->forward, &z_axis);
+		normalize3d(&x_axis);
+		normalize3d(&y_axis);
+		normalize3d(&z_axis);
+		projection->view_to_world.forward = x_axis;
+		projection->view_to_world.left = y_axis;
+		projection->view_to_world.up = z_axis;
+		projection->view_to_world.position = camera->position;
+		projection->view_to_world.scale = 1.0f;
+		matrix4x3_inverse(&projection->view_to_world, &projection->world_to_view);
+		match_assert_valid_real_matrix4x3(THIS_FILE, 742, &projection->world_to_view);
+		match_assert_valid_real_matrix4x3(THIS_FILE, 743, &projection->view_to_world);
+	}
+
+	projection->world_to_screen_size.i = parameters.viewport_size.i * parameters.projection_coefficients.i * 0.5f;
+	projection->world_to_screen_size.j = parameters.viewport_size.j * parameters.projection_coefficients.j * 0.5f;
+	projection->projection_bounds = parameters.projection_bounds;
+
+	if (camera->z_near == 0.0f)
+	{
+		matrix4x3_transform_plane(&projection->world_to_view, &camera->mirror_plane, &clip_plane);
+	}
+	else
+	{
+		clip_plane.n.i = 0.0f;
+		clip_plane.n.j = 0.0f;
+		clip_plane.n.k = 1.0f;
+		clip_plane.d = -camera->z_near;
+	}
+
+	{
+		real zn = -clip_plane.d / clip_plane.n.k;
+		real zf = camera->z_far;
+		real z_scale = zf / ((zf - zn) * (1.0f + fabs(clip_plane.n.i / clip_plane.n.k) + fabs(clip_plane.n.j / clip_plane.n.k)));
+
+		clip_plane.n.i = z_scale * clip_plane.n.i / clip_plane.n.k;
+		clip_plane.n.j = z_scale * clip_plane.n.j / clip_plane.n.k;
+		clip_plane.n.k = z_scale;
+		clip_plane.d = -z_scale * zn;
+		if (clip_plane.d > 0.0f && camera->z_near == 0.0f)
+		{
+			clip_plane.n.i = -clip_plane.n.i;
+			clip_plane.n.j = -clip_plane.n.j;
+			clip_plane.n.k = -clip_plane.n.k;
+			clip_plane.d = -clip_plane.d;
+		}
+	}
+
+	memset(projection->projection_matrix, 0, sizeof(projection->projection_matrix));
+	projection->projection_matrix[0][0] = parameters.projection_coefficients.i;
+	projection->projection_matrix[0][2] = -clip_plane.n.i;
+	projection->projection_matrix[1][1] = parameters.projection_coefficients.j;
+	projection->projection_matrix[1][2] = -clip_plane.n.j;
+	projection->projection_matrix[2][0] = -parameters.projection_offset.i;
+	projection->projection_matrix[2][1] = -parameters.projection_offset.j;
+	projection->projection_matrix[2][2] = -clip_plane.n.k;
+	projection->projection_matrix[2][3] = -1.0f;
+	projection->projection_matrix[3][2] = clip_plane.d;
 }
 
 real render_projection_cube_fraction(render_projection const *projection, real_rectangle3d const *bounds)

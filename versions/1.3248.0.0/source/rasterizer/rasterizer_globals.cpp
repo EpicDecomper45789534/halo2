@@ -377,6 +377,21 @@ real screenshot_mipmap_lod_bias(void)
 }
 #endif
 
+void rasterizer_get_screen_bounds(rectangle2d *screen_bounds)
+{
+	match_assert(THIS_FILE, 297, screen_bounds);
+	*screen_bounds = rasterizer_globals.screen_bounds;
+}
+
+void rasterizer_get_resolution(rectangle2d *resolution)
+{
+	match_assert(THIS_FILE, 352, resolution);
+	resolution->x0 = 0;
+	resolution->y0 = 0;
+	resolution->x1 = (short)rasterizer_globals.width;
+	resolution->y1 = (short)rasterizer_globals.height;
+}
+
 void rasterizer_get_frame_bounds(rectangle2d *frame_bounds)
 {
 	match_assert(THIS_FILE, 305, frame_bounds);

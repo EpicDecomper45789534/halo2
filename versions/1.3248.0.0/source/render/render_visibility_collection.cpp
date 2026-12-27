@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#undef memcpy
 #include "cache/geometry_cache.h"
 #include "cache/predicted_resources.h"
 #include "camera/observer.h"
@@ -38,6 +40,10 @@ struct s_render_visibility_collection_globals
 	unsigned long visible_clusters_bitvector_frame[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 };
 
+/* ---------- prototypes */
+
+static bool render_visibility_get_projection_depth_regions(real *separation, visibility_projection const *projection);
+
 /* ---------- globals */
 
 s_render_visibility_collection_globals render_visibility_collection_globals;
@@ -47,6 +53,22 @@ s_render_visibility_collection_globals render_visibility_collection_globals;
 unsigned long *render_visibility_get_visible_clusters_bitvector_frame(void)
 {
 	return render_visibility_collection_globals.visible_clusters_bitvector_frame;
+}
+
+bool render_visibility_location_visible_in_frame(location const *location)
+{
+	match_assert(THIS_FILE, 133, location!=NULL);
+
+	unsigned long *visible_clusters = render_visibility_get_visible_clusters_bitvector_frame();
+
+	return BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 122, visible_clusters), location->cluster_index);
+}
+
+void render_visibility_reset_visible_clusters_for_frame(void)
+{
+	unsigned long *visible_clusters = render_visibility_get_visible_clusters_bitvector_frame();
+
+	memset(visible_clusters, 0, sizeof(render_visibility_collection_globals.visible_clusters_bitvector_frame));
 }
 
 void render_visibility_add_current_visible_clusters_to_frame_visible_clusters(void)
@@ -63,9 +85,6 @@ void render_visibility_add_current_visible_clusters_to_frame_visible_clusters(vo
 		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 146, visible_clusters), cluster->cluster_index, true);
 	}
 }
-
-
-
 
 void render_visibility_predict_resources_for_pvs(long camera_cluster_index)
 {
@@ -202,3 +221,5 @@ void render_visibility_predict_resources_for_view(real_matrix4x3 const *view)
 		havok_memory_update_initialize();
 	}
 }
+
+/* ---------- private code */

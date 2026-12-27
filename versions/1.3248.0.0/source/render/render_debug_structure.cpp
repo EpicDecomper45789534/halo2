@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#undef memcpy
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "render/old_render_debug.h"
@@ -74,12 +76,14 @@ struct s_render_debug_structure_globals
 
 static void render_debug_structure_internal(long mode, long setting);
 void render_debug_structure_draw_cluster(long cluster_index, s_render_debug_structure_draw_info *draw_info, s_render_debug_structure_color const *cluster_color, s_render_debug_structure_color const *visible_cluster_color, s_render_debug_structure_color const *cluster_fog_plane_color, s_render_debug_structure_color const *cluster_fog_plane_intersected_cluster_color, s_render_debug_structure_color const *cluster_visible_fog_plane_color, s_render_debug_structure_color const *cluster_visible_fog_plane_omission_cluster_color, bool display_cluster_index, bool display_cluster_error_summary);
-void render_debug_structure_draw_cluster_bbox(long cluster_index, s_render_debug_structure_color const *color);
+static void render_debug_structure_draw_cluster_bbox(long cluster_index, s_render_debug_structure_color const *color);
 void render_debug_structure_draw_fog_plane(long fog_plane_index, s_render_debug_structure_draw_info *draw_info, s_render_debug_structure_color const *fog_plane_color, s_render_debug_structure_color const *fog_plane_intersected_cluster_color, s_render_debug_structure_color const *fog_plane_infinite_extent_color, s_render_debug_structure_color const *fog_plane_infinite_extent_intersected_cluster_color, bool display_fog_plane_index);
 void render_debug_structure_draw_fog_zone(long fog_zone_index, s_render_debug_structure_draw_info *draw_info, s_render_debug_structure_color const *bounding_fog_plane_color, s_render_debug_structure_color const *bounding_fog_plane_intersected_cluster_color, s_render_debug_structure_color const *collision_fog_plane_color, s_render_debug_structure_color const *immersed_cluster_color);
+static void render_debug_structure_draw_fog_zone_floodfill(long fog_zone_index, s_render_debug_structure_draw_info *draw_info, s_render_debug_structure_color const *fog_zone_color, s_render_debug_structure_color const *floodfill_color, s_render_debug_structure_color const *cluster_color0, s_render_debug_structure_color const *cluster_color1, s_render_debug_structure_color const *cluster_color2, s_render_debug_structure_color const *portal_color0, s_render_debug_structure_color const *portal_color1, s_render_debug_structure_color const *portal_color2, s_render_debug_structure_color const *portal_color3, s_render_debug_structure_color const *portal_color4, s_render_debug_structure_color const *portal_color5, s_render_debug_structure_color const *portal_color6);
 void render_debug_structure_draw_line(s_structure_debug_info_render_line const *render_line, real_argb_color const *color, real opacity_scale, bool non_occluded);
-void render_debug_structure_draw_text(char const *text, real_point3d const *position, real_argb_color const *color, real opacity_scale);
+static void render_debug_structure_draw_text(char const *text, real_point3d const *position, real_argb_color const *color, real opacity_scale);
 void render_debug_structure_display_cluster_info(long cluster_index, bool display_pvs);
+static void render_debug_structure_display_fog_plane_info(long fog_plane_index);
 void render_debug_structure_display_fog_zone_info(long fog_zone_index);
 s_structure_debug_info const *render_debug_structure_get_debug_info(void);
 static long render_debug_get_current_camera_cluster_index(void);
@@ -202,6 +206,11 @@ void render_debug_structure_opacity(real min_opacity, real max_opacity, real min
 {
 	render_debug_structure_line_opacity(min_opacity, max_opacity, min_distance, max_distance);
 	render_debug_structure_text_opacity(min_opacity, max_opacity, min_distance, max_distance);
+}
+
+void render_debug_structure_non_occluded_fog_planes(bool enabled)
+{
+	render_debug_structure_globals.non_occluded_fog_planes_flag = enabled;
 }
 
 /* ---------- private code */
@@ -340,6 +349,46 @@ void render_debug_structure_draw_cluster(long cluster_index, s_render_debug_stru
 			long fog_plane_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1021, cluster_debug_info)->visible_fog_plane_indices, fog_plane_num, long);
 
 			render_debug_structure_draw_fog_plane(fog_plane_index, draw_info, cluster_visible_fog_plane_color, cluster_visible_fog_plane_omission_cluster_color, NULL, NULL, false);
+		}
+	}
+}
+
+static void render_debug_structure_draw_cluster_bbox(long cluster_index, s_render_debug_structure_color const *color)
+{
+	if (global_structure_bsp != NULL && cluster_index >= 0 && cluster_index < global_structure_bsp->clusters.count)
+	{
+		structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 802, global_structure_bsp)->clusters, cluster_index, structure_cluster);
+
+		if (color != NULL && color->primary != NULL)
+		{
+			real_argb_color temp_color = *color->primary;
+			real opacity = k_render_debug_structure_default_line_opacity;
+			real opacity_scale = 1.0f;
+
+			if (render_debug_structure_globals.line_distance_range[0] != render_debug_structure_globals.line_distance_range[1])
+			{
+				real_point3d centroid;
+				real_vector3d radioid;
+				real radius;
+				real distance;
+
+				centroid.x = (cluster->bounds.x0 + cluster->bounds.x1) * 0.5f;
+				centroid.y = (cluster->bounds.y0 + cluster->bounds.y1) * 0.5f;
+				centroid.z = (cluster->bounds.z0 + cluster->bounds.z1) * 0.5f;
+				radioid.i = (cluster->bounds.x0 - cluster->bounds.x1) * 0.5f;
+				radioid.j = (cluster->bounds.y0 - cluster->bounds.y1) * 0.5f;
+				radioid.k = (cluster->bounds.z0 - cluster->bounds.z1) * 0.5f;
+				radius = magnitude3d(&radioid);
+				distance = MAX(0.0f, distance3d(&render.camera.position, &centroid) - radius);
+				opacity = CLAMP((distance - render_debug_structure_globals.line_distance_range[1]) / (render_debug_structure_globals.line_distance_range[0] - render_debug_structure_globals.line_distance_range[1]), 0.0f, 1.0f);
+				opacity = CLAMP((render_debug_structure_globals.line_opacity_range[1] - render_debug_structure_globals.line_opacity_range[0]) * opacity + render_debug_structure_globals.line_opacity_range[0], 0.0f, 1.0f);
+			}
+			temp_color.alpha = opacity * opacity_scale * temp_color.alpha;
+			temp_color.alpha = CLAMP(temp_color.alpha, 0.0f, 1.0f);
+			temp_color.red = CLAMP(temp_color.red, 0.0f, 1.0f);
+			temp_color.green = CLAMP(temp_color.green, 0.0f, 1.0f);
+			temp_color.blue = CLAMP(temp_color.blue, 0.0f, 1.0f);
+			render_debug_box_outline(true, &cluster->bounds, &temp_color);
 		}
 	}
 }
@@ -542,6 +591,31 @@ void render_debug_structure_draw_line(s_structure_debug_info_render_line const *
 	}
 }
 
+static void render_debug_structure_draw_text(char const *text, real_point3d const *position, real_argb_color const *color, real opacity_scale)
+{
+	match_assert(THIS_FILE, 1502, text);
+	match_assert(THIS_FILE, 1503, position);
+	if (color != NULL)
+	{
+		real_argb_color temp_color = *color;
+		real opacity = k_render_debug_structure_default_text_opacity;
+
+		if (render_debug_structure_globals.text_distance_range[0] != render_debug_structure_globals.text_distance_range[1])
+		{
+			real distance = distance3d(position, &render.camera.position);
+
+			opacity = CLAMP((distance - render_debug_structure_globals.text_distance_range[1]) / (render_debug_structure_globals.text_distance_range[0] - render_debug_structure_globals.text_distance_range[1]), 0.0f, 1.0f);
+			opacity = CLAMP((render_debug_structure_globals.text_opacity_range[1] - render_debug_structure_globals.text_opacity_range[0]) * opacity + render_debug_structure_globals.text_opacity_range[0], 0.0f, 1.0f);
+		}
+		temp_color.alpha = opacity * opacity_scale * temp_color.alpha;
+		temp_color.alpha = CLAMP(temp_color.alpha, 0.0f, 1.0f);
+		temp_color.red = CLAMP(temp_color.red, 0.0f, 1.0f);
+		temp_color.green = CLAMP(temp_color.green, 0.0f, 1.0f);
+		temp_color.blue = CLAMP(temp_color.blue, 0.0f, 1.0f);
+		render_debug_string_at_point(position, text, &temp_color);
+	}
+}
+
 void render_debug_structure_display_cluster_info(long cluster_index, bool display_pvs)
 {
 	error(_error_log, ">>> cluster index= #%d", cluster_index);
@@ -654,4 +728,19 @@ static long render_debug_get_cluster_index(void)
 		cluster_index = render_debug_structure_globals.static_cluster_index;
 	}
 	return cluster_index;
+}
+
+char const *render_debug_build_index_string(long *indices, long index_count, char *string_buffer, long string_buffer_size)
+{
+	match_assert(THIS_FILE, 1762, indices);
+	match_assert(THIS_FILE, 1763, string_buffer);
+	memset(string_buffer, 0, string_buffer_size);
+	for (long i = 0; i < index_count; i++)
+	{
+		char s[256];
+
+		csnzprintf(s, sizeof(s), "%d%s", indices[i], i < index_count - 1 ? "," : "");
+		csstrnzcat(string_buffer, s, string_buffer_size);
+	}
+	return string_buffer;
 }

@@ -48,6 +48,9 @@
 #include "scenario/scenario.h"
 #include "simulation/simulation.h"
 #include "sound/sound_manager.h"
+#ifdef TAG_BUILD
+#include "structures/leaf_map.h"
+#endif
 #include "structures/structure_bsp_definitions.h"
 #include "structures/structure_detail_objects.h"
 #include "structures/structures.h"
@@ -79,7 +82,12 @@ static real const k_radians_to_degrees = 57.29578f;
 /* ---------- prototypes */
 
 void render_debug_camera(void);
+static void render_debug_player(void);
+void render_debug_structure(void);
+static void render_debug_bsp(void);
+static void render_debug_input(void);
 void render_debug_structure_decals(void);
+static void render_debug_vector_palette(void);
 
 /* ---------- globals */
 
@@ -161,6 +169,216 @@ void render_debug_camera(void)
 			render_debug_string(textstring);
 		}
 	}
+}
+
+bool render_debug_lost_camera(void)
+{
+	return render.lost_camera;
+}
+
+void render_debug_structure(void)
+{
+	bool lost_camera = render_debug_lost_camera();
+
+	if (debug_structure_surface_references)
+	{
+		structure_bsp *structure = global_structure_bsp_get();
+		long leaf_index;
+
+		for (leaf_index = 0; leaf_index < structure->leaves.count; leaf_index++)
+		{
+			structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 315, structure)->leaves, leaf_index, structure_leaf);
+			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 316, structure)->clusters, leaf->cluster_index, structure_cluster);
+
+			if (structure_bsp_cluster_data_available(cluster))
+			{
+				structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
+
+				for (long surface_reference_index = 0; surface_reference_index < leaf->surface_reference_count; surface_reference_index++)
+				{
+					structure_surface_reference const *reference = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 325, structure)->surface_references, leaf->first_surface_reference_index + surface_reference_index, structure_surface_reference);
+					real_point3d triangle_points[3];
+					word const *indices;
+					bool triangle_valid;
+					long vertex_index;
+
+					match_assert(THIS_FILE, 389, reference);
+					indices = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.indices, reference->strip_index, word);
+					triangle_valid = false;
+
+					if (cluster_data->section.raw_vertices.count > 0)
+					{
+						for (vertex_index = 0; vertex_index < 3; vertex_index++)
+						{
+#ifdef TAG_BUILD
+							triangle_points[vertex_index] = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.raw_vertices, indices[vertex_index], geometry_vertex)->point.position;
+#else
+							triangle_points[vertex_index] = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.raw_vertices, indices[vertex_index], geometry_raw_vertex)->position;
+#endif
+						}
+
+						triangle_valid = true;
+					}
+					else
+					{
+						triangle_valid = true;
+
+						for (vertex_index = 0; vertex_index < 3; vertex_index++)
+						{
+							triangle_valid = triangle_valid && rasterizer_debug_get_cluster_vertex_position(cluster_data, indices[vertex_index], &triangle_points[vertex_index]);
+						}
+					}
+
+					if (triangle_valid)
+					{
+						real_argb_color color_storage;
+
+						render_debug_triangle(true, &triangle_points[0], &triangle_points[1], &triangle_points[2], render_debug_unique_color(leaf_index, &color_storage));
+					}
+				}
+			}
+		}
+	}
+
+	if (debug_structure || (debug_structure_automatic && lost_camera))
+	{
+		collision_bsp const *bsp = global_collision_bsp_get();
+
+		for (long edge_index = 0; edge_index < bsp->edges.count; edge_index++)
+		{
+			collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, collision_edge);
+			collision_vertex const *v0 = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[0], collision_vertex);
+			collision_vertex const *v1 = TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[1], collision_vertex);
+
+			render_debug_line_unclipped(true, &v0->point, &v1->point, global_real_argb_green);
+		}
+
+		render_debug_box_outline(true, &global_structure_bsp_get()->world_bounds, global_real_argb_red);
+
+		for (long surface_index = 0; surface_index < bsp->surfaces.count; surface_index++)
+		{
+			collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface);
+
+			if (TEST_FLAG(surface->flags, _collision_surface_invisible_bit))
+			{
+				real_argb_color transparent_red = { 0.25f, 1.0f, 0.0f, 0.0f };
+				real_point3d points[MAXIMUM_VERTICES_PER_COLLISION_SURFACE];
+				long point_count = collision_surface_polygon(bsp, surface_index, points);
+
+				render_debug_polygon(points, (short)point_count, &transparent_red);
+			}
+		}
+	}
+
+	if (debug_instanced_geometry)
+	{
+		structure_bsp const *structure = global_structure_bsp_get();
+
+		for (long instance_index = 0; instance_index < structure->instanced_geometry_instances.count; instance_index++)
+		{
+			structure_instanced_geometry_instance const *instanced_geometry_instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, instance_index, structure_instanced_geometry_instance);
+			structure_instanced_geometry_definition const *instanced_geometry_definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instanced_geometry_instance->definition_block_index, structure_instanced_geometry_definition);
+
+			if (debug_instanced_geometry_bounding_spheres)
+			{
+				render_debug_sphere(true, &instanced_geometry_instance->world_bounding_sphere_center, instanced_geometry_instance->world_bounding_sphere_radius, global_real_argb_blue);
+			}
+
+			if (debug_instanced_geometry_names)
+			{
+				c_static_string<128> name_string;
+
+				name_string.print("%s (#%d def #%d)", string_id_get_string_const(instanced_geometry_instance->name), instance_index, instanced_geometry_instance->definition_block_index);
+				render_debug_string_at_point(&instanced_geometry_instance->world_bounding_sphere_center, name_string, global_real_argb_blue);
+			}
+
+			if (debug_instanced_geometry_vertex_counts)
+			{
+				match_assert(THIS_FILE, 479, instanced_geometry_definition);
+
+				real_point3d vertex_count_position;
+				c_static_string<16> vertex_count_string;
+
+				vertex_count_position = instanced_geometry_instance->world_bounding_sphere_center;
+				vertex_count_position.z += instanced_geometry_instance->world_bounding_sphere_radius;
+				vertex_count_string.print("v%d", instanced_geometry_definition->section_info.total_vertex_count);
+				render_debug_string_at_point(&vertex_count_position, vertex_count_string, global_real_argb_blue);
+			}
+
+			if (debug_instanced_geometry_collision_geometry)
+			{
+				match_assert(THIS_FILE, 491, instanced_geometry_definition);
+
+				for (long edge_index = 0; edge_index < instanced_geometry_definition->bsp.edges.count; edge_index++)
+				{
+					collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.edges, edge_index, collision_edge);
+					collision_vertex const *v0 = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.vertices, edge->vertex_indices[0], collision_vertex);
+					collision_vertex const *v1 = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.vertices, edge->vertex_indices[1], collision_vertex);
+					real_point3d p0;
+					real_point3d p1;
+
+					matrix4x3_transform_point(&instanced_geometry_instance->world_transform, &v0->point, &p0);
+					matrix4x3_transform_point(&instanced_geometry_instance->world_transform, &v1->point, &p1);
+					render_debug_line_unclipped(true, &p0, &p1, global_real_argb_blue);
+				}
+
+				for (long surface_index = 0; surface_index < instanced_geometry_definition->bsp.surfaces.count; surface_index++)
+				{
+					collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.surfaces, surface_index, collision_surface);
+
+					if (TEST_FLAG(surface->flags, _collision_surface_invisible_bit))
+					{
+						real_argb_color transparent_red = { 0.25f, 1.0f, 0.0f, 0.0f };
+						real_point3d points[MAXIMUM_VERTICES_PER_COLLISION_SURFACE];
+						long point_count = collision_surface_polygon(&instanced_geometry_definition->bsp, surface_index, points);
+
+						matrix4x3_transform_points(&instanced_geometry_instance->world_transform, point_count, points, points);
+						render_debug_polygon(points, (short)point_count, &transparent_red);
+					}
+				}
+			}
+		}
+	}
+
+#ifdef TAG_BUILD
+	{
+		structure_bsp const *structure = global_structure_bsp_get();
+
+		if (debug_leaf0_index >= 0 && debug_leaf0_index < structure->leaf_map.leaves.count &&
+			debug_leaf1_index >= 0 && debug_leaf1_index < structure->leaf_map.leaves.count)
+		{
+			render_debug_leaf_path(&structure->leaf_map, debug_leaf0_index, debug_leaf1_index);
+		}
+		else if (debug_leaf0_index >= 0 && debug_leaf0_index < structure->leaf_map.leaves.count)
+		{
+			render_debug_leaf(&structure->leaf_map, debug_leaf0_index, false, false, true, true);
+		}
+		else if (debug_leaf1_index >= 0 && debug_leaf1_index < structure->leaf_map.leaves.count)
+		{
+			render_debug_leaf(&structure->leaf_map, debug_leaf1_index, true, true, false, false);
+		}
+
+		if (debug_leaf_connection_index >= 0 && debug_leaf_connection_index < structure->leaf_map.connections.count)
+		{
+			render_debug_leaf_connection(&structure->leaf_map, debug_leaf_connection_index, true, true);
+		}
+
+		if (debug_cluster_index >= 0 && debug_cluster_index < structure->clusters.count)
+		{
+			long leaf_index;
+
+			for (leaf_index = 0; leaf_index < structure->leaf_map.leaves.count; leaf_index++)
+			{
+				structure_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 493, structure)->leaves, leaf_index, structure_leaf);
+
+				if (leaf->cluster_index == debug_cluster_index)
+				{
+					render_debug_leaf(&structure->leaf_map, leaf_index, true, false, true, true);
+				}
+			}
+		}
+	}
+#endif
 }
 
 void render_debug_structure_decals(void)

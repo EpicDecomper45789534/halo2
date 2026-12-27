@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#undef memcpy
 #include "bitmaps/bitmap_group.h"
 #include "cache/geometry_cache.h"
 #include "cache/texture_cache.h"
@@ -58,7 +60,7 @@ static real const k_lighting_refresh_minimum_distance = 0.05f;
 void object_refresh_lighting(long render_state_index, long object_index, real level_of_detail_pixels);
 void interpolate_pixel32(pixel32 *current, pixel32 *desired, real maximum_speed);
 static void interpolate_real_rgb_color(real_rgb_color *current, real_rgb_color *desired, real maximum_speed);
-void interpolate_vector(real_vector3d *current, real_vector3d *desired, real maximum_speed);
+static void interpolate_vector(real_vector3d *current, real_vector3d *desired, real maximum_speed);
 
 /* ---------- globals */
 
@@ -79,12 +81,22 @@ void render_objects_initialize(void)
 	render_object_globals.first_person_camera_object_index = NONE;
 }
 
+void render_objects_initialize_for_new_map(void)
+{
+	data_make_valid(cached_object_render_states);
+}
+
 void render_objects_dispose_from_old_map(void)
 {
 	if (cached_object_render_states && cached_object_render_states->valid)
 	{
 		data_make_invalid(cached_object_render_states);
 	}
+}
+
+void render_objects_dispose(void)
+{
+	cached_object_render_states = NULL;
 }
 
 void render_objects_reset_render_state(long game_state_proc_flags)
@@ -523,7 +535,103 @@ void render_object_update_change_colors(long object_index, bool force_update)
 	}
 }
 
-long object_get_cached_render_state(long object_index);
+long object_get_cached_render_state(long object_index)
+{
+	long cache_index = NONE;
+	object_datum *object = object_get(object_index);
+	bool dirty = false;
+
+	if (object->object.cached_render_state_index != NONE)
+	{
+		object_render_state const *state = object_render_state_get(object->object.cached_render_state_index);
+
+		if (state->object_index == object_index)
+		{
+			cache_index = object->object.cached_render_state_index;
+		}
+	}
+
+	if (cache_index == NONE)
+	{
+		cache_index = datum_new(cached_object_render_states);
+
+		if (cache_index == NONE)
+		{
+			long starting_datum_index;
+			real best_entry_score = k_real_min;
+
+			for (starting_datum_index = data_next_index(cached_object_render_states, NONE);
+				starting_datum_index != NONE;
+				starting_datum_index = data_next_index(cached_object_render_states, starting_datum_index))
+			{
+				object_render_state const *state = object_render_state_get(starting_datum_index);
+				real score = (real)(render_globals.frame_index - state->render_frame_index);
+
+				if (score < 0.0f)
+				{
+					score = 1000.0f;
+				}
+
+				if (score > best_entry_score)
+				{
+					best_entry_score = score;
+					cache_index = starting_datum_index;
+				}
+			}
+		}
+
+		if (cache_index != NONE)
+		{
+			dirty = true;
+		}
+	}
+
+	if (cache_index != NONE)
+	{
+		object_render_state *state = object_render_state_get(cache_index);
+
+		if (dirty)
+		{
+			long region_count;
+			char *region_permutation_indices;
+
+			state->object_index = object_index;
+			state->refresh_frame_index = NONE;
+			state->render_frame_index = NONE;
+			state->lighting_valid = false;
+			state->distant_lights_valid = false;
+			initialize_default_shader_extern_info(&state->render_info);
+			state->render_info.context = object_index;
+			state->render_info.context_interface = object_get_function_value_simple;
+			memset(state->last_level_of_detail_rendered, NONE, sizeof(state->last_level_of_detail_rendered));
+			object_get_region_information(object_index, &region_count, &region_permutation_indices, NULL, NULL);
+
+			for (long window_index = 0; window_index < k_number_of_player_windows; window_index++)
+			{
+				memcpy(state->last_rendered_permutation_indices[window_index], region_permutation_indices, region_count);
+			}
+
+			object->object.cached_render_state_index = cache_index;
+			render_object_update_change_colors(object_index, true);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 893, object->object.cached_render_state_index==cache_index);
+		}
+	}
+	else
+	{
+		static long last_warning_frame_index = NONE;
+
+		if (last_warning_frame_index == NONE || render_globals.frame_index >= last_warning_frame_index + game_seconds_integer_to_ticks(3))
+		{
+			error(_error_silent, "### ran out of object render states (may not render objects)");
+			last_warning_frame_index = render_globals.frame_index;
+		}
+	}
+
+	return cache_index;
+}
 
 void object_refresh_lighting(long render_state_index, long object_index, real level_of_detail_pixels)
 {
@@ -769,6 +877,40 @@ static void interpolate_real_rgb_color(real_rgb_color *current, real_rgb_color *
 	interpolate_scalar(&current->red, desired->red, maximum_speed);
 	interpolate_scalar(&current->green, desired->green, maximum_speed);
 	interpolate_scalar(&current->blue, desired->blue, maximum_speed);
+}
+
+static void interpolate_vector(real_vector3d *current, real_vector3d *desired, real maximum_speed)
+{
+	real_vector3d cross;
+	real_vector3d local_current;
+	real_vector3d local_desired;
+	real current_magnitude = PIN(magnitude3d(current), 0.0001f, 10.0f);
+	real desired_magnitude = PIN(magnitude3d(desired), 0.0001f, 10.0f);
+	real dot;
+
+	scale_vector3d(current, 1.0f / current_magnitude, &local_current);
+	scale_vector3d(desired, 1.0f / desired_magnitude, &local_desired);
+	dot = dot_product3d(&local_current, &local_desired);
+
+	if (fabs(dot) < 1.0f - 0.0001f && current_magnitude > 0.0001f && desired_magnitude > 0.0001f)
+	{
+		real angle = acos(dot) * maximum_speed;
+
+		match_assert(THIS_FILE, 1301, realcmp(normalize3d(&local_current), 1.f));
+		match_assert(THIS_FILE, 1302, realcmp(normalize3d(&local_desired), 1.f));
+
+		cross_product3d(&local_current, &local_desired, &cross);
+		normalize3d(&cross);
+		rotate_vector_about_axis(&local_current, &cross, sine(angle), cosine(angle));
+		interpolate_scalar(&current_magnitude, desired_magnitude, maximum_speed);
+		scale_vector3d(&local_current, current_magnitude, current);
+	}
+	else
+	{
+		interpolate_scalar(&current->i, desired->i, maximum_speed);
+		interpolate_scalar(&current->j, desired->j, maximum_speed);
+		interpolate_scalar(&current->k, desired->k, maximum_speed);
+	}
 }
 
 bool render_object_is_first_person(long object_index)

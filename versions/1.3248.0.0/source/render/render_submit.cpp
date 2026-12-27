@@ -6,6 +6,8 @@
 #include <stdio.h>
 
 #include "cseries/cseries.h"
+#undef memset
+#undef memcpy
 #include "cache/cache_files.h"
 #include "cseries/cseries_errors.h"
 #include "decorators/decorators.h"
@@ -95,7 +97,13 @@ struct s_hologram_group_user_data
 
 /* ---------- prototypes */
 
+static void transparent_section_part_node_draw(byte *user_data);
+static void render_submit_decorators(void);
+static void render_submit_object_attachments(short collection_type, c_visibility_collection *collection);
 void render_submit_object_attachments_recurse(short collection_type, long object_index, unsigned long flags);
+static void active_camo_group_render_callback_function(byte *user_data);
+static void render_submit_hologram_groups(long section_flags);
+static void hologram_group_render_callback_function(byte *user_data);
 
 /* ---------- globals */
 
@@ -130,6 +138,11 @@ char const *geometry_type_names[k_render_submit_geometry_type_count] =
 unsigned long g_render_submit_profile[k_renders_submit_profile_type_count][k_render_submit_geometry_type_count][k_render_submit_attribute_count];
 
 /* ---------- code */
+
+void render_submit_profile_reset(void)
+{
+	memset(g_render_submit_profile, 0, sizeof(g_render_submit_profile));
+}
 
 void render_submit_profile_increment(short list_index, long geom_type, long attribute)
 {
@@ -166,7 +179,9 @@ void render_submit_profile_render(void)
 
 	if (render_submit_profile_enabled)
 	{
+#ifndef TAG_BUILD
 		interface_set_bitmap_text_draw_mode(0, _text_style_plain, _text_justification_left, 0, 5, 0);
+#endif
 		csstrnzcpy(buffer, "", sizeof(buffer));
 
 		for (short list_index = 0; list_index < k_renders_submit_profile_type_count; list_index++)
@@ -203,7 +218,119 @@ void render_submit_profile_render(void)
 	}
 }
 
-void render_submit_lens_flares_and_light_volumes(short collection_type, long object_index);
+void render_submit_lens_flares_and_light_volumes(short collection_type, long object_index)
+{
+	if (collection_type == _visibility_collection_type_camera)
+	{
+		object_datum *object = object_get(object_index);
+		object_definition const *object_definition = object_definition_get(object->definition_index);
+		match_assert(THIS_FILE, 742, object_definition);
+		long lens_flare_marker_index = 0;
+
+		for (long attachment_index = 0; attachment_index < object_definition->object.attachments.count; attachment_index++)
+		{
+			object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 756, object_definition)->object.attachments, attachment_index, object_attachment_definition);
+
+			if ((attachment->type.group_tag == LENS_FLARE_DEFINITION_TAG ||
+				attachment->type.group_tag == LIGHT_VOLUME_DEFINITION_TAG ||
+				attachment->type.group_tag == LIQUID_DEFINITION_TAG) &&
+				attachment->type.index != NONE)
+			{
+				object_marker markers[k_maximum_markers_per_attachment];
+				long object_marker_count = object_get_markers_by_string_id(object_index, attachment->marker_name, markers, NUMBEROF(markers));
+				real primary_scale = attachment_get_primary_scale(object_index, attachment_index);
+				real_rgb_color attachment_color = *global_real_rgb_white;
+
+				if (attachment->change_color_reference)
+				{
+					object_get_change_color(object_index, attachment->change_color_reference, &attachment_color);
+				}
+
+				for (long marker_index = 0; marker_index < object_marker_count; marker_index++)
+				{
+					object_marker const *marker = &markers[marker_index];
+
+					if (attachment->type.group_tag == LENS_FLARE_DEFINITION_TAG)
+					{
+						if (lens_flare_marker_index < k_maximum_lens_flares_per_object)
+						{
+							s_lens_flare_definition const *lens_flare = (s_lens_flare_definition const *)tag_get(LENS_FLARE_DEFINITION_TAG, attachment->type.index);
+							real lens_flare_scale = 1.0f;
+
+							if (TEST_FLAG(lens_flare->flags, _lens_flare_scale_by_marker_bit))
+							{
+								lens_flare_scale = marker->matrix.scale;
+							}
+
+							rasterizer_lens_flare_submit(
+								attachment->type.index,
+								render_object_is_first_person(object_index),
+								_rasterizer_occlusion_attachment_type_object,
+								DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index),
+								lens_flare_marker_index,
+								&marker->matrix.position,
+								&marker->matrix.forward,
+								&attachment_color,
+								1.0f,
+								primary_scale,
+								lens_flare_scale);
+							lens_flare_marker_index++;
+						}
+						else
+						{
+							static bool warned = false;
+
+							if (!warned)
+							{
+								error(_error_silent, "### WARNING object '%s' has too many lens flares (MAX= %d)", tag_get_name(object->definition_index), k_maximum_lens_flares_per_object);
+								warned = true;
+							}
+							break;
+						}
+					}
+					else if (attachment->type.group_tag == LIGHT_VOLUME_DEFINITION_TAG)
+					{
+						s_light_volume_definition const *light_volume = (s_light_volume_definition const *)tag_get(LIGHT_VOLUME_DEFINITION_TAG, attachment->type.index);
+						real scale = 1.0f;
+
+						if (light_volume->volumes.count > 0)
+						{
+							s_light_volume const *volume = TAG_BLOCK_GET_ELEMENT(&light_volume->volumes, 0, s_light_volume);
+
+							if (TEST_FLAG(volume->flags, _light_volume_scaled_by_marker_bit))
+							{
+								scale = marker->matrix.scale;
+							}
+						}
+
+						render_submit_light_volume(
+							object_index,
+							attachment->type.index,
+							&marker->matrix.position,
+							&marker->matrix.forward,
+							&marker->matrix.up,
+							scale,
+							primary_scale,
+							&attachment_color);
+					}
+					else if (attachment->type.group_tag == LIQUID_DEFINITION_TAG)
+					{
+						render_submit_liquid(
+							false,
+							object_index,
+							attachment->type.index,
+							NONE,
+							&marker->matrix.position,
+							NULL,
+							&marker->matrix.forward,
+							&marker->matrix.up,
+							1.0f);
+					}
+				}
+			}
+		}
+	}
+}
 
 void render_submit_object_attachments_recurse(short collection_type, long object_index, unsigned long flags)
 {
@@ -219,5 +346,90 @@ void render_submit_object_attachments_recurse(short collection_type, long object
 	if (object->object.next_object_index != NONE)
 	{
 		render_submit_object_attachments_recurse(collection_type, object->object.next_object_index, flags);
+	}
+}
+
+void render_submit_light_volume(
+	long object_index,
+	long definition_index,
+	real_point3d const *position,
+	real_vector3d const *forward,
+	real_vector3d const *up,
+	real scale,
+	real intensity,
+	real_rgb_color const *color)
+{
+	s_rasterizer_transparent_node *node = rasterizer_transparent_geometry_new_node();
+
+	if (node)
+	{
+		s_light_volume_render_func_data *data = (s_light_volume_render_func_data *)node->render_func_data;
+		real_vector3d eye_to_node;
+
+		data->object_index = object_index;
+		data->definition_index = definition_index;
+		data->position = *position;
+		data->direction = *forward;
+		data->up = *up;
+		data->scale = scale;
+		data->brightness = intensity;
+		data->color = *color;
+
+		vector_from_points3d(&render.camera.position, position, &eye_to_node);
+		node->sort_layer = _transparent_sort_layer_default;
+		node->sort_order = 0;
+		node->render_func = rasterizer_light_volume_draw;
+		node->z_sort = -dot_product3d(&render.camera.forward, &eye_to_node);
+		node->centroid = *position;
+
+		if (rasterizer_debug_options.karma_events_detailed)
+		{
+			csnzprintf(node->name, sizeof(node->name), "light volume");
+		}
+	}
+}
+
+void render_submit_liquid(
+	bool first_person,
+	long object_index,
+	long liquid_definition_index,
+	long liquid_index,
+	real_point3d const *position,
+	real_point3d const *target,
+	real_vector3d const *forward,
+	real_vector3d const *up,
+	real scale)
+{
+	s_rasterizer_transparent_node *node = rasterizer_transparent_geometry_new_node();
+
+	if (node)
+	{
+		s_liquid_render_data *data = (s_liquid_render_data *)node->render_func_data;
+		real_vector3d eye_to_node;
+
+		data->low_detail = first_person;
+		data->object_index = object_index;
+		data->definition_index = liquid_definition_index;
+		data->liquid_index = liquid_index;
+		data->origin = *position;
+
+		real_point3d const *target_position = target ? target : position;
+
+		data->destination = *target_position;
+		data->direction = *forward;
+		data->up = *up;
+		data->alpha = PIN((long)(scale * 256.0f), 0, UNSIGNED_CHAR_MAX);
+
+		vector_from_points3d(&render.camera.position, position, &eye_to_node);
+		node->sort_layer = _transparent_sort_layer_default;
+		node->sort_order = 0;
+		node->render_func = rasterizer_liquid_draw;
+		node->z_sort = -dot_product3d(&render.camera.forward, &eye_to_node);
+		node->centroid = *position;
+
+		if (rasterizer_debug_options.karma_events_detailed)
+		{
+			csnzprintf(node->name, sizeof(node->name), "liquid");
+		}
 	}
 }

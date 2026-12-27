@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#undef memcpy
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "creatures/creatures.h"
@@ -55,7 +57,11 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_lights.cpp"
 
+#ifdef TAG_BUILD
+#define NO_TAG_REFERENCE { (unsigned long)NONE, "", 0, NONE }
+#else
 #define NO_TAG_REFERENCE { (unsigned long)NONE, NONE }
+#endif
 
 enum
 {
@@ -82,7 +88,7 @@ static void render_light_add_parent_biped(c_visibility_collection *collection, l
 long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_RENDERED_LIGHTMAP_SHADOWS> &shadows, c_index_collection *objects, long depth_range);
 static bool render_lightmap_shadow(long object_index, short unused, real fade);
 static bool obb_visible(s_oriented_bounding_box *obb);
-static void render_lightmap_shadow_calculate_radius(long object_index, real_point3d const *position, real_vector3d const *forward, real *frustum_radius, real *projected_radius);
+void render_lightmap_shadow_calculate_radius(long object_index, real_point3d const *position, real_vector3d const *forward, real *frustum_radius, real *projected_radius);
 static bool render_object_simple_lightmap_shadow_setup(void);
 static void render_object_simple_lightmap_shadow(long object_index, real opacity);
 static bool cinematic_lightmap_shadows_visible(void);
@@ -108,6 +114,16 @@ c_environment_light_suppressor g_light_suppressors[k_number_of_player_windows];
 static c_environment_light_suppressor g_lightmap_shadow_suppressors[k_number_of_player_windows];
 
 /* ---------- code */
+
+void enable_render_light_suppressor(void)
+{
+	render_light_suppressor_enabled = true;
+}
+
+void disable_render_light_suppressor(void)
+{
+	render_light_suppressor_enabled = false;
+}
 
 void global_render_light_flags_enable(void)
 {
@@ -175,13 +191,66 @@ long render_light_get_implementation_shadow_buffer_generate(bool skinned, bool f
 	return implementation;
 }
 
+void render_light_set_cinematic_shadow(bool enable, long object_index, string_id marker_id, real radius)
+{
+	bool found = false;
+
+	if (object_index != NONE)
+	{
+		long index;
+
+		for (index = 0; index < render_globals.cinematic_shadow_count; index++)
+		{
+			if (render_globals.cinematic_shadows[index].object_index == object_index)
+			{
+				found = true;
+				break;
+			}
+		}
+
+		if (found)
+		{
+			if (enable)
+			{
+				s_render_cinematic_shadow *shadow = &render_globals.cinematic_shadows[index];
+
+				shadow->marker_id = marker_id;
+				shadow->radius = radius;
+			}
+			else
+			{
+				render_globals.cinematic_shadow_count--;
+
+				if (index < render_globals.cinematic_shadow_count)
+				{
+					memcpy(&render_globals.cinematic_shadows[index], &render_globals.cinematic_shadows[render_globals.cinematic_shadow_count], sizeof(s_render_cinematic_shadow));
+				}
+			}
+		}
+		else if (enable)
+		{
+			if (render_globals.cinematic_shadow_count < NUMBEROF(render_globals.cinematic_shadows))
+			{
+				s_render_cinematic_shadow *shadow = &render_globals.cinematic_shadows[render_globals.cinematic_shadow_count++];
+
+				shadow->object_index = object_index;
+				shadow->marker_id = marker_id;
+				shadow->radius = radius;
+			}
+			else
+			{
+				error(_error_silent, "ERROR: Ran out of cinematic shadow slots");
+			}
+		}
+	}
+}
+
 void render_dynamic_light(long light_index, light_state const *state, long definition_index, long object_index, long ultimate_parent_object_index, light_geometry const *geometry, c_visibility_collection *collection, bool cast_shadows, real light_scale)
 {
 	real shadow_extrusion = 1024.0f;
 	light_definition *definition = light_definition_get(definition_index);
 
 	static profile_section profile_section_render_dynamic_light = { "render_dynamic_light", NONE, true };
-	profile_enter(profile_section_render_dynamic_light);
 
 	render_submit_create_visible_render_primitives(_render_pass_all);
 
@@ -253,7 +322,6 @@ void render_dynamic_light(long light_index, light_state const *state, long defin
 	rasterizer_light_end();
 	global_render_light_flags_disable();
 
-	profile_exit(profile_section_render_dynamic_light);
 }
 
 static void render_cinematic_shadows(void)
@@ -543,7 +611,9 @@ void render_lights_new(void)
 
 				if (TEST_FLAG(light_definition->flags, _light_render_first_person_only_bit) && !TEST_FLAG(light_definition->flags, _light_first_person_move_to_camera_bit))
 				{
+#ifndef TAG_BUILD
 					first_person_weapon_adjust_light(object_index, object_get_attachment_marker_name(object_index, light->object_attachment_index), &light->state.position, &light->state.forward, &light->state.up);
+#endif
 					point_from_line3d(&light->state.position, &light->state.forward, 1.0f, &light->state.target_position);
 					force_orthogonal(&light->state.forward, &light->state.up);
 				}
@@ -667,7 +737,7 @@ long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_REND
 		real lightmap_shadow_alpha;
 		bool use_simple_lightmap_shadows;
 
-		match_assert(THIS_FILE, 1831, lightmap_shadow_object_index!=NONE);
+		match_assert(THIS_FILE, 1741, lightmap_shadow_object_index!=NONE);
 
 		if (depth_range == _render_scene_depth_range_all
 			|| (depth_range == _render_scene_depth_range_far && TEST_FLAG(visible_object_flags, _visible_item_in_far_bit))
@@ -701,6 +771,16 @@ long get_rendered_lightmap_shadows(c_static_array<s_incoming_light, MAXIMUM_REND
 	shadow_count = g_lightmap_shadow_suppressors[player_index].get_light_render_list(shadows.get_elements(), maximum_shadow_count, 0.005f);
 
 	return shadow_count;
+}
+
+void hs_disable_cinematic_lightmap_shadow(void)
+{
+	cinematic_lightmap_shadow_enabled = false;
+}
+
+void hs_enable_cinematic_lightmap_shadow(void)
+{
+	cinematic_lightmap_shadow_enabled = true;
 }
 
 void render_lightmap_shadows(long depth_range)
@@ -956,9 +1036,7 @@ static bool render_lightmap_shadow(long object_index, short unused, real fade)
 
 							static profile_section profile_section_lightmap_shadow_build_and_submit = { "lightmap_shadow_build_and_submit", NONE, true };
 
-							profile_enter(profile_section_lightmap_shadow_build_and_submit);
 							render_submit_create_visible_render_primitives(_render_pass_all);
-							profile_exit(profile_section_lightmap_shadow_build_and_submit);
 
 							bool shadow_buffer_generate_empty = c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_shadow_casting)->layer_is_empty(_render_layer_shadow_buffer_generate);
 							bool shadow_buffer_apply_empty = c_render_primitive_list::get_primitive_list_by_type(_render_primitive_list_type_lit)->layer_is_empty(_render_layer_shadow_buffer_apply);
@@ -1013,7 +1091,7 @@ static bool render_lightmap_shadow(long object_index, short unused, real fade)
 	return rendered;
 }
 
-static void render_lightmap_shadow_calculate_radius(long object_index, real_point3d const *position, real_vector3d const *forward, real *frustum_radius, real *projected_radius)
+void render_lightmap_shadow_calculate_radius(long object_index, real_point3d const *position, real_vector3d const *forward, real *frustum_radius, real *projected_radius)
 {
 	if (object_index != NONE)
 	{
@@ -1144,7 +1222,7 @@ static void render_object_simple_lightmap_shadow(long object_index, real opacity
 		FLAG(_collision_test_front_facing_surfaces_bit) |
 		FLAG(_collision_test_ignore_invisible_surfaces_bit);
 
-	collision_log_begin_user(THIS_FILE, 1746, _collision_user_creature_lightmap_shadows);
+	collision_log_begin_user(THIS_FILE, 1674, _collision_user_creature_lightmap_shadows);
 
 	if (opacity > 0.05f && collision_test_vector(collision_flags, &creature->object.bounding_sphere_center, global_down3d, NONE, NONE, &collision))
 	{
@@ -1183,7 +1261,7 @@ static void render_object_simple_lightmap_shadow(long object_index, real opacity
 		}
 	}
 
-	collision_log_end_user(THIS_FILE, 1809);
+	collision_log_end_user(THIS_FILE, 1719);
 }
 
 static bool cinematic_lightmap_shadows_visible(void)

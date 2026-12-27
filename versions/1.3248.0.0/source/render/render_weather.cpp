@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#undef memcpy
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "game/players.h"
@@ -23,6 +25,10 @@
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_group_tags.h"
 #include "visibility/visibility_collection.h"
+
+#ifdef TAG_BUILD
+#include <new>
+#endif
 
 /* ---------- constants */
 
@@ -117,26 +123,26 @@ void c_animated_background_plate::reset()
 {
 	for (long i = 0; i < k_background_plate_maximum_windows; i++)
 	{
-		csmemset(m_window_states[i].plate_centers, 0, sizeof(m_window_states[i].plate_centers));
+		memset(m_window_states[i].plate_centers, 0, sizeof(m_window_states[i].plate_centers));
 		/* the size is that of the centers, so this clears what follows as well */
-		csmemset(m_window_states[i].opacities, 0, sizeof(m_window_states[i].plate_centers));
-		csmemset(m_window_states[i].plate_positions, 0, sizeof(m_window_states[i].plate_positions));
-		csmemset(&m_window_states[i].camera_position, 0, sizeof(m_window_states[i].camera_position));
+		memset(m_window_states[i].opacities, 0, sizeof(m_window_states[i].plate_centers));
+		memset(m_window_states[i].plate_positions, 0, sizeof(m_window_states[i].plate_positions));
+		memset(&m_window_states[i].camera_position, 0, sizeof(m_window_states[i].camera_position));
 		m_window_states[i].opacity_scale = 1.0f;
 		m_window_states[i].intensity = 1.0f;
 		m_window_states[i].forward_position = 0.0f;
 		m_window_states[i].maximum_speeds[0] = magnitude3d(&m_move_speeds[0]);
 		m_window_states[i].maximum_speeds[1] = magnitude3d(&m_move_speeds[1]);
 		m_window_states[i].maximum_speeds[2] = magnitude3d(&m_move_speeds[2]);
-		m_window_states[i].wanders[0].i = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 297, -1.0f, 1.0f);
-		m_window_states[i].wanders[0].j = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 298, -1.0f, 1.0f);
-		m_window_states[i].wanders[0].k = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 299, -1.0f, 1.0f);
-		m_window_states[i].wanders[1].i = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 300, -1.0f, 1.0f);
-		m_window_states[i].wanders[1].j = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 301, -1.0f, 1.0f);
-		m_window_states[i].wanders[1].k = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 302, -1.0f, 1.0f);
-		m_window_states[i].wanders[2].i = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 303, -1.0f, 1.0f);
-		m_window_states[i].wanders[2].j = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 304, -1.0f, 1.0f);
-		m_window_states[i].wanders[2].k = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 305, -1.0f, 1.0f);
+		m_window_states[i].wanders[0].i = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 299, -1.0f, 1.0f);
+		m_window_states[i].wanders[0].j = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 300, -1.0f, 1.0f);
+		m_window_states[i].wanders[0].k = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 301, -1.0f, 1.0f);
+		m_window_states[i].wanders[1].i = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 302, -1.0f, 1.0f);
+		m_window_states[i].wanders[1].j = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 303, -1.0f, 1.0f);
+		m_window_states[i].wanders[1].k = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 304, -1.0f, 1.0f);
+		m_window_states[i].wanders[2].i = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 305, -1.0f, 1.0f);
+		m_window_states[i].wanders[2].j = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 306, -1.0f, 1.0f);
+		m_window_states[i].wanders[2].k = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 307, -1.0f, 1.0f);
 	}
 }
 
@@ -270,6 +276,144 @@ bool c_animated_background_plate::render()
 	return true;
 }
 
+bool c_animated_background_plate::begin_render(void *data)
+{
+	c_animated_background_plate *plate = (c_animated_background_plate *)data;
+
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+	rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_BLENDFACTOR);
+	rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+	rasterizer_submit_renderstate(D3DRS_BLENDFACTOR, 0x00FFFFFF);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, 0);
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+	if (!g_rasterizer_stencil_in_use)
+	{
+		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+	}
+
+	rasterizer_set_target_as_texture(0, _rasterizer_target_z, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSW, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+
+	for (long stage = 2; stage < 2 + k_background_plate_count; stage++)
+	{
+		rasterizer_set_texture_direct((short)stage, plate->m_textures[stage - 2].index, 0, 0.0f);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MAXANISOTROPY, 1);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MIPMAPLODBIAS, 0);
+		rasterizer_submit_sampler_state(stage, D3DSAMP_MAXMIPLEVEL, 0);
+	}
+
+	long window_index = global_window_parameters.window_index;
+	struct
+	{
+		real_vector4d tint_colors[k_background_plate_count];
+		real_vector4d opacities[k_background_plate_count]; /* in l */
+	} info;
+
+	for (long i = 0; i < k_background_plate_count; i++)
+	{
+		info.tint_colors[i].i = PIN(plate->m_tint_colors[i].red, 0.0f, 1.0f);
+		info.tint_colors[i].j = PIN(plate->m_tint_colors[i].green, 0.0f, 1.0f);
+		info.tint_colors[i].k = PIN(plate->m_tint_colors[i].blue, 0.0f, 1.0f);
+		info.tint_colors[i].l = 1.0f;
+		info.opacities[i].i = 0.0f;
+		info.opacities[i].j = 0.0f;
+		info.opacities[i].k = 0.0f;
+		info.opacities[i].l = PIN(plate->m_window_states[window_index].opacities[i] * plate->m_window_states[window_index].intensity * plate->m_window_states[window_index].opacity_scale, 0.0f, 1.0f);
+	}
+
+	rasterizer_submit_pixel_shader_constants(0, &info, sizeof(info) / sizeof(real_vector4d), true);
+	rasterizer_set_target(_rasterizer_target_render_primary, 0, false);
+	global_d3d_device->SetPixelShader(weather_pixel_shaders[_weather_pixel_shader_background_plates]);
+
+	return true;
+}
+
+bool c_animated_background_plate::end_render(void *data)
+{
+	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_CCW);
+	if (!g_rasterizer_stencil_in_use)
+	{
+		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, TRUE);
+	}
+	global_d3d_device->SetPixelShader(NULL);
+	rasterizer_submit_texture(3, NULL);
+	rasterizer_set_target(_rasterizer_target_render_primary, 0, true);
+
+	return true;
+}
+
+bool c_animated_background_plate::get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data)
+{
+	c_animated_background_plate *plate = (c_animated_background_plate *)data;
+
+	switch (register_index)
+	{
+	case _background_plate_position_register:
+		rasterizer_fullscreen_quad_set_position(bounds, location, 0.0f, output);
+		break;
+	case _background_plate_screen_texcoord_register:
+		output->i = location->x;
+		output->j = location->y;
+		output->k = 0.0f;
+		output->l = 1.0f;
+		break;
+	case _background_plate_depth_blend_register:
+	{
+		real scale = 1.0f / FLOOR(plate->m_depth_blend_z_far - plate->m_depth_blend_z_near, 0.0001f);
+
+		output->i = scale * global_window_parameters.camera.z_far;
+		output->j = 0.0f;
+		output->k = -scale * plate->m_depth_blend_z_near;
+		output->l = 0.0f;
+		break;
+	}
+	case _background_plate_first_texcoord_register:
+	case _background_plate_first_texcoord_register + 1:
+	case _background_plate_first_texcoord_register + 2:
+	{
+		long window_index = global_window_parameters.window_index;
+
+		output->i = location->x * plate->m_window_states[window_index].texture_scales[register_index - _background_plate_first_texcoord_register] + plate->m_window_states[window_index].texture_offsets[register_index - _background_plate_first_texcoord_register].i * plate->m_texture_scales[register_index - _background_plate_first_texcoord_register];
+		output->j = location->y * plate->m_window_states[window_index].texture_scales[register_index - _background_plate_first_texcoord_register] + plate->m_window_states[window_index].texture_offsets[register_index - _background_plate_first_texcoord_register].j * plate->m_texture_scales[register_index - _background_plate_first_texcoord_register];
+		break;
+	}
+	case _background_plate_color_register:
+	{
+		pixel32 color = 0xFFFFFFFF;
+
+		output->i = *(real *)&color;
+		break;
+	}
+	default:
+		return false;
+	}
+
+	return true;
+}
+
 /* Splits a depth into the two bytes that a pixel shader can read, and returns what they stand for. */
 real c_animated_background_plate::quantized_depth(real depth, real *high, real *low)
 {
@@ -372,8 +516,6 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 	long polyhedron_count = 0;
 	structure_weather_polyhedron *polyhedras[MAXIMUM_WEATHER_POLYHEDRA_PER_STRUCTURE];
 
-	profile_enter(weather_particle_system_update);
-
 	if (distance > 0.0f)
 	{
 		if (weather_system->get_fade_radius() > 0.0f)
@@ -391,7 +533,7 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 	if (geometry_cache_block_load(&m_block_info))
 	{
 		particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, particle_system_data);
-		match_assert(THIS_FILE, 1071, data);
+		match_assert(THIS_FILE, 826, data);
 		long player_count = _tmpl_PIN<long>(players_user_active_count(), 1, k_number_of_users);
 		long window_particle_count = data->particles.count / player_count;
 		long window_index = global_window_parameters.window_index;
@@ -575,8 +717,6 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 			}
 		}
 	}
-
-	profile_exit(weather_particle_system_update);
 
 	return true;
 }
@@ -812,7 +952,7 @@ bool c_particle_system_lite::initialize()
 				m_maximum_mass = 0.8f;
 			}
 
-			match_assert(THIS_FILE, 1646, particle_data);
+			match_assert(THIS_FILE, 1488, particle_data);
 			particle_data->mass = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1647, m_minimum_mass, m_maximum_mass);
 			particle_data->velocity.i = f_random_01() * m_initial_velocity.i;
 			particle_data->velocity.j = f_random_01() * m_initial_velocity.j;

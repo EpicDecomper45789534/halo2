@@ -4,6 +4,8 @@
 
 #include "cache/cache_files.h"
 #include "cseries/cseries.h"
+#undef memset
+#undef memcpy
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "math/real_math.h"
@@ -60,11 +62,53 @@ static profile_section profile_section_render_sky = { "render_sky", NONE, true }
 
 /* ---------- public code */
 
+void render_sky_initialize_for_new_map(void)
+{
+	memset(&render_sky_globals, 0, sizeof(render_sky_globals));
+}
+
 bool render_sky_visible(void)
 {
 	bool visible = render_sky_enabled && render.visible_sky_model && render.visible_sky_index != NONE && !render_debug_lost_camera();
 
 	return visible;
+}
+
+void render_sky_prepare_for_window(void)
+{
+	match_assert(THIS_FILE, 76, !render.visible_sky_model || scenario_get_sky_definition(render.visible_sky_index, NULL));
+
+	if (render_sky_visible())
+	{
+		s_sky_definition *sky = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
+		match_assert(THIS_FILE, 81, sky);
+		render_model_definition const *sky_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, sky->render_model.index);
+		long node_count = sky_model->nodes.count;
+		real_orientation node_orientations[MAXIMUM_NODES_PER_MODEL];
+
+		model_get_node_orientations(sky_model, node_count, node_orientations);
+
+		render_sky_globals.node_matrices_valid = true;
+		match_assert(THIS_FILE, 93, sky_model->nodes.count<MAXIMUM_NODES_PER_SKY_MODEL);
+		render_sky_globals.node_matrix_count = sky_model->nodes.count;
+
+		model_node_matrices_from_orientations(sky_model, render_sky_globals.node_matrix_count, render_sky_globals.node_matrices, node_count, node_orientations, global_origin3d, global_forward3d, global_up3d);
+	}
+}
+
+bool render_sky_cluster_is_visible_sky_cluster(long cluster_index)
+{
+	bool result = false;
+
+	if (cluster_index != NONE && render_sky_visible() && global_structure_bsp_index_get() != NONE && global_structure_bsp_get()->structure_sky_to_owner_cluster_lookup.count > 0)
+	{
+		if (*TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 116, global_structure_bsp_get())->structure_sky_to_owner_cluster_lookup, render.visible_sky_index, short) == cluster_index)
+		{
+			result = true;
+		}
+	}
+
+	return result;
 }
 
 real render_sky_get_scale(void)

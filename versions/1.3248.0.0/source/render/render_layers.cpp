@@ -46,6 +46,12 @@ struct s_render_layer_globals
 	c_render_primitive_list *primitive_list;
 };
 
+/* ---------- prototypes */
+
+static bool render_layer_lightmap(bool begin);
+static bool render_layer_selfibloomination(bool begin);
+static bool render_layer_fog(bool begin);
+
 /* ---------- globals */
 
 /* The layers that are drawn from the primitive list of their scene. Without the braces the compiler would use the
@@ -164,4 +170,29 @@ void render_layer_enable_bits(char const *render_layer_name, bool enable, unsign
 			}
 		}
 	}
+}
+
+void render_layer_enable_all_bits(bool enable, unsigned long *enabled_bits)
+{
+	*enabled_bits = enable ? 0xffffffff : 0;
+}
+
+bool render_layer_enabled(long layer)
+{
+	return render_layer_enabled_bits(layer, g_render_layer_enabled_bits);
+}
+
+void render_layer_enable(char const *render_layer_name, bool enable)
+{
+	render_layer_enable_bits(render_layer_name, enable, &g_render_layer_enabled_bits);
+}
+
+void render_layer_enable_all(bool enable)
+{
+	render_layer_enable_all_bits(enable, &g_render_layer_enabled_bits);
+}
+
+bool render_layer_multisampled(long layer)
+{
+	return render_layer_enabled_bits(layer, g_render_layer_multisample_bits);
 }
