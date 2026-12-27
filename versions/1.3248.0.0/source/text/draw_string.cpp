@@ -17,6 +17,7 @@ extern "C" void *memcpy(void *, void const *, size_t);
 #include "interface/user_interface.h"
 #include "memory/static_arrays.h"
 #include "tag_files/string_ids.h"
+#include "render/render_cameras.h"
 #include "text/text_group.h"
 #endif
 #include "text/draw_string.h"
@@ -32,8 +33,8 @@ extern "C" void *memcpy(void *, void const *, size_t);
 #ifdef TAG_BUILD
 #define EMPTY_STRING L""
 #else
-static wchar_t const empty_string[] = L"";
-#define EMPTY_STRING empty_string
+static wchar_t const k_empty_draw_string[] = L"";
+#define EMPTY_STRING k_empty_draw_string
 #endif
 
 enum
@@ -661,7 +662,7 @@ void draw_string(
 
 bool precache_wchar_string_for_font(wchar_t const *string, e_font_id font, real scale);
 
-__declspec(noinline) bool precache_utf32_string_for_font(utf32 const *string, e_font_id font, real scale)
+bool precache_utf32_string_for_font(utf32 const *string, e_font_id font, real scale)
 {
 	bool result = false;
 	if (use_host_fonts())
@@ -945,4 +946,532 @@ s_line_results build_one_line_of_text_to_draw(real_point2d const *cursor, real_r
 	if (use_host_fonts() && font_drawing_globals.current_font == _subtitle_font)
 		results.width /= scale;
 	return results;
+}
+
+void draw_utf32_string_partial(
+	draw_character_proc draw_character,
+	real_point2d *cursor,
+	real_rectangle2d const *bounds,
+	real_rectangle2d const *clip,
+	unsigned long color,
+	unsigned long shadow_color,
+	utf32 const *string,
+	short string_index,
+	short string_length,
+	real scale);
+
+struct render_parameters
+{
+	render_camera camera;
+};
+
+extern render_parameters render;
+
+/* The text that ends a line that is too long. The name of the function is ours. */
+static string_id const k_ellipses_string_id = (string_id)0x08000719;
+void get_ellipses_text(wchar_t *out_ellipses_text)
+{
+	c_static_wchar_string<512> ellipses;
+	s_user_interface_shared_globals const *shared_globals = user_interface_shared_tag_globals_try_and_get();
+
+	if (shared_globals)
+	{
+		string_list_get_normal_string(shared_globals->global_text_strings.index, k_ellipses_string_id, &ellipses);
+	}
+
+	wcscpy_s(out_ellipses_text, k_maximum_ellipses_text_length, ellipses.get_string());
+}
+
+void draw_utf32_string(
+	draw_character_proc draw_character,
+	rectangle2d const *bounds,
+	point2d *cursor_reference,
+	rectangle2d const *clip,
+	short height_adjust,
+	real scale,
+	utf32 const *string)
+{
+	short tab_stop_index = 0;
+	short line_count = 0;
+	short tab_stop_line_count = 0;
+	short maximum_tab_stop_line_count = 0;
+	s_parse_string_state parse_state;
+	real_point2d cursor;
+
+	match_assert(THIS_FILE, 1081, bounds);
+	match_assert(THIS_FILE, 1082, string);
+
+	cursor.x = bounds->x0;
+	cursor.y = bounds->y0;
+
+	if (parse_string_new(&parse_state, string, font_drawing_globals.current_flags, font_drawing_globals.current_font, font_drawing_globals.current_style, font_drawing_globals.current_justification,
+		&font_drawing_globals.current_color, &font_drawing_globals.has_shadow_color, &font_drawing_globals.current_shadow_color))
+	{
+		if (use_host_fonts() && !precache_utf32_string_for_font(string, font_drawing_globals.current_font, scale))
+			return;
+
+		real screen_scale = (render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0) / 640.0f;
+
+		do
+		{
+			long justification = parse_state.justification;
+			long start_index = parse_state.string_index;
+			real_rectangle2d local_bounds;
+			s_line_results line_results;
+
+			local_bounds.x0 = bounds->x0;
+			local_bounds.x1 = bounds->x1;
+			local_bounds.y0 = bounds->y0;
+			local_bounds.y1 = bounds->y1;
+
+			if (font_drawing_globals.tab_stop_count > 0)
+			{
+				match_assert(THIS_FILE, 1126, tab_stop_index>=0 && tab_stop_index<=font_drawing_globals.tab_stop_count);
+
+				if (tab_stop_index)
+				{
+					local_bounds.x0 = font_drawing_globals.tab_stops[tab_stop_index - 1] * screen_scale;
+				}
+				else if (line_count)
+				{
+					local_bounds.x0 += font_drawing_globals.paragraph_indent;
+				}
+				else
+				{
+					local_bounds.x0 += font_drawing_globals.initial_indent;
+				}
+
+				if (tab_stop_index < font_drawing_globals.tab_stop_count)
+				{
+					local_bounds.x1 = font_drawing_globals.tab_stops[tab_stop_index] * scale * screen_scale;
+				}
+			}
+			else
+			{
+				if (line_count)
+				{
+					local_bounds.x0 += font_drawing_globals.paragraph_indent * scale;
+				}
+				else
+				{
+					local_bounds.x0 += font_drawing_globals.initial_indent * scale;
+				}
+			}
+
+			cursor.x = local_bounds.x0 + (parse_state.font_header->leading_width * scale);
+			if (use_host_fonts())
+			{
+				long ascending_height = font_drawing_globals.ascending_height;
+				cursor.y = local_bounds.y0 + ((ascending_height + (line_count + tab_stop_line_count) *
+					(ascending_height + font_drawing_globals.descending_height + height_adjust + parse_state.font_header->leading_height)) * scale);
+			}
+			else
+			{
+				cursor.y = local_bounds.y0 + ((parse_state.font_header->ascending_height + (line_count + tab_stop_line_count) *
+					(parse_state.font_header->ascending_height + parse_state.font_header->descending_height + height_adjust + parse_state.font_header->leading_height)) * scale);
+			}
+
+			line_results = build_one_line_of_text_to_draw(&cursor, &local_bounds, scale, justification, &parse_state);
+
+			switch (justification)
+			{
+			case _text_justification_left:
+				break;
+
+			case _text_justification_center:
+				cursor.x = local_bounds.x0 + (local_bounds.x1 - local_bounds.x0 - line_results.width) * 0.5f;
+				break;
+
+			case _text_justification_right:
+				cursor.x = local_bounds.x0 + (local_bounds.x1 - local_bounds.x0) - line_results.width - parse_state.font_header->leading_width;
+				break;
+
+			case _text_justification_custom_text_entry:
+				{
+					real right_justified_x = local_bounds.x0 + (local_bounds.x1 - local_bounds.x0) - line_results.width - parse_state.font_header->leading_width;
+
+					if (right_justified_x < cursor.x)
+					{
+						cursor.x = right_justified_x;
+					}
+				}
+				break;
+			}
+
+			if (cursor.y < local_bounds.y1)
+			{
+				real_rectangle2d real_clip;
+				real_rectangle2d const *clip_reference;
+
+				if (clip)
+				{
+					real_clip.x0 = clip->x0;
+					real_clip.x1 = clip->x1;
+					real_clip.y0 = clip->y0;
+					real_clip.y1 = clip->y1;
+					clip_reference = &real_clip;
+				}
+				else
+				{
+					clip_reference = NULL;
+				}
+
+#ifndef TAG_BUILD
+				if (parse_state.truncated_string_index != NONE)
+				{
+					static utf32 truncated_string[k_maximum_draw_string_buffer_size];
+					wchar_t ellipses_text[k_maximum_ellipses_text_length];
+
+					csmemcpy(truncated_string, string, parse_state.truncated_string_index * sizeof(utf32));
+
+					long ellipses_length = 0;
+					wchar_t const *next_character = NULL;
+
+					get_ellipses_text(ellipses_text);
+
+					while (ellipses_text[ellipses_length] && ellipses_length < k_maximum_ellipses_text_length)
+					{
+						truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(&ellipses_text[ellipses_length], &next_character);
+						ellipses_length++;
+					}
+					truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(EMPTY_STRING, &next_character);
+
+					draw_utf32_string_partial(draw_character, &cursor, &local_bounds, clip_reference, parse_state.color, parse_state.shadow_color, truncated_string, (short)start_index, (short)(parse_state.truncated_string_index + ellipses_length + 1), scale);
+				}
+				else
+#endif
+				{
+					draw_utf32_string_partial(draw_character, &cursor, &local_bounds, clip_reference, parse_state.color, parse_state.shadow_color, string, (short)start_index, (short)line_results.length, scale);
+				}
+			}
+			parse_state.string_index = (short)line_results.length;
+
+			switch (parse_state.result)
+			{
+			case _parsed_character:
+				tab_stop_line_count += 1;
+				if (tab_stop_line_count > maximum_tab_stop_line_count)
+				{
+					maximum_tab_stop_line_count = tab_stop_line_count;
+				}
+				break;
+
+			case _parsed_end_of_column:
+				if (tab_stop_index < font_drawing_globals.tab_stop_count)
+				{
+					tab_stop_index += 1;
+					tab_stop_line_count = 0;
+				}
+				break;
+
+			case _parsed_justification_change:
+				tab_stop_line_count = 0;
+				break;
+
+			case _parsed_end_of_line:
+				tab_stop_index = 0;
+				tab_stop_line_count = 0;
+				line_count += maximum_tab_stop_line_count + 1;
+				maximum_tab_stop_line_count = 0;
+				break;
+
+			case _parsed_end_of_string:
+				break;
+
+			default:
+				match_halt(THIS_FILE, 1295);
+			}
+		}
+		while (parse_state.result != _parsed_end_of_string);
+	}
+
+	if (cursor_reference)
+	{
+		cursor_reference->x = (short)cursor.x;
+		cursor_reference->y = (short)cursor.y;
+	}
+}
+
+bool character_has_no_color(utf32 character);
+bool utf32_character_drawn(utf32 character);
+
+void draw_utf32_string_partial(
+	draw_character_proc draw_character,
+	real_point2d *cursor,
+	real_rectangle2d const *bounds,
+	real_rectangle2d const *clip,
+	unsigned long color,
+	unsigned long shadow_color,
+	utf32 const *string,
+	short string_index,
+	short string_length,
+	real scale)
+{
+	real clip_left = SHORT_MIN;
+	real clip_top = SHORT_MIN;
+	real clip_right = SHORT_MAX;
+	real clip_bottom = SHORT_MAX;
+	font_drawing_globals.scale = scale;
+
+	if (clip)
+	{
+		if (clip->x0 > clip_left)
+		{
+			clip_left = clip->x0;
+		}
+		if (clip->x1 < clip_right)
+		{
+			clip_right = clip->x1;
+		}
+		if (clip->y0 > clip_top)
+		{
+			clip_top = clip->y0;
+		}
+		if (clip->y1 < clip_bottom)
+		{
+			clip_bottom = clip->y1;
+		}
+	}
+
+	if (clip_left < clip_right && clip_top < clip_bottom)
+	{
+		s_parse_string_state parse_state;
+
+		if (parse_string_new(&parse_state, string, font_drawing_globals.current_flags, font_drawing_globals.current_font, font_drawing_globals.current_style, font_drawing_globals.current_justification,
+			&font_drawing_globals.current_color, &font_drawing_globals.has_shadow_color, &font_drawing_globals.current_shadow_color))
+		{
+			parse_state.string_index = string_index;
+
+			while (parse_state.string_index < string_length)
+			{
+				s_font_character const *character = NULL;
+				s_font_character host_character;
+				s_host_font_character metrics;
+				scale = font_drawing_globals.scale;
+
+				parse_string(&parse_state);
+
+				if (parse_state.character.character == _unicode_end_of_string)
+				{
+					match_assert(THIS_FILE, 1617, parse_state.string_index==string_length);
+					break;
+				}
+
+				if (parse_state.result == _parsed_character && utf32_character_drawn(parse_state.character))
+				{
+					if (font_get_host_character((wchar_t)parse_state.character.character, &metrics, font_drawing_globals.scale))
+					{
+						host_character.character_width = metrics.character_width - metrics.bitmap_origin_x;
+						host_character.bitmap_width = metrics.bitmap_width;
+						host_character.bitmap_height = metrics.bitmap_height;
+						host_character.initial_offset = metrics.bitmap_origin_x;
+						host_character.bitmap_origin_y = metrics.bitmap_origin_y;
+						if (!is_private_use_character((wchar_t)parse_state.character.character))
+							scale = 1.0f;
+						character = &host_character;
+					}
+					else
+					{
+						character = font_cache_character_load(parse_state.font, parse_state.character);
+					}
+				}
+
+				if (character)
+				{
+					real screen_x;
+					real screen_y;
+					real source_dx = 0.0f;
+					real source_dy = 0.0f;
+					real width = character->bitmap_width;
+					real height = character->bitmap_height;
+					real kerning_offset;
+					if (use_host_fonts())
+					{
+						s_text_game_engine *engine = static_cast<s_text_game_engine *>(shell_get_game_engine());
+						kerning_offset = engine->get_kerning_pair_offset((wchar_t)parse_state.previous_character.character, (wchar_t)parse_state.character.character, font_get_size(parse_state.font), font_drawing_globals.scale, font_get_name(parse_state.font)) * scale;
+					}
+					else
+					{
+						kerning_offset = font_get_kerning_pair_offset(parse_state.font_header, parse_state.previous_character.character, parse_state.character.character) * scale;
+					}
+					real initial_offset = character->initial_offset * scale;
+					screen_x = initial_offset + kerning_offset + cursor->x;
+					screen_y = cursor->y - character->bitmap_origin_y * scale;
+
+					if (screen_x + width * scale > clip_right)
+					{
+						width = clip_right - screen_x;
+					}
+					if (screen_x < clip_left)
+					{
+						source_dx = clip_left - screen_x;
+						screen_x = clip_left;
+						width -= source_dx;
+					}
+
+					if (screen_y + height * scale > clip_bottom)
+					{
+						height = clip_bottom - screen_y;
+					}
+					if (screen_y < clip_top)
+					{
+						source_dy = clip_top - screen_y;
+						screen_y = clip_top;
+						height -= source_dy;
+					}
+
+					if (parse_state.key_text_state != _parsed_key_text_done && parse_state.key_text_state != _parsed_key_text_drawing && utf32_is_key_icon(parse_state.previous_character))
+					{
+						parse_state.key_text_state = _parsed_key_text_measuring;
+						parse_state.key_text_string_index = parse_state.string_index - 1;
+					}
+
+					if (parse_state.key_text_state == _parsed_key_text_measuring && utf32_is_key_icon(parse_state.character))
+					{
+						parse_state.key_text_state = _parsed_key_text_drawing;
+						parse_state.string_index = parse_state.key_text_string_index;
+						cursor->x += (parse_state.key_icon_width - parse_state.key_text_width) / 2.0f;
+						continue;
+					}
+
+					if (parse_state.key_text_state == _parsed_key_text_measuring)
+					{
+						parse_state.key_text_width += scale * width + initial_offset + kerning_offset;
+						continue;
+					}
+
+					if (parse_state.key_text_state == _parsed_key_text_drawing && utf32_is_key_icon(parse_state.character))
+					{
+						parse_state.key_text_state = _parsed_key_text_done;
+						cursor->x = parse_state.key_icon_end_x;
+						parse_state.key_text_width = 0.0f;
+						continue;
+					}
+
+					if (parse_state.key_text_state == _parsed_key_text_done)
+					{
+						parse_state.key_text_state = _parsed_key_text_none;
+					}
+
+					if (width > 0.0f && height > 0.0f)
+					{
+						unsigned long text_color = color;
+
+						if (character_has_no_color(parse_state.character))
+						{
+							text_color |= 0xFFFFFF;
+						}
+
+						if (parse_state.character.character >= k_first_unicode_private_use_character && parse_state.character.character <= k_last_unicode_private_sequence_character)
+							scale *= 0.72f;
+
+						draw_character(&parse_state, parse_state.font, parse_state.character, text_color, shadow_color, screen_x, screen_y, source_dx, source_dy, width, height, scale,
+							font_drawing_globals.permutation_proc, font_drawing_globals.permutation_context);
+					}
+
+					if (!utf32_is_key_icon(parse_state.character))
+					{
+						cursor->x += character->character_width * scale + initial_offset + kerning_offset;
+					}
+					else
+					{
+						parse_state.key_icon_end_x = character->character_width * scale + cursor->x + initial_offset + kerning_offset;
+						parse_state.key_icon_width = character->bitmap_width * scale;
+					}
+				}
+			}
+		}
+	}
+}
+
+bool character_has_no_color(utf32 character)
+{
+	bool result = false;
+
+	if (character.character >= _unicode_private_font_icon_first_weapon && character.character <= _unicode_private_font_icon_last_weapon)
+	{
+		result = false;
+	}
+	else if (character.character >= k_first_unicode_private_use_character && character.character <= k_last_unicode_private_sequence_character)
+	{
+		switch (character.character)
+		{
+		case _unicode_character_private_use_winking_face:
+		case _unicode_character_private_use_open_mouth:
+		case _unicode_character_private_use_neutral_face:
+		case _unicode_character_private_use_taunt_face:
+		case _unicode_character_private_use_lock_icon:
+		case _unicode_private_font_icon_left_trigger:
+		case _unicode_private_font_icon_right_trigger:
+		case _unicode_private_font_icon_dpad_up:
+		case _unicode_private_font_icon_dpad_down:
+		case _unicode_private_font_icon_dpad_left:
+		case _unicode_private_font_icon_dpad_right:
+		case _unicode_private_font_icon_start_button:
+		case _unicode_private_font_icon_back_button:
+		case _unicode_private_font_icon_left_thumb:
+		case _unicode_private_font_icon_right_thumb:
+		case _unicode_private_font_icon_left_stick:
+		case _unicode_private_font_icon_right_stick:
+		case _unicode_private_font_icon_animating_left_thumbstick0:
+		case _unicode_private_font_icon_animating_left_thumbstick1:
+		case _unicode_private_font_icon_animating_left_thumbstick2:
+		case _unicode_private_font_icon_animating_right_thumbstick0:
+		case _unicode_private_font_icon_animating_right_thumbstick1:
+		case _unicode_private_font_icon_animating_right_thumbstick2:
+			result = false;
+			break;
+
+		default:
+			result = true;
+			break;
+		}
+	}
+
+	return result;
+}
+
+bool utf32_character_drawn(utf32 character)
+{
+	bool drawn = true;
+
+	switch (character.character)
+	{
+	case _unicode_end_of_string:
+	case _unicode_control_character_start_of_heading:
+	case _unicode_control_character_start_of_text:
+	case _unicode_control_character_end_of_text:
+	case _unicode_control_character_end_of_transmission:
+	case _unicode_control_character_enquiry:
+	case _unicode_control_character_acknowledge:
+	case _unicode_control_character_bell:
+	case _unicode_control_character_backspace:
+	case _unicode_end_of_column:
+	case _unicode_newline_ignored:
+	case _unicode_control_character_line_tabulation:
+	case _unicode_control_character_form_feed:
+	case _unicode_end_of_line:
+	case _unicode_control_character_shift_out:
+	case _unicode_control_character_shift_in:
+	case _unicode_control_character_data_link_escape:
+	case _unicode_control_character_device_control_one:
+	case _unicode_control_character_device_control_two:
+	case _unicode_control_character_device_control_three:
+	case _unicode_control_character_device_control_four:
+	case _unicode_control_character_negative_acknowledge:
+	case _unicode_control_character_synchronous_idle:
+	case _unicode_control_character_end_of_transmission_block:
+	case _unicode_control_character_cancel:
+	case _unicode_control_character_end_of_medium:
+	case _unicode_control_character_substitute:
+	case _unicode_control_character_escape:
+	case _unicode_control_character_information_seperator_four:
+	case _unicode_control_character_information_seperator_three:
+	case _unicode_control_character_information_seperator_two:
+	case _unicode_control_character_information_seperator_one:
+		drawn = false;
+		break;
+	}
+
+	return drawn;
 }
