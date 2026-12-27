@@ -1,0 +1,15 @@
+#pragma once
+#include <stddef.h>
+extern "C" {
+int abs(int);
+long labs(long);
+double atof(const char *);
+int atoi(const char *);
+long atol(const char *);
+int rand();
+void srand(unsigned);
+void *malloc(size_t);
+void *realloc(void *, size_t);
+void free(void *);
+void qsort(void *, size_t, size_t, int (__cdecl *)(const void *, const void *));
+}

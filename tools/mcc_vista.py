@@ -1,0 +1,108 @@
+"""Supplement marked MCC units with Vista declarations in a private build directory.
+
+The original source files are untouched. Replacement headers in the MCC include
+directory take precedence over generated headers, then unmodified Vista headers.
+"""
+from pathlib import Path
+import re
+
+
+VISTA = Path("versions/07.08.24.1808/source")
+MARKER = '#include "mcc/vista.h"'
+ASSERT_ROOT = r'c:\\mcc\\main\\h2\\prjh2a2\\original\\source'
+INCLUDES = re.compile(r'^\s*#\s*include\s+"([\w./-]+)"', re.MULTILINE)
+ID = re.compile(r'\b_string_id_\w+')
+ID_FILE = 'tag_files/string_ids.h'
+
+
+def assert_paths(text):
+    text = text.replace(r'e:\\h2v\\main\\source', ASSERT_ROOT)
+    return re.sub(r'(#define \S+\s+")\.\.(\\\\)', lambda m: m[1] + ASSERT_ROOT + m[2], text)
+
+
+def adapt_header(name, text):
+    text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name == "cseries/cseries.h":
+        for ident in ("strlen_debug", "csstrnlen", "size", "buffer_size", "address", "align_address", "count"):
+            text = text.replace("unsigned int " + ident, "size_t " + ident)
+        text = text.replace("unsigned int mask = (1 << alignment_bits) - 1;",
+                            "size_t mask = (long)((1ULL << alignment_bits) - 1);")
+        text = text.replace("(unsigned int)pointer", "(size_t)pointer")
+    elif name in ("cseries/allocation.h", "saved_games/game_state_allocation.h"):
+        text = text.replace("ALLOCATE(unsigned int size", "ALLOCATE(size_t size")
+    elif name == "memory/static_arrays.h":
+        text = text.replace("unsigned long const *arguments", "size_t const *arguments")
+    elif name == "memory/data.h":
+        text = text.replace("\tvoid *data;\n\tvoid *in_use_bit_vector;\n};",
+                            "\tshort isolated_next_identifier;\n\t__int64 data_ofs;\n"
+                            "\t__int64 in_use_bit_vector_ofs;\n};\n"
+                            'static_assert(sizeof(s_data_array) == 0x58, "s_data_array");')
+    elif name == "math/integer_math.h":
+        start = text.index("inline int least_significant_bit(int value)\n{")
+        end = text.index("\n}", start) + 2
+        text = text[:start] + """extern "C" unsigned char _BitScanForward(unsigned long *, unsigned long);
+inline int least_significant_bit(int value)
+{
+    unsigned long bit;
+    _BitScanForward(&bit, value);
+    return bit;
+}""" + text[end:]
+    elif name == "math/real_math.h":
+        start = text.index("inline long real_to_long_round(real x)\n{")
+        end = text.index("\n}", start) + 2
+        text = text[:start] + """#include <xmmintrin.h>
+inline long real_to_long_round(real x)
+{
+    return _mm_cvt_ss2si(_mm_set_ss(x));
+}""" + text[end:]
+    elif name == "cseries/profile.h":
+        start = text.index("#ifdef _XBOX\ninline __int64 RDTSC")
+        end = text.index("\n}", start) + 2
+        text = text[:start] + """extern "C" unsigned __int64 __rdtsc();
+inline __int64 RDTSC(void) { return __rdtsc(); }""" + text[end:]
+    return text
+
+
+def write_header(root, name, text):
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="latin1", newline="\n")
+
+
+def include_options(source, build, version):
+    """Return additional compiler arguments for an explicitly opted-in unit."""
+    text = Path(source).read_text(encoding="latin1")
+    if not text.startswith(MARKER):
+        return []
+    include = version / "include"
+    generated = build / "vista"
+    ids = set(ID.findall(text))
+    todo = INCLUDES.findall(text)
+    visited = set()
+    while todo:
+        name = todo.pop()
+        if name in visited or ".." in Path(name).parts or Path(name).is_absolute():
+            continue
+        visited.add(name)
+        path = include / name
+        if not path.is_file():
+            path = VISTA / name
+        if not path.is_file() or name == ID_FILE:
+            continue
+        original = path.read_text(encoding="latin1")
+        header = adapt_header(name, original) if path == VISTA / name else original
+        if original != header:
+            write_header(generated, name, header)
+        ids.update(ID.findall(header))
+        todo.extend(INCLUDES.findall(header))
+
+    # The MSVC frontend throws BufferOverflow on large symbol tables. Wibo
+    # cannot handle that C++ exception. All the string IDs have explicit
+    # initializers, so omitting unused names leaves the remaining values intact.
+    if ID_FILE in visited:
+        ids.update(("_string_id_invalid", "_string_id_empty_string"))
+        header = (VISTA / ID_FILE).read_text(encoding="latin1")
+        header = re.sub(r'^\s*(_string_id_\w+)\s*=.*$', lambda m: m[0] if m[1] in ids else "",
+                        header, flags=re.MULTILINE)
+        write_header(generated, ID_FILE, header)
+    return [f"/I{root}" for root in (include, generated, VISTA)]

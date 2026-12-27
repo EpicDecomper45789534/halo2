@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import capstone
+import mcc_vista
 
 from pe64_survey import Image, assertions_64, functions_of
 
@@ -187,7 +188,8 @@ def compile_unit(source, output, *, stdout=None):
             env["WIBO_PATH"] = str(compiler.parent)
         temp = str(output.parent.resolve())
         env.update(TMPDIR=temp, TMP=temp, TEMP=temp)
-    subprocess.run([*command, "/nologo", "/c", "/O2", "/std:c++17", "/EHsc", "/Gy", "/Zc:inline", "/fp:precise", f"/I{SOURCE}",
+    subprocess.run([*command, "/nologo", "/c", "/O2", "/std:c++17", "/EHsc", "/Gy", "/Zc:inline", "/fp:precise",
+                    *mcc_vista.include_options(source, output.parent, VERSION), f"/I{SOURCE}",
                     f"/Fo{output}", str(source)], env=env, check=True, stdout=stdout)
 
 
