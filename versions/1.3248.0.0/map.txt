@@ -152,6 +152,7 @@
 # 180c37850 ?cs_attach_command_script by ai_attach_cs and squad_create
 # 180c39830 ?cs_queue_command_script by ai_queue_cs
 # 180c3a0f0 ?cs_stack_command_script by ai_stack_cs
+# 180c59800 ?behavior_swarm_root_get_desire by swarm_root_behavior constructor call at 180088b50
 # 180c63d70 ?scenario_dispose by scenario system table 18179b550 slot 18179b560
 # 180c63d80 ?scenario_dispose_from_old_map by scenario system table 18179b550 slot 18179b570
 # 180c64260 ?scenario_initialize by scenario system table 18179b550 slot 18179b558
@@ -1939,6 +1940,11 @@
 1800888c0  191 ai/actor_type_grunt.cpp ??__Escared_by_leader_behavior@@YAXXZ
 180088980  108 ai/behavior_misc.cpp ??__Eblind_panic_behavior@@YAXXZ
 1800889f0   30 ai/behavior_misc.cpp ??__Esmash_obstacle_impulse@@YAXXZ
+180088a70   30 ai/swarm_behavior.cpp ??__Einfect_impulse@@YAXXZ
+180088a90   93 ai/swarm_behavior.cpp ??__Esupport_attack_behavior@@YAXXZ
+180088af0   93 ai/swarm_behavior.cpp ??__Eswarm_attack_behavior@@YAXXZ
+180088b50   92 ai/swarm_behavior.cpp ??__Eswarm_root_behavior@@YAXXZ
+180088bb0   98 ai/swarm_behavior.cpp ??__Eswarm_scatter_behavior@@YAXXZ
 180088c20   92 ai/actor_type_flood.cpp ??__Eflood_eject_parasite_behavior@@YAXXZ
 180088c80  140 ai/actor_type_flood.cpp ??__Eflood_self_preservation_behavior@@YAXXZ
 180088d10   92 ai/actor_type_juggernaut.cpp ??__Ejuggernaut_flurry_behavior@@YAXXZ
@@ -2731,6 +2737,7 @@
 180bbff70  126 ai/behavior.cpp ??0Behavior@@QEAA@FFJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZFP6AXJ1J@Z554P6AXJ1_N@Z4@Z
 180bbfff0   23 ai/behavior.cpp ??0Behavior_header@@QEAA@FFJ@Z
 180bc0010   28 ai/behavior.cpp ??0Behavior_impulse@@QEAA@FJP6AFJPEAUbehavior_state@@@Z@Z
+180bc0030    - f ??0Mutex_group@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZFP6AFJF1@ZFPEAUchild_entry@@@Z
 180bc00b0  161 ai/behavior.cpp ??0Mutex_group@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZFP6AFJF1@ZFPEAUchild_entry@@P6AXJ1J@Z774P6AXJ1_N@Z4@Z
 180bc0160  122 ai/behavior.cpp ??0Primitive_behavior@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZF344@Z
 180bc01e0  161 ai/behavior.cpp ??0Primitive_behavior@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZF344P6AXJ1J@Z554P6AXJ1_N@Z4@Z
@@ -4286,10 +4293,17 @@
 180c594a0  268 ai/actor_type_bugger.cpp ?behavior_bugger_group_uncover_get_desire@@YAFJ@Z
 180c59600  119 ai/swarm_behavior.cpp ?behavior_support_attack_control@@YAXJPEAUbehavior_state@@@Z
 180c59680   43 ai/swarm_behavior.cpp ?behavior_support_attack_get_desire@@YAFJ@Z
+180c596b0   46 ai/swarm_behavior.cpp ?behavior_support_attack_next@@YAFJPEAUbehavior_state@@0@Z
 180c596e0   44 ai/swarm_behavior.cpp ?behavior_swarm_attack_control@@YAXJPEAUbehavior_state@@@Z
+180c59710   44 ai/swarm_behavior.cpp ?behavior_swarm_attack_get_desire@@YAFJ@Z
+180c59740   38 ai/swarm_behavior.cpp ?behavior_swarm_attack_next@@YAFJPEAUbehavior_state@@0@Z
+180c59770  135 ai/swarm_behavior.cpp ?behavior_swarm_root_decide@@YAFJFPEAUbehavior_state@@@Z
+180c59800    6 ai/swarm_behavior.cpp ?behavior_swarm_root_get_desire@@YAFJ@Z
 180c59810   44 ai/swarm_behavior.cpp ?behavior_swarm_scatter_control@@YAXJPEAUbehavior_state@@@Z
 180c59840   49 ai/swarm_behavior.cpp ?behavior_swarm_scatter_deactivate@@YAXJPEAUbehavior_state@@@Z
 180c59880  180 ai/swarm_behavior.cpp ?behavior_swarm_scatter_get_desire@@YAFJ@Z
+180c59940  425 ai/swarm_behavior.cpp ?behavior_swarm_scatter_next@@YAFJPEAUbehavior_state@@0@Z
+180c59af0 1284 ai/swarm_behavior.cpp ?infect_get_impulse@@YAFJPEAUbehavior_state@@@Z
 180c5a000  282 ai/swarm_behavior.cpp ?support_attackers@@YA_NJM@Z
 180c5a120  185 ai/actor_type_flood.cpp ?behavior_flood_eject_parasite_activate@@YA_NJPEAUbehavior_state@@@Z
 180c5a1e0   77 ai/actor_type_flood.cpp ?behavior_flood_eject_parasite_control@@YAXJPEAUbehavior_state@@@Z
@@ -37907,6 +37921,7 @@
 181cc62d0    - d ?g_jump_height_names@@3PAPEBDA
 181cc6300    - d ?g_hoist_height_names@@3PAPEBDA
 181cc6330    - d ?colors@?1??render_debug_obstacles@@YAXPEBUobstacles@@M@Z@4PATreal_argb_color@@A
+181cc6730    - d ?behavior_swarm_root_children@@3PAUchild_entry@@A
 181cc67f0    - d ?behavior_flood_self_preservation_children@@3PAUchild_entry@@A
 181cc6a10    - d ?actor_type_definitions@@3PAPEAUactor_type_definition@@A
 181cc6ab0    - d ?global_custom_behavior_list@@3PAUcustom_behavior_list@@A
@@ -38608,6 +38623,11 @@
 182dd5bf0    - d ?scared_by_leader_behavior@@3VJoint_primitive_behavior@@A
 182dd5cb0    - d ?blind_panic_behavior@@3VPrimitive_behavior@@A
 182dd5d38    - d ?smash_obstacle_impulse@@3VBehavior_impulse@@A
+182dd5de0    - d ?swarm_scatter_behavior@@3VPrimitive_behavior@@A
+182dd5e68    - d ?infect_impulse@@3VBehavior_impulse@@A
+182dd5e80    - d ?swarm_attack_behavior@@3VPrimitive_behavior@@A
+182dd5f10    - d ?support_attack_behavior@@3VPrimitive_behavior@@A
+182dd5fa0    - d ?swarm_root_behavior@@3VMutex_group@@A
 182dd6030    - d ?flood_eject_parasite_behavior@@3VPrimitive_behavior@@A
 182dd60c0    - d ?flood_self_preservation_behavior@@3VMutex_group@@A
 182dd6150    - d ?juggernaut_flurry_behavior@@3VPrimitive_behavior@@A
