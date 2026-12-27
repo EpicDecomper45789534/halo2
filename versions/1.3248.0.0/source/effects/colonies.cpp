@@ -230,7 +230,7 @@ struct growth_candidate
 
 void colony_render(long colony_index);
 static void colony_render_immediate(long object_index, long widget_index);
-static real linear_ramp_pinned(real x, real x0, real y0, real x1, real y1);
+real linear_ramp_pinned(real x, real x0, real y0, real x1, real y1);
 real linear_ramp(real x, real x0, real y0, real x1, real y1);
 void colony_update(long colony_index, real delta_time);
 void colony_select_strategy(long colony_index);
@@ -244,11 +244,11 @@ void colony_generate_priorities(long colony_index, long spore_count, spore_growt
 void colony_take_growth_action(long colony_index, growth_action const *action);
 void spore_delete(long colony_index, long spore_index);
 static long spore_grow(long colony_index, long spore_flags, real_point3d const *spore_position, real_vector3d const *spore_anchor_normal, long spore_anchor_object_index, long spore_midair_chain_count);
-static void colony_merge(long colony_index, long merge_colony_index);
+void colony_merge(long colony_index, long merge_colony_index);
 static long spore_new(long colony_index);
 void spore_die(long colony_index, long spore_index);
-void spore_reclaim(long colony_index, long spore_index);
-void spore_contribute_fruit(long colony_index, long spore_index, long fruiting_body_index);
+static void spore_reclaim(long colony_index, long spore_index);
+static void spore_contribute_fruit(long colony_index, long spore_index, long fruiting_body_index);
 void spore_build_growth_info(long colony_index, long spore_index, spore_growth_info *spore_info);
 void spore_generate_growth_desires(long colony_index, long spore_index, spore_growth_info *spore_info);
 real spore_generate_growth_action(long colony_index, long spore_index, spore_growth_info const *spore_info, long priority_index, growth_action *spore_action);
@@ -256,14 +256,14 @@ real spore_growth_handle_packing(real_point3d const *growth_position, bool bioma
 static void spore_compress_normal(real_vector3d const *normal, char *quantized_normal);
 static void spore_reconstruct_normal(char const *quantized_normal, real_vector3d *normal);
 long cell_find(long const *cell_coordinates);
-static unsigned long cell_hash(long const *cell_coordinates);
+unsigned long cell_hash(long const *cell_coordinates);
 void cell_get_coordinates(real_point3d const *position, long *cell_coordinates, real *intra_cell_coordinates);
 void cell_get_bounds(long const *cell_coordinates, real_rectangle3d *bounds);
 static bool cell_add_spore(long spore_index, long const *cell_coordinates);
 static long cell_new(long const *cell_coordinates);
 void cell_remove_spore(long spore_index, long const *cell_coordinates);
 void cells_delete_unused(void);
-void cell_delete(long cell_index);
+static void cell_delete(long cell_index);
 static long colonized_object_new(long object_index, long colony_index);
 long colonized_object_find(long object_index);
 void colonized_objects_update(real delta_time);
@@ -594,7 +594,7 @@ static void colony_render_immediate(long object_index, long widget_index)
 	colony_render_end();
 }
 
-static real linear_ramp_pinned(real x, real x0, real y0, real x1, real y1)
+real linear_ramp_pinned(real x, real x0, real y0, real x1, real y1)
 {
 	real y = linear_ramp(x, x0, y0, x1, y1);
 
@@ -915,7 +915,31 @@ void colony_growth_consider_candidate(
 
 void colony_generate_priorities(long colony_index, long spore_count, spore_growth_info const *spore_info, real *colony_priorities);
 
-void colony_take_growth_action(long colony_index, growth_action const *action);
+void colony_take_growth_action(long colony_index, growth_action const *action)
+{
+	match_assert(THIS_FILE, 2200, action);
+
+	switch (action->type)
+	{
+	case _growth_action_none:
+		break;
+	case _growth_action_grow:
+		spore_grow(colony_index, action->new_spore_flags, &action->position, &action->anchor_normal,
+			action->anchor_object_index, action->midair_chain_count);
+		break;
+	case _growth_action_die:
+		spore_die(colony_index, action->spore_index);
+		break;
+	case _growth_action_reclaim:
+		spore_reclaim(colony_index, action->spore_index);
+		break;
+	case _growth_action_contribute_fruit:
+		spore_contribute_fruit(colony_index, action->spore_index, action->fruiting_body_index);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 2229);
+	}
+}
 
 void spore_delete(long colony_index, long spore_index)
 {
@@ -1089,7 +1113,7 @@ long spore_grow(
 	return spore_index;
 }
 
-static void colony_merge(long colony_index, long merge_colony_index)
+void colony_merge(long colony_index, long merge_colony_index)
 {
 	colony_datum *colony = DATUM_GET(colony_globals->colonies, colony_index, colony_datum);
 	colony_datum *merge_colony = DATUM_GET(colony_globals->colonies, merge_colony_index, colony_datum);
@@ -1203,9 +1227,29 @@ void spore_die(long colony_index, long spore_index)
 	}
 }
 
-void spore_reclaim(long colony_index, long spore_index);
+static void spore_reclaim(long colony_index, long spore_index)
+{
+	colony_datum *colony = DATUM_GET(colony_globals->colonies, colony_index, colony_datum);
 
-void spore_contribute_fruit(long colony_index, long spore_index, long fruiting_body_index);
+	colony->biomass = colony->biomass + 1.0f;
+	spore_delete(colony_index, spore_index);
+}
+
+static void spore_contribute_fruit(long colony_index, long spore_index, long fruiting_body_index)
+{
+	colony_datum *colony = DATUM_GET(colony_globals->colonies, colony_index, colony_datum);
+	fruiting_body *fruiting_body = &colony->fruiting_bodies[fruiting_body_index];
+
+	match_assert(THIS_FILE, 2515, fruiting_body_index>=0 && fruiting_body_index<k_maximum_fruiting_bodies_per_colony);
+	match_assert(THIS_FILE, 2516, fruiting_body->type!=_fruiting_body_type_none);
+
+	if (colony->biomass >= 0.25f && fruiting_body->resources < fruiting_body->maximum_resources)
+	{
+		colony->biomass = colony->biomass - 0.25f;
+		fruiting_body->resources = fruiting_body->resources + 0.25f;
+		fruiting_body->last_contribution_time = colony->time;
+	}
+}
 
 void spore_build_growth_info(long colony_index, long spore_index, spore_growth_info *spore_info)
 {
@@ -1398,7 +1442,7 @@ long cell_find(long const *cell_coordinates)
 	return cell_index;
 }
 
-static unsigned long cell_hash(long const *cell_coordinates)
+unsigned long cell_hash(long const *cell_coordinates)
 {
 	match_assert(THIS_FILE, 3356, cell_coordinates);
 
@@ -1535,9 +1579,53 @@ void cell_remove_spore(long spore_index, long const *cell_coordinates)
 	SET_BIT(spore->flags, _spore_in_cell_bit, false);
 }
 
-void cells_delete_unused(void);
+void cells_delete_unused(void)
+{
+	c_data_iterator<cell_datum> iterator;
 
-void cell_delete(long cell_index);
+	iterator.begin(colony_globals->cells);
+	while (iterator.next())
+	{
+		cell_datum *cell = iterator.get_datum();
+
+		if (cell->spore_count == 0)
+		{
+			cell_delete(iterator.get_index());
+		}
+	}
+}
+
+static void cell_delete(long cell_index)
+{
+	cell_datum *cell = DATUM_GET(colony_globals->cells, cell_index, cell_datum);
+
+	match_assert(THIS_FILE, 3287, cell->spore_count==0);
+	match_assert(THIS_FILE, 3288, cell->first_spore_index==NONE);
+
+	{
+		unsigned long hash_value = cell_hash(cell->coordinates);
+		unsigned long hash_index = hash_value % k_maximum_cell_buckets_per_map;
+		long *next_cell_pointer;
+		long *previous_cell_pointer;
+
+		match_assert(THIS_FILE, 3296, hash_index>=0 && hash_index<k_maximum_cell_buckets_per_map);
+
+		next_cell_pointer = &colony_globals->cell_buckets[hash_index];
+		previous_cell_pointer = NULL;
+		while (*next_cell_pointer != cell_index)
+		{
+			cell_datum *next_cell = DATUM_GET(colony_globals->cells, *next_cell_pointer, cell_datum);
+
+			previous_cell_pointer = next_cell_pointer;
+			next_cell_pointer = &next_cell->next_cell_index;
+		}
+		match_assert(THIS_FILE, 3310, *next_cell_pointer==cell_index);
+
+		*next_cell_pointer = cell->next_cell_index;
+	}
+
+	datum_delete(colony_globals->cells, cell_index);
+}
 
 static long colonized_object_new(long object_index, long colony_index)
 {
@@ -1596,4 +1684,29 @@ void floater_delete(long floater_index);
 
 void floater_render(long floater_index);
 
-void floater_render_immediate(long object_index, long widget_index);
+void floater_render_immediate(long object_index, long widget_index)
+{
+	long floater_index = widget_index;
+	floater_datum *floater = DATUM_GET(colony_globals->floaters, floater_index, floater_datum);
+
+	if (colony_render_begin(floater->definition_index))
+	{
+		unsigned long random_seed = floater_index;
+		real_vector3d floater_size;
+		real brightness;
+
+		floater_size.i = floater_size.j = floater_size.k = floater->radius;
+		if (floater->lifetime == 0.0f)
+		{
+			brightness = 1.0f;
+		}
+		else
+		{
+			brightness = linear_ramp_pinned(floater->lifetime, 0.0f, 0.0f, 0.5f, 0.6f);
+		}
+
+		colony_render_ball(&random_seed, &floater->position, NULL, &floater_size, brightness);
+	}
+
+	colony_render_end();
+}

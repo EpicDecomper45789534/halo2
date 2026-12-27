@@ -65,3 +65,8 @@ bool attract_mode_should_start()
 
 	return start_attract_mode;
 }
+
+void attract_mode_reset_timer()
+{
+	g_attract_mode_countdown_timer = user_interface_milliseconds();
+}

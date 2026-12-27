@@ -33,6 +33,11 @@ real c_particle_emitter_definition::get_max_emission_rate(void) const
 	return MAX(range_min, range_max);
 }
 
+c_particle_definition_interface const *c_particle_system_definition::get_particle_definition_interface(void) const
+{
+	return c_particle_definition_interface::get(m_particle.index);
+}
+
 bool c_particle_system_definition::get_valid(void) const
 {
 	return m_particle.index != NONE && c_particle_definition_interface::get(m_particle.index) && m_emitters.count > 0;

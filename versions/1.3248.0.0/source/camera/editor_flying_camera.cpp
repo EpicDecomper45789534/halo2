@@ -90,7 +90,7 @@ static s_persisted_camera_data persisted_cameras[NUMBER_OF_EDITOR_CAMERA_MODES] 
 
 /* ---------- code */
 
-void editor_camera_get_focus(real_point3d *position, real_euler_angles2d *angles)
+__declspec(noinline) void editor_camera_get_focus(real_point3d *position, real_euler_angles2d *angles)
 {
 	match_assert(THIS_FILE, 154, position);
 	match_assert(THIS_FILE, 155, angles);
@@ -99,7 +99,7 @@ void editor_camera_get_focus(real_point3d *position, real_euler_angles2d *angles
 	*angles = editor_camera_focus.angles;
 }
 
-void editor_camera_set_focus(real_point3d const *position, real_euler_angles2d const *angles)
+__declspec(noinline) void editor_camera_set_focus(real_point3d const *position, real_euler_angles2d const *angles)
 {
 	match_assert(THIS_FILE, 163, position);
 	match_assert(THIS_FILE, 164, angles);
@@ -108,7 +108,17 @@ void editor_camera_set_focus(real_point3d const *position, real_euler_angles2d c
 	editor_camera_focus.angles = *angles;
 }
 
-void editor_camera_set_position(real_point3d const *point, real_euler_angles2d const *angles)
+void editor_camera_move_to_point(real_point3d const *point)
+{
+	real_vector3d forward;
+
+	match_assert(THIS_FILE, 173, point);
+
+	vector3d_from_euler_angles2d(&forward, &editor_camera->orientation);
+	point_from_line3d(point, &forward, -2.5f, &editor_camera->position);
+}
+
+__declspec(noinline) void editor_camera_set_position(real_point3d const *point, real_euler_angles2d const *angles)
 {
 	match_assert(THIS_FILE, 182, point);
 	match_assert(THIS_FILE, 183, angles);
@@ -184,15 +194,7 @@ void editor_camera_set_mode(short mode)
 	console_printf(mode_str[mode != _editor_camera_flying]);
 }
 
-#ifdef TAG_BUILD
-
-void editor_camera_set_scripted(bool scripted)
-{
-}
-
-#else
-
-void editor_camera_set_scripted(bool scripted)
+__declspec(noinline) void editor_camera_set_scripted(bool scripted)
 {
 	static char const *str[2] =
 	{
@@ -236,8 +238,6 @@ void editor_camera_set_scripted(bool scripted)
 	console_printf("%s scripted camera mode", str[scripted ? 1 : 0]);
 }
 
-#endif
-
 void translate_flying_to_orbiting(s_flying_camera *camera)
 {
 	persisted_cameras[_editor_camera_orbiting].camera_data = *camera;
@@ -263,14 +263,4 @@ void translate_orbiting_to_flying(s_flying_camera *camera)
 		camera->position.z = 0.0f;
 		euler_angles2d_from_vector3d(&camera->orientation, &editor_camera_result.forward);
 	}
-}
-
-void editor_camera_move_to_point(real_point3d const *point)
-{
-	real_vector3d forward;
-
-	match_assert(THIS_FILE, 173, point);
-
-	vector3d_from_euler_angles2d(&forward, &editor_camera->orientation);
-	point_from_line3d(point, &forward, -2.5f, &editor_camera->position);
 }

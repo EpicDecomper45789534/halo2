@@ -112,6 +112,12 @@ c_screen_search_options::c_screen_search_options(e_user_interface_channel channe
 {
 }
 
+void c_screen_search_options::update()
+{
+	update_options();
+	c_user_interface_widget::update();
+}
+
 bool c_screen_search_options::handle_event(s_event_record *event)
 {
 	return c_screen_widget::handle_event(event);

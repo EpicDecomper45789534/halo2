@@ -333,6 +333,14 @@ void looping_sound_initialize_for_new_structure_bsp(void)
 	}
 }
 
+void looping_sound_dispose_from_old_map(void)
+{
+	if (g_looping_sound_data)
+	{
+		data_delete_all(g_looping_sound_data);
+	}
+}
+
 void looping_sound_manager_reset(void)
 {
 	if (g_looping_sound_data)

@@ -480,12 +480,43 @@ void c_animation_channel::apply_node_orientations(render_model_definition const 
 	apply_weighted_node_orientations(model, 1.0f, node_mask, node_orientations_count, out_node_orientations, profile_callback, profile_user_data);
 }
 
+void c_animation_channel::apply_blend_screen_node_orientations(real yaw, real pitch, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *orientation_list, void (*profile_callback)(long, c_model_animation_graph const *, c_animation_id, unsigned long const *, real), long profile_user_data)
+{
+	apply_weighted_blend_screen_node_orientations(yaw, pitch, 1.0f, node_mask, node_orientations_count, orientation_list, profile_callback, profile_user_data);
+}
+
 bool c_animation_channel::aiming_screen_attached() const
 {
 	c_model_animation const *animation = get_animation();
 	match_assert(THIS_FILE, 1314, animation);
 
 	return animation && animation->blend_screen_index != NONE;
+}
+
+bool c_animation_channel::animation_allows_interpolation_in() const
+{
+	bool result = true;
+
+	if (valid())
+	{
+		c_model_animation const *animation = get_animation();
+		result = !TEST_BIT(animation->playback_flags, _disable_interpolation_in_bit);
+	}
+
+	return result;
+}
+
+bool c_animation_channel::animation_allows_interpolation_out() const
+{
+	bool result = true;
+
+	if (valid())
+	{
+		c_model_animation const *animation = get_animation();
+		result = !TEST_BIT(animation->playback_flags, _disable_interpolation_out_bit);
+	}
+
+	return result;
 }
 
 bool c_animation_channel::animation_allows_transition_adjustments() const

@@ -73,6 +73,7 @@ struct s_render_debug_structure_globals
 /* ---------- prototypes */
 
 static void render_debug_structure_internal(long mode, long setting);
+void render_debug_structure_draw_line(s_structure_debug_info_render_line const *render_line, real_argb_color const *color, real opacity_scale, bool non_occluded);
 static long render_debug_get_current_camera_cluster_index(void);
 
 /* ---------- globals */
@@ -225,11 +226,6 @@ static void render_debug_structure_internal(long mode, long setting)
 	}
 }
 
-static long render_debug_get_current_camera_cluster_index(void)
-{
-	return render.camera_cluster_index;
-}
-
 void render_debug_structure_draw_line(s_structure_debug_info_render_line const *render_line, real_argb_color const *color, real opacity_scale, bool non_occluded)
 {
 	match_assert(THIS_FILE, 1410, render_line);
@@ -279,4 +275,9 @@ void render_debug_structure_draw_line(s_structure_debug_info_render_line const *
 			render_debug_box_outline(true, &box, &temp_color);
 		}
 	}
+}
+
+static long render_debug_get_current_camera_cluster_index(void)
+{
+	return render.camera_cluster_index;
 }

@@ -95,6 +95,27 @@ long sound_playback_controller_get_identifier(long controller_index)
 	return controller->get_identifier();
 }
 
+void sound_playback_controllers_dispose_from_old_map(void)
+{
+	if (g_sound_playback_controller_data != NULL)
+	{
+		data_delete_all(g_sound_playback_controller_data);
+	}
+}
+
+void sound_playback_controllers_dispose(void)
+{
+	if (g_sound_playback_controller_data)
+	{
+		g_sound_playback_controller_data = NULL;
+	}
+
+	if (g_default_playback_controller)
+	{
+		g_default_playback_controller = NULL;
+	}
+}
+
 void sound_playback_controller_release_reference(long controller_index)
 {
 	if (controller_index != NONE)
@@ -105,6 +126,17 @@ void sound_playback_controller_release_reference(long controller_index)
 		{
 			datum_delete(g_sound_playback_controller_data, controller_index);
 		}
+	}
+}
+
+void sound_playback_controllers_update(void)
+{
+	for (long controller_index = data_next_index(g_sound_playback_controller_data, NONE);
+		controller_index != NONE;
+		controller_index = data_next_index(g_sound_playback_controller_data, controller_index))
+	{
+		c_sound_playback_controller *controller = sound_playback_controller_get(controller_index);
+		controller->update();
 	}
 }
 
@@ -153,6 +185,11 @@ unsigned long c_sound_playback_controller::get_random_seed()
 		update();
 	}
 	return m_random_seed;
+}
+
+void c_sound_playback_controller::update()
+{
+	_random(&m_random_seed, NULL, THIS_FILE, 284);
 }
 
 long c_sound_playback_controller::get_identifier() const

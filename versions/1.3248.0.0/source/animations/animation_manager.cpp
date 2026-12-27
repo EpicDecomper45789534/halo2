@@ -163,11 +163,6 @@ c_animation_manager::~c_animation_manager()
 {
 }
 
-#ifdef TAG_BUILD
-/* the tag of the graph, or of one that it inherits from, was loaded again */
-
-#endif
-
 bool c_animation_manager::validate_weapon(string_id weapon_class_name, string_id weapon_type_name) const
 {
 	return find_goal(_string_id_current, weapon_class_name, weapon_type_name, _string_id_current, FLAG(_allow_default_state_bit));
@@ -179,4 +174,69 @@ void c_animation_manager::animation_get_root_matrix(c_animation_id animation_id,
 
 	animation_get_root_orientation(animation_id, animation_time, model, &frame_orientation);
 	matrix4x3_from_point_and_quaternion(matrix, &frame_orientation.translation, &frame_orientation.rotation);
+}
+
+void c_animation_manager::animation_get_root_velocity(c_animation_id animation_id, real animation_time, real playback_speed, render_model_definition const *model, real_vector3d *velocity) const
+{
+	real const seconds_per_frame = 1.0f / k_animation_frames_per_second;
+
+	match_assert(THIS_FILE, 1286, animation_time>=0.0f);
+
+	animation_time = MAX(animation_time, seconds_per_frame);
+
+	ALIGNED_REAL_ORIENTATION frame_orientation_a = *global_identity_orientation;
+	ALIGNED_REAL_ORIENTATION frame_orientation_b = *global_identity_orientation;
+
+	animation_get_root_orientation(animation_id, animation_time - seconds_per_frame, model, &frame_orientation_a);
+	animation_get_root_orientation(animation_id, animation_time, model, &frame_orientation_b);
+	vector_from_points3d(&frame_orientation_a.translation, &frame_orientation_b.translation, velocity);
+	scale_vector3d(velocity, k_animation_frames_per_second * playback_speed, velocity);
+}
+
+real c_animation_manager::get_state_animation_duration() const
+{
+	real duration = 0.0f;
+
+	if (m_animation_channel[k_state_channel].valid())
+	{
+		duration = m_animation_channel[k_state_channel].get_animation_duration();
+	}
+
+	return duration;
+}
+
+void c_animation_manager::set_state_animation_time(real animation_time)
+{
+	if (m_animation_channel[k_state_channel].valid())
+	{
+		m_animation_channel[k_state_channel].set_animation_time(animation_time);
+	}
+}
+
+c_animation_id c_animation_manager::locate_blend_animation(string_id dest_mode_name, string_id dest_weapon_class, string_id dest_weapon_type, string_id dest_state_name, string_id *blend_state_name)
+{
+	match_assert(THIS_FILE, 1700, blend_state_name);
+
+	c_animation_id result;
+	string_id blend_mode_to_find = find_matched_state(dest_state_name, matched_blending_states, NUMBEROF(matched_blending_states));
+
+	*blend_state_name = _string_id_invalid;
+
+	if (enable_analog_movement && blend_mode_to_find != NONE)
+	{
+		s_animation_settings filtered_settings;
+		s_animation_settings actual_settings;
+		c_animation_id blend_animation_id;
+
+		if (internal_validate_goal_state(dest_mode_name, dest_weapon_class, dest_weapon_type, blend_mode_to_find, 0, &filtered_settings, &actual_settings, &result))
+		{
+			*blend_state_name = blend_mode_to_find;
+		}
+		else
+		{
+			result.clear();
+		}
+	}
+
+	return result;
 }

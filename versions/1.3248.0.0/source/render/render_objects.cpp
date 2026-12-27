@@ -197,6 +197,18 @@ bool render_object_get_render_state_last_sample_position(long object_index, real
 	return success;
 }
 
+void render_object_adjust_skinning_for_sky(long object_index, long skinning_matrix_count, real_matrix4x3 const *object_skinning_matrices, real_matrix4x3 *out_object_skinning_matrices)
+{
+	object_datum const *object;
+	real_vector3d offset;
+
+	match_assert(THIS_FILE, 320, object_skinning_matrices && out_object_skinning_matrices);
+
+	object = object_get(object_index);
+	vector_from_points3d(&object->object.relative_position, global_origin3d, &offset);
+	render_sky_modify_node_matrices(&offset, object_skinning_matrices, out_object_skinning_matrices, skinning_matrix_count);
+}
+
 bool render_object_should_be_visible(long object_index, bool *is_first_person_object)
 {
 	bool visible = false;
@@ -250,6 +262,110 @@ bool render_object_should_cast_shadow(long object_index, light_definition const 
 	}
 
 	return should_cast_shadow;
+}
+
+bool render_object_should_cast_lightmap_shadows(long object_index, real *out_lightmap_shadow_alpha, bool *out_is_creature)
+{
+	object_datum const *object = object_get(object_index);
+	long object_type = object->object.object_identifier.get_type();
+	bool lightmap_shadows = false;
+	real lightmap_shadow_alpha = 0.0f;
+
+	match_assert(THIS_FILE, 522, out_lightmap_shadow_alpha);
+
+	if (!object->object.flags.test(_object_shadowless_bit))
+	{
+		object_definition const *definition = object_definition_get(object->definition_index);
+		match_assert(THIS_FILE, 528, definition);
+
+		switch (definition->object.lightmap_shadow_mode)
+		{
+		case _object_lightmap_shadow_mode_never:
+			break;
+		case _object_lightmap_shadow_mode_always:
+		{
+			byte model_alpha;
+			byte shadow_alpha;
+			real_point3d object_center;
+			real radius;
+			real lod_distance;
+
+			object_get_bounding_sphere(object_index, &object_center, &radius);
+			lod_distance = distance3d(&render.camera.position, &object_center);
+			lod_distance *= render.camera.field_of_view_scale;
+			render_lod_new_compute_alpha_and_shadow_alpha(object_index, lod_distance, &model_alpha, &shadow_alpha);
+			lightmap_shadow_alpha = shadow_alpha / 255.0f;
+			break;
+		}
+		case _object_lightmap_shadow_mode_default:
+			if (object_type == _object_type_biped || object_type == _object_type_vehicle)
+			{
+				byte model_alpha;
+				byte shadow_alpha;
+				real_point3d object_center;
+				real radius;
+				real lod_distance;
+
+				object_get_bounding_sphere(object_index, &object_center, &radius);
+				lod_distance = distance3d(&render.camera.position, &object_center);
+				lod_distance *= render.camera.field_of_view_scale;
+				render_lod_new_compute_alpha_and_shadow_alpha(object_index, lod_distance, &model_alpha, &shadow_alpha);
+				lightmap_shadow_alpha = shadow_alpha / 255.0f;
+			}
+			break;
+		default:
+			match_unreachable(THIS_FILE, 569);
+		}
+	}
+
+	lightmap_shadows = lightmap_shadow_alpha > 0.0f;
+
+	if (lightmap_shadows && object_type == _object_type_biped)
+	{
+		if (object->object.damage_flags.test(_object_dead_bit))
+		{
+			real seconds_at_rest = game_ticks_to_seconds((real)(game_time_get() - object->object.last_motion_time));
+
+			lightmap_shadow_alpha = 1.0f - (seconds_at_rest - k_dead_biped_shadow_fade_begin_seconds) / (k_dead_biped_shadow_fade_end_seconds - k_dead_biped_shadow_fade_begin_seconds);
+			lightmap_shadow_alpha = PIN(lightmap_shadow_alpha, 0.0f, 1.0f);
+			lightmap_shadows = lightmap_shadow_alpha > 0.0f;
+		}
+
+		unit_datum const *unit = unit_get(object_index);
+
+		if (IN_RANGE(unit->unit.active_camouflage, 0.0f, 1.0f))
+		{
+			lightmap_shadow_alpha = (1.0f - unit->unit.active_camouflage) * lightmap_shadow_alpha;
+		}
+	}
+
+	if (!lightmap_shadows && object->object.parent_object_index != NONE)
+	{
+		lightmap_shadows = render_object_should_cast_lightmap_shadows(object_get_ultimate_parent(object_index), &lightmap_shadow_alpha, out_is_creature);
+	}
+
+	if (TEST_MASK(FLAG(object_get_type(object_index)), _object_mask_unit))
+	{
+		bool active = false;
+		real active_camo_amount = 0.0f;
+
+		if (unit_compute_function_value(object_index, _string_id_active_camouflage, &active_camo_amount, &active))
+		{
+			lightmap_shadow_alpha = (1.0f - active_camo_amount) * lightmap_shadow_alpha;
+
+			if (lightmap_shadow_alpha <= 0.0f)
+			{
+				lightmap_shadows = false;
+			}
+		}
+	}
+
+	match_assert(THIS_FILE, 620, lightmap_shadows==(lightmap_shadow_alpha>0.0f));
+
+	*out_lightmap_shadow_alpha = lightmap_shadow_alpha;
+	*out_is_creature = object_type == _object_type_creature;
+
+	return lightmap_shadows;
 }
 
 void render_debug_objects(void)
@@ -577,16 +693,4 @@ void render_object_invalidate_render_state(long object_index)
 
 		render_state->lighting_valid = false;
 	}
-}
-
-void render_object_adjust_skinning_for_sky(long object_index, long skinning_matrix_count, real_matrix4x3 const *object_skinning_matrices, real_matrix4x3 *out_object_skinning_matrices)
-{
-	object_datum const *object;
-	real_vector3d offset;
-
-	match_assert(THIS_FILE, 320, object_skinning_matrices && out_object_skinning_matrices);
-
-	object = object_get(object_index);
-	vector_from_points3d(&object->object.relative_position, global_origin3d, &offset);
-	render_sky_modify_node_matrices(&offset, object_skinning_matrices, out_object_skinning_matrices, skinning_matrix_count);
 }

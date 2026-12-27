@@ -218,6 +218,13 @@ void c_screen_multiplayer_pause_game::change_teams(s_event_record *const &event)
 	}
 }
 
+void c_screen_multiplayer_pause_game::squad_leader_administration(s_event_record *const &event)
+{
+	c_screen_widget_setup_parameters setup_parameters;
+	setup_parameters.initialize(FLAG(event->controller), get_channel(), get_render_window(), c_screen_squad_privacy_settings::load);
+	setup_parameters.load();
+}
+
 void c_screen_multiplayer_pause_game::end_game(s_event_record *const &event)
 {
 	e_active_multiplayer_mode active_mode = user_interface_get_active_multiplayer_mode();

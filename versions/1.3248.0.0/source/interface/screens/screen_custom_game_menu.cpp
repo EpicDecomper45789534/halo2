@@ -69,7 +69,7 @@ static long g_corrupt_variant_index;
 
 /* ---------- prototypes */
 
-static bool delete_corrupt_variant(e_controller_index controller_index);
+bool delete_corrupt_variant(e_controller_index controller_index);
 
 /* ---------- public code */
 
@@ -847,7 +847,7 @@ void c_screen_custom_game_profile_select::update_variant_description_text()
 
 /* ---------- private code */
 
-static bool delete_corrupt_variant(e_controller_index controller_index)
+bool delete_corrupt_variant(e_controller_index controller_index)
 {
 	user_interface_delete_saved_game_file(g_corrupt_variant_index);
 	g_corrupt_variant_index = NONE;

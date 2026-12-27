@@ -131,12 +131,54 @@ bool confirmed_campaign_without_achievements(e_controller_index controller_index
 	return true;
 }
 
+bool main_menu_signin_to_join_callback(e_controller_index controller_index)
+{
+	user_interface_controller_sign_in(controller_index, false);
+
+	return true;
+}
+
+bool load_hash_mismatch_continue_without_achievements(e_controller_index controller_index)
+{
+	game_time_set_paused(false);
+	achievement_manager::get()->hash_mismatch_continue_without_achievements();
+	game_state_finish_load_from_persistent_storage();
+
+	return true;
+}
+
 bool revert_hash_mismatch_continue_without_achievements(e_controller_index controller_index)
 {
 	game_time_set_paused(false);
 	achievement_manager::get()->hash_mismatch_continue_without_achievements();
 
 	return true;
+}
+
+bool checkpoint_connection_dropped_continue_without_achievements(e_controller_index controller_index)
+{
+	game_time_set_paused(false);
+	achievement_manager::get()->dropped_connection_continue_without_achievements();
+	main_save_map();
+
+	return true;
+}
+
+bool network_connection_lost_return_to_main_menu(e_controller_index controller_index)
+{
+	main_menu_launch();
+
+	return true;
+}
+
+bool xbox_live_logon_failure_default_callback(e_controller_index controller_index)
+{
+	bool close_dialog = true;
+
+	user_interface_controller_sign_out_all();
+	main_menu_launch();
+
+	return close_dialog;
 }
 
 /* nothing calls it */

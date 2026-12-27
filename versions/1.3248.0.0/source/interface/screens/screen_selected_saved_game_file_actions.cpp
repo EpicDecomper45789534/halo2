@@ -284,7 +284,7 @@ c_screen_widget *(*c_screen_saved_game_file_actions::get_load_function())(c_scre
 		load_function = &c_screen_saved_game_file_actions::load_for_multiplayer_variant;
 		break;
 	default:
-		match_unreachable(THIS_FILE, 495);
+		match_unreachable(THIS_FILE, 463);
 		break;
 	}
 

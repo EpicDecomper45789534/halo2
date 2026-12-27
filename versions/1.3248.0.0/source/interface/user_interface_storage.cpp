@@ -129,6 +129,13 @@ unsigned long c_user_interface_storage_work_pool::get_elapsed_milliseconds() con
 	return user_interface_milliseconds() - m_start_time_ms;
 }
 
+bool c_user_interface_storage_work_pool::check_if_done(s_user_interface_storage_context *context) const
+{
+	match_assert(THIS_FILE, 341, context);
+
+	return context->done;
+}
+
 void c_user_interface_storage_work_pool::wait_until_done(s_user_interface_storage_context *context)
 {
 	match_assert(THIS_FILE, 337, context);

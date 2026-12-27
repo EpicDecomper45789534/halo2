@@ -68,6 +68,18 @@ void contrails_dispose(void)
 	}
 }
 
+void contrails_initialize_for_new_map(void)
+{
+	data_make_valid(contrail_data);
+	data_make_valid(contrail_point_data);
+}
+
+void contrails_dispose_from_old_map(void)
+{
+	data_make_invalid(contrail_point_data);
+	data_make_invalid(contrail_data);
+}
+
 void contrails_reset(void)
 {
 	c_data_iterator<contrail_datum> contrail_iterator;

@@ -669,6 +669,48 @@ long c_user_interface_widget::get_new_serialization_id(void)
 	return parent_screen->get_next_serialization_id();
 }
 
+bool c_user_interface_widget::widget_has_other_interface_overlayed(void)
+{
+	c_screen_widget *parent_screen = get_parent_screen();
+	match_assert(THIS_FILE, 1503, parent_screen!=NULL);
+	e_window_index window = parent_screen->get_render_window();
+	bool result;
+
+	switch (parent_screen->get_channel())
+	{
+	case _user_interface_channel_hardware_error:
+		result = false;
+		break;
+	case _user_interface_channel_game_error:
+		result = user_interface_active_on_channel_in_window(_user_interface_channel_hardware_error, window);
+		break;
+	case _user_interface_channel_gameshell_dialog:
+		result =
+			user_interface_active_on_channel_in_window(_user_interface_channel_game_error, window) ||
+			user_interface_active_on_channel_in_window(_user_interface_channel_hardware_error, _console_window) ||
+			user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, _console_window);
+		break;
+	case _user_interface_channel_gameshell_screen:
+	case _user_interface_channel_gameshell_background:
+		result =
+			user_interface_active_on_channel_in_window(_user_interface_channel_game_error, window) ||
+			user_interface_active_on_channel_in_window(_user_interface_channel_hardware_error, _console_window) ||
+			user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, window) ||
+			user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, _console_window);
+		break;
+	case _user_interface_channel_virtual_keyboard:
+		result =
+			user_interface_active_on_channel_in_window(_user_interface_channel_game_error, window) ||
+			user_interface_active_on_channel_in_window(_user_interface_channel_hardware_error, _console_window);
+		break;
+	default:
+		result = false;
+		break;
+	}
+
+	return result;
+}
+
 void c_user_interface_widget::update_player_widgets(c_player_widget_representation const *representations, long player_count)
 {
 	match_assert(THIS_FILE, 1574, representations || player_count==0);

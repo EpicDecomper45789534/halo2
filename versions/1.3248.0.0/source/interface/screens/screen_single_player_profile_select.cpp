@@ -50,7 +50,7 @@ struct s_player_profile_item : s_datum_header
 /* ---------- prototypes */
 
 static void setup_model_block(c_model_widget *model, e_player_character_type character_type, bool hidden, s_player_appearance const *appearance);
-static bool delete_corrupt_player_profile(e_controller_index controller_index);
+bool delete_corrupt_player_profile(e_controller_index controller_index);
 
 /* ---------- globals */
 
@@ -77,6 +77,12 @@ void c_player_profile_list::initialize()
 	populate_player_profile_list_contents();
 	c_list_widget::initialize();
 	try_setting_list_to_last_used_profile();
+}
+
+void c_player_profile_list::dispose()
+{
+	g_corrupt_player_profile_index = NONE;
+	c_list_widget::dispose();
 }
 
 void c_player_profile_list::try_setting_list_to_last_used_profile()
@@ -607,7 +613,7 @@ static void setup_model_block(c_model_widget *model, e_player_character_type cha
 	}
 }
 
-static bool delete_corrupt_player_profile(e_controller_index controller_index)
+bool delete_corrupt_player_profile(e_controller_index controller_index)
 {
 	user_interface_delete_saved_game_file(g_corrupt_player_profile_index);
 	g_corrupt_player_profile_index = NONE;

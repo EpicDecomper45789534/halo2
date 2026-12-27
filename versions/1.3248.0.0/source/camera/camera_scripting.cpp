@@ -383,3 +383,8 @@ real scripted_camera_get_field_of_view(void)
 
 	return horizontal_field_of_view;
 }
+
+void scripted_camera_set_absolute(short camera_point_index, short hs_tick_count)
+{
+	scripted_camera_set(camera_point_index, hs_tick_count, NONE);
+}

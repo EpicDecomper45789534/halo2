@@ -545,3 +545,10 @@ void user_interface_screen_rectangle_to_widget_rectangle(rectangle2d *rect)
 	rect->x0 = point.x;
 	rect->y0 = point.y;
 }
+
+bool user_interface_precache_numeric_characters(e_font_id font)
+{
+	bool result = precache_wchar_string_for_font(L"0123456789", font);
+
+	return result;
+}

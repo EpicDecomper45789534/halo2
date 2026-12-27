@@ -43,6 +43,20 @@ c_resolution_edit_list::c_resolution_edit_list(short controller_mask) :
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_resolution_edit_list::initialize()
+{
+	reset_list_item_indices();
+
+	long current_index = rasterizer_settings_get_resolution();
+	transfer_focus_to_child(get_children());
+	send_highlighted_signal_for_item(get_children());
+
+	for (long i = 0; i < current_index; i++)
+	{
+		advance_list(1);
+	}
+}
+
 void c_resolution_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
 {
 	long resolution = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
