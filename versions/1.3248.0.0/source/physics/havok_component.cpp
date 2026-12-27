@@ -19,11 +19,14 @@
 #include "havok_math_layout.h"
 #include "physics_model_layout.h"
 #include "havok_shape_layout.h"
+#include "havok_shape_construction_layout.h"
+#include "physics/havok_constants.h"
 #include "physics/havok_shapes.h"
 #include "physics/havok_utilities.h"
 #include "units/biped_definitions.h"
 #include "units/bipeds.h"
 #include "physics/impacts.h"
+#include "physics/physics_models.h"
 #include <string.h>
 #undef memset
 #include "tag_files/string_ids.h"
@@ -1641,6 +1644,122 @@ __declspec(noinline) void c_havok_component::set_rigid_body_angular_velocity(lon
 	}
 }
 
+class hkVector4 : public s_hk_vector4_local
+{
+public:
+	hkVector4() {}
+
+	hkVector4(hkVector4 const &vector)
+	{
+		*reinterpret_cast<__m128 *>(this) = _mm_loadu_ps(&vector.x);
+	}
+
+	void setXYZW(hkVector4 const &vector)
+	{
+		x = vector.x;
+		y = vector.y;
+		z = vector.z;
+		w = vector.w;
+	}
+};
+
+class hkRotation
+{
+public:
+	hkRotation() {}
+
+	hkVector4 m_col0;
+	hkVector4 m_col1;
+	hkVector4 m_col2;
+};
+
+class hkTransform
+{
+public:
+	hkTransform() {}
+
+	void set(hkTransform const &transform)
+	{
+		m_rotation.m_col0.setXYZW(transform.m_rotation.m_col0);
+		m_rotation.m_col1.setXYZW(transform.m_rotation.m_col1);
+		m_rotation.m_col2.setXYZW(transform.m_rotation.m_col2);
+		m_translation.setXYZW(transform.m_translation);
+	}
+
+	hkRotation const &getRotation() const
+	{
+		return m_rotation;
+	}
+
+	hkVector4 const &getTranslation() const
+	{
+		return m_translation;
+	}
+
+	void setInverse(hkTransform const &transform);
+	void setMulEq(hkTransform const &transform);
+
+private:
+	hkRotation m_rotation;
+	hkVector4 m_translation;
+};
+static_assert(sizeof(hkTransform) == 0x40);
+
+class alignas(16) hkQuaternion
+{
+public:
+	hkQuaternion() {}
+	hkQuaternion(hkRotation const &rotation);
+
+private:
+	real m_x;
+	real m_y;
+	real m_z;
+	real m_w;
+};
+
+class hkTransformShape : public s_havok_library_shape_layout
+{
+public:
+	static void *operator new(size_t size)
+	{
+		return g_visibility_query_memory->chunkAllocate((long)size, k_havok_memory_class_shape);
+	}
+
+	static void operator delete(void *shape)
+	{
+		g_visibility_query_memory->chunkFree(shape, (long)sizeof(hkTransformShape), k_havok_memory_class_shape);
+	}
+
+	hkTransformShape(hkShape const *child_shape);
+
+	hkShape const *getChildShape() const
+	{
+		return m_child_shape;
+	}
+
+	hkTransform const &getTransform() const
+	{
+		return m_transform;
+	}
+
+	void setTransform(hkTransform const &transform)
+	{
+		m_transform.set(transform);
+	}
+
+private:
+	byte unknown08[0x10];
+	hkShape const *m_child_shape;
+	hkTransform m_transform;
+};
+static_assert(sizeof(hkTransformShape) == 0x60);
+
+static real const k_sweep_shape_linear_velocity_clip_fraction = 0.25f;
+static real const k_sweep_shape_tick_rate = 30.0f;	// the name is ours: the rate of the original game, not the current one
+
+static hkConvexSweepShape *build_sweep_shape(hkConvexShape const *convex_shape, hkRigidBody *rigid_body, real maximum_linear_velocity);
+
 long havok_environment_shape_object_index_from_shape_key(unsigned int key);
 bool is_havok_environment_rigid_body_s3d(hkRigidBody const *rigid_body);
 void havok_entity_set_havok_component_rigid_body_index(hkEntity *entity, long havok_component_rigid_body_index);
@@ -1669,21 +1788,6 @@ c_havok_contact_point::c_havok_contact_point(unsigned short contact_point_id, re
 	else
 	{
 		m_touches_environment_s3d = FALSE;
-	}
-}
-
-static void havok_remove_reference(hkReferencedObject *object)
-{
-	if (--object->reference_count == 0)
-	{
-		if (halo_managed_memory_address(object))
-		{
-			object->reference_count = 1;
-		}
-		else
-		{
-			delete object;
-		}
 	}
 }
 
@@ -1768,7 +1872,7 @@ void c_havok_component::clear_rigid_bodies()
 	for (long constraint_index = 0; constraint_index < get_constraint_count(); constraint_index++)
 	{
 		c_constraint *constraint = get_constraint(constraint_index);
-		havok_remove_reference(reinterpret_cast<hkReferencedObject *>(constraint->get_constraint()));
+		reinterpret_cast<hkReferencedObject *>(constraint->get_constraint())->removeReference();
 		constraint->~c_constraint();
 	}
 
@@ -1780,7 +1884,7 @@ void c_havok_component::clear_rigid_bodies()
 		hkRigidBody *havok_rigid_body = rigid_body->get_rigid_body();
 		havok_entity_set_havok_component_index(havok_rigid_body, NONE);
 		havok_entity_set_havok_component_rigid_body_index(havok_rigid_body, NONE);
-		havok_remove_reference(havok_rigid_body);
+		havok_rigid_body->removeReference();
 		rigid_body->~c_rigid_body();
 	}
 
@@ -1793,15 +1897,15 @@ void c_havok_component::clear_rigid_bodies()
 
 	if (m_simple_shape_phantom != NULL)
 	{
-		match_vassert(THIS_FILE, 1585, reinterpret_cast<hkReferencedObject *>(m_simple_shape_phantom)->reference_count == 1, "m_simple_shape_phantom->getReferenceCount()==1");
-		havok_remove_reference(reinterpret_cast<hkReferencedObject *>(m_simple_shape_phantom));
+		match_vassert(THIS_FILE, 1585, reinterpret_cast<hkReferencedObject *>(m_simple_shape_phantom)->getReferenceCount() == 1, "m_simple_shape_phantom->getReferenceCount()==1");
+		reinterpret_cast<hkReferencedObject *>(m_simple_shape_phantom)->removeReference();
 		m_simple_shape_phantom = NULL;
 	}
 
 	if (m_aabb_phantom != NULL)
 	{
-		match_vassert(THIS_FILE, 1593, reinterpret_cast<hkReferencedObject *>(m_aabb_phantom)->reference_count == 1, "m_aabb_phantom->getReferenceCount()==1");
-		havok_remove_reference(reinterpret_cast<hkReferencedObject *>(m_aabb_phantom));
+		match_vassert(THIS_FILE, 1593, reinterpret_cast<hkReferencedObject *>(m_aabb_phantom)->getReferenceCount() == 1, "m_aabb_phantom->getReferenceCount()==1");
+		reinterpret_cast<hkReferencedObject *>(m_aabb_phantom)->removeReference();
 		m_aabb_phantom = NULL;
 	}
 }
@@ -1881,4 +1985,238 @@ long c_havok_component::calculate_heap_memory_usage(long *contact_point_memory, 
 	}
 
 	return *contact_point_memory + *constaint_memory + *phantom_memory + *rigid_body_memory;
+}
+
+e_havok_group c_havok_component::calculate_physics_model_rigid_body_havok_component_group(s_physics_model_instance const *instance, e_rigid_body_size rigid_body_size, hkMotionType motion_type, long rigid_body_index)
+{
+	e_object_type object_type = object_get_type(get_object_index());
+	e_havok_group havok_group = _havok_group_only_collide_with_environment;
+	s_physics_model_rigid_body *rigid_body = TAG_BLOCK_GET_ELEMENT(&instance->physics_model->rigid_bodies, rigid_body_index, s_physics_model_rigid_body);
+
+	match_assert(THIS_FILE, 5357, havok_can_modify_state());
+
+	if (motion_type == MOTION_FIXED)
+	{
+		switch (object_type)
+		{
+		case _object_type_vehicle:
+			havok_group = _havok_group_vehicles;
+			break;
+		default:
+			havok_group = _havok_group_environment;
+			break;
+		}
+	}
+	else
+	{
+		switch (object_type)
+		{
+		case _object_type_crate:
+			if (rigid_body_size <= _rigid_body_size_tiny)
+			{
+				havok_group = _havok_group_small_crates;
+			}
+			else if (rigid_body_size >= _rigid_body_size_huge)
+			{
+				havok_group = _havok_group_super_collidable_crates;
+			}
+			else
+			{
+				havok_group = _havok_group_crates;
+			}
+			break;
+		case _object_type_vehicle:
+			if (TEST_BIT(rigid_body->flags, _rigid_body_flag_does_not_need_to_interact_with_environment_bit))
+			{
+				havok_group = _havok_group_vehicles_without_environment;
+			}
+			else
+			{
+				havok_group = _havok_group_vehicles;
+			}
+			break;
+		case _object_type_biped:
+		{
+			biped_datum *biped = biped_get(get_object_index());
+			havok_group = biped->object.damage_flags.test(_object_dead_bit) ? _havok_group_ragdoll_bipeds : _havok_group_bipeds;
+			break;
+		}
+		case _object_type_machine:
+			match_assert(THIS_FILE, 5415, motion_type!=MOTION_FIXED);
+
+			if (motion_type == MOTION_KEYFRAMED)
+			{
+				havok_group = _havok_group_keyframed_machines;
+			}
+			else
+			{
+				s_physics_model_rigid_body *machine_rigid_body = TAG_BLOCK_GET_ELEMENT(&instance->physics_model->rigid_bodies, rigid_body_index, s_physics_model_rigid_body);
+				if (TEST_BIT(machine_rigid_body->flags, _rigid_body_flag_does_not_need_to_interact_with_environment_bit))
+				{
+					havok_group = _havok_group_machines_without_environment;
+				}
+				else
+				{
+					havok_group = _havok_group_machines;
+				}
+			}
+			break;
+		default:
+			match_unreachable(THIS_FILE, 5438);
+			break;
+		}
+	}
+
+	return havok_group;
+}
+
+hkRigidBody *c_havok_component::build_sweep_shape(hkRigidBody *rigid_body, real maximum_linear_velocity)
+{
+	match_assert(THIS_FILE, 5798, havok_can_modify_state());
+	match_assert(THIS_FILE, 5799, rigid_body!=NULL);
+
+	if (get_havok_constants()->havok_enable_sweep_shapes && rigid_body->motion->get_motion_type() != MOTION_FIXED && rigid_body->motion->get_motion_type() != MOTION_KEYFRAMED)
+	{
+		hkShape const *shape = rigid_body->shape;
+		hkShape const *sweep_shape = build_sweep_shape(shape, rigid_body, maximum_linear_velocity);
+
+		match_assert(THIS_FILE, 5808, sweep_shape->getType()!=HK_SHAPE_UTILITY_CONVEX_SWEEP || sweep_shape->getReferenceCount()==1);
+
+		shape->removeReference();
+		rigid_body->shape = sweep_shape;
+
+		match_assert(THIS_FILE, 5816, sweep_shape->getType()!=HK_SHAPE_UTILITY_CONVEX_SWEEP || sweep_shape->getReferenceCount()==1);
+
+		SET_BIT(m_flags, _has_sweep_shape_bit, true);
+	}
+
+	return rigid_body;
+}
+
+hkShape const *c_havok_component::build_sweep_shape(hkShape const *shape, hkRigidBody *rigid_body, real velocity_scale)
+{
+	match_assert(THIS_FILE, 5847, havok_can_modify_state());
+	match_assert(THIS_FILE, 5848, shape != NULL);
+
+	real minimum_dimension;
+	real mimimum_dimension_of_largest_shape;
+	calculate_havok_shape_bounding_sphere_radius(shape, &minimum_dimension, &mimimum_dimension_of_largest_shape);
+	real maximum_distance = 0.5f * mimimum_dimension_of_largest_shape * velocity_scale + get_havok_constants()->havok_collision_tolerance;
+	real maximum_velocity = k_sweep_shape_tick_rate * maximum_distance;
+	real maximum_linear_velocity = maximum_velocity;
+	hkShape const *result_shape = NULL;
+
+	if (is_havok_shape_collection(shape))
+	{
+		long const k_maximum_shape_collection_child_shapes = 32;
+		hkShape *children[k_maximum_shape_collection_child_shapes];
+		hkShapeCollection const *shape_collection = static_cast<hkShapeCollection const *>(shape);
+		long child_shape_count = 0;
+
+		for (unsigned int key = shape_collection->getFirstKey(); key != NONE; key = shape_collection->getNextKey(key))
+		{
+			hkShapeCollection::AllocBuffer buffer;
+			hkShape const *child_shape = shape_collection->getChildShape(key, buffer);
+			if (child_shape->getType() == HK_SHAPE_BV)
+			{
+				match_assert(THIS_FILE, 5872, IN_RANGE(child_shape_count, 0, k_maximum_shape_collection_child_shapes-1));
+				children[child_shape_count] = const_cast<hkShape *>(child_shape);
+			}
+			else if (child_shape->getType() == HK_SHAPE_TRANSFORM)
+			{
+				hkTransformShape const *transform_shape = static_cast<hkTransformShape const *>(child_shape);
+				if (is_havok_convex_shape(transform_shape->getChildShape()))
+				{
+					hkConvexShape const *convex_shape = static_cast<hkConvexShape const *>(transform_shape->getChildShape());
+					hkConvexSweepShape *convex_sweep_shape = ::build_sweep_shape(convex_shape, rigid_body, maximum_linear_velocity);
+					hkTransformShape *new_transform = new hkTransformShape(convex_sweep_shape);
+					new_transform->setTransform(transform_shape->getTransform());
+					convex_sweep_shape->removeReference();
+
+					match_assert(THIS_FILE, 5890, convex_sweep_shape->getReferenceCount()==1);
+					match_assert(THIS_FILE, 5891, new_transform->getReferenceCount()==1);
+					match_assert(THIS_FILE, 5893, IN_RANGE(child_shape_count, 0, k_maximum_shape_collection_child_shapes-1));
+					children[child_shape_count] = new_transform;
+				}
+				else
+				{
+					match_assert(THIS_FILE, 5898, is_havok_shape_collection(transform_shape->getChildShape()));
+					hkShape const *transform_child = build_sweep_shape(transform_shape->getChildShape(), rigid_body, velocity_scale);
+					hkTransformShape *new_transform = new hkTransformShape(transform_child);
+					new_transform->setTransform(transform_shape->getTransform());
+					match_assert(THIS_FILE, 5905, transform_child->getReferenceCount()>1);
+					transform_child->removeReference();
+					children[child_shape_count] = new_transform;
+				}
+			}
+			else if (is_havok_convex_shape(child_shape))
+			{
+				hkConvexShape const *convex_shape = static_cast<hkConvexShape const *>(child_shape);
+				hkConvexSweepShape *convex_sweep_shape = ::build_sweep_shape(convex_shape, rigid_body, maximum_linear_velocity);
+				match_assert(THIS_FILE, 5918, convex_sweep_shape->getReferenceCount() == 1);
+				match_assert(THIS_FILE, 5920, IN_RANGE(child_shape_count, 0, k_maximum_shape_collection_child_shapes-1));
+				children[child_shape_count] = convex_sweep_shape;
+			}
+			else
+			{
+				match_assert(THIS_FILE, 5925, is_havok_shape_collection(child_shape));
+				children[child_shape_count] = const_cast<hkShape *>(build_sweep_shape(child_shape, rigid_body, velocity_scale));
+			}
+
+			child_shape_count++;
+			match_assert(THIS_FILE, 5932, child_shape_count<=k_maximum_shape_collection_child_shapes);
+		}
+
+		result_shape = new hkListShape(children, child_shape_count);
+		for (long child_shape_index = 0; child_shape_index < child_shape_count; child_shape_index++)
+		{
+			match_assert(THIS_FILE, 5940, IN_RANGE(child_shape_count, 0, k_maximum_shape_collection_child_shapes-1));
+			if (children[child_shape_index]->getType() != HK_SHAPE_BV)
+			{
+				match_assert(THIS_FILE, 5943, children[child_shape_index]->getReferenceCount()==2);
+				children[child_shape_index]->removeReference();
+			}
+		}
+	}
+	else if (shape->getType() == HK_SHAPE_BV)
+	{
+		result_shape = shape;
+	}
+	else if (shape->getType() == HK_SHAPE_TRANSFORM)
+	{
+		hkTransformShape const *transform_shape = static_cast<hkTransformShape const *>(shape);
+		match_assert(THIS_FILE, 5958, is_havok_convex_shape(transform_shape->getChildShape()));
+		hkConvexShape const *convex_shape = static_cast<hkConvexShape const *>(transform_shape->getChildShape());
+		hkConvexSweepShape *convex_sweep_shape = ::build_sweep_shape(convex_shape, rigid_body, maximum_linear_velocity);
+		hkTransformShape *new_transform = new hkTransformShape(convex_sweep_shape);
+		new_transform->setTransform(transform_shape->getTransform());
+		convex_sweep_shape->removeReference();
+		match_assert(THIS_FILE, 5969, convex_sweep_shape->getReferenceCount()==1);
+		match_assert(THIS_FILE, 5970, new_transform->getReferenceCount()==1);
+		result_shape = new_transform;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 5976, is_havok_convex_shape(shape));
+		hkConvexShape const *convex_shape = static_cast<hkConvexShape const *>(shape);
+		hkConvexSweepShape *convex_sweep_shape = ::build_sweep_shape(convex_shape, rigid_body, maximum_linear_velocity);
+		match_assert(THIS_FILE, 5981, convex_sweep_shape->getReferenceCount() == 1);
+		result_shape = convex_sweep_shape;
+	}
+
+	match_assert(THIS_FILE, 5987, result_shape != NULL);
+	return result_shape;
+}
+
+static hkConvexSweepShape *build_sweep_shape(hkConvexShape const *convex_shape, hkRigidBody *rigid_body, real maximum_linear_velocity)
+{
+	hkConvexSweepShape *sweep_shape = new hkConvexSweepShape(convex_shape, rigid_body, 10.0f);
+	hkConvexSweepShapeCinfo construction_info;
+	match_assert(THIS_FILE, 5832, havok_can_modify_state());
+
+	construction_info.m_childShape = convex_shape;
+	construction_info.m_maxLinearVelocity = maximum_linear_velocity;
+	construction_info.m_linearVelocityClipDiff = maximum_linear_velocity * k_sweep_shape_linear_velocity_clip_fraction;
+	sweep_shape->updateFromCinfo(construction_info);
+	return sweep_shape;
 }

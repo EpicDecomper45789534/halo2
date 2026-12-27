@@ -1,5 +1,7 @@
 #pragma once
 
+#include "havok_entity_layout.h"
+
 // Values tested by the Halo shape classifiers and material lookup. Names
 // within the adjacent collection and primitive ranges are provisional.
 enum hkShapeType
@@ -32,6 +34,17 @@ public:
 	virtual void unknown_slot_18() = 0;
 	virtual void unknown_slot_20() = 0;
 	virtual hkShapeType getType() const = 0;
+
+	// Shapes are referenced objects; the fields of their header are left to the derived layouts.
+	short getReferenceCount() const
+	{
+		return reinterpret_cast<hkReferencedObject const *>(this)->getReferenceCount();
+	}
+
+	__forceinline void removeReference() const
+	{
+		reinterpret_cast<hkReferencedObject const *>(this)->removeReference();
+	}
 };
 
 class hkShapeCollection : public hkShape

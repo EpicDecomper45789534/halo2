@@ -132,6 +132,8 @@ private:
 static_assert(sizeof(c_havok_contact_point) == 0x4C);
 
 struct s_physics_model_constraint_reference;
+struct s_physics_model_instance;
+enum hkMotionType;
 
 class hkRigidBody;
 class hkSimpleShapePhantom;
@@ -388,6 +390,9 @@ private:
 	};
 
 	hkTransform const *get_phantom_transform() const;
+	e_havok_group calculate_physics_model_rigid_body_havok_component_group(s_physics_model_instance const *instance, e_rigid_body_size rigid_body_size, hkMotionType motion_type, long rigid_body_index);
+	hkRigidBody *build_sweep_shape(hkRigidBody *rigid_body, real maximum_linear_velocity);
+	hkShape const *build_sweep_shape(hkShape const *shape, hkRigidBody *rigid_body, real velocity_scale);
 	void add_rigid_body(hkRigidBody *havok_rigid_body, char const *physics_model_rigid_body_indexes, long physics_model_rigid_body_index_count, bool plays_impact_effects);
 	void add_constraint(hkConstraint *constraint, e_physics_model_constraint_type constraint_type, long constraint_type_index);
 	long add_contact_point(unsigned short contact_point_id, real inverse_mass_scale, unsigned int environment_shape_key, long surface_index, long contact_point_object_index, byte contact_point_surface_flags, hkRigidBody *rigid_body_a, hkRigidBody *rigid_body_b, real friction, real restitution, c_global_material_type global_material_type_a, c_global_material_type global_material_type_b);

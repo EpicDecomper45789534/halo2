@@ -112,11 +112,34 @@ public:
 		}
 	}
 
+	short getReferenceCount() const
+	{
+		return reference_count;
+	}
+
+	void removeReference() const;
+
 	word memory_size_and_flags;
-	short reference_count;
+	mutable short reference_count;
 };
 
 bool halo_managed_memory_address(hkReferencedObject const *object);
+
+inline void hkReferencedObject::removeReference() const
+{
+	if (--reference_count == 0)
+	{
+		if (halo_managed_memory_address(this))
+		{
+			reference_count = 1;
+		}
+		else
+		{
+			delete const_cast<hkReferencedObject *>(this);
+		}
+	}
+}
+
 class hkEntity : public hkReferencedObject
 {
 public:
