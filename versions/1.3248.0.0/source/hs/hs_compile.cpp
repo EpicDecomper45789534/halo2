@@ -986,3 +986,18 @@ bool hs_macro_function_parse(short function_index, long expression_index)
 
 	return success;
 }
+
+// HS string slots are offsets into the source currently being compiled,
+// or into the script string data stored immediately before the script block.
+__declspec(noinline) void *tag_data_get_address(tag_data const *data);
+
+char const *hs_string_argument(long const *value)
+{
+	char const *base = hs_compile_globals.compiled_source;
+	if (!base)
+	{
+		s_hs_scenario_section const *scenario_data = reinterpret_cast<s_hs_scenario_section const *>(global_scenario_get());
+		base = static_cast<char const *>(tag_data_get_address(&scenario_data->hs_string_data));
+	}
+	return base + *value;
+}

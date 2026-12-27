@@ -1,18 +1,9 @@
+#include "cache/cache_file_header.h"
 #include "cseries/cseries_errors.h"
 #include "tag_files/tag_groups.h"
 #include "tag_files/tag_files.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\tag_files\\tag_groups.cpp"
-
-// Only the string table fields used here are identified.
-struct s_cache_file_header
-{
-	byte unknown[0x30];
-	long string_id_count;
-	long string_id_data_offset;
-	long string_id_data_count;
-	long string_id_index_offset;
-};
 
 bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer);
 long cache_file_round_up_read_size(long size);

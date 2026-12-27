@@ -96,7 +96,7 @@
 #include "render/render_layers.h"
 #include "render/render_lights.h"
 #include "render/render_texture_camera.h"
-#include "hs_weather.h"
+#include "render/render_weather.h"
 #include "camera/observer.h"
 #include "decorators/decorators.h"
 #include "saved_games/game_state.h"
