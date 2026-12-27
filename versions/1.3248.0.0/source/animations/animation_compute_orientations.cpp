@@ -252,6 +252,10 @@ static __forceinline void blend_translation_into_output_buffer(real_orientation 
 			output->translation.y = (g_orientation.translation.y - output->translation.y) * g_settings.blend_weight + output->translation.y;
 			output->translation.z = (g_orientation.translation.z - output->translation.z) * g_settings.blend_weight + output->translation.z;
 		}
+		else if (BLEND_METHOD != k_no_blend)
+		{
+			match_unreachable(THIS_FILE, 253);
+		}
 	}
 }
 
@@ -278,6 +282,10 @@ static __forceinline void blend_scale_into_output_buffer(real_orientation *outpu
 	else if (BLEND_METHOD == k_interpolate_blend)
 	{
 		output->scale = (g_orientation.scale - output->scale) * g_settings.blend_weight + output->scale;
+	}
+	else if (BLEND_METHOD != k_no_blend)
+	{
+		match_unreachable(THIS_FILE, 292);
 	}
 }
 
@@ -399,7 +407,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 							g_settings.subframe_time = saved_subframe_time;
 							g_workspace.output = &g_orientation;
 						}
-						else if constexpr (BLEND_METHOD != k_no_blend)
+						else if (BLEND_METHOD != k_no_blend)
 						{
 							blend_rotation_into_output_buffer<BLEND_METHOD>(output, destination_node_index, correction_orientations);
 						}
@@ -638,7 +646,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 							g_settings.subframe_time = saved_subframe_time;
 							g_workspace.output = &g_orientation;
 						}
-						else if constexpr (BLEND_METHOD != k_no_blend)
+						else if (BLEND_METHOD != k_no_blend)
 						{
 							blend_scale_into_output_buffer<BLEND_METHOD>(output, destination_node_index, correction_orientations);
 						}
