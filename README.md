@@ -23,7 +23,7 @@
 
 | Version | Program | Code matched | Functions |
 |---|---|---|--:|
-| **mcc_release** | `halo2_release.dll`, Jul 13 2023 | `██████████░░░░░░░░░░` **52.2%** | 14,061 / 18,824 |
+| **mcc_release** | `halo2_release.dll`, Jul 13 2023 | `██████████░░░░░░░░░░` **52.8%** | 14,111 / 18,832 |
 
 ### Complete
 

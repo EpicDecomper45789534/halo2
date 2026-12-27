@@ -258,7 +258,7 @@ void font_cache_idle(void)
 	}
 }
 
-bool font_cache_get_pixels(e_character_data_index character_data_index, c_static_array<unsigned short, 32768> *pixel_buffer)
+bool font_cache_get_pixels(e_character_data_index character_data_index, c_static_array<unsigned short, 131072> *pixel_buffer)
 {
 	bool success = false;
 	c_font_cache_flags flags;

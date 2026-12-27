@@ -7,7 +7,6 @@
 #include "bitmaps/tiff_file.h"
 #include "cseries/async.h"
 #include "cseries/cseries_errors.h"
-#include "cseries/profile.h"
 #ifndef TAG_BUILD
 #include "interface/new_hud.h"
 #endif
@@ -101,7 +100,18 @@ s_hardware_character *hardware_character_get(long hardware_character_index);
 
 static s_hardware_character_cache_globals hardware_character_cache_globals;
 static short magic_number = 12;
-static profile_section profile_section_font_cache_changed_rect = { "font_cache_changed_rect", NONE, true };
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_font_profile_scope
+{
+public:
+	explicit c_font_profile_scope(wchar_t const *name) { profile_enter(name); }
+	~c_font_profile_scope() { profile_exit(); }
+};
 
 /* ---------- code */
 
@@ -374,7 +384,7 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 	bool cached = false;
 	long hardware_character_index = character_data_get_hardware_block_index(character_data_index);
 
-	match_assert(THIS_FILE, 652, hardware_character_cache_globals.initialized);
+	match_assert(THIS_FILE, 641, hardware_character_cache_globals.initialized);
 
 	verify_hardware_character(hardware_character_index);
 
@@ -388,9 +398,9 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 		s_font_character const *font_character = character_data_get_character(character_data_index);
 		bool characters_flushed = false;
 
-		match_assert(THIS_FILE, 667, font_character);
-		match_assert(THIS_FILE, 668, font_character->bitmap_width<=k_hardware_character_cache_bitmap_width);
-		match_assert(THIS_FILE, 669, font_character->bitmap_height<=k_hardware_character_cache_bitmap_height);
+		match_assert(THIS_FILE, 656, font_character);
+		match_assert(THIS_FILE, 657, font_character->bitmap_width<=k_hardware_character_cache_bitmap_width);
+		match_assert(THIS_FILE, 658, font_character->bitmap_height<=k_hardware_character_cache_bitmap_height);
 
 		if (hardware_character_cache_globals.x0 + font_character->bitmap_width > k_hardware_character_cache_bitmap_width)
 		{
@@ -456,7 +466,7 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 
 		{
 			s_hardware_character *hardware_character = &hardware_character_cache_globals.hardware_character_data[hardware_character_cache_globals.write_index];
-			c_static_array<word, 32768> buffer;
+			c_static_array<word, k_font_character_maximum_bitmap_width * k_font_character_maximum_bitmap_height> buffer;
 			bool pixels_read = false;
 
 			character_data_set_hardware_block_index(character_data_index, hardware_character_cache_globals.write_index);
@@ -469,11 +479,10 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 #endif
 
 			pixels_read = font_cache_get_pixels(character_data_index, &buffer);
-			match_vassert(THIS_FILE, 755, pixels_read, "failed to read character pixels from font pixels file");
+			match_vassert(THIS_FILE, 744, pixels_read, "failed to read character pixels from font pixels file");
 
 			{
-				c_profile_section_scoped profile_scope_font_cache_changed_rect(&profile_section_font_cache_changed_rect);
-				e_rasterizer_texture_lock lock = _rasterizer_texture_lock_no_overwrite;
+				c_font_profile_scope profile(L"font_cache_changed_rect");
 				long pitch;
 				void *base_address = NULL;
 				word const *source = buffer.get_elements();
@@ -481,11 +490,10 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 				if (characters_flushed)
 				{
 					rasterizer_text_draw_and_flush();
-					lock = _rasterizer_texture_lock_wait;
 				}
 
 				base_address = bitmap_2d_address(hardware_character_cache_globals.bitmap, 0, 0, 0);
-				pitch = hardware_character_cache_globals.bitmap->width * sizeof(word);
+				pitch = hardware_character_cache_globals.bitmap->width * sizeof(pixel32);
 				if (base_address)
 				{
 					rectangle2d dirty_rect;
@@ -500,24 +508,28 @@ static void cache_hardware_format_character(e_character_data_index character_dat
 					{
 						for (long x = dirty_rect.x0; x < dirty_rect.x1; x++)
 						{
-							word *destination = (word *)base_address;
+							pixel32 *destination = (pixel32 *)base_address;
 
-							destination = (word *)offset_pointer(destination, pitch * y);
-							destination = (word *)offset_pointer(destination, x * sizeof(word));
-							*destination = 0x0fff;
+							destination = (pixel32 *)offset_pointer(destination, pitch * y);
+							destination = (pixel32 *)offset_pointer(destination, x * sizeof(pixel32));
+							*destination = 0x00ffffff;
 						}
 					}
 
 					source_index = 0;
 					for (long y = 0; y < font_character->bitmap_height; y++)
 					{
-						word *destination = (word *)base_address;
+						pixel32 *destination = (pixel32 *)base_address;
 
-						destination = (word *)offset_pointer(destination, (hardware_character->y0 + y) * pitch);
-						destination = (word *)offset_pointer(destination, hardware_character->x0 * sizeof(word));
+						destination = (pixel32 *)offset_pointer(destination, (hardware_character->y0 + y) * pitch);
+						destination += hardware_character->x0;
 						for (long x = 0; x < font_character->bitmap_width; x++)
 						{
-							destination[x] = source[source_index + x];
+							word pixel = source[source_index + x];
+							// Expand each 4-bit ARGB channel to 8 bits.
+							destination[x] = ((pixel << 16) & 0xf0000000u) | ((pixel << 12) & 0x0ff00000u)
+								| ((pixel << 8) & 0x000ff000u) | ((pixel << 4) & 0x00000ff0u)
+								| (pixel & 0xfu);
 						}
 						source_index += font_character->bitmap_width;
 					}

@@ -125,6 +125,9 @@
 # 180c82490 ?dispose by c_decorator_placement_definition system table 18179baa0 dispose slot
 # 180c824a0 ?initialize_for_new_map by c_decorator_placement_definition system table 18179baa0 initialize_for_new_map slot
 # 180c824b0 ?dispose_from_old_map by c_decorator_placement_definition system table 18179baa0 dispose_from_old_map slot
+# 180c83c60 ?game_is_cooperative by Vista game_is_cooperative and the separate game_is_language_neutral wrapper
+# 180c83e40 ?game_is_language_neutral by Vista game_is_language_neutral wrapper of game_is_cooperative and direct references
+# 180c85320 ?game_playback_get by game_is_playback reading the same options field and game_playback_get in Vista
 # 180c917d0 ?game_results_render by game_engine_render at 180ca3560
 # 180c98450 ?game_engine_dispose by game_engine system table 18179b4b0 slot 18179b4c0
 # 180cac730 ?get_datum by game_engine_player_is_out at 180c9fa70 and game_engine_is_team_active at 180c9d080
@@ -263,6 +266,8 @@
 # 180dcdaa0 ?game_sound_deterministic_dispose_from_old_map by game_sound_deterministic system table 18179bbe0 dispose_from_old_map slot
 # 180dda5e0 ?get_sentinel_physics_position by build_character_component and actor_get_movement_ground_direction
 # 180dda750 ?snap_facing by character physics dispatch
+# 180ddd7b0 ?get_constraint_type by build_constraints at 180d896f1 and object_find_constraint_connected_regions at 1811ca702
+# 180ddd7c0 ?get_constraint_type_index by build_constraints at 180d896e5 and object_find_constraint_connected_regions at 1811ca6f5
 # 180de1bb0 ?crc_new by neighbours
 # 180de2af0 ?async_compare_tasks_start by work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume
 # 180de5210 ?initialize by adjacent buffer methods and saved_film.cpp caller 180d50eb0
@@ -1241,7 +1246,11 @@
 # 1811073c0 ?payload_size by vtable 1818e5f70 slot 2
 # 1811073d0 ?number_of_entity_references by vtable 1818e5f70 slot 3
 # 1811073e0 ?reference_delays_entity_deletion by vtable 1818e5f70 slot 4
+# 1811073f0 ?event_can_be_transmitted by vtable 1818e5f70 slot 5
+# 1811074c0 ?minimum_required_bits by vtable 1818e5f70 slot 6
 # 1811075c0 ?calculate_relevance by vtable 1818e5f70 slot 7
+# 1811075f0 ?event_payload_encode by vtable 1818e5f70 slot 9
+# 1811078f0 ?event_payload_decode by vtable 1818e5f70 slot 10
 # 181107f70 ?event_type by vtable 1818e5fe0 slot 0
 # 181107f80 ?event_type_name by vtable 1818e5fe0 slot 1
 # 181107f90 ?payload_size by vtable 1818e5fe0 slot 2
@@ -1249,10 +1258,12 @@
 # 181107fb0 ?reference_delays_entity_deletion by vtable 1818e5fe0 slot 4
 # 181107fc0 ?event_can_be_transmitted by vtable 1818e5fe0 slot 5
 # 1811080c0 ?calculate_relevance by vtable 1818e5fe0 slot 7
+# 1811087a0 ?build_updated_state_data by vtable 1818e6d40 slot 22
 # 181108c00 ?creation_data_size by vtable 1818e6d40 slot 3
 # 181108d90 ?entity_can_be_created by vtable 1818e6d40 slot 9
 # 181108e90 ?entity_replication_required_for_view_activation by vtable 1818e6d40 slot 6
 # 181108ea0 ?entity_attached_to_object by vtable 1818e6d40 slot 7
+# 181109980 ?rotate_entity_indices by vtable 1818e6d40 slot 23
 # 181109ca0 ?entity_type by vtable 1818e6e38 slot 0
 # 181109cc0 ?state_data_size by vtable 1818e6e38 slot 2
 # 181109cd0 ?update_flag_count by vtable 1818e6e38 slot 4
@@ -1260,11 +1271,18 @@
 # 181109e60 ?entity_update_encode by vtable 1818e6e38 slot 16
 # 18110a100 ?entity_state_lossy_compare by vtable 1818e6e38 slot 18
 # 18110a110 ?entity_type by vtable 1818e7010 slot 0
+# 18110a130 ?state_data_size by vtable 1818e7010 slot 2
 # 18110a140 ?creation_data_size by vtable 1818e7010 slot 3
+# 18110a150 ?update_flag_count by vtable 1818e7010 slot 4
 # 18110a160 ?initial_update_mask by vtable 1818e7010 slot 5
 # 18110a170 ?entity_replication_required_for_view_activation by vtable 1818e7010 slot 6
 # 18110a350 ?entity_attached_to_object by vtable 1818e7010 slot 7
 # 18110a480 ?entity_can_be_created by vtable 1818e7010 slot 9
+# 18110a5b0 ?update_minimum_required_bits by vtable 1818e7010 slot 12
+# 18110b040 ?rotate_entity_indices by vtable 1818e7010 slot 23
+# 18110b380 ?entity_update_encode by vtable 1818e7010 slot 16
+# 18110b910 ?entity_update_decode by vtable 1818e7010 slot 17
+# 18110be00 ?entity_state_lossy_compare by vtable 1818e7010 slot 18
 # 18110c090 ?entity_type by vtable 1818e7bf8 slot 0
 # 18110c0b0 ?state_data_size by vtable 1818e7bf8 slot 2
 # 18110c0c0 ?update_flag_count by vtable 1818e7bf8 slot 4
@@ -1277,6 +1295,7 @@
 # 18110cca0 ?state_data_size by vtable 1818e7f10 slot 2
 # 18110ccb0 ?update_flag_count by vtable 1818e7f10 slot 4
 # 18110ccc0 ?initial_update_mask by vtable 1818e7f10 slot 5
+# 18110ce40 ?entity_update_encode by vtable 1818e7f10 slot 16
 # 18110d0e0 ?entity_state_lossy_compare by vtable 1818e7f10 slot 18
 # 18110d0f0 ?entity_type by vtable 1818e80d8 slot 0
 # 18110d110 ?state_data_size by vtable 1818e80d8 slot 2
@@ -5666,7 +5685,7 @@
 180d2df60  236 text/font_cache.cpp ?font_cache_delete@@YAXXZ
 180d2e050  403 text/font_cache.cpp ?font_cache_flush@@YAXXZ
 180d2e1f0   61 text/font_cache.cpp ?font_cache_get_character_data_index@@YA?AW4e_character_data_index@@W4e_font_id@@Uutf32@@@Z
-180d2e230  111 text/font_cache.cpp ?font_cache_get_pixels@@YA_NW4e_character_data_index@@PEAV?$c_static_array@G$0IAAA@@@@Z
+180d2e230  111 text/font_cache.cpp ?font_cache_get_pixels@@YA_NW4e_character_data_index@@PEAV?$c_static_array@G$0CAAAA@@@@Z
 180d2e2a0  143 text/font_cache.cpp ?font_cache_idle@@YAXXZ
 180d2e330  466 text/font_cache.cpp ?font_cache_idle_status_lines@@YAXXZ
 180d2e510  281 text/font_cache.cpp ?font_cache_load_internal@@YAPEBUs_font_character@@W4e_font_id@@W4e_utf32@@V?$c_flags@W4e_font_cache_flags@@K$01@@@Z
@@ -17174,7 +17193,7 @@
 1811fe580  347 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_get_resolution@@YA_NJPEAJ0@Z
 1811fe6e0   97 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_is_allocated@@YA_NJ@Z
 1811fe750  115 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_is_usable@@YA_NJ@Z
-1811ff410    - f ?cache_hardware_format_character@@YAXW4e_character_data_index@@@Z
+1811ff410 1938 rasterizer/rasterizer_text.cpp ?cache_hardware_format_character@@YAXW4e_character_data_index@@@Z
 1811ffbb0   96 rasterizer/rasterizer_text.cpp ?hardware_character_get@@YAPEAUs_hardware_character@@J@Z
 1811ffc10  833 rasterizer/rasterizer_text.cpp ?rasterizer_draw_character@@YAXPEAUs_parse_string_state@@W4e_font_id@@Uutf32@@KKMMMMMMMP6A_NPEAUdynamic_screen_vertex@@PEAX@Z4@Z
 1811fff60   33 rasterizer/rasterizer_text.cpp ?rasterizer_draw_string@@YAXPEBTrectangle2d@@0PEATpoint2d@@FPEBD@Z
@@ -17612,6 +17631,7 @@
 18123aec0    - f ?tiff_swizzle_bitmap_color@@YAXPEAUbitmap_data@@@Z
 18123afa0   70 bitmaps/tiff_file.cpp ?tiff_warning_handler@@YAXPEAD00@Z
 18123ba80    - f ?rasterizer_bitmap_2d_changed@@YAXPEAUbitmap_data@@@Z
+18123bee0    - f ?rasterizer_bitmap_2d_changed_rect@@YAXPEAUbitmap_data@@PEBTrectangle2d@@_N@Z
 18123c180    - f ?rasterizer_bitmap_3d_changed@@YAXPEAUbitmap_data@@@Z
 18123c610  228 rasterizer/dx11/rasterizer_dx11_bitmaps.cpp ?rasterizer_bitmap_changed@@YAXPEAUbitmap_data@@@Z
 18123c700    - f ?rasterizer_bitmap_cube_map_changed@@YAXPEAUbitmap_data@@@Z
@@ -28706,6 +28726,12 @@
 18190d210    - d ??_C@_0EE@FNDHJNPM@rasterizer_target?$DO?$DN0?5?$CG?$CG?5rasteri@
 18190d280    - d ??_C@_0EG@JGJMIBCM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190d330    - d ??_C@_0GO@LEBFPMEN@character_data_get_hardware_blo@
+18190d3a0    - d ??_C@_0CN@KGMDCHJC@hardware_character_cache_global@
+18190d3d0    - d ??_C@_0P@LKBBBKKP@font_character@
+18190d3e0    - d ??_C@_0EG@OEJLABLA@font_character?9?$DObitmap_width?$DM?$DNk@
+18190d430    - d ??_C@_0EI@JDMLABKP@font_character?9?$DObitmap_height?$DM?$DN@
+18190d478    - d ??_C@_0DG@LNIEJOKP@failed?5to?5read?5character?5pixels@
+18190d4b0    - d ??_C@_1DA@NCMLNINN@?$AAf?$AAo?$AAn?$AAt?$AA_?$AAc?$AAa?$AAc?$AAh?$AAe?$AA_?$AAc?$AAh?$AAa?$AAn@
 18190dc78    - d ?rasterizer_text_length@@3QB_KB
 18190dc90    - d ??_C@_0FA@DJPJHCBP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190dce0    - d ??_C@_0GM@IPHNIECB@global_d3d?9?$DOCreatePixelShader?$CIr@
