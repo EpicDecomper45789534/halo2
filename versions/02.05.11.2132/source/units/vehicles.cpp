@@ -585,7 +585,6 @@ bool vehicle_update(long vehicle_index)
 			}
 
 			create_vehicle_specific_effects(vehicle_index);
-			create_slipping_effects(vehicle_index, powered_mass_points, mass_points);
 			if (!update_suspension(vehicle_index))
 			{
 				create_crashing_effects(vehicle_index, &old_velocity, mass_points);
@@ -1645,7 +1644,7 @@ static void create_pelican_effect(long vehicle_index)
 			collision_result collision;
 			real power;
 
-			_random_vector_in_cone3d(get_global_local_random_seed_address(), THIS_FILE, 1972, &thruster->matrix.forward, 0.0f, _pi / 12.0f, &direction);
+			_random_vector_in_cone3d(get_global_local_random_seed_address(), THIS_FILE, 1991, &thruster->matrix.forward, 0.0f, _pi / 12.0f, &direction);
 			power = thruster_index < hover_count ? vehicle->vehicle.hover : vehicle->vehicle.thrust;
 			scale_vector3d(&direction, power * 6.0f + 2.0f, &vector);
 
@@ -1693,7 +1692,7 @@ static void create_ghost_effect(long vehicle_index)
 			collision_result collision;
 
 			/* 15.0f is meant in degrees, but the function takes radians */
-			_random_vector_in_cone3d(get_global_local_random_seed_address(), THIS_FILE, 2032, &thruster->matrix.forward, 0.0f, 15.0f, &direction);
+			_random_vector_in_cone3d(get_global_local_random_seed_address(), THIS_FILE, 2051, &thruster->matrix.forward, 0.0f, 15.0f, &direction);
 			scale_vector3d(&direction, 1.0f, &vector);
 
 			if (collision_test_vector(_collision_test_environment_flags, &thruster->matrix.position, &vector, vehicle_index, &collision))

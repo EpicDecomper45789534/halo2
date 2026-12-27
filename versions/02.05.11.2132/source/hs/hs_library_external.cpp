@@ -1,7 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "bitmaps/bitmap_group.h"
 #include "cache/cache_files.h"
+#include "cache/texture_cache.h"
 #include "cseries/cseries_errors.h"
 #include "effects/effects.h"
 #include "game/player_control.h"
@@ -40,6 +42,10 @@ bool hs_trigger_volume_test_objects(short trigger_volume_index, long object_list
 static void hs_object_iterate_names_containing(char const *name_string, void (*iterator)(short));
 static void hs_object_orient(long object_index, short flag_index, bool position, bool facing);
 static real *hs_sound_get_gain_reference(char const *tag_name);
+void hs_object_destroy_all_type_mask(long mask);
+void hs_object_hide(long object_index, bool hide);
+void hs_bitmap_predict(char const *bitmap_name);
+void hs_damage_object_list(long definition_index, long object_list_index);
 
 /* ---------- code */
 
@@ -335,6 +341,12 @@ void hs_object_destroy_by_name(short object_name_index)
 
 void hs_object_destroy_all(void)
 {
+	hs_object_destroy_all_type_mask(_object_mask_all);
+}
+
+void hs_object_destroy_all_type_mask(long mask)
+{
+	if (TEST_BIT(mask, _object_type_vehicle))
 	{
 		c_data_iterator<player_datum> iterator;
 
@@ -354,7 +366,7 @@ void hs_object_destroy_all(void)
 	{
 		c_object_iterator<object_datum> iterator;
 
-		iterator.begin(_object_mask_all, 0);
+		iterator.begin(mask, 0);
 
 		while (iterator.next())
 		{
@@ -365,6 +377,14 @@ void hs_object_destroy_all(void)
 				object_delete(iterator.get_index());
 			}
 		}
+	}
+}
+
+void hs_object_hide(long object_index, bool hide)
+{
+	if (object_index != NONE)
+	{
+		object_set_hidden(object_index, hide);
 	}
 }
 
@@ -555,6 +575,28 @@ void hs_objects_predict(long object_list_index)
 	}
 }
 
+void hs_bitmap_predict(char const *bitmap_name)
+{
+	long tag_index = tag_loaded(BITMAP_GROUP_TAG, bitmap_name);
+
+	if (tag_index != NONE)
+	{
+		bitmap_group *group = bitmap_group_get(tag_index);
+		long bitmap_index;
+
+		for (bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
+		{
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, bitmap_index, bitmap_data);
+
+			texture_cache_bitmap_precache(bitmap, 0.0f);
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR a script tried precache an invalid bitmap (%s)", bitmap_name);
+	}
+}
+
 void hs_objects_delete_by_definition(long definition_index)
 {
 	c_object_iterator<object_datum> iterator;
@@ -620,6 +662,19 @@ void hs_damage_new(long definition_index, short flag_index)
 	damage.origin = damage.epicenter;
 	scenario_location_from_point(&damage.location, &flag->position);
 	area_of_effect_cause_damage(&damage, NONE);
+}
+
+void hs_damage_object_list(long definition_index, long object_list_index)
+{
+	long reference_index;
+	long object_index;
+
+	for (object_index = object_list_get_first(object_list_index, &reference_index);
+		object_index != NONE;
+		object_index = object_list_get_next(object_list_index, &reference_index))
+	{
+		hs_damage_object(definition_index, object_index);
+	}
 }
 
 void hs_damage_object(long definition_index, long object_index)

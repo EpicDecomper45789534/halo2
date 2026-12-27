@@ -79,6 +79,10 @@ struct unit_action_request
 		{
 			bool kill;
 		} vehicle_ejection;
+		struct
+		{
+			bool exit_to_standing;
+		} vehicle_exit;
 	};
 };
 
@@ -99,12 +103,15 @@ struct s_unit_action_state
 	byte throw_ticks;
 	short throw_full_power_ticks;
 	long throw_object_index;
-	bool ejection_kill;
+	union
+	{
+		bool ejection_kill;
+		bool exit_to_standing;
+	};
 };
 
 /* ---------- prototypes */
 
-bool unit_action_exit_seat(long unit_index);
 bool grenade_update(long unit_index);
 void grenade_interrupt(long unit_index);
 bool unit_action_weapon_switch_update(long unit_index);

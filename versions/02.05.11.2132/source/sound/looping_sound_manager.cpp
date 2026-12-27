@@ -45,7 +45,6 @@ public:
 	void initialize(long controller_identifier, unsigned long starting_seed, bool flip_flop)
 	{
 		m_controller_identifier = controller_identifier;
-		m_next_random_seed = starting_seed;
 		m_random_seed = starting_seed;
 		m_flip_flop = !flip_flop;
 		m_ready_count = 0;
@@ -73,23 +72,19 @@ public:
 		return m_reference_count;
 	}
 
-	unsigned long get_random_seed() const
+	unsigned long get_random_seed()
 	{
-		return m_random_seed;
-	}
-
-	void update_random_seed(unsigned long random_seed)
-	{
-		m_next_random_seed = random_seed;
 		if (m_controller_identifier == NONE)
 		{
 			update();
 		}
+
+		return m_random_seed;
 	}
 
 	void update()
 	{
-		m_random_seed = m_next_random_seed;
+		advance_random_seed(&m_random_seed);
 	}
 
 	void update_controller_source(sound_source const *source, bool flip_flop)
@@ -152,7 +147,6 @@ private:
 	bool m_synchronized_yet : 1;
 	long m_controller_identifier;
 	unsigned long m_random_seed;
-	unsigned long m_next_random_seed;
 };
 
 /* ---------- types */
@@ -485,8 +479,6 @@ bool sound_refresh_looping(long definition_index, unsigned long playback_flags, 
 					}
 				}
 
-				controller->update_random_seed(frame_random_seed);
-
 				if (loop->component_sound_count == 0 && source_audible(source, definition_a->runtime_maximum_distance) == 0x7f)
 				{
 					looping_sound_delete(loop_index);
@@ -636,6 +628,10 @@ static void looping_sound_delete(long loop_index)
 	}
 
 	datum_delete(g_looping_sound_data, loop_index);
+}
+
+void looping_sound_render_debug(void)
+{
 }
 
 void process_looping_sounds(void)
@@ -1012,8 +1008,6 @@ void update_channel_for_looping_sound(short channel_index, real fade)
 			channel_update_properties(channel_index, &channel_properties, false);
 		}
 	}
-
-	controller->update_random_seed(frame_random_seed);
 }
 
 static bool sound_commit_looping_definition(looping_sound_datum *looping_sound, looping_sound_track_datum *track, long sound_index, unsigned long *in_out_random_seed)

@@ -73,6 +73,7 @@ enum
 	_sound_definition_fit_to_compression_block_size_bit = 0,
 	_sound_definition_linked_permutations_bit,
 	_sound_definition_always_spatialized_bit,
+	_sound_definition_never_obstruct_bit,
 	NUMBER_OF_SOUND_DEFINITION_FLAGS
 };
 

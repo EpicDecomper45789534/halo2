@@ -65,16 +65,15 @@ struct s_user_interface_globals
 	real near_clip_plane_distance;
 	real projection_plane_distance;
 	real far_clip_plane_distance;
+	unsigned long milliseconds;
 	c_gameshell_background_channel gameshell_background_channel;
 	c_gameshell_channel gameshell_channel[k_number_of_render_windows];
 	c_user_interface_channel dialog_channel[k_number_of_render_windows];
 	c_error_dialog_channel error_dialog_channels[k_number_of_render_windows];
 	c_screen_widget *screens_to_dispose[k_maximum_screens_to_dispose];
 	long online_logon_task_index;
-	unsigned long milliseconds;
 };
 
-#ifndef _XBOX
 class c_test_list : public c_list_widget
 {
 public:
@@ -149,7 +148,6 @@ protected:
 	c_table_view_widget m_table_view2;
 	c_table_view_widget m_table_view3;
 };
-#endif
 
 /* ---------- prototypes */
 
@@ -170,10 +168,8 @@ c_signal1<short> g_signal_headphone_removed;
 c_signal0 g_signal_network_game_data_updated;
 c_signal1<short> g_signal_xbox_live_invite;
 
-#ifndef _XBOX
 static s_data_array *g_list_data = NULL;
 static char const *g_test_screen_tag_name = "";
-#endif
 
 /* ---------- code */
 
@@ -858,7 +854,6 @@ void debug_enable_text_bounds(bool enable)
 	debug_frame_text_bounds(enable);
 }
 
-#ifndef _XBOX
 void c_test_list::initialize()
 {
 	m_list_data = g_list_data;
@@ -1047,11 +1042,9 @@ void c_screen_test::initialize(s_screen_widget_setup_parameters *parameters)
 
 	c_user_interface_widget::initialize();
 }
-#endif
 
 void user_interface_test_screen(char const *screen_name)
 {
-#ifndef _XBOX
 	s_screen_widget_setup_parameters parameters;
 
 	g_test_screen_tag_name = screen_name;
@@ -1062,7 +1055,6 @@ void user_interface_test_screen(char const *screen_name)
 	csmemset(&parameters.state, NONE, sizeof(parameters.state));
 	parameters.load_function = c_screen_test::load;
 	parameters.load_function(&parameters);
-#endif
 }
 
 void user_interface_test_transition_out_console_screen()

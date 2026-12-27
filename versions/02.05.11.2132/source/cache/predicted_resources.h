@@ -18,6 +18,7 @@ enum e_predicted_resource_type
 	_predicted_resource_cluster_geometry,
 	_predicted_resource_lightmap_cluster_geometry,
 	_predicted_resource_lightmap_scenery_object_geometry,
+	_predicted_resource_lightmap_cluster_bitmap,
 	k_number_of_predicted_resource_types
 };
 
@@ -49,6 +50,7 @@ void predicted_resources_dispose_from_old_map(void);
 void predicted_resources_initialize_for_new_structure_bsp(void);
 void predicted_resources_dispose_from_old_structure_bsp(void);
 void predicted_resources_precache(tag_block *predicted_resources);
+void predicted_resources_precache_low(tag_block *predicted_resources);
 
 #ifdef TAG_BUILD
 void predicted_resources_clear(tag_block *predicted_resources);

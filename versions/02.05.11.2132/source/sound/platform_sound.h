@@ -30,6 +30,7 @@ enum e_platform_sound_source_state
 enum e_platform_sound_source_bit
 {
 	_platform_sound_source_suppress_default_output_bit = 0,
+	_platform_sound_source_use_center_channel_bit,
 	k_number_of_platform_sound_source_flags
 };
 

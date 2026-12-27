@@ -449,11 +449,13 @@ bool cs_joint_switch(long joint_cs_index, short member_index)
 			cs_remove_joint_command_script(joint_cs_index);
 		}
 	}
+#ifdef DEBUG
 	else
 	{
 		hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, joint_cs->script_index, hs_script);
 		error(_error_silent, "CS WARNING: Invalid switch to member %i in command script %s", member_index, script->name);
 	}
+#endif
 
 	return valid;
 }
@@ -613,8 +615,10 @@ void cs_actor_update(long actor_index)
 					}
 					if (start_result == _cs_failed)
 					{
+#ifdef DEBUG
 						hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, cs->script_index, hs_script);
 						error(_error_silent, "CS WARNING: Command script atom %s:%s failed. Skipping ...", script->name, g_atom_names[cs->command.atom_type]);
+#endif
 						cs->status = _cs_status_sleeping;
 						repeat = true;
 					}
@@ -650,6 +654,10 @@ void cs_actor_update(long actor_index)
 		if (!cs->enable_targeting)
 		{
 			actor_perception_set_target(actor_index, NONE);
+		}
+		if (cs->status == _cs_status_sleeping && !cs->enable_moving)
+		{
+			actor->orders.move.scripted_disallow_movement = true;
 		}
 	}
 
@@ -745,8 +753,10 @@ short cs_actor_execute_command_script(long actor_index, long cs_index, short *ne
 			}
 			else if (result == _cs_failed)
 			{
+#ifdef DEBUG
 				hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, cs->script_index, hs_script);
 				error(_error_silent, "CS WARNING: Command script atom %s:%s failed. Skipping ...", script->name, g_atom_names[cs->command.atom_type]);
+#endif
 				cs->status = _cs_status_sleeping;
 			}
 			else
@@ -761,8 +771,10 @@ short cs_actor_execute_command_script(long actor_index, long cs_index, short *ne
 			if (result == _cs_failed)
 			{
 				cs->status = _cs_status_sleeping;
+#ifdef DEBUG
 				hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, cs->script_index, hs_script);
 				error(_error_silent, "CS WARNING: Command script atom %s:%s failed. Skipping ...", script->name, g_atom_names[cs->command.atom_type]);
+#endif
 			}
 			else
 			{
@@ -774,6 +786,7 @@ short cs_actor_execute_command_script(long actor_index, long cs_index, short *ne
 			short advance_result = cs_advance_script(actor_index, cs_index);
 			if (advance_result == _hs_command_script_running)
 			{
+				*new_behavior = _null_behavior;
 				result = _cs_executing;
 				break;
 			}
@@ -789,8 +802,10 @@ short cs_actor_execute_command_script(long actor_index, long cs_index, short *ne
 				if (result == _cs_failed)
 				{
 					cs->status = _cs_status_sleeping;
+#ifdef DEBUG
 					hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, cs->script_index, hs_script);
 					error(_error_silent, "CS WARNING: Command script atom %s:%s failed. Skipping ...", script->name, g_atom_names[cs->command.atom_type]);
+#endif
 				}
 			}
 			else if (advance_result == _hs_command_script_none)

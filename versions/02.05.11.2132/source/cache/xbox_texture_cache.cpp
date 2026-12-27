@@ -185,7 +185,7 @@ void texture_cache_open(void)
 		long page_count = MIN(remaining_size / k_texture_cache_page_size, k_texture_cache_maximum_page_count);
 		long texture_cache_size = page_count << k_texture_cache_page_size_bits;
 
-		xbox_texture_cache_globals.standard_cache_base_address = _physical_memory_malloc(_memory_stage_level_initialize, "texture cache", texture_cache_size, FLAG(_physical_memory_write_combine_bit), THIS_FILE, 214);
+		xbox_texture_cache_globals.standard_cache_base_address = _physical_memory_malloc(_memory_stage_level_initialize, "texture cache", texture_cache_size, FLAG(_physical_memory_write_combine_bit), THIS_FILE, 240);
 		match_assert(THIS_FILE, 215, xbox_texture_cache_globals.standard_cache_base_address != NULL);
 
 		lruv_resize(xbox_texture_cache_globals.standard_cache, page_count);
@@ -241,7 +241,7 @@ static void texture_cache_load_low_detail_textures(cache_file_header const *head
 		long memory_low_detail_cache_size = physical_memory_round_up_allocation_size(header->low_detail_texture_byte_count);
 		long disk_low_detail_cache_size = cache_file_round_up_read_size(header->low_detail_texture_byte_count);
 
-		xbox_texture_cache_globals.low_detail_cache_base_address = _physical_memory_malloc(_memory_stage_level_initialize, "low detail texture cache", memory_low_detail_cache_size, FLAG(_physical_memory_write_combine_bit), THIS_FILE, 293);
+		xbox_texture_cache_globals.low_detail_cache_base_address = _physical_memory_malloc(_memory_stage_level_initialize, "low detail texture cache", memory_low_detail_cache_size, FLAG(_physical_memory_write_combine_bit), THIS_FILE, 323);
 		match_assert(THIS_FILE, 295, xbox_texture_cache_globals.low_detail_cache_base_address);
 		match_assert(THIS_FILE, 296, disk_low_detail_cache_size <= memory_low_detail_cache_size);
 
@@ -301,7 +301,7 @@ void texture_cache_bitmap_delete(bitmap_data *bitmap)
 	}
 }
 
-D3DBaseTexture *get_specified_texture(bitmap_data *bitmap, e_texture_size texture_size, bool block, bool load, bool *stabbed)
+D3DBaseTexture *get_specified_texture(bitmap_data *bitmap, e_texture_size texture_size, bool block, bool load, bool *blocked, bool *stabbed)
 {
 	D3DBaseTexture *result = NULL;
 
@@ -329,11 +329,7 @@ D3DBaseTexture *get_specified_texture(bitmap_data *bitmap, e_texture_size textur
 
 			if (!async_test_completion_flag(&texture->available) && block)
 			{
-				if (debug_texture_cache)
-				{
-					console_warning("%s", tag_get_name(bitmap->tag_index));
-				}
-
+				*blocked = true;
 				async_task_change_priority(texture->request_index, _async_priority_blocking_render);
 				texture_cache_block_begin(bitmap->tag_index);
 				async_yield_until_done_attributed(&texture->available, true, _yield_for_texture_cache);
@@ -395,11 +391,12 @@ void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags,
 	bool high_resolution_only = TEST_BIT(flags, _texture_cache_high_resolution_only_bit);
 	void *hardware_format = NULL;
 	real lod = lod_bias;
+	bool blocked = false;
 	bool stabbed = false;
 
 	if (texture_cache_debug_options.force_medium_detail)
 	{
-		lod = 2.0f;
+		lod = 1.0f;
 	}
 
 	match_assert(THIS_FILE, 679, lod>=0.f && lod<10.f);
@@ -416,7 +413,7 @@ void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags,
 		if (!high_resolution_only)
 		{
 			hardware_format = bitmap_get_low_detail_format(bitmap);
-			if (hardware_format)
+			if (hardware_format && !TEST_BIT(bitmap->flags, _bitmap_prefer_stutter_bit))
 			{
 				block = false;
 			}
@@ -433,7 +430,7 @@ void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags,
 
 			for (e_texture_size texture_size = first_texture_size; texture_size < last_texture_size; texture_size++)
 			{
-				D3DBaseTexture *specified_texture = get_specified_texture(bitmap, texture_size, block, load, &stabbed);
+				D3DBaseTexture *specified_texture = get_specified_texture(bitmap, texture_size, block, load, &blocked, &stabbed);
 
 				if (high_resolution_only)
 				{
@@ -459,11 +456,6 @@ void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags,
 					hardware_format = rasterizer_get_default_bitmap_hardware_format(bitmap);
 					match_assert(THIS_FILE, 753, hardware_format);
 				}
-			}
-
-			if (stabbed)
-			{
-				texture_cache_report_stab(bitmap);
 			}
 		}
 	}

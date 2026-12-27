@@ -6,6 +6,7 @@
 #include "ai/ai.h"
 #include "animations/animation_graph_definitions.h"
 #include "animations/animation_navigator.h"
+#include "cache/predicted_resources.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "effects/effects.h"
@@ -128,6 +129,13 @@ static bool unit_action_enter_seat(long unit_index, long parent_unit_index, shor
 			match_assert(THIS_FILE, 158, unit->object.parent_object_index==NONE);
 		}
 
+		if (unit->unit.player_index != NONE)
+		{
+			object_definition *unit_object_definition = object_definition_get(unit->definition_index);
+
+			predicted_resources_precache(&unit_object_definition->object.predicted_resources);
+		}
+
 		unit_prepare_to_change_seats(unit_index);
 
 		{
@@ -193,7 +201,7 @@ static void unit_action_vehicle_entry_finished(long unit_index)
 	}
 }
 
-static void unit_action_exit_seat_end(long unit_index)
+static void unit_action_exit_seat_end(long unit_index, bool exit_to_standing)
 {
 	static profile_section profile_section_unit_action_exit_seat_end = { "unit_action_exit_seat_end", NONE, true };
 
@@ -205,6 +213,7 @@ static void unit_action_exit_seat_end(long unit_index)
 	{
 		real_vector3d transformed_exit_offset;
 		real_point3d default_root_node_translation;
+		real_quaternion default_root_node_rotation;
 		long parent_object_index = unit->object.parent_object_index;
 		real_point3d new_position;
 		unit_datum *parent_unit = unit_get(parent_object_index);
@@ -230,6 +239,7 @@ static void unit_action_exit_seat_end(long unit_index)
 
 			default_matrix = &root_node->default_inverse_matrix;
 			default_root_node_translation = root_node->default_translation;
+			default_root_node_rotation = root_node->default_rotation;
 		}
 
 		if (parent_unit->unit.driver_object_index == unit_index && parent_unit->object.animation.get_state_name() != _string_id_opening)
@@ -281,13 +291,24 @@ static void unit_action_exit_seat_end(long unit_index)
 
 		unit_update_driver_and_gunner(parent_object_index);
 		unit->unit.animation.desired_seat = _string_id_stand;
-		unit->unit.animation_update.state_desired = _string_id_airborne;
 		unit->unit.animation_update.crouching = false;
-		unit_animation_set_seat_and_state(unit_index, _string_id_stand, _string_id_airborne, false);
-		unit_action_adjust_for_seat_change(unit_index);
-		((real_orientation *)object_header_block_get(unit_index, &unit->object.original_node_orientations))->translation = default_root_node_translation;
 
-		if (unit->object.type == _object_type_biped)
+		if (exit_to_standing)
+		{
+			unit->unit.animation_update.state_desired = _string_id_idle;
+			unit_animation_set_seat_and_state(unit_index, _string_id_stand, _string_id_idle, false);
+		}
+		else
+		{
+			unit->unit.animation_update.state_desired = _string_id_airborne;
+			unit_animation_set_seat_and_state(unit_index, _string_id_stand, _string_id_airborne, false);
+		}
+
+		unit_action_adjust_for_seat_change(unit_index);
+		((real_orientation *)((byte *)unit + unit->object.original_node_orientations.offset))->translation = default_root_node_translation;
+		((real_orientation *)((byte *)unit + unit->object.original_node_orientations.offset))->rotation = default_root_node_rotation;
+
+		if (!exit_to_standing && unit->object.type == _object_type_biped)
 		{
 			biped_exit_seat_end(unit_index, parent_object_index);
 		}
@@ -298,9 +319,9 @@ static void unit_action_exit_seat_end(long unit_index)
 	profile_exit(profile_section_unit_action_exit_seat_end);
 }
 
-/* ---------- public code */
+/* ---------- private code */
 
-bool unit_action_exit_seat(long unit_index)
+static bool unit_action_exit_seat(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	bool result = false;
@@ -309,7 +330,7 @@ bool unit_action_exit_seat(long unit_index)
 	{
 		if (unit->object.type == _object_type_vehicle)
 		{
-			unit_action_exit_seat_end(unit_index);
+			unit_action_exit_seat_end(unit_index, false);
 		}
 		else
 		{
@@ -352,6 +373,7 @@ static bool unit_action_vehicle_exit_submit(long unit_index, unit_action_request
 
 		if (result)
 		{
+			unit->unit.action_state.exit_to_standing = request.vehicle_exit.exit_to_standing;
 			BIT_VECTOR_SET_FLAG(unit->unit.action_state.executing_actions, request.type, true);
 		}
 	}
@@ -359,7 +381,7 @@ static bool unit_action_vehicle_exit_submit(long unit_index, unit_action_request
 	return result;
 }
 
-static void unit_action_vehicle_exit_finished(long unit_index)
+static void unit_action_vehicle_exit_internal(long unit_index, bool exit_to_standing, bool kill)
 {
 	unit_datum *unit = unit_get(unit_index);
 	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
@@ -374,13 +396,25 @@ static void unit_action_vehicle_exit_finished(long unit_index)
 	graph_navigator->get_graph_classes(NULL, &rig);
 	rig->animation_get_root_velocity(impulse_navigator->get_animation_index(), impulse_navigator->get_frame_time(), render_model, &root_velocity);
 	matrix4x3_transform_vector(object_get_world_matrix(unit_index, &matrix), &root_velocity, &root_velocity);
-	unit_action_exit_seat_end(unit_index);
+	unit_action_exit_seat_end(unit_index, exit_to_standing);
 	add_vectors3d(&unit->object.translational_velocity, &root_velocity, &unit->object.translational_velocity);
+
+	if (kill)
+	{
+		unit_kill(unit_index);
+	}
+}
+
+static void unit_action_vehicle_exit_finished(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	unit_action_vehicle_exit_internal(unit_index, unit->unit.action_state.exit_to_standing, false);
 }
 
 static bool unit_action_vehicle_exit_immediate_submit(long unit_index, unit_action_request &request)
 {
-	unit_action_exit_seat_end(unit_index);
+	unit_action_exit_seat_end(unit_index, false);
 
 	return true;
 }
@@ -1035,6 +1069,7 @@ static bool unit_action_melee_submit(long unit_index, unit_action_request &reque
 
 	if (result)
 	{
+		unit_unzoom(unit_index);
 		result = unit_action_animation_start(unit_index, request.melee.animation_name, 0);
 
 		if (result)
@@ -1145,12 +1180,7 @@ static void unit_action_vehicle_ejection_finished(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 
-	unit_action_vehicle_exit_finished(unit_index);
-
-	if (unit->unit.action_state.ejection_kill)
-	{
-		unit_kill(unit_index);
-	}
+	unit_action_vehicle_exit_internal(unit_index, false, unit->unit.action_state.ejection_kill);
 }
 
 /* ---------- globals */
@@ -1414,6 +1444,7 @@ bool unit_action_submit(long unit_index, short action_type)
 {
 	unit_action_request request;
 
+	csmemset(&request, 0, sizeof(request));
 	request.type = action_type;
 
 	return unit_action_submit(unit_index, request);
