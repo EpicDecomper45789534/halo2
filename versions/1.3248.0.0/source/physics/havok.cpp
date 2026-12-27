@@ -36,8 +36,29 @@ enum { _MCW_EM = 0x8001F };
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok.cpp"
 
+enum
+{
+	_havok_environment_type_list = 0,
+	_havok_environment_type_surface_mopp,
+
+	k_havok_environment_type_count
+};
+
 struct s_havok_globals
 {
+	s_havok_globals()
+	{
+		environment_body = NULL;
+		environment_body_s3d = NULL;
+		gamestate_disconnection_level = NONE;
+		rigid_bodies_connected_to_world_count = 0;
+		last_time_object_rigid_bodies_added_to_world = NONE;
+		rigid_bodies_active = false;
+		environment_active = true;
+		disable_rebuilding_environment_mopp = false;
+		garbage_collection_locked = false;
+	}
+
 	hkRigidBody *environment_body;
 	hkRigidBody *environment_body_s3d;
 	long gamestate_disconnection_level;
@@ -54,20 +75,51 @@ struct s_havok_gamestate
 	long havok_components_allocated;
 };
 
-extern s_havok_gamestate *g_havok_game_state;
 void havok_simulation_island_cleanup_resources();
-extern c_static_array<s_status_line, 2> g_physics_debug_status_lines;
 
 // Provisional name for the MCC accessor that resolves a header's object pool handle.
 object_datum *object_header_get_datum(object_header_datum *object_header);
 __declspec(noinline) void havok_object_new(long object_index);
 void havok_object_new_internal(long object_index);
-extern s_havok_globals g_havok_globals;
-extern hkWorld *g_havok_world;
-extern s_havok_constants g_havok_constants;
 
 void havok_object_delete_internal(long object_index);
 void havok_activate_object_neighbors(long object_index);
+
+class hkMonitorCaptureStreamUtility;
+class hkIslandActivationListener;
+class hkBroadPhaseBorderListener;
+class hkMoppBvTreeShape;
+
+// The monitor pointer precedes the two environment body pointers.
+hkMonitorCaptureStreamUtility *g_havok_monitor_capture_stream_utility = NULL;
+s_havok_globals g_havok_globals;
+s_havok_constants g_havok_constants;
+hkWorld *g_havok_world;
+hkMoppBvTreeShape *g_breakable_surface_mopp_bv_tree;
+s_havok_gamestate *g_havok_game_state;
+hkIslandActivationListener *g_agent_cleanup_listener;
+hkBroadPhaseBorderListener *g_broad_phase_border_listener;
+c_static_array<s_status_line, 2> g_physics_debug_status_lines;
+
+s_havok_constants::s_havok_constants()
+{
+	havok_collision_tolerance = 0.0328f;
+	havok_shape_radius = 0.01f;
+	havok_environment_type = _havok_environment_type_surface_mopp;
+	havok_debug_mode = _havok_debug_mode_network;
+	havok_jumping_beans = false;
+	havok_weld_environment = true;
+	havok_enable_back_stepping = true;
+	havok_enable_sweep_shapes = true;
+	havok_display_stats = false;
+	havok_back_step_penetration_depth = -0.00984f;
+	havok_render_impacts = false;
+	havok_render_collision_damage = false;
+	havok_play_impact_effects = true;
+	havok_play_biped_impact_effects = false;
+	havok_render_shape_properties = false;
+	havok_cleanup_inactive_agents = true;
+}
 
 bool havok_must_rebuild_environtment_when_tag_of_this_group_changes(unsigned long group_tag)
 {
@@ -897,6 +949,83 @@ bool is_havok_environment_rigid_body(hkRigidBody const *rigid_body)
 	return g_havok_globals.environment_body == rigid_body;
 }
 
+// A string of the physics engine: a counted buffer, the pointer is that of its characters.
+struct hkStringData
+{
+	long length;
+	long capacity;
+	long additional_reference_count;
+};
+static_assert(sizeof(hkStringData) == 0xC);
+
+class hkString
+{
+public:
+	hkString(char const *string)
+	{
+		long length = strLen(string);
+
+		hkStringData *data = allocate(length);
+
+		m_string = reinterpret_cast<char *>(data + 1);
+		memCpy(m_string, string, length + 1);
+	}
+
+	~hkString()
+	{
+		release(get_data(m_string));
+	}
+
+	hkString &operator=(hkString const &string)
+	{
+		hkStringData *data = get_data(string.m_string);
+
+		data->additional_reference_count++;
+
+		char *new_string = reinterpret_cast<char *>(data + 1);
+
+		release(get_data(m_string));
+		m_string = new_string;
+
+		return *this;
+	}
+
+	hkString &operator+=(char const *string);
+
+	static long strLen(char const *string);
+	static void memCpy(void *destination, void const *source, unsigned int size);
+
+private:
+	static hkStringData *allocate(long length);
+	static void deallocate(hkStringData *data);
+
+	static hkStringData *get_data(char *string)
+	{
+		return reinterpret_cast<hkStringData *>(string) - 1;
+	}
+
+	static void release(hkStringData *data)
+	{
+		if (--data->additional_reference_count < 0)
+		{
+			deallocate(data);
+		}
+	}
+
+	char *m_string;
+};
+
+class hkOstream
+{
+public:
+	hkOstream(char const *filename);
+	virtual ~hkOstream();
+
+	void *unknown08;
+	void *m_stream;
+};
+static_assert(sizeof(hkOstream) == 0x18);
+
 class hkMonitorCaptureStreamUtility
 {
 public:
@@ -910,11 +1039,11 @@ public:
 	hkMonitorCaptureStreamUtility(int bufferSize);
 	~hkMonitorCaptureStreamUtility();
 	void captureFrame();
-	void writeStatistics(class hkOstream &outStream, int reportFlags);
+	void writeStatistics(hkOstream &outStream, int reportFlags);
 	void reset();
 
 	byte opaque[0x28];
-	class hkString *m_heading_storage;
+	hkString m_heading;
 	byte opaque_end[0x8];
 };
 
@@ -931,8 +1060,6 @@ public:
 	static void setUseAabbCaching(bool enable);
 };
 
-// In MCC the monitor pointer precedes the two environment body pointers.
-extern hkMonitorCaptureStreamUtility *g_havok_monitor_capture_stream_utility;
 void profile_enter(wchar_t const *name);
 void profile_exit(void);
 void havok_update_jumping_beans();
@@ -1179,9 +1306,6 @@ class hkIslandActivationListener;
 class hkBroadPhaseBorderListener;
 class hkMoppBvTreeShape;
 
-extern hkIslandActivationListener *g_agent_cleanup_listener;
-extern hkBroadPhaseBorderListener *g_broad_phase_border_listener;
-extern hkMoppBvTreeShape *g_breakable_surface_mopp_bv_tree;
 
 void havok_memory_cleanup_dispose_agent_cleanup_listener(hkIslandActivationListener *listener);
 void havok_shapes_dispose_mopp_object_index_array();
@@ -1209,12 +1333,18 @@ struct s_havok_world_extended : public hkWorld
 {
 	void removeIslandActivationListener(hkIslandActivationListener *listener);
 	void castRay(struct hkWorldRayCastInput const &input, struct hkWorldRayCastOutput &output);
+	hkRigidBody *getFixedRigidBody();
 	byte opaque_after_inactive[0x38 - 0x30];
 	long merge_list_size;
 	byte opaque_after_merge[0x110 - 0x3C];
-	void *broad_phase;
+	class hkBroadPhase *broad_phase;
 	byte opaque_after_broad_phase[0x128 - 0x118];
-	void *collision_filter;
+	class hkCollisionFilter *collision_filter;
+
+	class hkCollisionFilter *getCollisionFilter() const
+	{
+		return collision_filter;
+	}
 };
 
 static_assert(offsetof(s_havok_world_extended, merge_list_size) == 0x38);
@@ -1224,6 +1354,7 @@ static_assert(offsetof(s_havok_world_extended, collision_filter) == 0x128);
 class hkMoppCode;
 class hkVector4;
 class hkTransform;
+struct hkCollisionInput;
 
 static long const k_environement_body_user_data = 0xcabcabb0;
 
@@ -1280,6 +1411,8 @@ public:
 		w = w_value;
 	}
 
+	void setSub4(hkVector4 const &a, hkVector4 const &b);
+	void mul4(real scale);
 	void setTransformedInversePos(hkTransform const &transform, hkVector4 const &vector);
 
 	__declspec(align(16)) real x;
@@ -1287,6 +1420,22 @@ public:
 	real z;
 	real w;
 };
+
+inline void hkVector4::setSub4(hkVector4 const &a, hkVector4 const &b)
+{
+	x = a.x - b.x;
+	y = a.y - b.y;
+	z = a.z - b.z;
+	w = a.w - b.w;
+}
+
+inline void hkVector4::mul4(real scale)
+{
+	x *= scale;
+	y *= scale;
+	z *= scale;
+	w *= scale;
+}
 
 class hkTransform
 {
@@ -1372,6 +1521,11 @@ public:
 		m_compoundShapeToBeWelded(shape)
 	{
 		const_cast<hkShape *>(shape)->reference_count++;
+	}
+
+	virtual ~hkConvexWelderShape()
+	{
+		havok_remove_reference(const_cast<hkShape *>(m_compoundShapeToBeWelded));
 	}
 
 	hkShape const *m_compoundShapeToBeWelded;
@@ -2714,6 +2868,11 @@ inline hkTransform const &hkCdBody_get_transform(hkCdBody const *body)
 	return static_cast<s_motion_state_layout const *>(body->motion)->transform;
 }
 
+inline hkCollidable const *hkEntity_get_collidable(hkEntity const *entity)
+{
+	return reinterpret_cast<hkCollidable const *>(&entity->shape);
+}
+
 inline hkTransform const &hkRigidBody_get_transform(hkRigidBody const *rigid_body)
 {
 	return *reinterpret_cast<hkTransform const *>(rigid_body->motion->transform);
@@ -2892,4 +3051,164 @@ void havok_debug_render()
 	}
 
 	havok_restore_fpu_from_update();
+}
+
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
+
+void havok_profile_end()
+{
+	if (g_havok_monitor_capture_stream_utility)
+	{
+		hkString heading("Halo2 havok performance profile:    Timers: ");
+		c_report_directory directory;
+		c_static_string<256> filename(directory.get_path("havok_profile.txt"));
+
+		heading += "useconds";
+		g_havok_monitor_capture_stream_utility->m_heading = heading;
+
+		hkOstream ostr(filename.get_string());
+		g_havok_monitor_capture_stream_utility->writeStatistics(ostr, hkMonitorCaptureStreamUtility::REPORT_ALL);
+		g_havok_monitor_capture_stream_utility->reset();
+
+		delete g_havok_monitor_capture_stream_utility;
+		g_havok_monitor_capture_stream_utility = NULL;
+	}
+	else
+	{
+		console_printf("havok profiling not active");
+	}
+}
+
+class hkBroadPhaseCastCollector
+{
+public:
+	virtual ~hkBroadPhaseCastCollector()
+	{
+	}
+
+	virtual real addBroadPhaseHandle(hkBroadPhaseHandle const *broadphase_handle, long cast_index) = 0;
+};
+
+// Only the slot that the game calls is named.
+class hkBroadPhase
+{
+public:
+	struct hkCastAabbInput
+	{
+		hkCastAabbInput()
+		{
+			m_aabbCacheInfo = NULL;
+		}
+
+		hkVector4 m_from;
+		hkVector4 m_to;
+		hkVector4 m_halfExtents;
+		void const *m_aabbCacheInfo;
+	};
+
+	virtual void unknown_slot_00() = 0;
+	virtual void unknown_slot_08() = 0;
+	virtual void unknown_slot_10() = 0;
+	virtual void unknown_slot_18() = 0;
+	virtual void unknown_slot_20() = 0;
+	virtual void unknown_slot_28() = 0;
+	virtual void unknown_slot_30() = 0;
+	virtual void unknown_slot_38() = 0;
+	virtual void unknown_slot_40() = 0;
+	virtual void unknown_slot_48() = 0;
+	virtual void unknown_slot_50() = 0;
+	virtual void unknown_slot_58() = 0;
+	virtual void unknown_slot_60() = 0;
+	virtual void unknown_slot_68() = 0;
+	virtual void unknown_slot_70() = 0;
+	virtual void castAabb(hkCastAabbInput const &input, hkBroadPhaseCastCollector &collector) const = 0;
+};
+
+class hkCollidableCollidableFilter
+{
+public:
+	virtual hkBool isCollisionEnabled(hkCollidable const &collidable_a, hkCollidable const &collidable_b) const = 0;
+};
+
+class hkShapeCollectionFilter
+{
+public:
+	virtual hkBool isCollisionEnabled(hkCollisionInput const &input, hkCdBody const &body_a, hkCdBody const &body_b, hkShapeCollection const &collection_b, hkShapeKey key_b) const = 0;
+	virtual ~hkShapeCollectionFilter()
+	{
+	}
+};
+
+class hkRayShapeCollectionFilter
+{
+public:
+	virtual hkBool isCollisionEnabled(hkShapeRayCastInput const &input, hkShapeCollection const &collection, hkShapeKey key) const = 0;
+	virtual ~hkRayShapeCollectionFilter()
+	{
+	}
+};
+
+class hkCollisionFilter :
+	public hkReferencedObject,
+	public hkCollidableCollidableFilter,
+	public hkShapeCollectionFilter,
+	public hkRayShapeCollectionFilter
+{
+public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(0x22)
+
+	using hkCollidableCollidableFilter::isCollisionEnabled;
+	using hkShapeCollectionFilter::isCollisionEnabled;
+	using hkRayShapeCollectionFilter::isCollisionEnabled;
+};
+static_assert(sizeof(hkCollisionFilter) == 0x28);
+
+void havok_notify_environment_changed_shape_in_rectangle(real_rectangle3d const *rectangle)
+{
+	match_assert(THIS_FILE, 3528, g_havok_world!=NULL);
+	match_assert(THIS_FILE, 3529, rectangle!=NULL);
+
+	class c_broad_phase_collector :
+		public hkBroadPhaseCastCollector
+	{
+	public:
+		virtual real addBroadPhaseHandle(hkBroadPhaseHandle const *broadphase_handle, long cast_index)
+		{
+			s_havok_world_extended *world = static_cast<s_havok_world_extended *>(g_havok_world);
+			hkCollidable const *collidable = static_cast<hkCollidable const *>(static_cast<hkTypedBroadPhaseHandle const *>(broadphase_handle));
+			if (world->getCollisionFilter()->isCollisionEnabled(*collidable, *hkEntity_get_collidable(world->getFixedRigidBody())))
+			{
+				hkRigidBody *rigid_body = hkGetRigidBody(collidable);
+				if (rigid_body)
+				{
+					long havok_component_index = havok_entity_get_havok_component_index(rigid_body);
+					if (havok_component_index != NONE)
+					{
+						object_set_at_rest((DATUM_GET(g_havok_component_data, havok_component_index, c_havok_component))->get_object_index(), false);
+					}
+				}
+			}
+
+			return 1.0f;
+		}
+	};
+
+	hkBroadPhase::hkCastAabbInput aabb_input;
+	aabb_input.m_from.set(rectangle->x0, rectangle->y0, rectangle->z0);
+	aabb_input.m_to.set(rectangle->x1, rectangle->y1, rectangle->z1);
+	aabb_input.m_halfExtents.setSub4(aabb_input.m_to, aabb_input.m_from);
+	aabb_input.m_halfExtents.mul4(0.5f);
+
+	c_broad_phase_collector broad_phase_collector;
+	static_cast<s_havok_world_extended *>(g_havok_world)->broad_phase->castAabb(aabb_input, broad_phase_collector);
 }

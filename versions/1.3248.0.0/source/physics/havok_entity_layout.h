@@ -19,6 +19,10 @@ struct s_entity_property
 class hkBool
 {
 public:
+	hkBool() {}
+	hkBool(bool boolean) : value(boolean) {}
+	operator bool() const { return value != 0; }
+
 	byte value;
 };
 
@@ -279,12 +283,22 @@ public:
 static_assert(offsetof(hkCdBody, shape_key) == 8);
 static_assert(offsetof(hkCdBody, parent) == 0x18);
 
-class hkCollidable : public hkCdBody
+class hkBroadPhaseHandle
 {
 public:
-	byte unknown20[0x2C - 0x20];
+	byte unknown00[0xC];
+};
+
+class hkTypedBroadPhaseHandle : public hkBroadPhaseHandle
+{
+public:
 	long type;
 	unsigned long collision_filter_info;
+};
+
+class hkCollidable : public hkCdBody, public hkTypedBroadPhaseHandle
+{
+public:
 	hkRigidBody *rigid_body;
 };
 static_assert(offsetof(hkCollidable, type) == 0x2C);
