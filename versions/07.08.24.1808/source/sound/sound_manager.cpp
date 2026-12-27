@@ -2785,7 +2785,7 @@ static void channel_refresh_location(short channel_index, s_sound_environment_pa
 	case _sound_spatialization_mode_relative:
 		if (TEST_BIT(sound->playback_flags, _sound_playback_3d_bit))
 		{
-			s_sound_listener const *listener = sound_manager_get_listener(sound->listener_index);
+			s_sound_listener const * __restrict listener = sound_manager_get_listener(sound->listener_index);
 
 			match_assert(THIS_FILE, 3420, listener->valid);
 
