@@ -120,7 +120,7 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 		if (event_cancels_binding(event))
 		{
 			stop_binding();
-			handled = true;
+			goto binding_handled;
 		}
 		else if (event->type == _event_type_key_captured &&
 			key_can_be_bound(event->component) &&
@@ -133,16 +133,16 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 			m_new_button_controls[0] = control;
 			add_linked_controls();
 			m_new_button_start_time = user_interface_milliseconds();
+		binding_handled:
 			handled = true;
 		}
 		else if (event->type == _event_type_mouse_captured &&
 			button_can_be_bound(event->event_value, control, _input_device_mouse) &&
 			m_new_button_start_time == 0)
 		{
-			m_new_button = event->event_value;
-
 			if (event->event_value < k_first_mouse_movement)
 			{
+				m_new_button = event->event_value;
 				m_new_button = input_abstraction_get_localized_key(event->event_value);
 				m_new_button_msec_held = 0;
 				m_new_device = _input_device_mouse;
@@ -154,6 +154,7 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 			}
 			else
 			{
+				m_new_button = event->event_value;
 				m_new_button = input_abstraction_get_localized_key(event->event_value);
 				m_new_button_msec_held = 0;
 				m_new_device = _input_device_mouse;
@@ -182,21 +183,20 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 		switch (event->type)
 		{
 		case _event_type_tab_right:
-			if (m_column != k_last_visible_button_of_control)
-			{
-				m_column++;
-				m_displayed_column = m_column;
-			}
-			handled = true;
-			break;
+			m_column = m_column != k_last_visible_button_of_control ? m_column + 1 : k_last_visible_button_of_control;
+			m_displayed_column = m_column;
+			goto navigation_handled;
 		case _event_type_tab_left:
-			if (m_column != 0)
 			{
-				m_column--;
-				m_displayed_column = m_column;
+				long new_column = m_column;
+				if (new_column != 0)
+				{
+					new_column = m_column - 1;
+				}
+				m_column = new_column;
+				m_displayed_column = new_column;
+				goto navigation_handled;
 			}
-			handled = true;
-			break;
 		case _event_type_button_press:
 			switch (event->component)
 			{
@@ -271,6 +271,7 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 			m_displayed_column = 1;
 			skip_headers(get_focused_setting(), 1);
 			m_column_change_time = user_interface_milliseconds();
+		navigation_handled:
 			handled = true;
 			break;
 		case _event_type_mouse_click:
