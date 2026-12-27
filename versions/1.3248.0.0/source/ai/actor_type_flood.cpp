@@ -162,3 +162,12 @@ void behavior_flood_eject_parasite_control(long actor_index, behavior_state *dat
 	actor->orders.move.override_movement_type = _string_id_patrol;
 	actor->orders.move.override_movement_facing = 0;
 }
+
+bool behavior_flood_eject_parasite_activate(long actor_index, behavior_state *data)
+{
+	real ejection_time = _real_random_range(get_random_seed_address(), "infection-form-ejection-time", THIS_FILE, 49, 2.0f, 4.0f);
+
+	data->infection_form_eject.ejection_ticks = (short)game_seconds_to_ticks_round(ejection_time);
+
+	return true;
+}

@@ -313,3 +313,143 @@ static bool player_has_flag(long player_index)
 {
 	return game_engine_get_carried_multiplayer_weapon_index(player_index, _weapon_multiplayer_type_ctf_flag) != NONE;
 }
+
+real ctf_bomb_get_arming_theta(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	long flag_identifier = weapon->weapon.multiplayer_weapon_identifier;
+	real theta = 0.0f;
+	real arming_time = (real)(current_game_variant()->game_engine_variant.ctf.bomb_arming_time == 0 ? 1 : current_game_variant()->game_engine_variant.ctf.bomb_arming_time);
+
+	if (flag_identifier != NONE)
+	{
+		if (TEST_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_bomb_armed_bit))
+		{
+			theta = 1.0f;
+		}
+		else
+		{
+			theta = game_ticks_to_seconds((real)MAX(ctf_globals->flag_arming_timer[flag_identifier], 0)) / arming_time;
+		}
+	}
+
+	return theta;
+}
+
+long assault_find_bomb_placed_post_team_index(long weapon_index)
+{
+	weapon_datum *bomb = weapon_get(weapon_index);
+	long flag_identifier = bomb->weapon.multiplayer_weapon_identifier;
+	long post_team_index = NONE;
+
+	if (flag_identifier != NONE && TEST_BIT(ctf_globals->flag_weapon_flags[flag_identifier], _ctf_engine_flag_bomb_planted_bit))
+	{
+		real_point3d position;
+
+		object_get_origin(weapon_index, &position);
+		for (long team_index = 0; team_index < k_maximum_multiplayer_teams; team_index++)
+		{
+			if (game_engine_is_team_active(team_index))
+			{
+				real post_radius_squared = 0.09f;
+				long team_designator = game_engine_team_index_to_team_designator(team_index);
+
+				for (long post_index = 0; post_index < 2; post_index++)
+				{
+					long netpoint_index = NONE;
+
+					if (team_designator != NONE)
+					{
+						netpoint_index = post_index ? ctf_globals->alternate_return_netpoint_indices[team_designator] : ctf_globals->return_netpoint_indices[team_designator];
+						if (netpoint_index != NONE)
+						{
+							real_point3d netpoint_position;
+
+							scenario_netpoint_get_position_and_facing(netpoint_index, &netpoint_position, NULL);
+							if (distance_squared3d(&position, &netpoint_position) < post_radius_squared)
+							{
+								post_team_index = team_index;
+								break;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return post_team_index;
+}
+
+bool ctf_engine_add_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+
+	if (arrow_data->icon_count >= 0 && arrow_data->icon_count < k_maximum_waypoint_icons && weapon->weapon.multiplayer_weapon_identifier != NONE)
+	{
+		long flag_reset_time = current_game_variant()->game_engine_variant.ctf.flag_reset_time == 0 ? 1 : current_game_variant()->game_engine_variant.ctf.flag_reset_time;
+		long bomb_fuse_time = current_game_variant()->game_engine_variant.ctf.bomb_fuse_time == 0 ? 5 : current_game_variant()->game_engine_variant.ctf.bomb_fuse_time;
+		long time_left = NONE;
+
+		arrow_data->icons[arrow_data->icon_count].primary_color = *color;
+		arrow_data->icons[arrow_data->icon_count].secondary_color = *color;
+		arrow_data->icons[arrow_data->icon_count].waypoint_index = assault() ? _waypoint_icon_assault_bomb : _waypoint_icon_ctf_flag;
+		arrow_data->icons[arrow_data->icon_count].player_index = NONE;
+
+		if (weapon->weapon.multiplayer_weapon_identifier >= 0 && weapon->weapon.multiplayer_weapon_identifier < k_ctf_flag_count)
+		{
+			time_left = ctf_globals->flag_reset_timer[weapon->weapon.multiplayer_weapon_identifier];
+		}
+
+		if (assault() && TEST_BIT(ctf_globals->flag_weapon_flags[weapon->weapon.multiplayer_weapon_identifier], _ctf_engine_flag_bomb_planted_bit))
+		{
+			arrow_data->icons[arrow_data->icon_count].theta = time_left == NONE ? 0.0f : (real)time_left / (real)bomb_fuse_time;
+		}
+		else
+		{
+			arrow_data->icons[arrow_data->icon_count].theta = time_left == NONE ? 0.0f : (real)time_left / (real)flag_reset_time;
+		}
+
+		arrow_data->force_full_alpha = true;
+		arrow_data->icon_count++;
+	}
+
+	return true;
+}
+
+void assault_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long zone_index, s_rendered_geometry const *geometry)
+{
+	long const ring_point_count = 32;
+	real radius;
+	real_point3d origin;
+	real_point2d points[ring_point_count];
+	long k;
+	real perimeter;
+
+	if (zone_index >= 0)
+	{
+		scenario_netpoint_get_position_and_facing(ctf_globals->return_netpoint_indices[zone_index], &origin, NULL);
+		radius = ctf_globals->return_zones[zone_index].radius;
+	}
+	else
+	{
+		zone_index = -(zone_index + 1);
+		scenario_netpoint_get_position_and_facing(ctf_globals->alternate_return_netpoint_indices[zone_index], &origin, NULL);
+		radius = ctf_globals->alternate_return_zones[zone_index].radius;
+	}
+
+	for (k = 0; k < ring_point_count / 4; k++)
+	{
+		real theta = k * (2.0f * _pi) / ring_point_count;
+		real sin_angle = sine(theta);
+		real cos_angle = cosine(theta);
+
+		set_real_point2d(&points[k], radius * sin_angle + origin.x, radius * cos_angle + origin.y);
+		set_real_point2d(&points[k + 8], radius * cos_angle + origin.x, origin.y - radius * sin_angle);
+		set_real_point2d(&points[k + 16], origin.x - radius * sin_angle, origin.y - radius * cos_angle);
+		set_real_point2d(&points[k + 24], origin.x - radius * cos_angle, radius * sin_angle + origin.y);
+	}
+
+	perimeter = distance2d(&points[0], &points[1]) * ring_point_count;
+	game_engine_render_ring(shader_index, part_index, level_of_detail, layer_index, pass_index, zone_index, geometry, points, ring_point_count, &origin, radius, perimeter, global_real_rgb_white, k_assault_ring_alpha);
+}

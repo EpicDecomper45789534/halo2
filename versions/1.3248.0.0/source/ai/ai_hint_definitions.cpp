@@ -51,10 +51,15 @@ enum
 
 /* ---------- prototypes */
 
+bool ai_hint_get_hoist_height(short height_index, real *min, real *max);
+bool ai_hint_get_vault_height(short height_index, real *min, real *max);
+bool ai_hint_find_closest_point(object_marker *marker, real_point3d const *point, real radius, real_point3d *result);
 static bool ai_hint_find_root_entry_matrix(long unit_index, string_id mode_name, string_id state_name, real_point3d const *anchor_point, real_vector3d const *anchor_alignment, real_matrix4x3 *world_root_matrix);
 static void render_hoist_hints(long object_index, dword flags, bool active_only);
 static void render_vault_hints(long object_index, dword flags, bool active_only);
-static void render_mount_hints(long object_index, dword flags, bool active_only);
+void render_mount_hints(long object_index, dword flags, bool active_only);
+
+/* ---------- tag definitions */
 
 /* ---------- globals */
 
@@ -80,6 +85,22 @@ char const *g_hoist_height_names[k_jump_height_count] =
 
 /* ---------- code */
 
+bool ai_hint_test_jump(real_point3d *point0, real_point3d *point1, real_point3d *point2, real_point3d *point3, short jump_height);
+
+real ai_hint_get_jump_velocity(short height_index);
+
+real ai_hint_get_max_jump_down_height(short height_index);
+
+bool ai_hint_get_hoist_height(short height_index, real *min, real *max);
+
+bool ai_hint_hoist_range_valid(real_point3d const *source, real_point3d const *target, special_movement const *movement);
+
+bool ai_hint_get_vault_height(short height_index, real *min, real *max);
+
+bool ai_hint_vault_range_valid(real_point3d const *source, real_point3d const *target, special_movement const *movement);
+
+bool user_hint_get_maneuver_point(long actor_index, path_state *state, pathfinding_data const *pf_data, long hint_index, ai_point3d const *origin, long sector_index, ai_point3d *entry_point_reference, long *entry_sector_reference, ai_point3d *exit_point_reference, long *exit_sector_reference);
+
 bool ai_hint_marker_valid(object_marker *marker)
 {
 	bool result = false;
@@ -104,6 +125,8 @@ short ai_hint_get_vault_markers(long object_index, object_marker *markers, short
 	return current_index;
 }
 
+bool ai_hint_find_vault_marker(long actor_index, long object_index, real radius, object_marker *marker_ref, real_point3d *point_ref);
+
 short ai_hint_get_mount_markers(long object_index, object_marker *markers, short max_mount_hints, short movement_flags)
 {
 	short current_index = 0;
@@ -125,6 +148,47 @@ short ai_hint_get_mount_markers(long object_index, object_marker *markers, short
 	return current_index;
 }
 
+bool ai_hint_find_mount_marker(long actor_index, long object_index, real radius, object_marker *marker_ref, real_point3d *point_ref)
+{
+	bool result = false;
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+	match_assert(THIS_FILE, 2742, marker_ref);
+	if (movement_properties)
+	{
+		short num_markers = 0;
+		real best_distance_sq = k_real_max;
+		short best_marker_index = NONE;
+		object_marker markers[k_max_object_hint_markers];
+		num_markers = ai_hint_get_mount_markers(object_index, markers, NUMBEROF(markers), movement_properties->movement_hint_flags);
+		for (short marker_index = 0; marker_index < num_markers; marker_index++)
+		{
+			if (ai_hint_marker_valid(&markers[marker_index]))
+			{
+				real temp_distance_sq = distance_squared3d(&markers[marker_index].matrix.position, &actor->input.position.body_position);
+				if (temp_distance_sq < best_distance_sq)
+				{
+					best_distance_sq = temp_distance_sq;
+					best_marker_index = marker_index;
+				}
+			}
+		}
+		if (best_marker_index != NONE)
+		{
+			*marker_ref = markers[best_marker_index];
+			if (point_ref)
+			{
+				if (!ai_hint_find_closest_point(marker_ref, &actor->input.position.body_position, radius, point_ref))
+				{
+					*point_ref = marker_ref->matrix.position;
+				}
+			}
+			result = true;
+		}
+	}
+	return result;
+}
+
 short ai_hint_get_hoist_markers(long object_index, object_marker *markers, short max_hoist_hints, short movement_flags)
 {
 	short current_index = 0;
@@ -137,6 +201,33 @@ short ai_hint_get_hoist_markers(long object_index, object_marker *markers, short
 		current_index += object_get_markers_by_string_id(object_index, _string_id_hint_hoist_stand, &markers[current_index], max_hoist_hints - current_index);
 	}
 	return current_index;
+}
+
+bool ai_hint_find_hoist_marker(long actor_index, long object_index, real radius, object_marker *marker_ref, real_point3d *point_ref);
+
+bool ai_hint_find_closest_point(object_marker *marker, real_point3d const *point, real radius, real_point3d *result)
+{
+	if (marker->radius > 0.0f)
+	{
+		real_vector3d v;
+		vector_from_points3d(&marker->matrix.position, point, &v);
+		real t = dot_product3d(&v, &marker->matrix.up);
+		t = CLAMP(t, 0.0f, marker->radius);
+		if (marker->radius > 2.0f * radius)
+		{
+			t = CLAMP(t, radius, marker->radius - radius);
+		}
+		else
+		{
+			t = CLAMP(t, 0.0f, marker->radius);
+		}
+		point_from_line3d(&marker->matrix.position, &marker->matrix.up, t, result);
+	}
+	else
+	{
+		*result = marker->matrix.position;
+	}
+	return true;
 }
 
 static bool ai_hint_find_root_entry_matrix(long unit_index, string_id mode_name, string_id state_name, real_point3d const *anchor_point, real_vector3d const *anchor_alignment, real_matrix4x3 *world_root_matrix)
@@ -302,6 +393,38 @@ void user_hint_render_line_segment(user_hint_line_segment *line_segment)
 	}
 }
 
+void user_hint_render_parallelogram(user_hint_parallelogram *parallelogram)
+{
+	real_point3d wp0;
+	real_point3d wp1;
+	real_point3d wp2;
+	real_point3d wp3;
+	real_point3d mean;
+	ai_point_get_position(&parallelogram->point0, &wp0);
+	ai_point_get_position(&parallelogram->point1, &wp1);
+	ai_point_get_position(&parallelogram->point2, &wp2);
+	ai_point_get_position(&parallelogram->point3, &wp3);
+	render_debug_sphere(true, &wp0, 0.06f, global_real_argb_blue);
+	render_debug_sphere(true, &wp1, 0.06f, global_real_argb_blue);
+	render_debug_sphere(true, &wp2, 0.06f, global_real_argb_blue);
+	render_debug_sphere(true, &wp3, 0.06f, global_real_argb_blue);
+	render_debug_line(true, &wp0, &wp1, global_real_argb_blue);
+	render_debug_line(true, &wp2, &wp3, global_real_argb_blue);
+	render_arrow(&wp0, &wp2, global_real_argb_yellow);
+	render_arrow(&wp1, &wp3, global_real_argb_yellow);
+	add_vectors3d((real_vector3d const *)&wp0, (real_vector3d const *)&wp1, (real_vector3d *)&mean);
+	add_vectors3d((real_vector3d const *)&mean, (real_vector3d const *)&wp2, (real_vector3d *)&mean);
+	add_vectors3d((real_vector3d const *)&mean, (real_vector3d const *)&wp3, (real_vector3d *)&mean);
+	scale_vector3d((real_vector3d const *)&mean, 0.25f, (real_vector3d *)&mean);
+	render_debug_string_at_point(&mean, "parallelogram", global_real_argb_blue);
+}
+
+void user_hint_render_polygon(user_hint_polygon *polygon);
+
+void render_well_hint(user_hint_well *well);
+
+void render_well_hints(pathfinding_data *pf_data);
+
 void render_flight_hint(user_flight_hint *flight_hint)
 {
 	for (short point_index = 0; point_index < flight_hint->points.count; point_index++)
@@ -315,6 +438,18 @@ void render_flight_hint(user_flight_hint *flight_hint)
 		render_debug_point(true, flight_point0, 0.1f, global_real_argb_yellow);
 	}
 }
+
+void render_flight_hints(void);
+
+void ai_render_user_hints(void);
+
+void render_jump_hint(pathfinding_data *pf_data, long hint_index);
+
+void render_climb_hint(pathfinding_data *pf_data, long hint_index);
+
+void render_hoist_hint(pathfinding_data *pf_data, long hint_index);
+
+void ai_render_hints(void);
 
 static void render_hoist_hints(long object_index, dword flags, bool active_only)
 {
@@ -354,7 +489,7 @@ static void render_vault_hints(long object_index, dword flags, bool active_only)
 	}
 }
 
-static void render_mount_hints(long object_index, dword flags, bool active_only)
+void render_mount_hints(long object_index, dword flags, bool active_only)
 {
 	object_marker markers[k_max_object_hint_markers];
 	short num_mounts = ai_hint_get_mount_markers(object_index, markers, NUMBEROF(markers), (short)flags);
@@ -385,6 +520,8 @@ void ai_render_object_hints(bool active_only)
 		render_mount_hints(iterator.index, flags, active_only);
 	}
 }
+
+void ai_render_object_properties(void);
 
 void debug_hints_movement(long actor_index)
 {

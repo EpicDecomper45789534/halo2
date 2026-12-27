@@ -77,6 +77,34 @@ void actor_move_transform_avoidance_vector(
 	point_from_line3d((real_point3d const *)out_vector, &data->up, (in_vector->k), (real_point3d *)out_vector);
 }
 
+void debug_nondirectional_flying_vector_avoidance(
+	long actor_index)
+{
+	if (actor_index == g_debug_nondirectional_flying_actor_index)
+	{
+		match_assert(THIS_FILE, 666, k_num_avoidance_rays < SHORT_BITS);
+		for (short ray_index = 0; ray_index < k_num_avoidance_rays; ray_index++)
+		{
+			real_point3d point;
+
+			point_from_line3d(
+				&g_debug_nondirectional_flying_ray_points[ray_index],
+				&g_debug_nondirectional_flying_ray_directions[ray_index],
+				(g_debug_nondirectional_flying_ray_distances[ray_index]),
+				&point);
+
+			if (TEST_BIT(g_debug_nondirectional_flying_hits, ray_index))
+			{
+				render_debug_line(true, &g_debug_nondirectional_flying_ray_points[ray_index], &point, global_real_argb_red);
+			}
+			else
+			{
+				render_debug_line(true, &g_debug_nondirectional_flying_ray_points[ray_index], &point, global_real_argb_white);
+			}
+		}
+	}
+}
+
 void actor_move_get_avoidance_direction(
 	vector_avoidance_data *data,
 	real direction,

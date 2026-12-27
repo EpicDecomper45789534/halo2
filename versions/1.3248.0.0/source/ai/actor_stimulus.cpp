@@ -49,6 +49,8 @@
 /* ---------- prototypes */
 
 void vocalize_found_prop(long actor_index, long pref_index);
+void actor_stimulus_prop_sighted(long actor_index, long pref_index, bool initial);
+void actor_stimulus_friend_body_sighted(long actor_index, long prop_index);
 void actor_stimulus_acknowledged_danger_zone(long actor_index, long pref_index);
 static void actor_stimulus_initiate_combat(long actor_index);
 
@@ -73,6 +75,47 @@ void actor_stimulus_clear(long actor_index)
 				stimulus->parent_index = NONE;
 				stimulus->target_behavior_index = NONE;
 				stimulus->desire = _desire_none;
+			}
+		}
+	}
+}
+
+void stimuli_refresh(long actor_index, long prop_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->meta.unit_index != NONE)
+	{
+		prop_ref_datum *pref = PROP_REF_GET(prop_index);
+		prop_state *state = prop_state_get(pref);
+		prop_datum *cprop = PROP_GET(pref->prop_index);
+
+		if (!state->dead && cprop->ally && cprop->ally_status_changed)
+		{
+			prop_view *view = prop_view_get(pref);
+			bool allegiance_broken = cprop->enemy;
+			bool notify = false;
+			real distance_tolerance;
+
+			if (allegiance_broken)
+			{
+				distance_tolerance = 15.0f;
+			}
+			else
+			{
+				distance_tolerance = (view != NULL && view->quantized_facing <= _prop_facing_central) ? 10.0f : 3.0f;
+			}
+
+			notify = pref->distance < distance_tolerance;
+			if (allegiance_broken && view != NULL && view->currently_damaging_me)
+			{
+				notify = true;
+			}
+
+			if (notify)
+			{
+				actor_say(_dialogue_betray, actor_index, pref->object_index, NONE, NULL);
+				cprop->ally_status_changed = false;
 			}
 		}
 	}
@@ -123,6 +166,130 @@ void actor_stimulus_surprise(long actor_index, short surprise_level, long prop_i
 	}
 }
 
+void actor_stimulus_prop_sighted(long actor_index, long pref_index, bool initial)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref = PROP_REF_GET(pref_index);
+	clump_datum *clump = NULL;
+	prop_state *state = prop_state_get(pref);
+	prop_view *view = prop_view_get(pref);
+	prop_datum *prop = PROP_GET(pref->prop_index);
+
+	match_assert(THIS_FILE, 346, actor->meta.clump_index != NONE);
+	match_assert(THIS_FILE, 347, prop_acknowledged(pref));
+
+	clump = clump_get(actor->meta.clump_index);
+
+	if (view != NULL && view->first_sighted_time == NONE)
+	{
+		initial = true;
+		view->first_sighted_time = game_time_get();
+	}
+
+	if (prop->player && actor->meta.squad_index != NONE)
+	{
+		squad_datum *squad = squad_get_absolute(DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index));
+		SET_BIT(squad->flags, _squad_runtime_sighted_player_bit, true);
+	}
+
+	if (initial)
+	{
+		if (pref->type == _prop_type_friend_body)
+		{
+			actor_stimulus_friend_body_sighted(actor_index, pref_index);
+		}
+		else
+		{
+			bool notify = false;
+			bool is_vehicle = false;
+			bool weapon_scary = false;
+			bool is_majorly_scary = false;
+			bool enemy;
+			bool first_sighting;
+			bool should_vocalize;
+
+			if (pref->type == _prop_type_enemy
+				&& TEST_BIT(_object_mask_unit, object_get_type(pref->object_index))
+				&& unit_get(pref->object_index)->unit.parent_seat_index != NONE)
+			{
+				notify = true;
+				is_vehicle = true;
+			}
+			else if (PROP_GET(pref->prop_index)->player)
+			{
+				notify = true;
+			}
+			else if (pref->type == _prop_type_enemy && actor_prop_is_majorly_scary(pref_index))
+			{
+				notify = true;
+				is_majorly_scary = true;
+			}
+			else if (pref->type == _prop_type_enemy && state->vehicle_index == NONE && actor_prop_has_scary_weapon(pref_index))
+			{
+				notify = true;
+				weapon_scary = true;
+			}
+			else if (actor->state.combat_status < _actor_combat_status_certain)
+			{
+				notify = true;
+			}
+
+			if (notify)
+			{
+				clump_notify_sighted_new_prop(
+					actor->meta.clump_index,
+					pref->prop_index,
+					weapon_scary || is_majorly_scary,
+					&enemy,
+					&first_sighting,
+					&should_vocalize);
+
+				if (enemy && !prop_state_get(pref)->dead && should_vocalize)
+				{
+					bool said = false;
+
+					if (weapon_scary)
+					{
+						said = actor_say(_dialogue_sighted_special, actor_index, pref->object_index, NONE, NULL);
+					}
+
+					if (!said)
+					{
+						if (is_vehicle)
+						{
+							actor_say(_dialogue_sighted_new, actor_index, pref->object_index, NONE, NULL);
+						}
+						else if (first_sighting)
+						{
+							actor_say(_dialogue_sighted_first, actor_index, pref->object_index, NONE, NULL);
+						}
+						else if (is_majorly_scary)
+						{
+							actor_say(_dialogue_sighted_new_major, actor_index, pref->object_index, NONE, NULL);
+						}
+						else
+						{
+							actor_say(_dialogue_sighted_new, actor_index, pref->object_index, NONE, NULL);
+						}
+					}
+				}
+			}
+		}
+	}
+	else if (view != NULL)
+	{
+		if (_glance_priority_look >= actor->control.glance_priority)
+		{
+			actor->control.glance_timer = (short)game_seconds_to_ticks_round(2.0f);
+			actor->control.glance_direction.type = _direction_specification_prop;
+			actor->control.glance_direction.prop_index = pref_index;
+			actor->control.glance_priority = _glance_priority_look;
+		}
+
+		vocalize_found_prop(actor_index, pref_index);
+	}
+}
+
 void vocalize_found_prop(long actor_index, long pref_index)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -167,6 +334,76 @@ void vocalize_found_prop(long actor_index, long pref_index)
 				match_assert(THIS_FILE, 326, view->pursuit_location.type == _pursuit_location_position);
 				actor_say(_dialogue_found_unit_pursuit, actor_index, pref->object_index, NONE, NULL);
 			}
+		}
+	}
+}
+
+void actor_stimulus_friend_body_sighted(long actor_index, long prop_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->state.combat_status < _actor_combat_status_active)
+	{
+		prop_ref_datum *pref = PROP_REF_GET(prop_index);
+		long blame_index = NONE;
+		actor_prop_ref_iterator iterator;
+		bool found_enemy_prop = false;
+		real closest_distance = k_real_max;
+		prop_ref_datum *other_pref;
+
+		actor_prop_ref_iterator_new(&iterator, actor_index);
+		while ((other_pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
+		{
+			if (other_pref->type == _prop_type_enemy)
+			{
+				prop_datum *cprop = PROP_GET(other_pref->prop_index);
+
+				if (cprop->player)
+				{
+					blame_index = iterator.index;
+					break;
+				}
+
+				/* an original bug: closest_distance is never updated, so the last enemy is blamed, not the closest one */
+				if (other_pref->distance < closest_distance)
+				{
+					blame_index = iterator.index;
+				}
+			}
+		}
+
+		if (blame_index != NONE)
+		{
+			other_pref = PROP_REF_GET(blame_index);
+
+			if (prop_perceive(actor_index, other_pref->object_index, _perception_modality_intuition, blame_index, NONE, NONE))
+			{
+				prop_state *state = prop_state_get(pref);
+				prop_state *other_state = prop_state_get(other_pref);
+
+				if (state != NULL && other_state != NULL)
+				{
+					prop_find_pathfinding_location(prop_index);
+
+					other_state->head_position = state->head_position;
+					other_state->body_position = state->body_position;
+					other_state->body_location = state->body_location;
+					other_state->pathfinding_sector_index = state->pathfinding_sector_index;
+					other_state->pathfinding_point = state->pathfinding_point;
+
+					found_enemy_prop = true;
+				}
+			}
+		}
+
+		if (found_enemy_prop)
+		{
+			behavior_stimulus_register(actor_index, _check_friend_behavior, (short)game_seconds_to_ticks_round(2.0f), _desire_important, _engage_behavior, _vehicle_fight_behavior, _custom_entry_type_after);
+		}
+		else
+		{
+			actor_force_combat_status(actor_index, _actor_combat_status_active);
+			behavior_stimulus_register(actor_index, _check_friend_behavior, (short)game_seconds_to_ticks_round(2.0f), _desire_important, _alert_behavior, NONE, _custom_entry_type_pre);
 		}
 	}
 }
@@ -264,6 +501,59 @@ void actor_stimulus_acknowledged_danger_zone(long actor_index, long pref_index)
 	}
 }
 
+void actor_stimulus_damage(long actor_index, short damage_type, long prop_index, real damage_fraction, real_vector3d const *damage_velocity)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref = NULL;
+	prop_view *view = NULL;
+	real_vector3d const *surprise_vector = NULL;
+	bool damage_direction_valid = false;
+	real_vector3d damage_direction;
+
+	if (prop_index != NONE)
+	{
+		pref = PROP_REF_GET(prop_index);
+		view = prop_view_get(pref);
+		match_assert(THIS_FILE, 748, prop_acknowledged(pref));
+	}
+
+	if (view != NULL)
+	{
+		surprise_vector = &view->actor_to_prop;
+	}
+	else if (damage_velocity != NULL)
+	{
+		real mag_sq = magnitude_squared3d(damage_velocity);
+		if (mag_sq > 0.25f)
+		{
+			scale_vector3d(damage_velocity, -1.0f / square_root(mag_sq), &damage_direction);
+			surprise_vector = &damage_direction;
+			damage_direction_valid = true;
+		}
+	}
+
+	if (pref == NULL || PROP_GET(pref->prop_index)->enemy)
+	{
+		if (actor->state.mode < _actor_mode_combat)
+		{
+			actor_stimulus_surprise(actor_index, _actor_surprise_unprepared_damage, prop_index, surprise_vector);
+		}
+	}
+
+	if (pref != NULL && PROP_GET(pref->prop_index)->enemy)
+	{
+		actor_stimulus_initiate_combat(actor_index);
+	}
+
+	if (prop_index != NONE && _glance_priority_look >= actor->control.glance_priority)
+	{
+		actor->control.glance_timer = (short)game_seconds_to_ticks_round(2.0f);
+		actor->control.glance_direction.type = _direction_specification_prop;
+		actor->control.glance_direction.prop_index = prop_index;
+		actor->control.glance_priority = _glance_priority_look;
+	}
+}
+
 static void actor_stimulus_initiate_combat(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -298,6 +588,81 @@ void actor_stimulus_weapon_detonation(long actor_index, long object_index, real_
 {
 	prop_perceive(actor_index, object_index, _perception_modality_sound, NONE, NONE, NONE);
 	actor_stimulus_initiate_combat(actor_index);
+}
+
+void actor_stimulus_heard_shooting(long actor_index, long prop_index, long actor_source_index)
+{
+	prop_ref_datum *pref = NULL;
+
+	if (prop_index != NONE)
+	{
+		pref = PROP_REF_GET(prop_index);
+	}
+
+	actor_stimulus_initiate_combat(actor_index);
+
+	if (pref != NULL && PROP_GET(pref->prop_index)->enemy)
+	{
+		prop_perceive(actor_index, pref->object_index, _perception_modality_sound, prop_index, NONE, NONE);
+	}
+	else
+	{
+		unit_datum *unit = NULL;
+		actor_datum *friend_actor = NULL;
+
+		if (actor_source_index != NONE)
+		{
+			friend_actor = actor_get(actor_source_index);
+		}
+
+		if (pref != NULL)
+		{
+			unit = unit_get(pref->object_index);
+		}
+		else if (friend_actor != NULL)
+		{
+			unit = unit_get(friend_actor->meta.unit_index);
+		}
+
+		if (unit != NULL)
+		{
+			if (unit->unit.player_index != NONE)
+			{
+				player_datum *friend_player = player_get(unit->unit.player_index);
+
+				if (friend_player->aim_assist_object_index != NONE
+					&& friend_player->aim_assist_timestamp + game_seconds_to_ticks_round(3.0f) >= game_time_get()
+					&& TEST_BIT(_object_mask_unit, object_get_type(friend_player->aim_assist_object_index)))
+				{
+					actor_datum *actor = actor_get(actor_index);
+					unit_datum *target_unit = unit_get(friend_player->aim_assist_object_index);
+
+					if (game_team_is_enemy(actor->meta.team_index, target_unit->unit.team_index))
+					{
+						prop_perceive(actor_index, friend_player->aim_assist_object_index, _perception_modality_sound, NONE, NONE, NONE);
+					}
+				}
+			}
+			else if (unit->unit.actor_index != NONE)
+			{
+				if (friend_actor == NULL)
+				{
+					friend_actor = actor_get(unit->unit.actor_index);
+				}
+
+				if (friend_actor->state.combat_status >= _actor_combat_status_certain)
+				{
+					long friend_target_prop_index = friend_actor->target.target_prop_index;
+
+					if (friend_target_prop_index != NONE)
+					{
+						prop_ref_datum *friend_target_prop = PROP_REF_GET(friend_target_prop_index);
+						prop_perceive(actor_index, friend_target_prop->object_index, _perception_modality_sound, NONE, unit->unit.actor_index, friend_target_prop_index);
+					}
+				}
+			}
+		}
+	}
 }
 
 void actor_stimulus_vehicle_eviction(long actor_index, long player_index)

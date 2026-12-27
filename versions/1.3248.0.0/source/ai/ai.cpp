@@ -475,6 +475,14 @@ bool compare_releasable_inactive_squads(void const *p1, void const *p2, void con
 	return false;
 }
 
+bool ai_find_location(real_point3d const *position, struct location *location)
+{
+	real_point3d adjusted_position;
+	point_from_line3d(position, global_up3d, 0.1f, &adjusted_position);
+	scenario_location_from_point(location, &adjusted_position);
+	return location->leaf_index != NONE;
+}
+
 bool ai_test_line_of_fire(long actor_index, long ignore_unit_index, real_point3d const *origin, real_vector3d const *vector, long *prop_index_reference)
 {
 	line_of_fire_pill pills[k_maximum_line_of_fire_pills];
@@ -640,6 +648,114 @@ bool ai_handle_killing_spree(long unit_index, short killing_spree_count)
 	return communicated;
 }
 
+void ai_handle_allegiance_status_changed(short team1_index, short team2_index, bool broken, bool permanently_broken)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+#ifdef DEBUG
+		if (ai_debug.print_allegiance)
+		{
+			if (team1_index >= 0 && team2_index >= 0 && team1_index < NUMBEROF(global_campaign_team_names) && team2_index < NUMBEROF(global_campaign_team_names))
+			{
+				console_printf(
+					"allegiance between teams %s and %s %s%s",
+					global_campaign_team_names[team1_index],
+					global_campaign_team_names[team2_index],
+					broken ? "broken" : "reformed",
+					permanently_broken ? " permanently" : "");
+			}
+			else
+			{
+				console_printf("problem with team1_index or team2_index in ai_handle_allegiance_status_changed");
+			}
+		}
+#endif
+
+		clump_iterator iterator;
+		clump_datum *clump;
+		clump_iterator_new(&iterator);
+		while ((clump = clump_iterator_next(&iterator)) != NULL)
+		{
+			short other_team_index = NONE;
+			if (clump->team_index == team1_index)
+			{
+				other_team_index = team2_index;
+			}
+			else if (clump->team_index == team2_index)
+			{
+				other_team_index = team1_index;
+			}
+
+			if (other_team_index != NONE)
+			{
+				clump_prop_iterator prop_iterator;
+				prop_datum *cprop;
+				clump_prop_iterator_new(&prop_iterator, iterator.index);
+				while ((cprop = clump_prop_iterator_next(&prop_iterator)) != NULL)
+				{
+					if (cprop->team_index == other_team_index)
+					{
+						if (!permanently_broken)
+						{
+							cprop->ally = true;
+						}
+						cprop->enemy = broken;
+						cprop->ally_status_changed = true;
+
+						if (!broken && !permanently_broken)
+						{
+							ai_dialogue_event(_dialogue_forgive, cprop->object_index, NONE, NONE, NONE, NULL);
+						}
+
+						if (cprop->enemy)
+						{
+							clump_prop_ref_iterator pref_iterator;
+							prop_ref_datum *pref;
+							clump_prop_ref_iterator_new(&pref_iterator, prop_iterator.index);
+							while ((pref = clump_prop_ref_iterator_next(&pref_iterator)) != NULL)
+							{
+								prop_view *view = prop_view_get(pref);
+								if (view != NULL && cprop->enemy)
+								{
+									view->target_weight = actor_compute_prop_target_weight(pref->actor_index, pref_iterator.index);
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+void ai_update_team_status(void)
+{
+	actor_iterator iterator;
+	actor_datum *actor;
+	actor_iterator_new(&iterator, true);
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		actor_prop_ref_iterator pref_iterator;
+		prop_ref_datum *pref;
+		actor_prop_ref_iterator_new(&pref_iterator, iterator.index);
+		while ((pref = actor_prop_ref_iterator_next(&pref_iterator)) != NULL)
+		{
+			unit_datum *prop_unit = unit_get(pref->object_index);
+			prop_datum *cprop = prop_get(pref->prop_index);
+			prop_view *view = prop_view_get(pref);
+
+			cprop->team_index = prop_unit->unit.team_index;
+			cprop->enemy = game_team_is_enemy(actor->meta.team_index, cprop->team_index);
+			cprop->ally = game_team_is_ally(actor->meta.team_index, cprop->team_index);
+
+			if (view != NULL)
+			{
+				view->target_weight = actor_compute_prop_target_weight(iterator.index, pref_iterator.index);
+			}
+		}
+	}
+}
+
 void ai_handle_bump(long biped_index, long object_index, real_vector3d const *old_velocity)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -687,6 +803,97 @@ void ai_create_mounted_weapons_for_unit(long unit_index)
 			unit_datum *unit = unit_get(unit_index);
 			error(_error_silent, "WARNING: cannot create mounted weapons for %s, exceeded MAXIMUM_NUMBER_OF_MOUNTED_WEAPON_UNITS", tag_name_strip_path(tag_get_name(unit->definition_index)));
 		}
+	}
+}
+
+void ai_handle_deleted_object(long deleted_object_index)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		object_datum *object = object_get(deleted_object_index);
+		short type = (short)object->object.object_identifier.get_type();
+		if ((FLAG(type) & (_object_mask_unit | _object_mask_creature)) != 0 || object->object.ai_flags.test(_object_ai_perceived_bit))
+		{
+			clump_handle_deleted_object(deleted_object_index);
+
+			if ((FLAG(type) & _object_mask_unit) != 0)
+			{
+				unit_datum *unit = unit_get(deleted_object_index);
+				if (unit->unit.simulation_actor_index != NONE)
+				{
+					simulation_action_actor_died(deleted_object_index);
+					match_assert(THIS_FILE, 2523, unit->unit.simulation_actor_index==NONE);
+				}
+				if (unit->unit.actor_index != NONE)
+				{
+					actor_delete(unit->unit.actor_index, false);
+				}
+
+				if (unit->object.object_identifier.get_type() == _object_type_vehicle)
+				{
+					vehicle_datum *vehicle = (vehicle_datum *)unit;
+					if (vehicle->vehicle.squad_index != NONE)
+					{
+						squad_remove_vehicle(vehicle->vehicle.squad_index, deleted_object_index);
+					}
+				}
+
+				{
+					c_data_iterator<tracking_datum> diterator;
+					diterator.begin(tracking_data);
+					while (diterator.next())
+					{
+						tracking_datum *track = diterator.get_datum();
+						if (track->state.vehicle_index == deleted_object_index)
+						{
+							track->state.vehicle_index = NONE;
+							track->state.dangerous_vehicle_driver = false;
+							track->state.vehicle_gunner = false;
+						}
+					}
+				}
+
+				for (short index = 0; index < ai_globals->mounted_weapon_unit_count; index++)
+				{
+					if (ai_globals->mounted_weapon_unit_indices[index] == deleted_object_index)
+					{
+						ai_globals->mounted_weapon_unit_count -= 1;
+						if (ai_globals->mounted_weapon_unit_count > 0)
+						{
+							ai_globals->mounted_weapon_unit_indices[index] = ai_globals->mounted_weapon_unit_indices[ai_globals->mounted_weapon_unit_count];
+						}
+					}
+				}
+
+				squads_handle_deleted_unit(deleted_object_index);
+			}
+			else if (type == _object_type_creature)
+			{
+				ai_handle_creature_delete(deleted_object_index);
+			}
+
+			ai_dialogue_queue_handle_object_deleted(deleted_object_index);
+		}
+
+		if ((FLAG(type) & (_object_mask_unit | _object_mask_scenery | _object_mask_machine | _object_mask_crate)) != 0)
+		{
+			ai_reference_frame_handle_deleted_object(deleted_object_index);
+			dynamic_firing_set_handle_deleted_object(deleted_object_index);
+		}
+
+		if (type != _object_type_projectile || object->object.ai_flags.test(_object_ai_perceived_bit))
+		{
+			actor_iterator iterator;
+			actor_datum *actor;
+			actor_iterator_new(&iterator, false);
+			while ((actor = actor_iterator_next(&iterator)) != NULL)
+			{
+				actor_handle_deleted_object(iterator.index, deleted_object_index);
+			}
+			swarm_spawners_handle_deleted_object(deleted_object_index);
+		}
+
+		ai_player_state_handle_deleted_object(deleted_object_index);
 	}
 }
 
@@ -900,12 +1107,4 @@ void ai_scratch_free(void *buffer)
 			havok_memory_update_initialize();
 		}
 	}
-}
-
-bool ai_find_location(real_point3d const *position, struct location *location)
-{
-	real_point3d adjusted_position;
-	point_from_line3d(position, global_up3d, 0.1f, &adjusted_position);
-	scenario_location_from_point(location, &adjusted_position);
-	return location->leaf_index != NONE;
 }

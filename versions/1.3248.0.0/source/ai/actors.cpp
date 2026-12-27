@@ -1334,6 +1334,23 @@ void actor_unit_control_jump(
 	SET_BIT_64(actor->output.control_flags, _unit_control_jump_bit, true);
 }
 
+void actor_unit_control_boost(
+	long actor_index,
+	bool boost)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool success = true;
+	if (boost && !actor->state.flying && actor->input.root_vehicle_index != NONE)
+	{
+		vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
+		success = vehicle->vehicle.airborne_ticks <= 0;
+	}
+	if (success)
+	{
+		SET_BIT_64(actor->output.control_flags, _unit_control_boost_bit, boost);
+	}
+}
+
 void actor_unit_control_force_field(
 	long actor_index,
 	bool force)
@@ -1482,4 +1499,55 @@ void actor_nearby_actors_iterator_new(
 	iterator->actor_index = NONE;
 	clump_iterator_new(&iterator->clump_iterator);
 	iterator->clump_index = NONE;
+}
+
+actor_datum *actor_nearby_actors_iterator_next(
+	actor_nearby_actors_iterator *iterator)
+{
+	actor_datum *result = NULL;
+	if (iterator->clump_index == NONE)
+	{
+		bool accept = false;
+		clump_datum *clump;
+		while ((clump = clump_iterator_next(&iterator->clump_iterator)) != NULL)
+		{
+			switch (iterator->type)
+			{
+			case _actor_nearby_actors_all:
+				accept = true;
+				break;
+			case _actor_nearby_actors_enemies:
+				accept = game_team_is_enemy(clump->team_index, iterator->team_index);
+				break;
+			case _actor_nearby_actors_friends:
+				accept = !game_team_is_enemy(clump->team_index, iterator->team_index);
+				break;
+			}
+			if (accept && distance3d(&iterator->origin, &clump->position) < iterator->distance + 6.0)
+			{
+				iterator->clump_index = iterator->clump_iterator.index;
+				clump_actor_iterator_new(&iterator->clump_actor_iterator, iterator->clump_index);
+				break;
+			}
+		}
+	}
+	if (iterator->clump_index != NONE)
+	{
+		while ((result = clump_actor_iterator_next(&iterator->clump_actor_iterator)) != NULL)
+		{
+			real distance_squared = distance_squared3d(&result->input.position.body_position, &iterator->origin);
+			if (distance_squared < iterator->distance_squared)
+			{
+				iterator->actor_index = iterator->clump_actor_iterator.index;
+				iterator->actor_distance_squared = distance_squared;
+				break;
+			}
+		}
+		if (!result)
+		{
+			iterator->clump_index = NONE;
+			return actor_nearby_actors_iterator_next(iterator);
+		}
+	}
+	return result;
 }

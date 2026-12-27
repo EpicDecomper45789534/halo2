@@ -386,42 +386,6 @@ real ai_distance_squared3d(ai_point3d const *p0, real_point3d const *p1)
 	return result;
 }
 
-bool ai_reference_frame_verify(short frame_index)
-{
-	bool result = true;
-	if (frame_index == NONE)
-	{
-		result = true;
-	}
-	else
-	{
-		ai_reference_frame *frame = &g_ai_reference_frame_data[frame_index];
-		if (frame->object_index == NONE)
-		{
-			result = false;
-		}
-		else
-		{
-			object_datum *object = (object_datum *)object_get_and_verify_type(frame->object_index, _object_mask_all);
-			if (object->object.location.cluster_index == NONE)
-			{
-				result = false;
-			}
-			else
-			{
-				result = true;
-			}
-		}
-	}
-	return result;
-}
-
-#ifdef TAG_BUILD
-
-/* numbers the frames again, and gives all points of the scenario the new numbers of their frames */
-
-#endif // TAG_BUILD
-
 void ai_vector_from_points3d(ai_point3d const *p0, ai_point3d const *p1, real_vector3d *result)
 {
 	if (p0->reference_frame == p1->reference_frame)
@@ -454,4 +418,34 @@ void ai_vector_from_points3d(real_point3d const *p0, ai_point3d const *p1, real_
 		ai_point_get_position(p1, &wp1);
 		vector_from_points3d(p0, &wp1, result);
 	}
+}
+
+bool ai_reference_frame_verify(short frame_index)
+{
+	bool result = true;
+	if (frame_index == NONE)
+	{
+		result = true;
+	}
+	else
+	{
+		ai_reference_frame *frame = &g_ai_reference_frame_data[frame_index];
+		if (frame->object_index == NONE)
+		{
+			result = false;
+		}
+		else
+		{
+			object_datum *object = (object_datum *)object_get_and_verify_type(frame->object_index, _object_mask_all);
+			if (object->object.location.cluster_index == NONE)
+			{
+				result = false;
+			}
+			else
+			{
+				result = true;
+			}
+		}
+	}
+	return result;
 }

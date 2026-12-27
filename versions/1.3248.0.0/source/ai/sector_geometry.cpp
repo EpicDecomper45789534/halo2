@@ -47,10 +47,6 @@ static bool pill2d_verify_collision_helper(
 	long end_sector_index,
 	path_error_info const *error_info);
 
-#ifdef TAG_BUILD
-bool pathfinding_test_ray2d_helper(long current_sector_index, long link_index, real_point3d const *start_point, real_vector2d const *direction, real_plane2d const *decision_plane, long *next_sector_index, bool rev, real cw_distance, real ccw_distance, real_point3d *pright, real_point3d *pleft, path_collision_result *result);
-#endif
-
 /* ---------- globals */
 
 static profile_section profile_section_ai_path_test_ray2d_sector = { "ai_path_test_ray2d_sector", NONE, true };
@@ -171,6 +167,25 @@ bool pathfinding_test_ray2d_helper(
 	}
 
 	return return_value;
+}
+
+bool pathfinding_test_line_segment2d(
+	pathfinding_data const *pf_data,
+	real_point3d const *start,
+	long start_sector_index,
+	real_point3d const *end_point,
+	long end_sector_index,
+	path_error_info const *error_info,
+	path_collision_result *result)
+{
+	real_vector3d direction;
+	real distance;
+
+	vector_from_points3d(start, end_point, &direction);
+	direction.k = 0.0f;
+	distance = normalize3d(&direction);
+
+	return pathfinding_test_ray2d(pf_data, start, start_sector_index, end_sector_index, &direction, distance, error_info, result);
 }
 
 bool pathfinding_test_ray2d(
@@ -726,83 +741,6 @@ long sector_index_from_point(
 	}
 
 	return sector_index;
-}
-
-#ifdef TAG_BUILD
-/* Follows a ray to the border of one sector, on the plane of the sector: the ray may be vertical. */
-
-/* The same while pathfinding data are generated. */
-
-bool pathfinding_test_ray2d_helper(long current_sector_index, long link_index, real_point3d const *start_point, real_vector2d const *direction, real_plane2d const *decision_plane, long *next_sector_index, bool rev, real cw_distance, real ccw_distance, real_point3d *pright, real_point3d *pleft, path_collision_result *result)
-{
-	static profile_section profile_section_ai_path_test_ray2d_helper = { "ai_path_test_ray2d_helper", NONE, true };
-	bool return_value = false;
-
-	profile_enter(profile_section_ai_path_test_ray2d_helper);
-
-	if (ccw_distance >= 0.0f && cw_distance <= 0.0f)
-	{
-		link_constructor *link = link_constructor_get(link_index);
-		long other_sector_index = link->sectors[!rev];
-		real_vector2d w;
-		real_vector2d x;
-		real vw;
-		real wx;
-
-		result->collision = !TEST_BIT(sector_constructor_get(other_sector_index)->flags, _sector_walkable);
-		result->sector_index = current_sector_index;
-		result->link_index = link_index;
-
-		vector_from_points2d((real_point2d const *)pleft, (real_point2d const *)pright, &w);
-		vector_from_points2d((real_point2d const *)pleft, (real_point2d const *)start_point, &x);
-
-		vw = cross_product2d(direction, &w);
-		wx = cross_product2d(&w, &x);
-
-		if (vw != 0.0f)
-		{
-			result->t = wx / vw;
-			point_from_line2d((real_point2d const *)start_point, direction, result->t, (real_point2d *)&result->point);
-			result->point.z = start_point->z;
-			result->t = FLOOR(result->t, 0.0f);
-		}
-		else
-		{
-			result->t = 0.0f;
-			result->point = *start_point;
-		}
-
-		if (next_sector_index)
-		{
-			*next_sector_index = other_sector_index;
-		}
-
-		return_value = true;
-	}
-
-	profile_exit(profile_section_ai_path_test_ray2d_helper);
-
-	return return_value;
-}
-#endif
-
-bool pathfinding_test_line_segment2d(
-	pathfinding_data const *pf_data,
-	real_point3d const *start,
-	long start_sector_index,
-	real_point3d const *end_point,
-	long end_sector_index,
-	path_error_info const *error_info,
-	path_collision_result *result)
-{
-	real_vector3d direction;
-	real distance;
-
-	vector_from_points3d(start, end_point, &direction);
-	direction.k = 0.0f;
-	distance = normalize3d(&direction);
-
-	return pathfinding_test_ray2d(pf_data, start, start_sector_index, end_sector_index, &direction, distance, error_info, result);
 }
 
 bool sector_index_from_point_and_sector(

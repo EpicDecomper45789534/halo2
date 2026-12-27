@@ -77,13 +77,496 @@ void actor_look_affect_movement(
 	}
 }
 
+real actor_look_compute_prop_interest(
+	long actor_index,
+	long prop_ref_index)
+{
+	prop_state *prop_state;
+	real interest;
+	prop_view *view;
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *prop_ref = prop_ref_get(prop_ref_index);
+	prop_state = prop_state_get(prop_ref);
+	view = prop_view_get(prop_ref);
+	interest = 0.0f;
+
+	if (prop_ref->status >= _prop_status_acknowledged && prop_ref->status <= _prop_status_becoming_orphaned)
+	{
+		if (prop_state->dead)
+		{
+			interest = game_ticks_to_seconds((real)prop_state->dead_ticks) < 7.0f ? 1.8f : 0.4f;
+		}
+		else if (prop_get(prop_ref->prop_index)->enemy)
+		{
+			interest = 2.0f;
+		}
+		else
+		{
+			interest = 1.0f;
+		}
+	}
+	else if (prop_get(prop_ref->prop_index)->enemy && prop_ref->status >= _prop_status_orphan)
+	{
+		interest = 1.5f;
+	}
+
+	if (prop_ref->object_index == actor->input.root_vehicle_index || prop_state->vehicle_index == actor->input.root_vehicle_index)
+	{
+		interest = 0.0f;
+	}
+
+	real modifier = prop_state->vehicle_index != NONE ? 1.5f : 1.0f;
+
+	if (view != NULL)
+	{
+		switch (view->quantized_speed)
+		{
+			case _prop_speed_walking:
+				interest += 0.5f * modifier;
+				break;
+
+			case _prop_speed_running:
+				interest += 1.0f * modifier;
+				break;
+
+			case _prop_speed_driving:
+				interest += 2.0f * modifier;
+				break;
+		}
+	}
+
+	if (prop_state->shooting)
+	{
+		interest += 2.0f * modifier;
+	}
+
+	if (view != NULL)
+	{
+		switch (view->quantized_distance)
+		{
+			case _prop_distance_near:
+				interest *= 0.6f;
+				break;
+
+			case _prop_distance_far:
+				interest *= 0.4f;
+				break;
+
+			case _prop_distance_distant:
+				interest *= 0.2f;
+				break;
+		}
+	}
+	else
+	{
+		interest *= 0.2f;
+	}
+
+	return interest;
+}
+
 bool actor_look_decode_direction(
 	long actor_index,
 	direction_specification *specification,
 	bool aiming,
 	real_vector3d *direction,
 	bool *gaze_point_valid,
-	real_point3d *gaze_point);
+	real_point3d *gaze_point)
+{
+	real_point3d point;
+	bool found;
+	actor_datum *actor = actor_get(actor_index);
+	bool success = false;
+	found = false;
+	long weapon_index = NONE;
+
+	match_assert(THIS_FILE, 182, specification);
+	match_assert(THIS_FILE, 183, direction);
+
+	switch (specification->type)
+	{
+		case _direction_specification_movement:
+			if (actor->control.moving)
+			{
+				*direction = actor->control.moving_towards_vector;
+				if (actor_path_executing(actor_index) &&
+					actor->input.root_vehicle_index == NONE &&
+					actor->state.mode == _actor_mode_combat)
+				{
+					path_result *path = &actor->control.path.path;
+
+					if (path->step_index < path->step_count - 1)
+					{
+						real step_length = magnitude3d(&actor->control.moving_towards_vector);
+
+						if (step_length < 1.0f)
+						{
+							ai_vector_from_points3d(&path->steps[path->step_index].point, &path->steps[path->step_index + 1].point, direction);
+						}
+					}
+				}
+				success = true;
+			}
+			break;
+
+		case _direction_specification_target:
+			if (actor->target.target_prop_index != NONE)
+			{
+				prop_ref_datum *prop_ref = prop_ref_get(actor->target.target_prop_index);
+				prop_state *state = prop_state_get(prop_ref);
+
+				found = true;
+				success = true;
+
+				if (prop_ref->status >= _prop_status_acknowledged && prop_ref->status <= _prop_status_becoming_orphaned)
+				{
+					if (aiming)
+					{
+						long target_object = object_get_ultimate_parent(prop_ref->object_index);
+
+						if (!actor->target.target_region_chosen_this_tick)
+						{
+							actor_target_choose_target_marker(actor_index, target_object);
+							actor->target.target_region_chosen_this_tick = true;
+						}
+
+						if (actor->target.target_marker != _string_id_empty_string)
+						{
+							object_marker marker;
+
+							if (object_get_markers_by_string_id(target_object, actor->target.target_marker, &marker, 1))
+							{
+								point = marker.matrix.position;
+							}
+							else
+							{
+								point = state->center_of_mass;
+							}
+						}
+						else
+						{
+							point = state->center_of_mass;
+						}
+					}
+					else
+					{
+						object_datum *object = object_get(prop_ref->object_index);
+
+						if (TEST_FLAG(_object_mask_unit, object->object.object_identifier.get_type()) &&
+							((unit_datum *)object)->unit.player_index != NONE)
+						{
+							unit_get_camera_position(prop_ref->object_index, &point);
+						}
+						else
+						{
+							point = state->head_position;
+						}
+					}
+				}
+				else if (state->last_update_time != NONE)
+				{
+					ai_point_get_position(&state->pathfinding_point, &point);
+					if (!aiming)
+					{
+						actor_estimate_position(prop_ref->object_index, 1, &point, NULL, NULL, &point);
+					}
+				}
+				else
+				{
+					success = false;
+				}
+			}
+			break;
+
+		case _direction_specification_prop:
+		{
+			prop_ref_datum *prop_ref = (prop_ref_datum *)datum_try_and_get(prop_ref_data, specification->prop_index);
+
+			if (prop_ref != NULL)
+			{
+				prop_state *state = prop_state_get(prop_ref);
+
+				found = true;
+
+				if (prop_ref->status >= _prop_status_acknowledged && prop_ref->status <= _prop_status_becoming_orphaned)
+				{
+					object_datum *object = object_get(prop_ref->object_index);
+
+					if (TEST_FLAG(_object_mask_unit, object->object.object_identifier.get_type()) && !aiming)
+					{
+						unit_datum *unit = (unit_datum *)object;
+
+						if (unit->unit.player_index != NONE)
+						{
+							unit_get_camera_position(prop_ref->object_index, &point);
+						}
+						else
+						{
+							unit_get_head_position(prop_ref->object_index, &point);
+						}
+					}
+					else
+					{
+						ai_get_center_of_mass(prop_ref->object_index, &point);
+					}
+
+					success = true;
+				}
+				else if (prop_ref->status >= _prop_status_acknowledged && state->last_update_time != NONE)
+				{
+					ai_point_get_position(&state->pathfinding_point, &point);
+					if (!aiming)
+					{
+						actor_estimate_position(prop_ref->object_index, 1, &point, NULL, NULL, &point);
+					}
+
+					success = true;
+				}
+				else
+				{
+					success = false;
+				}
+			}
+			break;
+		}
+
+		case _direction_specification_point:
+			point = specification->point;
+			found = true;
+			success = true;
+			break;
+
+		case _direction_specification_vector:
+			*direction = specification->vector;
+			success = true;
+			break;
+
+		case _direction_specification_danger:
+			if (actor->danger_zone.danger_type > _actor_danger_zone_none)
+			{
+				point = actor->danger_zone.position;
+				found = true;
+				success = true;
+			}
+			break;
+
+		case _direction_specification_object:
+		{
+			if (specification->object_index != actor->meta.unit_index)
+			{
+				object_datum *object = object_try_and_get(specification->object_index);
+
+				if (object != NULL)
+				{
+					if (TEST_FLAG(_object_mask_unit, object->object.object_identifier.get_type()) && !aiming)
+					{
+						unit_datum *unit = (unit_datum *)object;
+
+						if (unit->unit.player_index != NONE)
+						{
+							unit_get_camera_position(specification->object_index, &point);
+						}
+						else
+						{
+							unit_get_head_position(specification->object_index, &point);
+						}
+					}
+					else
+					{
+						ai_get_center_of_mass(specification->object_index, &point);
+					}
+
+					found = true;
+					success = true;
+				}
+			}
+			break;
+		}
+
+		default:
+			match_halt(THIS_FILE, 410);
+			break;
+	}
+
+	if (success && found && aiming && (weapon_index = actor_get_weapon(actor_index)) != NONE)
+	{
+		real_point3d gun_position;
+
+		actor_get_gun_position(actor_index, !actor->control.fire_burst_secondary, &gun_position);
+		success = actor_weapon_aim(actor_index, weapon_index, 0, &gun_position, &point, false, direction, NULL, NULL, NULL, NULL);
+		if (!success)
+		{
+			vector_from_points3d(&gun_position, &point, direction);
+			success = normalize3d(direction) > 0.0f;
+		}
+	}
+	else if (success)
+	{
+		if (found)
+		{
+			vector_from_points3d(&actor->input.position.head_position, &point, direction);
+		}
+		success = normalize3d(direction) > 0.0f;
+	}
+
+	if (success && found && gaze_point_valid != NULL && gaze_point != NULL)
+	{
+		*gaze_point_valid = true;
+		*gaze_point = point;
+	}
+
+#ifdef DEBUG
+	if (success)
+	{
+		real magnitude_squared = magnitude_squared3d(direction);
+
+		if (!valid_realcmp(magnitude_squared, 1.0f))
+		{
+			real magnitude = square_root(magnitude_squared);
+
+			switch (specification->type)
+			{
+				case _direction_specification_movement:
+					csnzprintf(temporary, sizeof(temporary), "denormalized moving vector");
+					break;
+
+				case _direction_specification_target:
+					if (actor->control.fire_state == _actor_fire_state_bursting)
+					{
+						csnzprintf(
+							temporary,
+							sizeof(temporary),
+							"denormalized %f: target type %d (burst aim vector %f %f %f)",
+							magnitude,
+							actor->control.current_fire_target_type,
+							actor->control.burst_aim_vector.i,
+							actor->control.burst_aim_vector.j,
+							actor->control.burst_aim_vector.k);
+					}
+					else if (actor->control.aiming_at_fire_target)
+					{
+						csnzprintf(
+							temporary,
+							sizeof(temporary),
+							"denormalized %f: target type %d (fire target aim vector %f %f %f)",
+							magnitude,
+							actor->control.current_fire_target_type,
+							actor->control.current_fire_target_aim_vector.i,
+							actor->control.current_fire_target_aim_vector.j,
+							actor->control.current_fire_target_aim_vector.k);
+					}
+					else if (actor->target.target_prop_index != NONE)
+					{
+						prop_state *state = prop_state_get(actor->target.target_prop_index);
+
+						csnzprintf(
+							temporary,
+							sizeof(temporary),
+							"denormalized %f: target (prop 0x%08X center %f %f %f)",
+							magnitude,
+							actor->target.target_prop_index,
+							state->center_of_mass.x,
+							state->center_of_mass.y,
+							state->center_of_mass.z);
+					}
+					else
+					{
+						csnzprintf(
+							temporary,
+							sizeof(temporary),
+							"denormalized %f: target (none)",
+							magnitude);
+					}
+					break;
+
+				case _direction_specification_prop:
+				{
+					prop_ref_datum *prop_ref = (prop_ref_datum *)datum_try_and_get(prop_ref_data, specification->prop_index);
+
+					csnzprintf(
+						temporary,
+						sizeof(temporary),
+						"denormalized %f: prop 0x%08X%s (actor 0x%08X / us 0x%08X)",
+						magnitude,
+						specification->prop_index,
+						prop_ref == NULL ? " (invalid)" : "",
+						prop_ref == NULL ? 0 : prop_ref->actor_index,
+						actor_index);
+					break;
+				}
+
+				case _direction_specification_point:
+					csnzprintf(
+						temporary,
+						sizeof(temporary),
+						"denormalized %f: point (%f %f %f)",
+						magnitude,
+						specification->point.x,
+						specification->point.y,
+						specification->point.z);
+					break;
+
+				case _direction_specification_vector:
+					csnzprintf(
+						temporary,
+						sizeof(temporary),
+						"denormalized %f: vector (%f %f %f)",
+						magnitude,
+						specification->vector.i,
+						specification->vector.j,
+						specification->vector.k);
+					break;
+
+				case _direction_specification_danger:
+					if (actor->danger_zone.danger_type > _actor_danger_zone_none)
+					{
+						csnzprintf(
+							temporary,
+							sizeof(temporary),
+							"denormalized %f: danger (%f %f %f)",
+							magnitude,
+							actor->danger_zone.position.x,
+							actor->danger_zone.position.y,
+							actor->danger_zone.position.z);
+					}
+					else
+					{
+						csnzprintf(
+							temporary,
+							sizeof(temporary),
+							"denormalized %f: danger (none)",
+							magnitude);
+					}
+					break;
+
+				case _direction_specification_object:
+					csnzprintf(
+						temporary,
+						sizeof(temporary),
+						"denormalized %f: object (0x%08X)",
+						magnitude,
+						specification->object_index);
+					break;
+
+				default:
+					csnzprintf(
+						temporary,
+						sizeof(temporary),
+						"denormalized %f: <error> (type %d)",
+						magnitude,
+						specification->type);
+					break;
+			}
+
+			match_vwarn(THIS_FILE, 525, false, temporary);
+		}
+
+		match_assert_valid_real_normal3d(THIS_FILE, 528, direction);
+	}
+#endif
+
+	return success;
+}
 
 void reset_idle_timers(
 	long actor_index)
@@ -243,7 +726,75 @@ bool actor_look_find_random_vector(
 	real yaw_max,
 	real pitch_min,
 	real pitch_max,
-	real_vector3d *result_vector);
+	real_vector3d *result_vector)
+{
+	real_vector3d pitch_axis;
+	bool success = false;
+	real_vector3d best_random_vector = *global_forward3d;
+	real best_t = 0.0f;
+	bool valid_vector = false;
+	short ray_cast_count;
+
+	set_real_vector3d(&pitch_axis, -base_vector->j, base_vector->i, 0.0f);
+
+	if (normalize3d(&pitch_axis) == 0.0f)
+	{
+		pitch_axis = *global_left3d;
+	}
+
+	for (ray_cast_count = 0; ray_cast_count < 10; ray_cast_count++)
+	{
+		real_vector3d random_vector;
+		real random_yaw;
+		real random_pitch;
+
+		valid_vector = true;
+		random_yaw = (_real_random_range(get_random_seed_address(), "ai-look-yaw", THIS_FILE, 816, yaw_min, yaw_max));
+		random_pitch = (_real_random_range(get_random_seed_address(), "ai-look-pitch", THIS_FILE, 817, pitch_min, pitch_max));
+		random_vector = *base_vector;
+		rotate_vector_about_axis(&random_vector, &pitch_axis, sine(random_pitch), cosine(random_pitch));
+		rotate_vector_about_axis(&random_vector, global_up3d, sine(random_yaw), cosine(random_yaw));
+
+		if (avoid_obstructions)
+		{
+			collision_result result;
+			real_vector3d test_vector;
+
+			ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+			collision_log_begin_user(THIS_FILE, 831, _collision_user_ai_look);
+			scale_vector3d(&random_vector, 3.0f, &test_vector);
+			valid_vector = !collision_test_vector(k_trivial_obstruction_collision_flags, center_point, &test_vector, NONE, NONE, &result);
+			collision_log_end_user(THIS_FILE, 835);
+
+			if (valid_vector)
+			{
+				match_assert(THIS_FILE, 840, result_vector);
+
+				normalize3d(&random_vector);
+				*result_vector = random_vector;
+				success = true;
+				break;
+			}
+
+			if (result.t > best_t)
+			{
+				best_t = result.t;
+				best_random_vector = random_vector;
+			}
+		}
+	}
+
+	if (!valid_vector && best_t > 0.0f)
+	{
+		match_assert(THIS_FILE, 856, result_vector);
+
+		normalize3d(&best_random_vector);
+		*result_vector = best_random_vector;
+		success = true;
+	}
+
+	return success;
+}
 
 bool test_stupid_aiming_direction(
 	long actor_index,
@@ -435,82 +986,4 @@ bool looking_at_target(
 	}
 
 	return result;
-}
-
-bool actor_look_find_random_vector(
-	real_point3d const *center_point,
-	real_vector3d const *base_vector,
-	bool avoid_obstructions,
-	real yaw_min,
-	real yaw_max,
-	real pitch_min,
-	real pitch_max,
-	real_vector3d *result_vector)
-{
-	real_vector3d pitch_axis;
-	bool success = false;
-	real_vector3d best_random_vector = *global_forward3d;
-	real best_t = 0.0f;
-	bool valid_vector = false;
-	short ray_cast_count;
-
-	set_real_vector3d(&pitch_axis, -base_vector->j, base_vector->i, 0.0f);
-
-	if (normalize3d(&pitch_axis) == 0.0f)
-	{
-		pitch_axis = *global_left3d;
-	}
-
-	for (ray_cast_count = 0; ray_cast_count < 10; ray_cast_count++)
-	{
-		real_vector3d random_vector;
-		real random_yaw;
-		real random_pitch;
-
-		valid_vector = true;
-		random_yaw = (_real_random_range(get_random_seed_address(), "ai-look-yaw", THIS_FILE, 816, yaw_min, yaw_max));
-		random_pitch = (_real_random_range(get_random_seed_address(), "ai-look-pitch", THIS_FILE, 817, pitch_min, pitch_max));
-		random_vector = *base_vector;
-		rotate_vector_about_axis(&random_vector, &pitch_axis, sine(random_pitch), cosine(random_pitch));
-		rotate_vector_about_axis(&random_vector, global_up3d, sine(random_yaw), cosine(random_yaw));
-
-		if (avoid_obstructions)
-		{
-			collision_result result;
-			real_vector3d test_vector;
-
-			ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
-			collision_log_begin_user(THIS_FILE, 831, _collision_user_ai_look);
-			scale_vector3d(&random_vector, 3.0f, &test_vector);
-			valid_vector = !collision_test_vector(k_trivial_obstruction_collision_flags, center_point, &test_vector, NONE, NONE, &result);
-			collision_log_end_user(THIS_FILE, 835);
-
-			if (valid_vector)
-			{
-				match_assert(THIS_FILE, 840, result_vector);
-
-				normalize3d(&random_vector);
-				*result_vector = random_vector;
-				success = true;
-				break;
-			}
-
-			if (result.t > best_t)
-			{
-				best_t = result.t;
-				best_random_vector = random_vector;
-			}
-		}
-	}
-
-	if (!valid_vector && best_t > 0.0f)
-	{
-		match_assert(THIS_FILE, 856, result_vector);
-
-		normalize3d(&best_random_vector);
-		*result_vector = best_random_vector;
-		success = true;
-	}
-
-	return success;
 }

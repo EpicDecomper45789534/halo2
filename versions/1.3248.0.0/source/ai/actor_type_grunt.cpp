@@ -162,6 +162,23 @@ bool behavior_scared_by_leader_perform(long actor_index, behavior_state *data, j
 	return result;
 }
 
+void behavior_scared_by_leader_control(long actor_index, behavior_state *data, joint_state_datum *jdata)
+{
+	actor_datum *actor = actor_get(actor_index);
+	long other_actor_index = data->joint.initiator ? jdata->scared_by_leader.leader_actor_index : jdata->scared_by_leader.scared_actor_index;
+	actor_datum *other_actor = actor_try_and_get(other_actor_index);
+	real_vector3d other_actor_vector;
+
+	if (other_actor != NULL)
+	{
+		vector_from_points3d(&actor->input.position.head_position, &other_actor->input.position.head_position, &other_actor_vector);
+		normalize3d(&other_actor_vector);
+		actor->orders.look.aim_type = _aim_type_facing;
+		actor->orders.look.aim_direction.type = _direction_specification_vector;
+		actor->orders.look.aim_direction.vector = other_actor_vector;
+	}
+}
+
 short behavior_scared_by_leader_select_actors(long actor_index, long jindex, behavior_state *data, ai_information_data *information)
 {
 	joint_state_datum *jdata = joint_state_get(jindex);

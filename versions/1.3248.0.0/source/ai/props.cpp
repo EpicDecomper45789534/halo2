@@ -55,6 +55,8 @@ class c_gamestate_allocation;
 /* ---------- prototypes */
 
 long prop_new_tracking_datum(long actor_index, long prop_index, short importance);
+void prop_reset_search(long pref_index);
+static long prop_object_get_actor_index(long object_index);
 
 /* ---------- globals */
 
@@ -84,6 +86,17 @@ static profile_section ai_prop_state_refresh = { "ai_prop_state_refresh", NONE, 
 static profile_section ai_prop_perceive = { "ai_prop_perceive", NONE, true };
 
 /* ---------- code */
+
+void props_initialize(void)
+{
+	prop_data = data_new("prop", 256, sizeof(prop_datum), 0, THIS_FILE, 70, (c_allocation_base *)g_gamestate_allocation);
+	prop_ref_data = data_new("prop_ref", 1024, sizeof(prop_ref_datum), 0, THIS_FILE, 71, (c_allocation_base *)g_gamestate_allocation);
+	tracking_data = data_new("tracking", 100, sizeof(tracking_datum), 0, THIS_FILE, 72, (c_allocation_base *)g_gamestate_allocation);
+
+	match_assert(THIS_FILE, 74, prop_data);
+	match_assert(THIS_FILE, 75, prop_ref_data);
+	match_assert(THIS_FILE, 76, tracking_data);
+}
 
 void props_initialize_for_new_map(void)
 {
@@ -236,6 +249,21 @@ void prop_view_reset_search(prop_view *view)
 	view->orphan_visibility = 0;
 }
 
+void prop_reset_search(long pref_index)
+{
+	prop_ref_datum *pref = PROP_REF_GET(pref_index);
+	prop_view *view = prop_view_get(pref);
+	if (view != NULL)
+	{
+		prop_view_reset_search(view);
+	}
+
+	prop_datum *prop = PROP_GET(pref->prop_index);
+	prop->vocalized_investigate = false;
+	prop->vocalized_pursuit = false;
+	prop->vocalized_pursuit_failure = false;
+}
+
 long prop_new_tracking_datum(long actor_index, long prop_index, short importance)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -363,6 +391,118 @@ void prop_unacknowledge(long actor_index, long prop_index)
 	pref->awareness = 0.0f;
 }
 
+void prop_orphan(long actor_index, long orphan_prop_index)
+{
+	prop_ref_datum *orphan_prop = PROP_REF_GET(orphan_prop_index);
+	prop_state *state = prop_state_get(orphan_prop);
+	prop_view *view = prop_view_get(orphan_prop);
+
+	match_assert(THIS_FILE, 432, orphan_prop->actor_index == actor_index);
+
+	bool was_orphan_before = orphan_prop->status >= _prop_status_orphan;
+	orphan_prop->status = _prop_status_orphan;
+	if (view != NULL && !was_orphan_before)
+	{
+		view->orphan_inspection_ticks = 0;
+		view->last_new_position_valid = true;
+		view->last_new_position = state->body_position;
+		view->orphan_visibility = orphan_prop->visibility;
+		view->orphan_los = view->line_of_sight;
+		prop_reset_search(orphan_prop_index);
+		view->orphan_lifespan_ticks = (short)game_seconds_to_ticks_round(k_prop_orphan_lifespan);
+		view->orphaned_time = game_time_get();
+		view->advancing = false;
+		view->advancing_ticks = 0;
+		if (view->last_visible_time >= 0)
+		{
+			real_point3d origin;
+
+			object_get_origin(orphan_prop->object_index, &origin);
+			vector_from_points3d(&state->body_position, &origin, &view->orphan_hint_vector);
+			normalize3d(&view->orphan_hint_vector);
+		}
+		else
+		{
+			view->orphan_hint_vector = *global_zero_vector3d;
+		}
+	}
+}
+
+short prop_get_visibility(long actor_index, long pref_index, bool player, short line_of_sight, actor_position_data *sense_position, actor_position_data *target_data, bool *out_of_range)
+{
+	short visibility = 0;
+	actor_datum *actor = actor_get(actor_index);
+	squad_datum *squad = actor->meta.squad_index != NONE ? SQUAD_GET_ABSOLUTE(DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index)) : NULL;
+	prop_ref_datum *pref = PROP_REF_GET(pref_index);
+	unit_datum *prop_unit = UNIT_TRY_AND_GET(pref->object_index);
+	bool enemy = pref->type == _prop_type_enemy;
+	short lighting = _prop_lighting_bright;
+	bool invisible = (squad != NULL && TEST_BIT(squad->flags, _squad_runtime_blind_bit)) || actor->state.mode == _actor_mode_asleep || actor->state.blind;
+
+	if ((ai_behavior_modification_allowed() && AI_DEBUG_ENABLED(blind))
+		|| (ai_behavior_modification_allowed() && AI_DEBUG_ENABLED(invisible_player) && player))
+	{
+		invisible = true;
+	}
+
+	if (prop_unit != NULL
+		&& ((player && prop_unit->unit.active_camouflage > k_player_active_camouflage_invisible_threshold)
+			|| (!player && prop_unit->unit.active_camouflage > k_active_camouflage_invisible_threshold)))
+	{
+		if (enemy)
+		{
+			invisible = true;
+		}
+		else
+		{
+			invisible |= (player && pref->distance > 4.0f);
+		}
+	}
+
+	if (invisible)
+	{
+		visibility = 0;
+	}
+	else
+	{
+		bool use_frustum = true;
+		if (actor->input.vehicle_driver_type == _actor_vehicle_driver_directional_flying)
+		{
+			use_frustum = false;
+		}
+		else if (actor->meta.type == _actor_mounted_weapon)
+		{
+			use_frustum = false;
+		}
+		else if (!enemy && pref->type != _prop_type_danger_zone)
+		{
+			use_frustum = false;
+		}
+		else if (pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned)
+		{
+			use_frustum = false;
+		}
+		else if (actor->state.suppress_combat)
+		{
+			use_frustum = false;
+		}
+
+		visibility = actor_visibility_at_point(
+			actor_index,
+			sense_position,
+			&target_data->head_position,
+			&target_data->body_position,
+			lighting,
+			line_of_sight,
+			use_frustum,
+			player,
+			actor_get_perception_knowledge(actor_index, NONE),
+			out_of_range);
+	}
+
+	return visibility;
+}
+
 short prop_get_ineffability(long actor_index, long pref_index)
 {
 	short ineffability = 0;
@@ -372,6 +512,71 @@ short prop_get_ineffability(long actor_index, long pref_index)
 		ineffability = _actor_perception_unmistakable;
 	}
 	return ineffability;
+}
+
+void actor_prop_abandon_search(long actor_index, long pref_index, short reason)
+{
+	actor_datum *actor = actor_get(actor_index);
+	if (pref_index != NONE)
+	{
+		prop_ref_datum *pref = PROP_REF_GET(pref_index);
+		prop_view *view = prop_view_get(pref_index);
+		if (view != NULL)
+		{
+			view->abandoned_search = true;
+			if (reason == _pursuit_failure_restricted)
+			{
+				view->abandoned_search_restricted = true;
+			}
+			if (clump_prop_search_allow_vocalization(actor_index, actor->meta.clump_index, pref->prop_index))
+			{
+				bool said = false;
+				switch (reason)
+				{
+				case _pursuit_failure_time:
+					said = actor_say(_dialogue_abandoned_search_time, actor_index, pref->object_index, NONE, NULL);
+					break;
+				case _pursuit_failure_space:
+					said = actor_say(_dialogue_abandoned_search_space, actor_index, pref->object_index, NONE, NULL);
+					break;
+				case _pursuit_failure_restricted:
+					said = actor_say(_dialogue_abandoned_search_restricted, actor_index, pref->object_index, NONE, NULL);
+					if (!said)
+					{
+						said = actor_say(_dialogue_taunt, actor_index, pref->object_index, NONE, NULL);
+					}
+					break;
+				default:
+					break;
+				}
+
+				if (said)
+				{
+					prop_datum *cprop = PROP_GET(pref->prop_index);
+					cprop->vocalized_pursuit_failure = true;
+				}
+			}
+		}
+	}
+}
+
+void actor_disregard_orphans(long actor_index)
+{
+	actor_prop_ref_iterator iterator;
+	prop_ref_datum *pref;
+
+	actor_prop_ref_iterator_new(&iterator, actor_index);
+	while ((pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
+	{
+		if (pref->status >= _prop_status_orphan)
+		{
+			prop_view *view = prop_view_get(pref);
+			if (view != NULL)
+			{
+				view->abandoned_search = true;
+			}
+		}
+	}
 }
 
 void actor_unacknowledge_orphans(long actor_index)
@@ -387,6 +592,37 @@ void actor_unacknowledge_orphans(long actor_index)
 			prop_unacknowledge(actor_index, iterator.index);
 		}
 	}
+}
+
+bool prop_should_refresh_status(prop_ref_datum *pref)
+{
+	bool result = false;
+	prop_type *type = &global_prop_types[pref->type];
+	prop_datum *prop = PROP_GET(pref->prop_index);
+
+	if (prop->status == _prop_status_acknowledged && type->update_policy == _prop_update_always)
+	{
+	}
+	else if (prop->status != _prop_status_acknowledged || type->track_policy >= _prop_track_always || prop->player)
+	{
+		result = true;
+	}
+
+	return result;
+}
+
+bool prop_acknowledged_once(prop_ref_datum *pref)
+{
+	bool result = false;
+	prop_type *type = &global_prop_types[pref->type];
+	prop_datum *prop = PROP_GET(pref->prop_index);
+
+	if (prop->status == _prop_status_acknowledged && type->update_policy == _prop_update_always)
+	{
+		result = true;
+	}
+
+	return result;
 }
 
 prop_state *prop_state_get(long prop_ref_index)
@@ -419,9 +655,137 @@ prop_state *prop_state_get(prop_ref_datum *pref)
 	return result;
 }
 
-prop_view *prop_view_get(long prop_ref_index);
+prop_view *prop_view_get(long prop_ref_index)
+{
+	prop_view *result = NULL;
+	prop_ref_datum *pref = PROP_REF_GET(prop_ref_index);
+	if (pref->tracking_index != NONE)
+	{
+		tracking_datum *tracking = TRACKING_GET(pref->tracking_index);
+		if (tracking != NULL)
+		{
+			result = &tracking->view;
+		}
+	}
+	return result;
+}
 
-prop_view *prop_view_get(prop_ref_datum *pref);
+prop_view *prop_view_get(prop_ref_datum *pref)
+{
+	prop_view *result = NULL;
+	if (match_assert_return(THIS_FILE, 1188, pref)->tracking_index != NONE)
+	{
+		tracking_datum *tracking = TRACKING_GET(pref->tracking_index);
+		if (tracking != NULL)
+		{
+			result = &tracking->view;
+		}
+	}
+	return result;
+}
+
+long prop_ref_get_acknowledged_by_object_index(long actor_index, long object_index)
+{
+	long prop_actor_index = NONE;
+	long pref_index = NONE;
+	prop_actor_index = prop_object_get_actor_index(object_index);
+	actor_prop_ref_iterator iterator;
+	prop_ref_datum *pref;
+
+	actor_prop_ref_iterator_new(&iterator, actor_index);
+	while ((pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
+	{
+		prop_datum *cprop = PROP_GET(pref->prop_index);
+		if (pref->status >= _prop_status_acknowledged
+			&& (pref->object_index == object_index
+				|| (cprop->swarm && cprop->actor_index != NONE && cprop->actor_index == prop_actor_index)))
+		{
+			pref_index = iterator.index;
+			break;
+		}
+	}
+
+	return pref_index;
+}
+
+static long prop_object_get_actor_index(long object_index)
+{
+	long actor_index = NONE;
+	object_datum *object = object_get(object_index);
+
+	if (TEST_FLAG(_object_mask_unit, object->object.object_identifier.get_type()))
+	{
+		unit_datum *unit = (unit_datum *)object;
+		actor_index = unit->unit.actor_index;
+	}
+	else if (object->object.object_identifier.get_type() == _object_type_creature)
+	{
+		creature_datum *creature = (creature_datum *)object;
+		swarm_creature_state *creature_state = creature->creature.ai_state_type == _ai_creature_state_swarm
+			? (swarm_creature_state *)OBJECT_HEADER_BLOCK_GET(object_index, creature, &creature->creature.ai_state_storage)
+			: NULL;
+		if (creature_state != NULL)
+		{
+			actor_index = creature_state->actor_index;
+		}
+	}
+
+	return actor_index;
+}
+
+long prop_ref_get_by_object_index(long actor_index, long object_index, bool acquire)
+{
+	long result = NONE;
+	if (object_index != NONE)
+	{
+		actor_datum *actor = actor_get(actor_index);
+		long target_actor_index = NONE;
+		target_actor_index = prop_object_get_actor_index(object_index);
+		if (target_actor_index != actor_index)
+		{
+			actor_prop_ref_iterator iterator;
+			prop_ref_datum *pref;
+
+			actor_prop_ref_iterator_new(&iterator, actor_index);
+			while ((pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
+			{
+				prop_datum *cprop = PROP_GET(pref->prop_index);
+				if (pref->object_index == object_index
+					|| (cprop->swarm && cprop->actor_index != NONE && cprop->actor_index == target_actor_index))
+				{
+					result = iterator.index;
+					break;
+				}
+			}
+
+			if (result == NONE && acquire && actor->meta.active && actor->meta.clump_index != NONE)
+			{
+				result = clump_create_new_prop_ref(actor_index, object_index, _clump_importance_extreme);
+				if (result != NONE)
+				{
+					prop_ref_datum *pref = PROP_REF_GET(result);
+					prop_datum *cprop = PROP_GET(pref->prop_index);
+					cprop->forced_retention_time = game_time_get() + game_seconds_integer_to_ticks(60);
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+bool prop_allow_state_update(prop_datum *prop)
+{
+	if (global_prop_types[prop->type].update_policy == _prop_update_on_observation)
+	{
+		long game_time = game_time_get();
+		if (game_time > prop->state.last_update_time)
+		{
+			return true;
+		}
+	}
+	return false;
+}
 
 bool uninspected_orphan(prop_ref_datum *pref)
 {
@@ -475,6 +839,35 @@ bool pref_inspected_orphan(prop_ref_datum *pref)
 bool track_prop_ref(prop_ref_datum *pref)
 {
 	return global_prop_types[pref->type].track_policy == _prop_track_always;
+}
+
+bool allow_orphanhood(prop_ref_datum *pref)
+{
+	prop_datum *cprop = PROP_GET(pref->prop_index);
+	bool result = false;
+
+	if (tracking_prop_ref(pref))
+	{
+		result = true;
+		if (cprop->actor_index != NONE)
+		{
+			actor_datum *other_actor = actor_get(cprop->actor_index);
+			if (other_actor->meta.type == _actor_mounted_weapon)
+			{
+				result = false;
+			}
+			else if (other_actor->input.passenger && !other_actor->input.gunner)
+			{
+				result = false;
+			}
+		}
+	}
+	else
+	{
+		result = cprop->player && !cprop->enemy;
+	}
+
+	return result;
 }
 
 void tracking_datum_iterator_new(tracking_datum_iterator *iterator)

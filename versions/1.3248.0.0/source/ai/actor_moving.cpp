@@ -1662,3 +1662,102 @@ void actor_moving_fix_throttle(long object_index, real_vector3d *desired_facing_
 
 	*throttle = new_throttle;
 }
+
+bool actor_moving_attempt_wall_open_attach(
+	long actor_index,
+	short corner_type,
+	ai_point3d *marker_point,
+	real_vector3d *marker_alignment,
+	bool aiming_at_target)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (!unit_is_busy(actor->meta.unit_index))
+	{
+		bool allow = true;
+		real_point3d world_marker_point;
+
+		ai_point_get_position(marker_point, &world_marker_point);
+		if (distance_squared3d(&world_marker_point, &actor->input.position.body_position) > 0.5f)
+		{
+			allow = false;
+		}
+
+		if (allow && aiming_at_target)
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			prop_state *state = prop_state_get(pref);
+			real_vector3d vector_to_target;
+
+			vector_from_points3d(&actor->input.position.body_position, &state->body_position, &vector_to_target);
+			vector_to_target.k = 0.0f;
+			if (normalize3d(&vector_to_target) > 0.0f)
+			{
+				real dot = dot_product3d(&vector_to_target, marker_alignment);
+				if (dot < 0.707106769f)
+				{
+					allow = false;
+				}
+			}
+			else
+			{
+				allow = false;
+			}
+		}
+
+		if (allow)
+		{
+			unit_action_request request;
+
+			request.type = _unit_action_wall_lean_open;
+			request.wall_lean.point = world_marker_point;
+			request.wall_lean.alignment = *marker_alignment;
+			request.wall_lean.corner_type = corner_type;
+			result = unit_action_submit(actor->meta.unit_index, &request);
+		}
+	}
+
+	return result;
+}
+
+bool handle_jump_perch_attach(long actor_index, real_vector3d *desired_facing_vector, short *desired_facing_direction)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (!unit_is_busy(actor->meta.unit_index) && game_time_get() < actor->control.perch_attach_time)
+	{
+		real_point3d position;
+		real_vector3d direction;
+
+		result = true;
+		ai_point_get_position(&actor->control.perch_attach_point, &position);
+		vector_from_points3d(&actor->input.position.body_position, &position, &direction);
+		if (normalize3d(&direction) > 0.0f)
+		{
+			*desired_facing_vector = direction;
+			*desired_facing_direction = _actor_facing_forward;
+			actor->control.free_facing_vector = false;
+		}
+
+		if (distance3d(&actor->input.position.body_position, &position) < 0.5f)
+		{
+			unit_action_request request;
+
+			request.type = _unit_action_perch;
+			request.perch.perch_type = _perch_action_perch_center;
+			request.perch.point = position;
+			if (!ai_reference_frame_transform_vector(actor->control.perch_attach_point.reference_frame, &actor->control.perch_attach_normal, &request.perch.alignment))
+			{
+				request.perch.alignment = actor->control.perch_attach_normal;
+			}
+			if (unit_action_submit(actor->meta.unit_index, &request))
+			{
+				actor->control.perch_attach_time = NONE;
+			}
+		}
+	}
+
+	return result;
+}

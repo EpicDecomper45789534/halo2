@@ -2636,3 +2636,151 @@ void pre_evaluator_combatmove(long actor_index, firing_position_evaluation_conte
 		}
 	}
 }
+
+void pre_evaluator_attack(long actor_index, firing_position_evaluation_context *evaluation_context, short firing_position_count, firing_position *firing_positions)
+{
+	character_weapon_properties *weapon_properties = actor_weapon_properties_get(actor_index);
+	weapon_definition *weapon_definition = actor_get_weapon_definition(actor_index);
+
+	if (!weapon_properties)
+	{
+		actor_datum *actor = actor_get(actor_index);
+		if (actor->input.root_vehicle_index != NONE)
+		{
+			c_multi_unit_passenger_iterator iterator;
+			iterator.begin(actor->input.root_vehicle_index);
+			while (iterator.next())
+			{
+				unit_datum *passenger = unit_get(iterator.m_passenger_unit_index);
+				if (passenger->object.object_identifier.get_type() == _object_type_biped)
+				{
+					long weapon_index = biped_get_current_weapon(iterator.m_passenger_unit_index);
+					if (weapon_index != NONE)
+					{
+						weapon_datum *weapon = weapon_get(weapon_index);
+						long passenger_weapon_tag_index = weapon->definition_index;
+						long weapon_actor_index = passenger->unit.actor_index != NONE ? passenger->unit.actor_index : actor_index;
+						character_weapon_properties *passenger_weapon_properties = character_weapon_properties_get(weapon_actor_index, passenger_weapon_tag_index);
+						if (passenger_weapon_properties && (!weapon_properties || weapon_properties->maximum_firing_range > passenger_weapon_properties->maximum_firing_range))
+						{
+							weapon_properties = passenger_weapon_properties;
+							weapon_definition = weapon_definition_get(passenger_weapon_tag_index);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if (!weapon_properties)
+	{
+		return;
+	}
+
+	style_definition *style = actor_get_style(actor_index);
+	real max_range = weapon_properties->normal_combat_range_upper_bound;
+	real min_range = weapon_properties->normal_combat_range_lower_bound;
+	if (style)
+	{
+		short attitude = style_get_weapon_attitude(style);
+		switch (attitude)
+		{
+		case _style_attitude_timid:
+			max_range = weapon_properties->timid_combat_range_upper_bound;
+			min_range = weapon_properties->timid_combat_range_lower_bound;
+			break;
+		case _style_attitude_aggressive:
+			max_range = weapon_properties->aggressive_combat_range_upper_bound;
+			min_range = weapon_properties->aggressive_combat_range_lower_bound;
+			break;
+		}
+	}
+
+	short index;
+	firing_position *firing_position;
+	for (index = 0, firing_position = firing_positions; index < firing_position_count; index++, firing_position++)
+	{
+		if (firing_position->valid)
+		{
+			if (evaluation_context->has_target)
+			{
+				real distance = square_root(firing_position->linear_distance_squared_to_target);
+				if (weapon_properties->maximum_firing_range > 0.0f)
+				{
+					real evaluation;
+					if (distance < 0.8f * weapon_properties->maximum_firing_range)
+					{
+						evaluation = 10.0f;
+					}
+					else
+					{
+						evaluation = 10.0f * (0.8f * weapon_properties->maximum_firing_range) / distance;
+					}
+					firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_attack_weaponrange);
+				}
+
+				if (max_range > 0.0f && distance < max_range)
+				{
+					min_range = MAX(min_range, evaluation_context->target_danger_radius);
+					real avoidance = max_range - distance;
+					if (min_range > 0.0f)
+					{
+						avoidance = MIN(avoidance, (distance - min_range));
+					}
+
+					real evaluation = 0.0f;
+					if (avoidance > 2.0f)
+					{
+						evaluation = 10.0f;
+					}
+					else if (avoidance > 0.0f)
+					{
+						evaluation = 10.0f * (avoidance / 2.0f);
+					}
+					firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_attack_idealrange);
+				}
+
+				if (firing_position->definition->position.reference_frame == evaluation_context->target_pathfinding_point.reference_frame)
+				{
+					real evaluation = 20.0f;
+					firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_attack_same_frame_of_reference);
+				}
+			}
+
+			if (evaluation_context->dangerous_enemy_attack_vector_count > 0)
+			{
+				real closest_attack_vector_dist_sq = k_real_max;
+				for (short vector_index = 0; vector_index < evaluation_context->attack_vector_count; vector_index++)
+				{
+					if (evaluation_context->attack_vectors[vector_index].type == _firing_position_attack_vector_dangerous_enemy)
+					{
+						match_assert_valid_real_normal3d(THIS_FILE, 1240, &evaluation_context->attack_vectors[vector_index].vector);
+
+						real_vector3d vector_to_firing_position;
+						vector_from_points3d(&evaluation_context->attack_vectors[vector_index].point, &firing_position->world_position, &vector_to_firing_position);
+						real parallel_distance = dot_product3d(&vector_to_firing_position, &evaluation_context->attack_vectors[vector_index].vector);
+						if (parallel_distance > 0.0f)
+						{
+							point_from_line3d((real_point3d *)&vector_to_firing_position, &evaluation_context->attack_vectors[vector_index].vector, -parallel_distance, (real_point3d *)&vector_to_firing_position);
+							real vector_dist_sq = magnitude_squared3d(&vector_to_firing_position);
+							if (vector_dist_sq < closest_attack_vector_dist_sq)
+							{
+								closest_attack_vector_dist_sq = vector_dist_sq;
+							}
+						}
+					}
+				}
+
+				{
+					real evaluation = 6.0f;
+					if (closest_attack_vector_dist_sq < 12.25f)
+					{
+						real distance = square_root(closest_attack_vector_dist_sq);
+						evaluation = distance / 4.0f;
+					}
+					firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_attack_dangerousenemy);
+				}
+			}
+		}
+	}
+}

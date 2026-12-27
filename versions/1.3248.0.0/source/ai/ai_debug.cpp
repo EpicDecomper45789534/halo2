@@ -1058,6 +1058,37 @@ long ai_debug_actor_get_squad(long actor_index)
 	return squad_index;
 }
 
+long ai_debug_object_get_actor(long object_index)
+{
+	long actor_index = NONE;
+	object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
+
+	if (TEST_FLAG(_object_mask_unit, object->object.object_identifier.get_type()))
+	{
+		unit_datum *unit = (unit_datum *)object;
+
+		actor_index = unit->unit.actor_index;
+		if (actor_index == NONE && unit->unit.motion_control_unit_index != NONE)
+		{
+			unit_datum *control_unit = unit_get(unit->unit.motion_control_unit_index);
+
+			actor_index = control_unit->unit.actor_index;
+		}
+	}
+	else if (object->object.object_identifier.get_type() == _object_type_creature)
+	{
+		creature_datum *creature = (creature_datum *)object;
+		swarm_creature_state *creature_state = creature->creature.ai_state_type == _ai_creature_state_swarm ? (swarm_creature_state *)object_header_block_get(object_index, &creature->creature.ai_state_storage) : NULL;
+
+		if (creature_state != NULL)
+		{
+			actor_index = creature_state->actor_index;
+		}
+	}
+
+	return actor_index;
+}
+
 void ai_debug_render_aiming_validity(void)
 {
 	if (ai_debug.aiming_validity_actor_index != ai_debug.selected_actor_index)
@@ -1219,7 +1250,134 @@ void ai_debug_render_dynamic_firing_set(long actor_index)
 	}
 }
 
-void ai_debug_render_clumps(void);
+void ai_debug_render_clumps(void)
+{
+	actor_iterator iterator;
+	actor_datum *actor;
+	clump_iterator c_iterator;
+	clump_datum *clump;
+	real_argb_color const *cur_color;
+	real_point3d stack_base;
+	real_argb_color const *color_table[8] = {
+		global_real_argb_red,
+		global_real_argb_orange,
+		global_real_argb_green,
+		global_real_argb_blue,
+		global_real_argb_lightblue,
+		global_real_argb_green,
+		global_real_argb_aqua,
+		global_real_argb_yellow
+	};
+
+	actor_iterator_new(&iterator, true);
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->meta.clump_index != NONE)
+		{
+			clump = clump_get(actor->meta.clump_index);
+			if (ai_debug.render_clump_props_all)
+			{
+				cur_color = global_real_argb_black;
+			}
+			else if (ai_debug.render_clump_props)
+			{
+				if (ai_debug.selected_clump_index != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_debug.selected_clump_index) == DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.clump_index))
+				{
+					cur_color = global_real_argb_darkgreen;
+				}
+				else
+				{
+					continue;
+				}
+			}
+			else
+			{
+				cur_color = color_table[clump->behavior_state % 8];
+			}
+
+			render_debug_line(true, &clump->position, &actor->input.position.head_position, cur_color);
+		}
+	}
+
+	clump_iterator_new(&c_iterator);
+	while ((clump = clump_iterator_next(&c_iterator)) != NULL)
+	{
+		if (ai_debug.render_clump_props_all)
+		{
+			if (clump->active)
+			{
+				cur_color = global_real_argb_green;
+			}
+			else
+			{
+				cur_color = global_real_argb_darkgreen;
+			}
+		}
+		else if (ai_debug.render_clump_props)
+		{
+			if (ai_debug.selected_clump_index != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_debug.selected_clump_index) == DATUM_INDEX_TO_ABSOLUTE_INDEX(c_iterator.index))
+			{
+				if (clump->active)
+				{
+					cur_color = global_real_argb_green;
+				}
+				else
+				{
+					cur_color = global_real_argb_darkgreen;
+				}
+			}
+			else
+			{
+				continue;
+			}
+		}
+		else
+		{
+			cur_color = color_table[clump->behavior_state % 8];
+		}
+
+		render_debug_sphere(true, &clump->position, 0.5f, cur_color);
+		point_from_line3d(&clump->position, global_up3d, 0.1f, &stack_base);
+		ai_debug_drawstack_setup(&stack_base);
+
+		char clumpbuf[1024];
+		render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(clumpbuf, sizeof(clumpbuf), "Min salience: %s", salience_names[clump->importance_threshold]), cur_color);
+		render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(clumpbuf, sizeof(clumpbuf), "State: %s", clump_state_names[clump->behavior_state]), cur_color);
+		render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(clumpbuf, sizeof(clumpbuf), "Props: %i", clump_num_props(c_iterator.index)), cur_color);
+		render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(clumpbuf, sizeof(clumpbuf), "Members: %i", clump->num_members), cur_color);
+
+		render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(clumpbuf, sizeof(clumpbuf), "Relevant: %s",
+			clump->last_relevance_time == NONE
+				? "Never"
+				: csnzprintf(temporary, sizeof(temporary), "%.1fsec ago", game_ticks_to_seconds((real)(game_time_get() - clump->last_relevance_time)))), cur_color);
+		render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(clumpbuf, sizeof(clumpbuf), "Clump %i", c_iterator.index), cur_color);
+
+		if ((ai_debug.render_clump_props && ai_debug.selected_clump_index != NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_debug.selected_clump_index) == DATUM_INDEX_TO_ABSOLUTE_INDEX(c_iterator.index))
+			|| ai_debug.render_clump_props_all)
+		{
+			clump_prop_iterator cp_iterator;
+			clump_prop_iterator_new(&cp_iterator, c_iterator.index);
+			prop_datum *prop;
+			while ((prop = clump_prop_iterator_next(&cp_iterator)) != NULL)
+			{
+				object_datum *object = object_try_and_get(prop->object_index);
+				if (object != NULL)
+				{
+					real_point3d origin;
+					object_get_origin(prop->object_index, &origin);
+					if (!ai_debug.render_clump_props_all || clump->active)
+					{
+						render_debug_line(true, &clump->position, &origin, color_table[prop->importance]);
+					}
+					else
+					{
+						render_debug_line(true, &clump->position, &origin, global_real_argb_darkgreen);
+					}
+				}
+			}
+		}
+	}
+}
 
 void ai_debug_render_decisions(void)
 {
@@ -1524,6 +1682,58 @@ void ai_debug_select_this_actor(void)
 	ai_debug.select_this_actor = false;
 }
 
+void ai_debug_select_actor_by_object(long object_index)
+{
+	long actor_index = NONE;
+	object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
+
+	if (TEST_FLAG(_object_mask_unit, object->object.object_identifier.get_type()))
+	{
+		unit_datum *unit = (unit_datum *)object;
+
+		actor_index = unit->unit.actor_index;
+	}
+	else if (object->object.object_identifier.get_type() == _object_type_creature)
+	{
+		creature_datum *creature = (creature_datum *)object;
+		swarm_creature_state *creature_state = creature->creature.ai_state_type == _ai_creature_state_swarm ? (swarm_creature_state *)object_header_block_get(object_index, &creature->creature.ai_state_storage) : NULL;
+
+		if (creature_state != NULL)
+		{
+			actor_index = creature_state->actor_index;
+		}
+	}
+
+	if (actor_index != NONE)
+	{
+		actor_datum *actor = actor_get(actor_index);
+
+		ai_debug_select_actor(actor->meta.squad_index, actor_index);
+	}
+}
+
+void ai_debug_render_speech(void)
+{
+	c_object_iterator<unit_datum> iterator;
+	iterator.begin(_object_mask_unit, 0);
+
+	while (iterator.next())
+	{
+		long unit_index = iterator.get_index();
+		unit_datum *unit = iterator.get_datum();
+		s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+		if (unit_speech->current.priority > 0 && !unit_speech->finished)
+		{
+			real_point3d head_position;
+			unit_get_head_position(iterator.get_index(), &head_position);
+			render_debug_string_at_point(
+				&head_position,
+				csnzprintf(temporary, sizeof(temporary), "%s", vocalization_get_line(unit_speech->current.vocalization_index)),
+				global_real_argb_white);
+		}
+	}
+}
+
 bool ai_behavior_modification_allowed(void)
 {
 	bool allowed = !game_is_networked();
@@ -1555,6 +1765,67 @@ void ai_debug_set_path(real_point3d const *start_point, real_point3d const *end_
 
 		ai_debug.cached_world_start_point = *start_point;
 		ai_debug.cached_world_end_point = *end_point;
+	}
+}
+
+void ai_debug_render_unit_speech(void)
+{
+	c_object_iterator<unit_datum> iterator;
+	iterator.begin(_object_mask_unit, 0);
+
+	while (iterator.next())
+	{
+		long unit_index = iterator.get_index();
+		unit_datum *unit = iterator.get_datum();
+		s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+		{
+			real_point3d stack_base;
+			real_point3d head_position;
+
+			unit_get_head_position(iterator.get_index(), &head_position);
+			point_from_line3d(&head_position, global_up3d, 0.1f, &stack_base);
+			ai_debug_drawstack_setup(&stack_base);
+		}
+
+		if (ai_debug.render_speech && unit_speech->current.priority > 0)
+		{
+			char temp[128];
+			vocalization_get_name(unit_speech->current.vocalization_index, temp, sizeof(temp));
+			render_debug_string_at_point(
+				ai_debug_drawstack(),
+				csnzprintf(temporary, sizeof(temporary), "%s %s %s (%d %d)",
+					dialogue_priority_get_name(unit_speech->current.priority),
+					unit_speech->current.vocalization_index == NONE ? "NONE" : temp,
+					unit_speech->current.sound_definition_index == NONE ? "NONE" : tag_name_strip_path(tag_get_name(unit_speech->current.sound_definition_index)),
+					unit_speech->sound_timer,
+					unit_speech->post_delay_timer),
+				global_real_argb_white);
+		}
+
+		if (ai_debug.print_speech && !ai_debug.render_speech && unit_speech->current.priority > 0)
+		{
+			real_argb_color const *color;
+			switch (unit_speech->current.priority)
+			{
+			case _dialogue_priority_involuntary:
+			case _dialogue_priority_death:
+				color = global_real_argb_red;
+				break;
+			case _dialogue_priority_scripted:
+				color = global_real_argb_blue;
+				break;
+			default:
+				color = global_real_argb_white;
+				break;
+			}
+
+			char speechbuf[512];
+			render_debug_string_at_point(
+				ai_debug_drawstack(),
+				unit_describe_speech(iterator.get_index(), false, sizeof(speechbuf), speechbuf),
+				color);
+		}
 	}
 }
 

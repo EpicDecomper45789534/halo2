@@ -84,6 +84,30 @@ void ai_dialogue_queue_vocalization_finished(long unit_index, long record_index)
 	}
 }
 
+void multi_deletion_remove_marked(team_dialogue_state *dialogue_state)
+{
+	long *prev_ref = &dialogue_state->first_record_index;
+
+	while (*prev_ref != NONE)
+	{
+		s_vocalization_record *record = DATUM_GET(vocalization_record_data, *prev_ref, s_vocalization_record);
+
+		if (record->remove)
+		{
+			long next_record_index = record->next_record_index;
+
+			record_delete(*prev_ref);
+
+			*prev_ref = next_record_index;
+			dialogue_state->queued_records--;
+		}
+		else
+		{
+			prev_ref = &record->next_record_index;
+		}
+	}
+}
+
 void ai_dialogue_queue_vocalization_interrupted(long unit_index, long record_index)
 {
 	unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
@@ -108,6 +132,57 @@ void ai_dialogue_queue_vocalization_interrupted(long unit_index, long record_ind
 		}
 
 		multi_deletion_remove_marked(dialogue_state);
+	}
+}
+
+void ai_dialogue_queue_handle_unit_death(long unit_index)
+{
+	unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
+	team_dialogue_state *dialogue_state = team_dialogue_state_get(unit->unit.team_index);
+	long record_index = dialogue_state->first_record_index;
+
+	while (record_index != NONE)
+	{
+		s_vocalization_record *record = DATUM_GET(vocalization_record_data, record_index, s_vocalization_record);
+		long next_record_index = record->next_record_index;
+
+		if (record->speaker_unit_index == unit_index)
+		{
+			if (queue_remove_record(dialogue_state, record_index))
+			{
+				record_delete(record_index);
+			}
+		}
+
+		record_index = next_record_index;
+	}
+}
+
+void ai_dialogue_queue_handle_object_deleted(long object_deleted_index)
+{
+	if (TEST_BIT(k_object_dialogue_mask, object_get_type(object_deleted_index)))
+	{
+		for (short team_index = 0; team_index < k_dialogue_team_count; team_index++)
+		{
+			team_dialogue_state *dialogue_state = &g_team_dialogue_state[team_index];
+			long record_index = dialogue_state->first_record_index;
+
+			while (record_index != NONE)
+			{
+				s_vocalization_record *record = DATUM_GET(vocalization_record_data, record_index, s_vocalization_record);
+				long next_record_index = record->next_record_index;
+
+				if (record->speaker_unit_index == object_deleted_index || record->ai_packet.listener_object_index == object_deleted_index)
+				{
+					if (queue_remove_record(dialogue_state, record_index))
+					{
+						record_delete(record_index);
+					}
+				}
+
+				record_index = next_record_index;
+			}
+		}
 	}
 }
 
@@ -230,6 +305,24 @@ bool queue_remove_record(team_dialogue_state *dialogue_state, long record_index)
 	}
 
 	return result;
+}
+
+void record_delete(long record_index)
+{
+	s_vocalization_record *record = DATUM_GET(vocalization_record_data, record_index, s_vocalization_record);
+
+	if (record->speaker_unit_index != NONE)
+	{
+		unit_datum *unit = (unit_datum *)object_get_and_verify_type(record->speaker_unit_index, _object_mask_unit);
+		s_unit_speech *speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(record->speaker_unit_index, unit, &unit->unit.speech_storage);
+
+		if (speech->current.vocalization_record_index == record_index)
+		{
+			speech->current.vocalization_record_index = NONE;
+		}
+	}
+
+	datum_delete(vocalization_record_data, record_index);
 }
 
 void multi_deletion_mark(team_dialogue_state *dialogue_state, long root_record_index)

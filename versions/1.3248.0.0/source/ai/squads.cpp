@@ -1143,3 +1143,68 @@ void squads_handle_deleted_unit(long deleted_object_index)
 		}
 	}
 }
+
+void squad_add_vehicle(long squad_index, long vehicle_index)
+{
+	squad_datum *squad = SQUAD_GET(squad_index);
+	vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
+
+	vehicle->vehicle.next_vehicle_index = squad->first_vehicle_index;
+	squad->first_vehicle_index = vehicle_index;
+}
+
+void squad_remove_vehicle(long squad_index, long vehicle_index)
+{
+	bool found = false;
+	squad_datum *squad = SQUAD_GET(squad_index);
+	long *next_vehicle_index = &squad->first_vehicle_index;
+
+	while (*next_vehicle_index != NONE)
+	{
+		vehicle_datum *current_vehicle = (vehicle_datum *)object_get_and_verify_type(*next_vehicle_index, _object_mask_vehicle);
+		match_assert(THIS_FILE, 2114, DATUM_INDEX_TO_ABSOLUTE_INDEX(current_vehicle->vehicle.squad_index) == DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index));
+
+		if (*next_vehicle_index == vehicle_index)
+		{
+			*next_vehicle_index = current_vehicle->vehicle.next_vehicle_index;
+			found = true;
+			break;
+		}
+		next_vehicle_index = &current_vehicle->vehicle.next_vehicle_index;
+	}
+
+	if (!found)
+	{
+		error(_error_silent, "AI WARNING: Unable to find vehicle reference in squad_remove_vehicle");
+	}
+	else
+	{
+		vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
+		vehicle->vehicle.squad_index = NONE;
+	}
+}
+
+void squad_vehicle_change_squad(long vehicle_index, long squad_index)
+{
+	vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
+
+	if (vehicle->vehicle.squad_index != NONE)
+	{
+		squad_remove_vehicle(vehicle->vehicle.squad_index, vehicle_index);
+	}
+
+	if (squad_index != NONE)
+	{
+		squad_datum *squad = SQUAD_GET(squad_index);
+		squad_add_vehicle(squad_index, vehicle_index);
+
+		if (DATUM_INDEX_TO_IDENTIFIER(squad_index) == 0)
+		{
+			vehicle->vehicle.squad_index = BUILD_DATUM_INDEX(squad->identifier, squad_index);
+		}
+		else
+		{
+			vehicle->vehicle.squad_index = squad_index;
+		}
+	}
+}

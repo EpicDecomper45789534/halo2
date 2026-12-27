@@ -60,6 +60,9 @@
 
 /* ---------- prototypes */
 
+bool actor_combat_allow_special_fire_situation(long actor_index, short special_fire_situation);
+long actor_get_grenade_definition(short grenade_type);
+static bool actor_combat_build_grenade_trajectory(short grenade_type, real_point3d const *grenade_origin, real velocity_ideal, real velocity_max, real_point3d const *desired_impact_point, real *optional_ballistic_fraction_min, bool lob, real_vector3d *aim_vector, real *aim_speed, real *arc_time, real_vector3d *arc_initial_velocity, real *arc_acceleration);
 bool actor_target_get_target_point(long actor_index, long pref_index, real_point3d *world_position_ref, ai_point3d *target_position_ref);
 
 /* ---------- code */
@@ -83,6 +86,43 @@ void actor_get_gun_position(
 	{
 		*gun_position = actor->input.position.head_position;
 	}
+}
+
+bool actor_combat_allow_special_fire_situation(
+	long actor_index,
+	short special_fire_situation)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool allow_special_firing = true;
+
+	switch (special_fire_situation)
+	{
+	case _actor_special_fire_situation_strafing:
+		{
+			match_assert(THIS_FILE, 1267, actor->control.current_fire_target_type == _actor_fire_target_prop);
+
+			prop_ref_datum *target_prop = PROP_REF_GET(actor->control.current_fire_target_prop_index);
+			prop_state *state = prop_state_get(target_prop);
+
+			if (state->vehicle_index != NONE)
+			{
+				allow_special_firing = true;
+			}
+			else if (PROP_GET(target_prop->prop_index)->player)
+			{
+				allow_special_firing = false;
+			}
+			else
+			{
+				short enemies_nearby = 0;
+				actor_combat_check_collateral_damage(actor_index, 6.0f, 0.0f, &state->body_position, &enemies_nearby);
+				allow_special_firing = enemies_nearby >= 3;
+			}
+		}
+		break;
+	}
+
+	return allow_special_firing;
 }
 
 void actor_combat_fire_wildly(
@@ -139,6 +179,223 @@ weapon_definition *actor_get_weapon_definition(
 	}
 
 	return weapon_definition;
+}
+
+long actor_get_grenade_definition(
+	short grenade_type);
+
+bool actor_combat_find_grenade_target(
+	long actor_index,
+	real_point3d const *grenade_target,
+	long grenade_target_prop_index,
+	long *grenade_ignore_object_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool success = false;
+	character_grenade_properties *grenade_properties = actor_grenade_properties_get(actor_index);
+
+	if (grenade_properties == NULL)
+	{
+		goto exit;
+	}
+
+	{
+		real distance = distance3d(&actor->input.position.body_position, grenade_target);
+
+		if (distance > grenade_properties->grenade_range_lower_bound &&
+			distance < grenade_properties->grenade_range_upper_bound)
+		{
+			if (grenade_target_prop_index != NONE)
+			{
+				prop_ref_datum *target_prop = PROP_REF_GET(grenade_target_prop_index);
+				prop_state *state = prop_state_get(target_prop);
+
+				if (PROP_GET(target_prop->prop_index)->enemy &&
+					!state->dead &&
+					((target_prop->status >= _prop_status_acknowledged && target_prop->status <= _prop_status_becoming_orphaned) || uninspected_orphan(target_prop)))
+				{
+					*grenade_ignore_object_index = state->vehicle_index;
+					success = true;
+				}
+			}
+			else
+			{
+				success = true;
+			}
+		}
+	}
+
+exit:
+	return success;
+}
+
+bool actor_combat_check_collateral_damage(
+	long actor_index,
+	real enemy_radius,
+	real collateral_damage_radius,
+	real_point3d const *target_point,
+	short *enemy_count_reference);
+
+bool actor_combat_plan_grenade_trajectory(
+	long actor_index,
+	short trajectory_type,
+	ai_point3d const *grenade_target,
+	long grenade_target_prop_index,
+	long grenade_ignore_object_index,
+	bool aim_at_prop)
+{
+	actor_datum *actor = actor_get(actor_index);
+	character_grenade_properties *grenade_properties = actor_grenade_properties_get(actor_index);
+	bool success = false;
+	real_point3d world_grenade_target;
+
+	ai_point_get_position(grenade_target, &world_grenade_target);
+
+	if (grenade_properties == NULL)
+	{
+		goto exit;
+	}
+
+	real_vector3d to_target;
+	vector_from_points3d(&actor->input.position.body_position, &world_grenade_target, &to_target);
+
+	if (normalize2d((real_vector2d *)&to_target) == 0.0f)
+	{
+		*(real_vector2d *)&to_target = *(real_vector2d *)&actor->input.facing_vector;
+	}
+	to_target.k = 0.0f;
+
+	real_point3d origin;
+	origin = actor->input.position.head_position;
+	{
+		real aim_speed;
+		real arc_time;
+		real_vector3d aim_vector;
+		real_vector3d arc_initial_velocity;
+		real arc_acceleration;
+
+		if (actor_combat_build_grenade_trajectory(
+			grenade_properties->grenade_type,
+			&origin,
+			grenade_properties->grenade_ideal_velocity,
+			grenade_properties->grenade_maximum_velocity,
+			&world_grenade_target,
+			NULL,
+			false,
+			&aim_vector,
+			&aim_speed,
+			&arc_time,
+			&arc_initial_velocity,
+			&arc_acceleration))
+		{
+			if (ai_test_ballistic_line_of_fire(
+				actor_index,
+				&origin,
+				arc_time,
+				&arc_initial_velocity,
+				arc_acceleration,
+				grenade_ignore_object_index,
+				actor->input.root_vehicle_index != NONE))
+			{
+				actor->control.grenade_request_ticks = (short)game_seconds_integer_to_ticks(1);
+				actor->control.grenade_current_target = *grenade_target;
+				actor->control.grenade_current_prop_index = grenade_target_prop_index;
+				actor->control.grenade_current_ignore_object_index = grenade_ignore_object_index;
+				actor->control.grenade_current_aim_vector = aim_vector;
+				actor->control.grenade_current_aim_speed = aim_speed;
+				actor->control.grenade_current_lob = false;
+				actor->control.grenade_aim_at_prop = aim_at_prop;
+				success = true;
+			}
+		}
+	}
+
+exit:
+	return success;
+}
+
+static bool actor_combat_build_grenade_trajectory(
+	short grenade_type,
+	real_point3d const *grenade_origin,
+	real velocity_ideal,
+	real velocity_max,
+	real_point3d const *desired_impact_point,
+	real *optional_ballistic_fraction_min,
+	bool lob,
+	real_vector3d *aim_vector,
+	real *aim_speed,
+	real *arc_time,
+	real_vector3d *arc_initial_velocity,
+	real *arc_acceleration)
+{
+	bool success = false;
+
+	/* an original bug: velocity_ideal is not used, so the ideal grenade velocity of the character has no effect */
+	match_assert(THIS_FILE, 2055, grenade_origin && desired_impact_point && aim_vector && aim_speed);
+
+	long projectile_definition_index = actor_get_grenade_definition(grenade_type);
+	real min_velocity;
+
+	if (projectile_definition_index != NONE)
+	{
+		bool linear = false;
+
+		if (projectile_aim(
+			projectile_definition_index,
+			grenade_origin,
+			desired_impact_point,
+			&velocity_max,
+			&min_velocity,
+			optional_ballistic_fraction_min,
+			NULL,
+			lob,
+			aim_vector,
+			aim_speed,
+			arc_time,
+			NULL,
+			&linear))
+		{
+			success = true;
+		}
+
+		if (!success && min_velocity > 0.0f && min_velocity < velocity_max)
+		{
+			min_velocity += 0.01f;
+
+			if (projectile_aim(
+				projectile_definition_index,
+				grenade_origin,
+				desired_impact_point,
+				&min_velocity,
+				NULL,
+				optional_ballistic_fraction_min,
+				NULL,
+				lob,
+				aim_vector,
+				aim_speed,
+				arc_time,
+				NULL,
+				&linear))
+			{
+				success = true;
+			}
+		}
+
+		if (success)
+		{
+			if (arc_initial_velocity != NULL)
+			{
+				scale_vector3d(aim_vector, *aim_speed, arc_initial_velocity);
+			}
+
+			if (arc_acceleration != NULL)
+			{
+				*arc_acceleration = linear ? 0.0f : projectile_get_ballistic_acceleration(projectile_definition_index);
+			}
+		}
+	}
+
+	return success;
 }
 
 bool actor_target_get_target_point(
