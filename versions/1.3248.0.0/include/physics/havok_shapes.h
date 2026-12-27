@@ -2,6 +2,12 @@
 #include "cseries/cseries.h"
 #include "game/materials.h"
 
+enum
+{
+	k_scenery_region_index_bits = 5,
+	k_scenery_permuration_index_bits = 8
+};
+
 /* A shape key has the index in its low bits, then the sub index, then the identifier. */
 enum
 {
@@ -11,6 +17,153 @@ enum
 };
 
 #define HAVOK_SHAPES_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_shapes.h"
+
+struct collision_bsp;
+struct real_matrix4x3;
+
+#ifdef __HAVOK_SHAPE_CLASSES_H__
+
+#include "physics/collision_bsp_definitions.h"
+
+/* The type of c_collision_surface_shape. */
+#define HK_SHAPE_COLLISION_SURFACE HK_SHAPE_USER0
+
+class hkShapeDisplayBuilder;
+class hkDisplayGeometry;
+
+/* One surface of a collision bsp. */
+class c_collision_surface_shape :
+	public hkConvexShape
+{
+public:
+	c_collision_surface_shape(collision_bsp const *bsp, bool structure_bsp_surface, long model_definition_index, long surface_index, real_matrix4x3 const *transform, long user_data);
+
+	virtual hkShapeType getType() const;
+	virtual void getAabb(hkTransform const &local_to_world, hkReal tolerance, hkAabb &out) const;
+	virtual hkSphere const *getCollisionSpheres(hkSphere *sphere_buffer) const;
+	virtual void getCollisionSpheresInfo(hkCollisionSpheresInfo &info) const;
+	virtual hkBool castRay(hkShapeRayCastInput const &input, hkShapeRayCastOutput &output) const;
+	virtual void getFirstVertex(hkVector4 &vertex) const;
+	virtual void getSupportingVertex(hkVector4 const &direction, hkCdVertex &supporting_vertex_out) const;
+	virtual void convertVertexIdsToVertices(hkVertexId const *ids, int id_count, hkCdVertex *vertices_out) const;
+
+	static void __cdecl build_shape_display(hkShape const *shape, hkTransform const &transform, hkArray<hkDisplayGeometry *> &display_geometries, hkShapeDisplayBuilder *builder);
+
+	bool is_structure_bsp_surface() const;
+	long get_surface_index() const;
+	c_global_material_type get_global_material_type() const;
+	byte get_collision_surface_flags() const;
+	long get_vertex_count() const;
+	hkVector4 const *get_vertex(long vertex_index) const;
+
+private:
+	long m_surface_index;
+	long m_point_count;
+	short m_material_index;
+	byte m_collision_surface_flags;
+	bool m_structure_bsp_surface;
+	long m_model_definition_index;
+	hkVector4 m_points[MAXIMUM_VERTICES_PER_COLLISION_SURFACE];
+};
+static_assert(sizeof(c_collision_surface_shape) == 0xB0);
+
+/* All surfaces of the collision bsp of an instanced geometry or a collision model. */
+class c_collision_geometry_shape :
+	public hkShapeCollection
+{
+public:
+	c_collision_geometry_shape(collision_bsp const *bsp, long model_definition_index);
+	c_collision_geometry_shape(bool finish_loaded_object, collision_bsp const *bsp);
+
+	virtual void getAabb(hkTransform const &local_to_world, hkReal tolerance, hkAabb &out) const;
+	virtual int getNumChildShapes() const;
+	virtual hkShapeKey getFirstKey() const;
+	virtual hkShapeKey getNextKey(hkShapeKey old_key) const;
+	virtual hkShape const *getChildShape(hkShapeKey key, AllocBuffer &buffer) const;
+
+	hkShape const *get_child_shape(hkShapeKey key, AllocBuffer &buffer, real_matrix4x3 const *transform, long user_data) const;
+
+	collision_bsp const *m_bsp;
+	hkVector4 m_center;
+	hkVector4 m_half_extent;
+	long m_model_definition_index;
+};
+static_assert(sizeof(c_collision_geometry_shape) == 0x50);
+
+/* The structure bsp, its instanced geometry and the scenery that never moves. */
+class c_environment_surface_shape :
+	public hkShapeCollection
+{
+public:
+	enum e_identifier_key
+	{
+		_identified_key_first = 1,
+		_identifier_key_surface = _identified_key_first,
+		_identifier_key_poop,
+		_identifier_key_physics_model,
+		_identifier_key_collision_model,
+		_identifier_key_virtual_poop_surface,
+		_identified_key_last = _identifier_key_virtual_poop_surface
+	};
+
+	c_environment_surface_shape();
+	virtual ~c_environment_surface_shape();
+
+	static c_environment_surface_shape *get_environement_surface_shape_singleton();
+
+	virtual void getAabb(hkTransform const &local_to_world, hkReal tolerance, hkAabb &out) const;
+	virtual int getNumChildShapes() const;
+	virtual hkShapeKey getFirstKey() const;
+	virtual hkShapeKey getNextKey(hkShapeKey old_key) const;
+	virtual hkShape const *getChildShape(hkShapeKey key, AllocBuffer &buffer) const;
+
+	static long get_object_array_count();
+	static long get_object_array_index(long array_index);
+	static void set_object_array_index(long array_index, long object_index);
+	bool is_key_alive(hkShapeKey key) const;
+	static void notify_mopp_object_deleted(long object_index, long havok_mopp_index);
+	static void notify_mopp_object_created(long object_index, long havok_mopp_index);
+
+private:
+	hkShape const *get_child_object_shape(hkShapeKey key, AllocBuffer &buffer) const;
+	static long get_next_valid_scenery_sub_index(long object_index, long sub_index);
+	static long get_next_valid_scenery_index(long index);
+	static long get_shapes_in_mopp_count_for_scenery_index(long object_index);
+
+	static c_environment_surface_shape *g_environment_surface_shape;
+
+	hkVector4 m_center;
+	hkVector4 m_half_extent;
+};
+static_assert(sizeof(c_environment_surface_shape) == 0x40);
+
+class c_environment_mopp_bv_tree_shape :
+	public hkMoppBvTreeShape
+{
+public:
+	c_environment_mopp_bv_tree_shape(c_environment_surface_shape const *environment_surface_shape, hkMoppCode const *code);
+	virtual ~c_environment_mopp_bv_tree_shape();
+
+	static c_environment_mopp_bv_tree_shape *get_environment_mopp_bv_tree_shape_singleton();
+
+	virtual void querySphere(hkSphere const &sphere, hkArray<hkShapeKey> &hits) const;
+	virtual void queryObb(hkTransform const &bounding_volume_to_world, hkVector4 const &extent, hkReal tolerance, hkArray<hkShapeKey> &hits) const;
+	virtual void queryAabb(hkAabb const &aabb, hkArray<hkShapeKey> &hits) const;
+
+	void query_sphere(hkSphere const &sphere, hkArray<hkShapeKey> &hits, bool stitch_virtual_poop_surfaces, bool filter) const;
+
+private:
+	void filter_hits(hkArray<hkShapeKey> &hits) const;
+
+	static c_environment_mopp_bv_tree_shape *g_environment_mopp_bv_tree_shape;
+
+	c_environment_surface_shape const *m_environment_surface_shape;
+};
+static_assert(sizeof(c_environment_mopp_bv_tree_shape) == 0x30);
+
+#else // __HAVOK_SHAPE_CLASSES_H__
+
+/* Without the classes of the physics engine: only what can be used of the shapes through a pointer. */
 
 class hkVector4;
 class hkTransform;
@@ -102,6 +255,8 @@ private:
 	byte m_half_extent[0x10];
 };
 
+#endif // __HAVOK_SHAPE_CLASSES_H__
+
 void havok_shapes_initialize();
 void havok_shapes_dispose();
 void havok_shapes_initialize_for_new_map();
@@ -152,4 +307,22 @@ inline unsigned int shape_key_from_values(long index_value, long sub_index_value
 	}
 
 	return shape_key;
+}
+
+inline long encode_scenery_shape_sub_index(long region_index, long permutation_index)
+{
+	match_assert(HAVOK_SHAPES_H, 274, (((1<<k_scenery_region_index_bits)-1)&region_index)==region_index);
+	match_assert(HAVOK_SHAPES_H, 275, (((1<<k_scenery_permuration_index_bits)-1)&permutation_index)==permutation_index);
+
+	return (permutation_index << k_scenery_region_index_bits) | region_index;
+}
+
+inline void decode_scenery_shape_sub_index(long sub_index, long *region_index, long *permutation_index)
+{
+	match_assert(HAVOK_SHAPES_H, 285, region_index!=NULL);
+	match_assert(HAVOK_SHAPES_H, 286, permutation_index!=NULL);
+
+	*region_index = sub_index & ((1 << k_scenery_region_index_bits) - 1);
+	*permutation_index = (sub_index >> k_scenery_region_index_bits) & ((1 << k_scenery_permuration_index_bits) - 1);
+	match_assert(HAVOK_SHAPES_H, 291, encode_scenery_shape_sub_index(*region_index, *permutation_index)==sub_index);
 }

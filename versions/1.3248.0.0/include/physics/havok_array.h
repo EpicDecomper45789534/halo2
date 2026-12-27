@@ -117,6 +117,33 @@ public:
 		m_data[index] = m_data[m_size];
 	}
 
+	void removeAtAndCopy(long index)
+	{
+		m_size--;
+		for (long i = index; i < m_size; i++)
+		{
+			m_data[i] = m_data[i + 1];
+		}
+	}
+
+	void setSize(long size, T const &fill)
+	{
+		long const old_size = m_size;
+		if (size > old_size)
+		{
+			if (getCapacity() < size)
+			{
+				long const doubled_capacity = 2 * getCapacity();
+				hkArrayUtil::reserve(this, size < doubled_capacity ? doubled_capacity : size, (long)sizeof(T));
+			}
+			for (long i = old_size; i < size; i++)
+			{
+				m_data[i] = fill;
+			}
+		}
+		m_size = size;
+	}
+
 	void setSize(long size)
 	{
 		if (getCapacity() < size)
