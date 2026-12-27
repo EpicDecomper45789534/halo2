@@ -40,6 +40,8 @@
 
 #include <stddef.h>
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\creatures\\creatures.cpp"
@@ -75,17 +77,242 @@ struct s_creature_animation_control
 
 /* ---------- prototypes */
 
-bool creature_animation_set_mode_and_state(long creature_index, string_id new_mode, string_id new_state, real interpolation_time, long state_change_flags);
-void creature_update_turning(long creature_index);
+static bool creature_update_animation_desires(long creature_index, s_creature_animation_control *animation_control);
+static void creature_update_movement_desires(long creature_index, s_creature_animation_control *animation_control, s_character_physics_update_output_datum::e_animation_state animation_state);
+static void creature_update_animation_state(long creature_index, s_creature_animation_control const *animation_control);
+static bool creature_animation_set_mode_and_state(long creature_index, string_id new_mode, string_id new_state, real interpolation_time, long state_change_flags);
+static void creature_update_turning(long creature_index);
 static real creature_animation_compute_interpolation_time(bool mode_different, long previous_state, long new_state, real minimum_time);
+static bool creature_should_remain_active(long creature_index);
+static bool creature_try_to_impact(long creature_index);
+static void creature_cause_attached_damage(long creature_index);
 #ifdef DEBUG
-void creature_verify_vectors(long creature_index, char const *description);
+static void creature_verify_vectors(long creature_index, char const *description);
 #else
 #define creature_verify_vectors(creature_index, description) ((void)0)
 #endif
-bool creature_vectors_are_valid(long creature_index);
+static bool creature_vectors_are_valid(long creature_index);
 
 /* ---------- code */
+
+bool creature_new(long creature_index, object_placement_data *data, bool *out_of_memory)
+{
+	creature_datum *creature = creature_get(creature_index);
+	creature_definition *creature_definition = creature_definition_get(creature->definition_index);
+
+	match_assert(THIS_FILE, 104, creature_definition);
+
+	bool success = true;
+
+	creature->creature.team_index = NONE;
+	creature->creature.airborne_ticks = 0;
+	creature->creature.ground_ticks = 0;
+	creature->creature.bank = 0.0f;
+	creature->creature.physics.initialize(creature_index);
+
+	if (creature_definition->creature.physics.flags.test(s_character_physics_definition::_flying_bit))
+	{
+		creature->creature.physics.set_mode(c_character_physics_component::_mode_flying);
+	}
+	else
+	{
+		creature->creature.flags.set(_creature_airborne_bit, true);
+		creature->creature.flags.set(_creature_no_contact_with_ground_bit, true);
+		creature->creature.physics.set_mode(c_character_physics_component::_mode_ground);
+	}
+
+	creature->creature.destroy_after_death_timer = 0;
+	creature_control_clear(&creature->creature.control_data);
+
+	success = success && object_has_animation_manager(creature_index);
+	if (success)
+	{
+		if (data->ai_state_type != NONE)
+		{
+			match_assert(THIS_FILE, 142, data->ai_state_type>=0 && data->ai_state_type<k_ai_creature_state_type_count);
+			match_assert(THIS_FILE, 143, data->ai_state_size>0);
+
+			creature->creature.ai_state_type = data->ai_state_type;
+			success = success && object_header_block_allocate(creature_index, offsetof(creature_datum, creature.ai_state_storage), data->ai_state_size, 0);
+			creature = creature_get(creature_index);
+		}
+		else
+		{
+			creature->creature.ai_state_type = NONE;
+		}
+
+		if (success)
+		{
+			match_assert_valid_real_normal3d(THIS_FILE, 162, &creature->object.forward);
+
+			creature->creature.team_index = data->creator_team_index;
+			if (game_is_campaign() && (creature->creature.team_index == _campaign_team_default || creature->creature.team_index == NONE))
+			{
+				creature->creature.team_index = creature_definition->creature.default_team;
+			}
+
+			creature_animation_set_mode_and_state(creature_index, _string_id_default, _string_id_default, 0.0f, FLAG(_allow_default_state_bit));
+			creature_verify_vectors(creature_index, "creation");
+		}
+		else
+		{
+			error(_error_category_objects, _error_silent, "creature '%s' unable to create AI state (type %d, size %d)", tag_get_name(creature->definition_index), data->ai_state_type, data->ai_state_size);
+			*out_of_memory = true;
+		}
+	}
+	else
+	{
+		error(_error_category_objects, _error_silent, "creature '%s' has no animation graph and cannot be created", tag_get_name(creature->definition_index));
+	}
+
+	return success;
+}
+
+bool creature_update(long creature_index)
+{
+	creature_datum *creature = creature_get(creature_index);
+	creature_definition *creature_definition = creature_definition_get(creature->definition_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(creature_index, creature, &match_assert_return(THIS_FILE, 201, creature)->object.animation_manager);
+	s_character_physics_update_input_datum physics_input;
+	real movement_scale = 1.0f;
+	bool awake = false;
+
+	creature_verify_vectors(creature_index, "creature-update-begin");
+
+	if (creature->object.havok_component_index != NONE)
+	{
+		{
+			s_creature_animation_control animation_control;
+			s_character_physics_update_output_datum physics_output;
+			real_point3d position;
+			real_vector3d translational_velocity;
+
+			object_get_origin(creature_index, &position);
+
+			if (creature->creature.flags.test(_creature_actively_controlled_bit))
+			{
+				awake = true;
+			}
+			else
+			{
+				creature_control_clear(&creature->creature.control_data);
+				creature->creature.control_data.forward = creature->object.forward;
+				creature->creature.control_data.up = creature->object.up;
+			}
+
+			awake |= creature_update_animation_desires(creature_index, &animation_control);
+			if (creature->object.parent_object_index == NONE)
+			{
+				creature_update_turning(creature_index);
+			}
+
+			object_get_velocities(creature_index, &translational_velocity, NULL);
+			character_physics_update_input_datum_initialize(
+				creature_index,
+				&physics_input,
+				&creature->creature.physics,
+				&creature_definition->creature.physics,
+				creature->object.havok_component_index,
+				animation_manager,
+				movement_scale,
+				_havok_group_creatures,
+				creature->object.physics_flags.test(_object_connected_to_physics_bit),
+				false,
+				true,
+				false,
+				creature->object.physics_flags.test(_object_at_rest_bit),
+				creature->creature.flags.test(_creature_airborne_bit),
+				creature->creature.flags.test(_creature_slipping_bit),
+				false,
+				global_gravity_get(),
+				1.0f,
+				&creature->creature.control_data.throttle,
+				&position,
+				&creature->object.forward,
+				&creature->object.up,
+				&creature->object.forward,
+				&creature->object.forward,
+				&translational_velocity,
+				NULL);
+
+			if (creature_definition->creature.physics.flags.test(s_character_physics_definition::_flying_bit))
+			{
+				character_physics_update_input_datum_initialize_flying(creature_index, &physics_input, &creature->creature.physics, creature->creature.bank, 0.0f);
+				creature->creature.physics.snap_facing(&creature->object.forward, &creature->object.up, &physics_input);
+			}
+			else
+			{
+				character_physics_update_input_datum_initialize_ground(&physics_input, &creature->creature.physics, false, false, creature->creature.flags.test(_creature_effected_by_phantom_this_tick_bit), 0.0f, 0.0f);
+			}
+
+			creature->creature.physics.update(&physics_output, &physics_input);
+			if (creature_definition->creature.physics.flags.test(s_character_physics_definition::_flying_bit))
+			{
+				creature->object.forward = physics_output.forward;
+				creature->object.up = physics_output.up;
+				creature->creature.physics.snap_facing(&creature->object.forward, &creature->object.up, &physics_input);
+			}
+
+			real_vector3d const *desired_movement_speed = &physics_input.desired_movement_speed;
+			creature->creature.flags.set(_creature_moving_bit, magnitude_squared3d(desired_movement_speed) > 0.0f);
+
+			bool remain_active = creature_should_remain_active(creature_index);
+			object_set_desired_velocities(creature_index, &physics_output.new_velocity, NULL, remain_active);
+
+			creature_update_movement_desires(creature_index, &animation_control, physics_output.animation_state);
+			creature_update_animation_state(creature_index, &animation_control);
+		}
+
+		if (!creature->object.damage_flags.test(_object_dead_bit)
+			&& TEST_BIT(creature->creature.control_data.control_flags, _creature_control_impact_bipeds_bit)
+			&& creature->object.parent_object_index == NONE)
+		{
+			creature_try_to_impact(creature_index);
+		}
+
+		if (creature->object.parent_object_index != NONE)
+		{
+			creature->creature.attached_damage_timer -= 1;
+			if (creature->creature.attached_damage_timer == 0)
+			{
+				creature_cause_attached_damage(creature_index);
+				creature->creature.attached_damage_timer = (char)game_seconds_to_ticks_round(k_creature_attached_damage_interval);
+			}
+			awake = true;
+		}
+		else
+		{
+			creature->creature.attached_damage_timer = NONE;
+		}
+
+		if (creature->object.damage_flags.test(_object_dead_bit) && creature->object.physics_flags.test(_object_at_rest_bit))
+		{
+			/* dead and at rest: nothing keeps it awake */
+		}
+		else
+		{
+			creature->object.last_motion_time = game_time_get();
+			object_set_requires_motion(creature_index);
+			awake = true;
+		}
+
+		if (creature->creature.destroy_after_death_timer != 0)
+		{
+			creature->creature.destroy_after_death_timer--;
+			if (creature->creature.destroy_after_death_timer <= 0)
+			{
+				object_destroy(creature_index);
+			}
+			awake = true;
+		}
+
+		creature->creature.flags.set(_creature_effected_by_phantom_this_tick_bit, false);
+	}
+
+	creature_verify_vectors(creature_index, "pre-animation");
+
+	return awake;
+}
 
 bool creature_move_update_airborne(long creature_index)
 {
@@ -218,6 +445,14 @@ void creature_get_head_position(long creature_index, real_point3d *head_position
 	}
 }
 
+void creature_get_center_of_mass(long creature_index, real_point3d *center_of_mass)
+{
+	object_marker center_of_mass_marker;
+
+	object_get_markers_by_string_id(creature_index, _string_id_body, &center_of_mass_marker, 1);
+	*center_of_mass = center_of_mass_marker.matrix.position;
+}
+
 void creature_get_facing_vector(long creature_index, real_vector3d *facing_vector)
 {
 	object_get_orientation(creature_index, facing_vector, NULL);
@@ -240,6 +475,17 @@ void creature_control(long creature_index, s_creature_control_data const *data)
 	creature->creature.control_data = *data;
 }
 
+void creature_control_clear(s_creature_control_data *data)
+{
+	match_assert(THIS_FILE, 585, data);
+
+	memset(data, 0, sizeof(*data));
+	data->animation_mode = _string_id_combat;
+	data->animation_state = _string_id_idle;
+	data->forward = *global_forward3d;
+	data->up = *global_up3d;
+}
+
 void creature_control_verify(s_creature_control_data const *data)
 {
 	match_assert(THIS_FILE, 599, data);
@@ -260,6 +506,44 @@ void creature_set_actively_controlled(long creature_index, bool actively_control
 	creature->creature.flags.set(_creature_actively_controlled_bit, actively_controlled);
 }
 
+void creature_accelerate(long creature_index, real_vector3d const *acceleration)
+{
+	creature_datum *creature = creature_get(creature_index);
+	creature_definition *creature_definition = creature_definition_get(creature->definition_index);
+	real_vector3d actual_acceleration;
+	real_vector3d new_velocity;
+	real_vector3d translational_velocity;
+
+	match_assert(THIS_FILE, 637, acceleration);
+
+	object_set_at_rest(creature_index, false);
+	object_get_velocities(creature_index, &translational_velocity, NULL);
+	add_vectors3d(&translational_velocity, acceleration, &new_velocity);
+
+	if (creature->object.damage_flags.test(_object_dead_bit)
+		|| match_assert_return(THIS_FILE, 654, creature_definition)->creature.physics.flags.test(s_character_physics_definition::_climb_any_surface_bit)
+		|| creature->creature.physics.get_mode() == c_character_physics_component::_mode_flying)
+	{
+		real_vector3d angular_acceleration_axis;
+
+		normalize3d(cross_product3d(global_up3d, acceleration, &angular_acceleration_axis));
+		point_from_line3d(
+			(real_point3d *)&creature->object.angular_velocity,
+			&angular_acceleration_axis,
+			_real_random(get_random_seed_address(), "creature-random-rotation", THIS_FILE, 662) * k_quarter_circle * magnitude3d(acceleration),
+			(real_point3d *)&creature->object.angular_velocity);
+	}
+
+	/* the original adds the whole acceleration; actual_acceleration is not used */
+	actual_acceleration = *acceleration;
+	if (!creature->object.damage_flags.test(_object_dead_bit))
+	{
+		scale_vector3d(&actual_acceleration, 0.5f, &actual_acceleration);
+	}
+
+	object_set_velocities(creature_index, &new_velocity, NULL);
+}
+
 void creature_effected_by_shape_phantom_this_tick(long creature_index)
 {
 	creature_datum *creature = creature_get(creature_index);
@@ -267,7 +551,205 @@ void creature_effected_by_shape_phantom_this_tick(long creature_index)
 	creature->creature.flags.set(_creature_effected_by_phantom_this_tick_bit, true);
 }
 
-bool creature_animation_set_mode_and_state(long creature_index, string_id new_mode, string_id new_state, real interpolation_time, long state_change_flags)
+void creature_damage_aftermath_compute(long creature_index, unsigned long being_damaged_flags, s_damage_data const *damage_data, s_damage_aftermath_result_data *result_data)
+{
+	creature_datum *creature = creature_get(creature_index);
+
+	if (TEST_BIT(being_damaged_flags, _object_being_damaged_body_depleted_bit))
+	{
+		creature_definition *creature_definition = creature_definition_get(creature->definition_index);
+
+		match_assert(THIS_FILE, 691, creature_definition);
+
+		if (MAX(creature_definition->creature.destroy_after_death_timer_min, creature_definition->creature.destroy_after_death_timer_max) > 0.0f)
+		{
+			real death_time = _real_random_range(get_random_seed_address(), "creature destroy-after-death timer", THIS_FILE, 695, creature_definition->creature.destroy_after_death_timer_min, creature_definition->creature.destroy_after_death_timer_max);
+
+			creature->creature.destroy_after_death_timer = (short)game_seconds_to_ticks_round(death_time);
+		}
+
+		if (creature->creature.ai_state_type != NONE)
+		{
+			s_damage_effect_definition *damage_effect_definition = (s_damage_effect_definition *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, result_data->damage_definition_index);
+			damage_definition *damage_definition = &damage_effect_definition->damage;
+
+			ai_handle_creature_death(creature_index, result_data->damage_owner.damage_owner_object_index, damage_definition->category);
+		}
+	}
+}
+
+void creature_damage_aftermath_apply(long creature_index, s_damage_aftermath_result_data const *result_data)
+{
+}
+
+static bool creature_update_animation_desires(long creature_index, s_creature_animation_control *animation_control)
+{
+	creature_datum *creature = creature_get(creature_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(creature_index, creature, &match_assert_return(THIS_FILE, 727, creature)->object.animation_manager);
+	bool awake = false;
+
+	match_assert(THIS_FILE, 730, animation_control);
+
+	memset(animation_control, 0, sizeof(*animation_control));
+	animation_control->mode_name = _string_id_current;
+	animation_control->state_name = _string_id_current;
+
+	c_animation_channel const *primary_channel = animation_manager->get_animation_channel();
+	if (primary_channel->valid())
+	{
+		object_datum *object = object_get(creature_index);
+		long node_orientation_count;
+		long original_node_orientation_count;
+		real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(creature_index, object, &match_assert_return(THIS_FILE, 743, object)->object.node_orientations, sizeof(real_orientation), &node_orientation_count);
+		real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(creature_index, object, &match_assert_return(THIS_FILE, 744, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+		string_id previous_state = animation_manager->get_state_name();
+
+		animation_manager->update_state_animation(object_animation_callback, creature_index, node_orientation_count, original_node_orientations, node_orientations);
+
+		if (primary_channel->playing()
+			&& (TEST_BIT(primary_channel->state_flags(), _animation_state_reached_last_frame_bit) || TEST_BIT(primary_channel->state_flags(), _animation_state_change_requested_bit)))
+		{
+			switch (previous_state)
+			{
+			case _string_id_landing_dead:
+				creature->creature.flags.set(_creature_ignore_translation_bit, true);
+				animation_manager->pause_playback(true);
+				break;
+			}
+
+			if (creature->creature.flags.test(_creature_action_playing_bit) && !creature->creature.flags.test(_creature_action_looping_bit))
+			{
+				creature->creature.flags.set(_creature_action_playing_bit, false);
+				animation_control->action_finished = true;
+				if (creature->creature.ai_state_type != NONE)
+				{
+					ai_creature_handle_action_finished(creature_index, animation_manager->get_mode_name(), animation_manager->get_state_name());
+				}
+			}
+
+			awake = true;
+		}
+	}
+
+	if (creature->object.damage_flags.test(_object_dead_bit))
+	{
+		/* the dead keep the animation they have */
+	}
+	else
+	{
+		animation_control->mode_name = creature->creature.control_data.animation_mode;
+		animation_control->state_name = creature->creature.control_data.animation_state;
+
+		if (TEST_BIT(creature->creature.control_data.control_flags, _creature_control_action_initiate_bit))
+		{
+			animation_control->action_initiated = true;
+			animation_control->action_looping = TEST_BIT(creature->creature.control_data.control_flags, _creature_control_action_initiate_looping_bit);
+			creature->creature.flags.set(_creature_action_playing_bit, true);
+		}
+		else if (creature->creature.flags.test(_creature_action_playing_bit)
+			&& !TEST_BIT(creature->creature.control_data.control_flags, _creature_control_action_override_bit))
+		{
+			animation_control->state_name = animation_manager->get_state_name();
+		}
+		else
+		{
+			animation_control->movement_state = true;
+		}
+
+		awake = true;
+	}
+
+	return awake;
+}
+
+static void creature_update_movement_desires(long creature_index, s_creature_animation_control *animation_control, s_character_physics_update_output_datum::e_animation_state animation_state)
+{
+	match_assert(THIS_FILE, 832, animation_control);
+
+	if (animation_control->movement_state)
+	{
+		creature_datum const *creature = creature_get(creature_index);
+		bool handled = false;
+
+		if (creature->creature.flags.test(_creature_airborne_bit)
+			&& (creature->creature.physics.get_mode() == c_character_physics_component::_mode_ground
+				|| creature->creature.physics.get_mode() == c_character_physics_component::_mode_dead)
+			&& creature->object.parent_object_index == NONE)
+		{
+			if (creature->object.translational_velocity.k > 0.0f)
+			{
+				animation_control->state_name = _string_id_leap_airborne;
+			}
+			else
+			{
+				animation_control->state_name = _string_id_airborne;
+			}
+			handled = true;
+		}
+
+		if (!handled)
+		{
+			switch (animation_state)
+			{
+			case s_character_physics_update_output_datum::_state_none:
+				break;
+			case s_character_physics_update_output_datum::_state_idle:
+				animation_control->state_name = _string_id_idle;
+				break;
+			case s_character_physics_update_output_datum::_state_move_right:
+				animation_control->state_name = _string_id_move_right;
+				break;
+			case s_character_physics_update_output_datum::_state_move_left:
+				animation_control->state_name = _string_id_move_left;
+				break;
+			case s_character_physics_update_output_datum::_state_move_front:
+				animation_control->state_name = _string_id_move_front;
+				break;
+			case s_character_physics_update_output_datum::_state_move_back:
+				animation_control->state_name = _string_id_move_back;
+				break;
+			}
+		}
+	}
+}
+
+static void creature_update_animation_state(long creature_index, s_creature_animation_control const *animation_control)
+{
+	creature_datum *creature = creature_get(creature_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(creature_index, creature, &match_assert_return(THIS_FILE, 892, creature)->object.animation_manager);
+	bool animation_changed = false;
+
+	match_assert(THIS_FILE, 895, animation_control);
+
+	if (animation_control->mode_name != animation_manager->get_mode_name() && animation_control->mode_name != _string_id_current)
+	{
+		animation_changed = true;
+	}
+
+	if (animation_control->state_name != animation_manager->get_state_name() && animation_control->state_name != _string_id_current)
+	{
+		animation_changed = true;
+	}
+
+	if (animation_control->action_finished || !animation_manager->get_animation_channel()->valid())
+	{
+		animation_changed = true;
+	}
+
+	if (animation_changed)
+	{
+		if (creature_animation_set_mode_and_state(creature_index, animation_control->mode_name, animation_control->state_name, 0.0f, 0))
+		{
+			/* done */
+		}
+		else if (animation_control->state_name == _string_id_idle)
+		{
+			animation_manager->reset_state_channels();
+		}
+	}
+}
+
+static bool creature_animation_set_mode_and_state(long creature_index, string_id new_mode, string_id new_state, real interpolation_time, long state_change_flags)
 {
 	creature_datum *creature = creature_get(creature_index);
 	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(creature_index, creature, &match_assert_return(THIS_FILE, 946, creature)->object.animation_manager);
@@ -307,7 +789,7 @@ bool creature_animation_set_mode_and_state(long creature_index, string_id new_mo
 	return success;
 }
 
-void creature_update_turning(long creature_index)
+static void creature_update_turning(long creature_index)
 {
 	creature_datum *creature = creature_get(creature_index);
 	creature_definition const *creature_definition = creature_definition_get(creature->definition_index);
@@ -426,6 +908,178 @@ static real creature_animation_compute_interpolation_time(bool mode_different, l
 	return interpolation_time;
 }
 
+static bool creature_should_remain_active(long creature_index)
+{
+	creature_datum const *creature = creature_get(creature_index);
+	bool remain_active = false;
+
+	if (!creature->object.damage_flags.test(_object_dead_bit)
+		&& (creature->creature.flags.test(_creature_airborne_bit) || creature->creature.flags.test(_creature_moving_bit)))
+	{
+		remain_active = true;
+	}
+
+	return remain_active;
+}
+
+static bool creature_try_to_impact(long creature_index)
+{
+	creature_datum *creature = creature_get(creature_index);
+
+	long impact_biped_index = NONE;
+	long impact_node_index;
+	long impact_region_index;
+	long impact_material_index;
+	real_point3d impact_point;
+	real_vector3d impact_normal;
+	location impact_location;
+	real_vector3d translational_velocity;
+
+	match_assert(THIS_FILE, 1191, creature->object.parent_object_index==NONE);
+
+	object_get_velocities(creature_index, &translational_velocity, NULL);
+
+	{
+		real_vector3d creature_vector;
+		bool search = true;
+		real velocity_magnitude = magnitude3d(&translational_velocity);
+
+		if (velocity_magnitude > 0.0001f)
+		{
+			real search_distance = creature->object.bounding_sphere_radius + k_creature_impact_search_distance;
+
+			scale_vector3d(&translational_velocity, search_distance / velocity_magnitude, &creature_vector);
+		}
+		else
+		{
+			search = false;
+		}
+
+		if (search)
+		{
+			long object_indices[16];
+			long object_count;
+			long object_num;
+			real closest_collision_t = k_real_max;
+
+			object_count = objects_in_sphere(FLAG(_object_class_collideable), _object_mask_unit, &creature->object.location, &creature->object.bounding_sphere_center, creature->object.bounding_sphere_radius + k_creature_impact_search_distance, object_indices, NUMBEROF(object_indices));
+
+			for (object_num = 0; object_num < object_count; object_num++)
+			{
+				unit_datum const *unit = (unit_datum const *)object_get_and_verify_type(object_indices[object_num], _object_mask_unit);
+
+				if (!unit->object.damage_flags.test(_object_dead_bit) && game_team_is_enemy(creature->creature.team_index, unit->unit.team_index))
+				{
+					collision_result collision;
+
+					if (object_test_vector(object_indices[object_num], k_creature_impact_collision_flags, &creature->object.bounding_sphere_center, &creature_vector, NONE, NONE, &collision)
+						&& collision.type == _collision_result_object
+						&& object_get_type(collision.object_index) == _object_type_biped)
+					{
+						if (collision.t < closest_collision_t)
+						{
+							impact_biped_index = collision.object_index;
+							impact_node_index = collision.node_index;
+							impact_region_index = collision.region_index;
+							impact_material_index = collision.material_index;
+							impact_point = collision.point;
+							impact_normal = collision.plane.n;
+							impact_location = collision.location;
+							closest_collision_t = collision.t;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if (impact_biped_index != NONE)
+	{
+		creature_definition const *creature_definition = creature_definition_get(creature->definition_index);
+		long damage_definition_index = creature_definition->creature.impact_damage.index;
+		object_datum const *biped = (object_datum const *)object_get_and_verify_type(impact_biped_index, _object_mask_biped);
+		bool zapped = false;
+
+		if (biped->object.shield_vitality > 0.0f)
+		{
+			zapped = creature_definition->creature.flags.test(_creature_definition_zapped_by_shields_bit);
+			if (creature_definition->creature.impact_shield_damage.index != NONE)
+			{
+				damage_definition_index = creature_definition->creature.impact_shield_damage.index;
+			}
+		}
+
+		if (damage_definition_index != NONE)
+		{
+			s_damage_data damage_data;
+
+			damage_data_new(&damage_data, damage_definition_index);
+			damage_compute_damage_owner_from_object_index(creature_index, &damage_data.damage_owner);
+			damage_data.location = impact_location;
+			damage_data.origin = impact_point;
+			damage_data.epicenter = creature->object.bounding_sphere_center;
+			object_cause_damage(&damage_data, impact_biped_index, (short)impact_node_index, (short)impact_region_index, (short)impact_material_index, &impact_normal);
+		}
+
+		if (zapped)
+		{
+			object_destroy(creature_index);
+		}
+		else if (creature_definition->creature.flags.test(_creature_definition_attach_upon_impact_bit))
+		{
+			real_vector3d new_forward;
+			real_vector3d new_left;
+			real_vector3d new_up;
+
+			negate_vector3d(&impact_normal, &new_forward);
+			real_vector3d_build_axes_from_vectors(&new_forward, &creature->object.up, &new_forward, &new_left, &new_up);
+			object_set_position(creature_index, &impact_point, &new_forward, &new_up, &impact_location);
+			object_attach_to_node(impact_biped_index, creature_index, (short)impact_node_index);
+			creature->creature.attached_damage_timer = (char)game_seconds_to_ticks_round(k_creature_attached_damage_interval);
+		}
+		else
+		{
+			real_vector3d new_velocity;
+			real impact_velocity = -dot_product3d(&translational_velocity, &impact_normal);
+			real bounce_delta_velocity = MAX(k_creature_impact_bounce_minimum_velocity, (1.0f + k_creature_impact_bounce_restitution) * impact_velocity);
+
+			point_from_line3d((real_point3d const *)&creature->object.translational_velocity, &impact_normal, bounce_delta_velocity, (real_point3d *)&new_velocity);
+			object_set_velocities(creature_index, &new_velocity, NULL);
+		}
+	}
+
+	return impact_biped_index != NONE;
+}
+
+static void creature_cause_attached_damage(long creature_index)
+{
+	creature_datum const *creature = creature_get(creature_index);
+	creature_definition const *creature_definition = creature_definition_get(creature->definition_index);
+	object_datum const *parent_object;
+	long damage_definition_index;
+
+	match_assert(THIS_FILE, 1347, creature_definition);
+
+	parent_object = object_get(creature->object.parent_object_index);
+	damage_definition_index = creature_definition->creature.impact_damage.index;
+
+	if (parent_object->object.shield_vitality > 0.0f && creature_definition->creature.impact_shield_damage.index != NONE)
+	{
+		damage_definition_index = creature_definition->creature.impact_shield_damage.index;
+	}
+
+	if (damage_definition_index != NONE)
+	{
+		s_damage_data damage_data;
+
+		damage_data_new(&damage_data, damage_definition_index);
+		damage_compute_damage_owner_from_object_index(creature_index, &damage_data.damage_owner);
+		damage_data.epicenter = creature->object.bounding_sphere_center;
+		damage_data.origin = damage_data.epicenter;
+		object_cause_damage(&damage_data, creature->object.parent_object_index, NONE, NONE, NONE, NULL);
+	}
+}
+
 void creature_render_debug(long creature_index)
 {
 	creature_datum *creature = creature_get(creature_index);
@@ -484,7 +1138,7 @@ void creature_render_debug(long creature_index)
 }
 
 #ifdef DEBUG
-void creature_verify_vectors(long creature_index, char const *description)
+static void creature_verify_vectors(long creature_index, char const *description)
 {
 	if (!creature_vectors_are_valid(creature_index))
 	{
@@ -516,7 +1170,7 @@ void creature_verify_vectors(long creature_index, char const *description)
 }
 #endif
 
-bool creature_vectors_are_valid(long creature_index)
+static bool creature_vectors_are_valid(long creature_index)
 {
 	creature_datum const *creature = creature_get(creature_index);
 	bool valid = true;
