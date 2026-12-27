@@ -37,6 +37,11 @@ def adapt_header(name, text):
         text = text.replace("_sound_definition_use_class_minimum_distance_bit,", "_sound_definition_use_class_minimum_distance_bit = 12,")
     if name == "game/game_globals.h":
         text = text.replace("755, gg);", "676, gg);")
+    if name == "sound/sound_manager_internals.h":
+        text = text.replace("sound_manager_master_gain_db(sound->class_index)", "sound_manager_master_gain_db(sound)")
+        text = text.replace("inline real_decibel sound_definition_map_gain_db", "real_decibel sound_manager_master_gain_db(sound_definition const *sound);\ninline real_decibel sound_definition_map_gain_db", 1)
+    if name == "sound/game_sound_transmission.h":
+        text = text.replace("k_maximum_number_of_game_sound_transmission_sources = 72", "k_maximum_number_of_game_sound_transmission_sources = 256")
     if name == "saved_games/game_state.h":
         text = text.replace("long unaligned_size", "size_t unaligned_size").replace("long in_size", "size_t in_size")
     elif name == "rasterizer/rasterizer_globals.h":
@@ -78,6 +83,9 @@ def adapt_header(name, text):
         text = text.replace("bool volatile *done);", "bool volatile *done, bool autosave);")
     elif name == "text/unicode.h":
         text = text.replace("unsigned int ustrnlen(", "size_t ustrnlen(")
+        text = text.replace("unsigned int ustrlen(", "size_t ustrlen(")
+        text = text.replace("ugets(wchar_t *string, long size)", "ugets(wchar_t *string, size_t size)")
+        text = text.replace("int utmpnam(wchar_t *string, long size)", "bool utmpnam(wchar_t *string, size_t size)")
     elif name == "input/controllers.h":
         text = text.replace("CONTROLLERS_H, 43,", "CONTROLLERS_H, 45,")
     elif name == "input/input_abstraction.h":
@@ -197,6 +205,7 @@ def adapt_header(name, text):
                             "s_game_variant variant;\n\tbyte unknown1A4[0x62C];\n};")
         text += '\nstatic_assert(sizeof(s_network_game_description) == 0x7d0, "s_network_game_description");\n'
     elif name == "networking/panorama/xlive_interface.h":
+        text = text.replace("unsigned long volatile *", "size_t volatile *")
         # The search initializer clears seven 64-bit words at +0x1260.
         # Locator stats independently confirms the same 0x38-byte record.
         for field in ("internal_low", "internal_high", "internal_context", "completion_context"):
@@ -310,6 +319,22 @@ def adapt_header(name, text):
         text += '\nstatic_assert(sizeof(c_animation_channel) == 0x24, "c_animation_channel");\n'
     elif name == "game/materials.h":
         text = text.replace("MATERIALS_H, 282,", "MATERIALS_H, 281,")
+    elif name == "simulation/simulation_world.h":
+        # attach_to_map writes the flag at +0x3C. The view and player arrays
+        # begin at +0x58 and +0xD8, with each player occupying 0x90 bytes.
+        text = text.replace("bool m_attached_to_map;", "byte unknown3B;\n\tbool m_attached_to_map;")
+        text += '\nstatic_assert(sizeof(c_simulation_world) == 0x1388, "c_simulation_world");\n'
+        def world_line(m):
+            old = int(m[2])
+            if 432 <= old <= 535:
+                return m[1] + str(old + 29)
+            if 548 <= old <= 633:
+                return m[1] + str(old + 64)
+            return m[0]
+        text = re.sub(r'(simulation_world\.h", )(\d+)', world_line, text)
+    elif name == "simulation/simulation_view.h":
+        text = re.sub(r"(SIMULATION_VIEW_H, )(\d+)",
+                      lambda m: m[1] + str(int(m[2]) + 12) if 379 <= int(m[2]) <= 619 else m[0], text)
     elif name == "ai/actors.h":
         # actor_datum grew from 0x898 to 0x8a0. The two added regions
         # have unknown contents. State starts at 0x88 and input at 0x234.
