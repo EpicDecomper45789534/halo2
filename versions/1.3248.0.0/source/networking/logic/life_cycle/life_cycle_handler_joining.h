@@ -84,7 +84,8 @@ private:
 	bool m_join_complete;
 	bool m_squadless_join_initiated;
 	bool m_session_search_started;
-	alignas(8) byte m_session_search[0x12A0];
+	c_network_locator_search m_session_search;
+	byte unknown_1418[0x10];
 	dword m_migration_wait_start_time;
 	dword m_migration_disband_start_time;
 	e_life_cycle_join_result m_join_result;

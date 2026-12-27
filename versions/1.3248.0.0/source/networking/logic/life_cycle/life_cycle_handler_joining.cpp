@@ -307,6 +307,69 @@ void c_life_cycle_state_handler_joining::join_abort()
 	}
 }
 
+void c_life_cycle_state_handler_joining::update_find_session()
+{
+	if (m_join_aborted)
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:logic:join: join aborted"));
+		m_join_result = _life_cycle_join_result_aborted;
+	}
+	else if (!m_remote_join_data_valid)
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:logic:join: join failed, remote join data no longer valid"));
+		m_join_result = _life_cycle_join_result_live_game_unavailable;
+	}
+	else
+	{
+		if (!m_session_search_started)
+		{
+			m_session_search.initialize();
+			m_session_search.start(false, NULL, (unsigned __int64 const *)&m_remote_join_data.session_id, 1, NULL, 0, true, false);
+			m_session_search_started = true;
+		}
+
+		if (m_session_search_started)
+		{
+			s_available_session session;
+
+			if (m_session_search.get_results(&session, 1) > 0)
+			{
+				m_session_search.dispose();
+				m_session_search_started = false;
+				m_find_session_in_progress = false;
+
+				if (session.status_data_valid)
+				{
+					if (session.status_data.session_privacy_mode == _network_game_privacy_invitation_only && !m_joining_via_invite)
+					{
+						m_join_result = _life_cycle_join_result_game_not_open;
+					}
+					else
+					{
+						m_remote_join_data.host_secure_address = session.status_data.host_address;
+						m_remote_join_data.session_id = session.status_data.session_id;
+						m_remote_join_data.session_key = session.status_data.session_key;
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("networking:logic:join: join failed, game info based on virtual couch id is invalid"));
+					m_join_result = _life_cycle_join_result_failed_to_find_session;
+				}
+			}
+			else if (!m_session_search.search_active())
+			{
+				m_session_search.dispose();
+				m_session_search_started = false;
+				m_find_session_in_progress = false;
+				m_joining_via_invite = false;
+				NETWORK_EVENT(_network_event_level_warning, ("networking:logic:join: join failed, failed to find game info based on virtual couch id"));
+				m_join_result = _life_cycle_join_result_failed_to_find_session;
+			}
+		}
+	}
+}
+
 void c_life_cycle_state_handler_joining::update_migration()
 {
 	c_life_cycle_state_manager *manager = get_manager();
@@ -647,6 +710,141 @@ void c_life_cycle_state_handler_joining::update_squadless_join()
 			update_squadless_join_completion();
 		}
 	}
+}
+
+bool c_life_cycle_state_handler_joining::initiate_join(bool use_active_squad_membership, bool join_as_group)
+{
+	c_life_cycle_state_manager *manager = get_manager();
+	c_network_session *active_squad_session = manager->get_active_squad_session();
+	c_network_session *target_squad_session = manager->get_target_squad_session();
+	long player_count = 0;
+	bool success = false;
+
+	match_assert(THIS_FILE, 941, m_remote_join_data_valid);
+	target_squad_session->disconnect();
+	match_assert(THIS_FILE, 949, active_squad_session->remote_session_join_data_valid(&m_remote_join_data));
+
+	s_player_identifier player_ids[k_maximum_players];
+	wchar_t const *player_names[k_maximum_players];
+	memset(player_ids, 0, sizeof(player_ids));
+	memset(player_names, 0, sizeof(player_names));
+	if (use_active_squad_membership)
+	{
+		match_assert(THIS_FILE, 956, active_squad_session->is_host());
+		s_network_session_membership const *membership = active_squad_session->get_session_membership(NULL, NULL);
+		for (long player_index = 0; player_index < k_maximum_players; player_index++)
+		{
+			if (TEST_BIT(membership->player_valid_flags, player_index))
+			{
+				player_ids[player_count] = membership->players[player_index].player_identifier;
+				player_names[player_count] = membership->players[player_index].current_player_data.name;
+				player_count++;
+			}
+		}
+		match_assert(THIS_FILE, 969, player_count==membership->player_count);
+	}
+	else
+	{
+		player_count = m_local_player_count;
+		memcpy(player_ids, m_local_players, player_count * sizeof(s_player_identifier));
+		for (long player_index = 0; player_index < m_local_player_count; player_index++)
+		{
+			player_names[player_index] = m_local_player_names[player_index];
+		}
+	}
+
+	long initial_player_skill_levels[k_maximum_players];
+	long initial_player_experiences[k_maximum_players];
+	for (long index = 0; index < k_maximum_players; index++)
+	{
+		initial_player_skill_levels[index] = NONE;
+		initial_player_experiences[index] = NONE;
+	}
+
+	s_transport_secure_nonce empty_nonce;
+	memset(&empty_nonce, 0, sizeof(empty_nonce));
+	if (target_squad_session->join_remote_session(
+		m_remote_join_data.session_class,
+		m_remote_join_data.platform,
+		&m_remote_join_data.session_id,
+		&m_remote_join_data.session_key,
+		&m_remote_join_data.host_secure_address,
+		player_count,
+		player_ids,
+		player_names,
+		initial_player_skill_levels,
+		initial_player_experiences,
+		join_as_group,
+		g_network_configuration.life_cycle.joining.join_remote_squad_player_reservation_timeout_msec,
+		&empty_nonce))
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:logic:join: initiated join to target session"));
+		success = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:logic:join: target squad join attempt failed"));
+		if (active_squad_session->established() && active_squad_session->is_host())
+		{
+			active_squad_session->session_mode_transition(_network_session_mode_idle);
+		}
+		m_join_result = _life_cycle_join_result_generic_error;
+	}
+
+	return success;
+}
+
+bool c_life_cycle_state_handler_joining::update()
+{
+	bool can_exit = false;
+	c_life_cycle_state_manager *manager = get_manager();
+	c_network_session *active_squad_session = manager->get_active_squad_session();
+	c_network_session *target_squad_session = manager->get_target_squad_session();
+
+	if (m_join_result == _life_cycle_join_result_in_progress && m_find_session_in_progress)
+	{
+		update_find_session();
+	}
+	if (m_join_result == _life_cycle_join_result_in_progress && !m_find_session_in_progress)
+	{
+		if (!active_squad_session->disconnected())
+		{
+			update_migration();
+		}
+		else
+		{
+			update_squadless_join();
+		}
+	}
+	if (m_join_result != _life_cycle_join_result_in_progress)
+	{
+		match_assert(THIS_FILE, 859, m_join_result!=_life_cycle_join_result_success);
+		if (active_squad_session->is_host())
+		{
+			active_squad_session->session_mode_transition(_network_session_mode_idle);
+		}
+	}
+	if (m_join_complete)
+	{
+		match_assert(THIS_FILE, 870, !m_join_aborted);
+		match_assert(THIS_FILE, 871, m_join_result==_life_cycle_join_result_in_progress);
+		match_assert(THIS_FILE, 872, target_squad_session->established());
+		NETWORK_EVENT(_network_event_level_message, ("networking:logic:join: switching to target session"));
+		manager->swap_squad_sessions();
+		active_squad_session = manager->get_active_squad_session();
+		target_squad_session = manager->get_target_squad_session();
+		m_join_result = _life_cycle_join_result_success;
+	}
+	if (m_join_result != _life_cycle_join_result_in_progress)
+	{
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:lifecycle:joining: join no longer in progress (result %d), leaving target squad",
+			m_join_result));
+		target_squad_session->leave_session(false);
+		manager->request_state_change(_life_cycle_state_pre_game, 0, NULL);
+	}
+
+	return can_exit;
 }
 
 void c_life_cycle_state_handler_joining::enter(
