@@ -1009,12 +1009,16 @@ bool bitmap_write_pixels_to_buffer(bitmap_data *bitmap, long mipmap_index, long 
 		result = wdp_compress_bitmap(bitmap, buffer_size, buffer, pixels_size);
 	}
 
-	if (result < 0)
+	/* Only with this jump are the two ends of the function laid out as in the game. */
+	if (result >= 0)
 	{
-		error(_error_silent, "bitmap_write_pixels_to_buffer: error %x during wdp_compress", result);
-		success = false;
+		goto done;
 	}
 
+	error(_error_silent, "bitmap_write_pixels_to_buffer: error %x during wdp_compress", result);
+	success = false;
+
+done:
 	return success;
 }
 
@@ -1264,7 +1268,7 @@ void bitmap_rebuild(bitmap_data *bitmap)
 	match_assert(THIS_FILE, 492, bitmap);
 
 	bool skipped_highest_mipmap = false;
-	long highest_mipmap_size = bitmap_mipmap_get_pixel_data_size(bitmap, 0);
+	size_t highest_mipmap_size = bitmap_mipmap_get_pixel_data_size(bitmap, 0);
 	long width = bitmap->width;
 	long height = bitmap->height;
 	short mipmap_count = bitmap->mipmap_count;
