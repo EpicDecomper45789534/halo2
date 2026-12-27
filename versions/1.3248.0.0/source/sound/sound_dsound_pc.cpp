@@ -4,6 +4,7 @@
 #include "cseries/cseries_windows.h"
 #include "cseries/cseries_errors.h"
 #include "shell/shell.h"
+#include "interface/audio_settings.h"
 #include "cache/sound_cache.h"
 #include "sound/sound_definitions.h"
 #include "sound/miles_sound_system.h"
@@ -30,6 +31,8 @@ enum
 	_sound_sample_rate_48k = 3
 };
 
+#define CLSCTX_INPROC_SERVER 1
+extern "C" __declspec(dllimport) HRESULT WINAPI CoCreateInstance(GUID const &, IUnknown *, DWORD, REFIID, void **);
 extern "C" __declspec(dllimport) void WINAPI CoUninitialize(void);
 
 struct IMMDevice : public IUnknown {};
@@ -41,6 +44,8 @@ struct IMMDeviceEnumerator : public IUnknown
 	STDMETHOD(GetDevice)(WCHAR const *id, IMMDevice **device) = 0;
 };
 
+static GUID const CLSID_MMDeviceEnumerator = { 0xBCDE0395, 0xE52F, 0x467C, { 0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E } };
+static GUID const IID_IMMDeviceEnumerator = { 0xA95664D2, 0x9614, 0x4F35, { 0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6 } };
 
 /* Fields between the listener and the mixer are only partially identified. */
 struct s_dsound_globals_definition
@@ -71,7 +76,10 @@ struct s_dsound_globals_definition
 	IMMDevice *device;
 	bool low_pass_enabled;
 	long low_pass_frequency_threshold;
+	byte unknownfa00[0x20];
 };
+
+static_assert(sizeof(s_dsound_globals_definition) == 0xfa20);
 
 struct s_sound_environment_source_parameter
 {
@@ -722,7 +730,7 @@ static IMMDevice *dsound_get_audio_device_from_id(IMMDeviceEnumerator *enumerato
 	return NULL;
 }
 
-IMMDevice *dsound_get_audio_device(void)
+__declspec(noinline) IMMDevice *dsound_get_audio_device(void)
 {
 	IMMDevice *device = NULL;
 
@@ -1140,5 +1148,61 @@ void platform_sound_listener_set_properties(platform_sound_listener_properties c
 			g_dsound_globals->listener_environment_gains[reverb_index] = 0.0f;
 			g_dsound_globals->listener_environment_gains_dirty[reverb_index] = true;
 		}
+	}
+}
+
+void sound_enable(void);
+
+bool dsound_reinitialize(void)
+{
+	HRESULT result;
+
+	platform_sound_dispose_sources();
+	dsound_dispose_audio_device();
+
+	result = CoCreateInstance(CLSID_MMDeviceEnumerator, NULL, CLSCTX_INPROC_SERVER, IID_IMMDeviceEnumerator, (void **)&g_dsound_globals->device_enumerator);
+	if (FAILED(result))
+	{
+		sound_disable();
+		return false;
+	}
+
+	g_dsound_globals->device = dsound_get_audio_device();
+	if (!g_dsound_globals->device)
+	{
+		sound_disable();
+		return false;
+	}
+
+	audio_settings_read();
+
+	s_sound_preferences const *preferences;
+
+	read_sound_preferences(&preferences);
+	if (!platform_sound_initialize_sources(preferences))
+	{
+		return false;
+	}
+
+	platform_sound_listener_properties properties;
+	memset(&properties, 0, sizeof(properties));
+	properties.forward = *global_forward3d;
+	properties.up = *global_up3d;
+	platform_sound_listener_set_properties(&properties);
+
+	return true;
+}
+
+void platform_sound_reinitialize()
+{
+	sound_enable();
+
+	if (dsound_reinitialize())
+	{
+		g_dsound_globals->initialized = true;
+	}
+	else
+	{
+		platform_sound_dispose();
 	}
 }

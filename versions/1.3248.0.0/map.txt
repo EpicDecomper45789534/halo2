@@ -829,6 +829,8 @@
 # 180fb0c10 ??_Gc_screen_player_profile_edit by vtable 181885e38 slot 0
 # 180fb0c60 ??_Gc_screen_variant_editing_options by vtable 181885c80 slot 0
 # 180fb0d30 ??_Gc_virtual_keyboard_button by vtable 181885a70 slot 0
+# 180fb55c0 ?set_destinations by handle_event at 180fa3e60 plus text entry callers at 180fa4680 and 180fa4d10
+# 180fb55d0 ?can_send by Vista sender can_send returns true, sole such stub between set_destinations at 180fb55c0 and receiver constructor at 180fb55e0
 # 180fb6350 ??_Gc_button_widget by vtable 181886778 slot 0
 # 180fb6670 ?can_receive_mouse_focus by vtable 181886778 slot 18
 # 180fb7340 ??_Gc_screen_squad_join_progress_dialog by vtable 181886940 slot 0
@@ -1320,10 +1322,15 @@
 # 181057b10 ?xbox_connection_dispose by xbox_connection system table 18179af10 slot 18179af20
 # 181057b20 ?xbox_connection_initialize by xbox_connection system table 18179af10 slot 18179af18
 # 18105b570 ?simulation_entity_type_from_game_engine by call at 181050e9e in 181050e10 and tail jump to 180c9bdc0
+# 181061050 ??0c_voice_observer by static initializer at 18008a0f0 and adjacency to voice observer dispose at 181061060
 # 181061060 ?dispose by voice_dispose at 180fe7230
+# 181061070 ?get_incoming_voice_mask by voice_local_player_hears_remote_talking_player at 180fe7b20
+# 181061080 ?get_player_dead_mask by get_dead_player_mask at 180fb5470 and send at 180fb5480
+# 1810614e0 ?get_player_proximity_mask by proximity mask at +0xc updated at 1810629a5 and 181062bae, read at 18106114f before the push-to-talk mask at +0x10
 # 1810614f0 ?get_player_push_to_talk_mask by network_queue_local_voice_packet_for_sending at 180fe6e00
 # 181067660 ?initialize_session_manager by network_initialize and adjacent session manager methods
 # 18106d1b0 ?get_machine_index by caller 1810a57a0
+# 181079ca0 ??0c_voice_availability by static initializer at 18008a0d0 and adjacency to voice availability dispose at 181079cb0
 # 181079cb0 ?dispose by voice_dispose at 180fe7230
 # 18107b1d0 ??0c_player_voice_queue by c_voice_queue constructor at 18107b1e0
 # 18107e590 ?total_values by close at 1810b06d0
@@ -5622,7 +5629,9 @@
 180cf5690    3 sound/sound_dsound_pc.cpp ?platform_sound_unpause@@YAXXZ
 180cf56a0   48 sound/sound_dsound_pc.cpp ?platform_sound_speaker_configuration_changed@@YA_NXZ
 180cf56d0  179 sound/sound_dsound_pc.cpp ?platform_source_get@@YAPEAVc_dsound_source@@J@Z
+180cf57a0  248 sound/sound_dsound_pc.cpp ?dsound_reinitialize@@YA_NXZ
 180cf58a0  156 sound/sound_dsound_pc.cpp ?platform_sound_get_low_pass_cut_off@@YAMJ@Z
+180cf5940  318 sound/sound_dsound_pc.cpp ?platform_sound_reinitialize@@YAXXZ
 180cf5a80  120 sound/sound_dsound_pc.cpp ?update_reverb@@YAXW4_DSP_IMAGE_halofx_FX_INDICES@@PEBUsound_environment@@@Z
 180cf5b00    - f ?validate_map_file@@YA_NPEAUmap_descriptor@@@Z
 180cf5b10   43 main/map_manager.cpp ??0c_map_manager@@QEAA@XZ
@@ -11634,6 +11643,7 @@
 180f5c020   13 interface/user_interface_networking.cpp ?user_interface_available_squads_initialize@@YA_N_NPEBUs_network_search_criteria@@@Z
 180f5c030    5 interface/user_interface_networking.cpp ?user_interface_available_squads_is_search_complete@@YA_NXZ
 180f5c040   74 interface/user_interface_networking.cpp ?user_interface_available_squads_iterate@@YAJJ@Z
+180f5c0a0    - f ?user_interface_squad_can_communicate_with_player@@YA_NJ@Z
 180f5c250    - f ?user_interface_create_new_squad@@YA_N_N0@Z
 180f5c270    5 interface/user_interface_networking.cpp ?user_interface_game_settings_get_campaign_difficulty@@YAFXZ
 180f5c280    5 interface/user_interface_networking.cpp ?user_interface_game_settings_get_game_variant@@YAPEBUs_game_variant@@XZ
@@ -12470,6 +12480,7 @@
 180f97490  826 interface/user_interface_text.cpp ?user_interface_text_compute_bounds@@YAXPEB_WW4e_font_id@@W4e_text_style@@W4e_text_justification@@FMPEBTrectangle2d@@M4FPEAT4@5@Z
 180f978a0   54 interface/user_interface_text.cpp ?wchar_hex_digit@@YAJ_W@Z
 180f978e0  825 interface/user_interface_text.cpp ?wchar_parse_private_use_characters@@YA_NPEA_W@Z
+180f97c20  216 interface/user_interface_text.cpp ?wchar_unparse_private_use_character@@YA_NPEA_WJPEAJ@Z
 180f97dd0   40 interface/new_hud.cpp ?default_hud_color@@YAPEBTreal_rgb_color@@J@Z
 180f97e00   14 interface/new_hud.cpp ?get_global_hud_betrayer_index@@YAJXZ
 180f97e10   14 interface/new_hud.cpp ?get_global_hud_emblem_player_index@@YAJXZ
@@ -12828,18 +12839,23 @@
 180fb5160  638 interface/user_interface_main_menu_music.cpp ?update_game_shell_music_state@c_user_interface_main_menu_music@@AEAAXXZ
 180fb53e0   11 interface/user_interface_text_chat_sender.cpp ??0c_user_interface_text_chat_sender@@QEAA@XZ
 180fb53f0  113 interface/user_interface_text_chat_sender.cpp ?get_destinations@c_user_interface_text_chat_sender@@QEAAJXZ
+180fb5470   12 interface/user_interface_text_chat_sender.cpp ?get_dead_player_mask@c_user_interface_text_chat_sender@@SAJXZ
+180fb5480  309 interface/user_interface_text_chat_sender.cpp ?send@c_user_interface_text_chat_sender@@QEAAXPEB_W@Z
+180fb55c0    7 interface/user_interface_text_chat_sender.cpp ?set_destinations@c_user_interface_text_chat_sender@@QEAAXW4e_text_chat_metadata@@J@Z
+180fb55d0    3 interface/user_interface_text_chat_sender.cpp ?can_send@c_user_interface_text_chat_sender@@QEAA_NJ@Z
 180fb55e0  221 interface/user_interface_text_chat_receiver.cpp ??0c_user_interface_text_chat_receiver@@QEAA@XZ
-180fb56c0    - f ?add_message@c_user_interface_text_chat_receiver@@QEAAXPEBUs_network_text_chat_message@@@Z
+180fb56c0  788 interface/user_interface_text_chat_receiver.cpp ?add_message@c_user_interface_text_chat_receiver@@QEAAXPEBUs_network_text_chat_message@@@Z
 180fb59e0  106 interface/user_interface_text_chat_receiver.cpp ?clear@c_user_interface_text_chat_receiver@@QEAAXXZ
 180fb5a60    8 interface/user_interface_text_chat_receiver.cpp ?set_changed@c_user_interface_text_chat_receiver@@QEAAXXZ
 180fb5a70   17 interface/user_interface_text_chat_receiver.cpp ?get_and_clear_notification@c_user_interface_text_chat_receiver@@QEAA?AW4string_id@@XZ
 180fb5a90   91 interface/user_interface_text_chat_receiver.cpp ?update_text_widget@c_user_interface_text_chat_receiver@@QEAAPEB_WPEAVc_text_widget@@@Z
 180fb5af0   95 interface/user_interface_text_chat_receiver.cpp ?add_notification@c_user_interface_text_chat_receiver@@QEAAXPEB_W@Z
-180fb5b50    - f ?build_visible_text@c_user_interface_text_chat_receiver@@QEAAPEB_WPEAVc_text_widget@@@Z
+180fb5b50  667 interface/user_interface_text_chat_receiver.cpp ?build_visible_text@c_user_interface_text_chat_receiver@@QEAAPEB_WPEAVc_text_widget@@@Z
 180fb5df0  153 interface/user_interface_text_chat_receiver.cpp ?scroll_to_message@c_user_interface_text_chat_receiver@@QEAAXJ@Z
 180fb5e90   11 interface/user_interface_text_chat_receiver.cpp ?set_last_visible_message@c_user_interface_text_chat_receiver@@QEAAXJ@Z
 180fb5ea0   13 interface/user_interface_text_chat_receiver.cpp ?scroll_to_end@c_user_interface_text_chat_receiver@@QEAAXXZ
 180fb5eb0   16 interface/user_interface_text_chat_receiver.cpp ?set_line_count@c_user_interface_text_chat_receiver@@QEAAXJ@Z
+180fb5ec0  996 interface/user_interface_text_chat_receiver.cpp ?update@c_user_interface_text_chat_receiver@@QEAAXXZ
 180fb62b0    - f ??0c_button_widget@@QEAA@FF@Z
 180fb6350   79 interface/user_interface_widget_button.cpp ??_Gc_button_widget@@UEAAPEAXI@Z
 180fb63b0    - f ?get_bitmap_sprite_index@c_button_widget@@UEAAFXZ
@@ -14286,6 +14302,7 @@
 181002730   71 networking/logic/network_session_interface.cpp ?network_squad_session_set_privacy_mode@@YA_NJ@Z
 181002780  220 networking/logic/network_session_interface.cpp ?network_squad_session_set_start_mode@@YA_NW4e_network_game_start_mode@@@Z
 181002860    - f ?network_squad_session_set_ui_state@@YA_NPEBUs_network_ui_state@@@Z
+1810028b0    - f ?network_squad_session_receive_text_chat@@YA_NPEAUs_network_text_chat_message@@@Z
 181002900   73 networking/logic/network_session_interface.cpp ?network_squad_session_send_text_chat@@YA_NPEAUs_network_text_chat_message@@@Z
 181002950   64 networking/logic/network_session_interface.cpp ?network_squad_session_get_xsession_info@@YA_NPEAPEBUs_xsession_info@@@Z
 181002990   84 networking/logic/network_session_interface.cpp ?network_squad_session_get_xuids@@YA_NPEAJPEAPEB_K@Z
@@ -14857,25 +14874,30 @@
 181060fe0   13 networking/locator/network_locator_service.cpp ?network_locator_service_use_test_port@@YAXXZ
 181061010    - f ?network_map_download_get_progress@@YAJXZ
 181061030    - f ?network_map_download_cancel@@YAXXZ
-181061060    - f ?dispose@c_voice_observer@@QEAAXXZ
+181061050    7 networking/online/voice_observer.cpp ??0c_voice_observer@@QEAA@XZ
+181061060    9 networking/online/voice_observer.cpp ?dispose@c_voice_observer@@QEAAXXZ
+181061070   12 networking/online/voice_observer.cpp ?get_incoming_voice_mask@c_voice_observer@@QEAAKXZ
+181061080   12 networking/online/voice_observer.cpp ?get_player_dead_mask@c_voice_observer@@QEAAKXZ
 181061090  215 networking/online/voice_observer.cpp ?get_player_in_game_mask@c_voice_observer@@QEAAKXZ
 181061170  874 networking/online/voice_observer.cpp ?get_player_out_of_game_mask@c_voice_observer@@QEAAKXZ
+1810614e0   12 networking/online/voice_observer.cpp ?get_player_proximity_mask@c_voice_observer@@QEAAKXZ
 1810614f0   12 networking/online/voice_observer.cpp ?get_player_push_to_talk_mask@c_voice_observer@@QEAAKXZ
 181061500  333 networking/online/voice_observer.cpp ?local_player_and_remote_player_not_muted@c_voice_observer@@AEAA_NJ@Z
 181061650  839 networking/online/voice_observer.cpp ?local_player_hears_remote_player_in_game@c_voice_observer@@AEAA_NJW4e_voice_packet_header_flag@@PEA_N1@Z
 1810619a0  507 networking/online/voice_observer.cpp ?local_player_hears_remote_player_out_of_game@c_voice_observer@@AEAA_NJ@Z
 181061ba0   40 networking/online/voice_observer.cpp ?get_voice_proximity_inner_range@c_voice_observer@@AEAAMXZ
 181061bd0   43 networking/online/voice_observer.cpp ?get_voice_proximity_range@c_voice_observer@@AEAAMXZ
+181061c00  127 networking/online/voice_observer.cpp ?initialize@c_voice_observer@@QEAAXXZ
 181061c80  436 networking/online/voice_observer.cpp ?players_can_team_chat@c_voice_observer@@AEAA_NJ@Z
 181061e40  265 networking/online/voice_observer.cpp ?local_player_push_to_talk_allowed@c_voice_observer@@AEAA_NXZ
 181061f50  316 networking/online/voice_observer.cpp ?local_player_headset_effect@c_voice_observer@@AEAAXJ@Z
 181062090  255 networking/online/voice_observer.cpp ?player_get_unit_body_position@c_voice_observer@@AEAA_NJPEATreal_point3d@@_N@Z
-181062190    - f ?player_is_alive_or_wounded@c_voice_observer@@AEAA_NJ@Z
+181062190  258 networking/online/voice_observer.cpp ?player_is_alive_or_wounded@c_voice_observer@@AEAA_NJ@Z
 1810622a0  379 networking/online/voice_observer.cpp ?set_local_listeners_to_incoming_remote_player_voice@c_voice_observer@@QEAAXJW4e_voice_packet_header_flag@@@Z
 181062420  350 networking/online/voice_observer.cpp ?update@c_voice_observer@@QEAAXXZ
 181062580  428 networking/online/voice_observer.cpp ?update_local_player_dead_masks@c_voice_observer@@AEAAXXZ
 181062730  433 networking/online/voice_observer.cpp ?update_local_player_death_gurgles@c_voice_observer@@AEAAXXZ
-1810628f0    - f ?update_local_player_proximity_masks@c_voice_observer@@AEAAXXZ
+1810628f0  784 networking/online/voice_observer.cpp ?update_local_player_proximity_masks@c_voice_observer@@AEAAXXZ
 181062c00  622 networking/online/voice_observer.cpp ?update_local_player_push_to_talk_masks@c_voice_observer@@AEAAXXZ
 181062e70  568 networking/online/voice_observer.cpp ?update_local_player_push_to_talk_timers@c_voice_observer@@AEAAXXZ
 1810630b0  281 networking/online/voice_observer.cpp ?update_local_players_out_of_game_incoming_voice_status@c_voice_observer@@AEAAXXZ
@@ -14888,6 +14910,7 @@
 181063ea0   28 networking/session/network_voting_manager.cpp ?get_pending_custom_match@c_network_voting_manager@@QEBAPEBUs_ballot_match_names@@XZ
 181063ec0  176 networking/session/network_voting_manager.cpp ?finish_passed_ballot@c_network_voting_manager@@QEAAXXZ
 181063f70   76 networking/session/network_voting_manager.cpp ?players_are_teammates@c_network_voting_manager@@AEBA_NPEBUs_network_session_membership@@JJ@Z
+181063fc0    - f ?network_voting_get_error_from_string@@YA?AW4e_voting_error@@PEB_W@Z
 181064120    - f ?update@c_network_voting_manager@@QEAAXXZ
 181064850  393 networking/session/network_voting_manager.cpp ?provide_custom_match@c_network_voting_manager@@QEAAXPEBUs_ballot_custom_match@@@Z
 1810649e0   52 networking/session/network_voting_manager.cpp ?network_voting_get_error_string@@YAPEB_WW4e_voting_error@@@Z
@@ -15066,10 +15089,12 @@
 181079360    - f ?unregister_all_talkers@c_voice_engine@@AEAAXXZ
 1810794b0    - f ?update@c_voice_engine@@QEAAXXZ
 181079aa0  172 networking/online/voice_engine.cpp ?update_lifecycle@c_voice_engine@@AEAAXXZ
-181079cb0    - f ?dispose@c_voice_availability@@QEAAXXZ
+181079ca0    7 networking/online/voice_availability.cpp ??0c_voice_availability@@QEAA@XZ
+181079cb0    9 networking/online/voice_availability.cpp ?dispose@c_voice_availability@@QEAAXXZ
 181079cc0  175 networking/online/voice_availability.cpp ?get_outgoing_player_mask@c_voice_availability@@QEAAKXZ
 181079d70  118 networking/online/voice_availability.cpp ?initialize@c_voice_availability@@QEAAXXZ
-181079df0    - f ?update@c_voice_availability@@QEAAXXZ
+181079df0  342 networking/online/voice_availability.cpp ?update@c_voice_availability@@QEAAXXZ
+181079f50  342 networking/online/voice_availability.cpp ?update_local_outgoing_player_masks@c_voice_availability@@AEAAXXZ
 18107a0c0  492 networking/online/voice_routing.cpp ?consume_voice_channels_by_desired_peer_mask@c_voice_routing@@AEAAXPEAKKPEAGPEAJ_NJPEA_N@Z
 18107a2b0    - f ?dispose@c_voice_routing@@QEAAXXZ
 18107a2c0  796 networking/online/voice_routing.cpp ?get_desired_peer_mask_by_player_mask@c_voice_routing@@AEAAKK@Z
@@ -22291,6 +22316,8 @@
 1817b2120    - d ??_C@_0EB@PBEPIKAK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817b2168    - d ??_C@_0DK@CDCJGMKH@index?$DO?$DN0?5?$CG?$CG?5index?$DMg_dsound_glob@
 1817b21a8    - d ??_C@_0BM@EKAIBMLL@index?$DMMAXIMUM_SOUND_SOURCES@
+1817b21d8    - d ?CLSID_MMDeviceEnumerator@@3U_GUID@@B
+1817b21e8    - d ?IID_IMMDeviceEnumerator@@3U_GUID@@B
 1817b2220    - d ??_C@_0M@OAMDCHEH@preferences@
 1817b225c    - d ??_C@_06JEIHMPKD@dsound@
 1817b2290    - d ??_C@_07NNHNICBG@Miles?3?5@
@@ -26896,7 +26923,14 @@
 1818865e8    - d ??_C@_0BC@EHNOOOP@starting?5music?4?4?4@
 181886600    - d ??_C@_0BC@JFNFCGMO@stopping?5music?4?4?4@
 181886620    - d ??_C@_0FF@PKBNJBOM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181886678    - d ??_C@_13CMNBPIDO@?$AA?$AN@
 181886680    - d ??_C@_0FH@NOLKIPLN@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1818866d8    - d ??_C@_1O@MEFDEICK@?$AAS?$AAe?$AAr?$AAv?$AAe?$AAr@
+1818866e8    - d ??_C@_17GFKOMLKO@?$AA?5?$AA?$CK?$AA?5@
+1818866f0    - d ??_C@_15IGBOBEDA@?$AA?5?$AA?$CK@
+1818866f8    - d ??_C@_19FNCNBMPF@?$AA?5?$AA?$DO?$AA?$DO?$AA?5@
+181886708    - d ??_C@_19FCMALKID@?$AA?5?$AA?$DM?$AA?$DM?$AA?5@
+181886718    - d ??_C@_17GGHIMJDF@?$AA?5?$AA?3?$AA?5@
 1818868a0    - d ??_C@_0FK@MINDGIFI@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181886900    - d ??_C@_0N@GHDNFOLD@dialog?$CB?$DNNULL@
 181886940    - d ??_7c_screen_squad_join_progress_dialog@@6B@
@@ -28512,6 +28546,8 @@
 1818c03f0    - d ??_C@_0EP@HIJDLINJ@online?3voice?3?5failed?5to?5unregis@
 1818c04b0    - d ??_C@_0FA@PMNDDNOB@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818c0500    - d ??_C@_0FD@PKPABLMO@voice?3availability?3?5tried?5to?5ge@
+1818c0558    - d ??_C@_0BI@BNNPBNIJ@voice_lifecycle_valid?$CI?$CJ@
+1818c0570    - d ??_C@_0DG@FJFMOINH@?$CBTEST_BIT?$CIm_outgoing_player_mas@
 1818c0670    - d ??_C@_0EL@DGCCFHOC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818c06c0    - d ??_C@_0M@MDOAJJLG@voice_route@
 1818c06d0    - d ??_C@_0FC@NKMJKBCH@voice?3voice_routing?3?5attempting@
@@ -33306,6 +33342,7 @@
 183ae9960    - d ?g_shader_extern_info@@3Ushader_extern_info@@A
 183ae99f8    - d ?motion_sensor_globals@@3PEAUmotion_sensor_globals_definition@@EA
 183ae9a10    - d ?g_text_entry_widget_count@@3JA
+183ae9a15    - d ?m_without_unit@c_text_entry_widget_in_game@@0_NA
 183ae9a24    - d ?g_attract_mode_countdown_timer@@3KA
 183ae9a28    - d ?g_objectives@@3PEAUs_current_objective_state@@EA
 183ae9a3d    - d ?g_multiplayer_pause_game_left_system_link_game@@3_NA

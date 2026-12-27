@@ -805,6 +805,35 @@ bool wchar_parse_private_use_characters(wchar_t *string)
 	return success;
 }
 
+/* The name is inferred from the reverse lookup in the private-use character table. */
+bool wchar_unparse_private_use_character(wchar_t *string, long maximum_characters, long *position)
+{
+	bool found = false;
+	e_utf32 character = (e_utf32)string[*position];
+
+	for (long index = 0; index < NUMBEROF(k_private_use_character_table); index++)
+	{
+		if (character == k_private_use_character_table[index].character)
+		{
+			long name_length = (long)ustrlen(k_private_use_character_table[index].name);
+			if (name_length + 2 < maximum_characters - *position)
+			{
+				long output_index = *position;
+				string[output_index++] = L'&';
+				for (long i = 0; i < name_length; i++)
+				{
+					string[output_index++] = k_private_use_character_table[index].name[i];
+				}
+				*position = output_index;
+				found = true;
+			}
+			break;
+		}
+	}
+
+	return found;
+}
+
 void strip_private_use_characters(wchar_t *text_buffer, long count)
 {
 	wchar_t const k_replacement_character = _unicode_character_not_found;
