@@ -354,8 +354,8 @@ extern HANDLE g_rasterizer_loading_thread;
 
 static DWORD const *texture_usage_flags;
 static D3DPOOL const *texture_usage_pools;
-static DWORD const *buffer_usage_flags;
-static D3DPOOL const *buffer_usage_pools;
+DWORD const *buffer_usage_flags;
+D3DPOOL const *buffer_usage_pools;
 bool g_rasterizer_report_shader_code;
 static bool g_report_texture_usage;
 bool g_rasterizer_stencil_in_use;

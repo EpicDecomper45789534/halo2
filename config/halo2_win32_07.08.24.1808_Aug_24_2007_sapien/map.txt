@@ -60619,8 +60619,8 @@ base 00400000
 016690d0 d ref -:- ?global_d3d_index_buffers@@3PAPAUIDirect3DIndexBuffer9@@A
 016cab50 d ref -:- _texture_usage_flags
 016cab54 d ref -:- _texture_usage_pools
-016cab58 d ref -:- _buffer_usage_flags
-016cab5c d ref -:- _buffer_usage_pools
+016cab58 d hand -:- ?buffer_usage_flags@@3PBKB
+016cab5c d hand -:- ?buffer_usage_pools@@3PBW4_D3DPOOL@@B
 016cab60 d ref -:- ?g_rasterizer_report_shader_code@@3_NA
 016cab61 d ref -:- _g_report_texture_usage
 016cab62 d ref -:- ?g_rasterizer_stencil_in_use@@3_NA

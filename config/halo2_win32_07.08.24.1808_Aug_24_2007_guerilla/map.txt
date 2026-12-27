@@ -64056,8 +64056,8 @@ base 00400000
 0174d9a0 d ref -:- ?global_d3d_index_buffers@@3PAPAUIDirect3DIndexBuffer9@@A
 017af420 d ref -:- _texture_usage_flags
 017af424 d ref -:- _texture_usage_pools
-017af428 d ref -:- _buffer_usage_flags
-017af42c d ref -:- _buffer_usage_pools
+017af428 d hand -:- ?buffer_usage_flags@@3PBKB
+017af42c d hand -:- ?buffer_usage_pools@@3PBW4_D3DPOOL@@B
 017af430 d ref -:- ?g_rasterizer_report_shader_code@@3_NA
 017af431 d ref -:- _g_report_texture_usage
 017af432 d ref -:- ?g_rasterizer_stencil_in_use@@3_NA

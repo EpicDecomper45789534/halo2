@@ -63040,8 +63040,8 @@ base 00400000
 0177efc0 d ref -:- ?global_d3d_index_buffers@@3PAPAUIDirect3DIndexBuffer9@@A
 017e0a40 d ref -:- _texture_usage_flags
 017e0a44 d ref -:- _texture_usage_pools
-017e0a48 d ref -:- _buffer_usage_flags
-017e0a4c d ref -:- _buffer_usage_pools
+017e0a48 d hand -:- ?buffer_usage_flags@@3PBKB
+017e0a4c d hand -:- ?buffer_usage_pools@@3PBW4_D3DPOOL@@B
 017e0a50 d ref -:- ?g_rasterizer_report_shader_code@@3_NA
 017e0a51 d ref -:- _g_report_texture_usage
 017e0a52 d ref -:- ?g_rasterizer_stencil_in_use@@3_NA
