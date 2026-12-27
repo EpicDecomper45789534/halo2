@@ -140,7 +140,7 @@ void pixel_data_terminate(void);
 void font_pixel_cache_delete_block_proc(long block_index);
 bool font_pixel_cache_locked_block_proc(long block_index);
 void pixel_data_touch(long pixels_index);
-__declspec(noinline) void *pixel_data_get(long pixels_index, bool block);
+void *pixel_data_get(long pixels_index, bool block);
 bool pixel_data_create(e_character_data_index character_data_index, bool block);
 void *font_pixel_get_address(long pixels_index);
 void pixel_data_idle(void);
@@ -977,4 +977,17 @@ void font_preload_digits()
 		precache_wchar_string_for_font(L"0123456789", (e_font_id)i, 1.0f);
 		precache_wchar_string_for_font(L"0123456789", (e_font_id)i, new_hud_screen_scale);
 	}
+}
+
+bool font_cache_try_get_packed_pixels(e_character_data_index character_data_index, void **out_pixels)
+{
+	void *pixels = NULL;
+	s_character_datum const *character = character_get(character_data_index);
+	if (character->lifecycle == _character_lifecycle_done)
+	{
+		pixels = pixel_data_get(character->pixels_index, true);
+		*out_pixels = pixels;
+	}
+
+	return pixels != NULL;
 }
