@@ -1,5 +1,8 @@
 #include "mcc/vista.h"
 #include "physics/havok.h"
+#include "physics/havok_component.h"
+#include "physics/physics_model_definitions.h"
+#include "physics/havok_utilities.h"
 #include "cseries/cseries.h"
 #include "cache/cache_files.h"
 #include "math/real_math.h"
@@ -120,4 +123,64 @@ real havok_masses_get_maximum_scale(void)
 real havok_compute_runtime_mass_from_definition_mass(real definition_mass)
 {
 	return PIN(definition_mass * k_havok_internal_mass_scale, k_havok_internal_mass_scale * k_havok_minimum_rigid_body_mass, k_havok_internal_mass_scale * k_havok_maximum_rigid_body_mass);
+}
+
+// Partial tag layouts. The rigid body block starts at 0x38 and has 0xA0-byte entries.
+struct s_physics_model_definition
+{
+	byte unknown00[0x38];
+	tag_block rigid_bodies;
+};
+
+struct s_physics_model_rigid_body
+{
+	short node_index;
+	byte unknown02[0xA0 - 2];
+};
+static_assert(sizeof(s_physics_model_rigid_body) == 0xA0);
+
+#define physics_model_definition_get(index) ((struct s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, index))
+
+long havok_object_compute_rigid_body_index_of_node(long object_index, long node_index)
+{
+	long best_parent_node_index = NONE;
+	long best_parent_rigid_body_index = NONE;
+
+	if (node_index != NONE)
+	{
+		object_datum *object = object_get(object_index);
+		match_assert(THIS_FILE, 1509, object);
+		object_definition *object_definition = object_definition_get(object->definition_index);
+		match_assert(THIS_FILE, 1511, object_definition);
+		s_model_definition *model_definition = model_definition_get(object_definition->object.model.index);
+		s_physics_model_definition *physics_model_definition = physics_model_definition_get(model_definition->physics_model.index);
+		c_havok_component *havok_component = havok_component_get(object->object.havok_component_index);
+
+		for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
+		{
+			for (long physics_model_rigid_body_iterator_index = 0; physics_model_rigid_body_iterator_index < havok_component->get_physics_model_rigid_body_index_count(rigid_body_index); physics_model_rigid_body_iterator_index++)
+			{
+				long physics_model_rigid_body_index = havok_component->get_physics_model_rigid_body_index(rigid_body_index, physics_model_rigid_body_iterator_index);
+				s_physics_model_rigid_body *definition_rigid_body = TAG_BLOCK_GET_ELEMENT(&physics_model_definition->rigid_bodies, physics_model_rigid_body_index, s_physics_model_rigid_body);
+
+				if (definition_rigid_body->node_index != NONE &&
+					(best_parent_node_index == NONE || (definition_rigid_body->node_index <= node_index && definition_rigid_body->node_index > best_parent_node_index)))
+				{
+					best_parent_node_index = definition_rigid_body->node_index;
+					best_parent_rigid_body_index = rigid_body_index;
+				}
+			}
+		}
+	}
+
+	return best_parent_rigid_body_index;
+}
+
+void real_vector3d_from_hkVector4(real_vector3d *v, hkVector4 const *w)
+{
+	match_assert(THIS_FILE, 379, v && w);
+
+	real const *components = reinterpret_cast<real const *>(w);
+	set_real_vector3d(v, components[0], components[1], components[2]);
+	match_assert_valid_real_vector3d(THIS_FILE, 383, v);
 }

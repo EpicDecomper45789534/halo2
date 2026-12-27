@@ -653,3 +653,34 @@ void havok_notify_object_changed_region_permutation(long object_index, long old_
 		}
 	}
 }
+
+enum e_havok_simulation_island_flags
+{
+	_havok_simulation_island_object_activated_bit = 0,
+	_havok_simulation_island_object_deactivated_bit,
+	k_havok_simulation_island_flags_count
+};
+
+void havok_component_notify_havok_object_activated(long havok_component_index)
+{
+	if (havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, havok_component_index, c_havok_component);
+		for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
+		{
+			havok_component->set_rigid_body_simulation_island_flag(rigid_body_index, _havok_simulation_island_object_activated_bit, true);
+		}
+	}
+}
+
+void havok_component_notify_havok_object_deactivated(long havok_component_index)
+{
+	if (havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, havok_component_index, c_havok_component);
+		for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
+		{
+			havok_component->set_rigid_body_simulation_island_flag(rigid_body_index, _havok_simulation_island_object_deactivated_bit, true);
+		}
+	}
+}
