@@ -26,6 +26,8 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\logic\\life_cycle\\life_cycle_handler_start_game.cpp"
 
+void *shell_get_game_engine();
+
 /* ---------- public code */
 
 void c_life_cycle_state_handler_start_game::initialize(
@@ -157,4 +159,76 @@ void c_life_cycle_state_handler_start_game::build_player_options(
 	{
 		player_options->configuration.team_index = (char)player_index;
 	}
+}
+
+bool c_life_cycle_state_handler_start_game::check_host(
+	c_network_session *session,
+	bool *require_random_delegation,
+	bool *attempted_delegation)
+{
+	bool start_game = false;
+	match_assert(THIS_FILE, 150, require_random_delegation!=NULL);
+	match_assert(THIS_FILE, 151, attempted_delegation!=NULL);
+	if (session->is_host())
+	{
+		bool allow_host_delegation = true;
+		if (!network_bandwidth_get_online_network_environment())
+		{
+			allow_host_delegation = false;
+		}
+		if (session->is_dedicated())
+		{
+			allow_host_delegation = false;
+		}
+		if (shell_get_game_engine() != NULL)
+		{
+			allow_host_delegation = false;
+		}
+		if (network_globals.skip_host_delegation)
+		{
+			allow_host_delegation = false;
+		}
+		if (allow_host_delegation)
+		{
+			if (session->delegating_host())
+			{
+				start_game = false;
+			}
+			else if (!session->host_established())
+			{
+				start_game = false;
+			}
+			else if (*attempted_delegation)
+			{
+				start_game = true;
+			}
+			else
+			{
+				bool require_random_peer = *require_random_delegation;
+				*require_random_delegation = false;
+				*attempted_delegation = true;
+				if (session->host_delegate_host(NONE, require_random_peer))
+				{
+					NETWORK_EVENT(_network_event_level_message, ("logic:session: attempting to delegated host"));
+					start_game = false;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("logic:session: failed to delegate host"));
+					start_game = true;
+				}
+			}
+		}
+		else
+		{
+			start_game = true;
+		}
+	}
+	else
+	{
+		*attempted_delegation = false;
+		start_game = false;
+	}
+
+	return start_game;
 }

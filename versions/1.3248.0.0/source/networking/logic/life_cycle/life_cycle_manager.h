@@ -119,6 +119,11 @@ public:
 	virtual void exit(c_life_cycle_state_handler *to);
 	virtual char const *get_state_string() = 0;
 
+	e_life_cycle_state get_state() const
+	{
+		return m_state;
+	}
+
 protected:
 	void initialize(c_life_cycle_state_manager *manager, e_life_cycle_state state, bool requires_squad_session);
 	bool is_map_precached(c_network_session *session, dword *out_peer_not_precached_mask);

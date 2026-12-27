@@ -7,6 +7,9 @@
 #include "creatures/creature_definitions.h"
 #include "creatures/creatures.h"
 #include "objects/objects.h"
+#include "objects/crates.h"
+#include "cseries/allocation.h"
+#include <new>
 #include "physics/character_physics.h"
 #include "physics/havok.h"
 #include "models/model_definitions.h"
@@ -19,6 +22,16 @@
 #include "tag_files/tag_group_tags.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_component.cpp"
+#define DATA_ARRAY_GET_DATA(data) ((data)->data_ofs ? (void*)((byte*)(data) + (data)->data_ofs) : 0)
+enum
+{
+	k_havok_component_alignment_bits = 4,
+	k_havok_component_alignment_mask = MASK(k_havok_component_alignment_bits)
+};
+
+// Read-only counterpart of the MCC object pool accessor in havok.cpp.
+object_datum const *object_header_get_datum(object_header_datum const *object_header);
+
 static real const k_havok_component_velocity_clipping_time = 0.35f;
 #define IS_HAVOK_COMPONENT_VELOCITY_CLIPPING_TIME_ACTIVE(tick) ((game_time_get() - (tick)) < game_seconds_to_ticks_round(k_havok_component_velocity_clipping_time))
 
@@ -334,4 +347,165 @@ long c_havok_contact_point::get_contact_havok_component_index() const
 long c_havok_contact_point::get_contact_surfce_index() const
 {
 	return m_surface_index;
+}
+
+void havok_components_initialize_global_allocations()
+{
+	match_assert(THIS_FILE, 117, g_havok_component_data == NULL);
+	g_havok_component_data = data_new("havok components", c_havok_component::k_maximum_havok_component_count, sizeof(c_havok_component), k_havok_component_alignment_bits, THIS_FILE, 119, g_normal_allocation);
+	match_assert(THIS_FILE, 121, g_havok_component_data!=NULL);
+	match_assert(THIS_FILE, 122, DATA_ARRAY_GET_DATA(g_havok_component_data)==align_pointer(DATA_ARRAY_GET_DATA(g_havok_component_data), k_havok_component_alignment_bits));
+}
+
+void havok_components_dispose_global_allocations()
+{
+	match_assert(THIS_FILE, 130, g_havok_component_data != NULL);
+	data_dispose(g_havok_component_data, THIS_FILE, 132);
+	g_havok_component_data = NULL;
+}
+
+void havok_components_dispose_from_old_map()
+{
+	c_data_iterator<c_havok_component> iterator;
+	iterator.begin(g_havok_component_data);
+	while (iterator.next())
+	{
+		havok_component_get(iterator.get_index())->~c_havok_component();
+	}
+	data_make_invalid(g_havok_component_data);
+}
+
+void DEBUG_validate_havok_components()
+{
+	c_data_iterator<c_havok_component> iterator;
+	iterator.begin(g_havok_component_data);
+	while (iterator.next())
+	{
+		c_havok_component *havok_component = iterator.get_datum();
+		havok_component->DEBUG_validate();
+	}
+}
+
+void havok_components_disconnect_from_havok_world()
+{
+	match_assert(THIS_FILE, 200, havok_can_modify_state());
+
+	c_data_iterator<c_havok_component> iterator;
+	iterator.begin(g_havok_component_data);
+	while (iterator.next())
+	{
+		c_havok_component *havok_component = iterator.get_datum();
+		if (havok_component->is_connected_to_world())
+		{
+			havok_component->disconnect_from_havok_world();
+		}
+	}
+}
+
+long havok_component_new(long object_index)
+{
+	long havok_component_index = datum_new(g_havok_component_data);
+	match_assert(THIS_FILE, 336, havok_can_modify_state());
+
+	c_havok_component *havok_component = havok_component_get(havok_component_index);
+	new (havok_component) c_havok_component(object_index);
+	match_vassert(THIS_FILE, 342, (reinterpret_cast<size_t>(havok_component)&k_havok_component_alignment_mask) == 0, "(reinterpret_cast<long>(havok_component)&k_havok_component_alignment_mask) == 0");
+
+	havok_notify_havok_component_created(object_index);
+	return havok_component_index;
+}
+
+void havok_component_construct_rigid_bodies(long havok_component_index)
+{
+	c_havok_component *havok_component = havok_component_get(havok_component_index);
+	object_header_datum const *object_header = DATUM_GET(object_header_data, havok_component->get_object_index(), object_header_datum);
+	object_datum const *object = object_header_get_datum(object_header);
+	bool const active = TEST_BIT(object_header->flags, _object_header_active_bit);
+
+	match_assert(THIS_FILE, 357, havok_can_modify_state());
+	match_assert(THIS_FILE, 358, havok_component->get_rigid_body_count() == 0);
+
+	switch (object->object.object_identifier.get_type())
+	{
+	case _object_type_crate:
+		havok_component->build_crate_component();
+		break;
+	case _object_type_biped:
+		havok_component->build_biped_component();
+		break;
+	case _object_type_creature:
+		havok_component->build_creature_component();
+		break;
+	case _object_type_machine:
+		havok_component->build_machine_component();
+		break;
+	case _object_type_vehicle:
+		havok_component->build_vehicle_component();
+		break;
+	default:
+		match_unreachable(THIS_FILE, 383);
+		break;
+	}
+
+	havok_object_set_velocities(havok_component->get_object_index(), &object->object.translational_velocity, &object->object.angular_velocity, false);
+	SET_BIT(havok_component->m_flags, c_havok_component::_records_contact_points_bit, true);
+	SET_BIT(havok_component->m_flags, c_havok_component::_was_constructed_active_bit, active);
+	havok_component->DEBUG_validate();
+}
+
+void havok_component_delete(long havok_component_index)
+{
+	c_havok_component *havok_component = havok_component_get(havok_component_index);
+	long object_index = havok_component->get_object_index();
+	match_assert(THIS_FILE, 408, havok_can_modify_state());
+
+	havok_component->~c_havok_component();
+	datum_delete(g_havok_component_data, havok_component_index);
+	havok_notify_havok_component_deleted(object_index);
+}
+
+long c_havok_component::get_last_back_step_tick() const
+{
+	return m_last_back_step_tick;
+}
+
+real_vector3d const *c_havok_component::get_rigid_body_pre_simulation_linear_velocity(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 1984, IN_RANGE(rigid_body_index, 0, get_rigid_body_count()-1));
+
+	c_rigid_body *rigid_body = &m_havok_rigid_bodies[rigid_body_index];
+	return rigid_body->get_pre_simulation_linear_velocity();
+}
+
+real_vector3d const *c_havok_component::get_rigid_body_pre_simulation_angular_velocity(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 1994, IN_RANGE(rigid_body_index, 0, get_rigid_body_count()-1));
+
+	c_rigid_body *rigid_body = &m_havok_rigid_bodies[rigid_body_index];
+	return rigid_body->get_pre_simulation_angular_velocity();
+}
+
+real_point3d const *c_havok_component::get_rigid_body_pre_simulation_position(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 2004, IN_RANGE(rigid_body_index, 0, get_rigid_body_count()-1));
+
+	c_rigid_body *rigid_body = &m_havok_rigid_bodies[rigid_body_index];
+	return rigid_body->get_pre_simulation_position();
+}
+
+bool c_havok_component::rigid_body_plays_impact_effects(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 2024, IN_RANGE(rigid_body_index, 0, get_rigid_body_count()-1));
+
+	c_rigid_body *rigid_body = &m_havok_rigid_bodies[rigid_body_index];
+	return rigid_body->plays_impact_effects();
+}
+
+void c_havok_component::build_crate_component()
+{
+	crate_datum *crate = crate_get(get_object_index());
+	match_assert(THIS_FILE, 4642, havok_can_modify_state());
+
+	m_maximum_rigid_body_size = build_physics_model_component(false, false, true);
+	crate->crate.flags.set(_crate_non_collidable_bit, get_maximum_rigid_body_size() <= _rigid_body_size_tiny);
 }
