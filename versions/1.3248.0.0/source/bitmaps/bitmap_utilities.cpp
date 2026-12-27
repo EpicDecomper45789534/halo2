@@ -61,7 +61,7 @@ bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short scale, sho
 bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components);
 static bitmap_data *bitmap_cm_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components);
 static void bitmap_2d_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients);
-static void bitmap_3d_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients);
+void bitmap_3d_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients);
 static void bitmap_cm_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients);
 void bitmap_2d_sharpen(bitmap_data *bitmap, real sharpen_amount, short const *positive_table, short const *negative_table);
 static void bitmap_3d_sharpen(bitmap_data *bitmap, real sharpen_amount, short const *positive_table, short const *negative_table);
@@ -740,3 +740,390 @@ static void bitmap_2d_uncompress_from_mipmap(bitmap_data const *source_bitmap, b
 void bitmap_3d_uncompress_from_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short source_mipmap_index);
 
 void bitmap_cm_uncompress_from_mipmap(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap, short source_mipmap_index);
+
+void bitmap_fade(bitmap_data *bitmap, unsigned long fade_color, real fade_amount, bool signed_components)
+{
+	match_assert(THIS_FILE, 1098, bitmap_verify(bitmap, TRUE));
+
+	if (fade_amount > 0.0f)
+	{
+		long fade = (unsigned long)floorf(PIN(fade_amount, 0.0f, 1.0f)*256.0f + 0.5f);
+		long inverse_fade = 256 - fade;
+		long pixel_count = bitmap_get_pixel_count(bitmap);
+		long pixel_index;
+
+		if (!signed_components)
+		{
+			pixel32 *pixels = (pixel32 *)bitmap_mipmap_address(bitmap, 0);
+
+			/* Fade to the average color of the bitmap instead of the one passed in. */
+			{
+				long sum_alpha = 0;
+				long sum_red = 0;
+				long sum_green = 0;
+				long sum_blue = 0;
+
+				for (pixel_index = 0; pixel_index < pixel_count; pixel_index++)
+				{
+					pixel32 pixel = pixels[pixel_index];
+
+					sum_alpha += PIXEL32_ALPHA(pixel);
+					sum_red += PIXEL32_RED(pixel);
+					sum_green += PIXEL32_GREEN(pixel);
+					sum_blue += PIXEL32_BLUE(pixel);
+				}
+
+				fade_color = PIXEL32_FROM_ARGB(
+					(sum_alpha + pixel_count/2)/pixel_count,
+					(sum_red + pixel_count/2)/pixel_count,
+					(sum_green + pixel_count/2)/pixel_count,
+					(sum_blue + pixel_count/2)/pixel_count);
+			}
+
+			long fade_alpha = PIXEL32_ALPHA(fade_color)*fade;
+			long fade_red = PIXEL32_RED(fade_color)*fade;
+			long fade_green = PIXEL32_GREEN(fade_color)*fade;
+			unsigned long fade_blue = PIXEL32_BLUE(fade_color)*fade;
+
+			for (pixel_index = 0; pixel_index < pixel_count; pixel_index++)
+			{
+				pixel32 pixel = pixels[pixel_index];
+
+				pixel = PIXEL32_FROM_ARGB(
+					(PIXEL32_ALPHA(pixel)*inverse_fade + fade_alpha + PIXEL32_ONE_HALF)>>8,
+					(PIXEL32_RED(pixel)*inverse_fade + fade_red + PIXEL32_ONE_HALF)>>8,
+					(PIXEL32_GREEN(pixel)*inverse_fade + fade_green + PIXEL32_ONE_HALF)>>8,
+					(PIXEL32_BLUE(pixel)*inverse_fade + fade_blue + PIXEL32_ONE_HALF)>>8);
+				pixels[pixel_index] = pixel;
+			}
+		}
+		else
+		{
+			char *components = (char *)bitmap_mipmap_address(bitmap, 0);
+
+			for (pixel_index = 0; pixel_index < pixel_count; pixel_index++)
+			{
+				components[0] = (char)(components[0]*(1.0f - fade_amount));
+				components[1] = (char)(components[1]*(1.0f - fade_amount));
+				components[2] = (char)(components[2]*(1.0f - fade_amount));
+				components[3] = (char)(components[3]*(1.0f - fade_amount));
+				components += 4;
+			}
+		}
+	}
+}
+
+void bitmap_3d_smooth(bitmap_data *bitmap, short filter_size, short const *filter_coefficients)
+{
+	match_assert(THIS_FILE, 1336, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 1337, bitmap->type==_bitmap_type_3d);
+	match_assert(THIS_FILE, 1338, filter_coefficients);
+
+	if (bitmap->width >= filter_size && bitmap->height >= filter_size && bitmap->depth >= filter_size)
+	{
+		long bitmap_data_size = bitmap_get_pixel_data_size(bitmap);
+		pixel32 *pixels = (pixel32 *)bitmap_mipmap_address(bitmap, 0);
+		pixel32 *buffer = (pixel32 *)match_malloc(THIS_FILE, 1349, bitmap_data_size);
+
+		if (buffer)
+		{
+			short voxel_z;
+			short voxel_y;
+			short voxel_x;
+
+			for (voxel_z = 0; voxel_z < bitmap->depth; voxel_z++)
+			{
+				for (voxel_y = 0; voxel_y < bitmap->height; voxel_y++)
+				{
+					for (voxel_x = 0; voxel_x < bitmap->width; voxel_x++)
+					{
+						long alpha = 0;
+						long red = 0;
+						long green = 0;
+						long blue = 0;
+						short i;
+
+						for (i = -filter_size; i <= filter_size; i++)
+						{
+							short x = (voxel_x + i + bitmap->width)%bitmap->width;
+							pixel32 pixel = pixels[x + bitmap->width*(voxel_y + bitmap->height*voxel_z)];
+							long coefficient = filter_coefficients[i + filter_size];
+
+							alpha += PIXEL32_ALPHA(pixel)*coefficient;
+							red += PIXEL32_RED(pixel)*coefficient;
+							green += PIXEL32_GREEN(pixel)*coefficient;
+							blue += PIXEL32_BLUE(pixel)*coefficient;
+						}
+
+						buffer[voxel_x + bitmap->width*(voxel_y + bitmap->height*voxel_z)] = PIXEL32_FROM_ARGB(
+							ROUNDED_SHIFT_RIGHT(alpha, 2*filter_size),
+							ROUNDED_SHIFT_RIGHT(red, 2*filter_size),
+							ROUNDED_SHIFT_RIGHT(green, 2*filter_size),
+							ROUNDED_SHIFT_RIGHT(blue, 2*filter_size));
+					}
+				}
+			}
+
+			{
+				pixel32 *swap = pixels;
+
+				pixels = buffer;
+				buffer = swap;
+			}
+
+			for (voxel_z = 0; voxel_z < bitmap->depth; voxel_z++)
+			{
+				for (voxel_y = 0; voxel_y < bitmap->height; voxel_y++)
+				{
+					for (voxel_x = 0; voxel_x < bitmap->width; voxel_x++)
+					{
+						long alpha = 0;
+						long red = 0;
+						long green = 0;
+						long blue = 0;
+						short i;
+
+						for (i = -filter_size; i <= filter_size; i++)
+						{
+							short y = (voxel_y + i + bitmap->height)%bitmap->height;
+							pixel32 pixel = pixels[voxel_x + bitmap->width*(y + bitmap->height*voxel_z)];
+							long coefficient = filter_coefficients[i + filter_size];
+
+							alpha += PIXEL32_ALPHA(pixel)*coefficient;
+							red += PIXEL32_RED(pixel)*coefficient;
+							green += PIXEL32_GREEN(pixel)*coefficient;
+							blue += PIXEL32_BLUE(pixel)*coefficient;
+						}
+
+						buffer[voxel_x + bitmap->width*(voxel_y + bitmap->height*voxel_z)] = PIXEL32_FROM_ARGB(
+							ROUNDED_SHIFT_RIGHT(alpha, 2*filter_size),
+							ROUNDED_SHIFT_RIGHT(red, 2*filter_size),
+							ROUNDED_SHIFT_RIGHT(green, 2*filter_size),
+							ROUNDED_SHIFT_RIGHT(blue, 2*filter_size));
+					}
+				}
+			}
+
+			{
+				pixel32 *swap = pixels;
+
+				pixels = buffer;
+				buffer = swap;
+			}
+
+			for (voxel_z = 0; voxel_z < bitmap->depth; voxel_z++)
+			{
+				for (voxel_y = 0; voxel_y < bitmap->height; voxel_y++)
+				{
+					for (voxel_x = 0; voxel_x < bitmap->width; voxel_x++)
+					{
+						long alpha = 0;
+						long red = 0;
+						long green = 0;
+						long blue = 0;
+						short i;
+
+						for (i = -filter_size; i <= filter_size; i++)
+						{
+							short z = (voxel_z + i + bitmap->depth)%bitmap->depth;
+							pixel32 pixel = pixels[voxel_x + bitmap->width*(voxel_y + bitmap->height*z)];
+							long coefficient = filter_coefficients[i + filter_size];
+
+							alpha += PIXEL32_ALPHA(pixel)*coefficient;
+							red += PIXEL32_RED(pixel)*coefficient;
+							green += PIXEL32_GREEN(pixel)*coefficient;
+							blue += PIXEL32_BLUE(pixel)*coefficient;
+						}
+
+						buffer[voxel_x + bitmap->width*(voxel_y + bitmap->height*voxel_z)] = PIXEL32_FROM_ARGB(
+							ROUNDED_SHIFT_RIGHT(alpha, 2*filter_size),
+							ROUNDED_SHIFT_RIGHT(red, 2*filter_size),
+							ROUNDED_SHIFT_RIGHT(green, 2*filter_size),
+							ROUNDED_SHIFT_RIGHT(blue, 2*filter_size));
+					}
+				}
+			}
+
+			memcpy(pixels, buffer, bitmap_data_size);
+			match_free(THIS_FILE, 1468, buffer);
+		}
+		else
+		{
+#ifdef TAG_BUILD
+			error(_error_silent, c_string_resource(2384).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
+		}
+	}
+	else
+	{
+#ifdef TAG_BUILD
+		error(_error_silent, c_string_resource(2385).c_str());
+#else
+		error(_error_silent, "### WARNING tried to smooth a bitmap with a filter which is too large");
+#endif
+	}
+}
+
+void bitmap_2d_sharpen(bitmap_data *bitmap, real sharpen_amount, short const *positive_table, short const *negative_table)
+{
+	match_assert(THIS_FILE, 1544, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 1545, bitmap->type==_bitmap_type_2d);
+	match_assert(THIS_FILE, 1546, positive_table);
+	match_assert(THIS_FILE, 1547, negative_table);
+
+	if (bitmap->width >= 3 && bitmap->height >= 3)
+	{
+		long bitmap_data_size = bitmap_get_pixel_data_size(bitmap);
+		pixel32 *buffer = (pixel32 *)match_malloc(THIS_FILE, 1556, bitmap_data_size);
+
+		if (buffer)
+		{
+			short y;
+
+			for (y = 0; y < bitmap->height; y++)
+			{
+				short previous_y_index = (y > 0) ? y - 1 : bitmap->height - 1;
+				short next_y_index = (y < bitmap->height - 1) ? y + 1 : 0;
+				byte const *previous_row = (byte const *)bitmap_2d_address(bitmap, 0, previous_y_index, 0);
+				byte const *center_row = (byte const *)bitmap_2d_address(bitmap, 0, y, 0);
+				byte const *next_row = (byte const *)bitmap_2d_address(bitmap, 0, next_y_index, 0);
+				byte *dest_row = (byte *)(buffer + y*bitmap->width);
+				short stop_index;
+				short i;
+
+				for (i = 0, stop_index = sizeof(pixel32); i < stop_index; i++)
+				{
+					short wrapped_i = i + sizeof(pixel32)*bitmap->width;
+
+					dest_row[i] = (byte)PIN(-negative_table[previous_row[wrapped_i - 4]]
+						- negative_table[previous_row[i]]
+						- negative_table[previous_row[i + 4]]
+						- negative_table[center_row[wrapped_i - 4]]
+						+ positive_table[center_row[i]]
+						- negative_table[center_row[i + 4]]
+						- negative_table[next_row[wrapped_i - 4]]
+						- negative_table[next_row[i]]
+						- negative_table[next_row[i + 4]], 0, PIXEL32_COMPONENT_MASK);
+				}
+
+				for (stop_index += sizeof(pixel32)*(bitmap->width - 2); i < stop_index; i++)
+				{
+					dest_row[i] = (byte)PIN(-negative_table[previous_row[i - 4]]
+						- negative_table[previous_row[i]]
+						- negative_table[previous_row[i + 4]]
+						- negative_table[center_row[i - 4]]
+						+ positive_table[center_row[i]]
+						- negative_table[center_row[i + 4]]
+						- negative_table[next_row[i - 4]]
+						- negative_table[next_row[i]]
+						- negative_table[next_row[i + 4]], 0, PIXEL32_COMPONENT_MASK);
+				}
+
+				for (stop_index += sizeof(pixel32); i < stop_index; i++)
+				{
+					short wrapped_i = i - sizeof(pixel32)*bitmap->width;
+
+					dest_row[i] = (byte)PIN(-negative_table[previous_row[i - 4]]
+						- negative_table[previous_row[i]]
+						- negative_table[previous_row[wrapped_i + 4]]
+						- negative_table[center_row[i - 4]]
+						+ positive_table[center_row[i]]
+						- negative_table[center_row[wrapped_i + 4]]
+						- negative_table[next_row[i - 4]]
+						- negative_table[next_row[i]]
+						- negative_table[next_row[wrapped_i + 4]], 0, PIXEL32_COMPONENT_MASK);
+				}
+			}
+
+			memcpy(bitmap_mipmap_address(bitmap, 0), buffer, bitmap_data_size);
+			match_free(THIS_FILE, 1613, buffer);
+		}
+		else
+		{
+#ifdef TAG_BUILD
+			error(_error_silent, c_string_resource(2384).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
+		}
+	}
+}
+
+void bitmap_2d_alpha_bleed(bitmap_data *bitmap, short passes)
+{
+	long bitmap_data_size;
+	pixel32 *buffer;
+
+	match_assert(THIS_FILE, 1687, bitmap_verify(bitmap, TRUE));
+	match_assert(THIS_FILE, 1688, bitmap->type==_bitmap_type_2d);
+	match_assert(THIS_FILE, 1689, passes>0);
+
+	bitmap_data_size = bitmap_get_pixel_data_size(bitmap);
+	buffer = (pixel32 *)match_malloc(THIS_FILE, 1692, bitmap_data_size);
+
+	if (buffer)
+	{
+		short pass;
+
+		for (pass = 0; pass < passes; pass++)
+		{
+			short y;
+
+			for (y = 0; y < bitmap->height; y++)
+			{
+				pixel32 const *source = (pixel32 const *)bitmap_2d_address(bitmap, 0, y, 0);
+				pixel32 *destination = buffer + y*bitmap->width;
+				short x;
+
+				for (x = 0; x < bitmap->width; x++)
+				{
+					pixel32 pixel = source[x];
+
+					if (!PIXEL32_ALPHA(pixel))
+					{
+						bool found = false;
+						short dy;
+
+						for (dy = -1; !found && dy <= 1; dy++)
+						{
+							short dx;
+
+							for (dx = -1; !found && dx <= 1; dx++)
+							{
+								short neighbor_x = x + dx;
+								short neighbor_y = y + dy;
+
+								if (neighbor_x >= 0 && neighbor_y >= 0 && neighbor_x < bitmap->width && neighbor_y < bitmap->height)
+								{
+									pixel32 neighbor = *(pixel32 *)bitmap_2d_address(bitmap, neighbor_x, neighbor_y, 0);
+
+									if (neighbor)
+									{
+										pixel = PIXEL32_RGB_BITS(neighbor);
+										found = true;
+									}
+								}
+							}
+						}
+					}
+
+					destination[x] = pixel;
+				}
+			}
+
+			memcpy(bitmap_mipmap_address(bitmap, 0), buffer, bitmap_data_size);
+		}
+
+		match_free(THIS_FILE, 1756, buffer);
+	}
+	else
+	{
+#ifdef TAG_BUILD
+		error(_error_silent, c_string_resource(2384).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary buffer");
+#endif
+	}
+}

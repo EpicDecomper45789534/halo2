@@ -7,6 +7,7 @@
 #include "interface/terminal.h"
 #include "objects/scenery_definitions.h"
 #include "objects/objects.h"
+#include "objects/scenery.h"
 #include "tag_files/tag_group_tags.h"
 #include "visibility/visibility_collection.h"
 
@@ -32,6 +33,7 @@ extern hkWorld *g_havok_world;
 extern s_havok_constants g_havok_constants;
 
 void havok_object_delete_internal(long object_index);
+void havok_activate_object_neighbors(long object_index);
 
 bool havok_must_rebuild_environtment_when_tag_of_this_group_changes(unsigned long group_tag)
 {
@@ -174,4 +176,17 @@ void havok_initialize_all_allocated_state()
 	g_havok_globals.disable_rebuilding_environment_mopp = true;
 	havok_initialize_for_new_structure_bsp();
 	g_havok_globals.disable_rebuilding_environment_mopp = false;
+}
+
+void havok_notify_object_changing_region_permutation(long object_index)
+{
+	if (object_get_type(object_index) == _object_type_scenery)
+	{
+		scenery_datum *scenery = scenery_get(object_index);
+
+		if (scenery->object.scenario_datum_index != NONE && !TEST_BIT(scenery->scenery.flags, _scenery_detached_from_physics_bit))
+		{
+			havok_activate_object_neighbors(object_index);
+		}
+	}
 }

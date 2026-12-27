@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#include <string.h>
 
 /* ---------- headers */
 
@@ -13,6 +14,8 @@
 #include "tag_files/tag_groups.h"
 
 /* ---------- constants */
+
+#undef memset
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\collision_features.cpp"
 
@@ -519,7 +522,7 @@ bool collision_prism_test_vector(collision_prism const *prism, real_point3d cons
 	real d = plane3d_distance_to_point(&prism->plane, point);
 	real vn = dot_product3d(vector, &prism->plane.n);
 
-	if (!realcmp(vn, 0.0f))
+	if (!((real)fabs(vn - 0.0f) < k_real_epsilon))
 	{
 		real oovn = 1.0f / vn;
 		real t0 = -oovn * d;
@@ -583,7 +586,7 @@ bool collision_prism_test_vector(collision_prism const *prism, real_point3d cons
 			vw = cross_product2d(&v, &w);
 			wx = cross_product2d(&w, &x);
 
-			if (!realcmp(vw, 0.0f))
+			if (!((real)fabs(vw - 0.0f) < k_real_epsilon))
 			{
 				real t_edge = wx / vw;
 
@@ -765,4 +768,9 @@ void render_debug_collision_features(collision_feature_list const *features)
 
 		render_debug_collision_sphere(sphere, global_real_argb_red);
 	}
+}
+
+void collision_features_new(collision_feature_list *features)
+{
+	memset(features->count, 0, sizeof(features->count));
 }

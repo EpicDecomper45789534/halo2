@@ -40,6 +40,8 @@
 
 /* ---------- prototypes */
 
+void rasterizer_bitmap_free_pixels(bitmap_data *bitmap);
+
 static bool bitmap_format_type_valid_width(short format, short type, short width);
 static bool bitmap_format_type_valid_height(short format, short type, short height);
 bool bitmap_format_type_valid_depth(short format, short type, short depth);
@@ -733,4 +735,143 @@ char const *bitmap_cache_usage_get_string(e_bitmap_cache_usage usage)
 	}
 
 	return result;
+}
+
+bitmap_data *bitmap_cube_map_new(short width, short mipmap_count_excluding_highest, short format, word flags)
+{
+	match_assert(THIS_FILE, 424, bitmap_format_type_valid_width(format, _bitmap_type_cube_map, width));
+	match_assert(THIS_FILE, 425, (width&(width-1))==0);
+
+	bitmap_data *bitmap = (bitmap_data *)match_malloc(THIS_FILE, 427, sizeof(bitmap_data));
+
+	if (bitmap)
+	{
+		memset(bitmap, 0, sizeof(bitmap_data));
+		bitmap->signature = k_bitmap_signature;
+		bitmap->width = width;
+		bitmap->height = width;
+		bitmap->depth = 1;
+		bitmap->type = _bitmap_type_cube_map;
+		bitmap->format = format;
+		bitmap->mipmap_count = mipmap_count_excluding_highest;
+		bitmap->cache_pixels_offset[0] = NONE;
+		bitmap->hardware_format = NULL;
+
+		bitmap->flags = flags | FLAG(_bitmap_free_on_delete_bit) | FLAG(_bitmap_has_power_of_two_dimensions_bit);
+
+		if (format >= k_bitmap_first_compressed_format && format <= k_bitmap_last_compressed_format)
+		{
+			SET_BIT(bitmap->flags, _bitmap_compressed_bit, true);
+		}
+
+		if (format == _bitmap_format_p8_bump)
+		{
+			SET_BIT(bitmap->flags, _bitmap_palettized_bit, true);
+		}
+
+		bitmap->base_address = match_malloc(THIS_FILE, 458, bitmap_get_pixel_data_size(bitmap));
+
+		if (bitmap->base_address)
+		{
+			match_assert(THIS_FILE, 462, bitmap_verify(bitmap, FALSE));
+		}
+		else
+		{
+#ifdef TAG_BUILD
+			error(_error_silent, c_string_resource(2295).c_str());
+#else
+			error(_error_silent, "### ERROR failed to allocate bitmap->base_address");
+#endif
+		}
+	}
+	else
+	{
+#ifdef TAG_BUILD
+		error(_error_silent, c_string_resource(2296).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate bitmap");
+#endif
+	}
+
+	return bitmap;
+}
+
+void bitmap_delete(bitmap_data *bitmap)
+{
+	if (bitmap)
+	{
+		rasterizer_bitmap_delete(bitmap);
+
+		if (TEST_BIT(bitmap->flags, _bitmap_free_on_delete_bit))
+		{
+			if (bitmap->base_address)
+			{
+				rasterizer_bitmap_free_pixels(bitmap);
+			}
+
+			match_free(THIS_FILE, 575, bitmap);
+		}
+	}
+}
+
+void *bitmap_3d_address(bitmap_data const *bitmap, short x, short y, short z, short mipmap_index)
+{
+	short width;
+	short height;
+	short depth;
+	long address = 0;
+	long bits_per_pixel;
+	short mipmap_index_counter;
+	short min_wh;
+
+	match_assert(THIS_FILE, 636, bitmap);
+	match_assert(THIS_FILE, 637, bitmap->base_address);
+	match_assert(THIS_FILE, 638, bitmap->type==_bitmap_type_3d);
+	match_assert(THIS_FILE, 639, x>=0 && x<bitmap->width);
+	match_assert(THIS_FILE, 640, y>=0 && y<bitmap->height);
+	match_assert(THIS_FILE, 641, z>=0 && z<bitmap->depth);
+	match_assert(THIS_FILE, 642, mipmap_index>=0 && mipmap_index<=bitmap->mipmap_count);
+	match_assert(THIS_FILE, 643, !TEST_BIT(bitmap->flags, _bitmap_compressed_bit) || (x==0 && y==0 && z==0));
+	match_assert(THIS_FILE, 644, !TEST_BIT(bitmap->flags, _bitmap_swizzled_bit) || (x==0 && y==0 && z==0));
+
+	width = bitmap->width;
+	height = bitmap->height;
+	depth = bitmap->depth;
+	min_wh = TEST_BIT(bitmap->flags, _bitmap_compressed_bit) ? k_compressed_block_dimension : 1;
+	bits_per_pixel = bitmap_format_get_bits_per_pixel((long)bitmap->format);
+
+	for (mipmap_index_counter = 0; mipmap_index_counter < mipmap_index; mipmap_index_counter++)
+	{
+		address += width * height * depth;
+		width = MAX(min_wh, width >> 1);
+		height = MAX(min_wh, height >> 1);
+		depth = MAX(1, depth >> 1);
+	}
+
+	return (byte *)bitmap->base_address + (address + x + y * width + z * width * height) * bits_per_pixel / CHAR_BITS;
+}
+
+void *bitmap_mipmap_address(bitmap_data const *bitmap, short mipmap_index)
+{
+	void *address = NULL;
+
+	match_assert(THIS_FILE, 706, bitmap);
+	match_assert(THIS_FILE, 707, bitmap->base_address);
+
+	switch (bitmap->type)
+	{
+	case _bitmap_type_2d:
+		address = bitmap_2d_address(bitmap, 0, 0, mipmap_index);
+		break;
+	case _bitmap_type_3d:
+		address = bitmap_3d_address(bitmap, 0, 0, 0, mipmap_index);
+		break;
+	case _bitmap_type_cube_map:
+		address = bitmap_cube_map_address(bitmap, 0, 0, 0, mipmap_index);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 721);
+	}
+
+	return address;
 }

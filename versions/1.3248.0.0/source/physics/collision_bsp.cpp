@@ -1335,3 +1335,156 @@ void render_debug_collision_bsp(
 		render_debug_collision_edge(bsp, edge_index, matrix, global_real_argb_green);
 	}
 }
+
+bool bsp3d_test_pill_recursive(
+	test_pill_data *data,
+	long child_index)
+{
+	bool hit = false;
+
+	if (!(child_index & k_bsp3d_leaf_flag))
+	{
+		bsp3d_node const *node = TAG_BLOCK_GET_ELEMENT(&data->bsp->bsp3d.nodes, child_index & k_bsp3d_child_index_mask, bsp3d_node);
+		match_assert(THIS_FILE, 1196, node);
+		real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&data->bsp->bsp3d.planes, node->plane_index, real_plane3d);
+		real pn_d = plane3d_distance_to_point(plane, data->point);
+		real vn = dot_product3d(data->vector, &plane->n);
+		real d0 = pn_d;
+		real d1 = pn_d + vn;
+		bool below = d0 <= data->radius + BSP3D_TEST_PILL_EPSILON || d1 <= data->radius + BSP3D_TEST_PILL_EPSILON;
+		bool above = d0 >= -data->radius - BSP3D_TEST_PILL_EPSILON || d1 >= -data->radius - BSP3D_TEST_PILL_EPSILON;
+
+		if (below && above)
+		{
+			bool plane_negated = vn > 0.0f;
+
+			match_assert(THIS_FILE, 1210, data->stack_depth>=0 && data->stack_depth<MAXIMUM_BSP3D_DEPTH);
+
+			data->plane_stack[data->stack_depth++] = (short)(node->plane_index & k_bsp3d_plane_designator_index_mask | (plane_negated ? k_bsp3d_plane_designator_back_flag : 0));
+
+			if (bsp3d_test_pill_recursive(data, node->get_child_index(!plane_negated)))
+			{
+				hit = true;
+			}
+
+			data->stack_depth--;
+
+			if (bsp3d_test_pill_recursive(data, node->get_child_index(plane_negated)))
+			{
+				hit = true;
+			}
+		}
+		else
+		{
+			if (bsp3d_test_pill_recursive(data, node->get_child_index(above)))
+			{
+				hit = true;
+			}
+		}
+	}
+	else if (child_index != NONE)
+	{
+		long leaf_index = child_index & k_bsp3d_child_index_mask;
+
+		{
+			collision_leaf const *leaf = TAG_BLOCK_GET_ELEMENT(&data->bsp->leaves, leaf_index, collision_leaf);
+			long reference_index;
+
+			for (reference_index = leaf->first_bsp2d_reference_index;
+				reference_index < leaf->first_bsp2d_reference_index + leaf->bsp2d_reference_count;
+				reference_index++)
+			{
+				bsp2d_reference const *reference = TAG_BLOCK_GET_ELEMENT(&data->bsp->bsp2d_references, reference_index, bsp2d_reference);
+				short stack_index;
+
+				for (stack_index = 0; stack_index < data->stack_depth; stack_index++)
+				{
+					if (data->plane_stack[stack_index] == reference->plane_designator)
+					{
+						real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&data->bsp->bsp3d.planes, reference->plane_designator & k_bsp3d_plane_designator_index_mask, real_plane3d);
+						real pn_d = plane3d_distance_to_point(plane, data->point);
+						real vn = dot_product3d(data->vector, &plane->n);
+						real t = 0.0f;
+
+						if (vn != 0.0f)
+						{
+							real oovn = 1.0f / vn;
+
+							t = -pn_d * oovn - (real)fabs(oovn) * data->radius;
+							t = PIN(t, 0.0f, 1.0f);
+						}
+
+						if (data->result->t > t)
+						{
+							real_point3d p3d;
+							real_point2d p2d;
+							long surface_index;
+
+							data->projection_axis = projection_from_vector3d(&plane->n);
+							data->projection_sign = projection_sign_from_vector3d(&plane->n, data->projection_axis) != ((reference->plane_designator & k_bsp3d_plane_designator_back_flag) != 0);
+
+							point_from_line3d(data->point, data->vector, t, &p3d);
+							point_from_line3d(&p3d, &plane->n, -plane3d_distance_to_point(plane, &p3d), &p3d);
+							project_point3d(&p3d, data->projection_axis, data->projection_sign, &p2d);
+
+							surface_index = bsp2d_test_point(&data->bsp->bsp2d, &p2d, reference->root_index);
+
+							if (collision_surface_test_point(data->bsp, 0, NULL, surface_index, data->projection_axis, data->projection_sign, &p2d))
+							{
+								collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&data->bsp->surfaces, surface_index, collision_surface);
+
+								data->result->t = t;
+
+								if (reference->plane_designator & k_bsp3d_plane_designator_back_flag)
+								{
+									plane3d_negate(plane, &data->result->plane);
+								}
+								else
+								{
+									data->result->plane = *plane;
+								}
+
+								data->result->surface_index = surface_index;
+								data->result->material_index = surface->material_index;
+
+								hit = true;
+							}
+
+							{
+								real_point3d p3d;
+
+								point_from_line3d(data->point, &plane->n, (-pn_d), &p3d);
+								project_point3d(&p3d, data->projection_axis, data->projection_sign, &data->p2d);
+							}
+
+							{
+								real_vector3d v3d;
+
+								point_from_line3d((real_point3d const *)data->vector, &plane->n, (-vn), (real_point3d *)&v3d);
+								project_point3d((real_point3d const *)&v3d, data->projection_axis, data->projection_sign, (real_point2d *)&data->v2d);
+							}
+
+							if (bsp2d_test_pill_recursive(data, reference->root_index))
+							{
+								hit = true;
+							}
+						}
+
+						break;
+					}
+				}
+			}
+		}
+
+		if (data->result->leaf_count < MAXIMUM_COLLISION_LEAVES_PER_TEST)
+		{
+			data->result->leaf_indices[data->result->leaf_count++] = leaf_index;
+		}
+		else
+		{
+			data->result->leaf_indices[MAXIMUM_COLLISION_LEAVES_PER_TEST - 1] = leaf_index;
+		}
+	}
+
+	return hit;
+}
