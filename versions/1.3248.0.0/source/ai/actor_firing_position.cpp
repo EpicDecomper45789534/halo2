@@ -59,6 +59,9 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\actor_firing_position.cpp"
 
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < k_real_epsilon)
+
 #undef profile_enter
 #undef profile_exit
 void profile_enter(wchar_t const *name);
@@ -84,7 +87,7 @@ struct post_evaluator_table_entry
 
 /* ---------- prototypes */
 
-void pre_evaluator_global(long actor_index, firing_position_evaluation_context *evaluation_context, short firing_position_count, firing_position *firing_positions);
+static void pre_evaluator_global(long actor_index, firing_position_evaluation_context *evaluation_context, short firing_position_count, firing_position *firing_positions);
 #ifdef DEBUG
 static void firing_position_store_evaluation_debug(firing_position_evaluation_context *evaluation_context, firing_position *firing_position, real evaluation, short evaluation_identifier);
 #else
@@ -196,6 +199,218 @@ static bool firing_position_reject_debug(firing_position_evaluation_context *eva
 {
 	firing_position->rejected = true;
 	return !evaluation_context->allow_rejected_positions;
+}
+
+static void pre_evaluator_global(long actor_index, firing_position_evaluation_context *evaluation_context, short firing_position_count, firing_position *firing_positions)
+{
+	short index;
+	actor_datum *actor = actor_get(actor_index);
+	firing_position *firing_position;
+
+	for (index = 0, firing_position = firing_positions; index < firing_position_count; index++, firing_position++)
+	{
+		if (!firing_position->valid)
+		{
+			continue;
+		}
+
+		if (actor_firing_position_discarded(actor_index, firing_position->original_index))
+		{
+			if (firing_position_reject_debug(evaluation_context, firing_position, _evaluator_previously_discarded))
+			{
+				firing_position->valid = false;
+				continue;
+			}
+		}
+
+		if (evaluation_context->avoid_danger_zones)
+		{
+			match_assert(THIS_FILE, 280, (actor->danger_zone.danger_type > _actor_danger_zone_none) && prop_acknowledged(prop_ref_get(actor->danger_zone.pref_index)));
+
+			real_vector3d danger_vector;
+			vector_from_points3d(&actor->danger_zone.position, &actor->danger_zone.predict_danger_position, &danger_vector);
+
+			if (distance_squared3d(&actor->danger_zone.bounding_sphere_center, &firing_position->world_position) < SQR(actor->danger_zone.bounding_sphere_radius + 2.5f))
+			{
+				real distance_squared;
+				if (magnitude3d(&danger_vector) > 0.0f)
+				{
+					distance_squared = point_to_line_distance_squared3d(&firing_position->world_position, &actor->danger_zone.position, &danger_vector);
+				}
+				else
+				{
+					/* an original bug: this distance is not squared, unlike the one above and the limits below */
+					distance_squared = distance3d(&firing_position->world_position, &actor->danger_zone.position);
+				}
+
+				real evaluation = 0.0f;
+				if (distance_squared < SQR(actor->danger_zone.danger_radius))
+				{
+					if (firing_position_reject_debug(evaluation_context, firing_position, _evaluator_danger_zone))
+					{
+						firing_position->valid = false;
+						continue;
+					}
+				}
+				else if (distance_squared < SQR(actor->danger_zone.danger_radius + 2.5f))
+				{
+					real distance_to_danger = square_root(distance_squared);
+					evaluation = (distance_to_danger - actor->danger_zone.danger_radius) * 20.0f / 2.5f;
+				}
+				else
+				{
+					evaluation = 20.0f;
+				}
+
+				firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_danger_zone);
+			}
+
+			if (actor->danger_zone.current_distance_from_center < SQR(actor->danger_zone.bounding_sphere_radius + 3.0f) &&
+				actor->danger_zone.current_distance_from_actor > actor->danger_zone.danger_radius)
+			{
+				real distance_squared = point_to_line_distance_squared3d(&actor->input.position.body_position, &actor->danger_zone.position, &danger_vector);
+				if (distance_squared > SQR(actor->danger_zone.danger_radius))
+				{
+					real_vector3d actor_predicted_movement;
+					scale_vector3d(&firing_position->path_direction_from_actor, 3.0f, &actor_predicted_movement);
+					if (actor_predicted_movement.i * actor_predicted_movement.i + actor_predicted_movement.j * actor_predicted_movement.j + actor_predicted_movement.k * actor_predicted_movement.k > 0.0001f)
+					{
+						if (vector_to_line_distance_squared3d(&actor->input.position.body_position, &actor_predicted_movement, &actor->danger_zone.position, &danger_vector) < SQR(actor->danger_zone.danger_radius))
+						{
+							if (firing_position_reject_debug(evaluation_context, firing_position, _evaluator_move_into_danger_zone))
+							{
+								firing_position->valid = false;
+								continue;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if (evaluation_context->influence_point_count > 0)
+		{
+			real closest_avoid_ratio = 1.0f;
+			short itr;
+			for (itr = 0; itr < evaluation_context->influence_point_count; itr++)
+			{
+				real dist_sq = distance_squared3d(&firing_position->world_position, &evaluation_context->influence_point[itr].point);
+				real ratio = k_real_max;
+				if (evaluation_context->influence_point[itr].radius > 0.0)
+				{
+					ratio = dist_sq / SQR(evaluation_context->influence_point[itr].radius);
+				}
+				if (ratio < closest_avoid_ratio)
+				{
+					closest_avoid_ratio = ratio;
+				}
+			}
+
+			{
+				real evaluation = 10.0f;
+				if (closest_avoid_ratio < 1.0f)
+				{
+					evaluation = square_root(closest_avoid_ratio) * 10.0f;
+				}
+				firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_point_avoidance);
+			}
+		}
+	}
+
+	for (index = 0, firing_position = firing_positions; index < firing_position_count; index++, firing_position++)
+	{
+		if (!firing_position->valid)
+		{
+			continue;
+		}
+
+		if (evaluation_context->flag_prefs_valid)
+		{
+			if ((evaluation_context->flag_prefs & firing_position->definition->flags) == firing_position->definition->flags)
+			{
+				real evaluation = 4.0f;
+				firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_flag_preferences);
+			}
+		}
+
+		if (firing_position->goal_area && actor->input.root_vehicle_index == NONE)
+		{
+			real preference = 4.0f;
+			firing_position_store_evaluation_debug(evaluation_context, firing_position, preference, _evaluator_goal_preferences);
+		}
+	}
+
+	if (evaluation_context->directional_driving)
+	{
+		object_datum *object;
+		if (actor->input.root_vehicle_index != NONE)
+		{
+			object = object_get(actor->input.root_vehicle_index);
+		}
+		else
+		{
+			object = object_get(actor->meta.unit_index);
+		}
+
+		real_point3d object_position;
+		object_get_origin(actor->meta.unit_index, &object_position);
+
+		for (index = 0, firing_position = firing_positions; index < firing_position_count; index++, firing_position++)
+		{
+			if (firing_position->valid)
+			{
+				real_vector3d vector_to_point;
+				vector_from_points3d(&object_position, &firing_position->world_position, &vector_to_point);
+				real dist_sq = magnitude_squared3d(&vector_to_point);
+				if (!realcmp(dist_sq, 0.0f) && dist_sq < 900.0f)
+				{
+					real dot = dot_product3d(&vector_to_point, &object->object.forward) / square_root(dist_sq);
+					if ((evaluation_context->directional_driving_cannot_stop || magnitude_squared3d(&object->object.translational_velocity) > 6.25f) &&
+						dist_sq < 64.0f && dot < 0.70710677f)
+					{
+						if (firing_position_reject_debug(evaluation_context, firing_position, _evaluator_directional_driving))
+						{
+							firing_position->valid = false;
+							continue;
+						}
+					}
+
+					real directional_bonus;
+					if (evaluation_context->directional_weight > 0.0f)
+					{
+						directional_bonus = evaluation_context->directional_weight / 2.0f;
+					}
+					else
+					{
+						directional_bonus = 5.0f;
+					}
+
+					real evaluation = directional_bonus;
+					if (dot < 0.0f)
+					{
+						evaluation -= (dot - 0.0f) * directional_bonus / -1.0f;
+					}
+					else if (dot > 0.8660254f)
+					{
+						evaluation += (dot - 0.8660254f) * directional_bonus / (1.0f - 0.8660254f);
+					}
+					firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_directional_driving);
+				}
+			}
+		}
+	}
+
+	if (evaluation_context->former_position_valid)
+	{
+		for (index = 0, firing_position = firing_positions; index < firing_position_count; index++, firing_position++)
+		{
+			if (fp_ref_equals(firing_position->original_index, evaluation_context->former_position_index) && firing_position->valid)
+			{
+				real evaluation = 10.0f;
+				firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_favor_former_firing_position);
+			}
+		}
+	}
 }
 
 static void pre_evaluator_cornering(long actor_index, firing_position_evaluation_context *evaluation_context, short firing_position_count, firing_position *firing_positions)
