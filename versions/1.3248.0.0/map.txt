@@ -214,6 +214,7 @@
 # 180cf10d0 ?platform_sound_begin_scene by sound_idle at 180d34690 and sound_render at 180d366b0
 # 180cf10f0 ?platform_sound_codec_available by sound_definition_is_valid at 180d339c0
 # 180cf1100 ?platform_sound_codec_dispose by main_game_dispose_map_memory_configuration at 1800c1580
+# 180cf1110 ?platform_sound_codec_initialize by codec sequence after available at 180cf10f0 and dispose at 180cf1100, immediately before set_memory_size at 180cf1120
 # 180cf1120 ?platform_sound_codec_set_memory_size by sound_initialize_for_new_map at 180d35500
 # 180cf2520 ?sound_dump_miles_debug by sound_dump_miles_debug_evaluate at 180e62840
 # 180cf4620 ?platform_sound_pause by sound_pause at 180d36230
@@ -454,6 +455,10 @@
 # 180e2ccc0 ?unacquire by vtable 1817dd7e8 slot 2
 # 180e2e900 ?lruv_get_age by neighbours
 # 180e2e9b0 ?lruv_get_page_count by neighbours and Vista call graph
+# 180e4bff0 ?dispose by vtable 1817b1fe0 slot 1
+# 180e4c000 ?initialize by vtable 1817b1fe0 slot 0
+# 180e4c010 ?set_speaker_reverb by vtable 1817b1fe0 slot 2
+# 180e4c220 ?setup_speaker_mixbins by vtable 1817b1fe0 slot 5
 # 180e4dbb0 ?get_internal by neighbours
 # 180e4ddb0 ?convert_real_to_decibels_direct by scripting_sound_class_set_gain_db and add_mixbin_volume
 # 180e4e4a0 ?write_sound_preferences by adjacent read_sound_preferences at 180e4e490 and the empty Vista write routine at 004dcf10
@@ -5314,6 +5319,7 @@
 180cf0a80    - f ?dsound_platform_source_set_playback@@YAXJJPEBUs_platform_sound_playback_submit_parameters@@_N1@Z
 180cf0d90   68 sound/sound_dsound_pc.cpp ?dsound_resonance_to_filter_coefficient@@YAKM@Z
 180cf0de0  187 sound/sound_dsound_pc.cpp ?dsound_volume_from_gain@@YAJMJ@Z
+180cf0ea0  275 sound/sound_dsound_pc.cpp ?dsound_volume_from_gain_db@@YAJUreal_decibel@@J@Z
 180cf0fc0   20 sound/sound_dsound_pc.cpp ?dsound_get_listener@@YAPEBUplatform_sound_listener_properties@@XZ
 180cf0fe0   21 sound/sound_dsound_pc.cpp ?platform_sound_get_speaker_configuration@@YAEXZ
 180cf1000   19 sound/sound_dsound_pc.cpp ?platform_sound_set_speaker_configuration@@YAXE@Z
@@ -5321,10 +5327,13 @@
 180cf1040   19 sound/sound_dsound_pc.cpp ?platform_sound_set_volume@@YAXE@Z
 180cf1060   14 sound/sound_dsound_pc.cpp ?dsound_get_stereo_driver@@YAPEAPEAUs_miles_digital_driver@@XZ
 180cf1070   14 sound/sound_dsound_pc.cpp ?dsound_get_mono_driver@@YAPEAPEAUs_miles_digital_driver@@XZ
+180cf1080   18 sound/sound_dsound_pc.cpp ?miles_free@@YAXPEAX@Z
+180cf10a0   47 sound/sound_dsound_pc.cpp ?miles_malloc@@YAPEAX_K@Z
 180cf10d0    3 sound/sound_dsound_pc.cpp ?platform_sound_begin_scene@@YAXXZ
 180cf10e0   14 sound/sound_dsound_pc.cpp ?dsound_get_speaker_count@@YAJXZ
 180cf10f0    3 sound/sound_dsound_pc.cpp ?platform_sound_codec_available@@YA_NXZ
-180cf1100    - f ?platform_sound_codec_dispose@@YAXXZ
+180cf1100    3 sound/sound_dsound_pc.cpp ?platform_sound_codec_dispose@@YAXXZ
+180cf1110    3 sound/sound_dsound_pc.cpp ?platform_sound_codec_initialize@@YAXW4e_map_memory_configuration@@@Z
 180cf1120    3 sound/sound_dsound_pc.cpp ?platform_sound_codec_set_memory_size@@YAX_N@Z
 180cf1130    - f ?platform_sound_debug_render@@YAXXZ
 180cf2230  316 sound/sound_dsound_pc.cpp ?platform_sound_debug_sound_cache@@YAXPEAVc_sound_cache_debugger@@@Z
@@ -5371,6 +5380,7 @@
 180cf56a0   48 sound/sound_dsound_pc.cpp ?platform_sound_speaker_configuration_changed@@YA_NXZ
 180cf56d0  179 sound/sound_dsound_pc.cpp ?platform_source_get@@YAPEAVc_dsound_source@@J@Z
 180cf58a0  156 sound/sound_dsound_pc.cpp ?platform_sound_get_low_pass_cut_off@@YAMJ@Z
+180cf5a80  120 sound/sound_dsound_pc.cpp ?update_reverb@@YAXW4_DSP_IMAGE_halofx_FX_INDICES@@PEBUsound_environment@@@Z
 180cf5b00    - f ?validate_map_file@@YA_NPEAUmap_descriptor@@@Z
 180cf5b10   43 main/map_manager.cpp ??0c_map_manager@@QEAA@XZ
 180cf5b40   79 main/map_manager.cpp ?get_map_ids_by_name@c_map_manager@@QEAAKPEB_WPEAUs_map_id@@K@Z
@@ -8348,10 +8358,15 @@
 180e4b0c0   97 camera/flying_camera.cpp ?flying_camera_new_from_point_and_vector@@YAXPEAUs_flying_camera@@PEBTreal_point3d@@PEBTreal_vector3d@@@Z
 180e4b130 1414 camera/flying_camera.cpp ?flying_camera_update@@YAXPEAXPEBUs_camera_control@@PEAUs_observer_command@@@Z
 180e4b6c0  593 sound/sound_environment_definitions.cpp ?fix_sound_environment@@YAXPEAUsound_environment@@@Z
-180e4b920    - f ?add_mixbin_volume@c_platform_sound_mixbins@@QEAAXKUreal_decibel@@@Z
-180e4ba80    - f ?build_ambient_mixbins@c_default_dsound_mixbin_config@@AEAAXPEBUs_platform_sound_source_volumes@@_NJPEAVc_platform_sound_mixbins@@@Z
-180e4bc90    - f ?build_first_person_mixbins@c_default_dsound_mixbin_config@@AEAAXPEBUs_platform_sound_source_volumes@@_NJPEAVc_platform_sound_mixbins@@@Z
+180e4b920  337 sound/sound_dsound_pc_default_mixbin_config.cpp ?add_mixbin_volume@c_platform_sound_mixbins@@QEAAXKUreal_decibel@@@Z
+180e4ba80  524 sound/sound_dsound_pc_default_mixbin_config.cpp ?build_ambient_mixbins@c_default_dsound_mixbin_config@@AEAAXPEBUs_platform_sound_source_volumes@@_NJPEAVc_platform_sound_mixbins@@@Z
+180e4bc90  850 sound/sound_dsound_pc_default_mixbin_config.cpp ?build_first_person_mixbins@c_default_dsound_mixbin_config@@AEAAXPEBUs_platform_sound_source_volumes@@_NJPEAVc_platform_sound_mixbins@@@Z
+180e4bff0    3 sound/sound_dsound_pc_default_mixbin_config.cpp ?dispose@c_default_dsound_mixbin_config@@UEAAXXZ
+180e4c000    3 sound/sound_dsound_pc_default_mixbin_config.cpp ?initialize@c_default_dsound_mixbin_config@@UEAAXPEBUs_dsound_sound_mix_config@@PEBUs_dsound_speaker_config@@_N@Z
+180e4c010    3 sound/sound_dsound_pc_default_mixbin_config.cpp ?set_speaker_reverb@c_default_dsound_mixbin_config@@UEAAXPEBUs_speaker_reverb_definition@@_N@Z
+180e4c020  330 sound/sound_dsound_pc_default_mixbin_config.cpp ?setup_override_mixbins@c_default_dsound_mixbin_config@@UEAAXPEBUs_platform_sound_source_volumes@@_NJPEAVc_platform_sound_mixbins@@@Z
 180e4c170  168 sound/sound_dsound_pc_default_mixbin_config.cpp ?setup_source_mixbins@c_default_dsound_mixbin_config@@UEAAXPEBUs_platform_sound_source_volumes@@_NJPEAVc_platform_sound_mixbins@@@Z
+180e4c220    3 sound/sound_dsound_pc_default_mixbin_config.cpp ?setup_speaker_mixbins@c_default_dsound_mixbin_config@@UEAAXPEBUs_platform_sound_source_properties@@_NJPEAVc_platform_sound_mixbins@@@Z
 180e4c230  230 sound/sound_dsound_pc_default_mixbin_config.cpp ?setup_voice_mixbins@c_default_dsound_mixbin_config@@UEAAXW4e_dsound_mixbin@@JUreal_decibel@@PEAVc_platform_sound_mixbins@@@Z
 180e4c320 2288 math/function_definitions.cpp ?evaluate@c_function_definition@@QEBAMMM@Z
 180e4cc10  368 math/function_definitions.cpp ?evaluate_and_map_to_output_range@c_function_definition@@QEBAMMM@Z
@@ -8378,6 +8393,7 @@
 180e4e320  367 sound/game_sound_definitions.cpp ?sound_playback_parameter_get_value@@YAMPEBUs_sound_playback_parameter@@PEAKM@Z
 180e4e490   11 sound/sound_preferences.cpp ?read_sound_preferences@@YAXPEAPEBUs_sound_preferences@@@Z
 180e4e4a0    3 sound/sound_preferences.cpp ?write_sound_preferences@@YAXXZ
+180e4e4b0  355 sound/sound_dsound_pc_source.cpp ?update_volume@c_dsound_source@@QEAAX_N@Z
 180e4e620  938 sound/sound_dsound_pc_source.cpp ?update_3d@c_dsound_source@@QEAAX_N@Z
 180e4e9d0   61 sound/sound_dsound_pc_source.cpp ?debug_sound_cache@c_dsound_source@@QEAAXPEAVc_sound_cache_debugger@@@Z
 180e4ea10  127 sound/sound_dsound_pc_source.cpp ?dequeue_sound@c_dsound_source@@AEAAXPEAUs_sound_permutation_chunk@@@Z
@@ -21064,6 +21080,7 @@
 1817b2058    - d ??_C@_0DJ@ODNKKKNL@IN_RANGE?$CIsample_rate?0?50?0?5NUMBER@
 1817b2098    - d ??_C@_0DM@LDEBEJPL@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817b20d8    - d ??_C@_0BH@KJDIIFNO@gain?$DO?$DN0?4f?5?$CG?$CG?5gain?$DM?$DN1?4f@
+1817b20f0    - d ??_C@_0CN@KNGDAEAP@gain_db?$DM?$DNdsound_volume_from_gai@
 1817b2120    - d ??_C@_0EB@PBEPIKAK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817b2168    - d ??_C@_0DK@CDCJGMKH@index?$DO?$DN0?5?$CG?$CG?5index?$DMg_dsound_glob@
 1817b21a8    - d ??_C@_0BM@EKAIBMLL@index?$DMMAXIMUM_SOUND_SOURCES@
@@ -21083,8 +21100,10 @@
 1817b2a30    - d __real@40135d8e
 1817b2a34    - d __real@41b40000
 1817b2a38    - d __real@44960000
+1817b2a40    - d __real@45c80000
 1817b2a44    - d __real@45fa0000
 1817b2a54    - d __real@c2800000
+1817b2a58    - d __real@c5c80000
 1817b2a5c    - d __real@c6fffe00
 1817b2a60    - d __xmm@00000001000000000000000100000000
 1817b2a70    - d __xmm@0000000a000000090000000500000004
@@ -23226,6 +23245,8 @@
 1817e1100    - d ??_C@_0EA@HLOKNNLG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817e1140    - d ?default_sound_environment@@3Usound_environment@@B
 1817e1188    - d __real@469c4000
+1817e1190    - d ??_C@_0EN@GFALGDO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1817e11e0    - d ??_C@_0DA@LNEHAAPG@m_mixbins?4dwMixBinCount?$DMDSMIXBI@
 1817e1210    - d ??_C@_0FH@EHOCAPEI@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817e1268    - d ??_C@_0BB@EMPMEMAA@m_speaker_config@
 1817e1280    - d ?g_constant_count_by_function_type@@3QBEB
@@ -29807,6 +29828,7 @@
 181cca6a8    - d ?global_null_rectangle3d@@3PEBTreal_rectangle3d@@EB
 181cca6c0    - d ?k_hard_drive_font_directory@@3PEBDEB
 181cca6c8    - d ?g_font_table_language@@3W4e_language@@A
+181cca6cc    - d ?sound_global_room_gain@@3MA
 181cca6e0    - d ?game_save_priority@@3JA
 181cca6f0    - d ?game_save_unsafe_object_index@@3JA
 181cca6f8    - d ?g_camera_speed@@3MA
@@ -30039,7 +30061,9 @@
 181cf9fe0    - d __imp_AIL_set_sample_info
 181cf9fe8    - d __imp_AIL_set_sample_processor
 181cf9ff0    - d __imp_AIL_start_sample
+181cfa000    - d __imp_AIL_set_sample_volume_levels
 181cfa008    - d __imp_AIL_set_sample_channel_levels
+181cfa010    - d __imp_AIL_set_sample_reverb_levels
 181cfa018    - d __imp_AIL_sample_buffer_available
 181cfa020    - d __imp_AIL_load_sample_buffer
 181cfa028    - d __imp_AIL_set_sample_obstruction
@@ -30703,6 +30727,8 @@
 1838808d8    - d ?unit_offset@@3Treal_point3d@@A
 1838808f0    - d ?editor_camera_result@@3Us_observer_result@@A
 183880950    - d ?persisted_cameras@@3PAUs_persisted_camera_data@@A
+183880998    - d ?g_sound_stereo_gain_db@@3MA
+18388099c    - d ?g_sound_mono_gain_db@@3MA
 1838809a0    - d ?g_shell_sound_memory@@3PEAXEA
 1838809a8    - d ?g_shell_sound_memory_in_use@@3_NA
 1838809b0    - d ?g_particle_system_data_array@c_particle_system@@0PEAUs_data_array@@EA

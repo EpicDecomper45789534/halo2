@@ -9,6 +9,7 @@
 #include "sound/miles_sound_system.h"
 #include "sound_dsound_pc_source.h"
 #include "sound/sound_dsound_xbox.h"
+#include "sound/platform_sound_effects_xbox.h"
 #include <dsound.h>
 #include "sound/sound_dsound.h"
 #include <stddef.h>
@@ -735,4 +736,72 @@ IMMDevice *dsound_get_audio_device(void)
 	}
 
 	return device;
+}
+
+void platform_sound_codec_initialize(e_map_memory_configuration configuration)
+{
+}
+
+void platform_sound_codec_dispose(void)
+{
+}
+
+void *debug_malloc(size_t size, long alignment_bits, char const *file, long line, char const *type, char const *subtype, char const *name);
+void debug_free(void *pointer, char const *file, long line);
+
+void *miles_malloc(size_t size)
+{
+	return debug_malloc(size, 4, THIS_FILE, 780, NULL, NULL, NULL);
+}
+
+void miles_free(void *pointer)
+{
+	debug_free(pointer, THIS_FILE, 785);
+}
+
+enum { k_effect_type_i3dl2_reverb = 12 };
+
+struct s_dsound_i3dl2_listener
+{
+	long lRoom;
+	long lRoomHF;
+	real flRoomRolloffFactor;
+	real flDecayTime;
+	real flDecayHFRatio;
+	long lReflections;
+	real flReflectionsDelay;
+	long lReverb;
+	real flReverbDelay;
+	real flDiffusion;
+	real flDensity;
+	real flHFReference;
+};
+
+struct s_dsound_reverb_effect_description
+{
+	long effect_type;
+	s_dsound_i3dl2_listener I3DL2Reverb;
+};
+
+/* builds the effect of the Xbox and gives it to nobody */
+void update_reverb(_DSP_IMAGE_halofx_FX_INDICES dsp_effect_index, sound_environment const *environment)
+{
+	s_dsound_reverb_effect_description effect_description;
+
+	effect_description.effect_type = k_effect_type_i3dl2_reverb;
+
+	real_decibel sound_room_gain_db = real_gain_to_decibels(sound_global_room_gain);
+
+	effect_description.I3DL2Reverb.lRoom = dsound_volume_from_gain_db_default(environment->room_intensity_db + sound_room_gain_db);
+	effect_description.I3DL2Reverb.lRoomHF = dsound_volume_from_gain_db_default(environment->room_intensity_hf_db + sound_room_gain_db);
+	effect_description.I3DL2Reverb.flRoomRolloffFactor = environment->room_rolloff_factor;
+	effect_description.I3DL2Reverb.flDecayTime = environment->decay_time;
+	effect_description.I3DL2Reverb.flDecayHFRatio = environment->decay_hf_ratio;
+	effect_description.I3DL2Reverb.lReflections = dsound_volume_from_gain_db(environment->reflections_intensity_db + sound_room_gain_db, 1000);
+	effect_description.I3DL2Reverb.flReflectionsDelay = environment->reflections_delay;
+	effect_description.I3DL2Reverb.lReverb = dsound_volume_from_gain_db(environment->reverb_intensity_db + sound_room_gain_db, 2000);
+	effect_description.I3DL2Reverb.flReverbDelay = environment->reverb_delay;
+	effect_description.I3DL2Reverb.flDiffusion = environment->diffusion * 100.0f;
+	effect_description.I3DL2Reverb.flDensity = environment->density * 100.0f;
+	effect_description.I3DL2Reverb.flHFReference = environment->hf_reference;
 }

@@ -589,3 +589,58 @@ void c_dsound_source::reset_properties()
 	m_channel_levels_valid = false;
 	m_start_offset = 0;
 }
+
+extern real g_sound_stereo_gain_db;
+extern real g_sound_mono_gain_db;
+
+void c_dsound_source::update_volume(bool force)
+{
+	if (force || !((real)fabs(m_gain_db.to_real() - m_current_gain_db.to_real()) < 0.1f))
+	{
+		real level = m_gain_db.to_real();
+
+		if (is_mono() || is_weapon_sound())
+		{
+			level += g_sound_mono_gain_db;
+		}
+		else
+		{
+			level += g_sound_stereo_gain_db;
+		}
+
+		if (level > -64.0f)
+		{
+			level = level > 0.0f ? 0.0f : level;
+			level = power_10(level * 0.05f);
+			AIL_set_sample_volume_levels(m_sample, level, level);
+		}
+		else
+		{
+			AIL_set_sample_volume_levels(m_sample, 0.0f, 0.0f);
+		}
+
+		m_current_gain_db = m_gain_db;
+	}
+
+	if (force || !((real)fabs(m_reverb_gain_db.to_real() - m_current_reverb_gain_db.to_real()) < 0.1f))
+	{
+		real level = m_reverb_gain_db.to_real();
+
+		if (level > -64.0f)
+		{
+			level = power_10(level * 0.05f);
+			AIL_set_sample_reverb_levels(m_sample, 1.0f, level);
+		}
+		else
+		{
+			AIL_set_sample_reverb_levels(m_sample, 1.0f, 0.0f);
+		}
+
+		m_current_reverb_gain_db = m_reverb_gain_db;
+	}
+
+	if (m_channel_levels_valid)
+	{
+		m_channel_levels_valid = false;
+	}
+}
