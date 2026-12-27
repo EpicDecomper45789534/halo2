@@ -1,6 +1,7 @@
 #define CSERIES_ASSERT_ACTION_LOOP
 #include "cseries/allocation.h"
 #include "cache/cache_file_memory_globals.h"
+#include "cache/cache_file_platform.h"
 #include "cseries/cseries_errors.h"
 #include "memory/data.h"
 #include "tag_files/files.h"
@@ -1083,15 +1084,6 @@ bool s_cache_file_header::read_compression(s_file_handle file)
 
 	return success;
 }
-
-enum e_cache_file_platform
-{
-	_cache_file_platform_xbox1,
-	_cache_file_platform_win64_dx9,
-	_cache_file_platform_win64_dx11,
-	_cache_file_platform_win32_dx9,
-	_cache_file_platform_win32_dx11
-};
 
 bool shell_sound_disabled(void);
 char const *shell_get_data_directory(void);

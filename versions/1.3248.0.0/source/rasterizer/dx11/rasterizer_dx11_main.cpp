@@ -609,7 +609,7 @@ bool rasterizer_set_texture_direct(short stage, long bitmap_group_index, short b
 			if (bitmap)
 			{
 				void *hardware_format;
-				if (rasterizer_texture_override && bitmap->cache_pixels_offset[0] == rasterizer_texture_override_offset && bitmap_index != 0)
+				if (rasterizer_texture_override && bitmap->tag_index == rasterizer_texture_override_offset && bitmap_index != 0)
 				{
 					s_rasterizer_game_engine *engine= (s_rasterizer_game_engine *)shell_get_game_engine();
 					hardware_format= engine->vtable->get_texture(engine, rasterizer_texture_override);

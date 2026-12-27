@@ -82,7 +82,7 @@ unsigned long rasterizer_bitmap_format_to_hardware_format(short format, word fla
 	return result;
 }
 
-unsigned long rasterizer_bitmap_format_to_native_hardware_format(short format, word flags)
+unsigned long rasterizer_bitmap_format_to_native_hardware_format(short format, word flags, bool linear)
 {
 	match_assert(THIS_FILE, 311, format>=0 && format<k_bitmap_format_count);
 
@@ -90,6 +90,12 @@ unsigned long rasterizer_bitmap_format_to_native_hardware_format(short format, w
 	if (TEST_BIT(flags, _bitmap_format_v16u16_bit) && (format == _bitmap_format_x8r8g8b8 || format == _bitmap_format_a8r8g8b8))
 		result = k_dxgi_format_r16g16_snorm;
 	return result;
+}
+
+/* Only the maps of the Xbox have such pixels. The name is ours. */
+long rasterizer_bitmap_write_native_pixels(bitmap_data *bitmap, void *buffer, long buffer_size, long *pixels_size)
+{
+	return 0;
 }
 
 bool rasterizer_bitmap_allocate_pixels(bitmap_data *bitmap, long size)
@@ -137,7 +143,7 @@ bool rasterizer_bitmap_new(bitmap_data *bitmap)
 
 	if (*rasterizer_get_device_address())
 	{
-		rasterizer_current_bitmap_offset = bitmap->cache_pixels_offset[0];
+		rasterizer_current_bitmap_offset = bitmap->tag_index;
 		void *hardware_format = bitmap->hardware_format;
 		switch (bitmap->type)
 		{

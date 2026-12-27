@@ -13,6 +13,7 @@
 #include "bitmaps/half_to_real.h"
 #include "bitmaps/s3tc/s3tc.h"
 #include "cache/cache_file_dynamic.h"
+#include "cache/cache_file_platform.h"
 #include "cache/wdp.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/debug_memory.h"
@@ -42,10 +43,14 @@
 
 void rasterizer_bitmap_free_pixels(bitmap_data *bitmap);
 long rasterizer_bitmap_get_pixel_offset(bitmap_data const *bitmap, long mipmap_index, long x, long y);
+unsigned long rasterizer_bitmap_format_to_native_hardware_format(short format, word flags, bool linear);
+long rasterizer_bitmap_write_native_pixels(bitmap_data *bitmap, void *buffer, long buffer_size, long *pixels_size);
+void rasterizer_lock(void);
+void rasterizer_unlock(void);
 
 static bool bitmap_format_type_valid_width(short format, short type, short width);
 static bool bitmap_format_type_valid_height(short format, short type, short height);
-bool bitmap_format_type_valid_depth(short format, short type, short depth);
+static bool bitmap_format_type_valid_depth(short format, short type, short depth);
 static unsigned long bitmap_format_to_a8r8g8b8_internal(short format, void const *pixel_data);
 void bitmap_compressed_format_to_a8r8g8b8(short format, void const *block_address, unsigned long *pixel, long x, long y);
 static unsigned long bitmap_get_pixel_internal(void const *base_address, long pixels_size, byte *mipmap_address, short x, short y, short mipmap_width, short mipmap_height, short format, word flags);
@@ -53,7 +58,7 @@ static unsigned long bitmap_get_pixel_internal(void const *base_address, long pi
 /* ---------- globals */
 
 /* Not 0 at the lowest of the three render quality levels. The name is ours. */
-extern long g_low_quality_bitmaps;
+extern long rasterizer_use_alternate_formats;
 
 /* ---------- code */
 
@@ -205,7 +210,7 @@ void *bitmap_cube_map_address(bitmap_data const *bitmap, short x, short y, short
 
 	width = bitmap->width;
 	min_wh = TEST_BIT(bitmap->flags, _bitmap_compressed_bit) ? k_compressed_block_dimension : 1;
-	bits_per_pixel = bitmap_format_get_bits_per_pixel((long)bitmap->format);
+	bits_per_pixel = bitmap_format_get_bits_per_pixel(bitmap->format);
 
 	for (mipmap_index_counter = 0; mipmap_index_counter < mipmap_index; mipmap_index_counter++)
 	{
@@ -217,6 +222,168 @@ void *bitmap_cube_map_address(bitmap_data const *bitmap, short x, short y, short
 }
 
 void *bitmap_mipmap_address(bitmap_data const *bitmap, short mipmap_index);
+
+/* The name is ours. */
+static unsigned long bitmap_get_explicit_pixel(bitmap_data const *bitmap, long mipmap_index, long x, long y)
+{
+	unsigned long pixel = 0;
+
+	if (!bitmap->explicit_pixels)
+	{
+		return (unsigned long)NONE;
+	}
+
+	if (TEST_BIT(bitmap->flags, _bitmap_compressed_bit))
+	{
+		void const *block_address = (byte const *)bitmap->base_address
+			+ rasterizer_bitmap_get_pixel_offset(bitmap, mipmap_index, x >> 2, y >> 2);
+
+		bitmap_compressed_format_to_a8r8g8b8(bitmap->format, block_address, &pixel, x & (k_compressed_block_dimension - 1), y & (k_compressed_block_dimension - 1));
+	}
+	else
+	{
+		pixel = bitmap_format_to_a8r8g8b8_internal(bitmap->format,
+			(byte const *)bitmap->base_address + rasterizer_bitmap_get_pixel_offset(bitmap, mipmap_index, x, y));
+	}
+
+	return pixel;
+}
+
+/* The name is ours. */
+static unsigned long bitmap_get_pixel(void const *base_address, long pixels_size, byte *mipmap_address, short x, short y, short mipmap_width, short mipmap_height, short format, word flags)
+{
+	return bitmap_get_pixel_internal(base_address, pixels_size, mipmap_address, x, y, mipmap_width, mipmap_height, format, flags);
+}
+
+unsigned long bitmap_2d_get_pixel(bitmap_data const *bitmap, real_point2d const *point, real lod)
+{
+	unsigned long pixel;
+
+	match_assert(THIS_FILE, 992, bitmap);
+	match_assert(THIS_FILE, 993, bitmap->type==_bitmap_type_2d);
+	match_assert(THIS_FILE, 995, point);
+	match_assert(THIS_FILE, 996, lod>=0.0f && lod<=1.0f);
+	match_assert_valid_real_point2d(THIS_FILE, 997, point);
+
+	if (bitmap->base_address)
+	{
+		short x;
+		short y;
+		short mipmap_index;
+		short width;
+		short height;
+		void *mipmap_address;
+
+		if (lod < 1.0f && bitmap->mipmap_count > 0)
+		{
+			mipmap_index = (short)real_to_long_round((1.0f - lod) * bitmap->mipmap_count);
+			match_assert(THIS_FILE, 1007, mipmap_index>=0 && mipmap_index<=bitmap->mipmap_count);
+		}
+		else
+		{
+			mipmap_index = 0;
+		}
+
+		width = bitmap_mipmap_get_width(bitmap, mipmap_index);
+		height = bitmap_mipmap_get_height(bitmap, mipmap_index);
+
+		if ((width & (width - 1)) == 0)
+		{
+			x = (short)(real_to_long_round(width * point->x - 0.5f) & (width - 1));
+		}
+		else
+		{
+			x = (short)((real_to_long_round(width * point->x - 0.5f) % width + width) % width);
+		}
+
+		if ((height & (height - 1)) == 0)
+		{
+			y = (short)(real_to_long_round(height * point->y - 0.5f) & (height - 1));
+		}
+		else
+		{
+			y = (short)((real_to_long_round(height * point->y - 0.5f) % height + height) % height);
+		}
+
+		if (TEST_BIT(bitmap->flags, _bitmap_explicit_pixel_data_size_bit))
+		{
+			pixel = bitmap_get_explicit_pixel(bitmap, mipmap_index, x, y);
+		}
+		else
+		{
+			mipmap_address = bitmap_mipmap_address(bitmap, mipmap_index);
+			pixel = bitmap_get_pixel(bitmap->base_address, bitmap->pixels_size[_texture_size_standard],
+				(byte *)mipmap_address, x, y, width, height, bitmap->format, bitmap->flags);
+		}
+	}
+	else
+	{
+		pixel = (unsigned long)NONE;
+	}
+
+	return pixel;
+}
+
+static unsigned long bitmap_get_pixel_internal(void const *base_address, long pixels_size, byte *mipmap_address, short x, short y, short mipmap_width, short mipmap_height, short format, word flags)
+{
+	unsigned long pixel;
+
+	if (TEST_BIT(flags, _bitmap_compressed_bit))
+	{
+		static bool warned = false;
+		short block_size = (k_compressed_block_pixel_count * bitmap_format_get_bits_per_pixel(format)) / CHAR_BITS;
+		short block_x = x / k_compressed_block_dimension;
+		short block_y = y / k_compressed_block_dimension;
+		short original_x = x;
+		short original_y = y;
+		byte *block_address = mipmap_address + (block_x + block_y * mipmap_width / k_compressed_block_dimension) * block_size;
+
+		x &= k_compressed_block_dimension - 1;
+		y &= k_compressed_block_dimension - 1;
+
+		if (block_address < base_address || block_address >= (byte const *)base_address + pixels_size)
+		{
+			if (!warned)
+			{
+				match_vwarn(THIS_FILE, 939, block_address >= base_address,
+					csnzprintf(temporary, sizeof(temporary), "bitmap_get_pixel_internal tried to access compressed block @ -%d bytes from address start (w=%d, h=%d, x=%d, y=%d)",
+						(long)((byte const *)base_address - block_address), mipmap_width, mipmap_height, original_x, original_y));
+				match_vwarn(THIS_FILE, 946, block_address < (byte const *)base_address + pixels_size,
+					csnzprintf(temporary, sizeof(temporary), "bitmap_get_pixel_internal tried to access compressed block @ -%d bytes from address end (w=%d, h=%d, x=%d, y=%d)",
+						(long)(block_address - (byte const *)base_address - pixels_size), mipmap_width, mipmap_height, original_x, original_y));
+				warned = true;
+			}
+
+			block_address = (byte *)base_address;
+			x = y = 0;
+		}
+
+		bitmap_compressed_format_to_a8r8g8b8(format, block_address, &pixel, x, y);
+	}
+	else
+	{
+		long pixel_index;
+
+		if (TEST_BIT(flags, _bitmap_swizzled_by_tool_bit))
+		{
+			long result[2];
+
+			match_assert(THIS_FILE, 968, x>=0 && x<4096);
+			match_assert(THIS_FILE, 969, y>=0 && y<4096);
+
+			bitmap_swizzle_vector2d(mipmap_width, mipmap_height, x, y, result);
+			pixel_index = result[0] | result[1];
+		}
+		else
+		{
+			pixel_index = x + y * mipmap_width;
+		}
+
+		pixel = bitmap_format_to_a8r8g8b8(format, mipmap_address, pixel_index);
+	}
+
+	return pixel;
+}
 
 void bitmap_cube_map_get_vector(bitmap_data const *bitmap, long face_index, long x, long y, real_vector3d *vector)
 {
@@ -261,6 +428,92 @@ void bitmap_cube_map_get_vector(bitmap_data const *bitmap, long face_index, long
 	default:
 		match_unreachable(THIS_FILE, 1114);
 	}
+}
+
+unsigned long bitmap_cube_map_get_pixel(bitmap_data const *bitmap, real_vector3d const *vector, real lod)
+{
+	long major_axis;
+	long major_axis_sign;
+	long face_index;
+	real_vector2d sample;
+	unsigned long sample_color;
+	short mipmap_index;
+	short width;
+	short height;
+
+	/* The call is expanded in the game, which takes a loop around it. */
+	do
+	{
+		major_axis = projection_from_vector3d(vector);
+		major_axis_sign = vector->n[major_axis] < 0.0f;
+	}
+	while (0);
+
+	if (lod < 1.0f && bitmap->mipmap_count > 0)
+	{
+		mipmap_index = (short)real_to_long_round((1.0f - lod) * bitmap->mipmap_count);
+		match_assert(THIS_FILE, 1146, mipmap_index>=0 && mipmap_index<=bitmap->mipmap_count);
+	}
+	else
+	{
+		mipmap_index = 0;
+	}
+
+	width = bitmap_mipmap_get_width(bitmap, mipmap_index);
+	height = bitmap_mipmap_get_height(bitmap, mipmap_index);
+
+	switch (major_axis)
+	{
+	case _x:
+		face_index = major_axis_sign ? _cube_map_positive_y : _cube_map_positive_x;
+		break;
+	case _y:
+		face_index = major_axis_sign ? _cube_map_negative_y : _cube_map_negative_x;
+		break;
+	case _z:
+		face_index = major_axis_sign ? _cube_map_negative_z : _cube_map_positive_z;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1172);
+	}
+
+	switch (face_index)
+	{
+	case _cube_map_positive_x:
+		set_real_vector2d(&sample, -(vector->k) / vector->i, -(vector->j) / vector->i);
+		break;
+	case _cube_map_negative_x:
+		set_real_vector2d(&sample, vector->i / (vector->j), (vector->k) / vector->j);
+		break;
+	case _cube_map_positive_y:
+		set_real_vector2d(&sample, (vector->k) / (-vector->i), vector->j / vector->i);
+		break;
+	case _cube_map_negative_y:
+		set_real_vector2d(&sample, vector->i / (-vector->j), (-vector->k) / (-vector->j));
+		break;
+	case _cube_map_positive_z:
+		set_real_vector2d(&sample, vector->i / (vector->k), -(vector->j) / vector->k);
+		break;
+	case _cube_map_negative_z:
+		set_real_vector2d(&sample, (-vector->i) / (-vector->k), (vector->j) / (-vector->k));
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1203);
+	}
+
+	sample.i = width * PIN(sample.i * 0.5f + 0.5f, 0.0f, 1.0f);
+	sample.j = height * PIN(sample.j * 0.5f + 0.5f, 0.0f, 1.0f);
+
+	{
+		long cubemap_face_size = bitmap_format_get_bits_per_pixel(bitmap->format) * width * height / CHAR_BITS;
+		void *mipmap_address = bitmap_mipmap_address(bitmap, mipmap_index);
+
+		sample_color = bitmap_get_pixel(bitmap->base_address, bitmap->pixels_size[_texture_size_standard],
+			(byte *)mipmap_address + face_index * cubemap_face_size, (short)sample.i, (short)sample.j, width, height,
+			bitmap->format, bitmap->flags);
+	}
+
+	return sample_color;
 }
 
 void bitmap_3d_slice_extract(bitmap_data const *source_bitmap, short source_mipmap_index, short source_slice_index, bitmap_data *slice_bitmap)
@@ -417,7 +670,7 @@ long bitmap_get_pixel_data_size(bitmap_data const *bitmap)
 	match_assert(THIS_FILE, 1422, bitmap_verify(bitmap, FALSE));
 
 	texel_count = bitmap_get_pixel_count(bitmap);
-	pixel_size = bitmap_format_get_bits_per_pixel((long)bitmap->format);
+	pixel_size = bitmap_format_get_bits_per_pixel(bitmap->format);
 
 	match_assert(THIS_FILE, 1429, !dxt_compressed || (bitmap_mipmap_get_width(bitmap, bitmap->mipmap_count) >= 1));
 	match_assert(THIS_FILE, 1430, !dxt_compressed || (bitmap_mipmap_get_height(bitmap, bitmap->mipmap_count) >= 1));
@@ -502,7 +755,7 @@ long bitmap_mipmap_get_pixel_data_size(bitmap_data const *bitmap, short mipmap_i
 	match_assert(THIS_FILE, 1517, mipmap_index>=0 && mipmap_index<=bitmap->mipmap_count);
 
 	pixel_count = bitmap_mipmap_get_pixel_count(bitmap, mipmap_index);
-	pixel_size = bitmap_format_get_bits_per_pixel((long)bitmap->format);
+	pixel_size = bitmap_format_get_bits_per_pixel(bitmap->format);
 	pixel_data_size = pixel_count * pixel_size / CHAR_BITS;
 
 	return pixel_data_size;
@@ -518,7 +771,7 @@ long bitmap_mipmap_get_row_pitch(bitmap_data const *bitmap, short mipmap_index)
 	match_assert(THIS_FILE, 1535, mipmap_index>=0 && mipmap_index<=bitmap->mipmap_count);
 
 	row_width = bitmap_mipmap_get_width(bitmap, mipmap_index);
-	pixel_size = bitmap_format_get_bits_per_pixel((long)bitmap->format);
+	pixel_size = bitmap_format_get_bits_per_pixel(bitmap->format);
 	row_pitch = row_width * pixel_size / CHAR_BITS;
 
 	return row_pitch;
@@ -613,7 +866,7 @@ bool bitmap_verify(bitmap_data const *bitmap, bool import)
 			success = false;
 		}
 
-		if (bitmap_format_is_compressed((long)bitmap->format))
+		if (bitmap_format_is_compressed(bitmap->format))
 		{
 #ifdef TAG_BUILD
 			error(_error_silent, c_string_resource(2304).c_str(), bitmap, bitmap->width, bitmap->height);
@@ -690,19 +943,79 @@ bool bitmap_verify(bitmap_data const *bitmap, bool import)
 	return success;
 }
 
-static bool bitmap_format_type_valid_width(short format, short type, short width)
+e_add_resource_result bitmap_write_to_cache(bitmap_data *bitmap, void *context, void *scratch_space, long scratch_space_size, e_add_resource_result (*write_function)(void *context, void const *data, long size, long *offset))
 {
-	return width > 0 && width <= k_maximum_bitmap_width;
+	bool success = true;
+	e_add_resource_result result = _add_resource_succeeded;
+
+	match_assert(THIS_FILE, 1791, bitmap);
+	match_assert(THIS_FILE, 1792, scratch_space);
+	match_assert(THIS_FILE, 1793, scratch_space_size>0);
+	match_assert(THIS_FILE, 1794, write_function);
+
+	bitmap->cache_pixels_offset[_texture_size_medium] = 0;
+	bitmap->pixels_size[_texture_size_medium] = 0;
+	bitmap->cache_block_index[_texture_size_medium] = NONE;
+	bitmap->cache_base_address[_texture_size_medium] = NULL;
+	bitmap->cache_pixels_offset[_texture_size_low] = 0;
+	bitmap->pixels_size[_texture_size_low] = 0;
+	bitmap->cache_block_index[_texture_size_low] = NONE;
+	bitmap->cache_base_address[_texture_size_low] = NULL;
+
+	{
+		e_texture_size texture_size = _texture_size_standard;
+		long mipmap_index = (long)texture_size_get_mipmap_offset(texture_size);
+		long offset = NONE;
+		long size = 0;
+
+		success = success && bitmap_write_pixels_to_buffer(bitmap, mipmap_index, scratch_space_size, scratch_space, &size);
+
+		if (size > 0)
+		{
+			result = write_function(context, scratch_space, size, &offset);
+			success = success && result != _add_resource_failed;
+		}
+
+		if (success)
+		{
+			bitmap->cache_pixels_offset[texture_size] = offset;
+			bitmap->pixels_size[texture_size] = size;
+			bitmap->cache_block_index[texture_size] = NONE;
+			bitmap->cache_base_address[texture_size] = NULL;
+		}
+	}
+
+	if (!success)
+	{
+		result = _add_resource_failed;
+	}
+
+	return result;
 }
 
-static bool bitmap_format_type_valid_height(short format, short type, short height)
+bool bitmap_write_pixels_to_buffer(bitmap_data *bitmap, long mipmap_index, long buffer_size, void *buffer, long *pixels_size)
 {
-	return height > 0 && height <= k_maximum_bitmap_height;
-}
+	bool success = true;
+	long result;
 
-bool bitmap_format_type_valid_depth(short format, short type, short depth)
-{
-	return depth > 0 && depth <= k_maximum_bitmap_depth && (depth == 1 || type == _bitmap_type_3d);
+	if (g_cache_file_platform == _cache_file_platform_xbox1
+		&& bitmap->type == _bitmap_type_2d
+		&& rasterizer_bitmap_format_to_native_hardware_format(bitmap->format, 0, false) != (unsigned long)NONE)
+	{
+		result = rasterizer_bitmap_write_native_pixels(bitmap, buffer, buffer_size, pixels_size);
+	}
+	else
+	{
+		result = wdp_compress_bitmap(bitmap, buffer_size, buffer, pixels_size);
+	}
+
+	if (result < 0)
+	{
+		error(_error_silent, "bitmap_write_pixels_to_buffer: error %x during wdp_compress", result);
+		success = false;
+	}
+
+	return success;
 }
 
 char const *bitmap_cache_usage_get_string(e_bitmap_cache_usage usage)
@@ -740,6 +1053,135 @@ char const *bitmap_cache_usage_get_string(e_bitmap_cache_usage usage)
 	return result;
 }
 
+static bool bitmap_format_type_valid_width(short format, short type, short width)
+{
+	return width > 0 && width <= k_maximum_bitmap_width;
+}
+
+static bool bitmap_format_type_valid_height(short format, short type, short height)
+{
+	return height > 0 && height <= k_maximum_bitmap_height;
+}
+
+static bool bitmap_format_type_valid_depth(short format, short type, short depth)
+{
+	return depth > 0 && depth <= k_maximum_bitmap_depth && (depth == 1 || type == _bitmap_type_3d);
+}
+
+bitmap_data *bitmap_2d_new(short width, short height, short mipmap_count_excluding_highest, short format, word flags)
+{
+	match_assert(THIS_FILE, 266, bitmap_format_type_valid_width (format, _bitmap_type_2d, width));
+	match_assert(THIS_FILE, 267, bitmap_format_type_valid_height(format, _bitmap_type_2d, height));
+
+	bitmap_data *bitmap = (bitmap_data *)match_malloc(THIS_FILE, 275, sizeof(bitmap_data));
+
+	if (bitmap)
+	{
+		memset(bitmap, 0, sizeof(bitmap_data));
+		bitmap->signature = k_bitmap_signature;
+		bitmap->width = width;
+		bitmap->height = height;
+		bitmap->depth = 1;
+		bitmap->type = _bitmap_type_2d;
+		bitmap->format = format;
+		bitmap->flags = flags | FLAG(_bitmap_free_on_delete_bit);
+		bitmap->mipmap_count = mipmap_count_excluding_highest;
+		bitmap->tag_index = NONE;
+
+		if ((width & (width - 1)) == 0 && (height & (height - 1)) == 0)
+		{
+			SET_BIT(bitmap->flags, _bitmap_has_power_of_two_dimensions_bit, true);
+		}
+
+		if (format >= k_bitmap_first_compressed_format && format <= k_bitmap_last_compressed_format)
+		{
+			SET_BIT(bitmap->flags, _bitmap_compressed_bit, true);
+		}
+
+		if (format == _bitmap_format_p8_bump)
+		{
+			SET_BIT(bitmap->flags, _bitmap_palettized_bit, true);
+		}
+
+		bitmap->base_address = NULL;
+
+		if (!TEST_BIT(flags, _bitmap_preallocated_bit))
+		{
+			bitmap->base_address = match_malloc(THIS_FILE, 310, bitmap_get_pixel_data_size(bitmap));
+		}
+
+		if (bitmap->base_address || TEST_BIT(flags, _bitmap_preallocated_bit))
+		{
+			match_assert(THIS_FILE, 322, bitmap_verify(bitmap, FALSE));
+		}
+		else
+		{
+			error(_error_silent, "### ERROR failed to allocate bitmap->base_address");
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to allocate bitmap");
+	}
+
+	return bitmap;
+}
+
+bitmap_data *bitmap_3d_new(short width, short height, short depth, short mipmap_count_excluding_highest, short format, word flags)
+{
+	match_assert(THIS_FILE, 355, bitmap_format_type_valid_width (format, _bitmap_type_3d, width));
+	match_assert(THIS_FILE, 356, bitmap_format_type_valid_height(format, _bitmap_type_3d, height));
+	match_assert(THIS_FILE, 357, bitmap_format_type_valid_depth (format, _bitmap_type_3d, depth));
+
+	bitmap_data *bitmap = (bitmap_data *)match_malloc(THIS_FILE, 359, sizeof(bitmap_data));
+
+	if (bitmap)
+	{
+		memset(bitmap, 0, sizeof(bitmap_data));
+		bitmap->signature = k_bitmap_signature;
+		bitmap->width = width;
+		bitmap->height = height;
+		bitmap->depth = (char)depth;
+		bitmap->type = _bitmap_type_3d;
+		bitmap->format = format;
+		bitmap->flags = flags | FLAG(_bitmap_free_on_delete_bit);
+		bitmap->mipmap_count = mipmap_count_excluding_highest;
+		bitmap->tag_index = NONE;
+
+		if ((width & (width - 1)) == 0 && (height & (height - 1)) == 0 && (depth & (depth - 1)) == 0)
+		{
+			SET_BIT(bitmap->flags, _bitmap_has_power_of_two_dimensions_bit, true);
+		}
+
+		if (format >= k_bitmap_first_compressed_format && format <= k_bitmap_last_compressed_format)
+		{
+			SET_BIT(bitmap->flags, _bitmap_compressed_bit, true);
+		}
+
+		if (format == _bitmap_format_p8_bump)
+		{
+			SET_BIT(bitmap->flags, _bitmap_palettized_bit, true);
+		}
+
+		bitmap->base_address = match_malloc(THIS_FILE, 389, bitmap_get_pixel_data_size(bitmap));
+
+		if (bitmap->base_address)
+		{
+			match_assert(THIS_FILE, 393, bitmap_verify(bitmap, FALSE));
+		}
+		else
+		{
+			error(_error_silent, "### ERROR failed to allocate bitmap->base_address");
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to allocate bitmap");
+	}
+
+	return bitmap;
+}
+
 bitmap_data *bitmap_cube_map_new(short width, short mipmap_count_excluding_highest, short format, word flags)
 {
 	match_assert(THIS_FILE, 424, bitmap_format_type_valid_width(format, _bitmap_type_cube_map, width));
@@ -757,7 +1199,7 @@ bitmap_data *bitmap_cube_map_new(short width, short mipmap_count_excluding_highe
 		bitmap->type = _bitmap_type_cube_map;
 		bitmap->format = format;
 		bitmap->mipmap_count = mipmap_count_excluding_highest;
-		bitmap->cache_pixels_offset[0] = NONE;
+		bitmap->tag_index = NONE;
 		bitmap->hardware_format = NULL;
 
 		bitmap->flags = flags | FLAG(_bitmap_free_on_delete_bit) | FLAG(_bitmap_has_power_of_two_dimensions_bit);
@@ -815,6 +1257,76 @@ void bitmap_delete(bitmap_data *bitmap)
 			match_free(THIS_FILE, 575, bitmap);
 		}
 	}
+}
+
+void bitmap_rebuild(bitmap_data *bitmap)
+{
+	match_assert(THIS_FILE, 492, bitmap);
+
+	bool skipped_highest_mipmap = false;
+	long highest_mipmap_size = bitmap_mipmap_get_pixel_data_size(bitmap, 0);
+	long width = bitmap->width;
+	long height = bitmap->height;
+	short mipmap_count = bitmap->mipmap_count;
+
+	if (rasterizer_use_alternate_formats
+		&& bitmap->format != _bitmap_format_a4r4g4b4
+		&& bitmap->height > 16
+		&& bitmap->width > 16
+		&& bitmap->mipmap_count > 0)
+	{
+		skipped_highest_mipmap = true;
+		bitmap->base_address = (byte *)bitmap->base_address + highest_mipmap_size;
+
+		if (bitmap->mipmap_count)
+		{
+			bitmap->mipmap_count--;
+		}
+
+		bitmap->height /= 2;
+
+		if (!bitmap->height)
+		{
+			bitmap->height = 1;
+		}
+
+		bitmap->width /= 2;
+
+		if (!bitmap->width)
+		{
+			bitmap->width = 1;
+		}
+
+		bitmap->depth /= 2;
+
+		if (!bitmap->depth)
+		{
+			bitmap->depth = 1;
+		}
+	}
+
+	rasterizer_lock();
+
+	if (!bitmap->hardware_format)
+	{
+		rasterizer_bitmap_new(bitmap);
+		bitmap->frame_indices.hardware_format_created = rasterizer_globals.frame_index;
+	}
+
+	rasterizer_bitmap_changed(bitmap);
+	rasterizer_unlock();
+
+	/* The depth is not restored. */
+	if (skipped_highest_mipmap)
+	{
+		bitmap->mipmap_count++;
+		bitmap->width = (short)width;
+		bitmap->height = (short)height;
+		bitmap->mipmap_count = mipmap_count;
+		bitmap->base_address = (byte *)bitmap->base_address - highest_mipmap_size;
+	}
+
+	match_assert(THIS_FILE, 546, bitmap_verify(bitmap, FALSE));
 }
 
 void bitmap_changed(bitmap_data *bitmap)
@@ -930,7 +1442,7 @@ unsigned long bitmap_format_to_a8r8g8b8(short format, void const *mipmap_address
 {
 	match_assert(THIS_FILE, 845, mipmap_address);
 
-	short bpp = bitmap_format_get_bits_per_pixel((long)format);
+	short bpp = bitmap_format_get_bits_per_pixel(format);
 	match_assert(THIS_FILE, 848, bpp >= CHAR_BITS);
 
 	return bitmap_format_to_a8r8g8b8_internal(format, (byte const *)mipmap_address + pixel_index * (bpp / CHAR_BITS));
@@ -978,7 +1490,7 @@ void *bitmap_3d_address(bitmap_data const *bitmap, short x, short y, short z, sh
 	height = bitmap->height;
 	depth = bitmap->depth;
 	min_wh = TEST_BIT(bitmap->flags, _bitmap_compressed_bit) ? k_compressed_block_dimension : 1;
-	bits_per_pixel = bitmap_format_get_bits_per_pixel((long)bitmap->format);
+	bits_per_pixel = bitmap_format_get_bits_per_pixel(bitmap->format);
 
 	for (mipmap_index_counter = 0; mipmap_index_counter < mipmap_index; mipmap_index_counter++)
 	{
@@ -1084,7 +1596,7 @@ void *bitmap_2d_address(bitmap_data const *bitmap, short x, short y, short mipma
 	width = bitmap->width;
 	height = bitmap->height;
 	min_wh = TEST_BIT(bitmap->flags, _bitmap_compressed_bit) ? k_compressed_block_dimension : 1;
-	bits_per_pixel = bitmap_format_get_bits_per_pixel((long)bitmap->format);
+	bits_per_pixel = bitmap_format_get_bits_per_pixel(bitmap->format);
 
 	for (mipmap_index_counter = 0; mipmap_index_counter < mipmap_index; mipmap_index_counter++)
 	{
@@ -1104,18 +1616,18 @@ long bitmap_size_get_mipmap_pixel_size(short width, short height, short depth, s
 	short mipmap_row_pitch;
 	short pixel_bits;
 
-	if (bitmap_format_is_compressed((long)bitmap_format))
+	if (bitmap_format_is_compressed(bitmap_format))
 	{
 		mipmap_width += BITMAP_BLOCK_PADDING(mipmap_width);
 		mipmap_height += BITMAP_BLOCK_PADDING(mipmap_height);
 	}
 
-	pixel_bits = bitmap_format_get_bits_per_pixel((long)bitmap_format);
+	pixel_bits = bitmap_format_get_bits_per_pixel(bitmap_format);
 	mipmap_row_pitch = mipmap_width * pixel_bits / CHAR_BITS;
 
 	if (row_byte_alignment > 0)
 	{
-		match_vassert(THIS_FILE, 1579, !bitmap_format_is_compressed((long)bitmap_format), "!bitmap_format_is_compressed((e_bitmap_format)bitmap_format)");
+		match_vassert(THIS_FILE, 1579, !bitmap_format_is_compressed(bitmap_format), "!bitmap_format_is_compressed((e_bitmap_format)bitmap_format)");
 		match_assert(THIS_FILE, 1580, (row_byte_alignment&(row_byte_alignment-1))==0);
 
 		mipmap_row_pitch = (mipmap_row_pitch + row_byte_alignment - 1) & ~(row_byte_alignment - 1);
