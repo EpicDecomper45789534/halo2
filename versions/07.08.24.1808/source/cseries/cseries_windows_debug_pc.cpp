@@ -110,13 +110,14 @@ bool create_windows_minidump(_EXCEPTION_POINTERS *exception_pointers, bool inter
 				{
 					csnzprintf(message, sizeof(message), "Saved dump file to '%s'", file_name);
 					success = true;
+					result_message = message;
 				}
 				else
 				{
 					csnzprintf(message, sizeof(message), "Failed to save dump file to '%s' (error %d)", file_name, GetLastError());
+					result_message = message;
 				}
 
-				result_message = message;
 				CloseHandle(file);
 
 				if (success && (include_debug_memory || include_runtime_state || include_game_state))

@@ -1591,8 +1591,6 @@ _sense_ray_angles = 0x00C8D2E8 actor_moving_flying_vehicle_obstacle_avoidance.ob
 _avoidance_ray_angles = 0x00C8D310 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x20
 _avoidance_ray_offsets = 0x00C8D330 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x8
 _monk_data = 0x00C8FCD0 sound_monk_data.obj size:0x47DC
-__sehtable$?shell_main@@YGHPAUHINSTANCE__@@0PADH@Z = 0x00CA29D0 shell_xbox.obj size:0x1C
-__sehtable$?async_main@@YGKPAX@Z = 0x00CA3250 async.obj size:0x1C
 __TI1?AVexception@std@@ = 0x00CA47E4 - size:0x10
 __TI1?AVCAtlException@ATL@@ = 0x00CAFA54 - size:0x10
 _shell_default_product_id = 0x00CBB030 - size:0x2C
@@ -4730,6 +4728,7 @@ constant 0x01808C2D actor_moving_flying_vehicle_obstacle_avoidance.obj
 constant 0x01808C2D actor_moving.obj
 constant 0x01808C2D path_flying.obj
 outside 0x006FA770 inflate.obj _adler32 +0x0 in _inflateInit2_ at 0xA6
+outside 0x00ABC944 cseries.obj ??_7c_normal_allocation@@6B@ +0x0 in ??0c_normal_allocation@@QAE@XZ at 0x4
 outside 0x00ABCDC4 cseries_errors.obj _k_category_constants +0x1E4 in ?error_category_from_string@@YA?AW4e_error_category@@PBD@Z at 0x2C
 outside 0x00ABCDC4 cseries_errors.obj _k_category_constants +0x1E4 in ?errors_initialize@@YAXXZ at 0xFD
 outside 0x00B18C38 data_mining.obj _data_type_description_table +0x30888 in ?read_xml_record_header@@YA?AW4e_xml_record_parse_result@@PAUs_file_reference@@PAKPAUs_data_mine_record@@K@Z at 0x5D1

@@ -3740,10 +3740,13 @@ bool actor_moving_vehicle_test_destination(
 	bool *next_step_valid_ref,
 	real_vector3d *next_step_direction_ref)
 {
+	unit_datum *unit;
 	bool result = false;
 	actor_datum *actor = actor_get(actor_index);
 	path_result *path = &actor->control.path.path;
-	unit_datum *unit = unit_get(unit_index);
+	path_result *path_copy = path;
+	unit = unit_get(unit_index);
+	real prev_to_next_distance;
 	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
 	bool last_step = (path->step_index + 1 >= path->step_count);
 	bool next_step_valid = false;
@@ -3803,7 +3806,7 @@ bool actor_moving_vehicle_test_destination(
 				}
 
 				ai_vector_from_points3d(prev_point, &path->steps[path->step_index].point, &prev_to_next);
-				real prev_to_next_distance = normalize3d(&prev_to_next);
+				prev_to_next_distance = normalize3d(&prev_to_next);
 				if (prev_to_next_distance > 0.0f)
 				{
 					decision_vector = &prev_to_next;

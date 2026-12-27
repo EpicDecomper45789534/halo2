@@ -807,6 +807,7 @@ bool c_simulation_watcher::player_update_must_leave_game(long player_index, s_pl
 
 void c_simulation_watcher::player_update_find_swap_location(s_player_collection const *players, long add_player_index, s_player_identifier const *add_player_identifier, long *swap_player_index, bool *remove_existing_player) const
 {
+	long swap_player_left_game_time;
 	long matching_player_absolute_index = NONE;
 
 	match_assert(THIS_FILE, 1168, players);
@@ -849,7 +850,7 @@ void c_simulation_watcher::player_update_find_swap_location(s_player_collection 
 	}
 	else if (TEST_BIT(players->player_valid_mask, add_player_index) && players->players[add_player_index].left_game)
 	{
-		long swap_player_left_game_time = LONG_MAX;
+		swap_player_left_game_time = LONG_MAX;
 		long test_player_index;
 
 		for (test_player_index = 0; test_player_index < k_maximum_players; test_player_index++)

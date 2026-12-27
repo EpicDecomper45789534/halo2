@@ -169,6 +169,13 @@ struct s_ring_vertex
 struct s_achievement_event_multiplayer_level_complete :
 	public s_achievement_event
 {
+	s_achievement_event_multiplayer_level_complete(e_map_id new_map_id, s_game_variant const &new_game_variant)
+	{
+		type = _achievement_event_multiplayer_level_complete;
+		map_id = new_map_id;
+		game_variant = new_game_variant;
+	}
+
 	e_map_id map_id;
 	s_game_variant game_variant;
 };
@@ -1162,9 +1169,8 @@ void send_event_to_achievements(s_game_engine_event_data const *event_data)
 		{
 		case _game_engine_general_event_player_quit:
 			{
-				s_achievement_event event;
+				s_achievement_event_player_quit event;
 
-				event.type = _achievement_event_player_quit;
 				achievement_manager::get()->handle_event(&event);
 			}
 			break;
@@ -1173,12 +1179,11 @@ void send_event_to_achievements(s_game_engine_event_data const *event_data)
 		case _game_engine_general_event_round_over:
 			{
 				game_options options;
-				s_achievement_event_multiplayer_level_complete event;
 
 				csmemcpy(&options, game_options_get(), sizeof(options));
-				event.type = _achievement_event_multiplayer_level_complete;
-				event.map_id = options.map_id;
-				event.game_variant = options.game_variant;
+
+				s_achievement_event_multiplayer_level_complete event(options.map_id, options.game_variant);
+
 				achievement_manager::get()->handle_event(&event);
 			}
 			break;
@@ -1194,20 +1199,16 @@ void send_event_to_achievements(s_game_engine_event_data const *event_data)
 		case _game_engine_general_event_kill_stealth_melee:
 			if (caused_by_local_player)
 			{
-				s_achievement_event_multiplayer_kill event;
+				s_achievement_event_multiplayer_kill event(event_data->event, event_data->effect_player_index);
 
-				event.type = _achievement_event_multiplayer_kill;
-				event.general_event = event_data->event;
-				event.dead_player_index = event_data->effect_player_index;
 				achievement_manager::get()->handle_event(&event);
 			}
 			break;
 		case _game_engine_general_event_boarded_vehicle:
 			if (caused_by_local_player)
 			{
-				s_achievement_event event;
+				s_achievement_event_vehicle_boarded event;
 
-				event.type = _achievement_event_vehicle_boarded;
 				achievement_manager::get()->handle_event(&event);
 			}
 			break;
@@ -1217,11 +1218,8 @@ void send_event_to_achievements(s_game_engine_event_data const *event_data)
 	case _game_engine_event_type_race:
 		if (caused_by_local_player)
 		{
-			s_achievement_event_game_engine_event event;
+			s_achievement_event_game_engine_event event(event_data->event_type, event_data->event);
 
-			event.type = _achievement_event_game_engine_event;
-			event.event_type = event_data->event_type;
-			event.event = event_data->event;
 			achievement_manager::get()->handle_event(&event);
 		}
 		break;

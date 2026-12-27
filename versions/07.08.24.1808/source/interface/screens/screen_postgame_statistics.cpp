@@ -251,9 +251,7 @@ void user_interface_store_multiplayer_game_statistics_for_postgame_display(void)
 					XUserGetXUID(0, &xuid);
 					if (csmemcmp(&player->player_identifier, &xuid, sizeof(xuid)) == 0)
 					{
-						s_achievement_event_medals_received event;
-						event.type = _achievement_event_medals_received;
-						event.medal_count = medals_received;
+						s_achievement_event_medals_received event(medals_received);
 						achievement_manager::get()->handle_event(&event);
 					}
 				}

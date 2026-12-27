@@ -566,14 +566,20 @@ void c_network_voting_manager::count_votes(
 s_ballot_match_names const *c_network_voting_manager::get_pending_custom_match(
 	void) const
 {
-	if (m_active_ballot != NULL &&
-		m_active_ballot->ballot_status == _ballot_status_pending &&
-		m_active_ballot->ballot_type == _ballot_type_custom_match)
+	if (m_active_ballot == NULL)
 	{
-		return &m_active_ballot->match_names;
+		return NULL;
+	}
+	else if (m_active_ballot->ballot_status != _ballot_status_pending)
+	{
+		return NULL;
+	}
+	else if (m_active_ballot->ballot_type != _ballot_type_custom_match)
+	{
+		return NULL;
 	}
 
-	return NULL;
+	return &m_active_ballot->match_names;
 }
 
 void c_network_voting_manager::provide_custom_match(
@@ -603,9 +609,15 @@ bool c_network_voting_manager::get_passed_ballot(
 	*boot_player_index = 0;
 	*custom_match = NULL;
 
-	if (m_active_ballot == NULL ||
-		m_active_ballot->ballot_status != _ballot_status_closed ||
-		m_active_ballot->decision != _ballot_decision_passed)
+	if (m_active_ballot == NULL)
+	{
+		return false;
+	}
+	else if (m_active_ballot->ballot_status != _ballot_status_closed)
+	{
+		return false;
+	}
+	else if (m_active_ballot->decision != _ballot_decision_passed)
 	{
 		return false;
 	}

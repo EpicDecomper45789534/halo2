@@ -82,17 +82,19 @@ void structure_decals_change_pvs(unsigned long const *old_cluster_pvs, unsigned 
 					for (decal_index = 0; decal_index < cluster->runtime_decal_count; decal_index++)
 					{
 						structure_runtime_decal const *decal = structure_bsp_get_runtime_decal(structure, cluster->first_runtime_decal_index + decal_index);
+						{
 
-						match_assert(THIS_FILE, 103, decal);
+							match_assert(THIS_FILE, 103, decal);
 
-						long decal_definition_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 104, global_scenario_get())->decal_palette, decal->palette_index, scenario_decal_palette_entry)->reference.index;
-						real_vector3d direction;
-						real_euler_angles2d angles;
+							long decal_definition_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 104, global_scenario_get())->decal_palette, decal->palette_index, scenario_decal_palette_entry)->reference.index;
+							real_vector3d direction;
+							real_euler_angles2d angles;
 
-						angles.yaw = decal->yaw * DECAL_YAW_SCALE;
-						angles.pitch = decal->pitch * DECAL_PITCH_SCALE;
-						vector3d_from_euler_angles2d(&direction, &angles);
-						decal_new(decal_definition_index, &decal->position, &direction, 1.0f, true, NONE, NULL, NULL);
+							angles.yaw = decal->yaw * DECAL_YAW_SCALE;
+							angles.pitch = decal->pitch * DECAL_PITCH_SCALE;
+							vector3d_from_euler_angles2d(&direction, &angles);
+							decal_new(decal_definition_index, &decal->position, &direction, 1.0f, true, NONE, NULL, NULL);
+						}
 					}
 				}
 			}

@@ -81,6 +81,7 @@ def link_names(path, checks=False):
         return bytes(data[start:data.index(b"\0", start)])
 
     renamed, aliases, functions, numbers = {}, {}, [], {}
+    labels = {}  # those of `goto`
     index = 0
     while index < count:
         at = symbols + index * 18
@@ -96,6 +97,7 @@ def link_names(path, checks=False):
         kind, = struct.unpack_from("<H", data, at + 14)
         if section > 0 and LABEL.fullmatch(name(index)) and not kind:
             struct.pack_into("<h", data, at + 12, -2)  # IMAGE_SYM_DEBUG
+            labels[index] = value, section
         if section > 0 and kind == 0x20:
             functions.append((value, section, kind, name(index)))
             numbers[section, value] = index
@@ -132,6 +134,18 @@ def link_names(path, checks=False):
                     field, table, _ = struct.unpack_from("<2IH", data, tables + j * 10)
                     if field == value + 1:  # mov eax, table
                         renamed[table] = b"__ehfuncinfo$" + function
+    # A `switch` whose case is only a `goto` has the label in its table. Refer to it by the function, like the other entries.
+    for section in range(1, sections + 1) if labels else ():
+        code, relocations, _, relocation_count = struct.unpack_from("<3IH", data, header(section) + 20)
+        for i in range(relocation_count):
+            offset, target, kind = struct.unpack_from("<2IH", data, relocations + i * 10)
+            if target in labels and kind == 6:
+                value, place = labels[target]
+                begin = max((v for v, s, _, n in functions if s == place and v <= value and not n.startswith(b"__catch$")), default=None)
+                if begin is not None:
+                    addend, = struct.unpack_from("<I", data, code + offset)
+                    struct.pack_into("<I", data, code + offset, addend + value - begin & 0xFFFFFFFF)
+                    struct.pack_into("<I", data, relocations + i * 10 + 4, numbers[place, begin])
     for section in range(1, sections + 1):
         relocations, _, relocation_count = struct.unpack_from("<2IH", data, header(section) + 24)
         # A function with __try starts with `push -1; push table; push ___except_handler3`.

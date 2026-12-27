@@ -2186,9 +2186,8 @@ void player_died(long player_index)
 {
 	c_profile_section_scoped profile_scope_player_died(&profile_section_player_died);
 #ifndef TAG_BUILD
-	s_achievement_event event;
+	s_achievement_event_player_died event;
 
-	event.type = _achievement_event_player_died;
 	achievement_manager::get()->handle_event(&event);
 
 #endif
@@ -4376,10 +4375,8 @@ static bool player_try_to_swap_weapons(long player_index, unsigned long action_f
 						if (primary_requested || primary_multiplayer_requested || secondary_requested || secondary_multiplayer_requested)
 						{
 #ifndef TAG_BUILD
-							s_achievement_event_weapon_picked_up event;
+							s_achievement_event_weapon_picked_up event(weapon_index);
 
-							event.type = _achievement_event_weapon_picked_up;
-							event.weapon_index = weapon_index;
 							achievement_manager::get()->handle_event(&event);
 
 #endif

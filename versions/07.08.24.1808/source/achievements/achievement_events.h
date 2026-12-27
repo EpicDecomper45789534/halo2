@@ -84,25 +84,75 @@ struct s_achievement_event_player_noticed : s_achievement_event
 	long actor_index;
 };
 
+struct s_achievement_event_player_died : s_achievement_event
+{
+	s_achievement_event_player_died(void)
+	{
+		type = _achievement_event_player_died;
+	}
+};
+
 struct s_achievement_event_weapon_picked_up : s_achievement_event
 {
+	s_achievement_event_weapon_picked_up(long new_weapon_index)
+	{
+		type = _achievement_event_weapon_picked_up;
+		weapon_index = new_weapon_index;
+	}
+
 	long weapon_index;
 };
 
 struct s_achievement_event_multiplayer_kill : s_achievement_event
 {
+	s_achievement_event_multiplayer_kill(long new_general_event, long new_dead_player_index)
+	{
+		type = _achievement_event_multiplayer_kill;
+		general_event = new_general_event;
+		dead_player_index = new_dead_player_index;
+	}
+
 	long general_event;
 	long dead_player_index;
 };
 
+struct s_achievement_event_player_quit : s_achievement_event
+{
+	s_achievement_event_player_quit(void)
+	{
+		type = _achievement_event_player_quit;
+	}
+};
+
 struct s_achievement_event_game_engine_event : s_achievement_event
 {
+	s_achievement_event_game_engine_event(long new_event_type, long new_event)
+	{
+		type = _achievement_event_game_engine_event;
+		event_type = new_event_type;
+		event = new_event;
+	}
+
 	long event_type;
 	long event;
 };
 
+struct s_achievement_event_vehicle_boarded : s_achievement_event
+{
+	s_achievement_event_vehicle_boarded(void)
+	{
+		type = _achievement_event_vehicle_boarded;
+	}
+};
+
 struct s_achievement_event_medals_received : s_achievement_event
 {
+	s_achievement_event_medals_received(long new_medal_count)
+	{
+		type = _achievement_event_medals_received;
+		medal_count = new_medal_count;
+	}
+
 	long medal_count;
 };
 

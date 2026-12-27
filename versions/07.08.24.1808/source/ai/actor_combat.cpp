@@ -2047,7 +2047,8 @@ bool actor_weapon_aim(
 		bool ballistic = false;
 		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
-		if (barrel_index >= 0 && barrel_index < weapon_definition->weapon.barrels.count)
+		bool barrel_index_valid = barrel_index >= 0 && barrel_index < weapon_definition->weapon.barrels.count;
+		if (barrel_index_valid)
 		{
 			weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.barrels, barrel_index, weapon_barrel_definition);
 			actor_datum *actor = actor_get(actor_index);

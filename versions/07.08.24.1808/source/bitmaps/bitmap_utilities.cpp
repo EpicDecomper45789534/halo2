@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <stdio.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "architect/h2alang/h2alang.h"
 #include "bitmaps/bitmap_drawing.h"
 #include "bitmaps/bitmap_group.h"
