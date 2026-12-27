@@ -1,0 +1,169 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "game/game_time.h"
+#include "game/materials.h"
+#include "math/real_math.h"
+#include "memory/data.h"
+#include "objects/object_early_movers.h"
+#include "objects/objects.h"
+#include "physics/character_physics_definitions.h"
+#include "physics/character_physics_input.h"
+#include "physics/character_physics_mode_ground.h"
+#include "physics/physics_constants.h"
+#include "units/vehicles.h"
+
+/* ---------- constants */
+
+/* ---------- prototypes */
+
+bool calculate_localized_physics_space_linear_velocity(long localized_physics_havok_component_index, long localized_physics_rigid_body_index, real_point3d const *world_position, real_matrix4x3 const *last_support_havok_component_matrix, real_matrix4x3 *next_support_havok_component_matrix, real_vector3d *last_localized_physics_velocity, real_vector3d *linear_velocity, real_vector3d *space_acceleration, real_matrix3x3 *rotation);
+
+/* ---------- globals */
+
+/* ---------- public code */
+
+void c_character_physics_mode_ground_datum::initialize()
+{
+	m_last_time_animation_velocity = NONE;
+	m_last_localized_physics_velocity = *global_zero_vector3d;
+	m_ground_physics_update_ticks = 0;
+	initialize_internal(true);
+}
+
+void c_character_physics_mode_ground_datum::initialize_internal(bool initialize_support_data)
+{
+	m_ground_plane = *global_up3d;
+	m_ground_material_type = k_global_material_type_invalid;
+	m_surface_index = NONE;
+	m_landing_velocity = 0.0f;
+	if (initialize_support_data)
+	{
+		m_support_object_index = NONE;
+		m_support_havok_component_index = NONE;
+		m_support_havok_component_rigid_body_index = NONE;
+		m_support_havok_component_matrix = *global_identity4x3;
+	}
+}
+
+void c_character_physics_mode_ground_datum::dispose()
+{
+}
+
+void c_character_physics_mode_ground_datum::snap_facing(real_vector3d *forward, real_vector3d *up, s_character_physics_update_input_datum const *physics_input)
+{
+	if (physics_input->character_physics_definition->flags.test(s_character_physics_definition::_climb_any_surface_bit))
+	{
+		bool aligned = false;
+		real_vector3d rotation_axis;
+		real_vector3d new_up = *get_ground_plane();
+
+		cross_product3d(&physics_input->up, &new_up, &rotation_axis);
+		if (normalize3d(&rotation_axis) == 0.0f)
+		{
+			if (dot_product3d(&physics_input->up, &new_up) > 0.0f)
+			{
+				aligned = true;
+			}
+			else
+			{
+				rotation_axis = physics_input->up;
+			}
+		}
+
+		if (!aligned)
+		{
+			real_vector3d rotated_up = physics_input->up;
+			real_vector3d continuing_rotation_axis;
+			real rotation_angle = (300.0f * k_degrees_to_radians) * game_tick_length();
+			real sine_rotation_angle = sine(rotation_angle);
+			real cosine_rotation_angle = cosine(rotation_angle);
+
+			rotate_vector_about_axis(&rotated_up, &rotation_axis, sine_rotation_angle, cosine_rotation_angle);
+			cross_product3d(&rotated_up, &new_up, &continuing_rotation_axis);
+			if (dot_product3d(&rotation_axis, &continuing_rotation_axis) > 0.0f)
+			{
+				new_up = rotated_up;
+			}
+		}
+
+		{
+			real_vector3d new_right;
+			real_vector3d new_forward;
+
+			cross_product3d(&physics_input->forward, &new_up, &new_right);
+			cross_product3d(&new_up, &new_right, &new_forward);
+			if (normalize3d(&new_forward) == 0.0f)
+			{
+				cross_product3d(&new_up, &physics_input->up, &new_right);
+				cross_product3d(&new_up, &new_right, &new_forward);
+				if (normalize3d(&new_forward) == 0.0f)
+				{
+					new_up = *global_up3d;
+					new_forward = *global_forward3d;
+				}
+			}
+
+			*forward = new_forward;
+			*up = new_up;
+		}
+	}
+	else
+	{
+		*forward = physics_input->forward;
+		*up = *global_up3d;
+		forward->k = 0.0f;
+		if (normalize3d(forward) == 0.0f)
+		{
+			*forward = *global_forward3d;
+		}
+	}
+}
+
+c_global_material_type c_character_physics_mode_ground_datum::get_ground_material_type() const
+{
+	return m_ground_material_type;
+}
+
+real_vector3d const *c_character_physics_mode_ground_datum::get_ground_plane() const
+{
+	return &m_ground_plane;
+}
+
+bool c_character_physics_mode_ground_datum::update_localized_physics_space_linear_velocity(s_character_physics_update_input_datum const *physics_input, real_vector3d *linear_velocity, real_vector3d *space_acceleration, real_matrix3x3 *rotation)
+{
+	bool has_velocity = false;
+
+	if (physics_input->localized_physics_in_use_object_index != NONE
+		&& object_is_valid_early_mover(physics_input->localized_physics_in_use_object_index, false))
+	{
+		object_datum const *contact_object = object_get(physics_input->localized_physics_in_use_object_index);
+
+		has_velocity = calculate_localized_physics_space_linear_velocity(
+			contact_object->object.havok_component_index,
+			m_support_havok_component_rigid_body_index,
+			&physics_input->position,
+			&physics_input->ground.last_support_havok_component_matrix,
+			&m_support_havok_component_matrix,
+			&m_last_localized_physics_velocity,
+			linear_velocity,
+			space_acceleration,
+			rotation);
+	}
+
+	return has_velocity;
+}
+
+long c_character_physics_mode_ground_datum::get_support_havok_component_index() const
+{
+	return m_support_havok_component_index;
+}
+
+real c_character_physics_mode_ground_datum::get_landing_velocity()
+{
+	return m_landing_velocity;
+}
+
+/* ---------- private code */

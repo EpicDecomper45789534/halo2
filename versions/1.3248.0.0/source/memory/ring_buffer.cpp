@@ -1,3 +1,4 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 /* ---------- headers */
 
 #include "cseries/cseries.h"

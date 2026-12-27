@@ -91,3 +91,39 @@ long data_previous_index(s_data_array *data, long index);
 void *datum_get(s_data_array *data, long index);
 void *datum_get_absolute(s_data_array *data, long absolute_index);
 void data_verify(s_data_array const *data);
+
+/* ---------- templates */
+
+template<typename t_type>
+class c_data_iterator
+{
+public:
+	void begin(s_data_array *data)
+	{
+		data_iterator_begin(&m_iterator, data);
+	}
+
+	bool next()
+	{
+		m_datum = (t_type *)data_iterator_next(&m_iterator);
+		return m_datum != NULL;
+	}
+
+	t_type *get_datum() const
+	{
+		return m_datum;
+	}
+
+	long get_index() const
+	{
+		return m_iterator.index;
+	}
+
+	short get_absolute_index() const
+	{
+		return (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(m_iterator.index);
+	}
+
+	t_type *m_datum;
+	s_data_iterator m_iterator;
+};
