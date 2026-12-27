@@ -9,7 +9,14 @@ struct ID3D11InputLayout;
 struct ID3D11ClassInstance;
 struct ID3D11PixelShader;
 struct ID3D11Resource;
-struct D3D11_MAPPED_SUBRESOURCE;
+enum { D3D11_MAP_READ = 1, D3D11_MAP_WRITE = 2 };
+
+struct D3D11_MAPPED_SUBRESOURCE
+{
+	void *pData;
+	UINT RowPitch;
+	UINT DepthPitch;
+};
 
 struct ID3D11DeviceChild : IUnknown
 {
@@ -18,6 +25,22 @@ struct ID3D11DeviceChild : IUnknown
 	virtual HRESULT SetPrivateData(REFGUID, UINT, void const *) = 0;
 	virtual HRESULT SetPrivateDataInterface(REFGUID, IUnknown const *) = 0;
 };
+
+struct ID3D11VertexShader : ID3D11DeviceChild {};
+
+struct ID3D11Resource : ID3D11DeviceChild
+{
+	virtual void GetType(UINT *) = 0;
+	virtual void SetEvictionPriority(UINT) = 0;
+	virtual UINT GetEvictionPriority(void) = 0;
+};
+
+struct ID3D11View : ID3D11DeviceChild
+{
+	virtual void GetResource(ID3D11Resource **) = 0;
+};
+
+struct ID3D11ShaderResourceView : ID3D11View {};
 
 struct ID3D11DeviceContext : ID3D11DeviceChild
 {

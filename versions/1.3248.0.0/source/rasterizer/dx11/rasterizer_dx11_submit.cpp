@@ -3,18 +3,14 @@
 #include "cseries/cseries.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
 
-#include "rasterizer_dx11_context.h"
-#include "geometry/geometry_definitions_new.h"
-#include "tag_files/tag_groups.h"
 #include "cache/cache_files.h"
+#include "rasterizer_dx11_vertex_shaders.h"
+#include "geometry/geometry_definitions_new.h"
 #include "cseries/cseries_errors.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_submit.cpp"
-#define SHADER_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\rasterizer_vertex_shader_definitions.h"
 
 extern bool g_rasterizer_report_shader_code;
-extern long g_vertex_shader_platform;
-extern long g_current_vertex_shader_index;
 
 enum
 {
@@ -30,48 +26,6 @@ struct s_vertex_shader_reference
 };
 
 extern s_vertex_shader_reference vertex_shader_table[NUMBER_OF_VERTEX_SHADERS];
-
-class c_vertex_shader_classification
-{
-public:
-	void create_handle(void);
-
-	ID3D11VertexShader *get_handle(void)
-	{
-		if (!m_handle)
-		{
-			create_handle();
-			match_assert(SHADER_FILE, 180, m_handle);
-		}
-		return m_handle;
-	}
-
-private:
-	ID3D11VertexShader *m_handle;
-	byte m_unknown8[0x10];
-};
-
-class c_vertex_shader_definition
-{
-public:
-	static c_vertex_shader_definition const *get(long definition_index)
-	{
-		return (c_vertex_shader_definition const *)tag_get('vrtx', definition_index);
-	}
-
-	unsigned long get_classification_count(void) const
-	{
-		return m_classifications[g_vertex_shader_platform].count;
-	}
-
-	c_vertex_shader_classification *get_classification(unsigned long classification_index) const
-	{
-		return TAG_BLOCK_GET_ELEMENT(&m_classifications[g_vertex_shader_platform], classification_index, c_vertex_shader_classification);
-	}
-
-private:
-	tag_block m_classifications[2];
-};
 
 struct s_submitted_declaration
 {

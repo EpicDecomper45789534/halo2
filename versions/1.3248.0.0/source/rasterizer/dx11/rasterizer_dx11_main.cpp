@@ -7,7 +7,9 @@
 #include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
 #include "shell/shell.h"
 #include <windows.h>
-#include "rasterizer_dx11.h"
+#include "rasterizer_dx11_context.h"
+#include "cache/cache_files.h"
+#include "tag_files/tag_files.h"
 #include "rasterizer/dx9/d3d9_interfaces.h"
 #include "shaders/shader_definitions.h"
 #include "cache/texture_cache.h"
@@ -361,4 +363,28 @@ void rasterizer_set_framebuffer_blend_function(short framebuffer_blend_function)
 		rasterizer_submit_renderstate(D3DRS_DESTBLEND, destblend_table[framebuffer_blend_function]);
 		rasterizer_submit_renderstate(D3DRS_BLENDOP, blendop_table[framebuffer_blend_function]);
 	}
+}
+
+#undef strlen
+extern long g_current_vertex_shader_index;
+extern GUID const WKPDID_D3DDebugObjectName;
+
+ID3D11VertexShader *rasterizer_create_vertex_shader(unsigned long const *tokens, size_t length)
+{
+	ID3D11VertexShader *shader = NULL;
+	HRESULT result = global_d3d->CreateVertexShader(tokens, length, NULL, &shader);
+	if (result < 0)
+		rasterizer_dx11_error(result, "global_d3d->CreateVertexShader(tokens, length, NULL, &shader)");
+	bool success = result >= 0;
+	match_assert(THIS_FILE, 6672, success);
+
+	char const *name = g_current_vertex_shader_index != NONE ? tag_name_strip_path(tag_get_name(g_current_vertex_shader_index)) : "unknown";
+	if (shader)
+		shader->SetPrivateData(WKPDID_D3DDebugObjectName, (UINT)strlen(name), name);
+	return shader;
+}
+
+void rasterizer_deallocate_palette(void *hardware_format)
+{
+	debug_free(hardware_format, THIS_FILE, 6185);
 }
