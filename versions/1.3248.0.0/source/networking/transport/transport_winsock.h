@@ -213,6 +213,8 @@ extern "C"
 	__declspec(dllimport) int __stdcall getpeername(SOCKET s, sockaddr *name, int *namelen);
 	__declspec(dllimport) int __stdcall ioctlsocket(SOCKET s, long cmd, dword *argp);
 	__declspec(dllimport) int __stdcall WSAGetLastError(void);
+	__declspec(dllimport) dword __stdcall ntohl(dword netlong);
+	__declspec(dllimport) word __stdcall ntohs(word netshort);
 	SOCKET __stdcall XSocketCreate(int af, int type, int protocol);
 	int __stdcall XSocketClose(SOCKET s);
 	int __stdcall XSocketShutdown(SOCKET s, int how);

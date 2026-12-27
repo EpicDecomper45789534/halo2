@@ -1396,6 +1396,11 @@
 # 1810cb3a0 ?exit by handler_none vtable slot 2
 # 1810cc500 ?dispose by network_life_cycle_dispose and start_game neighbours
 # 1810d3380 ??0c_network_locator_search by c_network_locator_aggregator constructor
+# 1810da920 ?clear_headers by position after add_header and before do_work, caller 181059910 network_debug_dump
+# 1810dab20 ?get_upload_length by http_stream get_length called from upload_synchronous
+# 1810dab30 ?get_upload_position by http_stream get_position called from upload_synchronous
+# 1810dab40 ?is_connected by position between get_upload_position and is_started, caller upload_synchronous
+# 1810dab50 ?is_started by position between is_connected and parse_http_response
 # 1810e0b40 ?dispose by message registration
 # 1810efe90 ?encode by message registration
 # 1810f7980 ?dispose by message registration
@@ -17003,6 +17008,25 @@
 1810da570  346 networking/network_connectivity_model.cpp ?network_connectivity_model_initialize@@YAXXZ
 1810da6e0  160 networking/network_connectivity_model.cpp ?network_connectivity_model_set_local_connection@@YAXW4e_network_connectivity_model_connection@@@Z
 1810da780  160 networking/network_connectivity_model.cpp ?network_connectivity_model_set_local_region@@YAXW4e_network_connectivity_model_region@@@Z
+1810da820   72 networking/tools/http_client.cpp ??0c_http_client@@QEAA@XZ
+1810da870  172 networking/tools/http_client.cpp ?add_header@c_http_client@@QEAAXPEBD0@Z
+1810da920    9 networking/tools/http_client.cpp ?clear_headers@c_http_client@@QEAAXXZ
+1810da930  416 networking/tools/http_client.cpp ?do_work@c_http_client@@QEAA_NPEA_N@Z
+1810daad0   70 networking/tools/http_client.cpp ?get_ip_address_string@c_http_client@@AEAAXJPEAV?$c_static_string@$0BA@@@@Z
+1810dab20    9 networking/tools/http_client.cpp ?get_upload_length@c_http_client@@QEAAJXZ
+1810dab30    9 networking/tools/http_client.cpp ?get_upload_position@c_http_client@@QEAAJXZ
+1810dab40   16 networking/tools/http_client.cpp ?is_connected@c_http_client@@QEAA_NXZ
+1810dab50   11 networking/tools/http_client.cpp ?is_started@c_http_client@@QEAA_NXZ
+1810dab60  700 networking/tools/http_client.cpp ?parse_http_response@c_http_client@@AEAA_NPEBEPEA_N@Z
+1810dae20  657 networking/tools/http_client.cpp ?receive_data@c_http_client@@AEAA_NPEA_N@Z
+1810db0c0   70 networking/tools/http_client.cpp ?reset@c_http_client@@QEAA_NXZ
+1810db110  478 networking/tools/http_client.cpp ?send_data@c_http_client@@AEAA_NXZ
+1810db2f0  422 networking/tools/http_client.cpp ?start@c_http_client@@QEAA_NJGPEBD_N@Z
+1810db4a0  356 networking/tools/http_client.cpp ?start_connect@c_http_client@@AEAA_NXZ
+1810db610  157 networking/tools/http_client.cpp ?stop@c_http_client@@QEAA_NXZ
+1810db6b0  227 networking/tools/http_client.cpp ?submit_buffer@c_http_client@@QEAAXPEBEJPEBD1@Z
+1810db7a0  213 networking/tools/http_client.cpp ?submit_file@c_http_client@@QEAAXPEAUs_file_reference@@PEBD1@Z
+1810db880   94 networking/tools/http_client.cpp ?transport_shutdown@c_http_client@@CAXPEAX@Z
 1810dbb70   95 networking/logic/storage/network_storage_item.cpp ??1c_network_storage_item_interface@@QEAA@XZ
 1810dbbd0   20 networking/logic/storage/network_storage_item.cpp ?abort_online_task@c_network_storage_item_interface@@QEAAXXZ
 1810dbbf0  442 networking/logic/storage/network_storage_item.cpp ?allocate_temp_buffer@c_network_storage_item_interface@@QEAA_NPEAPEAUs_network_storage_file_header@@PEAK@Z
@@ -18119,10 +18143,14 @@
 1811323a0  182 networking/tools/http_stream.cpp ?add_header@c_http_stream@@QEAAXPEBD0@Z
 181132460   34 networking/tools/http_stream.cpp ?at_end@c_http_stream@@QEAA_NXZ
 181132490  203 networking/tools/http_stream.cpp ?build_headers@c_http_stream@@AEAAXXZ
+181132560    - f ?clear_headers@c_http_stream@@QEAAXXZ
 181132570   25 networking/tools/http_stream.cpp ?get_length@c_http_stream@@QEAAJXZ
+181132590    - f ?get_position@c_http_stream@@QEAAJXZ
+1811325a0    - f ?read@c_http_stream@@QEAA_NPEAEJPEAJ@Z
 1811329c0   92 networking/tools/http_stream.cpp ?reset@c_http_stream@@QEAA_NXZ
 181132a20  178 networking/tools/http_stream.cpp ?set_content_type@c_http_stream@@QEAAXPEBD@Z
 181132ae0  180 networking/tools/http_stream.cpp ?set_filename@c_http_stream@@QEAAXPEBD@Z
+181132ba0    - f ?set_position@c_http_stream@@QEAAXJ@Z
 181132bb0  128 networking/tools/http_stream.cpp ?set_source_as_buffer@c_http_stream@@QEAAXPEBEJ@Z
 181132c30  247 networking/tools/http_stream.cpp ?set_source_as_file@c_http_stream@@QEAA_NPEAUs_file_reference@@@Z
 181132d30  177 networking/tools/http_stream.cpp ?set_url@c_http_stream@@QEAAXPEBD@Z
@@ -20945,6 +20973,7 @@
 181632b78    - d __imp_ioctlsocket
 181632b80    - d __imp_getsockopt
 181632b98    - d __imp_shutdown
+181632bb0    - d __imp_ntohs
 181632bc8    - d __imp_listen
 181632bd0    - d __imp_recv
 181632be0    - d __imp_WSASocketW
@@ -20958,6 +20987,7 @@
 181632c90    - d __imp_WSAGetLastError
 181632ca0    - d __imp_WSAStartup
 181632ca8    - d __imp_WSACleanup
+181632cb8    - d __imp_ntohl
 181632cf0    - d __imp_wcstoul
 181632d00    - d __imp_mbstowcs_s
 181632d08    - d __imp_wcstol
@@ -33146,7 +33176,32 @@
 1818d9c40    - d ??_C@_0DB@MLACNDDC@g_network_connectivity_model_gl@
 1818d9c78    - d ??_C@_0DM@OGNHDNGH@region?$DO?$DN0?$CG?$CGregion?$DMk_network_con@
 1818d9cc0    - d ??_C@_0EI@HHBOBODI@connection?$DO?$DN0?$CG?$CGconnection?$DMk_net@
+1818d9d30    - d ??_C@_0EI@DIPCBDHI@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818d9d78    - d ??_C@_03BMGHOINI@url@
+1818d9d80    - d ??_C@_0CG@HCJMOIBF@m_current_state?5?$DN?$DN?5_upload_stat@
+1818d9da8    - d ??_C@_0BE@GHEDFABN@m_socket_count?5?$DN?$DN?50@
+1818d9dc0    - d ??_C@_0BE@HOFIGBFM@m_socket_count?5?$DN?$DN?51@
+1818d9dd8    - d ??_C@_0BA@LCEHOEPP@upload_complete@
+1818d9de8    - d ??_C@_0CP@IOMIHODN@send_data?$CI?$CJ?5failed?5in?5c_http_cl@
+1818d9e18    - d ??_C@_0DC@EIJLINEJ@receive_data?$CI?$CJ?5failed?5in?5c_http@
+1818d9e50    - d ??_C@_0CN@HFIDLG@c_http_client?3?3do_work?3?5not?5in?5@
+1818d9e80    - d ??_C@_0CP@EHMELGFO@upload_complete?5should?5only?5be?5@
+1818d9eb0    - d ??_C@_0DC@BNLOMEOK@m_address?4address_length?5?$DN?$DN?5siz@
+1818d9ee8    - d ??_C@_0DL@PJGDDHKP@m_address?4address?4ipv4_address?5@
+1818d9f30    - d ??_C@_0EG@KKLAFIBI@transport_endpoint_async_connec@
+1818d9f78    - d ??_C@_0CL@BGMADNNC@m_current_state?5?$DN?$DN?5_upload_stat@
+1818d9fa8    - d ??_C@_0BB@NFGDEPJM@Content?9Length?3?5@
+1818d9fc0    - d ??_C@_0BH@IDCMCMHA@completed_successfully@
+1818d9fd8    - d ??_C@_04KANDKFIK@DONE@
+1818d9fe0    - d ??_C@_0CJ@CFIGDGKF@m_current_state?5?$DN?$DN?5_upload_stat@
+1818da010    - d ??_C@_0CF@KNAJAHGL@IN_RANGE?$CIbytes_read?0?50?0?5SHORT_M@
+1818da040    - d ??_C@_0GH@GOCLNEHH@c_http_client?3?3send_data?3?5trans@
+1818da0a8    - d ??_C@_0DP@DFFFICFG@c_http_client?3?3send_data?3?5m_upl@
+1818da0f0    - d ??_C@_0EG@PCPHPDAP@c_http_client?3?3receive_data?3?5Re@
+1818da140    - d ??_C@_0IH@BEAAKJAE@c_http_client?3?3receive_data?3?5Th@
+1818da1d0    - d ??_C@_0FG@EJBMKHP@c_http_client?3?3receive_data?3?5tr@
+1818da230    - d ??_C@_0HA@CMABFLKG@c_http_client?3?3receive_data?3?5tr@
+1818da2a0    - d ??_C@_0M@PCENNPGA@?$CFd?4?$CFd?4?$CFd?4?$CFd@
 1818da3d0    - d ??_C@_0FJ@DGDCALMC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818da430    - d ??_C@_0GM@HDIFMIPG@TEST_BIT?$CIm_state_flags?0?5_networ@
 1818da4a0    - d ??_C@_0CN@IBLDGLIP@m_type?5?$DN?$DN?5_network_storage_item@
@@ -39299,6 +39354,10 @@
 183b5ea80    - d ?event@?M@??allocate_result_buffer@c_network_locator_search@@AEAA_NK@Z@4Vc_network_event@@A
 183b5ea8c    - d ?$TSS0@?M@??allocate_result_buffer@c_network_locator_search@@AEAA_NK@Z@4HA
 183b5eae0    - d ?g_network_connectivity_model_globals@@3Us_network_connectivity_globals@@A
+183b5eaf0    - d ?event@?CK@??receive_data@c_http_client@@AEAA_NPEA_N@Z@4Vc_network_event@@A
+183b5eafc    - d ?$TSS0@?CK@??receive_data@c_http_client@@AEAA_NPEA_N@Z@4HA
+183b5eb00    - d ?event@?DC@??receive_data@c_http_client@@AEAA_NPEA_N@Z@4Vc_network_event@@A
+183b5eb0c    - d ?$TSS1@?DC@??receive_data@c_http_client@@AEAA_NPEA_N@Z@4HA
 183b5eb10    - d ?event@?EF@??begin_download@c_network_storage_item_interface@@QEAA_NW4e_controller_index@@PEBUs_xuid@@J@Z@4Vc_network_event@@A
 183b5eb1c    - d ?$TSS0@?EF@??begin_download@c_network_storage_item_interface@@QEAA_NW4e_controller_index@@PEBUs_xuid@@J@Z@4HA
 183b5eb20    - d ?event@?FB@??begin_download@c_network_storage_item_interface@@QEAA_NW4e_controller_index@@PEBUs_xuid@@J@Z@4Vc_network_event@@A
