@@ -162,7 +162,7 @@ struct game_globals_storage
 	bool game_finished;
 	bool game_finished_sound_disabled;
 	long game_finished_timer;
-	bool unknown1818;
+	bool game_won;
 	long game_ragdoll_count;
 	byte unknown1820[12];
 	unsigned long cluster_pvs[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
@@ -262,7 +262,7 @@ void s3d_film_tick_end(void);
 void weather_scripting_update_180f2a910(real dt);
 void movie_stop_notify_180100bf0(void);
 char const *shell_get_data_directory(void);
-game_options *main_game_unknown_1800c6400(void);
+game_options *shell_get_game_options(void);
 void main_game_unknown_1800c12e0(void);
 struct s_game_options_player;
 void user_interface_build_local_machine_and_players(s_machine_identifier *local_machine, long *player_count, s_game_options_player *players);
@@ -503,7 +503,7 @@ static void game_globals_initialize_for_new_map(game_options const *options)
 
 	game_globals->game_lost = false;
 	game_globals->game_finished = false;
-	game_globals->unknown1818 = false;
+	game_globals->game_won = false;
 	game_globals->pvs_activation_type = _game_pvs_activation_none;
 	game_globals->game_ragdoll_count = 0;
 
@@ -995,6 +995,13 @@ bool game_coop_allow_respawn(void)
 	return !ice_cream_flavor_available(_ice_cream_flavor_iron) && game_difficulty_level_get() != _campaign_difficulty_level_impossible;
 }
 
+bool game_is_won(void)
+{
+	match_assert(THIS_FILE, 2200, game_globals && game_globals->map_active);
+
+	return game_globals->game_won;
+}
+
 void game_lost(bool lost)
 {
 	match_assert(THIS_FILE, 2208, game_globals && game_globals->map_active);
@@ -1423,31 +1430,38 @@ bool game_options_get_launch_settings(game_options *options, bool map_change_alr
 
 	if (!found_launch_options)
 	{
-		if (main_game_unknown_1800c6400() != NULL)
+		if (shell_get_game_options() != NULL)
 		{
-			memcpy(options, main_game_unknown_1800c6400(), sizeof(game_options));
+			memcpy(options, shell_get_game_options(), sizeof(game_options));
+
 			s_machine_identifier local_machine;
 			long player_count;
-			user_interface_build_local_machine_and_players(&local_machine, &player_count, (s_game_options_player *)&options->players[0]);
+
+			user_interface_build_local_machine_and_players(&local_machine, &player_count, (s_game_options_player *)options->players);
+
 			if (player_count == 0)
 			{
-				player_count = 1;
-				options->players[0].valid = true;
-				memset((byte *)&options->players[0] + 1, 0, sizeof(game_player_options) - 1);
-				options->players[0].controller_index = _controller0;
-				options->players[0].machine_identifier = local_machine;
-				options->players[0].user_index = 0;
-				memset(&options->players[0].player_identifier, 0, sizeof(s_player_identifier));
-				options->players[0].player_identifier.identifier[1] = 0xFF;
-				options->players[0].player_identifier.identifier[2] = 0xFF;
-				options->players[0].player_identifier.identifier[3] = 0xFF;
+				game_player_options *player_options = &options->players[player_count++];
+
+				memset(player_options, 0, sizeof(*player_options));
+				player_options->valid = true;
+				player_options->controller_index = _controller0;
+				player_options->machine_identifier = local_machine;
+				player_options->user_index = 0;
+
+				memset(&player_options->player_identifier, 0, sizeof(player_options->player_identifier));
+				player_options->player_identifier.identifier[1] = 0xFF;
+				player_options->player_identifier.identifier[2] = 0xFF;
+				player_options->player_identifier.identifier[3] = 0xFF;
 			}
-			options->machines.machine_valid_mask = FLAG(0);
-			options->machines.machine_identifiers[0] = local_machine;
+
 			options->machines.local_machine_exists = true;
 			options->machines.local_machine_identifier = local_machine;
+			options->machines.machine_valid_mask = FLAG(0);
+			options->machines.machine_identifiers[0] = local_machine;
 			options->campaign_is_cooperative = player_count > 1;
 			options->campaign_allow_persistent_storage = player_count <= 1;
+
 			return true;
 		}
 	}
@@ -1727,8 +1741,8 @@ void game_won_from_simulation(void)
 	else if (game_in_progress())
 	{
 		NETWORK_EVENT(_network_event_level_message, ("networking:game: calling game_won()"));
-		bool already_won = game_globals->unknown1818;
-		game_globals->unknown1818 = true;
+		bool already_won = game_globals->game_won;
+		game_globals->game_won = true;
 		if (game_is_campaign())
 		{
 			if (already_won)
