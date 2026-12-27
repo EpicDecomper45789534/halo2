@@ -187,7 +187,7 @@ static void subtitle_delete(void);
 void get_cinematic_bounds(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound);
 void get_cinematic_bounds_classic(rectangle2d *bounds, rectangle2d *upper_bound, rectangle2d *lower_bound);
 void subtitle_compute_colors(real_argb_color *out_text_color, real_argb_color *out_shadow_color, real duration);
-static bool subtitle_should_render(void);
+bool subtitle_should_render(void);
 static void subtitle_render_text(wchar_t const *text, real duration);
 static bool subtitle_try_render_ui(wchar_t const *text, real duration);
 static void h2a2_cinematic_log_end(void);
@@ -1308,7 +1308,7 @@ void subtitle_compute_colors(real_argb_color *out_text_color, real_argb_color *o
 	out_shadow_color->blue = 0.0f;
 }
 
-static bool subtitle_should_render(void)
+bool subtitle_should_render(void)
 {
 	bool render_flag = false;
 	e_language current_language = get_current_text_language();
