@@ -108,8 +108,20 @@
 # 180c76a30 ?cache_files_get_load_action by main_load_map at 180ccf9a0
 # 180c7f180 ?ascii_string_to_utf32_string by draw_string, precache_string_for_font and rasterizer_draw_string
 # 180c82240 ?wchar_string_to_utf32_string by draw_wchar_string_compute_bounds and precache_wchar_string_for_font
+# 180c82420 ?data_mine_initialize by data_mine system table 18179c270 slot 18179c278
+# 180c82430 ?data_mine_dispose by data_mine system table 18179c270 slot 18179c280
+# 180c82440 ?data_mine_initialize_for_new_map by data_mine system table 18179c270 slot 18179c288
+# 180c82450 ?data_mine_dispose_from_old_map by data_mine system table 18179c270 slot 18179c290
+# 180c82460 ?data_mine_initialize_for_new_structure_bsp by data_mine system table 18179c270 slot 18179c298
+# 180c82470 ?data_mine_dispose_from_old_structure_bsp by data_mine system table 18179c270 slot 18179c2a0
+# 180c98450 ?game_engine_dispose by game_engine system table 18179b4b0 slot 18179b4c0
 # 180cac730 ?get_datum by game_engine_player_is_out at 180c9fa70 and game_engine_is_team_active at 180c9d080
 # 180cac740 ?get_datum by game_engine_player_is_nearby at 180c9f920 and get_hill_color at 180e1df50
+# 180cb5bd0 ?player_positions_dispose by player_positions system table 18179c0e0 slot 18179c0f0
+# 180cb5be0 ?player_positions_dispose_from_old_map by player_positions system table 18179c0e0 slot 18179c100
+# 180cb5bf0 ?player_positions_dispose_from_old_structure_bsp by player_positions system table 18179c0e0 slot 18179c110
+# 180cb5c00 ?player_positions_initialize by player_positions system table 18179c0e0 slot 18179c0e8
+# 180cb5c10 ?player_positions_initialize_for_new_map by player_positions system table 18179c0e0 slot 18179c0f8
 # 180cc1130 ?created by position between compare_files_by_total_size and debug_alloc_failed in debug memory code
 # 180cc3bf0 ?nonheap_hash_function by debug_memory_manager_initialize
 # 180cc4360 ?async_idle by main_loop_body and sound_cache_close
@@ -119,8 +131,12 @@
 # 180ccb5d0 ?main_time_throttle by main_loop_pregame at 180c78f60 and main_loop_blocking_load at 180c78460
 # 180ccffc0 ?main_loading_idle by caller 180c784b0
 # 180cd0020 ?main_loading_is_idle by attract_mode_should_start at 180fa6380
+# 180cd2880 ?player_control_dispose by player_control system table 18179b410 slot 18179b420
+# 180cd2890 ?player_control_dispose_from_old_map by player_control system table 18179b410 slot 18179b430
 # 180cd8420 ?is_valid by legacy_map_id_from_guid at 180cd7f30
 # 180cd87a0 ?deallocate by allocator vtable slot
+# 180cd8940 ?game_state_dispose_from_old_map by game_state system table 18179b2d0 slot 18179b2f0
+# 180cd8950 ?game_state_dispose_from_old_structure_bsp by game_state system table 18179b2d0 slot 18179b300
 # 180ce0880 ?saved_game_files_initialize_for_new_map by position between saved_game_files_initialize and saved_game_files_initialize_from_main_menu
 # 180ce1d40 ?saved_game_files_verify_storage_requirements by sign_in and update callers at 180facf80 and 180fad060
 # 180ce1d80 ?saved_game_is_default_from_saved_game_file_index by 21 callers including delete_player_profile and update_variant_description_text
@@ -152,6 +168,8 @@
 # 180cf5f00 ?replace_map by caller 1800c1890
 # 180cf5f20 ?start_map_synchronize by caller 180c78e00
 # 180d033a0 ??$_tmpl_IN_RANGE by game_sound_play_fog_event at 180d089f0
+# 180d11530 ?player_effect_dispose by player_effect system table 18179bd20 slot 18179bd30
+# 180d11540 ?player_effect_dispose_from_old_map by player_effect system table 18179bd20 slot 18179bd40
 # 180d133d0 ?swap_buttons by preset swap field at offset 0 between use_second_mode and input_abstraction_get_localized_key (inferred)
 # 180d1c9b0 ?game_variant_is_default by custom_game_profile_selected and reset_game_list_internal
 # 180d21b40 ?pill_intersects_rectangle3d by neighbours
@@ -160,10 +178,15 @@
 # 180d2eef0 ?runtime_state_dispose_from_old_map by runtime_state old map disposal callback in table at 18179ae20
 # 180d33f30 ?sound_dispose_from_old_structure_bsp by sound lifecycle table entry at 18179bbc0 following sound_initialize_for_new_structure_bsp
 # 180d359b0 ?sound_manager_get_listener by scripted_sound_new_3d and compute_combined_pas
+# 180d39fb0 ?game_save_dispose by game_save system table 18179c2c0 slot 18179c2d0
+# 180d39fc0 ?game_save_dispose_from_old_map by game_save system table 18179c2c0 slot 18179c2e0
 # 180d3bb10 ?observer_dispose by game systems table at 18179b920
 # 180d3bb20 ?observer_dispose_from_old_map by game systems table at 18179b930
 # 180d3bb30 ?observer_dispose_from_old_structure_bsp by game systems table at 18179b940
 # 180d41400 ?valid_real_vector3d by observer_valid_camera_command at 180d40e40
+# 180d4dff0 ?cheats_dispose by cheats system table 18179be10 slot 18179be20
+# 180d4e000 ?cheats_dispose_from_old_map by cheats system table 18179be10 slot 18179be30
+# 180d513d0 ?player_training_dispose by player_training system table 18179b460 slot 18179b470
 # 180d558d0 ??$_tmpl_IN_RANGE by calls from set_object_array_index and verify_mopp_objects_list
 # 180d5f850 ?game_time_dispose by game systems table at 18179b330
 # 180d84370 ?breakable_surfaces_dispose by breakable_surfaces system table 18179b870 dispose slot
@@ -175,6 +198,9 @@
 # 180d94e00 ?get_last_back_step_tick by placement between contact getters and the last back step tick field
 # 180d94f20 ?get_normal by impacts_merge and havok_collision_damage_apply_breakable_surface_damage
 # 180d951c0 ?get_position by impacts_merge and havok_collision_damage_update_havok_component_collision_damage
+# 180d97860 ?havok_components_dispose by havok_dispose_from_old_structure_bsp at 180d593a0
+# 180d97960 ?havok_components_initialize by havok_initialize_for_new_structure_bsp at 180d59fd0
+# 180da2240 ?scenario_interpolators_dispose_from_old_map by scenario_interpolators system table 18179c220 slot 18179c240
 # 180da2790 ?system_heap_validate by neighbours
 # 180da2900 ?system_memory_get_alignment_bits by neighbours and Vista call graph
 # 180da2ac0 ??0s_friction_vehicle_physics_point_datum by calculate_effect_parameters at 180da3434
@@ -182,8 +208,13 @@
 # 180da4e50 ?get_vehicle_friction_point_index by havok_vehicle_physics_remove_impacts_for_friction_point_index
 # 180da4e60 ?get_vehicle_friction_point_sound_only by havok_vehicle_physics_compute
 # 180da4e70 ?get_world_space_position by adjacent c_impact getters and the world position field offset
+# 180da69f0 ?impacts_dispose by havok_dispose_from_old_structure_bsp at 180d593a0
+# 180da6a20 ?impacts_dispose_from_old_structure_bsp by havok_dispose_from_old_structure_bsp at 180d593a0
+# 180da6d00 ?impacts_initialize by havok_initialize_for_new_structure_bsp at 180d59fd0
 # 180dac3d0 ?profile_enter by calls around profiled code
 # 180dac3e0 ?profile_exit by calls around profiled code
+# 180dacd60 ?game_allegiance_dispose by game_allegiance system table 18179b370 slot 18179b380
+# 180dacd70 ?game_allegiance_dispose_from_old_map by game_allegiance system table 18179b370 slot 18179b390
 # 180db4890 ?valid_real_point3d by unit_animation_apply_eye_tracking at 1811b9a50
 # 180db48d0 ??0c_hash by neighbours
 # 180db4a70 ?get_hash by neighbours
@@ -207,6 +238,9 @@
 # 180de1bb0 ?crc_new by neighbours
 # 180de2af0 ?async_compare_tasks_start by work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume
 # 180de5210 ?initialize by adjacent buffer methods and saved_film.cpp caller 180d50eb0
+# 180de8c70 ?rumble_dispose by vibration system table 18179bcd0 slot 18179bce0
+# 180de9490 ?debug_menu_dispose by debug_menu system table 18179bfa0 slot 18179bfb0
+# 180de96e0 ?debug_menu_initialize by debug_menu system table 18179bfa0 slot 18179bfa8
 # 180de9cf0 ?game_render by vtable 18185ef48 slot 3
 # 180de9dc0 ?get_value_width by vtable 18185ef48 slot 9
 # 180de9dd0 ?notify_closed by vtable 18185ef48 slot 6
@@ -214,14 +248,33 @@
 # 180de9df0 ?notify_right by vtable 18185ef48 slot 15
 # 180de9e00 ?notify_selection_closed by vtable 18185ef48 slot 10
 # 180de9e10 ?notify_selection_exited by vtable 18185ef48 slot 11
+# 180deeb20 ?bink_playback_dispose by bink_playback system table 18179b0f0 slot 18179b100
+# 180deeb40 ?bink_playback_initialize by bink_playback system table 18179b0f0 slot 18179b0f8
 # 180def0b0 ?physics_constants_dispose_from_old_map by physics_constants system table 18179b5a0 dispose_from_old_map slot
 # 180def170 ?physics_constants_initialize_for_new_map by physics_constants system table 18179b5a0 initialize_for_new_map slot
 # 180def340 ?collision_debug_dispose by collision_debug system table 18179b5f0 dispose slot
+# 180df0ad0 ?precomputed_lighting_dispose by precomputed_lighting system table 18179c130 slot 18179c140
+# 180df0ae0 ?precomputed_lighting_dispose_from_old_map by precomputed_lighting system table 18179c130 slot 18179c150
+# 180df0af0 ?precomputed_lighting_dispose_from_old_structure_bsp by precomputed_lighting system table 18179c130 slot 18179c160
+# 180df0b00 ?precomputed_lighting_initialize by precomputed_lighting system table 18179c130 slot 18179c138
+# 180df0b10 ?precomputed_lighting_initialize_for_new_map by precomputed_lighting system table 18179c130 slot 18179c148
+# 180df0b20 ?precomputed_lighting_initialize_for_new_structure_bsp by precomputed_lighting system table 18179c130 slot 18179c158
+# 180df0bd0 ?portal_activation_dispose by portal_activation system table 18179c1d0 slot 18179c1e0
+# 180df0be0 ?portal_activation_dispose_from_old_map by portal_activation system table 18179c1d0 slot 18179c1f0
+# 180df0c70 ?portal_activation_initialize_for_new_map by portal_activation system table 18179c1d0 slot 18179c1e8
+# 180df23f0 ?contrails_dispose_from_old_structure_bsp by contrails system table 18179ba00 slot 18179ba30
+# 180df2a00 ?dispose@c_beam by c_beam system table 18179b9b0 slot 18179b9c0
+# 180df2a10 ?dispose_from_old_map@c_beam by c_beam system table 18179b9b0 slot 18179b9d0
+# 180df2a30 ?initialize@c_beam by c_beam system table 18179b9b0 slot 18179b9b8
+# 180df2a40 ?initialize_for_new_map@c_beam by c_beam system table 18179b9b0 slot 18179b9c8
+# 180df2a80 ?game_sound_player_effects_dispose by game_sound_player_effects system table 18179bc80 dispose slot
+# 180df2a90 ?game_sound_player_effects_dispose_from_old_map by game_sound_player_effects system table 18179bc80 dispose_from_old_map slot
 # 180df2aa0 ?game_sound_player_effects_handle_tag_reload by Vista reload wrapper around game_sound_player_effects_restore at 180df2bf0
 # 180df2bf0 ?game_sound_player_effects_restore by game_sound.cpp and the adjacent reload wrapper
 # 180df33b0 ?point_physics_dispose by point_physics system table 18179baf0 dispose slot
 # 180df33c0 ?point_physics_dispose_from_old_map by point_physics system table 18179baf0 dispose_from_old_map slot
 # 180df33d0 ?point_physics_initialize by point_physics system table 18179baf0 initialize slot
+# 180df3d00 ?game_grief_dispose by game_grief system table 18179b230 slot 18179b240
 # 180df87e0 ?finish_consistency_check by neighbours and Vista call graph
 # 180df8c10 ?get_current_bit_position by neighbours and Vista call graph
 # 180dfff60 ?dispose by character physics dispatch
@@ -261,7 +314,9 @@
 # 180e7d8b0 ?get_surface_index by add_contact_point_to_havok_component
 # 180e7dcc0 ?havok_shapes_dispose_from_old_map by havok_dispose_from_old_map
 # 180e7dcd0 ?havok_shapes_dispose_mopp_object_index_array by havok_dispose_environment_rigid_bodies and neighbours
+# 180e7fca0 ?havok_debug_force_malloc by havok_memory_garbage_collect at 180dbd5b0
 # 180e84140 ??0s_breakable_surface_damage_cache by havok_collision_damage_update_havok_component_collision_damage at 180e8556b
+# 180e84fc0 ?havok_collision_damage_dispose_from_old_map by havok_dispose_from_old_structure_bsp at 180d593a0
 # 180e8b1f0 ??1c_animation_channel by find_parallel_impulse_animation_id at 180e900a0
 # 180e8d660 ?initialize by device_new and first_person_weapons_initialize_for_new_map
 # 180e8d9e0 ?reset by unit_animation_set_weapon and update_state_animation
@@ -287,6 +342,7 @@
 # 180f0bb00 ?notify_left by vtable 1818633d8 slot 5
 # 180f0bb10 ?notify_right by vtable 1818633d8 slot 6
 # 180f14880 ?get_backend_allocation_size by neighbours
+# 180f265a0 ?dispose_from_old_structure_bsp@c_decorator_placement_definition by c_decorator_placement_definition system table 18179baa0 slot 18179bad0
 # 180f4f080 ??0_signal by c_list_item_widget constructor at 180f64eb0 and c_list_widget constructor at 180f65940
 # 180f4f1c0 ??1_slot by caller 180f58c70
 # 180f4f550 ??0c_screen_widget_setup_parameters by item_selected at 180fc3410 and single_player_difficulty_selected at 180fc9470
@@ -939,6 +995,10 @@
 # 181008f40 ?attempt_channel_connection by vtable 1818997d8 slot 2
 # 181013fb0 ?get_session_name by network_squad_session_get_server_name at 181001090
 # 181046d40 ?packet_has_voice by Vista packet_has_voice before physical_link_available at 181046d50 and inlined false in packet processing
+# 181057ab0 ?remote_command_dispose by remote_command system table 18179af60 slot 18179af70
+# 181057ac0 ?remote_command_initialize by remote_command system table 18179af60 slot 18179af68
+# 181057b10 ?xbox_connection_dispose by xbox_connection system table 18179af10 slot 18179af20
+# 181057b20 ?xbox_connection_initialize by xbox_connection system table 18179af10 slot 18179af18
 # 18105b570 ?simulation_entity_type_from_game_engine by call at 181050e9e in 181050e10 and tail jump to 180c9bdc0
 # 1810614f0 ?get_player_push_to_talk_mask by network_queue_local_voice_packet_for_sending at 180fe6e00
 # 181067660 ?initialize_session_manager by network_initialize and adjacent session manager methods
@@ -1301,6 +1361,9 @@
 # 181130e40 ?get_status by handler_matchmaking get_status and exit
 # 1811322f0 ?network_locator_property_decode_custom_map_hash by decode_search_result at 1810d4e60
 # 181132300 ?network_locator_property_encode_custom_map_hash by add_criteria at 1810d3880
+# 181154ca0 ?object_placement_dispose by object_placement system table 18179bff0 slot 18179c000
+# 181154cb0 ?object_placement_dispose_from_old_map by object_placement system table 18179bff0 slot 18179c010
+# 181154cc0 ?object_placement_dispose_from_old_structure_bsp by object_placement system table 18179bff0 slot 18179c020
 # 181193610 ?unit_action_vehicle_ejection_interrupt by unit_action_definitions[32] slot 3 at 181ce8808
 # 1811a00f0 ?biped_get_physics_pill by ai_generate_line_of_fire_pill at 180ba7e60 and blocked at 180ca9a10
 # 1811c3ca0 ?damage_effect_new_on_object by weapon_ready at 181166500 and weapon_detonate at 181162ee0
@@ -3616,6 +3679,12 @@
 180c821a0  153 text/unicode.cpp ?wchar_string_to_utf32_character@@YA?AUutf32@@PEB_WPEAPEB_W@Z
 180c82240   87 text/unicode.cpp ?wchar_string_to_utf32_string@@YAXPEB_WPEAUutf32@@J@Z
 180c822a0  375 text/unicode.cpp ?wchar_string_to_utf8_string@@YAXPEB_WPEAUutf8@@J@Z
+180c82420    3 data_mining/data_mining.cpp ?data_mine_initialize@@YAXXZ
+180c82430    3 data_mining/data_mining.cpp ?data_mine_dispose@@YAXXZ
+180c82440    3 data_mining/data_mining.cpp ?data_mine_initialize_for_new_map@@YAXXZ
+180c82450    3 data_mining/data_mining.cpp ?data_mine_dispose_from_old_map@@YAXXZ
+180c82460    3 data_mining/data_mining.cpp ?data_mine_initialize_for_new_structure_bsp@@YAXXZ
+180c82470    3 data_mining/data_mining.cpp ?data_mine_dispose_from_old_structure_bsp@@YAXXZ
 180c824c0  330 game/game.cpp ?game_can_create_additonal_ragdoll@@YA_NW4e_ragdoll_source@@@Z
 180c827f0   57 game/game.cpp ?game_coop_allow_respawn@@YA_NXZ
 180c82830   33 game/game.cpp ?game_create_ai@@YAXXZ
@@ -3760,6 +3829,7 @@
 180c981a0  464 game/game_engine.cpp ?game_engine_compare_teams@@YAJJJ_N@Z
 180c98370  100 game/game_engine.cpp ?game_engine_detach_from_simulation@@YAXXZ
 180c983e0  101 game/game_engine.cpp ?game_engine_disables_must_be_readied_bit@@YA_NXZ
+180c98450    3 game/game_engine.cpp ?game_engine_dispose@@YAXXZ
 180c98890  178 game/game_engine.cpp ?game_engine_end_round_internal@@YAX_N@Z
 180c98950    - f ?game_engine_end_round_with_winner@@YAXJ_N@Z
 180c98f20   73 game/game_engine.cpp ?game_engine_game_ending@@YAXXZ
@@ -4034,6 +4104,11 @@
 180cb5920   18 game/players.cpp ?player_left_game@@YAXJ@Z
 180cb5940  348 game/players.cpp ?player_new@@YAJJPEBUgame_player_options@@@Z
 180cb5aa0   92 game/players.cpp ?player_notify_vehicle_ejection_finished@@YAXJ@Z
+180cb5bd0    3 game/players.cpp ?player_positions_dispose@@YAXXZ
+180cb5be0    3 game/players.cpp ?player_positions_dispose_from_old_map@@YAXXZ
+180cb5bf0    3 game/players.cpp ?player_positions_dispose_from_old_structure_bsp@@YAXXZ
+180cb5c00    3 game/players.cpp ?player_positions_initialize@@YAXXZ
+180cb5c10    3 game/players.cpp ?player_positions_initialize_for_new_map@@YAXXZ
 180cb5c20 2136 game/players.cpp ?player_positions_initialize_for_new_structure_bsp@@YAXXZ
 180cb6800    - f ?player_reset@@YAXJ_NPEBUgame_player_options@@@Z
 180cb6de0 1050 game/players.cpp ?player_set_configuration@@YAXJPEBUs_player_configuration@@@Z
@@ -4337,6 +4412,8 @@
 180cd1dc0   16 game/player_control.cpp ?player_control_action_test_start@@YA_NXZ
 180cd1dd0   16 game/player_control.cpp ?player_control_action_test_vision_trigger@@YA_NXZ
 180cd1de0   16 game/player_control.cpp ?player_control_action_test_zoom@@YA_NXZ
+180cd2880    3 game/player_control.cpp ?player_control_dispose@@YAXXZ
+180cd2890    3 game/player_control.cpp ?player_control_dispose_from_old_map@@YAXXZ
 180cd28a0   99 game/player_control.cpp ?player_control_get@@YAPEAUplayer_control@@J@Z
 180cd2910   18 game/player_control.cpp ?player_control_get_action_context@@YAPEBUs_player_action_context@@J@Z
 180cd2930   20 game/player_control.cpp ?player_control_get_aiming_unit_index@@YAJJ@Z
@@ -4374,6 +4451,8 @@
 180cd8600   18 saved_games/game_state.cpp ?allocate@c_gamestate_allocation@@UEAAPEAX_KPEBDJ111@Z
 180cd87a0    3 saved_games/game_state.cpp ?deallocate@c_gamestate_allocation@@UEAAXPEAXPEBDJ@Z
 180cd8870    - f ?game_state_dispose@@YAXXZ
+180cd8940    3 saved_games/game_state.cpp ?game_state_dispose_from_old_map@@YAXXZ
+180cd8950    3 saved_games/game_state.cpp ?game_state_dispose_from_old_structure_bsp@@YAXXZ
 180cd8960    - f ?game_state_finish_load_from_persistent_storage@@YAXXZ
 180cd8aa0  125 saved_games/game_state.cpp ?game_state_get_buffer_address@@YAPEBXPEAJ@Z
 180cd8b20  254 saved_games/game_state.cpp ?game_state_get_core_file_reference@@YAXPEBDPEAUs_file_reference@@@Z
@@ -4934,6 +5013,8 @@
 180d0fe10 1739 sound/game_sound.cpp ?update_potentially_audible_looping_sound@@YAXJ@Z
 180d104e0  518 sound/game_sound.cpp ?update_unit_impulse_sound@@YAXJJJJM@Z
 180d106f0    - f ?player_effect_apply_camera_effect_matrix@@YAXJPEAUreal_matrix4x3@@@Z
+180d11530    3 effects/player_effects.cpp ?player_effect_dispose@@YAXXZ
+180d11540    3 effects/player_effects.cpp ?player_effect_dispose_from_old_map@@YAXXZ
 180d11550  170 effects/player_effects.cpp ?player_effect_get@@YAPEAUplayer_effect_datum@@J@Z
 180d119c0  101 effects/player_effects.cpp ?player_effect_initialize@@YAXXZ
 180d11af0   65 effects/player_effects.cpp ?player_effect_screen_flash@@YAXJPEAUscreen_flash_definition@@M@Z
@@ -5299,6 +5380,8 @@
 180d39ef0   49 game/game_save.cpp ?game_safe_to_speak@@YA_NXZ
 180d39f30   40 game/game_save.cpp ?game_save_cancel@@YAXXZ
 180d39f60    - f ?game_save_cinematic_skip@@YAXXZ
+180d39fb0    3 game/game_save.cpp ?game_save_dispose@@YAXXZ
+180d39fc0    3 game/game_save.cpp ?game_save_dispose_from_old_map@@YAXXZ
 180d39fd0    - f ?game_save_immediate@@YAXXZ
 180d3a050   53 game/game_save.cpp ?game_save_initialize_for_new_map@@YAXXZ
 180d3a090   44 game/game_save.cpp ?game_save_initialize_for_saved_game@@YAXJ@Z
@@ -5470,6 +5553,8 @@
 180d4dc30    - f ?drop_variant@@YAXPEBD0@Z
 180d4dc50  662 game/cheats.cpp ?cheat_objects@@YAXPEBUs_game_globals_tag_reference@@F@Z
 180d4def0  250 game/cheats.cpp ?cheat_teleport_to_camera@@YAXXZ
+180d4dff0    3 game/cheats.cpp ?cheats_dispose@@YAXXZ
+180d4e000    3 game/cheats.cpp ?cheats_dispose_from_old_map@@YAXXZ
 180d4e180    - f ?cheats_load@@YAXXZ
 180d4e2d0  194 game/cheats.cpp ?cheats_process_gamepad@@YA_NJPEBUgamepad_state@@@Z
 180d4e620    - f ?ice_cream_flavor_available@@YA_NJ@Z
@@ -5490,6 +5575,7 @@
 180d512c0   95 game/player_training.cpp ?player_training_activate_flashlight@@YAXXZ
 180d51320   95 game/player_training.cpp ?player_training_activate_stealth@@YAXXZ
 180d51380   66 game/player_training.cpp ?player_training_device_touched@@YAXJJ@Z
+180d513d0    3 game/player_training.cpp ?player_training_dispose@@YAXXZ
 180d51c60    - f ?player_training_enable_scripted@@YAX_N@Z
 180d51c70  415 game/player_training.cpp ?player_training_examine_action@@YAXJPEBUplayer_action@@@Z
 180d51e10  496 game/player_training.cpp ?player_training_get_debug_string@@YAPEADJ@Z
@@ -6000,6 +6086,7 @@
 180da1f00  477 scenario/scenario_interpolators.cpp ?scenario_interpolator_evaluate_at@@YAMJM@Z
 180da20e0   37 scenario/scenario_interpolators.cpp ?scenario_interpolator_get_current_value@@YAMJ@Z
 180da2110  274 scenario/scenario_interpolators.cpp ?scenario_interpolator_time_fraction_smooth@@YAMM@Z
+180da2240    3 scenario/scenario_interpolators.cpp ?scenario_interpolators_dispose_from_old_map@@YAXXZ
 180da2610  101 scenario/scenario_interpolators.cpp ?scenario_interpolators_initialize@@YAXXZ
 180da26a0  117 cseries/cseries_system_memory.cpp ?system_free@@YAXPEAX@Z
 180da2720  103 cseries/cseries_system_memory.cpp ?system_get_used_memory_size@@YA_KPEAX@Z
@@ -6099,6 +6186,8 @@
 180daca20  177 tag_files/tag_files.cpp ?tag_name_strip_path@@YAPEB_WPEB_W@Z
 180dacae0  347 game/game_allegiance.cpp ?game_allegiance_broken@@YAXPEAUgame_allegiance@@_N1@Z
 180dacc40  276 game/game_allegiance.cpp ?game_allegiance_create@@YAXF_NF0FF@Z
+180dacd60    3 game/game_allegiance.cpp ?game_allegiance_dispose@@YAXXZ
+180dacd70    3 game/game_allegiance.cpp ?game_allegiance_dispose_from_old_map@@YAXXZ
 180dacd80  168 game/game_allegiance.cpp ?game_allegiance_get_incidents@@YAFFFPEAF@Z
 180dace30  354 game/game_allegiance.cpp ?game_allegiance_incident@@YA_NFFF@Z
 180dad120  114 game/game_allegiance.cpp ?game_allegiance_notify_change@@YAXFF@Z
@@ -6653,6 +6742,7 @@
 180de8570    - f ?bink_playback_done@@YA_NXZ
 180de85e0    - f ?bink_playback_stop_due_to_input_device_change@@YAXXZ
 180de8720    - f ?bink_playback_update@@YAXXZ
+180de8c70    3 game/player_vibration.cpp ?rumble_dispose@@YAXXZ
 180de8d70  160 game/player_vibration.cpp ?rumble_get@@YAPEAUplayer_rumble_datum@@J@Z
 180de8e10   36 game/player_vibration.cpp ?rumble_initialize@@YAXXZ
 180de8fa0   23 game/player_vibration.cpp ?rumble_player_clear_scripted_effect@@YAXXZ
@@ -6660,6 +6750,7 @@
 180de9140   16 game/player_vibration.cpp ?rumble_player_set_scripted_scale@@YAXM@Z
 180de9150   24 game/player_vibration.cpp ?rumble_player_set_scripted_values@@YAXMM@Z
 180de93b0  209 debug/menu/debug_menu_main.cpp ?debug_menu_close@@YAXXZ
+180de9490    3 debug/menu/debug_menu_main.cpp ?debug_menu_dispose@@YAXXZ
 180de94f0  182 debug/menu/debug_menu_main.cpp ?debug_menu_draw_rect@@YAXFFFFMPEBTreal_argb_color@@@Z
 180de95b0   12 debug/menu/debug_menu_main.cpp ?debug_menu_get_active@@YA_NXZ
 180de95c0    8 debug/menu/debug_menu_main.cpp ?debug_menu_get_active_menu@@YAPEAVc_debug_menu@@XZ
@@ -6667,6 +6758,7 @@
 180de9640   31 debug/menu/debug_menu_main.cpp ?debug_menu_get_gamepad_state@@YAAEBUgamepad_state@@XZ
 180de9660   38 debug/menu/debug_menu_main.cpp ?debug_menu_get_last_gamepad_state@@YAAEBUgamepad_state@@XZ
 180de9690    - f ?debug_menu_get_time@@YAJXZ
+180de96e0    3 debug/menu/debug_menu_main.cpp ?debug_menu_initialize@@YAXXZ
 180de9840   49 debug/menu/debug_menu_main.cpp ?debug_menu_open@@YAXXZ
 180de9880    - f ?debug_menu_rebuild@@YAXXZ
 180de9890  210 debug/menu/debug_menu_main.cpp ?debug_menu_set_active_menu@@YAXPEAVc_debug_menu@@_N@Z
@@ -6704,6 +6796,8 @@
 180dee8d0    - f ?sound_get_skip_fraction_override_index@@YAJXZ
 180dee8e0    - f ?sound_get_skip_fraction_override@@YAMXZ
 180deea60    - f ?game_sound_notify_impulse_achievement@@YAXJ@Z
+180deeb20    3 bink/bink_playback.cpp ?bink_playback_dispose@@YAXXZ
+180deeb40    3 bink/bink_playback.cpp ?bink_playback_initialize@@YAXXZ
 180deebd0  196 physics/physics_constants.cpp ?character_ground_adhesion_forces_disabled@@YA_NXZ
 180deeca0  190 physics/physics_constants.cpp ?disable_character_ground_adhesion_forces@@YAXM@Z
 180deed60  106 physics/physics_constants.cpp ?global_air_density_get@@YAMXZ
@@ -6721,7 +6815,16 @@
 180def2d0  109 physics/physics_constants.cpp ?physics_constants_set_gravity_halo_relative@@YAXM@Z
 180def340    3 physics/collision_debug.cpp ?collision_debug_dispose@@YAXXZ
 180def350   58 physics/collision_debug.cpp ?collision_debug_initialize@@YAXXZ
+180df0ad0    3 structures/structure_precomputed_lighting.cpp ?precomputed_lighting_dispose@@YAXXZ
+180df0ae0    3 structures/structure_precomputed_lighting.cpp ?precomputed_lighting_dispose_from_old_map@@YAXXZ
+180df0af0    3 structures/structure_precomputed_lighting.cpp ?precomputed_lighting_dispose_from_old_structure_bsp@@YAXXZ
+180df0b00    3 structures/structure_precomputed_lighting.cpp ?precomputed_lighting_initialize@@YAXXZ
+180df0b10    3 structures/structure_precomputed_lighting.cpp ?precomputed_lighting_initialize_for_new_map@@YAXXZ
+180df0b20    3 structures/structure_precomputed_lighting.cpp ?precomputed_lighting_initialize_for_new_structure_bsp@@YAXXZ
 180df0b30  152 visibility/visibility_portal_activation.cpp ?portal_activation_clear_portals@@YAXXZ
+180df0bd0    3 visibility/visibility_portal_activation.cpp ?portal_activation_dispose@@YAXXZ
+180df0be0    3 visibility/visibility_portal_activation.cpp ?portal_activation_dispose_from_old_map@@YAXXZ
+180df0c70    3 visibility/visibility_portal_activation.cpp ?portal_activation_initialize_for_new_map@@YAXXZ
 180df0cd0    - f ?portal_activation_portal_is_active@@YA_NJ@Z
 180df0dd0    - f ?portal_activation_set_portal_active@@YAXJ_N@Z
 180df1240    - f ?contrail_add_points@@YAXJF_N@Z
@@ -6733,11 +6836,18 @@
 180df1fa0    - f ?contrail_update_points@@YAXJM@Z
 180df23b0   17 effects/contrails.cpp ?contrails_dispose@@YAXXZ
 180df23d0   32 effects/contrails.cpp ?contrails_dispose_from_old_map@@YAXXZ
+180df23f0    3 effects/contrails.cpp ?contrails_dispose_from_old_structure_bsp@@YAXXZ
 180df2400  228 effects/contrails.cpp ?contrails_initialize@@YAXXZ
 180df24f0   32 effects/contrails.cpp ?contrails_initialize_for_new_map@@YAXXZ
 180df2510  177 effects/contrails.cpp ?contrails_initialize_for_new_structure_bsp@@YAXXZ
 180df25d0  120 effects/contrails.cpp ?contrails_reset@@YAXXZ
 180df2650  915 effects/contrails.cpp ?contrails_update@@YAXM@Z
+180df2a00    3 effects/beam.cpp ?dispose@c_beam@@SAXXZ
+180df2a10    3 effects/beam.cpp ?dispose_from_old_map@c_beam@@SAXXZ
+180df2a30    3 effects/beam.cpp ?initialize@c_beam@@SAXXZ
+180df2a40    3 effects/beam.cpp ?initialize_for_new_map@c_beam@@SAXXZ
+180df2a80    3 sound/game_sound_player_effects.cpp ?game_sound_player_effects_dispose@@YAXXZ
+180df2a90    3 sound/game_sound_player_effects.cpp ?game_sound_player_effects_dispose_from_old_map@@YAXXZ
 180df2aa0  252 sound/game_sound_player_effects.cpp ?game_sound_player_effects_handle_tag_reload@@YAXXZ
 180df2ba0   34 sound/game_sound_player_effects.cpp ?game_sound_player_effects_initialize@@YAXXZ
 180df2bd0   29 sound/game_sound_player_effects.cpp ?game_sound_player_effects_initialize_for_new_map@@YAXXZ
@@ -6753,6 +6863,7 @@
 180df33d0    3 physics/point_physics.cpp ?point_physics_initialize@@YAXXZ
 180df33e0   83 physics/point_physics.cpp ?point_physics_initialize_for_new_map@@YAXXZ
 180df3cc0   58 game/game_grief.cpp ?game_grief_can_eject@@YA_NJ@Z
+180df3d00    3 game/game_grief.cpp ?game_grief_dispose@@YAXXZ
 180df3d10  130 game/game_grief.cpp ?game_grief_get_user_from_player_index@@YAPEAUs_game_grief_user@@J@Z
 180df3dc0  164 game/game_grief.cpp ?game_grief_record_betrayal@@YAXJ@Z
 180df3e70  164 game/game_grief.cpp ?game_grief_record_betrayal_assist@@YAXJ@Z
@@ -9548,6 +9659,7 @@
 180f25950  113 render/render.cpp ?render_time_set@@YAXN@Z
 180f259d0    - f ?render_ui_view@@YAXFFFFPEATreal_vector3d@@0PEATreal_point3d@@M@Z
 180f26510   21 decorators/decorators.cpp ??0c_decorator_placement_definition@@QEAA@XZ
+180f265a0    3 decorators/decorators.cpp ?dispose_from_old_structure_bsp@c_decorator_placement_definition@@SAXXZ
 180f265b0    - f ?get@c_decorator_placement_definition@@SAAEBV1@XZ
 180f26620   15 decorators/decorators.cpp ?get_decorator_cache_block@c_decorator_placement_definition@@QEBAAEBVc_decorator_cache_block@@J@Z
 180f26640    - f ?get_decorator_collection@c_decorator_placement_definition@@QEBAAEBVc_decorator_cell_collection@@J@Z
@@ -12861,6 +12973,10 @@
 181056f20  568 simulation/game_interface/simulation_game_action.cpp ?simulation_update_object_interpolated_position@@YAXJPEAUs_simulation_object_interploation_data@@@Z
 181057160  560 simulation/game_interface/simulation_game_action.cpp ?simulation_update_object_interpolation@@YAXJ@Z
 181057a80    - f ?remote_camera_force_update@@YAXXZ
+181057ab0    3 networking/tools/remote_command.cpp ?remote_command_dispose@@YAXXZ
+181057ac0    3 networking/tools/remote_command.cpp ?remote_command_initialize@@YAXXZ
+181057b10    3 networking/tools/xbox_connection_manager.cpp ?xbox_connection_dispose@@YAXXZ
+181057b20    3 networking/tools/xbox_connection_manager.cpp ?xbox_connection_initialize@@YAXXZ
 181059bb0    - f ?append_print@?$c_static_string@$0CAA@@@QEAAPEBDPEBDZZ
 18105a550    - f ?netdebug_prefer_internet@@YAX_N@Z
 18105b1a0    - f ?simulation_entity_delete@@YAXJJJ@Z
@@ -14897,6 +15013,9 @@
 181153fa0    - f ?object_placement_create_bsp_objects@@YAXXZ
 181154770  503 objects/object_placement.cpp ?object_placement_create_global_objects@@YAXJ_N@Z
 181154970    - f ?object_placement_data_new_from_scenario_object@@YA_NW4e_object_type@@JPEBUs_scenario_object@@PEAUtag_block@@_NPEAUobject_placement_data@@@Z
+181154ca0    3 objects/object_placement.cpp ?object_placement_dispose@@YAXXZ
+181154cb0    3 objects/object_placement.cpp ?object_placement_dispose_from_old_map@@YAXXZ
+181154cc0    3 objects/object_placement.cpp ?object_placement_dispose_from_old_structure_bsp@@YAXXZ
 181154cd0   97 objects/object_placement.cpp ?object_placement_initialize@@YAXXZ
 181154d40   16 objects/object_placement.cpp ?object_placement_initialize_for_new_map@@YAXXZ
 181154d50  125 objects/object_placement.cpp ?object_placement_initialize_for_new_structure_bsp@@YAXXZ

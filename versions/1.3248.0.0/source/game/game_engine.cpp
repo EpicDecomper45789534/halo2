@@ -4858,3 +4858,7 @@ void build_team_row(point2d const *origin, real alpha, wchar_t const *team_name,
 		team_row->score.valid = false;
 	}
 }
+
+void game_engine_dispose(void)
+{
+}

@@ -205,3 +205,7 @@ static s_game_grief_user *game_grief_get_user_from_profile_index(long profile_in
 
 	return user;
 }
+
+void game_grief_dispose(void)
+{
+}

@@ -60,3 +60,15 @@ void portal_activation_clear_portals(void)
 		machine->machine.door_machine_portal_index_count = 0;
 	}
 }
+
+void portal_activation_dispose(void)
+{
+}
+
+void portal_activation_initialize_for_new_map(void)
+{
+}
+
+void portal_activation_dispose_from_old_map(void)
+{
+}

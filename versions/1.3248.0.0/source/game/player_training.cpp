@@ -1707,3 +1707,7 @@ void player_training_notify_grenade_pickup(long player_index)
 bool player_training_draw_box(rectangle2d const *bounds);
 
 void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long first_corner);
+
+void player_training_dispose(void)
+{
+}

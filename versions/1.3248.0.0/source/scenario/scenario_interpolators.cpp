@@ -575,3 +575,7 @@ void hs_interpolator_flip_last_interpolator(void)
 		interpolator_index = hs_interpolator_start(name_id, value, k_scenario_interpolator_flip_time);
 	}
 }
+
+void scenario_interpolators_dispose_from_old_map(void)
+{
+}
