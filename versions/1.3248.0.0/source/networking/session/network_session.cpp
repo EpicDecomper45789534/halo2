@@ -939,6 +939,24 @@ bool c_network_session::get_end_game() const
 	return end_game;
 }
 
+bool c_network_session::get_restart_game() const
+{
+	bool restart_game = false;
+
+	if (established())
+	{
+		restart_game = m_session_parameters.restart_game;
+	}
+
+	return restart_game;
+}
+
+bool c_network_session::get_session_parameters_transmitted(
+	long update_number) const
+{
+	return m_session_transmitted_parameters.update_number >= update_number;
+}
+
 void c_network_session::get_session_description(
 	wchar_t *out_description,
 	size_t character_count) const
@@ -1014,6 +1032,11 @@ long c_network_session::get_simulation_protocol() const
 s_game_variant const *c_network_session::get_game_variant() const
 {
 	return established() ? &m_session_parameters.game.next_game[0].variant : NULL;
+}
+
+s_mcc_game_variant const *c_network_session::get_game_variant_data() const
+{
+	return established() ? &m_session_parameters.game.next_game[0].mcc_variant : NULL;
 }
 
 s_network_ui_state const *c_network_session::get_ui_state() const
@@ -2729,6 +2752,30 @@ s_network_session_player *c_network_session::get_player(long player_index)
 bool c_network_session::peer_is_member(s_transport_secure_address const *secure_address) const
 {
 	return get_peer_from_secure_address(secure_address) != NONE;
+}
+
+bool c_network_session::leader_has_players() const
+{
+	if (m_session_membership.update_number != NONE && m_session_membership.leader_peer_index != NONE)
+	{
+		return peer_has_players(m_session_membership.leader_peer_index);
+	}
+
+	return false;
+}
+
+bool c_network_session::peer_has_players(
+	long peer_index) const
+{
+	return m_session_membership.peers[peer_index].player_count > 0;
+}
+
+void c_network_session::session_membership_set_leader(
+	long peer_index)
+{
+	m_session_membership.update_number++;
+	m_local_session_membership_update_number++;
+	m_session_membership.leader_peer_index = peer_index;
 }
 
 bool c_network_session::player_is_member(s_player_identifier const *player_identifier) const

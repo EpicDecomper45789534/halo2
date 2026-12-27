@@ -21,12 +21,15 @@
 #include "saved_games/game_variant.h"
 
 #undef memcpy
+#undef memset
 
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\logic\\life_cycle\\life_cycle_handler_start_game.cpp"
 
 void *shell_get_game_engine();
+word network_squad_session_get_available_teams();
+void network_session_update_team_indices(c_network_session *session, bool teams_enabled, bool force_even_teams, long available_team_count, long mode);
 
 /* ---------- public code */
 
@@ -116,6 +119,91 @@ void c_life_cycle_state_handler_start_game::set_unique_game_parameters(
 		session->host_parameters_clear_out_of_sync();
 		session->host_parameters_set_initial_participants(NULL, NULL);
 	}
+}
+
+bool c_life_cycle_state_handler_start_game::setup_initial_participants(
+	c_network_session *session)
+{
+	bool result = false;
+	if (session->host_established())
+	{
+		game_machine_options const *machine_options = NULL;
+		game_player_options const *player_options = NULL;
+		if (session->get_initial_participants(&machine_options, &player_options) &&
+			machine_options != NULL &&
+			player_options != NULL)
+		{
+			result = true;
+		}
+		else
+		{
+			s_network_session_membership const *session_membership = session->get_session_membership(NULL, NULL);
+			s_game_variant const *variant = session->get_game_variant();
+			game_machine_options machine_options;
+			s_game_options_player player_options[k_maximum_players];
+			long session_player_index;
+			memset(&machine_options, 0, sizeof(machine_options));
+			memset(player_options, 0, sizeof(player_options));
+			machine_options.machine_valid_mask = (unsigned long)((1ULL << session_membership->peer_count) - 1);
+			for (long peer_index = 0; peer_index < session_membership->peer_count; peer_index++)
+			{
+				transport_secure_address_extract_identifier(
+					&session_membership->peers[peer_index].secure_address,
+					(s_transport_unique_identifier *)&machine_options.machine_identifiers[peer_index]);
+			}
+			if (session->session_type() == _network_session_type_squad && variant != NULL)
+			{
+				bool teams_enabled = variant->game_engine_flags.test(_game_engine_teams_enabled_bit);
+				bool force_even_teams = variant->game_engine_flags.test((e_game_engine_flags)5);
+				word available_teams = network_squad_session_get_available_teams();
+				long available_team_count = 0;
+
+				for (long team_index = 0; team_index < k_multiplayer_team_count; team_index++)
+				{
+					if (TEST_BIT(available_teams, team_index))
+					{
+						available_team_count++;
+					}
+				}
+
+				long mode = 0; /* a player without a valid team gets the one with the fewest players */
+				if (shell_get_game_engine())
+				{
+					mode = 2; /* the shell knows the teams */
+				}
+				network_session_update_team_indices(
+					session,
+					teams_enabled,
+					force_even_teams,
+					available_team_count,
+					mode);
+			}
+			for (session_player_index = 0; session_player_index < k_maximum_players; session_player_index++)
+			{
+				if (TEST_BIT(session_membership->player_valid_flags, session_player_index) &&
+					session_membership->players[session_player_index].controller_index != NONE)
+				{
+					build_player_options(
+						&session_membership->players[session_player_index],
+						machine_options.machine_valid_mask,
+						machine_options.machine_identifiers,
+						variant,
+						session_player_index,
+						&player_options[session_player_index]);
+				}
+			}
+			bool success = session->host_parameters_set_initial_participants(&machine_options, player_options);
+			match_assert(THIS_FILE, 326, success);
+			if (session->get_campaign_difficulty() != NONE)
+			{
+				session->host_parameters_set_maximum_player_count(2);
+				session->host_parameters_set_maximum_peer_count(1);
+			}
+			result = true;
+		}
+	}
+
+	return result;
 }
 
 void c_life_cycle_state_handler_start_game::build_player_options(

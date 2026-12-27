@@ -26,10 +26,11 @@ public:
 
 private:
 	void load_map_and_set_game_instance(c_network_session *squad_session);
-	static bool load_map(c_network_session *session, bool is_match);
+	static bool load_map(c_network_session *session, bool is_match, unsigned __int64 *game_instance);
+	void assign_leader_with_players();                              /* name is a guess */
 
 	unsigned __int64 m_game_instance;
-	long m_unknown_28;
+	long m_start_conditions_met_time;
 };
 
 #endif // __LIFE_CYCLE_HANDLER_IN_GAME_H__

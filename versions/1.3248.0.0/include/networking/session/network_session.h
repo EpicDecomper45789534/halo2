@@ -474,6 +474,8 @@ public:
 		bool create_player_reservations,
 		s_player_identifier const *player_ids) const;
 	long get_player_space_available() const;
+	bool leader_has_players() const;                                        /* the names of these two are guesses */
+	bool peer_has_players(long peer_index) const;
 	bool peer_is_member(s_transport_secure_address const *secure_address) const;
 	bool player_is_member(s_player_identifier const *player_identifier) const;
 	bool all_players_are_present(c_network_session const *other_session);
@@ -497,6 +499,7 @@ public:
 
 	/* parameters */
 	long get_session_parameters_update_number() const;
+	bool get_session_parameters_transmitted(long update_number) const;      /* name is a guess */
 	e_language get_language() const;
 	long get_privacy_mode() const;
 	long get_maximum_peer_count() const;
@@ -509,6 +512,7 @@ public:
 	e_network_game_countdown_delayed_reason get_countdown_delayed_reason() const;
 	s_player_identifier const *get_countdown_delayed_culprit() const;
 	bool get_end_game() const;
+	bool get_restart_game() const;
 	bool get_round_id(s_online_arbitration_round_id *round_id) const;
 	bool map_is_custom() const;
 	bool get_custom_map_id(s_map_id const **out_map_id) const;
@@ -521,6 +525,7 @@ public:
 	dword get_random_seed() const;
 	long get_simulation_protocol() const;
 	s_game_variant const *get_game_variant() const;
+	s_mcc_game_variant const *get_game_variant_data() const;
 	bool get_initial_participants(game_machine_options const **out_machines, game_player_options const **out_players) const;
 	bool get_persistent_players(s_persistent_campaign_player const (**out_persistent_players)[k_persistent_campaign_character_count]) const;
 	short get_campaign_difficulty() const;
@@ -596,6 +601,7 @@ public:
 	/* what the host decides */
 	bool host_boot_machine(long peer_index, bool notify_peer, long boot_reason);
 	bool host_assume_leadership();
+	void session_membership_set_leader(long peer_index);                    /* name is a guess */
 	bool host_delegate_host(long peer_index, bool require_random_peer);
 	bool host_set_player_current_properties(long player_index, s_player_configuration const *current_player_data);
 	bool host_parameters_set_maximum_peer_count(long maximum_peer_count);

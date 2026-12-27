@@ -17,6 +17,6 @@ public:
 
 private:
 	unsigned long m_enter_time;
-	bool m_unknown_24;
-	long m_unknown_28;
+	bool m_next_game_requested;
+	long m_next_game_parameters_update_number;
 };
