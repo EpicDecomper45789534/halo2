@@ -321,3 +321,8 @@ bool new_hud_is_screen_effect_widget_cached(
 
 	return result;
 }
+
+shader_extern_info *new_hud_get_shader_extern_info(void)
+{
+	return &g_shader_extern_info;
+}

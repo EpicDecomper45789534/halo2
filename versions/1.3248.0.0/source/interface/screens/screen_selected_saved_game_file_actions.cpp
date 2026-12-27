@@ -355,3 +355,10 @@ bool c_screen_saved_game_file_actions::handle_event(s_event_record *event)
 
 	return handled;
 }
+
+bool delete_player_profile_ok(e_controller_index controller_index)
+{
+	user_interface_delete_edit_player_profile();
+	user_interface_clear_focused_widgets();
+	return true;
+}

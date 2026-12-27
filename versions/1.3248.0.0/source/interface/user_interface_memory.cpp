@@ -15,6 +15,17 @@
 #include "memory/memory_pool.h"
 #include "memory/static_arrays.h"
 
+class c_user_interface_allocation : public c_allocation_base
+{
+public:
+	c_user_interface_allocation()
+	{
+	}
+
+	virtual void *ALLOCATE(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name);
+	virtual void DEALLOCATE(void *pointer, char const *file, long line);
+};
+
 static s_memory_pool *g_ui_memory_pool;
 
 void *operator new(size_t size, char const *file, long line, e_ui_allocation_marker marker)
@@ -25,4 +36,13 @@ void *operator new(size_t size, char const *file, long line, e_ui_allocation_mar
 void user_interface_memory_dump(char const *prefix)
 {
 	memory_pool_dump_to_file(g_ui_memory_pool, prefix);
+}
+
+static c_user_interface_allocation g_user_interface_allocation;
+
+s_data_array *user_interface_data_new_tracked(char const *name, long maximum_count, long size, char const *file, long line)
+{
+	s_data_array *result = data_new(name, maximum_count, size, 0, file, line, &g_user_interface_allocation);
+
+	return result;
 }

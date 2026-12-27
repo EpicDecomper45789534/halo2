@@ -480,3 +480,23 @@ c_text_entry_widget_in_game *new_hud_get_text_chat_widget(void)
 
 	return new_hud_globals->user_states[0].text_chat.widget;
 }
+
+long get_global_hud_emblem_player_index(void)
+{
+	return new_hud_globals->emblem_player_index;
+}
+
+s_player_appearance const *get_global_hud_player_appearance(void)
+{
+	return &new_hud_globals->player_appearance;
+}
+
+long get_global_hud_quantity(void)
+{
+	return new_hud_globals->global_hud_quantity;
+}
+
+long get_global_hud_betrayer_index(void)
+{
+	return new_hud_globals->betrayer_index;
+}

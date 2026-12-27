@@ -43,3 +43,22 @@ void c_screen_esrb_warning::update()
 
 	c_user_interface_widget::update();
 }
+
+bool c_screen_esrb_warning::handle_event(s_event_record *event)
+{
+	return true;
+}
+
+c_screen_widget *c_screen_esrb_warning::load(c_screen_widget_setup_parameters *parameters)
+{
+	SET_FLAG(parameters->m_flags, _screen_widget_setup_clear_history_bit, true);
+
+	c_screen_esrb_warning *screen = UI_NEW(THIS_FILE, 28)
+		c_screen_esrb_warning(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
+	match_assert(THIS_FILE, 29, screen != NULL);
+
+	screen->set_allocated(true);
+	user_interface_advance_to_screen(screen, parameters);
+
+	return screen;
+}

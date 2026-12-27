@@ -743,3 +743,18 @@ void c_user_interface_widget::update_player_widgets(c_player_widget_representati
 		set_nth_widget_of_type_visible(_widget_type_player, static_cast<short>(i), false);
 	}
 }
+
+void c_user_interface_widget::render(rectangle2d const *window_bounds)
+{
+}
+
+long c_user_interface_widget::get_intro_animation_delay_milliseconds(void)
+{
+	return 0;
+}
+
+real c_user_interface_widget::get_render_alpha(void)
+{
+	real alpha = get_current_animated_alpha();
+	return alpha;
+}

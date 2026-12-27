@@ -173,7 +173,7 @@ long structure_get_closest_door_portal_cluster_index_index(structure_bsp *struct
 
 /* The matrices are symmetric, so only what is right of the diagonal is stored. */
 
-long encode_row_and_column_to_index(long row_index, long column_index, long matrix_rank)
+__declspec(noinline) long encode_row_and_column_to_index(long row_index, long column_index, long matrix_rank)
 {
 	match_assert(THIS_FILE, 633, IN_RANGE(row_index, 0, matrix_rank-1));
 	match_assert(THIS_FILE, 634, IN_RANGE(column_index, 0, matrix_rank-1));

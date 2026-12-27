@@ -405,3 +405,8 @@ bool can_change_teams()
 
 	return result;
 }
+
+void c_screen_multiplayer_pause_game::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	c_screen_with_menu::initialize(parameters);
+}

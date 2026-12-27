@@ -100,6 +100,8 @@ static real const k_hoist_dot_threshold = 0.8660254f;
 
 /* ---------- code */
 
+__declspec(noinline) real normalize2d(real_vector2d *v);
+
 bool actor_advance_path(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);

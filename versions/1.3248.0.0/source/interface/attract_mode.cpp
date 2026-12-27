@@ -70,3 +70,18 @@ void attract_mode_reset_timer()
 {
 	g_attract_mode_countdown_timer = user_interface_milliseconds();
 }
+
+void attract_mode_start()
+{
+	/* the version for Windows has no attract movie */
+}
+
+void attract_mode_set_countdown_length(long countdown_length)
+{
+	g_attract_mode_countdown_length = countdown_length * 1000;
+}
+
+bool attract_mode_should_music_be_playing()
+{
+	return g_should_music_be_playing;
+}

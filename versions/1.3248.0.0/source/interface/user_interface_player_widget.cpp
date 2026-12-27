@@ -194,3 +194,9 @@ real_rgb_color c_player_widget_representation::get_text_override_color(void) con
 {
 	return m_text_override_color;
 }
+
+void c_player_widget_representation::set_is_fake_player(bool is_fake_player)
+{
+	m_is_fake_player = is_fake_player;
+	m_valid_bits.set(_valid_bit_is_fake_player, true);
+}

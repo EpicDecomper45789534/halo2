@@ -65,3 +65,27 @@ void c_restore_video_defaults_setting_edit_list::format_item(c_list_item_widget 
 		text_widget->set_string_from_string_id(string);
 	}
 }
+
+void c_restore_video_defaults_setting_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+
+	bool restore_defaults = false;
+
+	switch (absolute_index)
+	{
+	case _restore_video_defaults_use_default:
+		restore_defaults = true;
+		break;
+	case _restore_video_defaults_use_current:
+		restore_defaults = false;
+		break;
+	}
+
+	if (restore_defaults)
+	{
+		rasterizer_settings_restore_defaults();
+	}
+
+	user_interface_go_back(get_channel(), get_render_window());
+}

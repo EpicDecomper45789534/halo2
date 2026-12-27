@@ -846,3 +846,13 @@ static bool can_change_teams(s_game_variant const *variant)
 }
 
 /* Nobody calls these in the game; the names are ours. */
+
+void c_screen_multiplayer_pregame_lobby::post_render(rectangle2d const *window_bounds)
+{
+	c_screen_widget::post_render(window_bounds);
+}
+
+void c_screen_multiplayer_pregame_lobby::set_replace_invalid_map_and_variant(bool replace)
+{
+	g_replace_invalid_map_and_variant = replace;
+}

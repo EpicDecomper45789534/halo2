@@ -29,3 +29,13 @@ void c_screen_background_pane::set_animations_to_not_automatically_advance_keyfr
 		set_animations_to_not_automatically_advance_keyframes(child);
 	}
 }
+
+c_screen_widget *c_screen_background_pane::load(c_screen_widget_setup_parameters *parameters)
+{
+	c_screen_background_pane *screen = UI_NEW(THIS_FILE, 56)
+		c_screen_background_pane(parameters->m_channel, parameters->m_window_index);
+
+	match_assert(THIS_FILE, 57, screen!=NULL);
+	screen->set_allocated(true);
+	return screen;
+}

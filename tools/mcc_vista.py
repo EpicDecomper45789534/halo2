@@ -22,6 +22,10 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name == "sound/sound_cache_file_definitions.h":
+        text = text.replace("geometry_block_info block_info;", "geometry_block_info block_info[k_language_count];")
+    if name == "networking/transport/transport_security.h":
+        text = text.replace("byte data[6];", "byte data[8];")
     if name == "networking/session/network_observer.h":
         text = text.replace("virtual bool attempt_channel_reconnection(",
                             "virtual bool attempt_channel_connection(long observer_index) const = 0;\n\tvirtual bool attempt_channel_reconnection(")
@@ -235,8 +239,8 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "real unknown80[2];\n\ts_simulation_event_configuration events[")
         text = text.replace("s_simulation_entity_configuration entities[k_simulation_entity_type_count];",
                             "s_simulation_entity_configuration entities[21];")
-        text = text.replace("long stream_initial_total_bps_unreliable;",
-                            "long unknown15C;\n\tlong stream_initial_total_bps_unreliable;")
+        text = text.replace("long stream_initial_total_bps_reliable;",
+                            "long stream_initial_total_bps_reliable;\n\tlong stream_initial_total_bps_dedicated;")
     elif name == "networking/logic/network_life_cycle.h":
         text = text.replace("bool network_life_cycle_create_system_link_squad();",
                             "bool network_life_cycle_create_system_link_squad(bool online);")

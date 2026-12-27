@@ -191,6 +191,8 @@ long remap_starting_weapon_index(long weapon_definition_index, char starting_wea
 
 /* ---------- code */
 
+__declspec(noinline) real distance_squared2d(real_point2d const *a, real_point2d const *b);
+
 bool c_netgame_teleporter::blocked(long player_index)
 {
 	bool blocked = false;

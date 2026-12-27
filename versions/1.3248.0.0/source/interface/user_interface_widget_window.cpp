@@ -1207,3 +1207,21 @@ string_id c_screen_widget::get_local_string_id_from_screen_definition(s_user_int
 	}
 	return result;
 }
+
+c_bitmap_widget *c_screen_widget::add_bitmap_block_from_tag_block_reference(s_bitmap_block_reference *reference)
+{
+	match_assert(THIS_FILE, 543, reference!=NULL);
+
+	c_bitmap_widget *bitmap_widget = UI_NEW(THIS_FILE, 544) c_bitmap_widget(reference);
+	if (bitmap_widget != NULL)
+	{
+		bitmap_widget->set_allocated(true);
+		add_child_widget(bitmap_widget);
+	}
+	else
+	{
+		error(_error_silent, "add_bitmap_block_from_tag_block_reference failed a memory allocation!");
+	}
+
+	return bitmap_widget;
+}

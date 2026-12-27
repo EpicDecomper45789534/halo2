@@ -108,3 +108,11 @@ string_id c_gamma_edit_list::get_string_id_from_gamma(long gamma)
 
 	return _string_id_empty_string;
 }
+
+void c_gamma_edit_list::setting_selected(s_event_record * const &event, long const &data_index)
+{
+	long gamma = DATUM_INDEX_TO_ABSOLUTE_INDEX(data_index);
+
+	rasterizer_settings_set_gamma(&gamma);
+	user_interface_go_back(get_channel(), get_render_window());
+}

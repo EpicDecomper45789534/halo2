@@ -7,6 +7,7 @@ NETWORK_SESSION_INTERFACE.CPP
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
 #ifndef TAG_BUILD
 #include "memory/crc.h" /* only for the number of its declarations: it decides the registers in some functions */
 #endif
@@ -134,11 +135,17 @@ static_assert(sizeof(s_network_session_interface_globals) == 0x630, "s_network_s
 
 /* ---------- prototypes */
 
+/* The shared shell flag that permits the host to change session parameters. */
+bool shell_flag_14(void);
+
 bool compare_player_status(void const *a, void const *b, void const *unused);
 void network_session_interface_update_local_state();
+void network_session_update_peer_properties(c_network_session *session, s_network_session_peer const *peer);
 void network_session_calculate_peer_connectivity(c_network_session *session, s_network_session_peer_connectivity *connectivity);
+void network_session_update_user_addition(c_network_session *session, long user_index, long player_index, s_network_session_player const *player);
 void network_session_update_user_removal(c_network_session *session, long user_index, long player_index, s_network_session_player const *player);
 void network_session_update_user_properties(c_network_session *session, long user_index, long player_index, s_network_session_player const *player);
+void network_session_check_properties(c_network_session *session);
 
 /* ---------- globals */
 
@@ -332,6 +339,104 @@ bool network_life_cycle_get_membership(
 			player_count,
 			player_valid_flags,
 			players);
+	}
+
+	return success;
+}
+
+bool network_squad_session_can_set_game_settings()
+{
+	c_network_session *session = NULL;
+	bool can_set_game_settings = false;
+
+	if (network_life_cycle_in_squad_session(&session) &&
+		session->established() &&
+		(session->is_leader() || (session->is_host() && shell_flag_14())) &&
+		(session->session_mode() == _network_session_mode_idle || session->session_mode() == _network_session_mode_between_game))
+	{
+		can_set_game_settings = true;
+	}
+
+	return can_set_game_settings;
+}
+
+bool network_squad_session_set_start_mode(
+	e_network_game_start_mode start_mode)
+{
+	bool success = false;
+
+	if (network_squad_session_can_set_game_settings())
+	{
+		c_network_session *session = NULL;
+		bool in_squad_session = network_life_cycle_in_squad_session(&session);
+		match_assert(THIS_FILE, 444, in_squad_session);
+
+		success = session->leader_request_parameters_set_start_mode(start_mode);
+		match_assert(THIS_FILE, 447, success);
+	}
+	else
+	{
+		error(_error_silent, "network_squad_session_set_start_mode cannot set game settings, ignoring");
+	}
+
+	return success;
+}
+
+bool network_squad_session_set_custom_map(
+	s_map_id const *map_id)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 464, map_id!=NULL);
+	match_assert(THIS_FILE, 465, map_id->map_name[0]!=L'\0');
+
+	if (network_squad_session_can_set_game_settings())
+	{
+		c_network_session *session = NULL;
+		bool in_squad_session = network_life_cycle_in_squad_session(&session);
+		match_assert(THIS_FILE, 474, in_squad_session);
+
+		success = session->leader_request_parameters_set_custom_map(map_id);
+		match_assert(THIS_FILE, 477, success);
+
+		success = success && session->leader_request_parameters_set_countdown_timer(false, 0, false, _network_game_countdown_delayed_reason_none, NULL);
+		match_assert(THIS_FILE, 481, success);
+	}
+	else
+	{
+		error(_error_silent, "network_squad_session_set_map_secure cannot set game settings, ignoring");
+	}
+
+	return success;
+}
+
+bool network_squad_session_set_next_games(
+	char const *scenario_path,
+	s_network_game_description const *next_games,
+	long next_game_count)
+{
+	bool success = false;
+
+	if (network_squad_session_can_set_game_settings())
+	{
+		c_network_session *session = NULL;
+		bool in_squad_session = network_life_cycle_in_squad_session(&session);
+		match_assert(THIS_FILE, 542, in_squad_session);
+
+		success = session->leader_request_parameters_set_next_games(scenario_path, next_games, next_game_count);
+		match_assert(THIS_FILE, 545, success);
+
+		if (next_game_count > 0)
+		{
+			long simulation_protocol = game_engine_variant_get_simulation_protocol(&next_games[0].variant);
+
+			success = success && session->leader_request_parameters_set_simulation_protocol(simulation_protocol);
+			match_assert(THIS_FILE, 553, success);
+		}
+	}
+	else
+	{
+		error(_error_silent, "network_squad_session_set_next_games cannot set game settings, ignoring %s", scenario_path);
 	}
 
 	return success;
@@ -752,6 +857,42 @@ void network_session_interface_set_local_name(
 
 	ustrnzcpy(session_interface_globals.machine_name, machine_name, NUMBEROF(session_interface_globals.machine_name));
 	ustrnzcpy(session_interface_globals.session_name, session_name, NUMBEROF(session_interface_globals.session_name));
+}
+
+long network_session_interface_add_local_user(
+	s_player_identifier const *user_identifier)
+{
+	long user_index = NONE;
+	long check_user_index;
+
+	match_assert(THIS_FILE, 1464, user_identifier);
+	match_assert(THIS_FILE, 1465, memcmp(user_identifier, g_zero_buffer, sizeof(*user_identifier))!=0);
+
+	for (check_user_index = 0; check_user_index < k_number_of_users; check_user_index++)
+	{
+		if (!session_interface_globals.users[check_user_index].user_exists)
+		{
+			user_index = check_user_index;
+			break;
+		}
+	}
+
+	match_assert(THIS_FILE, 1479, user_index>=0 && user_index<k_number_of_users);
+
+	{
+		s_player_identifier blank_identifier = { 0 };
+		match_assert(THIS_FILE, 1486, user_identifier);
+		match_assert(THIS_FILE, 1487, memcmp(user_identifier, &blank_identifier, sizeof(*user_identifier))!=0);
+	}
+
+	memset(&session_interface_globals.users[user_index], 0, sizeof(session_interface_globals.users[user_index]));
+	session_interface_globals.users[user_index].player_data.team_index = NONE;
+	session_interface_globals.users[user_index].user_exists = true;
+	session_interface_globals.users[user_index].user_identifier = *user_identifier;
+
+	NETWORK_EVENT(_network_event_level_message, ("networking:logic:session: local user %d set player identifier=%s", user_index, player_identifier_get_string(user_identifier)));
+
+	return user_index;
 }
 
 void network_session_interface_remove_local_user(
@@ -1464,6 +1605,90 @@ bool network_session_get_membership(
 	}
 
 	return success;
+}
+
+void network_session_update_properties(
+	c_network_session *session)
+{
+	match_assert(THIS_FILE, 2928, session);
+
+	long connection_identifier = session->get_connection_identifier();
+	long session_index = session->session_index();
+	e_network_session_type session_type = session->session_type();
+
+	if (connection_identifier != session_interface_globals.session_connection_identifier[session_index])
+	{
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:logic:session: %s session connection identifier %d -> %d, resetting state",
+			c_network_session::get_type_string(session_type),
+			session_interface_globals.session_connection_identifier[session_index],
+			connection_identifier));
+
+		network_session_interface_reset(session_index);
+		session_interface_globals.session_connection_identifier[session_index] = connection_identifier;
+	}
+
+	if (session->established() && !session->leaving_session())
+	{
+		long user_index;
+		long local_peer_index;
+		s_network_session_membership const *membership = session->get_session_membership(&local_peer_index, NULL);
+
+		match_assert(THIS_FILE, 2959, membership);
+		match_assert(THIS_FILE, 2960, local_peer_index>=0 && local_peer_index<membership->peer_count);
+
+		s_network_session_peer const *peer = &membership->peers[local_peer_index];
+
+		if (session->is_leader() && session->session_type() == _network_session_type_squad)
+		{
+			e_language current_language = get_current_language();
+			if (current_language != session->get_language())
+			{
+				session->leader_request_parameters_set_language(current_language);
+			}
+		}
+
+		network_session_update_peer_properties(session, peer);
+
+		for (user_index = 0; user_index < k_number_of_users; user_index++)
+		{
+			long user_state = network_session_interface_get_local_user_state(session, user_index);
+			long player_index = peer->user_player_indices[user_index];
+			s_network_session_player const *player = NULL;
+
+			if (player_index != NONE)
+			{
+				match_assert(THIS_FILE, 2986, player_index>=0 && player_index<k_network_maximum_players_per_session);
+				player = &membership->players[player_index];
+			}
+
+			switch (user_state)
+			{
+			case _network_session_interface_user_state_waiting:
+			case _network_session_interface_user_state_add_failed:
+			case _network_session_interface_user_state_ready:
+				break;
+			case _network_session_interface_user_state_needs_add:
+				network_session_update_user_addition(session, user_index, player_index, player);
+				break;
+			case _network_session_interface_user_state_needs_properties:
+			case _network_session_interface_user_state_properties_changed:
+				network_session_update_user_properties(session, user_index, player_index, player);
+				break;
+			case _network_session_interface_user_state_none:
+				network_session_update_user_removal(session, user_index, player_index, player);
+				break;
+			default:
+				match_unreachable(THIS_FILE, 3015);
+				break;
+			}
+		}
+
+		if (session->is_host())
+		{
+			network_session_check_properties(session);
+		}
+	}
 }
 
 void network_session_update_user_removal(

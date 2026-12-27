@@ -224,3 +224,31 @@ void hud_picked_up_powerup(
 		hud_print_message(user_index, item_definition->item.picked_up_message);
 	}
 }
+
+hud_globals_definition const *hud_globals_get(
+	void)
+{
+	return hud_globals;
+}
+
+bool scripted_show_hud_help_text(
+	bool show)
+{
+	hud_scripted_globals->show_hud_help_text = show;
+
+	return hud_scripted_globals->show_hud_help_text;
+}
+
+bool scripted_show_hud_messages(
+	bool show)
+{
+	hud_scripted_globals->show_hud_messages = show;
+
+	return hud_scripted_globals->show_hud_messages;
+}
+
+bool hud_rendering_disabled(
+	void)
+{
+	return screenshot_disable_hud();
+}

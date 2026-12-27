@@ -84,3 +84,7 @@ void c_screen_about_dialog_menu::update()
 
 	c_screen_with_menu::update();
 }
+
+void c_about_dialog_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+}

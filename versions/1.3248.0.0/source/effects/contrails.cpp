@@ -286,7 +286,7 @@ void contrails_update(real dt)
 
 /* ---------- private code */
 
-short contrail_compute_new_point_count(long contrail_index, real dt)
+__declspec(noinline) short contrail_compute_new_point_count(long contrail_index, real dt)
 {
 	contrail_datum *contrail = contrail_get(contrail_index);
 	contrail_definition const *contrail_definition = contrail_definition_get(contrail->definition_index);

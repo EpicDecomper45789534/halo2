@@ -211,7 +211,7 @@ bool unit_is_speaking(long unit_index)
 	return unit_speech->current.priority > _dialogue_priority_none;
 }
 
-void unit_dialogue_interrupt(long unit_index)
+__declspec(noinline) void unit_dialogue_interrupt(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);

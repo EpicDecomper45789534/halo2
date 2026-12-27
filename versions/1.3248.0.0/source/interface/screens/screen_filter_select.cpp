@@ -165,3 +165,8 @@ c_screen_widget *c_screen_filter_select::load(c_screen_widget_setup_parameters *
 
 	return screen;
 }
+
+void c_screen_filter_select::update()
+{
+	c_user_interface_widget::update();
+}

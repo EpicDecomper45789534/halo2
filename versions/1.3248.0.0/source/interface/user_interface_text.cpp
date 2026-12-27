@@ -1237,3 +1237,8 @@ void parse_animating_thumbstick(e_utf32 character, c_static_wchar_string<512> *t
 	animating_thumbstick_string[1] = 0;
 	text->set(animating_thumbstick_string);
 }
+
+void debug_frame_text_bounds(bool enable)
+{
+	g_debug_frame_text_bounds = enable;
+}

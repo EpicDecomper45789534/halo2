@@ -665,7 +665,7 @@ bool effect_compute_scenario_location(effect_datum *effect)
 	return effect->location.cluster_index != NONE;
 }
 
-bool effect_allowed_by_environment(short environment, location const *location, real_point3d const *world_point)
+__declspec(noinline) bool effect_allowed_by_environment(short environment, location const *location, real_point3d const *world_point)
 {
 	bool allowed;
 
