@@ -122,7 +122,7 @@ bool squad_group_say(short dialogue_index, long group_index)
 	return result;
 }
 
-static unsigned long *calculate_pas(short source_cluster_index)
+unsigned long *calculate_pas(short source_cluster_index)
 {
 	if (source_cluster_index != g_cached_pas_cluster_index)
 	{

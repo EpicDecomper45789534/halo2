@@ -238,6 +238,10 @@ void joint_behavior_initialize_for_new_map(void)
 	data_make_valid(joint_data);
 }
 
+void joint_behavior_create_for_new_map(void)
+{
+}
+
 void joint_behavior_dispose(void)
 {
 }
@@ -484,6 +488,11 @@ short joint_mutex_group_decide(long actor_index, short layer, behavior_state *ne
 		result = mutex->joint_decide(actor_index, layer, new_data, jstate);
 	}
 	return result;
+}
+
+bool clump_allow_group_behavior(long clump_index, short behavior_index)
+{
+	return true;
 }
 
 short find_invitation_index(long actor_index, long jindex)

@@ -339,6 +339,27 @@ done:
 	return result;
 }
 
+/* the name is ours */
+tag_block *character_variants_get(long character_definition_index)
+{
+	tag_block *result = NULL;
+
+	while (character_definition_index != NONE)
+	{
+		struct character_definition *character_definition = (struct character_definition *)tag_get(CHARACTER_DEFINITION_TAG, character_definition_index);
+
+		if (character_definition->variants.count > 0)
+		{
+			result = &character_definition->variants;
+			break;
+		}
+
+		character_definition_index = character_definition->parent_reference.index;
+	}
+
+	return result;
+}
+
 character_vehicle_properties *character_vehicle_properties_get(
 	long actor_index,
 	long unit_definition_index)
