@@ -588,6 +588,10 @@
 # 180eaf9b0 ?update_animation by character physics dispatch
 # 180eb8280 ?dispose by character physics dispatch
 # 180eb82c0 ?move by character physics dispatch
+# 180ebdba0 ?get_item_indent by its place between get_item_height and get_max_active_captions (alphabetical order)
+# 180ebdc10 ?get_menu_rate by its place between get_max_active_captions and get_name (alphabetical order)
+# 180ebdc20 ?get_name by its place between get_menu_rate and get_num_items (functions stand in alphabetical order)
+# 180ebdcc0 ?get_title_height by its place between get_selection and is_active_menu (alphabetical order), called by c_debug_menu_scroll::render
 # 180ebde50 ?notify_selected by vtable 18185ef48 slot 4
 # 180ec3020 ?editor_flags_dump by editor_flags_dump_evaluate
 # 180ec3290 ?editor_flags_export by editor_flags_export_evaluate
@@ -646,10 +650,15 @@
 # 180f0af30 ?reverse_keyfinder_compress_animation by animation codec table pointer at 181ce2378
 # 180f0af40 ?unsupported_animation_compressor by animation codec table pointer at 181ce2180
 # 180f0af70 ?enabled by unit_animation_weapon_raised at 1811c1730
+# 180f0baf0 ?get_name by its place between get_is_selection and notify_left (alphabetical order)
 # 180f0bb00 ?notify_left by vtable 1818633d8 slot 5
 # 180f0bb10 ?notify_right by vtable 1818633d8 slot 6
+# 180f0bca0 ?update by vtable of c_debug_menu_item slot 1
+# 180f0bd20 ?get_indent by its place in the file and its caller c_debug_menu_item_type::render
 # 180f0c100 ?$debug_type_to_value by its place between the short and the real instance
 # 180f0c140 ?$debug_value_to_type by its place between the short and the real instance
+# 180f0c310 ?1c_debug_menu_item_numbered by its place before c_debug_menu_item_type and its call of ~c_debug_menu_item
+# 180f0d530 ?get_enabled_color by vtable of c_debug_menu_item_hs_command slot 7
 # 180f14880 ?get_backend_allocation_size by neighbours
 # 180f265a0 ?dispose_from_old_structure_bsp@c_decorator_placement_definition by c_decorator_placement_definition system table 18179baa0 slot 18179bad0
 # 180f49430 ?dispose_from_map by render_dispose_from_old_map at 180f234f0
@@ -11293,24 +11302,37 @@
 180ebcfe0  259 physics/bsp2d.cpp ?bsp2d_test_point@@YAJPEBUbsp2d@@PEBTreal_point2d@@J@Z
 180ebd0f0  323 physics/bsp2d.cpp ?bsp2d_test_point_node_offset@@YAJPEBUbsp2d@@PEBTreal_point2d@@J@Z
 180ebd240  460 cache/cache_file_compress_windows.cpp ?cache_file_decompress_block@@YAJPEBXJPEAXJ@Z
-180ebd410    - f ??0c_debug_menu@@QEAA@PEAV0@PEBD@Z
+180ebd410  192 debug/menu/debug_menu.cpp ??0c_debug_menu@@QEAA@PEAV0@PEBD@Z
 180ebd4d0  218 debug/menu/debug_menu.cpp ??1c_debug_menu@@UEAA@XZ
+180ebd5b0  240 debug/menu/debug_menu.cpp ??_Gc_debug_menu@@UEAAPEAXI@Z
 180ebd6a0  216 debug/menu/debug_menu.cpp ?add_item@c_debug_menu@@QEAAXPEAVc_debug_menu_item@@@Z
 180ebd780  199 debug/menu/debug_menu.cpp ?clear@c_debug_menu@@QEAAXXZ
 180ebd850   87 debug/menu/debug_menu.cpp ?close@c_debug_menu@@MEAAX_N@Z
 180ebd8f0    - f ?debug_menu_get_item_indent_y@@YAMXZ
 180ebd970    8 debug/menu/debug_menu.cpp ?get_caption@c_debug_menu@@QEAAPEBDXZ
 180ebd980  500 debug/menu/debug_menu.cpp ?get_item@c_debug_menu@@QEAAPEAVc_debug_menu_item@@F@Z
-180ebdb80    - f ?get_item_height@c_debug_menu@@QEAAFXZ
+180ebdb80   21 debug/menu/debug_menu.cpp ?get_item_height@c_debug_menu@@QEAAFXZ
+180ebdba0   21 debug/menu/debug_menu.cpp ?get_item_indent@c_debug_menu@@QEAAFXZ
 180ebdbc0   67 debug/menu/debug_menu.cpp ?get_max_active_captions@c_debug_menu@@IEAAFXZ
+180ebdc10    6 debug/menu/debug_menu.cpp ?get_menu_rate@c_debug_menu@@IEAAFXZ
+180ebdc20    8 debug/menu/debug_menu.cpp ?get_name@c_debug_menu@@QEAAPEBDXZ
 180ebdc30  104 debug/menu/debug_menu.cpp ?get_num_items@c_debug_menu@@QEAAFXZ
+180ebdca0    5 debug/menu/debug_menu.cpp ?get_num_items_to_render@c_debug_menu@@MEAAFXZ
 180ebdcb0    5 debug/menu/debug_menu.cpp ?get_selection@c_debug_menu@@QEAAFXZ
+180ebdcc0   21 debug/menu/debug_menu.cpp ?get_title_height@c_debug_menu@@QEAAFXZ
 180ebdce0  172 debug/menu/debug_menu.cpp ?is_active_menu@c_debug_menu@@IEAA_NXZ
 180ebdd90  188 debug/menu/debug_menu.cpp ?notify_down@c_debug_menu@@MEAAXXZ
 180ebde50    3 debug/menu/debug_menu.cpp ?notify_selected@c_debug_menu@@UEAAXF@Z
 180ebde60  154 debug/menu/debug_menu.cpp ?notify_up@c_debug_menu@@MEAAXXZ
 180ebdf00  168 debug/menu/debug_menu.cpp ?open@c_debug_menu@@UEAAXXZ
+180ebdfb0  826 debug/menu/debug_menu.cpp ?render@c_debug_menu@@UEAAXAEBTpoint2d@@@Z
+180ebe2f0  438 debug/menu/debug_menu.cpp ?render_background@c_debug_menu@@IEAAXAEBTpoint2d@@@Z
+180ebe4b0  571 debug/menu/debug_menu.cpp ?render_caption@c_debug_menu@@IEAAXAEBTpoint2d@@@Z
+180ebe6f0  791 debug/menu/debug_menu.cpp ?render_global_caption@c_debug_menu@@IEAAXAEBTpoint2d@@@Z
+180ebea10  768 debug/menu/debug_menu.cpp ?render_items@c_debug_menu@@IEAAXAEBTpoint2d@@FF@Z
+180ebed10  376 debug/menu/debug_menu.cpp ?render_title@c_debug_menu@@IEAAXAEBTpoint2d@@@Z
 180ebee90   18 debug/menu/debug_menu.cpp ?set_caption@c_debug_menu@@QEAAXPEBD@Z
+180ebeeb0  108 debug/menu/debug_menu.cpp ?set_name@c_debug_menu@@QEAAXPEBD@Z
 180ebef20  127 debug/menu/debug_menu.cpp ?set_num_items@c_debug_menu@@AEAAXF@Z
 180ebefa0  272 debug/menu/debug_menu.cpp ?set_selection@c_debug_menu@@IEAAXF@Z
 180ebf0b0  177 debug/menu/debug_menu.cpp ?try_left@c_debug_menu@@AEAAXXZ
@@ -11682,20 +11704,26 @@
 180f0b280  377 animations/animation_interpolation.cpp ?set_status@c_interpolator_control@@QEAAX_NM@Z
 180f0b400   67 animations/animation_interpolation.cpp ?update@c_interpolator_control@@QEAA_NXZ
 180f0b4f0    - f ?recorded_animation_initialize_unit_control@@YAXPEAUunit_control_data@@PEAPEBDE@Z
-180f0b660    - f ??0c_debug_menu_item@@QEAA@PEAVc_debug_menu@@PEBD0_N@Z
+180f0b660  151 debug/menu/debug_menu_item.cpp ??0c_debug_menu_item@@QEAA@PEAVc_debug_menu@@PEBD0_N@Z
 180f0b700   52 debug/menu/debug_menu_item.cpp ??1c_debug_menu_item@@UEAA@XZ
+180f0b740   85 debug/menu/debug_menu_item.cpp ??_Gc_debug_menu_item@@UEAAPEAXI@Z
 180f0b7a0  415 debug/menu/debug_menu_item.cpp ?get_background_color@c_debug_menu_item@@UEAAPEBTreal_argb_color@@XZ
 180f0b940   21 debug/menu/debug_menu_item.cpp ?get_enabled_color@c_debug_menu_item@@UEAAPEBTreal_argb_color@@XZ
 180f0b960  196 debug/menu/debug_menu_item.cpp ?get_index@c_debug_menu_item@@IEAAFXZ
 180f0ba30  178 debug/menu/debug_menu_item.cpp ?get_is_selection@c_debug_menu_item@@IEAA_NXZ
+180f0baf0    5 debug/menu/debug_menu_item.cpp ?get_name@c_debug_menu_item@@QEAAPEBDXZ
 180f0bb00    3 debug/menu/debug_menu_item.cpp ?notify_left@c_debug_menu_item@@UEAAXXZ
 180f0bb10    3 debug/menu/debug_menu_item.cpp ?notify_right@c_debug_menu_item@@UEAAXXZ
 180f0bb20   17 debug/menu/debug_menu_item.cpp ?notify_selected@c_debug_menu_item@@UEAAXXZ
-180f0bb50    - f ?render@c_debug_menu_item@@UEAAXAEBTpoint2d@@@Z
-180f0bca0    - f ?update@c_debug_menu_item@@UEAAXXZ
-180f0bcb0    - f ??0c_debug_menu_item_numbered@@QEAA@PEAVc_debug_menu@@PEBD0@Z
-180f0bd20    - f ?get_indent@c_debug_menu_item_numbered@@IEAAFXZ
-180f0bf30    - f ?render_number@c_debug_menu_item_numbered@@IEAAXAEBTpoint2d@@@Z
+180f0bb40    5 debug/menu/debug_menu_item.cpp ?open@c_debug_menu_item@@UEAAXXZ
+180f0bb50  216 debug/menu/debug_menu_item.cpp ?render@c_debug_menu_item@@UEAAXAEBTpoint2d@@@Z
+180f0bc30  103 debug/menu/debug_menu_item.cpp ?set_name@c_debug_menu_item@@QEAAXPEBD@Z
+180f0bca0    3 debug/menu/debug_menu_item.cpp ?update@c_debug_menu_item@@UEAAXXZ
+180f0bcb0   38 debug/menu/debug_menu_item_numbered.cpp ??0c_debug_menu_item_numbered@@QEAA@PEAVc_debug_menu@@PEBD0@Z
+180f0bce0   52 debug/menu/debug_menu_item_numbered.cpp ??_Gc_debug_menu_item_numbered@@UEAAPEAXI@Z
+180f0bd20   21 debug/menu/debug_menu_item_numbered.cpp ?get_indent@c_debug_menu_item_numbered@@IEAAFXZ
+180f0bd40  492 debug/menu/debug_menu_item_numbered.cpp ?render@c_debug_menu_item_numbered@@UEAAXAEBTpoint2d@@@Z
+180f0bf30  437 debug/menu/debug_menu_item_numbered.cpp ?render_number@c_debug_menu_item_numbered@@IEAAXAEBTpoint2d@@@Z
 180f0c0f0   10 debug/menu/debug_menu_item_type.cpp ??$debug_type_to_value@F@@YAKF@Z
 180f0c100    3 debug/menu/debug_menu_item_type.cpp ??$debug_type_to_value@J@@YAKJ@Z
 180f0c110   11 debug/menu/debug_menu_item_type.cpp ??$debug_type_to_value@M@@YAKM@Z
@@ -11740,6 +11768,8 @@
 180f0d210  287 debug/menu/debug_menu_value_hs_global_external.cpp ?set@c_debug_menu_value_hs_global_external@@UEAAXK@Z
 180f0d330  300 debug/menu/debug_menu_item_hs_command.cpp ??0c_debug_menu_item_hs_command@@QEAA@PEAVc_debug_menu@@PEBD1@Z
 180f0d460   77 debug/menu/debug_menu_item_hs_command.cpp ??1c_debug_menu_item_hs_command@@UEAA@XZ
+180f0d4b0  114 debug/menu/debug_menu_item_hs_command.cpp ??_Gc_debug_menu_item_hs_command@@UEAAPEAXI@Z
+180f0d530    8 debug/menu/debug_menu_item_hs_command.cpp ?get_enabled_color@c_debug_menu_item_hs_command@@UEAAPEBTreal_argb_color@@XZ
 180f0d540   45 debug/menu/debug_menu_item_hs_command.cpp ?notify_selected@c_debug_menu_item_hs_command@@UEAAXXZ
 180f0d570  631 toolbox/game_helpers.cpp ?user_get_look_at_point@@YA_NJPEATreal_point3d@@@Z
 180f0d7f0  201 errors/error_geometry_old.cpp ?error_geometry_comment@@YAXPEBDZZ
@@ -21510,6 +21540,7 @@
 1816c19ec    - d __real@3f8755f8
 1816c19fc    - d __real@3fc4c155
 1816c1a08    - d __real@404f6402
+1816c1a2c    - d __real@44228000
 1816c37c8    - d ??_C@_07LLDKJBMK@general@
 1816c3818    - d ??_C@_04MJNAPEEI@game@
 1816c3934    - d ??_C@_06CHPEJBOD@device@
@@ -27945,9 +27976,13 @@
 18185eeb8    - d ??_C@_0BL@PFLHNGJG@error_code?5?$DN?$DN?5Z_STREAM_END@
 18185eed8    - d ??_C@_0BG@PPPPLGNC@decompressed_size?5?$DO?50@
 18185ef48    - d ??_7c_debug_menu@@6B@
+18185efc8    - d ??_C@_07CNKGPFBL@Menu?$DP?$DP?$DP@
 18185efd0    - d ??_C@_0EB@GDJAHCAE@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18185f018    - d ??_C@_0BD@LNKFIDJJ@get_selection?$CI?$CJ?$DO?$DN0@
 18185f030    - d ??_C@_0BE@JDJFKNMO@get_selection?$CI?$CJ?5?$DO?$DN0@
+18185f048    - d ??_C@_0BB@JAEMHBFM@start_index?5?$DO?$DN?50@
+18185f060    - d ??_C@_0BJ@NPLBEIKA@start_index?5?$DM?$DN?5end_index@
+18185f080    - d ??_C@_0BB@NECIDANJ@name_ptr?5?$CB?$DN?5NULL@
 18185f098    - d ??_C@_0CP@NENAEAMJ@m_num_items?5?$DO?$DN?50?5?$CG?$CG?5m_num_items@
 18185f0c8    - d ??_C@_0CL@DGMBOIME@num_items?5?$DO?$DN?50?5?$CG?$CG?5num_items?5?$DM?$DN?5@
 18185f0f8    - d ??_C@_0BO@DILDGFHE@get_num_items?$CI?$CJ?5?$DM?5k_max_items@
@@ -27955,6 +27990,7 @@
 18185f150    - d ??_C@_0BM@CMKDALGI@m_items?$FLitem_index?$FN?5?$CB?$DN?5NULL@
 18185f170    - d ??_C@_0DE@OOCIMKAF@_tmpl_IN_RANGE?$DMint?$DO?$CIitem_index?0@
 18185f1b0    - d ??_C@_0EI@HNEMKFIE@selection?5?$DO?$DN?50?5?$CG?$CG?5?$CIget_num_item@
+18185f1f8    - d __real@c1a00000
 18185f270    - d ??_C@_0EH@EMOMAPIC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18185f308    - d ??_C@_0BA@JMJENCAD@stack_index?5?$DO?50@
 18185f340    - d ??_C@_0FH@EEBPBLKC@IN_RANGE?$CIg_parser_state?4m_strin@
@@ -28137,8 +28173,16 @@
 181863390    - d ??_C@_0BH@BHMGEFFM@duration_seconds?$DO?$DN0?40f@
 1818633a8    - d __real@3fed555560000000
 1818633d8    - d ??_7c_debug_menu_item@@6B@
+181863420    - d ??_C@_07FCBCEABL@Item?$DP?$DP?$DP@
 181863430    - d ??_C@_0EG@CCLKFDEC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181863478    - d __real@429e0000
+181863488    - d ??_7c_debug_menu_item_numbered@@6B@
+1818634d0    - d ??_C@_0EP@GDPFNHIN@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181863520    - d ??_C@_0BI@OCEDDBIK@?$CB?$CIis_number?$CG?$CGis_letter?$CJ@
+181863538    - d ??_C@_07OEAGPLME@?5?5?5?$CFs?$CFd@
+181863540    - d ??_C@_06PFBPAEHO@?$CI?$CFc?$CJ?$CFd@
+181863548    - d ??_C@_05BHHFPBPI@?5?5?5?$CFd@
+181863550    - d __real@c2340000
 1818635b0    - d ??_7c_debug_menu_item_type@@6B@
 181863608    - d ??_C@_0BC@LPNNEFGA@overload?5toString@
 181863628    - d ??_7c_debug_menu_item_type_bool@@6B@
@@ -35753,6 +35797,9 @@
 181ccf270    - d ?g_static_read_cache@@3Us_async_read_cache@@A
 181ccf2c8    - d ?debug_real_argb_grey@@3PEBTreal_argb_color@@EB
 181ccf2d8    - d ?debug_real_argb_tv_white@@3PEBTreal_argb_color@@EB
+181ccf2e0    - d ?debug_real_argb_tv_blue@@3PEBTreal_argb_color@@EB
+181ccf2e8    - d ?debug_real_argb_tv_magenta@@3PEBTreal_argb_color@@EB
+181ccf2f0    - d ?debug_real_argb_tv_orange@@3PEBTreal_argb_color@@EB
 181ccf2f8    - d ?debug_real_argb_tv_green@@3PEBTreal_argb_color@@EB
 181ccf300    - d ?debug_menu_enabled@@3_NA
 181ccf310    - d ?global_debug_key_list@@3PAUdebug_key@@A

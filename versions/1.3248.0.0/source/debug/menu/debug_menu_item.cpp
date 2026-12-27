@@ -8,6 +8,7 @@
 #include "debug/menu/debug_menu_main.h"
 #include "math/color_math.h"
 #include "math/integer_math.h"
+#include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_text.h"
 #include "text/draw_string.h"
 
@@ -30,6 +31,10 @@ c_debug_menu_item::~c_debug_menu_item()
 {
 	delete m_child;
 	m_child = NULL;
+}
+
+void c_debug_menu_item::update()
+{
 }
 
 real_argb_color const *c_debug_menu_item::get_enabled_color()
@@ -62,11 +67,30 @@ real_argb_color const *c_debug_menu_item::get_background_color()
 	}
 }
 
+void c_debug_menu_item::render(point2d const &position)
+{
+	real_argb_color const *color = get_active() && get_menu()->get_enabled() ? get_enabled_color() : global_real_argb_black;
+	rectangle2d bounds;
+
+	rasterizer_get_resolution(&bounds);
+	set_rectangle2d(&bounds, position.x, position.y, bounds.x1, bounds.y1);
+	draw_string_set_font(_terminal_font);
+	draw_string_set_color(color);
+	draw_string_set_shadow_color(global_real_argb_black);
+	draw_string_set_format(_text_style_plain, _text_justification_left, 0);
+	rasterizer_draw_string(&bounds, NULL, NULL, 0, get_name());
+}
+
 void c_debug_menu_item::set_name(char const *name)
 {
-	match_assert(THIS_FILE, 86, name);
+	match_assert(THIS_FILE, 88, name);
 
 	csstrnzcpy(m_name, name, sizeof(m_name));
+}
+
+char const *c_debug_menu_item::get_name()
+{
+	return m_name;
 }
 
 bool c_debug_menu_item::get_is_selection()
@@ -97,4 +121,9 @@ void c_debug_menu_item::notify_selected()
 	{
 		debug_menu_set_active_menu(get_child(), false);
 	}
+}
+
+void c_debug_menu_item::open()
+{
+	set_active(true);
 }
