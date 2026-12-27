@@ -63,7 +63,7 @@ The comparison covers individual functions. What is left: linking the programs, 
 
 ## Credits
 
-@killzone64, <a href="https://github.com/cybersecurity">@cybersecurity</a> and <a href="https://github.com/bnunu">@bnunu</a>
+@killzone64, <a href="https://github.com/cybersecurity">@cybersecurity</a>, <a href="https://github.com/bnunu">@bnunu</a>, <a href="https://github.com/Zekken01">@Zekken01</a> and <a href="https://github.com/camden-smallwood">@camden-smallwood</a>
 
 ## License
 
