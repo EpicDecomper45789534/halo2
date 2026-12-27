@@ -60,6 +60,8 @@ void item_set_in_motion(long item_index);
 void item_adjust_for_angular_velocity_change(long item_index);
 void item_align_to_normal_and_point(long item_index, real_vector3d const *normal, real_point3d const *position, real_point3d *new_position);
 void item_adjust_scale(long item_index);
+void item_translate(long item_index);
+void item_update_collsion_effects(long item_index, real_point3d const *new_position, real_vector3d const *new_velocity, collision_result const *collision);
 
 /* ---------- globals */
 
@@ -119,6 +121,143 @@ bool item_new(long item_index, object_placement_data *data, bool *out_of_memory)
 	return true;
 }
 
+bool item_update(long item_index)
+{
+	item_datum *item = item_get(item_index);
+	item_definition const *item_definition = item_definition_get(item->definition_index);
+	bool need_to_predict_bitmaps = false;
+	bool awake = false;
+
+	if (item->object.flags.test(_object_connected_to_map_bit))
+	{
+		match_assert(THIS_FILE, 265, item->object.parent_object_index==NONE);
+		match_assert(THIS_FILE, 266, !TEST_FLAG(item->object.flags, _object_in_limbo_bit));
+
+		if (item->object.physics_flags.test(_object_at_rest_bit))
+		{
+			if (match_assert_return(THIS_FILE, 270, item_definition)->item.flags.test(_item_antigravity_bit))
+			{
+			}
+			else if (item->item.flags.test(_item_on_structure_bit) &&
+				item->item.bsp_index == global_structure_bsp_index_get())
+			{
+				if (TEST_BIT(item->item.rested_surface_flags, _collision_surface_breakable_bit))
+				{
+					if (!breakable_surface_extant(
+						item->item.rested_instanced_geometry_instance_index,
+						item->item.rested_breakable_surface_index))
+					{
+						real_vector3d gravity;
+
+						item->item.flags.set(_item_on_structure_bit, false);
+						scale_vector3d(global_down3d, global_gravity_get() * game_tick_length(), &gravity);
+						item_accelerate(item_index, &gravity, false);
+					}
+
+					awake = true;
+				}
+			}
+			else if (item->item.flags.test(_item_on_object_bit))
+			{
+				if (object_try_and_get_and_verify_type(item->item.item_on_rest_object_index, _object_mask_all))
+				{
+					real_matrix4x3 const *matrix = object_get_node_matrix(
+						item->item.item_on_rest_object_index,
+						item->item.item_on_rest_node_index);
+					real_point3d origin;
+
+					matrix4x3_transform_point(matrix, &item->item.item_rest_object_offset, &origin);
+					item_align_to_normal_and_point(item_index, &item->item.rotation_axis, &origin, NULL);
+				}
+				else
+				{
+					real_vector3d gravity;
+
+					scale_vector3d(global_down3d, global_gravity_get() * game_tick_length(), &gravity);
+					item->item.flags.set(_item_on_object_bit, false);
+					item_accelerate(item_index, &gravity, false);
+				}
+
+				awake = true;
+			}
+
+			if (item->item.flags.test(_item_has_nonzero_angular_velocity_bit))
+			{
+				scale_vector3d(&item->object.angular_velocity, 0.9f, &item->object.angular_velocity);
+				item_adjust_for_angular_velocity_change(item_index);
+				awake = true;
+			}
+		}
+
+		if (!item->object.physics_flags.test(_object_at_rest_bit))
+		{
+			object_set_requires_motion(item_index);
+			awake = true;
+		}
+
+		if (item->item.detonation_ticks > 0)
+		{
+			item->item.detonation_ticks -= 1;
+
+			if (!game_is_predicted() && item->item.detonation_ticks == 0)
+			{
+				s_damage_owner damage_owner;
+
+				object_get_damage_owner(item_index, &damage_owner);
+
+				if (match_assert_return(THIS_FILE, 353, item_definition)->item.detonation_damage_effect.index != NONE)
+				{
+					real_point3d origin;
+					s_damage_data damage_data;
+
+					object_get_origin(item_index, &origin);
+					damage_data_new(&damage_data, item_definition->item.detonation_damage_effect.index);
+					damage_data.damage_reporting_info = damage_reporting_info_build(
+						_damage_reporting_type_explosion,
+						_damage_reporting_modifier_none);
+					damage_data.damage_owner = damage_owner;
+					damage_data.scale = 1.0f;
+					object_get_location(item_index, &damage_data.location);
+					damage_data.epicenter = origin;
+					damage_data.origin = damage_data.epicenter;
+					area_of_effect_cause_damage(&damage_data, NONE);
+				}
+
+				effect_new_from_object(
+					item_definition->item.detonation_effect.index,
+					&damage_owner,
+					item_index,
+					0.0f,
+					0.0f,
+					NULL,
+					NULL);
+				object_delete(item_index);
+			}
+
+			awake = true;
+		}
+
+		if (item->object.owner_object_index != NONE &&
+			match_assert_return(THIS_FILE, 377, item_definition)->item.predicted_bitmaps.count > 0)
+		{
+			need_to_predict_bitmaps = true;
+		}
+	}
+	else if (item->object.parent_object_index != NONE && match_assert_return(THIS_FILE, 384, item_definition)->item.predicted_bitmaps.count > 0)
+	{
+		need_to_predict_bitmaps = true;
+	}
+
+	if (need_to_predict_bitmaps)
+	{
+		predicted_resources_predict_item_bitmaps(&match_assert_return(THIS_FILE, 390, item_definition)->item.predicted_bitmaps);
+	}
+
+	item_translate(item_index);
+
+	return awake;
+}
+
 void item_set_in_motion(long item_index)
 {
 	item_datum *item = item_get(item_index);
@@ -126,6 +265,59 @@ void item_set_in_motion(long item_index)
 	object_set_at_rest(item_index, false);
 	item->item.slow_collision_count = 0;
 	item->item.flags.set(_item_on_structure_bit, false);
+}
+
+void item_update_collsion_effects(long item_index, real_point3d const *new_position, real_vector3d const *new_velocity, collision_result const *collision)
+{
+	item_datum const *item = item_get(item_index);
+	item_definition const *item_definition = item_definition_get(item->definition_index);
+	match_assert(THIS_FILE, 729, item_definition);
+
+	match_assert(THIS_FILE, 731, new_velocity!=NULL);
+	match_assert(THIS_FILE, 732, collision!=NULL);
+	match_assert(THIS_FILE, 733, new_position!=NULL);
+
+	real_vector3d normalized_velocity = *new_velocity;
+	real velocity_magnitude = normalize3d_with_default(&normalized_velocity, global_down3d);
+	real scale = velocity_magnitude / k_item_maximum_speed;
+
+	scale = PIN(scale, 0.0f, 1.0f);
+
+	if (item_definition->object.material_effects.index != NONE)
+	{
+		long sweetener_size = item_definition->object.sweetener_size;
+
+		if (collision->type == _collision_result_object)
+		{
+			object_datum const *collision_object = object_get(collision->object_index);
+			object_definition const *collision_object_definition = (object_definition const *)tag_get(OBJECT_DEFINITION_TAG, collision_object->definition_index);
+
+			sweetener_size = MIN(item_definition->object.sweetener_size, collision_object_definition->object.sweetener_size);
+		}
+
+		material_effect_new(
+			item_definition->object.material_effects.index,
+			item_index,
+			get_collision_material_effect_type_from_sweetener_size(sweetener_size),
+			(e_sweetener_size)sweetener_size,
+			collision->global_material_type,
+			&collision->point,
+			&normalized_velocity,
+			&collision->plane.n,
+			&collision->location,
+			scale);
+	}
+
+	if (item_definition->item.collision_sound.index != NONE)
+	{
+		s_sound_location location;
+
+		location.position = *new_position;
+		location.quantized_forward = game_sound_quantize_normal3d(&collision->plane.n);
+		location.translational_velocity = *global_zero_vector3d;
+		location.game_location = item->object.location;
+		unattached_impulse_sound_new(item_definition->item.collision_sound.index, &location, scale);
+	}
 }
 
 bool dangerous_items_near_player(long *dangerous_object_index)
@@ -220,6 +412,8 @@ void item_clear_resting_flags(long item_index)
 	item->item.flags.set(_item_on_structure_bit, false);
 	item->item.flags.set(_item_on_object_bit, false);
 }
+
+void item_accelerate(long item_index, real_vector3d const *acceleration, bool detonates_explosives);
 
 void item_adjust_for_angular_velocity_change(long item_index)
 {
@@ -318,4 +512,75 @@ void item_mark_relevance(long item_index)
 	item_datum *item = item_get(item_index);
 
 	item->item.last_relevant_time = game_time_get();
+}
+
+bool item_get_ground_point(long item_index, real_point3d *ground_point)
+{
+	bool use_origin = true;
+	item_datum const *item = item_get(item_index);
+
+	if (item->item.flags.test(_item_on_structure_bit))
+	{
+		object_marker marker;
+
+		if (object_get_markers_by_string_id(item_index, _string_id_ground_point, &marker, 1))
+		{
+			real_plane3d collision_plane;
+			real distance;
+
+			if (item->item.rested_instanced_geometry_instance_index == NONE)
+			{
+				collision_bsp const *bsp = global_collision_bsp_get();
+				collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, item->item.rested_surface_index, collision_surface);
+
+				bsp3d_get_plane_from_designator(&bsp->bsp3d, surface->plane_designator, &collision_plane);
+			}
+			else
+			{
+				structure_bsp const *structure = global_structure_bsp_get();
+				structure_instanced_geometry_instance const *instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, item->item.rested_instanced_geometry_instance_index, structure_instanced_geometry_instance);
+				structure_instanced_geometry_definition const *geometry = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
+				collision_bsp const *bsp = &geometry->bsp;
+				collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, item->item.rested_surface_index, collision_surface);
+
+				bsp3d_get_plane_from_designator(&bsp->bsp3d, surface->plane_designator, &collision_plane);
+				matrix4x3_transform_plane(&instance->world_transform, &collision_plane, &collision_plane);
+			}
+
+			distance = plane3d_distance_to_point(&collision_plane, &marker.matrix.position);
+			point_from_line3d(&marker.matrix.position, &collision_plane.n, (-distance + 0.05f), ground_point);
+			use_origin = false;
+		}
+	}
+
+	if (use_origin)
+	{
+		object_get_origin(item_index, ground_point);
+	}
+
+	return !use_origin;
+}
+
+__declspec(noinline) void item_adjust_scale(long item_index)
+{
+	item_datum const *item = item_get(item_index);
+	real scale = 1.0f;
+
+	if (item->item.flags.test(_item_in_unit_inventory_bit))
+	{
+		/* held items are as large as their model */
+	}
+	else
+	{
+		struct item_definition const *item_definition = item_definition_get(item->definition_index);
+		match_assert(THIS_FILE, 1387, item_definition);
+		real item_scale = game_is_multiplayer() ? item_definition->item.multiplayer_scale : item_definition->item.campaign_scale;
+
+		if (item_scale > 0.0f)
+		{
+			scale = PIN(item_scale, k_minimum_item_scale, k_maximum_item_scale);
+		}
+	}
+
+	object_set_scale(item_index, scale, 0.0f);
 }

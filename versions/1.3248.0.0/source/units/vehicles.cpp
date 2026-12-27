@@ -531,3 +531,500 @@ void vehicle_engine_hack(long vehicle_index, bool enable, real throttle)
 		vehicle->vehicle.hack_throttle = throttle;
 	}
 }
+
+void vehicle_reset(long vehicle_index);
+void vehicle_update_control_classic(long vehicle_index, real *steering_reference);
+void vehicle_update_control_tank(long vehicle_index);
+
+
+bool vehicle_new(long vehicle_index, object_placement_data *data, bool *out_of_memory)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 292, vehicle_definition);
+	s_model_definition *model = model_definition_get(vehicle_definition->object.model.index);
+	match_assert(THIS_FILE, 295, model);
+	bool result = false;
+
+	if (model->physics_model.index != NONE)
+	{
+		vehicle->vehicle.squad_index = NONE;
+		vehicle->vehicle.next_vehicle_index = NONE;
+		vehicle->vehicle.starting_location_name = _string_id_empty_string;
+		vehicle->vehicle.disallowed_seats = 0;
+		vehicle->vehicle.reserved_seats = 0;
+
+		vehicle_reset(vehicle_index);
+
+		if (TEST_BIT(vehicle_definition->vehicle.physics.flags, _havok_vehicle_physics_definition_invalid_bit))
+		{
+			object_set_at_rest(vehicle_index, true);
+		}
+
+		if (object_has_animation_manager(vehicle_index))
+		{
+			if (unit_animation_set_seat_and_state(vehicle_index, _string_id_default, _string_id_opening, 0.0f, 0))
+			{
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(vehicle_index, vehicle, &match_assert_return(THIS_FILE, 322, vehicle)->object.animation_manager);
+
+				animation_manager->go_to_end_of_state_animation();
+			}
+			else
+			{
+				unit_animation_set_seat_and_state(vehicle_index, _string_id_default, _string_id_idle, 0.0f, 0);
+			}
+		}
+
+		result = true;
+	}
+	else
+	{
+		error(_error_category_objects, _error_delayed, "Could not construct vehicle object.  Invalid physics_model (%s)", object_describe(vehicle_index));
+	}
+
+	return result;
+}
+
+void vehicle_update_control(long vehicle_index, real *steering)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 511, vehicle_definition);
+	bool const vehicle_tricking = vehicle_is_running_trick(vehicle_index);
+	bool const boosting = vehicle_tricking || TEST_BIT_64(vehicle->unit.control_flags, _unit_control_boost_bit);
+
+	if (vehicle_definition->vehicle.type == _vehicle_type_alien_fighter)
+	{
+		if (IN_RANGE(vehicle->unit.throttle.i, 0.0f, k_TUNING_HACK_cruising_throttle))
+		{
+			vehicle->unit.throttle.i = k_TUNING_HACK_cruising_throttle;
+		}
+	}
+
+	*steering = 0.0f;
+
+	vehicle->vehicle.flags.set(
+		_vehicle_control_brake_bit,
+		TEST_BIT_64(vehicle->unit.control_flags, _unit_control_vehicle_brake_bit) ||
+		(vehicle_definition->vehicle.flags.test(_vehicle_control_opposite_speed_sets_brake_bit) &&
+			((vehicle->unit.throttle.i > 0.0f && vehicle->vehicle.speed < 0.0f) ||
+			(vehicle->unit.throttle.i < 0.0f && vehicle->vehicle.speed > 0.0f))));
+	vehicle->vehicle.flags.set(_vehicle_control_jump_bit, TEST_BIT_64(vehicle->unit.control_flags, _unit_control_jump_bit));
+	vehicle->vehicle.flags.set(_vehicle_control_trick_bit, TEST_BIT_64(vehicle->unit.control_flags, _unit_control_vehicle_trick_bit));
+
+	if (vehicle_definition->vehicle.flags.test(_vehicle_has_e_brake_bit))
+	{
+		vehicle->vehicle.flags.set(_vehicle_control_e_brake_bit, TEST_BIT_64(vehicle->unit.control_flags, _unit_control_e_brake_bit));
+	}
+
+	vehicle->vehicle.flags.set(_vehicle_control_boost_bit, false);
+
+	if (vehicle_definition->unit.flags.test(_unit_has_boost_bit) && (boosting || vehicle->unit.boost_time > 0.0f))
+	{
+		vehicle->vehicle.flags.set(_vehicle_control_boost_bit, vehicle->unit.boost_time > vehicle->unit.boost_dead_time);
+
+		if (boosting)
+		{
+			vehicle->unit.throttle = *global_forward3d;
+
+			if (vehicle_tricking)
+			{
+				if (vehicle->vehicle.trick_type == _vehicle_trick_type_left_barrel_roll)
+				{
+					vehicle->unit.throttle = *global_left3d;
+					vehicle->vehicle.slide = ABS(vehicle_definition->vehicle.slide.maximum_forward_speed);
+				}
+				else if (vehicle->vehicle.trick_type == _vehicle_trick_type_right_barrel_roll)
+				{
+					vehicle->unit.throttle = *global_right3d;
+					vehicle->vehicle.slide = -ABS(vehicle_definition->vehicle.slide.maximum_reverse_speed);
+				}
+			}
+		}
+	}
+
+	switch (vehicle_definition->vehicle.control)
+	{
+	case _vehicle_control_classic:
+		vehicle_update_control_classic(vehicle_index, steering);
+		break;
+
+	case _vehicle_control_tank:
+		vehicle_update_control_tank(vehicle_index);
+		break;
+	}
+
+	if (vehicle->vehicle.flags.test(_vehicle_engine_hack_bit))
+	{
+		real_point3d const *position = &object_get_node_matrix(vehicle_index, 0)->position;
+
+		physics_variable_speed_update_seek(&vehicle->vehicle.hack_speed, &vehicle_definition->vehicle.speed, physics_variable_speed_from_fraction(&vehicle_definition->vehicle.speed, vehicle->vehicle.hack_throttle), 1.0f, game_tick_length());
+		vector_from_points3d(&vehicle->vehicle.hack_last_position, position, &vehicle->vehicle.hack_translation);
+		vehicle->vehicle.hack_last_position = *position;
+	}
+}
+
+bool vehicle_calculate_aabb_phantom_bounds(long vehicle_index, real_rectangle3d *aabb)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 1439, vehicle_definition);
+	s_havok_vehicle_physics_definition const *physics = &vehicle_definition->vehicle.physics;
+
+	return havok_vehicle_physics_get_phantom_aabb(physics, aabb);
+}
+
+void vehicle_render_debug(long vehicle_index)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	s_havok_vehicle_physics_instance physics_instance;
+
+	if (debug_objects_vehicle_physics && vehicle->object.parent_object_index == NONE)
+	{
+		char text_buffer[1024];
+		real_point3d text_point;
+		real_argb_color const *color = NULL;
+
+		if (havok_vehicle_physics_instance_new(&physics_instance, vehicle_index))
+		{
+			havok_vehicle_physics_render_debug(&physics_instance);
+			if (vehicle_definition->vehicle.physics.friction_points.count > 0 && vehicle_definition->vehicle.engine_max_angular_velocity > _valid_real_epsilon)
+			{
+				real engine_speed = vehicle->vehicle.engine_angular_velocity / vehicle_definition->vehicle.engine_max_angular_velocity;
+				long const max_ticks = 20;
+				long ticks = (long)PIN(engine_speed * max_ticks, 0.0f, max_ticks);
+				long ticks_over = (long)PIN(engine_speed * max_ticks - max_ticks, 0.0f, max_ticks);
+
+				csnzprintf(text_buffer, sizeof(text_buffer), "gear %d %s%s%s",
+					vehicle->vehicle.gear,
+					"********************" + max_ticks - ticks,
+					"--------------------" + ticks,
+					"^^^^^^^^^^^^^^^^^^^^" + max_ticks - ticks_over);
+				color = ticks_over == 0 ? global_real_argb_blue : global_real_argb_red;
+			}
+			else
+			{
+				csstrnzcpy(text_buffer, "", sizeof(text_buffer));
+				color = global_real_argb_blue;
+			}
+		}
+		else
+		{
+			csstrnzcpy(text_buffer, "invalid vehicle!!! read your debug.txt", sizeof(text_buffer));
+			color = global_real_argb_red;
+		}
+
+		object_get_origin(vehicle_index, &text_point);
+		render_debug_string_at_point(&text_point, text_buffer, color);
+	}
+}
+
+bool vehicle_can_be_teleported(long vehicle_index)
+{
+	vehicle_datum const *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	bool can_be_teleported = false;
+
+	match_assert(THIS_FILE, 1737, vehicle_definition);
+
+	if (vehicle_definition->vehicle.type != _vehicle_type_turret)
+	{
+		can_be_teleported = true;
+	}
+
+	return can_be_teleported;
+}
+
+real vehicle_get_gear_ratio(long vehicle_index, short gear)
+{
+	vehicle_datum const *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	real gear_ratio = 0.0f;
+
+	switch (gear)
+	{
+	case _vehicle_gear_parking:
+		gear_ratio = 0.0f;
+		break;
+	default:
+	{
+		match_assert(THIS_FILE, 1827, vehicle_definition);
+		s_vehicle_gear const *gear_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1828, vehicle_definition)->vehicle.gears, gear, s_vehicle_gear);
+		match_assert(THIS_FILE, 1829, gear_definition);
+
+		gear_ratio = gear_definition->gear_ratio;
+	}
+	}
+
+	return gear_ratio;
+}
+
+real vehicle_get_torque_from_torque_curve_definition(long vehicle_index, real angular_velocity, s_toruqe_curve const *torque_definition)
+{
+	match_assert(THIS_FILE, 1867, torque_definition != NULL);
+
+	vehicle_datum const *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 1871, vehicle_definition);
+	real angular_velocity_of_peak_torque = FLOOR(torque_definition->peak_torque_scale, _valid_real_epsilon) * vehicle_definition->vehicle.engine_max_angular_velocity;
+	real torque = 0.0f;
+
+	if (angular_velocity < angular_velocity_of_peak_torque)
+	{
+		if (angular_velocity_of_peak_torque > _valid_real_epsilon)
+		{
+			real m = (torque_definition->max_torque - torque_definition->min_torque) / (angular_velocity_of_peak_torque - 0.0f);
+			real b = torque_definition->min_torque;
+
+			torque = m * angular_velocity + b;
+		}
+		else
+		{
+			torque = 0.0f;
+		}
+	}
+	else if (angular_velocity >= vehicle_definition->vehicle.engine_max_angular_velocity)
+	{
+		real m = (torque_definition->torque_at_2x_max_angular_velocity - torque_definition->torque_at_max_angular_velocity) / vehicle_definition->vehicle.engine_max_angular_velocity;
+		real b = torque_definition->torque_at_max_angular_velocity - m * vehicle_definition->vehicle.engine_max_angular_velocity;
+
+		torque = m * angular_velocity + b;
+	}
+	else if (ABS(vehicle_definition->vehicle.engine_max_angular_velocity - angular_velocity_of_peak_torque) > _real_epsilon)
+	{
+		real m = (torque_definition->torque_at_max_angular_velocity - torque_definition->max_torque) / (vehicle_definition->vehicle.engine_max_angular_velocity - angular_velocity_of_peak_torque);
+		real b = torque_definition->max_torque - angular_velocity_of_peak_torque * m;
+
+		if (ABS(torque_definition->max_torque) > _valid_real_epsilon)
+		{
+			real range = torque_definition->max_torque;
+			real scale = (m * angular_velocity + b) / range;
+
+			if (IN_RANGE(scale, 0.0f, 1.0f))
+			{
+				scale = power(scale, torque_definition->past_peak_torque_exponent);
+			}
+			torque = scale * range;
+		}
+		else
+		{
+			torque = 0.0f;
+		}
+	}
+	else
+	{
+		torque = 0.0f;
+	}
+
+	return torque;
+}
+
+void vehicle_adjust_gravity(long vehicle_index, real_vector3d *gravity_acceleration)
+{
+	vehicle_datum *vehicle = vehicle_try_and_get(vehicle_index);
+	match_assert(THIS_FILE, 4655, vehicle);
+
+	if (vehicle->unit.seat_power[_powered_seat_driver] != 0.0f)
+	{
+		vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+		match_assert(THIS_FILE, 4660, vehicle_definition);
+
+		match_assert(THIS_FILE, 4662, gravity_acceleration!=NULL);
+		scale_vector3d(gravity_acceleration, vehicle_definition->vehicle.physics.gravity_scale, gravity_acceleration);
+
+		switch (vehicle_definition->vehicle.type)
+		{
+		case _vehicle_type_alien_fighter:
+			if (unit_is_boosting(vehicle_index))
+			{
+				scale_vector3d(gravity_acceleration, 1.0f - ABS(vehicle->unit.throttle.i), gravity_acceleration);
+			}
+			break;
+
+		case _vehicle_type_human_tank:
+		case _vehicle_type_human_jeep:
+			if (vehicle_definition->vehicle.physics.friction_points.count > 0)
+			{
+				long gripping_wheel_count = 0;
+
+				for (long friction_point_index = 0; friction_point_index < vehicle_definition->vehicle.physics.friction_points.count; friction_point_index++)
+				{
+					if (!TEST_BIT(vehicle->vehicle.slipping_wheels_bit_vector, friction_point_index))
+					{
+						gripping_wheel_count++;
+					}
+				}
+
+				if (gripping_wheel_count > vehicle_definition->vehicle.physics.friction_points.count >> 1)
+				{
+					real up_gravity = dot_product3d(gravity_acceleration, &vehicle->object.up);
+
+					if (up_gravity < 0.0f)
+					{
+						real off_axis_gravity_scale = 0.45f;
+						real_vector3d gravity_along_up_vector;
+						real_vector3d gravity_not_along_up;
+
+						scale_vector3d(&vehicle->object.up, up_gravity, &gravity_along_up_vector);
+						subtract_vectors3d(gravity_acceleration, &gravity_along_up_vector, &gravity_not_along_up);
+						scale_vector3d(&gravity_not_along_up, off_axis_gravity_scale, &gravity_not_along_up);
+						add_vectors3d(&gravity_not_along_up, &gravity_along_up_vector, gravity_acceleration);
+					}
+				}
+			}
+			break;
+		}
+	}
+}
+
+void vehicle_update_stopping_fraction(long vehicle_index)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 3695, vehicle_definition);
+	bool is_throttling;
+
+	if (vehicle_definition->vehicle.type == _vehicle_type_human_jeep)
+	{
+		is_throttling = ABS(vehicle->unit.throttle.i) > _valid_real_epsilon;
+	}
+	else
+	{
+		is_throttling = magnitude_squared3d(&vehicle->unit.throttle) > _valid_real_epsilon * _valid_real_epsilon;
+	}
+
+	if ((is_throttling && !is_vehicle_braking(vehicle_index))
+		|| vehicle->vehicle.slipping_wheels_bit_vector == MASK(vehicle_definition->vehicle.physics.friction_points.count)
+		|| (vehicle->unit.motion_control_unit_index != NONE && magnitude_squared3d(&vehicle->object.translational_velocity) > 1.75f * 1.75f))
+	{
+		vehicle->vehicle.stopped_ticks = 0;
+	}
+	else
+	{
+		vehicle->vehicle.stopped_ticks = CEILING(vehicle->vehicle.stopped_ticks + 1, CHAR_MAX - 1);
+	}
+}
+
+bool update_suspension(long vehicle_index, bool interpolate)
+{
+	bool compressed = false;
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 3951, vehicle_definition);
+	s_havok_vehicle_physics_definition const *physics = &vehicle_definition->vehicle.physics;
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(vehicle_index, vehicle, &match_assert_return(THIS_FILE, 3925, vehicle)->object.animation_manager);
+	long const k_update_frequency = 4;
+
+	if (!TEST_BIT(physics->flags, _havok_vehicle_physics_definition_invalid_bit))
+	{
+		suspension_animation_iterator iterator;
+		real maximum_displacement = 0.0f;
+		object_region_information *region_information;
+		long region_count;
+		bool suspensions_changed;
+
+		object_get_region_information(vehicle_index, &region_count, NULL, NULL, &region_information);
+		suspensions_changed = false;
+
+		while (animation_manager->find_next_vehicle_suspension(&iterator))
+		{
+			real old_suspension_fraction;
+			real measured_compression;
+			object_marker marker;
+			short count;
+
+			match_assert(THIS_FILE, 3971, iterator.suspension_index>=0 && iterator.suspension_index<MAXIMUM_NUMBER_OF_SUSPENSION_ANIMATIONS);
+			old_suspension_fraction = dequantize_byte_to_real(0.0f, 1.0f, vehicle->vehicle.suspension[iterator.suspension_index]);
+			count = object_get_markers_by_string_id(vehicle_index, iterator.marker_name, &marker, 1);
+
+			if (count == 1 && iterator.marker_name != _string_id_empty_string)
+			{
+				bool suspension_destroyed = false;
+
+				for (long friction_point_index = 0; friction_point_index < physics->friction_points.count; friction_point_index++)
+				{
+					s_friction_point_definition *friction_point_definition = TAG_BLOCK_GET_ELEMENT(&physics->friction_points, friction_point_index, s_friction_point_definition);
+
+					if (friction_point_definition->destroyed_region_name == iterator.region_name && friction_point_definition->destroyed_runtime_region_index != NONE)
+					{
+						match_assert(THIS_FILE, 3989, IN_RANGE(friction_point_definition->destroyed_runtime_region_index, 0, region_count-1));
+						if (region_information[friction_point_definition->destroyed_runtime_region_index].region_state >= friction_point_definition->model_state_friction_point_destroyed)
+						{
+							suspension_destroyed = true;
+						}
+						break;
+					}
+				}
+
+				{
+					s_havok_ray_test ray_test;
+					real offset = suspension_destroyed ? iterator.destroyed_offset : iterator.offset;
+					real compression_distance = suspension_destroyed ? iterator.destroyed_compression_distance : iterator.compression_distance;
+					real extension_distance = suspension_destroyed ? iterator.destroyed_extension_distance : iterator.extension_distance;
+
+					ray_test.start_point = marker.matrix.position;
+					ray_test.vector = vehicle->object.up;
+					point_from_line3d(&ray_test.start_point, &ray_test.vector, offset, &ray_test.start_point);
+					scale_vector3d(&ray_test.vector, -extension_distance, &ray_test.vector);
+
+					if (marker.node_index == 0)
+					{
+						if (!interpolate || (game_time_get() + iterator.suspension_index) % k_update_frequency == 0)
+						{
+							if (havok_ray_cast_in_aabb_phantom(vehicle->object.havok_component_index, &ray_test))
+							{
+								measured_compression = 1.0f - (extension_distance * ray_test.t - compression_distance) / (extension_distance - compression_distance);
+								measured_compression = PIN(measured_compression, 0.0f, 1.0f);
+							}
+							else
+							{
+								measured_compression = collision_test_point(_collision_test_for_vehicles_flags, &ray_test.start_point, vehicle_index, NONE) ? 1.0f : 0.0f;
+							}
+							vehicle->vehicle.suspension_last_measurement[iterator.suspension_index] = quantize_real_to_byte_lower_bound(0.0f, 1.0f, measured_compression);
+						}
+						else
+						{
+							measured_compression = dequantize_byte_to_real(0.0f, 1.0f, vehicle->vehicle.suspension_last_measurement[iterator.suspension_index]);
+						}
+					}
+					else
+					{
+						measured_compression = 0.0f;
+					}
+				}
+
+				maximum_displacement = MAX(measured_compression - old_suspension_fraction, maximum_displacement);
+				real new_compression = interpolate ? 0.5f * measured_compression + 0.5f * old_suspension_fraction : measured_compression;
+				long new_suspension_value = quantize_real_to_byte_lower_bound(0.0f, 1.0f, new_compression);
+				if (vehicle->vehicle.suspension[iterator.suspension_index] != new_suspension_value)
+				{
+					suspensions_changed = true;
+					vehicle->vehicle.suspension[iterator.suspension_index] = (unsigned char)new_suspension_value;
+				}
+			}
+		}
+
+		{
+			real displacement_threshold = 0.3f;
+			real displacement_maximum = 0.9f;
+
+			if (vehicle_definition->vehicle.suspension_sound.index != NONE && maximum_displacement > displacement_threshold && interpolate)
+			{
+				real effect_scale = (maximum_displacement - displacement_threshold) / (displacement_maximum - displacement_threshold);
+
+				object_impulse_sound_new(vehicle_index, vehicle_definition->vehicle.suspension_sound.index, NONE, global_origin3d, global_forward3d, PIN(effect_scale, 0.0f, 1.0f));
+				compressed = true;
+			}
+		}
+
+		if (suspensions_changed)
+		{
+			object_set_requires_motion(vehicle_index);
+		}
+	}
+
+	vehicle->vehicle.flags.set(_vehicle_suspension_uninitialized_bit, interpolate);
+
+	return compressed;
+}

@@ -97,6 +97,9 @@ struct cloth_render_vertex
 void rasterizer_submit_geometry_decompression(unsigned long compression_flags, struct geometry_compression_info const *compression_info);
 
 bool cloth_new_attachment(long cloth_datum_index, long object_index);
+bool cloth_setup_attachments(long cloth_datum_index);
+void cloth_constrain_positions_relaxation(long cloth_datum_index);
+void cloth_enforce_attachments(long cloth_datum_index);
 
 /* ---------- globals */
 
@@ -136,4 +139,123 @@ long cloth_new(long cloth_definition_index, long object_index)
 	}
 
 	return cloth_index;
+}
+
+void cloth_render(long object_index, long cloth_datum_index)
+{
+	cloth_datum const *cloth = DATUM_GET(cloth_data, cloth_datum_index, cloth_datum const);
+
+	match_assert(THIS_FILE, 395, cloth->object_index==object_index);
+
+	if (render_debug_cloth)
+	{
+		cloth_datum const *cloth = DATUM_GET(cloth_data, cloth_datum_index, cloth_datum const);
+		cloth_definition const *cloth_definition = (::cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, cloth->definition_index);
+		match_assert(THIS_FILE, 404, cloth_definition);
+
+		for (long link_index = 0; link_index < cloth_definition->links.count; link_index++)
+		{
+			cloth_link_definition const *link = TAG_BLOCK_GET_ELEMENT(&cloth_definition->links, link_index, cloth_link_definition);
+
+			render_debug_line(true, &cloth->dynamic_vertices[link->indices[0]].position, &cloth->dynamic_vertices[link->indices[1]].position, global_real_argb_red);
+		}
+
+		for (long vertex_index = 0; vertex_index < cloth_definition->vertices.count; vertex_index++)
+		{
+			real_vector3d normal = cloth->dynamic_vertices[vertex_index].normal;
+
+			point_from_line3d(&cloth->dynamic_vertices[vertex_index].position, &cloth->dynamic_vertices[vertex_index].normal, 0.1f, (real_point3d *)&normal);
+			render_debug_line(true, &cloth->dynamic_vertices[vertex_index].position, (real_point3d *)&normal, global_real_argb_yellow);
+		}
+	}
+}
+
+/* ---------- private code */
+
+__declspec(noinline) bool cloth_new_attachment(long cloth_datum_index, long object_index)
+{
+	real_point3d center;
+	real radius;
+	bool success;
+	cloth_datum *cloth = DATUM_GET(cloth_data, cloth_datum_index, cloth_datum);
+	cloth_definition const *cloth_definition = (::cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, cloth->definition_index);
+
+	match_assert(THIS_FILE, 560, cloth->object_index==object_index);
+	match_assert(THIS_FILE, 561, object_index!=NONE);
+
+	success = cloth_setup_attachments(cloth_datum_index);
+
+	if (success)
+	{
+		object_get_bounding_sphere(object_index, &center, &radius);
+
+		for (long vertex_index = 0; vertex_index < cloth_definition->vertices.count; vertex_index++)
+		{
+			cloth_vertex_definition const *vertex_definition = TAG_BLOCK_GET_ELEMENT(&cloth_definition->vertices, vertex_index, cloth_vertex_definition);
+
+			point_from_line3d(&vertex_definition->initial_position, (real_vector3d *)&center, 1.0f, &cloth->dynamic_vertices[vertex_index].position);
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 576, cloth->attached_bit_vector), vertex_index, false);
+		}
+
+		for (long iteration = 0; iteration < k_cloth_new_iterations; iteration++)
+		{
+			cloth_constrain_positions_relaxation(cloth_datum_index);
+		}
+	}
+
+	return success;
+}
+
+void cloth_enforce_attachments(long cloth_datum_index)
+{
+	cloth_datum *cloth = DATUM_GET(cloth_data, cloth_datum_index, cloth_datum);
+	match_assert(THIS_FILE, 744, cloth);
+	cloth_definition const *cloth_definition = (::cloth_definition const *)tag_get(CLOTH_DEFINITION_TAG, cloth->definition_index);
+
+	{
+		real_point3d position;
+		real radius;
+		real const k_distance_to_teleport = 0.4f;
+		real_vector3d velocity;
+
+		object_get_bounding_sphere(cloth->object_index, &position, &radius);
+
+		if (distance_squared3d(&position, &cloth->last_attached_object_position) > k_distance_to_teleport * k_distance_to_teleport)
+		{
+			real_vector3d offset;
+
+			vector_from_points3d(&cloth->last_attached_object_position, &position, &offset);
+
+			match_assert(THIS_FILE, 763, cloth_definition);
+
+			for (long point_index = 0; point_index < cloth_definition->vertices.count; point_index++)
+			{
+				point_from_line3d(&cloth->dynamic_vertices[point_index].position, &offset, 1.0f, &cloth->dynamic_vertices[point_index].position);
+				cloth->dynamic_vertices[point_index].last_position = cloth->dynamic_vertices[point_index].position;
+			}
+		}
+
+		object_get_velocities(cloth->object_index, &velocity, NULL);
+		cloth->object_velocity = magnitude3d(&velocity);
+		cloth->last_attached_object_position = position;
+	}
+
+	for (long attachment_index = 0; attachment_index < cloth->attachment_count; attachment_index++)
+	{
+		object_marker marker[k_maximum_attachments_per_cloth];
+		cloth_vertex_attachment const *attachment = &cloth->attachments[attachment_index];
+
+		match_assert(THIS_FILE, 781, cloth_definition);
+
+		if (object_get_markers_by_string_id(cloth->object_index, cloth_definition->marker_attach_name, marker, NUMBEROF(marker)) > 0)
+		{
+			if (render_debug_cloth)
+			{
+				render_debug_matrix(true, &marker[0].matrix, 0.5f);
+			}
+
+			cloth->dynamic_vertices[attachment->vertex_index].position = marker[attachment->marker_index].matrix.position;
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 791, cloth->attached_bit_vector), attachment->vertex_index, true);
+		}
+	}
 }

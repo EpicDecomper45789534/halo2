@@ -53,6 +53,41 @@ static shader_extern_info g_particle_extern_info;
 
 /* ---------- public code */
 
+long c_particle_sprite_definition_interface::get_death_effect_type(void) const
+{
+	return m_definition->m_death_effect.group_tag;
+}
+
+long c_particle_sprite_definition_interface::get_attached_system_count(void) const
+{
+	return m_definition->m_attached_particle_systems.count;
+}
+
+c_particle_system_definition const *c_particle_sprite_definition_interface::get_attached_system_definition(
+	long index) const
+{
+	return TAG_BLOCK_GET_ELEMENT(&m_definition->m_attached_particle_systems, index, c_particle_system_definition const);
+}
+
+long c_particle_sprite_definition_interface::get_effect_location_count(void) const
+{
+	return m_definition->m_locations.count;
+}
+
+effect_location_definition const *c_particle_sprite_definition_interface::get_effect_locations(void) const
+{
+	return (effect_location_definition const *)tag_block_get_address(&m_definition->m_locations);
+}
+
+real c_particle_sprite_definition_interface::get_max_particle_radius(void) const
+{
+	c_function_definition const &definition = m_definition->m_scale.get_function();
+	real range_min = definition.get_clamp_range_min();
+	real range_max = definition.get_clamp_range_max();
+
+	return MAX(range_min, range_max);
+}
+
 void c_particle_sprite_definition_interface::set_tag_index(
 	long tag_index)
 {

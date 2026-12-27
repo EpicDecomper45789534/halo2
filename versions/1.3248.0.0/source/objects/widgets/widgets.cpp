@@ -109,6 +109,55 @@ void widgets_dispose(void)
 	}
 }
 
+void widgets_new(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	short index;
+
+	object->object.first_widget_index = NONE;
+
+	for (index = 0; index < object_definition->object.widgets.count; index++)
+	{
+		object_definition_widget *object_definition_widget = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 142, object_definition)->object.widgets, index, struct object_definition_widget);
+		match_assert(THIS_FILE, 143, object_definition_widget);
+		short type = tag_group_to_widget_type(object_definition_widget->type.group_tag);
+
+		if (type != NONE && object_definition_widget->type.index != NONE)
+		{
+			widget_type_definition *type_definition = widget_type_definition_get(type);
+			long widget_index = datum_new(widget_data);
+
+			if (widget_index != NONE)
+			{
+				widget_datum *widget = widget_get(widget_index);
+
+				widget->type = type;
+
+				if (type_definition->new_proc)
+				{
+					widget->type_datum_index = type_definition->new_proc(object_definition_widget->type.index, object_index);
+					if (widget->type_datum_index != NONE)
+					{
+						widget->next_widget_index = object->object.first_widget_index;
+						object->object.first_widget_index = widget_index;
+					}
+					else
+					{
+						datum_delete(widget_data, widget_index);
+					}
+				}
+				else
+				{
+					widget->next_widget_index = object->object.first_widget_index;
+					object->object.first_widget_index = widget_index;
+					widget->type_datum_index = NONE;
+				}
+			}
+		}
+	}
+}
+
 void widgets_delete(long object_index)
 {
 	object_datum *object = object_get(object_index);

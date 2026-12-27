@@ -72,6 +72,77 @@ s_data_array *antenna_data;
 
 /* ---------- public code */
 
+long antenna_new(long antenna_definition_index, long object_index)
+{
+	long antenna_index = NONE;
+
+	if (antenna_definition_index != NONE && object_index != NONE)
+	{
+		antenna_definition *antenna_definition = antenna_definition_get(antenna_definition_index);
+
+		antenna_index = datum_new(antenna_data);
+		if (antenna_index != NONE)
+		{
+			antenna_datum *antenna = antenna_get(antenna_index);
+			real_point3d last_point;
+			short x;
+
+			antenna->initialized = false;
+			antenna->error = antenna_definition->vertices.count < 2;
+			antenna->definition_index = antenna_definition_index;
+			antenna->object_index = object_index;
+			antenna->updates_since_last_render = 0;
+			antenna->last_attachment_location.x = antenna->last_attachment_location.y = antenna->last_attachment_location.z = 0.0f;
+			last_point = antenna->last_attachment_location;
+
+			for (x = 0; x < antenna_definition->vertices.count; x++)
+			{
+				antenna_vertex_datum *vertex = &antenna->vertices[x];
+				antenna_vertex *vertex_definition = TAG_BLOCK_GET_ELEMENT(&antenna_definition->vertices, x, antenna_vertex);
+
+				vertex->p = last_point;
+				vertex->v.i = vertex->v.j = vertex->v.k = 0.0f;
+				vertex->sprite_index = 0;
+				vertex->sprite_scale = 0.0f;
+
+				if (antenna_definition->texture.index != NONE)
+				{
+					bitmap_group *bitmap_group = bitmap_group_get(antenna_definition->texture.index);
+
+					if (vertex_definition->sequence_index >= 0 && vertex_definition->sequence_index < bitmap_group->sequences.count)
+					{
+						bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 167, bitmap_group)->sequences, vertex_definition->sequence_index, bitmap_group_sequence);
+
+						if (sequence->sprites.count)
+						{
+							bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 171, sequence)->sprites, 0, bitmap_group_sprite);
+							bitmap_data *bitmap = bitmap_group_try_and_get_bitmap(antenna_definition->texture.index, sprite->bitmap_index);
+
+							if (bitmap)
+							{
+								vertex->sprite_scale = vertex_definition->length_to_next / (bitmap->width * (sprite->bounds.x1 - sprite->bounds.x0) - 2.0f * bitmap_group->sprite_spacing - 1.0f);
+							}
+						}
+					}
+				}
+
+				last_point.x += vertex_definition->vector_to_next.i;
+				last_point.y += vertex_definition->vector_to_next.j;
+				last_point.z += vertex_definition->vector_to_next.k;
+			}
+
+			{
+				antenna_vertex_datum *vertex = &antenna->vertices[x];
+
+				vertex->p = last_point;
+				vertex->v.i = vertex->v.j = vertex->v.k = 0.0f;
+			}
+		}
+	}
+
+	return antenna_index;
+}
+
 void antenna_render(long object_index, long antenna_index)
 {
 	antenna_datum *antenna = antenna_get(antenna_index);

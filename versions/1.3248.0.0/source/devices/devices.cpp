@@ -48,6 +48,7 @@ static real const k_device_position_epsilon = 0.000001f;
 /* ---------- prototypes */
 
 long device_group_new(real desired_value, unsigned long flags);
+static void create_initial_device_groups(void);
 static void clear_device_animation_control(s_device_animation_control *control);
 void setup_device_animation_control(s_device_animation_control *control, real target_pos, real total_time, real acceleration_time, real deceleration_time, real start_velocity, real end_velocity);
 bool device_setup_position_animation_channel(long device_index, string_id animation_name);
@@ -90,6 +91,12 @@ void devices_dispose(void)
 	}
 }
 
+void devices_initialize_for_new_map(void)
+{
+	data_make_valid(device_groups_data);
+	create_initial_device_groups();
+}
+
 void device_render_debug(long device_index)
 {
 	device_datum const *device = device_get(device_index);
@@ -117,7 +124,20 @@ void device_render_debug(long device_index)
 	}
 }
 
-long device_group_get_from_scenario_index(short scenario_device_group_index);
+long device_group_get_from_scenario_index(short scenario_device_group_index)
+{
+	long device_group_index = NONE;
+	if (_tmpl_IN_RANGE<int>(scenario_device_group_index, 0, global_scenario_get()->device_groups.count - 1))
+	{
+		device_group_index = datum_absolute_index_to_index(device_groups_data, scenario_device_group_index);
+		device_group_datum const *device_group = device_group_get(device_group_index);
+		if (TEST_BIT(device_group->flags, _device_group_runtime_bit))
+		{
+			device_group_index = NONE;
+		}
+	}
+	return device_group_index;
+}
 
 bool device_set_desired_position(long device_index, real desired_value)
 {
@@ -168,7 +188,45 @@ real device_get_power(long device_index)
 	return power;
 }
 
-bool device_group_set_desired_value(long device_index, long group_index, real desired_value);
+__declspec(noinline) bool device_group_set_desired_value(long device_index, long group_index, real desired_value)
+{
+	bool success = false;
+	desired_value = PIN(desired_value, 0.0f, 1.0f);
+
+	if (group_index != NONE)
+	{
+		device_group_datum *device_group = device_group_get(group_index);
+		if (device_group->desired_value != desired_value && !(TEST_BIT(device_group->flags, _device_group_can_change_only_once_bit) && TEST_BIT(device_group->flags, _device_group_changed_once_bit)))
+		{
+			SET_BIT(device_group->flags, _device_group_changed_once_bit, true);
+			device_group->desired_value = desired_value;
+			success = true;
+		}
+	}
+
+	if (success)
+	{
+		c_object_iterator<device_datum> iterator;
+		iterator.begin(_object_mask_device, 0);
+		while (iterator.next())
+		{
+			device_datum const *device = iterator.get_datum();
+			struct device_definition const *device_definition = device_definition_get(device->definition_index);
+			long current_device_index = iterator.get_index();
+			if (device->device.power_group_index == group_index)
+			{
+				device_effect_new(current_device_index, desired_value > 0.0f ? device_definition->device.repowered_effect.index : device_definition->device.depowered_effect.index);
+				object_wake(current_device_index);
+			}
+			if (device->device.position_group_index == group_index)
+			{
+				simulation_action_object_update(current_device_index, FLAG(_simulation_device_update_position_group_position_bit));
+				object_wake(current_device_index);
+			}
+		}
+	}
+	return success;
+}
 
 void device_set_actual_position(long device_index, real desired_value)
 {
@@ -412,6 +470,27 @@ long device_group_new(real desired_value, unsigned long flags)
 	}
 
 	return group_index;
+}
+
+static void create_initial_device_groups(void)
+{
+	scenario *scenario = global_scenario_get();
+
+	for (long group_index = 0; group_index < scenario->device_groups.count; group_index++)
+	{
+		scenario_device_group *device_group = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1196, scenario)->device_groups, group_index, scenario_device_group);
+		long new_group_index;
+		unsigned long flags = 0;
+
+		if (TEST_BIT(device_group->flags, _scenario_device_group_can_change_only_once_bit))
+		{
+			SET_BIT(flags, _device_group_can_change_only_once_bit, true);
+		}
+
+		new_group_index = device_group_new(device_group->initial_value, flags);
+		match_assert(THIS_FILE, 1206, DATUM_INDEX_TO_ABSOLUTE_INDEX(new_group_index)==group_index);
+	}
+
 }
 
 static void clear_device_animation_control(s_device_animation_control *control)

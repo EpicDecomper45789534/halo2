@@ -81,6 +81,7 @@ struct lights_game_globals_definition
 /* ---------- prototypes */
 
 long light_place(long scenario_light_index, bool create_lightmap_lights);
+long light_new_from_scenario(long definition_index, long scenario_light_index, bool create_lightmap_lights, s_scenario_light const *scenario_light_object);
 void light_update_state(long light_index);
 void light_update_bounding_sphere(long light_index);
 void light_delete_internal(long light_index, bool maintain_unattached_list);
@@ -234,6 +235,29 @@ long light_new_unattached(long definition_index, long object_index, short node_i
 	return light_index;
 }
 
+long light_place(long scenario_light_index, bool create_lightmap_lights)
+{
+	scenario const *current_scenario = global_scenario_get();
+	s_scenario_light const *scenario_light_object = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 654, current_scenario)->lights, scenario_light_index, s_scenario_light const);
+	long light_index = NONE;
+
+	match_assert(THIS_FILE, 656, scenario_light_object);
+
+	long palette_entry_index = scenario_light_object->header.palette_entry_index;
+
+	if (palette_entry_index != NONE && palette_entry_index >= 0 && palette_entry_index < current_scenario->lights_palette.count)
+	{
+		scenario_object_palette_entry const *palette_entry = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 652, current_scenario)->lights_palette, palette_entry_index, scenario_object_palette_entry const);
+
+		if (palette_entry->reference.index != NONE)
+		{
+			light_index = light_new_from_scenario(palette_entry->reference.index, scenario_light_index, create_lightmap_lights, scenario_light_object);
+		}
+	}
+
+	return light_index;
+}
+
 void light_delete(long light_index)
 {
 	light_delete_internal(light_index, true);
@@ -325,6 +349,18 @@ void light_deleted_from_scenario(long scenario_light_index)
 	}
 }
 
+void lights_place(long game_mode)
+{
+	scenario *scenario = global_scenario_get();
+	long scenario_light_index;
+	bool create_lightmap_lights = game_mode == _game_mode_tool || game_mode == _game_mode_editor;
+
+	for (scenario_light_index = 0; scenario_light_index < scenario->lights.count; scenario_light_index++)
+	{
+		light_place(scenario_light_index, create_lightmap_lights);
+	}
+}
+
 real light_get_fade_distance_value(real_point3d const *center, real radius, long light_definition_fade_setting, real fade_range, real const *fade_distances)
 {
 	match_assert(THIS_FILE, 751, fade_distances);
@@ -337,6 +373,52 @@ real light_get_fade_distance_value(real_point3d const *center, real radius, long
 	distance = magnitude3d(&eye_to_light) - radius - fade_distances[light_definition_fade_setting];
 
 	return 1.0f - PIN(distance / MAX(fade_range, 0.1f), 0.0f, 1.0f);
+}
+
+void light_compute_animation(unsigned long seed, light_animation_parameters const *animation_parameters, real scale, real *animation_brightness, real_rgb_color *animation_color, real_vector2d *animation_gel_translation)
+{
+	real time;
+
+	match_assert(THIS_FILE, 771, animation_parameters);
+	match_assert(THIS_FILE, 772, animation_color);
+
+	if (TEST_BIT(animation_parameters->flags, _light_animation_synchronized_bit))
+	{
+		time = (real)game_time_get() * game_tick_length();
+	}
+	else
+	{
+		long time_offset = (seed * 4999) & LONG_MAX;
+
+		time_offset %= 60 * game_tick_rate();
+		time = (real)(game_time_get() + time_offset) * game_tick_length();
+	}
+
+	if (animation_parameters->brightness_animations.count > 0)
+	{
+		light_brightness_animation_parameters const *brightness_animation = TAG_BLOCK_GET_ELEMENT(&animation_parameters->brightness_animations, 0, light_brightness_animation_parameters const);
+		real brightness = brightness_animation->function.map_to_output_range(brightness_animation->function.evaluate(time, scale));
+
+		*animation_brightness = *animation_brightness * brightness;
+	}
+
+	if (animation_parameters->color_animations.count > 0)
+	{
+		light_color_animation_parameters const *color_animation = TAG_BLOCK_GET_ELEMENT(&animation_parameters->color_animations, 0, light_color_animation_parameters const);
+		pixel32 color = color_animation->function.evaluate_color(color_animation->function.evaluate(time, scale));
+
+		animation_color->red = ((color >> 16) & 0xFF) / 255.0f * animation_color->red;
+		animation_color->green = ((color >> 8) & 0xFF) / 255.0f * animation_color->green;
+		animation_color->blue = (color & 0xFF) / 255.0f * animation_color->blue;
+	}
+
+	if (animation_parameters->gel_animations.count > 0)
+	{
+		light_gel_animation_parameters const *gel_animation = TAG_BLOCK_GET_ELEMENT(&animation_parameters->gel_animations, 0, light_gel_animation_parameters const);
+
+		animation_gel_translation->i = gel_animation->x_function.evaluate_and_map_to_output_range(time, scale);
+		animation_gel_translation->j = gel_animation->y_function.evaluate_and_map_to_output_range(time, scale);
+	}
 }
 
 bool light_is_static_light(long light_index)
@@ -410,6 +492,50 @@ long lights_unattached_connect_to_object(long object_index, bool disconnect, boo
 	return light_count;
 }
 
+bool light_build_render_geometry(long light_index, light_geometry *geometry, bool respect_game_engine, bool *geometry_initialized)
+{
+	light_datum const *light = light_get(light_index);
+	struct light_definition const *light_definition = light_definition_get(light->definition_index);
+	match_assert(THIS_FILE, 1332, light_definition);
+	bool render_light = false;
+	bool allowed = true;
+
+	if (geometry_initialized)
+	{
+		*geometry_initialized = false;
+	}
+
+	if (!TEST_BIT(light_definition->flags, _light_render_in_multiplayer_override_bit) && respect_game_engine)
+	{
+		allowed = game_engine_allow_dynamic_lighting();
+	}
+
+	match_assert(THIS_FILE, 1347, geometry);
+
+	if (lights_game_globals->render_lights && allowed && TEST_BIT(light->flags, _light_active_bit))
+	{
+		light_get_geometry(light_index, geometry);
+		light_build_intermediate_geometry(&light->state, light_definition, geometry);
+
+		if (geometry_initialized)
+		{
+			*geometry_initialized = true;
+		}
+
+		if (light_type_is_spherical(geometry->geometry_type))
+		{
+			render_light = geometry->intermediate.spherical.maximum_radius > _real_epsilon;
+		}
+		else
+		{
+			render_light = geometry->intermediate.frustum.cutoff_distance > _real_epsilon
+				&& magnitude_squared2d(&geometry->intermediate.frustum.cutoff_size) > _real_epsilon * _real_epsilon;
+		}
+	}
+
+	return render_light;
+}
+
 real game_flashlight_magnitude(void)
 {
 	real const FLASHLIGHT_MAGNITUDE_INTERPOLATION_TIME = 1.0f;
@@ -429,6 +555,76 @@ void game_can_use_flashlights_set(bool state)
 		lights_game_globals->game_time_at_last_flashlight_change = game_in_progress() ? game_time_get() : 0;
 	}
 }
+
+void light_get_geometry(long light_index, light_geometry *geometry);
+
+bool light_geometry_is_valid(char const *light_name, light_definition const *light_definition, light_geometry const *geometry)
+{
+	bitmap_data const *gel = NULL;
+	char const *error_string = NULL;
+
+	if (!light_definition)
+	{
+		error_string = "light definition is NULL";
+		match_vassert(THIS_FILE, 1528, false, error_string);
+	}
+	else
+	{
+		if (light_definition->gel.map.index != NONE)
+		{
+			bitmap_group const *group = (bitmap_group const *)tag_get(BITMAP_GROUP_TAG, light_definition->gel.map.index);
+
+			gel = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1538, group)->bitmaps, 0, bitmap_data const);
+		}
+
+		if (light_type_is_spherical(geometry->geometry_type))
+		{
+			light_intermediate_spherical_geometry const *spherical = &geometry->intermediate.spherical;
+
+			if (spherical->maximum_radius == 0.0f)
+			{
+				error_string = "spherical lights cannot have a maximum distance of zero";
+			}
+		}
+		else
+		{
+			light_intermediate_frustum_geometry const *frustum = &geometry->intermediate.frustum;
+
+			if (gel && gel->type != _bitmap_type_2d)
+			{
+				error_string = "non-spherical lights can only have 2d textures for gels";
+			}
+			if (geometry->frustum.cutoff_distance - geometry->frustum.falloff_distance == 0.0f)
+			{
+				error_string = "non-spherical lights cannot have a falloff distance of zero";
+			}
+			if (geometry->geometry_type != _light_type_orthogonal && (frustum->projection.i == 0.0f || frustum->projection.j == 0.0f))
+			{
+				error_string = "non-orthogonal lights cannot have a zero projection";
+			}
+			if (geometry->geometry_type == _light_type_orthogonal && (frustum->size.i == 0.0f || frustum->size.j == 0.0f))
+			{
+				error_string = "orthogonal lights cannot have a size of zero";
+			}
+			if (frustum->length == 0.0f)
+			{
+				error_string = "non-spherical lights cannot have a length of zero";
+			}
+		}
+	}
+
+	if (error_string)
+	{
+		error(_error_silent, "### ERROR light \"%s\": %s", light_name, error_string);
+		return false;
+	}
+	else
+	{
+		return true;
+	}
+}
+
+void light_build_intermediate_geometry(light_state const *state, light_definition const *definition, light_geometry *geometry);
 
 void light_reconnect_to_map(long light_index)
 {
@@ -604,6 +800,16 @@ short light_get_next_cluster(light_cluster_iterator *iterator, long light_index)
 	return cluster_index;
 }
 
+long cluster_get_first_light(long *state, long cluster_index)
+{
+	return cluster_partition_get_first_datum_index(&light_cluster_partition, state, (short)cluster_index);
+}
+
+long cluster_get_next_light(long *state)
+{
+	return cluster_partition_get_next_datum_index(&light_cluster_partition, state);
+}
+
 long lights_iterate_first_index(void)
 {
 	return data_next_index(light_data, NONE);
@@ -741,58 +947,4 @@ long lights_get_first_person_light_indices_for_window(long window_index, long *f
 	}
 
 	return light_count;
-}
-
-bool light_build_render_geometry(long light_index, light_geometry *geometry, bool respect_game_engine, bool *geometry_initialized)
-{
-	light_datum const *light = light_get(light_index);
-	struct light_definition const *light_definition = light_definition_get(light->definition_index);
-	match_assert(THIS_FILE, 1332, light_definition);
-	bool render_light = false;
-	bool allowed = true;
-
-	if (geometry_initialized)
-	{
-		*geometry_initialized = false;
-	}
-
-	if (!TEST_BIT(light_definition->flags, _light_render_in_multiplayer_override_bit) && respect_game_engine)
-	{
-		allowed = game_engine_allow_dynamic_lighting();
-	}
-
-	match_assert(THIS_FILE, 1347, geometry);
-
-	if (lights_game_globals->render_lights && allowed && TEST_BIT(light->flags, _light_active_bit))
-	{
-		light_get_geometry(light_index, geometry);
-		light_build_intermediate_geometry(&light->state, light_definition, geometry);
-
-		if (geometry_initialized)
-		{
-			*geometry_initialized = true;
-		}
-
-		if (light_type_is_spherical(geometry->geometry_type))
-		{
-			render_light = geometry->intermediate.spherical.maximum_radius > _real_epsilon;
-		}
-		else
-		{
-			render_light = geometry->intermediate.frustum.cutoff_distance > _real_epsilon
-				&& magnitude_squared2d(&geometry->intermediate.frustum.cutoff_size) > _real_epsilon * _real_epsilon;
-		}
-	}
-
-	return render_light;
-}
-
-long cluster_get_first_light(long *state, long cluster_index)
-{
-	return cluster_partition_get_first_datum_index(&light_cluster_partition, state, (short)cluster_index);
-}
-
-long cluster_get_next_light(long *state)
-{
-	return cluster_partition_get_next_datum_index(&light_cluster_partition, state);
 }

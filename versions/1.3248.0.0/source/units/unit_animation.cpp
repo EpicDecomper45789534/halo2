@@ -259,6 +259,62 @@ bool unit_animation_build_root_matrix_by_seat_and_state(long unit_index, string_
 	return success;
 }
 
+bool unit_animation_range_and_ticks_by_seat_and_state(long unit_index, string_id seat_name, string_id state_name, short *keyframe_tick_count, real *keyframe_range, short *end_tick_count, real *end_range)
+{
+	bool success = false;
+
+	unit_datum const *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 765, unit)->object.animation_manager);
+	c_animation_id animation_id;
+	c_model_animation const *animation = NULL;
+
+	match_assert(THIS_FILE, 769, keyframe_tick_count);
+	match_assert(THIS_FILE, 770, keyframe_range);
+	match_assert(THIS_FILE, 771, end_tick_count);
+	match_assert(THIS_FILE, 772, end_range);
+
+	animation_id = animation_manager->find_goal_animation_id(seat_name, _string_id_current, _string_id_current, state_name, FLAG(_allow_weapon_change_bit));
+
+	if (animation_id.valid())
+	{
+		animation = animation_manager->get_animation(animation_id);
+	}
+	else
+	{
+		s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 783, unit)->unit.animation_storage);
+		c_animation_channel animation_channel(unit_animation->primary_impulse_channel);
+
+		if (animation_manager->setup_animation_channel_by_parallel_impulse(&animation_channel, _string_id_current, _string_id_current, state_name, k_animation_playback_default_flags) &&
+			animation_channel.valid())
+		{
+			animation_id = animation_channel.get_animation_id();
+			animation = animation_channel.get_animation();
+		}
+	}
+
+	if (animation)
+	{
+		long key_frame_index = animation->get_primary_key_frame_index();
+		long frame_count = animation->get_frame_count();
+
+		animation_manager->get_graph()->get_xaxis_offsets(animation_id, keyframe_range, end_range);
+
+		if (key_frame_index != NONE)
+		{
+			*keyframe_tick_count = (short)game_seconds_to_ticks_round((real)key_frame_index / k_animation_frames_per_second);
+		}
+		else
+		{
+			*keyframe_tick_count = NONE;
+		}
+
+		*end_tick_count = (short)game_seconds_to_ticks_round((real)frame_count / k_animation_frames_per_second);
+		success = true;
+	}
+
+	return success;
+}
+
 bool unit_animation_test_weapon(long unit_index, string_id seat_name, string_id weapon_class_name, string_id weapon_type_name)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -334,6 +390,26 @@ bool unit_animation_set_custom_animation(long unit_index, long animation_graph_i
 	}
 
 	return success;
+}
+
+bool unit_animation_action_loops(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1666, unit)->unit.animation_storage);
+	c_animation_channel *impulse_channel = &unit_animation->primary_impulse_channel;
+	bool loops = false;
+
+	switch (impulse_channel->get_impulse_name())
+	{
+	case _string_id_charged_1:
+	case _string_id_charged_2:
+	case _string_id_overheated:
+	case _string_id_overheated_left:
+		loops = true;
+		break;
+	}
+
+	return loops;
 }
 
 bool unit_animation_allows_playback_adjustment(long unit_index, e_animation_playback_flags playback_flag)

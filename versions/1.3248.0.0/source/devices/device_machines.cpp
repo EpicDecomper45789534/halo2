@@ -48,6 +48,7 @@ enum
 /* ---------- prototypes */
 
 void machine_update_havok_rigid_bodies(long machine_index, bool teleport);
+static bool machine_definition_is_elevator(machine_definition *machine_definition);
 
 /* ---------- globals */
 
@@ -76,3 +77,66 @@ bool machine_compute_function_value(long machine_index, string_id function, real
 }
 
 void machine_update_havok_rigid_bodies(long machine_index, bool teleport);
+
+bool object_is_elevator(long object_index)
+{
+	bool is_elevator = false;
+
+	if (object_index != NONE)
+	{
+		machine_datum const *machine = machine_try_and_get(object_index);
+
+		if (machine != NULL)
+		{
+			machine_definition *machine_definition = machine_definition_get(machine->definition_index);
+
+			is_elevator = machine_definition_is_elevator(machine_definition);
+		}
+	}
+
+	return is_elevator;
+}
+
+static bool machine_definition_is_elevator(struct machine_definition *machine_definition)
+{
+	bool is_elevator = false;
+
+	match_assert(THIS_FILE, 626, machine_definition);
+
+	if (TEST_FLAG(machine_definition->machine.flags, _machine_is_elevator_bit) && machine_definition->machine.elevator_node_index != NONE)
+	{
+		is_elevator = true;
+	}
+
+	return is_elevator;
+}
+
+short machine_pathfinding_policy(long machine_definition_index, s_scenario_machine *machine_placement)
+{
+	short result = _pathfinding_policy_none;
+
+	if (machine_definition_index != NONE)
+	{
+		machine_definition const *machine_definition = machine_definition_get(machine_definition_index);
+
+		match_assert(THIS_FILE, 669, machine_definition);
+
+		switch (machine_definition->machine.pathfinding_policy)
+		{
+		case _machine_pathfinding_policy_discs:
+			result = _pathfinding_policy_dynamic;
+			break;
+		case _machine_pathfinding_policy_sectors:
+			result = _pathfinding_policy_static;
+			break;
+		case _machine_pathfinding_policy_cut_out:
+			result = _pathfinding_policy_cut_out;
+			break;
+		default:
+			result = _pathfinding_policy_none;
+			break;
+		}
+	}
+
+	return result;
+}

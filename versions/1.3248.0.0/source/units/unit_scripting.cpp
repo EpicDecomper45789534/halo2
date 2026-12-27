@@ -273,6 +273,14 @@ void unit_scripting_set_emotional_state(long unit_index, string_id emotion_name,
 	}
 }
 
+void unit_scripting_raise_weapon(long unit_index, short hs_ticks)
+{
+	if (unit_index != NONE)
+	{
+		unit_animation_raise_weapon(unit_index, hs_ticks_to_seconds(hs_ticks));
+	}
+}
+
 bool unit_scripting_in_vehicle(long unit_index)
 {
 	bool in_vehicle = false;
@@ -376,6 +384,80 @@ bool unit_scripting_vehicle_test_seat_list(long parent_unit_index, string_id sea
 	}
 
 	return in_seat;
+}
+
+void unit_scripting_enter_vehicle(long unit_index, long parent_unit_index, string_id seat_name_id)
+{
+	if (unit_index != NONE && parent_unit_index != NONE && seat_name_id != _string_id_empty_string)
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (!unit->object.damage_flags.test(_object_dead_bit))
+		{
+			if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+			{
+				unit_action_submit(unit_index, _unit_action_vehicle_exit_immediate);
+			}
+
+			if (unit->object.parent_object_index == NONE)
+			{
+				unit_datum *parent_unit = unit_get(parent_unit_index);
+				unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+				match_assert(THIS_FILE, 601, parent_unit_definition);
+
+				for (long seat_index = 0; seat_index < parent_unit_definition->unit.seats.count; seat_index++)
+				{
+					unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 605, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+
+					if (seat_name_id == seat->label &&
+						!unit_seat_filled(parent_unit_index, seat_index) &&
+						unit_has_animation_to_enter_seat(unit_index, parent_unit_index, seat_index))
+					{
+						unit_action_request request;
+
+						request.type = _unit_action_vehicle_enter;
+						request.vehicle_enter.vehicle_index = parent_unit_index;
+						request.vehicle_enter.seat_index = seat_index;
+						request.vehicle_enter.immediate = false;
+						request.vehicle_enter.force_entry = false;
+						unit_action_submit(unit_index, &request);
+						break;
+					}
+				}
+			}
+		}
+	}
+}
+
+void unit_scripting_board_vehicle(long unit_index, string_id seat_name_id)
+{
+	if (seat_name_id != _string_id_empty_string)
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.parent_object_index != NONE)
+		{
+			object_datum *parent_object = object_get(unit->object.parent_object_index);
+
+			if (parent_object->object.object_identifier.get_type() == _object_type_vehicle)
+			{
+				unit_datum *vehicle = (unit_datum *)parent_object;
+				struct unit_definition *unit_definition = unit_definition_get(vehicle->definition_index);
+				match_assert(THIS_FILE, 644, unit_definition);
+
+				for (long seat_index = 0; seat_index < unit_definition->unit.seats.count; seat_index++)
+				{
+					unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 648, unit_definition)->unit.seats, seat_index, unit_seat);
+
+					if (seat_name_id == seat->label)
+					{
+						unit_action_submit(unit_index, _unit_action_vehicle_board);
+						break;
+					}
+				}
+			}
+		}
+	}
 }
 
 void unit_scripting_exit_vehicle(long unit_index)
@@ -742,7 +824,89 @@ short unit_get_custom_animation_scripting_ticks_remaining(long unit_index)
 	return (short)hs_ticks_remaining;
 }
 
-void unit_stop_custom_animation(long unit_index, string_id seat_name);
+__declspec(noinline) void unit_stop_custom_animation(long unit_index, string_id seat_name)
+{
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1148, unit)->unit.animation_storage);
+
+		if (unit_animation->flags.test(_unit_animation_custom_bit))
+		{
+			long previous_relative_object_index = unit_animation->animation_relative_object_index;
+			bool previous_reattach_after_custom_animation = unit_animation->flags.test(_unit_animation_reattach_after_custom_animation_bit);
+
+			unit_animation->flags.set(_unit_animation_custom_bit, false);
+			unit_animation->flags.set(_unit_animation_reattach_after_custom_animation_bit, false);
+			unit_animation->animation_relative_object_index = NONE;
+			object_set_always_active(unit_index, false);
+			unit_animation_restore_graph(unit_index);
+
+			if (seat_name == _string_id_current)
+			{
+				seat_name = _string_id_patrol;
+			}
+
+			bool dual_wielding = unit_is_dual_wielding(unit_index);
+			string_id primary_weapon_class = _string_id_current;
+			string_id primary_weapon_name = _string_id_current;
+
+			if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] != NONE)
+			{
+				match_assert(THIS_FILE, 1183, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]>=0 && unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]<k_maximum_weapons_per_unit);
+
+				long weapon_object_index = unit->unit.weapon_object_indices[unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]];
+				if (weapon_object_index != NONE)
+				{
+					weapon_datum *weapon = weapon_get(weapon_object_index);
+					weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+					primary_weapon_class = dual_wielding ? _string_id_dual : weapon_definition->weapon.weapon_class_name;
+					primary_weapon_name = weapon_definition->weapon.weapon_name;
+				}
+			}
+
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1196, unit)->object.animation_manager);
+			animation_manager->pause_playback(false);
+			unit_animation_set_seat_weapons_and_state(unit_index, seat_name, primary_weapon_class, primary_weapon_name, _string_id_idle, 0.0f, FLAG(_allow_default_state_bit), true);
+
+			if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary] != NONE)
+			{
+				match_assert(THIS_FILE, 1206, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary]>=0 && unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary]<k_maximum_weapons_per_unit);
+
+				long weapon_object_index = unit->unit.weapon_object_indices[unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary]];
+				if (weapon_object_index != NONE)
+				{
+					weapon_datum *weapon = weapon_get(weapon_object_index);
+					weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+					string_id secondary_weapon_class = dual_wielding ? _string_id_dual : weapon_definition->weapon.weapon_class_name;
+
+					unit_animation_set_weapon(unit_index, secondary_weapon_class, weapon_definition->weapon.weapon_name, false);
+				}
+			}
+
+			if (previous_reattach_after_custom_animation && previous_relative_object_index != NONE)
+			{
+				object_reset_interpolation(unit_index);
+
+				real_matrix4x3 desired_origin_matrix;
+				::unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+				render_model_definition *render_model = model_get_render_model(unit_definition->object.model.index);
+				real_matrix4x3 const *default_inverse_matrix = model_get_default_inverse_matrix(render_model, 0);
+				real_matrix4x3 const *root_node_matrix = object_get_node_matrix(unit_index, 0);
+
+				matrix4x3_multiply(root_node_matrix, default_inverse_matrix, &desired_origin_matrix);
+				unit->object.physics_flags.set(_object_disable_physics_bit, false);
+				if (unit->object.parent_object_index == NONE)
+				{
+					object_set_position(unit_index, &desired_origin_matrix.position, &desired_origin_matrix.forward, &desired_origin_matrix.up, NULL);
+					object_set_velocities(unit_index, global_zero_vector3d, global_zero_vector3d);
+					object_reconnect_to_physics(unit_index);
+				}
+			}
+		}
+	}
+}
 
 bool unit_is_playing_custom_animation(long unit_index)
 {
