@@ -2728,11 +2728,11 @@ struct s_shell_launch_header
 	byte mcc_game_variant[0x408];
 };
 
-struct s_shell_map_pair
+/* a saved game that the launcher holds in memory */
+struct s_external_save_data
 {
-	long value0;
-	long unknown4;
-	__int64 value8;
+	unsigned long size;
+	void const *data;
 };
 
 struct s_campaign_level_id
@@ -2776,8 +2776,8 @@ extern bool g_shell_flag_183b36b8c;
 extern bool g_shell_flag_183b36b8d;
 extern bool (*g_shell_initialize_session_callback)(void);
 extern void (*main_loop_exit_callback)(void);
-extern s_shell_map_pair g_shell_map_pair_src;
-extern s_shell_map_pair g_shell_map_pair_dst;
+extern s_external_save_data g_shell_external_save_data;
+extern s_external_save_data g_external_save_data;
 
 static __forceinline bool shell_is_custom_map(s_halo_guid const &guid)
 {
@@ -2838,8 +2838,8 @@ void shell_configure_launch(s_shell_launch_parameters const *parameters)
 	}
 	else
 	{
-		g_shell_map_pair_dst.value8 = g_shell_map_pair_src.value8;
-		g_shell_map_pair_dst.value0 = g_shell_map_pair_src.value0;
+		g_external_save_data.data = g_shell_external_save_data.data;
+		g_external_save_data.size = g_shell_external_save_data.size;
 		options->difficulty = launch->difficulty;
 		options->game_mode = 1;
 		options->scenario_type = 1;
