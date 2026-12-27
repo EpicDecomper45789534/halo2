@@ -14,6 +14,17 @@
 
 /* ---------- code */
 
+c_network_locator_stats::c_network_locator_stats()
+{
+	csmemset(m_locator_properties, 0, sizeof(m_locator_properties));
+
+	for (long property_index = 0; property_index < k_locator_property_count; property_index++)
+	{
+		m_locator_properties[property_index].value.type = XUSER_DATA_TYPE_INT32;
+		m_locator_properties[property_index].value.integer = NONE;
+	}
+}
+
 void c_network_locator_stats::initialize()
 {
 	m_query_pending = false;

@@ -481,7 +481,7 @@ void online_strings_censor_variant_name(wchar_t *variant_name, long variant_name
 }
 
 void online_strings_censor_squad_status(
-	byte acceptable_strings,
+	word acceptable_strings,
 	wchar_t *session_description,
 	long session_description_size,
 	wchar_t *first_map_name,

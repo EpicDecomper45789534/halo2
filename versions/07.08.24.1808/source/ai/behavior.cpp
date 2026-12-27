@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <stdio.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "ai/actor_combat.h"
 #include "ai/actor_dynamic_firing_position.h"
 #include "ai/actor_firing_position.h"

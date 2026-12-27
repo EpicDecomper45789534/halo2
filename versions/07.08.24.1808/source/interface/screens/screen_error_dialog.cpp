@@ -468,7 +468,6 @@ void c_screen_error_dialog_ok::ok(s_event_record *const &event_record, short con
 bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 {
 	bool handled = false;
-	short button_index;                           /* never set: ok() does not look at it */
 
 	match_assert(THIS_FILE, 458, event!=NULL);
 
@@ -497,7 +496,7 @@ bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 		case '\x1b':
 		case 'A':
 		case 'B':
-			ok(event, button_index);
+			ok(event, event->component);
 			user_interface_play_sound(_user_interface_sound_effect_selection);
 			break;
 		}
@@ -508,7 +507,7 @@ bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 		{
 		case _controller_component_button_b:
 		case _controller_component_button_back:
-			ok(event, button_index);
+			ok(event, event->component);
 			user_interface_play_sound(_user_interface_sound_effect_selection);
 			break;
 		}

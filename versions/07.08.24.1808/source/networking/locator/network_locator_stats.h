@@ -33,6 +33,8 @@ struct s_network_locator_stats
 class c_network_locator_stats
 {
 public:
+	c_network_locator_stats();
+
 	void initialize();
 	void dispose();
 	void start();

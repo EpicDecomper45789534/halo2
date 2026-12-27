@@ -144,7 +144,7 @@ void c_settings_list::display_about_dialog()
 	about_string.print(format.get_string(), product_id, version_string.get_string());
 
 	c_screen_widget_setup_parameters parameters;
-	parameters.initialize(NONE, _user_interface_channel_gameshell_dialog, _console_window, &c_screen_error_dialog_ok::load);
+	parameters.initialize(NONE, _user_interface_channel_game_error, _console_window, &c_screen_error_dialog_ok::load);
 
 	c_screen_error_dialog *dialog = (c_screen_error_dialog *)parameters.load();
 	if (dialog != NULL)

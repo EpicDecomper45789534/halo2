@@ -267,7 +267,7 @@ base 00400000
 00409d40 f none blamlibWin32Halo2PC_Cache_Debug:player_profile.obj halo07_sub_00409d40
 00409d60 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_campaign_options_list@@UAE@XZ
 00409df0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_settings_list@@UAE@XZ
-00409e80 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_main_menu_list@@UAE@XZ
+00409e80 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_bungie_news_list@@UAE@XZ
 00409f10 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?format_item@c_main_menu_list@@UAEXPAVc_list_item_widget@@W4e_list_item_skin@@@Z
 0040a0b0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?system_link@c_main_menu_list@@QAEXABQAUs_event_record@@@Z
 0040a1c0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?update@c_screen_main_menu@@UAEXXZ
@@ -15190,7 +15190,7 @@ base 00400000
 00749330 fs hand blamlibWin32Halo2PC_Cache_Debug:online_strings.obj ?online_strings_get_multiplayer_text@@YAXW4string_id@@PAV?$c_static_wchar_string@$0CAA@@@@Z
 00749400 f hand blamlibWin32Halo2PC_Cache_Debug:online_strings.obj ?online_strings_censor_map_name@@YAXPAGJ@Z
 007494a0 f hand blamlibWin32Halo2PC_Cache_Debug:online_strings.obj ?online_strings_censor_variant_name@@YAXPAGJ@Z
-00749540 f hand blamlibWin32Halo2PC_Cache_Debug:online_strings.obj ?online_strings_censor_squad_status@@YAXEPAGJ0J0J0J0J@Z
+00749540 f hand blamlibWin32Halo2PC_Cache_Debug:online_strings.obj ?online_strings_censor_squad_status@@YAXGPAGJ0J0J0J0J@Z
 007495d0 f hand blamlibWin32Halo2PC_Cache_Debug:online_strings.obj ?online_strings_dispose@@YAXXZ
 00749630 f hand networkinglibWin32Halo2PC_Cache_Debug:panorama_achievements.obj ?initialize@c_panorama_achievements@@QAEXXZ
 00749640 f hand networkinglibWin32Halo2PC_Cache_Debug:panorama_achievements.obj ?cancel@c_panorama_achievements@@QAEXXZ
@@ -15632,7 +15632,7 @@ base 00400000
 0076a3d0 f code networkinglibWin32Halo2PC_Cache_Debug:network_message_queue.obj ?has_data_to_transmit@c_network_message_queue@@UBE_NPA_N@Z
 0076a480 f hand networkinglibWin32Halo2PC_Cache_Debug:network_message_queue.obj ?write_to_packet@c_network_message_queue@@UAE_NJPAVc_bitstream@@0JJ@Z
 0076aad0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_message_queue.obj ?read_from_packet@c_network_message_queue@@UAEJPAJPAVc_bitstream@@1@Z
-0076ae40 f text networkinglibWin32Halo2PC_Cache_Debug:network_message_queue.obj ?notify_packet_retired@c_network_message_queue@@UAEXJ_N@Z
+0076ae40 f code networkinglibWin32Halo2PC_Cache_Debug:network_message_queue.obj ?notify_packet_retired@c_network_message_queue@@UAEXJ_N@Z
 0076b0f0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_message_queue.obj ?send_message@c_network_message_queue@@QAEXJJPBX@Z
 0076b8a0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_message_queue.obj ?retrieve_message@c_network_message_queue@@QAE_NPAJ0JPAX@Z
 0076bf40 f hand networkinglibWin32Halo2PC_Cache_Debug:network_message_queue.obj ?generate_outgoing_message_summary@c_network_message_queue@@QAEXXZ
@@ -16062,7 +16062,7 @@ base 00400000
 0078bf80 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?update_squadless_join_initiation@c_life_cycle_state_handler_joining@@AAEXXZ
 0078c160 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?update_squadless_join@c_life_cycle_state_handler_joining@@AAEXXZ
 0078c290 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?update_migration@c_life_cycle_state_handler_joining@@AAEXXZ
-0078c700 f text networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?update@c_life_cycle_state_handler_joining@@UAE_NXZ
+0078c700 f code networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?update@c_life_cycle_state_handler_joining@@UAE_NXZ
 0078ca70 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_post_game.obj ?is_state_change_pending@c_life_cycle_state_manager@@QBE_NXZ
 0078ca80 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_post_game.obj ?initialize@c_life_cycle_state_handler_post_game@@QAEXPAVc_life_cycle_state_manager@@@Z
 0078caa0 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_post_game.obj ?dispose@c_life_cycle_state_handler_post_game@@QAEXXZ
@@ -20380,6 +20380,7 @@ base 00400000
 0084957e f code blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ??1c_screen_squad_join_progress_dialog@@UAE@XZ
 00849583 f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?initialize@c_screen_squad_join_progress_dialog@@UAEXPAUc_screen_widget_setup_parameters@@@Z
 008495d7 f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?update@c_screen_squad_join_progress_dialog@@UAEXXZ
+0084972b f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?load@c_screen_squad_join_progress_dialog@@SAPAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@Z
 008497bb f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ??_Gc_screen_squad_join_progress_dialog@@UAEPAXI@Z
 008497d7 f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?user_interface_display_squad_join_progress_dialog@@YAXXZ
 00849802 f code blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?get_load_function@c_screen_squad_join_progress_dialog@@UAEP6APAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@ZXZ
@@ -54120,9 +54121,9 @@ base 00400000
 0184aed4 ds ref -:- ?event@?DG@??receive_packet@c_network_channel@@QAE_NPAVc_bitstream@@0J_N@Z@4Vc_network_event@@A
 0184aee0 ds ref -:- ?event@?DA@??receive_packet@c_network_channel@@QAE_NPAVc_bitstream@@0J_N@Z@4Vc_network_event@@A
 0184aeec ds ref -:- ?$S7@?DA@??receive_packet@c_network_channel@@QAE_NPAVc_bitstream@@0J_N@Z@4IA
-0184aef0 ds ref -:- ?event@?KA@??send_packet@c_network_channel@@AAEXPAVc_bitstream@@0_N1JPAXPAJ33@Z@4Vc_network_event@@A
-0184aefc ds ref -:- ?event@?GH@??send_packet@c_network_channel@@AAEXPAVc_bitstream@@0_N1JPAXPAJ33@Z@4Vc_network_event@@A
-0184af08 ds ref -:- ?$S8@?GH@??send_packet@c_network_channel@@AAEXPAVc_bitstream@@0_N1JPAXPAJ33@Z@4IA
+0184aef0 ds hand networkinglibWin32Halo2PC_Cache_Debug:network_channel.obj ?event@?KA@??send_packet@c_network_channel@@AAEXPAVc_bitstream@@0_N1JPAXPAJ33@Z@4Vc_network_event@@A
+0184aefc ds hand networkinglibWin32Halo2PC_Cache_Debug:network_channel.obj ?event@?GH@??send_packet@c_network_channel@@AAEXPAVc_bitstream@@0_N1JPAXPAJ33@Z@4Vc_network_event@@A
+0184af08 ds hand networkinglibWin32Halo2PC_Cache_Debug:network_channel.obj ?$S8@?GH@??send_packet@c_network_channel@@AAEXPAVc_bitstream@@0_N1JPAXPAJ33@Z@4IA
 0184af0c ds ref -:- ?event@?DH@??idle@c_network_channel@@QAEXXZ@4Vc_network_event@@A
 0184af18 ds ref -:- ?$S4@?DH@??idle@c_network_channel@@QAEXXZ@4IA
 0184af1c ds ref -:- ?event@?EB@??handle_sequence_number@c_network_connection@@AAEJ_NJJPAJ@Z@4Vc_network_event@@A
@@ -54472,11 +54473,11 @@ base 00400000
 0185bc3c ds ref -:- ?$S3@?BE@??check_remote_pre_conditions@c_life_cycle_state_handler_joining@@AAEXJPBUs_network_squad_status_data@@@Z@4IA
 0185bc40 ds ref -:- ?event@?CK@??update_squadless_join_completion@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
 0185bc4c ds ref -:- ?$S14@?CK@??update_squadless_join_completion@c_life_cycle_state_handler_joining@@AAEXXZ@4IA
-0185bc50 ds hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?event@?DE@??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
-0185bc5c ds hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?event@?CM@??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
-0185bc68 ds hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?event@?O@??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
-0185bc74 ds hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?event@?5??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
-0185bc80 ds hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?$S7@?5??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4IA
+0185bc50 ds ref -:- ?event@?DE@??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
+0185bc5c ds ref -:- ?event@?CM@??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
+0185bc68 ds ref -:- ?event@?O@??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
+0185bc74 ds ref -:- ?event@?5??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
+0185bc80 ds ref -:- ?$S7@?5??update_find_session@c_life_cycle_state_handler_joining@@AAEXXZ@4IA
 0185bc84 ds ref -:- ?event@?CN@??enter@c_life_cycle_state_handler_joining@@UAEXPAVc_life_cycle_state_handler@@JPAX@Z@4Vc_network_event@@A
 0185bc90 ds ref -:- ?$S18@?CN@??enter@c_life_cycle_state_handler_joining@@UAEXPAVc_life_cycle_state_handler@@JPAX@Z@4IA
 0185bc94 ds ref -:- ?event@?2??exit@c_life_cycle_state_handler_joining@@UAEXPAVc_life_cycle_state_handler@@@Z@4Vc_network_event@@A
@@ -54519,9 +54520,9 @@ base 00400000
 0185bdf0 ds ref -:- ?event@?DA@??update_migration@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
 0185bdfc ds ref -:- ?event@?CK@??update_migration@c_life_cycle_state_handler_joining@@AAEXXZ@4Vc_network_event@@A
 0185be08 ds ref -:- ?$S8@?CK@??update_migration@c_life_cycle_state_handler_joining@@AAEXXZ@4IA
-0185be0c ds hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?event@?FL@??update@c_life_cycle_state_handler_joining@@UAE_NXZ@4Vc_network_event@@A
-0185be18 ds hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?event@?EP@??update@c_life_cycle_state_handler_joining@@UAE_NXZ@4Vc_network_event@@A
-0185be24 ds hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?$S17@?EP@??update@c_life_cycle_state_handler_joining@@UAE_NXZ@4IA
+0185be0c ds ref -:- ?event@?FL@??update@c_life_cycle_state_handler_joining@@UAE_NXZ@4Vc_network_event@@A
+0185be18 ds ref -:- ?event@?EP@??update@c_life_cycle_state_handler_joining@@UAE_NXZ@4Vc_network_event@@A
+0185be24 ds ref -:- ?$S17@?EP@??update@c_life_cycle_state_handler_joining@@UAE_NXZ@4IA
 0185be28 ds ref -:- ?event@?PF@??load_map@c_life_cycle_state_handler_in_game@@CA_NPAVc_network_session@@_N@Z@4Vc_network_event@@A
 0185be34 ds ref -:- ?event@?OP@??load_map@c_life_cycle_state_handler_in_game@@CA_NPAVc_network_session@@_N@Z@4Vc_network_event@@A
 0185be40 ds ref -:- ?event@?OJ@??load_map@c_life_cycle_state_handler_in_game@@CA_NPAVc_network_session@@_N@Z@4Vc_network_event@@A

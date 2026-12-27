@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "toolbox/stop_watch.h" /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "math/geometry.h"
 #include "math/periodic_functions.h"
 #include "math/color_math.h"

@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <string.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "cache/cache_files.h"
 #include "math/function_definitions.h"
 #include "math/integer_math.h"

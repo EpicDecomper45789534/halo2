@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include "toolbox/dsp_filter_helpers.h" /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "animations/animation_compute_orientations.h"
 #include "animations/animation_constants.h"
 #include "animations/animation_data.h"

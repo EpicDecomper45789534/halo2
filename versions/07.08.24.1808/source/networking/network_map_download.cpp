@@ -184,9 +184,26 @@ class c_map_download_client
 public:
 	c_map_download_client()
 	{
+		m_state = _state_none;
 		m_result = _map_download_result_success;
 		m_stream = NULL;
-		reset();
+		csmemset(&m_header, 0, sizeof(m_header));
+		csmemset(m_map_path, 0, sizeof(m_map_path));
+		m_flags = 0;
+		m_network_io_complete = true;
+		m_map_file.handle = INVALID_HANDLE_VALUE;
+		m_async_success = true;
+		m_async_done = true;
+		m_read_buffer = 0;
+		csmemset(m_buffers, 0, sizeof(m_buffers));
+		m_bytes_written = 0;
+		m_async_bytes_written = 0;
+		m_read_size = 0;
+		m_bytes_in_buffer[0] = 0;
+		m_bytes_in_buffer[1] = 0;
+		m_map_file_created = false;
+		m_thread = NULL;
+		m_thread_result = _map_download_result_success;
 	}
 
 	~c_map_download_client();
@@ -967,7 +984,6 @@ e_map_download_result c_map_download_client::wait_for_connection()
 	return result;
 }
 
-/* the program has this function, but wait_for_connection has the same code of its own and nothing calls it */
 e_map_download_result c_map_download_client::begin_reading_header()
 {
 	e_map_download_result result = read(&m_header, s_map_download_header::get_fixed_size());

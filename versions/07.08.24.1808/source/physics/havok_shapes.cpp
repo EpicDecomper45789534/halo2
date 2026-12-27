@@ -1,6 +1,12 @@
 /* ---------- headers */
 
 /* Takes the place of hkShapeCollection.h of the SDK: before all other Havok headers. */
+#ifndef TAG_BUILD
+#include "cseries/cseries.h" /* only for the number of its declarations: it decides the registers in some functions */
+#endif
+#ifndef TAG_BUILD
+#include "cseries/sort.h" /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "physics/havok_shape_collection.h"
 
 #include "cseries/cseries.h"

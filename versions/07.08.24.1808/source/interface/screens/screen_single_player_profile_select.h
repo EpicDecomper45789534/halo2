@@ -193,9 +193,9 @@ public:
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters)
 	{
-		c_screen_single_player_profile_select_fancy *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 282)
+		c_screen_single_player_profile_select_fancy *screen = UI_NEW("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 263)
 			c_screen_single_player_profile_select_fancy(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 283, screen != NULL);
+		match_assert("e:\\h2v\\main\\source\\interface\\screens\\screen_single_player_profile_select.h", 264, screen != NULL);
 		screen->set_allocated(true);
 		user_interface_advance_to_screen(screen, parameters);
 		return screen;

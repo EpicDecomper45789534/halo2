@@ -2,6 +2,9 @@
 
 #include "cseries/cseries.h"
 #ifndef TAG_BUILD
+#include "input/input.h" /* only for the number of its declarations: it decides the registers in some functions */
+#endif
+#ifndef TAG_BUILD
 #include "achievements/achievement_manager.h"
 #endif
 #include "ai/ai.h"

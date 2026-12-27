@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <mmintrin.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "cache/sound_cache.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"

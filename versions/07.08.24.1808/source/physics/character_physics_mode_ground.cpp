@@ -1,6 +1,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <stdio.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "game/game_time.h"
 #include "game/materials.h"
 #include "math/real_math.h"

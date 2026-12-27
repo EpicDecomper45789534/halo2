@@ -18,7 +18,7 @@ void online_strings_censor_map_name(wchar_t *map_name, long map_name_size);
 void online_strings_censor_variant_name(wchar_t *variant_name, long variant_name_size);
 /* acceptable_strings: flags of e_network_squad_status_string */
 void online_strings_censor_squad_status(
-	byte acceptable_strings,
+	word acceptable_strings,
 	wchar_t *session_description,
 	long session_description_size,
 	wchar_t *first_map_name,
