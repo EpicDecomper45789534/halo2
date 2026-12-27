@@ -18,6 +18,7 @@ NETWORK_SESSION.CPP
 #include "game/multiplayer_game_hopper.h"
 #include "game/players.h"
 #include "input/controllers.h"
+#include "interface/user_interface_networking.h"
 #include "main/levels.h"
 #include "main/main.h"
 #include "main/map_manager.h"
@@ -59,6 +60,11 @@ NETWORK_SESSION.CPP
 /* ---------- macros */
 
 #define INVALID_BITS(flags, count) (!VALID_BITS(flags, count))
+
+/* this file uses the functions of the C library, which the compiler expands in place */
+#undef memcmp
+#undef memcpy
+#undef memset
 
 /* ---------- types */
 
@@ -404,6 +410,7 @@ void c_network_session::leave_session(bool disconnect_immediately)
 			{
 				match_assert(THIS_FILE, 1112, !m_local_state_data.host_handoff.host_leaving);
 				m_local_state_data.host_handoff.host_leaving = true;
+				SET_BIT(m_local_state_data.host_handoff.handoff_eligable_peer_mask, m_local_peer_index, false);
 			}
 			else
 			{
@@ -419,6 +426,7 @@ void c_network_session::leave_session(bool disconnect_immediately)
 			if (disconnect_immediately)
 			{
 				s_network_message_election_refuse message;
+				memset(&message, 0, sizeof(message));
 				message.session_id = m_session_id;
 				message.refuse_reason = _network_election_refuse_reason_give_up;
 				send_message_to_all_peers(_session_message_fastest, _network_message_election_refuse, sizeof(message), &message);
@@ -680,6 +688,32 @@ bool c_network_session::host_assume_leadership()
 		NETWORK_EVENT(_network_event_level_error, (
 			"networking:session: membership: [%s] failed assuming leadership, session not established",
 			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return success;
+}
+
+bool c_network_session::host_set_player_current_properties(
+	long player_index,
+	s_player_configuration const *current_player_data)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 1888, player_index>=0 && player_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 1889, current_player_data);
+
+	if (established() && is_host() && !membership_is_locked())
+	{
+		s_network_session_player *player = get_player(player_index);
+		NETWORK_EVENT(_network_event_level_status, (
+			"networking:session:membership: [%s] local host updating current player properties for player [#%d]",
+			transport_secure_identifier_to_string(&m_session_id),
+			player_index));
+
+		memcpy(&player->current_player_data, current_player_data, sizeof(player->current_player_data));
+		m_session_membership.update_number++;
+		m_local_session_membership_update_number++;
+		success = true;
 	}
 
 	return success;
@@ -3682,6 +3716,92 @@ void c_network_session::send_text_chat_to_server(
 	send_text_chat_to_peer(m_session_host_peer_index, message, true, true);
 }
 
+void c_network_session::handle_text_chat(
+	s_network_message_text_chat const *message)
+{
+	match_assert(THIS_FILE, 13182, message);
+	match_assert(THIS_FILE, 13183, memcmp(&message->header.session_id, &m_session_id, sizeof(m_session_id))==0);
+
+	if (message->header.routed_players != 0)
+	{
+		if (is_host())
+		{
+			route_text_chat(message);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:session:text chat: asked to route a packet and we're not the host!"));
+		}
+	}
+	else
+	{
+		bool handle_message = false;
+
+		switch (message->payload.metadata)
+		{
+		case _text_chat_metadata_broadcast:
+			handle_message = !is_dedicated() || !is_host();
+			break;
+		case _text_chat_metadata_none:
+		case _text_chat_metadata_vote_proposal:
+		case _text_chat_metadata_vote:
+			handle_message = is_dedicated() && is_host();
+			break;
+		default:
+			for (dword player_index = 0; player_index < message->payload.destination_player_count; player_index++)
+			{
+				long destination_player_index = get_player_from_identifier(&message->payload.destination_players[player_index]);
+				if (destination_player_index != NONE)
+				{
+					long peer_index = NONE;
+					if (TEST_BIT(m_session_membership.player_valid_flags, destination_player_index))
+					{
+						s_network_session_player const *player = ((c_network_session const *)this)->get_player(destination_player_index);
+						peer_index = player->peer_index;
+					}
+					if (peer_index == m_local_peer_index)
+					{
+						handle_message = true;
+						break;
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_message, ("networking:session:text chat: received message for non-existent player"));
+				}
+			}
+			break;
+		}
+
+		if (handle_message)
+		{
+			s_network_text_chat_message decoded_message = { 0 };
+
+			if (m_text_chat_manager->enabled())
+			{
+				if (decode_text_chat(message, &decoded_message))
+				{
+					if (is_dedicated() && is_host())
+					{
+						if (!m_text_chat_manager->handle_incoming_server_message(&decoded_message))
+						{
+							NETWORK_EVENT(_network_event_level_error, ("networking:session:text chat: text chat manager failed to handle decoded incoming server message"));
+						}
+					}
+					else if (!m_text_chat_manager->handle_incoming_message(&decoded_message))
+					{
+						NETWORK_EVENT(_network_event_level_error, ("networking:session:text chat: text chat manager failed to handle decoded incoming player message"));
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("networking:session:text chat: failed to decoded incoming message"));
+				}
+			}
+		}
+	}
+}
+
 s_ballot_match_names const *c_network_session::get_pending_custom_match() const
 {
 	return m_text_chat_manager != NULL ? m_text_chat_manager->get_pending_custom_match() : NULL;
@@ -4081,6 +4201,45 @@ void c_network_session::idle_peer_leaving()
 }
 
 #undef memcpy
+
+bool c_network_session::host_parameters_set_initial_participants(
+	game_machine_options const *machines,
+	game_player_options const *players)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 3963, (machines==NULL) == (players==NULL));
+
+	if (established() && is_host())
+	{
+		NETWORK_EVENT(_network_event_level_status, (
+			"networking:session:parameters: [%s] local host applying initial participants change",
+			transport_secure_identifier_to_string(&m_session_id)));
+
+		if (machines != NULL)
+		{
+			m_session_parameters.game.initial_participants_exist = true;
+			memcpy(&m_session_parameters.game.initial_machines, machines, sizeof(m_session_parameters.game.initial_machines));
+			memcpy(m_session_parameters.game.initial_players, players, sizeof(m_session_parameters.game.initial_players));
+		}
+		else
+		{
+			m_session_parameters.game.initial_participants_exist = false;
+			memset(&m_session_parameters.game.initial_machines, 0, sizeof(m_session_parameters.game.initial_machines));
+			memset(m_session_parameters.game.initial_players, 0, sizeof(m_session_parameters.game.initial_players));
+		}
+		m_session_parameters.update_number++;
+		result = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:session:parameters: [%s] initial participants change request denied (not host)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
 
 bool c_network_session::host_parameters_set_persistent_players(game_player_options const *players)
 {
@@ -5117,12 +5276,17 @@ void c_network_session::idle_host_reestablish()
 			}
 		}
 
+		for (long peer_index = get_first_peer(); peer_index != NONE; peer_index = get_next_peer(peer_index))
+		{
+			session_membership_set_peer_established(peer_index, true);
+		}
+
 		check_to_send_membership_update();
 		check_to_send_parameters_update();
 		check_to_send_virtual_couch_update();
 		check_to_send_vote_state_update();
 
-		if (desire_leave_session)
+		if ((m_session_membership.peer_count == 1 && user_interface_is_active_mode_coop()) || desire_leave_session)
 		{
 			leave_session(false);
 		}
