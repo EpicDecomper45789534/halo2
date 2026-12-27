@@ -22,6 +22,21 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name == "main/main.h":
+        text = text.replace("void main_kick_startup_masking_sequence(", "bool main_kick_startup_masking_sequence(")
+    if name == "networking/network_memory.h":
+        # network_heap_allocate_block checks all 64 bits of the fourth argument.
+        text = text.replace("long block_type, long block_size);", "long block_type, size_t block_size);")
+    if name == "sound/game_sound_definitions.h":
+        gains = ("static real_decibel const k_maximum_sound_gain_db = { 0.0f };\n"
+                 "static real_decibel const k_minimum_sound_gain_db = { -64.0f };")
+        text = text.replace(gains, "#ifdef MCC_EXTERNAL_SOUND_GAINS\n"
+                            "extern real_decibel const k_maximum_sound_gain_db;\n"
+                            "extern real_decibel const k_minimum_sound_gain_db;\n"
+                            "#else\n" + gains + "\n#endif")
+    if name == "objects/damage_owner.h":
+        # The grenade placement code sign-extends the unit's team and stores a full dword.
+        text = text.replace("short damage_owner_team_index;\n\tshort pad;", "long damage_owner_team_index;")
     if name == "networking/messages/network_message_gateway.h":
         text = text.replace("virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);",
                             "virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);\n"
@@ -219,6 +234,7 @@ struct s_cache_file_header
                             "tag_reference original_sound_classes_reference;\n\ttag_reference sound_classes_reference;")
         text = text.replace("_sound_definition_use_class_minimum_distance_bit,", "_sound_definition_use_class_minimum_distance_bit = 12,")
     if name == "game/game_results.h":
+        text = text.replace("struct s_game_results_player_data\n{", "struct s_game_results_player_data\n{\n\ts_game_results_player_data();")
         # game_results_initialize supplies the updated statistic and medal counts.
         text = text.replace("k_game_results_statistic_count\n", "k_game_results_statistic_count = 54\n")
         text = text.replace("k_game_results_medal_count\n", "k_game_results_medal_count = 103\n")
@@ -302,8 +318,8 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("HASHTABLE_H, 148,", "HASHTABLE_H, 254,")
         text = text.replace("unsigned int user_data_size", "size_t user_data_size")
     elif name == "text/text_group.h":
-        text = text.replace("s_string_reference *m_string_references;", "long m_string_references;")
-        text = text.replace("utf8 *m_string_data;", "long m_string_data;")
+        text = text.replace("s_string_reference *m_string_references;", "struct s_cache_pointer { long index; };\n\ts_cache_pointer m_string_references;")
+        text = text.replace("utf8 *m_string_data;", "s_cache_pointer m_string_data;")
         text = text.replace("wchar_t *buffer, long buffer_count", "wchar_t *buffer, size_t buffer_count")
         text += '\nstatic_assert(sizeof(c_language_pack) == 0x1c, "language pack");\n'
     elif name == "text/unicode.h":
@@ -761,6 +777,11 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "\tshort isolated_next_identifier;\n\t__int64 data_ofs;\n"
                             "\t__int64 in_use_bit_vector_ofs;\n};\n"
                             'static_assert(sizeof(s_data_array) == 0x58, "s_data_array");')
+    elif name == "rasterizer/rasterizer_transparent_geometry.h":
+        text = text.replace("k_rasterizer_transparent_node_data_size = 64", "k_rasterizer_transparent_node_data_size = 88")
+        text = text.replace("byte context_data[36];", "byte context_data[48];")
+        text += '\nstatic_assert(sizeof(s_rasterizer_transparent_node) == 0x190, "transparent node");\n'
+        text += 'static_assert(sizeof(s_rasterizer_transparent_dynamic_node_func_data) == 88, "dynamic node data");\n'
     elif name == "render/shader_extern_info.h":
         # add_object_geometry_sections_to_be_rendered compares the full context values.
         text = text.replace("long context;", "ptrdiff_t context;")
