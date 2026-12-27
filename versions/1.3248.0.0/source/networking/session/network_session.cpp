@@ -5594,6 +5594,51 @@ long c_network_session::election_generate_initial_decision(
 
 #pragma push_macro("memset")
 #undef memset
+bool c_network_session::request_out_of_sync(bool determinism_failure)
+{
+	bool result = false;
+
+	if (established())
+	{
+		if (is_host())
+		{
+			NETWORK_EVENT(_network_event_level_status, (
+				"networking:session:parameters: [%s] local host applying out of sync flags set",
+				transport_secure_identifier_to_string(&m_session_id)));
+
+			m_session_parameters.out_of_sync = true;
+			m_session_parameters.out_of_sync_determinism_failure = determinism_failure;
+			m_session_parameters.update_number++;
+			result = true;
+		}
+		else
+		{
+			s_network_message_parameters_request request;
+
+			/* the original says "end game" here */
+			NETWORK_EVENT(_network_event_level_status, (
+				"networking:session:parameters: [%s] sending parameters-request to end game",
+				transport_secure_identifier_to_string(&m_session_id)));
+
+			memset(&request, 0, sizeof(request));
+			request.session_id = m_session_id;
+			request.out_of_sync_valid = true;
+			request.out_of_sync = true;
+			request.out_of_sync_determinism_failure = determinism_failure;
+			send_message_to_peer(_session_message_reliable, m_session_host_peer_index, _network_message_parameters_request, sizeof(request), &request);
+			result = true;
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:session:parameters: [%s] out of sync request denied",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
 void c_network_session::reset_connection_state()
 {
 	m_local_connection_identifier++;

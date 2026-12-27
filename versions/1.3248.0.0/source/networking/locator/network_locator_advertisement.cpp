@@ -12,6 +12,7 @@
 #include "networking/network_time.h"
 
 #undef memcmp
+#undef memcpy
 #undef memset
 
 /* ---------- constants */
@@ -24,6 +25,12 @@ enum
 	k_locator_advertisement_dispose_sleep_msec = 15,
 };
 
+enum
+{
+	k_invalid_argument = 22,
+	k_range_error = 34
+};
+
 /* HRESULT_FROM_WIN32(ERROR_IO_PENDING) */
 #define k_locator_result_io_pending ((long)0x800703e5)
 /* no text names it; the game answers it by taking its server off the list */
@@ -34,6 +41,9 @@ enum
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\locator\\network_locator_advertisement.cpp"
 
 /* ---------- prototypes */
+
+extern "C" __declspec(dllimport) int *_errno(void);
+extern "C" __declspec(dllimport) void _invalid_parameter_noinfo(void);
 
 extern "C"
 {
@@ -55,6 +65,55 @@ extern "C"
 /* ---------- globals */
 
 static c_network_locator_advertisement g_network_locator_advertisement;
+
+/* ---------- private code */
+
+/* the checked copy of the C runtime, which is inlined here */
+static inline int copy_property_value(
+	void *destination,
+	size_t destination_size,
+	void const *source,
+	size_t source_size)
+{
+	if (source_size == 0)
+	{
+		return 0;
+	}
+
+	int destination_valid = !!(destination != NULL);
+	if (!destination_valid)
+	{
+		*_errno() = k_invalid_argument;
+		_invalid_parameter_noinfo();
+		return k_invalid_argument;
+	}
+
+	if (source == NULL || destination_size < source_size)
+	{
+		memset(destination, 0, destination_size);
+
+		int source_valid = !!(source != NULL);
+		if (!source_valid)
+		{
+			*_errno() = k_invalid_argument;
+			_invalid_parameter_noinfo();
+			return k_invalid_argument;
+		}
+
+		int size_valid = !!(destination_size >= source_size);
+		if (!size_valid)
+		{
+			*_errno() = k_range_error;
+			_invalid_parameter_noinfo();
+			return k_range_error;
+		}
+
+		return k_invalid_argument;
+	}
+
+	memcpy(destination, source, source_size);
+	return 0;
+}
 
 /* ---------- public code */
 
@@ -83,6 +142,195 @@ void network_locator_advertisement_update(
 void network_locator_advertisement_stop(void)
 {
 	g_network_locator_advertisement.stop();
+}
+
+bool c_network_locator_advertisement::advertise()
+{
+	memset(&m_overlapped, 0, sizeof(m_overlapped));
+	memset(m_properties, 0, sizeof(m_properties));
+
+	long i = 0;
+	s_xuser_property *property;
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_couch_session_id;
+	property->value.type = XUSER_DATA_TYPE_INT64;
+	copy_property_value(&property->value.integer64, sizeof(property->value.integer64), &m_desired_status_data.couch_session_id, sizeof(m_desired_status_data.couch_session_id));
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_session_description;
+	property->value.type = XUSER_DATA_TYPE_UNICODE;
+	wcsncpy_s(m_session_description, m_desired_status_data.session_description, _TRUNCATE);
+	property->value.string.size = (wcslen(m_session_description) + 1) * sizeof(wchar_t);
+	property->value.string.data = m_session_description;
+
+	if (m_desired_status_data.games_included > 0)
+	{
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_1_map_id;
+		property->value.type = XUSER_DATA_TYPE_INT32;
+		property->value.integer = m_desired_status_data.games[1 - 1].map_id;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_1_custom_map_name;
+		property->value.type = XUSER_DATA_TYPE_UNICODE;
+		wcsncpy_s(m_game_1_custom_map_name, m_desired_status_data.games[1 - 1].custom_map_id.map_name, _TRUNCATE);
+		property->value.string.size = (wcslen(m_game_1_custom_map_name) + 1) * sizeof(wchar_t);
+		property->value.string.data = m_game_1_custom_map_name;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_1_custom_map_hash;
+		property->value.type = XUSER_DATA_TYPE_UNICODE;
+		match_assert(THIS_FILE, 184, network_locator_property_encode_custom_map_hash(&m_desired_status_data.games[1-1].custom_map_id.hash, m_game_1_custom_map_hash, _countof(m_game_1_custom_map_hash)));
+		property->value.string.size = (wcslen(m_game_1_custom_map_hash) + 1) * sizeof(wchar_t);
+		property->value.string.data = m_game_1_custom_map_hash;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_1_variant_name;
+		property->value.type = XUSER_DATA_TYPE_UNICODE;
+		wcsncpy_s(m_game_1_variant_name, m_desired_status_data.games[1 - 1].variant.name, _TRUNCATE);
+		property->value.string.size = (wcslen(m_game_1_variant_name) + 1) * sizeof(wchar_t);
+		property->value.string.data = m_game_1_variant_name;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_1_teams_enabled;
+		property->value.type = XUSER_DATA_TYPE_INT32;
+		property->value.integer = m_desired_status_data.games[1 - 1].variant.game_engine_flags.test(_game_engine_teams_enabled_bit) ? 1 : 0;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_1_engine_type;
+		property->value.type = XUSER_DATA_TYPE_INT32;
+		property->value.integer = m_desired_status_data.games[1 - 1].variant.game_engine_index;
+	}
+	else
+	{
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_1_map_id;
+		property->value.type = XUSER_DATA_TYPE_INT32;
+		property->value.integer = 0;
+	}
+
+	if (m_desired_status_data.games_included > 1)
+	{
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_2_map_id;
+		property->value.type = XUSER_DATA_TYPE_INT32;
+		property->value.integer = m_desired_status_data.games[2 - 1].map_id;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_2_custom_map_name;
+		property->value.type = XUSER_DATA_TYPE_UNICODE;
+		wcsncpy_s(m_game_2_custom_map_name, m_desired_status_data.games[2 - 1].custom_map_id.map_name, _TRUNCATE);
+		property->value.string.size = (wcslen(m_game_2_custom_map_name) + 1) * sizeof(wchar_t);
+		property->value.string.data = m_game_2_custom_map_name;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_2_custom_map_hash;
+		property->value.type = XUSER_DATA_TYPE_UNICODE;
+		match_assert(THIS_FILE, 185, network_locator_property_encode_custom_map_hash(&m_desired_status_data.games[2-1].custom_map_id.hash, m_game_2_custom_map_hash, _countof(m_game_2_custom_map_hash)));
+		property->value.string.size = (wcslen(m_game_2_custom_map_hash) + 1) * sizeof(wchar_t);
+		property->value.string.data = m_game_2_custom_map_hash;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_2_variant_name;
+		property->value.type = XUSER_DATA_TYPE_UNICODE;
+		wcsncpy_s(m_game_2_variant_name, m_desired_status_data.games[2 - 1].variant.name, _TRUNCATE);
+		property->value.string.size = (wcslen(m_game_2_variant_name) + 1) * sizeof(wchar_t);
+		property->value.string.data = m_game_2_variant_name;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_2_teams_enabled;
+		property->value.type = XUSER_DATA_TYPE_INT32;
+		property->value.integer = m_desired_status_data.games[2 - 1].variant.game_engine_flags.test(_game_engine_teams_enabled_bit) ? 1 : 0;
+
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_2_engine_type;
+		property->value.type = XUSER_DATA_TYPE_INT32;
+		property->value.integer = m_desired_status_data.games[2 - 1].variant.game_engine_index;
+	}
+	else
+	{
+		property = &m_properties[i++];
+		property->id = _locator_property_id_game_2_map_id;
+		property->value.type = XUSER_DATA_TYPE_INT32;
+		property->value.integer = 0;
+	}
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_executable_type;
+	property->value.type = XUSER_DATA_TYPE_INT32;
+	property->value.integer = m_desired_status_data.executable_type;
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_executable_version;
+	property->value.type = XUSER_DATA_TYPE_INT32;
+	property->value.integer = m_desired_status_data.executable_version;
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_compatible_version;
+	property->value.type = XUSER_DATA_TYPE_INT32;
+	property->value.integer = m_desired_status_data.compatible_version;
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_privacy_mode;
+	property->value.type = XUSER_DATA_TYPE_INT32;
+	property->value.integer = m_desired_status_data.session_privacy_mode;
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_life_cycle_state;
+	property->value.type = XUSER_DATA_TYPE_INT32;
+	property->value.integer = m_desired_status_data.life_cycle_state;
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_session_language;
+	property->value.type = XUSER_DATA_TYPE_INT32;
+	property->value.integer = m_desired_status_data.session_language;
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_strings_checked;
+	property->value.type = XUSER_DATA_TYPE_INT32;
+	property->value.integer = m_desired_status_data.strings_checked;
+
+	property = &m_properties[i++];
+	property->id = _locator_property_id_owner_gamertag;
+	property->value.type = XUSER_DATA_TYPE_UNICODE;
+	wcsncpy_s(m_owner_gamertag_string, m_desired_owner_gamertag, _TRUNCATE);
+	property->value.string.size = (wcslen(m_owner_gamertag_string) + 1) * sizeof(wchar_t);
+	property->value.string.data = m_owner_gamertag_string;
+
+	match_assert(THIS_FILE, 231, i<=_countof(m_properties));
+
+	unsigned long server_type;
+
+	if (m_desired_status_data.server_hosted)
+	{
+		server_type = m_desired_status_data.session_privacy_mode == _network_game_privacy_gold_only ? _xlocator_server_type_gold_only : _xlocator_server_type_public;
+	}
+	else
+	{
+		server_type = _xlocator_server_type_peer_hosted;
+	}
+
+	long result = XLocatorServerAdvertise(
+		0,
+		server_type,
+		m_desired_status_data.session_id,
+		m_desired_status_data.session_key,
+		m_desired_status_data.open_public_slot_count + m_desired_status_data.current_public_players,
+		m_desired_status_data.open_private_slot_count + m_desired_status_data.current_private_players,
+		m_desired_status_data.current_public_players,
+		m_desired_status_data.current_private_players,
+		i,
+		m_properties,
+		&m_overlapped);
+
+	if (result < 0 && result != k_locator_result_io_pending)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("locator:advertise: XLocatorServerAdvertise failed, hr=0x%08x", result));
+		return false;
+	}
+
+	return true;
 }
 
 bool c_network_locator_advertisement::unadvertise()

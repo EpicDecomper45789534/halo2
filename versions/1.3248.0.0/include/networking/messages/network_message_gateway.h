@@ -27,6 +27,7 @@ public:
 		m_message_types = NULL;
 		m_message_handler = NULL;
 		m_initialized = false;
+		m_last_receive_time = 0;
 	}
 
 	~c_network_message_gateway()

@@ -101,6 +101,10 @@ struct s_network_session_player
 
 struct s_network_session_membership
 {
+	s_network_session_membership() throw()
+	{
+	}
+
 	long get_first_peer() const
 	{
 		return peer_count > 0 ? 0 : NONE;

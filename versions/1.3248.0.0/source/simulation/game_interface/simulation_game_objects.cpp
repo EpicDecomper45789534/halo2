@@ -102,6 +102,11 @@ static long read_team_index(c_bitstream *packet, char const *name)
 
 /* ---------- public code */
 
+bool c_simulation_object_entity_definition::entity_attached_to_object()
+{
+	return true;
+}
+
 long simulation_object_get_replicated_object_from_entity(long entity_index)
 {
 	long object_index = NONE;

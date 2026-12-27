@@ -263,6 +263,16 @@ bool network_life_cycle_in_squad_session(c_network_session **session)
 	return in_squad_session;
 }
 
+void network_life_cycle_session_out_of_sync(bool determinism_failure)
+{
+	c_network_session *session = NULL;
+
+	if (network_life_cycle_in_squad_session(&session))
+	{
+		session->request_out_of_sync(determinism_failure);
+	}
+}
+
 bool network_life_cycle_in_game_session(c_network_session **session)
 {
 	return network_life_cycle_in_squad_session(session);

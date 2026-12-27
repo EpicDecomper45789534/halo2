@@ -168,10 +168,6 @@ public:
 		m_secure_key_active = false;
 	}
 
-	~c_network_session()
-	{
-	}
-
 	long session_index() const
 	{
 		match_assert(NETWORK_SESSION_H, 1379, m_session_index>=0 && m_session_index<k_network_maximum_sessions);
@@ -572,6 +568,8 @@ public:
 		dword player_voice_settings,
 		dword player_text_chat);
 	bool peer_request_player_remove(long user_index);
+	/* a client that is out of sync asks for the end of the game; the name is ours */
+	bool request_out_of_sync(bool determinism_failure);
 
 	/* what the leader may ask for */
 	bool leader_request_delegate_leadership(s_transport_secure_address const *leader_address);
