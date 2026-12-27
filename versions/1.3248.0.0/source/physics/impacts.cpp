@@ -39,18 +39,40 @@ real normalize3d(real_vector3d *v);
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\impacts.cpp"
 
+static real const g_maximum_impact_score = 25000000.0f;
 static real const g_maximum_contact_point_distance_in_impact_squared = 16.0f;
 static real const g_maximum_contact_point_distance_in_impact_without_checking_normal_squared = 0.25f;
 static real const g_minimum_contact_point_dot_normal_in_impact = cosine(45.0f);
 
 static real const g_impacts_playing_effects_score_scale = 1.5f;
+static real const g_minimum_time_in_looping_effect_state = 0.5f;
+static real const g_minimum_time_desiring_looping_effect_state = 0.3f;
 static real const g_minimum_time_between_collision_effects = 0.2f;
+static real const g_minimum_rolling_velocity = 0.05f;
+static real const g_maximum_rolling_velocity = 0.5f;
+static real const g_minimum_rolling_friction_velocity = 0.05f;
+static real const g_maximum_rolling_friction_velocity = 7.0f;
+static real const g_minimum_rolling_to_grinding_ratio = 1.25f;
+static real const g_minimum_rolling_to_grinding_friction_ratio = 8.0f;
+static real const g_minimum_grinding_velocity = 0.05f;
+static real const g_maximum_grinding_velocity = 4.0f;
+static real const g_minimum_grinding_friction_velocity = 0.05f;
+static real const g_maximum_grinding_friction_velocity = 4.0f;
+
+enum e_impact_sound_scale_type
+{
+	_impact_sound_scale_type_character = 0,
+	_impact_sound_scale_type_dynamic_on_dynamic,
+	_impact_sound_scale_type_default
+};
 
 /* ---------- macros */
 
 #define IS_IMPACT_IMPULSE_STATE(state) ((state) == c_impact::_state_collision)
 #define IS_IMPACT_LOOPING_STATE(state) IN_RANGE(state, c_impact::_first_looping_state, c_impact::_last_looping_state)
 #define impact_array_get(impact_array_index) (DATUM_GET(g_impact_array_data, impact_array_index, s_impact_array_datum))
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < _real_epsilon)
 
 /* ---------- types */
 
@@ -70,6 +92,7 @@ struct s_impact_globls
 
 /* ---------- globals */
 
+extern long g_impact_effect_object_index;
 s_impact_globls g_impact_globals;
 s_data_array *g_impact_array_data;
 s_data_array *g_impact_data;
@@ -1211,4 +1234,601 @@ void impacts_dispose()
 
 void impacts_dispose_from_old_structure_bsp()
 {
+}
+
+void c_impact::calculate_impact_matrix(long havok_component_index, real_matrix3x3 *matrix)
+{
+	match_assert(THIS_FILE, 1284, matrix!=NULL);
+	match_assert(THIS_FILE, 1285, havok_component_index==get_havok_component_index_a() || havok_component_index==get_havok_component_index_b());
+
+	c_havok_component *havok_component = havok_component_get(havok_component_index);
+	object_datum *object = object_get(havok_component->get_object_index());
+	real_vector3d up_component;
+
+	matrix->up = *get_normal();
+
+	real const dot = dot_product3d(&object->object.forward, get_normal());
+	bool const use_forward = ABS(dot) < 0.9f;
+	real_vector3d const *reference_vector = use_forward ? &object->object.forward : &object->object.up;
+
+	matrix->forward = *reference_vector;
+
+	scale_vector3d(&matrix->up, dot_product3d(&matrix->forward, &matrix->up), &up_component);
+	subtract_vectors3d(&matrix->forward, &up_component, &matrix->forward);
+	normalize3d(&matrix->forward);
+
+	match_assert(THIS_FILE, 1303, realcmp(magnitude3d(&matrix->forward), 1.0f));
+
+	cross_product3d(&matrix->up, &matrix->forward, &matrix->left);
+	normalize3d(&matrix->left);
+
+	match_assert(THIS_FILE, 1308, valid_real_vector3d_axes3(&matrix->forward, &matrix->left, &matrix->up));
+}
+
+real c_impact::calculate_score(real_point3d const *position, e_states state)
+{
+	real best_score = g_maximum_impact_score;
+	c_data_iterator<player_datum> player_iterator;
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+		long object_index = player->unit_index != NONE ? player->unit_index : player->dead_unit_index;
+		if (object_index != NONE)
+		{
+			object_datum *unit = (object_datum *)object_get_and_verify_type(object_index, _object_mask_unit);
+			if (unit != NULL)
+			{
+				real_vector3d score_vector;
+				vector_from_points3d(position, &unit->object.relative_position, &score_vector);
+				scale_vector3d(&score_vector, get_impact_state_score_scale(state), &score_vector);
+
+				best_score = MIN(magnitude_squared3d(&score_vector), best_score);
+			}
+		}
+	}
+
+	return best_score;
+}
+
+inline real c_impact::get_impact_state_score_scale(e_states state)
+{
+	real scale = 1.0f;
+
+	switch (state)
+	{
+	case _state_rolling:
+		scale = 1.0f;
+		break;
+	case _state_grinding:
+		scale = 1.0f;
+		break;
+	case _state_collision:
+		scale = 1.0f;
+		break;
+	case _state_contact:
+		scale = 1.0f;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 2796);
+	}
+
+	return scale;
+}
+
+void c_impact::update_effects(long impact_datum_index, long rigid_body_index_a, long rigid_body_index_b)
+{
+	match_assert(THIS_FILE, 2213, impact_get(impact_datum_index)==this);
+
+	c_havok_component *havok_component_a = havok_component_get(get_havok_component_index_a());
+	object_datum *object_a = object_get(havok_component_a->get_object_index());
+
+	{
+		long impulse_effect_index_a = NONE;
+		long impulse_effect_index_b = NONE;
+		s_effect_vector effect_vectors;
+
+		effect_vectors.name = static_cast<string_id>(0x06000239) /* impact */;
+		effect_vectors.position = *get_world_space_position();
+		effect_vectors.forward = *get_normal();
+
+		if (m_queued_collision &&
+			get_havok_constants()->havok_play_impact_effects &&
+			m_ticks_at_impulse_effect_state > 2 &&
+			(!IS_IMPACT_LOOPING_STATE(m_looping_effect_state) || can_impulse_state_interupt_looping_state(m_looping_effect_state, m_looping_effect_state == _state_grinding ? m_grinding_scale : m_rolling_scale, _state_collision, m_queued_collision_scale)))
+		{
+			real const scale = PIN(m_queued_collision_scale, 0.0f, 1.0f);
+			long sound_definition_index = NONE;
+			long effect_definition_index = NONE;
+			long sweetener_sound_definition_index = NONE;
+			long sweetener_effect_definition_index = NONE;
+			long secondary_sound_definition_index = NONE;
+			long secondary_effect_definition_index = NONE;
+			s_sound_location location;
+
+			location.position = m_world_space_position;
+			location.quantized_forward = game_sound_quantize_normal3d(&m_effect_direction);
+			location.translational_velocity = *global_zero_vector3d;
+			location.game_location = object_a->object.location;
+
+			get_material_effects(&m_world_space_position, get_global_material_index_a(), get_global_material_index_b(), _state_collision, &sound_definition_index, &effect_definition_index, &sweetener_sound_definition_index, &sweetener_effect_definition_index, &secondary_sound_definition_index, &secondary_effect_definition_index);
+
+			if (sound_definition_index != NONE)
+			{
+				c_game_sound_impulse_parameters(sound_definition_index, scale).submit_unattached_sound(&location);
+			}
+
+			if (sweetener_sound_definition_index != NONE)
+			{
+				c_game_sound_impulse_parameters(sweetener_sound_definition_index, scale).submit_unattached_sound(&location);
+			}
+
+			if (secondary_sound_definition_index != NONE)
+			{
+				c_game_sound_impulse_parameters(secondary_sound_definition_index, scale).submit_unattached_sound(&location);
+			}
+
+			if (m_constraint_reference.constraint_type == NONE)
+			{
+				if (effect_definition_index != NONE)
+				{
+					impulse_effect_index_a = effect_new_unattached_from_markers(effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+				}
+
+				if (sweetener_effect_definition_index != NONE)
+				{
+					impulse_effect_index_b = effect_new_unattached_from_markers(sweetener_effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+				}
+
+				if (secondary_effect_definition_index != NONE)
+				{
+					impulse_effect_index_b = effect_new_unattached_from_markers(secondary_effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+				}
+			}
+
+			m_last_collision_effect_game_time = game_time_get();
+			m_last_collision_effect_scale = scale;
+			m_ticks_at_impulse_effect_state = 0;
+			m_ticks_at_collision_state = 0;
+		}
+		else if (m_state == _state_contact && game_ticks_to_seconds(m_ticks_at_looping_effect_state) > g_minimum_time_in_looping_effect_state && is_managing_effect())
+		{
+			halt_managed_effects(true, true);
+			m_looping_effect_state = NONE;
+		}
+		else if (IS_IMPACT_LOOPING_STATE(m_state) && m_ticks_at_looping_state > 2 && m_state != m_looping_effect_state && game_ticks_to_seconds(m_ticks_at_looping_effect_state) > g_minimum_time_in_looping_effect_state)
+		{
+			bool preserve_looping_sounds = false;
+
+			if (m_state != m_desired_looping_effect_state)
+			{
+				m_ticks_desiring_looping_effect_state = 0;
+				m_desired_looping_effect_state = m_state;
+			}
+
+			if (m_desired_looping_effect_state == m_state)
+			{
+				if (game_ticks_to_seconds(m_ticks_desiring_looping_effect_state) > g_minimum_time_desiring_looping_effect_state || !is_managing_effect())
+				{
+					if (is_managing_effect())
+					{
+						preserve_looping_sounds = IS_IMPACT_LOOPING_STATE(m_looping_effect_state) && IS_IMPACT_LOOPING_STATE(m_desired_looping_effect_state);
+						halt_managed_effects(true, !preserve_looping_sounds);
+					}
+
+					m_looping_effect_state = NONE;
+				}
+			}
+
+			if (get_havok_constants()->havok_play_impact_effects && (!is_managing_effect() || preserve_looping_sounds))
+			{
+				bool const play_sound_effects = m_vehicle_friction_point_index == NONE || m_vehicle_friction_point_sound_only;
+				bool const play_visual_effects = (m_vehicle_friction_point_index == NONE || !m_vehicle_friction_point_sound_only) && m_constraint_reference.constraint_type == NONE;
+				real const scale = m_state == _state_grinding ? PIN(m_grinding_scale, 0.0f, 1.0f) : PIN(m_rolling_scale, 0.0f, 1.0f);
+				long sound_definition_index_a = NONE;
+				long sweetener_sound_definition_index = NONE;
+				long effect_definition_index = NONE;
+				long sweetener_effect_definition_index = NONE;
+
+				get_material_effects(&m_world_space_position, get_global_material_index_a(), get_global_material_index_b(), (e_states)m_state, &sound_definition_index_a, &effect_definition_index, &sweetener_sound_definition_index, &sweetener_effect_definition_index, NULL, NULL);
+
+				match_assert(THIS_FILE, 2339, preserve_looping_sounds || m_looping_sound_index_a==NONE);
+				match_assert(THIS_FILE, 2340, preserve_looping_sounds || m_looping_sound_index_b==NONE);
+				match_assert(THIS_FILE, 2341, m_effect_index_a==NONE);
+				match_assert(THIS_FILE, 2342, m_effect_index_b==NONE);
+
+				if (play_sound_effects)
+				{
+					if (preserve_looping_sounds)
+					{
+						if (m_looping_sound_index_a != NONE)
+						{
+							impact_looping_sound_set_alternate(m_looping_sound_index_a, m_state != _state_rolling);
+						}
+
+						if (m_looping_sound_index_b != NONE)
+						{
+							impact_looping_sound_set_alternate(m_looping_sound_index_b, m_state != _state_rolling);
+						}
+					}
+					else
+					{
+						if (sound_definition_index_a != NONE)
+						{
+							m_looping_sound_index_a = impact_looping_sound_start(sound_definition_index_a, impact_datum_index);
+
+							if (m_looping_sound_index_a != NONE)
+							{
+								impact_looping_sound_set_alternate(m_looping_sound_index_a, m_state != _state_rolling);
+							}
+						}
+
+						if (sweetener_sound_definition_index != NONE)
+						{
+							m_looping_sound_index_b = impact_looping_sound_start(sweetener_sound_definition_index, impact_datum_index);
+
+							if (m_looping_sound_index_b != NONE)
+							{
+								impact_looping_sound_set_alternate(m_looping_sound_index_b, m_state != _state_rolling);
+							}
+						}
+					}
+				}
+
+				if (play_visual_effects)
+				{
+					if (effect_definition_index != NONE)
+					{
+						g_impact_effect_object_index = havok_component_a->get_object_index();
+						m_effect_index_a = effect_new_unattached_from_markers(effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+						g_impact_effect_object_index = NONE;
+					}
+
+					if (sweetener_effect_definition_index != NONE)
+					{
+						m_effect_index_b = effect_new_unattached_from_markers(sweetener_effect_definition_index, NULL, NULL, 1, &effect_vectors, scale, _effect_not_deterministic);
+					}
+				}
+
+				if (is_managing_effect())
+				{
+					m_ticks_at_looping_effect_state = 0;
+					m_looping_effect_state = m_state;
+				}
+			}
+		}
+
+		m_ticks_desiring_looping_effect_state = MIN(m_ticks_desiring_looping_effect_state + 1, CHAR_MAX - 1);
+		m_ticks_at_impulse_effect_state = MIN(m_ticks_at_impulse_effect_state + 1, CHAR_MAX - 1);
+		m_ticks_at_looping_effect_state = MIN(m_ticks_at_looping_effect_state + 1, CHAR_MAX - 1);
+
+		if (m_effect_index_a != NONE || m_effect_index_b != NONE || impulse_effect_index_a != NONE || impulse_effect_index_b != NONE)
+		{
+			real const scale = m_looping_effect_state == _state_grinding ? PIN(m_grinding_scale, 0.0f, 1.0f) : PIN(m_rolling_scale, 0.0f, 1.0f);
+			c_havok_component *havok_component_a = havok_component_get(get_havok_component_index_a());
+			real_matrix4x3 matrix;
+			real_point2d half_size;
+			real_vector3d linear_velocity;
+
+			calculate_effect_parameters(impact_datum_index, rigid_body_index_a, rigid_body_index_b, &matrix.position, &matrix.up, &matrix.forward, &matrix.left, &half_size.x, &half_size.y, false);
+			scale_vector3d(&matrix.left, -1.0f, &matrix.left);
+
+			havok_component_a->get_rigid_body_linear_velocity(rigid_body_index_a, &linear_velocity);
+
+			if (get_reference_count() != 0 && get_havok_component_index_b() != NONE)
+			{
+				c_havok_component *havok_component_b = havok_component_get(get_havok_component_index_b());
+				real_vector3d linear_velocity_b;
+
+				havok_component_b->get_rigid_body_linear_velocity(rigid_body_index_b, &linear_velocity_b);
+				subtract_vectors3d(&linear_velocity, &linear_velocity_b, &linear_velocity);
+			}
+
+			if (m_effect_index_a != NONE)
+			{
+				if (!effect_ping_from_impact(m_effect_index_a, scale, 0.0f, &matrix, &linear_velocity, &half_size))
+				{
+					m_effect_index_a = NONE;
+				}
+			}
+
+			if (m_effect_index_b != NONE)
+			{
+				if (!effect_ping_from_impact(m_effect_index_b, scale, 0.0f, &matrix, &linear_velocity, &half_size))
+				{
+					m_effect_index_b = NONE;
+				}
+			}
+
+			if (impulse_effect_index_a != NONE)
+			{
+				effect_ping_from_impact(impulse_effect_index_a, PIN(m_queued_collision_scale, 0.0f, 1.0f), scale, &matrix, &linear_velocity, &half_size);
+			}
+
+			if (impulse_effect_index_b != NONE)
+			{
+				effect_ping_from_impact(impulse_effect_index_b, PIN(m_queued_collision_scale, 0.0f, 1.0f), scale, &matrix, &linear_velocity, &half_size);
+			}
+		}
+	}
+
+	m_queued_collision = false;
+}
+
+static e_impact_sound_scale_type get_impact_sound_scale_type(long friction_point_index, long havok_component_index_a, long havok_component_index_b)
+{
+	e_impact_sound_scale_type impact_sound_scale_type = _impact_sound_scale_type_default;
+
+	if (friction_point_index == NONE)
+	{
+		long const object_character_mask = _object_mask_biped | _object_mask_creature;
+		long object_index = havok_component_get(havok_component_index_a)->get_object_index();
+		object_header_datum *object_header = DATUM_GET(object_header_data, object_index, object_header_datum);
+
+		if (TEST_BIT(object_character_mask, object_header->type))
+		{
+			impact_sound_scale_type = _impact_sound_scale_type_character;
+		}
+	}
+
+	if (havok_component_index_a != NONE && havok_component_index_b != NONE)
+	{
+		c_havok_component *havok_component_a = havok_component_get(havok_component_index_a);
+		c_havok_component *havok_component_b = havok_component_get(havok_component_index_b);
+		long const rigid_body_index_a = havok_component_a->get_object_postion_controlling_rigid_body_index();
+		long const rigid_body_index_b = havok_component_b->get_object_postion_controlling_rigid_body_index();
+
+		if (rigid_body_index_a != NONE &&
+			rigid_body_index_b != NONE &&
+			!havok_component_a->get_rigid_body_is_fixed(rigid_body_index_a) &&
+			!havok_component_a->get_rigid_body_is_keyframed(rigid_body_index_a) &&
+			!havok_component_b->get_rigid_body_is_fixed(rigid_body_index_b) &&
+			!havok_component_b->get_rigid_body_is_keyframed(rigid_body_index_b))
+		{
+			impact_sound_scale_type = _impact_sound_scale_type_dynamic_on_dynamic;
+		}
+	}
+
+	return impact_sound_scale_type;
+}
+
+static real get_impact_maximum_collision_magnitude(e_impact_sound_scale_type impact_sound_scale_type)
+{
+	real const k_maximum_collision_magnitude_default = 2.0f;
+	real const k_maximum_collision_magnitude_character = 5.0f;
+	static real const k_maximum_collision_magnitude_dynamic_on_dynamic = 0.5f;
+	real scale;
+
+	switch (impact_sound_scale_type)
+	{
+	case _impact_sound_scale_type_character:
+		scale = k_maximum_collision_magnitude_character;
+		break;
+	case _impact_sound_scale_type_dynamic_on_dynamic:
+		scale = k_maximum_collision_magnitude_dynamic_on_dynamic;
+		break;
+	default:
+		scale = k_maximum_collision_magnitude_default;
+		break;
+	}
+
+	return scale;
+}
+
+static real get_impact_minimum_collision_magnitude(e_impact_sound_scale_type impact_sound_scale_type)
+{
+	real const k_minimum_collision_magnitude_default = 0.3f;
+	real const k_minimum_collision_magnitude_character = 1.0f;
+	static real const k_minimum_collision_magnitude_dynamic_on_dynamic = 0.05f;
+	real scale;
+
+	switch (impact_sound_scale_type)
+	{
+	case _impact_sound_scale_type_character:
+		scale = k_minimum_collision_magnitude_character;
+		break;
+	case _impact_sound_scale_type_dynamic_on_dynamic:
+		scale = k_minimum_collision_magnitude_dynamic_on_dynamic;
+		break;
+	default:
+		scale = k_minimum_collision_magnitude_default;
+		break;
+	}
+
+	return scale;
+}
+
+static real get_impact_minimum_collision_pre_simulation_linear_velocity_magnitude(e_impact_sound_scale_type impact_sound_scale_type)
+{
+	static real const k_minimum_collision_pre_simulation_linear_velocity_magnitude_character = 1.0f;
+	static real const k_minimum_collision_pre_simulation_linear_velocity_magnitude_default = 0.5f;
+	real scale;
+
+	switch (impact_sound_scale_type)
+	{
+	case _impact_sound_scale_type_character:
+		scale = k_minimum_collision_pre_simulation_linear_velocity_magnitude_character;
+		break;
+	default:
+		scale = k_minimum_collision_pre_simulation_linear_velocity_magnitude_default;
+		break;
+	}
+
+	return scale;
+}
+
+static real get_impact_minimum_collision_pre_simulation_angular_velocity_magnitude(e_impact_sound_scale_type impact_sound_scale_type)
+{
+	static real const k_minimum_collision_pre_simulation_angular_velocity_magnitude_character = 0.5f * _pi;
+	static real const k_minimum_collision_pre_simulation_angular_velocity_magnitude_default = 0.5f * _pi;
+	real scale;
+
+	switch (impact_sound_scale_type)
+	{
+	case _impact_sound_scale_type_character:
+		scale = k_minimum_collision_pre_simulation_angular_velocity_magnitude_character;
+		break;
+	default:
+		scale = k_minimum_collision_pre_simulation_angular_velocity_magnitude_default;
+		break;
+	}
+
+	return scale;
+}
+
+void c_impact::update_state(long impact_datum_index, long rigid_body_index_a, long rigid_body_index_b)
+{
+	match_assert(THIS_FILE, 2030, IN_RANGE(m_state, 0, k_state_count-1));
+	match_assert(THIS_FILE, 2031, m_collision_magnitude>=0.0f);
+
+	c_havok_component *havok_component_a = havok_component_get(get_havok_component_index_a());
+	e_impact_sound_scale_type impact_sound_scale_type = get_impact_sound_scale_type(m_vehicle_friction_point_index, m_havok_component_index_a, m_havok_component_index_b);
+	real const maximum_collision_magnitude = get_impact_maximum_collision_magnitude(impact_sound_scale_type);
+	real const minimum_collision_magnitude = get_impact_minimum_collision_magnitude(impact_sound_scale_type);
+	real const minimum_collision_pre_simulation_linear_velocity_magnitude = get_impact_minimum_collision_pre_simulation_linear_velocity_magnitude(impact_sound_scale_type);
+	real const minimum_collision_pre_simulation_angular_velocity_magnitude = get_impact_minimum_collision_pre_simulation_angular_velocity_magnitude(impact_sound_scale_type);
+	real_vector3d net_angular_velocity;
+	real const pre_simulation_linear_velocity_squared_magnitude = m_last_pre_simulation_velocity_squared_maximum;
+	real collision_scale = 0.0f;
+
+	net_angular_velocity = *havok_component_a->get_rigid_body_pre_simulation_angular_velocity(rigid_body_index_a);
+	if (m_havok_component_index_b != NONE)
+	{
+		subtract_vectors3d(&net_angular_velocity, havok_component_get(m_havok_component_index_b)->get_rigid_body_pre_simulation_angular_velocity(rigid_body_index_b), &net_angular_velocity);
+	}
+
+	real const pre_simulation_angular_velocity_squared_magnitude = magnitude_squared3d(&net_angular_velocity);
+
+	m_state = NONE;
+
+	if ((pre_simulation_linear_velocity_squared_magnitude > minimum_collision_pre_simulation_linear_velocity_magnitude * minimum_collision_pre_simulation_linear_velocity_magnitude ||
+		pre_simulation_angular_velocity_squared_magnitude > minimum_collision_pre_simulation_angular_velocity_magnitude * minimum_collision_pre_simulation_angular_velocity_magnitude) &&
+		m_collision_magnitude > minimum_collision_magnitude)
+	{
+		m_state = _state_collision;
+		collision_scale = (MIN(m_collision_magnitude, maximum_collision_magnitude) - minimum_collision_magnitude) / (maximum_collision_magnitude - minimum_collision_magnitude);
+	}
+	else
+	{
+		if (m_vehicle_friction_point_sound_only)
+		{
+			long rolling_count = 0;
+			real rolling_sum = 0.0f;
+			long grinding_count = 0;
+			real grinding_sum = 0.0f;
+
+			for (long havok_component_impact_index = 0; havok_component_impact_index < havok_component_a->get_impact_count(); havok_component_impact_index++)
+			{
+				long impact_index = havok_component_a->get_impact_datum_index(havok_component_impact_index);
+				if (impact_index != impact_datum_index)
+				{
+					c_impact *impact = impact_get(impact_index);
+					if (!impact->m_vehicle_friction_point_sound_only &&
+						get_global_material_index_a() == impact->get_global_material_index_a() &&
+						get_global_material_index_b() == impact->get_global_material_index_b() &&
+						impact->get_vehicle_friction_point_index() != NONE)
+					{
+						switch (impact->get_state())
+						{
+						case _state_rolling:
+							rolling_count++;
+							rolling_sum += impact->m_rolling_scale;
+							break;
+						case _state_grinding:
+							grinding_count++;
+							grinding_sum += impact->m_grinding_scale;
+							break;
+						}
+					}
+				}
+			}
+
+			if (grinding_count > 0 && grinding_count >= rolling_count)
+			{
+				m_state = _state_grinding;
+				m_grinding_scale = grinding_sum / grinding_count;
+			}
+			else if (rolling_count > 0)
+			{
+				m_state = _state_rolling;
+				m_rolling_scale = rolling_sum / rolling_count;
+			}
+			else
+			{
+				m_state = _state_contact;
+			}
+		}
+		else
+		{
+			c_havok_component *havok_component_a = havok_component_get(m_havok_component_index_a);
+			real_vector3d linear_velocity;
+			real const minimum_rolling_velocity = m_vehicle_friction_point_index != NONE ? g_minimum_rolling_friction_velocity : g_minimum_rolling_velocity;
+			real const maximum_rolling_velocity = m_vehicle_friction_point_index != NONE ? g_maximum_rolling_friction_velocity : g_maximum_rolling_velocity;
+			real const minimum_grinding_velocity = m_vehicle_friction_point_index != NONE ? g_minimum_grinding_friction_velocity : g_minimum_grinding_velocity;
+			real const maximum_grinding_velocity = m_vehicle_friction_point_index != NONE ? g_maximum_grinding_friction_velocity : g_maximum_grinding_velocity;
+			real const minimum_rolling_to_grinding_ratio = m_vehicle_friction_point_index != NONE ? g_minimum_rolling_to_grinding_friction_ratio : g_minimum_rolling_to_grinding_ratio;
+
+			havok_component_a->get_rigid_body_linear_velocity(rigid_body_index_a, &linear_velocity);
+
+			if (m_havok_component_index_b != NONE)
+			{
+				c_havok_component *havok_component_b = havok_component_get(m_havok_component_index_b);
+				real_vector3d linear_velocity_b;
+
+				havok_component_b->get_rigid_body_linear_velocity(rigid_body_index_b, &linear_velocity_b);
+				subtract_vectors3d(&linear_velocity, &linear_velocity_b, &linear_velocity);
+			}
+
+			real const velocity_magnitude = magnitude3d(&linear_velocity);
+
+			if (velocity_magnitude > minimum_rolling_velocity && !m_vehicle_friction_point_breaking && (m_grinding_magnitude < 0.001f || velocity_magnitude / m_grinding_magnitude > minimum_rolling_to_grinding_ratio))
+			{
+				m_state = _state_rolling;
+				m_rolling_scale = (MIN(velocity_magnitude, maximum_rolling_velocity) - minimum_rolling_velocity) / (maximum_rolling_velocity - minimum_rolling_velocity);
+			}
+			else
+			{
+				if (m_grinding_magnitude > minimum_grinding_velocity)
+				{
+					m_state = _state_grinding;
+					m_grinding_scale = (MIN(m_grinding_magnitude, maximum_grinding_velocity) - minimum_grinding_velocity) / (maximum_grinding_velocity - minimum_grinding_velocity);
+				}
+				else
+				{
+					m_state = _state_contact;
+				}
+			}
+		}
+	}
+
+	if (m_state == _state_collision)
+	{
+		if (m_ticks_at_collision_state == 0)
+		{
+			m_best_collision_scale = 0.0f;
+		}
+
+		m_best_collision_scale = MAX(m_best_collision_scale, collision_scale);
+
+		if (m_ticks_at_collision_state == 1)
+		{
+			queue_collision(m_best_collision_scale);
+		}
+
+		m_ticks_at_collision_state = MIN(m_ticks_at_collision_state + 1, 1);
+	}
+	else
+	{
+		if (m_ticks_at_collision_state != 0)
+		{
+			queue_collision(m_best_collision_scale);
+		}
+
+		m_ticks_at_collision_state = 0;
+	}
+
+	m_ticks_at_looping_state = IS_IMPACT_LOOPING_STATE(m_state) ? MIN(m_ticks_at_looping_state + 1, CHAR_MAX - 1) : 0;
+
+	match_assert(THIS_FILE, 2183, m_state!=NONE);
 }

@@ -829,3 +829,579 @@ bool c_simulation_weapon_entity_definition::entity_creation_lossy_compare(void *
 
 	return result;
 }
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+
+void c_simulation_weapon_entity_definition::build_object_creation_data(long weapon_index, long creation_data_size, void *creation_data)
+{
+	s_simulation_weapon_creation_data *weapon_creation_data = (s_simulation_weapon_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 144, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+	match_assert(THIS_FILE, 145, creation_data);
+
+#pragma push_macro("memset")
+#undef memset
+	memset(weapon_creation_data, 0, sizeof(s_simulation_weapon_creation_data));
+#pragma pop_macro("memset")
+	c_simulation_item_entity_definition::build_object_creation_data(weapon_index, sizeof(s_simulation_item_creation_data), weapon_creation_data);
+}
+
+bool c_simulation_weapon_entity_definition::build_baseline_state_data(long creation_data_size, void const *creation_data, long baseline_state_data_size, void *baseline_state_data)
+{
+	s_simulation_weapon_creation_data const *weapon_creation_data = (s_simulation_weapon_creation_data const *)creation_data;
+	s_simulation_weapon_state_data *weapon_baseline_state_data = (s_simulation_weapon_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 165, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+	match_assert(THIS_FILE, 166, baseline_state_data_size==sizeof(struct s_simulation_weapon_state_data));
+	match_assert(THIS_FILE, 167, creation_data);
+	match_assert(THIS_FILE, 168, baseline_state_data);
+
+#pragma push_macro("memset")
+#undef memset
+	memset(weapon_baseline_state_data, 0, sizeof(s_simulation_weapon_state_data));
+#pragma pop_macro("memset")
+	if (c_simulation_item_entity_definition::build_baseline_state_data(sizeof(s_simulation_item_creation_data), weapon_creation_data, sizeof(s_simulation_item_state_data), weapon_baseline_state_data))
+	{
+		weapon_baseline_state_data->multiplayer_state_flags = 0;
+		weapon_baseline_state_data->multiplayer_weapon_identifier = NONE;
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+unsigned long c_simulation_weapon_entity_definition::handle_object_update(long weapon_index, unsigned long update_mask, long state_data_size, void *state_data)
+{
+	s_simulation_weapon_state_data *weapon_state_data = (s_simulation_weapon_state_data *)state_data;
+	weapon_datum *weapon = weapon_get(weapon_index);
+	unsigned long valid_update_mask = 0;
+
+	match_assert(THIS_FILE, 194, (update_mask & ~MASK(k_simulation_weapon_update_flag_count))==0);
+	match_assert(THIS_FILE, 195, state_data_size==sizeof(struct s_simulation_weapon_state_data));
+	match_assert(THIS_FILE, 196, state_data);
+
+	unsigned long item_update_mask = update_mask & MASK(k_simulation_item_update_flag_count);
+	valid_update_mask |= c_simulation_item_entity_definition::handle_object_update(weapon_index, item_update_mask, sizeof(s_simulation_item_state_data), weapon_state_data);
+
+	if (weapon_get_multiplayer_type(weapon_index) != _weapon_multiplayer_type_none)
+	{
+		if (TEST_BIT(update_mask, _simulation_weapon_update_multiplayer_state_bit))
+		{
+			byte multiplayer_state_flags = 0;
+			for (long flag_index = 0; flag_index < k_multiplayer_weapon_state_flag_count; flag_index++)
+			{
+				SET_BIT(multiplayer_state_flags, flag_index, weapon->weapon.flags.test((e_weapon_flags)(_weapon_game_engine_first_bit + flag_index)));
+			}
+
+			if (weapon_state_data->multiplayer_state_flags != multiplayer_state_flags)
+			{
+				weapon_state_data->multiplayer_state_flags = multiplayer_state_flags;
+				SET_BIT(valid_update_mask, _simulation_weapon_update_multiplayer_state_bit, true);
+			}
+		}
+
+		if (TEST_BIT(update_mask, _simulation_weapon_update_multiplayer_weapon_identifier_bit))
+		{
+			if (weapon_state_data->multiplayer_weapon_identifier != weapon->weapon.multiplayer_weapon_identifier)
+			{
+				weapon_state_data->multiplayer_weapon_identifier = weapon->weapon.multiplayer_weapon_identifier;
+				SET_BIT(valid_update_mask, _simulation_weapon_update_multiplayer_weapon_identifier_bit, true);
+			}
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_weapon_update_ammo_bit))
+	{
+		struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		bool age_updated = false;
+		bool force_update = !weapon_can_be_fired(weapon_index);
+
+		if (weapon_state_data->age != weapon->weapon.age || force_update)
+		{
+			weapon_state_data->age = weapon->weapon.age;
+			SET_BIT(valid_update_mask, _simulation_weapon_update_ammo_bit, true);
+			age_updated = true;
+		}
+
+		if (weapon_definition->weapon.magazines.count > 0)
+		{
+			weapon_magazine *primary_magazine = &weapon->weapon.magazines[0];
+
+			if (weapon_state_data->rounds_loaded != primary_magazine->rounds_loaded ||
+				weapon_state_data->rounds_inventory != primary_magazine->rounds_inventory ||
+				age_updated ||
+				force_update)
+			{
+				weapon_state_data->age = weapon->weapon.age;
+				weapon_state_data->rounds_loaded = primary_magazine->rounds_loaded;
+				weapon_state_data->rounds_inventory = primary_magazine->rounds_inventory;
+				SET_BIT(valid_update_mask, _simulation_weapon_update_ammo_bit, true);
+			}
+		}
+	}
+
+	return valid_update_mask;
+}
+
+void c_simulation_weapon_entity_definition::apply_object_update(long weapon_index, unsigned long update_mask, long state_data_size, void const *state_data)
+{
+	s_simulation_weapon_state_data const *weapon_state_data = (s_simulation_weapon_state_data const *)state_data;
+	weapon_datum *weapon = weapon_get(weapon_index);
+
+	match_assert(THIS_FILE, 339, update_mask!=0);
+	match_assert(THIS_FILE, 340, (update_mask & ~MASK(k_simulation_weapon_update_flag_count))==0);
+	match_assert(THIS_FILE, 341, state_data_size==sizeof(struct s_simulation_weapon_state_data));
+	match_assert(THIS_FILE, 342, state_data);
+
+	unsigned long item_update_mask;
+	if ((item_update_mask = update_mask & MASK(k_simulation_item_update_flag_count)) != 0)
+	{
+		c_simulation_item_entity_definition::apply_object_update(weapon_index, item_update_mask, sizeof(s_simulation_item_state_data), weapon_state_data);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_weapon_update_multiplayer_state_bit) || TEST_BIT(update_mask, _simulation_weapon_update_multiplayer_weapon_identifier_bit))
+	{
+		if (weapon_get_multiplayer_type(weapon_index) != _weapon_multiplayer_type_none)
+		{
+			if (TEST_BIT(update_mask, _simulation_weapon_update_multiplayer_state_bit))
+			{
+				for (long flag_index = 0; flag_index < k_multiplayer_weapon_state_flag_count; flag_index++)
+				{
+					weapon->weapon.flags.set((e_weapon_flags)(_weapon_game_engine_first_bit + flag_index), TEST_BIT(weapon_state_data->multiplayer_state_flags, flag_index));
+				}
+			}
+
+			if (TEST_BIT(update_mask, _simulation_weapon_update_multiplayer_weapon_identifier_bit))
+			{
+				if (weapon->weapon.multiplayer_weapon_identifier != weapon_state_data->multiplayer_weapon_identifier)
+				{
+					if (weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit))
+					{
+						game_engine_multiplayer_weapon_deregister(weapon_index);
+					}
+					else
+					{
+						match_assert(THIS_FILE, 379, weapon->weapon.multiplayer_weapon_identifier==NONE);
+					}
+
+					if (weapon_state_data->multiplayer_weapon_identifier != NONE)
+					{
+						game_engine_multiplayer_weapon_register(weapon_index, weapon_state_data->multiplayer_weapon_identifier);
+					}
+
+					if (weapon->weapon.multiplayer_weapon_identifier != weapon_state_data->multiplayer_weapon_identifier)
+					{
+						NETWORK_EVENT(_network_event_level_error, ("simulation:objects: weapon gamestate [0x%08x] object [0x%08x] receiving multiplayer update and failed to set weapon identifier properly, expected [%d] instead it is set to [%d]", weapon->object.simulation_entity_index, weapon_index, weapon_state_data->multiplayer_weapon_identifier, weapon->weapon.multiplayer_weapon_identifier));
+					}
+				}
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:objects: weapon gamestate [0x%08x] object [0x%08x] receiving multiplayer updates but it is not a multiplayer weapon", weapon->object.simulation_entity_index, weapon_index));
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_weapon_update_ammo_bit))
+	{
+		struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+		match_assert(THIS_FILE, 409, weapon_definition);
+
+		weapon->weapon.age = weapon_state_data->age;
+		if (weapon_definition->weapon.magazines.count > 0)
+		{
+			weapon_magazine *primary_magazine = &weapon->weapon.magazines[0];
+			weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.magazines, 0, weapon_magazine_definition);
+
+			if (weapon_state_data->rounds_loaded > magazine_definition->rounds_loaded_maximum ||
+				weapon_state_data->rounds_inventory > magazine_definition->rounds_inventory_maximum)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:objects: weapon gamestate [0x%08x] object [0x%08x], attempting to set rounds loaded/inventroy over maximum", weapon->object.simulation_entity_index, weapon_index));
+			}
+			else
+			{
+				primary_magazine->rounds_loaded = weapon_state_data->rounds_loaded;
+				primary_magazine->rounds_inventory = weapon_state_data->rounds_inventory;
+			}
+		}
+	}
+}
+
+bool c_simulation_weapon_reload_event_definition::apply_game_event(long reference_gamestate_count, long const *gamestate_indices, long payload_size, void const *payload)
+{
+	bool handled = false;
+
+	match_assert(THIS_FILE, 1903, reference_gamestate_count==number_of_entity_references());
+	match_assert(THIS_FILE, 1904, gamestate_indices);
+	match_assert(THIS_FILE, 1905, payload_size==0);
+	match_assert(THIS_FILE, 1906, payload==NULL);
+
+	long unit_index = gamestate_indices[0] == NONE ? NONE : simulation_gamestate_entity_get_object_index(gamestate_indices[0]);
+	if (unit_index != NONE)
+	{
+		e_object_type object_type = object_get_type(unit_index);
+
+		if (FLAG(object_type) & _object_mask_unit)
+		{
+			unit_datum *unit = unit_get(unit_index);
+
+			if (unit->object.damage_flags.test(_object_dead_bit))
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-reload event for dead unit 0x%08X", unit_index));
+			}
+			else
+			{
+				unit_action_submit(unit_index, _unit_action_primary_weapon_primary_reload);
+				unit_action_submit(unit_index, _unit_action_secondary_weapon_primary_reload);
+				simulation_action_unit_reload(unit_index);
+				handled = true;
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-reload event referred to entity [0x%08X] with object [0x%08X] type %d (not a unit)", gamestate_indices[0], unit_index, object_type));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-reload event referred to entity 0x%08X without an object", gamestate_indices[0]));
+	}
+
+	return handled;
+}
+
+bool c_simulation_weapon_drop_event_definition::apply_game_event(long reference_gamestate_count, long const *gamestate_indices, long payload_size, void const *payload)
+{
+	s_simulation_weapon_drop_event_data const *weapon_drop_data = (s_simulation_weapon_drop_event_data const *)payload;
+	bool handled = false;
+
+	match_assert(THIS_FILE, 2142, reference_gamestate_count==number_of_entity_references());
+	match_assert(THIS_FILE, 2143, gamestate_indices);
+	match_assert(THIS_FILE, 2144, payload_size==sizeof(struct s_simulation_weapon_drop_event_data));
+	match_assert(THIS_FILE, 2145, payload);
+
+	long unit_index = gamestate_indices[0] == NONE ? NONE : simulation_gamestate_entity_get_object_index(gamestate_indices[0]);
+	if (unit_index != NONE)
+	{
+		e_object_type object_type = object_get_type(unit_index);
+
+		if (FLAG(object_type) & _object_mask_unit)
+		{
+			unit_datum *unit = unit_get(unit_index);
+			bool primary_weapon = weapon_drop_data->unit_weapon_set_index == _unit_weapon_set_primary;
+
+			match_assert(THIS_FILE, 2162, weapon_drop_data->unit_weapon_set_index>=0 && weapon_drop_data->unit_weapon_set_index<k_unit_weapon_set_count);
+			match_assert(THIS_FILE, 2163, weapon_drop_data->unit_inventory_index>=0 && weapon_drop_data->unit_inventory_index<k_maximum_weapons_per_unit);
+
+			if (unit->object.damage_flags.test(_object_dead_bit))
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-drop event for dead unit 0x%08X inventory index %d", unit_index, weapon_drop_data->unit_inventory_index));
+			}
+			else if (weapon_drop_data->unit_inventory_index == unit->unit.current_weapon_set.weapon_indices[weapon_drop_data->unit_weapon_set_index])
+			{
+				long weapon_index = unit->unit.weapon_object_indices[weapon_drop_data->unit_inventory_index];
+
+				if (weapon_index != NONE)
+				{
+					weapon_datum *weapon = weapon_get(weapon_index);
+
+					if (weapon_drop_data->weapon_definition_index == weapon->definition_index)
+					{
+						unit_action_submit(unit_index, primary_weapon ? _unit_action_primary_weapon_drop : _unit_action_secondary_weapon_drop);
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-drop unit 0x%08X with incorrect %s weapon type in inventory index %d (0x%08X != 0x%08X)", unit_index, primary_weapon ? "primary" : "secondary", weapon_drop_data->unit_inventory_index, weapon_drop_data->weapon_definition_index, weapon->definition_index));
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-drop unit 0x%08X without a weapon in inventory index %d", unit_index, weapon_drop_data->unit_inventory_index));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-drop unit 0x%08X with invalid %s inventory index %d (current %d)", unit_index, primary_weapon ? "primary" : "secondary", weapon_drop_data->unit_inventory_index, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-drop event referred to entity [0x%08X] with object [0x%08X] type %d (not a unit)", gamestate_indices[0], unit_index, object_type));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-drop event referred to entity 0x%08X without an object", gamestate_indices[0]));
+	}
+
+	return handled;
+}
+
+bool c_simulation_weapon_put_away_event_definition::apply_game_event(long reference_gamestate_count, long const *gamestate_indices, long payload_size, void const *payload)
+{
+	s_simulation_weapon_put_away_event_data const *weapon_put_away_data = (s_simulation_weapon_put_away_event_data const *)payload;
+	bool handled = false;
+
+	match_assert(THIS_FILE, 2406, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 2407, gamestate_indices);
+	match_assert(THIS_FILE, 2408, payload_size==sizeof(struct s_simulation_weapon_put_away_event_data));
+	match_assert(THIS_FILE, 2409, payload);
+
+	long unit_index = gamestate_indices[0] == NONE ? NONE : simulation_gamestate_entity_get_object_index(gamestate_indices[0]);
+	if (unit_index != NONE)
+	{
+		e_object_type object_type = object_get_type(unit_index);
+
+		if (FLAG(object_type) & _object_mask_unit)
+		{
+			unit_datum *unit = unit_get(unit_index);
+			bool primary_weapon = weapon_put_away_data->unit_weapon_set_index == _unit_weapon_set_primary;
+
+			match_assert(THIS_FILE, 2427, weapon_put_away_data->unit_weapon_set_index>=0 && weapon_put_away_data->unit_weapon_set_index<k_unit_weapon_set_count);
+			match_assert(THIS_FILE, 2428, weapon_put_away_data->unit_inventory_index>=0 && weapon_put_away_data->unit_inventory_index<k_maximum_weapons_per_unit);
+
+			if (unit->object.damage_flags.test(_object_dead_bit))
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-put-away event for dead unit 0x%08X inventory index %d", unit_index, weapon_put_away_data->unit_inventory_index));
+			}
+			else if (weapon_put_away_data->unit_inventory_index == unit->unit.current_weapon_set.weapon_indices[weapon_put_away_data->unit_weapon_set_index])
+			{
+				long weapon_index = unit->unit.weapon_object_indices[weapon_put_away_data->unit_inventory_index];
+
+				if (weapon_index != NONE)
+				{
+					weapon_datum *weapon = weapon_get(weapon_index);
+
+					if (weapon_put_away_data->weapon_definition_index == weapon->definition_index)
+					{
+						unit_put_away_weapon(unit_index, weapon_put_away_data->unit_weapon_set_index, false);
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-put-away unit 0x%08X with incorrect %s weapon type in inventory index %d (0x%08X != 0x%08X)", unit_index, primary_weapon ? "primary" : "secondary", weapon_put_away_data->unit_inventory_index, weapon_put_away_data->weapon_definition_index, weapon->definition_index));
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-put-away unit 0x%08X without a weapon in inventory index %d", unit_index, weapon_put_away_data->unit_inventory_index));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-put-away unit 0x%08X with invalid %s inventory index %d (current %d)", unit_index, primary_weapon ? "primary" : "secondary", weapon_put_away_data->unit_inventory_index, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-put-away event referred to entity [0x%08X] with object [0x%08X] type %d (not a unit)", gamestate_indices[0], unit_index, object_type));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-put-away event referred to entity 0x%08X without an object", gamestate_indices[0]));
+	}
+
+	return handled;
+}
+
+bool c_simulation_weapon_pickup_event_definition::apply_game_event(long reference_gamestate_count, long const *gamestate_indices, long payload_size, void const *payload)
+{
+	s_simulation_weapon_pickup_event_data const *weapon_pickup_data = (s_simulation_weapon_pickup_event_data const *)payload;
+	bool handled = false;
+
+	match_assert(THIS_FILE, 2671, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 2672, gamestate_indices);
+	match_assert(THIS_FILE, 2673, payload_size==sizeof(struct s_simulation_weapon_pickup_event_data));
+	match_assert(THIS_FILE, 2674, payload);
+
+	long unit_index = gamestate_indices[0] == NONE ? NONE : simulation_gamestate_entity_get_object_index(gamestate_indices[0]);
+	long weapon_index = gamestate_indices[1] == NONE ? NONE : simulation_gamestate_entity_get_object_index(gamestate_indices[1]);
+	if (unit_index != NONE && weapon_index != NONE)
+	{
+		e_object_type object1_type = object_get_type(unit_index);
+		e_object_type object2_type = object_get_type(weapon_index);
+
+		if ((FLAG(object1_type) & _object_mask_unit) && (FLAG(object2_type) & _object_mask_weapon))
+		{
+			unit_datum *unit = unit_get(unit_index);
+			weapon_datum *weapon = weapon_get(weapon_index);
+
+			if (!unit->object.damage_flags.test(_object_dead_bit) && weapon->item.ignore_object_index != unit_index)
+			{
+				if (!weapon->item.flags.test(_item_in_unit_inventory_bit))
+				{
+#pragma push_macro("memcmp")
+#undef memcmp
+					if (memcmp(&unit->unit.current_weapon_set, &weapon_pickup_data->current_weapon_set, sizeof(s_unit_weapon_set)) == 0)
+#pragma pop_macro("memcmp")
+					{
+						unit_weapon_pickup_result pickup_result;
+
+						if (unit_can_pickup_weapon(unit_index, weapon_index, &pickup_result))
+						{
+							bool must_be_readied = false;
+
+							switch (weapon_pickup_data->unit_add_weapon_mode)
+							{
+							case _unit_add_weapon_as_primary_weapon:
+								must_be_readied = pickup_result.can_pick_up[_unit_weapon_set_primary];
+								break;
+							case _unit_add_weapon_swap_for_primary_weapon:
+								must_be_readied = pickup_result.can_swap_for_current[_unit_weapon_set_primary];
+								break;
+							case _unit_add_weapon_as_secondary_weapon:
+								must_be_readied = pickup_result.can_pick_up[_unit_weapon_set_secondary];
+								break;
+							case _unit_add_weapon_swap_for_secondary_weapon:
+								must_be_readied = pickup_result.can_swap_for_current[_unit_weapon_set_secondary];
+								break;
+							}
+
+							if (must_be_readied)
+							{
+								if (distance_squared3d(&unit->object.bounding_sphere_center, &weapon->object.bounding_sphere_center) < 4.0f)
+								{
+									unit_action_request request;
+
+#pragma push_macro("memset")
+#undef memset
+									memset(&request, 0, sizeof(request));
+#pragma pop_macro("memset")
+									request.type = _unit_action_weapon_pickup;
+									request.weapon_pickup.weapon_index = weapon_index;
+									request.weapon_pickup.add_weapon_mode = (short)weapon_pickup_data->unit_add_weapon_mode;
+									if (unit_action_submit(unit_index, &request))
+									{
+										handled = true;
+									}
+									else
+									{
+										NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-pickup unit [0x%08X] weapon [0x%08X] failed to add weapon to inventory (mode %d)", unit_index, weapon_index, weapon_pickup_data->unit_add_weapon_mode));
+									}
+								}
+								else
+								{
+									NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-pickup unit 0x%08X weapon 0x%08X failed distance sanity check", unit_index, weapon_index));
+								}
+							}
+							else
+							{
+								NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-pickup unit 0x%08X weapon 0x%08X pickup rejected (add-weapon mode %d)", unit_index, weapon_index, weapon_pickup_data->unit_add_weapon_mode));
+							}
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-pickup unit 0x%08X weapon 0x%08X unit_can_pickup_weapon failed (unknown reason)", unit_index, weapon_index));
+						}
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-pickup unit 0x%08X weapon 0x%08X inventories differ (#%d %d/%d != #%d %d/%d)",
+							unit_index,
+							weapon_index,
+							unit->unit.current_weapon_set.set_identifier,
+							unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary],
+							unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary],
+							weapon_pickup_data->current_weapon_set.set_identifier,
+							weapon_pickup_data->current_weapon_set.weapon_indices[_unit_weapon_set_primary],
+							weapon_pickup_data->current_weapon_set.weapon_indices[_unit_weapon_set_secondary]));
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-pickup unit 0x%08X weapon 0x%08X is already owned by unit 0x%08X", unit_index, weapon_index, weapon->item.inventory_unit_index));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-pickup unit 0x%08X weapon 0x%08X but unit is already dead", unit_index, weapon_index));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-pickup event referred to entities [0x%08X]/[0x%08X] with objects [0x%08x]/[0x%08X] types %d/%d (not a unit and a weapon)", gamestate_indices[0], gamestate_indices[1], unit_index, weapon_index, object1_type, object2_type));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-pickup event referred to entities 0x%08X/0x%08X without objects (0x%08x/0x%08X)", gamestate_indices[0], gamestate_indices[1], unit_index, weapon_index));
+	}
+
+	return handled;
+}
+
+bool c_simulation_weapon_effect_event_definition::apply_game_event(long reference_gamestate_count, long const *gamestate_indices, long payload_size, void const *payload)
+{
+	s_simulation_weapon_effect_event_data const *weapon_effect_data = (s_simulation_weapon_effect_event_data const *)payload;
+	bool handled = false;
+	long weapon_index;
+
+	match_assert(THIS_FILE, 2976, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 2977, gamestate_indices);
+	match_assert(THIS_FILE, 2978, payload_size==sizeof(struct s_simulation_weapon_effect_event_data));
+	match_assert(THIS_FILE, 2979, payload);
+
+	weapon_index = gamestate_indices[0] == NONE ? NONE : simulation_gamestate_entity_get_object_index(gamestate_indices[0]);
+	if (weapon_index != NONE)
+	{
+		if (weapon_get_multiplayer_type(weapon_index) != _weapon_multiplayer_type_ctf_flag)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-effect event weapon index is not correct type 0x%08X", weapon_index));
+		}
+		else
+		{
+			s_game_globals *globals = scenario_get_game_globals();
+			s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+
+			match_assert(THIS_FILE, 3002, multiplayer_globals);
+
+			s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+			match_assert(THIS_FILE, 3003, runtime_data);
+
+			s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&runtime_data->multiplayer_constants, 0, s_multiplayer_constants);
+			long effect_definition_index = NONE;
+
+			switch (weapon_effect_data->effect_type)
+			{
+			case _simulation_weapon_effect_type_bomb_explode:
+				effect_definition_index = constants->bomb_explode_effect.index;
+				break;
+			case _simulation_weapon_effect_type_bomb_defuse:
+				effect_definition_index = constants->bomb_defuse_effect.index;
+				break;
+			default:
+				NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-effect event had an invalid effect type (0x%08x)", weapon_effect_data->effect_type));
+				break;
+			}
+
+			if (effect_definition_index != NONE)
+			{
+				real_point3d origin = weapon_effect_data->position;
+				real_vector3d forward = *global_up3d;
+				s_effect_vector effect_vectors[5];
+
+				effect_vectors[0].position = effect_vectors[1].position = effect_vectors[2].position = effect_vectors[3].position = effect_vectors[4].position = origin;
+				effect_vectors[0].forward = *global_up3d;
+				effect_vectors[1].forward = *global_down3d;
+				effect_vectors[2].forward = *global_up3d;
+				negate_vector3d(&forward, &effect_vectors[3].forward);
+				effect_vectors[4].forward = forward;
+				effect_vectors[0].name = _string_id_forward;
+				effect_vectors[1].name = _string_id_gravity;
+				effect_vectors[2].name = _string_id_up;
+				effect_vectors[3].name = _string_id_backward;
+				effect_vectors[4].name = _string_id_root;
+				effect_new_unattached_from_markers_lite(effect_definition_index, NULL, NUMBEROF(effect_vectors), effect_vectors, _effect_deterministic);
+			}
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-effect event referred to entities 0x%08X without an object (0x%08x)", gamestate_indices[0], weapon_index));
+	}
+
+	return handled;
+}

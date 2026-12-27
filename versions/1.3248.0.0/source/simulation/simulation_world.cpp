@@ -89,7 +89,7 @@ void c_simulation_world::update()
 
 	if (is_authority())
 	{
-		if (!is_connected() && !is_joining() && !is_dead())
+		if (!is_connected() && !is_joining() && !is_dead() && !is_out_of_sync())
 		{
 			update_authority_join_initiate();
 		}
@@ -113,7 +113,7 @@ void c_simulation_world::update()
 	}
 	else
 	{
-		if (!is_connected() && !is_joining() && !is_dead())
+		if (!is_connected() && !is_joining() && !is_dead() && !is_out_of_sync())
 		{
 			update_client_join_initiate();
 		}
@@ -138,7 +138,7 @@ void c_simulation_world::update()
 
 	if (m_world_type == _simulation_world_type_synchronous_client && m_time_immediate_update)
 	{
-		match_assert(THIS_FILE, 333, m_world_state==_simulation_world_state_joining);
+		match_assert(THIS_FILE, 390, m_world_state==_simulation_world_state_joining);
 	}
 	else
 	{
@@ -150,7 +150,6 @@ void c_simulation_world::update()
 	iterator_begin(&iterator, ULONG_MAX);
 	while (iterator_next(&iterator, &view))
 	{
-		match_assert(THIS_FILE, 349, view);
 		view->update();
 	}
 }
@@ -944,65 +943,26 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 		switch (view->view_type())
 		{
 		case _simulation_view_type_synchronous_to_remote_client:
-			if (get_time() == 0)
+			if (m_world_state != _simulation_world_state_joining)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world: view %s not possible to join, world is in state %s", view->get_view_description(), get_state_string(m_world_state)));
+				join_result = _join_progress_failed;
+			}
+			else if (get_time() == 0)
 			{
 				join_initiated = true;
 			}
 			else
 			{
-				long catchup_view_count = 0;
-				bool attempt_catchup = true;
-
-				s_simulation_world_view_iterator iterator;
-				c_simulation_view *other_view;
-				iterator_begin(&iterator, FLAG(_simulation_view_type_synchronous_to_remote_client));
-				while (iterator_next(&iterator, &other_view))
-				{
-					match_assert(THIS_FILE, 2150, other_view);
-					if (other_view->synchronous_catchup_in_progress())
-					{
-						catchup_view_count++;
-					}
-				}
-
-				if (catchup_view_count >= g_network_configuration.simulation.world.maximum_catchup_views)
-				{
-					attempt_catchup = false;
-				}
-
-				if (m_synchronous_catchup_initiation_failure_timestamp != NONE && network_time_since(m_synchronous_catchup_initiation_failure_timestamp) < g_network_configuration.simulation.world.catchup_failure_timeout)
-				{
-					attempt_catchup = false;
-				}
-
-				if (attempt_catchup)
-				{
-					if (view->synchronous_catchup_initiate())
-					{
-						join_initiated = true;
-					}
-					else
-					{
-						long attempt_count = view->synchronous_catchup_attempt_count();
-						m_synchronous_catchup_initiation_failure_timestamp = network_time_get();
-
-						NETWORK_EVENT(_network_event_level_message, ("simulation:world: view %s synchronous-catchup failed to initiate (%d others), %d attempts have now failed", view->get_view_description(), catchup_view_count, attempt_count));
-
-						if (attempt_count >= g_network_configuration.simulation.world.maximum_catchup_attempts)
-						{
-							NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:world: view %s synchronous-catchup %d>%d attempts have failed, giving up", view->get_view_description(), attempt_count, g_network_configuration.simulation.world.maximum_catchup_attempts));
-
-							join_result = _join_progress_failed;
-						}
-					}
-				}
+				NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:world: view %s synchronous-catchup %d>%d attempts have failed, giving up", view->get_view_description(), 0, g_network_configuration.simulation.world.maximum_catchup_attempts));
+				join_result = _join_progress_failed;
 			}
 			break;
 		case _simulation_view_type_distributed_to_remote_client:
 			join_initiated = view->distributed_join_initiate();
 			break;
 		default:
-			match_unreachable(THIS_FILE, 2207);
+			match_unreachable(THIS_FILE, 2394);
 			break;
 		}
 
@@ -1016,48 +976,32 @@ long c_simulation_world::update_joining_view(c_simulation_view *view)
 
 	if (view->get_view_establishment_mode() == _simulation_view_establishment_mode_joining)
 	{
-		if (!view->client_join_is_finished())
-		{
-			join_result = _join_progress_waiting;
-		}
-		else if (!view_has_acknowledged_active_players(view))
-		{
-			join_result = _join_progress_waiting;
-		}
-		else
+		if (view->client_join_is_finished() && view_has_acknowledged_active_players(view))
 		{
 			join_result = _join_progress_ready;
 		}
 	}
 
-	if (join_result == _join_progress_ready && view->get_view_establishment_mode() == _simulation_view_establishment_mode_joining && is_active())
+	if (join_result == _join_progress_ready)
 	{
-		switch (view->view_type())
+		if (view->get_view_establishment_mode() == _simulation_view_establishment_mode_joining && is_active())
 		{
-		case _simulation_view_type_synchronous_to_remote_client:
-			if (view->synchronous_catchup_in_progress())
-			{
-				view->synchronous_catchup_complete();
-			}
-			break;
-		case _simulation_view_type_distributed_to_remote_client:
-			if (view->distributed_join_in_progress())
+			if (view->view_type() == _simulation_view_type_distributed_to_remote_client && view->distributed_join_in_progress())
 			{
 				view->distributed_join_complete();
 			}
-			break;
-		default:
-			match_unreachable(THIS_FILE, 2394);
-			break;
+
+			NETWORK_EVENT(_network_event_level_message, ("networking:simulation:world: go active, advancing remote client view %s (mode %d -> %d)", view->get_view_description(), view->get_view_establishment_mode(), _simulation_view_establishment_mode_active));
+
+			view->set_view_establishment(_simulation_view_establishment_mode_active, view->get_view_establishment_identifier());
+			if (is_distributed())
+			{
+				verify_player_activation();
+			}
 		}
-
-		NETWORK_EVENT(_network_event_level_message, ("networking:simulation:world: go active, advancing remote client view %s (mode %d -> %d)", view->get_view_description(), view->get_view_establishment_mode(), _simulation_view_establishment_mode_active));
-
-		view->set_view_establishment(_simulation_view_establishment_mode_active, view->get_view_establishment_identifier());
-		verify_player_activation();
 	}
 
-	if (view->client_in_game())
+	if (view->client_in_game() && is_distributed())
 	{
 		match_assert(THIS_FILE, 2472, view_has_acknowledged_active_players(view));
 	}
@@ -1540,6 +1484,8 @@ void c_simulation_world::change_state_active()
 	match_assert(THIS_FILE, 4048, is_joining());
 
 	m_unsuccessful_join_attempts = 0;
+
+	NETWORK_EVENT(_network_event_level_message, ("h2a2: change_state_active %s, m_next_update_number %d, time_running %d", get_state_string(m_world_state), m_next_update_number, time_running()));
 
 	if (time_running())
 	{
@@ -2502,5 +2448,415 @@ void c_simulation_world::apply_simulation_queue(c_simulation_queue const *simula
 		{
 			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world: simulation queue from simulation update size mismatch [%d != %d]", size, simulation_queue->queued_size_in_bytes()));
 		}
+	}
+}
+
+void c_simulation_world::process_input(unsigned long user_action_mask, player_action const *user_actions)
+{
+	match_assert(THIS_FILE, 419, exists());
+
+	if (runs_simulation())
+	{
+		for (long user_index = 0; user_index < k_number_of_users; user_index++)
+		{
+			if (TEST_BIT(user_action_mask, user_index))
+			{
+				c_simulation_player *local_user = find_player_by_machine(&m_local_machine_identifier, user_index);
+				if (local_user)
+				{
+					local_user->handle_local_input(&user_actions[user_index]);
+				}
+			}
+		}
+	}
+	else if (m_world_type == _simulation_world_type_synchronous_client)
+	{
+		c_simulation_view *view = get_authority_view();
+		match_assert(THIS_FILE, 446, view);
+		view->dispatch_synchronous_actions(user_action_mask, user_actions);
+	}
+	else if (is_playback())
+	{
+	}
+}
+
+void c_simulation_world::process_pending_updates()
+{
+	match_assert(THIS_FILE, 665, exists());
+
+	if (is_authority() && is_distributed())
+	{
+		match_assert(THIS_FILE, 673, m_distributed_world);
+		m_distributed_world->m_entity_database.process_pending_updates();
+	}
+}
+
+void c_simulation_world::notify_gamestate_flush()
+{
+	match_assert(THIS_FILE, 775, exists());
+
+	if (is_authority())
+	{
+		m_gamestate_flushed = true;
+	}
+}
+
+bool c_simulation_world::player_is_in_game(long player_index, s_player_identifier const *player_identifier) const
+{
+	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	bool player_in_game = false;
+
+	match_assert(THIS_FILE, 1326, exists());
+
+	if (player_absolute_index >= 0 && player_absolute_index < NUMBEROF(m_players))
+	{
+		c_simulation_player const *player = &m_players[player_absolute_index];
+		if (player->exists())
+		{
+			s_player_identifier world_player_identifier;
+			player->get_identifier(&world_player_identifier);
+			if (memcmp(player_identifier, &world_player_identifier, sizeof(s_player_identifier)) == 0 && m_watcher->get_player_is_in_game(player_absolute_index, player_identifier))
+			{
+				player_in_game = true;
+			}
+		}
+	}
+
+	return player_in_game;
+}
+
+void c_simulation_world::get_player_machine(long player_index, s_machine_identifier *machine_identifier) const
+{
+	match_assert(THIS_FILE, 2639, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 2640, machine_identifier);
+
+	match_assert(THIS_FILE, 2642, m_players[player_index].exists());
+	m_players[player_index].get_machine_identifier(machine_identifier);
+}
+
+c_simulation_player *c_simulation_world::find_player_by_machine(s_machine_identifier const *machine_identifier, long user_index)
+{
+	long machine_index = NONE;
+	c_simulation_player *player = NULL;
+
+	match_assert(THIS_FILE, 2660, machine_identifier);
+	match_assert(THIS_FILE, 2661, user_index>=0 && user_index<k_number_of_users);
+
+	{
+		unsigned long machine_valid_mask;
+		s_machine_identifier machine_identifiers[k_maximum_machines];
+		players_get_machines(&machine_valid_mask, machine_identifiers);
+
+		for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
+		{
+			if (TEST_BIT(machine_valid_mask, test_machine_index) && memcmp(machine_identifier, &machine_identifiers[test_machine_index], sizeof(s_machine_identifier)) == 0)
+			{
+				machine_index = test_machine_index;
+				break;
+			}
+		}
+	}
+
+	if (machine_index != NONE)
+	{
+		for (long player_index = 0; player_index < k_maximum_players; player_index++)
+		{
+			if (m_players[player_index].exists())
+			{
+				long player_datum_index = m_players[player_index].get_player_index();
+				::player_datum *player_datum = DATUM_GET(player_data, player_datum_index, ::player_datum);
+				if (player_datum->machine_index == machine_index && player_datum->machine_user_index == user_index)
+				{
+					match_assert(THIS_FILE, 2699, !TEST_BIT(player_datum->flags, _player_left_game_bit));
+
+					player = &m_players[player_index];
+					match_assert(THIS_FILE, 2705, player->exists());
+					break;
+				}
+			}
+		}
+	}
+
+	return player;
+}
+
+void c_simulation_world::handle_synchronous_client_actions(s_machine_identifier const *remote_machine_identifier, unsigned long valid_user_mask, player_action const *user_actions)
+{
+	match_assert(THIS_FILE, 2931, remote_machine_identifier);
+	match_assert(THIS_FILE, 2932, memcmp(remote_machine_identifier, &m_local_machine_identifier, sizeof(m_local_machine_identifier))!=0);
+
+	for (long user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		if (TEST_BIT(valid_user_mask, user_index))
+		{
+			c_simulation_player *local_user = find_player_by_machine(remote_machine_identifier, user_index);
+			if (local_user)
+			{
+				local_user->handle_remote_synchronous_input(&user_actions[user_index]);
+			}
+		}
+	}
+}
+
+c_simulation_view *c_simulation_world::get_client_view_by_machine_identifier(s_machine_identifier const *remote_machine_identifier)
+{
+	c_simulation_view *view = NULL;
+
+	match_assert(THIS_FILE, 3483, exists());
+	match_assert(THIS_FILE, 3484, remote_machine_identifier);
+
+	s_simulation_world_view_iterator iterator;
+	c_simulation_view *test_view;
+	iterator_begin(&iterator, k_simulation_view_mask_client);
+	while (iterator_next(&iterator, &test_view))
+	{
+		match_assert(THIS_FILE, 3492, test_view!=NULL);
+
+		s_machine_identifier test_view_identifier;
+		test_view->get_machine_identifier(&test_view_identifier);
+		if (memcmp(&test_view_identifier, remote_machine_identifier, sizeof(s_machine_identifier)) == 0)
+		{
+			view = test_view;
+			break;
+		}
+	}
+
+	return view;
+}
+
+void c_simulation_world::handle_view_establishment(c_simulation_view *view, bool established)
+{
+	if (established && view == get_authority_view())
+	{
+		match_assert(THIS_FILE, 3906, !is_authority());
+
+		simulation_reset();
+		if (!simulation_reset_in_progress())
+		{
+			send_player_acknowledgements(true);
+		}
+	}
+}
+
+void c_simulation_world::get_update_queue_status(long *next_update_dequeue, long *last_update_received) const
+{
+	match_assert(THIS_FILE, 4379, next_update_dequeue);
+	match_assert(THIS_FILE, 4380, last_update_received);
+	match_assert(THIS_FILE, 4381, exists());
+	match_assert(THIS_FILE, 4382, !runs_simulation());
+
+	*next_update_dequeue = m_update_queue_next_update_number_to_dequeue;
+	*last_update_received = m_update_queue_latest_update_number_received;
+}
+
+void c_simulation_world::get_synchronous_client_status(long *gamestate_write_progress) const
+{
+	enum
+	{
+		_simulation_world_type_synchronous_game_client = _simulation_world_type_synchronous_client
+	};
+	match_assert(THIS_FILE, 4393, gamestate_write_progress);
+	match_assert(THIS_FILE, 4394, exists());
+	match_assert(THIS_FILE, 4395, m_world_type==_simulation_world_type_synchronous_game_client);
+
+	*gamestate_write_progress = m_synchronous_gamestate_write_progress;
+}
+
+void c_simulation_world::debug_render()
+{
+	if (m_world_type != _simulation_world_type_none)
+	{
+		switch (m_world_type)
+		{
+		case _simulation_world_type_distributed_authority:
+		case _simulation_world_type_distributed_client:
+			match_assert(THIS_FILE, 4409, m_distributed_world);
+			m_distributed_world->m_entity_database.debug_render();
+			break;
+		}
+	}
+}
+
+void c_simulation_world::destroy_world()
+{
+	match_assert(THIS_FILE, 247, m_world_type!=_simulation_world_type_none);
+
+	NETWORK_EVENT(_network_event_level_message, ("h2a2: c_simulation_world::destroy_world()"));
+
+	disconnect();
+
+	if (is_synchronous())
+	{
+		match_assert(THIS_FILE, 256, m_synchronous_gamestate_write_progress==NONE);
+		match_assert(THIS_FILE, 257, m_synchronous_gamestate_write_buffer==NULL);
+	}
+
+	match_assert(THIS_FILE, 261, !time_running());
+
+	match_assert(THIS_FILE, 264, m_view_count>=0 && m_view_count<=k_simulation_world_maximum_views);
+	while (m_view_count > 0)
+	{
+		simulation_remove_view_from_world(m_views[m_view_count - 1]);
+	}
+
+	delete_all_players();
+	delete_all_actors();
+
+	if (is_distributed())
+	{
+		match_assert(THIS_FILE, 277, m_distributed_world);
+
+		m_distributed_world->m_event_handler.destroy();
+		m_distributed_world->m_entity_database.destroy();
+		m_distributed_world->m_entity_manager.destroy();
+		m_distributed_world->m_event_manager.destroy();
+		void simulation_gamestate_entities_reset();
+		simulation_gamestate_entities_reset();
+	}
+
+	if (runs_simulation())
+	{
+		m_bookkeeping_simulation_queue.dispose();
+		m_game_simulation_queue.dispose();
+	}
+	else
+	{
+		update_queue_reset();
+	}
+
+	m_watcher = NULL;
+	m_distributed_world = NULL;
+	m_world_type = _simulation_world_type_none;
+}
+
+bool c_simulation_world::synchronous_gamestate_write_begin()
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 3052, exists());
+	match_assert(THIS_FILE, 3053, m_world_type==_simulation_world_type_synchronous_client);
+	match_assert(THIS_FILE, 3054, !synchronous_gamestate_write_in_progress());
+	match_assert(THIS_FILE, 3055, m_synchronous_gamestate_write_buffer==NULL);
+
+	m_synchronous_gamestate_write_buffer = texture_cache_malloc(k_synchronous_gamestate_write_buffer_size, _texture_cache_allocation_more_reliable, THIS_FILE, 3057, NULL, NULL, NULL);
+	if (m_synchronous_gamestate_write_buffer)
+	{
+		m_synchronous_gamestate_write_progress = 0;
+		success = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:world:gamestate: OUT OF MEMORY allocating gamestate write buffer (%d bytes)", k_synchronous_gamestate_write_buffer_size));
+	}
+
+	return success;
+}
+
+bool c_simulation_world::synchronous_gamestate_write_compressed(long gamestate_block_offset, long gamestate_block_size, void const *gamestate_data)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 3081, exists());
+	match_assert(THIS_FILE, 3082, m_world_type==_simulation_world_type_synchronous_client);
+
+	if (synchronous_gamestate_write_in_progress())
+	{
+		if (m_synchronous_gamestate_write_progress == gamestate_block_offset)
+		{
+			match_assert(THIS_FILE, 3088, gamestate_block_offset+gamestate_block_size >= gamestate_block_offset);
+
+			if (m_synchronous_gamestate_write_buffer && gamestate_block_offset >= 0 && gamestate_block_size > 0 && gamestate_block_offset + gamestate_block_size <= k_synchronous_gamestate_write_buffer_size)
+			{
+				void *destination = offset_pointer(m_synchronous_gamestate_write_buffer, gamestate_block_offset);
+#pragma push_macro("memcpy")
+#undef memcpy
+				memcpy(destination, gamestate_data, gamestate_block_size);
+#pragma pop_macro("memcpy")
+				m_synchronous_gamestate_write_progress = m_synchronous_gamestate_write_progress + gamestate_block_size;
+				success = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world:gamestate: gamestate offset/size %d/%d overflowed buffer [0, %d)", gamestate_block_offset, gamestate_block_size, k_synchronous_gamestate_write_buffer_size));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world:gamestate: out-of-order gamestate offset/size [%d]/[%d] != expected [%d]", gamestate_block_offset, gamestate_block_size, m_synchronous_gamestate_write_progress));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:world:gamestate: no gamestate transfer in progress, ignoring block offset/size [%d]/[%d]", gamestate_block_offset, gamestate_block_size));
+	}
+
+	return success;
+}
+
+void c_simulation_world::create_player(long player_index, long game_simulation)
+{
+	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	player_datum *player = player_get(player_index);
+	bool local_player = player->user_index != NONE;
+	long player_type = NONE;
+
+	NETWORK_EVENT(_network_event_level_verbose, ("networking:simulation:players: create player 0x%08X", player_index));
+
+	match_assert(THIS_FILE, 1131, player_absolute_index>=0 && player_absolute_index<NUMBEROF(m_players));
+
+	match_assert(THIS_FILE, 1134, !TEST_BIT(player->flags, _player_left_game_bit));
+	match_assert(THIS_FILE, 1135, player->machine_index>=0 && player->machine_index<k_maximum_machines);
+	match_assert(THIS_FILE, 1136, player->machine_user_index>=0 && player->machine_user_index<k_number_of_users);
+
+	if (is_authority())
+	{
+		{
+			unsigned long gamestate_machine_valid_mask;
+			s_machine_identifier gamestate_machine_identifiers[k_maximum_machines];
+			players_get_machines(&gamestate_machine_valid_mask, gamestate_machine_identifiers);
+
+			match_assert(THIS_FILE, 1146, TEST_BIT(gamestate_machine_valid_mask, player->machine_index));
+			match_assert(THIS_FILE, 1147, memcmp(&player->machine_identifier, &gamestate_machine_identifiers[player->machine_index], sizeof(player->machine_identifier))==0);
+		}
+
+		if (!game_is_playback())
+		{
+			bool machines_match = memcmp(&m_local_machine_identifier, &player->machine_identifier, sizeof(s_machine_identifier)) == 0;
+			if (machines_match != local_player)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:world: player %d machine_identifier doesn't match (this will be fixed up later)", player_index));
+			}
+		}
+	}
+
+	switch (game_simulation)
+	{
+	case _game_simulation_local:
+		player_type = _simulation_player_type_local_authoritative;
+		break;
+	case _game_simulation_synchronous_client:
+	case _game_simulation_synchronous_server:
+		player_type = local_player ? _simulation_player_type_local_authoritative : _simulation_player_type_remote_synchronous;
+		break;
+	case _game_simulation_distributed_client:
+		player_type = local_player ? _simulation_player_type_local_predicted : _simulation_player_type_remote_replicated;
+		break;
+	case _game_simulation_distributed_server:
+		player_type = local_player ? _simulation_player_type_local_authoritative : _simulation_player_type_remote_predicted;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1192);
+		break;
+	}
+
+	if (local_player)
+	{
+		director_reset_user_game_camera(player->user_index);
+	}
+
+	{
+		c_simulation_player *simulation_player = &m_players[player_absolute_index];
+		match_assert(THIS_FILE, 1208, !simulation_player->exists());
+		simulation_player->initialize(this, player_absolute_index, player_index, player_type, &player->player_identifier, &player->machine_identifier);
 	}
 }

@@ -716,8 +716,8 @@ void rasterizer_restore_d3d_context(void)
 }
 
 void rasterizer_targets_dispose(void);
-void rasterizer_secondary_targets_dispose(void);
-void rasterizer_primary_targets_dispose(void);
+__declspec(noinline) void rasterizer_secondary_targets_dispose(void);
+__declspec(noinline) void rasterizer_primary_targets_dispose(void);
 bool rasterizer_targets_initialize(void);
 bool rasterizer_secondary_targets_initialize(void);
 bool rasterizer_primary_targets_initialize(void);
@@ -826,4 +826,938 @@ void rasterizer_emblems_initialize_for_new_map(void)
 
 void rasterizer_flush_palettes_for_new_bsp(void)
 {
+}
+
+void rasterizer_crash_gpu(void)
+{
+}
+
+static bool g_report_texture_usage;
+
+void rasterizer_debug_frame_usage(bool enable)
+{
+	g_report_texture_usage= enable;
+}
+
+bool rasterizer_initialize(void);
+
+void rasterizer_initialize_subsystem(void)
+{
+	rasterizer_initialize();
+}
+
+bool rasterizer_is_initialized(void)
+{
+	return global_d3d_device != NULL;
+}
+
+void rasterizer_postprocess_frame(void)
+{
+}
+
+void rasterizer_set_stipple_mode(short mode)
+{
+}
+
+void rasterizer_unset_hack_palette(long stage_index)
+{
+	match_assert(THIS_FILE, 6382, stage_index>=0 && stage_index<4);
+}
+
+void rasterizer_preload_texture_later(bitmap_data *bitmap)
+{
+	if (rasterizer_globals.texture_preload_queue.count < NUMBEROF(rasterizer_globals.texture_preload_queue.bitmaps) && bitmap->type != _bitmap_type_3d)
+	{
+		long queue_index= rasterizer_globals.texture_preload_queue.first_index;
+		bool queued= false;
+
+		for (long i= 0; i < rasterizer_globals.texture_preload_queue.count; i++)
+		{
+			if (rasterizer_globals.texture_preload_queue.bitmaps[queue_index] == bitmap)
+			{
+				queued= true;
+				break;
+			}
+
+			queue_index++;
+			if (queue_index == NUMBEROF(rasterizer_globals.texture_preload_queue.bitmaps))
+			{
+				queue_index= 0;
+			}
+		}
+
+		if (!queued)
+		{
+			rasterizer_globals.texture_preload_queue.count++;
+			rasterizer_globals.texture_preload_queue.bitmaps[queue_index]= bitmap;
+		}
+	}
+}
+
+static rectangle2d dirty_message_bounds;
+static byte const *dirty_message;
+static long dirty_message_pixel_intensity_scale;
+
+void rasterizer_set_dirty_message(rectangle2d const *bounds, byte const *message, long pixel_intensity_scale)
+{
+	match_assert(THIS_FILE, 2935, bounds);
+	match_assert(THIS_FILE, 2936, pixel_intensity_scale>0 && pixel_intensity_scale<256);
+	dirty_message= message;
+	dirty_message_bounds= *bounds;
+	dirty_message_pixel_intensity_scale= pixel_intensity_scale;
+}
+
+extern bool g_rasterizer_report_shader_code;
+extern long current_vertex_shader_index;
+void rasterizer_frame_end_helper_181201de0(void);
+void rasterizer_profile_frame_end(void);
+
+void rasterizer_frame_end(void)
+{
+	match_assert(THIS_FILE, 2899, global_d3d_device);
+	g_rasterizer_report_shader_code= false;
+	rasterizer_debug_options.frame_dump= false;
+	rasterizer_frame_end_helper_181201de0();
+	rasterizer_profile_frame_end();
+	current_vertex_shader_index= NONE;
+}
+
+void rasterizer_setup_window(rasterizer_window_begin_parameters const *parameters);
+enum { RASTERIZER_MAX_NESTED_WINDOW_DEPTH = 2 };
+
+bool rasterizer_window_begin(rasterizer_window_begin_parameters const *parameters)
+{
+	match_assert(THIS_FILE, 2283, parameters);
+	match_assert(THIS_FILE, 2284, g_rasterizer_window_stack_top<RASTERIZER_MAX_NESTED_WINDOW_DEPTH);
+	g_rasterizer_window_stack_top++;
+	g_window_parameters_stack[g_rasterizer_window_stack_top]= *parameters;
+	rasterizer_setup_window(&g_window_parameters_stack[g_rasterizer_window_stack_top]);
+
+	return true;
+}
+
+void rasterizer_window_end(void)
+{
+	match_assert(THIS_FILE, 2835, global_d3d_device);
+	if (global_window_parameters.rasterizer_target)
+	{
+		rasterizer_profile_enable(true);
+	}
+	match_assert(THIS_FILE, 2868, g_rasterizer_window_stack_top>=0);
+	if (--g_rasterizer_window_stack_top >= 0)
+	{
+		real_rectangle2d frustum_bounds;
+
+		rasterizer_setup_window(&g_window_parameters_stack[g_rasterizer_window_stack_top]);
+		render.player_window_index= g_window_parameters_stack[g_rasterizer_window_stack_top].window_index;
+		render.fog= g_window_parameters_stack[g_rasterizer_window_stack_top].fog;
+		render.camera= g_window_parameters_stack[g_rasterizer_window_stack_top].camera;
+		render_camera_build_viewport_frustum_bounds(&render.camera, &frustum_bounds);
+		render_camera_build_projection(&render.camera, &frustum_bounds, &render.projection);
+	}
+}
+
+void rasterizer_restore_screen_projection(void)
+{
+	real_vector4d constants[5];
+	real width= (real)(short)(global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0);
+	constants[0].i= 2.0f / width;
+	constants[0].j= 0.0f;
+	constants[0].k= 0.0f;
+	constants[0].l= -1.0f - 1.0f / width - (real)(2 * global_window_parameters.camera.viewport_bounds.x0) / width;
+
+	real height= (real)(short)(global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0);
+	constants[1].i= 0.0f;
+	constants[1].j= -2.0f / height;
+	constants[1].k= 0.0f;
+	constants[1].l= (real)(2 * global_window_parameters.camera.viewport_bounds.y0) / height + (1.0f / height + 1.0f);
+
+	real_vector4d identity= { 1.0f, 0.0f, 0.0f, 0.0f };
+	constants[2]= identity;
+	constants[3]= constants[2];
+	constants[4]= constants[2];
+
+	g_vertex_shader_constants.set(0xb1, constants, 5);
+}
+
+extern bool g_rasterizer_letterbox;
+long rasterizer_settings_get_level_of_detail(void);
+long rasterizer_settings_get_aspect_ratio(void);
+void render_set_quality(long quality);
+
+void rasterizer_set_display_resolution(long width, long height)
+{
+	real scale;
+	short offset_y= 0;
+
+	if (g_rasterizer_letterbox)
+	{
+		real aspect= (real)height / (real)width;
+		real const target_aspect= 9.0f / 16.0f;
+
+		if (aspect < target_aspect)
+		{
+			long border= (long)((width * 0.5f) * (aspect / target_aspect - 1.0f));
+			offset_y= -(short)border;
+		}
+	}
+
+	scale= (real)height / 1200.0f;
+	rasterizer_globals_set_bounds(
+		width,
+		height,
+		offset_y,
+		0,
+		(short)((scale * 1920.0f - (real)width) * 0.5),
+		0,
+		scale,
+		1.0f);
+	rasterizer_globals.display_width= (short)width;
+	rasterizer_globals.display_height= (short)height;
+	rasterizer_globals_unused(NONE, NONE);
+	render_set_quality(rasterizer_settings_get_level_of_detail());
+	rasterizer_globals.widescreen= rasterizer_settings_get_aspect_ratio() != 0;
+}
+
+extern ID3D11ShaderResourceView *global_d3d_texture_depth_buffer;
+extern ID3D11ShaderResourceView *global_d3d_texture_render_primary_msaa;
+extern ID3D11RenderTargetView *global_d3d_surface_render_primary_msaa;
+extern ID3D11RenderTargetView *global_d3d_surface_render_primary;
+extern ID3D11RenderTargetView *global_d3d_surface_render_primary_depth_stencil;
+extern ID3D11RenderTargetView *global_d3d_surface_back_buffer;
+extern ID3D11Texture2D *global_d3d_surface_render_z;
+extern ID3D11RenderTargetView *global_d3d_surface_render_z_as_target_z;
+
+__declspec(noinline) void rasterizer_primary_targets_dispose(void)
+{
+	if (rasterizer_texture_release_callback)
+		rasterizer_texture_release_callback(global_d3d_surface_render_primary_msaa);
+	if (rasterizer_texture_release_callback)
+		rasterizer_texture_release_callback(global_d3d_surface_render_primary);
+	if (rasterizer_texture_release_callback)
+		rasterizer_texture_release_callback(global_d3d_surface_render_primary_depth_stencil);
+
+	if (global_d3d_surface_render_z)
+	{
+		((IUnknown *)global_d3d_surface_render_z)->Release();
+		global_d3d_surface_render_z= NULL;
+	}
+	if (global_d3d_texture_render_primary_msaa)
+	{
+		((IUnknown *)global_d3d_texture_render_primary_msaa)->Release();
+		global_d3d_texture_render_primary_msaa= NULL;
+	}
+	if (global_d3d_surface_render_primary_msaa)
+	{
+		((IUnknown *)global_d3d_surface_render_primary_msaa)->Release();
+		global_d3d_surface_render_primary_msaa= NULL;
+	}
+	if (global_d3d_texture_depth_buffer)
+	{
+		((IUnknown *)global_d3d_texture_depth_buffer)->Release();
+		global_d3d_texture_depth_buffer= NULL;
+	}
+	if (global_d3d_texture_render_primary)
+	{
+		((IUnknown *)global_d3d_texture_render_primary)->Release();
+		global_d3d_texture_render_primary= NULL;
+	}
+	if (global_d3d_surface_render_primary)
+	{
+		((IUnknown *)global_d3d_surface_render_primary)->Release();
+		global_d3d_surface_render_primary= NULL;
+	}
+	if (global_d3d_surface_render_primary_depth_stencil)
+	{
+		((IUnknown *)global_d3d_surface_render_primary_depth_stencil)->Release();
+		global_d3d_surface_render_primary_depth_stencil= NULL;
+	}
+
+	if (rasterizer_texture_release_callback)
+		rasterizer_texture_release_callback(global_d3d_surface_back_buffer);
+	if (global_d3d_surface_back_buffer)
+	{
+		((IUnknown *)global_d3d_surface_back_buffer)->Release();
+		global_d3d_surface_back_buffer= NULL;
+	}
+}
+
+extern ID3D11ShaderResourceView *global_d3d_texture_secondary_1;
+extern ID3D11ShaderResourceView *global_d3d_texture_secondary_2;
+extern ID3D11ShaderResourceView *global_d3d_texture_secondary_3;
+extern ID3D11ShaderResourceView *global_d3d_texture_secondary_4;
+extern ID3D11ShaderResourceView *global_d3d_texture_secondary_5;
+extern ID3D11ShaderResourceView *global_d3d_texture_secondary_6;
+extern ID3D11RenderTargetView *global_d3d_surface_secondary_1;
+extern ID3D11RenderTargetView *global_d3d_surface_secondary_2;
+
+__declspec(noinline) void rasterizer_secondary_targets_dispose(void)
+{
+	if (global_d3d_texture_secondary_1)
+	{
+		debug_track_nonheap_free(global_d3d_texture_secondary_1, THIS_FILE, 4478);
+		if (global_d3d_texture_secondary_1)
+		{
+			((IUnknown *)global_d3d_texture_secondary_1)->Release();
+			global_d3d_texture_secondary_1= NULL;
+		}
+	}
+	if (global_d3d_texture_secondary_2)
+	{
+		rasterizer_deallocate_texture(global_d3d_texture_secondary_2);
+		global_d3d_texture_secondary_2= NULL;
+	}
+	if (global_d3d_texture_secondary_3)
+	{
+		debug_track_nonheap_free(global_d3d_texture_secondary_3, THIS_FILE, 4490);
+		if (global_d3d_texture_secondary_3)
+		{
+			((IUnknown *)global_d3d_texture_secondary_3)->Release();
+			global_d3d_texture_secondary_3= NULL;
+		}
+	}
+	if (global_d3d_texture_secondary_4)
+	{
+		debug_track_nonheap_free(global_d3d_texture_secondary_4, THIS_FILE, 4495);
+		if (global_d3d_texture_secondary_4)
+		{
+			((IUnknown *)global_d3d_texture_secondary_4)->Release();
+			global_d3d_texture_secondary_4= NULL;
+		}
+	}
+	if (global_d3d_texture_secondary_5)
+	{
+		rasterizer_deallocate_texture(global_d3d_texture_secondary_5);
+		global_d3d_texture_secondary_5= NULL;
+	}
+	if (global_d3d_texture_secondary_6)
+	{
+		rasterizer_deallocate_texture(global_d3d_texture_secondary_6);
+		global_d3d_texture_secondary_6= NULL;
+	}
+	if (global_d3d_surface_secondary_1)
+	{
+		((IUnknown *)global_d3d_surface_secondary_1)->Release();
+		global_d3d_surface_secondary_1= NULL;
+	}
+	if (global_d3d_surface_secondary_2)
+	{
+		((IUnknown *)global_d3d_surface_secondary_2)->Release();
+		global_d3d_surface_secondary_2= NULL;
+	}
+	if (global_d3d_surface_render_z_as_target_z)
+	{
+		((IUnknown *)global_d3d_surface_render_z_as_target_z)->Release();
+		global_d3d_surface_render_z_as_target_z= NULL;
+	}
+}
+
+void rasterizer_preload_shaders_dispose(void);
+void rasterizer_screen_effect_stop(void);
+void rasterizer_particles_dispose(void);
+void rasterizer_targets_dispose(void);
+void rasterizer_default_bitmaps_dispose(void);
+void rasterizer_transparent_geometry_dispose(void);
+void rasterizer_vertex_shaders_dispose(void);
+void rasterizer_dynavobgeom_dispose(void);
+void rasterizer_screen_effect_dispose(void);
+void rasterizer_vertex_shaders_unused_dispose(void);
+void render_weather_release_pixel_shaders(void);
+void rasterizer_dispose_helper_180f2b290(void);
+void rasterizer_dispose_helper_18120c6f0(void);
+void rasterizer_dispose_helper_18118af90(void);
+void rasterizer_debug_dispose(void);
+void rasterizer_text_cache_dispose(void);
+void rasterizer_profile_dispose(void);
+void rasterizer_widgets_dispose(void);
+void rasterizer_porn_dof_dispose(void);
+void rasterizer_cinematics_dispose(void);
+void texture_cache_delete(void);
+void geometry_cache_delete(void);
+void rasterizer_occlusion_dispose(void);
+void rasterizer_text_dispose(void);
+void rasterizer_shader_submit_dispose(void);
+void rasterizer_dispose_helper_1811fd200(void);
+
+void rasterizer_lock(void);
+void rasterizer_unlock(void);
+
+struct ID3D11DeviceContext_dispose : IUnknown
+{
+	virtual void __stdcall pad0(void) = 0; // wait - use explicit vtable struct below!
+};
+
+struct s_d3d11_context_dispose_vtbl
+{
+	void *methods[110];
+	void (__stdcall *ClearState)(void *);
+	void (__stdcall *Flush)(void *);
+};
+
+struct s_dxgi_swap_chain_present_vtbl
+{
+	void *methods[8];
+	HRESULT (__stdcall *Present)(void *, UINT SyncInterval, UINT Flags);
+};
+
+struct s_shell_display;
+struct s_shell_resource;
+extern bool g_rasterizer_skip_dispose;
+extern s_shell_display *g_rasterizer_display;
+extern s_shell_resource *g_rasterizer_resource;
+
+void rasterizer_dispose(void)
+{
+	if (!shell_application_type() && g_rasterizer_skip_dispose)
+	{
+		return;
+	}
+	if (!rasterizer_globals.initialized)
+	{
+		return;
+	}
+
+	rasterizer_lock();
+	rasterizer_screen_effect_stop();
+	rasterizer_particles_dispose();
+	rasterizer_primary_targets_dispose();
+	rasterizer_secondary_targets_dispose();
+	rasterizer_targets_dispose();
+	rasterizer_default_bitmaps_dispose();
+	rasterizer_transparent_geometry_dispose();
+	rasterizer_vertex_shaders_dispose();
+	rasterizer_dynavobgeom_dispose();
+	rasterizer_screen_effect_dispose();
+	rasterizer_vertex_shaders_unused_dispose();
+	render_weather_release_pixel_shaders();
+	rasterizer_dispose_helper_180f2b290();
+	rasterizer_dispose_helper_18120c6f0();
+	rasterizer_debug_dispose();
+	rasterizer_text_cache_dispose();
+	rasterizer_profile_dispose();
+	rasterizer_dispose_helper_18118af90();
+	rasterizer_widgets_dispose();
+	rasterizer_porn_dof_dispose();
+	rasterizer_cinematics_dispose();
+	texture_cache_delete();
+	geometry_cache_delete();
+	rasterizer_occlusion_dispose();
+	rasterizer_text_dispose();
+	rasterizer_shader_submit_dispose();
+	rasterizer_dispose_helper_1811fd200();
+	if (rasterizer_device)
+	{
+		(*(s_d3d11_context_dispose_vtbl **)rasterizer_device)->ClearState(rasterizer_device);
+		(*(s_d3d11_context_dispose_vtbl **)rasterizer_device)->Flush(rasterizer_device);
+	}
+	if (g_rasterizer_display)
+	{
+		((IUnknown *)g_rasterizer_display)->Release();
+		g_rasterizer_display= NULL;
+	}
+	if (g_rasterizer_resource)
+	{
+		((IUnknown *)g_rasterizer_resource)->Release();
+		g_rasterizer_resource= NULL;
+	}
+	if (rasterizer_device)
+	{
+		((IUnknown *)rasterizer_device)->Release();
+		rasterizer_device= NULL;
+	}
+	if (rasterizer_d3d_device)
+	{
+		rasterizer_d3d_device->Release();
+		rasterizer_d3d_device= NULL;
+	}
+	rasterizer_unlock();
+	rasterizer_globals.initialized= false;
+}
+
+bool bink_playback_in_progress(void);
+void rasterizer_synchronize_textures(void);
+void rasterizer_particles_frame_end(void);
+bool rasterizer_loading_screen_active(void);
+
+extern void (*g_rasterizer_end_frame)(void *, void *);
+extern bool g_is_allow_vsync;
+
+
+
+void rasterizer_present(bitmap_data *bitmap, bool force)
+{
+	if (bink_playback_in_progress())
+	{
+		return;
+	}
+
+	match_assert(THIS_FILE, 3005, global_d3d_device);
+	rasterizer_globals.unknownD5= false;
+	rasterizer_synchronize_textures();
+
+	UINT present_flags= 0;
+	if (g_rasterizer_end_frame)
+	{
+		g_rasterizer_end_frame(g_rasterizer_display, &present_flags);
+	}
+	struct s_dxgi_swap_chain : IUnknown
+	{
+		virtual void __stdcall pad3() = 0;
+		virtual void __stdcall pad4() = 0;
+		virtual void __stdcall pad5() = 0;
+		virtual void __stdcall pad6() = 0;
+		virtual void __stdcall pad7() = 0;
+		virtual HRESULT __stdcall Present(UINT SyncInterval, UINT Flags) = 0;
+	};
+	HRESULT hr= ((s_dxgi_swap_chain *)g_rasterizer_display)->Present(g_is_allow_vsync, present_flags);
+	if (FAILED(hr))
+	{
+		rasterizer_dx11_error(hr, "global_d3d_chain->Present(g_is_allow_vsync, renderDisplayParameters.PresentFlags)");
+		error(_error_silent, "### ERROR rasterizer_present failed");
+		rasterizer_globals.device_lost= true;
+		return;
+	}
+	rasterizer_globals.frame_index++;
+	rasterizer_particles_frame_end();
+	if (!rasterizer_loading_screen_active() && global_rasterizer_data)
+	{
+		long count= rasterizer_globals.texture_preload_queue.count;
+		if (count > 0)
+		{
+			long first= rasterizer_globals.texture_preload_queue.first_index;
+			long n= (long)MIN((size_t)10, MIN((size_t)count, (size_t)NUMBEROF(rasterizer_globals.texture_preload_queue.bitmaps) - (size_t)first));
+			first+= n;
+			count-= n;
+			rasterizer_globals.texture_preload_queue.count= count;
+			if (first >= (long)NUMBEROF(rasterizer_globals.texture_preload_queue.bitmaps))
+				first= 0;
+			rasterizer_globals.texture_preload_queue.first_index= first;
+		}
+	}
+}
+
+void rasterizer_render_scene_helper_1811f29f0(void);
+bool rasterizer_is_fullscreen(void);
+void render_scene(long, bool, bool, bool, long, long, real);
+void profile_enter(wchar_t const *);
+void profile_exit(void);
+extern bool g_rasterizer_debug_flag_181ce94c4;
+extern long g_rasterizer_debug_mode_181ce94d4;
+
+void rasterizer_render_scene(bool force_simple)
+{
+	rasterizer_render_scene_helper_1811f29f0();
+	if (g_rasterizer_debug_flag_181ce94c4)
+	{
+		render_scene(4, false, false, false, 0, 0, 0.0f);
+	}
+	else if (rasterizer_debug_options.debug_view)
+	{
+		render_scene(5, false, false, false, 0, 0, 0.0f);
+	}
+	else if (g_rasterizer_debug_mode_181ce94d4 > 0 && !((1 << g_rasterizer_debug_mode_181ce94d4) & 0xC0))
+	{
+		render_scene(0, true, false, false, 0, 0, 0.0f);
+	}
+	else if (global_window_parameters.rasterizer_target == 2)
+	{
+		profile_enter(L"render_scene_dynamic_envmap");
+		render_scene(1, true, false, false, 0, 0, 0.0f);
+		profile_exit();
+	}
+	else
+	{
+		bool a= !force_simple && global_frame_parameters.frame_type != 6;
+		bool b= !force_simple && global_frame_parameters.frame_type != 7 && rasterizer_is_fullscreen();
+		profile_enter(L"render_scene_normally");
+		render_scene(1, true, a, b, 0, 0, 0.0f);
+		profile_exit();
+	}
+}
+
+real rasterizer_get_near_clip_distance(void);
+real rasterizer_get_far_clip_distance(void);
+void rasterizer_profile_frame_begin(void);
+void rasterizer_occlusion_frame_begin(void);
+struct c_prt_manager
+{
+	static void init_frame(void);
+};
+
+void rasterizer_frame_begin(rasterizer_frame_begin_parameters const *parameters)
+{
+	match_assert(THIS_FILE, 1867, global_d3d_device);
+	match_assert(THIS_FILE, 1869, parameters);
+	match_assert(THIS_FILE, 1870, parameters->frame_type>_render_frame_none && parameters->frame_type<NUMBER_OF_RENDER_FRAME_TYPES);
+	match_assert(THIS_FILE, 1871, parameters->time>=0.0f);
+	global_frame_parameters= *parameters;
+	rasterizer_globals.z_near_value= rasterizer_distance_to_z_value(rasterizer_globals.clip_planes.z_near, _rasterizer_z_value_z_buffer);
+	rasterizer_globals.z_far_value= rasterizer_distance_to_z_value(rasterizer_globals.clip_planes.z_far, _rasterizer_z_value_z_buffer);
+	if (rasterizer_globals.clip_planes.z_near == 0.0f)
+	{
+		rasterizer_globals.clip_planes.z_near= rasterizer_clip_defaults.z_near;
+	}
+	if (rasterizer_globals.clip_planes.z_far == 0.0f)
+	{
+		rasterizer_globals.clip_planes.z_far= rasterizer_clip_defaults.z_far;
+	}
+	rasterizer_globals.clip_planes.z_near= rasterizer_get_near_clip_distance();
+	rasterizer_globals.clip_planes.z_far= rasterizer_get_far_clip_distance();
+	rasterizer_profile_frame_begin();
+	rasterizer_occlusion_frame_begin();
+	match_assert(THIS_FILE, 1899, !rasterizer_loading_screen_active());
+	global_rasterizer_state.light.unknown189= false;
+	global_rasterizer_state.light.rendering_lightmap_shadows= false;
+	rasterizer_globals.geometry_decompression_dirty= true;
+	rasterizer_globals.particle_constants_dirty= true;
+	c_prt_manager::init_frame();
+}
+
+enum
+{
+	NUMBER_OF_RASTERIZER_BUFFER_USAGES = 3,
+	D3D11_BIND_INDEX_BUFFER = 2
+};
+
+extern void (*rasterizer_texture_alloc_callback)(void *hardware_format, size_t size, char const *file, long line, long type);
+extern long global_d3d_index_buffer_count;
+extern long g_index_buffer_next_index;
+extern ID3D11Resource *g_index_buffers[100000];
+
+bool rasterizer_allocate_vertex_buffer(long vertex_count, long vertex_size, long extra_bytes, long usage, void **out_hardware_format)
+{
+	bool success;
+	ID3D11Buffer *pVertexBuffer= NULL;
+	long byte_size= vertex_count * vertex_size + extra_bytes;
+
+	match_assert(THIS_FILE, 6135, global_d3d_device);
+	match_assert(THIS_FILE, 6136, out_hardware_format);
+	match_assert(THIS_FILE, 6137, usage>=0 && usage<NUMBER_OF_RASTERIZER_BUFFER_USAGES);
+
+	D3D11_BUFFER_DESC desc;
+	desc.ByteWidth= byte_size;
+	desc.Usage= D3D11_USAGE_DYNAMIC;
+	desc.BindFlags= D3D11_BIND_VERTEX_BUFFER;
+	desc.CPUAccessFlags= D3D11_CPU_ACCESS_WRITE;
+	desc.MiscFlags= 0;
+	desc.StructureByteStride= 0;
+
+	if (rasterizer_d3d_call_begin)
+		rasterizer_d3d_call_begin(THIS_FILE, 6147);
+	HRESULT result= global_d3d->CreateBuffer(&desc, NULL, &pVertexBuffer);
+	if (result >= 0)
+	{
+		success= true;
+	}
+	else
+	{
+		success= false;
+		rasterizer_dx11_error(result, "global_d3d->CreateBuffer(&desc, NULL, &pVertexBuffer)");
+	}
+	if (rasterizer_d3d_call_end)
+		rasterizer_d3d_call_end();
+
+	success= success && pVertexBuffer != NULL;
+	if (pVertexBuffer && rasterizer_texture_alloc_callback)
+		rasterizer_texture_alloc_callback(pVertexBuffer, (long long)byte_size, THIS_FILE, 6154, 2);
+
+	*out_hardware_format= pVertexBuffer;
+	if (success)
+		debug_track_nonheap_alloc(pVertexBuffer, (long long)byte_size, (debug_memory_type)0, THIS_FILE, 6160, "DX11", "VertexBuffer", NULL);
+
+	return success;
+}
+
+bool rasterizer_allocate_index_buffer(long index_count, long usage, long *out_hardware_format)
+{
+	enum
+	{
+		k_index_buffer_max_size = 0x40000,
+		k_index_buffer_pool_size = 0x80000
+	};
+	bool success= index_count <= k_index_buffer_max_size;
+	long hardware_format= NONE;
+
+	match_assert(THIS_FILE, 6078, out_hardware_format);
+	match_assert(THIS_FILE, 6079, (usage >= 0) && (usage < NUMBER_OF_RASTERIZER_BUFFER_USAGES));
+
+	if (shell_application_type() && index_count <= k_index_buffer_max_size)
+	{
+		if (global_d3d_index_buffer_count == 0 || g_index_buffer_next_index + index_count > global_d3d_index_buffer_count * k_index_buffer_max_size)
+		{
+			D3D11_BUFFER_DESC desc;
+			desc.ByteWidth= k_index_buffer_pool_size;
+			desc.Usage= D3D11_USAGE_DYNAMIC;
+			desc.BindFlags= D3D11_BIND_INDEX_BUFFER;
+			desc.CPUAccessFlags= D3D11_CPU_ACCESS_WRITE;
+			desc.MiscFlags= 0;
+			desc.StructureByteStride= 0;
+
+			ID3D11Buffer *pIndexBuffer= NULL;
+			if (rasterizer_d3d_call_begin)
+				rasterizer_d3d_call_begin(THIS_FILE, 6096);
+			HRESULT result= global_d3d->CreateBuffer(&desc, NULL, &pIndexBuffer);
+			if (result >= 0)
+			{
+				success= true;
+			}
+			else
+			{
+				success= false;
+				rasterizer_dx11_error(result, "global_d3d->CreateBuffer(&desc, NULL, &pIndexBuffer)");
+			}
+			if (rasterizer_d3d_call_end)
+				rasterizer_d3d_call_end();
+
+			success= success && pIndexBuffer != NULL;
+			if (pIndexBuffer && rasterizer_texture_alloc_callback)
+				rasterizer_texture_alloc_callback(pIndexBuffer, k_index_buffer_pool_size, THIS_FILE, 6103, 2);
+
+			if (success)
+			{
+				if (global_d3d_index_buffer_count < 100000)
+				{
+					debug_track_nonheap_alloc(pIndexBuffer, k_index_buffer_pool_size, (debug_memory_type)0, THIS_FILE, 6108, "DX11", "IndexBuffer", NULL);
+					g_index_buffers[global_d3d_index_buffer_count]= (ID3D11Resource *)pIndexBuffer;
+					global_d3d_index_buffer_count++;
+					g_index_buffer_next_index= (global_d3d_index_buffer_count - 1) * k_index_buffer_max_size;
+				}
+			}
+		}
+
+		if (success)
+		{
+			hardware_format= g_index_buffer_next_index;
+			g_index_buffer_next_index+= index_count;
+		}
+	}
+
+	*out_hardware_format= hardware_format;
+	return success;
+}
+
+void rasterizer_window_get_fog(s_render_fog *fog)
+{
+	match_assert(THIS_FILE, 2297, fog);
+	*fog= global_window_parameters.fog;
+}
+
+void rasterizer_fog_scene_begin(s_render_fog const *fog, real_point3d const *camera_position, real_vector3d const *camera_forward);
+
+void rasterizer_window_set_fog(s_render_fog const *fog)
+{
+	match_assert(THIS_FILE, 2309, fog);
+	global_window_parameters.fog= *fog;
+	rasterizer_fog_scene_begin(&global_window_parameters.fog, &render.camera.position, &render.camera.forward);
+}
+
+struct D3D11_BOX
+{
+	UINT left;
+	UINT top;
+	UINT front;
+	UINT right;
+	UINT bottom;
+	UINT back;
+};
+
+struct s_d3d11_rtv_vtbl
+{
+	void *methods[7];
+	void (__stdcall *GetResource)(void *, ID3D11Resource **);
+};
+
+struct s_d3d11_ctx_copy_vtbl
+{
+	void *methods[46];
+	void (__stdcall *CopySubresourceRegion)(void *, ID3D11Resource *, UINT, UINT, UINT, UINT, ID3D11Resource *, UINT, D3D11_BOX const *);
+};
+
+void rasterizer_copy_surface(ID3D11RenderTargetView *src, RECT const *src_rect, ID3D11RenderTargetView *dst, RECT const *dst_rect)
+{
+	match_assert(THIS_FILE, 6707, src && dst);
+	if (!src || !dst)
+	{
+		return;
+	}
+
+	ID3D11Resource *src_resource= NULL;
+	ID3D11Resource *dst_resource= NULL;
+	(*(s_d3d11_rtv_vtbl **)src)->GetResource(src, &src_resource);
+	(*(s_d3d11_rtv_vtbl **)dst)->GetResource(dst, &dst_resource);
+	match_assert(THIS_FILE, 6714, src_resource && dst_resource);
+
+	if (!src_rect && !dst_rect)
+	{
+		(*(s_d3d11_ctx_copy_vtbl **)rasterizer_device)->CopySubresourceRegion(rasterizer_device, dst_resource, 0, 0, 0, 0, src_resource, 0, NULL);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 6723, src_rect && dst_rect);
+		match_assert(THIS_FILE, 6725, src_rect->right - src_rect->left == dst_rect->right - dst_rect->left);
+		match_assert(THIS_FILE, 6726, src_rect->bottom - src_rect->top == dst_rect->bottom - dst_rect->top);
+		if (src_rect->right - src_rect->left == dst_rect->right - dst_rect->left &&
+			src_rect->bottom - src_rect->top == dst_rect->bottom - dst_rect->top)
+		{
+			D3D11_BOX src_box;
+			src_box.left= src_rect->left;
+			src_box.top= src_rect->top;
+			src_box.front= 0;
+			src_box.right= src_rect->right;
+			src_box.bottom= src_rect->bottom;
+			src_box.back= 0;
+			(*(s_d3d11_ctx_copy_vtbl **)rasterizer_device)->CopySubresourceRegion(rasterizer_device, dst_resource, 0, dst_rect->left, dst_rect->top, 0, src_resource, 0, &src_box);
+		}
+	}
+
+	if (src_resource)
+	{
+		((IUnknown *)src_resource)->Release();
+		src_resource= NULL;
+	}
+	if (dst_resource)
+	{
+		((IUnknown *)dst_resource)->Release();
+	}
+}
+
+void *rasterizer_get_current_render_target(void);
+void *rasterizer_get_current_depth_stencil(void);
+unsigned long rasterizer_get_renderstate(unsigned long state);
+void rasterizer_submit_pixel_shader_18121e750(long index);
+void rasterizer_submit_sampler_state(unsigned long stage, unsigned long state, unsigned long value);
+bool rasterizer_submit_render_target(void const *surface, void const *depth_stencil, bool force);
+bool rasterizer_viewport_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
+
+struct s_dx11_viewport
+{
+	float TopLeftX;
+	float TopLeftY;
+	float Width;
+	float Height;
+	float MinDepth;
+	float MaxDepth;
+};
+
+struct s_d3d11_ctx_viewport_vtbl
+{
+	void *pad_0_43[44];
+	void (__stdcall *RSSetViewports)(void *, UINT NumViewports, s_dx11_viewport const *pViewports);
+	void *pad_45_94[50];
+	void (__stdcall *RSGetViewports)(void *, UINT *pNumViewports, s_dx11_viewport *pViewports);
+};
+
+void rasterizer_copy_texture_to_target(ID3D11ShaderResourceView *src, RECT const *src_rect, short dst_target, RECT const *dst_rect)
+{
+	if (!src || !dst_target)
+	{
+		return;
+	}
+
+	void *saved_target= rasterizer_get_current_render_target();
+	void *saved_depth_stencil= rasterizer_get_current_depth_stencil();
+	UINT num_viewports= 1;
+	s_dx11_viewport saved_viewport;
+	(*(s_d3d11_ctx_viewport_vtbl **)rasterizer_device)->RSGetViewports(rasterizer_device, &num_viewports, &saved_viewport);
+
+	rasterizer_set_target(dst_target, 0, false);
+	rasterizer_submit_texture(0, src);
+	unsigned long saved_colorwrite= rasterizer_get_renderstate(0xa8);
+	rasterizer_submit_renderstate(0xa8, 0xf);
+	rasterizer_submit_pixel_shader_18121e750(1);
+	rasterizer_submit_renderstate(0x1b, 0);
+	rasterizer_submit_sampler_state(0, 5, 2);
+	rasterizer_submit_sampler_state(0, 6, 2);
+	rasterizer_submit_sampler_state(0, 1, 3);
+	rasterizer_submit_sampler_state(0, 2, 3);
+
+	real_rectangle2d bounds;
+	real_rectangle2d *p_bounds= NULL;
+	if (src_rect)
+	{
+		bounds.x0= (real)src_rect->left;
+		bounds.x1= (real)src_rect->right;
+		bounds.y0= (real)src_rect->top;
+		bounds.y1= (real)src_rect->bottom;
+		p_bounds= &bounds;
+	}
+	rasterizer_fullscreen_quad_draw(p_bounds, NULL, rasterizer_viewport_get_register, NULL, NULL, 1, true);
+
+	rasterizer_submit_renderstate(0xa8, saved_colorwrite);
+	rasterizer_submit_texture(0, NULL);
+	rasterizer_submit_render_target(saved_target, saved_depth_stencil, true);
+	(*(s_d3d11_ctx_viewport_vtbl **)rasterizer_device)->RSSetViewports(rasterizer_device, 1, &saved_viewport);
+}
+
+void rasterizer_set_stencil_mode(short mode);
+void rasterizer_setup_windows_vertex_shader_constants(bool is_texture_camera, render_camera const &camera, render_projection const &projection, long rasterizer_target);
+void rasterizer_profile_begin(long index);
+void rasterizer_profile_end(long index);
+unsigned long real_rgb_color_to_pixel32(real_rgb_color const *color);
+void rasterizer_clear_helper_1811e7c30(long flags, unsigned long color, real z, unsigned char stencil);
+void rasterizer_shader_submit_reset(void);
+
+extern long g_rasterizer_cull_state_183d2d568;
+extern long g_rasterizer_fill_state_183d2d44c;
+
+void rasterizer_setup_window(rasterizer_window_begin_parameters const *parameters)
+{
+	global_window_parameters= *parameters;
+	if (rasterizer_debug_options.tiny && parameters->window_index != NONE)
+	{
+		rasterizer_clear(0x61, 0, 1.0f, 0);
+		global_window_parameters.camera.viewport_bounds.x0= (global_window_parameters.camera.viewport_bounds.x0 + 3 * global_window_parameters.camera.viewport_bounds.x1) / 4;
+		global_window_parameters.camera.viewport_bounds.y0= (global_window_parameters.camera.viewport_bounds.y0 + 3 * global_window_parameters.camera.viewport_bounds.y1) / 4;
+	}
+	switch (parameters->rasterizer_target)
+	{
+	case _rasterizer_target_render_primary:
+	case 2:
+		global_rasterizer_state.rasterizer_target= _rasterizer_target_render_primary;
+		break;
+	case 1:
+		global_rasterizer_state.rasterizer_target= _rasterizer_target_render_secondary;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 2171);
+		break;
+	}
+	if (parameters->rasterizer_target == _rasterizer_target_render_primary)
+	{
+		match_assert(THIS_FILE, 2176, parameters->camera.z_near!=0.0f);
+	}
+	else
+	{
+		rasterizer_profile_enable(false);
+	}
+	match_assert(THIS_FILE, 2184, global_d3d_device);
+	rasterizer_set_stencil_mode(0);
+	g_rasterizer_cull_state_183d2d568= 3;
+	g_rasterizer_fill_state_183d2d44c= 2;
+	rasterizer_setup_windows_vertex_shader_constants(parameters->is_texture_camera, parameters->camera, parameters->projection, parameters->rasterizer_target);
+	rasterizer_profile_begin(34);
+	switch (global_window_parameters.clear_mode)
+	{
+	case 0:
+		rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
+		break;
+	case 1:
+	case 2:
+	{
+		unsigned long color= real_rgb_color_to_pixel32(&global_window_parameters.clear_color);
+		rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
+		rasterizer_clear_helper_1811e7c30(0x61, color, 1.0f, 0);
+		break;
+	}
+	default:
+		match_unreachable(THIS_FILE, 2258);
+		break;
+	}
+	rasterizer_profile_end(34);
+	rasterizer_submit_renderstate(8, rasterizer_debug_options.wireframe_enabled ? 2 : 3);
+	rasterizer_shader_submit_reset();
+	if (parameters->fog_valid)
+	{
+		rasterizer_window_set_fog(&parameters->fog);
+	}
 }

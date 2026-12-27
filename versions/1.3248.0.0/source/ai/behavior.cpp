@@ -79,6 +79,15 @@
 #include "units/vehicle_definitions.h"
 #include "units/vehicles.h"
 
+#undef memset
+#undef csmemset
+#define csmemset memset
+#pragma intrinsic(memset)
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\behavior.cpp"
@@ -254,8 +263,8 @@ static bool fight_get_weapon_bounds(long actor_index, real *out_min, real *out_m
 static short fight_predict_visibility(long actor_index, real_point3d const *world_point, long pref_index, short estimation_type);
 bool actor_action_find_escape_from_danger(long actor_index, short *escape_direction_reference, real *escape_distance_reference, real_vector2d *alignment_vector_reference, bool *escape_is_ledge_reference);
 bool actor_action_try_to_dive(long actor_index, short escape_direction, real dive_distance, real_vector2d *alignment_vector, real maximum_ledge_height);
-bool vehicle_charge_range_valid(long actor_index, real *out_predicted_travel_distance, long pref_index);
-bool vehicle_charge_angle_valid(long actor_index, character_vehicle_properties *vehicle_properties, real predicted_travel_distance, long pref_index, bool currently_running);
+__declspec(noinline) bool vehicle_charge_range_valid(long actor_index, real *out_predicted_travel_distance, long pref_index);
+__declspec(noinline) bool vehicle_charge_angle_valid(long actor_index, character_vehicle_properties *vehicle_properties, real predicted_travel_distance, long pref_index, bool currently_running);
 bool vehicle_cover_safe(long actor_index, long pref_index);
 short behavior_vehicle_avoid_get_desire(long actor_index);
 bool vehicle_seats_available(long actor_index, long vehicle_index);
@@ -274,9 +283,9 @@ void guard_setup(behavior_state *data, short guard_location_type, short firing_p
 
 static real const k_postcombat_approach_distance = 1.5f;
 static real const k_prop_awareness_high = 0.8f;
-static short k_behavior_return_none = NONE;
-static short k_behavior_return_continue = -2;
-static short k_behavior_return_finished = -3;
+static short const k_behavior_return_none = NONE;
+static short const k_behavior_return_continue = -2;
+static short const k_behavior_return_finished = -3;
 
 static profile_section profile_section_ai_action_selection_child_list = { "ai_action_selection_child_list", NONE, true };
 static profile_section profile_section_ai_action_selection_decision = { "ai_action_selection_decision", NONE, true };
@@ -2003,7 +2012,7 @@ static bool fight_choose_fight_point(long actor_index, fight_state_data *state_d
 		have_cover_markers = behavior_cover_find_dynamic_cover_points(actor_index, &prop_state->body_position, markers, cover_marker_node_indices);
 	}
 	firing_position_evaluation_context evaluation_context;
-	csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+	memset(&evaluation_context, 0, sizeof(evaluation_context));
 	evaluation_context.flag_prefs = FLAG(_firing_position_partial_bit);
 	evaluation_context.flag_prefs_valid = true;
 	evaluation_context.evaluation_mode = _firing_point_evaluation_mode_fight;
@@ -2513,7 +2522,7 @@ static void action_flee_find_flee_position(long actor_index, bool respect_direct
 	firing_position new_firing_position;
 	bool path_state_valid;
 	long previous_owner;
-	csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+	memset(&evaluation_context, 0, sizeof(evaluation_context));
 	evaluation_context.evaluation_mode = _firing_point_evaluation_mode_panic;
 	evaluation_context.attractor_enable = true;
 	evaluation_context.attractor_weight = 10.0f;
@@ -2806,7 +2815,7 @@ bool formation_can_fire_on_target(
 				real dot = dot_product2d(facing, &target_vector);
 				if ((position_index % 2) == 0)
 				{
-					if (dot_product2d(&target_vector, left) > 0.0f)
+					if (0.0f < dot_product2d(&target_vector, left))
 					{
 						result = dot >= 0.9f;
 					}
@@ -2817,7 +2826,7 @@ bool formation_can_fire_on_target(
 				}
 				else
 				{
-					if (dot_product2d(&target_vector, left) < 0.0f)
+					if (0.0f > dot_product2d(&target_vector, left))
 					{
 						result = dot >= 0.9f;
 					}
@@ -3181,7 +3190,7 @@ void behavior_obey_deactivate(long actor_index, behavior_state *data)
 
 /* ---------- behavior_patrol */
 
-short behavior_patrol_get_desire(long actor_index)
+__declspec(noinline) short behavior_patrol_get_desire(long actor_index)
 {
 	short result = _desire_none;
 	actor_datum *actor = actor_get(actor_index);
@@ -3487,7 +3496,7 @@ void behavior_presearch_flush_prop(long actor_index, behavior_state *data, long 
 
 /* ---------- behavior_search */
 
-short behavior_search_get_desire(long actor_index)
+__declspec(noinline) short behavior_search_get_desire(long actor_index)
 {
 	short result = _desire_none;
 	actor_datum *actor = actor_get(actor_index);
@@ -4684,7 +4693,7 @@ long pickup_select_actor(long actor_index, long exclude_actor_index)
 	return best_index;
 }
 
-short behavior_vehicle_pickup_get_desire(long actor_index)
+__declspec(noinline) short behavior_vehicle_pickup_get_desire(long actor_index)
 {
 	short desire = _desire_none;
 	actor_datum *actor = actor_get(actor_index);
@@ -8050,4 +8059,1776 @@ long vehicle_get_driver(long vehicle_index)
 		driver_index = unit_seat_get_occupant(driver_vehicle, driver_seat_index);
 	}
 	return driver_index;
+}
+
+Behavior_impulse::Behavior_impulse(short index, long condition_flags, short (*get_impulse)(long, behavior_state *)) :
+	Behavior_header(index, _behavior_type_impulse, condition_flags)
+{
+	this->get_impulse = get_impulse;
+}
+
+Mutex_group::Mutex_group(
+	short index,
+	long condition_flags,
+	short (*get_desire)(long),
+	short (*next)(long, behavior_state *, behavior_state *),
+	bool (*activate)(long, behavior_state *),
+	void (*deactivate)(long, behavior_state *),
+	short parent,
+	short (*decide)(long, short, behavior_state *),
+	short num_children,
+	child_entry *children,
+	void (*flush_actor)(long, behavior_state *, long),
+	void (*flush_prop)(long, behavior_state *, long),
+	void (*flush_object)(long, behavior_state *, long),
+	void (*flush_structure_indices)(long, behavior_state *),
+	void (*flush_firing_position_indices)(long, behavior_state *, bool),
+	void (*behavior_debug)(long, behavior_state *)) :
+	Behavior(index, _behavior_type_mutex, condition_flags, get_desire, next, activate, deactivate, parent,
+		flush_actor, flush_prop, flush_object, flush_structure_indices, flush_firing_position_indices, behavior_debug)
+{
+	this->decide = decide;
+	this->num_children = num_children;
+	this->children = children;
+}
+
+short behavior_ambush_decide(long actor_index, short layer, behavior_state *new_state_data)
+{
+	short result = behavior_decide_prioritized(actor_index, layer, new_state_data);
+	if (result == k_behavior_return_none)
+	{
+		result = _engage_behavior;
+	}
+	return result;
+}
+
+short behavior_avoid_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_continue;
+	if (actor->danger_zone.danger_type == _actor_danger_zone_none || actor->danger_zone.attached_to_us)
+	{
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
+short behavior_coverfriend_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	if (cover_friend_continue(actor_index, data->cover_friend.cover_friend_actor_index, data->cover_friend.cover_friend_behavior_index))
+	{
+		result = k_behavior_return_continue;
+	}
+	return result;
+}
+
+__declspec(noinline) short behavior_destroy_cover_get_desire(long actor_index)
+{
+	short result = _desire_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE && actor->target.target_occluding_object_index != NONE)
+	{
+		object_datum *object = object_get(actor->target.target_occluding_object_index);
+		struct object_definition *object_definition = object_definition_get(object->definition_index);
+		match_assert(BEHAVIOR_DESTROY_COVER_INL, 0xaf, object_definition);
+		if (object_definition->object.ai_properties.count > 0)
+		{
+			object_ai_properties *ai_properties = TAG_BLOCK_GET_ELEMENT(&object_definition->object.ai_properties, 0, object_ai_properties);
+			if (TEST_BIT(ai_properties->flags, _object_ai_properties_destroyable_cover_bit) && object->object.body_vitality > 0.0f)
+			{
+				result = _desire_important;
+			}
+		}
+	}
+	return result;
+}
+
+short behavior_destroy_cover_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_none;
+	if (behavior_destroy_cover_get_desire(actor_index) > _desire_none)
+	{
+		result = k_behavior_return_continue;
+	}
+	return result;
+}
+
+short behavior_engage_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	if (behavior_engage_get_desire(actor_index) > _desire_none)
+	{
+		return k_behavior_return_continue;
+	}
+	return k_behavior_return_none;
+}
+
+short behavior_flight_wander_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	if (actor_path_finished(actor_index))
+	{
+		actor_path_clear(actor_index);
+		data->flight_wander.position_index++;
+	}
+	return k_behavior_return_continue;
+}
+
+bool behavior_follow_activate(long actor_index, behavior_state *data)
+{
+	actor_path_clear(actor_index);
+	return true;
+}
+
+short behavior_formation_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	joint_state_datum *jdata = joint_state_get(data->joint.jindex);
+	if (jdata->participants[0].actor_index == NONE)
+	{
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
+void behavior_grapple_deactivate(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	BEHAVIOR_TIMER_SET(actor, _charge_execute_timer);
+}
+
+short behavior_guard_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	if (data->guard.exit_on_arrival && actor_path_finished(actor_index))
+	{
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
+void behavior_melee_charge_deactivate(long actor_index, behavior_state *state_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	BEHAVIOR_TIMER_SET(actor, _charge_execute_timer);
+}
+
+short behavior_obey_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_continue;
+	if (actor->commands.active_list == NONE)
+	{
+		data->obey.finished = true;
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
+bool behavior_postsearch_activate(long actor_index, behavior_state *data)
+{
+	actor_path_clear(actor_index);
+	return true;
+}
+
+void behavior_postsearch_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	actor->orders.move.allow_poses = true;
+}
+
+short behavior_pursuit_get_desire(long actor_index)
+{
+	short result = _desire_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		result = _desire_important;
+	}
+	return result;
+}
+
+void behavior_pursuit_sync_control(long actor_index, behavior_state *data, joint_state_datum *jdata)
+{
+	actor_datum *actor = actor_get(actor_index);
+	actor->orders.combat.lower_weapon = true;
+}
+
+void behavior_retreat_deactivate(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	actor->target.retreat_target_prop_index = NONE;
+}
+
+short behavior_vehicle_cover_get_desire(long actor_index)
+{
+	short desire = _desire_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		desire = _desire_important;
+	}
+	return desire;
+}
+
+void behavior_vehicle_fight_update(long actor_index, behavior_state *state)
+{
+	actor_datum *actor = actor_get(actor_index);
+	if (actor_path_finished(actor_index))
+	{
+		actor_discard_firing_position(actor_index, actor->firing_positions.current_position_index, false);
+	}
+}
+
+short berserk_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_berserk(actor_index, true);
+	return k_behavior_return_none;
+}
+
+short overheated_weapon_retreat_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (TEST_BIT(actor->control.weapon_flags, _actor_weapon_overheated_bit))
+	{
+		result = _retreat_behavior;
+	}
+	return result;
+}
+
+bool pursuit_area_discarded(long prop_index, short zone_index, short area_index)
+{
+	bool result = false;
+	prop_datum *prop = prop_get(prop_index);
+	zone_area_ref ref;
+	ref.zone_index = zone_index;
+	ref.area_index = area_index;
+	for (short discarded_area_index = 0; discarded_area_index < *(short *)&prop->num_discarded_areas; discarded_area_index++)
+	{
+		if (zone_area_ref_equals(ref, prop->discarded_pursuit_areas[discarded_area_index]))
+		{
+			result = true;
+			break;
+		}
+	}
+	return result;
+}
+
+void pursuit_clear_areas(long prop_index)
+{
+	prop_datum *prop = prop_get(prop_index);
+	prop->current_pursuit_index = 0;
+	*(short *)&prop->num_discarded_areas = 0;
+}
+
+short behavior_coordinated_ambush_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	long jindex = data->joint.jindex;
+	joint_state_datum *jdata = joint_state_get(jindex);
+
+	if (data->joint.initiator)
+	{
+		if (jdata->status == _joint_status_started)
+		{
+			if (jdata->num_members < 2)
+			{
+				result = k_behavior_return_none;
+			}
+			else
+			{
+				jdata->coordinated_ambush.launch_attack = true;
+				result = _ambush_behavior;
+			}
+		}
+	}
+	else if (jdata->coordinated_ambush.launch_attack)
+	{
+		result = _ambush_behavior;
+	}
+	else if (jdata->coordinated_ambush.finished)
+	{
+		result = k_behavior_return_none;
+	}
+
+	return result;
+}
+
+short behavior_cower_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result;
+	if (actor->target.retreat_target_prop_index == NONE)
+	{
+		result = k_behavior_return_none;
+	}
+	else if (data->cower.timeout_ticks <= 0)
+	{
+		global_behavior_list[_cower_behavior]->disallowed = g_action_selection_nonce;
+		result = _ambush_behavior;
+	}
+	else
+	{
+		result = k_behavior_return_continue;
+	}
+	return result;
+}
+
+short behavior_perch_get_desire(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_none;
+	if (actor->target.target_prop_index != NONE)
+	{
+		character_cover_properties *cover_properties = character_definition_cover_multi_properties_get(actor_index);
+		if (cover_properties != NULL)
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			if (pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned && pref->distance < 2.0f * cover_properties->proximity_self_preserve)
+			{
+				result = _desire_important;
+			}
+		}
+	}
+	return result;
+}
+
+short behavior_pickup_player_get_desire(long actor_index)
+{
+	short result = _desire_none;
+	actor_datum *actor = actor_get(actor_index);
+	if ((actor->meta.team_index == _campaign_team_player || !game_team_is_enemy(actor->meta.team_index, _campaign_team_player)) &&
+		actor->memory.player_index_interested != NONE &&
+		actor->memory.player_interested_ticks > game_seconds_to_ticks_round(k_player_interested_time))
+	{
+		result = _desire_important;
+	}
+	return result;
+}
+
+short behavior_pickup_player_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_continue;
+	actor_datum *actor = actor_get(actor_index);
+	if (data->player_pickup.pref_index == NONE || actor->memory.player_index_interested == NONE)
+	{
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
+short behavior_postcombat_get_desire(long actor_index)
+{
+	short result = _desire_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->meta.clump_index != NONE && actor->state.arrived)
+	{
+		clump_datum *clump = clump_get(actor->meta.clump_index);
+		if (clump->behavior_state == _clump_state_postcombat)
+		{
+			result = _desire_important;
+		}
+	}
+	return result;
+}
+
+bool behavior_postombat_approach_activate(long actor_index, behavior_state *state)
+{
+	actor_datum *actor = actor_get(actor_index);
+	postcombat_approach_data *approach_data = &state->postcombat_approach;
+	approach_data->found_actor = false;
+	approach_data->approach_actor_index = NONE;
+	actor_path_clear(actor_index);
+	SET_BIT(actor->memory.postcombat_flags, _postcombat_flags_approached_bit, true);
+	return true;
+}
+
+short behavior_postombat_approach_get_desire(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = _desire_none;
+	if (actor->meta.clump_index != NONE &&
+		!TEST_BIT(actor->memory.postcombat_flags, _postcombat_flags_approached_bit) &&
+		!TEST_BIT(actor->memory.postcombat_flags, _postcombat_flags_approach_target_bit))
+	{
+		result = _desire_important;
+	}
+	return result;
+}
+
+bool behavior_postpostcombat_activate(long actor_index, behavior_state *state)
+{
+	actor_datum *actor = actor_get(actor_index);
+	postcombat_state_data *state_data = &state->postcombat;
+	state_data->wait_ticks = 0;
+	state_data->post_combat_vocalized = false;
+	state_data->look_prop_index = actor->target.target_prop_index;
+	state_data->finished = false;
+	return true;
+}
+
+short behavior_postsearch_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_continue;
+	if (behavior_search_get_desire(actor_index) > _desire_none)
+	{
+		result = _search_behavior;
+	}
+	else if (actor_path_finished(actor_index))
+	{
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
+short behavior_ready_decide(long actor_index, short layer, behavior_state *new_state_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = behavior_decide_prioritized(actor_index, layer, new_state_data);
+	actor_move_halt(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		actor->orders.look.aim_type = _aim_type_facing_fixed;
+		actor->orders.look.aim_direction.type = _direction_specification_target;
+	}
+	return result;
+}
+
+short behavior_retreat_decide(long actor_index, short layer, behavior_state *new_state_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	actor->state.mode = _actor_mode_retreat;
+	return behavior_decide_prioritized(actor_index, layer, new_state_data);
+}
+
+short behavior_retreat_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.retreat_target_prop_index == NONE)
+	{
+		if (data->retreat.retreat_prop_index != NONE)
+		{
+			actor->target.retreat_target_prop_index = data->retreat.retreat_prop_index;
+		}
+		else
+		{
+			result = k_behavior_return_none;
+		}
+	}
+	return result;
+}
+
+short behavior_self_preservation_decide(long actor_index, short layer, behavior_state *new_state_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result;
+	if (actor->state.berserk)
+	{
+		result = k_behavior_return_none;
+	}
+	else
+	{
+		result = behavior_decide_prioritized(actor_index, layer, new_state_data);
+		if (result == k_behavior_return_none)
+		{
+			self_preservation_state_data *self_state = &actor->state.behavior_states[layer].self_preservation;
+			self_state->finished = true;
+			result = _null_behavior;
+		}
+	}
+	return result;
+}
+
+__declspec(noinline) short post_combat_behavior_next(long actor_index, behavior_state *state, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	postcombat_state_data *data = &state->postcombat;
+	if (state->postcombat.look_prop_index == NONE)
+	{
+		result = k_behavior_return_none;
+	}
+	else if ((data->path_begun && actor_path_finished(actor_index)) || data->arrived)
+	{
+		data->wait_ticks--;
+		if (data->wait_ticks <= 0)
+		{
+			result = k_behavior_return_none;
+		}
+	}
+	else
+	{
+		data->timeout--;
+		if (data->timeout <= 0)
+		{
+			result = k_behavior_return_none;
+		}
+	}
+	return result;
+}
+
+short behavior_shoot_corpse_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = post_combat_behavior_next(actor_index, data, new_data);
+	if (result == k_behavior_return_continue)
+	{
+		actor_datum *actor = actor_get(actor_index);
+		if (actor->target.target_prop_index != data->postcombat.look_prop_index &&
+			data->postcombat.look_prop_index != NONE)
+		{
+			actor_perception_set_target(actor_index, data->postcombat.look_prop_index);
+		}
+	}
+	return result;
+}
+
+short behavior_vehicle_flip_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	joint_state_datum *jdata = joint_state_get(data->joint.jindex);
+	bool finished = false;
+	if (jdata->vehicle_flip.vehicle_index == NONE || data->joint.vehicle_flip.vehicle_index == NONE)
+	{
+		finished = true;
+	}
+	else if (jdata->num_members < jdata->vehicle_flip.num_required)
+	{
+		finished = true;
+	}
+	else if (!vehicle_is_flipped(jdata->vehicle_flip.vehicle_index))
+	{
+		finished = true;
+	}
+	if (finished)
+	{
+		jdata->status = _joint_status_finished;
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
+short berserk_wander_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_none;
+	if (actor->state.berserk && behavior_wander_get_desire(actor_index) > _desire_none)
+	{
+		result = _wander_behavior;
+	}
+	return result;
+}
+
+short damage_vehicle_cover_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
+	character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, vehicle->definition_index);
+	if (vehicle_properties != NULL &&
+		vehicle_properties->ai_cover_damage_threshold > 0.0f &&
+		vehicle->object.recent_body_damage > vehicle_properties->ai_cover_damage_threshold)
+	{
+		result = _self_preservation_behavior;
+	}
+	return result;
+}
+
+void retreat_setup(behavior_state *data, long prop_index, short dialogue_type)
+{
+	data->retreat.retreat_prop_index = prop_index;
+	data->retreat.dialogue_type = dialogue_type;
+	data->retreat.initialized = true;
+}
+
+short impulse_danger_retreat_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	character_retreat_properties *retreat_properties = character_definition_retreat_multi_properties_get(actor_index);
+	if (actor->target.target_prop_index != NONE &&
+		retreat_properties != NULL &&
+		actor->emotions.perceived_danger >= retreat_properties->danger_threshold &&
+		behavior_allowed(global_behavior_list[_retreat_behavior], _retreat_behavior))
+	{
+		retreat_setup(new_data, actor->target.target_prop_index, _dialogue_retreat);
+		result = _retreat_behavior;
+	}
+	return result;
+}
+
+short impulse_low_shield_retreat_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	character_retreat_properties *retreat_properties = character_definition_retreat_multi_properties_get(actor_index);
+	if (retreat_properties != NULL && actor->input.shield_vitality <= retreat_properties->shield_threshold)
+	{
+		retreat_setup(new_data, actor->target.target_prop_index, _dialogue_retreat_from_low_shield);
+		result = _retreat_behavior;
+	}
+	return result;
+}
+
+short impulse_nowhere_to_run_ambush_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	if (behavior_flee_get_desire(actor_index) >= _desire_important &&
+		global_behavior_list[_flee_behavior]->disallowed == g_action_selection_nonce)
+	{
+		actor_datum *actor = actor_get(actor_index);
+		actor->state.disallow_retreating = true;
+		result = _ambush_behavior;
+	}
+	return result;
+}
+
+short last_man_berserk_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->meta.clump_index != NONE)
+	{
+		clump_actor_iterator iterator;
+		actor_datum *other_actor;
+		bool found = false;
+		clump_actor_iterator_new(&iterator, actor->meta.clump_index);
+		while ((other_actor = clump_actor_iterator_next(&iterator)) != NULL)
+		{
+			if (other_actor != actor && other_actor->meta.type == actor->meta.type)
+			{
+				found = true;
+				break;
+			}
+		}
+		if (!found)
+		{
+			actor_berserk(actor_index, true);
+		}
+	}
+	return k_behavior_return_none;
+}
+
+short presearch_uncover_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	character_presearch_properties *presearch_properties = character_definition_presearch_multi_properties_get(actor_index);
+	if (presearch_properties != NULL && actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL)
+		{
+			result = _uncover_behavior;
+		}
+	}
+	return result;
+}
+
+bool pursuit_discard_area(long prop_index)
+{
+	prop_datum *prop = prop_get(prop_index);
+	if (!zone_area_ref_equals(prop->pursuit_area, ZONE_AREA_REF_NONE))
+	{
+		prop->discarded_pursuit_areas[prop->current_pursuit_index] = prop->pursuit_area;
+		prop->pursuit_area.zone_index = NONE;
+		prop->pursuit_area.area_index = NONE;
+		prop->current_pursuit_index = (char)((prop->current_pursuit_index + 1) % k_maximum_discarded_pursuit_areas);
+		*(short *)&prop->num_discarded_areas = (short)(MIN(*(short *)&prop->num_discarded_areas + 1, k_maximum_discarded_pursuit_areas));
+	}
+	return true;
+}
+
+bool pursuit_set_area(long prop_index, short zone_index, short area_index)
+{
+	bool result = false;
+	if (!pursuit_area_discarded(prop_index, zone_index, area_index))
+	{
+		prop_datum *prop = prop_get(prop_index);
+		prop->pursuit_area.zone_index = zone_index;
+		prop->pursuit_area.area_index = area_index;
+		result = true;
+	}
+	return result;
+}
+
+short stuck_with_grenade_berserk_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->danger_zone.danger_type != _actor_danger_zone_none && actor->danger_zone.attached_to_us)
+	{
+		actor_berserk(actor_index, true);
+		if (!actor->state.played_berserk_animation)
+		{
+			real chance = _real_random(get_random_seed_address(), "ai-skips-berserk-animation-when-stuck-with-grenade", BEHAVIOR_CHARGE_INL, 0x4f);
+			if (chance < k_chance_of_skipping_berserk_animation_when_stuck_with_a_grenade)
+			{
+				actor->state.played_berserk_animation = true;
+			}
+		}
+	}
+	return k_behavior_return_none;
+}
+
+short surprise_retreat_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_none;
+	if (actor->stimuli.surprise_level > 0 && actor->stimuli.surprise_prop_index != NONE)
+	{
+		retreat_setup(new_data, actor->stimuli.surprise_prop_index, NONE);
+		result = _retreat_behavior;
+	}
+	return result;
+}
+
+short unreachable_enemy_self_preservation_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		character_cover_properties *cover_properties = character_definition_cover_multi_properties_get(actor_index);
+		if (cover_properties != NULL &&
+			pref_unreachable(actor->target.target_prop_index) &&
+			actor->emotions.perceived_danger >= cover_properties->unreachable_enemy_cover_danger)
+		{
+			result = _self_preservation_behavior;
+		}
+	}
+	return result;
+}
+
+short vehicle_engage_patrol_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	if (vehicle_wants_to_move_at_all_costs(actor_index) && behavior_patrol_get_desire(actor_index) > _desire_none)
+	{
+		result = _patrol_behavior;
+	}
+	return result;
+}
+
+short vehicle_engage_wander_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	if (vehicle_wants_to_move_at_all_costs(actor_index) && behavior_wander_get_desire(actor_index) > _desire_none)
+	{
+		result = _wander_behavior;
+	}
+	return result;
+}
+
+child_entry **construct_child_list(long actor_index, short behavior_index, bool *has_stimulus, short *number_of_children_ref)
+{
+	actor_datum *actor = actor_get(actor_index);
+	child_entry **child_list = NULL;
+	short number_of_children = 0;
+	Behavior_header *behavior = global_behavior_list[behavior_index];
+
+	profile_enter(L"ai_action_selection_child_list");
+	child_list = &g_precomputed_child_entries[g_precomputed_child_list_indices[behavior_index][actor->meta.type].start_index];
+	number_of_children = g_precomputed_child_list_indices[behavior_index][actor->meta.type].count;
+	*has_stimulus = attach_stimulus_children(behavior->index, child_list, number_of_children);
+	profile_exit();
+	*number_of_children_ref = number_of_children;
+	return child_list;
+}
+
+short behavior_update_running_child(long actor_index, short layer, behavior_state *new_state_data, short *output_running_behavior_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	behavior_state *state_data = &actor->state.behavior_states[layer];
+	behavior_state *child_state_data = &actor->state.behavior_states[layer + 1];
+	short result = k_behavior_return_none;
+	short running_behavior_index = NONE;
+
+	if (child_state_data->status == _behavior_status_executing &&
+		action_valid(child_state_data->behavior_index) &&
+		state_data->selected_child != NONE)
+	{
+		Behavior_header *current_header = global_behavior_list[actor->state.behavior_states[layer + 1].behavior_index];
+		if (behavior_allowed(current_header, child_state_data->behavior_index))
+		{
+			Behavior *bchild = (Behavior *)current_header;
+			if (bchild->next != NULL)
+			{
+				result = bchild->next(actor_index, child_state_data, new_state_data);
+			}
+			else
+			{
+				result = k_behavior_return_continue;
+			}
+
+			if (result == k_behavior_return_continue)
+			{
+				running_behavior_index = child_state_data->behavior_index;
+			}
+			else
+			{
+				child_state_data->status = _behavior_status_finished;
+				if (action_valid(result))
+				{
+					Behavior_header *next_child = global_behavior_list[result];
+					if (behavior_allowed(next_child, result))
+					{
+						running_behavior_index = result;
+					}
+					else
+					{
+						state_data->selected_child = NONE;
+						result = k_behavior_return_none;
+					}
+				}
+				else if (result == k_behavior_return_finished)
+				{
+					state_data->selected_child = NONE;
+				}
+				else
+				{
+					state_data->selected_child = NONE;
+					result = k_behavior_return_none;
+				}
+			}
+		}
+		else
+		{
+			state_data->selected_child = NONE;
+		}
+	}
+	else
+	{
+		state_data->selected_child = NONE;
+	}
+
+	*output_running_behavior_index = running_behavior_index;
+	return result;
+}
+
+short behavior_decide_prioritized(long actor_index, short layer, behavior_state *new_state_data)
+{
+	short number_of_children = 0;
+	bool has_stimuli;
+	child_entry **child_list;
+	short child_index_result;
+	short desire_result;
+	short behavior_index_result;
+	actor_datum *actor = actor_get(actor_index);
+	behavior_state *state_data = &actor->state.behavior_states[layer];
+	short running_child_behavior_index;
+	short result = behavior_update_running_child(actor_index, layer, new_state_data, &running_child_behavior_index);
+
+	if (result == k_behavior_return_finished)
+	{
+		result = k_behavior_return_none;
+	}
+	else
+	{
+		child_list = construct_child_list(actor_index, state_data->behavior_index, &has_stimuli, &number_of_children);
+		behavior_index_result = behavior_decide_internal(
+			actor_index,
+			child_list,
+			0,
+			running_child_behavior_index == NONE ? number_of_children : state_data->selected_child,
+			state_data,
+			new_state_data,
+			running_child_behavior_index,
+			has_stimuli,
+			false,
+			&desire_result,
+			&child_index_result);
+		if ((result == k_behavior_return_none && desire_result > _desire_none) || desire_result > _desire_possible)
+		{
+			result = behavior_index_result;
+			state_data->selected_child = child_index_result;
+		}
+	}
+
+	return result;
+}
+
+__declspec(noinline) bool vehicle_charge_angle_valid(long actor_index, character_vehicle_properties *vehicle_properties, real predicted_travel_distance, long pref_index, bool currently_running)
+{
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref = prop_ref_get(pref_index);
+	prop_view *view = prop_view_get(pref);
+	if (view != NULL)
+	{
+		real predicted_distance = pref->distance - predicted_travel_distance;
+		real distance_mod = currently_running ? 0.8f : 1.0f;
+		real angle_mod = currently_running ? 0.8f : 1.0f;
+		real distance_criterion = 15.0f;
+		real angle_criterion = 0.5f;
+		if (vehicle_properties->ai_charge_tight_angle_distance > 0.0f)
+		{
+			distance_criterion = vehicle_properties->ai_charge_tight_angle_distance;
+		}
+		if (vehicle_properties->ai_charge_tight_angle > 0.0f)
+		{
+			/* sets the distance and not the angle: a bug of the original */
+			distance_criterion = vehicle_properties->ai_charge_tight_angle;
+		}
+		result = true;
+		if (predicted_distance < distance_mod * distance_criterion && dot_product3d(&actor->input.facing_vector, &view->actor_to_prop) < angle_mod * angle_criterion)
+		{
+			result = false;
+		}
+	}
+	return result;
+}
+
+__declspec(noinline) bool vehicle_charge_range_valid(long actor_index, real *out_predicted_travel_distance, long pref_index)
+{
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+	vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
+	character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, vehicle->definition_index);
+	prop_ref_datum *pref = prop_ref_get(pref_index);
+	prop_state *state = prop_state_get(pref);
+	prop_view *view = prop_view_get(pref);
+	if (view != NULL)
+	{
+		match_assert(BEHAVIOR_VEHICLE_CHARGE_INL, 0x130, vehicle_properties);
+
+		real look_ahead_time = 1.0f;
+		real boundary_distance = vehicle->object.bounding_sphere_radius;
+		if (state->vehicle_index != NONE)
+		{
+			unit_datum *target_unit = unit_get(state->vehicle_index);
+			boundary_distance += target_unit->object.bounding_sphere_radius;
+		}
+		real target_speed = dot_product3d(&state->velocity, &view->actor_to_prop);
+		real own_speed = dot_product3d(&vehicle->object.translational_velocity, &view->actor_to_prop);
+		if (vehicle_properties->ai_charge_look_ahead_time > 0.0f)
+		{
+			look_ahead_time = vehicle_properties->ai_charge_look_ahead_time;
+		}
+		real predicted_travel_distance = (own_speed - target_speed) * look_ahead_time;
+		real predicted_distance = pref->distance - boundary_distance - predicted_travel_distance;
+		result = predicted_distance > 0.0f;
+		if (out_predicted_travel_distance != NULL)
+		{
+			*out_predicted_travel_distance = predicted_travel_distance;
+		}
+	}
+	return result;
+}
+
+short behavior_cover_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	if (data->cover.finished)
+	{
+		global_behavior_list[_cover_behavior]->disallowed = g_action_selection_nonce;
+		if (!actor_invited(actor_index, _emerge_behavior) &&
+			data->cover.at_cover_point &&
+			data->cover.attach_to_cover &&
+			behavior_allowed(global_behavior_list[_cover_peek_behavior], _cover_peek_behavior))
+		{
+			*new_data = *data;
+			data->cover.peeking = true;
+			result = _cover_peek_behavior;
+		}
+		else
+		{
+			data->cover.peeking = false;
+			result = k_behavior_return_none;
+		}
+	}
+	return result;
+}
+
+short behavior_destroy_obstacle_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_none;
+	if (behavior_destroy_obstacle_get_desire(actor_index) != _desire_none)
+	{
+		result = k_behavior_return_continue;
+	}
+	return result;
+}
+
+short behavior_fight_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		result = k_behavior_return_continue;
+		if (data->fight.maneuver)
+		{
+			guard_setup(next_data, _actor_guard_location_firing_position, FLAG(_firing_position_partial_bit), true);
+			result = _guard_behavior;
+		}
+		else if (pref->visibility < _actor_perception_full)
+		{
+			if (!fp_ref_equals(actor->firing_positions.current_position_index, FP_REF_NONE) &&
+				actor_path_executing(actor_index) &&
+				!data->fight.moving_to_visible)
+			{
+				// Keep moving to the firing position.
+			}
+			else
+			{
+				result = k_behavior_return_none;
+			}
+		}
+	}
+	return result;
+}
+
+short behavior_follow_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (!actor_path_finished(actor_index) && actor->meta.squad_index != NONE)
+	{
+		squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index), squad_datum);
+		orders_definition *orders = squad_get_orders(squad);
+		if (orders != NULL &&
+			(TEST_BIT(orders->flags, _order_follow_player) || (TEST_BIT(orders->flags, _order_follow_squad) && orders->follow_squad_index != NONE)) &&
+			squad->follow_target_unit_index != NONE)
+		{
+			result = k_behavior_return_continue;
+		}
+	}
+	return result;
+}
+
+short behavior_postombat_approach_next(long actor_index, behavior_state *state, behavior_state *next_data)
+{
+	short result = k_behavior_return_continue;
+	postcombat_approach_data *approach_data = &state->postcombat_approach;
+	if (approach_data->found_actor && approach_data->approach_actor_index == NONE)
+	{
+		result = k_behavior_return_none;
+	}
+	else if (actor_path_finished(actor_index))
+	{
+		if (approach_data->approach_actor_index != NONE)
+		{
+			actor_datum *approach_actor = actor_get(approach_data->approach_actor_index);
+			actor_say(_dialogue_postcombat_status, actor_index, approach_actor->meta.unit_index, NONE, NULL);
+		}
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
+bool behavior_retreat_activate(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short dialogue_type = NONE;
+	if (data->retreat.initialized)
+	{
+		actor->target.retreat_target_prop_index = data->retreat.retreat_prop_index;
+		dialogue_type = data->retreat.dialogue_type;
+	}
+	else
+	{
+		actor->target.retreat_target_prop_index = actor->target.target_prop_index;
+		data->retreat.retreat_prop_index = actor->target.target_prop_index;
+	}
+	if (dialogue_type == NONE)
+	{
+		dialogue_type = _dialogue_retreat;
+	}
+	if (actor->target.retreat_target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.retreat_target_prop_index);
+		actor_say(dialogue_type, actor_index, pref->object_index, NONE, NULL);
+	}
+	return true;
+}
+
+short behavior_self_preservation_next(long actor_index, behavior_state *state, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	self_preservation_state_data *state_data = &state->self_preservation;
+	if (actor->target.target_prop_index != NONE)
+	{
+		if (actor->state.berserk)
+		{
+			result = k_behavior_return_none;
+		}
+		else if (state_data->finished)
+		{
+			if (behavior_allowed(global_behavior_list[_emerge_behavior], _emerge_behavior))
+			{
+				result = _emerge_behavior;
+			}
+			else
+			{
+				result = k_behavior_return_none;
+			}
+		}
+		else
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			if (pref->type == _prop_type_enemy)
+			{
+				result = k_behavior_return_continue;
+			}
+		}
+	}
+	return result;
+}
+
+short behavior_vehicle_ram_next(long actor_index, behavior_state *state, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	actor_datum *actor = actor_get(actor_index);
+	vehicle_ram_data *data = &state->vehicle_ram;
+	if (data->paralysis_ticks == NONE)
+	{
+		if (actor->target.target_prop_index == NONE || data->ticks <= 0)
+		{
+			vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
+			character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, vehicle->definition_index);
+			if (vehicle_properties != NULL)
+			{
+				data->paralysis_ticks = (short)game_seconds_to_ticks_round(vehicle_properties->ram_paralysis_time);
+			}
+			else
+			{
+				data->paralysis_ticks = (short)game_seconds_integer_to_ticks(2);
+			}
+			if (data->paralysis_ticks == 0)
+			{
+				result = k_behavior_return_none;
+			}
+		}
+	}
+	else
+	{
+		data->paralysis_ticks--;
+		if (data->paralysis_ticks <= 0)
+		{
+			result = k_behavior_return_none;
+		}
+	}
+	return result;
+}
+
+short impulse_proximity_ambush_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		if (pref->visibility >= _actor_perception_full)
+		{
+			character_retreat_properties *retreat_properties = character_definition_retreat_multi_properties_get(actor_index);
+			if (retreat_properties != NULL && pref->distance <= retreat_properties->proximity_ambush_threshold)
+			{
+				result = _ambush_behavior;
+			}
+		}
+	}
+	return result;
+}
+
+short impulse_proximity_retreat_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	character_retreat_properties *retreat_properties = character_definition_retreat_multi_properties_get(actor_index);
+	if (retreat_properties != NULL && actor->target.target_prop_index != NONE && !actor->state.suppress_combat)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		if (pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned && pref->distance < retreat_properties->proximity_threshold)
+		{
+			retreat_setup(new_data, actor->target.target_prop_index, _dialogue_retreat_from_proximity);
+			result = _retreat_behavior;
+		}
+	}
+	return result;
+}
+
+short impulse_vulnerable_enemy_ambush_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		character_retreat_properties *retreat_properties = character_definition_retreat_multi_properties_get(actor_index);
+		if (retreat_properties != NULL)
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			prop_view *view = prop_view_get(pref);
+			if (view != NULL && pref->visibility > _actor_perception_none && view->awareness_of_me < retreat_properties->awareness_ambush_threshold)
+			{
+				result = _ambush_behavior;
+			}
+		}
+	}
+	return result;
+}
+
+short postcombat_decide(long actor_index, short layer, behavior_state *new_state_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	behavior_state *my_state = &actor->state.behavior_states[layer];
+	short result = k_behavior_return_none;
+	result = behavior_decide_prioritized(actor_index, layer, new_state_data);
+
+	if (actor->meta.clump_index != NONE)
+	{
+		clump_datum *clump = clump_get(actor->meta.clump_index);
+		if (clump->behavior_state != _clump_state_postcombat)
+		{
+			if (my_state->selected_child != NONE)
+			{
+				behavior_state *child_state = &actor->state.behavior_states[layer + 1];
+				if (child_state->behavior_index == _guard_behavior)
+				{
+					result = k_behavior_return_none;
+				}
+			}
+			else
+			{
+				result = k_behavior_return_none;
+			}
+		}
+	}
+	return result;
+}
+
+short proximity_self_preserve_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE && !actor->state.suppress_combat && !actor->state.berserk)
+	{
+		character_cover_properties *cover_properties = character_definition_cover_multi_properties_get(actor_index);
+		if (cover_properties != NULL)
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			if (pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned && pref->distance < cover_properties->proximity_self_preserve)
+			{
+				result = _self_preservation_behavior;
+			}
+		}
+	}
+	return result;
+}
+
+bool behavior_flight_wander_perform(long actor_index, behavior_state *data)
+{
+	bool result = true;
+	if (!actor_path_executing(actor_index))
+	{
+		firing_position_evaluation_context evaluation_context;
+		csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+		evaluation_context.flying = true;
+		firing_position fp_array[k_maximum_available_firing_positions];
+		short num_firing_positions = actor_get_available_firing_positions(actor_index, fp_array, k_maximum_available_firing_positions, &evaluation_context);
+		if (num_firing_positions > 0)
+		{
+			if (data->flight_wander.position_index >= num_firing_positions)
+			{
+				data->flight_wander.position_index = 0;
+			}
+			real_point3d world_position;
+			ai_point_get_position(&fp_array[data->flight_wander.position_index].definition->position, &world_position);
+			actor_move_to_point(actor_index, &world_position, NONE, NONE, true);
+		}
+	}
+	return result;
+}
+
+short player_endangered_cover_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	bool cover = false;
+	if (!game_team_is_enemy(actor->meta.team_index, _campaign_team_player))
+	{
+		c_multi_unit_passenger_iterator passenger_iterator;
+		passenger_iterator.begin(actor->input.root_vehicle_index);
+		while (passenger_iterator.next())
+		{
+			unit_datum *passenger_unit = unit_get(passenger_iterator.m_passenger_unit_index);
+			if (passenger_unit->unit.player_index != NONE && passenger_unit->object.shield_vitality < 0.25f)
+			{
+				cover = true;
+				break;
+			}
+		}
+	}
+	if (cover)
+	{
+		result = _self_preservation_behavior;
+	}
+	return result;
+}
+
+short proximity_melee_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		character_cover_properties *cover_properties = character_definition_cover_multi_properties_get(actor_index);
+		character_charge_properties *charge_properties = character_definition_charge_multi_properties_get(actor_index);
+		real attack_delay = 0.0f;
+		if (charge_properties != NULL)
+		{
+			attack_delay = game_difficulty_get_value(_game_difficulty_melee_delay_scale) * charge_properties->melee_attack_delay_timer;
+		}
+		if (cover_properties != NULL)
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			if (pref->visibility >= _actor_perception_full &&
+				pref->distance < cover_properties->proximity_melee_distance &&
+				prop_state_get(pref)->vehicle_index == NONE &&
+				(actor->state.behavior_check_timer[_charge_execute_timer] == NONE ||
+					game_ticks_to_seconds((real)(game_time_get() - actor->state.behavior_check_timer[_charge_execute_timer])) > attack_delay))
+			{
+				result = _melee_charge_behavior;
+			}
+		}
+	}
+	return result;
+}
+
+short behavior_stalk_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = k_behavior_return_continue;
+	match_assert(BEHAVIOR_STALK_INL, 0x3c, actor->target.target_prop_index != NONE);
+	if (!actor->state.suppress_combat)
+	{
+		result = k_behavior_return_none;
+	}
+	else
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		if (actor->target.target_prop_index != data->stalk.pref_index)
+		{
+			data->stalk.pref_index = actor->target.target_prop_index;
+			data->stalk.avoiding = false;
+			data->stalk.fast = false;
+			actor_path_clear(actor_index);
+		}
+		if (data->stalk.avoiding)
+		{
+			if (pref->distance > 1.5f * k_stalk_distance)
+			{
+				actor_path_clear(actor_index);
+				data->stalk.avoiding = false;
+				data->stalk.fast = false;
+			}
+		}
+		else if (pref->distance < k_stalk_distance)
+		{
+			actor_path_clear(actor_index);
+		}
+	}
+	return result;
+}
+
+short behavior_suppress_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	character_presearch_properties *presearch_properties = character_definition_presearch_multi_properties_get(actor_index);
+	if (presearch_properties != NULL && actor->target.target_prop_index != NONE)
+	{
+		long time = game_time_get();
+		result = k_behavior_return_continue;
+		if (time - data->suppressing.start_time > data->suppressing.min_presearch_time)
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			prop_view *view = prop_view_get(pref);
+			if (view != NULL)
+			{
+				real_point3d position;
+				object_get_origin(pref->object_index, &position);
+				real distance = ai_distance3d(&view->last_visible_position, &position);
+				if (distance > presearch_properties->min_certainty_radius)
+				{
+					result = k_behavior_return_none;
+				}
+			}
+			else
+			{
+				result = k_behavior_return_none;
+			}
+		}
+	}
+	return result;
+}
+
+short behavior_surprise_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	if (data->joint.surprise.timer > 0)
+	{
+		actor_datum *actor = actor_get(actor_index);
+		if (actor->target.target_prop_index == data->joint.surprise.pref_index)
+		{
+			prop_ref_datum *target = prop_ref_get(actor->target.target_prop_index);
+			if (target->distance < 0.8f)
+			{
+				result = _melee_charge_behavior;
+			}
+			else
+			{
+				prop_view *view = prop_view_get(target);
+				real_vector3d velocity;
+				object_get_velocities(target->object_index, &velocity, NULL);
+				if (view != NULL &&
+					magnitude3d(&velocity) < 1.0f &&
+					view->awareness_of_me < 0.31 &&
+					target->distance <= 15.0f)
+				{
+					result = k_behavior_return_continue;
+				}
+			}
+		}
+	}
+	return result;
+}
+
+short behavior_vehicle_avoid_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->danger_zone.danger_type == _actor_danger_zone_none)
+	{
+		result = k_behavior_return_none;
+	}
+	else
+	{
+		bool inside_danger_zone;
+		bool moving_into_danger;
+		assess_danger(actor_index, 0.5f, NULL, &inside_danger_zone, &moving_into_danger);
+		if (inside_danger_zone || moving_into_danger)
+		{
+			data->avoid.ticks = 0;
+		}
+		else if (game_ticks_to_seconds((real)data->avoid.ticks) > 1.0f)
+		{
+			result = _vehicle_cover_behavior;
+		}
+		else
+		{
+			data->avoid.ticks++;
+		}
+	}
+	return result;
+}
+
+short behavior_vehicle_pickup_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_continue;
+	actor_datum *actor = actor_get(actor_index);
+	if (data->vehicle_pickup.pickup_actor_index == NONE)
+	{
+		result = k_behavior_return_none;
+	}
+	else if (behavior_vehicle_pickup_get_desire(actor_index) == _desire_none)
+	{
+		result = k_behavior_return_none;
+	}
+	else
+	{
+		actor_datum *pickup_actor = actor_get(data->vehicle_pickup.pickup_actor_index);
+		if (data->vehicle_pickup.moving_to_actor)
+		{
+			vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
+			character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, vehicle->definition_index);
+			if (vehicle_properties != NULL)
+			{
+				real dist = distance3d(&actor->input.position.body_position, &pickup_actor->input.position.body_position);
+				if (dist < vehicle_properties->ai_pathfinding_radius * 2.0)
+				{
+					actor_move_halt(actor_index);
+					behavior_vehicle_setup_impromptu(actor->input.root_vehicle_index, 11.0f, 14.0f, &next_data->joint.vehicle);
+					result = _vehicle_behavior;
+				}
+			}
+			else
+			{
+				result = k_behavior_return_none;
+			}
+		}
+	}
+	return result;
+}
+
+short charge_children_next(long actor_index, behavior_state *state, behavior_state *new_state_data)
+{
+	short result = k_behavior_return_continue;
+	if (action_valid(state->charge.next_charge))
+	{
+		Behavior_header *header = global_behavior_list[state->charge.next_charge];
+		if (behavior_allowed(header, state->charge.next_charge))
+		{
+			result = state->charge.next_charge;
+		}
+	}
+	if (result == k_behavior_return_continue)
+	{
+		charge_state_data *data = &state->charge;
+		if (global_behavior_list[state->behavior_index]->disallowed == g_action_selection_nonce)
+		{
+			result = k_behavior_return_none;
+		}
+		else if (data->launched_melee_attack)
+		{
+			result = k_behavior_return_none;
+		}
+	}
+	return result;
+}
+
+void cover_flush_structure_indices(long actor_index, behavior_state *state)
+{
+	if (state->cover.attach_to_cover)
+	{
+		state->cover.attach_to_cover = false;
+	}
+}
+
+bool cover_point_exposed(long actor_index, cover_state_data *cover_state, prop_ref_datum *target)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool exposed = false;
+	match_assert(BEHAVIOR_COVER_INL, 0x265, cover_state->at_cover_point);
+
+	if (actor->situation.highest_prop_class >= _prop_class_damaging_enemy)
+	{
+		exposed = true;
+	}
+	else if (unit_action_get_current_posture(actor->meta.unit_index) == _unit_posture_perch)
+	{
+		if (target->distance < 2.0f)
+		{
+			exposed = true;
+		}
+	}
+	else if (target->visibility >= _actor_perception_partial)
+	{
+		exposed = true;
+	}
+
+	return exposed;
+}
+
+short danger_crouch_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	character_engage_properties *engage_properties = character_definition_engage_multi_properties_get(actor_index);
+	if (engage_properties != NULL)
+	{
+		real danger = actor->emotions.perceived_danger;
+		bool crouch;
+		if (!actor->control.crouching && danger > engage_properties->crouch_danger_threshold)
+		{
+			crouch = true;
+		}
+		else if (actor->control.crouching && danger < engage_properties->stand_danger_threshold)
+		{
+			crouch = false;
+		}
+		else
+		{
+			crouch = actor->control.crouching;
+		}
+		actor->orders.move.stationary_crouch = crouch;
+		actor->orders.move.moving_crouch = crouch;
+		if (crouch)
+		{
+			character_movement_properties *move_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+			match_assert(BEHAVIOR_ENGAGE_INL, 0x41, move_properties);
+			if (!TEST_BIT(move_properties->flags, _character_movement_allow_movement_danger_crouching_bit))
+			{
+				actor->orders.move.scripted_disallow_movement = true;
+			}
+		}
+	}
+	return result;
+}
+
+short exposed_rear_cover_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE && !unit_is_busy(actor->meta.unit_index))
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL && pref->distance < 20.0f && view->prop_class >= _prop_class_dangerous_enemy &&
+			dot_product3d(&view->actor_to_prop, &actor->input.facing_vector) < -0.1f)
+		{
+			result = _self_preservation_behavior;
+		}
+	}
+	return result;
+}
+
+short impulse_evasion_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	character_evasion_properties *defense_properties = character_definition_evasion_multi_properties_get(actor_index);
+	if (defense_properties != NULL)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		real threshold = defense_properties->evasion_danger_threshold_attacking;
+		if (actor->target.target_prop_index != NONE &&
+			pref->visibility >= _actor_perception_partial &&
+			!actor->emotions.moving_into_player_line_of_fire &&
+			!actor->emotions.crouch_blocking_player_line_of_fire &&
+			((threshold > 0.0f && actor->emotions.perceived_danger > threshold) || pref->distance < defense_properties->evasion_proximity_threshold) &&
+			IN_RANGE_INCLUSIVE(_evasion_check_timer, 0, NUMBER_OF_BEHAVIOR_CHECK_TIMERS - 1) &&
+			(actor->state.behavior_check_timer[_evasion_check_timer] == NONE ||
+				game_ticks_to_seconds((real)(game_time_get() - actor->state.behavior_check_timer[_evasion_check_timer])) > defense_properties->evasion_delay_timer))
+		{
+			real random_number = _real_random(get_random_seed_address(), "ai-evasion-chance", BEHAVIOR_ENGAGE_INL, 0x154);
+			real chance_to_evade_this_tick = ai_chance_this_tick(defense_properties->evasion_chance);
+			if (random_number < chance_to_evade_this_tick && actor_action_try_to_evade(actor_index))
+			{
+				actor->emotions.perceived_danger = 0.0f;
+				if (IN_RANGE_INCLUSIVE(_evasion_check_timer, 0, NUMBER_OF_BEHAVIOR_CHECK_TIMERS - 1))
+				{
+					actor->state.behavior_check_timer[_evasion_check_timer] = game_time_get();
+				}
+				actor->firing_positions.moved_away_from_firing_position = true;
+				actor_say(_dialogue_evade, actor_index, NONE, NONE, NULL);
+			}
+		}
+	}
+	return result;
+}
+
+short impulse_grenade_uncover_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL)
+		{
+			character_grenade_properties *grenade_properties = actor_grenade_properties_get(actor_index);
+			if (grenade_properties != NULL && grenade_properties->trajectory_type != NONE)
+			{
+				if (actor->control.grenade_last_throw_time == NONE ||
+					game_ticks_to_seconds((real)(game_time_get() - actor->control.grenade_last_throw_time)) >= grenade_properties->throw_grenade_delay)
+				{
+					if (_real_random(get_random_seed_address(), "ai-grenade-uncover", BEHAVIOR_PRESEARCH_INL, 0x46) < grenade_properties->grenade_uncover_chance &&
+						clump_request_grenade_throw(actor_index, actor->meta.clump_index))
+					{
+						if (behavior_plan_grenade_throw(actor_index, &view->last_visible_position, NONE, false))
+						{
+							actor_say(_dialogue_grenade_uncover, actor_index, pref->object_index, NONE, NULL);
+						}
+					}
+				}
+			}
+		}
+	}
+	return k_behavior_return_none;
+}
+
+short peer_dead_retreat_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = _retreat_behavior;
+	actor_datum *actor = actor_get(actor_index);
+	if (result != k_behavior_return_none)
+	{
+		real chance = 1.0f;
+		character_retreat_properties *retreat_properties = character_definition_retreat_multi_properties_get(actor_index);
+		if (retreat_properties != NULL)
+		{
+			if (game_time_get() - actor->memory.recent_dead_peer_time < game_seconds_integer_to_ticks(2))
+			{
+				chance = retreat_properties->two_peers_dead_retreat_chance;
+			}
+			else
+			{
+				chance = retreat_properties->peer_dead_retreat_chance;
+			}
+		}
+		if (_real_random(get_random_seed_address(), "ai-peer-dead-retreat", BEHAVIOR_RETREAT_INL, 0x135) < chance)
+		{
+		}
+		else
+		{
+			result = k_behavior_return_none;
+		}
+	}
+	actor->memory.recent_dead_peer_time = game_time_get();
+	return result;
+}
+
+short scary_target_self_preservation_get_impulse(long actor_index, behavior_state *new_data)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (actor->target.target_prop_index != NONE && !actor->state.berserk)
+	{
+		prop_view *view = prop_view_get(actor->target.target_prop_index);
+		if (view != NULL && view->awareness_of_me >= k_prop_awareness_high)
+		{
+			character_cover_properties *cover_properties = character_definition_cover_multi_properties_get(actor_index);
+			if (cover_properties != NULL && cover_properties->scary_target_threshold > 0.0f && view->scariness >= cover_properties->scary_target_threshold)
+			{
+				result = _self_preservation_behavior;
+			}
+		}
+	}
+	return result;
+}
+
+bool vehicle_cover_safe(long actor_index, long pref_index)
+{
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+	vehicle_datum *vehicle = vehicle_get(actor->input.root_vehicle_index);
+	character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, vehicle->definition_index);
+	if (vehicle_properties != NULL)
+	{
+		prop_ref_datum *pref = prop_ref_get(pref_index);
+		real min_distance = (vehicle_properties->ai_cover_min_distance > 0.0f) ? vehicle_properties->ai_cover_min_distance : 20.0f;
+		result = (pref->distance > min_distance);
+	}
+	return result;
+}
+
+short vehicle_reentry_get_impulse(long actor_index, behavior_state *state)
+{
+	short result = k_behavior_return_none;
+	actor_datum *actor = actor_get(actor_index);
+	if (!actor->state.disallow_vehicle_use &&
+		!actor->state.berserk &&
+		actor->commands.first_command_script_index == NONE &&
+		actor->memory.recent_vehicle_index != NONE &&
+		actor->memory.recent_vehicle_flipped &&
+		!vehicle_is_flipped(actor->memory.recent_vehicle_index))
+	{
+		vehicle_datum *vehicle = vehicle_get(actor->memory.recent_vehicle_index);
+		if (vehicle->vehicle.on_ground_ticks > 0 &&
+			vehicle_desirable(actor_index, actor->memory.recent_vehicle_index, false, 20.0f, 24.0f, false))
+		{
+			long prop_ref_index = prop_ref_get_by_object_index(actor_index, actor->memory.recent_vehicle_index, true);
+			if (prop_ref_index != NONE)
+			{
+				if (prop_ref_get(prop_ref_index)->status < _prop_status_acknowledged)
+				{
+					prop_acknowledge(actor_index, prop_ref_index, 3);
+				}
+			}
+			behavior_vehicle_setup_impromptu(actor->memory.recent_vehicle_index, 20.0f, 24.0f, &state->joint.vehicle);
+			result = _vehicle_behavior;
+		}
+	}
+	return result;
 }
