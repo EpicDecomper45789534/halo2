@@ -34,3 +34,8 @@ void system_exit(int code);
 	} while (0)
 
 #define match_assert(file, line, expression) match_display_assert(file, line, expression, #expression, true)
+
+extern char temporary[256];
+char *csnzprintf(char *buffer, unsigned __int64 size, char const *format, ...);
+
+#define match_vwarn(file, line, expression, string) match_display_assert(file, line, expression, string, false)

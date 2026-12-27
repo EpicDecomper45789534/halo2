@@ -86,6 +86,44 @@ rectangle2d *offset_rectangle2d(rectangle2d *rectangle, short dx, short dy)
 	return rectangle;
 }
 
+rectangle2d *adjust_rectangle2d(rectangle2d const *bounds, rectangle2d const *source, rectangle2d *destination, short mode)
+{
+	short bounds_width = rectangle2d_width(bounds);
+	short bounds_height = rectangle2d_height(bounds);
+	short source_width = rectangle2d_width(source);
+	short source_height = rectangle2d_height(source);
+	rectangle2d new_rectangle;
+
+	new_rectangle = *source;
+	switch (mode)
+	{
+	case _adjust_rectangle_center:
+	{
+		offset_rectangle2d(&new_rectangle,
+			(short)(bounds->x0 + bounds_width / 2 - source_width / 2 - source->x0),
+			(short)(bounds->y0 + bounds_height / 2 - source_height / 2 - source->y0));
+	}
+	break;
+	case _adjust_rectangle_alert:
+	{
+		offset_rectangle2d(&new_rectangle,
+			(short)(bounds->x0 + (bounds_width - source_width) / 2 - source->x0),
+			(short)(bounds->y0 + (bounds_height - source_height) / 3 - source->y0));
+	}
+	break;
+	default:
+	{
+		match_vwarn(THIS_FILE, 173, false,
+			csnzprintf(temporary, sizeof(temporary), "adjust_rectangle2d() can't handle mode #%d", mode));
+	}
+	break;
+	}
+
+	*destination = new_rectangle;
+
+	return destination;
+}
+
 bool intersect_rectangles2d(rectangle2d const *r1, rectangle2d const *r2, rectangle2d *intersection)
 {
 	rectangle2d new_rectangle;
@@ -377,7 +415,7 @@ long bit_vector_highest_bit_set(unsigned long const *vector, long count)
 {
 	match_assert(THIS_FILE, 584, vector);
 
-	long long_count = BIT_VECTOR_SIZE_IN_LONGS(count);
+	long last_index = BIT_VECTOR_SIZE_IN_LONGS(count) - 1;
 	long index;
 	long result = NONE;
 
@@ -388,16 +426,16 @@ long bit_vector_highest_bit_set(unsigned long const *vector, long count)
 		mask >>= LONG_BITS - bits_in_last_long;
 	}
 
-	unsigned long final_long = vector[long_count - 1] & mask;
+	unsigned long final_long = vector[last_index] & mask;
 	result = highest_bit_set(final_long);
 	if (result >= 0)
 	{
-		result += LONG_BITS * (long_count - 1);
+		result += LONG_BITS * last_index;
 	}
 
 	if (result == NONE)
 	{
-		for (index = long_count - 2; result == NONE && index >= 0; index--)
+		for (index = last_index - 1; result == NONE && index >= 0; index--)
 		{
 			result = highest_bit_set(vector[index]);
 			if (result >= 0)

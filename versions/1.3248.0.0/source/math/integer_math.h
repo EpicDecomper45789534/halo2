@@ -1,5 +1,12 @@
 #pragma once
 
+enum
+{
+	_adjust_rectangle_center = 0,
+	_adjust_rectangle_alert = 1,
+	adjust_rectangle_modes_count = 2,
+};
+
 union point2d
 {
 	short n[2];
