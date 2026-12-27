@@ -448,8 +448,6 @@ static s_object_override_globals object_override_globals;
 static s_object_dump_globals object_dump_globals;
 static object_render_debug_data g_object_render_debug_data[k_maximum_objects_per_map];
 
-static real_orientation g_node_orientations_scratch[MAXIMUM_NODES_PER_MODEL];
-
 cluster_partition noncollideable_object_cluster_partition;
 cluster_partition collideable_object_cluster_partition;
 bool object_memory_non_gamestate;
