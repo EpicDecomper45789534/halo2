@@ -556,7 +556,12 @@ static bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short sca
 	scale_x = MIN(scale, source_bitmap->width);
 	scale_y = MIN(scale, source_bitmap->height);
 	destination_x = source_bitmap->width / scale_x;
+#ifdef TAG_BUILD
 	destination_y = source_bitmap->height / scale_y;
+#else
+	long const height = source_bitmap->height / scale_y;
+	destination_y = (short)height;
+#endif
 
 	destination_bitmap = bitmap_2d_new(destination_x, destination_y, 0, _bitmap_format_a8r8g8b8, 0);
 
