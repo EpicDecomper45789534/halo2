@@ -22,6 +22,10 @@ NETWORK_STORAGE_ITEM.CPP
 
 #undef memset
 
+/* mcc_vista pulls Vista's memory/crc.h (long buffer_size) and cache/texture_cache.h (long size); MCC takes size_t. */
+void crc_checksum_buffer(unsigned long *crc_reference, void const *buffer, size_t buffer_size);
+void *texture_cache_malloc(size_t size, e_texture_cache_allocation allocation_speed, char const *source_file, long source_line, void *user_data, void (*idle_proc)(void *, void *), void (*termination_proc)(void *, void *));
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\logic\\storage\\network_storage_item.cpp"
@@ -124,6 +128,45 @@ void c_network_storage_item_interface::set_temp_buffer_size(
 	m_temp_buffer_size = download_size + extra_size;
 	m_temp_buffer_download_size = download_size;
 	m_temp_buffer_extra_size = extra_size;
+}
+
+bool c_network_storage_item_interface::allocate_temp_buffer(s_network_storage_file_header **buffer, unsigned long *buffer_size)
+{
+	match_assert(THIS_FILE, 191, valid());
+	match_assert(THIS_FILE, 192, m_type == _network_storage_item_temp_buffer);
+
+	bool result = false;
+
+	if (m_temp_buffer_size >= sizeof(s_network_storage_file_header) && m_buffer == NULL)
+	{
+		m_buffer = (s_network_storage_file_header *)texture_cache_malloc(
+			(size_t)m_temp_buffer_size,
+			_texture_cache_allocation_most_reliable,
+			THIS_FILE,
+			200,
+			this,
+			NULL,
+			release_texture_cache_memory);
+
+		if (m_buffer != NULL)
+		{
+			match_assert(THIS_FILE, 204, m_temp_buffer_download_size<=m_temp_buffer_size);
+			match_assert(THIS_FILE, 205, m_temp_buffer_download_size>=sizeof(s_network_storage_file_header));
+			m_buffer_size = m_temp_buffer_download_size;
+			result = true;
+
+			if (buffer != NULL)
+			{
+				*buffer = m_buffer;
+			}
+			if (buffer_size != NULL)
+			{
+				*buffer_size = m_temp_buffer_size;
+			}
+		}
+	}
+
+	return result;
 }
 
 bool c_network_storage_item_interface::get_temp_buffer(s_network_storage_file_header **buffer, unsigned long *buffer_size)
@@ -262,6 +305,11 @@ long c_network_storage_item_interface::get_queue_id() const
 	return m_queue_id;
 }
 
+e_network_storage_item_simulation_type c_network_storage_item_interface::get_simulation_type() const
+{
+	return m_simulation_type;
+}
+
 void c_network_storage_item_interface::set_simulation_type(e_network_storage_item_simulation_type simulation_type)
 {
 	match_assert(THIS_FILE, 376, simulation_type >= _network_storage_item_simulation_none && simulation_type < k_network_storage_item_simulation_count);
@@ -295,6 +343,220 @@ bool c_network_storage_item_interface::get_online_progress_ratio(real *progress_
 	}
 
 	return result;
+}
+
+bool c_network_storage_item_interface::begin_download(e_controller_index controller_index, s_xuid const *source_xuid, long online_action_flags)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 421, valid());
+	match_assert(THIS_FILE, 422, controller_index>=0);
+	match_assert(THIS_FILE, 423, controller_index<k_number_of_controllers);
+
+	if (get_current_action() == _network_storage_item_idle)
+	{
+		match_assert(THIS_FILE, 429, m_queue_id == NONE);
+
+		m_controller_index = controller_index;
+		m_source_xuid = *source_xuid;
+		m_online_action_flags = (word)online_action_flags;
+
+		if (fake_successful_download_using_local_file())
+		{
+			success = true;
+		}
+		else if (ready() && !TEST_BIT(m_state_flags, _network_storage_item_state_default_bit))
+		{
+			success = true;
+			NETWORK_EVENT(_network_event_level_error, ("logic:storage: '%S' skipping redundant download request", m_definition->online_filename));
+		}
+		else
+		{
+			m_queue_id = network_storage_queue_download_item(this, m_buffer, m_buffer_size);
+			if (m_queue_id != NONE)
+			{
+				m_current_action = _network_storage_item_downloading;
+				if (m_type != _network_storage_item_temp_buffer)
+				{
+					SET_BIT(m_state_flags, _network_storage_item_state_ready_bit, false);
+					NETWORK_EVENT(_network_event_level_message, ("logic:storage: '%S' initiated download to persistent buffer", m_definition->online_filename));
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_message, ("logic:storage: '%S' initiated download to temporary buffer", m_definition->online_filename));
+				}
+				success = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("logic:storage: '%S' failed to initiate download", m_definition->online_filename));
+			}
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("logic:storage: '%S' tried to initiate download while state %d was not idle", m_definition->online_filename, get_current_action()));
+	}
+
+	return success;
+}
+
+bool c_network_storage_item_interface::begin_upload(e_controller_index controller_index, s_xuid const *source_xuid, long online_action_flags)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 492, valid());
+	match_assert(THIS_FILE, 493, controller_index>=0);
+	match_assert(THIS_FILE, 494, controller_index<k_number_of_controllers);
+
+	if (get_current_action() == _network_storage_item_idle)
+	{
+		match_assert(THIS_FILE, 500, m_queue_id == NONE);
+
+		m_controller_index = controller_index;
+		m_source_xuid = *source_xuid;
+		m_online_action_flags = (word)online_action_flags;
+
+		m_queue_id = network_storage_queue_upload_item(this, m_buffer, m_buffer_size);
+		if (m_queue_id != NONE)
+		{
+			m_current_action = _network_storage_item_uploading;
+			NETWORK_EVENT(_network_event_level_message, ("logic:storage: '%S' initiated upload", m_definition->online_filename));
+			success = true;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("logic:storage: '%S' failed to initiate upload", m_definition->online_filename));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("logic:storage: '%S' tried to initiate upload while state %d was not idle", m_definition->online_filename, get_current_action()));
+	}
+
+	return success;
+}
+
+void c_network_storage_item_interface::notify_task_completed(e_network_storage_queue_task_result result)
+{
+	static long x_download_warning_count = 0;
+
+	match_assert(THIS_FILE, 533, valid());
+	match_assert(THIS_FILE, 535, m_current_action != _network_storage_item_idle);
+
+	bool success = false;
+
+	if (m_simulation_type == _network_storage_item_simulation_fail)
+	{
+		result = _network_storage_queue_task_result_communication_failed;
+		SET_BIT(m_online_action_flags, _network_storage_transmission_no_auto_rety_bit, true);
+	}
+
+	m_last_action = m_current_action;
+	m_last_result = (short)result;
+	m_current_action = _network_storage_item_idle;
+	m_queue_id = NONE;
+
+	unsigned long previous_flags = m_state_flags;
+
+	if (result == _network_storage_queue_task_result_success)
+	{
+		success = true;
+		if (m_last_action == _network_storage_item_uploading)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("logic:storage: '%S' upload success", m_definition->online_filename));
+			SET_BIT(m_state_flags, _network_storage_item_state_modified_bit, false);
+			SET_BIT(m_state_flags, _network_storage_item_state_no_file_bit, false);
+		}
+		else if (m_last_action == _network_storage_item_downloading)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("logic:storage: '%S' download success", m_definition->online_filename));
+			SET_BIT(m_state_flags, _network_storage_item_state_default_bit, false);
+			SET_BIT(m_state_flags, _network_storage_item_state_no_file_bit, false);
+			SET_BIT(m_state_flags, _network_storage_item_state_modified_bit, false);
+			SET_BIT(m_state_flags, _network_storage_item_state_ready_bit, true);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("logic:storage: '%S' unknown success result in state %d", m_definition->online_filename, m_last_action));
+		}
+	}
+	else
+	{
+		if (m_last_action == _network_storage_item_downloading && result == _network_storage_queue_task_result_file_not_found)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("logic:storage: '%S' download file not found", m_definition->online_filename));
+			SET_BIT(m_state_flags, _network_storage_item_state_no_file_bit, true);
+		}
+		if (result == _network_storage_queue_task_result_communication_failed &&
+			!TEST_BIT(m_online_action_flags, _network_storage_transmission_no_auto_rety_bit))
+		{
+			if (m_last_action == _network_storage_item_downloading)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("logic:storage: '%S' download communication failed, retrying", m_definition->online_filename));
+				begin_download(m_controller_index, &m_source_xuid, m_online_action_flags);
+			}
+			else if (m_last_action == _network_storage_item_uploading)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("logic:storage: '%S' upload communication failed, retrying", m_definition->online_filename));
+				begin_upload(m_controller_index, &m_source_xuid, m_online_action_flags);
+			}
+		}
+	}
+
+	if (m_definition != NULL)
+	{
+		previous_flags |= m_state_flags & FLAG(_network_storage_item_state_no_file_bit);
+		if (m_last_action == _network_storage_item_uploading)
+		{
+			if (m_definition->upload_completed_func != NULL && !m_definition->upload_completed_func(this))
+			{
+				m_state_flags = (word)previous_flags;
+				success = false;
+			}
+		}
+		else if (m_last_action == _network_storage_item_downloading)
+		{
+			if (m_definition->download_completed_func != NULL && !m_definition->download_completed_func(this))
+			{
+				m_state_flags = (word)previous_flags;
+				success = false;
+			}
+		}
+	}
+
+	if (!success && !TEST_BIT(m_online_action_flags, _network_storage_transmission_no_defaults_on_download_error_bit))
+	{
+		match_assert(THIS_FILE, 654, m_definition);
+		NETWORK_EVENT(_network_event_level_message, ("logic:storage: '%S' failure, attempting reverting to default data", m_definition->online_filename));
+
+		if (!use_default_data_proc())
+		{
+			if (m_last_action == _network_storage_item_downloading)
+			{
+				if (x_download_warning_count++ < 5)
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("logic:storage: '%S' failed building defaults, retrying", m_definition->online_filename));
+				}
+				begin_download(m_controller_index, &m_source_xuid, m_online_action_flags);
+			}
+			else if (m_last_action == _network_storage_item_uploading)
+			{
+				if (x_download_warning_count++ < 5)
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("logic:storage: '%S' failed building defaults, retrying", m_definition->online_filename));
+				}
+				begin_upload(m_controller_index, &m_source_xuid, m_online_action_flags);
+			}
+			else
+			{
+				if (x_download_warning_count++ < 5)
+				{
+					NETWORK_EVENT(_network_event_level_error, ("logic:storage: '%S' failed building defaults, last action in bad state %d", m_definition->online_filename, m_last_action));
+				}
+			}
+		}
+	}
 }
 
 bool c_network_storage_item_interface::use_default_data_proc()
@@ -400,6 +662,64 @@ char const *c_network_storage_item_interface::get_local_package_directory() cons
 	return m_definition->local_directory;
 }
 
+__declspec(noinline) unsigned long generate_checksum_for_network_storage_file(s_network_storage_file_header const *buffer, long buffer_size)
+{
+	match_assert(THIS_FILE, 912, buffer_size > sizeof(s_network_storage_file_header));
+	match_assert(THIS_FILE, 913, buffer);
+
+	long crc_byte_count = buffer_size - sizeof(buffer->network_storage_crc_value);
+	byte const *crc_buffer = (byte const *)buffer;
+	crc_buffer += sizeof(buffer->network_storage_crc_value);
+
+	unsigned long crc_result = 0;
+	crc_new(&crc_result);
+	crc_checksum_buffer(&crc_result, crc_buffer, (size_t)crc_byte_count);
+
+	return crc_result;
+}
+
+bool create_network_storage_buffer_file(
+	char const *file_path,
+	unsigned long version_number,
+	s_network_storage_file_header *file_contents,
+	long file_size)
+{
+	match_assert(THIS_FILE, 934, file_size>0);
+	match_assert(THIS_FILE, 935, file_contents);
+
+	bool result = false;
+
+	file_contents->network_storage_total_size = file_size;
+	file_contents->network_storage_version_number = version_number;
+	file_contents->network_storage_crc_value = generate_checksum_for_network_storage_file(file_contents, file_size);
+
+	s_file_reference output_file;
+	file_reference_create_from_path(&output_file, file_path, false);
+	file_create_parent_directories_if_not_present(&output_file);
+	if (file_create(&output_file))
+	{
+		unsigned long error_code;
+		if (file_open(&output_file, FLAG(_permission_write_bit), &error_code))
+		{
+			result = file_write(&output_file, file_size, file_contents);
+			if (!file_close(&output_file))
+			{
+				error(_error_silent, "unable to close file: %s", file_path);
+			}
+		}
+		else
+		{
+			error(_error_silent, "unable to open file: %s", file_path);
+		}
+	}
+	else
+	{
+		error(_error_silent, "unable to create file: %s", file_path);
+	}
+
+	return result;
+}
+
 void c_network_storage_item_interface::release_texture_cache_memory(void *block, void *user_data)
 {
 	c_network_storage_item_interface *storage_item = (c_network_storage_item_interface *)user_data;
@@ -419,6 +739,115 @@ void c_network_storage_item_interface::fake_successful_download_settings()
 	SET_BIT(m_state_flags, _network_storage_item_state_no_file_bit, false);
 	SET_BIT(m_state_flags, _network_storage_item_state_modified_bit, false);
 	SET_BIT(m_state_flags, _network_storage_item_state_ready_bit, true);
+}
+
+void c_network_storage_item_interface::fake_successful_download_using_default_proc()
+{
+	match_assert(THIS_FILE, 1009, valid());
+	match_assert(THIS_FILE, 1010, m_definition!=NULL);
+	match_assert(THIS_FILE, 1011, m_definition->online_filename!=NULL);
+
+	if (use_default_data_proc())
+	{
+		NETWORK_EVENT(_network_event_level_message, ("logic:storage: using default data for '%S' file", m_definition->online_filename));
+		fake_successful_download_settings();
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_message, ("logic:storage: no default data available for '%S' file", m_definition->online_filename));
+	}
+}
+
+bool c_network_storage_item_interface::fake_successful_download_using_local_file()
+{
+	match_assert(THIS_FILE, 1027, valid());
+
+	bool result = false;
+	long const k_max_local_filename = 64;
+	char const *k_local_folder_name = "network_storage_files";
+
+	if (m_definition != NULL)
+	{
+		if (m_type == _network_storage_item_temp_buffer)
+		{
+			allocate_temp_buffer(NULL, NULL);
+		}
+
+		if (m_buffer != NULL && m_buffer_size > 0)
+		{
+			if (m_definition->online_filename != NULL)
+			{
+				size_t string_length = ustrlen(m_definition->online_filename);
+				if (string_length > 0 && string_length < k_max_local_filename)
+				{
+					char local_filename[k_max_local_filename];
+					wchar_string_to_ascii_string(m_definition->online_filename, local_filename, k_max_local_filename);
+
+					unsigned long error_code;
+					s_file_reference file_reference;
+					file_reference_create(&file_reference, _file_reference_application_relative);
+					file_reference_add_directory(&file_reference, k_local_folder_name);
+					file_reference_set_name(&file_reference, local_filename);
+
+					error_code = 0;
+					if (file_open(&file_reference, FLAG(_permission_read_bit) | FLAG(_file_open_silent_bit), &error_code))
+					{
+						bool file_inhaled = false;
+						unsigned long file_size = 0;
+						if (file_get_size(&file_reference, &file_size) && file_size <= m_buffer_size)
+						{
+							if (file_read(&file_reference, file_size, true, m_buffer))
+							{
+								file_inhaled = true;
+							}
+						}
+
+						file_close(&file_reference);
+
+						if (file_inhaled)
+						{
+							NETWORK_EVENT(_network_event_level_message, ("logic:storage: using local storage file '%s/%s' (%d bytes)", k_local_folder_name, local_filename, file_size));
+							fake_successful_download_settings();
+
+							e_network_storage_queue_task_result result_code = _network_storage_queue_task_result_success;
+							result_code = validate_buffer_contents(m_buffer, file_size);
+							m_current_action = _network_storage_item_downloading;
+							notify_task_completed(result_code);
+							result = true;
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_error, ("logic:storage: failed to use local storage file '%s/%s' (%d bytes, buffer %d bytes)", k_local_folder_name, local_filename, file_size, m_buffer_size));
+						}
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_verbose, ("logic:storage: local storage file '%s/%s' does not exist", k_local_folder_name, local_filename));
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("logic:storage: bad unicode filename for local storage file '%s/%ls'", k_local_folder_name, m_definition->online_filename));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("logic:storage: local storage file has no unicode filename"));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("logic:storage: failed to allocate temp buffer to use fake local storage file '%s/%ls'", k_local_folder_name, m_definition->online_filename));
+		}
+
+		if (m_type == _network_storage_item_temp_buffer)
+		{
+			abort_online_task();
+			dispose_temp_buffer();
+		}
+	}
+
+	return result;
 }
 
 void test_network_storage_simulate(

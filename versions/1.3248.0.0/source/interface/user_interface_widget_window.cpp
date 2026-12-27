@@ -45,6 +45,10 @@ extern "C" __declspec(dllimport) size_t wcscspn(wchar_t const *, wchar_t const *
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\user_interface_widget_window.cpp"
+#undef memset
+#undef csmemset
+#define csmemset memset
+#pragma intrinsic(memset)
 
 enum
 {
@@ -71,6 +75,30 @@ struct s_shape_group_reference
 static wchar_t button_key_characters[] = L"\xE100\xE101\xE103\xE102";
 
 /* ---------- public code */
+
+c_screen_widget::c_screen_widget(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
+	c_user_interface_widget(_widget_type_screen, controller_mask),
+	m_id(screen_id),
+	m_channel(channel),
+	m_window_index(window_index),
+	m_next_serialization_id(NONE),
+	m_header_text(0),
+	m_button_key_text(0),
+	m_pane_index(NONE),
+	m_initialized(false),
+	m_flavor_pane_offset(0),
+	m_disable_overlays(false),
+	m_button_key_widgets_built(false),
+	m_list_item_changed_slot(this, &c_screen_widget::update_flavor_items_for_list_item_index)
+{
+	user_interface_set_newest_screen(screen_id);
+	m_type = _widget_type_screen;
+	m_enabled = true;
+	m_serialization_id = get_next_serialization_id();
+	set_bounds(&rasterizer_globals.frame_bounds);
+	memset(m_special_widgets, 0, sizeof(m_special_widgets));
+	memset(m_button_key_widgets_disabled, 0, sizeof(m_button_key_widgets_disabled));
+}
 
 void c_screen_widget::pre_initialize()
 {
@@ -110,6 +138,84 @@ bool c_screen_widget::should_render()
 		result = tab_view->screen_is_active_tab(this);
 	}
 	return result;
+}
+
+void c_screen_widget::setup_from_window_pane_reference(s_screen_layout_map *expected_layout, bool is_tabbed)
+{
+	long i = 0;
+	if (is_tabbed || (m_pane_index >= 0 && m_pane_index < expected_layout->pane_count))
+	{
+		s_user_interface_screen_widget_definition const *definition = get_screen_definition();
+		s_window_pane_reference const *pane = get_pane_definition();
+		if (definition != NULL && pane != NULL)
+		{
+			m_animation_index = pane->animation_index - 1;
+
+			if (is_tabbed)
+			{
+				for (i = 0; i < pane->buttons.count; i++)
+				{
+					if (expected_layout->panes[m_pane_index].expected_buttons[i] != NULL)
+					{
+						add_child_widget(expected_layout->panes[m_pane_index].expected_buttons[i]);
+						expected_layout->panes[m_pane_index].expected_buttons[i]->setup_from_tag_block();
+					}
+					else
+					{
+						error(_error_silent, "screen tag for screen id #%d specifies more buttons than the code expects (found %d, expected %d)", get_id(), pane->buttons.count, i);
+						break;
+					}
+				}
+
+				if (pane->lists.count > 0)
+				{
+					add_child_widget(expected_layout->panes[m_pane_index].expected_list);
+					expected_layout->panes[m_pane_index].expected_list->setup_from_tag_block(is_tabbed);
+					if (TEST_BIT(definition->flags, _screen_widget_definition_multiple_panes_are_for_list_flavor_items_bit))
+					{
+						expected_layout->panes[m_pane_index].expected_list->set_list_flavor_descriptions_come_from_panes(true);
+						connect(&expected_layout->panes[m_pane_index].expected_list->m_item_highlighted_signal, &m_list_item_changed_slot);
+					}
+				}
+			}
+			else if (expected_layout->panes[m_pane_index].expected_button_count > 0)
+			{
+				long button_count = MIN(pane->buttons.count, expected_layout->panes[m_pane_index].expected_button_count);
+				if (pane->buttons.count != expected_layout->panes[m_pane_index].expected_button_count)
+				{
+					error(_error_silent, "screen tag for screen id #%d specifies a different buttons than the code expects (found %d, expected %d)", get_id(), pane->buttons.count, expected_layout->panes[m_pane_index].expected_button_count);
+				}
+
+				for (i = 0; i < button_count; i++)
+				{
+					match_assert(THIS_FILE, 249, expected_layout->panes[m_pane_index].expected_buttons[i]!=NULL);
+					add_child_widget(expected_layout->panes[m_pane_index].expected_buttons[i]);
+					expected_layout->panes[m_pane_index].expected_buttons[i]->setup_from_tag_block();
+				}
+			}
+			else if (expected_layout->panes[m_pane_index].expected_list != NULL)
+			{
+				match_vassert(THIS_FILE, 259, pane->lists.count==1, csnzprintf(temporary, sizeof(temporary), "expected a list for pane #%d, but didn't find one in the tag", m_pane_index));
+				add_child_widget(expected_layout->panes[m_pane_index].expected_list);
+				expected_layout->panes[m_pane_index].expected_list->setup_from_tag_block(is_tabbed);
+				if (TEST_BIT(definition->flags, _screen_widget_definition_multiple_panes_are_for_list_flavor_items_bit))
+				{
+					expected_layout->panes[m_pane_index].expected_list->set_list_flavor_descriptions_come_from_panes(true);
+					connect(&expected_layout->panes[m_pane_index].expected_list->m_item_highlighted_signal, &m_list_item_changed_slot);
+				}
+			}
+
+			add_flavor_items_for_pane();
+		}
+		else
+		{
+			error(_error_silent, "failed to find screen id #%d tag and/or pane definition, unable to complete screen setup", get_id());
+		}
+	}
+	else
+	{
+		error(_error_silent, "screen tag for screen id #%d specifies wrong number of panes (expected %d)", get_id(), expected_layout->pane_count);
+	}
 }
 
 s_user_interface_screen_widget_definition const *c_screen_widget::get_screen_definition()
@@ -466,10 +572,123 @@ void c_screen_widget::add_flavor_items_for_pane()
 	build_button_key_widgets();
 }
 
+void c_screen_widget::setup_screen_header_text()
+{
+	s_user_interface_shared_globals const *shared_globals = user_interface_shared_tag_globals_try_and_get();
+	s_user_interface_screen_widget_definition const *screen_definition = get_screen_definition();
+	c_static_wchar_string<512> text;
+	short flags = FLAG(_text_block_left_justify_text_bit);
+	short animation_index = get_screen_level_animation_index();
+	real_argb_color text_color = {1.0f, 0.7f, 0.7f, 0.7f};
+	e_font_id font = _body_text_font;
+	bool has_header = screen_definition != NULL ? !TEST_BIT(screen_definition->flags, _screen_widget_definition_no_header_text_bit) : true;
+	rectangle2d bounds;
+
+	if (has_header)
+	{
+		bounds.x0 = -100;
+		bounds.x1 = 100;
+		bounds.y0 = 100;
+		bounds.y1 = 80;
+		add_child_widget(&m_header_text);
+
+		if (shared_globals != NULL)
+		{
+			text_color = shared_globals->default_text_color;
+			if (screen_definition != NULL)
+			{
+				if (TEST_BIT(screen_definition->flags, _screen_widget_definition_quarter_screen_dialog_bit))
+				{
+					font = (e_font_id)shared_globals->quarter_dialog_header_text_font;
+					bounds = shared_globals->quarter_dialog_header_text_bounds;
+				}
+				else if (TEST_BIT(screen_definition->flags, _screen_widget_definition_half_screen_dialog_bit))
+				{
+					font = (e_font_id)shared_globals->half_dialog_header_text_font;
+					bounds = shared_globals->half_dialog_header_text_bounds;
+				}
+				else if (TEST_BIT(screen_definition->flags, _screen_widget_definition_large_dialog_bit))
+				{
+					font = (e_font_id)shared_globals->large_dialog_header_text_font;
+					bounds = shared_globals->large_dialog_header_text_bounds;
+				}
+				else
+				{
+					font = (e_font_id)shared_globals->full_screen_header_text_font;
+					bounds = shared_globals->full_screen_header_text_bounds;
+				}
+
+				m_header_text.set_string_from_string_id(screen_definition->header_string_id);
+				text.set(m_header_text.get_text()->get_string());
+			}
+		}
+
+		m_header_text.setup_without_tag_block(flags, animation_index, &text_color, font, &bounds);
+		m_header_text.get_text()->set_render_uppercase(true);
+		m_header_text.set_string(text);
+		m_header_text.set_render_depth_bias(SHORT_MAX);
+	}
+}
+
+void c_screen_widget::setup_button_key_text(bool add_widget)
+{
+	s_user_interface_shared_globals const *shared_globals = user_interface_shared_tag_globals_try_and_get();
+	s_user_interface_screen_widget_definition const *screen_definition = get_screen_definition();
+	short default_flags = FLAG(_text_block_right_justify_text_bit);
+	short animation_index = get_screen_level_animation_index();
+	real_argb_color text_color = {1.0f, 0.7f, 0.7f, 0.7f};
+	e_font_id font = _body_text_font;
+	c_static_wchar_string<512> text;
+	text.set(L"NO SCREEN TAG FOUND");
+
+	rectangle2d bounds;
+	bounds.x0 = -100;
+	bounds.x1 = 100;
+	bounds.y0 = -100;
+	bounds.y1 = -120;
+	if (add_widget)
+	{
+		add_child_widget(&m_button_key_text);
+	}
+
+	if (shared_globals != NULL)
+	{
+		text_color = shared_globals->default_text_color;
+		if (screen_definition != NULL)
+		{
+			e_button_key button_key = (e_button_key)screen_definition->button_key_type;
+			text_color = screen_definition->text_color;
+			if (TEST_BIT(screen_definition->flags, _screen_widget_definition_quarter_screen_dialog_bit))
+			{
+				bounds = shared_globals->quarter_dialog_button_key_text_bounds;
+			}
+			else if (TEST_BIT(screen_definition->flags, _screen_widget_definition_half_screen_dialog_bit))
+			{
+				bounds = shared_globals->half_dialog_button_key_text_bounds;
+			}
+			else if (TEST_BIT(screen_definition->flags, _screen_widget_definition_large_dialog_bit))
+			{
+				bounds = shared_globals->large_dialog_button_key_text_bounds;
+			}
+			else
+			{
+				bounds = shared_globals->full_screen_button_key_text_bounds;
+			}
+
+			m_button_key_text.set_string_to_button_key(button_key);
+			text.set(m_button_key_text.get_text()->get_string());
+		}
+	}
+
+	m_button_key_text.setup_without_tag_block(default_flags, animation_index, &text_color, font, &bounds);
+	m_button_key_text.set_string(text.get_string());
+	m_button_key_text.set_render_depth_bias(SHORT_MAX);
+}
+
 void c_screen_widget::build_button_key_widgets()
 {
-	real_argb_color text_color = {1.0f, 0.7f, 0.7f, 0.7f};
 	long last_widget = _special_widget_first_button_key - 1;
+	real_argb_color text_color = {1.0f, 0.7f, 0.7f, 0.7f};
 	bool visible = !get_current_animation_transitioning();
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
 	c_text_widget *text_widget;
@@ -522,12 +741,12 @@ void c_screen_widget::build_button_key_widgets()
 	}
 
 	/* the text is measured as if the screen were not wide */
-	real aspect_scale = rasterizer_globals.aspect_scale;
 	rectangle2d window_bounds;
 	window_bounds.y0 = 0;
 	window_bounds.x0 = 0;
 	window_bounds.y1 = (short)rasterizer_globals.height;
 	window_bounds.x1 = (short)rasterizer_globals.width;
+	real aspect_scale = rasterizer_globals.aspect_scale;
 	rasterizer_globals.aspect_scale = 1.0f;
 
 	delete_special_widgets(_special_widget_first_button_key, _special_widget_last_button_key);
@@ -540,8 +759,8 @@ void c_screen_widget::build_button_key_widgets()
 	text_widget->set_bounds(&bounds);
 	long top = bounds.y0;
 	long bottom = bounds.y1;
-	wchar_t button_key_string[512] = {0};
 	long string_offset = 0;
+	wchar_t button_key_string[512] = {0};
 
 	while (string != NULL && *string != 0 && last_widget < _special_widget_last_button_key)
 	{
@@ -558,7 +777,7 @@ void c_screen_widget::build_button_key_widgets()
 		long left = bounds.x0;
 		text_widget->compute_caret_bounds(&window_bounds, (short)(string_offset + length), &bounds, false);
 		long width = bounds.x1 - left;
-		width = (long)(width + rasterizer_globals.aspect_scale * 3.0);
+		width = (long)(width + rasterizer_globals.aspect_scale * 3.0f);
 		bounds.x1 = (short)right;
 		bounds.x0 = (short)(right - width);
 		text_widget->get_text()->set_justification(_text_justification_right);
@@ -569,9 +788,9 @@ void c_screen_widget::build_button_key_widgets()
 		widget->setup_without_tag_block(FLAG(_text_block_left_justify_text_bit), get_screen_level_animation_index(), &text_color, _body_text_font, &bounds);
 		widget->set_string(button_key_string);
 		widget->set_visible(true);
-		string_offset += length;
 		string += length;
-		csmemset(button_key_string, 0, sizeof(button_key_string));
+		string_offset += length;
+		memset(button_key_string, 0, sizeof(button_key_string));
 
 		match_assert(THIS_FILE, 1156, (m_special_widgets[last_widget + 1] == NULL) && "If this triggers, we will leak memory");
 		last_widget++;
@@ -765,6 +984,34 @@ void c_screen_widget::update_flavor_items_for_list_item_index(long const &list_i
 	remove_all_flavor_items();
 	set_pane_index(pane_index);
 	add_flavor_items_for_pane();
+}
+
+c_screen_with_menu::c_screen_with_menu(e_screen_id screen_id, e_user_interface_channel channel, e_window_index window_index, short controller_mask, c_list_widget *menu) :
+	c_screen_widget(screen_id, channel, window_index, controller_mask),
+	m_menu(menu)
+{
+}
+
+void c_screen_with_menu::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	s_screen_layout_map layout =
+	{
+		NULL,
+		1,
+		{
+			{0, NULL, m_menu, 0}
+		}
+	};
+	setup_from_tag(tag_index, &layout);
+
+	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
+	if (definition != NULL && !TEST_BIT(definition->flags, _screen_widget_definition_multiple_panes_are_for_list_flavor_items_bit) && m_menu != NULL)
+	{
+		m_menu->set_select_items_on_focus(true);
+	}
+
+	c_user_interface_widget::initialize();
 }
 
 bool c_screen_with_menu::handle_event(s_event_record *event)
@@ -1005,7 +1252,7 @@ void c_screen_widget::update_button_key_widgets()
 			}
 			else
 			{
-				set_button_key_widget_highlighted(widget, topmost && widget->point_in_unprojected_bounds(&cursor));
+				set_button_key_widget_highlighted(m_special_widgets[i], topmost && m_special_widgets[i]->point_in_unprojected_bounds(&cursor));
 			}
 		}
 	}
@@ -1034,6 +1281,74 @@ bool c_screen_widget::handle_mouse_event(s_event_record *event)
 	}
 
 	return handled;
+}
+
+void c_screen_widget::update_quick_options_values(
+	s_game_variant const *variant,
+	c_text_widget *widget,
+	long option_index,
+	c_static_wchar_string<512> *separator,
+	c_static_wchar_string<512> *option_text)
+{
+	c_static_wchar_string<512> name_string;
+	c_static_wchar_string<512> value_string;
+
+	match_assert(THIS_FILE, 2129, variant!=NULL);
+	match_assert(THIS_FILE, 2130, option_text!=NULL);
+
+	e_game_engine_setting setting;
+	switch (variant->game_engine_index)
+	{
+	case _game_engine_type_ctf:
+		setting = _game_engine_setting_quick_options_ctf;
+		break;
+	case _game_engine_type_slayer:
+		setting = _game_engine_setting_quick_options_slayer;
+		break;
+	case _game_engine_type_oddball:
+		setting = _game_engine_setting_quick_options_oddball;
+		break;
+	case _game_engine_type_king:
+		setting = _game_engine_setting_quick_options_king;
+		break;
+	case _game_engine_type_juggernaut:
+		setting = _game_engine_setting_quick_options_juggernaut;
+		break;
+	case _game_engine_type_territories:
+		setting = _game_engine_setting_quick_options_territories;
+		break;
+	case _game_engine_type_assault:
+		setting = _game_engine_setting_quick_options_assault;
+		break;
+	default:
+		setting = _game_engine_setting_none;
+		break;
+	}
+
+	s_variant_setting_edit_reference const *edit_reference = get_variant_setting_edit_reference(setting);
+	if (edit_reference != NULL && option_index >= 0 && option_index < edit_reference->editing_options.count)
+	{
+		tag_reference const *option = TAG_BLOCK_GET_ELEMENT(&edit_reference->editing_options, option_index, tag_reference);
+		if (option->index != NONE)
+		{
+			s_text_value_pair_definition const *pair_definition = static_cast<s_text_value_pair_definition const *>(tag_get(TEXT_VALUE_PAIR_DEFINITION_TAG, option->index));
+			long value = get_text_value_pair_value_from_variant_parameter_value(variant, pair_definition->parameter);
+			s_text_value_pair_reference_new const *pair_reference = get_text_value_pair_by_value(pair_definition, value);
+
+			string_list_get_normal_string(pair_definition->string_list.index, pair_definition->title_text, &name_string);
+			if (pair_reference != NULL)
+			{
+				string_list_get_normal_string(pair_definition->string_list.index, pair_reference->text, &value_string);
+			}
+		}
+	}
+
+	if (widget != NULL && (long)ustrnlen(name_string.get_string(), 512) > 0)
+	{
+		option_text->print(L"%s%s%s", name_string.get_string(), separator->get_string(), value_string.get_string());
+		widget->set_string(option_text->get_string());
+		widget->set_visible(true);
+	}
 }
 
 void c_screen_widget::set_gametype_bitmap_sprite_index(

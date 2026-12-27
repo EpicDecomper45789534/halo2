@@ -168,6 +168,11 @@ c_animation_manager::~c_animation_manager()
 {
 }
 
+bool c_animation_manager::compare_graph_indices(long graph_index) const
+{
+	return m_graph_tag_index == graph_index;
+}
+
 bool c_animation_manager::validate_graph(long graph_index, long model_index)
 {
 	bool result = false;
@@ -452,6 +457,15 @@ bool c_animation_manager::setup_animation_channel_by_parallel_impulse(c_animatio
 	return success;
 }
 
+bool c_animation_manager::set_weapon(string_id weapon_class_name, string_id weapon_type_name)
+{
+	match_assert(THIS_FILE, 543, valid_graph());
+
+	bool success = set_goal(_string_id_current, weapon_class_name, weapon_type_name, _string_id_current, FLAG(_allow_default_state_bit), k_animation_playback_default_flags);
+
+	return success;
+}
+
 bool c_animation_manager::validate_weapon(string_id weapon_class_name, string_id weapon_type_name) const
 {
 	return find_goal(_string_id_current, weapon_class_name, weapon_type_name, _string_id_current, FLAG(_allow_default_state_bit));
@@ -513,6 +527,29 @@ void c_animation_manager::pause_state_channel(bool pause_setting)
 	}
 }
 
+bool c_animation_manager::start_interpolation(real interpolation_time, long orientation_count, real_orientation *original_orientations, real_orientation *current_orientations)
+{
+	bool result = false;
+
+	if (orientation_count > 0 && interpolation_time > 0.0f)
+	{
+		c_interpolator_control *interpolator = animation_interpolator();
+
+		if (!interpolator->enabled() || interpolator->finished() || interpolator->get_time_remaining() <= interpolation_time)
+		{
+			interpolator->disable();
+#pragma push_macro("memcpy")
+#undef memcpy
+			memcpy(original_orientations, current_orientations, orientation_count * sizeof(real_orientation));
+#pragma pop_macro("memcpy")
+			animation_interpolator()->set_status(true, interpolation_time);
+			result = true;
+		}
+	}
+
+	return result;
+}
+
 void c_animation_manager::stop_interpolation()
 {
 	animation_interpolator()->disable();
@@ -555,6 +592,57 @@ void c_animation_manager::update_state_keyframe_event_handlers()
 			m_animation_channel[k_blend_state_channel].set_playback_flags(blend_flags);
 		}
 	}
+}
+
+bool c_animation_manager::update_state_animation(void (*callback)(long, real, s_animation_key_event const *), long user_param, long orientation_count, real_orientation *original_orientations, real_orientation *current_orientations)
+{
+	bool awake = true;
+
+	for (long channel_index = 0; awake && channel_index < NUMBER_OF_ANIMATION_MANAGER_CHANNELS; channel_index++)
+	{
+		if (m_animation_channel[channel_index].valid())
+		{
+			awake = awake & update_animation_channel(&m_animation_channel[channel_index], callback, user_param);
+		}
+	}
+
+	if (m_animation_channel[_animation_manager_transition_channel].valid() && m_animation_channel[_animation_manager_transition_channel].playback_complete())
+	{
+		if (m_animation_channel[_animation_manager_transition_channel].animation_allows_interpolation_out())
+		{
+			start_interpolation(k_standard_interpolation_time, orientation_count, original_orientations, current_orientations);
+		}
+
+		m_animation_channel[_animation_manager_transition_channel].reset();
+
+		if (m_animation_channel[k_state_channel].valid())
+		{
+			m_animation_channel[k_state_channel].pause_playback(false);
+		}
+	}
+
+	update_state_keyframe_event_handlers();
+
+	if (enable_analog_movement && m_animation_channel[k_blend_state_channel].valid())
+	{
+		c_model_animation const *animation = m_animation_channel[k_state_channel].get_animation();
+
+		match_assert(THIS_FILE, 757, animation);
+
+		real synchronized_frame_time = 0.0f;
+
+		if (animation->frame_count > 0)
+		{
+			synchronized_frame_time = m_animation_channel[k_state_channel].get_frame_time() / animation->frame_count;
+			synchronized_frame_time = PIN(synchronized_frame_time, 0.0f, 1.0f);
+		}
+
+		animation = m_animation_channel[k_blend_state_channel].get_animation();
+		synchronized_frame_time = animation->frame_count * synchronized_frame_time;
+		m_animation_channel[k_blend_state_channel].update_frame_time(synchronized_frame_time, this, callback, user_param);
+	}
+
+	return awake;
 }
 
 bool c_animation_manager::validate_mode(string_id mode_name) const
@@ -956,14 +1044,14 @@ bool c_animation_manager::animation_get_root_starting_point(c_animation_id anima
 
 void c_animation_manager::animation_get_root_orientation(c_animation_id animation_id, real animation_time, render_model_definition const *model, real_orientation *frame_orientation) const
 {
-	match_assert(THIS_FILE, 1245, valid_graph());
-	match_assert(THIS_FILE, 1246, frame_orientation);
-	match_assert(THIS_FILE, 1247, get_total_graph_nodes()>0);
+	match_assert(THIS_FILE, 1235, valid_graph());
+	match_assert(THIS_FILE, 1236, frame_orientation);
+	match_assert(THIS_FILE, 1237, get_total_graph_nodes()>0);
 
 	bool result = false;
 	real frame_time = animation_time * k_animation_frames_per_second;
 
-	if (realcmp(frame_time, 0.0f))
+	if ((real)fabs(frame_time - 0.0f) < k_real_epsilon)
 	{
 		result = animation_get_root_starting_point(animation_id, frame_orientation);
 	}
@@ -1032,6 +1120,26 @@ c_animation_id c_animation_manager::find_emotion_animation() const
 
 	c_model_animation_graph const *graph = get_graph();
 	c_animation_id animation_id = graph->find_animation(_string_id_emotions);
+
+	return animation_id;
+}
+
+c_animation_id c_animation_manager::find_mouth_replacement_animation() const
+{
+	match_assert(THIS_FILE, 1340, valid_graph());
+
+	c_model_animation_graph const *graph = get_graph();
+	c_animation_id animation_id = graph->find_animation((string_id)0xc00025b); // _string_id_mouth_closed in MCC
+
+	return animation_id;
+}
+
+c_animation_id c_animation_manager::find_mouth_phoneme_animation() const
+{
+	match_assert(THIS_FILE, 1348, valid_graph());
+
+	c_model_animation_graph const *graph = get_graph();
+	c_animation_id animation_id = graph->find_animation((string_id)0x8000149); // _string_id_phonemes in MCC
 
 	return animation_id;
 }
@@ -1313,6 +1421,14 @@ void c_animation_manager::set_state_animation_time(real animation_time)
 	if (m_animation_channel[k_state_channel].valid())
 	{
 		m_animation_channel[k_state_channel].set_animation_time(animation_time);
+	}
+}
+
+void c_animation_manager::set_state_playback_speed(real speed)
+{
+	if (m_animation_channel[k_state_channel].valid())
+	{
+		m_animation_channel[k_state_channel].set_playback_speed(speed);
 	}
 }
 

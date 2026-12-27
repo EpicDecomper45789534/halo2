@@ -126,6 +126,9 @@ public:
 /* ---------- prototypes */
 
 void game_engine_send_medal_event(long cause_player_index, long effect_player_index, e_game_results_medal medal);
+void game_engine_send_medal_event_with_effect(long cause_player_index, long effect_player_index, e_game_results_medal medal);
+bool game_incidents_notify_99(long player_index);
+static bool flag_emblems_enabled(void);
 
 bool assault(void);
 bool side_switch_ctf(void);
@@ -133,7 +136,7 @@ bool neutral_flag_ctf(void);
 short flag_identifier_to_team_index(short flag_identifier);
 static void update_flag(long weapon_index);
 static void update_flag_emblem(long weapon_index);
-bool player_is_helping_flag_carrier(long player_index);
+bool player_is_helping_flag_carrier(long player_index);;
 static void create_all_flags(void);
 void create_flag(long flag_identifier);
 static long get_flag_spawn_netpoint_index(long flag_identifier);
@@ -154,9 +157,9 @@ void update_flag_color(long weapon_index);
 bool flag_should_exist(long flag_identifier);
 long find_ctf_netpoint(long team_designator, bool spawn, long *alternate_netpoint_index);
 void ctf_determine_arming_zone_data(long team_designator);
-bool ctf_engine_build_goal_nav_point(s_waypoint_arrow_draw_data *arrow_data, real_point3d *position);
+static bool ctf_engine_build_goal_nav_point(s_waypoint_arrow_draw_data *arrow_data, real_point3d *position);
 bool ctf_engine_add_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
-bool ctf_engine_build_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
+static bool ctf_engine_build_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
 bool ctf_relevant_player_near_flag(long weapon_index, long *player_index);
 void assault_transparent_render_proc(byte *data);
 void assault_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long zone_index, s_rendered_geometry const *geometry);
@@ -284,7 +287,7 @@ static void update_flag(long weapon_index)
 	{
 		s_multiplayer_weapon_tracker const *flag_tracker = game_engine_multiplayer_weapon_get(flag_identifier);
 
-		match_assert(THIS_FILE, 520, weapon_get_multiplayer_type(weapon_index)==_weapon_multiplayer_type_ctf_flag);
+		match_assert(THIS_FILE, 544, weapon_get_multiplayer_type(weapon_index)==_weapon_multiplayer_type_ctf_flag);
 
 		flag_reset_time = MAX(flag_reset_time, 5);
 
@@ -398,7 +401,10 @@ static void update_flag(long weapon_index)
 				flag_reset(weapon_index, false);
 			}
 
-			update_flag_emblem(weapon_index);
+			if (flag_emblems_enabled())
+			{
+				update_flag_emblem(weapon_index);
+			}
 		}
 
 		if (!assault())
@@ -466,28 +472,83 @@ static void update_flag_emblem(long weapon_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	long flag_identifier = weapon->weapon.multiplayer_weapon_identifier;
-	long best_player_index = NONE;
-	long best_player_kills = LONG_MIN;
-	c_player_in_game_iterator player_iterator;
-
-	player_iterator.begin();
-	while (player_iterator.next())
-	{
-		if (flag_identifier == k_neutral_ctf_flag_identifier || player_iterator.get_datum()->configuration.team_index == flag_identifier)
-		{
-			long player_kills = game_engine_get_player_kills(player_iterator.get_index());
-
-			if (player_kills > best_player_kills)
-			{
-				best_player_index = player_iterator.get_index();
-				best_player_kills = player_kills;
-			}
-		}
-	}
 
 	if (flag_identifier >= 0 && flag_identifier < k_ctf_flag_count)
 	{
-		ctf_globals->player_emblem_for_flag[flag_identifier] = best_player_index;
+		long best_player_index = NONE;
+		long best_player_kills = LONG_MIN;
+		long old_player_index = ctf_globals->player_emblem_for_flag[flag_identifier];
+		bool old_player_still_valid = false;
+		c_player_in_game_iterator player_iterator;
+
+		player_iterator.begin();
+		while (player_iterator.next())
+		{
+			if (flag_identifier == k_neutral_ctf_flag_identifier || player_iterator.get_datum()->configuration.team_index == flag_identifier)
+			{
+				long player_kills = game_engine_get_player_kills(player_iterator.get_index());
+
+				if (player_kills > best_player_kills)
+				{
+					best_player_index = player_iterator.get_index();
+					best_player_kills = player_kills;
+				}
+
+				if (player_iterator.get_index() == old_player_index)
+				{
+					old_player_still_valid = true;
+				}
+			}
+		}
+
+		if (ctf_globals->player_emblem_for_flag[flag_identifier] != best_player_index &&
+			(!old_player_still_valid || game_engine_get_player_kills(old_player_index) != best_player_kills))
+		{
+			ctf_globals->player_emblem_for_flag[flag_identifier] = best_player_index;
+			simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_player_emblem_for_flag_bit));
+		}
+	}
+}
+
+void c_ctf_engine::player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const
+{
+	if (killing_player_index != NONE &&
+		dead_player_index != NONE &&
+		!friendly_fire)
+	{
+		if (game_engine_get_carried_multiplayer_weapon_index(dead_player_index, _weapon_multiplayer_type_ctf_flag) != NONE)
+		{
+			player_datum *killing_player = player_get(killing_player_index);
+			long killing_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
+
+			if (assault())
+			{
+				game_results_statistic_increment(killing_player_absolute_index, killing_player->configuration.team_index, _game_results_statistic_ctf_bomb_carrier_kills, 1);
+				game_engine_send_medal_event_with_effect(killing_player_index, dead_player_index, (e_game_results_medal)0x15);
+			}
+			else
+			{
+				game_results_statistic_increment(killing_player_absolute_index, killing_player->configuration.team_index, _game_results_statistic_ctf_flag_carrier_kills, 1);
+				game_engine_send_medal_event_with_effect(killing_player_index, dead_player_index, (e_game_results_medal)0x12);
+			}
+		}
+
+		long carried_weapon_index = game_engine_get_carried_multiplayer_weapon_index(killing_player_index, _weapon_multiplayer_type_ctf_flag);
+
+		if (!assault() && carried_weapon_index != NONE)
+		{
+			weapon_datum *weapon = (weapon_datum *)object_try_and_get_and_verify_type(carried_weapon_index, _object_mask_weapon);
+
+			if (weapon)
+			{
+				weapon_definition *definition = weapon_definition_get(weapon->definition_index);
+
+				if (definition && definition->weapon.melee_damage_reporting_type == _damage_reporting_type_flag)
+				{
+					game_engine_send_medal_event_with_effect(killing_player_index, dead_player_index, (e_game_results_medal)0x64);
+				}
+			}
+		}
 	}
 }
 
@@ -721,6 +782,296 @@ void c_ctf_engine::render(long player_index) const
 						scenario_netpoint_get_position_and_facing(ctf_globals->alternate_return_netpoint_indices[team_designator], &position, NULL);
 						draw_disc(NONE - team_designator, &position);
 					}
+				}
+			}
+		}
+	}
+}
+
+void c_ctf_engine::render_nav_points(long user_index) const
+{
+	long team_index;
+	long player_index = player_index_from_user_index(user_index);
+	player_datum *player = player_get(player_index);
+	bool render_our_goal_nav_points = false;
+	bool render_opponent_goal_nav_points = false;
+	bool render_defensive_team_goal_nav_points = false;
+
+	if (assault())
+	{
+		if (player_has_flag(player_index) || player_is_helping_flag_carrier(player_index))
+		{
+			if (side_switch_ctf())
+			{
+				render_defensive_team_goal_nav_points = true;
+			}
+			else
+			{
+				render_opponent_goal_nav_points = true;
+			}
+		}
+	}
+	else if (player_has_flag(player_index) || player_is_helping_flag_carrier(player_index))
+	{
+		render_our_goal_nav_points = true;
+	}
+
+	if (neutral_flag_ctf())
+	{
+		s_multiplayer_weapon_tracker const *neutral_flag_tracker = game_engine_multiplayer_weapon_get(k_neutral_ctf_flag_identifier);
+
+		if (neutral_flag_tracker)
+		{
+			bool flag_home = !TEST_BIT(ctf_globals->flag_weapon_flags[k_neutral_ctf_flag_identifier], _ctf_engine_flag_weapon_has_been_touched_bit);
+			bool flag_carried = neutral_flag_tracker->owner_player_index != NONE;
+			bool flag_dropped = !flag_home && !flag_carried;
+			bool carried_by_teammate = false;
+			bool bomb_arming = false;
+			bool bomb_armed = false;
+			bool draw_nav_point = false;
+			real_rgb_color color = *global_real_rgb_grey;
+
+			if (flag_carried && player_get(neutral_flag_tracker->owner_player_index)->configuration.team_index == player->configuration.team_index)
+			{
+				carried_by_teammate = true;
+			}
+
+			if (assault())
+			{
+				if (TEST_BIT(ctf_globals->flag_weapon_flags[k_neutral_ctf_flag_identifier], _ctf_engine_flag_bomb_armed_bit))
+				{
+					bomb_armed = true;
+				}
+				else if (ctf_globals->flag_arming_timer[k_neutral_ctf_flag_identifier] > 0)
+				{
+					bomb_arming = true;
+				}
+			}
+
+			if (flag_carried && carried_by_teammate)
+			{
+			}
+			else if (assault())
+			{
+				if (flag_home || flag_dropped)
+				{
+					draw_nav_point = current_game_variant()->game_engine_variant.ctf.waypoint_to_own_flag != _ctf_waypoint_to_own_flag_off;
+				}
+				else if (flag_carried && !carried_by_teammate)
+				{
+					switch (current_game_variant()->game_engine_variant.ctf.waypoint_to_own_flag)
+					{
+					case _ctf_waypoint_to_own_flag_when_dropped:
+						draw_nav_point = true;
+						break;
+					case _ctf_waypoint_to_own_flag_when_away:
+						draw_nav_point = bomb_armed;
+						break;
+					}
+				}
+			}
+			else
+			{
+				if (flag_home || flag_dropped)
+				{
+					draw_nav_point = current_game_variant()->game_engine_variant.ctf.waypoint_to_own_flag != _ctf_waypoint_to_own_flag_off;
+				}
+				else if (flag_carried && !carried_by_teammate)
+				{
+					switch (current_game_variant()->game_engine_variant.ctf.waypoint_to_own_flag)
+					{
+					case _ctf_waypoint_to_own_flag_always:
+						draw_nav_point = true;
+						break;
+					case _ctf_waypoint_to_own_flag_when_away:
+						draw_nav_point = true;
+						break;
+					}
+				}
+			}
+
+			if (draw_nav_point)
+			{
+				s_multiplayer_weapon_tracker const *flag_tracker = game_engine_multiplayer_weapon_get(k_neutral_ctf_flag_identifier);
+				s_waypoint_arrow_draw_data arrow_data;
+
+				if (!flag_tracker)
+				{
+				}
+				else if (flag_tracker->owner_player_index != NONE && player_get(flag_tracker->owner_player_index)->configuration.team_index == player->configuration.team_index)
+				{
+				}
+				else if (ctf_engine_build_flag_nav_point(&arrow_data, flag_tracker->weapon_index, &color))
+				{
+					draw_waypoint_group(&arrow_data);
+				}
+			}
+		}
+	}
+
+	for (team_index = 0; team_index < k_maximum_multiplayer_teams; team_index++)
+	{
+		if (game_engine_is_team_active(team_index))
+		{
+			s_multiplayer_weapon_tracker const *flag_tracker = game_engine_multiplayer_weapon_get(team_index);
+
+			if (team_index == player->configuration.team_index && render_our_goal_nav_points ||
+				team_index != player->configuration.team_index && render_opponent_goal_nav_points ||
+				team_index == ctf_globals->defensive_team_index && render_defensive_team_goal_nav_points)
+			{
+				long team_designator = game_engine_team_index_to_team_designator(team_index);
+
+				if (team_designator != NONE)
+				{
+					for (long goal_index = 0; goal_index < 2; goal_index++)
+					{
+						long netpoint_index = goal_index == 0 ? ctf_globals->return_netpoint_indices[team_designator] : ctf_globals->alternate_return_netpoint_indices[team_designator];
+
+						if (netpoint_index != NONE)
+						{
+							real_point3d position;
+							s_waypoint_arrow_draw_data arrow_data;
+
+							scenario_netpoint_get_position_and_facing(netpoint_index, &position, NULL);
+							if (ctf_engine_build_goal_nav_point(&arrow_data, &position))
+							{
+								draw_waypoint_group(&arrow_data);
+							}
+						}
+					}
+				}
+			}
+
+			if (flag_tracker)
+			{
+				bool flag_home = !TEST_BIT(ctf_globals->flag_weapon_flags[team_index], _ctf_engine_flag_weapon_has_been_touched_bit);
+				bool flag_carried = flag_tracker->owner_player_index != NONE;
+				bool flag_dropped = !flag_home && !flag_carried;
+				bool carried_by_teammate = false;
+				bool bomb_arming = false;
+				bool bomb_armed = false;
+				bool draw_nav_point = false;
+				real_rgb_color color;
+				s_waypoint_arrow_draw_data arrow_data;
+
+				game_engine_get_team_color(team_index, &color);
+				if (flag_carried && player_get(flag_tracker->owner_player_index)->configuration.team_index == player->configuration.team_index)
+				{
+					carried_by_teammate = true;
+				}
+
+				if (assault())
+				{
+					if (TEST_BIT(ctf_globals->flag_weapon_flags[team_index], _ctf_engine_flag_bomb_armed_bit))
+					{
+						bomb_armed = true;
+					}
+					else if (ctf_globals->flag_arming_timer[team_index] > 0)
+					{
+						bomb_arming = true;
+					}
+				}
+
+				if (flag_carried && carried_by_teammate)
+				{
+				}
+				else if (assault())
+				{
+					if (team_index == player->configuration.team_index)
+					{
+						draw_nav_point = true;
+					}
+					else
+					{
+						switch (current_game_variant()->game_engine_variant.ctf.waypoint_to_own_flag)
+						{
+						case _ctf_waypoint_to_own_flag_when_dropped:
+							draw_nav_point = true;
+							break;
+						case _ctf_waypoint_to_own_flag_always:
+							if (flag_dropped)
+							{
+								draw_nav_point = true;
+							}
+							break;
+						case _ctf_waypoint_to_own_flag_when_away:
+							draw_nav_point = bomb_armed;
+							break;
+						}
+					}
+				}
+				else
+				{
+					if (team_index == player->configuration.team_index)
+					{
+						switch (current_game_variant()->game_engine_variant.ctf.waypoint_to_own_flag)
+						{
+						case _ctf_waypoint_to_own_flag_when_dropped:
+							draw_nav_point = flag_dropped;
+							break;
+						case _ctf_waypoint_to_own_flag_always:
+							draw_nav_point = true;
+							break;
+						case _ctf_waypoint_to_own_flag_when_away:
+							draw_nav_point = !flag_home;
+							break;
+						}
+					}
+					else
+					{
+						draw_nav_point = true;
+					}
+				}
+
+				if (draw_nav_point && ctf_engine_build_flag_nav_point(&arrow_data, flag_tracker->weapon_index, &color))
+				{
+					draw_waypoint_group(&arrow_data);
+				}
+			}
+		}
+	}
+
+	if (player_index != NONE)
+	{
+		player_datum *local_player = player_get(player_index);
+
+		if (local_player->unit_index != NONE)
+		{
+			c_player_in_game_iterator iterator;
+
+			iterator.begin();
+			while (iterator.next())
+			{
+				player_datum *other_player = iterator.get_datum();
+				s_waypoint_arrow_draw_data arrow_data;
+
+				if (iterator.get_index() != player_index &&
+					!game_engine_team_is_enemy(other_player->configuration.team_index, local_player->configuration.team_index) &&
+					game_engine_build_player_nav_point(iterator.get_index(), &arrow_data))
+				{
+					long weapon_index = game_engine_get_carried_multiplayer_weapon_index(iterator.get_index(), _weapon_multiplayer_type_ctf_flag);
+
+					if (weapon_index != NONE)
+					{
+						weapon_datum *weapon = weapon_get(weapon_index);
+						long flag_identifier = weapon->weapon.multiplayer_weapon_identifier;
+
+						if (flag_identifier != NONE)
+						{
+							real_rgb_color color = *default_hud_color(::render.user_index);
+
+							if (flag_identifier == k_neutral_ctf_flag_identifier)
+							{
+								color = *global_real_rgb_grey;
+							}
+							else
+							{
+								game_engine_get_team_color(flag_identifier, &color);
+							}
+							ctf_engine_add_flag_nav_point(&arrow_data, weapon_index, &color);
+						}
+					}
+					draw_waypoint_group(&arrow_data);
 				}
 			}
 		}
@@ -1098,9 +1449,117 @@ static void flag_reset(long weapon_index, bool defused)
 	}
 }
 
-void bomb_place_on_enemy_post(long weapon_index, long player_index, long return_netpoint_index);
+void bomb_place_on_enemy_post(long weapon_index, long player_index, long return_netpoint_index)
+{
+	player_datum *player = player_get(player_index);
+	long bomb_identifier = weapon_get(weapon_index)->weapon.multiplayer_weapon_identifier;
 
-long team_index_from_return_netpoint_index(long netpoint_index);
+	match_assert(THIS_FILE, 2389, !game_is_predicted());
+
+	if (bomb_identifier != NONE)
+	{
+		long netpoint_index = return_netpoint_index;
+		long post_team_index = team_index_from_return_netpoint_index(return_netpoint_index);
+
+		if (assault())
+		{
+			long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+			game_results_statistic_increment(absolute_player_index, player->configuration.team_index, _game_results_statistic_ctf_bomb_plants, 1);
+			game_engine_send_medal_event(player_index, NONE, (e_game_results_medal)0x16);
+		}
+
+		if (netpoint_index != NONE)
+		{
+			real_point3d position;
+			s_game_engine_event_data event_data;
+
+			scenario_netpoint_get_position_and_facing(netpoint_index, &position, NULL);
+			SET_BIT(ctf_globals->helper_flags, _ctf_helper_suppress_flag_dropped_message_bit, true);
+			game_engine_multiplayer_weapon_reset(weapon_index, &position);
+			SET_BIT(ctf_globals->helper_flags, _ctf_helper_suppress_flag_dropped_message_bit, false);
+
+			ctf_globals->player_that_placed_bomb[bomb_identifier] = player_index;
+			simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_player_that_placed_bombs_bit));
+
+			ctf_globals->flag_reset_timer[bomb_identifier] = current_game_variant()->game_engine_variant.ctf.bomb_fuse_time;
+			if (ctf_globals->flag_reset_timer[bomb_identifier] == 0)
+			{
+				ctf_globals->flag_reset_timer[bomb_identifier] = 10;
+			}
+			ctf_globals->timeout_return_second_counter[bomb_identifier] = game_seconds_integer_to_ticks(1);
+			simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_reset_timers_bit));
+
+			SET_BIT(ctf_globals->flag_weapon_flags[bomb_identifier], _ctf_engine_flag_bomb_planted_bit, true);
+			simulation_action_game_engine_globals_update(FLAG(_simulation_ctf_update_flag_weapon_flags_bit));
+
+			game_engine_initialize_event(_game_engine_event_type_assault, _game_engine_assault_event_bomb_placed_on_enemy_post, &event_data);
+			game_engine_set_event_cause_player_and_team(player_index, &event_data);
+			event_data.effect_team_index = post_team_index;
+			game_engine_send_event(&event_data);
+
+			{
+				s_damage_owner damage_owner;
+
+				damage_owner.damage_owner_player_index = NONE;
+				damage_owner.damage_owner_object_index = NONE;
+				damage_owner.damage_owner_team_index = NONE;
+				object_set_damage_owner(weapon_index, &damage_owner);
+			}
+		}
+	}
+}
+
+long team_index_from_return_netpoint_index(long netpoint_index)
+{
+	long team_designator;
+
+	for (team_designator = 0; team_designator < k_ctf_flag_count; team_designator++)
+	{
+		if (ctf_globals->return_netpoint_indices[team_designator] == netpoint_index || ctf_globals->alternate_return_netpoint_indices[team_designator] == netpoint_index)
+		{
+			break;
+		}
+	}
+
+	return team_designator < k_ctf_flag_count ? game_engine_team_designator_to_team_index(team_designator) : NONE;
+}
+
+void player_score(long player_index, long scored_upon_team_index)
+{
+	match_assert(THIS_FILE, 2462, !game_is_predicted());
+	match_assert(THIS_FILE, 2463, !game_is_finished());
+	match_assert(THIS_FILE, 2464, NONE!=player_index);
+
+	if (game_engine_adjust_player_score(player_index, 1))
+	{
+		game_engine_adjust_player_results_statistic(player_index, true, assault() ? _game_results_statistic_ctf_bomb_scores : _game_results_statistic_ctf_flag_scores, 1);
+
+		if (!assault())
+		{
+			game_engine_send_medal_event(player_index, NONE, (e_game_results_medal)0x2a);
+
+			(*(c_static_array<long, k_maximum_players> *)ctf_globals->unknown1F4)[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)]++;
+			if ((*(c_static_array<long, k_maximum_players> *)ctf_globals->unknown1F4)[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] == 2)
+			{
+				game_engine_send_medal_event(player_index, NONE, (e_game_results_medal)0x4e);
+			}
+			else if ((*(c_static_array<long, k_maximum_players> *)ctf_globals->unknown1F4)[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)] == 3)
+			{
+				game_engine_send_medal_event(player_index, NONE, (e_game_results_medal)0x4f);
+			}
+		}
+	}
+
+	s_game_engine_event_data event_data;
+
+	game_engine_initialize_event(assault() ? _game_engine_event_type_assault : _game_engine_event_type_ctf, assault() ? _game_engine_assault_event_bomb_captured : _game_engine_ctf_event_flag_captured, &event_data);
+	game_engine_set_event_cause_player_and_team(player_index, &event_data);
+	event_data.effect_team_index = scored_upon_team_index;
+	game_engine_send_event(&event_data);
+
+	game_incidents_notify_99(player_index);
+}
 
 
 long get_post_in_scoring_range(real_point3d *position, long team_index)
@@ -1396,7 +1855,29 @@ void ctf_determine_arming_zone_data(long team_designator)
 	}
 }
 
-bool ctf_engine_build_goal_nav_point(s_waypoint_arrow_draw_data *arrow_data, real_point3d *position);
+static bool ctf_engine_build_goal_nav_point(s_waypoint_arrow_draw_data *arrow_data, real_point3d *position)
+{
+	arrow_data->force_full_alpha = true;
+	arrow_data->draw_border = false;
+	arrow_data->arrow_index = 1;
+	arrow_data->position = *position;
+	arrow_data->height_offset = 0.0f;
+	arrow_data->distance_height_offset_cap = 0.1f;
+	arrow_data->screen_y_offset = 0.0f;
+	arrow_data->object_index = NONE;
+	arrow_data->primary_color = *default_hud_color(::render.user_index);
+	arrow_data->secondary_color = *default_hud_color(::render.user_index);
+	arrow_data->alpha = 1.0f;
+	arrow_data->theta = 1.0f;
+	arrow_data->icon_count = 1;
+	arrow_data->icons[0].primary_color = *default_hud_color(::render.user_index);
+	arrow_data->icons[0].secondary_color = *default_hud_color(::render.user_index);
+	arrow_data->icons[0].waypoint_index = _waypoint_icon_ctf_goal;
+	arrow_data->icons[0].theta = 1.0f;
+	arrow_data->icons[0].player_index = NONE;
+
+	return true;
+}
 
 bool ctf_engine_add_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color)
 {
@@ -1434,7 +1915,33 @@ bool ctf_engine_add_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long 
 	return true;
 }
 
-bool ctf_engine_build_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
+static bool ctf_engine_build_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color)
+{
+	arrow_data->force_full_alpha = true;
+	arrow_data->draw_border = false;
+	arrow_data->arrow_index = 1;
+	item_get_position_even_if_in_inventory(weapon_index, &arrow_data->position);
+	if (assault())
+	{
+		arrow_data->height_offset = 0.1f;
+		arrow_data->distance_height_offset_cap = 0.1f;
+	}
+	else
+	{
+		arrow_data->height_offset = 0.8f;
+		arrow_data->distance_height_offset_cap = 0.1f;
+	}
+	arrow_data->object_index = weapon_index;
+	arrow_data->screen_y_offset = 0.0f;
+	arrow_data->primary_color = *color;
+	arrow_data->secondary_color = *color;
+	arrow_data->alpha = 1.0f;
+	arrow_data->theta = 1.0f;
+	arrow_data->icon_count = 0;
+	ctf_engine_add_flag_nav_point(arrow_data, weapon_index, color);
+
+	return true;
+}
 
 bool ctf_relevant_player_near_flag(long weapon_index, long *player_index)
 {
@@ -1622,6 +2129,9 @@ bool ctf_verify_state(void)
 	return state_valid;
 }
 
+#pragma push_macro("memset")
+#undef memset
+
 static bool ensure_all_flags_exist(void)
 {
 	long weapon_to_delete_count;
@@ -1631,7 +2141,7 @@ static bool ensure_all_flags_exist(void)
 	long tracker_index;
 	long weapon_num;
 
-	csmemset(weapon_indices, NONE, sizeof(weapon_indices));
+	memset(weapon_indices, NONE, sizeof(weapon_indices));
 	weapon_to_delete_count = 0;
 	for (tracker_index = 0; tracker_index < game_engine_globals->multiplayer_weapon_count; tracker_index++)
 	{
@@ -1639,11 +2149,11 @@ static bool ensure_all_flags_exist(void)
 		weapon_datum *weapon = weapon_get(weapon_index);
 		bool delete_weapon = true;
 
-		match_assert(THIS_FILE, 2045, TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_tracking_bit));
+		match_assert(THIS_FILE, 2103, TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_tracking_bit));
 
 		if (flag_should_exist(weapon->weapon.multiplayer_weapon_identifier))
 		{
-			match_assert(THIS_FILE, 2049, weapon->weapon.multiplayer_weapon_identifier>=0 && weapon->weapon.multiplayer_weapon_identifier<k_ctf_flag_count);
+			match_assert(THIS_FILE, 2107, weapon->weapon.multiplayer_weapon_identifier>=0 && weapon->weapon.multiplayer_weapon_identifier<k_ctf_flag_count);
 
 			if (weapon_indices[weapon->weapon.multiplayer_weapon_identifier] == NONE)
 			{
@@ -1664,7 +2174,7 @@ static bool ensure_all_flags_exist(void)
 
 		if (delete_weapon)
 		{
-			match_assert(THIS_FILE, 2075, weapon_to_delete_count<NUMBEROF(weapons_to_delete));
+			match_assert(THIS_FILE, 2133, weapon_to_delete_count<NUMBEROF(weapons_to_delete));
 			weapons_to_delete[weapon_to_delete_count++] = weapon_index;
 		}
 	}
@@ -1687,6 +2197,8 @@ static bool ensure_all_flags_exist(void)
 
 	return all_flags_exist;
 }
+
+#pragma pop_macro("memset")
 
 bool c_ctf_engine::test_flag(long flag) const
 {
