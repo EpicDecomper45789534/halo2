@@ -1,15 +1,11 @@
 #include "memory/bitstream.h"
 #include "math/unit_vector_quantization.h"
+#include "networking/transport/transport_security.h"
 #include "cseries/cseries_errors.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.cpp"
 
 #define match_unreachable(file, line) match_vassert(file, line, false, "unreachable")
-
-struct s_transport_secure_address
-{
-	byte data[8];
-};
 
 enum
 {

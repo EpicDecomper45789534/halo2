@@ -571,6 +571,210 @@ static short points_dimension2d(short count, real_point2d const *points)
 	return dimension;
 }
 
+/* Two vector_from_points2d calls share the origin unless the second assertion fails. */
+static inline void vectors_from_points2d(real_point2d const *a, real_point2d const *b, real_point2d const *c, real_vector2d *edge, real_vector2d *test)
+{
+	match_display_assert(REAL_MATH_H, 967, a && b && edge, "a && b && result", true);
+	real x = a->x;
+	edge->i = b->x - x;
+	real y = a->y;
+	edge->j = b->y - y;
+	if (!(a && c && test))
+	{
+		match_display_assert(REAL_MATH_H, 967, false, "a && b && result", true);
+		x = a->x;
+		y = a->y;
+	}
+	test->i = c->x - x;
+	test->j = c->y - y;
+}
+
+bool convex_hull2d_test_point(short count, real_point2d const *points, real_point2d const *point, real epsilon)
+{
+	bool inside = true;
+
+	for (short point_index = 0; point_index < count; point_index++)
+	{
+		real_point2d const *point0 = &points[point_index];
+		real_point2d const *point1 = &points[(point_index + 1 < count) ? point_index + 1 : 0];
+		real_vector2d edge_vector;
+		real_vector2d test_vector;
+
+		vectors_from_points2d(point0, point1, point, &edge_vector, &test_vector);
+
+		if (cross_product2d(&edge_vector, &test_vector) < -epsilon)
+		{
+			inside = false;
+			break;
+		}
+	}
+
+	return inside;
+}
+
+bool convex_hull2d_test_vector(short count, real_point2d const *points, real_point2d const *point, real_vector2d const *vector, real *t_in_reference, real *t_out_reference)
+{
+	bool hit = true;
+	real t_in = k_real_min;
+	real t_out = k_real_max;
+
+	for (short point_index = 0; point_index < count; point_index++)
+	{
+		real_point2d const *point0 = &points[point_index];
+		real_point2d const *point1 = &points[point_index + 1 < count ? point_index + 1 : 0];
+
+		real_vector2d edge_vector;
+		real_vector2d test_vector;
+
+		vectors_from_points2d(point0, point1, point, &edge_vector, &test_vector);
+
+		real vector_cross_edge = cross_product2d(vector, &edge_vector);
+		real edge_cross_test = cross_product2d(&edge_vector, &test_vector);
+
+		if (!real_near_equal(vector_cross_edge, 0.0f))
+		{
+			real t = edge_cross_test / vector_cross_edge;
+
+			if (vector_cross_edge > 0.0f)
+			{
+				if (t_in < t)
+				{
+					t_in = t;
+				}
+			}
+			else if (t_out > t)
+			{
+				t_out = t;
+			}
+
+			if (t_in > t_out)
+			{
+				hit = false;
+				break;
+			}
+		}
+		else if (edge_cross_test < k_real_epsilon)
+		{
+			hit = false;
+			break;
+		}
+	}
+
+	if (hit)
+	{
+		if (t_in_reference != NULL)
+		{
+			*t_in_reference = t_in;
+		}
+
+		if (t_out_reference != NULL)
+		{
+			*t_out_reference = t_out;
+		}
+	}
+
+	return hit;
+}
+
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+enum
+{
+	CLIP_BUFFER_SIZE = 512,
+};
+
+short convex_hull2d_intersect(short p_count, real_point2d const *p, short q_count, real_point2d const *q, short maximum_count, real_point2d *result, real epsilon)
+{
+	short result_count = q_count;
+	real_point2d const *points = q;
+	real_point2d storage[2][CLIP_BUFFER_SIZE];
+	short vertex_index;
+
+	profile_enter(L"convex_hull2d_intersect");
+
+	match_assert(THIS_FILE, 1164, maximum_count<=CLIP_BUFFER_SIZE);
+	match_assert(THIS_FILE, 1165, p);
+	match_assert(THIS_FILE, 1166, p_count);
+	match_assert(THIS_FILE, 1167, q);
+	match_assert(THIS_FILE, 1168, q_count);
+	match_assert(THIS_FILE, 1169, result);
+	match_assert(THIS_FILE, 1170, p!=result && q!=result);
+
+	for (vertex_index = 0; vertex_index < p_count && result_count > 0; vertex_index++)
+	{
+		short vertex_index1 = vertex_index != 0 ? vertex_index - 1 : p_count - 1;
+		real_plane2d edge;
+		real_point2d *out = vertex_index == p_count - 1 ? result : storage[vertex_index & 1];
+
+		if (plane2d_from_points(&edge, &p[vertex_index], &p[vertex_index1]) != NULL)
+		{
+			result_count = convex_polygon2d_clip_to_plane(result_count, points, &edge, maximum_count, out, NULL, NULL, epsilon);
+
+			if (result_count == NONE)
+			{
+				/* An original bug, here and in convex_hull2d_intersect_new: the profile section stays open. */
+				return NONE;
+			}
+		}
+		else
+		{
+			match_assert(THIS_FILE, 1185, result_count>=0 && result_count<=maximum_count);
+			csmemcpy(out, points, result_count * sizeof(real_point2d));
+		}
+
+		points = out;
+	}
+
+	profile_exit();
+	return result_count;
+}
+
+short convex_hull2d_intersect_new(short p_count, real_point2d const *p, short q_count, real_point2d const *q, short maximum_count, real_point2d *result, real epsilon)
+{
+	short result_count = q_count;
+	real_point2d const *points = q;
+	real_point2d storage[2][CLIP_BUFFER_SIZE];
+	short vertex_index;
+
+	profile_enter(L"convex_hull2d_intersect");
+
+	match_assert(THIS_FILE, 1213, maximum_count<=CLIP_BUFFER_SIZE);
+	match_assert(THIS_FILE, 1214, p);
+	match_assert(THIS_FILE, 1215, p_count);
+	match_assert(THIS_FILE, 1216, q);
+	match_assert(THIS_FILE, 1217, q_count);
+	match_assert(THIS_FILE, 1218, result);
+	match_assert(THIS_FILE, 1219, p!=result && q!=result);
+
+	for (vertex_index = 0; vertex_index < p_count && result_count > 0; vertex_index++)
+	{
+		short vertex_index1 = vertex_index != 0 ? vertex_index - 1 : p_count - 1;
+		real_plane2d edge;
+		real_point2d *out = vertex_index == p_count - 1 ? result : storage[vertex_index & 1];
+
+		if (plane2d_from_points(&edge, &p[vertex_index], &p[vertex_index1]) != NULL)
+		{
+			result_count = convex_polygon2d_clip_to_plane_new(result_count, points, &edge, maximum_count, out, epsilon);
+
+			if (result_count == NONE)
+			{
+				return NONE;
+			}
+		}
+		else
+		{
+			match_assert(THIS_FILE, 1234, result_count>=0 && result_count<=maximum_count);
+			csmemcpy(out, points, result_count * sizeof(real_point2d));
+		}
+
+		points = out;
+	}
+
+	profile_exit();
+	return result_count;
+}
+
 bool convex_polygon2d_verify(short count, real_point2d const *points)
 {
 	for (short vertex_index = 0; vertex_index < count; vertex_index++)
