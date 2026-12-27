@@ -3,15 +3,25 @@
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "input/input.h"
+#include "input/input_devices.h"
 #include "input/input_abstraction.h"
 #include "interface/user_interface_guide.h"
 #include "input/input_windows.h"
 #include "input/input_xbox.h"
+#include "shell/shell.h"
+#include "shell/shell_pc.h"
+#include "main/console.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\input\\input_windows.cpp"
 
 #include <stdlib.h>
 #include <windows.h>
+
+extern "C" __declspec(dllimport) HMODULE WINAPI GetModuleHandleA(char const *);
+extern "C" HRESULT WINAPI DirectInput8Create(HINSTANCE, DWORD, REFIID, void **, IUnknown *);
+extern "C" GUID const IID_IDirectInput8;
+enum { DISCL_EXCLUSIVE = 1, DISCL_NONEXCLUSIVE = 2, DISCL_FOREGROUND = 4 };
+enum : long { E_FAIL = (long)0x80004005 };
 
 #undef memset
 extern "C" void *memset(void *, int, size_t);
@@ -72,9 +82,6 @@ struct s_gamepad_rumbler
 	real right_trigger;
 };
 
-typedef struct _GUID GUID;
-struct IDirectInput8;
-struct IDirectInputDevice8;
 struct s_input_globals
 {
 	bool initialized;
@@ -571,44 +578,6 @@ short virtual_code_to_key_code(byte virtual_code)
 	return lookup_key_code((word)virtual_code);
 }
 
-struct input_device_state
-{
-	unsigned long packet_number;
-	word buttons;
-	byte left_trigger;
-	byte right_trigger;
-	short thumb_axes[4];
-};
-
-struct input_device_vibration
-{
-	word left_motor_speed;
-	word right_motor_speed;
-	word left_trigger;
-	word right_trigger;
-};
-
-class input_device
-{
-public:
-	virtual ~input_device() = default;
-	virtual void acquire() = 0;
-	virtual void unacquire() = 0;
-	virtual void update() = 0;
-	virtual unsigned long get_state(input_device_state *state) = 0;
-	virtual void set_vibration(input_device_vibration *vibration) = 0;
-	virtual void refresh() = 0;
-};
-
-class dinput_device_enumerator
-{
-	// Size recovered from the sized delete in input_dispose.
-	byte state[0xA90];
-public:
-	void enumerate();
-};
-
-enum { k_maximum_dinput_devices = 16 };
 extern dinput_device_enumerator *dinput_enumerator;
 extern input_device *all_input_devices[k_number_of_controllers + k_maximum_dinput_devices];
 
@@ -651,10 +620,10 @@ __declspec(noinline) bool input_device_in_use(long index)
 		{
 			if (state.left_trigger ||
 				state.right_trigger ||
-				abs(state.thumb_axes[0]) > LEFT_STICK_DEAD_ZONE ||
-				abs(state.thumb_axes[1]) > LEFT_STICK_DEAD_ZONE ||
-				abs(state.thumb_axes[2]) > RIGHT_STICK_DEAD_ZONE ||
-				abs(state.thumb_axes[3]) > RIGHT_STICK_DEAD_ZONE ||
+				abs(state.thumb_left_x) > LEFT_STICK_DEAD_ZONE ||
+				abs(state.thumb_left_y) > LEFT_STICK_DEAD_ZONE ||
+				abs(state.thumb_right_x) > RIGHT_STICK_DEAD_ZONE ||
+				abs(state.thumb_right_y) > RIGHT_STICK_DEAD_ZONE ||
 				state.buttons)
 			{
 				in_use = true;
@@ -699,7 +668,6 @@ void input_enumerate_devices(void)
 }
 
 extern void *g_external_gamepad;
-enum { ERROR_DEVICE_NOT_CONNECTED = 1167 };
 
 void input_update_gamepad_connections(void)
 {
@@ -739,21 +707,6 @@ void input_update_gamepad_connections(void)
 	input_abstraction_update_device_changes(device_change_flags);
 }
 
-struct IDirectInputDevice8
-{
-	virtual void unused_0() = 0;
-	virtual void unused_1() = 0;
-	virtual unsigned long Release() = 0;
-	virtual void unused_3() = 0;
-	virtual void unused_4() = 0;
-	virtual long GetProperty(size_t property, struct DIPROPHEADER *header) = 0;
-	virtual void unused_6() = 0;
-	virtual long Acquire() = 0;
-	virtual long Unacquire() = 0;
-	virtual void unused_9() = 0;
-	virtual void unused_10() = 0;
-	virtual long SetDataFormat(struct DIDATAFORMAT const *format) = 0;
-};
 void input_error(long result, char const *format, ...);
 
 void input_deactivate(void)
@@ -792,25 +745,6 @@ bool input_is_suspended(void)
 		main_time_is_throttled();
 }
 
-struct IDirectInput8
-{
-	virtual void unused_0() = 0;
-	virtual void unused_1() = 0;
-	virtual unsigned long Release() = 0;
-	virtual long CreateDevice(GUID const &guid, IDirectInputDevice8 **device, void *outer) = 0;
-};
-class dinput_device
-{
-public:
-	static void set_dinput(IDirectInput8 *);
-};
-class xinput_device
-{
-public:
-	static void unload(void);
-};
-extern "C" GUID const GUID_SysMouse;
-extern "C" DIDATAFORMAT const c_dfDIMouse2;
 bool input_set_mouse_cooperative_level(bool force);
 void input_update_rumblers(void);
 void input_dispose_mouse(void);
@@ -831,7 +765,7 @@ void input_dispose_mouse(void)
 	}
 }
 
-__declspec(noinline) bool input_initialize_mouse(void)
+bool input_initialize_mouse(void)
 {
 	long result;
 
@@ -1083,8 +1017,18 @@ struct s_input_host
 	INPUT_HOST_SLOT(44); INPUT_HOST_SLOT(45); INPUT_HOST_SLOT(46); INPUT_HOST_SLOT(47);
 	INPUT_HOST_SLOT(48); INPUT_HOST_SLOT(49); INPUT_HOST_SLOT(50); INPUT_HOST_SLOT(51);
 	INPUT_HOST_SLOT(52);
-#undef INPUT_HOST_SLOT
 	virtual utf8 const *get_localized_string(char const *) = 0;
+	INPUT_HOST_SLOT(54); INPUT_HOST_SLOT(55); INPUT_HOST_SLOT(56); INPUT_HOST_SLOT(57);
+	INPUT_HOST_SLOT(58); INPUT_HOST_SLOT(59); INPUT_HOST_SLOT(60); INPUT_HOST_SLOT(61);
+	INPUT_HOST_SLOT(62); INPUT_HOST_SLOT(63); INPUT_HOST_SLOT(64); INPUT_HOST_SLOT(65);
+	INPUT_HOST_SLOT(66); INPUT_HOST_SLOT(67); INPUT_HOST_SLOT(68); INPUT_HOST_SLOT(69);
+	INPUT_HOST_SLOT(70); INPUT_HOST_SLOT(71); INPUT_HOST_SLOT(72); INPUT_HOST_SLOT(73);
+	INPUT_HOST_SLOT(74); INPUT_HOST_SLOT(75); INPUT_HOST_SLOT(76); INPUT_HOST_SLOT(77);
+	INPUT_HOST_SLOT(78); INPUT_HOST_SLOT(79); INPUT_HOST_SLOT(80); INPUT_HOST_SLOT(81);
+	INPUT_HOST_SLOT(82); INPUT_HOST_SLOT(83); INPUT_HOST_SLOT(84); INPUT_HOST_SLOT(85);
+	INPUT_HOST_SLOT(86); INPUT_HOST_SLOT(87);
+#undef INPUT_HOST_SLOT
+	virtual bool get_input_state(void *, void *, void *, long gamepad_index) = 0;
 };
 
 extern s_input_host *g_input_host;
@@ -1244,21 +1188,6 @@ void input_acquire_mouse(void)
 	}
 }
 
-struct DIPROPHEADER
-{
-	dword dwSize;
-	dword dwHeaderSize;
-	dword dwObj;
-	dword dwHow;
-};
-
-struct DIPROPDWORD
-{
-	DIPROPHEADER diph;
-	dword dwData;
-};
-
-enum { DIMOFS_Z = 8, DIPH_BYOFFSET = 1, DIPROP_GRANULARITY = 3 };
 unsigned long system_milliseconds(void);
 
 void input_activate(void)
@@ -1361,39 +1290,6 @@ void input_get_cursor_position(point2d *point)
 		*point = input_globals.cursor_position;
 	}
 }
-
-enum : long
-{
-	DIERR_INVALIDPARAM = (long)0x80070057,
-	DIERR_NOINTERFACE = (long)0x80004002,
-	DIERR_GENERIC = (long)0x80004005,
-	DIERR_OUTOFMEMORY = (long)0x8007000e,
-	DIERR_UNSUPPORTED = (long)0x80004001,
-	DIERR_OLDDIRECTINPUTVERSION = (long)0x8007047e,
-	DIERR_BETADIRECTINPUTVERSION = (long)0x80070481,
-	DIERR_BADDRIVERVER = (long)0x80070077,
-	DIERR_DEVICENOTREG = (long)0x80040154,
-	DIERR_OBJECTNOTFOUND = (long)0x80070002,
-	DIERR_NOTINITIALIZED = (long)0x80070015,
-	DIERR_ALREADYINITIALIZED = (long)0x800704df,
-	DIERR_NOAGGREGATION = (long)0x80040110,
-	DIERR_OTHERAPPHASPRIO = (long)0x80070005,
-	DIERR_INPUTLOST = (long)0x8007001e,
-	DIERR_ACQUIRED = (long)0x800700aa,
-	DIERR_NOTACQUIRED = (long)0x8007000c,
-	DIERR_INSUFFICIENTPRIVS = (long)0x80040200,
-	DIERR_DEVICEFULL,
-	DIERR_MOREDATA,
-	DIERR_NOTDOWNLOADED,
-	DIERR_HASEFFECTS,
-	DIERR_NOTEXCLUSIVEACQUIRED,
-	DIERR_INCOMPLETEEFFECT,
-	DIERR_NOTBUFFERED,
-	DIERR_EFFECTPLAYING,
-	DIERR_UNPLUGGED,
-	DIERR_REPORTFULL,
-	DIERR_MAPFILEFAIL
-};
 
 void input_error(HRESULT result, char const *format, ...)
 {
@@ -1504,5 +1400,189 @@ void input_error(HRESULT result, char const *format, ...)
 		}
 
 		error(_error_silent, "DirectInput: '%s' returned (%s#%d)", errbuf, name, result);
+	}
+}
+
+bool input_initialize(void)
+{
+	HRESULT result;
+	bool xinput_loaded;
+
+	if (shell_has_external_host())
+	{
+		input_globals.initialized = true;
+		input_globals.last_update_time = system_milliseconds();
+		input_globals.elapsed_msec = 0;
+		input_globals.active = true;
+		input_initialize_keys();
+
+		for (long gamepad_index = 0; gamepad_index < k_number_of_controllers; gamepad_index++)
+		{
+			all_input_devices[gamepad_index] = new host_input_device(gamepad_index);
+		}
+
+		for (short gamepad_index = 0; gamepad_index < k_number_of_controllers; gamepad_index++)
+		{
+			input_globals.gamepads[gamepad_index].connected = g_input_host->get_input_state(NULL, NULL, NULL, gamepad_index);
+		}
+
+		return true;
+	}
+
+	match_assert(THIS_FILE, 368, !input_globals.direct_input);
+	if (!window_globals.hInstance)
+	{
+		window_globals.hInstance = GetModuleHandleA(NULL);
+	}
+	match_assert(THIS_FILE, 373, window_globals.hInstance);
+
+	result = DirectInput8Create(window_globals.hInstance, DIRECTINPUT_VERSION, IID_IDirectInput8, (void **)&input_globals.direct_input, NULL);
+	if (SUCCEEDED(result))
+	{
+		dinput_device::set_dinput(input_globals.direct_input);
+		xinput_loaded = xinput_device::load();
+
+		if (!xinput_loaded)
+		{
+			result = E_FAIL;
+		}
+	}
+
+	if (SUCCEEDED(result))
+	{
+		long device_index;
+
+		input_initialize_mouse();
+		dinput_enumerator = new dinput_device_enumerator(input_globals.direct_input);
+
+		device_index = 0;
+
+		for (long gamepad_index = 0; gamepad_index < k_number_of_controllers; gamepad_index++, device_index++)
+		{
+			all_input_devices[device_index] = new xinput_device(gamepad_index);
+		}
+
+		for (long joystick_index = 0; joystick_index < k_maximum_dinput_devices; joystick_index++, device_index++)
+		{
+			dinput_device *device = new dinput_device();
+
+			all_input_devices[device_index] = device;
+			dinput_enumerator->add_device(device);
+		}
+
+		input_globals.current_device_index = 0;
+		dinput_enumerator->enumerate();
+		input_globals.enumerate_devices = false;
+	}
+	else
+	{
+		input_error(result, "DirectInputCreate");
+	}
+
+	if (FAILED(result))
+	{
+		input_dispose();
+	}
+	else
+	{
+		input_globals.initialized = true;
+	}
+
+	input_initialize_keys();
+
+	return input_globals.initialized;
+}
+
+bool user_interface_is_active(void);
+extern void **g_input_window_override;
+
+bool input_set_mouse_cooperative_level(bool force)
+{
+	bool success = false;
+	bool shared = user_interface_is_active() || user_interface_guide_get()->is_showing();
+
+	if (input_globals.mouse_device && (input_globals.mouse_shared != shared || force))
+	{
+		if (shell_application_type() == _shell_application_game)
+		{
+			input_deactivate();
+		}
+
+		unsigned long flags = (shared ? DISCL_NONEXCLUSIVE : DISCL_EXCLUSIVE) | DISCL_FOREGROUND;
+		HRESULT result = input_globals.mouse_device->SetCooperativeLevel(g_input_window_override ? *g_input_window_override : g_input_window, flags);
+
+		if (SUCCEEDED(result))
+		{
+			if (shell_application_type() == _shell_application_game)
+			{
+				input_activate();
+			}
+
+			input_globals.mouse_shared = shared;
+			success = true;
+		}
+	}
+	else
+	{
+		success = true;
+	}
+
+	return success;
+}
+
+bool game_in_progress(void);
+bool game_time_get_paused(void);
+extern bool g_display_rumble_status_lines;
+extern s_status_line g_rumble_status_lines[k_number_of_controllers];
+extern input_device_vibration input_vibrations[k_number_of_controllers];
+
+void input_update_rumblers(void)
+{
+	bool suppress_all = !input_globals.active || input_globals.feedback_suppressed || input_globals.suppressed || console_is_active();
+
+	if (!game_in_progress())
+	{
+		suppress_all = true;
+	}
+	else if (game_time_get_paused())
+	{
+		suppress_all = true;
+	}
+
+	for (short gamepad_index = 0; gamepad_index < k_number_of_controllers; gamepad_index++)
+	{
+		if (g_display_rumble_status_lines)
+		{
+			g_rumble_status_lines[gamepad_index].text.clear();
+		}
+
+		bool suppressed = suppress_all || (shell_has_external_host() && g_host_input_states[gamepad_index].active_input == 1);
+		gamepad_input_preferences preferences;
+		input_abstraction_get_controller_preferences((e_controller_index)gamepad_index, &preferences);
+		if (preferences.active_input != _input_type_gamepad)
+		{
+			suppressed = true;
+		}
+
+		if (input_globals.gamepads[gamepad_index].connected)
+		{
+			input_vibrations[gamepad_index].left_motor_speed = suppressed ? 0 : input_globals.rumblers[gamepad_index].left_motor_speed;
+			input_vibrations[gamepad_index].right_motor_speed = suppressed ? 0 : input_globals.rumblers[gamepad_index].right_motor_speed;
+			input_vibrations[gamepad_index].left_trigger = (word)(suppressed ? 0.0f : input_globals.rumblers[gamepad_index].left_trigger);
+			input_vibrations[gamepad_index].right_trigger = (word)(suppressed ? 0.0f : input_globals.rumblers[gamepad_index].right_trigger);
+
+			if (g_display_rumble_status_lines)
+			{
+				real left = ((real)input_vibrations[gamepad_index].left_motor_speed) / 65535.0f;
+				real right = ((real)input_vibrations[gamepad_index].right_motor_speed) / 65535.0f;
+
+				g_rumble_status_lines[gamepad_index].text.print("#%d %.2f,%.2f", gamepad_index, left, right);
+			}
+
+			if (all_input_devices[gamepad_index])
+			{
+				all_input_devices[gamepad_index]->set_vibration(&input_vibrations[gamepad_index]);
+			}
+		}
 	}
 }
