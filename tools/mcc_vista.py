@@ -196,6 +196,12 @@ def adapt_header(name, text):
         text = text.replace("s_game_variant variant;\n};",
                             "s_game_variant variant;\n\tbyte unknown1A4[0x62C];\n};")
         text += '\nstatic_assert(sizeof(s_network_game_description) == 0x7d0, "s_network_game_description");\n'
+    elif name == "networking/panorama/xlive_interface.h":
+        # The search initializer clears seven 64-bit words at +0x1260.
+        # Locator stats independently confirms the same 0x38-byte record.
+        for field in ("internal_low", "internal_high", "internal_context", "completion_context"):
+            text = text.replace("unsigned long " + field + ";", "size_t " + field + ";")
+        text += '\nstatic_assert(sizeof(s_xlive_overlapped) == 0x38, "s_xlive_overlapped");\n'
     elif name == "networking/locator/network_locator_search.h":
         # Matchmaking still has 0x330 bytes between its handler and
         # between-game. Keep the smaller search record separate.

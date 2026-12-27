@@ -122,7 +122,7 @@ public:
 
 	void get_rigid_body_transform(long rigid_body_index, real_matrix4x3 *matrix);
 	void get_rigid_body_linear_velocity_at_point(long rigid_body_index, real_vector3d *linear_velocity, real_point3d const *world_point);
-	e_rigid_body_size get_maximum_rigid_body_size() const;
+	__declspec(noinline) e_rigid_body_size get_maximum_rigid_body_size() const;
 	void get_rigid_body_center_of_mass(long rigid_body_index, real_point3d *center_of_mass);
 	bool get_rigid_body_is_fixed(long rigid_body_index);
 	bool get_rigid_body_is_keyframed(long rigid_body_index);
@@ -249,10 +249,23 @@ public:
 	void notify_activated(long havok_component_index);
 	void notify_force_deactivated();
 	void notify_deactivated();
+	long get_last_back_step_tick() const;
+	bool rigid_body_plays_impact_effects(long rigid_body_index);
+	real_vector3d const *get_rigid_body_pre_simulation_angular_velocity(long rigid_body_index);
+	real_point3d const *get_rigid_body_pre_simulation_position(long rigid_body_index);
 	real get_rigid_body_mass(long rigid_body_index);
 	real_vector3d const *get_rigid_body_pre_simulation_linear_velocity(long rigid_body_index);
 
 private:
+	friend long havok_component_new(long object_index);
+	friend void havok_component_construct_rigid_bodies(long havok_component_index);
+	friend void havok_component_delete(long havok_component_index);
+	friend void havok_components_dispose_from_old_map();
+
+	c_havok_component(long object_index);
+	~c_havok_component();
+	void build_crate_component();
+	void build_vehicle_component();
 	void update_rigid_body_pre_simulation_state(long rigid_body_index);
 	void build_biped_component();
 	void build_creature_component();
@@ -287,7 +300,41 @@ private:
 		k_havok_component_flags_count
 	};
 
-	// Only the prefix accessed by the reconstructed methods is declared here.
+	class c_rigid_body
+	{
+	public:
+		real_point3d const *get_pre_simulation_position() const
+		{
+			return &m_pre_simulation_position;
+		}
+
+		real_vector3d const *get_pre_simulation_linear_velocity() const
+		{
+			return &m_pre_simulation_linear_velocity;
+		}
+
+		real_vector3d const *get_pre_simulation_angular_velocity() const
+		{
+			return &m_pre_simulation_angular_velocity;
+		}
+
+		bool plays_impact_effects() const
+		{
+			return TEST_BIT(m_flags, _plays_impact_effects_bit);
+		}
+
+	private:
+		enum { _plays_impact_effects_bit = 0 };
+		real_point3d m_pre_simulation_position;
+		real_vector3d m_pre_simulation_linear_velocity;
+		real_vector3d m_pre_simulation_angular_velocity;
+		byte unknown24[0x49 - 0x24];
+		byte m_flags;
+		byte unknown4a[0x70 - 0x4A];
+	};
+	static_assert(sizeof(c_rigid_body) == 0x70);
+
+	// Unidentified fields are kept opaque at the original offsets.
 	short identifier;
 	unsigned long m_flags;
 	long m_object_index;
@@ -300,7 +347,8 @@ private:
 	byte m_phantom_speed_scale;
 	char m_maximum_rigid_body_size;
 	long m_impact_array_index;
-	byte unknown24[0x78 - 0x24];
+	byte unknown24[0x70 - 0x24];
+	c_rigid_body *m_havok_rigid_bodies;
 	long m_rigid_body_count;
 	byte unknown7c[4];
 	struct s_constraint
@@ -315,4 +363,6 @@ private:
 	byte unknown8c[4];
 	c_havok_contact_point *m_contact_points;
 	long m_contact_point_count;
+	byte unknown9c[0xC0 - 0x9C];
 };
+static_assert(sizeof(c_havok_component) == 0xC0);
