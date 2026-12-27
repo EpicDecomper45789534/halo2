@@ -17235,7 +17235,7 @@ base 00400000
 007e2530 f code networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?apply_game_event@c_simulation_unit_board_vehicle_event_definition@@UAE_NJPBJJPBX@Z
 007e2b10 f code networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?apply_game_event@c_simulation_unit_grenade_initiate_event_definition@@UAE_NJPBJJPBX@Z
 007e2dc0 f code networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?apply_game_event@c_simulation_unit_grenade_release_event_definition@@UAE_NJPBJJPBX@Z
-007e30a0 f text networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z
+007e30a0 f code networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z
 007e3570 f code networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?apply_game_event@c_simulation_unit_melee_initiate_event_definition@@UAE_NJPBJJPBX@Z
 007e38c0 f code networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?apply_game_event@c_simulation_vehicle_flip_event_definition@@UAE_NJPBJJPBX@Z
 007e3cb0 f hand networkinglibWin32Halo2PC_Cache_Debug:simulation_game_device_machines.obj ??1c_simulation_device_entity_definition@@QAE@XZ
@@ -44867,6 +44867,7 @@ base 00400000
 00c10cc0 d hand -:- ??_C@_0EH@MPCJAMOO@simulation?3event?3?5invalid?5bootin@
 00c10d08 d hand -:- ??_C@_0EG@INCPKNGC@simulation?3event?3?5invalid?5booted@
 00c10d54 d hand -:- ??_7c_simulation_game_engine_event_definition@@6B@
+00c10da4 ds ref -:- _k_maximum_melee_target_distance_squared
 00c10dbc d hand -:- ??_7c_simulation_entity_definition@@6B@
 00c10e2c d hand -:- ??_7c_simulation_unit_entity_definition@@6B@
 00c10ec4 d hand -:- ??_7c_simulation_object_entity_definition@@6B@
@@ -46236,6 +46237,7 @@ base 00400000
 00c25f9c d hand -:- ??_C@_0BP@HLBMEPND@count?$DM?$DNk_number_of_controllers?$AA@
 00c25fbc d hand -:- ??_C@_0CL@OIALJDGL@?4?4?2interface?2user_interface_auto@
 00c25fe8 d hand -:- ??_C@_0CH@CPFBGNBK@Setting?5automation?5mode?5from?5?$CFd?5@
+00c2623c ds ref -:- _k_disabled_refresh_alpha
 00c26240 d hand -:- ??_C@_0CP@KLAHNIAF@game_info?$DN?$DNNULL?5?$HM?$HM?5available_squ@
 00c26270 d hand -:- ??_C@_0DL@GCMDPFOK@e?3?2h2v?2main?2source?2interface?2scr@
 00c262ac d hand -:- ??_C@_0DO@LGBCKNOC@?$CD?$CD?$CDautomation?5error?3?5unexpected?0@
@@ -47318,6 +47320,7 @@ base 00400000
 00c36b10 d hand -:- ??_C@_0EA@OJOLIPDJ@e?3?2h2v?2main?2source?2interface?2scr@
 00c36b50 d hand -:- ??_C@_0EI@GPEJEMMI@e?3?2h2v?2main?2source?2interface?2scr@
 00c36b9c d hand -:- ??_7c_keyboard_settings_menu_edit_list@@6B@
+00c36c04 ds ref -:- _k_disabled_button_key_alpha
 00c36c0c d hand -:- ??_7c_screen_player_appearance_base@@6B@
 00c36cb0 d hand -:- ??_C@_0DM@MLIKPIBD@e?3?2h2v?2main?2source?2interface?2scr@
 00c36cec d hand -:- ??_C@_0DK@MOKMACPK@?4?4?2interface?2screens?2screen_mult@
@@ -51577,7 +51580,7 @@ base 00400000
 00d3199c ds ref -:- _g_currently_selected_advertised_squad_index
 00d319a4 d hand -:- ?k_header_widget_count@@3JA
 00d319a8 ds ref -:- _g_header_widgets
-00d31ac8 ds hand blamlibWin32Halo2PC_Cache_Debug:screen_network_squad_browser.obj ?x_select_first_squad@?1??update@c_network_squad_list@@UAEXXZ@4_NA
+00d31ac8 ds ref -:- ?x_select_first_squad@?1??update@c_network_squad_list@@UAEXXZ@4_NA
 00d31b20 ds ref -:- _g_update_command_line_end
 00d31b24 ds ref -:- _g_update_command_line_command
 00d31b28 ds ref -:- _g_update_command_line_begin
@@ -55339,13 +55342,13 @@ base 00400000
 01ce25d8 ds ref -:- ?event@?EH@??apply_game_event@c_simulation_unit_grenade_release_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
 01ce25e4 ds ref -:- ?event@?DO@??apply_game_event@c_simulation_unit_grenade_release_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
 01ce25f0 ds ref -:- ?$S9@?DO@??apply_game_event@c_simulation_unit_grenade_release_event_definition@@UAE_NJPBJJPBX@Z@4IA
-01ce25f4 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?event@?HA@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
-01ce2600 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?event@?GI@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
-01ce260c ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?event@?GA@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
-01ce2618 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?event@?FI@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
-01ce2624 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?event@?FA@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
-01ce2630 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?event@?EH@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
-01ce263c ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_game_units.obj ?$S10@?EH@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4IA
+01ce25f4 ds ref -:- ?event@?HA@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
+01ce2600 ds ref -:- ?event@?GI@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
+01ce260c ds ref -:- ?event@?GA@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
+01ce2618 ds ref -:- ?event@?FI@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
+01ce2624 ds ref -:- ?event@?FA@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
+01ce2630 ds ref -:- ?event@?EH@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
+01ce263c ds ref -:- ?$S10@?EH@??apply_game_event@c_simulation_unit_melee_damage_event_definition@@UAE_NJPBJJPBX@Z@4IA
 01ce2640 ds ref -:- ?event@?FG@??apply_game_event@c_simulation_unit_melee_initiate_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
 01ce264c ds ref -:- ?event@?EO@??apply_game_event@c_simulation_unit_melee_initiate_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
 01ce2658 ds ref -:- ?event@?EH@??apply_game_event@c_simulation_unit_melee_initiate_event_definition@@UAE_NJPBJJPBX@Z@4Vc_network_event@@A
@@ -55598,8 +55601,8 @@ base 00400000
 01cee160 ds ref -:- _g_player_list_result
 01cee170 ds ref -:- _g_no_map_name
 01cee178 d hand -:- ?g_user_interface_automation_globals@@3Us_automation_settings@@A
-01cee61c ds hand blamlibWin32Halo2PC_Cache_Debug:screen_network_squad_browser.obj ?x_updates_since_start@?1??update@c_network_squad_list@@UAEXXZ@4JA
-01cee620 ds hand blamlibWin32Halo2PC_Cache_Debug:screen_network_squad_browser.obj ?x_updates_since_sort@?1??update@c_network_squad_list@@UAEXXZ@4JA
+01cee61c ds ref -:- ?x_updates_since_start@?1??update@c_network_squad_list@@UAEXXZ@4JA
+01cee620 ds ref -:- ?x_updates_since_sort@?1??update@c_network_squad_list@@UAEXXZ@4JA
 01cee628 ds hand blamlibWin32Halo2PC_Cache_Debug:screen_network_squad_browser.obj ?x_number@?BL@??update@c_screen_network_squad_browser@@UAEXXZ@4PAGA
 01ceea28 ds ref -:- ?event@?8??initialize@c_user_interface_guide_state_manager@@QAEXXZ@4Vc_network_event@@A
 01ceea34 ds ref -:- ?$S1@?8??initialize@c_user_interface_guide_state_manager@@QAEXXZ@4IA

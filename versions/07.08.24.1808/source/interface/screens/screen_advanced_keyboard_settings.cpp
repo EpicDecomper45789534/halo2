@@ -139,13 +139,11 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 			button_can_be_bound(event->event_value, control, _input_device_mouse) &&
 			m_new_button_start_time == 0)
 		{
-			m_new_button = event->event_value;
-
-			if (event->event_value < k_first_mouse_movement)
+			if ((m_new_button = event->event_value) < k_first_mouse_movement)
 			{
 				m_new_button = input_abstraction_get_localized_key(event->event_value);
-				m_new_device = _input_device_mouse;
 				m_new_button_msec_held = 0;
+				m_new_device = _input_device_mouse;
 				m_new_button_controls[0] = control;
 				add_linked_controls();
 				m_new_button_start_time = user_interface_milliseconds();
@@ -155,8 +153,8 @@ bool c_advanced_keyboard_settings_edit_list::handle_event(s_event_record *event)
 			else
 			{
 				m_new_button = input_abstraction_get_localized_key(event->event_value);
-				m_new_device = _input_device_mouse;
 				m_new_button_msec_held = 0;
+				m_new_device = _input_device_mouse;
 				m_new_button_controls[0] = control;
 				add_linked_controls();
 				bind_new_button();

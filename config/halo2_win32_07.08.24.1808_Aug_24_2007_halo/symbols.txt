@@ -4480,6 +4480,7 @@ _last_tab_time = 0x01CE90FC user_interface_controller.obj size:0x10
 _g_user_interface_guide = 0x01CE9150 - size:0x610
 _g_user_interface_initialized = 0x01CE9760 user_interface.obj size:0x7
 _g_user_interface_globals = 0x01CE9768 - size:0x3FF0
+_g_changed_favorite = 0x01CED758 user_interface.obj size:0x8
 ?g_ui_memory_status_line@@3Us_status_line@@A = 0x01CED780 - size:0x120
 ?text@?1??user_interface_get_precaching_failed_text@@YAPBGXZ@4V?$c_static_wchar_string@$0CAA@@@A = 0x01CED8B0 screen_error_dialog.obj size:0x400
 _g_player_list_users = 0x01CEDCC0 user_interface_networking.obj size:0x480

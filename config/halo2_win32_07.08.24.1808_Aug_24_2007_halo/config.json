@@ -44,6 +44,13 @@
         "versions/07.08.24.1808/source/render/render_debug.cpp": "game_headers",
         "versions/07.08.24.1808/source/ai/sector.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/creatures/creatures.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/ai/actor_moving_vehicle_directional_ground.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/data_mining/data_mining.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/networking/messages/network_message_queue.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/networking/replication/replication_entity_manager_view.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/physics/havok.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/physics/havok_component.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/sound/platform_sound_effect_postprocess_pc.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/rasterizer/rasterizer_light_volumes.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/physics/havok_utilities.cpp": "game_havok_precompiled",
         "versions/07.08.24.1808/source/rasterizer/dx9/rasterizer_dx9_shader_submit_new.cpp": "game_havok_precompiled",
@@ -51,6 +58,8 @@
         "versions/07.08.24.1808/source/units/vehicles.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/interface/first_person_weapons.cpp": "interface_xmmintrin",
         "versions/07.08.24.1808/source/interface/hud_nav_points.cpp": "interface_xmmintrin",
+        "versions/07.08.24.1808/source/interface/new_hud.cpp": "interface_xmmintrin",
+        "versions/07.08.24.1808/source/interface/screens/screen_advanced_keyboard_settings.cpp": "interface_xmmintrin",
         "versions/07.08.24.1808/source/interface/motion_sensor.cpp": "interface_xmmintrin",
         "versions/07.08.24.1808/source/interface/new_hud_waypoints.cpp": "interface_xmmintrin",
         "versions/07.08.24.1808/source/units/units.cpp": "game_transform_locals",
@@ -79,7 +88,7 @@
         },
         "game_transform_locals": {
             "base": "game",
-            "flags": ["/DTRANSFORM_COMPARISON_WITH_LOCALS"]
+            "flags": ["/FIxmmintrin.h", "/DTRANSFORM_COMPARISON_WITH_LOCALS"]
         },
         "game_havok_precompiled": {
             "base": "game",

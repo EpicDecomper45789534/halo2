@@ -4,6 +4,7 @@
 #include "input/controllers.h"
 #include "interface/screens/screen_about_dialog.h"
 #include "interface/screens/screen_audio_settings.h"
+#include "interface/screens/screen_error_dialog.h"
 #include "interface/screens/screen_network_adapter.h"
 #include "interface/screens/screen_settings.h"
 #include "interface/screens/screen_single_player_profile_select.h"
@@ -13,6 +14,7 @@
 #include "interface/user_interface_controller.h"
 #include "math/integer_math.h"
 #include "memory/data.h"
+#include "shell/shell.h"
 #include "tag_files/string_ids.h"
 
 /* ---------- constants */
@@ -117,5 +119,36 @@ void c_settings_list::setting_selected(s_event_record *const &event, long const 
 		default:
 			match_unreachable(THIS_FILE, 180);
 		}
+	}
+}
+
+void c_settings_list::display_about_dialog()
+{
+	wchar_t const *product_id = shell_get_product_id();
+	unsigned long version = shell_get_title_version();
+	c_static_wchar_string<512> version_string;
+
+	if (version == NONE)
+	{
+		get_parent_screen()->get_string_by_string_id(_string_id_settings_invalid_version, &version_string);
+	}
+	else
+	{
+		version_string.print(L"%u.%u.%u.%u", version >> 28, (version >> 24) & 0xF, (version >> 8) & 0xFFFF, version & 0xFF);
+	}
+
+	c_static_wchar_string<512> format;
+	get_parent_screen()->get_string_by_string_id(_string_id_settings_about_format, &format);
+
+	c_static_wchar_string<512> about_string;
+	about_string.print(format.get_string(), product_id, version_string.get_string());
+
+	c_screen_widget_setup_parameters parameters;
+	parameters.initialize(NONE, _user_interface_channel_gameshell_dialog, _console_window, &c_screen_error_dialog_ok::load);
+
+	c_screen_error_dialog *dialog = (c_screen_error_dialog *)parameters.load();
+	if (dialog != NULL)
+	{
+		dialog->set_text(NULL, about_string.get_string());
 	}
 }

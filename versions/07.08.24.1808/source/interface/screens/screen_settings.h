@@ -45,6 +45,9 @@ public:
 
 	void setting_selected(s_event_record *const &event, long const &datum_index);
 
+	/* nobody calls it: the about dialog took its place; the name is ours */
+	void display_about_dialog();
+
 private:
 	c_list_item_widget m_list_items[k_settings_list_item_count];
 	c_slot2<c_settings_list, s_event_record *, long> m_item_selected_slot;
