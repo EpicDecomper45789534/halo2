@@ -87,6 +87,10 @@ def link_names(path, checks=False):
     while index < count:
         at = symbols + index * 18
         value, section, _, _, aux = struct.unpack_from("<IhH2B", data, at + 8)
+        # With /ZI, the name of a local __LINE__Var includes a hash of the source path used to
+        # create the precompiled header. Keep its scope and type, which are the same in every checkout.
+        if checks and section > 0 and re.fullmatch(rb"\?__LINE__Var@.*@4JA@[0-9a-fA-F]{8}", name(index)):
+            renamed[index] = name(index)[:-9]
         if section > 0 and name(index).startswith(b"__ehhandler$"):
             relocations, _, relocation_count = struct.unpack_from("<2IH", data, header(section) + 24)
             for i in range(relocation_count):

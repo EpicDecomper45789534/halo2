@@ -57510,7 +57510,7 @@ base 00400000
 0105cd38 d ref -:- ?__LINE__Var@?1??SetDWORDValue@CRegKey@ATL@@QAEJPBGK@Z@4JA
 0105cd3c d ref -:- ?__LINE__Var@?1??SetStringValue@CRegKey@ATL@@QAEJPBG0K@Z@4JA
 0105cd40 d ref -:- ?__LINE__Var@?1??SetMultiStringValue@CRegKey@ATL@@QAEJPBG0@Z@4JA
-0105cd44 d ref -:- ?__LINE__Var@?1??ChToByte@CRegParser@ATL@@KAEG@Z@4JA@131f8a72
+0105cd44 d hand -:- ?__LINE__Var@?1??ChToByte@CRegParser@ATL@@KAEG@Z@4JA
 0105cd48 d ref -:- ?__LINE__Var@?1??HasSubKeys@CRegParser@ATL@@IAEHPAUHKEY__@@@Z@4JA
 0105cd4c d ref -:- ?__LINE__Var@?1??UpdateRegistryFromResourceS@CAtlModule@ATL@@QAGJIHPAU_ATL_REGMAP_ENTRY@3@@Z@4JA
 0105cd50 ds ref executable:editor_windows.obj _editor_processes_keys
