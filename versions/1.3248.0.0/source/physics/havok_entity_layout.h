@@ -1,5 +1,7 @@
 #pragma once
 
+#include "physics/havok_array.h"
+
 // Partial MCC declarations for the entity property array and the external
 // entry points used by these Halo wrappers. Each property has a 16-byte stride.
 union s_entity_property_value
@@ -77,7 +79,7 @@ struct s_motion_velocity_layout
 	byte angular_velocity[0x10];
 	byte unknown70[0x10];
 	byte center_of_mass[0x10];
-	byte unknown90[0x30];
+	byte transform[0x30];
 	byte position[0x10];
 };
 
@@ -90,6 +92,7 @@ class hkShape;
 class hkPhantom;
 class hkConstraint;
 class hkSimulationIsland;
+class hkCollidable;
 class hkBaseObject
 {
 public:
@@ -101,6 +104,11 @@ public:
 class hkReferencedObject : public hkBaseObject
 {
 public:
+	hkReferencedObject()
+	{
+		reference_count = 1;
+	}
+
 	void setName(char const *name);
 
 	virtual ~hkReferencedObject()
@@ -122,6 +130,19 @@ public:
 	word memory_size_and_flags;
 	mutable short reference_count;
 };
+
+// Referenced objects remember the size of their allocation.
+#define HAVOK_REFERENCED_OBJECT_ALLOCATOR(memory_class) \
+	static void *operator new(size_t size) \
+	{ \
+		hkReferencedObject *object = static_cast<hkReferencedObject *>(g_visibility_query_memory->chunkAllocate(static_cast<long>(size), memory_class)); \
+		object->memory_size_and_flags = static_cast<word>(size); \
+		return object; \
+	} \
+	static void operator delete(void *object) \
+	{ \
+		g_visibility_query_memory->chunkFree(object, static_cast<hkReferencedObject *>(object)->memory_size_and_flags, memory_class); \
+	}
 
 bool halo_managed_memory_address(hkReferencedObject const *object);
 
@@ -165,21 +186,11 @@ public:
 
 class hkRigidBody : public hkEntity {};
 
-class hkCollidable
-{
-public:
-	byte opaque[0x2C];
-	long type;
-	void *unknown;
-	hkRigidBody *rigid_body;
-};
-
 static_assert(offsetof(hkEntity, reference_count) == 0xA);
 static_assert(offsetof(hkEntity, shape) == 0x18);
 static_assert(offsetof(hkEntity, properties) == 0x58);
 static_assert(offsetof(hkEntity, motion) == 0x68);
 static_assert(offsetof(hkEntity, simulation_island) == 0x78);
-static_assert(offsetof(hkCollidable, rigid_body) == 0x38);
 
 // Inferred from the active and inactive island lists in the MCC entity iterator.
 class hkSimulationIsland
@@ -223,11 +234,42 @@ class hkCdBody
 public:
 	hkShape const *shape;
 	unsigned int shape_key;
-	byte opaque[0xC];
+	void const *motion;
 	hkCdBody const *parent;
+
+	hkCollidable const *getRootCollidable() const;
 };
 static_assert(offsetof(hkCdBody, shape_key) == 8);
 static_assert(offsetof(hkCdBody, parent) == 0x18);
+
+class hkCollidable : public hkCdBody
+{
+public:
+	byte unknown20[0x2C - 0x20];
+	long type;
+	unsigned long collision_filter_info;
+	hkRigidBody *rigid_body;
+};
+static_assert(offsetof(hkCollidable, type) == 0x2C);
+static_assert(offsetof(hkCollidable, collision_filter_info) == 0x30);
+static_assert(offsetof(hkCollidable, rigid_body) == 0x38);
+
+inline hkCollidable const *hkCdBody::getRootCollidable() const
+{
+	hkCdBody const *body = this;
+
+	while (body->parent != NULL)
+	{
+		body = body->parent;
+	}
+
+	return static_cast<hkCollidable const *>(body);
+}
+
+inline hkRigidBody *hkGetRigidBody(hkCollidable const *collidable)
+{
+	return collidable->type == 1 ? collidable->rigid_body : NULL;
+}
 
 struct hkContactPointAddedEvent
 {

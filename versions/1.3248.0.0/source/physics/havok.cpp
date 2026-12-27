@@ -19,6 +19,9 @@
 #include "units/bipeds.h"
 #include "physics/havok_memory.h"
 #include "cseries/cseries_errors.h"
+#include "cseries/progress.h"
+#include "camera/observer.h"
+#include "render/render_debug.h"
 #include "game/game_time.h"
 #include "interface/terminal.h"
 #include "objects/scenery_definitions.h"
@@ -1165,7 +1168,7 @@ void havok_notify_static_geometry_deleted()
 }
 
 // The MCC shape follows the primitive directly in the tag.
-s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape)
+__declspec(noinline) s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape)
 {
 	s_physics_model_primitive const *primitive = reinterpret_cast<s_physics_model_primitive const *>(shape) - 1;
 	match_assert(PHYSICS_MODEL_DEFINITIONS_H, 836, (dword)address_from_pointer(primitive+1)==(dword)address_from_pointer(shape));
@@ -1205,6 +1208,7 @@ object_datum const *object_header_get_datum(object_header_datum const *object_he
 struct s_havok_world_extended : public hkWorld
 {
 	void removeIslandActivationListener(hkIslandActivationListener *listener);
+	void castRay(struct hkWorldRayCastInput const &input, struct hkWorldRayCastOutput &output);
 	byte opaque_after_inactive[0x38 - 0x30];
 	long merge_list_size;
 	byte opaque_after_merge[0x110 - 0x3C];
@@ -1217,17 +1221,342 @@ static_assert(offsetof(s_havok_world_extended, merge_list_size) == 0x38);
 static_assert(offsetof(s_havok_world_extended, broad_phase) == 0x110);
 static_assert(offsetof(s_havok_world_extended, collision_filter) == 0x128);
 
+class hkMoppCode;
+class hkVector4;
+class hkTransform;
+
 static long const k_environement_body_user_data = 0xcabcabb0;
 
-class hkShape
+enum
 {
-public:
-	byte opaque[0x10];
-	unsigned long m_userData;
+	k_havok_group_count = 12
 };
 
-class hkMoppBvTreeShape : public hkReferencedObject
+enum
 {
+	HK_INVALID_SHAPE_KEY = 0xFFFFFFFF
+};
+
+// The shape types that this file tests for.
+enum hkShapeType
+{
+	HK_SHAPE_MOPP = 19,
+	HK_SHAPE_CONVEX_WELDER = 20,
+	HK_SHAPE_TRANSFORM = 21,
+	HK_SHAPE_UTILITY_CONVEX_SWEEP = 23,
+	HK_SHAPE_COLLISION_SURFACE = 24
+};
+
+enum
+{
+	k_maximum_havok_user_data_index = 16
+};
+
+struct hkShapeRayCastInput;
+struct hkShapeRayCastOutput;
+
+bool is_havok_shape_collection(hkShape const *shape);
+bool is_havok_convex_shape(hkShape const *shape);
+void hkTransform_from_matrix4x3(hkTransform *transform, real_matrix4x3 const *matrix);
+void matrix4x3_from_hkTransform(real_matrix4x3 *matrix, hkTransform const *transform);
+void hkVector4_from_real_point3d(hkVector4 *vector, real_point3d const *point);
+void calculate_havok_shape_properties(hkShape const *shape, hkRigidBody const *rigid_body, real *friction, real *restitution, c_global_material_type *global_material_type);
+void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matrix, real_argb_color const *color);
+
+void havok_build_environment_surface_mopp();
+void havok_shapes_initialize_mopp_object_index_array();
+hkMoppCode *mopp_code_data_get_mopp_code(tag_data *mopp_code_data, long offset);
+
+class hkVector4
+{
+public:
+	hkVector4() {}
+
+	void set(real x_value, real y_value, real z_value, real w_value = 0.0f)
+	{
+		x = x_value;
+		y = y_value;
+		z = z_value;
+		w = w_value;
+	}
+
+	void setTransformedInversePos(hkTransform const &transform, hkVector4 const &vector);
+
+	__declspec(align(16)) real x;
+	real y;
+	real z;
+	real w;
+};
+
+class hkTransform
+{
+public:
+	hkTransform() {}
+
+	hkVector4 m_column0;
+	hkVector4 m_column1;
+	hkVector4 m_column2;
+	hkVector4 m_translation;
+};
+
+struct hkAabb
+{
+	hkVector4 m_min;
+	hkVector4 m_max;
+};
+
+class hkShape : public hkReferencedObject
+{
+public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(0x22)
+
+	hkShape() :
+		m_userData(0)
+	{
+	}
+
+	virtual void unknown_slot_08();
+	virtual void unknown_slot_10();
+	virtual void unknown_slot_18();
+	virtual void unknown_slot_20();
+	virtual long getType() const;
+	virtual void getAabb(hkTransform const &local_to_world, real tolerance, hkAabb &out) const;
+	virtual void unknown_slot_38();
+	virtual hkBool castRay(hkShapeRayCastInput const &input, hkShapeRayCastOutput &output) const;
+	virtual void unknown_slot_48();
+
+	long getUserData() const
+	{
+		return m_userData;
+	}
+
+	long m_userData;
+};
+static_assert(offsetof(hkShape, m_userData) == 0x10);
+
+typedef unsigned int hkShapeKey;
+
+class hkShapeCollection : public hkShape
+{
+public:
+	typedef char AllocBuffer[256];
+
+	virtual int getNumChildShapes() const;
+	virtual hkShapeKey getFirstKey() const = 0;
+	virtual hkShapeKey getNextKey(hkShapeKey old_key) const = 0;
+	virtual hkShape const *getChildShape(hkShapeKey key, AllocBuffer &buffer) const = 0;
+	virtual unsigned long getCollisionFilterInfo(hkShapeKey key) const
+	{
+		return 0;
+	}
+};
+static_assert(sizeof(hkShapeCollection) == 0x18);
+
+class hkMoppCode;
+
+class hkMoppBvTreeShape : public hkShape
+{
+public:
+	hkMoppBvTreeShape(hkShapeCollection const *collection, hkMoppCode const *code);
+
+	hkShapeCollection const *m_collection;
+	hkMoppCode const *m_code;
+};
+static_assert(sizeof(hkMoppBvTreeShape) == 0x28);
+
+// Shapes around another shape keep it at the same offset.
+class hkConvexWelderShape : public hkShape
+{
+public:
+	hkConvexWelderShape(hkShape const *shape) :
+		m_compoundShapeToBeWelded(shape)
+	{
+		const_cast<hkShape *>(shape)->reference_count++;
+	}
+
+	hkShape const *m_compoundShapeToBeWelded;
+};
+static_assert(sizeof(hkConvexWelderShape) == 0x20);
+
+class hkTransformShape : public hkShape
+{
+public:
+	hkShape const *m_childShape;
+	hkTransform m_transform;
+};
+static_assert(offsetof(hkTransformShape, m_transform) == 0x20);
+
+class hkConvexSweepShape : public hkShape
+{
+public:
+	byte unknown18[0x40 - 0x18];
+	hkShape const *m_childShape;
+};
+static_assert(offsetof(hkConvexSweepShape, m_childShape) == 0x40);
+
+struct hkShapeRayCastInput
+{
+	hkShapeRayCastInput()
+	{
+		m_collectionFilter = NULL;
+	}
+
+	hkVector4 m_from;
+	hkVector4 m_to;
+	unsigned long m_filterInfo;
+	void const *m_collectionFilter;
+};
+
+// The members of both results. The world has its own right behind them, without padding.
+struct s_ray_cast_output_layout
+{
+	s_ray_cast_output_layout()
+	{
+		m_hitFraction = 1.0f;
+	}
+
+	real m_normal_x;
+	real m_normal_y;
+	real m_normal_z;
+	real m_normal_w;
+	hkShapeKey m_shapeKey;
+	real m_hitFraction;
+};
+
+struct __declspec(align(16)) hkShapeRayCastOutput : public s_ray_cast_output_layout
+{
+	bool hasHit() const
+	{
+		return m_hitFraction < 1.0f;
+	}
+};
+
+struct hkWorldRayCastInput
+{
+	hkWorldRayCastInput()
+	{
+		m_enableShapeCollectionFilter = false;
+	}
+
+	hkVector4 m_from;
+	hkVector4 m_to;
+	bool m_enableShapeCollectionFilter;
+	unsigned long m_filterInfo;
+};
+
+struct __declspec(align(16)) hkWorldRayCastOutput : public s_ray_cast_output_layout
+{
+	hkWorldRayCastOutput()
+	{
+		m_rootCollidable = NULL;
+	}
+
+	bool hasHit() const
+	{
+		return m_rootCollidable != NULL;
+	}
+
+	hkCollidable const *m_rootCollidable;
+};
+static_assert(offsetof(hkWorldRayCastOutput, m_rootCollidable) == 0x18);
+
+// Construction parameters of the phantoms. Only the members that the game sets are named.
+struct hkPhantomCinfo
+{
+	hkPhantomCinfo();
+
+	unsigned long m_collision_filter_info;
+	hkShape const *m_shape;
+	void *unknown10;
+	hkArray<s_entity_property_value> m_properties;
+};
+
+struct hkAabbPhantomCinfo : public hkPhantomCinfo
+{
+	hkAabbPhantomCinfo();
+
+	hkAabb m_aabb;
+};
+static_assert(offsetof(hkAabbPhantomCinfo, m_aabb) == 0x30);
+static_assert(sizeof(hkAabbPhantomCinfo) == 0x50);
+
+class hkCdBodyPairCollector;
+
+class hkPhantom : public hkReferencedObject
+{
+public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(0x2C)
+};
+
+class hkAabbPhantom : public hkPhantom
+{
+public:
+	hkAabbPhantom(hkAabbPhantomCinfo const &info);
+
+	byte unknown10[0x90 - 0x10];
+	hkAabb m_aabb;
+	hkArray<hkCollidable *> m_overlapping_collidables;
+};
+static_assert(offsetof(hkAabbPhantom, m_overlapping_collidables) == 0xB0);
+static_assert(sizeof(hkAabbPhantom) == 0xC0);
+
+struct hkSimpleShapePhantomCinfo : public hkPhantomCinfo
+{
+	hkSimpleShapePhantomCinfo();
+
+	hkTransform m_transform;
+};
+static_assert(offsetof(hkSimpleShapePhantomCinfo, m_transform) == 0x30);
+static_assert(sizeof(hkSimpleShapePhantomCinfo) == 0x70);
+
+class hkSimpleShapePhantom : public hkPhantom
+{
+public:
+	hkSimpleShapePhantom(hkSimpleShapePhantomCinfo const &info);
+
+	virtual void unknown_slot_08();
+	virtual void unknown_slot_10();
+	virtual void unknown_slot_18();
+	virtual void unknown_slot_20();
+	virtual void unknown_slot_28();
+	virtual void unknown_slot_30();
+	virtual void unknown_slot_38();
+	virtual void unknown_slot_40();
+	virtual void unknown_slot_48();
+	virtual void unknown_slot_50();
+	virtual void getClosestPoints(class hkCdPointCollector &collector);
+	virtual void getPenetrations(hkCdBodyPairCollector &collector);
+
+	byte unknown10[0x100 - 0x10];
+};
+static_assert(sizeof(hkSimpleShapePhantom) == 0x100);
+
+class hkCdBodyPairCollector
+{
+public:
+	hkCdBodyPairCollector()
+	{
+		m_early_out = false;
+	}
+
+	virtual ~hkCdBodyPairCollector()
+	{
+	}
+
+	virtual void addCdBodyPair(hkCdBody const &body_a, hkCdBody const &body_b) = 0;
+
+	static void *operator new(size_t size)
+	{
+		return g_visibility_query_memory->chunkAllocate(static_cast<long>(size), 0x1A);
+	}
+
+	static void operator delete(void *collector)
+	{
+		g_visibility_query_memory->chunkFree(collector, sizeof(hkCdBodyPairCollector), 0x1A);
+	}
+
+protected:
+	bool m_early_out;
 };
 
 void *hkMonitorCaptureStreamUtility::operator new(size_t size)
@@ -2211,4 +2540,356 @@ bool havok_object_apply_acceleration(long object_index, long node_index, real_po
 	}
 
 	return accelerated_object;
+}
+
+void havok_activate_object_neighbors(long object_index)
+{
+	if (g_havok_skip_game_state_procs)
+	{
+		return;
+	}
+
+	hkAabbPhantomCinfo aabb_phantom_construction_info;
+	real_point3d center;
+	real radius;
+
+	object_get_bounding_sphere(object_index, &center, &radius);
+	radius += 2.0f * get_havok_constants()->havok_collision_tolerance;
+
+	aabb_phantom_construction_info.m_aabb.m_min.set(center.x - radius, center.y - radius, center.z - radius);
+	aabb_phantom_construction_info.m_aabb.m_max.set(center.x + radius, center.y + radius, center.z + radius);
+
+	hkAabbPhantom *aabb_phantom = new hkAabbPhantom(aabb_phantom_construction_info);
+	match_assert(THIS_FILE, 3591, aabb_phantom);
+
+	match_assert(THIS_FILE, 3592, g_havok_world!=NULL);
+	g_havok_world->addPhantom(aabb_phantom);
+
+	for (long collidable_index = 0; collidable_index < aabb_phantom->m_overlapping_collidables.getSize(); collidable_index++)
+	{
+		hkCollidable *collidable = aabb_phantom->m_overlapping_collidables[collidable_index];
+		hkRigidBody *rigid_body = hkGetRigidBody(collidable);
+		if (rigid_body && !rigid_body->fixed)
+		{
+			rigid_body->activate();
+		}
+	}
+
+	g_havok_world->removePhantom(aabb_phantom);
+
+	match_vassert(THIS_FILE, 3610, aabb_phantom->reference_count==1, "aabb_phantom->getReferenceCount()==1");
+	havok_remove_reference(aabb_phantom);
+}
+
+bool havok_world_shape_collides(hkShape const *shape, long havok_component_to_ignore_index, real_matrix4x3 const *transform, e_havok_group havok_group)
+{
+	match_assert(THIS_FILE, 3220, IN_RANGE(havok_group, 0, k_havok_group_count-1));
+
+	class c_penetration_collector :
+		public hkCdBodyPairCollector
+	{
+	public:
+		c_penetration_collector(long havok_component_to_ignore_index)
+		{
+			m_found_collision = false;
+			m_havok_component_to_ignore_index = havok_component_to_ignore_index;
+		}
+
+		bool found_collision() const
+		{
+			return m_found_collision;
+		}
+
+		virtual void addCdBodyPair(hkCdBody const &body_a, hkCdBody const &body_b)
+		{
+			hkRigidBody *rigid_body_b = hkGetRigidBody(body_b.getRootCollidable());
+			if (rigid_body_b)
+			{
+				long havok_component_index = havok_entity_get_havok_component_index(rigid_body_b);
+				bool phantom_primitive = false;
+
+				if (body_b.shape->getType() != HK_SHAPE_COLLISION_SURFACE && body_b.shape->getUserData() && PIN(body_b.shape->getUserData(), 1, k_maximum_havok_user_data_index) != body_b.shape->getUserData())
+				{
+					s_physics_model_primitive const *primitive = hkShape_get_primitive(body_b.shape);
+					phantom_primitive = primitive->phantom_block_index != NONE;
+				}
+
+				if (!phantom_primitive && (m_havok_component_to_ignore_index == NONE || m_havok_component_to_ignore_index != havok_component_index))
+				{
+					m_early_out = true;
+					m_found_collision = true;
+				}
+			}
+		}
+
+	private:
+		bool m_found_collision;
+		long m_havok_component_to_ignore_index;
+	};
+
+	match_assert(THIS_FILE, 3279, g_havok_world && shape && transform);
+
+	hkSimpleShapePhantomCinfo info;
+	hkSimpleShapePhantom *simple_shape_phantom;
+	c_penetration_collector penetration_collector(havok_component_to_ignore_index);
+
+	info.m_shape = shape;
+	info.m_collision_filter_info = havok_group;
+	hkTransform_from_matrix4x3(&info.m_transform, transform);
+
+	simple_shape_phantom = new hkSimpleShapePhantom(info);
+
+	havok_prepare_fpu_for_update();
+	g_havok_world->addPhantom(simple_shape_phantom);
+	simple_shape_phantom->getPenetrations(penetration_collector);
+	bool found_collision = penetration_collector.found_collision();
+	g_havok_world->removePhantom(simple_shape_phantom);
+	havok_restore_fpu_from_update();
+
+	match_vassert(THIS_FILE, 3300, simple_shape_phantom->reference_count == 1, "simple_shape_phantom->getReferenceCount() == 1");
+	havok_remove_reference(simple_shape_phantom);
+
+	return found_collision;
+}
+
+void havok_initialize_environment_rigid_bodies()
+{
+	progress_new("building havok representation for bsp");
+
+	match_assert(THIS_FILE, 625, g_havok_globals.environment_body==NULL);
+	match_assert(THIS_FILE, 626, g_havok_globals.environment_body_s3d==NULL);
+
+	if (!g_havok_globals.disable_rebuilding_environment_mopp)
+	{
+		havok_shapes_initialize_mopp_object_index_array();
+	}
+
+	havok_build_environment_surface_mopp();
+
+	match_assert(THIS_FILE, 635, g_breakable_surface_mopp_bv_tree==NULL);
+
+	if (global_structure_bsp_get()->structure_physics.breakable_surface_mopp_code.size > 0)
+	{
+		class c_null_shape_collection :
+			public hkShapeCollection
+		{
+		public:
+			virtual hkShapeKey getFirstKey() const
+			{
+				match_unreachable(THIS_FILE, 642);
+				return HK_INVALID_SHAPE_KEY;
+			}
+
+			virtual hkShapeKey getNextKey(hkShapeKey old_key) const
+			{
+				match_unreachable(THIS_FILE, 643);
+				return HK_INVALID_SHAPE_KEY;
+			}
+
+			virtual hkShape const *getChildShape(hkShapeKey key, AllocBuffer &buffer) const
+			{
+				match_unreachable(THIS_FILE, 644);
+				return NULL;
+			}
+		};
+
+		hkShapeCollection *shape_collection = new c_null_shape_collection();
+		g_breakable_surface_mopp_bv_tree = new hkMoppBvTreeShape(shape_collection, mopp_code_data_get_mopp_code(&global_structure_bsp_get()->structure_physics.breakable_surface_mopp_code, 0));
+		match_vassert(THIS_FILE, 650, shape_collection->reference_count>0, "shape_collection->getReferenceCount()>0");
+		havok_remove_reference(shape_collection);
+	}
+
+	progress_done();
+}
+
+// The motion state of a collidable starts with other data, the motion of a rigid body contains one.
+struct s_motion_state_layout
+{
+	byte unknown00[0x20];
+	hkTransform transform;
+};
+
+inline hkTransform const &hkCdBody_get_transform(hkCdBody const *body)
+{
+	return static_cast<s_motion_state_layout const *>(body->motion)->transform;
+}
+
+inline hkTransform const &hkRigidBody_get_transform(hkRigidBody const *rigid_body)
+{
+	return *reinterpret_cast<hkTransform const *>(rigid_body->motion->transform);
+}
+
+void havok_debug_render()
+{
+	havok_prepare_fpu_for_update();
+
+	if (get_havok_constants()->havok_display_stats)
+	{
+		havok_display_stats(false);
+	}
+
+	if (get_havok_constants()->havok_render_impacts)
+	{
+		impacts_render_debug();
+	}
+
+	if (get_havok_constants()->havok_render_collision_damage)
+	{
+		havok_collision_damage_render_debug();
+	}
+
+	if (get_havok_constants()->havok_render_shape_properties)
+	{
+		s_observer_result const *camera = observer_get_camera(0);
+		hkWorldRayCastInput ray_cast_input;
+		hkWorldRayCastOutput ray_cast_output;
+		real_point3d end_point;
+
+		point_from_line3d(&camera->position, &camera->forward, 100.0f, &end_point);
+		hkVector4_from_real_point3d(&ray_cast_input.m_from, &camera->position);
+		hkVector4_from_real_point3d(&ray_cast_input.m_to, &end_point);
+		ray_cast_input.m_enableShapeCollectionFilter = true;
+		ray_cast_input.m_filterInfo = 0;
+
+		g_physics_debug_status_lines[0].text.clear();
+		g_physics_debug_status_lines[1].text.clear();
+
+		static_cast<s_havok_world_extended *>(g_havok_world)->castRay(ray_cast_input, ray_cast_output);
+		if (ray_cast_output.hasHit())
+		{
+			hkShape const *shape = ray_cast_output.m_rootCollidable->shape;
+			if (shape)
+			{
+				real_point3d retical = camera->position;
+				hkShapeCollection::AllocBuffer buffer;
+				hkShapeCollection::AllocBuffer buffer2;
+				real_matrix4x3 matrix;
+				bool phantom_shape;
+
+				point_from_line3d(&retical, &camera->forward, 0.1f, &retical);
+				render_debug_point(true, &retical, 0.001f, global_real_argb_blue);
+
+				matrix4x3_from_hkTransform(&matrix, &hkCdBody_get_transform(ray_cast_output.m_rootCollidable));
+
+				while (shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP || shape->getType() == HK_SHAPE_CONVEX_WELDER || shape->getType() == HK_SHAPE_MOPP)
+				{
+					if (shape->getType() == HK_SHAPE_CONVEX_WELDER)
+					{
+						shape = static_cast<hkConvexWelderShape const *>(shape)->m_compoundShapeToBeWelded;
+					}
+
+					if (shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP)
+					{
+						shape = static_cast<hkConvexSweepShape const *>(shape)->m_childShape;
+					}
+
+					if (shape->getType() == HK_SHAPE_MOPP)
+					{
+						shape = static_cast<hkMoppBvTreeShape const *>(shape)->m_collection;
+					}
+				}
+
+				if (shape && (is_havok_shape_collection(shape) || is_havok_convex_shape(shape)))
+				{
+					phantom_shape = false;
+
+					if (shape && is_havok_shape_collection(shape) && ray_cast_output.m_shapeKey != HK_INVALID_SHAPE_KEY)
+					{
+						shape = static_cast<hkShapeCollection const *>(shape)->getChildShape(ray_cast_output.m_shapeKey, buffer);
+					}
+
+					if (shape)
+					{
+						if (!is_havok_convex_shape(shape))
+						{
+							hkRigidBody *rigid_body = hkGetRigidBody(ray_cast_output.m_rootCollidable);
+							if (rigid_body)
+							{
+								hkShapeRayCastInput shape_ray_cast_input;
+								hkShapeRayCastOutput shape_ray_cast_output;
+
+								shape_ray_cast_input.m_from.setTransformedInversePos(hkRigidBody_get_transform(rigid_body), ray_cast_input.m_from);
+								shape_ray_cast_input.m_to.setTransformedInversePos(hkRigidBody_get_transform(rigid_body), ray_cast_input.m_to);
+								shape_ray_cast_input.m_filterInfo = 0;
+
+								shape->castRay(shape_ray_cast_input, shape_ray_cast_output);
+								if (shape_ray_cast_output.hasHit())
+								{
+									while (shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP || shape->getType() == HK_SHAPE_CONVEX_WELDER || shape->getType() == HK_SHAPE_MOPP || shape->getType() == HK_SHAPE_TRANSFORM)
+									{
+										if (shape->getType() == HK_SHAPE_TRANSFORM)
+										{
+											hkTransformShape const *transform_shape = static_cast<hkTransformShape const *>(shape);
+											real_matrix4x3 transform_shape_matrix;
+											matrix4x3_from_hkTransform(&transform_shape_matrix, &transform_shape->m_transform);
+											matrix4x3_multiply(&matrix, &transform_shape_matrix, &matrix);
+											shape = transform_shape->m_childShape;
+										}
+
+										if (shape->getType() == HK_SHAPE_CONVEX_WELDER)
+										{
+											shape = static_cast<hkConvexWelderShape const *>(shape)->m_compoundShapeToBeWelded;
+										}
+
+										if (shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP)
+										{
+											shape = static_cast<hkConvexSweepShape const *>(shape)->m_childShape;
+										}
+
+										if (shape->getType() == HK_SHAPE_MOPP)
+										{
+											shape = static_cast<hkMoppBvTreeShape const *>(shape)->m_collection;
+										}
+									}
+
+									if (is_havok_shape_collection(shape))
+									{
+										shape = static_cast<hkShapeCollection const *>(shape)->getChildShape(shape_ray_cast_output.m_shapeKey, buffer2);
+									}
+								}
+								else
+								{
+									phantom_shape = true;
+								}
+							}
+						}
+
+						hkRigidBody const *rigid_body = hkGetRigidBody(ray_cast_output.m_rootCollidable);
+						if (rigid_body)
+						{
+							c_global_material_type global_material_type = k_global_material_type_default;
+							real friction = 0.0f;
+							real restitution = 0.0f;
+
+							render_debug_physics_shape(shape, &matrix, global_real_argb_green);
+
+							if (shape->getType() == HK_SHAPE_TRANSFORM)
+							{
+								shape = static_cast<hkTransformShape const *>(shape)->m_childShape;
+							}
+
+							calculate_havok_shape_properties(shape, rigid_body, &friction, &restitution, &global_material_type);
+
+							if (global_get_material(global_material_type))
+							{
+								g_physics_debug_status_lines[0].text.print("global material: %s", string_id_get_string_const(global_get_material(global_material_type)->material_name));
+								g_physics_debug_status_lines[1].text.print("friction: %.3f, restitution %.3f", friction, restitution);
+							}
+							else
+							{
+								g_physics_debug_status_lines[0].text.print("no global material information loaded");
+							}
+						}
+						else
+						{
+							render_debug_physics_shape(shape, &matrix, global_real_argb_white);
+							g_physics_debug_status_lines[0].text.print("phantom shape, not collidable");
+						}
+					}
+				}
+			}
+		}
+	}
+
+	havok_restore_fpu_from_update();
 }

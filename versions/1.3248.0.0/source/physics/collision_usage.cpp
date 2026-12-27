@@ -84,6 +84,7 @@ struct collision_overall_usage
 static short collision_log_get_current_period(void);
 void collision_log_store_period(short collision_period);
 int __cdecl collision_log_compare_users(void const *p1, void const *p2);
+static void collision_log_format_usage(collision_log const *usage, char *buffer, long buffer_size);
 static short collision_log_get_current_user(short collision_function);
 
 /* ---------- globals */
@@ -262,6 +263,158 @@ void collision_log_store_period(short collision_period)
 	}
 }
 
+void collision_log_render(void)
+{
+	if (collision_log_render_enable)
+	{
+		rectangle2d screen_bounds;
+		short debug_string_position;
+		short function_index;
+		char linebuf[2048];
+
+		rasterizer_get_frame_bounds(&screen_bounds);
+		debug_string_position = screen_bounds.y1 - 50;
+
+		for (function_index = NUMBER_OF_COLLISION_FUNCTION_TYPES - 1; function_index >= 0; function_index--)
+		{
+			short time_period_index;
+			bool recorded = false;
+
+			if (!TEST_BIT(k_collision_function_interesting_mask, function_index) && !collision_log_extended)
+			{
+				continue;
+			}
+
+			for (time_period_index = 0; time_period_index < NUMBER_OF_COLLISION_TIME_PERIODS; time_period_index++)
+			{
+				if (collision_usage_last_frame_buffer[time_period_index].valid &&
+					collision_usage_last_frame_buffer[time_period_index].function[function_index].total_all_users.calls > 0)
+				{
+					recorded = true;
+				}
+			}
+
+			if (recorded)
+			{
+				collision_overall_usage total_usage;
+				collision_overall_usage overall_usage[NUMBER_OF_COLLISION_USER_TYPES];
+
+				memset(&total_usage, 0, sizeof(total_usage));
+				memset(overall_usage, 0, sizeof(overall_usage));
+
+				for (short user_type_index = 0; user_type_index < NUMBER_OF_COLLISION_USER_TYPES; user_type_index++)
+				{
+					overall_usage[user_type_index].user_type = user_type_index;
+
+					if (user_type_index == _collision_user_debugging && !collision_log_extended)
+					{
+						continue;
+					}
+
+					for (time_period_index = 0; time_period_index < NUMBER_OF_COLLISION_TIME_PERIODS; time_period_index++)
+					{
+						if (collision_usage_last_frame_buffer[time_period_index].valid)
+						{
+							overall_usage[user_type_index].usage_by_period[time_period_index] = collision_usage_last_frame_buffer[time_period_index].function[function_index].usage_by_user[user_type_index];
+							total_usage.usage_by_period[time_period_index].calls += collision_usage_last_frame_buffer[time_period_index].function[function_index].usage_by_user[user_type_index].calls;
+							total_usage.usage_by_period[time_period_index].elapsed_time += collision_usage_last_frame_buffer[time_period_index].function[function_index].usage_by_user[user_type_index].elapsed_time;
+						}
+
+						overall_usage[user_type_index].total_all_periods.calls += overall_usage[user_type_index].usage_by_period[time_period_index].calls;
+						overall_usage[user_type_index].total_all_periods.elapsed_time += overall_usage[user_type_index].usage_by_period[time_period_index].elapsed_time;
+						total_usage.total_all_periods.calls += overall_usage[user_type_index].usage_by_period[time_period_index].calls;
+						total_usage.total_all_periods.elapsed_time += overall_usage[user_type_index].usage_by_period[time_period_index].elapsed_time;
+					}
+				}
+
+				qsort(overall_usage, NUMBEROF(overall_usage), sizeof(collision_overall_usage), collision_log_compare_users);
+
+				csnzprintf(linebuf, sizeof(linebuf), "%s:", global_collision_function_names[function_index]);
+
+				if (collision_log_totals_only)
+				{
+					char tempstring[512];
+
+					csstrnzcpy(tempstring, " ", sizeof(tempstring));
+
+					if (collision_log_detailed)
+					{
+						for (time_period_index = 0; time_period_index < NUMBER_OF_COLLISION_TIME_PERIODS; time_period_index++)
+						{
+							char tempbuf[256];
+
+							collision_log_format_usage(&total_usage.usage_by_period[time_period_index], tempbuf, sizeof(tempbuf));
+							csnzappendf(tempstring, sizeof(tempstring), "%c%s", time_period_index == 0 ? ' ' : '/', tempbuf);
+						}
+					}
+					else
+					{
+						char tempbuf[256];
+
+						collision_log_format_usage(&total_usage.total_all_periods, tempbuf, sizeof(tempbuf));
+						csnzappendf(tempstring, sizeof(tempstring), " %s", tempbuf);
+					}
+
+					csstrnzcat(linebuf, tempstring, sizeof(linebuf));
+				}
+				else
+				{
+					short index;
+
+					for (index = 0; index < MAXIMUM_COLLISION_USERS_TO_RENDER; index++)
+					{
+						short user_index = overall_usage[index].user_type;
+
+						match_assert(THIS_FILE, 493, (user_index >= 0) && (user_index < NUMBER_OF_COLLISION_USER_TYPES));
+
+						if (overall_usage[index].total_all_periods.calls > 0)
+						{
+							csnzappendf(linebuf, sizeof(linebuf), " %s", global_collision_user_names[user_index]);
+
+							if (collision_log_detailed)
+							{
+								for (time_period_index = 0; time_period_index < NUMBER_OF_COLLISION_TIME_PERIODS; time_period_index++)
+								{
+									char tempbuf[256];
+
+									collision_log_format_usage(&overall_usage[index].usage_by_period[time_period_index], tempbuf, sizeof(tempbuf));
+									csnzappendf(linebuf, sizeof(linebuf), "%c%s", time_period_index == 0 ? ' ' : '/', tempbuf);
+								}
+							}
+							else
+							{
+								char tempbuf[256];
+
+								collision_log_format_usage(&overall_usage[index].total_all_periods, tempbuf, sizeof(tempbuf));
+								csnzappendf(linebuf, sizeof(linebuf), " %s", tempbuf);
+							}
+						}
+					}
+				}
+
+				{
+					rectangle2d bounds;
+					point2d cursor;
+
+					bounds.x0 = screen_bounds.x0;
+					bounds.y0 = debug_string_position;
+					bounds.x1 = SHORT_MAX;
+					bounds.y1 = SHORT_MAX;
+
+#ifndef TAG_BUILD
+					interface_set_bitmap_text_draw_mode(_terminal_font, _text_style_plain, _text_justification_left, 0, 5, 0);
+#endif
+					draw_string_set_color(global_real_argb_white);
+					draw_string_set_tab_stops(NULL, 0);
+					rasterizer_draw_string(&bounds, NULL, &cursor, 0, linebuf);
+
+					debug_string_position -= cursor.y - bounds.y0;
+				}
+			}
+		}
+	}
+}
+
 int __cdecl collision_log_compare_users(void const *p1, void const *p2)
 {
 	collision_overall_usage const *c1 = (collision_overall_usage const *)p1;
@@ -278,6 +431,20 @@ int __cdecl collision_log_compare_users(void const *p1, void const *p2)
 	else
 	{
 		return 0;
+	}
+}
+
+static void collision_log_format_usage(collision_log const *usage, char *buffer, long buffer_size)
+{
+	if (collision_log_time)
+	{
+		real milliseconds = profile_time_to_msec(0, usage->elapsed_time);
+
+		csnzprintf(buffer, buffer_size, "%d/%.2f", usage->calls, milliseconds);
+	}
+	else
+	{
+		csnzprintf(buffer, buffer_size, "%d", usage->calls);
 	}
 }
 
