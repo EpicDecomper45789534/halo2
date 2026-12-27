@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memcpy
+#undef memset
 #include "animations/animation_constants.h"
 #include "animations/animation_data.h"
 #include "animations/animation_id.h"
@@ -459,7 +461,7 @@ s_scripted_camera_animation *scripted_camera_get_animation(void)
 	return &g_camera_script_globals->internal_animation;
 }
 
-real scripted_camera_get_field_of_view(void)
+__declspec(noinline) real scripted_camera_get_field_of_view(void)
 {
 	real horizontal_field_of_view = observer_suggested_field_of_view();
 
@@ -479,4 +481,38 @@ real scripted_camera_get_field_of_view(void)
 	}
 
 	return horizontal_field_of_view;
+}
+
+void scripted_camera_set_field_of_view(real fov, short hs_tick_count)
+{
+	if (!cinematic_in_progress())
+	{
+		console_printf("warning: field of view is only active during a cinematic");
+	}
+
+	if (g_camera_script_globals->fov.start == 0.0f)
+	{
+		g_camera_script_globals->fov.start = observer_suggested_field_of_view();
+	}
+
+	g_camera_script_globals->fov.start = scripted_camera_get_field_of_view();
+	g_camera_script_globals->fov.time_elapsed = 0.0f;
+	g_camera_script_globals->fov.time_total = hs_ticks_to_seconds(hs_tick_count);
+	g_camera_script_globals->fov.end = fov * k_degrees_to_radians;
+
+	if (!valid_field_of_view(g_camera_script_globals->fov.end))
+	{
+		error(_error_silent, "field of view set to unexpected value, clearing");
+		memset(&g_camera_script_globals->fov, 0, sizeof(g_camera_script_globals->fov));
+	}
+}
+
+void scripted_camera_cinematic_stop(void)
+{
+	memset(&g_camera_script_globals->fov, 0, sizeof(g_camera_script_globals->fov));
+}
+
+long scripted_camera_object_relative_to(void)
+{
+	return g_camera_script_globals->relative_object_index;
 }

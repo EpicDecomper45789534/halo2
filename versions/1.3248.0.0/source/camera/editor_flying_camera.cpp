@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memcpy
+#undef memset
 #include "camera/camera_scripting.h"
 #include "camera/director.h"
 #include "camera/editor_flying_camera.h"
@@ -311,4 +313,223 @@ void translate_orbiting_to_flying(s_flying_camera *camera)
 		camera->position.z = 0.0f;
 		euler_angles2d_from_vector3d(&camera->orientation, &editor_camera_result.forward);
 	}
+}
+
+void editor_camera_new(s_flying_camera *camera, long local_player_index)
+{
+	real_vector3d forward;
+
+	if (!initialized)
+	{
+		if (global_scenario_get()->players.count && global_scenario_get()->players.offset_from_base_address != NONE)
+		{
+			scenario_player const *player = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 118, global_scenario_get())->players, 0, scenario_player);
+
+			scenario_player_get_position_and_facing(player, &editor_camera_focus.position, &editor_camera_focus.angles.yaw);
+		}
+		else
+		{
+			memset(&editor_camera_focus, 0, sizeof(editor_camera_focus));
+		}
+	}
+	initialized = true;
+
+	vector3d_from_euler_angles2d(&forward, &editor_camera_focus.angles);
+	flying_camera_new_from_point_and_vector(camera, &editor_camera_focus.position, &forward);
+	if (local_player_index == 0)
+	{
+		editor_camera = camera;
+	}
+
+	if (camera_mode != _editor_camera_flying)
+	{
+		if (VALID_INDEX(camera_mode, NUMBEROF(translate_funcs)))
+		{
+			translate_funcs[camera_mode][_translate_to](camera);
+		}
+	}
+
+	reset_frames_remaining = reset_frame_count;
+	memset(&editor_camera_result, 0, sizeof(editor_camera_result));
+	editor_camera_result.forward = *global_forward3d;
+	editor_camera_result.up = *global_up3d;
+}
+
+int editor_camera_get_speed(void)
+{
+	return (int)speed;
+}
+
+long editor_camera_get_unit_focus(void)
+{
+	return unit_focus;
+}
+
+short editor_camera_get_mode(void)
+{
+	return camera_mode;
+}
+
+void editor_camera_update(void *camera, s_camera_control const *controls, s_observer_command *result)
+{
+	s_flying_camera *flying_camera = (s_flying_camera *)camera;
+
+	match_assert(THIS_FILE, 373, update_funcs[camera_mode]);
+
+	if (is_scripted && !controls->active)
+	{
+		scripted_camera_update(NULL, controls, result);
+		editor_camera_result = *observer_get_camera(0);
+	}
+	else
+	{
+		if (is_scripted)
+		{
+			editor_camera->position = editor_camera_result.position;
+			euler_angles2d_from_vector3d(&editor_camera->orientation, &editor_camera_result.forward);
+			editor_camera_set_unit_focus(unit_focus);
+			if (camera_mode != _editor_camera_flying)
+			{
+				match_assert(THIS_FILE, 391, translate_funcs[camera_mode][_translate_from]);
+				translate_funcs[camera_mode][_translate_to](editor_camera);
+			}
+		}
+
+		update_funcs[camera_mode](flying_camera, controls, result);
+		if (is_scripted)
+		{
+			result->timer = 0.0f;
+			result->flags |= FLAG(_observer_command_valid_bit) | FLAG(_observer_command_force_time_bit);
+#ifdef TAG_BUILD
+			scripted_camera_set_camera_point_absolute_adjust_to_relative(&editor_camera_result.position, &editor_camera_result.forward, &editor_camera_result.up, 0, unit_focus, false);
+#endif
+		}
+
+		editor_camera_result.position = flying_camera->position;
+		editor_camera_result.forward = result->forward;
+		editor_camera_result.up = result->up;
+		editor_camera_result.horizontal_field_of_view = result->horizontal_field_of_view;
+	}
+
+	editor_camera_focus.position = editor_camera_result.position;
+	euler_angles2d_from_vector3d(&editor_camera_focus.angles, &editor_camera_result.forward);
+}
+
+bool editor_camera_get_scripted(void)
+{
+	return is_scripted;
+}
+
+void editor_camera_flying_update(s_flying_camera *camera, s_camera_control const *controls, s_observer_command *result)
+{
+	match_assert(THIS_FILE, 493, camera);
+	match_assert(THIS_FILE, 494, controls);
+	match_assert(THIS_FILE, 495, result);
+
+	if (controls->active)
+	{
+		camera->orientation.yaw += controls->facing_delta.yaw;
+		camera->orientation.pitch = PIN(camera->orientation.pitch + controls->facing_delta.pitch, -FLYING_CAMERA_MAXIMUM_PITCH, FLYING_CAMERA_MAXIMUM_PITCH);
+		if (use_roll)
+		{
+			camera->roll += controls->facing_delta.roll;
+		}
+		else
+		{
+			camera->roll = 0.0f;
+		}
+	}
+
+	result->timer = 0.3f;
+	vector3d_from_euler_angles2d(&result->forward, &camera->orientation);
+	{
+		real_vector3d right;
+
+		right.i = result->forward.j;
+		right.j = -result->forward.i;
+		right.k = 0.0f;
+		if (normalize3d(&right) == 0.0f)
+		{
+			right.i = 1.0f;
+			right.j = right.k = 0.0f;
+		}
+		cross_product3d(&right, &result->forward, &result->up);
+		rotate_vector_about_axis(&result->up, &result->forward, sine(camera->roll), cosine(camera->roll));
+	}
+
+	{
+		real facing_cos;
+		real facing_sin;
+		real_vector3d displacement;
+		real_point3d new_position;
+		real_matrix4x3 object_space;
+
+		facing_cos = cosine(camera->orientation.yaw);
+		facing_sin = sine(camera->orientation.yaw);
+		displacement.i = facing_cos * controls->position_delta.i - facing_sin * controls->position_delta.j;
+		displacement.j = facing_sin * controls->position_delta.i + facing_cos * controls->position_delta.j;
+		displacement.k = controls->position_delta.k;
+
+		if (unit_focus != NONE)
+		{
+			scripted_camera_get_relative_object_space(unit_focus, &object_space);
+			matrix4x3_inverse_transform_vector(&object_space, &displacement, &displacement);
+			point_from_line3d(&unit_offset, &displacement, speed, &unit_offset);
+			matrix4x3_transform_point(&object_space, &unit_offset, &new_position);
+		}
+		else
+		{
+			point_from_line3d(&camera->position, &displacement, speed, &new_position);
+		}
+
+		camera->position = new_position;
+	}
+
+	result->focus_position = camera->position;
+	result->focus_offset = *global_zero_vector3d;
+	result->focus_distance = 0.0f;
+	result->horizontal_field_of_view = observer_suggested_field_of_view();
+	result->flags = FLAG(_observer_command_valid_bit);
+	if (reset_frames_remaining > 0)
+	{
+		result->timer = 0.0f;
+		result->flags |= FLAG(_observer_command_force_time_bit);
+		reset_frames_remaining--;
+	}
+	observer_validate_camera_command(result);
+}
+
+void editor_camera_orbiting_update(s_flying_camera *camera, s_camera_control const *controls, s_observer_command *result)
+{
+	s_unit_camera_info camera_info;
+
+	player_control_get_unit_camera_info(controls->user_index, &camera_info);
+	result->focus_position = camera_info.unit_origin;
+	if (controls->active)
+	{
+		camera->orientation.yaw += controls->facing_delta.yaw;
+		camera->orientation.pitch = PIN(camera->orientation.pitch + controls->facing_delta.pitch, -ORBITING_CAMERA_MAXIMUM_PITCH, ORBITING_CAMERA_MAXIMUM_PITCH);
+		director_inhibit_input(controls->user_index);
+	}
+
+	real const k_wheel_scale = -1.0f / 3.0f;
+	camera->position.y = MAX(controls->wheel_delta * k_wheel_scale + camera->position.y, ORBITING_CAMERA_MINIMUM_DISTANCE);
+	if (camera_info.unit_index != NONE)
+	{
+		vector3d_from_euler_angles2d(&result->forward, &camera->orientation);
+		generate_up_vector3d(&result->forward, &result->up);
+		object_get_velocities(camera_info.unit_index, &result->focus_velocity, NULL);
+		result->flags = FLAG(_observer_command_valid_bit);
+	}
+
+	result->focus_offset = *global_zero_vector3d;
+	result->focus_distance = camera->position.y;
+	result->horizontal_field_of_view = observer_suggested_field_of_view();
+	result->timer = orbiting_camera_latency;
+	observer_validate_camera_command(result);
+}
+
+real editor_camera_get_field_of_view(void)
+{
+	return observer_suggested_field_of_view();
 }

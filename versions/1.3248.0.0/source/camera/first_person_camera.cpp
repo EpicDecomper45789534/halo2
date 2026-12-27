@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memcpy
+#undef memset
 #include "cache/cache_files.h"
 #include "camera/director.h"
 #include "camera/first_person_camera.h"
@@ -77,4 +79,63 @@ void first_person_camera_fake(long unit_index, s_observer_command *result)
 	unit_datum const *unit = unit_get(unit_index);
 
 	first_person_camera_for_unit_and_vector(unit_index, &unit->unit.aiming_vector, result);
+}
+
+void first_person_camera_for_unit_and_vector(long unit_index, real_vector3d const *forward, s_observer_command *result)
+{
+	result->timer = 0.0f;
+	result->flags = 0;
+	result->focus_offset = *global_zero_vector3d;
+	result->focus_distance = 0.0f;
+	result->forward = *forward;
+	result->horizontal_field_of_view = observer_suggested_field_of_view();
+	generate_up_vector3d(&result->forward, &result->up);
+	match_assert(THIS_FILE, 101, valid_real_vector3d_axes2(&result->forward, &result->up));
+
+	if (unit_index != NONE)
+	{
+		unit_datum const *unit = unit_get(unit_index);
+
+		unit_get_camera_position(unit_index, &result->focus_position);
+		object_get_velocities(unit_index, &result->focus_velocity, NULL);
+
+		if (unit->object.parent_object_index != NONE)
+		{
+			object_datum const *vehicle = (object_datum *)object_try_and_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
+
+			if (vehicle)
+			{
+				vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+				unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 121, vehicle_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+				if (seat->flags.test(_unit_seat_slave_first_person_camera_bit))
+				{
+					object_marker marker;
+
+					if (object_get_markers_by_string_id(unit->object.parent_object_index, _string_id_primary_trigger, &marker, 1))
+					{
+						result->focus_position = marker.matrix.origin;
+						result->forward = marker.matrix.matrix3x3.forward;
+						result->up = marker.matrix.matrix3x3.up;
+					}
+				}
+				else
+				{
+					real_point3d vehicle_origin;
+					real_matrix4x3 matrix;
+
+					object_get_origin(unit->object.parent_object_index, &vehicle_origin);
+					matrix4x3_from_point_and_vectors(&matrix, &vehicle_origin, &vehicle->object.forward, &vehicle->object.up);
+					matrix4x3_inverse_transform_normal(&matrix, &result->forward, &result->forward);
+					generate_up_vector3d(&result->forward, &result->up);
+					matrix4x3_transform_normal(&matrix, &result->forward, &result->forward);
+					matrix4x3_transform_normal(&matrix, &result->up, &result->up);
+				}
+			}
+		}
+
+		result->flags = FLAG(_observer_command_valid_bit);
+	}
+
+	observer_validate_camera_command(result);
 }
