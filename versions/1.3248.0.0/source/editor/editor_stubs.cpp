@@ -49,3 +49,24 @@ void editor_initialize_for_new_structure_bsp(void)
 void editor_dispose_from_old_structure_bsp(void)
 {
 }
+
+bool editor_switch_structure_bsp(short structure_bsp_index)
+{
+	return scenario_switch_structure_bsp(structure_bsp_index);
+}
+
+void editor_update(void)
+{
+}
+
+void editor_orphan_object(e_object_type object_type, long scenario_datum_index)
+{
+}
+
+void editor_register_new_object(e_object_type object_type, long scenario_datum_index, long object_index)
+{
+}
+
+void editor_reset_script_referenced_blocks(void)
+{
+}

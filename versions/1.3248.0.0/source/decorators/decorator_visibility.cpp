@@ -175,6 +175,107 @@ void c_decorator_placement_definition::debug_draw_octree() const
 	}
 }
 
+void c_decorator_placement_definition::debug_draw_octree_helper(short cell_index, real_point3d const *center, real size) const
+{
+	if (cell_index == NONE)
+	{
+		return;
+	}
+
+	c_decorator_cell_collection const &cell = get_decorator_collection(cell_index);
+
+	match_assert(THIS_FILE, 239, &cell);
+
+	if (cell.m_child_indices[0] == NONE
+		|| cell.m_child_indices[1] == NONE
+		|| cell.m_child_indices[2] == NONE
+		|| cell.m_child_indices[3] == NONE
+		|| cell.m_child_indices[4] == NONE
+		|| cell.m_child_indices[5] == NONE
+		|| cell.m_child_indices[6] == NONE
+		|| cell.m_child_indices[7] == NONE)
+	{
+		real_rectangle3d bounds;
+		real_argb_color color;
+
+		bounds.x0 = center->x - size;
+		bounds.x1 = center->x + size;
+		bounds.y0 = center->y - size;
+		bounds.y1 = center->y + size;
+		bounds.z0 = center->z - size;
+		bounds.z1 = center->z + size;
+		color.alpha = 1.0f;
+		color.red = 1.0f;
+		color.green = 0.6f;
+		color.blue = 1.0f;
+		render_debug_box_outline(false, &bounds, &color);
+	}
+
+	real_point3d child_center;
+	real half_size = 0.5f * size;
+
+	child_center.x = center->x - half_size;
+	child_center.y = center->y - half_size;
+	child_center.z = center->z - half_size;
+	debug_draw_octree_helper(cell.m_child_indices[0], &child_center, half_size);
+
+	child_center.x = center->x - half_size;
+	child_center.y = center->y - half_size;
+	child_center.z = center->z + half_size;
+	debug_draw_octree_helper(cell.m_child_indices[1], &child_center, half_size);
+
+	child_center.x = center->x - half_size;
+	child_center.y = center->y + half_size;
+	child_center.z = center->z - half_size;
+	debug_draw_octree_helper(cell.m_child_indices[2], &child_center, half_size);
+
+	child_center.x = center->x - half_size;
+	child_center.y = center->y + half_size;
+	child_center.z = center->z + half_size;
+	debug_draw_octree_helper(cell.m_child_indices[3], &child_center, half_size);
+
+	child_center.x = center->x + half_size;
+	child_center.y = center->y - half_size;
+	child_center.z = center->z - half_size;
+	debug_draw_octree_helper(cell.m_child_indices[4], &child_center, half_size);
+
+	child_center.x = center->x + half_size;
+	child_center.y = center->y - half_size;
+	child_center.z = center->z + half_size;
+	debug_draw_octree_helper(cell.m_child_indices[5], &child_center, half_size);
+
+	child_center.x = center->x + half_size;
+	child_center.y = center->y + half_size;
+	child_center.z = center->z - half_size;
+	debug_draw_octree_helper(cell.m_child_indices[6], &child_center, half_size);
+
+	child_center.x = center->x + half_size;
+	child_center.y = center->y + half_size;
+	child_center.z = center->z + half_size;
+	debug_draw_octree_helper(cell.m_child_indices[7], &child_center, half_size);
+}
+
+void c_decorator_placement_definition::debug_draw_visible_cells() const
+{
+	for (long i = 0; i < m_number_of_visible_cells; i++)
+	{
+		real_rectangle3d bounds;
+		real_argb_color color;
+
+		bounds.x0 = m_visible_cells[i].center.x - k_decorator_block_size * 0.5f;
+		bounds.x1 = m_visible_cells[i].center.x + k_decorator_block_size * 0.5f;
+		bounds.y0 = m_visible_cells[i].center.y - k_decorator_block_size * 0.5f;
+		bounds.y1 = m_visible_cells[i].center.y + k_decorator_block_size * 0.5f;
+		bounds.z0 = m_visible_cells[i].center.z - k_decorator_block_size * 0.5f;
+		bounds.z1 = m_visible_cells[i].center.z + k_decorator_block_size * 0.5f;
+		color.alpha = 1.0f;
+		color.red = 0.0f;
+		color.green = 0.6f;
+		color.blue = 1.0f;
+		render_debug_box_outline(false, &bounds, &color);
+	}
+}
+
 void c_decorator_placement_definition::debug_draw_visible_placements() const
 {
 	c_decorator_placement_definition const &placement_definition = get();
