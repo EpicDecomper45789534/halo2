@@ -1001,3 +1001,8 @@ void s_cache_file_header::dispose_compression()
 		compression_info.free_blocks(g_normal_allocation);
 	}
 }
+
+bool shared_resource_database_type_is_resource_file(e_shared_resource_database_type type)
+{
+	return type >= _shared_resource_database_type_bitmap && type <= _shared_resource_database_type_sound_alternate;
+}

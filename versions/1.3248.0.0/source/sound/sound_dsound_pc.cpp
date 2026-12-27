@@ -53,7 +53,12 @@ struct s_dsound_globals_definition
 	short source_first_indices[k_number_of_sound_channel_source_types];
 	short source_last_indices[k_number_of_sound_channel_source_types];
 	platform_sound_listener_properties listener;
-	byte unknownf858[0xf9ac - 0xf858];
+	sound_environment listener_environments[k_number_of_simultaneous_sound_environments];
+	real listener_environment_gains[k_number_of_simultaneous_sound_environments];
+	s_sound_azimuth_image listener_environment_images[k_number_of_simultaneous_sound_environments];
+	c_static_array<bool, k_number_of_simultaneous_sound_environments> listener_environments_dirty;
+	bool listener_environment_gains_dirty[k_number_of_simultaneous_sound_environments];
+	byte unknownf914[0xf9ac - 0xf914];
 	s_sound_global_environment_parameters global_environment;
 	unsigned long effects_processor_reset_count;
 	HDIGDRIVER stereo_driver;
@@ -950,5 +955,190 @@ void dsound_platform_source_set_playback(long source_index, long listener_index,
 
 		source->m_playback_scale = scale;
 		dsound_set_effect_data(dsp_effect_header_from_data(playback->dsp_effect_data), playback->dsp_effect_size, source);
+	}
+}
+
+unsigned long dsound_frequency_to_filter_coefficient(real frequency)
+{
+	unsigned long coefficient;
+	real normalized_frequency = frequency / 48000.0f;
+
+	if (frequency < 30.0f)
+	{
+		coefficient = 0x8000;
+	}
+	else if (frequency > 8000.0f)
+	{
+		coefficient = 0;
+	}
+	else
+	{
+		real scale = 2.0f * sine(_pi * normalized_frequency);
+		long value = real_to_long_chop(logf(scale) * 4096.0f / 0.6931472f);
+
+		coefficient = value & 0xffff;
+	}
+
+	return coefficient;
+}
+
+unsigned long dsound_gain_to_filter_coefficient(real gain_db)
+{
+	real gain = power_10(0.05f * gain_db) - 1.0f;
+	long fixed_point_gain = real_to_long_chop(gain * 8192.0f);
+	unsigned long value = fixed_point_gain >= 0 ? PIN(fixed_point_gain, 0, 0x7fff) : PIN(0xc000 - fixed_point_gain, 0xc000, 0xdfff);
+
+	return value;
+}
+
+real azimuth_intersection(real start_a, real end_a, real start_b, real end_b)
+{
+	real intersection = MIN(end_a, end_b) - MAX(start_a, start_b);
+
+	return MAX(intersection, 0.0f);
+}
+
+enum : long
+{
+	DSERR_CONTROLUNAVAIL = (long)0x8878001eL,
+	DSERR_INVALIDCALL = (long)0x88780032L,
+	DSERR_GENERIC = (long)0x80004005L,
+	DSERR_OUTOFMEMORY = (long)0x8007000eL,
+	DSERR_UNSUPPORTED = (long)0x80004001L,
+	DSERR_NODRIVER = (long)0x88780078L,
+	DSERR_NOAGGREGATION = (long)0x80040110L
+};
+
+void dsound_error_internal(long error_code, char *format)
+{
+	char const *error_string = "<unknown error>";
+
+	switch (error_code)
+	{
+	case DSERR_CONTROLUNAVAIL:
+		error_string = "DSERR_CONTROLUNAVAIL";
+		break;
+	case DSERR_INVALIDCALL:
+		error_string = "DSERR_INVALIDCALL";
+		break;
+	case DSERR_GENERIC:
+		error_string = "DSERR_GENERIC";
+		break;
+	case DSERR_OUTOFMEMORY:
+		error_string = "DSERR_OUTOFMEMORY";
+		break;
+	case DSERR_UNSUPPORTED:
+		error_string = "DSERR_UNSUPPORTED";
+		break;
+	case DSERR_NODRIVER:
+		error_string = "DSERR_NODRIVER";
+		break;
+	case DSERR_NOAGGREGATION:
+		error_string = "DSERR_NOAGGREGATION";
+		break;
+	}
+
+	error(_error_silent, "DirectSound:  '%s' (%s#%d)", format, error_string, error_code);
+}
+
+template bool &c_static_array<bool, k_number_of_simultaneous_sound_environments>::operator[](long index);
+template s_sound_manager_reverb &c_static_array<s_sound_manager_reverb, k_number_of_simultaneous_sound_environments>::operator[](long index);
+
+#undef memcmp
+extern "C" int memcmp(void const *, void const *, size_t);
+
+void platform_sound_listener_set_properties(platform_sound_listener_properties const *properties)
+{
+	bool update_position = false;
+	bool update_orientation = false;
+	bool update_rolloff = false;
+
+	if (!g_dsound_globals->initialized)
+	{
+		update_position = true;
+		update_orientation = true;
+		update_rolloff = true;
+		AIL_set_speaker_configuration(g_dsound_globals->mono_driver, NULL, 0, 16.0f);
+	}
+
+	if (!update_orientation
+		&& (!((real)fabs(properties->forward.i - g_dsound_globals->listener.forward.i) < 0.05f)
+			|| !((real)fabs(properties->forward.j - g_dsound_globals->listener.forward.j) < 0.05f)
+			|| !((real)fabs(properties->forward.k - g_dsound_globals->listener.forward.k) < 0.05f)
+			|| !((real)fabs(properties->up.i - g_dsound_globals->listener.up.i) < 0.05f)
+			|| !((real)fabs(properties->up.j - g_dsound_globals->listener.up.j) < 0.05f)
+			|| !((real)fabs(properties->up.k - g_dsound_globals->listener.up.k) < 0.05f)))
+	{
+		update_orientation = true;
+	}
+
+	if (update_position || update_orientation || update_rolloff)
+	{
+		if (update_position)
+		{
+			AIL_set_listener_3D_position(g_dsound_globals->mono_driver, properties->position.x, properties->position.z, properties->position.y);
+			g_dsound_globals->listener.position = properties->position;
+		}
+
+		if (update_orientation)
+		{
+			AIL_set_listener_3D_orientation(g_dsound_globals->mono_driver, properties->forward.i, properties->forward.k, properties->forward.j, properties->up.i, properties->up.k, properties->up.j);
+			g_dsound_globals->listener.forward = properties->forward;
+			g_dsound_globals->listener.up = properties->up;
+		}
+
+		if (update_rolloff)
+		{
+			AIL_set_3D_rolloff_factor(g_dsound_globals->mono_driver, 0.0f);
+		}
+	}
+
+	long actual_reverb_count = MIN(k_number_of_simultaneous_sound_environments, properties->reverb_count);
+
+	for (long reverb_index = 0; reverb_index < actual_reverb_count; reverb_index++)
+	{
+		s_platform_sound_listener_reverb const *reverb = &properties->reverbs[reverb_index];
+
+		match_assert(THIS_FILE, 2476, reverb->reverb_settings);
+
+		if (memcmp(reverb->reverb_settings, &g_dsound_globals->listener_environments[reverb_index], sizeof(sound_environment))
+			|| !g_dsound_globals->initialized)
+		{
+			g_dsound_globals->listener_environments[reverb_index] = *reverb->reverb_settings;
+			g_dsound_globals->listener_environments_dirty[reverb_index] = true;
+		}
+
+		if (memcmp(&g_dsound_globals->listener_environment_images[reverb_index], &reverb->azimuth_image, sizeof(s_sound_azimuth_image))
+			|| !g_dsound_globals->initialized)
+		{
+			g_dsound_globals->listener_environment_images[reverb_index] = reverb->azimuth_image;
+			g_dsound_globals->listener_environment_gains_dirty[reverb_index] = true;
+		}
+
+		if (!((real)fabs(g_dsound_globals->listener_environment_gains[reverb_index] - reverb->gain) < k_real_epsilon)
+			|| !g_dsound_globals->initialized)
+		{
+			g_dsound_globals->listener_environment_gains[reverb_index] = reverb->gain;
+			g_dsound_globals->listener_environment_gains_dirty[reverb_index] = true;
+		}
+	}
+
+	sound_environment const *sound_environment_definition = &default_sound_environment;
+
+	for (long reverb_index = actual_reverb_count; reverb_index < k_number_of_simultaneous_sound_environments; reverb_index++)
+	{
+		if (memcmp(sound_environment_definition, &g_dsound_globals->listener_environments[reverb_index], sizeof(sound_environment))
+			|| !g_dsound_globals->initialized)
+		{
+			g_dsound_globals->listener_environments[reverb_index] = *sound_environment_definition;
+			g_dsound_globals->listener_environments_dirty[reverb_index] = true;
+		}
+
+		if (!((real)fabs(g_dsound_globals->listener_environment_gains[reverb_index] - 0.0f) < k_real_epsilon)
+			|| !g_dsound_globals->initialized)
+		{
+			g_dsound_globals->listener_environment_gains[reverb_index] = 0.0f;
+			g_dsound_globals->listener_environment_gains_dirty[reverb_index] = true;
+		}
 	}
 }

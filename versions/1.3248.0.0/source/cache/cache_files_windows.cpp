@@ -653,4 +653,34 @@ bool cache_file_open(char const *scenario_name, void *out_header, long index, bo
 	return false;
 }
 
+s_cache_file_compression_info const *cache_file_get_compression_info(s_file_handle const *handle)
+{
+	s_cache_file_header const *header = NULL;
+	s_cache_file_compression_info const *info = NULL;
+	match_assert(THIS_FILE, 1811, handle);
+
+	if (cache_file_globals.opened_map.cache_file_handle.handle == handle->handle)
+	{
+		header = &cache_file_globals.opened_map.header;
+	}
+	else
+	{
+		for (long index = _shared_resource_database_type_ui; index <= _shared_resource_database_type_single_player; index++)
+		{
+			s_cache_map const *map = cache_file_globals.get_map((e_shared_resource_database_type)index);
+			if (map->cache_file_handle.handle == handle->handle)
+			{
+				header = &map->header;
+				break;
+			}
+		}
+	}
+
+	if (header && header->is_compressed())
+	{
+		info = &header->compression_info;
+	}
+	return info;
+}
+
 #endif // TAG_BUILD
