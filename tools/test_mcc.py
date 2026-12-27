@@ -45,6 +45,34 @@ class MccTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unmapped reference"):
                 list(mcc.linked_functions(obj, addresses, {"caller"}, 0x180000000))
 
+    def test_pooled_literal_must_match_even_with_correct_displacement(self):
+        header = struct.pack("<2H3I2H", 0x8664, 2, 0, 122, 2, 0, 0)
+        section = struct.Struct("<8s6I2HI")
+        text = section.pack(b".text", 0, 0, 8, 100, 108, 0, 1, 0, 0x60001020)
+        data = section.pack(b".rdata", 0, 0, 4, 118, 0, 0, 0, 0, 0x40001040)
+        body = bytes.fromhex("48 8d 05 00 00 00 00 c3") + struct.pack("<IIH", 3, 1, 4) + b"abc\0"
+        symbol = struct.Struct("<8sIhH2B")
+        symbols = symbol.pack(b"load", 0, 1, 0x20, 2, 0) + symbol.pack(b"??_C@str", 0, 2, 0, 2, 0)
+
+        class Image:
+            base = 0x1000
+            data = b"abc\0"
+
+            @staticmethod
+            def offset(rva):
+                return 0 if rva == 16 else None
+
+        with tempfile.TemporaryDirectory() as work:
+            obj = Path(work) / "test.obj"
+            obj.write_bytes(header + text + data + body + symbols)
+            addresses = {"load": 0x1000, "??_C@str": 0x1010}
+            image = Image()
+            code = dict(mcc.linked_functions(obj, addresses, {"load"}, image.base, image=image))
+            self.assertEqual(code["load"], bytes.fromhex("48 8d 05 09 00 00 00 c3"))
+            image.data = b"xyz\0"
+            with self.assertRaisesRegex(ValueError, "literal differs"):
+                list(mcc.linked_functions(obj, addresses, {"load"}, image.base, image=image))
+
     def test_switch_table_with_reused_local_names(self):
         header = struct.pack("<2H3I2H", 0x8664, 1, 0, 102, 4, 0, 0)
         section = struct.pack("<8s6I2HI", b".text", 0, 0, 12, 60, 72, 0, 3, 0, 0x60001020)
@@ -70,6 +98,14 @@ class MccTest(unittest.TestCase):
         with patch("mcc.Image"), patch("mcc.functions_of", return_value=functions), \
                 patch("mcc.assertions_64", return_value=findings), patch("mcc.read_map", return_value=mapping):
             self.assertEqual(mcc.inventory(), (3, 11))
+
+    def test_header_only_and_mixed_source_evidence(self):
+        functions = {i: [(i, i + 1)] for i in (10, 20, 30)}
+        rows = [(i, i, "C:/PRJH2A2/Original/source/" + file, 4, "")
+                for i, file in [(10, "a.h"), (20, "b.inl"), (30, "c.cpp")]]
+        rows.append((30, 30, "C:/other/source/file.h", 1, ""))
+        with patch("mcc.functions_of", return_value=functions), patch("mcc.assertions_64", return_value=rows):
+            self.assertEqual(mcc.assertion_sizes(None), {10: 1, 20: 1})
 
     def test_partial_readme_preserves_other_programs(self):
         with tempfile.TemporaryDirectory() as work, patch("mcc.compare", return_value=(1, 1, 39)), \

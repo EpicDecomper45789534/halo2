@@ -8,6 +8,7 @@ import os
 import struct
 import subprocess
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import capstone
@@ -53,14 +54,14 @@ def read_map(path):
 
 def assertion_sizes(image):
     functions = functions_of(image)
-    homes = collections.defaultdict(collections.Counter)
+    homes = collections.defaultdict(set)
     for start, _, path, _, _ in assertions_64(image, functions):
-        if path.lower().endswith((".cpp", ".c")):
-            homes[start][path.lower()] += 1
-    sizes = {start: sum(end - begin for begin, end in functions[start])
-             for start, paths in homes.items()
-             if "/prjh2a2/original/source/" in paths.most_common(1)[0][0].replace("\\", "/")}
-    return sizes
+        homes[start].add(path.lower().replace("\\", "/"))
+    # Inlined game headers and .inl files can be the only source evidence.
+    # Leave functions with mixed original and external paths for manual review.
+    return {start: sum(end - begin for begin, end in functions[start])
+            for start, paths in homes.items()
+            if all("/prjh2a2/original/source/" in path for path in paths)}
 
 
 def inventory(cache=False):
@@ -103,7 +104,7 @@ def relocate(code, at, kind, target, address, base):
     struct.pack_into(fmt, code, at, value + addend)
 
 
-def object_functions(path, wanted=None):
+def object_functions(path, wanted=None, *, literals=None):
     """Read only the mapped AMD64 COMDATs. Each /Gy code section must hold exactly one function."""
     data = path.read_bytes()
     machine, count, _, table, total, optional, _ = struct.unpack_from("<2H3I2H", data)
@@ -119,6 +120,12 @@ def object_functions(path, wanted=None):
             raw = data[start:data.index(0, start)]
         name = raw.rstrip(b"\0").decode("latin1")
         symbols[i] = name, section, offset
+        if literals is not None and section > 0 and name.startswith(("??_C@", "__real@", "__xmm@", "__ymm@")):
+            # MSVC gives each pooled literal its own initialized COMDAT.
+            size, pos = struct.unpack_from("<II", data, 20 + (section - 1) * 40 + 16)
+            if offset or not pos or not size or pos + size > len(data):
+                raise ValueError(f"{name}: unsupported literal layout")
+            literals[name] = data[pos:pos + size]
         if section > 0 and kind == 0x20:
             if section > count or section in functions or offset:
                 raise ValueError(f"{name}: expected one function per section, compile with /Gy")
@@ -141,9 +148,16 @@ def object_functions(path, wanted=None):
         yield name, data[raw:raw + size], sorted(references)
 
 
-def linked_functions(path, addresses, wanted, base):
+def verify_literal(image, name, address, data):
+    start = image.offset(address - image.base)
+    if start is None or not image.data.startswith(data, start):
+        raise ValueError(f"{name}: literal differs at {address:#x}")
+
+
+def linked_functions(path, addresses, wanted, base, *, image=None):
     """Resolve labels from the compiler, and external references from the original's map."""
-    for name, raw, references in object_functions(path, wanted):
+    literals = {} if image is not None else None
+    for name, raw, references in object_functions(path, wanted, literals=literals):
         code = bytearray(raw)
         for at, kind, target, local in references:
             if local is not None:
@@ -152,6 +166,8 @@ def linked_functions(path, addresses, wanted, base):
                 va = base
             elif target in addresses:
                 va = addresses[target]
+                if literals and target in literals:
+                    verify_literal(image, target, va, literals.pop(target))
             else:
                 raise ValueError(f"{name}: unmapped reference to {target}")
             relocate(code, at, kind, va, addresses[name], base)
@@ -171,7 +187,7 @@ def compile_unit(source, output, *, stdout=None):
             env["WIBO_PATH"] = str(compiler.parent)
         temp = str(output.parent.resolve())
         env.update(TMPDIR=temp, TMP=temp, TEMP=temp)
-    subprocess.run([*command, "/nologo", "/c", "/O2", "/std:c++17", "/Gy", "/Zc:inline", "/fp:precise", f"/I{SOURCE}",
+    subprocess.run([*command, "/nologo", "/c", "/O2", "/std:c++17", "/EHsc", "/Gy", "/Zc:inline", "/fp:precise", f"/I{SOURCE}",
                     f"/Fo{output}", str(source)], env=env, check=True, stdout=stdout)
 
 
@@ -198,14 +214,24 @@ def compare(source=None, unit=None, names=(), asm=False, show_all=False):
         selected = {unit: units[unit]}
 
     BUILD.mkdir(parents=True, exist_ok=True)
+
+    def build_unit(unit):
+        source = Path(override) if override else SOURCE / unit
+        with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
+            obj = Path(tmp) / "base.obj"
+            compile_unit(source, obj)
+            return dict(linked_functions(obj, addresses, selected[unit], image.base, image=image))
+
+    # Isolate compiler temp files and compare in map order regardless of job completion order.
+    compiled_units = {}
+    if not asm:
+        workers = max(1, min(len(selected), int(os.environ.get("MCC_JOBS", 4))))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            compiled_units = dict(zip(selected, pool.map(build_unit, selected)))
+
     total = matches = matched_size = 0
     for unit, functions in selected.items():
-        if not asm:
-            source = Path(override) if override else SOURCE / unit
-            with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
-                obj = Path(tmp) / "base.obj"
-                compile_unit(source, obj)
-                compiled = dict(linked_functions(obj, addresses, functions, image.base))
+        compiled = compiled_units.get(unit, {})
         for name, size in functions.items():
             if names and not any(n in name for n in names):
                 continue
