@@ -175,6 +175,43 @@ long c_animation_channel::get_total_graph_nodes() const
 	return total_nodes;
 }
 
+bool c_animation_channel::set_animation(long graph_index, c_animation_id animation_id, string_id impulse_name, short subindex_a, short subindex_b, char graph_location, unsigned long playback_flags)
+{
+	if (graph_index != NONE && animation_id.valid())
+	{
+		match_assert(THIS_FILE, 191, subindex_a<128);
+		match_assert(THIS_FILE, 192, subindex_b<128);
+
+		release_animation();
+		m_graph_index = graph_index;
+		m_animation_id = animation_id;
+		m_frame_time = 0.0f;
+		m_initial_playback_speed = 1.0f;
+		m_state_flags = 0;
+		m_event_flags = 0;
+		m_future_event_flags = 0;
+		m_playback_flags = (word)playback_flags;
+		m_playback_speed = 1.0f;
+		m_impulse_name = impulse_name;
+		m_subindex_a = (char)subindex_a;
+		m_subindex_b = (char)subindex_b;
+		m_graph_location = graph_location;
+
+		if (TEST_BIT(m_playback_flags, _animation_playback_delay_start_bit))
+		{
+			m_start_delay = k_animation_start_delay_ticks;
+		}
+		else
+		{
+			m_start_delay = 0;
+		}
+
+		return true;
+	}
+
+	return false;
+}
+
 void c_animation_channel::release_animation()
 {
 	m_graph_index = NONE;
@@ -196,6 +233,31 @@ void c_animation_channel::set_frame_time_to_last_frame()
 	m_start_delay = 0;
 }
 
+void c_animation_channel::set_frame_time(real frame_time)
+{
+	match_assert(THIS_FILE, 252, valid());
+
+	c_model_animation const *animation = get_animation();
+	match_assert(THIS_FILE, 255, animation);
+
+	real max_frame_time = animation->get_max_frame_time();
+	m_frame_time = PIN(frame_time, 0.0f, max_frame_time);
+
+	if (playing())
+	{
+		if (get_frame_time_step() + m_frame_time >= animation->get_max_frame_time())
+		{
+			SET_BIT(m_state_flags, _animation_state_reached_last_frame_bit, true);
+		}
+		else
+		{
+			SET_BIT(m_state_flags, _animation_state_reached_last_frame_bit, false);
+		}
+	}
+
+	note_all_future_events();
+}
+
 void c_animation_channel::set_animation_time(real animation_time)
 {
 	set_frame_time(animation_time * k_animation_frames_per_second);
@@ -210,6 +272,11 @@ void c_animation_channel::set_fractional_time(real fractional_time)
 
 	real frame_time = animation->get_frame_time_from_fractional_time(fractional_time);
 	set_frame_time(frame_time);
+}
+
+real c_animation_channel::get_frame_time_step() const
+{
+	return game_tick_length() * (m_initial_playback_speed * m_playback_speed) * k_animation_frames_per_second;
 }
 
 void c_animation_channel::update_frame_time(real frame_time, c_animation_manager const *manager, void (*callback)(long, real, s_animation_key_event const *), long user_param)
@@ -294,6 +361,24 @@ void c_animation_channel::update_frame_time(real frame_time, c_animation_manager
 		{
 			set_frame_time(end_time);
 		}
+	}
+}
+
+void c_animation_channel::update(c_animation_manager const *manager, void (*callback)(long, real, s_animation_key_event const *), long user_param)
+{
+	match_assert(THIS_FILE, 424, valid());
+	match_assert(THIS_FILE, 425, manager);
+
+	m_event_flags = 0;
+	m_future_event_flags = 0;
+
+	if (m_start_delay > 0)
+	{
+		m_start_delay--;
+	}
+	else if (playing())
+	{
+		update_frame_time(get_frame_time_step() + m_frame_time, manager, callback, user_param);
 	}
 }
 
@@ -546,6 +631,46 @@ void c_animation_channel::set_animation_id(c_animation_id animation_id)
 	m_animation_id = animation_id;
 }
 
+string_id c_animation_channel::get_impulse_name() const
+{
+	return m_impulse_name;
+}
+
+char c_animation_channel::get_graph_location() const
+{
+	return (char)m_graph_location;
+}
+
+short c_animation_channel::get_subindex_a() const
+{
+	return m_subindex_a;
+}
+
+short c_animation_channel::get_subindex_b() const
+{
+	return m_subindex_b;
+}
+
+bool c_animation_channel::get_pill_offset_data(real_point3d *position, real_vector3d *velocity) const
+{
+	match_assert(THIS_FILE, 774, position);
+	match_assert(THIS_FILE, 775, velocity);
+
+	bool result = false;
+
+	if (valid())
+	{
+		real frames_per_second = (m_initial_playback_speed * m_playback_speed) * k_animation_frames_per_second;
+		real_vector3d position_delta;
+
+		get_pill_offset_data_for_frame(get_frame_time(), position, &position_delta);
+		scale_vector3d(&position_delta, frames_per_second, velocity);
+		result = true;
+	}
+
+	return result;
+}
+
 bool c_animation_channel::get_pill_offset_data_for_frame(real frame_time, real_point3d *position, real_vector3d *position_delta) const
 {
 	match_assert(THIS_FILE, 801, position);
@@ -577,6 +702,29 @@ bool c_animation_channel::contains_motion_data() const
 	}
 
 	return result;
+}
+
+void c_animation_channel::get_motion_data(real_vector3d *velocity, real *yaw_rate) const
+{
+	match_assert(THIS_FILE, 835, velocity);
+	match_assert(THIS_FILE, 836, yaw_rate);
+
+	*velocity = *global_zero_vector3d;
+	*yaw_rate = 0.0f;
+
+	if (m_animation_id.valid())
+	{
+		long nearest_frame_index = real_to_long_chop(get_frame_time());
+		real frames_per_second = (m_initial_playback_speed * m_playback_speed) * k_animation_frames_per_second;
+		real_vector3d translation;
+		real yaw;
+
+		get_motion_data_for_frame(nearest_frame_index, &translation, &yaw);
+		velocity->i = translation.i * frames_per_second;
+		velocity->j = translation.j * frames_per_second;
+		velocity->k = translation.k * frames_per_second;
+		*yaw_rate = yaw * frames_per_second;
+	}
 }
 
 void c_animation_channel::get_motion_data_for_frame(long frame_index, real_vector3d *translation, real *yaw) const
@@ -715,9 +863,113 @@ void c_animation_channel::apply_node_orientations(render_model_definition const 
 	apply_weighted_node_orientations(model, 1.0f, node_mask, node_orientations_count, out_node_orientations, profile_callback, profile_user_data);
 }
 
+void c_animation_channel::apply_weighted_node_orientations(render_model_definition const *model, real weight, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *out_node_orientations, void (*profile_callback)(long, c_model_animation_graph const *, c_animation_id, unsigned long const *, real), long profile_user_data)
+{
+	match_assert(THIS_FILE, 1087, valid());
+	match_assert(THIS_FILE, 1088, node_orientations_count<=get_total_graph_nodes());
+
+	c_model_animation const *animation = get_animation();
+
+	if (m_start_delay == 0 || animation->animation_type == _animation_base)
+	{
+		bool subframe_accurate = TEST_BIT(m_playback_flags, _animation_playback_force_subframe_interpolation);
+		real speed = m_initial_playback_speed * m_playback_speed;
+
+		if (TEST_BIT(m_playback_flags, _animation_playback_autoplay_bit)
+			&& speed != 0.0f
+			&& (speed != 1.0f || game_tick_rate() != k_animation_frames_per_second))
+		{
+			subframe_accurate = true;
+		}
+
+		c_static_flags<k_max_nodes_per_animation> const *local_node_mask = prepare_node_mask_flags(model, node_orientations_count);
+		c_static_flags<k_max_nodes_per_animation> combined_mask_storage;
+		c_static_flags<k_max_nodes_per_animation> const *combined_mask = NULL;
+
+		if (local_node_mask || node_mask)
+		{
+			combine_node_flag_masks(local_node_mask, node_mask, &combined_mask_storage);
+			combined_mask = &combined_mask_storage;
+		}
+
+		c_stop_watch animation_timer;
+
+		compute_node_orientations(get_graph(), get_animation_id(), node_orientations_count, m_frame_time, weight, get_node_remap_data(), combined_mask, out_node_orientations, subframe_accurate);
+
+		if (profile_callback && combined_mask)
+		{
+			real time_msec = animation_timer.total_elapsed_time_in_seconds() * 1000.0f;
+			profile_callback(profile_user_data, get_graph(), get_animation_id(), combined_mask->get_bits_direct(), time_msec);
+		}
+	}
+}
+
 void c_animation_channel::apply_blend_screen_node_orientations(real yaw, real pitch, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *orientation_list, void (*profile_callback)(long, c_model_animation_graph const *, c_animation_id, unsigned long const *, real), long profile_user_data)
 {
 	apply_weighted_blend_screen_node_orientations(yaw, pitch, 1.0f, node_mask, node_orientations_count, orientation_list, profile_callback, profile_user_data);
+}
+
+void c_animation_channel::apply_weighted_blend_screen_node_orientations(real yaw, real pitch, real weight, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *orientation_list, void (*profile_callback)(long, c_model_animation_graph const *, c_animation_id, unsigned long const *, real), long profile_user_data)
+{
+	match_assert(THIS_FILE, 1187, valid());
+
+	animation_aiming_screen_bounds const *aim_bounds = get_aiming_screen_bounds();
+
+	if (aim_bounds)
+	{
+		match_assert(THIS_FILE, 1192, node_orientations_count<=get_total_graph_nodes());
+
+		c_static_flags<k_max_nodes_per_animation> const *local_node_mask = prepare_node_mask_flags(NULL, node_orientations_count);
+		c_static_flags<k_max_nodes_per_animation> combined_mask_storage;
+		c_static_flags<k_max_nodes_per_animation> const *combined_mask = NULL;
+
+		if (local_node_mask || node_mask)
+		{
+			combine_node_flag_masks(local_node_mask, node_mask, &combined_mask_storage);
+			combined_mask = &combined_mask_storage;
+		}
+
+		c_stop_watch animation_timer;
+
+		compute_node_orientations_from_blend_screen(get_graph(), get_animation_id(), node_orientations_count, yaw, pitch, aim_bounds, weight, get_node_remap_data(), combined_mask, orientation_list);
+
+		if (profile_callback && combined_mask)
+		{
+			real time_msec = animation_timer.total_elapsed_time_in_seconds() * 1000.0f;
+			profile_callback(profile_user_data, get_graph(), get_animation_id(), combined_mask->get_bits_direct(), time_msec);
+		}
+	}
+}
+
+void c_animation_channel::apply_node_orientations_at_fractional_time(render_model_definition const *model, real fractional_time, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *out_node_orientations, void (*profile_callback)(long, c_model_animation_graph const *, c_animation_id, unsigned long const *, real), long profile_user_data)
+{
+	apply_weighted_node_orientations_at_fractional_time(model, fractional_time, 1.0f, node_mask, node_orientations_count, out_node_orientations, profile_callback, profile_user_data);
+}
+
+void c_animation_channel::apply_weighted_node_orientations_at_fractional_time(render_model_definition const *model, real fractional_time, real weight, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *out_node_orientations, void (*profile_callback)(long, c_model_animation_graph const *, c_animation_id, unsigned long const *, real), long profile_user_data)
+{
+	match_assert(THIS_FILE, 1268, valid());
+	match_assert(THIS_FILE, 1269, node_orientations_count<=get_total_graph_nodes());
+
+	c_static_flags<k_max_nodes_per_animation> const *local_node_mask = prepare_node_mask_flags(model, node_orientations_count);
+	c_static_flags<k_max_nodes_per_animation> combined_mask_storage;
+	c_static_flags<k_max_nodes_per_animation> const *combined_mask = NULL;
+
+	if (local_node_mask || node_mask)
+	{
+		combine_node_flag_masks(local_node_mask, node_mask, &combined_mask_storage);
+		combined_mask = &combined_mask_storage;
+	}
+
+	c_stop_watch animation_timer;
+
+	compute_node_orientations_at_fractional_time(get_graph(), get_animation_id(), node_orientations_count, fractional_time, weight, get_node_remap_data(), combined_mask, out_node_orientations);
+
+	if (profile_callback && combined_mask)
+	{
+		real time_msec = animation_timer.total_elapsed_time_in_seconds() * 1000.0f;
+		profile_callback(profile_user_data, get_graph(), get_animation_id(), combined_mask->get_bits_direct(), time_msec);
+	}
 }
 
 bool c_animation_channel::aiming_screen_attached() const
