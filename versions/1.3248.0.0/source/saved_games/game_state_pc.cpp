@@ -1,5 +1,6 @@
 #include "cseries/cseries.h"
 #include "cseries/allocation.h"
+#include "cseries/cseries_memcpy_s.h"
 #include "cseries/debug_memory.h"
 #include "memory/wrapped_arrays.h"
 
@@ -17,7 +18,6 @@ enum
 
 extern "C" __declspec(dllimport) void *VirtualAlloc(void *, size_t, dword, dword);
 extern "C" __declspec(dllimport) int VirtualFree(void *, size_t, dword);
-extern "C" int memcpy_s(void *, size_t, void const *, size_t);
 extern "C" __declspec(dllimport) dword GetFileAttributesW(wchar_t const *path);
 
 extern c_normal_allocation *g_normal_allocation;

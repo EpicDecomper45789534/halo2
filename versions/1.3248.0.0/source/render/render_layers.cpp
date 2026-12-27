@@ -371,6 +371,28 @@ static bool render_layer_fog(bool begin)
 	return result;
 }
 
+void render_layer_draw(void)
+{
+	match_assert(THIS_FILE, 492, g_render_layer_globals.current_render_layer!=_render_layer_none);
+
+	global_rasterizer_state.current_render_layer = g_render_layer_globals.current_render_layer;
+	rasterizer_shader_submit_reset();
+
+	if (FLAG(g_render_layer_globals.current_render_layer) & g_primitive_list_layers)
+	{
+		bool skip = false;
+
+		match_assert(THIS_FILE, 502, g_render_layer_globals.primitive_list!=NULL);
+
+		if (!skip)
+		{
+			g_render_layer_globals.primitive_list->render_primitives(g_render_layer_globals.scene_type, g_render_layer_globals.current_render_layer);
+		}
+	}
+
+	global_rasterizer_state.current_render_layer = NONE;
+}
+
 void render_layer_end(void)
 {
 	rasterizer_submit_stipple(1.0f);
