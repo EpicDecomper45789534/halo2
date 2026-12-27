@@ -89,6 +89,7 @@ enum e_controller_settings_flags
 	_controller_settings_flag_autolevel,
 	_controller_settings_flag_mouse_autolevel,
 	_controller_settings_flag_invert_dual_wield,
+	_controller_settings_flag_unknown8,
 	_controller_settings_flag_unknown10 = 10,
 	_controller_settings_flag_unknown11,
 	_controller_settings_flag_unknown12,
@@ -212,10 +213,12 @@ struct s_controller_settings
 	byte look_sensitivity;
 	byte look_sensitivity_y;
 	byte unknown08;
-	byte unknown09[11];
+	byte unknown09[3];
+	real axial_dead_zone;                         /* of the sticks for looking, 0 to 1; both names are descriptive */
+	real radial_dead_zone;
 	real unknown14;
 	real unknown18;
-	byte unknown1C;
+	bool unknown1C;
 	byte mouse_look_sensitivity;
 	byte keyboard_preset;                         /* e_keyboard_preset */
 	byte unknown1F;

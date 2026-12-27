@@ -3868,6 +3868,12 @@ void user_interface_build_default_variants(s_multiplayer_variant_settings_interf
 	}
 }
 
+/* the name is ours */
+bool interface_can_pause_game(void)
+{
+	return !(game_is_cooperative() && game_is_networked());
+}
+
 void user_interface_save_pending_changes_blocking()
 {
 	user_interface_controller_save_pending_player_profile_changes_blocking();

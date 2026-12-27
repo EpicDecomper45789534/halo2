@@ -28,6 +28,12 @@ struct s_halo_guid
 		return data1 == 0 && data2 == 0 && data3 == 0 && tail() == 0;
 	}
 
+	/* IsNotNull where the original has no call */
+	__forceinline bool is_not_empty() const
+	{
+		return data1 != 0 || data2 != 0 || data3 != 0 || tail() != 0;
+	}
+
 	__declspec(noinline) bool IsNull() const
 	{
 		return is_empty();

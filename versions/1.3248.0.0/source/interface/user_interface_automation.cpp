@@ -330,6 +330,11 @@ short user_interface_get_automation_desired_local_user_count(void)
 	return g_user_interface_automation_globals.desired_local_user_count;
 }
 
+long user_interface_get_automation_desired_network_game_length_seconds(void)
+{
+	return g_user_interface_automation_globals.desired_network_game_length_seconds;
+}
+
 short user_interface_get_automation_mode(void)
 {
 	return (short)g_user_interface_automation_globals.mode;

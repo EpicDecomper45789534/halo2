@@ -13,6 +13,7 @@
 #include "input/controllers.h"
 #include "input/input.h"
 #include "input/input_abstraction.h"
+#include "input/input_preset_options.h"
 #include "input/input_xbox.h"
 #include "interface/screens/screen_error_dialog.h"
 #include "interface/screens/screen_single_player_profile_select.h"
@@ -47,6 +48,7 @@
 #include "saved_games/saved_game_files.h"
 #include "scenario/scenario.h"
 #include "shell/shell.h"
+#include "shell/halo_guid.h"
 #include "shell/shell_xbox.h"
 #include "sound/sound_manager.h"
 #include "tag_files/string_ids.h"
@@ -70,7 +72,19 @@ enum
 	k_look_sensitivity_min = 1,
 	k_look_sensitivity_max = 19,
 	k_stick_tab_threshold = 0x7332,
-	k_stick_tab_delay_ms = 250
+	k_stick_tab_delay_ms = 250,
+	k_dpad_tab_delay_ms = 250,
+	k_mouse_capture_threshold = 10,               /* a movement of the mouse counts as a button only when it is longer than this */
+
+	/* the player's own choice stands behind the presets */
+	k_custom_joystick_preset = 4,
+	k_custom_button_preset = 9,
+	k_custom_keyboard_preset = 4,
+
+	k_default_left_dead_zone = 7849,
+	k_default_right_dead_zone = 8689,
+	k_acceleration_setting_min = 1,
+	k_acceleration_setting_max = 10
 };
 
 enum e_user_interface_controller_flags
@@ -118,6 +132,32 @@ struct s_user_interface_controller_globals
 bool online_get_controller_xuid(e_controller_index controller_index, unsigned __int64 *xuid); /* online.cpp */
 extern "C" __declspec(dllimport) unsigned long __stdcall GetFullPathNameW(wchar_t const *lpFileName, unsigned long nBufferLength, wchar_t *lpBuffer, wchar_t **lpFilePart);
 void *shell_get_game_engine(void); /* shell/shell.cpp */
+long legacy_map_id_from_guid(s_halo_guid const &map); /* shell/gameenginehelpers.cpp */
+s_halo_guid legacy_map_id_to_guid(long map_id);
+extern s_halo_guid g_first_campaign_map_id; /* the name is ours */
+bool interface_can_pause_game(void); /* user_interface.cpp, the name is ours */
+void user_interface_controller_disconnected_update(void);
+static void user_interface_controller_detached(e_controller_index controller_index);
+static void user_interface_controller_attached(e_controller_index controller_index);
+static void event_manager_update(unsigned long now);
+bool dpad_button_tabbed(byte button_frames, unsigned short button_msec);
+void event_manager_tab(e_controller_index controller_index, point2d const *vector, unsigned long now, e_controller_component component, bool suppress);
+void event_manager_scroll(e_controller_index controller_index, bool up);
+static void event_manager_button_pressed(e_controller_index controller_index, byte button);
+bool new_hud_text_chat_handle_event(s_event_record *event); /* new_hud.cpp */
+bool text_entry_scenario_is_multiplayer(void); /* user_interface_widget_text_entry.cpp */
+bool user_interface_update_mouse_focus(void); /* user_interface.cpp */
+extern bool g_waiting_for_key_to_bind; /* screen_advanced_keyboard_settings.cpp */
+extern long g_text_entry_widget_count; /* user_interface_widget_text_entry.cpp */
+
+inline bool keyboard_settings_waiting_for_key(void)
+{
+	return g_waiting_for_key_to_bind;
+}
+
+static bool controller_removed_ok_button_clicked_callback(e_controller_index controller_index);
+static bool controller_removed_update_callback(c_screen_error_dialog *dialog, e_ui_error error);
+void find_dual_wield_conflicts(gamepad_input_preferences const *preferences, e_controller_index controller_index);
 bool confirmed_exit_game(e_controller_index controller_index); /* user_interface_dialog_callbacks.cpp */
 bool set_local_player_controls_from_player_profile(e_controller_index controller_index, bool caller_handles_failures);
 void user_interface_controller_set_last_used_gamertag(e_controller_index controller_index, char const gamertag[XONLINE_GAMERTAG_SIZE]);
@@ -140,10 +180,19 @@ static real const k_look_yaw_speeds[k_look_sensitivity_max] =
 	180.0f, 190.0f, 200.0f, 210.0f, 220.0f, 230.0f, 240.0f, 250.0f, 260.0f
 };
 
+/* an original bug: the settings go up to 10, one behind the end */
+static real const k_look_accelerations[k_acceleration_setting_max] =
+{
+	0.7f, 0.775f, 0.85f, 0.925f, 1.0f, 1.075f, 1.15f, 1.225f, 1.3f, 1.375f
+};
+
 static s_user_interface_controller_globals g_user_interface_controller_globals;
+static bool g_virtual_keyboard_active;
 static bool g_first_sign_in = true;
 static point2d last_tab[k_number_of_controllers];
 static unsigned long last_tab_time[k_number_of_controllers];
+static bool g_controller_tabbing[k_number_of_controllers];
+static bool g_keyboard_tabbing;
 /* ---------- code */
 
 bool user_interface_controller_connected(e_controller_index controller_index)
@@ -201,6 +250,92 @@ wchar_t const *user_interface_controller_get_player_profile_name(e_controller_in
 	}
 
 	return player_name;
+}
+
+void user_interface_controller_set_last_campaign_level(e_controller_index controller_index, s_halo_guid const &map_id)
+{
+	if (map_id.is_not_empty())
+	{
+		s_player_profile profile;
+		long profile_index;
+
+		user_interface_controller_get_player_profile(controller_index, &profile, &profile_index);
+
+		if (profile_index != NONE)
+		{
+			e_map_id legacy_map_id = (e_map_id)legacy_map_id_from_guid(map_id);
+
+			if (profile.last_campaign_level != legacy_map_id)
+			{
+				profile.last_campaign_level = legacy_map_id;
+				user_interface_controller_update_player_profile(controller_index, &profile, profile_index);
+			}
+		}
+	}
+}
+
+void user_interface_set_last_campaign_level(s_halo_guid const &map_id)
+{
+	for (e_controller_index controller_index = first_controller();
+		controller_index != k_no_controller;
+		controller_index = next_controller(controller_index))
+	{
+		user_interface_controller_set_last_campaign_level(controller_index, map_id);
+	}
+
+	global_preferences_set_last_campaign_level(map_id);
+}
+
+s_halo_guid user_interface_controller_get_last_campaign_level(e_controller_index controller_index)
+{
+	s_halo_guid result = g_first_campaign_map_id;
+	s_player_profile profile;
+	long profile_index;
+
+	user_interface_controller_get_player_profile(controller_index, &profile, &profile_index);
+
+	if (profile_index != NONE)
+	{
+		result = legacy_map_id_to_guid(profile.last_campaign_level);
+	}
+
+	return result;
+}
+
+s_halo_guid user_interface_get_last_campaign_level(void)
+{
+	s_halo_guid last_level = k_empty_map_id;
+
+	for (e_controller_index controller_index = first_controller();
+		controller_index != k_no_controller;
+		controller_index = user_interface_controller_get_next_controller(controller_index))
+	{
+		if (user_interface_controller_is_player_profile_valid(controller_index))
+		{
+			last_level = user_interface_controller_get_last_campaign_level(controller_index);
+			break;
+		}
+	}
+
+	if (last_level.IsNull())
+	{
+		last_level = global_preferences_get_last_campaign_level();
+	}
+
+	if (last_level.IsNull())
+	{
+		last_level = g_first_campaign_map_id;
+	}
+
+	return last_level;
+}
+
+/* signs in with a profile that is no file, such as the one of the collection; nothing calls it, the name is ours */
+void h2a2_user_interface_controller_sign_in_profile(e_controller_index controller_index, s_player_profile *profile)
+{
+	user_interface_controller_set_player_profile(controller_index, profile, 0, true);
+	global_preferences_set_last_used_player_profile(controller_index, profile->name);
+	user_interface_controller_set_last_used_gamertag(controller_index, "");
 }
 
 void user_interface_controller_sign_out_all(void)
@@ -316,7 +451,6 @@ bool user_interface_controller_get_rumble_enabled(e_controller_index controller_
 	return enabled;
 }
 
-static bool g_virtual_keyboard_active;
 
 void user_interface_controller_set_virtual_keyboard_active(bool active)
 {
@@ -352,11 +486,46 @@ bool user_interface_controller_disconnected_dialog_is_present(void)
 	return user_interface_dialog_error_active(_user_interface_channel_hardware_error, _console_window, _ui_error_controller_removed);
 }
 
+void user_interface_controller_disconnected_update(void)
+{
+	for (unsigned long index = 0; index < k_number_of_controllers; index++)
+	{
+		if (g_user_interface_controller_globals.controller_disconnected[index])
+		{
+			if (!user_interface_controller_disconnected_dialog_is_present() && user_interface_error_display_allowed())
+			{
+				display_error_dialog_ok(
+					_user_interface_channel_hardware_error,
+					_ui_error_controller_removed,
+					_console_window,
+					(short)FLAG(index),
+					controller_removed_ok_button_clicked_callback,
+					controller_removed_update_callback);
+
+				scenario *current_scenario = global_scenario_try_and_get();
+				short scenario_type = (short)(current_scenario ? current_scenario->type : (e_scenario_type)NONE);
+
+				if (scenario_type == _scenario_type_solo && !game_time_get_paused() && interface_can_pause_game())
+				{
+					game_time_set_paused(true);
+					sound_pause(_sound_pause_state_pausing);
+				}
+			}
+
+			break;
+		}
+	}
+}
+
 inline s_user_interface_controller *user_interface_controller_get(e_controller_index controller_index)
 {
 	match_vassert(THIS_FILE, 196, controller_index >= 0 && controller_index < k_number_of_controllers, "invalid controller index!");
 
 	return &g_user_interface_controller_globals.controllers[controller_index];
+}
+
+void user_interface_controller_dispose(void)
+{
 }
 
 inline s_user_interface_controller *user_interface_controller_try_and_get(e_controller_index controller_index)
@@ -392,12 +561,12 @@ void user_interface_controller_initialize(void)
 
 void user_interface_queue_event(s_event_record *event)
 {
-	unsigned long index;
+	long index;
 
 	match_assert(THIS_FILE, 288, event!=NULL);
 	match_vassert(THIS_FILE, 289, event->type == _event_type_automation, "only automation events can be queued");
 
-	for (index = 0; index < k_maximum_queued_events; index++)
+	for (index = 0; index < NUMBEROF(g_user_interface_controller_globals.queued_events); index++)
 	{
 		if (g_user_interface_controller_globals.queued_events[index].type == _event_type_none)
 		{
@@ -415,6 +584,69 @@ void user_interface_queue_event(s_event_record *event)
 		{
 			console_printf("failed to queue event; event queue is full");
 		}
+	}
+}
+
+void user_interface_controller_update(void)
+{
+	unsigned long now = user_interface_milliseconds();
+
+	if (g_user_interface_controller_globals.queued_events[0].type != _event_type_none)
+	{
+		user_interface_process_one_event(&g_user_interface_controller_globals.queued_events[0]);
+
+		for (long index = 1; index < NUMBEROF(g_user_interface_controller_globals.queued_events); index++)
+		{
+			g_user_interface_controller_globals.queued_events[index - 1] = g_user_interface_controller_globals.queued_events[index];
+		}
+
+		memset(&g_user_interface_controller_globals.queued_events[k_maximum_queued_events - 1], 0, sizeof(s_event_record));
+	}
+	else if (!g_user_interface_controller_globals.suppress_events)
+	{
+		event_manager_update(now);
+	}
+
+	for (e_controller_index controller_index = first_controller();
+		controller_index != k_no_controller;
+		controller_index = next_controller(controller_index))
+	{
+		s_user_interface_controller *controller = user_interface_controller_get(controller_index);
+		bool emulated = false;
+		bool has_gamepad = input_has_gamepad(controller_index, &emulated);
+
+		if (emulated && input_abstraction_get_active_input(controller_index) == _input_type_gamepad)
+		{
+			has_gamepad = false;
+		}
+
+		if (shell_get_game_engine() == NULL)
+		{
+			if (!has_gamepad)
+			{
+				user_interface_controller_detached(controller_index);
+			}
+			else
+			{
+				user_interface_controller_attached(controller_index);
+			}
+		}
+
+		SET_BIT(controller->flags, _user_interface_controller_connected_bit, has_gamepad);
+		SET_BIT(controller->flags, _user_interface_controller_memory_unit_a_bit, false);
+		SET_BIT(controller->flags, _user_interface_controller_memory_unit_b_bit, false);
+	}
+
+	user_interface_controller_disconnected_update();
+
+	if (input_key_frames_down(_key_f4) == 1 && input_key_frames_down(_key_alt) > 0)
+	{
+		display_confirmation_dialog(
+			_user_interface_channel_gameshell_dialog,
+			_console_window,
+			k_any_controller,
+			confirmed_exit_game,
+			_ui_error_confirm_boot_to_dash);
 	}
 }
 
@@ -755,6 +987,52 @@ long user_interface_controller_get_replicated_achievements(e_controller_index co
 	return controller->replicated_achievements;
 }
 
+void user_interface_controller_get_player_configuration(e_controller_index controller_index, s_player_identifier *player_identifier, s_player_configuration *player_data)
+{
+	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
+	bool valid_user_index = controller->user_index >= 0 && controller->user_index < k_number_of_controllers;
+
+	if (player_identifier)
+	{
+		*player_identifier = controller->user_identifier;
+	}
+
+	e_controller_index old_controller_index;
+
+	if (player_data)
+	{
+		unsigned long player_voice_settings = 0;
+		unsigned long player_text_chat = 0;
+
+		player_configuration_initialize(player_data);
+
+		if (!valid_user_index || !network_session_interface_get_local_user_properties(controller->user_index, &old_controller_index, player_data, &player_voice_settings, &player_text_chat))
+		{
+			player_configuration_initialize(player_data);
+		}
+
+		ustrnzcpy(player_data->name, controller->display_name, k_maximum_player_profile_name_length);
+		player_data->appearance = controller->player_profile.appearance;
+		player_data->handicap_level = (byte)controller->handicap;
+		player_data->is_griefer = controller->griefer;
+		player_data->bungienet_user_role = (byte)user_interface_controller_get_bungienet_user(controller_index);
+		player_data->achievement_flags = (byte)controller->replicated_achievements;
+
+		if (controller->desired_team_index == NONE)
+		{
+			player_data->team_index = 0xff;
+		}
+		else
+		{
+			player_data->team_index = (byte)PIN(controller->desired_team_index, 0, k_maximum_teams);
+		}
+
+		memset(player_data->clan_name, 0, sizeof(player_data->clan_name));
+		ustrnzcpy(player_data->clan_name, controller->player_profile.service_tag, NUMBEROF(controller->player_profile.service_tag));
+		player_data->preferred_input_device.set(controller->player_profile.unknown120C[0]);
+	}
+}
+
 void user_interface_controller_update_network_properties(e_controller_index controller_index)
 {
 	s_user_interface_controller *controller_interface = user_interface_controller_get(controller_index);
@@ -905,11 +1183,26 @@ bool user_interface_controller_is_anyone_signed_into_xbox_live(void)
 	return result;
 }
 
-void user_interface_controller_set_rumble_enabled(e_controller_index controller_index, bool enabled)
+bool user_interface_controller_set_rumble_enabled(e_controller_index controller_index, bool enabled)
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
 
+	bool previously_enabled = !controller->player_profile.controller_settings.flags.test(_controller_settings_flag_vibration_disabled);
+
 	controller->player_profile.controller_settings.flags.set(_controller_settings_flag_vibration_disabled, !enabled);
+
+	return previously_enabled;
+}
+
+/* the name is ours */
+void user_interface_controller_set_invert_look(e_controller_index controller_index, bool invert_look)
+{
+	gamepad_input_preferences preferences;
+
+	input_abstraction_get_controller_preferences(controller_index, &preferences);
+	preferences.invert_look = invert_look;
+	preferences.mouse_invert_look = invert_look;
+	input_abstraction_set_controller_preferences(controller_index, &preferences);
 }
 
 bool user_interface_controller_get_autolevel_enabled(e_controller_index controller_index)
@@ -1023,11 +1316,10 @@ void user_interface_controller_update_exit_request(void)
 
 bool user_interface_controller_get_command_line_player_profile(long *player_profile_index)
 {
-	char const *command_line = shell_get_command_line();
-
-	if (command_line)
+	if (shell_get_command_line())
 	{
-		char const *argument = strstr(shell_get_command_line(), "-save");
+		char const *command_line = shell_get_command_line();
+		char const *argument = strstr(command_line, "-save");
 
 		if (argument)
 		{
@@ -1243,6 +1535,71 @@ static bool controller_removed_ok_button_clicked_callback(e_controller_index con
 	return close_dialog;
 }
 
+bool controller_removed_update_callback(c_screen_error_dialog *dialog, e_ui_error error)
+{
+	bool result = false;
+
+	for (e_controller_index controller_index = first_controller();
+		controller_index != k_no_controller;
+		controller_index = next_controller(controller_index))
+	{
+		if ((user_interface_controller_is_player_profile_valid(controller_index) ||
+			user_interface_being_driven_by_specific_controller_not_any_controller(controller_index)) &&
+			!input_has_gamepad(controller_index))
+		{
+			e_ui_error controller_error = _ui_error_controller1_removed;
+
+			switch (controller_index)
+			{
+			case _controller0:
+				controller_error = _ui_error_controller1_removed;
+				break;
+			case _controller1:
+				controller_error = _ui_error_controller2_removed;
+				break;
+			case _controller2:
+				controller_error = _ui_error_controller3_removed;
+				break;
+			case _controller3:
+				controller_error = _ui_error_controller4_removed;
+				break;
+			default:
+				match_unreachable(THIS_FILE, 2560);
+				break;
+			}
+
+			dialog->set_error(controller_error, _error_display_data_reason_ok);
+			dialog->set_driving_controllers_recursive((short)FLAG(controller_index));
+		}
+	}
+
+	if (game_is_campaign())
+	{
+		game_time_set_paused(true);
+	}
+
+	return result;
+}
+
+void user_interface_controller_detached(e_controller_index controller_index)
+{
+	if ((user_interface_controller_is_player_profile_valid(controller_index) ||
+		user_interface_being_driven_by_specific_controller_not_any_controller(controller_index)) &&
+		!user_interface_automation_is_active())
+	{
+		g_user_interface_controller_globals.controller_disconnected[controller_index] = true;
+	}
+	else
+	{
+		g_user_interface_controller_globals.controller_disconnected[controller_index] = false;
+	}
+}
+
+void user_interface_controller_attached(e_controller_index controller_index)
+{
+	g_user_interface_controller_globals.controller_disconnected[controller_index] = false;
+}
+
 void user_interface_controller_set_saved_a_solo_level(e_controller_index controller_index)
 {
 	s_player_profile profile;
@@ -1271,6 +1628,10 @@ bool user_interface_controller_get_saved_a_solo_level(e_controller_index control
 	}
 
 	return has_saved_solo_level;
+}
+
+void user_interface_controller_unlock_all_single_player_levels(short controller)
+{
 }
 
 void user_interface_controller_hack_invert_look_all_controllers(void)
@@ -1334,6 +1695,382 @@ void user_interface_controller_reset_any_offline_controllers(void)
 	}
 }
 
+static void event_manager_update(unsigned long now)
+{
+	bool event_was_processed = false;
+
+	if (keyboard_settings_waiting_for_key())
+	{
+		s_event_record event;
+		key_stroke key;
+
+		event.controller = (e_controller_index)g_simulated_controller_index;
+
+		if (input_get_key(&key))
+		{
+			event.type = _event_type_key_captured;
+			event.component = (e_controller_component)key.key_code;
+			event.event_value = key.ascii_code;
+			event_was_processed = user_interface_process_one_event(&event);
+		}
+
+		if (!event_was_processed)
+		{
+			for (long button_index = 0; button_index < NUMBER_OF_MOUSE_BUTTONS; button_index++)
+			{
+				if (input_mouse_button_ticks_down((short)button_index) == 1)
+				{
+					event.type = _event_type_mouse_captured;
+					event.component = _controller_component_mouse;
+					event.event_value = (short)button_index;
+					event_was_processed = user_interface_process_one_event(&event);
+
+					if (event_was_processed)
+					{
+						break;
+					}
+				}
+			}
+
+			if (!event_was_processed && input_get_mouse_state() != NULL)
+			{
+				mouse_state const *state = input_get_mouse_state();
+
+				match_assert(THIS_FILE, 1780, state);
+
+				if (state->dw != 0)
+				{
+					event.type = _event_type_mouse_captured;
+					event.component = _controller_component_mouse;
+					event.event_value = state->dw > 0 ? _mouse_event_wheel_up : _mouse_event_wheel_down;
+					event_was_processed = user_interface_process_one_event(&event);
+				}
+				else if ((real)fabs(state->dx) > k_mouse_capture_threshold)
+				{
+					event.type = _event_type_mouse_captured;
+					event.component = _controller_component_mouse;
+					event.event_value = state->dx > 0 ? _mouse_event_move_right : _mouse_event_move_left;
+					event_was_processed = user_interface_process_one_event(&event);
+				}
+				else if ((real)fabs(state->dy) > k_mouse_capture_threshold)
+				{
+					event.type = _event_type_mouse_captured;
+					event.component = _controller_component_mouse_vertical;
+					event.event_value = state->dy > 0 ? _mouse_event_move_down : _mouse_event_move_up;
+					event_was_processed = user_interface_process_one_event(&event);
+				}
+			}
+		}
+	}
+
+	if (g_text_entry_widget_count > 1 || text_entry_scenario_is_multiplayer())
+	{
+		/* the keys go to the text that is being entered */
+		bool character_was_processed = event_was_processed;
+		s_event_record event;
+		key_stroke key;
+
+		while (input_get_key(&key))
+		{
+			event.type = _event_type_character;
+			event.controller = (e_controller_index)g_simulated_controller_index;
+			event.component = (e_controller_component)key.key_code;
+			event.event_value = key.character;
+
+			bool handled = user_interface_process_one_event(&event);
+			bool processed = character_was_processed || handled;
+
+			character_was_processed = processed;
+
+			if (!handled)
+			{
+				player_datum *player = player_data_is_valid() ? player_try_and_get(player_index_from_controller_index(event.controller)) : NULL;
+
+				if (player && player->text_chat_destination == 2)
+				{
+					new_hud_text_chat_handle_event(&event);
+
+					if (event.component == _key_return || event.component == _key_escape)
+					{
+						player->text_chat_destination = 3;
+					}
+
+					character_was_processed = true;
+				}
+			}
+		}
+
+		event_was_processed = character_was_processed;
+	}
+
+	if (!event_was_processed)
+	{
+		for (e_controller_index controller_index = first_controller();
+			controller_index != k_no_controller;
+			controller_index = next_controller(controller_index))
+		{
+			if (input_has_gamepad(controller_index))
+			{
+				gamepad_state const *state = input_get_gamepad_state(controller_index);
+
+				if (state)
+				{
+					e_controller_component component = _controller_component_stick_left_thumb;
+					point2d vector = { 0 };
+
+					event_was_processed = true;
+
+					player_datum *player = player_data_is_valid() ? player_try_and_get(player_index_from_controller_index(controller_index)) : NULL;
+
+					if (player && player->text_chat_destination == 3)
+					{
+						player->text_chat_destination = 0;
+						break;
+					}
+
+					bool start_pressed;
+					bool back_pressed;
+
+					if (user_interface_is_active())
+					{
+						start_pressed = state->button_frames[_gamepad_binary_button_start] == 1;
+						back_pressed = state->button_frames[_gamepad_binary_button_back] == 1;
+					}
+					else
+					{
+						start_pressed = input_abstraction_get_button_frames(controller_index, _button_start) == 1;
+						back_pressed = input_abstraction_get_button_frames(controller_index, _button_back) == 1;
+					}
+
+					if (state->button_frames[_gamepad_analog_button_a] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_analog_button_a);
+					}
+					else if (state->button_frames[_gamepad_analog_button_b] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_analog_button_b);
+					}
+					else if (state->button_frames[_gamepad_analog_button_x] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_analog_button_x);
+					}
+					else if (state->button_frames[_gamepad_analog_button_y] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_analog_button_y);
+					}
+					else if (state->button_frames[_gamepad_analog_button_white] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_analog_button_white);
+					}
+					else if (state->button_frames[_gamepad_analog_button_black] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_analog_button_black);
+					}
+					else if (start_pressed)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_binary_button_start);
+					}
+					else if (back_pressed)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_binary_button_back);
+					}
+					else if (state->button_frames[_gamepad_analog_button_left_trigger] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_analog_button_left_trigger);
+					}
+					else if (state->button_frames[_gamepad_analog_button_right_trigger] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_analog_button_right_trigger);
+					}
+					else if (state->button_frames[_gamepad_binary_button_left_thumb] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_binary_button_left_thumb);
+					}
+					else if (state->button_frames[_gamepad_binary_button_right_thumb] == 1)
+					{
+						event_manager_button_pressed(controller_index, _gamepad_binary_button_right_thumb);
+					}
+					else if (input_abstraction_get_button_frames(controller_index, _button_ui_scroll_up) >= 1)
+					{
+						event_manager_scroll(controller_index, true);
+					}
+					else if (input_abstraction_get_button_frames(controller_index, _button_ui_scroll_down) >= 1)
+					{
+						event_manager_scroll(controller_index, false);
+					}
+					else
+					{
+						event_was_processed = false;
+
+						if (state->sticks[_gamepad_stick_left].x != 0 || state->sticks[_gamepad_stick_left].y != 0)
+						{
+							vector.x = ABS(state->sticks[_gamepad_stick_left].x) >= k_stick_tab_threshold ? state->sticks[_gamepad_stick_left].x : 0;
+							vector.y = ABS(state->sticks[_gamepad_stick_left].y) >= k_stick_tab_threshold ? state->sticks[_gamepad_stick_left].y : 0;
+						}
+
+						if (vector.x == 0 && vector.y == 0)
+						{
+							if (dpad_button_tabbed(state->button_frames[_gamepad_binary_button_dpad_right], state->button_msec[_gamepad_binary_button_dpad_right]))
+							{
+								vector.x = 1;
+								vector.y = 0;
+								component = _controller_component_button_dpad_right;
+							}
+							else if (dpad_button_tabbed(state->button_frames[_gamepad_binary_button_dpad_left], state->button_msec[_gamepad_binary_button_dpad_left]))
+							{
+								vector.x = -1;
+								vector.y = 0;
+								component = _controller_component_button_dpad_left;
+							}
+							else if (dpad_button_tabbed(state->button_frames[_gamepad_binary_button_dpad_up], state->button_msec[_gamepad_binary_button_dpad_up]))
+							{
+								vector.x = 0;
+								vector.y = 1;
+								component = _controller_component_button_dpad_up;
+							}
+							else if (dpad_button_tabbed(state->button_frames[_gamepad_binary_button_dpad_down], state->button_msec[_gamepad_binary_button_dpad_down]))
+							{
+								vector.x = 0;
+								vector.y = -1;
+								component = _controller_component_button_dpad_down;
+							}
+
+							if (vector.x != 0 || vector.y != 0)
+							{
+								vector.x *= SHORT_MAX;
+								vector.y *= SHORT_MAX;
+							}
+						}
+
+						if (vector.x != 0 || vector.y != 0)
+						{
+							event_manager_tab(controller_index, &vector, now, component, false);
+							g_controller_tabbing[controller_index] = true;
+						}
+						else if (g_controller_tabbing[controller_index])
+						{
+							event_manager_tab(controller_index, &vector, now, component, false);
+							g_controller_tabbing[controller_index] = false;
+						}
+					}
+				}
+			}
+
+			if (event_was_processed)
+			{
+				break;
+			}
+		}
+	}
+
+	{
+		e_controller_index controller_index = (e_controller_index)g_simulated_controller_index;
+		point2d vector;
+
+		vector.x = (input_key_frames_down(_key_right_arrow) > 0) - (input_key_frames_down(_key_left_arrow) > 0);
+		vector.y = -(input_key_frames_down(_key_down_arrow) > 0) + (input_key_frames_down(_key_up_arrow) > 0);
+
+		if (vector.x != 0 || vector.y != 0)
+		{
+			vector.x *= SHORT_MAX;
+			vector.y *= SHORT_MAX;
+			event_manager_tab(controller_index, &vector, now, _controller_component_stick_left_thumb, event_was_processed || g_virtual_keyboard_active);
+			g_keyboard_tabbing = true;
+		}
+		else if (g_keyboard_tabbing)
+		{
+			event_manager_tab(controller_index, &vector, now, _controller_component_stick_left_thumb, event_was_processed || g_virtual_keyboard_active);
+			g_keyboard_tabbing = false;
+		}
+	}
+
+	if (!event_was_processed)
+	{
+		e_controller_index controller_index = (e_controller_index)g_simulated_controller_index;
+
+		if (input_key_frames_down(_key_a) == 1)
+		{
+			event_manager_button_pressed(controller_index, _gamepad_analog_button_a);
+		}
+
+		if (input_key_frames_down(_key_b) == 1)
+		{
+			event_manager_button_pressed(controller_index, _gamepad_analog_button_b);
+		}
+
+		if (input_key_frames_down(_key_x) == 1)
+		{
+			event_manager_button_pressed(controller_index, _gamepad_analog_button_x);
+		}
+
+		if (input_key_frames_down(_key_y) == 1)
+		{
+			event_manager_button_pressed(controller_index, _gamepad_analog_button_y);
+		}
+
+		if (user_interface_is_active())
+		{
+			if (input_key_frames_down(_key_return) == 1)
+			{
+				event_manager_button_pressed(controller_index, _gamepad_analog_button_a);
+			}
+
+			if (input_key_frames_down(_key_pause) == 1)
+			{
+				if (user_interface_is_screen_active_on_channel(_user_interface_channel_gameshell_screen, _window0, _screen_multiplayer_start_menu) ||
+					user_interface_is_screen_active_on_channel(_user_interface_channel_gameshell_screen, _console_window, _screen_single_player_pause_game))
+				{
+					event_manager_button_pressed(controller_index, _gamepad_binary_button_start);
+				}
+			}
+
+			if (input_key_frames_down(_key_escape) == 1)
+			{
+				event_manager_button_pressed(controller_index, _gamepad_analog_button_b);
+			}
+		}
+		else
+		{
+			if (input_abstraction_get_button_frames(controller_index, _button_start) == 1)
+			{
+				event_manager_button_pressed(controller_index, _gamepad_binary_button_start);
+			}
+
+			if (input_abstraction_get_button_frames(controller_index, _button_back) == 1)
+			{
+				event_manager_button_pressed(controller_index, _gamepad_binary_button_back);
+			}
+		}
+
+		if (!user_interface_update_mouse_focus() && input_mouse_button_ticks_down(_mouse_button_left) == 1)
+		{
+			s_event_record event;
+
+			event.type = _event_type_mouse_click;
+			event.controller = (e_controller_index)g_simulated_controller_index;
+			event.component = _controller_component_mouse;
+			event.event_value = 0xff;
+			user_interface_process_one_event(&event);
+		}
+	}
+}
+
+inline bool dpad_button_tabbed(byte button_frames, unsigned short button_msec)
+{
+	bool tabbed = false;
+
+	if (button_frames == 1)
+	{
+		tabbed = true;
+	}
+	else if (button_msec >= k_dpad_tab_delay_ms)
+	{
+		tabbed = true;
+	}
+
+	return tabbed;
+}
+
 void user_interface_controller_switch_to_offline(e_controller_index controller_index)
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
@@ -1379,12 +2116,12 @@ void user_interface_controller_save_pending_player_profile_changes_nonblocking(c
 	}
 }
 
-__declspec(noinline) static void user_interface_controller_fix_display_name(e_controller_index controller_index)
+static void user_interface_controller_fix_display_name(e_controller_index controller_index)
 {
 	s_user_interface_controller *controller = user_interface_controller_get(controller_index);
-	e_xlive_signin_state signin_state = user_interface_guide_get()->signin_state;
+	c_user_interface_guide *guide = user_interface_guide_get();
 
-	if (signin_state == _xlive_signin_state_signed_in_to_live)
+	if (guide->signin_state == _xlive_signin_state_signed_in_to_live)
 	{
 		bool is_guest = online_xuid_is_guest_account(online_user_get_xuid(&controller->online_user));
 
@@ -1393,7 +2130,7 @@ __declspec(noinline) static void user_interface_controller_fix_display_name(e_co
 			short guest_number = online_xuid_get_guest_account_number(online_user_get_xuid(&controller->online_user));
 			c_static_wchar_string<512> format;
 
-			user_interface_global_string_get((string_id)0x2d00023f, &format);
+			user_interface_global_string_get(_string_id_guest_of_ascii_gamertag_unicode_format_string, &format);
 			usnzprintf(
 				controller->display_name,
 				k_maximum_player_profile_name_length,
@@ -1476,4 +2213,107 @@ static void event_manager_button_pressed(e_controller_index controller_index, by
 
 	event.event_value = 0xff;
 	user_interface_process_one_event(&event);
+}
+
+bool set_local_player_controls_from_player_profile(e_controller_index controller_index, bool caller_handles_failures)
+{
+	s_controller_settings *controller_settings = &g_user_interface_controller_globals.controllers[controller_index].player_profile.controller_settings;
+	gamepad_input_preferences gamepad_preferences;
+	bool success;
+
+	input_abstraction_get_controller_preferences(controller_index, &gamepad_preferences);
+
+	FILE *file = NULL;
+
+	fopen_s(&file, "input.ini", "r");
+
+	if (file)
+	{
+		error(_error_silent, "loading input preferences from input.ini...");
+		s_input_preset_options options = { false, 0 };
+		success = input_abstraction_get_default_preferences(&gamepad_preferences, k_custom_joystick_preset, k_custom_button_preset, k_custom_keyboard_preset, &options, controller_index, false);
+		input_abstraction_read_control_file(file, &gamepad_preferences);
+		fclose(file);
+	}
+	else
+	{
+		input_abstraction_controller_settings_to_preferences(&gamepad_preferences, controller_settings);
+		input_abstraction_preferences_to_controller_settings(&gamepad_preferences, controller_settings);
+
+		s_input_preset_options options = { false, 0 };
+		options.initialize(controller_settings);
+
+		if (controller_settings->joystick_preset == k_custom_joystick_preset ||
+			controller_settings->button_preset == k_custom_button_preset ||
+			controller_settings->keyboard_preset == k_custom_keyboard_preset)
+		{
+			input_abstraction_controller_settings_to_preferences(&gamepad_preferences, controller_settings);
+			input_abstraction_preferences_to_controller_settings(&gamepad_preferences, controller_settings);
+		}
+
+		success = input_abstraction_get_default_preferences(
+			&gamepad_preferences,
+			controller_settings->joystick_preset,
+			controller_settings->button_preset,
+			controller_settings->keyboard_preset,
+			&options,
+			controller_index,
+			caller_handles_failures);
+		match_assert(THIS_FILE, 2241, success || caller_handles_failures);
+
+		short yaw_speed_index = (short)(PIN(controller_settings->look_sensitivity, k_look_sensitivity_min, k_look_sensitivity_max) - 1);
+		short pitch_speed_index = (short)(PIN(controller_settings->look_sensitivity_y, k_look_sensitivity_min, k_look_sensitivity_max) - 1);
+		short mouse_speed_index = (short)(PIN(controller_settings->mouse_look_sensitivity, k_look_sensitivity_min, k_look_sensitivity_max) - 1);
+		short acceleration_index = (short)PIN(controller_settings->unknown08, k_acceleration_setting_min, k_acceleration_setting_max);
+
+		gamepad_preferences.pitch_rate = k_look_pitch_speeds[pitch_speed_index];
+		gamepad_preferences.mouse_pitch_rate = k_look_pitch_speeds[mouse_speed_index] - 15.0f;
+		gamepad_preferences.yaw_rate = k_look_yaw_speeds[yaw_speed_index];
+		gamepad_preferences.mouse_yaw_rate = k_look_yaw_speeds[mouse_speed_index] - 30.0f;
+		gamepad_preferences.unknown10 = k_look_accelerations[acceleration_index];
+		gamepad_preferences.unknown17AC = controller_settings->unknown14;
+		gamepad_preferences.unknown17B0 = controller_settings->unknown18;
+		gamepad_preferences.dead_zone_left[0] = k_default_left_dead_zone;
+		gamepad_preferences.dead_zone_left[1] = k_default_left_dead_zone;
+		gamepad_preferences.dead_zone_left[2] = 0;
+		gamepad_preferences.dead_zone_right[0] = k_default_right_dead_zone;
+		gamepad_preferences.dead_zone_right[1] = k_default_right_dead_zone;
+		gamepad_preferences.dead_zone_right[2] = 0;
+
+		if (controller_settings->joystick_preset == 0)
+		{
+			gamepad_preferences.dead_zone_right[0] = (short)(controller_settings->axial_dead_zone * SHORT_MAX);
+			gamepad_preferences.dead_zone_right[1] = (short)(controller_settings->axial_dead_zone * SHORT_MAX);
+			gamepad_preferences.dead_zone_right[2] = (short)(controller_settings->radial_dead_zone * SHORT_MAX);
+		}
+		else if (controller_settings->joystick_preset == 1)
+		{
+			gamepad_preferences.dead_zone_left[0] = (short)(controller_settings->axial_dead_zone * SHORT_MAX);
+			gamepad_preferences.dead_zone_left[1] = (short)(controller_settings->axial_dead_zone * SHORT_MAX);
+			gamepad_preferences.dead_zone_left[2] = (short)(controller_settings->radial_dead_zone * SHORT_MAX);
+		}
+		else
+		{
+			gamepad_preferences.dead_zone_left[0] = (short)(controller_settings->axial_dead_zone * SHORT_MAX);
+			gamepad_preferences.dead_zone_left[1] = (short)(controller_settings->axial_dead_zone * SHORT_MAX);
+			gamepad_preferences.dead_zone_left[2] = (short)(controller_settings->radial_dead_zone * SHORT_MAX);
+			gamepad_preferences.dead_zone_right[0] = (short)(controller_settings->axial_dead_zone * SHORT_MAX);
+			gamepad_preferences.dead_zone_right[1] = (short)(controller_settings->axial_dead_zone * SHORT_MAX);
+			gamepad_preferences.dead_zone_right[2] = (short)(controller_settings->radial_dead_zone * SHORT_MAX);
+		}
+
+		gamepad_preferences.unknown17C0 = controller_settings->unknown1C;
+		gamepad_preferences.invert_look = controller_settings->flags.test(_controller_settings_flag_invert_look);
+		gamepad_preferences.mouse_invert_look = controller_settings->flags.test(_controller_settings_flag_mouse_invert_look);
+		gamepad_preferences.invert_aircraft_control = controller_settings->flags.test(_controller_settings_flag_flight_invert_look);
+		gamepad_preferences.mouse_invert_aircraft_control = controller_settings->flags.test(_controller_settings_flag_unknown4);
+		gamepad_preferences.invert_dual_wield = controller_settings->flags.test(_controller_settings_flag_invert_dual_wield);
+		gamepad_preferences.gamepad_invert_dual_wield = controller_settings->flags.test(_controller_settings_flag_unknown8);
+		gamepad_preferences.unknown18 = controller_settings->flags.test(_controller_settings_flag_unknown10);
+	}
+
+	input_abstraction_set_controller_preferences(controller_index, &gamepad_preferences);
+	find_dual_wield_conflicts(&gamepad_preferences, controller_index);
+
+	return success;
 }

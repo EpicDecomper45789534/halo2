@@ -19,12 +19,11 @@ USER_INTERFACE_CHANNEL.CPP
 #include "main/console.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
-#include "rasterizer/dx9/rasterizer_dx9.h"
+#include "rasterizer/dx11/rasterizer_dx11.h"
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/xbox/rasterizer_xbox_fog.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
-#include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
 #include "scenario/scenario.h"
 
 #include <stdlib.h>
@@ -46,6 +45,9 @@ enum
 #define RECTANGLE_WIDTH(rectangle) ((rectangle)->x1 - (rectangle)->x0)
 #define RECTANGLE_HEIGHT(rectangle) ((rectangle)->y1 - (rectangle)->y0)
 
+#undef memset
+#undef memcpy
+
 /* ---------- types */
 
 struct s_depth_sorted_widget
@@ -61,6 +63,7 @@ void add_widgets_to_render_list_recursive(
 	c_user_interface_widget *root_widget,
 	s_depth_sorted_widget render_list[],
 	long *count);
+int __cdecl widget_depth_sort_proc(void const *a, void const *b);
 
 /* ---------- public code */
 
@@ -99,6 +102,148 @@ void c_user_interface_channel::dispose_from_old_map()
 		m_outgoing_screen = NULL;
 	}
 	clear_focused_widgets();
+}
+
+void c_user_interface_channel::update()
+{
+	rasterizer_get_d3d_device();
+
+	if (m_incoming_screen != NULL)
+	{
+		bool going_backward = TEST_BIT(m_incoming_screen_parameters.m_flags, _screen_widget_setup_going_backward_bit);
+		match_assert(THIS_FILE, 128, m_incoming_screen->get_render_window()==m_window_index);
+		m_incoming_screen->pre_initialize();
+		m_incoming_screen->set_focus(_user_interface_focus_controller, true);
+		m_incoming_screen->initialize(&m_incoming_screen_parameters);
+		m_incoming_screen->post_initialize();
+		m_incoming_screen->build_button_key_widgets();
+		if (going_backward)
+		{
+			m_incoming_screen->set_current_animation_from_tag_recursive(_widget_animation_state_intro_going_backward);
+			m_incoming_screen->deserialize(&m_incoming_screen_parameters.m_state);
+		}
+		else
+		{
+			m_incoming_screen->set_current_animation_from_tag_recursive(_widget_animation_state_intro_going_forward);
+		}
+
+		if (m_active_screen != NULL)
+		{
+			if (m_outgoing_screen != NULL)
+			{
+				user_interface_dispose_screen_internal(m_outgoing_screen);
+			}
+			if (m_active_screen != NULL)
+			{
+				m_outgoing_screen = m_active_screen;
+				if (going_backward)
+				{
+					m_outgoing_screen->set_current_animation_from_tag_recursive(_widget_animation_state_outro_going_backward);
+				}
+				else
+				{
+					m_outgoing_screen->set_current_animation_from_tag_recursive(_widget_animation_state_outro_going_forward);
+				}
+			}
+		}
+
+		m_active_screen = m_incoming_screen;
+		m_incoming_screen = NULL;
+
+		if (!get_active_screen()->has_focus())
+		{
+			get_active_screen()->set_focus(_user_interface_focus_controller, true);
+		}
+	}
+
+	if (m_incoming_screen != NULL)
+	{
+		m_incoming_screen->update();
+	}
+	if (m_active_screen != NULL)
+	{
+		m_active_screen->update();
+	}
+	if (m_outgoing_screen != NULL)
+	{
+		m_outgoing_screen->update();
+	}
+}
+
+void c_user_interface_channel::render(rectangle2d const *bounds)
+{
+	s_user_interface_shared_globals const *tag_globals = user_interface_shared_tag_globals_try_and_get();
+	short scenario_type = user_interface_get_loaded_scenario_type();
+	bool apply_blur = false;
+	bool overlay_enabled = false;
+	real overlay_alpha = 0.0f;
+
+	match_assert(THIS_FILE, 223, bounds!=NULL);
+	match_assert(THIS_FILE, 224, RECTANGLE_WIDTH(bounds)>0);
+	match_assert(THIS_FILE, 225, RECTANGLE_HEIGHT(bounds)>0);
+
+	if (m_outgoing_screen != NULL && m_outgoing_screen->screen_overlays_other_interface())
+	{
+		overlay_alpha += m_outgoing_screen->get_transitional_overlay_alpha_from_current_animation();
+		apply_blur = true;
+	}
+	if (m_active_screen != NULL && m_active_screen->screen_overlays_other_interface())
+	{
+		overlay_alpha += m_active_screen->get_transitional_overlay_alpha_from_current_animation();
+		apply_blur = true;
+	}
+	if (m_incoming_screen != NULL && m_incoming_screen->screen_overlays_other_interface())
+	{
+		overlay_alpha += m_incoming_screen->get_transitional_overlay_alpha_from_current_animation();
+		apply_blur = true;
+	}
+
+	overlay_enabled = apply_blur;
+	switch (scenario_type)
+	{
+	case _scenario_type_solo:
+	case _scenario_type_multiplayer:
+		if (!apply_blur && m_active_screen != NULL)
+		{
+			overlay_alpha += m_active_screen->get_transitional_overlay_alpha_from_current_animation();
+			overlay_enabled = m_active_screen->get_id() != _screen_fade_to_black;
+		}
+		break;
+	}
+
+	overlay_alpha = PIN(overlay_alpha, 0.0f, 1.0f);
+
+	unsigned long tint_color;
+	if (tag_globals != NULL)
+	{
+		tint_color =
+			(real_to_long_round(tag_globals->overlayed_interface_color.alpha * overlay_alpha * 255.0f) << 24) |
+			(real_to_long_round(tag_globals->overlayed_interface_color.red * 255.0f) << 16) |
+			(real_to_long_round(tag_globals->overlayed_interface_color.green * 255.0f) << 8) |
+			real_to_long_round(tag_globals->overlayed_interface_color.blue * 255.0f);
+	}
+	else
+	{
+		tint_color = (real_to_long_round((real)(overlay_alpha * 0.75 * 255.0)) << 24) | 0x0F;
+	}
+
+	if (overlay_enabled)
+	{
+		user_interface_render_quad_in_viewport(bounds, tint_color);
+	}
+
+	if (m_outgoing_screen != NULL)
+	{
+		user_interface_channel_render_internal(bounds, m_outgoing_screen);
+	}
+	if (m_active_screen != NULL)
+	{
+		user_interface_channel_render_internal(bounds, m_active_screen);
+	}
+	if (m_incoming_screen != NULL)
+	{
+		user_interface_channel_render_internal(bounds, m_incoming_screen);
+	}
 }
 
 bool c_user_interface_channel::process_one_event(s_event_record *event)
@@ -203,6 +348,26 @@ void c_user_interface_channel::get_mouse_focus_state(bool *has_focused_widget, b
 	}
 }
 
+void c_user_interface_channel::go_forward(c_screen_widget *new_screen, c_screen_widget_setup_parameters *parameters)
+{
+	match_assert(THIS_FILE, 432, new_screen!=NULL);
+	match_assert(THIS_FILE, 433, parameters!=NULL);
+
+	if (m_incoming_screen == new_screen)
+	{
+		m_incoming_screen = NULL;
+	}
+	if (m_incoming_screen != NULL)
+	{
+		user_interface_dispose_screen_internal(m_incoming_screen);
+		m_incoming_screen = NULL;
+	}
+	match_vassert(THIS_FILE, 448, m_incoming_screen==NULL, "already transitioning to a new ui screen");
+
+	m_incoming_screen = new_screen;
+	memcpy(&m_incoming_screen_parameters, parameters, sizeof(m_incoming_screen_parameters));
+}
+
 void c_user_interface_channel::go_backward()
 {
 	match_assert(THIS_FILE, 459, m_active_screen!=NULL);
@@ -279,6 +444,19 @@ bool c_user_interface_channel::responding_to_specific_controller(e_controller_in
 	{
 		short controller_mask = get_focused_widget()->get_controller_mask();
 		responding = TEST_BIT(controller_mask, controller_index);
+	}
+
+	return responding;
+}
+
+bool c_user_interface_channel::responding_to_specific_controller_and_not_any_controller(e_controller_index controller_index)
+{
+	bool responding = false;
+
+	if (get_focused_widget() != NULL)
+	{
+		short controller_mask = get_focused_widget()->get_controller_mask();
+		responding = controller_mask != NONE && controller_mask != 0xFF && TEST_BIT(controller_mask, controller_index);
 	}
 
 	return responding;
@@ -381,6 +559,35 @@ void c_user_interface_channel::transition_out()
 	}
 }
 
+void c_user_interface_channel::user_interface_channel_render_internal(rectangle2d const *bounds, c_screen_widget *root_widget)
+{
+	match_assert(THIS_FILE, 755, root_widget);
+
+	long count = 0;
+	s_depth_sorted_widget render_list[k_maximum_rendered_widgets_per_window];
+	add_widgets_to_render_list_recursive(root_widget, render_list, &count);
+
+	if (count > 0)
+	{
+		qsort(render_list, count, sizeof(s_depth_sorted_widget), widget_depth_sort_proc);
+	}
+
+	root_widget->pre_render(bounds);
+
+	real near_clip = user_interface_get_near_clip_plane_distance() - user_interface_get_projection_plane_distance();
+	real far_clip = user_interface_get_far_clip_plane_distance() - user_interface_get_projection_plane_distance();
+
+	for (long i = 0; i < count; i++)
+	{
+		if (near_clip <= render_list[i].depth && render_list[i].depth <= far_clip)
+		{
+			render_list[i].widget->render(bounds);
+		}
+	}
+
+	root_widget->post_render(bounds);
+}
+
 void c_channel_with_history::dispose_from_old_map()
 {
 	if (!m_preparing_for_tag_reload)
@@ -391,9 +598,88 @@ void c_channel_with_history::dispose_from_old_map()
 	m_preparing_for_tag_reload = false;
 }
 
+void c_channel_with_history::go_forward(c_screen_widget *new_screen, c_screen_widget_setup_parameters *parameters)
+{
+	c_screen_widget *old_screen = m_active_screen;
+
+	if (old_screen != NULL)
+	{
+		bool save_to_history =
+			!TEST_BIT(parameters->m_flags, _screen_widget_setup_no_history_bit) &&
+			!TEST_BIT(parameters->m_flags, _screen_widget_setup_clear_history_bit);
+
+		match_assert(THIS_FILE, 847, old_screen->get_channel()==new_screen->get_channel());
+
+		if (save_to_history)
+		{
+			c_screen_widget_setup_parameters history_parameters;
+			history_parameters.initialize_with_flags(
+				FLAG(_screen_widget_setup_no_history_bit),
+				old_screen->get_controller_mask(),
+				old_screen->get_channel(),
+				old_screen->get_render_window(),
+				old_screen->get_load_function());
+			old_screen->serialize(&history_parameters.m_state);
+			push_widget(&history_parameters, old_screen->get_id());
+		}
+	}
+
+	if (TEST_BIT(parameters->m_flags, _screen_widget_setup_clear_history_bit))
+	{
+		dispose_widget_stack();
+	}
+
+	c_user_interface_channel::go_forward(new_screen, parameters);
+}
+
 void c_channel_with_history::go_backward()
 {
 	go_backward_multiple(1);
+}
+
+void c_channel_with_history::go_backward_multiple(short number_of_steps)
+{
+	c_screen_widget_setup_parameters parameters;
+
+	while (number_of_steps > 1)
+	{
+		if (m_widget_stack != NULL)
+		{
+			pop_widget(&parameters);
+		}
+		number_of_steps--;
+	}
+
+	if (m_widget_stack != NULL)
+	{
+		pop_widget(&parameters);
+		SET_FLAG(parameters.m_flags, _screen_widget_setup_going_backward_bit, true);
+		SET_FLAG(parameters.m_flags, _screen_widget_setup_no_history_bit, true);
+		match_assert(THIS_FILE, 909, parameters.m_load_function!=NULL);
+		c_screen_widget *new_screen = parameters.load();
+		match_assert(THIS_FILE, 914, new_screen!=NULL);
+		match_assert(THIS_FILE, 915, m_incoming_screen==new_screen);
+	}
+	else if (m_transition_out_when_empty && m_active_screen != NULL)
+	{
+		if (m_outgoing_screen != NULL)
+		{
+			user_interface_dispose_screen_internal(m_outgoing_screen);
+			m_outgoing_screen = NULL;
+		}
+		if (m_active_screen != NULL)
+		{
+			m_outgoing_screen = m_active_screen;
+			if (true)
+			{
+				m_outgoing_screen->set_current_animation_from_tag_recursive(_widget_animation_state_outro_going_backward);
+			}
+			else
+			{
+				m_outgoing_screen->set_current_animation_from_tag_recursive(_widget_animation_state_outro_going_forward);
+			}
+		}
+	}
 }
 
 short c_channel_with_history::go_backward_to_screen(e_screen_id screen_id)
@@ -420,6 +706,37 @@ short c_channel_with_history::go_backward_to_screen(e_screen_id screen_id)
 	}
 
 	return number_of_steps;
+}
+
+void c_channel_with_history::push_widget(c_screen_widget_setup_parameters *parameters, e_screen_id screen_id)
+{
+	s_widget_stack_node *node = UI_NEW(THIS_FILE, 980) s_widget_stack_node();
+	if (node != NULL)
+	{
+		memcpy(&node->parameters, parameters, sizeof(node->parameters));
+		node->next = m_widget_stack;
+		node->screen_id = screen_id;
+		m_widget_stack = node;
+	}
+}
+
+void c_channel_with_history::pop_widget(c_screen_widget_setup_parameters *parameters)
+{
+	match_assert(THIS_FILE, 998, m_widget_stack!=NULL);
+
+	s_widget_stack_node *node = m_widget_stack;
+	memcpy(parameters, &node->parameters, sizeof(node->parameters));
+	m_widget_stack = node->next;
+	ui_track_delete(node);
+}
+
+void c_channel_with_history::dispose_widget_stack()
+{
+	while (m_widget_stack != NULL)
+	{
+		c_screen_widget_setup_parameters parameters;
+		pop_widget(&parameters);
+	}
 }
 
 void c_channel_with_history::prepare_for_tag_reload()
@@ -474,12 +791,27 @@ c_user_interface_channel::c_user_interface_channel() :
 	clear_focused_widgets();
 }
 
+void c_user_interface_channel::initialize()
+{
+	m_active_screen = NULL;
+	m_incoming_screen = NULL;
+	memset(&m_incoming_screen_parameters, 0, sizeof(m_incoming_screen_parameters));
+	m_outgoing_screen = NULL;
+	clear_focused_widgets();
+}
+
 c_channel_with_history::c_channel_with_history() :
 	c_user_interface_channel(),
 	m_widget_stack(NULL),
 	m_transition_out_when_empty(false),
 	m_preparing_for_tag_reload(false)
 {
+}
+
+void c_channel_with_history::initialize()
+{
+	m_widget_stack = NULL;
+	c_user_interface_channel::initialize();
 }
 
 void c_user_interface_channel::set_unresponsive_to_controller(e_controller_index controller_index)

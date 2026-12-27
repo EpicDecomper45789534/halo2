@@ -341,7 +341,7 @@ extern "C" unsigned long __stdcall XNotifyDelayUI(unsigned long milliseconds)
 	return 0;
 }
 
-extern "C" int __stdcall XNotifyGetNext(void *listener, unsigned long notification_filter, unsigned long *notification, unsigned long *param)
+extern "C" int __stdcall XNotifyGetNext(void *listener, unsigned long notification_filter, unsigned long *notification, size_t *param)
 {
 	return 0;
 }

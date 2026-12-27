@@ -187,7 +187,7 @@ extern "C"
 	long __stdcall XLiveGetUpdateInformation(s_xlive_update_information *information);
 	long __stdcall XLiveUpdateSystem(wchar_t const *relaunch_command_line);
 	void *__stdcall XNotifyCreateListener(unsigned __int64 areas);
-	int __stdcall XNotifyGetNext(void *listener, unsigned long notification_filter, unsigned long *notification, unsigned long *param);
+	int __stdcall XNotifyGetNext(void *listener, unsigned long notification_filter, unsigned long *notification, size_t *param);
 	unsigned long __stdcall XShowSigninUI(unsigned long pane_count, unsigned long flags);
 	unsigned long __stdcall XUserGetName(unsigned long user_index, char *name, unsigned long name_size);
 	e_xlive_signin_state __stdcall XUserGetSigninState(unsigned long user_index);
