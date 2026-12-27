@@ -46,8 +46,10 @@
 long const _tag_file_cache_invalid = NONE;
 #endif
 
-/* nothing in the programs sets it; the name is ours */
+#ifdef TAG_BUILD
+/* nothing in the tools sets it; the name is ours */
 static bool vertex_buffers_are_idle;
+#endif
 
 /* ---------- structures */
 
@@ -1116,7 +1118,11 @@ bool geometry_section_block_in_use(geometry_block_info const *block_info, long b
 			}
 
 			/* the vertex buffer itself is not asked */
+#ifdef TAG_BUILD
 			if (!vertex_buffers_are_idle)
+#else
+			if (!g_geometry_cache_flushing)
+#endif
 			{
 				in_use = true;
 				break;

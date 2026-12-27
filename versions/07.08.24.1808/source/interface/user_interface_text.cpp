@@ -2383,13 +2383,13 @@ static void parse_controller_stick_string(e_utf32 character, c_static_wchar_stri
 					first_controller_preferences.active_input == _input_type_gamepad ? _extended_button_gamepad_pitch_forward : _extended_button_mouse_pitch_forward,
 					NONE,
 					NULL);
-				if (mapping.device == _input_device_mouse)
+				if (mapping.device != _input_device_mouse)
 				{
-					user_interface_global_string_get(_string_id_prompt_mouse, text);
+					mapping = get_control_button_prompt(&input_preferences, _extended_button_gamepad_pitch_forward, text, 0, NONE);
 				}
 				else
 				{
-					mapping = get_control_button_prompt(&input_preferences, _extended_button_gamepad_pitch_forward, text, 0, NONE);
+					user_interface_global_string_get(_string_id_prompt_mouse, text);
 				}
 				g_replacements[replacement_count++] = mapping;
 				parsed = true;

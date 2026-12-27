@@ -1437,7 +1437,7 @@ bool c_screen_widget::is_topmost_channel() const
 {
 	for (long channel = get_channel() - 1; channel + 1 != 0; channel--)
 	{
-		if (user_interface_active_on_channel((e_user_interface_channel)channel))
+		if (user_interface_active_on_channel_in_any_window((e_user_interface_channel)channel))
 		{
 			return false;
 		}

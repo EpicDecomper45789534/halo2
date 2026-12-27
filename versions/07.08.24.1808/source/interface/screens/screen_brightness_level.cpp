@@ -52,18 +52,12 @@ void c_brightness_level_edit_list::initialize()
 {
 	reset_list_item_indices();
 
-	/* the original asks for the display mode here, not for the brightness */
-	long display_mode = rasterizer_settings_get_display_mode();
-
-	if (display_mode == _rasterizer_settings_display_mode_funky_full_screen)
-	{
-		display_mode = _rasterizer_settings_display_mode_fullscreen;
-	}
+	long brightness = rasterizer_settings_get_brightness();
 
 	transfer_focus_to_child(m_children);
 	send_highlighted_signal_for_item(m_children);
 
-	for (long index = 0; index < display_mode; index++)
+	for (long index = 0; index < brightness; index++)
 	{
 		advance_list(1);
 	}

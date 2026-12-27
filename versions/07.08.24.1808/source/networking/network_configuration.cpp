@@ -1466,12 +1466,12 @@ bool network_configuration_get_adapter_display_name(long adapter_index, wchar_t 
 	{
 		if (adapter_index >= 0 && adapter_index < g_network_configuration.adapter.adapter_count)
 		{
-			unsigned long friendly_name_length = csstrnlen((char const *)g_network_configuration.adapter.adapters[adapter_index].friendly_name, k_network_adapter_name_length);
+			unsigned long friendly_name_length = csstrnlen((wchar_t const *)g_network_configuration.adapter.adapters[adapter_index].friendly_name, k_network_adapter_name_length);
 
 			wcsncpy_s(string, string_count, g_network_configuration.adapter.adapters[adapter_index].friendly_name, _TRUNCATE);
 			if (friendly_name_length + 11 < string_count)
 			{
-				unsigned long description_length = csstrnlen((char const *)g_network_configuration.adapter.adapters[adapter_index].description, k_network_adapter_name_length);
+				unsigned long description_length = csstrnlen((wchar_t const *)g_network_configuration.adapter.adapters[adapter_index].description, k_network_adapter_name_length);
 				wchar_t *description = string + friendly_name_length;
 
 				description[0] = L' ';

@@ -1,4 +1,6 @@
 # Addresses that look like the start of a function to tools/rebuild_map.py and are none: jump targets and tables
+00403f07
+00403f16
 0042b240
 0046ca50
 004b3186

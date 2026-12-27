@@ -127,7 +127,7 @@ void c_game_details_list::item_selected(s_event_record * const &event, long cons
 			}
 			else
 			{
-				user_interface_join_available_squad(m_available_squad_index, event->controller);
+				user_interface_try_to_join_available_squad(m_available_squad_index, event->controller);
 			}
 			break;
 		default:
@@ -576,7 +576,7 @@ void c_screen_game_details::update()
 		}
 		else
 		{
-			user_interface_join_available_squad(m_available_squad_index, _controller0);
+			user_interface_try_to_join_available_squad(m_available_squad_index, _controller0);
 		}
 	}
 }

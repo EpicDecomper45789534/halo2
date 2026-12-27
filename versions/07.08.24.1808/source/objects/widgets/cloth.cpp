@@ -35,7 +35,9 @@
 #include "tag_files/tag_groups.h"
 #include "units/units.h"
 
+#ifdef TAG_BUILD
 #include <new>
+#endif
 #include <stdio.h>
 
 /* ---------- constants */

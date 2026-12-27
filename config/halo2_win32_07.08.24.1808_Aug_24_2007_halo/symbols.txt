@@ -46,7 +46,6 @@ _k_licensing_application_id = 0x00AB9640 screen_postgame_statistics.obj size:0x1
 ?g_zero_buffer@@3QBDB = 0x00ABC248 - size:0x100
 _private_real_argb_colors = 0x00ABC348 - size:0x110
 ??_7c_allocation_base@@6B@ = 0x00ABC460 - size:0x8
-??_7c_no_allocation@@6B@ = 0x00ABC478 - size:0x8
 ??_7c_normal_allocation@@6B@ = 0x00ABC944 - size:0x8
 _k_category_constants = 0x00ABCBE0 cseries_errors.obj size:0x1E0
 _private_zero_vector = 0x00ABF1C8 - size:0x18
@@ -1589,7 +1588,7 @@ _sense_ray_angles = 0x00C8D2E8 actor_moving_flying_vehicle_obstacle_avoidance.ob
 _avoidance_ray_angles = 0x00C8D310 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x20
 _avoidance_ray_offsets = 0x00C8D330 actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x8
 _monk_data = 0x00C8FCD0 sound_monk_data.obj size:0x47DC
-__sehtable$?shell_main@@YGHPAUHINSTANCE__@@0PADH@Z = 0x00CA29D0 - size:0x1C
+__sehtable$?shell_main@@YGHPAUHINSTANCE__@@0PADH@Z = 0x00CA29D0 shell_xbox.obj size:0x1C
 __sehtable$?async_main@@YGKPAX@Z = 0x00CA3250 async.obj size:0x1C
 __TI1?AVexception@std@@ = 0x00CA47E4 - size:0x10
 __TI1?AVCAtlException@ATL@@ = 0x00CAFA54 - size:0x10
@@ -1717,6 +1716,7 @@ _v1_playback = 0x00CDC4D0 - size:0x8
 _playback_codec = 0x00CDC4D8 recorded_animations.obj size:0x10
 ?hs_type_names@@3PAPBDA = 0x00CDC4F0 - size:0xF8
 ?hs_script_type_names@@3PAPBDA = 0x00CDC5E8 - size:0x18
+?_hs_type_string_default@@3PBDB = 0x00CDC600 - size:0x8
 _hs_token_enumerators = 0x00CDC610 hs.obj size:0x50
 _hs_update_section = 0x00CDC660 hs.obj size:0x618
 _render_screen_flash_type_map = 0x00CDCC88 player_effects.obj size:0x10
@@ -1936,7 +1936,7 @@ _profile_section_animation_process_emotion_data = 0x00D0F818 emotion_animation.o
 _profile_section_animation_apply_emotion_data = 0x00D0FE30 emotion_animation.obj size:0x618
 ?object_deleted_procs@@3PAP6AXJ@ZA = 0x00D1044C - size:0x1C
 _profile_section_unit_speak = 0x00D10478 unit_dialogue.obj size:0x618
-_cloth_vertex_shader_constant = 0x00D10AEC cloth.obj size:0x10
+_cloth_vertex_shader_constant = 0x00D10AEC cloth.obj size:0x14
 _cloth_section = 0x00D10B00 cloth.obj size:0x618
 ?type_list@@3PAJA = 0x00D1117C - size:0x30
 ?profile_section_render_scene_geometry@?1??render_scene_geometry@@YAXJJJ@Z@4Uprofile_section@@A = 0x00D11288 render.obj size:0x618
@@ -1974,6 +1974,7 @@ _cloth_section = 0x00D10B00 cloth.obj size:0x618
 ?profile_section_lightmap_shadow_build_and_submit@?CI@??render_lightmap_shadow@@YA_NJFM@Z@4Uprofile_section@@A = 0x00D1D600 render_lights.obj size:0x618
 ?shadow_definition@?L@??render_lightmap_shadow@@YA_NJFM@Z@4Ulight_definition@@A = 0x00D1DC18 render_lights.obj size:0xE4
 ?shadow_state@?L@??render_lightmap_shadow@@YA_NJFM@Z@4Ulight_state@@A = 0x00D1DD00 render_lights.obj size:0x88
+?m_target_intensity@c_weather_scripting@@0MA = 0x00D1DEC0 - size:0x8
 _weather_particle_system_update = 0x00D1DEC8 render_weather.obj size:0x618
 _profile_section_render_sky = 0x00D1E548 render_sky.obj size:0x618
 ?render_scene_type_names@@3PAPBDA = 0x00D1EBE4 - size:0xC
@@ -2022,7 +2023,7 @@ _fixed_td = 0x00D2C908 inftrees.obj size:0x100
 _inflate_mask = 0x00D2CA08 - size:0x44
 ?network_configuration_definition@@3Us_network_storage_item_definition@@A = 0x00D2CA4C - size:0x1C
 ?k_network_memory_block_names@@3PAPBDA = 0x00D2CA78 - size:0x48
-_life_cycle_globals = 0x00D2D030 - size:0x1458
+_life_cycle_globals = 0x00D2D030 network_life_cycle.obj size:0x1460
 ?g_simulation_abort_reason_strings@@3PAPBDA = 0x00D2E490 - size:0x18
 ?k_network_event_level_names@@3PAPBDA = 0x00D2E500 - size:0x18
 ?k_network_event_level_severity_strings@@3PAPBDA = 0x00D2E518 - size:0x18
@@ -2086,7 +2087,7 @@ _custom_map_download_confirmation_text = 0x00D33B60 user_interface_custom_map_te
 _custom_map_download_progress_text = 0x00D33B84 user_interface_custom_map_text.obj size:0x24
 _k_video_settings_registry_key = 0x00D362F0 rasterizer_settings.obj size:0x2C
 _g_low_video_settings = 0x00D3631C rasterizer_settings.obj size:0x30
-_g_default_video_settings = 0x00D3634C rasterizer_settings.obj size:0x30
+_g_default_video_settings = 0x00D3634C rasterizer_settings.obj size:0x34
 _g_video_setting_table = 0x00D36380 rasterizer_settings.obj size:0x180
 _g_supported_resolutions = 0x00D36500 rasterizer_settings.obj size:0x84
 _g_depth_stencil_formats = 0x00D36584 rasterizer_settings.obj size:0x8
@@ -4718,9 +4719,125 @@ constant 0x01000313 user_interface_text.obj
 constant 0x01080000 rasterizer_dx9_autoexposure.obj
 constant 0x01400000 map_file_validation.obj
 constant 0x01800038 creatures.obj
-constant 0x01808C2D actor_moving.obj
 constant 0x01808C2D actor_moving_flying_vehicle_obstacle_avoidance.obj
+constant 0x01808C2D actor_moving.obj
 constant 0x01808C2D path_flying.obj
+outside 0x00B774C8 xbox_adpcm.obj _decode_procs -0x4 in ?xbox_adpcm_decompress@@YAJPBXJPAXPAJJ@Z at 0x58
+outside 0x00BD0929 trees.obj _bl_order -0x3 in _build_bl_tree at 0x79
+outside 0x00BD092A trees.obj _bl_order -0x2 in _build_bl_tree at 0x67
+outside 0x00BD092B trees.obj _bl_order -0x1 in _build_bl_tree at 0x55
+outside 0x00BD5CA8 online_cheater.obj _g_cheater_fields +0x10 in ?online_cheater_initialize@@YA_NXZ at 0x1AC
+outside 0x00C7E448 mf_player.obj _GUID_NULL +0x4 in ?CreateOutputNode@mf_player@@IAEJPAUIMFStreamDescriptor@@PAPAUIMFTopologyNode@@@Z at 0x28
+outside 0x00C7E44C mf_player.obj _GUID_NULL +0x8 in ?CreateOutputNode@mf_player@@IAEJPAUIMFStreamDescriptor@@PAPAUIMFTopologyNode@@@Z at 0x10
+outside 0x00C7E450 mf_player.obj _GUID_NULL +0xC in ?CreateOutputNode@mf_player@@IAEJPAUIMFStreamDescriptor@@PAPAUIMFTopologyNode@@@Z at 0x32
+outside 0x00CBEB1C input_windows.obj _g_key_remap -0x4 in ?input_initialize_keys@@YAXXZ at 0xAA
+outside 0x00CD0468 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?data_mine_write_data_file_header@@YA_NPAUs_file_reference@@@Z at 0xF2
+outside 0x00CD0468 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?get_event_index_by_description@@YA_NPBDPAJ@Z at 0xAB
+outside 0x00CD0468 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1D80 in ?read_xml_record_header@@YA?AW4e_xml_record_parse_result@@PAUs_file_reference@@PAKPAUs_data_mine_record@@K@Z at 0x5A0
+outside 0x00CD04B5 data_mining.obj ?event_description_table@@3PAUs_data_mine_event@@A +0x1DCD in ?print_event_list@@YAX_N00@Z at 0x6B
+outside 0x00CDC4D4 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_play_internal@@YA_NJFG@Z at 0xCF
+outside 0x00CDC4D4 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x2F
+outside 0x00CDC4D4 recorded_animations.obj _playback_codec -0x4 in ?recorded_animation_verify@@YAXPBUrecorded_animation_definition@@@Z at 0x77
+outside 0x00D307F0 user_interface.obj ?errors@?4??user_interface_display_tnp_error@@YAXXZ@4QBW4e_ui_error@@B -0x4 in ?user_interface_display_tnp_error@@YAXXZ at 0x36
+outside 0x00D307F0 user_interface.obj ?errors@?4??user_interface_display_tnp_error@@YAXXZ@4QBW4e_ui_error@@B -0x4 in ?user_interface_update@@YAXM@Z at 0x173
+outside 0x00D36518 rasterizer_settings.obj _g_video_setting_table +0x198 in ?rasterizer_settings_save@@YAXXZ at 0x7F
+outside 0x00D60614 s3tc.obj _wtPrimary -0x4 in ?FcolorToColor@HaloS3TC@@YAXPAUFCOLOR@1@PAUS3TC_COLOR@1@@Z at 0x24
+outside 0x00D86040 async.obj _g_async_priority_statistics +0x70 in ?async_statistics_display@@YAXXZ at 0x5AA
+outside 0x00D88F48 async.obj ?async_globals@@3Us_async_globals@@A +0x2A88 in ?async_initialize@@YAXXZ at 0x130
+outside 0x00D8DE30 async.obj ?g_async_category_status_lines@@3PAUs_status_line@@A +0xB40 in ?async_statistics_display@@YAXXZ at 0x342
+outside 0x01291FB8 predicted_resources.obj ?m_stats@c_prediction_stats@@2PAUprediction_statistic@@A +0xE0 in ?display_stats@c_prediction_stats@@SAXXZ at 0x304
+outside 0x0137A068 director.obj _director_globals +0x510 in ?director_update@@YAXM@Z at 0x29D
+outside 0x0137A070 director.obj _director_globals +0x518 in ?director_restore_camera@@YAXXZ at 0xCF
+outside 0x0137A0B4 director.obj _director_globals +0x55C in ?director_initialize_for_new_map@@YAXXZ at 0x182
+outside 0x0137A170 director.obj _director_globals +0x618 in ?director_script_camera@@YAX_N@Z at 0x144
+outside 0x0159DD38 observer.obj _observer_globals +0xE18 in ?observer_update@@YAXM@Z at 0x1C7
+outside 0x0159DD48 observer.obj _observer_globals +0xE28 in ?observer_initialize_for_new_structure_bsp@@YAXXZ at 0x75
+outside 0x015B676E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_begin_period@@YAXF@Z at 0x16
+outside 0x015B676E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_end_period@@YAXXZ at 0x16
+outside 0x015B676E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_get_current_period@@YAFXZ at 0x16
+outside 0x015B676E collision_usage.obj ?global_collision_periods@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0xEB
+outside 0x015B677E collision_usage.obj ?global_current_collision_users@@3PAFA -0x2 in ?collision_log_get_current_user@@YAFF@Z at 0x4E
+outside 0x015D8990 game_engine_multiplayer_sounds.obj _multiplayer_sound_globals +0xB0 in ?get_sound_event@@YAPAUs_recent_sound_event@@PBUs_game_engine_event_data@@@Z at 0x7A
+outside 0x017F851C render_prt.obj ?m_model_info_new@c_prt_manager@@0PAUs_per_model_info_new@@A +0x9C4 in ?init_frame@c_prt_manager@@SAXXZ at 0x3B
+outside 0x017FF508 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E0 in ?network_memory_shared_dispose@@YAXXZ at 0x2F8
+outside 0x017FF510 network_memory.obj ?network_shared_memory_globals@@3Us_network_shared_memory_globals@@A +0x10E8 in ?network_memory_shared_initialize@@YAXW4e_map_memory_configuration@@@Z at 0x76B
+outside 0x0183702D network_globals.obj _g_network_session_class_active +0x1 in ?network_session_class_set_active@@YAXJ_N@Z at 0x26
+outside 0x0183702E network_globals.obj _g_network_session_class_active +0x2 in ?network_session_class_set_active@@YAXJ_N@Z at 0x10
+outside 0x0183AD00 network_globals.obj ?g_network_connection_status_lines@@3PAUs_status_line@@A +0x2630 in ?network_status_lines_update@@YAXXZ at 0x71E
+outside 0x0183E420 network_globals.obj ?g_network_observer_status_lines@@3PAUs_status_line@@A +0x2750 in ?network_status_lines_update@@YAXXZ at 0x1061
+outside 0x0183E8A0 network_globals.obj ?g_network_session_status_lines@@3PAUs_status_line@@A +0x6B0 in ?network_status_lines_update@@YAXXZ at 0x12F3
+outside 0x01CE1C7C network_storage_queue.obj _g_network_storage_queue_members +0x284 in ?network_storage_handle_task_result@@YAXJW4e_online_storage_request_results@@@Z at 0x26
+outside 0x01CEE141 user_interface_networking.obj _g_user_interface_networking_globals +0x1 in ?user_interface_networking_set_xbox_booted_from_session@@YAX_N@Z at 0x5
+outside 0x01CEE141 user_interface_networking.obj _g_user_interface_networking_globals +0x1 in ?user_interface_recover_from_disconnection@@YAXW4e_session_game_mode@@0W4e_screen_id@@@Z at 0x10B
+outside 0x01CEE141 user_interface_networking.obj _g_user_interface_networking_globals +0x1 in ?user_interface_recover_from_disconnection@@YAXW4e_session_game_mode@@0W4e_screen_id@@@Z at 0xF5
+outside 0x01CF0331 audio_settings.obj _g_audio_settings +0x1 in ?audio_settings_set_speaker_configuration@@YAXPBX@Z at 0x8
+outside 0x01CF0331 audio_settings.obj _g_audio_settings +0x1 in ?audio_settings_write@@YAXXZ at 0x56
+outside 0x01D53BA8 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x8 in ?rasterizer_preload_created_textures@@YAXXZ at 0x41
+outside 0x01D53BA8 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x8 in ?rasterizer_preload_created_textures@@YAXXZ at 0x47
+outside 0x01D53BB8 rasterizer_dx9_main.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x18 in ?rasterizer_device_initialize@@YA_NPBUrasterizer_device_parameters@@_N@Z at 0x12E
+outside 0x01D53BC0 attract_mode.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?attract_mode_get_built_in_movie_path@@YA_NW4e_movie_type@@PAV?$c_static_string@$0BAA@@@@Z at 0x84
+outside 0x01D53BC0 sound_preferences.obj ?g_system_capabilities@@3Us_system_capabilities@@A +0x20 in ?read_sound_preferences@@YAXPAPBUs_sound_preferences@@@Z at 0x36
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose_from_old_map@@YAXXZ at 0x51
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose_from_old_map@@YAXXZ at 0xB
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose@@YAXXZ at 0xF
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose@@YAXXZ at 0xF8
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_draw@@YAXJF@Z at 0x222
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_flush@@YAXXZ at 0x2
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_flush@@YAXXZ at 0x48
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_initialize@@YAXXZ at 0xFC
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_update_function_pointers@@YAXJ@Z at 0x2
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_update_function_pointers@@YAXJ@Z at 0x41
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_begin_update@@YAXXZ at 0x1
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_delete@@YAXJ@Z at 0x42
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_delete@@YAXJ@Z at 0x7B
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_delete@@YAXJ@Z at 0x90
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_lock@@YAPAXJJ@Z at 0x4D
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_lock@@YAPAXJJ@Z at 0xCC
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_lock@@YAPAXJJ@Z at 0xD9
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_new@@YAJJ@Z at 0x78
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_new@@YAJJ@Z at 0x8F
+outside 0x01DC57E8 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_purge_proc@@YAXJ@Z at 0x24
+outside 0x01DD9058 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x13880 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x2E8
+outside 0x01DD9058 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x13880 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x2F
+outside 0x01DD9058 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x13880 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0xDA
+outside 0x01DD9058 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x13880 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0xED
+outside 0x01DDDE78 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A0 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x151
+outside 0x01DDDE78 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A0 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x15A
+outside 0x01DDDE78 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A0 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x165
+outside 0x01DDDE78 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A0 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x178
+outside 0x01DDDE78 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A0 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x1D1
+outside 0x01DDDE78 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A0 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x202
+outside 0x01DDDE78 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A0 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x207
+outside 0x01DDDE7C rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A4 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x12A
+outside 0x01DDDE7C rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A4 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x1CA
+outside 0x01DDDE80 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186A8 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x1C3
+outside 0x01DDDE84 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186AC in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x1BE
+outside 0x01DDDE88 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186B0 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x1B8
+outside 0x01DDDE8C rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186B4 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x14B
+outside 0x01DDDE8C rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186B4 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x1EB
+outside 0x01DDDE8C rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186B4 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x219
+outside 0x01DDDE90 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186B8 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x13E
+outside 0x01DDDE90 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186B8 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x1E5
+outside 0x01DDDE90 rasterizer_dx9_shader_submit_new.obj _shader_submit_record_globals +0x186B8 in ?record_shader_submit_info@@YAXJJJ_N0@Z at 0x20F
+outside 0x01DE2A20 rasterizer_dx9_porn_dof.obj _local_pixel_shaders +0x4 in ?rasterizer_supablur_pass@@YAJMMMJJ_N0MM@Z at 0x1A9
+outside 0x01DE2A2C rasterizer_dx9_porn_dof.obj _local_pixel_shaders +0x10 in ?rasterizer_bloom@@YAXMMMMM_N0@Z at 0x314
+outside 0x01DE2A30 rasterizer_dx9_porn_dof.obj _local_pixel_shaders +0x14 in ?depth_of_field_begin_callback@@YA_NPAX@Z at 0x250
+outside 0x01DE3168 main_render.obj _player_windows -0x118 in ?main_render_game@@YAXXZ at 0x1D3
+outside 0x01E64DCC rasterizer_dx9_dynavobgeom.obj _local_pixel_shaders +0x4 in ?rasterizer_submit_legacy_shader@@YAXPBUshader@@JJKF@Z at 0x248
+outside 0x01E6D658 rasterizer_dx9_decals.obj _local_pixel_shaders +0x4 in ?rasterizer_decals_begin@@YAXJ@Z at 0x41F
+outside 0x01E6D65C rasterizer_dx9_decals.obj _local_pixel_shaders +0x8 in ?rasterizer_decals_begin@@YAXJ@Z at 0x2A4
+outside 0x01E6D660 rasterizer_dx9_decals.obj _local_pixel_shaders +0xC in ?rasterizer_decals_begin@@YAXJ@Z at 0x398
+outside 0x01E6D664 rasterizer_dx9_decals.obj _local_pixel_shaders +0x10 in ?rasterizer_decals_begin@@YAXJ@Z at 0x302
+outside 0x01EB78BE bitmap_utilities.obj ?negative_table@?1??bitmap_sharpen@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_sharpen@@YAXPAUbitmap_data@@M@Z at 0xDC
+outside 0x01EB7ABE bitmap_utilities.obj ?positive_table@?1??bitmap_sharpen@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_sharpen@@YAXPAUbitmap_data@@M@Z at 0xC0
+outside 0x01EBBB4C havok_halo_external.obj ?s_emptyStringRep@hkString@@0PADA +0x8 in ??0hkObjectPacket@@QAE@ABVhkString@@PBVhkClass@@@Z at 0x59
+outside 0x01EBBB4C havok_halo_external.obj ?s_emptyStringRep@hkString@@0PADA +0x8 in ??0hkString@@QAE@XZ at 0x2
+outside 0x01EBBB4C havok.obj ?s_emptyStringRep@hkString@@0PADA +0x8 in ??0hkString@@QAE@PBD@Z at 0x38
+outside 0x01EBBB50 havok_halo_external.obj ?s_emptyStringRep@hkString@@0PADA +0xC in ??0hkObjectPacket@@QAE@ABVhkString@@PBVhkClass@@@Z at 0x68
+outside 0x01EBBB50 havok_halo_external.obj ?s_emptyStringRep@hkString@@0PADA +0xC in ??0hkString@@QAE@XZ at 0xB
+outside 0x01EBBB50 havok.obj ?s_emptyStringRep@hkString@@0PADA +0xC in ??0hkString@@QAE@PBD@Z at 0x3F
+outside 0x01EBC770 ai.obj _g_ai_scratch_buffers +0x20 in ?ai_scratch_allocate@@YAPAXI@Z at 0x53
+outside 0x01F744A0 sound_monk_data.obj _monk_buffers +0x10 in ?monks_stop@@YAXXZ at 0x68
 constant 0x01808C0D behavior.obj
 constant 0x01808C2D behavior.obj
 constant 0x00FF0000 cseries.obj

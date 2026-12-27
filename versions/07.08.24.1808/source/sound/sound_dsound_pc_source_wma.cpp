@@ -6,7 +6,9 @@
 
 #include "cseries/cseries.h"
 #include "sound/sound_dsound_pc_source_wma.h"
+#ifdef TAG_BUILD
 #include <new>
+#endif
 
 /* ---------- constants */
 

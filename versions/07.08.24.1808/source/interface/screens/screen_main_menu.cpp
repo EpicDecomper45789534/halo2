@@ -247,9 +247,9 @@ void c_main_menu_list::xbox_live(s_event_record * const &event)
 	{
 		c_screen_widget_setup_parameters parameters;
 
-		if (!user_interface_controller_get_friends()->enumeration_active())
+		if (!user_interface_friends_get()->enumeration_active())
 		{
-			user_interface_controller_get_friends()->start_enumeration();
+			user_interface_friends_get()->start_enumeration();
 		}
 
 		bool signin_not_needed = shell_command_line_flag_is_set(static_cast<e_shell_command_line_flag>(_main_menu_flag_live_without_signin));

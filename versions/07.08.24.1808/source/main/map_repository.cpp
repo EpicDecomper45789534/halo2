@@ -10,7 +10,9 @@
 #include "shell/shell.h"
 #include "tag_files/files.h"
 
+#ifdef TAG_BUILD
 #include <new>
+#endif
 #include <stdio.h>
 #include <windows.h>
 
@@ -18,8 +20,13 @@
 
 #define THIS_FILE "..\\main\\map_repository.cpp"
 
+#ifdef TAG_BUILD
 #define MAP_REPOSITORY_REGISTRY_KEY "Software\\Microsoft\\Halo 2"
 #define MAP_REPOSITORY_REGISTRY_VALUE "Map Set"
+#else
+#define MAP_REPOSITORY_REGISTRY_KEY map_repository_registry_key
+#define MAP_REPOSITORY_REGISTRY_VALUE map_repository_registry_value
+#endif
 
 enum
 {
@@ -32,6 +39,14 @@ enum
 	k_thumbnail_width = 2 * k_level_bitmap_width,
 	k_thumbnail_height = 2 * k_level_bitmap_height
 };
+
+/* ---------- globals */
+
+#ifndef TAG_BUILD
+/* arrays in the game; the names are ours */
+static char map_repository_registry_key[] = "Software\\Microsoft\\Halo 2";
+static char map_repository_registry_value[] = "Map Set";
+#endif
 
 /* ---------- macros */
 

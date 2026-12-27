@@ -227,7 +227,7 @@ extern bool shader_submit_record_globals_active_verbose;
 extern real g_shader_and_mipmap_lod_scale;
 extern long g_low_quality_bitmaps;
 #ifndef TAG_BUILD
-extern bool g_render_profile_next_frame;
+extern byte g_render_profile_next_frame;
 #endif
 
 /* chosen by render_set_quality; see render.cpp */

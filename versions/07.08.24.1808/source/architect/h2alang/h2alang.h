@@ -6,7 +6,9 @@
 
 #include "cseries/cseries.h"
 
+#ifdef TAG_BUILD
 #include <new>
+#endif
 #include <stdlib.h>
 #include <windows.h>
 

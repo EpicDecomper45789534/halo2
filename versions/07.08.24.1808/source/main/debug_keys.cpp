@@ -34,6 +34,7 @@
 #include "memory/data.h"
 #include "memory/static_arrays.h"
 #include "models/render_models.h"
+#include "render/render.h"
 #include "render/render_debug_commands.h"
 #include "tag_files/files.h"
 #include "units/units.h"
@@ -221,7 +222,9 @@ s_debug_button g_debug_button_list[] =
 static bool debug_keys_enabled = true;
 long *global_debug_key_down;
 unsigned long g_debug_button_down_flags;
+#ifdef TAG_BUILD
 static byte profile_frame_external; /* nothing reads it */
+#endif
 #ifndef TAG_BUILD
 static bool profiling_external; /* the name is ours */
 #endif
@@ -561,7 +564,11 @@ static void debug_key_profile_external(byte key_is_down)
 
 static void debug_key_profile_frame_external(byte key_is_down)
 {
+#ifdef TAG_BUILD
 	profile_frame_external = key_is_down;
+#else
+	g_render_profile_next_frame = key_is_down;
+#endif
 }
 
 static void debug_key_erase_all_actors(byte key_is_down)

@@ -44,6 +44,7 @@ private:
 
 	bool m_attempted_delegation;
 	bool m_require_random_delegation;
+	long m_unused; /* nothing reads it; the size of the class shows it */
 };
 
 #endif // __LIFE_CYCLE_HANDLER_START_GAME_H__

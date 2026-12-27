@@ -39,7 +39,6 @@
 class c_panorama_friends *user_interface_friends_get(void); /* user_interface_controller.cpp */
 class c_panorama_user_profile *user_interface_user_profile_get(void);
 bool user_interface_active(void); /* user_interface.cpp */
-bool user_interface_bungie_news_active(void);
 
 /* ---------- constants */
 
@@ -214,7 +213,7 @@ void c_user_interface_guide_state_manager::handle_signin_state(e_xlive_signin_st
 			user_interface_friends_get()->cancel();
 			user_interface_controller_get_achievements()->clear();
 		}
-		if (user_interface_bungie_news_active())
+		if (user_interface_get_bungie_news_active())
 		{
 			network_life_cycle_end();
 			user_interface_dispose_all_active_ui_except_gameshell_and_game_error();

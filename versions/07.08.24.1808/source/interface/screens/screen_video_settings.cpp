@@ -24,7 +24,6 @@
 
 /* ---------- prototypes */
 
-string_id display_mode_get_string_id(long display_mode);
 
 /* ---------- private code */
 
@@ -87,7 +86,7 @@ void c_video_settings_list::format_item(c_list_item_widget *item, e_list_item_sk
 			{
 				display_mode = _rasterizer_settings_display_mode_fullscreen;
 			}
-			secondary_string = display_mode_get_string_id(display_mode);
+			secondary_string = c_display_mode_edit_list::get_string_id_from_display_mode(display_mode);
 			break;
 		}
 		case _video_settings_list_item_brightness_level:

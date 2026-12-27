@@ -395,9 +395,9 @@ void user_interface_select_network_screen()
 	e_session_game_mode current_mode = user_interface_get_current_user_interface_game_mode(current_screen);
 	e_session_game_mode network_game_mode = user_interface_get_session_game_mode();
 
-	if (user_interface_get_online_signin_required() && user_interface_is_active_mode_xbox_live())
+	if (user_interface_get_bungie_news_active() && user_interface_is_active_mode_xbox_live())
 	{
-		user_interface_set_online_signin_required(true);
+		user_interface_set_bungie_news_active(true);
 	}
 
 	if (!user_interface_guide_get()->get_joining_game())
@@ -891,7 +891,7 @@ bool user_interface_squad_is_dedicated()
 
 wchar_t const *user_interface_squad_get_server_name()
 {
-	return network_squad_session_get_server_name();
+	return network_squad_session_get_session_name();
 }
 
 /* the program has this second function with the same result; the name is ours */

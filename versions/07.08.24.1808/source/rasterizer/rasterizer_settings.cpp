@@ -2,6 +2,9 @@
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
+#ifndef TAG_BUILD
+#include "ime/ime_interface.h"
+#endif
 #include "main/main.h"
 #include "rasterizer/dx9/rasterizer_dx9.h"
 #include "rasterizer/dx9/rasterizer_dx9_main.h"
@@ -11,7 +14,9 @@
 #include "shell/shell.h"
 #include "shell/shell_xbox.h"
 
+#ifdef TAG_BUILD
 #include <new>
+#endif
 #include <stdlib.h>
 
 /* ---------- constants */
@@ -71,7 +76,6 @@ struct s_video_setting
 /* ---------- prototypes */
 
 #ifndef TAG_BUILD
-bool ime_interface_exists(void);
 void ImeUi_SetScreenDimension(unsigned int width, unsigned int height);
 #endif
 static void enumerate_resolution_modes(void);
@@ -905,7 +909,7 @@ void rasterizer_settings_apply(bool force, bool unused)
 	if (resolution_changed)
 	{
 #ifndef TAG_BUILD
-		if (ime_interface_exists())
+		if (c_ime_interface::exists())
 		{
 			ImeUi_SetScreenDimension(g_video_settings.width, g_video_settings.height);
 		}

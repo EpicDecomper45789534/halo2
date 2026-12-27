@@ -22,7 +22,9 @@
 #include "tag_files/tag_group_tags.h"
 #include "visibility/visibility_collection.h"
 
+#ifdef TAG_BUILD
 #include <new>
+#endif
 
 /* ---------- constants */
 

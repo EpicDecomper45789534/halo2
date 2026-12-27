@@ -194,9 +194,9 @@ extern HANDLE g_rasterizer_loading_thread;
 static unsigned long geometry_cache_block_start_time;
 static s_pc_geometry_cache_globals pc_geometry_cache_globals;
 
-/* The names of the first two are ours; geometry/geometry_block.cpp reads the second one. */
+/* The name is ours. */
 static bool g_geometry_cache_index_buffers_created;
-bool vertex_buffers_are_idle;
+bool g_geometry_cache_flushing;
 static bool geometry_cache_report_blocked_time;
 #endif
 
@@ -394,9 +394,9 @@ void geometry_cache_close(void)
 
 	if (pc_geometry_cache_globals.cache)
 	{
-		vertex_buffers_are_idle = true;
+		g_geometry_cache_flushing = true;
 		lruv_flush(pc_geometry_cache_globals.cache);
-		vertex_buffers_are_idle = false;
+		g_geometry_cache_flushing = false;
 	}
 
 	if (pc_geometry_cache_globals.geometry_blocks)

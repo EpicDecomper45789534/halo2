@@ -8,7 +8,9 @@
 #include "sound/sound_dsound_xbox.h"
 #include "sound/sound_manager_internals.h"
 #include "sound/sound_preferences.h"
+#ifdef TAG_BUILD
 #include <new>
+#endif
 
 /* A source of the sounds that plays through the Miles Sound System. */
 

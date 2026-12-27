@@ -7,6 +7,7 @@
 #include "game/game_time.h"
 #include "game/multiplayer_game_hopper.h"
 #include "game/players.h"
+#include "ime/ime_interface.h"
 #include "input/controllers.h"
 #include "input/input.h"
 #include "input/input_abstraction.h"
@@ -17,6 +18,7 @@
 #include "interface/user_interface.h"
 #include "interface/user_interface_automation.h"
 #include "interface/user_interface_channel.h"
+#include "interface/screens/screen_main_menu.h"
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_dialog_callbacks.h"
 #include "interface/user_interface_guide.h"
@@ -128,17 +130,8 @@ struct s_user_interface_controller_globals
 bool confirmed_exit_game(e_controller_index controller_index); /* user_interface_dialog_callbacks.cpp */
 bool confirmed_save_and_exit_game(e_controller_index controller_index);
 bool new_hud_text_chat_handle_event(s_event_record *event); /* new_hud.cpp */
-bool player_profile_unknown_flag(bool const *new_value); /* player_profile.cpp: sets the flag when there is a new value */
 bool text_entry_scenario_is_multiplayer(void); /* user_interface_widget_text_entry.cpp */
 bool user_interface_update_mouse_focus(void); /* user_interface.cpp */
-class c_ime_interface /* ime/ime_interface.cpp */
-{
-public:
-	bool is_composing(void);
-};
-
-bool ime_interface_exists(void);
-c_ime_interface *ime_interface_get(void);
 extern bool g_waiting_for_key_to_bind; /* screen_advanced_keyboard_settings.cpp */
 extern long g_text_entry_widget_count; /* user_interface_widget_text_entry.cpp */
 
@@ -1654,7 +1647,7 @@ static void event_manager_update(unsigned long now)
 					bool press_a = shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_press_a_once) |
 						shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_press_a);
 
-					if (shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_press_a_once) && !player_profile_unknown_flag(NULL))
+					if (shell_command_line_flag_is_set((e_shell_command_line_flag)_shell_command_line_flag_press_a_once) && !main_menu_automatic_button_press_enabled(NULL))
 					{
 						if (!g_press_a_active && g_press_a_frame == 5)
 						{
@@ -1683,7 +1676,7 @@ static void event_manager_update(unsigned long now)
 						}
 					}
 
-					if (press_a && player_profile_unknown_flag(NULL))
+					if (press_a && main_menu_automatic_button_press_enabled(NULL))
 					{
 						event_manager_button_pressed(controller_index, _gamepad_analog_button_a);
 					}
@@ -1812,7 +1805,7 @@ static void event_manager_update(unsigned long now)
 	{
 		bool suppress = event_was_processed;
 
-		bool composing = ime_interface_exists() ? ime_interface_get()->is_composing() : false;
+		bool composing = c_ime_interface::exists() ? c_ime_interface::get()->is_composing() : false;
 
 		if (composing)
 		{
@@ -1841,7 +1834,7 @@ static void event_manager_update(unsigned long now)
 
 	if (!event_was_processed)
 	{
-		bool composing = ime_interface_exists() ? ime_interface_get()->is_composing() : false;
+		bool composing = c_ime_interface::exists() ? c_ime_interface::get()->is_composing() : false;
 
 		if (!composing)
 		{

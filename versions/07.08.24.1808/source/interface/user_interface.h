@@ -746,8 +746,6 @@ void user_interface_set_newest_screen(e_screen_id screen_id);
 e_window_index user_interface_get_current_rendered_window();
 void user_interface_advance_to_screen(c_screen_widget *new_screen, c_screen_widget_setup_parameters *parameters);
 /* the names are ours: main menu when the user is not signed in to LIVE */
-void user_interface_set_online_signin_required(bool required);
-bool user_interface_get_online_signin_required(void);
 void user_interface_go_back(e_user_interface_channel channel_type, e_window_index window_index);
 void user_interface_go_back_multiple(e_user_interface_channel channel_type, e_window_index window_index, short count);
 bool user_interface_go_back_to_screen(e_user_interface_channel channel_type, e_window_index window_index, e_screen_id screen_id);
@@ -838,7 +836,6 @@ c_user_interface_widget *user_interface_globals_get_focused_widget(e_user_interf
 void user_interface_globals_set_focused_widget(e_user_interface_focus focus, e_user_interface_channel channel_index, e_window_index window_index, c_user_interface_widget *widget);
 bool user_interface_being_driven_by_specific_controller_not_any_controller(e_controller_index controller_index);
 bool user_interface_attached_to_controller(e_controller_index controller_index);
-bool user_interface_active_on_channel(e_user_interface_channel channel_type);
 bool user_interface_active_on_channel_in_window(e_user_interface_channel channel_type, e_window_index window_index);
 bool user_interface_active_on_channel_in_any_window(e_user_interface_channel channel_type);
 bool user_interface_active_any_channel_any_window();

@@ -478,7 +478,7 @@ void keyboard_settings_get_button_string(char control, c_static_wchar_string<512
 	{
 		user_interface_get_control_button_text(preferences, control, &button_text, 0, button_index);
 
-		wchar_t *marker = ustrstr(hold_format, g_hold_format_button);
+		wchar_t *marker = (wchar_t *)wcsstr(hold_format, g_hold_format_button);
 
 		if (marker != NULL)
 		{

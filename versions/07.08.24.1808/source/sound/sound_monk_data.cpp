@@ -7,7 +7,9 @@
 #include <mmsystem.h>
 #include <dsound.h>
 #include <math.h>
+#ifdef TAG_BUILD
 #include <new>
+#endif
 
 /* The singing that the maps' loading screen plays: four copies of one voice, each at a pitch and a rhythm of its own, that fade in one after the other.
 	Only monk_data_decompressed_size_in_bytes, monk_event and the names of the locals and structure members in assertions and in the tables of the locals are

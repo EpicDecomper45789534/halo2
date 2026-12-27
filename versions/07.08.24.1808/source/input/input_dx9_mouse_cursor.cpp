@@ -8,7 +8,9 @@
 #include "rasterizer/dx9/rasterizer_dx9.h"
 #include "tag_files/tag_files.h"
 
+#ifdef TAG_BUILD
 #include <new>
+#endif
 
 /* ---------- constants */
 

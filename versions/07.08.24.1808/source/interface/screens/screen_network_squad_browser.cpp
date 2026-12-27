@@ -572,8 +572,9 @@ long c_network_squad_list::automation_locate_advertised_squad_by_name(wchar_t co
 void c_network_squad_list::format_create_new_game(c_list_item_widget *item, bool is_create_new_game)
 {
 	c_bitmap_widget *bitmap = item->try_and_get_nth_bitmap_widget(2);
+	long i = 3;
 	bool visible = !is_create_new_game;
-	for (long i = 3; bitmap; ++i)
+	for (; bitmap; ++i)
 	{
 		bitmap->set_visible(visible);
 		bitmap = item->try_and_get_nth_bitmap_widget(i);
@@ -1489,13 +1490,8 @@ void c_screen_network_squad_browser::post_initialize(void)
 	{
 		c_data_iterator<s_level_handle_datum const> iterator;
 		iterator.begin(multiplayer_maps);
-		while (true)
+		while (iterator.next())
 		{
-			if (!iterator.next())
-			{
-				break;
-			}
-
 			s_level_handle_datum const *datum = iterator.get_datum();
 			s_multiplayer_ui_level_definition const *level_definition = levels_get_multiplayer_ui_level(datum->map_id);
 			if (level_definition != NULL && level_definition->bitmap.index != NONE)
@@ -1850,17 +1846,21 @@ void c_screen_network_squad_browser::update(void)
 
 bool c_screen_network_squad_browser::handle_event(s_event_record *event)
 {
+	bool handled = false;
+
 	switch (event->type)
 	{
 	case _event_type_tab_left:
 		m_selected_column = PIN(m_selected_column - 1, 0, k_header_widget_count - 1);
 		update_selected_column();
-		return true;
+		handled = true;
+		break;
 
 	case _event_type_tab_right:
 		m_selected_column = PIN(m_selected_column + 1, 0, k_header_widget_count - 1);
 		update_selected_column();
-		return true;
+		handled = true;
+		break;
 
 	case _event_type_button_press:
 		switch (event->component)
@@ -1875,15 +1875,19 @@ bool c_screen_network_squad_browser::handle_event(s_event_record *event)
 				{
 					user_interface_enter_game_shell((e_main_menu_entry_point)2);
 				}
-				return true;
+				handled = true;
 			}
-			user_interface_go_back(get_channel(), get_render_window());
+			else
+			{
+				user_interface_go_back(get_channel(), get_render_window());
+			}
 			break;
 
 		case _controller_component_button_x:
 			m_list.sort_by_column(event, m_selected_column);
 			update_sort_arrows(m_selected_column);
-			return true;
+			handled = true;
+			break;
 
 		case _controller_component_button_y:
 			if (m_xbox_live && network_search_can_restart(true))
@@ -1894,22 +1898,31 @@ bool c_screen_network_squad_browser::handle_event(s_event_record *event)
 				}
 				start_search();
 			}
-			return true;
+			handled = true;
+			break;
 		}
 		break;
 
 	case _event_type_mouse_click:
-		if (get_header_widget_at_cursor(true) == NULL)
+		if (get_header_widget_at_cursor(true) != NULL)
+		{
+			m_list.sort_by_column(event, m_selected_column);
+			update_sort_arrows(m_selected_column);
+			handled = true;
+		}
+		else
 		{
 			get_column_at_cursor(true);
-			break;
 		}
-		m_list.sort_by_column(event, m_selected_column);
-		update_sort_arrows(m_selected_column);
-		return true;
+		break;
 	}
 
-	return c_screen_with_menu::handle_event(event);
+	if (!handled)
+	{
+		handled = c_screen_with_menu::handle_event(event);
+	}
+
+	return handled;
 }
 
 s_squad_sort_field c_network_squad_list::get_sort_field(long field)
@@ -2009,12 +2022,11 @@ c_user_interface_widget *c_screen_network_squad_browser::get_header_widget(long 
 
 long c_screen_network_squad_browser::get_column_of_header_widget(c_user_interface_widget const *widget)
 {
-	long i = 0;
-	long column = NONE;
-
 	match_assert(THIS_FILE, 2178, widget);
 
-	for (; i < k_header_widget_count; i++)
+	long column = NONE;
+
+	for (long i = 0; i < k_header_widget_count; i++)
 	{
 		if (get_header_widget(i) == widget)
 		{
@@ -2134,7 +2146,7 @@ c_user_interface_widget *c_screen_network_squad_browser::get_header_widget_at_cu
 	point2d cursor;
 
 	user_interface_get_cursor_position(&cursor);
-	if (m_xbox_live && !user_interface_active_on_channel(_user_interface_channel_gameshell_dialog))
+	if (m_xbox_live && !user_interface_active_on_channel_in_any_window(_user_interface_channel_gameshell_dialog))
 	{
 		for (long i = 0; i < k_header_widget_count; i++)
 		{
@@ -2161,7 +2173,7 @@ long c_screen_network_squad_browser::get_column_at_cursor(bool select)
 	user_interface_get_cursor_position(&cursor);
 
 	long column = NONE;
-	if (m_xbox_live && !user_interface_active_on_channel(_user_interface_channel_gameshell_dialog))
+	if (m_xbox_live && !user_interface_active_on_channel_in_any_window(_user_interface_channel_gameshell_dialog))
 	{
 		for (long i = 0; i < k_header_widget_count; i++)
 		{

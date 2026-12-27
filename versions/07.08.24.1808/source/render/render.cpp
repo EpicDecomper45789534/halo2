@@ -16,6 +16,9 @@
 #include "effects/player_effects.h"
 #include "game/game_engine.h"
 #include "game/players.h"
+#ifndef TAG_BUILD
+#include "ime/ime_interface.h"
+#endif
 #include "interface/interface.h"
 #include "interface/terminal.h"
 #include "interface/user_interface.h"
@@ -91,8 +94,7 @@
 /* ---------- prototypes */
 
 #ifndef TAG_BUILD
-/* ime/ime_interface.cpp and the ImeUi.cpp of the DirectX SDK; the name of the first is ours */
-bool ime_interface_exists(void);
+/* ime/ime_interface.cpp and the ImeUi.cpp of the DirectX SDK */
 void ImeUi_RenderUI(bool draw_composition_attributes, bool draw_other_ui);
 
 /* VSPerf.h of Visual Studio's profiler */
@@ -167,7 +169,7 @@ long global_profile_objects_shadow_casting = 0;
 long g_low_quality_bitmaps = 0; /* the name is made up; bitmaps leave out their largest mipmap then */
 #ifndef TAG_BUILD
 /* a debug key asks Visual Studio's profiler to record the next frame; both names are made up */
-bool g_render_profile_next_frame = false;
+byte g_render_profile_next_frame = false;
 static long g_render_profile_frames_left = 0;
 #endif
 
@@ -287,7 +289,7 @@ void render_frame(long frame_type, long window_count, long player_window_count, 
 #endif
 	rasterizer_postprocess_frame();
 #ifndef TAG_BUILD
-	if (ime_interface_exists())
+	if (c_ime_interface::exists())
 	{
 		ImeUi_RenderUI(true, true);
 	}
