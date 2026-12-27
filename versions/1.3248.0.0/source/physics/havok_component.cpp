@@ -19,6 +19,7 @@
 #include "havok_math_layout.h"
 #include "physics_model_layout.h"
 #include "havok_shape_layout.h"
+#include "physics/havok_shapes.h"
 #include "physics/havok_utilities.h"
 #include "units/biped_definitions.h"
 #include "units/bipeds.h"
@@ -220,6 +221,31 @@ void c_havok_component::build_machine_component()
 
 	SET_BIT(m_flags, _is_keyframed_bit, true);
 	m_maximum_rigid_body_size = build_physics_model_component(false, true, false);
+}
+
+c_havok_component::c_havok_component(long object_index) :
+	m_flags(0),
+	m_object_index(object_index),
+	m_last_back_step_tick(NONE),
+	m_last_velocity_clipped_tick(-game_seconds_to_ticks_round(k_havok_component_velocity_clipping_time)),
+	m_last_velocity_clipped_change_in_speed(0.0f),
+	m_object_postion_controlling_rigid_body_index(NONE),
+	m_object_postion_controlling_node_index(NONE),
+	m_phantom_power_scale(0),
+	m_phantom_speed_scale(0),
+	m_maximum_rigid_body_size(_rigid_body_size_default),
+	m_impact_array_index(NONE),
+	m_havok_rigid_bodies(),
+	m_constraints(),
+	m_havok_contact_points(),
+	m_bodies_in_phantom(NULL),
+	m_simple_shape_phantom(NULL),
+	m_aabb_phantom(NULL)
+{
+	match_assert(THIS_FILE, 790, havok_can_modify_state());
+	match_assert(THIS_FILE, 791, object_index != NONE);
+	match_assert(THIS_FILE, 792, object_get(object_index) != NULL);
+	match_assert(THIS_FILE, 793, !IS_HAVOK_COMPONENT_VELOCITY_CLIPPING_TIME_ACTIVE(m_last_velocity_clipped_tick));
 }
 
 void c_havok_component::DEBUG_validate()
@@ -1613,4 +1639,246 @@ __declspec(noinline) void c_havok_component::set_rigid_body_angular_velocity(lon
 		}
 		rigid_body->motion->set_angular_velocity(reinterpret_cast<hkVector4 const &>(havok_angular_velocity));
 	}
+}
+
+long havok_environment_shape_object_index_from_shape_key(unsigned int key);
+bool is_havok_environment_rigid_body_s3d(hkRigidBody const *rigid_body);
+void havok_entity_set_havok_component_rigid_body_index(hkEntity *entity, long havok_component_rigid_body_index);
+
+c_havok_contact_point::c_havok_contact_point(unsigned short contact_point_id, real inverse_mass_scale, unsigned int environment_shape_key, long surface_index, hkRigidBody *rigid_body_a, hkRigidBody *rigid_body_b, long contact_object_index, byte surface_flags, real friction, real restitution, c_global_material_type global_material_type_a, c_global_material_type global_material_type_b) :
+	m_impact_datum_index(NONE),
+	m_surface_index(surface_index),
+	m_global_material_type_a(global_material_type_a),
+	m_global_material_type_b(global_material_type_b),
+	m_contact_havok_component_index(havok_entity_get_havok_component_index(rigid_body_b)),
+	m_contact_point_object_index(environment_shape_key != NONE ? havok_environment_shape_object_index_from_shape_key(environment_shape_key) : contact_object_index),
+	m_instantaneous_acceleration_applied(0.0f),
+	m_friction(friction),
+	m_restitution(restitution),
+	m_environment_shape_key(environment_shape_key),
+	m_contact_point_id(contact_point_id),
+	m_rigid_body_index_a((char)havok_entity_get_havok_component_rigid_body_index(rigid_body_a)),
+	m_rigid_body_index_b((char)havok_entity_get_havok_component_rigid_body_index(rigid_body_b)),
+	m_surface_flags(surface_flags)
+{
+	match_assert(THIS_FILE, 549, havok_can_modify_state());
+	if (is_havok_environment_rigid_body_s3d(rigid_body_b))
+	{
+		m_touches_environment_s3d = TRUE;
+	}
+	else
+	{
+		m_touches_environment_s3d = FALSE;
+	}
+}
+
+static void havok_remove_reference(hkReferencedObject *object)
+{
+	if (--object->reference_count == 0)
+	{
+		if (halo_managed_memory_address(object))
+		{
+			object->reference_count = 1;
+		}
+		else
+		{
+			delete object;
+		}
+	}
+}
+
+inline c_havok_component::c_rigid_body::~c_rigid_body()
+{
+	match_assert(THIS_FILE, 6474, m_rigid_body!=NULL);
+	match_assert(THIS_FILE, 6475, havok_can_modify_state());
+	m_rigid_body = NULL;
+}
+
+inline c_havok_component::c_constraint::c_constraint(hkConstraint *constraint, e_physics_model_constraint_type constraint_type, long constraint_type_index) :
+	m_constraint_type((short)constraint_type),
+	m_constraint_type_index((short)constraint_type_index),
+	m_impact_datum_index(NONE),
+	m_constraint(constraint)
+{
+}
+
+c_havok_component::c_constraint::~c_constraint()
+{
+	match_assert(THIS_FILE, 1392, m_constraint!=NULL);
+	match_assert(THIS_FILE, 1393, havok_can_modify_state());
+	m_constraint = NULL;
+}
+
+void c_havok_component::add_rigid_body(hkRigidBody *havok_rigid_body, char const *physics_model_rigid_body_indexes, long physics_model_rigid_body_index_count, bool plays_impact_effects)
+{
+	match_assert(THIS_FILE, 1509, havok_rigid_body!=NULL);
+	match_assert(THIS_FILE, 1510, havok_can_modify_state());
+
+	object_datum *object = object_get(get_object_index());
+	long rigid_body_index = m_havok_rigid_bodies.getSize();
+	match_assert(THIS_FILE, 1515, m_havok_rigid_bodies.getSize()==0 || m_havok_rigid_bodies.getSize()+1<=m_havok_rigid_bodies.getCapacity());
+
+	new (&m_havok_rigid_bodies.expandOne()) c_rigid_body(havok_rigid_body, physics_model_rigid_body_indexes, physics_model_rigid_body_index_count, plays_impact_effects);
+	update_rigid_body_pre_simulation_state(rigid_body_index);
+	havok_entity_set_havok_component_index(havok_rigid_body, object->object.havok_component_index);
+	havok_entity_set_havok_component_rigid_body_index(havok_rigid_body, rigid_body_index);
+
+	if (havok_rigid_body->motion->get_motion_type() != MOTION_FIXED && havok_rigid_body->motion->get_motion_type() != MOTION_KEYFRAMED)
+	{
+		SET_BIT(m_flags, _has_dynamic_rigid_bodies_bit, true);
+	}
+}
+
+void c_havok_component::add_constraint(hkConstraint *constraint, e_physics_model_constraint_type constraint_type, long constraint_type_index)
+{
+	match_assert(THIS_FILE, 1537, constraint!=NULL);
+	match_assert(THIS_FILE, 1538, havok_can_modify_state());
+
+	m_constraints.pushBack(c_constraint(constraint, constraint_type, constraint_type_index));
+}
+
+__forceinline c_havok_component::c_rigid_body::c_rigid_body(hkRigidBody *rigid_body, char const *physics_model_rigid_body_indexes, long physics_model_rigid_body_index_count, bool plays_impact_effects) :
+	m_rigid_body(rigid_body),
+	m_conveyor_belt_state(_conveyor_belt_state_none),
+	m_flags(0),
+	m_rigid_body_indexes(0)
+{
+	match_assert(THIS_FILE, 6452, rigid_body!=NULL);
+	match_assert(THIS_FILE, 6453, havok_can_modify_state());
+
+	m_pre_simulation_linear_velocity = *global_zero_vector3d;
+	m_pre_simulation_angular_velocity = *global_zero_vector3d;
+	m_pre_simulation_position = *global_origin3d;
+	m_conveyor_belt_velocity[0] = m_conveyor_belt_velocity[1] = m_conveyor_belt_velocity[2] = m_conveyor_belt_velocity[3] = 0.0f;
+	havok_entity_set_surface_velocity_vector(rigid_body, NULL);
+	m_rigid_body_indexes.setSize(physics_model_rigid_body_index_count);
+	SET_BIT(m_flags, _plays_impact_effects_bit, plays_impact_effects);
+
+	for (long index = 0; index < physics_model_rigid_body_index_count; index++)
+	{
+		m_rigid_body_indexes[index] = physics_model_rigid_body_indexes[index];
+	}
+}
+
+void c_havok_component::clear_rigid_bodies()
+{
+	match_assert(THIS_FILE, 1548, !TEST_BIT(m_flags, _connected_to_world_bit));
+	match_assert(THIS_FILE, 1549, havok_can_modify_state());
+
+	for (long constraint_index = 0; constraint_index < get_constraint_count(); constraint_index++)
+	{
+		c_constraint *constraint = get_constraint(constraint_index);
+		havok_remove_reference(reinterpret_cast<hkReferencedObject *>(constraint->get_constraint()));
+		constraint->~c_constraint();
+	}
+
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		match_assert(THIS_FILE, 1562, m_havok_rigid_bodies[rigid_body_index].get_rigid_body()!=NULL);
+
+		c_rigid_body *rigid_body = &m_havok_rigid_bodies[rigid_body_index];
+		hkRigidBody *havok_rigid_body = rigid_body->get_rigid_body();
+		havok_entity_set_havok_component_index(havok_rigid_body, NONE);
+		havok_entity_set_havok_component_rigid_body_index(havok_rigid_body, NONE);
+		havok_remove_reference(havok_rigid_body);
+		rigid_body->~c_rigid_body();
+	}
+
+	m_flags = 0;
+	m_maximum_rigid_body_size = _rigid_body_size_default;
+	m_object_postion_controlling_rigid_body_index = NONE;
+	m_object_postion_controlling_node_index = NONE;
+	m_havok_rigid_bodies.clear();
+	m_constraints.clear();
+
+	if (m_simple_shape_phantom != NULL)
+	{
+		match_vassert(THIS_FILE, 1585, reinterpret_cast<hkReferencedObject *>(m_simple_shape_phantom)->reference_count == 1, "m_simple_shape_phantom->getReferenceCount()==1");
+		havok_remove_reference(reinterpret_cast<hkReferencedObject *>(m_simple_shape_phantom));
+		m_simple_shape_phantom = NULL;
+	}
+
+	if (m_aabb_phantom != NULL)
+	{
+		match_vassert(THIS_FILE, 1593, reinterpret_cast<hkReferencedObject *>(m_aabb_phantom)->reference_count == 1, "m_aabb_phantom->getReferenceCount()==1");
+		havok_remove_reference(reinterpret_cast<hkReferencedObject *>(m_aabb_phantom));
+		m_aabb_phantom = NULL;
+	}
+}
+
+long c_havok_component::add_contact_point(unsigned short contact_point_id, real inverse_mass_scale, unsigned int environment_shape_key, long surface_index, long contact_point_object_index, byte contact_point_surface_flags, hkRigidBody *rigid_body_a, hkRigidBody *rigid_body_b, real friction, real restitution, c_global_material_type global_material_type_a, c_global_material_type global_material_type_b)
+{
+	long const k_maximum_contact_point_count = 26;
+	bool room_available = m_havok_contact_points.getSize() < k_maximum_contact_point_count;
+	long contact_index = NONE;
+	match_assert(THIS_FILE, 1620, havok_can_modify_state());
+
+	if (!room_available && TEST_FLAG(_object_mask_biped, object_get_type(get_object_index())))
+	{
+		real lowest_normal_k = k_real_max;
+		long lowest_contact_index = NONE;
+		for (long index = 0; index < get_contact_point_count(); index++)
+		{
+			c_havok_contact_point *contact_point = get_contact_point(index);
+			if (contact_point->get_normal()->k < lowest_normal_k)
+			{
+				lowest_contact_index = index;
+				lowest_normal_k = contact_point->get_normal()->k;
+			}
+		}
+
+		if (lowest_contact_index != NONE)
+		{
+			remove_contact_point(lowest_contact_index);
+			room_available = true;
+			match_assert(THIS_FILE, 1644, m_havok_contact_points.getSize()<k_maximum_contact_point_count);
+		}
+	}
+
+	if (room_available)
+	{
+		contact_index = m_havok_contact_points.getSize();
+		s_contact_point_buffer *buffer = m_havok_contact_points.expandBy(1);
+		match_assert(THIS_FILE, 1654, buffer);
+
+		new (buffer) c_havok_contact_point(contact_point_id, inverse_mass_scale, environment_shape_key, surface_index, rigid_body_a, rigid_body_b, contact_point_object_index, contact_point_surface_flags, friction, restitution, global_material_type_a, global_material_type_b);
+		match_assert(THIS_FILE, 1658, get_object_index() != NONE);
+
+		if (get_contact_point(contact_index)->is_conveyor_surface())
+		{
+			update_rigid_body_conveyor_belt_state(havok_entity_get_havok_component_rigid_body_index(rigid_body_a));
+		}
+	}
+
+	return contact_index;
+}
+
+void c_havok_component::clear_contact_points()
+{
+	match_assert(THIS_FILE, 1790, havok_can_modify_state());
+	m_havok_contact_points.clear();
+}
+
+long c_havok_component::calculate_heap_memory_usage(long *contact_point_memory, long *rigid_body_memory, long *constaint_memory, long *phantom_memory)
+{
+	match_assert(THIS_FILE, 3654, contact_point_memory!=NULL);
+	match_assert(THIS_FILE, 3655, rigid_body_memory!=NULL);
+	match_assert(THIS_FILE, 3656, constaint_memory!=NULL);
+	match_assert(THIS_FILE, 3657, phantom_memory!=NULL);
+
+	*contact_point_memory = get_contact_point_count() * sizeof(s_contact_point_buffer);
+	*constaint_memory = m_constraints.getCapacity() * sizeof(c_constraint);
+	*phantom_memory = (m_bodies_in_phantom == NULL ? 0 : m_bodies_in_phantom->getCapacity()) * sizeof(s_body_in_phantom);
+	*rigid_body_memory = m_havok_rigid_bodies.getCapacity() * sizeof(c_rigid_body);
+
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		long physics_model_rigid_body_count = get_physics_model_rigid_body_index_count(rigid_body_index);
+		if (physics_model_rigid_body_count > 4)
+		{
+			*rigid_body_memory += ((physics_model_rigid_body_count + 3) >> 2) * 4;
+		}
+	}
+
+	return *contact_point_memory + *constaint_memory + *phantom_memory + *rigid_body_memory;
 }

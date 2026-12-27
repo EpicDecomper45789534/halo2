@@ -1973,14 +1973,6 @@ void havok_verify_tag_data_reference_counts()
 	}
 }
 
-struct s_havok_component_stats_ext : public c_havok_component
-{
-	~s_havok_component_stats_ext();
-	void calculate_heap_memory_usage(long *contact_point_memory, long *rigid_body_memory, long *constraint_memory, long *phantom_memory);
-	void rigid_body_apply_acceleration_at_point(long rigid_body_index, real_point3d const *location, real_vector3d const *acceleration);
-	void rigid_body_apply_angular_acceleration(long rigid_body_index, real_vector3d const *angular_acceleration);
-};
-
 long havok_object_compute_rigid_body_index_of_node(long object_index, long node_index);
 
 #define BYTES_TO_KILOBYTES(x) ((real)(x) / 1024.0f)
@@ -2083,7 +2075,7 @@ void havok_display_stats(bool error_output)
 			long phantom_memory;
 			long constaint_memory;
 
-			static_cast<s_havok_component_stats_ext *>(havok_component)->calculate_heap_memory_usage(&contact_point_memory, &rigid_body_memory, &constaint_memory, &phantom_memory);
+			havok_component->calculate_heap_memory_usage(&contact_point_memory, &rigid_body_memory, &constaint_memory, &phantom_memory);
 
 			total_contact_point_memory += contact_point_memory;
 			total_rigid_body_memory += rigid_body_memory;
@@ -2192,7 +2184,7 @@ bool havok_object_apply_acceleration(long object_index, long node_index, real_po
 				{
 					if (location != NULL && acceleration != NULL && !havok_component->has_infinite_inertia_tensor())
 					{
-						static_cast<s_havok_component_stats_ext *>(havok_component)->rigid_body_apply_acceleration_at_point(accelerated_rigid_body_index, location, &new_acceleration);
+						havok_component->rigid_body_apply_acceleration_at_point(accelerated_rigid_body_index, location, &new_acceleration);
 					}
 					else if (acceleration != NULL)
 					{
@@ -2201,7 +2193,7 @@ bool havok_object_apply_acceleration(long object_index, long node_index, real_po
 
 					if (angular_acceleration != NULL && !havok_component->has_infinite_inertia_tensor())
 					{
-						static_cast<s_havok_component_stats_ext *>(havok_component)->rigid_body_apply_angular_acceleration(accelerated_rigid_body_index, &new_angular_acceleration);
+						havok_component->rigid_body_apply_angular_acceleration(accelerated_rigid_body_index, &new_angular_acceleration);
 					}
 
 					char controlling_byte = *reinterpret_cast<char *>(reinterpret_cast<byte *>(havok_component) + 0x18);

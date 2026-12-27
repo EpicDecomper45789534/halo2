@@ -162,6 +162,8 @@ public:
 	void set_rigid_body_simulation_island_flag(long rigid_body_index, long flag, bool value);
 	void rigid_body_apply_acceleration(long rigid_body_index, real_vector3d const *acceleration);
 	void rigid_body_apply_acceleration_at_point(long rigid_body_index, real_point3d const *point, real_vector3d const *acceleration);
+	void update_rigid_body_conveyor_belt_state(long rigid_body_index);
+	void rigid_body_apply_angular_acceleration(long rigid_body_index, real_vector3d const *angular_acceleration);
 	real rigid_body_calculate_radius(long rigid_body_index);
 	void scale_constraint_limits(long constraint_index, real scale);
 	long get_rigid_body_count() const
@@ -302,6 +304,7 @@ public:
 	void update_phantoms(real power);
 	void notify_entity_entered_phantom_material(long havok_component_index, long rigid_body_index, hkRigidBody const *phantom_rigid_body, hkEntity const *entity, long physics_model_material_index);
 	void notify_entity_left_phantom_material(long havok_component_index, long rigid_body_index, hkRigidBody const *phantom_rigid_body, hkEntity const *entity, long physics_model_material_index);
+	long calculate_heap_memory_usage(long *contact_point_memory, long *rigid_body_memory, long *constaint_memory, long *phantom_memory);
 	bool compute_function_value(string_id function, real *value, bool *active);
 	void body_slam_object_node_matrices(c_static_flags<MAXIMUM_NODES_PER_MODEL> *simulation_controlled_nodes_bit_vector, real z_offset);
 	void calculate_object_transform(real_matrix4x3 *object_transform);
@@ -338,6 +341,9 @@ public:
 	real_vector3d const *get_rigid_body_pre_simulation_linear_velocity(long rigid_body_index);
 
 private:
+	class c_rigid_body;
+	class c_constraint;
+
 	friend long havok_component_new(long object_index);
 	friend void havok_component_construct_rigid_bodies(long havok_component_index);
 	friend void havok_component_delete(long havok_component_index);
@@ -390,6 +396,12 @@ private:
 	void set_rigid_body_transform_internal(long rigid_body_index, hkTransform const *transform);
 	bool rigid_body_is_shape_current_shape(long rigid_body_index, hkShape const *shape);
 	hkRigidBody *get_rigid_body(long rigid_body_index);
+
+	c_constraint *get_constraint(long constraint_index)
+	{
+		match_assert(HAVOK_COMPONENT_H, 685, m_constraints[constraint_index].get_constraint()!=NULL);
+		return &m_constraints[constraint_index];
+	}
 
 	class c_rigid_body
 	{
@@ -475,12 +487,6 @@ private:
 	public:
 		c_constraint(hkConstraint *constraint, e_physics_model_constraint_type constraint_type, long constraint_type_index);
 		~c_constraint();
-
-		c_constraint &operator=(c_constraint const &constraint)
-		{
-			csmemcpy(this, &constraint, sizeof(c_constraint));
-			return *this;
-		}
 
 		hkConstraint *get_constraint();
 

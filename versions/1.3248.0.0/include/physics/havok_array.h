@@ -121,8 +121,7 @@ public:
 	{
 		if (getCapacity() < size)
 		{
-			long const doubled_capacity = 2 * getCapacity();
-			hkArrayUtil::reserve(this, size < doubled_capacity ? doubled_capacity : size, (long)sizeof(T));
+			hkArrayUtil::reserve(this, size < 2 * getCapacity() ? 2 * getCapacity() : size, (long)sizeof(T));
 		}
 		m_size = size;
 	}
@@ -139,17 +138,19 @@ public:
 	T *expandBy(long count)
 	{
 		long const old_size = m_size;
-		setSize(old_size + count);
+		long const size = old_size + count;
+		if (getCapacity() < size)
+		{
+			long const doubled_capacity = 2 * getCapacity();
+			hkArrayUtil::reserve(this, size < doubled_capacity ? doubled_capacity : size, (long)sizeof(T));
+		}
+		m_size = size;
 		return m_data + old_size;
 	}
 
 	void pushBack(T const &element)
 	{
-		if (m_size == getCapacity())
-		{
-			hkArrayUtil::reserve_more(this, (long)sizeof(T));
-		}
-		m_data[m_size++] = element;
+		expandOne() = element;
 	}
 
 protected:

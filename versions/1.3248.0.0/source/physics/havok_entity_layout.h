@@ -26,6 +26,19 @@ struct s_removed_property
 	s_entity_property_value value;
 };
 
+// The motion types that slot 6 of the motion returns.
+enum hkMotionType
+{
+	MOTION_INVALID = 0,
+	MOTION_DYNAMIC,
+	MOTION_SPHERE_INERTIA,
+	MOTION_STABILIZED_SPHERE_INERTIA,
+	MOTION_BOX_INERTIA,
+	MOTION_STABILIZED_BOX_INERTIA,
+	MOTION_KEYFRAMED,
+	MOTION_FIXED
+};
+
 // Only the fields accessed by the game wrappers are known here.
 class hkVector4;
 class hkMatrix3;
