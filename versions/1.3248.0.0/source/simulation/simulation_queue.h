@@ -40,6 +40,7 @@ class c_simulation_queue
 public:
 	void initialize();
 	void dispose();
+	void uninitialize();
 	void clear();
 	void allocate(long size, s_simulation_queue_element **element_out);
 	void encode(c_bitstream *bitstream) const;

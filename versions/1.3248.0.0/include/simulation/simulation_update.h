@@ -19,7 +19,8 @@
 
 enum
 {
-	k_maximum_simulation_player_updates = 64
+	k_maximum_simulation_player_updates = 64,
+	k_maximum_synchronous_players = 2
 };
 
 enum e_simulation_player_update_type
@@ -67,16 +68,22 @@ struct s_determinism_verification
 	unsigned long data[26];
 };
 
-struct simulation_update
+/* The cooperative game keeps this part of an update until the other machine acknowledges it. The names of it and of the actions are ours. */
+struct s_simulation_update_synchronous
 {
 	long update_number;
 	c_flags_no_init<e_simulation_update_flag, word, 4> flags;
 	unsigned long valid_player_mask;
-	byte unknown0C[0xD0 - 0xC];
+	mutable player_action synchronous_player_actions[k_maximum_synchronous_players];
 	long verify_game_time;
 	unsigned long verify_random_seed;
 	s_determinism_verification determinism_verification;
 	mutable c_simulation_queue game_simulation_queue;
+};
+
+struct simulation_update :
+	public s_simulation_update_synchronous
+{
 	player_action player_actions[k_maximum_players];
 	unsigned long valid_actor_mask;
 	long actor_unit_indices[k_network_maximum_actors_per_simulation];
@@ -90,4 +97,5 @@ struct simulation_update
 
 #endif // __SIMULATION_UPDATE_H__
 
+static_assert(sizeof(s_simulation_update_synchronous) == 0x168, "s_simulation_update_synchronous");
 static_assert(sizeof(struct simulation_update) == 0x14B0, "simulation_update");

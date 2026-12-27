@@ -52,6 +52,15 @@ void c_simulation_queue::dispose()
 	}
 }
 
+/* a copy of the queue owns the elements now; the name is ours */
+void c_simulation_queue::uninitialize()
+{
+	if (m_initialized)
+	{
+		m_initialized = false;
+	}
+}
+
 void c_simulation_queue::transfer(c_simulation_queue *simulation_queue)
 {
 	long count = simulation_queue->queued_count();

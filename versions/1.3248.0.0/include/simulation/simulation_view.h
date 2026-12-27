@@ -73,6 +73,8 @@ class c_simulation_view;
 class c_simulation_world;
 struct player_action;
 struct s_transport_secure_address;
+struct s_simulation_view_coop_data;
+struct s_synchronous_update_record;
 struct simulation_update;
 
 /* ---------- types */
@@ -423,6 +425,9 @@ private:
 	bool synchronous_catchup_submit_simulation_update(struct simulation_update const *update);
 	void synchronous_catchup_buffer_deallocated(void *buffer);
 	static void synchronous_catchup_buffer_deallocated_callback(void *buffer, void *user_data);
+	static long bsearch_synchronous_updates(void const *key, void const *element, void const *compare_data);
+	static void check_synchronous_updates(s_synchronous_update_record const *syncUpdatesRecv, long count);
+	static bool compare_synchronous_updates(void const *a, void const *b, void const *compare_data);
 
 	short identifier;
 	short m_view_type;
@@ -451,7 +456,7 @@ private:
 	bool m_synchronous_client_blocked;
 	unsigned long m_synchronous_client_block_start_time;
 	long m_synchronous_next_action_number;
-	void *m_unknown108;
+	s_simulation_view_coop_data *m_coop;
 };
 
 #endif // __SIMULATION_VIEW_H__

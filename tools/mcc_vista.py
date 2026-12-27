@@ -62,11 +62,11 @@ def adapt_header(name, text):
         text = text.replace("static real_decibel const k_minimum_sound_gain_db = { -64.0f };",
                             "extern real_decibel const k_minimum_sound_gain_db;")
     if name == "networking/messages/network_messages_simulation_synchronous.h":
-        text = text.replace("struct simulation_update update;", "long my_number;\n\tstruct simulation_update update;")
+        text = text.replace("struct simulation_update update;", "long myNumber;\n\tstruct simulation_update update;")
         text = text.replace("\tbool out_of_sync;\n", "")
         text = text.replace("player_action user_actions[k_number_of_users];",
                             "player_action user_actions[k_number_of_users];\n"
-                            "\tunsigned long global_flags;\n\tlong ack_start;\n\tunsigned long ack_mask[8];")
+                            "\tunsigned long global_flags;\n\tlong ack_start;\n\tc_static_flags<256> ack_mask;")
         text += '\nstatic_assert(sizeof(s_network_message_synchronous_update) == 0x14B8);\n'
         text += 'static_assert(sizeof(s_network_message_synchronous_actions) == 0x1B8);\n'
     if name == "networking/messages/network_message_handler.h":
