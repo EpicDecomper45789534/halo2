@@ -322,3 +322,9 @@ void simulation_end(long reason)
 	NETWORK_EVENT(_network_event_level_message, ("networking:simulation: ending simulation [reason %d]", reason));
 	simulation_abort_immediate(static_cast<e_simulation_abort_reason>(reason));
 }
+
+void simulation_update_dispose(struct simulation_update *update)
+{
+	match_assert(THIS_FILE, 1146, update);
+	c_simulation_world::dispose_update(update);
+}

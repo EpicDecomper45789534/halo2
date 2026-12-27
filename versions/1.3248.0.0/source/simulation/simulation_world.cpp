@@ -2104,3 +2104,95 @@ long c_simulation_world::update_queue_get_next_expected_update_number() const
 {
 	return m_update_queue_latest_update_number_received + 1;
 }
+
+bool c_simulation_world::simulation_queues_empty() const
+{
+	return m_bookkeeping_simulation_queue.queued_count() == 0 && m_game_simulation_queue.queued_count() == 0;
+}
+
+void c_simulation_world::dispose_update(struct simulation_update *update)
+{
+	match_assert(THIS_FILE, 653, update);
+	update->bookkeeping_simulation_queue.dispose();
+	update->game_simulation_queue.dispose();
+}
+
+void c_simulation_world::simulation_queue_enqueue(s_simulation_queue_element *element)
+{
+	match_assert(THIS_FILE, 4626, element);
+	match_assert(THIS_FILE, 4627, element->type != _simulation_queue_element_type_none);
+	match_assert(THIS_FILE, 4628, element->data_size > 0);
+	if (runs_simulation())
+	{
+		if (element->type >= 7 && element->type <= 10)
+		{
+			m_bookkeeping_simulation_queue.enqueue(element);
+		}
+		else
+		{
+			m_game_simulation_queue.enqueue(element);
+		}
+	}
+}
+
+void c_simulation_world::simulation_queue_deallocate(s_simulation_queue_element *element)
+{
+	match_assert(THIS_FILE, 4605, element->type != _simulation_queue_element_type_none);
+	match_assert(THIS_FILE, 4606, element->data_size > 0);
+	if (runs_simulation())
+	{
+		if (element->type >= 7 && element->type <= 10)
+		{
+			m_bookkeeping_simulation_queue.deallocate(element);
+		}
+		else
+		{
+			m_game_simulation_queue.deallocate(element);
+		}
+	}
+}
+
+void c_simulation_world::build_update_queues(struct simulation_update *update)
+{
+	match_assert(THIS_FILE, 4650, update);
+	if (m_bookkeeping_simulation_queue.queued_count() > 0)
+	{
+		match_assert(THIS_FILE, 4654, m_bookkeeping_simulation_queue.queued_size_in_bytes() > 0);
+		update->bookkeeping_simulation_queue.transfer(&m_bookkeeping_simulation_queue);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 4660, m_bookkeeping_simulation_queue.queued_size_in_bytes() == 0);
+	}
+	if (m_game_simulation_queue.queued_count() > 0)
+	{
+		update->flags.set(_simulation_update_game_simulation_queue_requires_application_bit, true);
+	}
+	if (update->flags.test(_simulation_update_simulation_in_progress_bit) || update->flags.test(_simulation_update_game_simulation_queue_requires_application_bit))
+	{
+		if (m_game_simulation_queue.queued_count() > 0)
+		{
+			match_assert(THIS_FILE, 4673, m_game_simulation_queue.queued_size_in_bytes() > 0);
+			update->game_simulation_queue.transfer(&m_game_simulation_queue);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 4679, !update->flags.test(_simulation_update_game_simulation_queue_requires_application_bit));
+			match_assert(THIS_FILE, 4680, m_game_simulation_queue.queued_size_in_bytes() == 0);
+		}
+	}
+}
+
+void c_simulation_world::synchronous_authority_dispatch_update(struct simulation_update const *update)
+{
+	match_assert(THIS_FILE, 1513, is_authority());
+	match_assert(THIS_FILE, 1514, is_synchronous());
+
+	s_simulation_world_view_iterator iterator;
+	c_simulation_view *view;
+	iterator_begin(&iterator, FLAG(_simulation_view_type_synchronous_to_remote_client));
+	while (iterator_next(&iterator, &view))
+	{
+		view->dispatch_synchronous_update(update);
+	}
+}

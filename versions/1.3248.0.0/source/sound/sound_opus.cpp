@@ -109,3 +109,62 @@ void sound_opus_release_decoder(long idx)
 	sound_opus_globals.block_indices[sound_opus_globals.decoder_queue.first_element()] = NONE;
 	sound_opus_globals.decoder_queue.remove_element();
 }
+
+extern "C" int opus_decode(OpusDecoder *decoder, byte const *data, long length, short *pcm, int frame_size, int decode_fec);
+
+bool sound_opus_decode(s_sound_opus_state *decoder_state, byte const *encoded_data, long encoded_data_size, long channels,
+	void *out_pcm, long out_pcm_data_size_max, long *out_pcm_data_size, long *encoded_size_processed)
+{
+	s_sound_opus_state &state = *decoder_state;
+	match_assert(THIS_FILE, 501, state.decoder);
+
+	byte const *in_data = encoded_data;
+	byte *out_data = (byte *)out_pcm;
+	*out_pcm_data_size = 0;
+
+	do
+	{
+		short frame_size_bytes = *(short const *)in_data;
+		bool last_frame = frame_size_bytes < 0;
+		if (frame_size_bytes < 0)
+		{
+			frame_size_bytes = -frame_size_bytes;
+		}
+
+		match_assert(THIS_FILE, 528, out_pcm_data_size_max - *out_pcm_data_size >= frame_size_bytes);
+		long n_decoded_samples = opus_decode(state.decoder, in_data + 2, frame_size_bytes, (short *)out_data, SOUND_OPUS_FRAME_SAMPLES_COUNT, 0);
+		match_assert(THIS_FILE, 531, n_decoded_samples == SOUND_OPUS_FRAME_SAMPLES_COUNT);
+		if (n_decoded_samples < 0)
+		{
+			match_assert(THIS_FILE, 533, false);
+			return false;
+		}
+
+		long decoded_size = n_decoded_samples * channels * (long)sizeof(short);
+
+		in_data += frame_size_bytes + 2;
+		out_data += decoded_size;
+		*out_pcm_data_size += decoded_size;
+
+		if (last_frame)
+		{
+			*encoded_size_processed = (long)(in_data - encoded_data);
+			return true;
+		}
+		if (*out_pcm_data_size == out_pcm_data_size_max)
+		{
+			*encoded_size_processed = (long)(in_data - encoded_data);
+			return true;
+		}
+		if (*out_pcm_data_size > out_pcm_data_size_max)
+		{
+			match_assert(THIS_FILE, 557, false);
+			return true;
+		}
+	}
+	while (in_data - encoded_data < encoded_data_size);
+
+	match_assert(THIS_FILE, 563, in_data - encoded_data == encoded_data_size);
+	*encoded_size_processed = encoded_data_size;
+	return true;
+}

@@ -2175,3 +2175,12 @@ void game_results_set_game_finished(void)
 		game_results_set_host(game_results->get_local_machine_index());
 	}
 }
+
+e_map_id game_results_get_map_id(void)
+{
+	return game_results_globals.results.map_id;
+}
+
+void game_results_render(void)
+{
+}

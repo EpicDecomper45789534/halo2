@@ -34,6 +34,7 @@ struct s_halo_guid
 	}
 
 	bool IsNotNull() const;
+	bool IsBuiltInMapAndInsertionPointPair() const;
 	bool is_valid() const;
 
 	bool is_custom_map() const

@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memcpy
+#undef memset
 #include "cache/cache_files.h"
 #include "cache/geometry_cache.h"
 #include "cseries/cseries_windows.h"
@@ -41,11 +43,109 @@ enum
 	k_visibility_frustum_plane_count = 6
 };
 
+/* Renderer-side declarations for the visibility queries. */
+typedef unsigned int hkShapeKey;
+/* The renderer releases heap-backed query arrays through vtable slot five. */
+class hkArrayMemory
+{
+public:
+	virtual void unknown0() = 0;
+	virtual void unknown1() = 0;
+	virtual void unknown2() = 0;
+	virtual void unknown3() = 0;
+	virtual void unknown4() = 0;
+	virtual void deallocate(void *data, int size, int group) = 0;
+};
+extern hkArrayMemory *g_visibility_query_memory;
+
+template<typename T>
+class hkArray
+{
+protected:
+	T *data;
+	int size;
+	int capacity_and_flags;
+
+public:
+	int getSize() const { return size; }
+	void clear() { size = 0; }
+	T &operator[](int index) { return data[index]; }
+};
+
+template<typename T, int N>
+class hkInplaceArray : public hkArray<T>
+{
+	T storage[N];
+
+public:
+	hkInplaceArray()
+	{
+		this->data = storage;
+		this->size = 0;
+		this->capacity_and_flags = N | 0x80000000;
+	}
+
+	~hkInplaceArray()
+	{
+		if (this->capacity_and_flags >= 0)
+		{
+			int capacity = this->capacity_and_flags & 0x7FFFFFFF;
+			g_visibility_query_memory->deallocate(this->data, capacity * (int)sizeof(T), 18);
+		}
+	}
+};
+
+class hkMoppCode
+{
+	byte unknown[0x20];
+	long size;
+
+public:
+	long getSize() const { return size; }
+	int getReferenceCount() const;
+};
+
+struct alignas(16) hkVector4
+{
+	real x, y, z, w;
+	hkVector4() {}
+	void set(real i, real j, real k, real l) { x = i; y = j; z = k; w = l; }
+};
+
+struct hkSphere
+{
+	hkVector4 point;
+	void setPosition(hkVector4 const &v) { point = v; }
+	void setRadius(real r) { point.w = r; }
+};
+
+struct hkMoppPlanesQueryInput
+{
+	int m_numPlanes;
+	hkVector4 *m_planes;
+};
+
+hkMoppCode *mopp_code_data_get_mopp_code(tag_data *data, long offset);
+void hkMoppUsingFloatAabbVirtualMachine_queryPlanes(hkMoppCode *code, hkMoppPlanesQueryInput const &input, hkArray<hkShapeKey> *partial, hkArray<hkShapeKey> *hits);
+void hkMoppUsingFloatAabbVirtualMachine_queryPlanesOptimized(hkMoppCode *code, hkMoppPlanesQueryInput const &input, hkArray<hkShapeKey> *partial, hkArray<hkShapeKey> *hits);
+void hkMoppUsingFloatAabbVirtualMachine_querySphere(hkMoppCode *code, hkSphere const &input, hkArray<hkShapeKey> *partial, hkArray<hkShapeKey> *hits);
+void hkMoppUsingFloatAabbVirtualMachine_querySphereOptimized(hkMoppCode *code, hkSphere const &input, hkArray<hkShapeKey> *partial, hkArray<hkShapeKey> *hits);
+
 /* ---------- prototypes */
 
 void render_section_visibility_debug_draw_subparts(long array_index);
+static void render_section_visibility_compute_section_subparts_frustums(short array_index, short region_cluster_index);
+static void render_section_visibility_compute_section_subparts_sphere(short array_index, real_point3d const *sphere_center, real sphere_radius);
+static void convert_subpart_keys_to_subparts(long array_index, bool optimized, hkArray<hkShapeKey> &hits, hkArray<hkShapeKey> &partial_hits);
+static void convert_part_keys_to_subparts(long array_index, bool optimized, hkArray<hkShapeKey> &hits, hkArray<hkShapeKey> &partial_hits);
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
 
 /* ---------- globals */
+bool visibility_debug_allow_part_mopp = true;
 
 /* ---------- code */
 
@@ -466,4 +566,478 @@ bool render_visible_geometry_part_is_visible(long array_index, long part_index, 
 	}
 
 	return visible;
+}
+
+void render_section_visibility_compute(void)
+{
+	c_visibility_collection *collection = render_visible_geometry_get_visibility_collection_private();
+	e_collection_type type = collection->get_collection_type();
+	long section_count = render_visible_geometry_get_section_count_private(type);
+	word section_start_index = type == _visibility_collection_type_camera ? 0 : render_visible_geometry_get_light_section_start_private();
+
+	for (word section_index = section_start_index; section_index < section_count; section_index++)
+	{
+		s_render_visible_section *render_visible_section = render_visible_geometry_get_section(section_index);
+
+		if (!TEST_BIT(render_visible_section->flags, _render_visible_section_visible_bit)
+			&& TEST_BIT(render_visible_section->flags, _render_visible_section_has_subpart_visibilty_bit))
+		{
+			match_assert(THIS_FILE, 86, render_visible_section->visibility_region_cluster_memory!=NONE);
+
+			if (collection->get_collection_shape() == _visibility_collection_shape_sphere)
+			{
+				real_point3d collection_center = *collection->get_center();
+
+				if (render_visible_section->world_transform)
+				{
+					matrix4x3_inverse_transform_point(render_visible_section->world_transform, &collection_center, &collection_center);
+				}
+
+				render_section_visibility_compute_section_subparts_sphere(section_index, &collection_center, collection->get_radius());
+			}
+			else if (TEST_BIT(render_visible_section->flags, _render_visible_section_has_region_cluster_memory_bit))
+			{
+				long region_cluster_index;
+				c_bit_vector_iterator iterator;
+				unsigned long *region_cluster_bitvector = render_visible_geometry_region_cluster_bitvector_get_private(section_index);
+
+				iterator.begin(region_cluster_bitvector, MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);
+
+				while (iterator.next_index(&region_cluster_index))
+				{
+					render_section_visibility_compute_section_subparts_frustums(section_index, (short)region_cluster_index);
+				}
+			}
+			else
+			{
+				render_section_visibility_compute_section_subparts_frustums(section_index, render_visible_section->visibility_region_cluster_memory);
+			}
+
+			if (TEST_BIT(collection->get_flags(), _visibility_collection_render_debug_bit))
+			{
+				render_section_visibility_debug_draw_subparts(section_index);
+			}
+		}
+	}
+}
+
+void render_section_visibility_create_group_render_primitives(e_collection_type collection_type, long section_flags, long model_group_index, unsigned long layer_mask, unsigned long additional_layers, unsigned long camouflaged_layer_mask, unsigned long camouflaged_additional_layers, bool use_section_effect)
+{
+	long section_count = render_visible_geometry_get_section_count_private(collection_type);
+	long section_start_index = collection_type == _visibility_collection_type_camera ? 0 : render_visible_geometry_get_light_section_start_private();
+
+	match_assert(THIS_FILE, 406, model_group_index>=0 && model_group_index<=k_render_visible_section_model_group_none);
+
+	for (long array_index = section_start_index; array_index < section_count; array_index++)
+	{
+		s_render_visible_section *render_visible_section = render_visible_geometry_get_section((short)array_index);
+
+		if (TEST_MASK(render_visible_section->flags, section_flags)
+			&& render_visible_section->model_group_index == model_group_index
+			&& TEST_BIT(render_visible_section->flags, _render_visible_section_visible_bit)
+			&& render_visible_section->alpha > 0)
+		{
+			byte pixels_div_4 = render_visible_geometry_get_section_screen_pixels_div_4_private(array_index);
+			long region_index = render_visible_section->region_index;
+			long section_effect_shader_index = render_visible_geometry_get_section_effect_private((short)array_index);
+			geometry_section *geometry_section = render_visible_geometry_get_geometry_section((short)array_index, TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit), false);
+
+			if (geometry_section)
+			{
+				bool camouflaged = render_visible_section->extern_info->active_camo_amount == UNSIGNED_CHAR_MAX;
+				unsigned long section_layer_mask = camouflaged ? camouflaged_layer_mask : layer_mask;
+				unsigned long section_additional_layers = !camouflaged ? additional_layers : camouflaged_additional_layers;
+
+				for (long part_index = 0; part_index < geometry_section->parts.count; part_index++)
+				{
+					render_part_info info;
+
+					if (render_visible_geometry_get_geometry_section_part_info((short)array_index, (short)part_index, (short)region_index, &info))
+					{
+						render_create_section_part_render_primitive(collection_type, array_index, part_index, pixels_div_4, &info,
+							!use_section_effect && !TEST_BIT(render_visible_section->flags, _render_visible_section_sort_as_transparent_bit) ? NONE : section_effect_shader_index,
+							model_group_index != k_render_visible_section_model_group_none, section_layer_mask, section_additional_layers);
+					}
+				}
+			}
+		}
+	}
+}
+
+static void render_section_visibility_compute_section_subparts_frustums(short array_index, short region_cluster_index)
+{
+	s_render_visible_section *render_visible_section = render_visible_geometry_get_section(array_index);
+	geometry_section *geometry_section = render_visible_geometry_get_geometry_section(array_index, TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit), false);
+	c_visibility_collection *collection = render_visible_geometry_get_visibility_collection_private();
+	s_visibility_region const *region = collection->get_region();
+
+	match_assert(THIS_FILE, 501, region_cluster_index>=0 && region_cluster_index<region->cluster_count);
+
+	visibility_cluster const *cluster = visibility_region_get_cluster(region, region_cluster_index);
+
+	if (geometry_section_has_subpart_mopp(geometry_section))
+	{
+		bool use_part_mopp = render_section_visibility_get_collection()->get_collection_type() == _visibility_collection_type_camera
+			&& TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit)
+			&& geometry_section_has_part_mopp(geometry_section);
+		hkMoppCode *code;
+		bool optimized = geometry_section->mopp_reorder_table.count != 0;
+
+		use_part_mopp &= visibility_debug_allow_part_mopp;
+
+		if (!use_part_mopp)
+		{
+			code = mopp_code_data_get_mopp_code(&geometry_section->visibility_mopp_code, 0);
+		}
+		else
+		{
+			code = mopp_code_data_get_mopp_code(&geometry_section->visibility_mopp_code, 0);
+
+			long part_mopp_offset = align_address(code->getSize(), 4);
+
+			code = mopp_code_data_get_mopp_code(&geometry_section->visibility_mopp_code, part_mopp_offset);
+		}
+
+		match_assert(THIS_FILE, 530, code->getReferenceCount()==1);
+
+		hkInplaceArray<hkShapeKey, 1024> hits;
+		hkInplaceArray<hkShapeKey, 1024> partial_hits;
+		hkInplaceArray<hkShapeKey, 2048> subpart_hits;
+		hkInplaceArray<hkShapeKey, 2048> subpart_partial_hits;
+		hkMoppPlanesQueryInput in;
+
+		in.m_numPlanes = k_visibility_frustum_plane_count;
+
+		hkVector4 planes[k_visibility_frustum_plane_count];
+
+		in.m_planes = planes;
+
+		hits.clear();
+		partial_hits.clear();
+		subpart_hits.clear();
+		subpart_partial_hits.clear();
+
+		for (long projection_index = 0; projection_index < region->projection_count; projection_index++)
+		{
+			for (long volume_index = 0; volume_index < cluster->volume_counts[projection_index]; volume_index++)
+			{
+				visibility_volume const *volume = visibility_region_get_cluster_volume(region, cluster, projection_index, volume_index);
+
+				for (long plane_index = 0; plane_index < k_visibility_frustum_plane_count; plane_index++)
+				{
+					real_plane3d plane = volume->world_planes[plane_index];
+
+					if (render_visible_section->world_transform)
+					{
+						matrix4x3_inverse_transform_plane(render_visible_section->world_transform, &plane, &plane);
+					}
+
+					planes[plane_index].set(plane.n.i, plane.n.j, plane.n.k, -plane.d);
+				}
+
+				profile_enter(L"havok_visibility_frustum");
+
+				if (!optimized)
+				{
+					hkMoppUsingFloatAabbVirtualMachine_queryPlanes(code, in, &partial_hits, &hits);
+				}
+				else
+				{
+					hkMoppUsingFloatAabbVirtualMachine_queryPlanesOptimized(code, in, &partial_hits, &hits);
+				}
+
+				profile_exit();
+			}
+
+			if (!use_part_mopp)
+			{
+				convert_subpart_keys_to_subparts(array_index, optimized, hits, partial_hits);
+			}
+			else
+			{
+				convert_part_keys_to_subparts(array_index, optimized, hits, partial_hits);
+			}
+		}
+	}
+	else
+	{
+		render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_visible_section->geometry_index);
+		match_assert(THIS_FILE, 589, render_model);
+		unsigned long *subpart_visibility_bitvector = render_visible_section->subpart_visible_bitvector;
+		long object_index = render_visible_section->extern_info->context;
+		real_matrix4x3 model_space_matrices[MAXIMUM_NODES_PER_MODEL];
+		real_matrix4x3 *node_matrices;
+		long node_count;
+
+		match_assert(THIS_FILE, 598, subpart_visibility_bitvector);
+		match_assert(THIS_FILE, 599, object_index != NONE);
+
+		node_matrices = object_get_node_matrices(object_index, &node_count);
+
+		match_assert(THIS_FILE, 602, node_count==render_model->nodes.count);
+
+		for (long node_index = 0; node_index < node_count; node_index++)
+		{
+			render_model_node *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node);
+
+			matrix4x3_multiply(&node_matrices[node_index], &node->default_inverse_matrix, &model_space_matrices[node_index]);
+		}
+
+		for (long subpart_index = 0; subpart_index < geometry_section->subparts.count; subpart_index++)
+		{
+			if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 616, subpart_visibility_bitvector), subpart_index))
+			{
+				geometry_subpart *subpart = TAG_BLOCK_GET_ELEMENT(&geometry_section->subparts, subpart_index, geometry_subpart);
+				geometry_visibility *visibility = TAG_BLOCK_GET_ELEMENT(&geometry_section->visibility_bounds, subpart->visibility_bounds_index, geometry_visibility);
+				bool fully_contained = false;
+				bool visible;
+				real_point3d center;
+
+				match_assert(THIS_FILE, 624, visibility->node_index>=0 && visibility->node_index<node_count);
+				matrix4x3_transform_point(&model_space_matrices[visibility->node_index], &visibility->position, &center);
+
+				visible = visibility_region_test_sphere(region, region_cluster_index, &center, visibility->radius, &fully_contained);
+
+				if (visible)
+				{
+					SET_BIT(render_visible_section->flags, _render_visible_section_visible_bit, true);
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 632, subpart_visibility_bitvector), subpart_index, true);
+				}
+			}
+		}
+	}
+}
+
+static void render_section_visibility_compute_section_subparts_sphere(short array_index, real_point3d const *sphere_center, real sphere_radius)
+{
+	s_render_visible_section *render_visible_section = render_visible_geometry_get_section(array_index);
+	geometry_section *geometry_section = render_visible_geometry_get_geometry_section(array_index, TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit), false);
+	real_point3d sphere_center_local = *sphere_center;
+
+	if (geometry_section)
+	{
+		match_assert(THIS_FILE, 653, sphere_center);
+
+		if (geometry_section_has_subpart_mopp(geometry_section))
+		{
+			bool optimized = geometry_section->mopp_reorder_table.count != 0;
+			hkInplaceArray<hkShapeKey, 512> hits;
+			hkInplaceArray<hkShapeKey, 512> partial_hits;
+			hkMoppCode *code = mopp_code_data_get_mopp_code(&geometry_section->visibility_mopp_code, 0);
+			hkVector4 position;
+			hkSphere sphere;
+
+			match_assert(THIS_FILE, 667, code->getReferenceCount()==1);
+
+			position.set(sphere_center->x, sphere_center->y, sphere_center->z, 0.0f);
+			sphere.setPosition(position);
+			sphere.setRadius(sphere_radius);
+
+			profile_enter(L"havok_visibility_sphere");
+
+			if (!optimized)
+			{
+				hkMoppUsingFloatAabbVirtualMachine_querySphere(code, sphere, &partial_hits, &hits);
+			}
+			else
+			{
+				hkMoppUsingFloatAabbVirtualMachine_querySphereOptimized(code, sphere, &partial_hits, &hits);
+			}
+
+			profile_exit();
+
+			convert_subpart_keys_to_subparts(array_index, optimized, hits, partial_hits);
+		}
+		else
+		{
+			unsigned long *subpart_visibility_bitvector = render_visible_section->subpart_visible_bitvector;
+
+			match_assert(THIS_FILE, 691, subpart_visibility_bitvector);
+
+			real_matrix4x3 temp;
+			long last_node_index = NONE;
+
+			for (long subpart_index = 0; subpart_index < geometry_section->subparts.count; subpart_index++)
+			{
+				if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 698, subpart_visibility_bitvector), subpart_index))
+				{
+					bool visible = true;
+					geometry_subpart *subpart = TAG_BLOCK_GET_ELEMENT(&geometry_section->subparts, subpart_index, geometry_subpart);
+
+					if (subpart->visibility_bounds_index != UNSIGNED_SHORT_MAX)
+					{
+						geometry_visibility *visibility = TAG_BLOCK_GET_ELEMENT(&geometry_section->visibility_bounds, subpart->visibility_bounds_index, geometry_visibility);
+						match_assert(THIS_FILE, 706, visibility);
+						real_point3d center = visibility->position;
+
+						if (render_visible_section->geometry_index != NONE)
+						{
+							long object_index = render_visible_section->extern_info->context;
+
+							match_assert(THIS_FILE, 712, object_index != NONE);
+
+							if (object_index != NONE && visibility->node_index != NONE && visibility->node_index != last_node_index)
+							{
+								long node_count = 0;
+								real_matrix4x3 *node_matrices = object_get_node_matrices(object_index, &node_count);
+
+								match_assert(THIS_FILE, 721, node_count!= 0);
+
+								if (node_count)
+								{
+									render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_visible_section->geometry_index);
+									render_model_node *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, visibility->node_index, render_model_node);
+									real_matrix4x3 *inverse_matrix = &node->default_inverse_matrix;
+
+									matrix4x3_multiply(&node_matrices[visibility->node_index], inverse_matrix, &temp);
+									matrix4x3_inverse_transform_point(&temp, sphere_center, &sphere_center_local);
+									last_node_index = visibility->node_index;
+								}
+							}
+						}
+
+						visible = point_in_sphere(&center, &sphere_center_local, visibility->radius + sphere_radius);
+					}
+
+					if (visible)
+					{
+						SET_BIT(render_visible_section->flags, _render_visible_section_visible_bit, true);
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 742, subpart_visibility_bitvector), subpart_index, true);
+					}
+				}
+			}
+		}
+	}
+}
+
+static void convert_subpart_keys_to_subparts(long array_index, bool optimized, hkArray<hkShapeKey> &hits, hkArray<hkShapeKey> &partial_hits)
+{
+	s_render_visible_section *render_visible_section = render_visible_geometry_get_section((short)array_index);
+	geometry_section *geometry_section = render_visible_geometry_get_geometry_section((short)array_index, TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit), false);
+	unsigned long *subpart_visibility_bitvector = render_visible_section->subpart_visible_bitvector;
+
+	match_assert(THIS_FILE, 761, subpart_visibility_bitvector);
+
+	if (hits.getSize() > 0 || partial_hits.getSize() > 0)
+	{
+		SET_BIT(render_visible_section->flags, _render_visible_section_visible_bit, true);
+	}
+
+	for (long key_count = 0; key_count < hits.getSize(); key_count++)
+	{
+		if (!optimized)
+		{
+			word subpart_index = (word)hits[key_count];
+
+			match_assert(THIS_FILE, 771, geometry_section);
+			match_assert(THIS_FILE, 772, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
+
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 774, subpart_visibility_bitvector), subpart_index, true);
+		}
+		else
+		{
+			/* a pair of keys is a range */
+			match_assert(THIS_FILE, 778, key_count+1<hits.getSize());
+			match_assert(THIS_FILE, 779, geometry_section);
+			match_assert(THIS_FILE, 780, hits[key_count]>=0 && hits[key_count]<geometry_section->subparts.count);
+			match_assert(THIS_FILE, 781, hits[key_count+1]>=0 && hits[key_count+1]<geometry_section->subparts.count);
+
+			word start_index = *match_assert_return(THIS_FILE, 783, geometry_section_get_mopp_subpart_reorder_element(geometry_section, hits[key_count]));
+			word end_index = *match_assert_return(THIS_FILE, 784, geometry_section_get_mopp_subpart_reorder_element(geometry_section, hits[key_count+1]));
+
+			match_assert(THIS_FILE, 786, start_index<=end_index);
+
+			for (long index = start_index; index <= end_index; index++)
+			{
+				word real_subpart_index = *geometry_section_get_mopp_subpart_order_element(geometry_section, (short)index);
+
+				match_assert(THIS_FILE, 791, real_subpart_index>=0 && real_subpart_index<geometry_section->subparts.count);
+
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 792, subpart_visibility_bitvector), real_subpart_index, true);
+			}
+
+			key_count++;
+		}
+	}
+
+	for (long partial_key_count = 0; partial_key_count < partial_hits.getSize(); partial_key_count++)
+	{
+		word subpart_index = (word)partial_hits[partial_key_count];
+
+		match_assert(THIS_FILE, 803, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
+
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 805, subpart_visibility_bitvector), subpart_index, true);
+	}
+}
+
+static void convert_part_keys_to_subparts(long array_index, bool optimized, hkArray<hkShapeKey> &hits, hkArray<hkShapeKey> &partial_hits)
+{
+	s_render_visible_section *render_visible_section = render_visible_geometry_get_section((short)array_index);
+	geometry_section *geometry_section = render_visible_geometry_get_geometry_section((short)array_index, TEST_BIT(render_visible_section->flags, _render_visible_section_instanced_geometry_bit), false);
+	unsigned long *subpart_visibility_bitvector = render_visible_section->subpart_visible_bitvector;
+
+	match_assert(THIS_FILE, 820, subpart_visibility_bitvector);
+
+	if (hits.getSize() > 0 || partial_hits.getSize() > 0)
+	{
+		SET_BIT(render_visible_section->flags, _render_visible_section_visible_bit, true);
+	}
+
+	for (long key_count = 0; key_count < hits.getSize(); key_count++)
+	{
+		if (!optimized)
+		{
+			word part_index = (word)hits[key_count];
+			geometry_part *part = TAG_BLOCK_GET_ELEMENT(&geometry_section->parts, part_index, geometry_part);
+			match_assert(THIS_FILE, 832, part);
+
+			for (long subpart_index = part->first_subpart_index; subpart_index < part->first_subpart_index + part->subpart_count; subpart_index++)
+			{
+				match_assert(THIS_FILE, 835, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
+
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 836, subpart_visibility_bitvector), subpart_index, true);
+			}
+		}
+		else
+		{
+			/* a pair of keys is a range */
+			match_assert(THIS_FILE, 841, key_count+1<hits.getSize());
+			match_assert(THIS_FILE, 843, geometry_section);
+
+			word start_index = *match_assert_return(THIS_FILE, 844, geometry_section_get_mopp_part_reorder_element(geometry_section, hits[key_count]));
+			word end_index = *match_assert_return(THIS_FILE, 845, geometry_section_get_mopp_part_reorder_element(geometry_section, hits[key_count+1]));
+
+			match_assert(THIS_FILE, 847, start_index<=end_index);
+
+			for (long index = start_index; index <= end_index; index++)
+			{
+				word real_part_index = *geometry_section_get_mopp_part_order_element(geometry_section, (short)index);
+				geometry_part *part = TAG_BLOCK_GET_ELEMENT(&geometry_section->parts, real_part_index, geometry_part);
+
+				for (long subpart_index = part->first_subpart_index; subpart_index < part->first_subpart_index + part->subpart_count; subpart_index++)
+				{
+					match_assert(THIS_FILE, 856, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
+
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 857, subpart_visibility_bitvector), subpart_index, true);
+				}
+			}
+
+			key_count++;
+		}
+	}
+
+	for (long partial_key_count = 0; partial_key_count < partial_hits.getSize(); partial_key_count++)
+	{
+		long part_index = partial_hits[partial_key_count];
+		geometry_part *part = TAG_BLOCK_GET_ELEMENT(&geometry_section->parts, part_index, geometry_part);
+
+		match_assert(THIS_FILE, 870, part_index>=0 && part_index<geometry_section->parts.count);
+
+		for (long subpart_index = part->first_subpart_index; subpart_index < part->first_subpart_index + part->subpart_count; subpart_index++)
+		{
+			match_assert(THIS_FILE, 874, subpart_index>=0 && subpart_index<geometry_section->subparts.count);
+
+			BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 875, subpart_visibility_bitvector), subpart_index, true);
+		}
+	}
 }

@@ -581,8 +581,8 @@ struct s_shell_host
 	virtual void unknown08();
 	virtual void unknown09();
 	virtual void unknown10();
-	virtual void unknown11();
-	virtual void unknown12();
+	virtual void set_game_variant(void *variant);
+	virtual void set_map_variant(void *variant);
 	virtual void unknown13();
 	virtual void unknown14();
 	virtual void save_training_data(long index, void const *data);
@@ -646,14 +646,20 @@ struct s_shell_launch_parameters
 	byte unknown05[6];
 	byte option;
 	long session_type;
-	byte unknown10[0xE0];
+	byte unknown10[0x38];
+	unsigned __int64 skull_flags;
+	byte unknown50[0x98];
+	unsigned long required_peer_count;
+	byte unknownEC[4];
 	s_shell_launch_player players[16];
 	unsigned long player_count;
 	long player_index;
 	byte unknown2F8[0x2BF20 - 0x2F8];
-	unsigned __int64 session_id;
+	char const *film_path;
+	byte unknown2BF28[8];
 };
 
+static_assert(sizeof(s_shell_launch_parameters) == 0x2BF30, "s_shell_launch_parameters");
 static_assert(sizeof(s_shell_launch_player) == 0x20, "s_shell_launch_player");
 
 class c_halo2_data_access;
@@ -1594,7 +1600,7 @@ bool shell_initialize_session(void)
 		network_event_set_log_level_by_name("simulation", 1);
 		network_event_set_log_level_by_name("lifecycle", 2);
 
-		if (!shell_get_launch_parameters()->session_id)
+		if (!shell_get_launch_parameters()->film_path)
 		{
 			s_shell_launch_parameters const *parameters = shell_get_launch_parameters();
 			if (parameters->flags & FLAG(3))
@@ -1638,3 +1644,301 @@ bool shell_initialize_session(void)
 	main_game_change_abort();
 	return true;
 }
+
+// Launch flags are in host order. The game uses its own skull indices.
+void cheats_set_skull(long skull, bool enabled);
+
+void shell_apply_skulls(s_shell_launch_parameters const *parameters)
+{
+	unsigned __int64 skulls = parameters->skull_flags;
+	if (skulls & (1ULL << 0))
+	{
+		cheats_set_skull(13, true);
+	}
+	if (skulls & (1ULL << 1))
+	{
+		cheats_set_skull(2, true);
+	}
+	if (skulls & (1ULL << 2))
+	{
+		cheats_set_skull(15, true);
+	}
+	if (skulls & (1ULL << 3))
+	{
+		cheats_set_skull(8, true);
+	}
+	if (skulls & (1ULL << 4))
+	{
+		cheats_set_skull(6, true);
+	}
+	if (skulls & (1ULL << 6))
+	{
+		cheats_set_skull(16, true);
+	}
+	if (skulls & (1ULL << 7))
+	{
+		cheats_set_skull(9, true);
+	}
+	if (skulls & (1ULL << 9))
+	{
+		cheats_set_skull(0, true);
+	}
+	if (skulls & (1ULL << 10))
+	{
+		cheats_set_skull(17, true);
+	}
+	if (skulls & (1ULL << 11))
+	{
+		cheats_set_skull(4, true);
+	}
+	if (skulls & (1ULL << 12))
+	{
+		cheats_set_skull(28, true);
+	}
+	if (skulls & (1ULL << 13))
+	{
+		cheats_set_skull(18, true);
+	}
+	if (skulls & (1ULL << 15))
+	{
+		cheats_set_skull(7, true);
+	}
+	if (skulls & (1ULL << 16))
+	{
+		cheats_set_skull(1, true);
+	}
+	if (skulls & (1ULL << 17))
+	{
+		cheats_set_skull(20, true);
+	}
+	if (skulls & (1ULL << 18))
+	{
+		cheats_set_skull(11, true);
+	}
+	if (skulls & (1ULL << 19))
+	{
+		cheats_set_skull(5, true);
+	}
+	if (skulls & (1ULL << 20))
+	{
+		cheats_set_skull(25, true);
+	}
+	if (skulls & (1ULL << 22))
+	{
+		cheats_set_skull(30, true);
+	}
+	if (skulls & (1ULL << 23))
+	{
+		cheats_set_skull(12, true);
+	}
+	if (skulls & (1ULL << 26))
+	{
+		cheats_set_skull(22, true);
+	}
+	if (skulls & (1ULL << 24))
+	{
+		cheats_set_skull(21, true);
+	}
+	if (skulls & (1ULL << 27))
+	{
+		cheats_set_skull(26, true);
+	}
+	if (skulls & (1ULL << 28))
+	{
+		cheats_set_skull(31, true);
+	}
+	if (skulls & (1ULL << 29))
+	{
+		cheats_set_skull(10, true);
+	}
+	if (skulls & (1ULL << 30))
+	{
+		cheats_set_skull(24, true);
+	}
+	if (skulls & (1ULL << 34))
+	{
+		cheats_set_skull(3, true);
+	}
+	if (skulls & (1ULL << 32))
+	{
+		cheats_set_skull(14, true);
+	}
+	if (skulls & (1ULL << 21))
+	{
+		cheats_set_skull(23, true);
+	}
+	if (skulls & (1ULL << 33))
+	{
+		cheats_set_skull(33, true);
+	}
+	if (skulls & (1ULL << 25))
+	{
+		cheats_set_skull(32, true);
+	}
+	if (skulls & (1ULL << 5))
+	{
+		cheats_set_skull(29, true);
+	}
+	if (skulls & (1ULL << 31))
+	{
+		cheats_set_skull(27, true);
+	}
+	if (skulls & (1ULL << 37))
+	{
+		cheats_set_skull(34, true);
+	}
+	if (skulls & (1ULL << 14))
+	{
+		cheats_set_skull(19, true);
+	}
+}
+
+extern unsigned long g_external_launch_state_start_ms;
+extern long g_external_launch_state;
+
+__declspec(noinline) void shell_change_external_launch_state(long state)
+{
+	unsigned long now = system_milliseconds();
+	if (g_external_launch_state != state)
+	{
+		static c_network_event event;
+		if (event.query(_network_event_level_status))
+		{
+			event.generate("h2a2: shell_change_external_launch_state(%d -> %d) after %u ms",
+				g_external_launch_state, state, g_external_launch_state_start_ms != NONE ? now - g_external_launch_state_start_ms : 0);
+		}
+	}
+	g_external_launch_state_start_ms = now;
+	g_external_launch_state = state;
+}
+
+// The shell reads just the session peer count and the next game's map.
+struct s_network_session_membership;
+struct s_network_game_description;
+struct s_shell_membership
+{
+	byte unknown0[0x14];
+	long peer_count;
+};
+
+class c_network_session
+{
+public:
+	bool established() const;
+	s_network_session_membership const *get_session_membership(long *local_peer_index, long *host_peer_index) const;
+	bool get_game_map(wchar_t const **scenario_path) const;
+	long get_next_games(s_network_game_description const **games) const;
+	void leave_session(bool disconnect);
+};
+
+enum e_session_game_start_status : int;
+bool user_interface_squad_can_set_game_settings(void);
+e_session_game_start_status user_interface_get_session_game_start_status(float *progress);
+bool user_interface_is_active_mode_coop(void);
+bool network_life_cycle_in_squad_session(c_network_session **session);
+long network_session_interface_get_peer_status(long *local_status);
+void user_interface_start_game(long options);
+
+#pragma strict_gs_check(push, on)
+void try_start_game(void)
+{
+	if (user_interface_squad_can_set_game_settings())
+	{
+		e_session_game_start_status status = user_interface_get_session_game_start_status(NULL);
+		if (status == 10)
+		{
+			c_network_session *session = NULL;
+			if (network_life_cycle_in_squad_session(&session) && session->established())
+			{
+				s_shell_membership const *membership = (s_shell_membership const *)session->get_session_membership(NULL, NULL);
+				long required = shell_get_launch_parameters()->required_peer_count;
+				long count = membership->peer_count;
+				long peer_status = network_session_interface_get_peer_status(NULL);
+				if (count >= required && peer_status == 2)
+				{
+					g_shell_launch_active = false;
+					static c_network_event event;
+					if (event.query(_network_event_level_message))
+					{
+						event.generate("h2a2: ******************try_start_game*************************");
+					}
+					user_interface_start_game(0);
+					g_shell_game_start_requested = true;
+					shell_change_external_launch_state(10);
+				}
+			}
+		}
+		else if (status == 8)
+		{
+			c_network_session *session = NULL;
+			if (network_life_cycle_in_squad_session(&session) && session->established())
+			{
+				s_shell_membership const *membership = (s_shell_membership const *)session->get_session_membership(NULL, NULL);
+				if (membership->peer_count == 1 && user_interface_is_active_mode_coop())
+				{
+					session->leave_session(false);
+				}
+			}
+		}
+	}
+	shell_host()->launch_progress(4, 0.0f);
+}
+#pragma strict_gs_check(pop)
+
+// Partial view of the virtual interface defined in shell_halo_interface_data_access.cpp.
+struct s_shell_data_access
+{
+	virtual void dispose();
+	virtual void unknown1();
+	virtual void *create_map_variant(s_halo_guid const &id);
+	virtual void unknown3();
+	virtual void *read_game_variant(void const *data, long size);
+};
+
+struct s_halo_variant_data;
+void shell_publish_game_variant(s_halo_variant_data const *data)
+{
+	s_shell_data_access *access = (s_shell_data_access *)shell_create_data_access();
+	shell_host()->set_game_variant(access->read_game_variant(data, 0x350));
+	access->dispose();
+}
+
+long levels_constants_get_mcc_map_id_from_path(wchar_t const *scenario_path);
+bool game_is_multiplayer(void);
+bool game_is_authoritative(void);
+
+#pragma strict_gs_check(push, on)
+void shell_publish_map_variant(void)
+{
+	if (game_is_multiplayer() && !game_is_authoritative())
+	{
+		s_shell_data_access *access = (s_shell_data_access *)shell_create_data_access();
+		c_network_session *session = NULL;
+		wchar_t const *scenario_path = NULL;
+		if (network_life_cycle_in_squad_session(&session) && session->get_game_map(&scenario_path))
+		{
+			long map_id = levels_constants_get_mcc_map_id_from_path(scenario_path);
+			s_halo_guid id;
+			if (map_id == NONE)
+			{
+				s_network_game_description const *games;
+				if (session->get_next_games(&games) > 0)
+				{
+					id = *(s_halo_guid const *)games;
+				}
+			}
+			else
+			{
+				s_halo_guid builtin;
+				builtin.data1 = map_id;
+				builtin.data2 = 0;
+				builtin.data3 = 0x8888;
+				id = builtin;
+			}
+			void *map = access->create_map_variant(id);
+			shell_host()->set_map_variant(map);
+		}
+		access->dispose();
+	}
+}
+#pragma strict_gs_check(pop)
