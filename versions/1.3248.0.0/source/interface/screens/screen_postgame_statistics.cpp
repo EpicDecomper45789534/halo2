@@ -1039,3 +1039,366 @@ void c_damage_stats_list::format_entry(c_list_item_widget *item, long index)
 		headshot_text->set_string(temporary_string);
 	}
 }
+
+void c_screen_pcr::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	s_screen_layout_map layout_map =
+	{
+		&m_tab_view,
+		6,
+		{
+			{ 0, NULL, m_team_stats_pane.get_team_stats_list(), 0 },
+			{ 0, NULL, m_player_stats_pane.get_player_stats_list(), 0 },
+			{ 0, NULL, m_kill_stats_pane.get_kill_stats_list(), 0 },
+			{ 0, NULL, m_player_vs_player_pane.get_player_vs_player_list(), 0 },
+			{ 0, NULL, m_medals_pane.get_medals_list(), 0 },
+			{ 0, NULL, m_damage_stats_pane.get_damage_stats_list(), 0 }
+		}
+	};
+
+	m_tab_view.add_child_widget(&m_team_stats_pane);
+	m_tab_view.add_child_widget(&m_player_stats_pane);
+	m_tab_view.add_child_widget(&m_kill_stats_pane);
+	m_tab_view.add_child_widget(&m_player_vs_player_pane);
+	m_tab_view.add_child_widget(&m_medals_pane);
+	m_tab_view.add_child_widget(&m_damage_stats_pane);
+
+	setup_from_tag(tag_index, &layout_map);
+	c_user_interface_widget::initialize();
+
+	m_team_stats_pane.initialize(NULL);
+	m_player_stats_pane.initialize(NULL);
+	m_kill_stats_pane.initialize(NULL);
+	m_player_vs_player_pane.initialize(NULL);
+	m_medals_pane.initialize(NULL);
+	m_damage_stats_pane.initialize(NULL);
+
+	m_start_time = network_time_get();
+
+	if (m_team_stats_pane.get_parent() != NULL)
+	{
+		if (g_postgame_team_count > 0)
+		{
+			m_team_stats_pane.transfer_focus_to_child(m_team_stats_pane.get_team_stats_list());
+			m_tab_view.set_active_tab(&m_team_stats_pane);
+		}
+		else
+		{
+			m_player_stats_pane.transfer_focus_to_child(m_player_stats_pane.get_player_stats_list());
+			m_tab_view.set_active_tab(&m_player_stats_pane);
+			m_team_stats_pane.set_visible(false);
+		}
+	}
+	else
+	{
+		transition_out();
+	}
+}
+
+void c_screen_pcr::post_initialize()
+{
+	c_screen_widget::post_initialize();
+	set_tab_widgets(try_and_get_nth_bitmap_widget(1), try_and_get_nth_bitmap_widget(2));
+	m_team_stats_pane.post_initialize();
+	m_player_stats_pane.post_initialize();
+	m_kill_stats_pane.post_initialize();
+	m_player_vs_player_pane.post_initialize();
+	m_medals_pane.post_initialize();
+	m_damage_stats_pane.post_initialize();
+}
+
+void c_screen_pcr::update()
+{
+	c_screen_widget *active_tab = m_tab_view.get_active_tab();
+
+	if (active_tab != NULL)
+	{
+		bool party_member = !user_interface_squad_is_leader() && !is_pre_game_version();
+		long button_key = 2;
+		c_text_widget *no_statistics_text = NULL;
+		struct s_button_strings
+		{
+			string_id values[k_postgame_button_key_count];
+		} button_labels =
+		{
+			_string_id_a_select_player_b_leave_party,
+			_string_id_a_select_player_b_done,
+			_string_id_b_leave_party,
+			_string_id_b_done
+		};
+		auto const &button_strings = button_labels.values;
+
+		if (m_tab_view.screen_is_active_tab(&m_team_stats_pane))
+		{
+			button_key = party_member ? 2 : 3;
+			no_statistics_text = m_team_stats_pane.try_and_get_nth_text_widget(4);
+		}
+		else if (m_tab_view.screen_is_active_tab(&m_player_stats_pane))
+		{
+			button_key = party_member ? 2 : 3;
+			no_statistics_text = m_player_stats_pane.try_and_get_nth_text_widget(6);
+		}
+		else if (m_tab_view.screen_is_active_tab(&m_kill_stats_pane))
+		{
+			button_key = party_member ? 2 : 3;
+			no_statistics_text = m_kill_stats_pane.try_and_get_nth_text_widget(6);
+		}
+		else if (m_tab_view.screen_is_active_tab(&m_player_vs_player_pane))
+		{
+			button_key = party_member ? 2 : 3;
+			no_statistics_text = m_player_vs_player_pane.try_and_get_nth_text_widget(4);
+		}
+		else if (m_tab_view.screen_is_active_tab(&m_medals_pane))
+		{
+			button_key = party_member ? 2 : 3;
+			no_statistics_text = m_medals_pane.try_and_get_nth_text_widget(4);
+		}
+		else if (m_tab_view.screen_is_active_tab(&m_damage_stats_pane))
+		{
+			button_key = party_member ? 2 : 3;
+			no_statistics_text = m_damage_stats_pane.try_and_get_nth_text_widget(6);
+		}
+
+		if ((!online_connection_established() || user_interface_is_active_mode_coop() || user_interface_is_active_mode_splitscreen()) && button_key < 2)
+		{
+			button_key += 2;
+		}
+
+		match_assert(THIS_FILE, 553, button_key>=0 && button_key<NUMBEROF(button_strings));
+		m_button_key_text.set_string_from_string_id(button_strings[button_key]);
+
+		if (user_interface_squad_session_class_is_xbox_live())
+		{
+			c_static_wchar_string<512> button_key_string;
+
+			if (!m_tab_view.screen_is_active_tab(&m_team_stats_pane))
+			{
+				button_key_string.clear();
+				get_string_by_string_id(_string_id_x_display_gamercard, &button_key_string);
+				button_key_string.append(m_button_key_text.get_text()->get_string());
+				m_button_key_text.set_string(button_key_string);
+			}
+		}
+
+		if (no_statistics_text != NULL)
+		{
+			no_statistics_text->set_visible(!user_interface_get_multiplayer_postgame_statistics_valid());
+		}
+	}
+
+	build_button_key_widgets();
+	c_user_interface_widget::update();
+}
+
+bool c_screen_pcr::handle_event(s_event_record *event)
+{
+	bool handled = false;
+
+	match_assert(THIS_FILE, 607, event!=NULL);
+
+	switch (event->type)
+	{
+	case _event_type_button_press:
+		handle_button_event(event);
+		break;
+
+	case _event_type_automation:
+		handle_automation_event(event);
+		break;
+	}
+
+	if (!handled)
+	{
+		handled = c_screen_widget::handle_event(event);
+	}
+
+	return handled;
+}
+
+bool c_screen_pcr::handle_automation_event(s_event_record *event)
+{
+	bool handled = false;
+
+	switch (event->event_value)
+	{
+	case _automation_mode_splitscreen_multiplayer:
+	case _automation_mode_system_link_auto:
+	case _automation_mode_system_link_auto_host:
+	case _automation_mode_system_link_auto_join:
+	case _automation_mode_system_link_manual:
+	case _automation_mode_xbox_live_auto:
+	case _automation_mode_xbox_live_auto_host:
+	case _automation_mode_xbox_live_auto_join:
+	case _automation_mode_xbox_live_manual:
+	case _automation_mode_matchmaking:
+		{
+			bool should_advance = true;
+
+			if (event->event_value == _automation_mode_matchmaking)
+			{
+				long elapsed = network_time_since(m_start_time);
+				if (elapsed < m_automation_delay)
+				{
+					should_advance = false;
+					handled = true;
+				}
+			}
+
+			if (should_advance)
+			{
+				s_event_record button_event = *event;
+				button_event.type = _event_type_button_press;
+				button_event.component = _controller_component_button_b;
+				handled = handle_event(&button_event);
+			}
+		}
+		break;
+
+	default:
+		console_printf("unhandled automation type");
+		break;
+	}
+
+	return handled;
+}
+
+bool c_screen_pcr::handle_mouse_event(s_event_record *event)
+{
+	bool handled = c_screen_widget::handle_mouse_event(event);
+
+	if (!handled)
+	{
+		c_screen_widget *active_tab = m_tab_view.get_active_tab();
+		handled = active_tab != NULL ? active_tab->handle_mouse_event(event) : false;
+
+		if (!handled)
+		{
+			if (m_tab_view.screen_is_active_tab(&m_player_stats_pane))
+			{
+				handled = m_player_stats_pane.get_player_stats_list()->handle_event(event);
+			}
+			if (m_tab_view.screen_is_active_tab(&m_kill_stats_pane))
+			{
+				handled = m_kill_stats_pane.get_kill_stats_list()->handle_event(event);
+			}
+			if (m_tab_view.screen_is_active_tab(&m_player_vs_player_pane))
+			{
+				handled = m_player_vs_player_pane.get_player_vs_player_list()->handle_event(event);
+			}
+			if (m_tab_view.screen_is_active_tab(&m_medals_pane))
+			{
+				handled = m_medals_pane.get_medals_list()->handle_event(event);
+			}
+			if (m_tab_view.screen_is_active_tab(&m_damage_stats_pane))
+			{
+				handled = m_damage_stats_pane.get_damage_stats_list()->handle_event(event);
+			}
+		}
+	}
+
+	return handled;
+}
+
+void c_screen_pcr::post_render(rectangle2d const *bounds)
+{
+	if (!m_is_pre_game_version)
+	{
+		long const fade_delay = 2000;
+		long const fade_duration = 2000;
+		long elapsed = network_time_since(m_start_time);
+		unsigned long color;
+
+		if (elapsed <= fade_delay)
+		{
+			color = 0xff000000;
+		}
+		else
+		{
+			real inverse_duration = 1.0f / (real)fade_duration;
+			elapsed = PIN(elapsed - fade_delay, 0, fade_duration);
+			real alpha = 1.0f - (real)elapsed * inverse_duration;
+			real opacity = alpha * 255.0f;
+			color = (long)(opacity >= 0.0f ? opacity + 0.5f : opacity - 0.5f) << 24;
+		}
+
+		user_interface_render_quad_in_viewport(bounds, color);
+	}
+
+	c_screen_widget::post_render(bounds);
+}
+
+// Both functions that pass a local server XUID by address have a stack cookie.
+#pragma strict_gs_check(push, on)
+void c_base_pcr_screen::update_favorite_server_bitmap()
+{
+	if (user_interface_squad_session_class_is_xbox_live())
+	{
+		t_xuid server_xuid = 0;
+
+		if (user_interface_squad_get_server_xuid(&server_xuid) && user_interface_favorites_get()->is_favorite(&server_xuid))
+		{
+			update_dedicated_server_bitmap(true);
+		}
+		else
+		{
+			update_dedicated_server_bitmap(false);
+		}
+	}
+}
+
+static bool party_member_leave_pcr_callback(e_controller_index controller_index)
+{
+	bool immediate = false;
+	user_interface_leave_squad(immediate);
+	return true;
+}
+
+bool c_screen_pcr::handle_button_event(s_event_record *event)
+{
+	bool handled = false;
+	bool leader = user_interface_squad_is_leader();
+
+	switch (event->component)
+	{
+	case _controller_component_button_b:
+	case _controller_component_button_back:
+		if (m_is_pre_game_version)
+		{
+			transition_out();
+		}
+		else if (leader)
+		{
+			user_interface_reset_networking_to_pregame();
+		}
+		else
+		{
+			display_error_dialog_ok_cancel(
+				_user_interface_channel_gameshell_dialog,
+				_ui_error_confirm_party_member_leave_pcr,
+				_console_window,
+				FLAG(event->controller),
+				party_member_leave_pcr_callback,
+				NULL,
+				NULL);
+		}
+		handled = true;
+		break;
+
+	case _controller_component_button_y:
+		if (user_interface_squad_session_class_is_xbox_live())
+		{
+			t_xuid server_xuid = 0;
+
+			if (user_interface_squad_get_server_xuid(&server_xuid))
+			{
+				user_interface_change_favorite(&server_xuid);
+			}
+			handled = true;
+		}
+		break;
+	}
+
+	return handled;
+}
+#pragma strict_gs_check(pop)
