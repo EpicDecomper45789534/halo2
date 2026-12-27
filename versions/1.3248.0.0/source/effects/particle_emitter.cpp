@@ -25,6 +25,14 @@
 #include "render/render_debug.h"
 #include "saved_games/game_state_allocation.h"
 
+/* ---------- inline code */
+
+/* The library's overload for a real, which realcmp uses. */
+inline float fabs(float x)
+{
+	return (float)fabs((double)x);
+}
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\effects\\particle_emitter.cpp"
@@ -97,6 +105,261 @@ void c_particle_emitter::destroy(long emitter_index)
 
 	emitter->release_particles();
 	datum_delete(g_particle_emitter_data_array, emitter_index);
+}
+
+void c_particle_emitter::update(c_particle_system *parent_system, c_particle_location *parent_location, c_particle_system_definition const *system_def, c_particle_emitter_definition const *emitter_def, real dt, real_rectangle3d *bounds)
+{
+	match_assert(THIS_FILE, 101, parent_system!=NULL);
+	match_assert(THIS_FILE, 102, system_def!=NULL);
+	match_assert(THIS_FILE, 103, emitter_def!=NULL);
+
+	c_particle_movement_definition const *particle_movement = emitter_def->get_particle_movement();
+	c_particle_definition_interface const *particle_def = system_def->get_particle_definition_interface();
+
+	if (render_debug_emitters)
+	{
+		real_matrix4x3 matrix;
+
+		matrix.matrix3x3 = m_orientation;
+		matrix.position = m_position;
+		matrix.scale = 1.0f;
+		render_debug_matrix(true, &matrix, 0.5f);
+	}
+
+	if (parent_system->get_update_particles())
+	{
+		long particle_index = m_particle_list_head;
+		c_particle *previous_particle = NULL;
+		bool particle_expired = false;
+
+		while (particle_index != NONE)
+		{
+			c_particle *particle = c_particle::get(particle_index);
+			long next_particle_index = particle->m_next_particle;
+
+			match_assert(THIS_FILE, 135, TEST_BIT(particle->m_flags, c_particle::_particle_flag_spawned_bit));
+
+			particle->m_age += dt * particle->m_inverse_lifespan;
+			if (particle->m_age > 1.0f)
+			{
+				if (!(parent_system->get_looping_particle() && parent_system->get_enabled()))
+				{
+					if (!(system_def->get_persistent_particle() && parent_location->get_lod_amount() > 0.0f))
+					{
+						particle->kill();
+						particle_expired = true;
+					}
+					else
+					{
+						particle->m_age -= (real)real_to_long_chop(particle->m_age);
+					}
+				}
+				else
+				{
+					particle->m_age -= (real)real_to_long_chop(particle->m_age);
+				}
+			}
+
+			if (particle->get_can_update())
+			{
+				if (!TEST_BIT(particle->m_flags, c_particle::_particle_flag_potentially_at_rest_bit)
+					|| magnitude_squared3d(&particle->m_velocity) > 0.0625f)
+				{
+					SET_BIT(particle->m_flags, c_particle::_particle_flag_potentially_at_rest_bit, false);
+					match_assert_valid_real_point3d(THIS_FILE, 169, &particle->m_position);
+					match_assert_valid_real_vector3d(THIS_FILE, 170, &particle->m_velocity);
+					particle->m_position.x += dt * particle->m_velocity.i;
+					particle->m_position.y += dt * particle->m_velocity.j;
+					particle->m_position.z += dt * particle->m_velocity.k;
+					particle->m_rotation += dt * particle->m_angular_velocity;
+
+					if (render_debug_particles)
+					{
+						real_point3d pos = particle->m_position;
+						real_vector3d velocity = particle->m_velocity;
+
+						if (system_def->get_coordinate_system() != c_particle_system_definition::_coordinate_system_world)
+						{
+							matrix3x3_transform_vector(&m_orientation, (real_vector3d const *)&pos, (real_vector3d *)&pos);
+							pos.x += m_position.x;
+							pos.y += m_position.y;
+							pos.z += m_position.z;
+							matrix3x3_transform_vector(&m_orientation, &velocity, &velocity);
+						}
+						if (realcmp(magnitude3d(&velocity), 0.0f))
+						{
+							velocity.i = 0.01f;
+						}
+						render_debug_vector(true, &pos, &velocity, MAX(dt * 2.0f, 0.01f), global_real_argb_red);
+					}
+				}
+				else
+				{
+					SET_BIT(particle->m_flags, c_particle::_particle_flag_at_rest_bit, true);
+				}
+			}
+			else if (particle->get_is_at_rest() && match_assert_return(THIS_FILE, 211, particle_def)->get_particle_dies_at_rest())
+			{
+				particle->kill();
+			}
+
+			if (!particle->get_is_deleted())
+			{
+				previous_particle = particle;
+				match_assert_valid_real_point3d(THIS_FILE, 221, &particle->m_position);
+				bounds->x0 = MIN(bounds->x0, particle->m_position.x);
+				bounds->y0 = MIN(bounds->y0, particle->m_position.y);
+				bounds->z0 = MIN(bounds->z0, particle->m_position.z);
+				bounds->x1 = MAX(bounds->x1, particle->m_position.x);
+				bounds->y1 = MAX(bounds->y1, particle->m_position.y);
+				bounds->z1 = MAX(bounds->z1, particle->m_position.z);
+			}
+			else
+			{
+				kill_particle(parent_system, particle);
+				c_particle::deallocate(particle_index);
+				if (previous_particle != NULL)
+				{
+					previous_particle->m_next_particle = next_particle_index;
+				}
+				else
+				{
+					m_particle_list_head = next_particle_index;
+				}
+			}
+			particle_index = next_particle_index;
+		}
+
+		if (particle_movement != NULL && m_particle_list_head != NONE)
+		{
+			particle_movement->update_particles(parent_system, parent_location, m_particle_list_head, dt);
+
+			if (TEST_MASK(particle_movement->get_flags(), _particle_movement_collision_flags)
+				&& m_particle_count >= k_maximum_colliding_particles)
+			{
+				static unsigned long last_warning_time = 0;
+
+				if (system_milliseconds() - last_warning_time > k_colliding_particles_warning_interval)
+				{
+					last_warning_time = system_milliseconds();
+					error(_error_category_effects, _error_silent, "WARNING: particle system '%s' has %d colliding particles",
+						tag_get_name(parent_system->get_tag_definition_index()), m_particle_count);
+				}
+			}
+		}
+
+		if (system_def->get_glow() && particle_expired)
+		{
+			parent_system->set_update_particles(false);
+		}
+	}
+
+	c_particle::g_particle_information.m_emitter_count++;
+	c_particle::g_particle_information.m_active_particle_count += m_particle_count;
+	c_particle::g_particle_information.m_allocated_particle_count += m_particle_count;
+}
+
+/* The original compiled this function without optimization in its release versions as well. */
+#pragma optimize("", off)
+void c_particle_emitter::pulse(real dt, c_particle_system *parent_system, c_particle_emitter_definition const *emitter_def, c_particle_state_list *particle_states, real_matrix4x3 const *parent_orientation, unsigned long tint_color)
+{
+	c_particle_system_definition const *system_def = parent_system->get_particle_system_definition();
+
+	match_assert(THIS_FILE, 295, system_def);
+
+	real scale = 1.0f;
+
+	m_previous_position = m_position;
+
+	if (parent_orientation != NULL)
+	{
+		real_vector3d translational_offset;
+		real_euler_angles2d const &rotation = emitter_def->get_rotation();
+
+		if (parent_system->get_in_sky())
+		{
+			scale = parent_orientation->scale;
+		}
+		/* This is IN_RANGE. The original loads the scale before it compares it with zero, which only the volatile reproduces; the reason is not known. */
+		match_vassert(THIS_FILE, 312,
+			((real const volatile &)parent_orientation->scale < 0.0f ? 0.0f : CEILING(parent_orientation->scale, 1024.0f*1024.f)) == parent_orientation->scale,
+			"IN_RANGE(parent_orientation->scale, 0.0f, 1024.0f*1024.f)");
+
+		m_orientation.forward = parent_orientation->forward;
+		m_orientation.left = parent_orientation->left;
+		m_orientation.up = parent_orientation->up;
+		m_position = parent_orientation->position;
+		m_position.x *= scale;
+		m_position.y *= scale;
+		m_position.z *= scale;
+		matrix3x3_transform_vector(&m_orientation, &emitter_def->get_translational_offset(), &translational_offset);
+		if (!realcmp(rotation.pitch, 0.0f) || !realcmp(rotation.yaw, 0.0f))
+		{
+			real_matrix3x3 rotate_matrix;
+
+			matrix3x3_from_angles(&rotate_matrix, rotation.yaw, rotation.pitch, 0.0f);
+			matrix3x3_multiply(&m_orientation, &rotate_matrix, &m_orientation);
+		}
+		m_position.x += translational_offset.i;
+		m_position.y += translational_offset.j;
+		m_position.z += translational_offset.k;
+	}
+
+	if (!system_def->get_looping_particle() || m_particle_list_head == NONE)
+	{
+		m_particle_accumulator += dt * emitter_def->calc_emission_rate(particle_states);
+	}
+
+	if (m_particle_accumulator + 0.0001f >= 1.0f)
+	{
+		real particle_t_delta;
+		real particle_t = 0.0f;
+
+		if (parent_system->get_was_pulsed() && parent_system->get_particle_system_definition()->get_spread_between_ticks())
+		{
+			particle_t_delta = 1.0f / m_particle_accumulator;
+			particle_t = 0.0f;
+		}
+		else
+		{
+			particle_t_delta = 0.0f;
+			particle_t = 1.0f;
+			dt = 0.0f;
+		}
+
+		while (m_particle_accumulator + 0.0001f >= 1.0f)
+		{
+			m_particle_accumulator -= 1.0f;
+			spawn_particle(particle_states, parent_system, emitter_def, tint_color, particle_t, dt, scale);
+			particle_t += particle_t_delta;
+		}
+	}
+}
+#pragma optimize("", on)
+
+void c_particle_emitter::pulse_location(c_particle_emitter_definition const *emitter_def, real_matrix4x3 const *parent_orientation)
+{
+	if (parent_orientation != NULL)
+	{
+		real_vector3d translational_offset;
+		real_euler_angles2d const &rotation = emitter_def->get_rotation();
+
+		m_orientation.forward = parent_orientation->forward;
+		m_orientation.left = parent_orientation->left;
+		m_orientation.up = parent_orientation->up;
+		m_position = parent_orientation->position;
+		matrix3x3_transform_vector(&m_orientation, &emitter_def->get_translational_offset(), &translational_offset);
+		if (!realcmp(rotation.pitch, 0.0f) || !realcmp(rotation.yaw, 0.0f))
+		{
+			real_matrix3x3 rotate_matrix;
+
+			matrix3x3_from_angles(&rotate_matrix, rotation.yaw, rotation.pitch, 0.0f);
+			matrix3x3_multiply(&m_orientation, &rotate_matrix, &m_orientation);
+		}
+		m_position.x += translational_offset.i;
+		m_position.y += translational_offset.j;
+		m_position.z += translational_offset.k;
+	}
 }
 
 void c_particle_emitter::spawn_particle(c_particle_state_list *particle_states, c_particle_system *parent_system, c_particle_emitter_definition const *emitter_def, unsigned long tint_color, real particle_t, real dt, real scale)

@@ -1,4 +1,3 @@
-#include "math/integer_math.h"
 #ifndef __PARTICLE_STATES_H__
 #define __PARTICLE_STATES_H__
 #pragma once
@@ -6,6 +5,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "math/integer_math.h"
 
 /* ---------- forward declarations */
 
@@ -63,11 +63,9 @@ public:
 
 	static void update_state_list(unsigned long states, c_particle_system const *system, c_particle_location const *location, c_particle const *particle, real *state_values, unsigned long state_values_count)
 	{
-		unsigned long state_index = 0;
-
 		while (states != 0)
 		{
-			_BitScanForward(&state_index, states);
+			unsigned long state_index = lowest_bit_set(states);
 
 			SET_FLAG(states, state_index, false);
 			match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\effects\\particle_states.h", 96, state_index >= 0 && state_index < state_values_count);

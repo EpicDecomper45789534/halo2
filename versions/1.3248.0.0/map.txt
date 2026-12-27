@@ -143,6 +143,7 @@
 # 1800cf250 ?shell_platform_verify by shell_initialize at 1800c5100
 # 1800cf260 ?shell_platform_dispose by shell_dispose at 1800c5580
 # 1800cf280 ?shell_screen_pause by shell_application_pause at 1800c5610
+# 180517ed0 ?fabs by c_particle_emitter::pulse, the only caller here, compiled without optimization
 # 180bb9350 ?sector_render_debug by neighbours and Vista call graph
 # 180c19000 ?ai_debug_sound_point_set by ai_debug_sound_point_set_evaluate at 180e618e0
 # 180c19010 ?ai_debug_speech_update by ai_debug_update at 180c192f0
@@ -655,6 +656,12 @@
 # 180ec5f70 ?update by vtable 1817d9c20 slot 18
 # 180ec5f80 ?validate_team_designator_for_new_map by vtable 1817d9c20 slot 4
 # 180ec6ee0 ?size by neighbours and Vista call graph
+# 180ecd9a0 ?get_in_sky by c_particle_emitter::pulse, the only caller here, compiled without optimization
+# 180ecd9b0 ?get_looping_particle by c_particle_emitter::pulse, the only caller here, compiled without optimization
+# 180ecdac0 ?get_rotation by c_particle_emitter::pulse, the only caller here, compiled without optimization
+# 180ecdad0 ?get_spread_between_ticks by c_particle_emitter::pulse, the only caller here, compiled without optimization
+# 180ecdae0 ?get_translational_offset by c_particle_emitter::pulse, the only caller here, compiled without optimization
+# 180ecdaf0 ?get_was_pulsed by c_particle_emitter::pulse, the only caller here, compiled without optimization
 # 180ecfce0 ?get_was_visible_last_frame by stands between get_active_particle_count and initialize of c_particle_location
 # 180ed3dc0 ?tag_group_dependencies_register_dependency by hs_parse_tag_block_element and hs_parse_tag_block_element_string_id
 # 180f07d00 ?compress_animation by animation codec table pointer at 181ce23c0
@@ -2451,6 +2458,7 @@
 180149d40    - f ??_V@YAXPEAX@Z
 180171de0    - f printf
 1803c9e6c    - f DirectInput8Create
+180517ed0   19 effects/particle_emitter.cpp ?fabs@@YAMM@Z
 18061b3d0    - f ?shell_unknown_18061b3d0@@YAXXZ
 18061b4c0    - f ?shell_unknown_18061b4c0@@YAXXZ
 18061b5a0    - f ?shell_update_host_while_loading@@YAXXZ
@@ -6380,7 +6388,7 @@
 180d009f0  782 effects/particle_model_definitions.cpp ?render_particles@c_particle_model_definition@@QEBAXPEBVc_particle_system@@PEBVc_particle_location@@JJJ@Z
 180d00d00   47 effects/particle_model_definitions.cpp ?set_tag_index@c_particle_model_definition_interface@@MEAAXJ@Z
 180d00d30    - f ?set@?$c_shader_constants@$0BAA@@@QEAA_NIPEBXI@Z
-180d00e70    - f ?update_states@c_particle_state_list@@QEAAXK@Z
+180d00e70  213 effects/particle_emitter.cpp ?update_states@c_particle_state_list@@QEAAXK@Z
 180d00f50   64 cache/predicted_resources.cpp ?add_requrested_geometry_blocks@c_prediction_stats@@SAXPEAUgeometry_block_info@@@Z
 180d00f90  479 cache/predicted_resources.cpp ?display_stats@c_prediction_stats@@SAXXZ
 180d01170  800 cache/predicted_resources.cpp ?find_cache_block@@YA_NPEAUgeometry_block_info@@PEAJ1PEA_N1@Z
@@ -9710,6 +9718,7 @@
 180e52340  114 effects/particle_property_definitions.cpp ?get_used_particle_states@c_particle_property@@QEBAKXZ
 180e523c0    - f ?set_tag_index@c_particle_definition_interface@@MEAAXJ@Z
 180e523d0    - f ?get@c_particle_definition_interface@@SAPEBV1@J@Z
+180e52430 1200 effects/particle_states.cpp ?calculate@c_particle_state@@CAMJPEBVc_particle_system@@PEBVc_particle_location@@PEBVc_particle@@@Z
 180e528e0  259 effects/particle_system.cpp ?add_attached_system@c_particle_system@@QEAAXJ@Z
 180e529f0  938 effects/particle_system.cpp ?add_particle@c_particle_system@@QEAAXAEBTreal_point3d@@AEBTreal_vector3d@@@Z
 180e52da0  246 effects/particle_system.cpp ?add_to_list@c_particle_system@@QEAAXPEAJ0@Z
@@ -11338,6 +11347,7 @@
 180ea1e90   52 effects/particle_system_definitions.cpp ?get_max_particle_lifespan@c_particle_emitter_definition@@QEBAMXZ
 180ea1ed0   52 effects/particle_system_definitions.cpp ?get_max_particle_size@c_particle_emitter_definition@@QEBAMXZ
 180ea1f10    8 effects/particle_system_definitions.cpp ?get_particle_definition_interface@c_particle_system_definition@@QEBAPEBVc_particle_definition_interface@@XZ
+180ea1f20    - f ?get_particle_movement@c_particle_emitter_definition@@QEBAPEBVc_particle_movement_definition@@XZ
 180ea1f40   49 effects/particle_system_definitions.cpp ?get_valid@c_particle_system_definition@@QEBA_NXZ
 180ea1f80 3032 effects/particle_system_definitions.cpp ?initialize_particle@c_particle_emitter_definition@@QEBAXPEBVc_particle_state_list@@PEAVc_particle@@PEBVc_particle_system@@@Z
 180ea2b60  330 effects/particle_system_definitions.cpp ?initialize_particle_simple@c_particle_emitter_definition@@QEBAXPEAVc_particle_state_list@@PEAVc_particle@@PEBVc_particle_system@@AEBTreal_point3d@@AEBTreal_vector3d@@@Z
@@ -11792,18 +11802,25 @@
 180ecd2a0   47 effects/particle_definitions.cpp ?set_tag_index@c_particle_sprite_definition_interface@@MEAAXJ@Z
 180ecd2d0 1132 effects/particle_emitter.cpp ?add_particle@c_particle_emitter@@QEAAXPEAVc_particle_state_list@@PEAVc_particle_system@@AEBTreal_point3d@@AEBTreal_vector3d@@K@Z
 180ecd740  137 effects/particle_emitter.cpp ?add_to_list@c_particle_emitter@@QEAAXPEAJ0@Z
+180ecd7d0   26 effects/particle_emitter.cpp ?calc_emission_rate@c_particle_emitter_definition@@QEBAMPEBVc_particle_state_list@@@Z
 180ecd7f0   64 effects/particle_emitter.cpp ?create@c_particle_emitter@@SAJXZ
 180ecd830  133 effects/particle_emitter.cpp ?destroy@c_particle_emitter@@SAXJ@Z
 180ecd8c0  102 effects/particle_emitter.cpp ?dispose_from_game@c_particle_emitter@@SAXXZ
 180ecd930  102 effects/particle_emitter.cpp ?dispose_from_map@c_particle_emitter@@SAXXZ
+180ecd9a0   11 effects/particle_emitter.cpp ?get_in_sky@c_particle_system@@QEBA_NXZ
+180ecd9b0   10 effects/particle_emitter.cpp ?get_looping_particle@c_particle_system_definition@@QEBA_NXZ
+180ecdac0    8 effects/particle_emitter.cpp ?get_rotation@c_particle_emitter_definition@@QEBAAEBTreal_euler_angles2d@@XZ
+180ecdad0   10 effects/particle_emitter.cpp ?get_spread_between_ticks@c_particle_system_definition@@QEBA_NXZ
+180ecdae0    8 effects/particle_emitter.cpp ?get_translational_offset@c_particle_emitter_definition@@QEBAAEBTreal_vector3d@@XZ
+180ecdaf0   11 effects/particle_emitter.cpp ?get_was_pulsed@c_particle_system@@QEBA_NXZ
 180ecdb00  139 effects/particle_emitter.cpp ?initialize_for_game@c_particle_emitter@@SAXXZ
 180ecdb90  102 effects/particle_emitter.cpp ?initialize_for_map@c_particle_emitter@@SAXXZ
 180ecdc00  283 effects/particle_emitter.cpp ?kill_particle@c_particle_emitter@@QEAAXPEAVc_particle_system@@PEAVc_particle@@@Z
-180ecdd20    - f ?pulse@c_particle_emitter@@QEAAXMPEAVc_particle_system@@PEBVc_particle_emitter_definition@@PEAVc_particle_state_list@@PEBUreal_matrix4x3@@K@Z
-180ece2e0    - f ?pulse_location@c_particle_emitter@@QEAAXPEBVc_particle_emitter_definition@@PEBUreal_matrix4x3@@@Z
+180ecdd20 1471 effects/particle_emitter.cpp ?pulse@c_particle_emitter@@QEAAXMPEAVc_particle_system@@PEBVc_particle_emitter_definition@@PEAVc_particle_state_list@@PEBUreal_matrix4x3@@K@Z
+180ece2e0  336 effects/particle_emitter.cpp ?pulse_location@c_particle_emitter@@QEAAXPEBVc_particle_emitter_definition@@PEBUreal_matrix4x3@@@Z
 180ece430   99 effects/particle_emitter.cpp ?release_particles@c_particle_emitter@@QEAAXXZ
 180ece4a0 2552 effects/particle_emitter.cpp ?spawn_particle@c_particle_emitter@@AEAAXPEAVc_particle_state_list@@PEAVc_particle_system@@PEBVc_particle_emitter_definition@@KMMM@Z
-180eceea0    - f ?update@c_particle_emitter@@QEAAXPEAVc_particle_system@@PEAVc_particle_location@@PEBVc_particle_system_definition@@PEBVc_particle_emitter_definition@@MPEATreal_rectangle3d@@@Z
+180eceea0 2572 effects/particle_emitter.cpp ?update@c_particle_emitter@@QEAAXPEAVc_particle_system@@PEAVc_particle_location@@PEBVc_particle_system_definition@@PEBVc_particle_emitter_definition@@MPEATreal_rectangle3d@@@Z
 180ecf8b0  231 effects/particle_location.cpp ?add_particle@c_particle_location@@QEAAXPEAVc_particle_state_list@@PEAVc_particle_system@@AEBTreal_point3d@@AEBTreal_vector3d@@@Z
 180ecf9a0  138 effects/particle_location.cpp ?add_to_list@c_particle_location@@QEAAXPEAJ0@Z
 180ecfa30  284 effects/particle_location.cpp ?create@c_particle_location@@SAJXZ
@@ -21635,8 +21652,8 @@
 181632900    - d __imp_SetCursor
 181632950    - d __imp_PostMessageA
 181632968    - d __imp_LoadCursorA
-181632978    - d __imp_SetWindowLongA
 181632978    - d __imp_SetWindowLongW
+181632978    - d __imp_SetWindowLongA
 181632980    - d __imp_GetWindowLongW
 1816329b8    - d __imp_GetKeyboardState
 1816329c8    - d __imp_DestroyWindow
@@ -25594,6 +25611,7 @@
 1817b3d98    - d ??_C@_0BH@HOPIIJNF@sound_class_data_valid@
 1817b3db0    - d ??_C@_0BB@MPOJAGHF@sound_class_data@
 1817b3dd0    - d ??_C@_0EB@EJIGJPHM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1817b3e18    - d ??_C@_0DF@LMBIECM@state_index?5?$DO?$DN?50?5?$CG?$CG?5state_index@
 1817b3e50    - d ??_C@_0FA@JBODLBKC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817b3ea0    - d ??_C@_0DL@HPMDOGCH@render_layer?$DO?$DN0?5?$CG?$CG?5render_layer@
 1817b3ee0    - d ??_C@_0CG@EGNEFKJM@pass?$DO?$DN0?5?$CG?$CG?5pass?$DMtemplate_layer?9@
@@ -28172,6 +28190,8 @@
 1817e1e48    - d ??_C@_0BN@DOFCFLOJ@?$CBg_shell_sound_memory_in_use@
 1817e1e68    - d ??_C@_0DI@DNGOICCK@state_index?$DO?$DN0?5?$CG?$CG?5state_index?$DMc@
 1817e1ea0    - d ??_C@_0CI@GGHKKKKN@TEST_BIT?$CIm_updated_states?0?5stat@
+1817e20e0    - d ??_C@_0EB@JCAECHOG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1817e2128    - d ??_C@_0DA@KONPHKPO@index?5?$DM?5k_random_seed_count_per@
 1817e2168    - d ??_C@_07BJNHBMF@overlay@
 1817e2170    - d ??_C@_08GFIHGMBN@lightmap@
 1817e2198    - d ??_C@_0BB@FHECFKDG@selfillumination@
@@ -29154,10 +29174,15 @@
 181861740    - d ??_C@_0DJ@KOFEHDJK@c_particle_emitter?3?3initialize_@
 181861780    - d ??_C@_0DH@LAIEEEL@c_particle_emitter?3?3dispose_fro@
 1818617b8    - d ??_C@_0DI@GCEIPMN@c_particle_emitter?3?3dispose_fro@
+1818617f0    - d ??_C@_0BE@LINKFKBP@parent_system?$CB?$DNNULL@
+181861808    - d ??_C@_0BB@JOKIAFCD@system_def?$CB?$DNNULL@
+181861820    - d ??_C@_0BC@GGLCLAIG@emitter_def?$CB?$DNNULL@
 181861840    - d ??_C@_0EE@IMMPDOIK@TEST_BIT?$CIparticle?9?$DOm_flags?0?5c_p@
 181861888    - d ??_C@_0BG@CPEMCNJB@?$CGparticle?9?$DOm_position@
 1818618a0    - d ??_C@_0BG@ENGJMEHM@?$CGparticle?9?$DOm_velocity@
 1818618b8    - d ??_C@_0N@GJFDPODF@particle_def@
+1818618c8    - d ??_C@_0DJ@JMADGNHJ@WARNING?3?5particle?5system?5?8?$CFs?8?5h@
+181861908    - d ??_C@_0DK@FKHKCNGP@IN_RANGE?$CIparent_orientation?9?$DOsc@
 181861944    - d __real@49800000
 181861950    - d ??_C@_0EF@IMCANBEP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181861998    - d ??_C@_0DP@FLBHLPLK@c_particle_location?3?3initialize@
@@ -38764,6 +38789,7 @@
 1838817d5    - d ?visibility_debug_portals@@3_NA
 1838817dd    - d ?visibility_debug_light_cluster_intersections@@3_NA
 1838817e0    - d ?visibility_debug_light_cluster_intersections_mode@@3JA
+1838817e8    - d ?g_particle_information@c_particle@@2Us_particle_information@@A
 183881800    - d ?g_memory_pool@c_particle@@0PEAUs_data_array@@EA
 183881828    - d ?colonies_enable@@3_NA
 183881829    - d ?debug_colonies@@3_NA
@@ -38800,6 +38826,7 @@
 183883240    - d ?event@?JJ@??apply_global_update@c_game_engine@@UEBA_NKPEBUs_game_engine_state_data@@@Z@4Vc_network_event@@A
 18388324c    - d ?$TSS0@?JJ@??apply_global_update@c_game_engine@@UEBA_NKPEBUs_game_engine_state_data@@@Z@4HA
 183883d48    - d ?g_particle_emitter_data_array@c_particle_emitter@@0PEAUs_data_array@@EA
+183883d50    - d ?last_warning_time@?JO@??update@c_particle_emitter@@QEAAXPEAVc_particle_system@@PEAVc_particle_location@@PEBVc_particle_system_definition@@PEBVc_particle_emitter_definition@@MPEATreal_rectangle3d@@@Z@4KA
 183883d58    - d ?g_particle_location_data_array@c_particle_location@@0PEAUs_data_array@@EA
 183883d60    - d ?test_telnet_globals@@3Us_test_telnet_globals@@A
 183883d70    - d ?color@?4??get_background_color@c_debug_menu_item@@UEAAPEBTreal_argb_color@@XZ@4T3@A
@@ -38845,6 +38872,8 @@
 1838c5f5c    - d ?debug_light_suppressor@@3JA
 1838c5f60    - d ?render@@3Urender_parameters@@A
 1838c61f1    - d ?render_debug_locations@@3_NA
+1838c61f2    - d ?render_debug_particles@@3_NA
+1838c61f3    - d ?render_debug_emitters@@3_NA
 1838c61f8    - d ?m_elapsed_time_last_frame@c_weather_renderer@@2MA
 1838c61fc    - d ?m_timer@c_weather_renderer@@2MA
 1838c6200    - d ?m_current_state@c_weather_scripting@@0W4weather_state@@A
