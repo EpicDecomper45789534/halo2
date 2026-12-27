@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-17%20of%2017-brightgreen?style=for-the-badge" alt="Programs matched"></a>
+  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-17%20of%2018-brightgreen?style=for-the-badge" alt="Programs matched"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" alt="License: AGPL-3.0"></a>
 </p>
 
@@ -19,6 +19,12 @@
 ## Progress
 
 <!-- progress: written by `ninja readme`, do not edit -->
+### In progress
+
+| Version | Program | Code matched | Functions |
+|---|---|---|--:|
+| **mcc_release** | `halo2_release.dll`, Jul 13 2023 | `░░░░░░░░░░░░░░░░░░░░` **<0.1%** | 42 / 8,077 |
+
 ### Complete
 
 | Build | | Versions | Functions |
@@ -32,14 +38,11 @@
 | **Aug 24 2007** [`07.08.24.1808`](versions/07.08.24.1808/source) | Windows | `guerilla07` `halo07` `sapien07` `tool07` | 128,842 |
 <!-- /progress -->
 
-<!-- mcc: tools/progress.py --mcc -->
-[MCC, July 2023](docs/mcc_2023.md) has **42 of 42 mapped functions** matching byte for byte (4,188 bytes). The map is partial. Assertions in 7,615 functions name files also present in the Vista source tree. The full original Halo 2 function count is unknown. The Anniversary engine and libraries are excluded.
-<!-- /mcc -->
-
 [What each version is](docs/project.md#the-versions). Code in the 2003 and 2004 Windows programs that had to be reconstructed is marked and listed
 for [2003](docs/windows_programs.md#what-is-open) and [2004](docs/windows_programs_2004_open.md); [what a match does not say](docs/vista_2007.md#what-a-match-does-not-say)
 for the Vista tools. [Xbox TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source#function-coverage) counts the functions
-identified by the reconstructed map and its corrections. The project does not link a playable game yet.
+identified by the reconstructed map and its corrections. [MCC](docs/mcc_2023.md#function-coverage) counts only identified original Halo 2 functions.
+The project does not link a playable game yet.
 
 ## Getting started
 

@@ -1,5 +1,6 @@
 """Compare the mapped part of MCC directly to the DLL, one /Gy function at a time."""
 
+import collections
 import difflib
 import hashlib
 import os
@@ -10,7 +11,7 @@ from pathlib import Path
 
 import capstone
 
-from pe64_survey import Image
+from pe64_survey import Image, assertions_64, functions_of
 
 VERSION = Path("versions/1.3248.0.0")
 SOURCE = VERSION / "source"
@@ -39,6 +40,24 @@ def read_map(path):
             units.setdefault(unit, {})[name] = size
             end = va + size
     return addresses, units
+
+
+def inventory():
+    """Union of the original game's assertion-identified functions and hand-mapped code, by VA."""
+    image = Image(DLL)
+    functions = functions_of(image)
+    homes = collections.defaultdict(collections.Counter)
+    for start, _, path, _, _ in assertions_64(image, functions):
+        if path.lower().endswith((".cpp", ".c")):
+            homes[start][path.lower()] += 1
+    sizes = {start: sum(end - begin for begin, end in functions[start])
+             for start, paths in homes.items()
+             if "/prjh2a2/original/source/" in paths.most_common(1)[0][0].replace("\\", "/")}
+    addresses, units = read_map(VERSION / "map.txt")
+    for unit in units.values():
+        for name, size in unit.items():
+            sizes[addresses[name]] = size
+    return len(sizes), sum(sizes.values())
 
 
 def relocate(code, at, kind, target, address, base):

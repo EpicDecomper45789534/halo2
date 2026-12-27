@@ -17,6 +17,8 @@ from pathlib import Path
 
 START = "<!-- progress: written by `ninja readme`, do not edit -->"
 END = "<!-- /progress -->"
+MCC_ROW = "| **mcc_release** |"
+OPEN_HEADER = "### In progress\n\n| Version | Program | Code matched | Functions |\n|---|---|---|--:|"
 BAR = 20
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -147,7 +149,7 @@ def markdown(results):
                          f"| {t.matched_functions:,} / {t.functions:,} |")
     lines = []
     if open_:
-        lines += ["### In progress", "", "| Version | Program | Code matched | Functions |", "|---|---|---|--:|", *open_, ""]
+        lines += [OPEN_HEADER, *open_, ""]
     if complete:
         lines += ["### Complete", "", "| Build | | Versions | Functions |", "|---|---|---|--:|"]
         for (number, day, system), found in sorted(complete.items()):
@@ -158,12 +160,32 @@ def markdown(results):
     return "\n".join(lines).rstrip(), sum(map(len, complete.values()))
 
 
-def update_readme(path, text, badge):
+def update_readme(path, text=None, badge=None, *, mcc_table=None):
     readme = path.read_text(encoding="utf-8")
     if readme.count(START) != 1 or readme.count(END) != 1:
         raise SystemExit(f"{path}: expected one `{START}` and one `{END}`")
     before, rest = readme.split(START)
-    after = rest.split(END)[1]
+    old, after = rest.split(END)
+    # MCC and ninja readme refresh different rows of the same generated table.
+    old_row = next((line for line in old.splitlines() if line.startswith(MCC_ROW)), None)
+    if mcc_table is not None:
+        text = old.strip()
+        previous = re.search(r"badge/Programs_matched-(\d+%20of%20\d+)-", before)
+        if not previous:
+            raise SystemExit(f"{path}: missing programs badge")
+        badge = previous[1]
+        if old_row:
+            text = text.replace(old_row, mcc_table.splitlines()[-1])
+            mcc_table = None
+    elif old_row:
+        mcc_table = f"{OPEN_HEADER}\n{old_row}"
+    if mcc_table:
+        if OPEN_HEADER in text:
+            text = text.replace(OPEN_HEADER, mcc_table)
+        else:
+            text = f"{mcc_table}\n\n{text}"
+        done, count = badge.split("%20of%20")
+        badge = f"{done}%20of%20{int(count) + 1}"
     updated = f"{before}{START}\n{text}\n{END}{after}"
     updated = re.sub(r"(badge/Programs_matched-)[^-]*-", lambda m: f"{m[1]}{badge}-", updated)
     if updated != readme:
@@ -174,26 +196,20 @@ def update_readme(path, text, badge):
 
 
 def mcc_progress(readme):
-    """The partial map has no denominator for the whole game. Keep it outside the complete-build table."""
+    """Update the MCC row using the same byte-based scale as the other programs."""
     import mcc
     from contextlib import chdir
 
+    t = Total()
     with chdir(ROOT):
-        matched, total, size = mcc.compare()
-    if readme:
-        start, end = "<!-- mcc: tools/progress.py --mcc -->", "<!-- /mcc -->"
-        text = readme.read_text(encoding="utf-8")
-        if start not in text and text.count(END) == 1:
-            text = text.replace(END, f"{END}\n\n{start}\n{end}")
-        if text.count(start) != 1 or text.count(end) != 1:
-            raise SystemExit(f"{readme}: missing or duplicate MCC markers")
-        before, rest = text.split(start)
-        after = rest.split(end)[1]
-        line = (f"[MCC, July 2023](docs/mcc_2023.md) has **{matched:,} of {total:,} mapped functions** "
-                f"matching byte for byte ({size:,} bytes). The map is partial. Assertions in 7,615 functions "
-                "name files also present in the Vista source tree. The full original Halo 2 function count is unknown. "
-                "The Anniversary engine and libraries are excluded.")
-        readme.write_text(f"{before}{start}\n{line}\n{end}{after}", encoding="utf-8", newline="\n")
+        t.matched_functions, _, t.matched_code = mcc.compare()
+        t.functions, t.code = mcc.inventory()
+    config = {"name": "mcc_release", "title": "1.3248.0.0, Jul 13 2023, halo2_release.dll"}
+    table, _ = markdown([(config, t, {})])
+    if not readme:
+        print(table)
+        return
+    update_readme(readme, mcc_table=table)
 
 
 def main():

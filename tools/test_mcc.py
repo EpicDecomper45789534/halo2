@@ -1,5 +1,6 @@
 """Asset-free checks of the MCC byte comparison."""
 
+import io
 import struct
 import tempfile
 import unittest
@@ -44,20 +45,39 @@ class MccTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unmapped reference"):
                 list(mcc.linked_functions(obj, addresses, {"caller"}, 0x180000000))
 
+    def test_inventory_counts_chained_code_and_mapped_leaves_once(self):
+        functions = {10: [(10, 13)], 20: [(20, 24), (26, 28)], 30: [(30, 35)]}
+        findings = [(10, 10, "C:/PRJH2A2/original/source/math.cpp", 1, ""),
+                    (20, 20, r"c:\prjh2a2\original\source\math.cpp", 1, ""),
+                    (30, 30, "c:/common/code/math.cpp", 1, "")]
+        mapping = {"math": 10, "leaf": 40}, {"math.cpp": {"math": 3, "leaf": 2}}
+        with patch("mcc.Image"), patch("mcc.functions_of", return_value=functions), \
+                patch("mcc.assertions_64", return_value=findings), patch("mcc.read_map", return_value=mapping):
+            self.assertEqual(mcc.inventory(), (3, 11))
+
     def test_partial_readme_preserves_other_programs(self):
-        with tempfile.TemporaryDirectory() as work, patch("mcc.compare", return_value=(1, 2, 39)):
+        with tempfile.TemporaryDirectory() as work, patch("mcc.compare", return_value=(1, 1, 39)), \
+                patch("mcc.inventory", return_value=(2000, 40000)), patch("sys.stdout", new_callable=io.StringIO):
             path = Path(work) / "README.md"
-            legacy = f"badge/Programs_matched-17%20of%2017-green\n{progress.START}\nold\n{progress.END}"
-            path.write_text(legacy + "\nrest\n")
+            legacy = "### Complete\n\nold"
+            path.write_text(f"badge/Programs_matched-17%20of%2017-green\n{progress.START}\n{legacy}\n{progress.END}\nrest\n")
             progress.mcc_progress(path)
             updated = path.read_text()
-            self.assertTrue(updated.startswith(legacy))
-            self.assertTrue(updated.endswith("\nrest\n"))
-            self.assertIn("1 of 2 mapped functions", updated)
-            self.assertIn("39 bytes", updated)
-            self.assertIn("Assertions in 7,615 functions", updated)
+            self.assertIn("Programs_matched-17%20of%2018-", updated)
+            self.assertIn(f"{progress.START}\n{progress.OPEN_HEADER}\n| **mcc_release** |", updated)
+            self.assertIn("`halo2_release.dll`, Jul 13 2023", updated)
+            self.assertIn("**<0.1%** | 1 / 2,000 |", updated)
+            self.assertTrue(updated.endswith(f"{legacy}\n{progress.END}\nrest\n"))
             progress.mcc_progress(path)
             self.assertEqual(path.read_text(), updated)
+            progress.update_readme(path, legacy, "17%20of%2017")
+            self.assertEqual(path.read_text(), updated)
+            progress.update_readme(path, progress.OPEN_HEADER + "\n| **halo07** | ... |", "16%20of%2017")
+            progress.mcc_progress(path)
+            self.assertIn("Programs_matched-16%20of%2018-", path.read_text())
+            self.assertEqual(path.read_text().count(progress.OPEN_HEADER), 1)
+            self.assertEqual(path.read_text().count(progress.MCC_ROW), 1)
+            self.assertIn("| **halo07** |", path.read_text())
 
     def test_bad_map(self):
         with tempfile.TemporaryDirectory() as work:
