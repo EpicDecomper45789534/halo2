@@ -3191,7 +3191,225 @@ long plane3d_clip_polygon(real_plane3d const *plane, bool clip_above, real epsil
 	return clipped_point_count;
 }
 
+bool point_in_triangle3d(real_point3d const *point, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2, real *s, real *t)
+{
+	real_vector3d v1;
+	real_vector3d e0;
+	real_vector3d e1;
+	real_vector3d n;
+
+	vector_from_points3d(p0, point, &v1);
+	vector_from_points3d(p0, p1, &e0);
+	vector_from_points3d(p0, p2, &e1);
+	{
+		real i = e0.j * e1.k - e0.k * e1.j;
+		real j = e0.k * e1.i - e0.i * e1.k;
+		real k = e0.i * e1.j - e0.j * e1.i;
+		set_real_vector3d(&n, i, j, k);
+	}
+
+	real dot = dot_product3d(&v1, &n);
+	if (dot * dot < k_real_epsilon * magnitude_squared3d(&n))
+	{
+		short projection_axis = projection_from_vector3d(&n);
+		bool projection_sign = projection_sign_from_vector3d(&n, projection_axis);
+		real_vector2d u;
+		real_vector2d p;
+
+		project_point3d((real_point3d const *)&e0, projection_axis, projection_sign, (real_point2d *)&u);
+		project_point3d((real_point3d const *)&v1, projection_axis, projection_sign, (real_point2d *)&p);
+
+		{
+			real up = cross_product2d(&u, &p);
+
+			if (up > -k_real_epsilon)
+			{
+				real_vector2d v2;
+				project_point3d((real_point3d const *)&e1, projection_axis, projection_sign, (real_point2d *)&v2);
+
+				real pv = cross_product2d(&p, &v2);
+				if (pv > -k_real_epsilon)
+				{
+					real uv = cross_product2d(&u, &v2);
+					if ((uv < -k_real_epsilon || uv > k_real_epsilon) && up + pv <= uv + k_real_epsilon)
+					{
+						real oouv = 1.0f / uv;
+						*s = pv * oouv;
+						*t = up * oouv;
+						return true;
+					}
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
+bool vector_intersects_triangle3d(real_point3d const *point, real_vector3d const *vector, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2, real *t_reference, real *u_reference, real *v_reference)
+{
+	bool hit = false;
+	real_vector3d e0;
+	real_vector3d e1;
+	real_vector3d n;
+	real d;
+
+	vector_from_points3d(p0, p1, &e0);
+	vector_from_points3d(p0, p2, &e1);
+	{
+		real_vector3d cross;
+		cross_product3d(&e0, &e1, &cross);
+		n = cross;
+	}
+	d = dot_product3d(vector, &n);
+
+	if (!real_near_equal(d, 0.0f))
+	{
+		real ood = 1.0f / d;
+		real_vector3d x;
+		real t;
+
+		vector_from_points3d(point, p0, &x);
+		t = dot_product3d(&x, &n) * ood;
+
+		if (t >= 0.0f && t <= 1.0f)
+		{
+			real_vector3d w;
+			real u;
+
+			{
+				real_vector3d cross;
+				cross_product3d(&x, vector, &cross);
+				w = cross;
+			}
+			u = dot_product3d(&e1, &w) * ood;
+
+			if (u >= 0.0f && u <= 1.0f)
+			{
+				real v = -dot_product3d(&e0, &w) * ood;
+
+				if (v >= 0.0f && u + v <= 1.0f)
+				{
+					*t_reference = t;
+
+					if (u_reference != NULL)
+					{
+						*u_reference = u;
+					}
+
+					if (v_reference != NULL)
+					{
+						*v_reference = v;
+					}
+
+					hit = true;
+				}
+			}
+		}
+	}
+
+	return hit;
+}
+
+bool sphere_intersects_triangle3d(real_point3d const *center, real radius, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2)
+{
+	bool in = true;
+	real_vector3d v;
+	real_vector3d e0;
+	real_vector3d e1;
+	real_vector3d e2;
+	real_vector3d n;
+	real vn;
+
+	vector_from_points3d(p0, center, &v);
+	vector_from_points3d(p0, p1, &e0);
+	vector_from_points3d(p1, p2, &e1);
+	{
+		real_vector3d cross;
+		cross_product3d(&e0, &e1, &cross);
+		set_real_vector3d(&n, cross.i, cross.j, cross.k);
+	}
+	vn = dot_product3d(&v, &n);
+
+	if (vn * vn > radius * radius * magnitude_squared3d(&n))
+	{
+		return false;
+	}
+
+	if (triple_product3d(&v, &e0, &n) > 0.0f)
+	{
+		if (fast_vector_intersects_sphere(p0, &e0, center, radius))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	vector_from_points3d(p1, center, &v);
+
+	if (triple_product3d(&v, &e1, &n) > 0.0f)
+	{
+		if (fast_vector_intersects_sphere(p1, &e1, center, radius))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	vector_from_points3d(p2, center, &v);
+	vector_from_points3d(p2, p0, &e2);
+
+	/* An original bug: the other two edges are tested the other way round. */
+	if (triple_product3d(&v, &e2, &n) < 0.0f)
+	{
+		if (fast_vector_intersects_sphere(p2, &e2, center, radius))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	return in;
+}
+
+enum e_shell_application_type
+{
+	_shell_application_tool = 0,
+	_shell_application_editor,
+	_shell_application_game,
+	k_shell_application_count
+};
+
+e_shell_application_type shell_application_type(void);
+extern "C" unsigned int _mm_getcsr(void);
+extern "C" void _mm_setcsr(unsigned int);
+extern "C" __declspec(dllimport) int _set_FMA3_enable(int);
+extern "C" __declspec(dllimport) int _controlfp_s(unsigned int *, unsigned int, unsigned int);
+
+void real_math_initialize(void)
+{
+	_set_FMA3_enable(0);
+	_controlfp_s(NULL, 0x01000000, 0x03000000);
+	real_math_reset_precision();
+	periodic_functions_initialize();
+}
+
 void real_math_dispose(void)
 {
 	periodic_functions_dispose();
+}
+
+void real_math_reset_precision(void)
+{
+	// The x87 control word calculated in the original code is unused on x64.
+	unsigned long control_word = 0x0008001f;
+	if (shell_application_type() != _shell_application_game)
+	{
+		control_word &= ~(0x10 | 0x08 | 0x04);
+	}
+
+	_mm_setcsr(_mm_getcsr() | 0x1F80);
 }

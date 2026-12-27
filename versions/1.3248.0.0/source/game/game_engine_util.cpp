@@ -1008,6 +1008,6 @@ void game_engine_initialize_event(long event_type, long event, s_game_engine_eve
 	event_data->effect_player_index = NONE;
 	event_data->effect_team_index = NONE;
 	event_data->event_quantity = 0;
-	event_data->unknown20 = 0xFF;
+	event_data->damage_reporting_info = 0xFF;
 	event_data->territory_index = NONE;
 }

@@ -8,6 +8,7 @@
 #include "physics/havok_debug.h"
 #include "physics/havok_collision_damage.h"
 #include "physics/havok_component.h"
+#include "physics_model_layout.h"
 #include "physics/impacts.h"
 #include "cache/cache_files.h"
 #include "objects/object_definitions.h"
@@ -1146,4 +1147,12 @@ __declspec(noinline) void havok_remove_environment_rigid_bodies_from_world()
 void havok_notify_static_geometry_deleted()
 {
 	hkBvTreeAgent::setUseAabbCaching(false);
+}
+
+// The MCC shape follows the primitive directly in the tag.
+s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape)
+{
+	s_physics_model_primitive const *primitive = reinterpret_cast<s_physics_model_primitive const *>(shape) - 1;
+	match_assert(PHYSICS_MODEL_DEFINITIONS_H, 836, (dword)address_from_pointer(primitive+1)==(dword)address_from_pointer(shape));
+	return primitive;
 }

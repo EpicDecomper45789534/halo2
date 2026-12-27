@@ -23,6 +23,7 @@ extern "C" void *memcpy(void *, void const *, size_t);
 #include "text/draw_string.h"
 #include "text/font_cache.h"
 #include "text/font_group.h"
+#include "text/host_font.h"
 #include "text/unicode.h"
 
 /* ---------- constants */
@@ -193,52 +194,6 @@ e_font_id font_get_low_resolution_font(e_font_id normal_font)
 
 	return font_table_lookup[normal_font].low_resolution_font;
 }
-
-// The host can provide font metrics for the active typeface.
-void *shell_get_game_engine(void);
-struct s_host_font_character
-{
-	byte unknown00[0xC];
-	short bitmap_width;
-	short bitmap_height;
-	short bitmap_origin_y;
-	short bitmap_origin_x;
-	short character_width;
-	byte unknown16[0xA];
-};
-
-struct s_text_game_engine
-{
-#define TEXT_ENGINE_SLOT(n) virtual void unknown_##n() = 0
-#define TEXT_ENGINE_SLOTS(n) \
-	TEXT_ENGINE_SLOT(n##0); TEXT_ENGINE_SLOT(n##1); TEXT_ENGINE_SLOT(n##2); TEXT_ENGINE_SLOT(n##3); TEXT_ENGINE_SLOT(n##4); \
-	TEXT_ENGINE_SLOT(n##5); TEXT_ENGINE_SLOT(n##6); TEXT_ENGINE_SLOT(n##7); TEXT_ENGINE_SLOT(n##8); TEXT_ENGINE_SLOT(n##9)
-	TEXT_ENGINE_SLOTS(0);
-	TEXT_ENGINE_SLOTS(1);
-	TEXT_ENGINE_SLOTS(2);
-	TEXT_ENGINE_SLOTS(3);
-	TEXT_ENGINE_SLOTS(4);
-	TEXT_ENGINE_SLOT(50);
-	virtual bool get_setting(long index, bool *enabled, long controller) = 0;
-	TEXT_ENGINE_SLOT(52);
-	TEXT_ENGINE_SLOT(53);
-	TEXT_ENGINE_SLOT(54);
-	TEXT_ENGINE_SLOT(55);
-	TEXT_ENGINE_SLOT(56);
-	TEXT_ENGINE_SLOT(57);
-	TEXT_ENGINE_SLOT(58);
-	TEXT_ENGINE_SLOT(59);
-	TEXT_ENGINE_SLOT(60);
-	TEXT_ENGINE_SLOT(61);
-	virtual bool get_font_character(wchar_t character, s_host_font_character *metrics, long size, real scale, char const *name) = 0;
-	TEXT_ENGINE_SLOT(63);
-	TEXT_ENGINE_SLOT(64);
-	virtual long get_kerning_pair_offset(wchar_t previous, wchar_t character, long size, real scale, char const *name) = 0;
-	TEXT_ENGINE_SLOT(66);
-	virtual void get_font_metrics(long size, real scale, char const *name, short *ascending, short *descending) = 0;
-#undef TEXT_ENGINE_SLOTS
-#undef TEXT_ENGINE_SLOT
-};
 
 static bool use_host_fonts()
 {
@@ -1486,4 +1441,9 @@ extern real new_hud_screen_scale;
 real draw_string_get_hud_scale(real scale)
 {
 	return new_hud_screen_scale * scale;
+}
+
+real draw_string_get_scale(void)
+{
+	return font_drawing_globals.scale;
 }

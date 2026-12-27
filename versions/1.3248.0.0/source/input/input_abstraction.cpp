@@ -79,6 +79,23 @@ enum
 	_gamepad_right_stick_right
 };
 
+// MCC adds five presets to the Vista set. Their original names are unknown.
+enum
+{
+	_button_preset_unknown4 = 4,
+	_button_preset_unknown5,
+	_button_preset_unknown6,
+	_button_preset_unknown7,
+	_button_preset_unknown8,
+	k_number_of_mcc_button_presets
+};
+
+enum
+{
+	k_mcc_action_count = 66,
+	k_gamepad_hold_msec = 233
+};
+
 /* the names are guesses after what they do */
 enum
 {
@@ -488,27 +505,32 @@ bool s_input_control::add_button(long device, long button, long msec_held, bool 
 	}
 }
 
-bool s_input_control::remove_button(long button_index)
+static __forceinline bool remove_control_button(s_input_control *control, long button_index)
 {
 	match_assert(THIS_FILE, 894, button_index >=0);
 	match_assert(THIS_FILE, 895, button_index < MAX_BUTTONS_PER_CONTROL);
 
-	if (button_count <= 0)
+	if (control->button_count <= 0)
 	{
 		return false;
 	}
 
 	if (button_index != MAX_BUTTONS_PER_CONTROL - 1)
 	{
-		memmove(&buttons[button_index], &buttons[button_index + 1], (MAX_BUTTONS_PER_CONTROL - button_index - 1) * sizeof(buttons[0]));
+		memmove(&control->buttons[button_index], &control->buttons[button_index + 1], (MAX_BUTTONS_PER_CONTROL - button_index - 1) * sizeof(control->buttons[0]));
 	}
 
-	if (button_index < button_count)
+	if (button_index < control->button_count)
 	{
-		button_count--;
+		control->button_count--;
 	}
 
 	return true;
+}
+
+bool s_input_control::remove_button(long button_index)
+{
+	return remove_control_button(this, button_index);
 }
 
 /* an original bug: the strings of the gamepad stand where those of the keyboard should, and the gamepad has none */
@@ -818,8 +840,63 @@ void input_abstraction_initialize(void)
 }
 
 void *shell_get_game_engine(void);
+long mcc_action_to_game_control(byte action);
 
-// Only the engine callback at vtable offset 0x318 is identified here.
+// These flags use 64 bits for the 60 controls. The Vista test macro shifts a 32-bit value.
+struct s_game_control_mask
+{
+	unsigned __int64 flags;
+
+	__forceinline bool test(long bit) const
+	{
+		match_assert(STATIC_ARRAYS_H, 1454, valid_bit(bit));
+		return (flags & FLAG_64(bit)) != 0;
+	}
+
+	bool valid_bit(long bit) const
+	{
+		return VALID_INDEX(bit, NUMBER_OF_EXTENDED_CONTROL_BUTTONS);
+	}
+};
+
+s_game_control_mask held_controls =
+{
+	FLAG_64(_button_touch_device) | FLAG_64(_button_enter_vehicle) |
+	FLAG_64(_button_board_vehicle) | FLAG_64(_button_evict_from_vehicle) |
+	FLAG_64(_button_trade_weapon) | FLAG_64(_button_pick_up_primary_weapon) |
+	FLAG_64(_button_pick_up_primary_multiplayer_weapon) |
+	FLAG_64(_button_pick_up_secondary_weapon) | FLAG_64(_button_pick_up_secondary_multiplayer_weapon)
+};
+
+s_game_control_mask switch_weapon_controls =
+{
+	FLAG_64(_button_put_away_secondary_weapon) | FLAG_64(_button_put_away_or_drop_secondary_weapon)
+};
+
+s_game_control_mask fire_controls =
+{
+	FLAG_64(_button_dual_wield_primary_fire) | FLAG_64(_button_vehicle_primary_fire)
+};
+
+s_game_control_mask vehicle_secondary_fire_controls =
+{
+	FLAG_64(_button_speed_boost) | FLAG_64(_button_e_brake)
+};
+
+s_game_control_mask pick_up_primary_controls =
+{
+	FLAG_64(_button_flip_vehicle) | FLAG_64(_button_touch_device) |
+	FLAG_64(_button_enter_vehicle) | FLAG_64(_button_board_vehicle) |
+	FLAG_64(_button_evict_from_vehicle) | FLAG_64(_button_trade_weapon) |
+	FLAG_64(_button_pick_up_primary_multiplayer_weapon) | FLAG_64(_button_exit_vehicle)
+};
+
+s_game_control_mask pick_up_secondary_controls =
+{
+	FLAG_64(_button_pick_up_secondary_multiplayer_weapon)
+};
+
+// Only the three input callbacks are identified. The signatures are inferred.
 struct s_input_game_engine
 {
 #define UNKNOWN_ENGINE_SLOT(n) virtual void unknown##n() = 0
@@ -836,7 +913,16 @@ struct s_input_game_engine
 	UNKNOWN_ENGINE_SLOTS(5);
 	UNKNOWN_ENGINE_SLOTS(6);
 	UNKNOWN_ENGINE_SLOTS(7);
-	UNKNOWN_ENGINE_SLOTS(8);
+	UNKNOWN_ENGINE_SLOT(80);
+	UNKNOWN_ENGINE_SLOT(81);
+	UNKNOWN_ENGINE_SLOT(82);
+	UNKNOWN_ENGINE_SLOT(83);
+	UNKNOWN_ENGINE_SLOT(84);
+	UNKNOWN_ENGINE_SLOT(85);
+	UNKNOWN_ENGINE_SLOT(86);
+	UNKNOWN_ENGINE_SLOT(87);
+	virtual bool get_gamepad_mapping(unsigned __int64 *mapping, long, long, long controller_index) = 0;
+	UNKNOWN_ENGINE_SLOT(89);
 	UNKNOWN_ENGINE_SLOT(90);
 	UNKNOWN_ENGINE_SLOT(91);
 	UNKNOWN_ENGINE_SLOT(92);
@@ -846,10 +932,17 @@ struct s_input_game_engine
 	UNKNOWN_ENGINE_SLOT(96);
 	UNKNOWN_ENGINE_SLOT(97);
 	UNKNOWN_ENGINE_SLOT(98);
+	virtual bool get_unknown318() = 0;
+	UNKNOWN_ENGINE_SLOTS(10);
+	UNKNOWN_ENGINE_SLOT(110);
+	UNKNOWN_ENGINE_SLOT(111);
+	UNKNOWN_ENGINE_SLOT(112);
+	UNKNOWN_ENGINE_SLOT(113);
+	UNKNOWN_ENGINE_SLOT(114);
+	UNKNOWN_ENGINE_SLOT(115);
+	virtual signed char const *get_action_buttons(unsigned __int64 id) = 0;
 #undef UNKNOWN_ENGINE_SLOT
 #undef UNKNOWN_ENGINE_SLOTS
-
-	virtual bool get_unknown318() = 0;
 };
 
 void input_abstraction_controller_settings_to_preferences(gamepad_input_preferences *preferences, s_controller_settings const *controller_settings)
@@ -1795,4 +1888,645 @@ void update_input_state(e_controller_index controller_index, gamepad_input_prefe
 	input->gamepad_yaw = states[_extended_button_gamepad_yaw_left].value - states[_extended_button_gamepad_yaw_right].value;
 	input->gamepad_lookstick_pitch = states[_extended_button_gamepad_pitch_forward].value - states[_extended_button_gamepad_pitch_backward].value;
 	input->gamepad_pitch = invert_gamepad ? -input->gamepad_lookstick_pitch : input->gamepad_lookstick_pitch;
+}
+
+long get_localized_key(long language, long key_code)
+{
+	if (language == _language_english)
+	{
+		return key_code;
+	}
+	else
+	{
+		return get_key_at_location_of(language, key_code);
+	}
+}
+
+static __forceinline void add_jump_buttons(gamepad_input_preferences *preferences, long button)
+{
+	long const duration = 0;
+	preferences->controls[_button_jump].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_trick].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_brake].add_button(_input_device_gamepad, button, duration, false);
+}
+
+static __forceinline void add_reload_buttons(gamepad_input_preferences *preferences, long button)
+{
+	long const duration = 0;
+	preferences->controls[_button_flip_vehicle].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_reload].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_exit_vehicle].add_button(_input_device_gamepad, button, duration, false);
+}
+
+static __forceinline void add_action_buttons(gamepad_input_preferences *preferences, long button)
+{
+	long const duration = k_gamepad_hold_msec;
+	preferences->controls[_button_touch_device].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_enter_vehicle].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_board_vehicle].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_evict_from_vehicle].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_trade_weapon].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_pick_up_primary_weapon].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_pick_up_primary_multiplayer_weapon].add_button(_input_device_gamepad, button, duration, false);
+}
+
+static __forceinline void add_put_away_buttons(gamepad_input_preferences *preferences, long button)
+{
+	long const duration = 0;
+	preferences->controls[_button_put_away_secondary_weapon].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_put_away_or_drop_secondary_weapon].add_button(_input_device_gamepad, button, duration, false);
+}
+
+static __forceinline void add_pick_up_buttons(gamepad_input_preferences *preferences, long button)
+{
+	long const duration = k_gamepad_hold_msec;
+	preferences->controls[_button_pick_up_secondary_weapon].add_button(_input_device_gamepad, button, duration, false);
+	preferences->controls[_button_pick_up_secondary_multiplayer_weapon].add_button(_input_device_gamepad, button, duration, false);
+}
+
+bool input_abstraction_get_default_preferences(gamepad_input_preferences *preferences, short joystick_preset, byte button_preset, byte keyboard_preset, s_input_preset_options const *options, long controller_index, bool caller_handles_failures)
+{
+	bool success = true;
+
+	for (long game_control = 0; game_control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS; game_control++)
+	{
+		if (keyboard_preset != k_keyboard_preset_custom)
+		{
+			preferences->controls[game_control].button_count = 0;
+		}
+		else
+		{
+			for (long button_index = 0; button_index < MAX_BUTTONS_PER_CONTROL; button_index++)
+			{
+				if (preferences->controls[game_control].buttons[button_index].device == _input_device_gamepad)
+				{
+					remove_control_button(&preferences->controls[game_control], button_index);
+				}
+			}
+		}
+	}
+
+	long const held_msec = k_gamepad_hold_msec;
+	s_input_game_engine *engine = static_cast<s_input_game_engine *>(shell_get_game_engine());
+	bool use_standard = engine && engine->get_unknown318();
+	if (use_standard)
+	{
+		button_preset = _button_preset_standard;
+	}
+
+	if (engine)
+	{
+		long buttons[NUMBER_OF_GAMEPAD_BUTTONS] =
+		{
+			_gamepad_analog_button_left_trigger, _gamepad_analog_button_right_trigger,
+			_gamepad_binary_button_dpad_up, _gamepad_binary_button_dpad_down,
+			_gamepad_binary_button_dpad_left, _gamepad_binary_button_dpad_right,
+			_gamepad_binary_button_start, _gamepad_binary_button_back,
+			_gamepad_binary_button_left_thumb, _gamepad_binary_button_right_thumb,
+			_gamepad_analog_button_white, _gamepad_analog_button_black,
+			_gamepad_analog_button_a, _gamepad_analog_button_b,
+			_gamepad_analog_button_x, _gamepad_analog_button_y
+		};
+		unsigned __int64 mapping = 0;
+		if (!engine->get_gamepad_mapping(&mapping, 0, 0, controller_index))
+		{
+			engine->get_gamepad_mapping(&mapping, 0, 0, 0);
+		}
+
+		if (!use_standard)
+		{
+			if (options->swap_buttons())
+			{
+				buttons[_gamepad_analog_button_left_trigger] = _gamepad_analog_button_right_trigger;
+				buttons[_gamepad_analog_button_right_trigger] = _gamepad_analog_button_left_trigger;
+				buttons[_gamepad_analog_button_white] = _gamepad_analog_button_black;
+				buttons[_gamepad_analog_button_black] = _gamepad_analog_button_white;
+			}
+			if (options->use_alternate_mode())
+			{
+				buttons[_gamepad_binary_button_dpad_up] = _gamepad_analog_button_y;
+				buttons[_gamepad_analog_button_y] = _gamepad_binary_button_dpad_up;
+				buttons[_gamepad_binary_button_dpad_down] = _gamepad_analog_button_a;
+				buttons[_gamepad_analog_button_a] = _gamepad_binary_button_dpad_down;
+				buttons[_gamepad_binary_button_dpad_left] = _gamepad_analog_button_x;
+				buttons[_gamepad_analog_button_x] = _gamepad_binary_button_dpad_left;
+				buttons[_gamepad_binary_button_dpad_right] = _gamepad_analog_button_b;
+				buttons[_gamepad_analog_button_b] = _gamepad_binary_button_dpad_right;
+			}
+			if (options->use_second_mode())
+			{
+				long temp = buttons[_gamepad_binary_button_dpad_up];
+				buttons[_gamepad_binary_button_dpad_up] = buttons[_gamepad_binary_button_dpad_down];
+				buttons[_gamepad_binary_button_dpad_down] = temp;
+
+				temp = buttons[_gamepad_analog_button_a];
+				buttons[_gamepad_analog_button_a] = buttons[_gamepad_analog_button_y];
+				buttons[_gamepad_analog_button_y] = temp;
+			}
+		}
+
+		signed char const *actions = engine->get_action_buttons(mapping);
+		long fire = NONE;
+		long vehicle_secondary_fire = NONE;
+		long pick_up_primary = NONE;
+		long pick_up_secondary = NONE;
+		long switch_weapon;
+
+		// Match the stack slot used by the host action loop. Only its writes
+		// use the volatile reference. The controls below read switch_weapon normally.
+		long volatile &host_switch_weapon = switch_weapon;
+		host_switch_weapon = NONE;
+
+		if (actions)
+		{
+			for (byte action = 0; action < k_mcc_action_count; action++)
+			{
+				long control = mcc_action_to_game_control(action);
+				if (VALID_INDEX(control, NUMBER_OF_CONTROL_BUTTONS) &&
+					actions[action] >= 0 && (byte)actions[action] < NUMBER_OF_GAMEPAD_BUTTONS)
+				{
+					long button = buttons[actions[action]];
+					if (VALID_INDEX(button, NUMBER_OF_GAMEPAD_BUTTONS))
+					{
+						long duration = held_controls.test(control) ? held_msec : 0;
+						preferences->controls[control].add_button(_input_device_gamepad, button, duration, false);
+						switch (control)
+						{
+						case _button_fire: fire = button; break;
+						case _button_vehicle_secondary_fire: vehicle_secondary_fire = button; break;
+						case _button_pick_up_primary_weapon: pick_up_primary = button; break;
+						case _button_pick_up_secondary_weapon: pick_up_secondary = button; break;
+						case _button_switch_weapon: host_switch_weapon = button; break;
+						}
+					}
+				}
+			}
+		}
+
+		// Some actions share the same binding for several controls.
+		for (long control = 0; control < NUMBER_OF_CONTROL_BUTTONS; control++)
+		{
+			long duration = held_controls.test(control) ? held_msec : 0;
+			if (fire != NONE && fire_controls.test(control))
+				preferences->controls[control].add_button(_input_device_gamepad, fire, duration, false);
+			if (vehicle_secondary_fire == NONE ? false : vehicle_secondary_fire_controls.test(control))
+				preferences->controls[control].add_button(_input_device_gamepad, vehicle_secondary_fire, duration, false);
+			if (pick_up_primary != NONE && pick_up_primary_controls.test(control))
+				preferences->controls[control].add_button(_input_device_gamepad, pick_up_primary, duration, false);
+			if (pick_up_secondary != NONE && pick_up_secondary_controls.test(control))
+				preferences->controls[control].add_button(_input_device_gamepad, pick_up_secondary, duration, false);
+			if (switch_weapon != NONE && switch_weapon_controls.test(control))
+				preferences->controls[control].add_button(_input_device_gamepad, switch_weapon, duration, false);
+		}
+
+		preferences->controls[_button_start].add_button(_input_device_gamepad, _gamepad_binary_button_start, 0, false);
+		preferences->controls[_button_back].add_button(_input_device_gamepad, _gamepad_binary_button_back, 0, false);
+		preferences->controls[_button_accept].add_button(_input_device_gamepad, _gamepad_analog_button_a, 0, false);
+		preferences->controls[_button_cancel].add_button(_input_device_gamepad, _gamepad_analog_button_b, 0, false);
+		preferences->controls[_button_roster].add_button(_input_device_gamepad, _gamepad_analog_button_x, 0, false);
+		preferences->controls[_button_lean_left].add_button(_input_device_gamepad, _gamepad_binary_button_dpad_left, 0, false);
+		preferences->controls[_button_lean_right].add_button(_input_device_gamepad, _gamepad_binary_button_dpad_right, 0, false);
+		preferences->gamepad_invert_dual_wield = false;
+	}
+	else if (joystick_preset != k_number_of_joystick_presets && button_preset != k_number_of_mcc_button_presets)
+	{
+		long button_dpad_up = _gamepad_binary_button_dpad_up;
+		long button_white = _gamepad_analog_button_white;
+		long button_black = _gamepad_analog_button_black;
+		long button_dpad_left = _gamepad_binary_button_dpad_left;
+		long button_dpad_right = _gamepad_binary_button_dpad_right;
+		long button_left_trigger = _gamepad_analog_button_left_trigger;
+		long button_right_trigger = _gamepad_analog_button_right_trigger;
+		long button_dpad_down = _gamepad_binary_button_dpad_down;
+		long button_a = _gamepad_analog_button_a;
+		long button_b = _gamepad_analog_button_b;
+		long button_x = _gamepad_analog_button_x;
+		long button_y = _gamepad_analog_button_y;
+
+		if (!use_standard)
+		{
+			if (options->swap_buttons())
+			{
+				button_left_trigger = _gamepad_analog_button_right_trigger;
+				button_right_trigger = _gamepad_analog_button_left_trigger;
+				button_white = _gamepad_analog_button_black;
+				button_black = _gamepad_analog_button_white;
+			}
+			// Same test as use_alternate_mode. The direct test keeps the inlining of this switch.
+			if ((signed char)options->mode != 0 && (unsigned)options->mode <= 2)
+			{
+				button_dpad_up = _gamepad_analog_button_y;
+				button_y = _gamepad_binary_button_dpad_up;
+				button_dpad_down = _gamepad_analog_button_a;
+				button_a = _gamepad_binary_button_dpad_down;
+				button_dpad_left = _gamepad_analog_button_x;
+				button_x = _gamepad_binary_button_dpad_left;
+				button_dpad_right = _gamepad_analog_button_b;
+				button_b = _gamepad_binary_button_dpad_right;
+			}
+			if (options->use_second_mode())
+			{
+				long temp = button_dpad_up;
+				button_dpad_up = button_dpad_down;
+				button_dpad_down = temp;
+				temp = button_a;
+				button_a = button_y;
+				button_y = temp;
+			}
+		}
+
+		switch (button_preset)
+		{
+		case _button_preset_standard:
+			add_jump_buttons(preferences, button_a);
+			add_reload_buttons(preferences, button_x);
+			add_action_buttons(preferences, button_x);
+			add_put_away_buttons(preferences, button_y);
+			add_pick_up_buttons(preferences, button_y);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_gamepad, button_y, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_white, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_black, 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_gamepad, button_b, 0, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_speed_boost].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_e_brake].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_dual_wield_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_vehicle_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_scope_zoom].add_button(_input_device_gamepad, _gamepad_binary_button_right_thumb, 0, false);
+			preferences->controls[_button_dual_wield_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_vehicle_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_crouch].add_button(_input_device_gamepad, _gamepad_binary_button_left_thumb, 0, false);
+			preferences->controls[_button_banshee_bomb].add_button(_input_device_gamepad, button_b, 0, false);
+			break;
+
+		case _button_preset_south_paw:
+			match_vassert(THIS_FILE, 2066, false, "_button_preset_south_paw not supported");
+			break;
+
+		case _button_preset_boxer:
+			add_jump_buttons(preferences, button_a);
+			add_reload_buttons(preferences, button_x);
+			add_action_buttons(preferences, button_x);
+			add_put_away_buttons(preferences, button_y);
+			add_pick_up_buttons(preferences, button_y);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_gamepad, button_y, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_white, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_black, 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_gamepad, button_b, 0, false);
+			preferences->controls[_button_speed_boost].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_e_brake].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_dual_wield_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_vehicle_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_scope_zoom].add_button(_input_device_gamepad, _gamepad_binary_button_right_thumb, 0, false);
+			preferences->controls[_button_vehicle_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_dual_wield_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_crouch].add_button(_input_device_gamepad, _gamepad_binary_button_left_thumb, 0, false);
+			preferences->controls[_button_banshee_bomb].add_button(_input_device_gamepad, button_b, 0, false);
+			break;
+
+		case _button_preset_green_thumb:
+			add_jump_buttons(preferences, button_a);
+			add_reload_buttons(preferences, button_x);
+			add_action_buttons(preferences, button_x);
+			add_put_away_buttons(preferences, button_y);
+			add_pick_up_buttons(preferences, button_y);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_gamepad, button_y, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_white, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_black, 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_gamepad, _gamepad_binary_button_right_thumb, 0, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_speed_boost].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_e_brake].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_dual_wield_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_vehicle_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_scope_zoom].add_button(_input_device_gamepad, button_b, 0, false);
+			preferences->controls[_button_vehicle_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_dual_wield_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_crouch].add_button(_input_device_gamepad, _gamepad_binary_button_left_thumb, 0, false);
+			preferences->controls[_button_banshee_bomb].add_button(_input_device_gamepad, button_b, 0, false);
+			break;
+
+		case _button_preset_unknown4:
+			add_jump_buttons(preferences, button_a);
+			add_reload_buttons(preferences, button_black);
+			add_action_buttons(preferences, button_black);
+			add_put_away_buttons(preferences, button_y);
+			add_pick_up_buttons(preferences, button_white);
+			add_pick_up_buttons(preferences, button_y);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_gamepad, button_y, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_dpad_up, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_x, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_left, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_right, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_white, 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_gamepad, button_b, 0, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_speed_boost].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_e_brake].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_dual_wield_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_vehicle_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_scope_zoom].add_button(_input_device_gamepad, _gamepad_binary_button_right_thumb, 0, false);
+			preferences->controls[_button_vehicle_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_dual_wield_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_crouch].add_button(_input_device_gamepad, _gamepad_binary_button_left_thumb, 0, false);
+			preferences->controls[_button_banshee_bomb].add_button(_input_device_gamepad, button_b, 0, false);
+			break;
+
+		case _button_preset_unknown5:
+			add_jump_buttons(preferences, button_a);
+			add_reload_buttons(preferences, button_x);
+			add_action_buttons(preferences, button_x);
+			add_put_away_buttons(preferences, button_y);
+			add_pick_up_buttons(preferences, button_y);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_gamepad, button_y, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_dpad_up, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_white, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_left, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_right, 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_gamepad, button_black, 0, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_speed_boost].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_e_brake].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_dual_wield_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_vehicle_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_scope_zoom].add_button(_input_device_gamepad, _gamepad_binary_button_right_thumb, 0, false);
+			preferences->controls[_button_vehicle_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_dual_wield_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_crouch].add_button(_input_device_gamepad, button_b, 0, false);
+			preferences->controls[_button_banshee_bomb].add_button(_input_device_gamepad, button_black, 0, false);
+			break;
+
+		case _button_preset_unknown6:
+			add_jump_buttons(preferences, button_a);
+			add_reload_buttons(preferences, button_x);
+			add_action_buttons(preferences, button_x);
+			add_put_away_buttons(preferences, button_y);
+			add_pick_up_buttons(preferences, button_y);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_gamepad, button_y, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_dpad_up, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_white, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_left, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_right, 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_gamepad, _gamepad_binary_button_right_thumb, 0, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_gamepad, button_black, 0, false);
+			preferences->controls[_button_speed_boost].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_e_brake].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_dual_wield_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_vehicle_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_scope_zoom].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_vehicle_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_dual_wield_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_crouch].add_button(_input_device_gamepad, button_b, 0, false);
+			preferences->controls[_button_banshee_bomb].add_button(_input_device_gamepad, button_b, 0, false);
+			break;
+
+		case _button_preset_unknown7:
+			add_jump_buttons(preferences, button_white);
+			add_reload_buttons(preferences, button_b);
+			add_action_buttons(preferences, button_b);
+			add_put_away_buttons(preferences, button_y);
+			add_pick_up_buttons(preferences, button_a);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_gamepad, button_y, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_dpad_up, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_left, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_right, 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_gamepad, button_black, 0, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_speed_boost].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_e_brake].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_dual_wield_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_vehicle_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_scope_zoom].add_button(_input_device_gamepad, _gamepad_binary_button_right_thumb, 0, false);
+			preferences->controls[_button_vehicle_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_dual_wield_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_crouch].add_button(_input_device_gamepad, _gamepad_binary_button_left_thumb, 0, false);
+			preferences->controls[_button_banshee_bomb].add_button(_input_device_gamepad, button_black, 0, false);
+			break;
+
+		case _button_preset_unknown8:
+			preferences->controls[_button_jump].add_button(_input_device_gamepad, button_a, 0, false);
+			preferences->controls[_button_trick].add_button(_input_device_gamepad, button_a, 0, false);
+			preferences->controls[_button_brake].add_button(_input_device_gamepad, button_black, 0, false);
+			add_reload_buttons(preferences, button_x);
+			add_action_buttons(preferences, button_x);
+			add_put_away_buttons(preferences, button_y);
+			add_pick_up_buttons(preferences, button_y);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_gamepad, button_y, 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_gamepad, button_dpad_up, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_left, 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_gamepad, button_dpad_right, 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_gamepad, _gamepad_binary_button_right_thumb, 0, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_speed_boost].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_e_brake].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_dual_wield_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_vehicle_primary_fire].add_button(_input_device_gamepad, button_right_trigger, 0, false);
+			preferences->controls[_button_scope_zoom].add_button(_input_device_gamepad, button_black, 0, false);
+			preferences->controls[_button_vehicle_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_dual_wield_secondary_fire].add_button(_input_device_gamepad, button_left_trigger, 0, false);
+			preferences->controls[_button_crouch].add_button(_input_device_gamepad, button_b, 0, false);
+			preferences->controls[_button_banshee_bomb].add_button(_input_device_gamepad, button_black, 0, false);
+			break;
+		}
+
+		preferences->controls[_button_start].add_button(_input_device_gamepad, _gamepad_binary_button_start, 0, false);
+		preferences->controls[_button_back].add_button(_input_device_gamepad, _gamepad_binary_button_back, 0, false);
+		preferences->controls[_button_lean_left].add_button(_input_device_gamepad, button_dpad_left, 0, false);
+		preferences->controls[_button_lean_right].add_button(_input_device_gamepad, button_dpad_right, 0, false);
+		preferences->controls[_button_accept].add_button(_input_device_gamepad, _gamepad_analog_button_a, 0, false);
+		preferences->controls[_button_cancel].add_button(_input_device_gamepad, _gamepad_analog_button_b, 0, false);
+		preferences->controls[_button_roster].add_button(_input_device_gamepad, _gamepad_analog_button_x, 0, false);
+		preferences->controls[_button_ping_navpoints].add_button(_input_device_gamepad, _gamepad_binary_button_dpad_down, 0, false);
+		preferences->controls[_button_show_scoreboard].add_button(_input_device_gamepad, _gamepad_binary_button_back, 0, false);
+	}
+
+	bool left_stick_moves = joystick_preset == _joystick_preset_standard || joystick_preset == _joystick_preset_legacy;
+	preferences->controls[_extended_button_move_forward].add_button(_input_device_gamepad, left_stick_moves ? _gamepad_left_stick_up : _gamepad_right_stick_up, 0, false);
+	preferences->controls[_extended_button_move_backward].add_button(_input_device_gamepad, left_stick_moves ? _gamepad_left_stick_down : _gamepad_right_stick_down, 0, false);
+
+	bool left_stick_strafes = joystick_preset == _joystick_preset_standard || joystick_preset == _joystick_preset_legacy_south_paw;
+	preferences->controls[_extended_button_strafe_left].add_button(_input_device_gamepad, left_stick_strafes ? _gamepad_left_stick_left : _gamepad_right_stick_left, 0, false);
+	preferences->controls[_extended_button_strafe_right].add_button(_input_device_gamepad, left_stick_strafes ? _gamepad_left_stick_right : _gamepad_right_stick_right, 0, false);
+
+	bool right_stick_pitches = left_stick_moves;
+	preferences->controls[_extended_button_gamepad_pitch_forward].add_button(_input_device_gamepad, right_stick_pitches ? _gamepad_right_stick_up : _gamepad_left_stick_up, 0, false);
+	preferences->controls[_extended_button_gamepad_pitch_backward].add_button(_input_device_gamepad, right_stick_pitches ? _gamepad_right_stick_down : _gamepad_left_stick_down, 0, false);
+
+	bool right_stick_yaws = left_stick_strafes;
+	preferences->controls[_extended_button_gamepad_yaw_left].add_button(_input_device_gamepad, right_stick_yaws ? _gamepad_right_stick_left : _gamepad_left_stick_left, 0, false);
+	preferences->controls[_extended_button_gamepad_yaw_right].add_button(_input_device_gamepad, right_stick_yaws ? _gamepad_right_stick_right : _gamepad_left_stick_right, 0, false);
+
+#ifdef TAG_BUILD
+	long language = _language_english;
+#else
+	long language = get_current_language();
+#endif
+	bool left_handed = (keyboard_preset == _keyboard_preset_left_handed || keyboard_preset == _keyboard_preset_left_handed_alternate) ? true : false;
+	bool right_handed = left_handed ? false : true;
+	bool alternate = (keyboard_preset == _keyboard_preset_alternate || keyboard_preset == _keyboard_preset_left_handed_alternate) ? true : false;
+
+	preferences->controls[_button_start].add_button(_input_device_keyboard, _key_pause, 0, false);
+	preferences->controls[_button_start].add_button(_input_device_keyboard, _key_escape, 0, false);
+	preferences->controls[_button_accept].add_button(_input_device_keyboard, get_localized_key(language, _key_a), 0, false);
+	preferences->controls[_button_accept].add_button(_input_device_keyboard, _key_return, 0, false);
+	preferences->controls[_button_accept].add_button(_input_device_keyboard, _key_space, 0, false);
+	preferences->controls[_button_roster].add_button(_input_device_keyboard, _key_r, 0, false);
+	preferences->controls[_button_accept].add_button(_input_device_mouse, _mouse_button_left, 0, false);
+	preferences->controls[_button_ui_scroll_up].add_button(_input_device_mouse, _mouse_delta_w_forward, 0, false);
+	preferences->controls[_button_ui_scroll_down].add_button(_input_device_mouse, _mouse_delta_w_back, 0, false);
+	preferences->controls[_button_ping_navpoints].add_button(_input_device_keyboard, _key_p, 0, false);
+
+	if (keyboard_preset != k_keyboard_preset_custom)
+	{
+		preferences->controls[_button_back].add_button(_input_device_keyboard, right_handed ? _key_c : _key_y, 0, false);
+		preferences->controls[_extended_button_mouse_pitch_forward].add_button(_input_device_mouse, _mouse_delta_y_up, 0, false);
+		preferences->controls[_extended_button_mouse_pitch_backward].add_button(_input_device_mouse, _mouse_delta_y_down, 0, false);
+		preferences->controls[_extended_button_mouse_yaw_left].add_button(_input_device_mouse, _mouse_delta_x_left, 0, false);
+		preferences->controls[_extended_button_mouse_yaw_right].add_button(_input_device_mouse, _mouse_delta_x_right, 0, false);
+		preferences->controls[_extended_button_move_forward].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_w) : _key_i, 0, false);
+		preferences->controls[_extended_button_move_backward].add_button(_input_device_keyboard, right_handed ? _key_s : LOCALIZED_KEY(_key_k), 0, false);
+		preferences->controls[_extended_button_strafe_left].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_a) : _key_j, 0, false);
+		preferences->controls[_extended_button_strafe_right].add_button(_input_device_keyboard, right_handed ? _key_d : LOCALIZED_KEY(_key_l), 0, false);
+		preferences->controls[_extended_button_move_forward].add_button(_input_device_keyboard, _key_up_arrow, 0, false);
+		preferences->controls[_extended_button_move_backward].add_button(_input_device_keyboard, _key_down_arrow, 0, false);
+		preferences->controls[_extended_button_strafe_left].add_button(_input_device_keyboard, _key_left_arrow, 0, false);
+		preferences->controls[_extended_button_strafe_right].add_button(_input_device_keyboard, _key_right_arrow, 0, false);
+		preferences->controls[_button_crouch].add_button(_input_device_keyboard, right_handed ? _key_left_shift : _key_right_shift, 0, false);
+		preferences->controls[_button_jump].add_button(_input_device_keyboard, _key_space, 0, false);
+		preferences->controls[_button_brake].add_button(_input_device_keyboard, _key_space, 0, false);
+		preferences->controls[_button_trick].add_button(_input_device_keyboard, _key_space, 0, false);
+		preferences->controls[_button_text_chat_team].add_button(_input_device_keyboard, right_handed ? _key_b : _key_v, 0, false);
+		preferences->controls[_button_text_chat_toggle].add_button(_input_device_keyboard, _key_f1, 0, false);
+		preferences->controls[_button_team_voice].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_n) : LOCALIZED_KEY(_key_b), 0, false);
+		preferences->controls[_button_cancel].add_button(_input_device_keyboard, _key_b, 0, false);
+
+		if (alternate)
+		{
+			preferences->controls[_button_reload].add_button(_input_device_keyboard, right_handed ? _key_r : _key_u, 0, false);
+			preferences->controls[_button_pick_up_secondary_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_o, held_msec, false);
+			preferences->controls[_button_pick_up_secondary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_o, held_msec, false);
+			preferences->controls[_button_put_away_secondary_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_o, held_msec, false);
+			preferences->controls[_button_put_away_or_drop_secondary_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_o, held_msec, false);
+			preferences->controls[_button_pick_up_primary_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : LOCALIZED_KEY(_key_left_bracket), 0, false);
+			preferences->controls[_button_pick_up_primary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? _key_q : LOCALIZED_KEY(_key_left_bracket), 0, false);
+			preferences->controls[_button_trade_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : LOCALIZED_KEY(_key_left_bracket), 0, false);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : LOCALIZED_KEY(_key_right_bracket), 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_keyboard, right_handed ? _key_f : _key_backslash, 0, false);
+			preferences->controls[_button_enter_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+			preferences->controls[_button_board_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+			preferences->controls[_button_evict_from_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+			preferences->controls[_button_exit_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+			preferences->controls[_button_flip_vehicle].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+			preferences->controls[_button_touch_device].add_button(_input_device_keyboard, right_handed ? _key_t : LOCALIZED_KEY(_key_comma), 0, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_keyboard, LOCALIZED_KEY(_key_p), 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_keyboard, right_handed ? _key_g : LOCALIZED_KEY(_key_period), 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_keyboard, right_handed ? _key_x : LOCALIZED_KEY(_key_m), 0, false);
+		}
+		else
+		{
+			preferences->controls[_button_reload].add_button(_input_device_keyboard, right_handed ? _key_r : _key_u, 0, false);
+			preferences->controls[_button_pick_up_secondary_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : LOCALIZED_KEY(_key_o), held_msec, false);
+			preferences->controls[_button_pick_up_secondary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : LOCALIZED_KEY(_key_o), held_msec, false);
+			preferences->controls[_button_put_away_secondary_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : _key_o, held_msec, false);
+			preferences->controls[_button_put_away_or_drop_secondary_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : _key_o, held_msec, false);
+			preferences->controls[_button_pick_up_primary_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
+			preferences->controls[_button_pick_up_primary_multiplayer_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
+			preferences->controls[_button_trade_weapon].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
+			preferences->controls[_button_switch_weapon].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_q) : _key_o, 0, false);
+			preferences->controls[_button_melee_attack].add_button(_input_device_keyboard, right_handed ? _key_f : _key_h, 0, false);
+			preferences->controls[_button_enter_vehicle].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
+			preferences->controls[_button_board_vehicle].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
+			preferences->controls[_button_evict_from_vehicle].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
+			preferences->controls[_button_exit_vehicle].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, 0, false);
+			preferences->controls[_button_flip_vehicle].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, 0, false);
+			preferences->controls[_button_touch_device].add_button(_input_device_keyboard, right_handed ? _key_e : _key_u, held_msec, false);
+			preferences->controls[_button_throw_grenade].add_button(_input_device_keyboard, LOCALIZED_KEY(_key_p), 0, false);
+			preferences->controls[_button_switch_grenade].add_button(_input_device_keyboard, right_handed ? _key_g : LOCALIZED_KEY(_key_semicolon), 0, false);
+			preferences->controls[_button_flashlight].add_button(_input_device_keyboard, right_handed ? _key_x : _key_right_alt, 0, false);
+		}
+
+		preferences->controls[_button_fire].add_button(_input_device_mouse, right_handed ? _mouse_button_left : _mouse_button_right, 0, false);
+		preferences->controls[_button_throw_grenade].add_button(_input_device_mouse, right_handed ? _mouse_button_right : _mouse_button_left, 0, false);
+
+		if (right_handed && !alternate)
+		{
+			preferences->controls[_button_scope_zoom].add_button(_input_device_mouse, _mouse_button_middle, 0, false);
+		}
+		else
+		{
+			preferences->controls[_button_switch_grenade].add_button(_input_device_mouse, _mouse_button_middle, 0, false);
+		}
+
+		preferences->controls[_button_dual_wield_primary_fire].add_button(_input_device_mouse, _mouse_button_left, 0, false);
+		preferences->controls[_button_dual_wield_secondary_fire].add_button(_input_device_mouse, _mouse_button_right, 0, false);
+		preferences->controls[_button_vehicle_primary_fire].add_button(_input_device_mouse, right_handed ? _mouse_button_left : _mouse_button_right, 0, false);
+		preferences->controls[_button_vehicle_secondary_fire].add_button(_input_device_mouse, right_handed ? _mouse_button_right : _mouse_button_left, 0, false);
+		preferences->controls[_button_speed_boost].add_button(_input_device_mouse, right_handed ? _mouse_button_right : _mouse_button_left, 0, false);
+		preferences->controls[_button_e_brake].add_button(_input_device_mouse, right_handed ? _mouse_button_right : _mouse_button_left, 0, false);
+		preferences->controls[_button_banshee_bomb].add_button(_input_device_mouse, _mouse_button_middle, 0, false);
+		preferences->controls[_button_scope_zoom_in].add_button(_input_device_mouse, _mouse_delta_w_forward, 0, false);
+		preferences->controls[_button_scope_zoom_out].add_button(_input_device_mouse, _mouse_delta_w_back, 0, false);
+		preferences->controls[_button_scope_zoom].add_button(_input_device_keyboard, right_handed ? LOCALIZED_KEY(_key_z) : _key_n, 0, false);
+		preferences->controls[_extended_button_move_forward].add_button(_input_device_mouse, _mouse_button_5, 0, false);
+		preferences->controls[_extended_button_move_backward].add_button(_input_device_mouse, _mouse_button_4, 0, false);
+		preferences->controls[_extended_button_strafe_left].add_button(_input_device_mouse, _mouse_button_6, 0, false);
+		preferences->controls[_extended_button_strafe_right].add_button(_input_device_mouse, _mouse_button_7, 0, false);
+	}
+
+	preferences->active_input = _input_type_mouse_and_keyboard;
+
+	for (long game_control = 0; game_control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS; game_control++)
+	{
+		bool mapping_ok = false;
+
+		if (game_control == _button_scope_zoom || game_control == _button_scope_zoom_in || game_control == _button_scope_zoom_out)
+		{
+			mapping_ok = preferences->controls[_button_scope_zoom].button_count > 0 ||
+				(preferences->controls[_button_scope_zoom_in].button_count > 0 && preferences->controls[_button_scope_zoom_out].button_count > 0);
+		}
+		else
+		{
+			mapping_ok = preferences->controls[game_control].button_count > 0;
+		}
+
+		success = success && mapping_ok;
+		match_assert(THIS_FILE, 2637, mapping_ok || caller_handles_failures);
+	}
+
+	preferences->dead_zone_left[1] = LEFT_THUMB_DEAD_ZONE;
+	preferences->dead_zone_left[0] = LEFT_THUMB_DEAD_ZONE;
+	preferences->dead_zone_right[1] = RIGHT_THUMB_DEAD_ZONE;
+	preferences->dead_zone_right[0] = RIGHT_THUMB_DEAD_ZONE;
+	// Only the left radial dead zone is cleared here.
+	preferences->dead_zone_left[2] = 0;
+	preferences->unknown17C0 = true;
+	preferences->yaw_rate = k_player_default_look_yaw_rate;
+	preferences->mouse_yaw_rate = preferences->yaw_rate - k_mouse_yaw_rate_reduction;
+	preferences->pitch_rate = k_player_default_look_pitch_rate;
+	preferences->mouse_pitch_rate = preferences->pitch_rate - k_mouse_pitch_rate_reduction;
+	preferences->mouse_acceleration = k_default_mouse_acceleration;
+	preferences->unknown17AC = 1.0f;
+	preferences->unknown17B0 = 1.0f;
+	preferences->invert_look = false;
+	preferences->mouse_invert_look = false;
+	preferences->invert_aircraft_control = false;
+	preferences->mouse_invert_aircraft_control = false;
+	preferences->invert_dual_wield = true;
+	preferences->unknown18 = false;
+	preferences->binary_yaw_rate = 1.0f;
+	preferences->binary_pitch_rate = 1.0f;
+	preferences->stick_threshold = 0.25f;
+	preferences->mouse_delta_threshold = 0.05f;
+	preferences->mouse_wheel_threshold = 0.05f;
+
+	return success;
 }

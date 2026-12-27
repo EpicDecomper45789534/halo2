@@ -5,20 +5,9 @@
 #include "game/game_engine_internal.h"
 #include "saved_games/game_variant.h"
 #include "simulation/game_interface/simulation_game_entities.h"
-#include "simulation/game_interface/simulation_game_engine_globals.h"
+#include "simulation/game_interface/simulation_game_engine_vip.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_engine_vip.cpp"
-
-struct s_vip_engine_state_data
-{
-	s_game_engine_state_data global_state;
-	short team_values[k_multiplayer_team_count];
-};
-
-enum
-{
-	_simulation_vip_update_team_values_bit = k_simulation_game_engine_update_flag_count
-};
 
 extern s_vip_globals *vip_globals;
 
@@ -71,14 +60,14 @@ void c_vip_engine::build_simulation_update(unsigned long *update_mask, long stat
 		build_global_update(global_update_mask, &actual_update_mask, &vip_state_data->global_state);
 	}
 
-	if (TEST_BIT(*update_mask, _simulation_vip_update_team_values_bit))
+	if (TEST_BIT(*update_mask, _simulation_vip_update_team_bitvectors_bit))
 	{
 		for (long team_index = 0; team_index < game_engine_globals->active_teams; team_index++)
 		{
-			if (vip_state_data->team_values[team_index] != vip_globals->team_values[team_index])
+			if (vip_state_data->team_bitvectors[team_index] != vip_globals->team_bitvectors[team_index])
 			{
-				vip_state_data->team_values[team_index] = vip_globals->team_values[team_index];
-				SET_BIT(actual_update_mask, _simulation_vip_update_team_values_bit, true);
+				vip_state_data->team_bitvectors[team_index] = vip_globals->team_bitvectors[team_index];
+				SET_BIT(actual_update_mask, _simulation_vip_update_team_bitvectors_bit, true);
 			}
 		}
 	}
@@ -104,12 +93,12 @@ bool c_vip_engine::apply_simulation_update(unsigned long update_mask, long state
 		update_success = update_success && global_success;
 	}
 
-	if (TEST_BIT(update_mask, _simulation_vip_update_team_values_bit))
+	if (TEST_BIT(update_mask, _simulation_vip_update_team_bitvectors_bit))
 	{
 		for (long team_index = 0; team_index < game_engine_globals->active_teams; team_index++)
 		{
-			if (vip_globals->team_values[team_index] != vip_state_data->team_values[team_index])
-				vip_globals->team_values[team_index] = vip_state_data->team_values[team_index];
+			if (vip_globals->team_bitvectors[team_index] != vip_state_data->team_bitvectors[team_index])
+				vip_globals->team_bitvectors[team_index] = vip_state_data->team_bitvectors[team_index];
 		}
 	}
 
