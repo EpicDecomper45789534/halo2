@@ -1209,106 +1209,124 @@ static inline void scripted_sound_render_subtitle(long definition_index, long pe
 
 static void scripted_sound_new_internal(long definition_index, long source_object_index, real scale, real_decibel positional_gain, real_decibel first_person_gain, string_id playback_label, real *out_play_time_seconds)
 {
-	long scripted_sound_index;
-
-	if (!sound_is_disabled() && definition_index != NONE && (scripted_sound_index = scripted_sound_create_internal(definition_index)) != NONE)
+	if (sound_is_disabled())
 	{
-		long sound_index;
-		s_game_sound_impulse_datum *scripted_impulse_sound = &game_sound_globals->scripted_impulses[scripted_sound_index];
-		real play_time_seconds = game_sound_deterministic_get_permutation_playing_time(definition_index, &scripted_impulse_sound->deterministic_permutation);
-
 		if (out_play_time_seconds)
 		{
-			*out_play_time_seconds = play_time_seconds;
+			*out_play_time_seconds = 0.0f;
 		}
 
-		if (sound_class_get(sound_definition_get(definition_index))->is_speech() && map_id_is_built_in(game_options_get()->map_guid))
+		return;
+	}
+
+	long sound_index = NONE;
+
+	if (definition_index != NONE)
+	{
+		long scripted_sound_index = scripted_sound_create_internal(definition_index);
+
+		if (scripted_sound_index != NONE)
 		{
-			char subtitle_path[512];
+			s_game_sound_impulse_datum *scripted_impulse_sound = &game_sound_globals->scripted_impulses[scripted_sound_index];
+			real play_time_seconds = game_sound_deterministic_get_permutation_playing_time(definition_index, &scripted_impulse_sound->deterministic_permutation);
 
-			sprintf_s(subtitle_path, sizeof(subtitle_path), "subtitles\\%S", tag_name_strip_path(game_options_get()->scenario_path));
-
-			char *extension = strstr(subtitle_path, ".");
-
-			if (extension)
+			if (out_play_time_seconds)
 			{
-				*extension = 0;
+				*out_play_time_seconds = play_time_seconds;
 			}
 
-			if (!g_h2a2_is_cinematic_active || !g_h2a2_is_cinematic_active() || !h2a2_is_remastered())
+			if (sound_class_get(sound_definition_get(definition_index))->is_speech() && map_id_is_built_in(game_options_get()->map_guid))
 			{
-				scripted_sound_render_subtitle(definition_index, scripted_impulse_sound->deterministic_permutation.permutation_index, play_time_seconds);
-			}
-		}
+				char subtitle_path[512];
 
-		if (!movie_recording())
-		{
-			s_sound_override_playback_location const *override_location = sound_definition_try_and_get_override_location(
-				sound_definition_get(definition_index));
-			bool use_relative_override = override_location && override_location->override_flags.test(_sound_override_location_azimuth_bit);
+				sprintf_s(subtitle_path, sizeof(subtitle_path), "subtitles\\%S", tag_name_strip_path(game_options_get()->scenario_path));
 
-			scale = PIN(scale, 0.0f, 1.0f);
+				char *extension = strstr(subtitle_path, ".");
 
-			if (source_object_index != NONE || use_relative_override)
-			{
-				s_sound_attachment_data attachment_data;
-
-				if (source_object_index != NONE)
+				if (extension)
 				{
-					object_marker head_marker;
+					*extension = 0;
+				}
 
-					object_get_markers_by_string_id(source_object_index, _string_id_head, &head_marker, 1);
-					object_impulse_sound_initialize_attachment_data(
-						definition_index,
+				if (!g_h2a2_is_cinematic_active || !g_h2a2_is_cinematic_active() || !h2a2_is_remastered())
+				{
+					scripted_sound_render_subtitle(definition_index, scripted_impulse_sound->deterministic_permutation.permutation_index, play_time_seconds);
+				}
+			}
+
+			if (!movie_recording())
+			{
+				s_sound_override_playback_location const *override_location = sound_definition_try_and_get_override_location(
+					sound_definition_get(definition_index));
+				bool use_relative_override = override_location && override_location->override_flags.test(_sound_override_location_azimuth_bit);
+
+				scale = PIN(scale, 0.0f, 1.0f);
+
+				if (source_object_index != NONE || use_relative_override)
+				{
+					s_sound_attachment_data attachment_data;
+
+					if (source_object_index != NONE)
+					{
+						object_marker head_marker;
+
+						object_get_markers_by_string_id(source_object_index, _string_id_head, &head_marker, 1);
+						object_impulse_sound_initialize_attachment_data(
+							definition_index,
+							source_object_index,
+							head_marker.node_index,
+							&head_marker.node_matrix.position,
+							&head_marker.node_matrix.forward,
+							&attachment_data);
+					}
+
+					attachment_data.extra_data_flags.set(_sound_attachment_use_location_override_bit, override_location != NULL);
+
+					sound_index = object_impulse_sound_new_internal(
 						source_object_index,
-						head_marker.node_index,
-						&head_marker.node_matrix.position,
-						&head_marker.node_matrix.forward,
-						&attachment_data);
+						definition_index,
+						use_relative_override ? _sound_spatialization_mode_relative : _sound_spatialization_mode_absolute,
+						&attachment_data,
+						&g_scripted_sound_tracker,
+						scale,
+						game_sound_find_platform_playback_by_label(playback_label),
+						&scripted_impulse_sound->deterministic_permutation);
+
+					if (source_object_index != NONE)
+					{
+						object_type_notify_impulse_sound(source_object_index, definition_index, sound_index);
+					}
 				}
-
-				attachment_data.extra_data_flags.set(_sound_attachment_use_location_override_bit, override_location != NULL);
-
-				sound_index = object_impulse_sound_new_internal(
-					source_object_index,
-					definition_index,
-					use_relative_override ? _sound_spatialization_mode_relative : _sound_spatialization_mode_absolute,
-					&attachment_data,
-					&g_scripted_sound_tracker,
-					scale,
-					game_sound_find_platform_playback_by_label(playback_label),
-					&scripted_impulse_sound->deterministic_permutation);
-
-				if (source_object_index != NONE)
+				else
 				{
-					object_type_notify_impulse_sound(source_object_index, definition_index, sound_index);
+					s_game_sound_impulse_internal_parameters impulse_parameters;
+
+					impulse_parameters.source.volume_type = _sound_volume_sphere;
+					impulse_parameters.source.flags.clear();
+					impulse_parameters.source.flags.set(_sound_source_override_sound_class_disabled_bit, true);
+					impulse_parameters.source.spatialization_mode = _sound_spatialization_mode_none;
+					impulse_parameters.source.default_spatialization_mode = _sound_spatialization_mode_none;
+					impulse_parameters.source.scale = scale;
+					impulse_parameters.source.gain_db = k_maximum_sound_gain_db;
+					impulse_parameters.object_index = NONE;
+					impulse_parameters.playback_designator = game_sound_find_platform_playback_by_label(playback_label);
+					impulse_parameters.attachment_data = NULL;
+					impulse_parameters.tracker = &g_scripted_sound_tracker;
+					impulse_parameters.deterministic_permutation = &scripted_impulse_sound->deterministic_permutation;
+					sound_index = game_sound_impulse_new_internal(definition_index, &impulse_parameters);
 				}
+
+				scripted_impulse_sound->sound_impulse_index = sound_index;
 			}
 			else
 			{
-				s_game_sound_impulse_internal_parameters impulse_parameters;
-
-				impulse_parameters.source.volume_type = _sound_volume_sphere;
-				impulse_parameters.source.flags.clear();
-				impulse_parameters.source.flags.set(_sound_source_override_sound_class_disabled_bit, true);
-				impulse_parameters.source.spatialization_mode = _sound_spatialization_mode_none;
-				impulse_parameters.source.default_spatialization_mode = _sound_spatialization_mode_none;
-				impulse_parameters.source.scale = scale;
-				impulse_parameters.source.gain_db = k_maximum_sound_gain_db;
-				impulse_parameters.object_index = NONE;
-				impulse_parameters.playback_designator = game_sound_find_platform_playback_by_label(playback_label);
-				impulse_parameters.attachment_data = NULL;
-				impulse_parameters.tracker = &g_scripted_sound_tracker;
-				impulse_parameters.deterministic_permutation = &scripted_impulse_sound->deterministic_permutation;
-				sound_index = game_sound_impulse_new_internal(definition_index, &impulse_parameters);
+				scripted_impulse_sound->fake_cinematic_lipsync = true;
+				scripted_impulse_sound->attached_to_object_index = source_object_index;
 			}
-
-			scripted_impulse_sound->sound_impulse_index = sound_index;
 		}
-		else
+		else if (out_play_time_seconds)
 		{
-			scripted_impulse_sound->fake_cinematic_lipsync = true;
-			scripted_impulse_sound->attached_to_object_index = source_object_index;
+			*out_play_time_seconds = 0.0f;
 		}
 	}
 	else if (out_play_time_seconds)
