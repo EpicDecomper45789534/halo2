@@ -338,6 +338,11 @@ static real game_engine_get_scoreboard_alpha(long user_index);
 void game_engine_update_talkers(void);
 void game_engine_update_performance_throttles(long player_count);
 
+long game_ticks_to_scaled_ticks(long ticks);
+bool ice_cream_flavor_available(long flavor);
+long ice_cream_flavor_get_random_value(void);
+void game_results_notify_machine_left_gracefully(struct s_machine_identifier const *machine_identifier);
+
 /* ---------- globals */
 
 s_game_engine_globals *game_engine_globals;
@@ -745,7 +750,11 @@ void game_engine_get_timer(long *timer_type, long *timer_seconds)
 	match_assert(THIS_FILE, 1478, *timer_seconds>=0);
 }
 
-extern bool infection_player_is_zombie(long player_index);
+bool medic_player_is_medic(long player_index);
+bool medic_team_has_medic(long team_index);
+bool vip_player_is_vip(long player_index);
+bool infection_player_is_zombie(long player_index);
+long game_engine_type_to_game_type(long game_engine_type);
 
 real game_engine_get_player_value(long player_index, long value_type)
 {
@@ -778,14 +787,14 @@ real game_engine_get_player_value(long player_index, long value_type)
 				}
 			}
 		}
-		else if (current_game_variant()->game_engine_index == 0xb /* _game_engine_type_infection in MCC */)
+		else if (current_game_variant()->game_engine_index == _game_engine_type_medic)
 		{
-			bool is_zombie = infection_player_is_zombie(player_index);
+			bool is_medic = medic_player_is_medic(player_index);
 			s_game_variant const *variant = current_game_variant();
-			if (is_zombie)
+			if (is_medic)
 			{
-				short zombie_shield_setting = *(short const *)((byte const *)&variant->game_engine_variant + 0x6);
-				switch (zombie_shield_setting)
+				short medic_shield_setting = *(short const *)((byte const *)&variant->game_engine_variant + 0x6);
+				switch (medic_shield_setting)
 				{
 				case 0:
 					value = 1.0f;
@@ -1119,15 +1128,13 @@ bool game_engine_player_has_infinite_ammo(long player_index)
 	{
 		if (game_engine_flag_test(*(unsigned long const *)&current_game_variant()->game_engine_flags, 16))
 		{
-			return true;
+			has_infinite_ammo = true;
 		}
-		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut)
+		else if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut &&
+			player_is_juggernaut(player_index) &&
+			TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_infinite_ammo_bit))
 		{
-			if (player_is_juggernaut(player_index) &&
-				TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_infinite_ammo_bit))
-			{
-				has_infinite_ammo = true;
-			}
+			has_infinite_ammo = true;
 		}
 	}
 
@@ -2162,11 +2169,9 @@ long game_engine_variant_get_simulation_protocol(s_game_variant const *variant)
 
 struct s_halo_variant_data
 {
-	byte unknown0[0x4];
-	wchar_t name[0x20];
-	byte unknown44[0xec];
-	wchar_t string1[0x80];
-	wchar_t string2[0x80];
+	s_game_variant variant;
+	wchar_t name[128];
+	wchar_t description[128];
 };
 
 #pragma push_macro("memset")
@@ -2174,20 +2179,27 @@ struct s_halo_variant_data
 static void clear_unused_string_data(wchar_t *string, size_t max_length)
 {
 	size_t length = ustrnlen(string, (long)max_length);
+
 	if (length != 0)
 	{
 		size_t remaining = max_length - length;
+
 		if (remaining != 0)
 		{
 			memset(&string[length], 0, remaining * sizeof(wchar_t));
 		}
 	}
 }
+
 void variant_clear_unused_string_data(s_halo_variant_data *variant_data)
 {
-	clear_unused_string_data(variant_data->name, 0x20);
-	clear_unused_string_data(variant_data->string1, 0x80);
-	clear_unused_string_data(variant_data->string2, 0x80);
+	clear_unused_string_data(variant_data->variant.name, NUMBEROF(variant_data->variant.name));
+
+	wchar_t *string = variant_data->name;
+
+	clear_unused_string_data(string, NUMBEROF(variant_data->name));
+	string += NUMBEROF(variant_data->name);
+	clear_unused_string_data(string, NUMBEROF(variant_data->description));
 }
 #pragma pop_macro("memset")
 
@@ -5604,3 +5616,320 @@ __declspec(noinline) void c_candy_monitor_manager::initialize_for_new_map()
 	}
 }
 #pragma pop_macro("memset")
+
+long game_engine_get_current_talker(long user_index)
+{
+	long most_recent_player_index = NONE;
+	short most_recent_player_ticks = SHORT_MAX;
+	long const minimum_talking_ticks = game_ticks_to_scaled_ticks(4);
+	c_player_in_game_iterator player_iterator;
+
+	player_iterator.begin();
+	while (player_iterator.next())
+	{
+		long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index());
+		long talking_ticks = local_game_engine_globals.user_talker_data[user_index].talking_ticks[absolute_player_index];
+
+		if (talking_ticks >= minimum_talking_ticks && talking_ticks < most_recent_player_ticks)
+		{
+			most_recent_player_ticks = (short)talking_ticks;
+			most_recent_player_index = player_iterator.get_index();
+		}
+	}
+
+	return most_recent_player_index;
+}
+
+bool game_engine_hud_should_render_motion_sensor(long player_index)
+{
+	bool draw_motion_sensor = true;
+
+	if (game_engine_running())
+	{
+		if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut && player_is_juggernaut(player_index))
+		{
+			draw_motion_sensor = TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_motion_sensor_bit);
+		}
+		else if (current_game_variant()->game_engine_index == _game_engine_type_vip && vip_player_is_vip(player_index))
+		{
+			draw_motion_sensor = TEST_FLAG(current_game_variant()->game_engine_variant.unused[0], 3);
+		}
+		else if (current_game_variant()->game_engine_index == _game_engine_type_infection && infection_player_is_zombie(player_index))
+		{
+			draw_motion_sensor = TEST_FLAG(current_game_variant()->game_engine_variant.unused[0], 3);
+		}
+		else
+		{
+			draw_motion_sensor = current_game_variant()->game_engine_flags.test(_game_engine_motion_sensor_bit);
+		}
+	}
+
+	long random_value = ice_cream_flavor_get_random_value();
+
+	if (ice_cream_flavor_available(18) || random_value == 4)
+	{
+		draw_motion_sensor = false;
+	}
+
+	return draw_motion_sensor;
+}
+
+bool game_engine_player_has_shield(long player_index)
+{
+	bool result = true;
+
+	if (game_engine_running())
+	{
+		if (player_index != NONE)
+		{
+			if (current_game_variant()->game_engine_index == _game_engine_type_juggernaut && player_is_juggernaut(player_index))
+			{
+				if (TEST_FLAG(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_overshields_bit))
+				{
+					result = true;
+				}
+				else
+				{
+					result = current_game_variant()->shield_setting != _game_variant_shield_setting_no_shields;
+				}
+			}
+			else if (current_game_variant()->game_engine_index == _game_engine_type_medic && medic_player_is_medic(player_index))
+			{
+				result = true;
+			}
+			else
+			{
+				result = current_game_variant()->shield_setting != _game_variant_shield_setting_no_shields;
+			}
+		}
+	}
+
+	return result;
+}
+
+bool game_engine_player_is_out_of_lives(long player_index)
+{
+	bool out_of_lives = false;
+
+	if (current_game_variant()->lives_per_round > 0)
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index == NONE && player->multiplayer.remaining_lives == 0)
+		{
+			out_of_lives = true;
+		}
+	}
+
+	if (current_game_engine()->get_type() == _game_engine_type_medic)
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index == NONE && !medic_team_has_medic(player->configuration.team_index))
+		{
+			out_of_lives = true;
+		}
+	}
+
+	return out_of_lives;
+}
+
+void game_engine_render_debug(void)
+{
+	game_engine_render_spawn_points();
+}
+
+__declspec(noinline) long match_game_type(long game_engine_type, long game_type_count, short const *game_type)
+{
+	long matched_game_type_index = NONE;
+	long game_type_index;
+
+	if (game_engine_running())
+	{
+		long scenario_game_type = game_engine_type_to_game_type(game_engine_type);
+
+		for (game_type_index = 0; game_type_index < game_type_count; game_type_index++)
+		{
+			bool this_game_type_is_valid = scenario_game_type == game_type[game_type_index];
+
+			if ((game_engine_type == _game_engine_type_assault || game_engine_type == _game_engine_type_ctf) &&
+				(game_type[game_type_index] == _game_engine_type_assault || game_type[game_type_index] == _game_engine_type_ctf))
+			{
+				this_game_type_is_valid = true;
+			}
+
+			if (_game_engine_all == game_type[game_type_index])
+			{
+				this_game_type_is_valid |= true;
+			}
+			else if (_game_engine_all_non_team == game_type[game_type_index])
+			{
+				this_game_type_is_valid |= game_engine_type != _game_engine_type_ctf && game_engine_type != _game_engine_type_assault;
+			}
+			else if (_game_engine_all_normal == game_type[game_type_index])
+			{
+				this_game_type_is_valid |= game_engine_type != _game_engine_type_ctf && game_engine_type != _game_engine_type_assault;
+			}
+
+			if (this_game_type_is_valid)
+			{
+				matched_game_type_index = game_type_index;
+				break;
+			}
+		}
+	}
+	else
+	{
+		for (game_type_index = 0; game_type_index < game_type_count; game_type_index++)
+		{
+			if (_game_engine_type_none == game_type[game_type_index])
+			{
+				matched_game_type_index = game_type_index;
+				break;
+			}
+		}
+	}
+
+	return matched_game_type_index;
+}
+
+bool c_candy_monitor_manager::object_is_monitored(long object_index)
+{
+	scenario *scenario = global_scenario_get();
+	short monitor_index;
+	bool monitored = false;
+
+	match_assert(THIS_FILE, 3981, !game_is_predicted());
+
+	for (monitor_index = 0; monitor_index < scenario->netgame_equipment.count; monitor_index++)
+	{
+		scenario_netgame_equipment *equipment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3985, scenario)->netgame_equipment, monitor_index, scenario_netgame_equipment);
+
+		if (match_game_type(game_engine_get_type(), NUMBEROF(equipment->game_types), equipment->game_types) != NONE)
+		{
+			s_candy_monitor *monitor = &m_candy_monitors[monitor_index];
+
+			if (monitor->spawned_object_index != NONE && monitor->spawned_object_index == object_index)
+			{
+				monitored = true;
+				break;
+			}
+		}
+	}
+
+	return monitored;
+}
+
+void game_engine_boot_player(long booted_player_index)
+{
+	player_datum *booted_player = NULL;
+
+	match_assert(THIS_FILE, 11423, !game_is_predicted());
+	match_assert(THIS_FILE, 11424, booted_player_index != NONE);
+
+	booted_player = (player_datum *)datum_try_and_get(player_data, booted_player_index);
+	if (booted_player)
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_player_booted_player, &event_data);
+		game_engine_set_event_effect_player_and_team(booted_player_index, &event_data);
+		game_engine_send_event(&event_data);
+		game_results_notify_machine_left_gracefully(&booted_player->machine_identifier);
+		simulation_boot_machine(&booted_player->machine_identifier, true, 8);
+	}
+}
+
+void game_engine_update_talkers(void)
+{
+	word handled_users = 0;
+	long user_index;
+
+	for (user_index = players_first_active_user(); user_index != NONE; user_index = players_next_active_user(user_index))
+	{
+		long player_index = player_index_from_user_index(user_index);
+
+		if (player_index != NONE)
+		{
+			word handled_players = 0;
+			long player_num;
+			c_player_in_game_iterator player_iterator;
+
+			player_iterator.begin();
+			while (player_iterator.next())
+			{
+				long other_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index());
+				bool other_player_is_talking_to_us = voice_local_player_hears_remote_talking_player(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), other_player_index);
+
+				if (other_player_is_talking_to_us)
+				{
+					local_game_engine_globals.user_talker_data[user_index].talking_ticks[other_player_index]++;
+					SET_FLAG(handled_players, other_player_index, true);
+				}
+			}
+
+			for (player_num = 0; player_num < k_maximum_players; player_num++)
+			{
+				if (!TEST_FLAG(handled_players, player_num))
+				{
+					local_game_engine_globals.user_talker_data[user_index].talking_ticks[player_num] = 0;
+				}
+			}
+
+			SET_FLAG(handled_users, user_index, true);
+		}
+	}
+
+	for (user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		if (!TEST_FLAG(handled_users, user_index))
+		{
+			local_game_engine_globals.user_talker_data[user_index].talking_ticks.set_all(0);
+		}
+	}
+}
+
+void game_engine_update_player_target(long player_index)
+{
+	player_datum *player = player_get(player_index);
+	long target_player_index = NONE;
+	long const k_full_alpha_display_count = 256;
+	real const k_alpha_in_time = 0.25f;
+	real const k_alpha_out_time = 1.0f;
+	long const k_alpha_in_display_count_velocity = real_to_long_round(k_full_alpha_display_count / game_seconds_to_ticks_real(k_alpha_in_time));
+	long const k_alpha_out_display_count_velocity = real_to_long_round(k_full_alpha_display_count / game_seconds_to_ticks_real(k_alpha_out_time));
+
+	if (player->user_index != NONE)
+	{
+		target_player_index = player_control_get_target_player_index(player->user_index);
+	}
+
+	if (target_player_index != NONE)
+	{
+		player_datum *target_player = player_get(target_player_index);
+		unit_datum *target_player_unit = unit_get(target_player->unit_index);
+
+		match_assert(THIS_FILE, 10576, target_player_unit->unit.player_index==target_player_index);
+	}
+
+	if (player->multiplayer.player_display_index != target_player_index)
+	{
+		if (player->multiplayer.player_display_count > 0 && target_player_index == NONE)
+		{
+			player->multiplayer.player_display_count = MAX(player->multiplayer.player_display_count - k_alpha_out_display_count_velocity, 0);
+		}
+		else if (player->multiplayer.player_display_count > 0 && target_player_index != NONE)
+		{
+			player->multiplayer.player_display_count = MAX(player->multiplayer.player_display_count - k_alpha_in_display_count_velocity, 0);
+		}
+
+		if (player->multiplayer.player_display_count == 0)
+		{
+			player->multiplayer.player_display_index = target_player_index;
+		}
+	}
+	else
+	{
+		player->multiplayer.player_display_count = MIN(player->multiplayer.player_display_count + k_alpha_in_display_count_velocity, k_full_alpha_display_count);
+	}
+}

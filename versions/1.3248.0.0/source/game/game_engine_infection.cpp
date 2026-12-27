@@ -3,6 +3,8 @@
 #include "cseries/cseries.h"
 #include "game/game.h"
 #include "game/game_engine_internal.h"
+#include "game/game_engine.h"
+#include "game/players.h"
 #include "saved_games/game_variant.h"
 #include "simulation/game_interface/simulation_game_entities.h"
 #include "simulation/game_interface/simulation_game_engine_infection.h"
@@ -164,4 +166,16 @@ long c_infection_engine::get_simulation_entity_type() const
 
 void c_infection_engine::promote_to_simulation_authority() const
 {
+}
+
+bool infection_player_is_zombie(long player_index)
+{
+	bool is_zombie = false;
+
+	if (player_index != NONE && !game_engine_player_is_out_of_lives(player_index))
+	{
+		is_zombie = player_get(player_index)->configuration.team_index == 1;
+	}
+
+	return is_zombie;
 }

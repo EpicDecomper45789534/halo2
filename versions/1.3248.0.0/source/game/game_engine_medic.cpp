@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "game/game.h"
 #include "game/game_engine_internal.h"
+#include "game/players.h"
 #include "saved_games/game_variant.h"
 #include "simulation/game_interface/simulation_game_entities.h"
 #include "simulation/game_interface/simulation_game_engine_medic.h"
@@ -156,4 +157,36 @@ long c_medic_engine::get_simulation_entity_type() const
 
 void c_medic_engine::promote_to_simulation_authority() const
 {
+}
+
+bool medic_player_is_medic(long player_index)
+{
+	bool is_medic = false;
+
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+
+		is_medic = TEST_BIT(game_engine_globals->medic_globals.team_bitvectors[player->configuration.team_index], player_index);
+	}
+
+	return is_medic;
+}
+
+bool medic_team_has_medic(long team_index)
+{
+	bool has_medic = false;
+	c_player_in_game_iterator player_iterator;
+
+	player_iterator.begin();
+	while (player_iterator.next())
+	{
+		if (player_iterator.get_datum()->configuration.team_index == team_index && medic_player_is_medic(player_iterator.get_index()))
+		{
+			has_medic = true;
+			break;
+		}
+	}
+
+	return has_medic;
 }

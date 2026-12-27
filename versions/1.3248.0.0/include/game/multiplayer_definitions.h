@@ -25,6 +25,7 @@ enum e_dynamic_respawn_zone_type
 	_dynamic_spawn_zone_last_race_flag,
 	_dynamic_spawn_zone_dead_ally,
 	_dynamic_spawn_zone_controlled_territory,
+	_dynamic_spawn_zone_medic,
 	k_number_of_dynamic_spawn_zones
 };
 
@@ -202,7 +203,7 @@ struct s_multiplayer_runtime_globals_definition
 	real dynamic_spawn_lower_height;
 	long unused2[10];
 	s_dynamic_spawn_zone_definition dynamic_spawn_zones[k_number_of_dynamic_spawn_zones];
-	long unused3[152];
+	long unused3[145];
 	tag_block multiplayer_constants;              /* s_multiplayer_constants */
 	tag_block status_responses;                   /* s_game_engine_status_response */
 	tag_reference hud_definition;

@@ -213,7 +213,7 @@ void unit_animation_reset(long unit_index);
 void unit_dialogue_setup(long unit_index, string_id variant_name);
 bool game_engine_running(void);
 s_game_variant const *current_game_variant(void);
-bool infection_player_is_zombie(long player_index);
+bool medic_player_is_medic(long player_index);
 bool weapon_prevents_driving(long weapon_index);
 bool weapon_prevents_gunning(long weapon_index);
 bool unit_seat_is_being_boarded(long parent_unit_index, short destination_seat_index);
@@ -977,7 +977,7 @@ bool unit_can_enter_seat(long unit_index, long parent_unit_index, short seat_ind
 	if (game_engine_running() && *(long const *)((char const *)current_game_variant() + 0x44) == 0xb)
 	{
 		long player_index = player_index_from_unit_index(unit_index);
-		if (player_index != NONE && infection_player_is_zombie(player_index) && seat->flags.test(_unit_seat_driver_bit))
+		if (player_index != NONE && medic_player_is_medic(player_index) && seat->flags.test(_unit_seat_driver_bit))
 		{
 			can_enter_seat = false;
 		}

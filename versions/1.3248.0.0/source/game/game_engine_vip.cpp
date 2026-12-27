@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "game/game.h"
 #include "game/game_engine_internal.h"
+#include "game/players.h"
 #include "saved_games/game_variant.h"
 #include "simulation/game_interface/simulation_game_entities.h"
 #include "simulation/game_interface/simulation_game_engine_vip.h"
@@ -157,4 +158,18 @@ long c_vip_engine::get_simulation_entity_type() const
 
 void c_vip_engine::promote_to_simulation_authority() const
 {
+}
+
+bool vip_player_is_vip(long player_index)
+{
+	bool is_vip = false;
+
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+
+		is_vip = TEST_BIT(game_engine_globals->vip_globals.team_bitvectors[player->configuration.team_index], player_index);
+	}
+
+	return is_vip;
 }
