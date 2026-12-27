@@ -1576,6 +1576,25 @@ bool actor_get_running_blind_vector(
 	return found_vector;
 }
 
+/* the unit of a character that names none is that of its closest parent with one */
+long character_definition_get_unit_definition_index(long character_definition_index)
+{
+	c_character_definition_iterator iterator;
+
+	iterator.begin(character_definition_index);
+	for (long index = iterator.next(); index != NONE; index = iterator.next())
+	{
+		character_definition const *character = (character_definition const *)tag_get(CHARACTER_DEFINITION_TAG, index);
+
+		if (character->unit_reference.index != NONE)
+		{
+			return character->unit_reference.index;
+		}
+	}
+
+	return NONE;
+}
+
 void actors_move_randomly(
 	void)
 {

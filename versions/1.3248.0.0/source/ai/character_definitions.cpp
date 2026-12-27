@@ -128,6 +128,29 @@ CHARACTER_DEFINITION_MULTI_PROPERTIES_GET(ready, 2821)
 CHARACTER_DEFINITION_MULTI_PROPERTIES_GET(idle, 2822)
 CHARACTER_DEFINITION_PROPERTIES_GET(look, 2823)
 
+void c_character_definition_iterator::begin(long character_definition_index)
+{
+	m_character_definition_index = NONE;
+	m_next_character_definition_index = character_definition_index;
+}
+
+long c_character_definition_iterator::next(void)
+{
+	long character_definition_index = m_next_character_definition_index;
+
+	m_character_definition_index = NONE;
+
+	if (character_definition_index != NONE)
+	{
+		character_definition const *character = (character_definition const *)tag_get(CHARACTER_DEFINITION_TAG, character_definition_index);
+
+		m_character_definition_index = character_definition_index;
+		m_next_character_definition_index = character->parent_reference.index;
+	}
+
+	return m_character_definition_index;
+}
+
 character_perception_properties *actor_perception_properties_get(long actor_index)
 {
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
