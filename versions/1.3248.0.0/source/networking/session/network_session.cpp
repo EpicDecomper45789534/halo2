@@ -126,6 +126,7 @@ static char const *k_network_session_mode_strings[k_network_session_mode_count] 
 	"setup",
 	"ready",
 	"in-game",
+	"between-game",
 	"post-game",
 	"migration-start",
 	"migration-joining",

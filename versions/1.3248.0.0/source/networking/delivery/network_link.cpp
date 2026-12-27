@@ -262,7 +262,7 @@ bool c_network_link::add_channel(
 	return success;
 }
 
-long c_network_link::get_associated_link_channel_index(
+__declspec(noinline) long c_network_link::get_associated_link_channel_index(
 	long packet_mode,
 	transport_address const *address) const
 {
@@ -462,4 +462,20 @@ bool c_network_link::read_data_immediate(
 	}
 
 	return packet_received;
+}
+
+long c_network_link::get_associated_channel(
+	long packet_mode,
+	transport_address const *address) const
+{
+	long channel_index = NONE;
+	long link_channel_index = get_associated_link_channel_index(packet_mode, address);
+
+	if (link_channel_index != NONE)
+	{
+		match_assert(THIS_FILE, 522, link_channel_index>=0 && link_channel_index<m_channel_count);
+		channel_index = m_channels[link_channel_index].channel_index;
+	}
+
+	return channel_index;
 }

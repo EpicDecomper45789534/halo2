@@ -642,6 +642,7 @@ enum e_network_session_mode
 	_network_session_mode_setup,
 	_network_session_mode_ready,
 	_network_session_mode_in_game,
+	_network_session_mode_between_game,
 	_network_session_mode_post_game,
 	_network_session_mode_migration_start,
 	_network_session_mode_migration_joining,

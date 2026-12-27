@@ -27,6 +27,8 @@ NETWORK_CHANNEL.CPP
 #include "networking/session/network_observer.h"
 #include "networking/transport/transport_address.h"
 
+#undef memset
+
 /* ---------- constants */
 
 enum
@@ -493,7 +495,7 @@ bool c_network_channel_simulation_interface::established() const
 	return m_established;
 }
 
-bool c_network_channel_simulation_interface::data_expected() const
+__declspec(noinline) bool c_network_channel_simulation_interface::data_expected() const
 {
 	match_assert(THIS_FILE, 2064, m_initialized);
 	return m_established;
@@ -559,4 +561,304 @@ long c_network_channel_simulation_gatekeeper::read_from_packet(
 	}
 
 	return read_result;
+}
+
+bool c_network_channel::allocate(
+	long channel_index,
+	unsigned long flags,
+	char const *remote_address_string,
+	c_network_link *link,
+	c_network_message_gateway *gateway,
+	c_network_message_handler *message_handler,
+	s_channel_configuration const *configuration)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 88, valid_channel_flags(flags));
+	match_assert(THIS_FILE, 89, link);
+	match_assert(THIS_FILE, 90, gateway);
+	match_assert(THIS_FILE, 91, message_handler);
+	match_assert(THIS_FILE, 92, configuration);
+	match_assert(THIS_FILE, 93, m_channel_state==_network_channel_state_none);
+	match_assert(THIS_FILE, 96, !TEST_BIT(flags, _network_channel_loopback_server_bit));
+	match_assert(THIS_FILE, 97, !TEST_BIT(flags, _network_channel_loopback_client_bit));
+
+	m_channel_state = _network_channel_state_empty;
+	m_channel_closure_reason = _network_channel_reason_none;
+	memset(&m_channel_closure_address, 0, sizeof(m_channel_closure_address));
+	m_channel_index = channel_index;
+	m_channel_flags = flags;
+	m_channel_identifier = NONE;
+	m_remote_channel_identifier = NONE;
+	m_link = link;
+	m_gateway = gateway;
+	m_message_handler = message_handler;
+	m_configuration = configuration;
+
+	match_assert(THIS_FILE, 112, network_channel_get(m_channel_index)==this);
+
+	m_client_count = 0;
+	memset(m_clients, 0, sizeof(m_clients));
+	m_simulation_interface = NULL;
+	m_observer_interface = NULL;
+
+	csstrnzcpy(m_channel_name, remote_address_string == NULL ? "unknown" : remote_address_string, sizeof(m_channel_name));
+
+	if (success && TEST_BIT(m_channel_flags, _network_channel_delivery_notification_bit))
+	{
+		m_connection_index = network_connection_new(get_name());
+		if (m_connection_index != NONE)
+		{
+			unsigned long client_flags =
+				FLAG(_network_channel_client_base_client_bit) |
+				FLAG(_network_channel_client_can_lose_connection_bit) |
+				FLAG(_network_channel_client_data_may_be_delayed_safely_bit);
+			register_base_client(client_flags, network_connection_get(m_connection_index));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:channel: [%s] failed to allocate components, out of connections", get_name()));
+			success = false;
+		}
+	}
+
+	if (success && TEST_BIT(m_channel_flags, _network_channel_reliable_messages_bit))
+	{
+		m_message_queue_index = network_message_queue_new(get_name());
+		if (m_message_queue_index != NONE)
+		{
+			unsigned long client_flags =
+				FLAG(_network_channel_client_base_client_bit) |
+				FLAG(_network_channel_client_wants_retired_events_bit) |
+				FLAG(_network_channel_client_can_lose_connection_bit);
+			register_base_client(client_flags, network_message_queue_get(m_message_queue_index));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:channel: [%s] failed to allocate components, out of message queues", get_name()));
+			success = false;
+		}
+	}
+
+	if (success && TEST_BIT(m_channel_flags, _network_channel_simulation_bit))
+	{
+		unsigned long client_flags = FLAG(_network_channel_client_base_client_bit);
+		register_base_client(client_flags, &m_simulation_gatekeeper);
+	}
+
+	if (!success)
+	{
+		deallocate();
+	}
+
+	return success;
+}
+
+void c_network_channel::send_packet(
+	c_bitstream *encrypted_packet_portion,
+	c_bitstream *cleartext_packet_portion,
+	bool sequenced_packet,
+	bool force_fill_packet,
+	long voice_data_size,
+	void *voice_data,
+	long *out_bytes_on_wire,
+	long *out_bytes_game_data,
+	long *out_bytes_voice_data)
+{
+	long packet_sequence_number = NONE;
+	bool send_packet = true;
+	bool clients_desired_more_data = false;
+	long bytes_transmitted_on_wire = 0;
+	long bytes_transmitted_game = 0;
+	long bytes_transmitted_voice = 0;
+	long bits_utilised_game = 0;
+
+	match_assert(THIS_FILE, 991, encrypted_packet_portion);
+	match_assert(THIS_FILE, 992, cleartext_packet_portion);
+	match_assert(THIS_FILE, 993, !sequenced_packet || TEST_BIT(m_channel_flags, _network_channel_delivery_notification_bit));
+
+	if (sequenced_packet)
+	{
+		c_network_connection *connection = network_connection_get(m_connection_index);
+		packet_sequence_number = connection->generate_sequence_number(network_time_get());
+		send_packet = packet_sequence_number != NONE;
+	}
+
+	if (send_packet)
+	{
+		long space_required_bits_total = 0;
+
+		encrypted_packet_portion->begin_writing(8, network_globals.bitstream_debug_mode, network_globals.enable_bitstream_structure_capture);
+		encrypted_packet_portion->push_structure("channel", NONE, 0);
+		cleartext_packet_portion->begin_writing(8, 0, false);
+		match_assert(THIS_FILE, 1016, cleartext_packet_portion->get_space_used_in_bits()==0);
+
+		long total_bits_available = encrypted_packet_portion->get_space_left_in_bits();
+
+		unsigned long required_client_flags;
+		if (m_simulation_interface != NULL && m_simulation_interface->data_expected())
+		{
+			required_client_flags = 0;
+			m_simulation_gatekeeper.set_write_simulation_data_available(true);
+		}
+		else
+		{
+			required_client_flags = FLAG(_network_channel_client_base_client_bit);
+			m_simulation_gatekeeper.set_write_simulation_data_available(false);
+		}
+
+		s_client_iterator iterator;
+		iterator_begin(&iterator, required_client_flags);
+
+		long space_required_bits_per_client[k_network_channel_maximum_clients];
+		memset(space_required_bits_per_client, 0, sizeof(space_required_bits_per_client));
+
+		while (iterator_next(&iterator))
+		{
+			long client_bits = iterator.client->space_required_bits(total_bits_available, total_bits_available - space_required_bits_total);
+
+			match_assert(THIS_FILE, 1043, iterator.client_index>=0 && iterator.client_index<k_network_channel_maximum_clients);
+			match_assert(THIS_FILE, 1044, space_required_bits_per_client[iterator.client_index]==0);
+
+			space_required_bits_per_client[iterator.client_index] = client_bits;
+			space_required_bits_total += client_bits;
+		}
+
+		space_required_bits_total++;
+		if (space_required_bits_total > total_bits_available)
+		{
+			/* the name of the channel is missing */
+			NETWORK_EVENT(_network_event_level_error, (
+				"networking:channel: [%s] send_packet: packet is too small [%d bits] to contain minimum client size [%d bits]!",
+				total_bits_available,
+				space_required_bits_total));
+			send_packet = false;
+		}
+
+		if (send_packet)
+		{
+			iterator_begin(&iterator, required_client_flags);
+			while (iterator_next(&iterator))
+			{
+				long initial_space_remaining = encrypted_packet_portion->get_space_left_in_bits();
+				match_assert(THIS_FILE, 1073, iterator.client_index>=0 && iterator.client_index<k_network_channel_maximum_clients);
+
+				long client_reserved_bits = space_required_bits_per_client[iterator.client_index];
+				match_assert(THIS_FILE, 1077, initial_space_remaining >= client_reserved_bits);
+
+				space_required_bits_total -= client_reserved_bits;
+				match_assert(THIS_FILE, 1081, space_required_bits_total>=0);
+
+				if (iterator.client->write_to_packet(
+					packet_sequence_number,
+					encrypted_packet_portion,
+					cleartext_packet_portion,
+					client_reserved_bits,
+					space_required_bits_total))
+				{
+					clients_desired_more_data = true;
+				}
+
+				if (encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits() < space_required_bits_total)
+				{
+					unsigned long bits_written = initial_space_remaining - (encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits());
+					NETWORK_EVENT(_network_event_level_critical, (
+						"networking:channel:send_packet: client '%s' overflowed by writing %d bits (min-request %d, left %d < %d)",
+						iterator.client->get_client_name(),
+						bits_written,
+						client_reserved_bits,
+						encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits(),
+						space_required_bits_total));
+					send_packet = false;
+					break;
+				}
+			}
+		}
+
+		if (send_packet)
+		{
+			bits_utilised_game = encrypted_packet_portion->get_space_used_in_bits() + cleartext_packet_portion->get_space_used_in_bits();
+
+			match_assert(THIS_FILE, 1115, encrypted_packet_portion->get_space_left_in_bits()-cleartext_packet_portion->get_space_used_in_bits()>=1);
+
+			long filler_size_bits;
+			if (force_fill_packet && encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits() > 1 + k_network_channel_filler_size_bits)
+			{
+				filler_size_bits = encrypted_packet_portion->get_space_left_in_bits() - cleartext_packet_portion->get_space_used_in_bits() - (1 + k_network_channel_filler_size_bits);
+				long filler_size_bytes = (filler_size_bits + CHAR_BITS - 1) / CHAR_BITS;
+
+				match_assert(THIS_FILE, 1125, filler_size_bits>0);
+				match_assert(THIS_FILE, 1126, filler_size_bytes>0 && filler_size_bytes<=k_network_channel_filler_size_maximum_bytes);
+
+				encrypted_packet_portion->write_bool("filler-exists", true);
+				encrypted_packet_portion->write_integer("filler-size-bits", (unsigned long)filler_size_bits, k_network_channel_filler_size_bits);
+
+				byte filler[k_network_channel_filler_size_maximum_bytes];
+				memset(filler, 0, filler_size_bytes);
+				encrypted_packet_portion->write_raw_data("filler", filler, filler_size_bits);
+
+				match_assert(THIS_FILE, 1134, encrypted_packet_portion->get_space_left_in_bits()-cleartext_packet_portion->get_space_used_in_bits()==0);
+			}
+			else
+			{
+				encrypted_packet_portion->write_bool("filler-exists", false);
+			}
+
+			match_assert(THIS_FILE, 1141, !encrypted_packet_portion->overflowed());
+		}
+	}
+
+	if (send_packet)
+	{
+		encrypted_packet_portion->pop_structure("channel", NONE);
+		encrypted_packet_portion->finish_writing(NULL);
+		cleartext_packet_portion->finish_writing(NULL);
+
+		if (encrypted_packet_portion->begin_consistency_check() && cleartext_packet_portion->begin_consistency_check())
+		{
+			receive_packet(encrypted_packet_portion, cleartext_packet_portion, 0, true);
+		}
+
+		m_link->send_channel(encrypted_packet_portion, cleartext_packet_portion, voice_data_size, (byte const *)voice_data, m_channel_index, &bytes_transmitted_on_wire);
+
+		if (bytes_transmitted_on_wire > 0)
+		{
+			long encrypted_size_bytes = 0;
+			long cleartext_size_bytes = 0;
+			encrypted_packet_portion->get_data(&encrypted_size_bytes);
+			cleartext_packet_portion->get_data(&cleartext_size_bytes);
+			bytes_transmitted_game = encrypted_size_bytes + cleartext_size_bytes;
+			bytes_transmitted_voice = voice_data_size;
+		}
+
+		if ((network_globals.print_packets) && (g_network_status_filter_name[0] == '\0' || csstristr(get_name(), g_network_status_filter_name) != NULL))
+		{
+			encrypted_packet_portion->dump_structure();
+			cleartext_packet_portion->dump_structure();
+		}
+
+		if (packet_sequence_number != NONE)
+		{
+			c_network_connection *connection = network_connection_get(m_connection_index);
+			connection->notify_packet_sent(packet_sequence_number, bytes_transmitted_on_wire);
+		}
+
+		if (m_observer_interface != NULL)
+		{
+			m_observer_interface->notify_channel_packet_sent(m_channel_index, bytes_transmitted_on_wire, clients_desired_more_data);
+		}
+	}
+
+	if (out_bytes_on_wire != NULL)
+	{
+		*out_bytes_on_wire = bytes_transmitted_on_wire;
+	}
+	if (out_bytes_game_data != NULL)
+	{
+		*out_bytes_game_data = bytes_transmitted_game;
+	}
+	if (out_bytes_voice_data != NULL)
+	{
+		*out_bytes_voice_data = bytes_transmitted_voice;
+	}
 }

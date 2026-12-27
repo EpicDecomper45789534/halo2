@@ -1343,3 +1343,13 @@ bool stream_expansion_compare_candidates(
 
 	return candidate_desires[candidate1_index] < candidate_desires[candidate2_index];
 }
+
+void c_network_observer::observer_channel_get_secure_address(
+	e_network_observer_owner owner_type,
+	long observer_index,
+	s_transport_secure_address *secure_address) const
+{
+	s_channel_observer const *observer = get_observer(owner_type, observer_index);
+	match_assert(THIS_FILE, 405, secure_address);
+	*secure_address = observer->remote_secure_address;
+}

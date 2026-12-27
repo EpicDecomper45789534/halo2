@@ -14,6 +14,8 @@
 
 void *debug_malloc(size_t size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
 
+#undef memset
+
 /* ---------- constants */
 
 enum
@@ -233,4 +235,21 @@ bool c_network_simulation_queue::initialize_queue()
 	}
 
 	return success;
+}
+
+void c_network_simulation_queue::reset_simulation_state(
+	s_network_simulation_parameters const *parameters,
+	c_network_simulation_state *state,
+	unsigned long current_timestamp)
+{
+	memset(state, 0, sizeof(c_network_simulation_state));
+	state->m_latency_variation_period_timestamp = current_timestamp;
+	state->m_latency_spike_end_timestamp = current_timestamp;
+	state->m_loss_spike_end_timestamp = current_timestamp;
+	state->m_last_spike_check_timestamp = current_timestamp;
+	state->m_total_latency_min_msec = 9999;
+	state->m_bandwidth_incoming_stats.initialize(5000);
+	state->m_bandwidth_outgoing_stats.initialize(5000);
+	state->m_last_bandwidth_incoming_timestamp = current_timestamp;
+	state->m_last_bandwidth_outgoing_timestamp = current_timestamp;
 }
