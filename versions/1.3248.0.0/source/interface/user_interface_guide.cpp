@@ -131,3 +131,15 @@ void user_interface_guide_get_string(string_id id, c_static_wchar_string<512> *t
 		text->set(L"Default");
 	}
 }
+
+bool c_user_interface_guide_state_manager::party_action_allowed(long party_action)
+{
+	bool allowed = true;
+
+	if (party_action == _guide_party_action_boot)
+	{
+		allowed = user_interface_squad_is_booting_allowed();
+	}
+
+	return allowed;
+}

@@ -271,3 +271,32 @@ void user_interface_controller_set_virtual_keyboard_active(bool active)
 {
 	g_virtual_keyboard_active = active;
 }
+
+char const *user_interface_controller_get_player_gamertag(e_controller_index controller_index)
+{
+	char const *gamertag = "";
+
+	if (user_interface_controller_is_player_profile_valid(controller_index) &&
+		user_interface_guide_get()->signin_state == _xlive_signin_state_signed_in_to_live)
+	{
+		gamertag = user_interface_guide_get()->get_gamertag();
+	}
+
+	return gamertag;
+}
+
+void event_manager_scroll(e_controller_index controller_index, bool up)
+{
+	s_event_record event;
+
+	event.type = up ? _event_type_scroll_up : _event_type_scroll_down;
+	event.controller = controller_index;
+	event.component = (e_controller_component)0;
+	event.event_value = 0;
+	user_interface_process_one_event(&event);
+}
+
+bool user_interface_controller_disconnected_dialog_is_present(void)
+{
+	return user_interface_dialog_error_active(_user_interface_channel_hardware_error, _console_window, _ui_error_controller_removed);
+}

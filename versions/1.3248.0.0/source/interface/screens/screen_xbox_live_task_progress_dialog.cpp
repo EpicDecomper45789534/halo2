@@ -168,3 +168,8 @@ void c_screen_xbox_live_task_progress_dialog::set_message_text_from_local_string
 		text_widget->set_string_from_tag_local_string_list(section, message);
 	}
 }
+
+void c_screen_xbox_live_task_progress_dialog::set_cancel_function(t_callback cancel_function)
+{
+	m_cancel_function = cancel_function;
+}

@@ -135,3 +135,15 @@ void c_user_interface_text_chat_receiver::add_notification(wchar_t const *text)
 }
 
 /* whether the text entry belongs to a dead player of a multiplayer game */
+
+void c_user_interface_text_chat_receiver::set_last_visible_message(long message_index)
+{
+	m_last_visible_message = message_index;
+	m_changed = true;
+}
+
+void c_user_interface_text_chat_receiver::scroll_to_end(void)
+{
+	m_last_visible_message = m_message_count;
+	m_changed = true;
+}

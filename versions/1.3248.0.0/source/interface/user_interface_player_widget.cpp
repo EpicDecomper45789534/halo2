@@ -200,3 +200,13 @@ void c_player_widget_representation::set_is_fake_player(bool is_fake_player)
 	m_is_fake_player = is_fake_player;
 	m_valid_bits.set(_valid_bit_is_fake_player, true);
 }
+
+wchar_t const *c_player_widget_representation::get_player_name(void) const
+{
+	return m_valid_bits.test(_valid_bit_player_name) ? m_player_name : NULL;
+}
+
+bool c_player_widget_representation::get_text_color_has_override(void) const
+{
+	return m_valid_bits.test(_valid_bit_text_override_color);
+}

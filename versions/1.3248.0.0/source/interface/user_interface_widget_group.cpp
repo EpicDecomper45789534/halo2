@@ -41,3 +41,17 @@ s_user_interface_shared_globals const *user_interface_shared_globals_definition_
 {
 	return (s_user_interface_shared_globals const *)tag_get(USER_INTERFACE_SHARED_GLOBALS_DEFINITION_TAG, index);
 }
+
+long user_interface_widget_definition_loaded(char const *name)
+{
+	return tag_loaded(USER_INTERFACE_SCREEN_WIDGET_DEFINITION_TAG, name);
+}
+
+void user_interface_screen_tag_missing(e_screen_id screen_id)
+{
+#ifdef TAG_BUILD
+	error(_error_silent, "screen tag for screen id #%d (%s) is missing", screen_id, user_interface_screen_widget_definition_screen_id_enum_strings[screen_id]);
+#else
+	error(_error_silent, "screen tag for screen id #%d is missing", screen_id);
+#endif
+}

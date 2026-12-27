@@ -134,3 +134,11 @@ void c_campaign_options_list::format_item(c_list_item_widget *item, e_list_item_
 	};
 	format_text_item(item, skin, 0, table, NUMBER_OF_CAMPAIGN_OPTIONS);
 }
+
+short c_campaign_options_list::get_highlighted_item_option()
+{
+	long focused_index = get_focused_item_index();
+	s_campaign_option_datum *datum = static_cast<s_campaign_option_datum *>(datum_try_and_get(m_list_data, focused_index));
+	short option = datum != NULL ? datum->user_data : NONE;
+	return option;
+}

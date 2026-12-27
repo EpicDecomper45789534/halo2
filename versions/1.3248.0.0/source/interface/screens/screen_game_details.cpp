@@ -224,3 +224,28 @@ void c_game_details_list::format_item(c_list_item_widget *item, e_list_item_skin
 		}
 	}
 }
+
+s_available_session const *c_screen_game_details::get_game_info()
+{
+	if (m_game_info_valid)
+	{
+		return &m_game_info;
+	}
+
+	if (m_available_squad_index != NONE)
+	{
+		return user_interface_available_squad_get(m_available_squad_index);
+	}
+
+	return NULL;
+}
+
+bool c_screen_game_details::qos_successful()
+{
+	if (get_game_info() != NULL && get_game_info()->qos_successful)
+	{
+		return true;
+	}
+
+	return false;
+}

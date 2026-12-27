@@ -285,3 +285,58 @@ void c_text_widget::set_string_from_tag_local_string_list(long string_list_index
 		}
 	}
 }
+
+void c_text_widget::compute_text_bounds(rectangle2d const *window_bounds, rectangle2d *text_bounds)
+{
+	real depth = get_rendered_depth();
+	rectangle2d unprojected_bounds;
+
+	get_unprojected_bounds(&unprojected_bounds);
+	get_text()->compute_text_bounds(&unprojected_bounds, depth, window_bounds, text_bounds);
+}
+
+void c_text_widget::set_font(e_font_id font)
+{
+	get_text()->set_font(font);
+}
+
+void c_text_widget::append_string(wchar_t const *string)
+{
+	get_text()->append_string(string);
+}
+
+void c_text_widget::append_string_from_string_id(string_id id)
+{
+	if (id != _string_id_invalid)
+	{
+		c_screen_widget *parent = get_parent_screen();
+
+		if (parent != NULL)
+		{
+			c_static_wchar_string<512> string;
+
+			parent->get_string_by_string_id(id, &string);
+			append_string(string);
+		}
+	}
+}
+
+s_text_block_reference *c_text_widget::get_text_block_reference(void)
+{
+	c_screen_widget *parent = get_parent_screen();
+	s_text_block_reference *text_block = NULL;
+
+	if (parent != NULL)
+	{
+		s_window_pane_reference const *pane = parent->get_pane_definition();
+
+		if (pane != NULL &&
+			get_tag_block_index() >= 0 &&
+			get_tag_block_index() < pane->text_blocks.count)
+		{
+			text_block = TAG_BLOCK_GET_ELEMENT(&pane->text_blocks, get_tag_block_index(), s_text_block_reference);
+		}
+	}
+
+	return text_block;
+}
