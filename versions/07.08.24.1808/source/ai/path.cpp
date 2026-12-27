@@ -1457,6 +1457,12 @@ static void path_heap_insert(
 	match_assert(THIS_FILE, 1897, path_heap_verify(state, NONE, NONE));
 }
 
+template<typename t_type>
+static inline bool sector_index_null_local(t_type sector_index)
+{
+	return sector_index == static_cast<t_type>(NONE) || sector_index == UNSIGNED_SHORT_MAX;
+}
+
 static short build_path_links_for_sector(
 	pathfinding_data const *pf_data,
 	path_node const *node,
@@ -1487,7 +1493,7 @@ static short build_path_links_for_sector(
 						sector_link *link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
 						bool rev = (sector_index == match_assert_return(THIS_FILE, 1976, link)->sectors[1]);
 						word adjacent_sector_index = link->sectors[rev ? 0 : 1];
-						if (!LINK_NULL(adjacent_sector_index))
+						if (!sector_index_null_local(adjacent_sector_index))
 						{
 							path_link *plink = &path_links[link_count];
 							plink->source.type = NONE;
@@ -1514,7 +1520,7 @@ static short build_path_links_for_sector(
 							&& hint->jump.point_index2 != static_cast<unsigned short>(NONE)
 							&& hint->jump.point_index3 != static_cast<unsigned short>(NONE)
 							&& (state->movement.jump_infinite || (hint->jump.flags & state->movement.jump_height_flags) > 0)
-							&& !LINK_NULL(hint->jump.destination_sector_index))
+							&& !sector_index_null_local(hint->jump.destination_sector_index))
 						{
 							bool accept = true;
 							short destination_flags = environment_sectors[hint->jump.destination_sector_index].flags;
@@ -1577,7 +1583,7 @@ static short build_path_links_for_sector(
 					{
 						if (hint->climb.point_index != static_cast<unsigned short>(NONE)
 							&& hint->climb.normal_index != static_cast<unsigned short>(NONE)
-							&& !LINK_NULL(hint->climb.sector_index))
+							&& !sector_index_null_local(hint->climb.sector_index))
 						{
 							bool accept = true;
 							real_point3d *p0 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, hint->climb.point_index, sector_vertex)->point;
@@ -1615,7 +1621,7 @@ static short build_path_links_for_sector(
 							&& hint->hoist.normal_index != static_cast<unsigned short>(NONE)
 							&& hint->hoist.sector_index != static_cast<unsigned short>(NONE)
 							&& hint->hoist.normal_index != static_cast<unsigned short>(NONE)
-							&& !LINK_NULL(hint->hoist.sector_index)
+							&& !sector_index_null_local(hint->hoist.sector_index)
 							&& (((state->movement.hint_type_flags & FLAG(_movement_hint_hoist_step_bit)) != 0 && (hint->hoist.flags & FLAG(_climb_hint_hoist_step_bit)) != 0)
 								|| ((state->movement.hint_type_flags & FLAG(_movement_hint_hoist_crouch_bit)) != 0 && (hint->hoist.flags & FLAG(_climb_hint_hoist_crouch_bit)) != 0)
 								|| ((state->movement.hint_type_flags & FLAG(_movement_hint_hoist_stand_bit)) != 0 && (hint->hoist.flags & FLAG(_climb_hint_hoist_stand_bit)) != 0)))
