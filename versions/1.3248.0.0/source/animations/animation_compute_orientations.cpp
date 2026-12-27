@@ -70,6 +70,8 @@ template<> void c_static_flags<k_max_nodes_per_animation>::clear()
 	memset(m_flags, 0, sizeof(m_flags));
 }
 
+template void c_static_flags<k_max_nodes_per_animation>::and(c_static_flags<k_max_nodes_per_animation> const *);
+
 /* ---------- globals */
 
 static __declspec(thread) ORIENTATION_ALIGN real_orientation g_dual_orientation;
