@@ -192,6 +192,14 @@ def adapt_header(name, text):
                             "c_flags_no_init<long, unsigned long, k_maximum_platform_sound_effect")
     if name == "saved_games/game_state.h":
         text = text.replace("k_maximum_game_state_header_size = 5120", "k_maximum_game_state_header_size = 7168")
+    if name == "interface/screens/screen_multiplayer_pregame_lobby.h":
+        text = '#include "shell/halo_guid.h"\n' + text
+        text = text.replace("\tbool m_text_chat_allowed;\n", "")
+        text = text.replace("e_map_id m_last_map_id;", "s_halo_guid m_last_map_id;")
+        text = text.replace("\tvoid start_game(e_controller_index", "\tstatic void start_game(e_controller_index")
+        text = text.replace("\trectangle2d m_start_game_button_bounds;\n", "")
+        text = text.replace("\trectangle2d m_player_list_button_bounds;\n", "")
+        text += '\nstatic_assert(sizeof(c_screen_multiplayer_pregame_lobby) == 0x3810);\n'
     if name == "interface/screens/screen_campaign_options_dialog.h":
         text = text.replace("unsigned long context_data", "size_t context_data")
         text = text.replace("k_campaign_options_persistent_storage_header_size = 0x1400",
@@ -257,6 +265,12 @@ def adapt_header(name, text):
         text += "\nlong simulation_entity_get_gamestate_index(long entity_index);\n"
     if name == "simulation/simulation.h":
         text = re.sub(r"void simulation_build_player_updates\(.*\);", "void simulation_build_player_updates();", text)
+    if name == "simulation/simulation_entity_definition.h" or name.startswith("simulation/game_interface/"):
+        # Slots 20, 26..29 receive a game-state index in EDX, including
+        # the creation-data call at 18107f1eb and the four queue handlers.
+        text = re.sub(r"(virtual (?:void|bool) (?:build_creation_data|create_game_entity|update_game_entity|"
+                      r"delete_game_entity|promote_entity_to_authority)\()s_simulation_entity (?:const )?\*entity",
+                      r"\1long gamestate_index", text)
     if name == "simulation/simulation_entity_definition.h":
         text = text.replace("virtual bool entity_can_be_created(",
                             "virtual void unknown_slot_8();\n\tvirtual bool entity_can_be_created(")
