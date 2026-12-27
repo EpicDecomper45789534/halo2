@@ -27,6 +27,12 @@ def adapt_header(name, text):
         text = text.replace("long unaligned_size", "size_t unaligned_size").replace("long in_size", "size_t in_size")
     elif name == "rasterizer/rasterizer_vertex_buffers.h":
         text = text.replace('#include "cseries/system_headers.h"', "")
+    elif name == "ai/actors.h":
+        # actor_datum grew from 0x898 to 0x8a0. The two added regions
+        # have unknown contents. State starts at 0x88 and input at 0x234.
+        text = text.replace("actor_state_data state;", "byte unknown84[4];\n\tactor_state_data state;")
+        text = text.replace("bool arrived;", "byte unknown1A3[5];\n\tbool arrived;")
+        text += '\nstatic_assert(sizeof(actor_datum) == 0x8a0, "actor_datum");\n'
     elif name == "interface/user_interface_memory.h":
         text = text.replace("unsigned int size", "size_t size")
     elif name == "architect/h2alang/h2alang.h":
@@ -65,7 +71,14 @@ inline int least_significant_bit(int value)
     _BitScanForward(&bit, value);
     return bit;
 }""" + text[end:]
+    elif name == "math/random_math.h":
+        text = re.sub(r"match_header_line_base\((\d+)\)", lambda m: f"match_header_line_base({int(m[1]) + 3})", text)
+    elif name == "math/color_math.h":
+        text = text.replace("REAL_MATH_H, 2179,", "REAL_MATH_H, 2180,")
     elif name == "math/real_math.h":
+        # After the 2D vector routines the MCC header lines advance by one.
+        text = re.sub(r"(match_header_line_base\(|REAL_MATH_H, )(\d{4})",
+                      lambda m: m[1] + str(int(m[2]) + 1), text)
         start = text.index("inline long real_to_long_round(real x)\n{")
         end = text.index("\n}", start) + 2
         text = text[:start] + """#include <xmmintrin.h>
