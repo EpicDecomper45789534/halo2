@@ -82,12 +82,33 @@ __declspec(thread) s_compute_node_orientations_workspace g_workspace;
 
 struct s_node_correction_masks
 {
+	~s_node_correction_masks()
+	{
+		if (rotation)
+		{
+			match_free(THIS_FILE, 68, rotation);
+			rotation = NULL;
+		}
+
+		if (translation)
+		{
+			match_free(THIS_FILE, 73, translation);
+			translation = NULL;
+		}
+
+		if (scale)
+		{
+			match_free(THIS_FILE, 78, scale);
+			scale = NULL;
+		}
+	}
+
 	c_static_flags<k_max_nodes_per_animation> *rotation;
 	c_static_flags<k_max_nodes_per_animation> *translation;
 	c_static_flags<k_max_nodes_per_animation> *scale;
 };
 
-static __declspec(thread) s_node_correction_masks g_correction_masks;
+static thread_local s_node_correction_masks g_correction_masks;
 
 /* ---------- code */
 
