@@ -17602,7 +17602,7 @@ base 00400000
 007913f0 f code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?input_abstraction_set_active_input@@YAXW4e_controller_index@@J@Z
 00791440 f code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?input_abstraction_get_active_input@@YAJW4e_controller_index@@@Z
 00791460 fs hand blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?accelerate_mouse@@YAMMMJ@Z
-00791660 fs hand blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z
+00791660 f hand blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z
 00792a50 f code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?unit_index_from_controller_index@@YAJW4e_controller_index@@@Z
 00792ab0 f code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?input_type_is_mouse_and_keyboard@@YA_NJ@Z
 00792ac0 fs code blamlibWin32H2Toolset_Symbols:input_abstraction.obj ?stick_from_gamepad_button@@YAJJ@Z
@@ -57510,7 +57510,7 @@ base 00400000
 0105cd38 d ref -:- ?__LINE__Var@?1??SetDWORDValue@CRegKey@ATL@@QAEJPBGK@Z@4JA
 0105cd3c d ref -:- ?__LINE__Var@?1??SetStringValue@CRegKey@ATL@@QAEJPBG0K@Z@4JA
 0105cd40 d ref -:- ?__LINE__Var@?1??SetMultiStringValue@CRegKey@ATL@@QAEJPBG0@Z@4JA
-0105cd44 d ref -:- ?__LINE__Var@?1??ChToByte@CRegParser@ATL@@KAEG@Z@4JA@1bdb5b07
+0105cd44 d ref -:- ?__LINE__Var@?1??ChToByte@CRegParser@ATL@@KAEG@Z@4JA@131f8a72
 0105cd48 d ref -:- ?__LINE__Var@?1??HasSubKeys@CRegParser@ATL@@IAEHPAUHKEY__@@@Z@4JA
 0105cd4c d ref -:- ?__LINE__Var@?1??UpdateRegistryFromResourceS@CAtlModule@ATL@@QAGJIHPAU_ATL_REGMAP_ENTRY@3@@Z@4JA
 0105cd50 ds ref executable:editor_windows.obj _editor_processes_keys

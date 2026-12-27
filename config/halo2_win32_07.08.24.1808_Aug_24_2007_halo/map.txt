@@ -3294,7 +3294,7 @@ base 00400000
 004970b0 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_initialize@@YAXXZ
 00497190 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_set_active_input@@YAXW4e_controller_index@@J@Z
 004971d0 fs hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?controller_currently_used_to_pilot_aircraft@@YA_NW4e_controller_index@@@Z
-004972d0 fs ref blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z
+004972d0 f ref blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z
 00497e20 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_update@@YAXXZ
 00498700 f hand blamlibWin32Halo2PC_Cache_Debug:files_windows.obj ??0c_file_windows_profile_timer@@QAE@W4e_file_timer_type@@@Z
 00498720 f hand blamlibWin32Halo2PC_Cache_Debug:files_windows.obj ?total_elapsed_time_in_cycles@c_file_windows_profile_timer@@QBE_JXZ

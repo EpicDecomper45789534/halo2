@@ -130,7 +130,7 @@ struct _input_abstraction_globals
 /* ---------- prototypes */
 
 real accelerate_mouse(real acceleration, real speed, long counts);
-static void update_input_state(e_controller_index controller_index, gamepad_input_preferences *preferences, gamepad_state const *gamepad, real_point2d const *left_stick, real_point2d const *right_stick, game_input_state *input);
+void update_input_state(e_controller_index controller_index, gamepad_input_preferences *preferences, gamepad_state const *gamepad, real_point2d const *left_stick, real_point2d const *right_stick, game_input_state *input);
 long unit_index_from_controller_index(e_controller_index controller_index);
 long stick_from_gamepad_button(long button);
 void get_input_strings(long device, char const ***out_strings, long *out_count);
@@ -400,7 +400,7 @@ real accelerate_mouse(real acceleration, real speed, long counts)
 	return result;
 }
 
-static void update_input_state(e_controller_index controller_index, gamepad_input_preferences *preferences, gamepad_state const *gamepad, real_point2d const *left_stick, real_point2d const *right_stick, game_input_state *input)
+void update_input_state(e_controller_index controller_index, gamepad_input_preferences *preferences, gamepad_state const *gamepad, real_point2d const *left_stick, real_point2d const *right_stick, game_input_state *input)
 {
 	long current_time = system_milliseconds();
 	static long last_update_time = current_time - INPUT_INITIAL_ELAPSED_MSEC;
