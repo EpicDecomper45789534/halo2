@@ -1,6 +1,7 @@
 # VA (hex), size (decimal), source file, symbol. A dash marks an external function (f) or data (d).
 # Short functions with identical bytes at other aligned entries. Evidence for the chosen names:
 # 180c66490 ?deallocate by allocator vtable slot
+# 180c70a80 ?upload_error_file_complete by neighbours
 # 180cd87a0 ?deallocate by allocator vtable slot
 # 180d21b40 ?pill_intersects_rectangle3d by neighbours
 # 180d29cd0 ?valid_real_plane2d by neighbours
@@ -30,6 +31,7 @@
 # 180eb8280 ?dispose by character physics dispatch
 # 180eb82c0 ?move by character physics dispatch
 # 180ec6ee0 ?size by neighbours and Vista call graph
+# 180f14880 ?get_backend_allocation_size by neighbours
 # 1810e0b40 ?dispose by message registration
 # 1810efe90 ?encode by message registration
 # 1810f7980 ?dispose by message registration
