@@ -15,6 +15,8 @@
 #include <wchar.h>
 #include <windows.h>
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\online\\online_strings.cpp"
@@ -102,6 +104,38 @@ static s_xlive_string_verify_response *g_online_string_response = (s_xlive_strin
 
 /* ---------- private code */
 
+long c_online_string_cache::find_sorted_index(wchar_t const *string) const
+{
+	long high = m_length;
+	long low = 0;
+
+	while (high > low)
+	{
+		long middle = (high + low) / 2;
+		long result = _wcsicmp(string, m_strings[m_sorted_strings[middle]].string);
+
+		if (result == 0)
+		{
+			return middle;
+		}
+		else if (result > 0)
+		{
+			low = middle + 1;
+		}
+		else
+		{
+			high = middle;
+		}
+	}
+
+	if (high >= k_online_string_cache_size - 1u)
+	{
+		high = k_online_string_cache_size - 1;
+	}
+
+	return NONE - high;
+}
+
 void c_online_string_cache::move_to_head(long actual_index)
 {
 	match_assert(THIS_FILE, 122, actual_index>=0);
@@ -136,7 +170,291 @@ void c_online_string_cache::move_to_head(long actual_index)
 	}
 }
 
+void c_online_string_cache::add(wchar_t const *string, bool acceptable)
+{
+	match_assert(THIS_FILE, 169, m_head==-1 || m_strings[m_head].prev==-1);
+	match_assert(THIS_FILE, 170, m_tail==-1 || m_strings[m_tail].next==-1);
+
+	long sorted_index = find_sorted_index(string);
+	if (sorted_index < 0)
+	{
+		long actual_index;
+
+		sorted_index = NONE - sorted_index;
+
+		if (m_length < NUMBEROF(m_strings))
+		{
+			actual_index = m_length;
+
+			wcsncpy_s(m_strings[actual_index].string, string, _TRUNCATE);
+			m_strings[actual_index].acceptable = acceptable;
+			m_strings[actual_index].next = m_head;
+			m_strings[actual_index].prev = NONE;
+
+			if (m_head == NONE)
+			{
+				match_assert(THIS_FILE, 192, m_tail==-1);
+				m_tail = actual_index;
+			}
+			else
+			{
+				m_strings[m_head].prev = actual_index;
+			}
+			m_head = actual_index;
+
+			for (long index = m_length; index > sorted_index; index--)
+			{
+				m_sorted_strings[index] = m_sorted_strings[index - 1];
+				m_strings[m_sorted_strings[index]].sorted_index = index;
+			}
+			m_sorted_strings[sorted_index] = actual_index;
+			m_strings[actual_index].sorted_index = sorted_index;
+			m_length++;
+		}
+		else
+		{
+			match_assert(THIS_FILE, 214, m_head>=0);
+			match_assert(THIS_FILE, 215, m_head<m_length);
+
+			match_assert(THIS_FILE, 217, m_tail>=0);
+			match_assert(THIS_FILE, 218, m_tail<m_length);
+
+			/* the string that nobody has asked for the longest time makes room */
+			actual_index = m_tail;
+
+			wcsncpy_s(m_strings[actual_index].string, string, _TRUNCATE);
+			m_strings[actual_index].acceptable = acceptable;
+			move_to_head(actual_index);
+
+			if (sorted_index < m_strings[actual_index].sorted_index)
+			{
+				for (long index = m_strings[actual_index].sorted_index; index > sorted_index; index--)
+				{
+					m_sorted_strings[index] = m_sorted_strings[index - 1];
+					m_strings[m_sorted_strings[index]].sorted_index = index;
+				}
+				m_sorted_strings[sorted_index] = actual_index;
+				m_strings[actual_index].sorted_index = sorted_index;
+			}
+			else if (sorted_index > m_strings[actual_index].sorted_index)
+			{
+				for (long index = m_strings[actual_index].sorted_index; index < sorted_index; index++)
+				{
+					m_sorted_strings[index] = m_sorted_strings[index + 1];
+					m_strings[m_sorted_strings[index]].sorted_index = index;
+				}
+				m_sorted_strings[sorted_index] = actual_index;
+				m_strings[actual_index].sorted_index = sorted_index;
+			}
+		}
+	}
+	else
+	{
+		m_strings[m_sorted_strings[sorted_index]].acceptable = acceptable;
+		move_to_head(m_sorted_strings[sorted_index]);
+	}
+}
+
+void c_online_string_cache::clear()
+{
+	memset(m_strings, 0, sizeof(m_strings));
+	memset(m_sorted_strings, 0, sizeof(m_sorted_strings));
+	m_length = 0;
+	m_head = NONE;
+	m_tail = NONE;
+}
+
+bool c_online_string_cache::find(wchar_t const *string, bool *acceptable)
+{
+	match_assert(THIS_FILE, 269, m_head==-1 || m_strings[m_head].prev==-1);
+	match_assert(THIS_FILE, 270, m_tail==-1 || m_strings[m_tail].next==-1);
+
+	long sorted_index = find_sorted_index(string);
+	bool found = false;
+	bool string_acceptable = false;
+	if (sorted_index >= 0)
+	{
+		move_to_head(m_sorted_strings[sorted_index]);
+		found = true;
+		string_acceptable = m_strings[m_sorted_strings[sorted_index]].acceptable;
+	}
+
+	if (acceptable != NULL)
+	{
+		*acceptable = string_acceptable;
+	}
+
+	return found;
+}
+
 /* ---------- public code */
+
+void online_strings_initialize()
+{
+	g_online_string_cache.clear();
+}
+
+void online_strings_dispose()
+{
+	if (g_online_strings_state == _online_strings_state_verifying)
+	{
+		online_strings_update();
+		if (g_online_strings_state == _online_strings_state_verifying)
+		{
+			XCancelOverlapped(&g_online_string_overlapped);
+		}
+		online_strings_update();
+		while (g_online_strings_state == _online_strings_state_verifying)
+		{
+			Sleep(10);
+			online_strings_update();
+		}
+	}
+}
+
+void online_strings_update()
+{
+	long initial_state;
+
+	do
+	{
+		initial_state = g_online_strings_state;
+
+		switch (g_online_strings_state)
+		{
+		case _online_strings_state_idle:
+			if (g_pending_online_string_count > 0)
+			{
+				memset(&g_online_string_overlapped, 0, sizeof(g_online_string_overlapped));
+				memset(g_online_string_response_buffer, 0, sizeof(g_online_string_response_buffer));
+				memset(g_online_string_results, 0, sizeof(g_online_string_results));
+				g_online_string_unknown = 0;
+				g_online_string_response->string_count = (word)g_pending_online_string_count;
+
+				unsigned long error = XStringVerify(
+					0,
+					"en-us",
+					g_pending_online_string_count,
+					g_online_string_data,
+					sizeof(s_xlive_string_verify_response) + g_pending_online_string_count * sizeof(long),
+					g_online_string_response,
+					&g_online_string_overlapped);
+
+				if (error == ERROR_SUCCESS)
+				{
+					for (long string_index = 0; string_index < g_pending_online_string_count; string_index++)
+					{
+						if (string_index < (unsigned long)g_online_string_response->string_count)
+						{
+							g_online_string_results[string_index] = g_online_string_response->string_results[string_index] == 0;
+						}
+						else
+						{
+							g_online_string_results[string_index] = false;
+						}
+					}
+					g_online_strings_state = _online_strings_state_finished;
+				}
+				else if (error == ERROR_IO_PENDING)
+				{
+					g_online_strings_state = _online_strings_state_verifying;
+				}
+				else
+				{
+					g_online_strings_state = _online_strings_state_finished;
+				}
+			}
+			break;
+
+		case _online_strings_state_verifying:
+			{
+				unsigned long error = XGetOverlappedResult(&g_online_string_overlapped, NULL, FALSE);
+
+				if (error == ERROR_SUCCESS)
+				{
+					for (long string_index = 0; string_index < g_pending_online_string_count; string_index++)
+					{
+						if (string_index < (unsigned long)g_online_string_response->string_count)
+						{
+							g_online_string_results[string_index] = g_online_string_response->string_results[string_index] == 0;
+						}
+						else
+						{
+							g_online_string_results[string_index] = false;
+						}
+					}
+					g_online_strings_state = _online_strings_state_finished;
+				}
+				else if (error != ERROR_IO_INCOMPLETE)
+				{
+					g_online_strings_state = _online_strings_state_finished;
+				}
+			}
+			break;
+
+		case _online_strings_state_finished:
+			{
+				for (long string_index = 0; string_index < g_pending_online_string_count; string_index++)
+				{
+					g_online_string_cache.add(g_pending_online_strings[string_index], g_online_string_results[string_index]);
+				}
+
+				g_pending_online_string_count = 0;
+				memset(g_online_string_request_counts, 0, sizeof(g_online_string_request_counts));
+				memset(g_pending_online_strings, 0, sizeof(g_pending_online_strings));
+				g_online_strings_state = _online_strings_state_idle;
+			}
+			break;
+
+		default:
+			match_unreachable(THIS_FILE, 432);
+			break;
+		}
+	}
+	while (g_online_strings_state != initial_state);
+}
+
+bool online_string_verify(wchar_t const *string, bool *acceptable)
+{
+	bool verified = false;
+
+	if (string[0] == 0)
+	{
+		*acceptable = true;
+		verified = true;
+	}
+	else if (g_online_string_cache.find(string, acceptable))
+	{
+		verified = true;
+	}
+	else if (g_online_strings_state == _online_strings_state_idle && g_pending_online_string_count < NUMBEROF(g_pending_online_strings))
+	{
+		bool pending = false;
+
+		match_assert(THIS_FILE, 456, wcslen(string)<k_online_string_max_length);
+
+		for (long string_index = 0; string_index < g_pending_online_string_count; string_index++)
+		{
+			if (_wcsicmp(g_pending_online_strings[string_index], string) == 0)
+			{
+				g_online_string_request_counts[string_index]++;
+				pending = true;
+				break;
+			}
+		}
+
+		if (!pending)
+		{
+			wcsncpy_s(g_pending_online_strings[g_pending_online_string_count], string, _TRUNCATE);
+			g_online_string_data[g_pending_online_string_count].string = g_pending_online_strings[g_pending_online_string_count];
+			g_online_string_data[g_pending_online_string_count].string_size = (word)((wcslen(g_pending_online_strings[g_pending_online_string_count]) + 1) * sizeof(wchar_t));
+			g_online_string_request_counts[g_pending_online_string_count] = 1;
+			g_pending_online_string_count++;
+		}
+	}
+
+	return verified;
+}
 
 void online_strings_get_multiplayer_text(string_id string, c_static_wchar_string<512> *buffer)
 {
@@ -155,4 +473,22 @@ void online_strings_get_multiplayer_text(string_id string, c_static_wchar_string
 			string_list_get_normal_string(universal_data->multiplayer_text.index, string, buffer);
 		}
 	}
+}
+
+void online_strings_censor_map_name(wchar_t *map_name, size_t map_name_size)
+{
+	match_assert(THIS_FILE, 513, map_name);
+
+	c_static_wchar_string<512> censored_name;
+	online_strings_get_multiplayer_text(_string_id_mp_censored_custom_map, &censored_name);
+	wcsncpy_s(map_name, map_name_size, censored_name.get_string(), _TRUNCATE);
+}
+
+void online_strings_censor_variant_name(wchar_t *variant_name, size_t variant_name_size)
+{
+	match_assert(THIS_FILE, 524, variant_name);
+
+	c_static_wchar_string<512> censored_name;
+	online_strings_get_multiplayer_text(_string_id_mp_censored_custom_variant, &censored_name);
+	wcsncpy_s(variant_name, variant_name_size, censored_name.get_string(), _TRUNCATE);
 }

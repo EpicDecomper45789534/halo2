@@ -66,6 +66,18 @@ long network_time_since(
 	return network_time_difference_msec(timestamp, network_time_get());
 }
 
+__int64 network_absolute_time_get(
+	void)
+{
+	return main_time_get_absolute();
+}
+
+long network_absolute_time_get_rate(
+	void)
+{
+	return main_time_get_absolute_rate();
+}
+
 void network_session_time_register_session_manager(
 	c_network_session_manager *session_manager)
 {
