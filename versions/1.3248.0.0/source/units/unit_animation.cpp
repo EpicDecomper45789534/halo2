@@ -81,9 +81,6 @@ __declspec(noinline) void reset_interpolators(long unit_index);
 
 extern real g_first_person_weapon_interpolation_time;
 extern real g_first_person_weapon_quarter_interpolation_time;
-extern real const k_short_interpolation_time;
-extern real const k_very_short_interpolation_time;
-extern real const k_long_interpolation_time;
 
 bool main_in_game_update(void);
 
@@ -100,7 +97,6 @@ static e_interpolation_type g_aim_screen_interpolation_type = k_light_ease_in_ou
 static bool g_slow_interpolation_enabled = false;
 static bool g_slow_interpolation_light = false;
 static bool g_slow_interpolation_active = false;
-extern real const k_default_standard_interpolation_time; // 0x18186333c = 0.267f
 
 static long const ping_damage_types[k_unit_ping_count] =
 {
@@ -1063,25 +1059,23 @@ bool unit_animation_allows_playback_adjustment(long unit_index, e_animation_play
 	return permitted;
 }
 
-static void reset_interpolation_times(void)
+void stop_slow_interpolation(void)
 {
-	real base = k_default_standard_interpolation_time;
-
-	const_cast<real &>(k_standard_interpolation_time) = base;
-	const_cast<real &>(k_short_interpolation_time) = base / 2.0f;
-	const_cast<real &>(k_very_short_interpolation_time) = base / 4.0f;
-	const_cast<real &>(k_long_interpolation_time) = base / 0.5f;
-	g_aim_screen_interp_on = base;
-	g_aim_screen_interp_off = base / 2.0f;
+	k_standard_interpolation_time = k_default_standard_interpolation_time;
+	k_short_interpolation_time = k_default_standard_interpolation_time * 0.5f;
+	k_very_short_interpolation_time = k_default_standard_interpolation_time * 0.25f;
+	k_long_interpolation_time = k_default_standard_interpolation_time * 2.0f;
+	g_aim_screen_interp_on = k_default_standard_interpolation_time;
+	g_aim_screen_interp_off = k_default_standard_interpolation_time * 0.5f;
 	g_slow_interpolation_active = false;
 }
 
-static void enable_slow_interpolation_times(void)
+static void start_slow_interpolation(void)
 {
-	const_cast<real &>(k_standard_interpolation_time) = 0.8f;
-	const_cast<real &>(k_short_interpolation_time) = 0.8f;
-	const_cast<real &>(k_very_short_interpolation_time) = 0.8f;
-	const_cast<real &>(k_long_interpolation_time) = 0.8f;
+	k_standard_interpolation_time = 0.8f;
+	k_short_interpolation_time = 0.8f;
+	k_very_short_interpolation_time = 0.8f;
+	k_long_interpolation_time = 0.8f;
 	g_aim_screen_interp_on = 1.4f;
 	g_aim_screen_interp_off = 1.2f;
 	g_slow_interpolation_active = true;
@@ -1103,7 +1097,7 @@ void unit_animation_preprocess_node_orientations(long unit_index, c_static_flags
 		{
 			if (!g_slow_interpolation_active)
 			{
-				enable_slow_interpolation_times();
+				start_slow_interpolation();
 			}
 
 			if (g_slow_interpolation_light)
@@ -1119,7 +1113,7 @@ void unit_animation_preprocess_node_orientations(long unit_index, c_static_flags
 		{
 			if (g_slow_interpolation_active)
 			{
-				reset_interpolation_times();
+				stop_slow_interpolation();
 			}
 
 			animation_manager->animation_interpolator()->set_interpolation_type(k_light_ease_in_out_interpolation);
@@ -1342,8 +1336,10 @@ void unit_animation_preprocess_node_orientations(long unit_index, c_static_flags
 						}
 					}
 
+					real interpolation_time = allow_screen ? g_aim_screen_interp_on : g_aim_screen_interp_off;
+
 					unit_animation->aim_screen_interpolator.set_interpolation_type(g_aim_screen_interpolation_type);
-					unit_animation->aim_screen_interpolator.set_status(allow_screen, allow_screen ? g_aim_screen_interp_on : g_aim_screen_interp_off);
+					unit_animation->aim_screen_interpolator.set_status(allow_screen, interpolation_time);
 
 					allow_screen = false;
 
@@ -1554,7 +1550,6 @@ bool unit_animation_weapon_raised(long unit_index)
 }
 
 void unit_animation_locate_auxilary_animations(long unit_index);
-extern real const k_short_interpolation_time;
 
 static real unit_animation_compute_interpolation_time(bool changed_weapon, bool changed_seat, long old_state, long new_state, real minimum_interpolation_time)
 {

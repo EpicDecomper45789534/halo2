@@ -4206,7 +4206,6 @@ void unit_throw_grenade_move_to_hand(long unit_index)
 	}
 }
 
-extern real const k_very_short_interpolation_time;
 
 bool unit_action_weapon_reaction_submit_helper(long unit_index, unit_action_request const *request)
 {
@@ -4408,7 +4407,6 @@ bool unit_is_in_entering_state(long unit_index);
 string_id unit_get_best_seat_entrance_animation(long unit_index, long parent_unit_index, short seat_index, real_point3d *entry_point, real_point3d *entry_facing);
 void object_attach_to_marker(long parent_object_index, string_id parent_marker_name, long object_index, string_id child_marker_name);
 void *object_header_block_get_with_count(long object_index, object_header_block_reference const *reference, unsigned int element_size, long *count);
-extern real const k_short_interpolation_time;
 bool unit_has_shield_recharge_disabled(long unit_index);
 
 struct s_achievement_event;

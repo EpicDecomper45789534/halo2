@@ -20,7 +20,12 @@ enum
 
 /* ---------- globals */
 
-extern real const k_standard_interpolation_time = 0.267f;
+real const k_default_standard_interpolation_time = 0.267f;
+
+real k_standard_interpolation_time = 0.267f;
+real k_short_interpolation_time = 0.267f / 2.0f;
+real k_very_short_interpolation_time = 0.267f / 4.0f;
+real k_long_interpolation_time = 0.267f * 2.0f;
 static long g_interpolation_type_override = NONE;
 
 /* ---------- public code */
