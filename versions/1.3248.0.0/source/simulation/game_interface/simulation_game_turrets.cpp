@@ -64,6 +64,33 @@ unsigned long c_simulation_turret_entity_definition::handle_object_update(long t
 	return valid_update_mask;
 }
 
+void c_simulation_turret_entity_definition::prepare_creation_data_for_gameworld(long creation_data_size, void *creation_data)
+{
+	s_simulation_turret_creation_data *turret_creation_data = (s_simulation_turret_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 164, creation_data_size == sizeof(struct s_simulation_turret_creation_data));
+	match_assert(THIS_FILE, 165, creation_data);
+
+	turret_creation_data->parent_gamestate_index = simulation_entity_get_gamestate_index(turret_creation_data->parent_entity_index);
+	if (turret_creation_data->parent_entity_index != NONE && turret_creation_data->parent_gamestate_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game:turret: failed to get gamestate index for entity 0x%08X", turret_creation_data->parent_entity_index));
+	}
+}
+
+void c_simulation_turret_entity_definition::prepare_state_data_for_gameworld(unsigned long update_mask, long state_data_size, void *state_data)
+{
+	s_simulation_turret_state_data *turret_state_data = (s_simulation_turret_state_data *)state_data;
+	unsigned long object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+
+	match_assert(THIS_FILE, 187, state_data_size == c_simulation_turret_entity_definition::state_data_size());
+
+	if (object_update_mask != 0)
+	{
+		object_prepare_state_data_for_gameworld(object_update_mask, &turret_state_data->object_state);
+	}
+}
+
 bool c_simulation_turret_entity_definition::handle_delete_object(long turret_index)
 {
 	bool detached = false;
@@ -133,6 +160,69 @@ void c_simulation_turret_entity_definition::write_creation_description_to_string
 	csnzprintf(buffer, buffer_length, "turret creation: relevance=%5.3f", relevance);
 }
 
+void c_simulation_turret_entity_definition::entity_creation_encode(long creation_data_size, void const *creation_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, bool use_entity_index)
+{
+	s_simulation_turret_creation_data const *turret_creation_data = (s_simulation_turret_creation_data const *)creation_data;
+
+	match_assert(THIS_FILE, 474, creation_data_size==sizeof(struct s_simulation_turret_creation_data));
+	match_assert(THIS_FILE, 475, creation_data);
+	match_assert(THIS_FILE, 476, packet);
+
+	packet->push_structure("turret-creation", NONE, 0);
+	object_creation_encode(&turret_creation_data->object_creation, packet, use_entity_index);
+	if (use_entity_index)
+	{
+		packet->write_bool("parent-entity-exists", turret_creation_data->parent_entity_index != NONE);
+		if (turret_creation_data->parent_entity_index != NONE)
+		{
+			replication_entity_index_encode(packet, turret_creation_data->parent_entity_index);
+		}
+	}
+	else
+	{
+		packet->write_bool("parent-entity-exists", turret_creation_data->parent_gamestate_index != NONE);
+		if (turret_creation_data->parent_gamestate_index != NONE)
+		{
+			packet->write_integer("parent-gamestate-index", turret_creation_data->parent_gamestate_index, SIZEOF_BITS(turret_creation_data->parent_gamestate_index));
+		}
+	}
+	packet->pop_structure("turret-creation", NONE);
+}
+
+bool c_simulation_turret_entity_definition::entity_creation_decode(long creation_data_size, void *creation_data, c_bitstream *packet, bool use_entity_index)
+{
+	s_simulation_turret_creation_data *turret_creation_data = (s_simulation_turret_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 517, creation_data_size==sizeof(struct s_simulation_turret_creation_data));
+	match_assert(THIS_FILE, 518, creation_data);
+	match_assert(THIS_FILE, 519, packet);
+
+	packet->push_structure("turret-creation", NONE, 0);
+	bool object_success = object_creation_decode(&turret_creation_data->object_creation, packet, use_entity_index);
+	if (packet->read_bool("parent-entity-exists"))
+	{
+		if (use_entity_index)
+		{
+			replication_entity_index_decode(packet, &turret_creation_data->parent_entity_index);
+		}
+		else
+		{
+			turret_creation_data->parent_gamestate_index = packet->read_integer("parent-gamestate-index", SIZEOF_BITS(turret_creation_data->parent_gamestate_index));
+		}
+	}
+	else
+	{
+		turret_creation_data->parent_entity_index = NONE;
+		turret_creation_data->parent_gamestate_index = NONE;
+	}
+	packet->pop_structure("turret-creation", NONE);
+
+	bool decode_success = !packet->overflowed();
+	decode_success = decode_success && object_success;
+
+	return decode_success;
+}
+
 void c_simulation_turret_entity_definition::write_update_description_to_string(s_simulation_entity const *entity, s_entity_update_data const *update_data, long buffer_length, char *buffer)
 {
 	real relevance = 0.0f;
@@ -144,6 +234,54 @@ void c_simulation_turret_entity_definition::write_update_description_to_string(s
 	object_write_update_description_to_string(entity, update_data, sizeof(object_description), object_description);
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	csnzprintf(buffer, buffer_length, "turret update:%srelevance=%5.3f: period=%d", object_description, relevance, update_period);
+}
+
+bool c_simulation_turret_entity_definition::entity_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, long state_data_size, void const *state_data, s_simulation_view_telemetry_data const *telemetry_data, c_bitstream *packet, long must_leave_space_bits, bool use_entity_index)
+{
+	s_simulation_turret_state_data const *turret_state_data = (s_simulation_turret_state_data const *)state_data;
+	bool wrote_update = false;
+
+	match_assert(THIS_FILE, 678, update_mask!=0);
+	match_assert(THIS_FILE, 679, (update_mask & ~MASK(k_simulation_turret_update_flag_count))==0);
+	match_assert(THIS_FILE, 680, update_mask_written);
+	match_assert(THIS_FILE, 681, *update_mask_written==0);
+	match_assert(THIS_FILE, 682, state_data_size==sizeof(struct s_simulation_turret_state_data));
+	match_assert(THIS_FILE, 683, state_data);
+	match_assert(THIS_FILE, 684, packet);
+
+	packet->push_structure("turret-update", NONE, 0);
+
+	unsigned long object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+	long object_must_leave_space_bits = must_leave_space_bits;
+	if (object_update_encode(initial_update, object_update_mask, update_mask_written, &turret_state_data->object_state, packet, object_must_leave_space_bits, ensure_object_position_update_quantization_inside_bsp(), use_entity_index))
+	{
+		wrote_update = true;
+	}
+
+	packet->pop_structure("turret-update", NONE);
+
+	return wrote_update;
+}
+
+bool c_simulation_turret_entity_definition::entity_update_decode(bool initial_update, unsigned long *update_mask, long state_data_size, void *state_data, c_bitstream *packet, bool use_entity_index)
+{
+	s_simulation_turret_state_data *turret_state_data = (s_simulation_turret_state_data *)state_data;
+	bool decode_success = true;
+
+	match_assert(THIS_FILE, 724, update_mask);
+	match_assert(THIS_FILE, 725, *update_mask==0);
+	match_assert(THIS_FILE, 726, state_data_size==sizeof(struct s_simulation_turret_state_data));
+	match_assert(THIS_FILE, 727, state_data);
+	match_assert(THIS_FILE, 728, packet);
+
+	packet->push_structure("turret-update", NONE, 0);
+	bool object_success = object_update_decode(initial_update, update_mask, &turret_state_data->object_state, packet, use_entity_index);
+	packet->pop_structure("turret-update", NONE);
+
+	decode_success = decode_success && object_success;
+	decode_success = decode_success && !packet->overflowed();
+
+	return decode_success;
 }
 
 bool c_simulation_turret_entity_definition::entity_state_lossy_compare(void *state_data_a, void *state_data_b, long state_data_size)

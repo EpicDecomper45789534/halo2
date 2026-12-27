@@ -66,6 +66,23 @@ unsigned long c_simulation_vehicle_entity_definition::handle_object_update(
 	return valid_update_mask;
 }
 
+void c_simulation_vehicle_entity_definition::prepare_creation_data_for_gameworld(long creation_data_size, void *creation_data)
+{
+}
+
+void c_simulation_vehicle_entity_definition::prepare_state_data_for_gameworld(unsigned long update_mask, long state_data_size, void *state_data)
+{
+	s_simulation_vehicle_state_data *vehicle_state_data = (s_simulation_vehicle_state_data *)state_data;
+	unsigned long object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+
+	match_assert(THIS_FILE, 202, state_data_size == c_simulation_vehicle_entity_definition::state_data_size());
+
+	if (object_update_mask != 0)
+	{
+		object_prepare_state_data_for_gameworld(object_update_mask, &vehicle_state_data->object_state);
+	}
+}
+
 void c_simulation_vehicle_entity_definition::apply_object_update(
 	long vehicle_index,
 	unsigned long update_mask,
@@ -138,6 +155,50 @@ void c_simulation_vehicle_entity_definition::write_creation_description_to_strin
 	csnzprintf(buffer, buffer_length, "vehicle creation: relevance=%5.3f", relevance);
 }
 
+void c_simulation_vehicle_entity_definition::entity_creation_encode(
+	long creation_data_size,
+	void const *creation_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_vehicle_creation_data const *vehicle_creation_data = (s_simulation_vehicle_creation_data const *)creation_data;
+
+	match_assert(THIS_FILE, 392, creation_data_size==sizeof(struct s_simulation_vehicle_creation_data));
+	match_assert(THIS_FILE, 393, creation_data);
+	match_assert(THIS_FILE, 394, packet);
+
+	packet->push_structure("vehicle-creation", NONE, 0);
+	object_creation_encode(&vehicle_creation_data->object_creation, packet, use_entity_index);
+	packet->write_raw_data("variant-name", &vehicle_creation_data->variant_name, SIZEOF_BITS(vehicle_creation_data->variant_name));
+	packet->pop_structure("vehicle-creation", NONE);
+}
+
+bool c_simulation_vehicle_entity_definition::entity_creation_decode(
+	long creation_data_size,
+	void *creation_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_vehicle_creation_data *vehicle_creation_data = (s_simulation_vehicle_creation_data *)creation_data;
+	bool object_success;
+	bool decode_success;
+
+	match_assert(THIS_FILE, 417, creation_data_size==sizeof(struct s_simulation_vehicle_creation_data));
+	match_assert(THIS_FILE, 418, creation_data);
+	match_assert(THIS_FILE, 419, packet);
+
+	packet->push_structure("vehicle-creation", NONE, 0);
+	object_success = object_creation_decode(&vehicle_creation_data->object_creation, packet, use_entity_index);
+	packet->read_raw_data("variant-name", &vehicle_creation_data->variant_name, SIZEOF_BITS(vehicle_creation_data->variant_name));
+	packet->pop_structure("vehicle-creation", NONE);
+
+	decode_success = !packet->overflowed();
+	decode_success = decode_success && object_success;
+
+	return decode_success;
+}
+
 void c_simulation_vehicle_entity_definition::write_update_description_to_string(
 	s_simulation_entity const *entity,
 	s_entity_update_data const *update_data,
@@ -153,6 +214,70 @@ void c_simulation_vehicle_entity_definition::write_update_description_to_string(
 	object_write_update_description_to_string(entity, update_data, sizeof(object_description), object_description);
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	csnzprintf(buffer, buffer_length, "vehicle update:%srelevance=%5.3f: period=%d", object_description, relevance, update_period);
+}
+
+bool c_simulation_vehicle_entity_definition::entity_update_encode(
+	bool initial_update,
+	unsigned long update_mask,
+	unsigned long *update_mask_written,
+	long state_data_size,
+	void const *state_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	long must_leave_space_bits,
+	bool use_entity_index)
+{
+	s_simulation_vehicle_state_data const *vehicle_state_data = (s_simulation_vehicle_state_data const *)state_data;
+	bool wrote_update = false;
+	unsigned long object_update_mask;
+	long object_must_leave_space_bits;
+
+	match_assert(THIS_FILE, 550, update_mask!=0);
+	match_assert(THIS_FILE, 551, (update_mask & ~MASK(k_simulation_vehicle_update_flag_count))==0);
+	match_assert(THIS_FILE, 552, update_mask_written);
+	match_assert(THIS_FILE, 553, *update_mask_written==0);
+	match_assert(THIS_FILE, 554, state_data_size==sizeof(struct s_simulation_vehicle_state_data));
+	match_assert(THIS_FILE, 555, state_data);
+	match_assert(THIS_FILE, 556, packet);
+
+	packet->push_structure("vehicle-update", NONE, 0);
+	object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+	object_must_leave_space_bits = must_leave_space_bits;
+	if (object_update_encode(initial_update, object_update_mask, update_mask_written, &vehicle_state_data->object_state, packet, object_must_leave_space_bits, ensure_object_position_update_quantization_inside_bsp(), use_entity_index))
+	{
+		wrote_update = true;
+	}
+	packet->pop_structure("vehicle-update", NONE);
+
+	return wrote_update;
+}
+
+bool c_simulation_vehicle_entity_definition::entity_update_decode(
+	bool initial_update,
+	unsigned long *update_mask,
+	long state_data_size,
+	void *state_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_vehicle_state_data *vehicle_state_data = (s_simulation_vehicle_state_data *)state_data;
+	bool decode_success = true;
+	bool object_success;
+
+	match_assert(THIS_FILE, 596, update_mask);
+	match_assert(THIS_FILE, 597, *update_mask==0);
+	match_assert(THIS_FILE, 598, state_data_size==sizeof(struct s_simulation_vehicle_state_data));
+	match_assert(THIS_FILE, 599, state_data);
+	match_assert(THIS_FILE, 600, packet);
+
+	packet->push_structure("vehicle-update", NONE, 0);
+	object_success = object_update_decode(initial_update, update_mask, &vehicle_state_data->object_state, packet, use_entity_index);
+	packet->pop_structure("vehicle-update", NONE);
+
+	decode_success = decode_success && object_success;
+	decode_success = decode_success && !packet->overflowed();
+
+	return decode_success;
 }
 
 bool c_simulation_vehicle_entity_definition::entity_state_lossy_compare(

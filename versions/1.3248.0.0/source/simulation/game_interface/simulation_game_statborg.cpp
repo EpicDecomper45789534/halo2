@@ -354,6 +354,14 @@ bool c_simulation_game_statborg_entity_definition::check_gameworld_attachment(lo
 	return false;
 }
 
+void c_simulation_game_statborg_entity_definition::prepare_creation_data_for_gameworld(long creation_data_size, void *creation_data)
+{
+}
+
+void c_simulation_game_statborg_entity_definition::prepare_state_data_for_gameworld(unsigned long update_mask, long state_data_size, void *state_data)
+{
+}
+
 bool c_simulation_game_statborg_entity_definition::create_game_entity(long gamestate_index, long creation_data_size, void const *creation_data, unsigned long initial_update_mask, long initial_state_data_size, void const *initial_state_data)
 {
 	match_assert(THIS_FILE, 277, gamestate_index != NONE);
