@@ -58,6 +58,127 @@ c_keyboard_settings_menu_edit_list::c_keyboard_settings_menu_edit_list(short con
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_keyboard_settings_menu_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 47, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	c_text_widget *setting_name_widget = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
+	c_text_widget *setting_value_widget = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 1, false);
+	string_id title_id;
+	string_id value_id;
+
+	switch (index)
+	{
+	case _keyboard_settings_menu_item_restore_defaults:
+		title_id = _string_id_restore_controller_defaults;
+		value_id = _string_id_empty_string;
+		break;
+	case _keyboard_settings_menu_item_keyboard:
+		title_id = _string_id_keyboard_settings_menu;
+		/* MCC moved keyboard_preset to s_controller_settings + 0x1e (profile + 0x30a), currently unknown1E[0] in mcc_vista.py */
+		switch (profile->controller_settings.unknown1E[0])
+		{
+		case _keyboard_preset_standard:
+			value_id = _string_id_keyboard_settings_right_hold;
+			break;
+		case _keyboard_preset_alternate:
+			value_id = _string_id_keyboard_settings_right_split;
+			break;
+		case _keyboard_preset_left_handed:
+			value_id = _string_id_keyboard_settings_left_hold;
+			break;
+		case _keyboard_preset_left_handed_alternate:
+			value_id = (string_id)0x1c0007dd; /* _string_id_keyboard_settings_left_split */
+			break;
+		case k_keyboard_preset_custom:
+			value_id = _string_id_keyboard_settings_custom;
+			break;
+		default:
+			value_id = _string_id_empty_string;
+			break;
+		}
+		break;
+	case _keyboard_settings_menu_item_look_sensitivity:
+		title_id = _string_id_look_sensitivity;
+		{
+			/* MCC moved mouse_look_sensitivity to s_controller_settings + 0x1d (profile + 0x309), currently unknown1D in mcc_vista.py */
+			short sensitivity = PIN(profile->controller_settings.unknown1D, 1, 19);
+			switch (sensitivity)
+			{
+			case 1:
+				value_id = (string_id)0x120003dd; /* _string_id_look_sensitivity_1 */
+				break;
+			case 3:
+				value_id = (string_id)0x120003de; /* _string_id_look_sensitivity_2 */
+				break;
+			case 5:
+				value_id = (string_id)0x120003df; /* _string_id_look_sensitivity_3 */
+				break;
+			case 7:
+				value_id = (string_id)0x120003e0; /* _string_id_look_sensitivity_4 */
+				break;
+			case 9:
+				value_id = (string_id)0x120003e1; /* _string_id_look_sensitivity_5 */
+				break;
+			case 11:
+				value_id = (string_id)0x120003e2; /* _string_id_look_sensitivity_6 */
+				break;
+			case 13:
+				value_id = (string_id)0x120003e3; /* _string_id_look_sensitivity_7 */
+				break;
+			case 15:
+				value_id = (string_id)0x120003e4; /* _string_id_look_sensitivity_8 */
+				break;
+			case 17:
+				value_id = (string_id)0x120003e5; /* _string_id_look_sensitivity_9 */
+				break;
+			case 19:
+				value_id = (string_id)0x130003e6; /* _string_id_look_sensitivity_10 */
+				break;
+			default:
+				value_id = _string_id_empty_string;
+				break;
+			}
+		}
+		break;
+	case _keyboard_settings_menu_item_invert_look:
+		title_id = _string_id_invert_look;
+		value_id = profile->controller_settings.flags.test(_controller_settings_flag_mouse_invert_look) ?
+			_string_id_enable :
+			_string_id_disable;
+		break;
+	case _keyboard_settings_menu_item_invert_dual_wield:
+		title_id = _string_id_mouse_button_inversion_menu_item;
+		value_id = profile->controller_settings.flags.test(_controller_settings_flag_invert_dual_wield) ?
+			_string_id_enable :
+			_string_id_disable;
+		break;
+	case _keyboard_settings_menu_item_auto_level:
+		title_id = _string_id_auto_center;
+		/* MCC moved _controller_settings_flag_mouse_autolevel from bit 5 to bit 6 */
+		value_id = profile->controller_settings.flags.test((e_controller_settings_flags)6) ?
+			_string_id_enable :
+			_string_id_disable;
+		break;
+	default:
+		title_id = _string_id_invalid;
+		value_id = _string_id_empty_string;
+		break;
+	}
+
+	if (setting_name_widget != NULL)
+	{
+		setting_name_widget->set_string_from_string_id(title_id);
+	}
+	if (setting_value_widget != NULL)
+	{
+		setting_value_widget->set_string_from_string_id(value_id);
+	}
+}
+
 void c_keyboard_settings_menu_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
 {
 	void *datum = datum_try_and_get(m_list_data, datum_index);
@@ -73,6 +194,10 @@ void c_keyboard_settings_menu_edit_list::setting_selected(s_event_record *const 
 
 		switch (index)
 		{
+		case _keyboard_settings_menu_item_restore_defaults:
+			setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
+			setup_parameters.m_load_function = c_screen_restore_controller_defaults_setting_menu::load_for_mouse;
+			break;
 		case _keyboard_settings_menu_item_keyboard:
 			setup_parameters.m_load_function = c_screen_keyboard_settings_menu::load;
 			break;
@@ -91,10 +216,6 @@ void c_keyboard_settings_menu_edit_list::setting_selected(s_event_record *const 
 		case _keyboard_settings_menu_item_auto_level:
 			setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
 			setup_parameters.m_load_function = c_screen_auto_level_setting_menu::load_for_mouse;
-			break;
-		case _keyboard_settings_menu_item_restore_defaults:
-			setup_parameters.m_channel = _user_interface_channel_gameshell_dialog;
-			setup_parameters.m_load_function = c_screen_restore_controller_defaults_setting_menu::load_for_mouse;
 			break;
 		default:
 			match_unreachable(THIS_FILE, 181);

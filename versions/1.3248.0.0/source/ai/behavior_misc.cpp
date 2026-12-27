@@ -42,7 +42,7 @@
 /* ---------- prototypes */
 
 short smash_obstacle_get_impulse(long actor_index, behavior_state *new_data);
-bool smash_obstacle_test_direction(long object_index, real_point3d const *local_point, real_vector3d const *direction, long sector_index, real *distance_ref);
+static bool smash_obstacle_test_direction(long object_index, real_point3d const *local_point, real_vector3d const *direction, long sector_index, real *distance_ref);
 short behavior_blind_panic_get_desire(long actor_index);
 bool behavior_blind_panic_activate(long actor_index, behavior_state *data);
 void behavior_blind_panic_deactivate(long actor_index, behavior_state *data);
@@ -53,9 +53,9 @@ void behavior_blind_panic_control(long actor_index, behavior_state *data);
 /* ---------- private variables */
 
 static real const k_smash_test_distance = 1.5f;
-static long smash_obstacle_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
-static short _actor_action_null = -1;
-static short _actor_action_continue = -2;
+static long const smash_obstacle_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static short const _actor_action_null = -1;
+static short const _actor_action_continue = -2;
 
 /* ---------- globals */
 
@@ -78,14 +78,217 @@ Behavior_impulse smash_obstacle_impulse(
 
 /* ---------- code */
 
-short smash_obstacle_get_impulse(long actor_index, behavior_state *new_data);
+short smash_obstacle_get_impulse(long actor_index, behavior_state *new_data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	path_result *path = &actor->control.path.path;
 
-bool smash_obstacle_test_direction(
+	if (path->ignorable_object_index != NONE &&
+		path->ignorable_object_type == _obstacle_smashable_bit &&
+		!unit_is_busy(actor->meta.unit_index) &&
+		actor->control.moving)
+	{
+		object_datum *obstacle_object = (object_datum *)object_get_and_verify_type(path->ignorable_object_index, NONE);
+		real_vector3d actor_to_obstacle;
+		real_vector3d facing2d;
+		real movement_distance;
+		real_vector3d movement_vector;
+		real obstacle_distance;
+
+#ifdef DEBUG
+		{
+			actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
+			actor_debug->dynamic_hint_valid = true;
+			actor_debug->smash = true;
+			actor_debug->dynamic_hint_object_index = path->ignorable_object_index;
+		}
+#endif
+
+		movement_vector = actor->control.moving_towards_vector;
+		movement_vector.k = 0.0f;
+		facing2d = actor->input.facing_vector;
+		facing2d.k = 0.0f;
+
+		movement_distance = normalize3d(&movement_vector);
+		if (movement_distance > 0.0f && normalize3d(&facing2d) > 0.0f)
+		{
+			character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+			match_assert(THIS_FILE, 313, movement_properties);
+			real pathfinding_radius = movement_properties->pathfinding_radius;
+
+			vector_from_points3d(&actor->input.position.body_position, &obstacle_object->object.bounding_sphere_center, &actor_to_obstacle);
+			obstacle_distance = dot_product3d(&movement_vector, &actor_to_obstacle);
+
+			if (obstacle_distance > 0.0f &&
+				obstacle_distance < movement_distance + pathfinding_radius + obstacle_object->object.bounding_sphere_radius)
+			{
+				real_vector3d left;
+				real left_distance;
+
+				left.i = -movement_vector.j;
+				left.j = movement_vector.i;
+				left.k = 0.0f;
+				left_distance = dot_product3d(&left, &actor_to_obstacle);
+
+				if ((real)fabs(left_distance) < (pathfinding_radius + obstacle_object->object.bounding_sphere_radius) * 0.6f)
+				{
+					object_datum *unit = (object_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_unit);
+					real end_range;
+					short keyframe_tick_count;
+					short end_tick_count;
+					real keyframe_range;
+
+					if (unit->object.object_identifier.get_type() == _object_type_biped)
+					{
+						struct biped_definition *biped_definition = (struct biped_definition *)tag_get(BIPED_DEFINITION_TAG, unit->definition_index);
+						obstacle_distance -= biped_definition->biped.physics.collision_radius;
+					}
+
+					obstacle_distance -= obstacle_object->object.bounding_sphere_radius;
+
+					if (dot_product3d(&facing2d, &movement_vector) > 0.95f)
+					{
+						bool found_direction = false;
+						short direction = _action_smash_forward;
+						real left_rating = 0.0f;
+						real right_rating = 0.0f;
+						long sector_index;
+						ai_point3d local_point;
+						real_vector3d right;
+
+						object_get_pathfinding_location(path->ignorable_object_index, &sector_index, &local_point);
+						scale_vector3d(&left, -1.0f, &right);
+
+						{
+							bool left_success = smash_obstacle_test_direction(path->ignorable_object_index, &local_point.point, &left, sector_index, &left_rating);
+							if (left_success && left_distance > 0.0f)
+							{
+								direction = _action_smash_left;
+								found_direction = true;
+							}
+						}
+
+						if (!found_direction)
+						{
+							bool right_success = smash_obstacle_test_direction(path->ignorable_object_index, &local_point.point, &right, sector_index, &right_rating);
+							if (right_success && left_distance < 0.0f)
+							{
+								direction = _action_smash_right;
+								found_direction = true;
+							}
+						}
+
+						if (!found_direction)
+						{
+							if (MAX(left_rating, right_rating) > 0.5f)
+							{
+								left_rating += left_distance;
+								right_rating -= left_distance;
+								if (left_rating > right_rating)
+								{
+									direction = _action_smash_left;
+								}
+								else
+								{
+									direction = _action_smash_right;
+								}
+							}
+							else
+							{
+								direction = _action_smash_forward;
+							}
+							found_direction = true;
+						}
+
+						if (found_direction)
+						{
+							string_id animation_name;
+
+							switch (direction)
+							{
+							case _action_smash_forward:
+							case _action_smash_left:
+								animation_name = _string_id_smash_left;
+								break;
+							case _action_smash_right:
+								animation_name = _string_id_smash_right;
+								break;
+							}
+
+							bool submit = false;
+
+							if (unit_animation_range_and_ticks_by_seat_and_state(
+								actor->meta.unit_index,
+								_string_id_current,
+								animation_name,
+								&keyframe_tick_count,
+								&keyframe_range,
+								&end_tick_count,
+								&end_range))
+							{
+								submit = obstacle_distance < 1.33f * keyframe_range;
+							}
+							else
+							{
+								submit = obstacle_distance < 0.4f;
+							}
+
+							if (submit)
+							{
+								unit_action_request request;
+								request.type = _unit_action_smash;
+								request.smash.smash_direction = direction;
+								request.smash.object_index = path->ignorable_object_index;
+								unit_action_submit(actor->meta.unit_index, &request);
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return _actor_action_null;
+}
+
+static bool smash_obstacle_test_direction(
 	long object_index,
 	real_point3d const *local_point,
 	real_vector3d const *direction,
 	long sector_index,
-	real *distance_ref);
+	real *distance_ref)
+{
+	pathfinding_data *pf_data = global_pathfinding_data_get();
+	path_collision_result collision_result;
+
+	pathfinding_test_ray2d(
+		pf_data,
+		local_point,
+		sector_index,
+		NONE,
+		direction,
+		k_smash_test_distance,
+		&collision_result);
+
+	if (collision_result.collision &&
+		collision_result.link_index >= 0 &&
+		collision_result.link_index < pf_data->sector_links.count)
+	{
+		sector_link *link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, collision_result.link_index, sector_link);
+		if (TEST_BIT(link->flags, _sector_link_ledge))
+		{
+			collision_result.collision = false;
+			collision_result.t = k_smash_test_distance;
+		}
+	}
+
+	if (distance_ref != NULL)
+	{
+		*distance_ref = collision_result.t;
+	}
+
+	return !collision_result.collision;
+}
 
 __declspec(noinline) real normalize3d(real_vector3d *v);
 
@@ -365,9 +568,49 @@ void behavior_blind_panic_deactivate(long actor_index, behavior_state *data)
 	unit_stop_running_blindly(actor->meta.unit_index);
 }
 
-short behavior_blind_panic_next(long actor_index, behavior_state *data, behavior_state *new_data);
+short behavior_blind_panic_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = _actor_action_continue;
 
-bool behavior_blind_panic_perform(long actor_index, behavior_state *data);
+	data->blind_panic.ticks--;
+	if (data->blind_panic.ticks <= 0)
+	{
+		result = _actor_action_null;
+	}
+	else if (data->blind_panic.ticks > game_seconds_to_ticks_round(0.5f))
+	{
+		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+		if (actor->meta.unit_index != NONE)
+		{
+			object_datum *unit = (object_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_unit);
+			bool projectiles_attached = false;
+			long child_object_index = unit->object.first_child_object_index;
+
+			while (child_object_index != NONE)
+			{
+				object_datum *child_object = (object_datum *)object_get_and_verify_type(child_object_index, NONE);
+				if (child_object->object.object_identifier.get_type() == _object_type_projectile)
+				{
+					projectiles_attached = true;
+					break;
+				}
+				child_object_index = child_object->object.next_object_index;
+			}
+
+			if (!projectiles_attached)
+			{
+				data->blind_panic.ticks = (short)game_seconds_to_ticks_round(0.5f);
+			}
+		}
+	}
+
+	return result;
+}
+
+bool behavior_blind_panic_perform(long actor_index, behavior_state *data)
+{
+	return true;
+}
 
 void behavior_blind_panic_control(long actor_index, behavior_state *data)
 {

@@ -23,12 +23,14 @@ enum
 
 /* ---------- prototypes */
 
-void get_network_adapter_item_name(long item_index, wchar_t *string, unsigned long string_count);
+void get_network_adapter_item_name(long item_index, wchar_t *string, unsigned __int64 string_count);
+/* MCC 1810044a0 (thunked at 180f5f5f0) takes a 64-bit count (`mov rdi, r8`); user_interface_networking.h still declares unsigned long. */
+void user_interface_networking_get_network_adapter_name(long adapter_index, wchar_t *string, unsigned __int64 string_count);
 
 /* ---------- private code */
 
 /* The names of these two are ours. */
-template<unsigned long string_count>
+template<unsigned __int64 string_count>
 inline void get_network_adapter_item_name(long item_index, wchar_t (&string)[string_count])
 {
 	get_network_adapter_item_name(item_index, string, string_count);
@@ -59,8 +61,32 @@ c_network_adapter_edit_list::c_network_adapter_edit_list(short controller_mask) 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_network_adapter_edit_list::initialize()
+{
+	reset_list_item_indices();
+
+	long item_index = user_interface_networking_get_network_adapter_index();
+
+	if (item_index == NONE)
+	{
+		item_index = 0;
+	}
+	else
+	{
+		item_index++;
+	}
+
+	transfer_focus_to_child(get_children());
+	send_highlighted_signal_for_item(get_children());
+
+	for (long i = 0; i < item_index; i++)
+	{
+		advance_list(1);
+	}
+}
+
 /* The first item is the default adapter. */
-void get_network_adapter_item_name(long item_index, wchar_t *string, unsigned long string_count)
+void get_network_adapter_item_name(long item_index, wchar_t *string, unsigned __int64 string_count)
 {
 	match_assert(THIS_FILE, 68, string!=NULL);
 	match_assert(THIS_FILE, 69, string_count>0);
@@ -101,7 +127,15 @@ void c_network_adapter_edit_list::format_item(c_list_item_widget *item, e_list_i
 void c_network_adapter_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
 {
 	long index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	if (index == 0)
+	{
+		index = NONE;
+	}
+	else
+	{
+		index--;
+	}
 
-	user_interface_networking_select_network_adapter(index == 0 ? NONE : index - 1);
+	user_interface_networking_select_network_adapter(index);
 	user_interface_go_back(get_channel(), get_render_window());
 }

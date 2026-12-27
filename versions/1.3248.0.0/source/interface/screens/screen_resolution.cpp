@@ -57,6 +57,26 @@ void c_resolution_edit_list::initialize()
 	}
 }
 
+void c_resolution_edit_list::get_resolution_string(long resolution_index, wchar_t *string, unsigned long string_count)
+{
+	swprintf_s(string, string_count, L"%dx%d", rasterizer_settings_get_resolution_width(resolution_index), rasterizer_settings_get_resolution_height(resolution_index));
+}
+
+void c_resolution_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 69, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text_widget = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
+	if (text_widget != NULL)
+	{
+		wchar_t string[16];
+		get_resolution_string(absolute_index, string, NUMBEROF(string));
+		text_widget->set_string(string);
+	}
+}
+
 void c_resolution_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
 {
 	long resolution = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
