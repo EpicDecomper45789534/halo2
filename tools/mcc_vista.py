@@ -843,6 +843,35 @@ struct simulation_update
         flags = text[start:end]
         flags = flags.replace("index>=0 && index<k_maximum_count", "VALID_INDEX(index, k_maximum_count)")
         flags = flags.replace("count>=0 && count<=k_maximum_count", "IN_RANGE_INCLUSIVE(count, 0, k_maximum_count)")
+        begin = flags.index("\tvoid set_range(long count)")
+        end_range = flags.index("\tvoid and_range(", begin)
+        # Set the leading full words and preserve bits above count in the final word.
+        flags = flags[:begin] + """#pragma push_macro("memset")
+#undef memset
+	void set_range(long count)
+	{
+		match_assert(STATIC_ARRAYS_H, 2013, IN_RANGE_INCLUSIVE(count, 0, k_maximum_count));
+
+		if (count != 0)
+		{
+			long const total_flag_count = BIT_VECTOR_SIZE_IN_LONGS(k_maximum_count);
+			long flag_containing_bit = BIT_VECTOR_SIZE_IN_LONGS(count) - 1;
+			match_assert(STATIC_ARRAYS_H, 2027, VALID_INDEX(flag_containing_bit, total_flag_count));
+
+			if (flag_containing_bit != 0)
+			{
+				byte *address = (byte *)m_flags;
+				long byte_count = flag_containing_bit * sizeof(unsigned long);
+				match_assert(STATIC_ARRAYS_H, 2034, (address + byte_count) <= (byte*)&m_flags[total_flag_count]);
+				memset(address, -1, byte_count);
+			}
+
+			m_flags[flag_containing_bit] |= (unsigned long)((1ui64 << (count - LONG_BITS * flag_containing_bit)) - 1);
+		}
+	}
+#pragma pop_macro("memset")
+
+""" + flags[end_range:]
         text = text[:start] + flags.replace("k_maximum_count", "t_type_maximum_count") + text[end:]
         lines = {19: 31, 20: 32, 38: 63, 57: 86, 58: 87, 59: 89, 61: 91, 62: 92, 64: 96, 65: 97, 89: 127, 91: 129,
                  354: 845, 381: 872, 382: 873, 555: 1306, 556: 1307, 592: 1343, 623: 1454,
