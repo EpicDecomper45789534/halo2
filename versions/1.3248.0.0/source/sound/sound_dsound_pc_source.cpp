@@ -511,3 +511,65 @@ void c_dsound_source::reset_sample()
 		AIL_set_sample_channel_levels(m_sample, channels, speakers, levels, speaker_count);
 	}
 }
+
+#undef memcpy
+extern "C" void *memcpy(void *, void const *, size_t);
+
+void c_dsound_source::update_3d(bool force)
+{
+	if (!is_mono() && !is_weapon_sound())
+	{
+		return;
+	}
+
+	if (force
+		|| !((real)fabs(m_position.x - m_current_position.x) < 0.05f)
+		|| !((real)fabs(m_position.y - m_current_position.y) < 0.05f)
+		|| !((real)fabs(m_position.z - m_current_position.z) < 0.05f))
+	{
+		real_vector3d src_pos;
+		real_vector3d src_up;
+		real levels[10];
+		long speaker_count;
+
+		src_pos.i = m_position.x;
+		src_pos.j = m_position.z;
+		src_pos.k = m_position.y;
+		real_vector3d const *up = &dsound_get_listener()->up;
+
+		src_up.i = up->i;
+		src_up.j = up->k;
+		src_up.k = up->j;
+		AIL_calculate_3D_channel_levels(*dsound_get_mono_driver(), levels, &speaker_count, &src_pos, global_forward3d, global_up3d, 360.0f, 360.0f, 1.0f, k_real_max, k_real_max,
+			(real_vector3d const *)&dsound_get_listener()->position, &dsound_get_listener()->forward, &src_up, 0.0f, NULL, NULL);
+		m_channel_levels_valid = true;
+		memcpy(m_channel_levels, levels, sizeof(m_channel_levels));
+
+		m_current_position = m_position;
+	}
+
+	if (force || !((real)fabs(m_obstruction - m_current_obstruction) < 0.001f) || !((real)fabs(m_occlusion - m_current_occlusion) < 0.001f))
+	{
+		if (force || m_obstruction_speed <= 0.0f)
+		{
+			m_current_obstruction = m_obstruction;
+		}
+		else
+		{
+			interpolate_scalar(&m_current_obstruction, m_obstruction, m_obstruction_speed);
+		}
+
+		AIL_set_sample_obstruction(m_sample, m_current_obstruction);
+
+		if (force || m_occlusion_speed <= 0.0f)
+		{
+			m_current_occlusion = m_occlusion;
+		}
+		else
+		{
+			interpolate_scalar(&m_current_occlusion, m_occlusion, m_occlusion_speed);
+		}
+
+		AIL_set_sample_occlusion(m_sample, m_current_occlusion);
+	}
+}

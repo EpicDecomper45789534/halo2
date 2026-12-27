@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/cseries_errors.h"
+#include "shell/shell.h"
 #include "cache/sound_cache.h"
 #include "sound/sound_definitions.h"
 #include "sound/miles_sound_system.h"
@@ -27,6 +28,18 @@ enum
 	_sound_sample_rate_48k = 3
 };
 
+extern "C" __declspec(dllimport) void WINAPI CoUninitialize(void);
+
+struct IMMDevice : public IUnknown {};
+struct IMMDeviceCollection;
+struct IMMDeviceEnumerator : public IUnknown
+{
+	STDMETHOD(EnumAudioEndpoints)(long data_flow, DWORD state_mask, IMMDeviceCollection **devices) = 0;
+	STDMETHOD(GetDefaultAudioEndpoint)(long data_flow, long role, IMMDevice **device) = 0;
+	STDMETHOD(GetDevice)(WCHAR const *id, IMMDevice **device) = 0;
+};
+
+
 /* Fields between the listener and the mixer are only partially identified. */
 struct s_dsound_globals_definition
 {
@@ -47,7 +60,8 @@ struct s_dsound_globals_definition
 	byte speaker_configuration;
 	long speaker_count;
 	byte volume;
-	byte unknownf9e1[0xf9f8 - 0xf9e1];
+	IMMDeviceEnumerator *device_enumerator;
+	IMMDevice *device;
 	bool low_pass_enabled;
 	long low_pass_frequency_threshold;
 };
@@ -649,4 +663,76 @@ real platform_sound_get_low_pass_cut_off(long sound_index)
 
 	scale = (real)PIN(scale, 0.0, 1.0f);
 	return parameters->function.evaluate_and_map_to_output_range(scale, 0.0f);
+}
+
+bool platform_sound_initialize_sources(s_sound_preferences const *preferences);
+
+void platform_sound_dispose_from_old_structure_bsp(void)
+{
+	if (g_dsound_globals && platform_sound_speaker_configuration_changed())
+	{
+		platform_sound_dispose_sources();
+		platform_sound_dispose_drivers();
+
+		s_sound_preferences const *preferences;
+
+		read_sound_preferences(&preferences);
+		platform_sound_initialize_sources(preferences);
+		g_dsound_globals->initialized = true;
+	}
+}
+
+__declspec(noinline) void dsound_dispose_audio_device(void)
+{
+	if (!sound_is_disabled())
+	{
+		CoUninitialize();
+
+		if (g_dsound_globals->device_enumerator)
+		{
+			g_dsound_globals->device_enumerator->Release();
+			g_dsound_globals->device_enumerator = NULL;
+		}
+
+		if (g_dsound_globals->device)
+		{
+			g_dsound_globals->device->Release();
+			g_dsound_globals->device = NULL;
+		}
+	}
+}
+
+wchar_t const *shell_get_audio_device_id();
+
+static IMMDevice *dsound_get_audio_device_from_id(IMMDeviceEnumerator *enumerator, wchar_t const *id)
+{
+	if (enumerator && id)
+	{
+		IMMDevice *device = NULL;
+		HRESULT result = enumerator->GetDevice(id, &device);
+		return result == 0 ? device : NULL;
+	}
+	return NULL;
+}
+
+IMMDevice *dsound_get_audio_device(void)
+{
+	IMMDevice *device = NULL;
+
+	if (shell_application_type() == _shell_application_game)
+	{
+		device = dsound_get_audio_device_from_id(g_dsound_globals->device_enumerator, shell_get_audio_device_id());
+	}
+
+	if (!device)
+	{
+		HRESULT result = g_dsound_globals->device_enumerator->GetDefaultAudioEndpoint(0, 0, &device);
+
+		if (FAILED(result))
+		{
+			device = NULL;
+		}
+	}
+
+	return device;
 }
