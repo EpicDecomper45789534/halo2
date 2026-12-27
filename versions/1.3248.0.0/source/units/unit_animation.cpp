@@ -43,6 +43,10 @@
 #include "units/vehicles.h"
 
 #undef memset
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
 
 /* ---------- constants */
 
@@ -63,8 +67,23 @@ e_unit_animation_key_frame_status unit_animation_get_key_frame_status(long unit_
 
 bool unit_animation_allows_playback_adjustment(long unit_index, e_animation_playback_flags playback_flag);
 void aim_eye_matrix_at_world_point(real_point3d const *focus_point, real_matrix4x3 *eye_matrix, real_matrix4x3 *head_matrix);
+void h2a2_sub_180cd6d50(void);
 void unit_animation_locate_constant_overlay(long unit_index);
+void unit_animation_locate_auxilary_animations(long unit_index);
+void unit_animation_stop_animations(long unit_index);
+real unit_animation_compute_interpolation_time(bool changed_weapon, bool changed_seat, long old_state, long new_state, real minimum_interpolation_time);
+void process_all_ik_points(long hand_object_index, long grip_object_index, bool process_weapon_ik, real scale, c_animation_manager *animation_manager, ik_point_iterator *iterator, long node_matrix_count, real_matrix4x3 *node_matrices);
+bool unit_animation_state_loops(long unit_index);
+bool unit_animation_action_loops(long unit_index);
 __declspec(noinline) void reset_interpolators(long unit_index);
+
+extern real g_first_person_weapon_interpolation_time;
+extern real g_first_person_weapon_quarter_interpolation_time;
+extern real const k_short_interpolation_time;
+extern real const k_very_short_interpolation_time;
+extern real const k_long_interpolation_time;
+
+bool main_in_game_update(void);
 
 /* ---------- globals */
 
@@ -72,6 +91,14 @@ string_id debug_unit_animation_forced_seat = _string_id_invalid;
 bool enable_eye_tracking = true;
 bool unit_animation_report_missing_animations = false;
 bool enable_player_transitions = false;
+bool enable_animation_interpolators = true;
+static real g_aim_screen_interp_on = 0.4f;
+static real g_aim_screen_interp_off = 0.2f;
+static e_interpolation_type g_aim_screen_interpolation_type = k_light_ease_in_out_interpolation;
+static bool g_slow_interpolation_enabled = false;
+static bool g_slow_interpolation_light = false;
+static bool g_slow_interpolation_active = false;
+extern real const k_default_standard_interpolation_time; // 0x18186333c = 0.267f
 
 static long const ping_damage_types[k_unit_ping_count] =
 {
@@ -177,7 +204,41 @@ void unit_animation_restore_graph(long unit_index)
 	}
 }
 
-void unit_animation_reset(long unit_index);
+void unit_animation_reset(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	match_assert(THIS_FILE, 272, unit);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 273, unit)->unit.animation_storage);
+	unit_definition *unit_definition;
+	c_animation_manager *animation_manager;
+
+	match_assert(THIS_FILE, 279, !TEST_FLAG(unit_animation->flags, _unit_animation_custom_bit));
+
+	unit_animation_stop_animations(unit_index);
+
+	memset(unit_animation, 0, offsetof(s_unit_animation, aiming_screen_bounds));
+	unit_animation->animation_relative_object_index = NONE;
+	memset(&unit_animation->aiming_screen_bounds, 0, sizeof(unit_animation->aiming_screen_bounds));
+	memset(&unit_animation->looking_screen_bounds, 0, sizeof(unit_animation->looking_screen_bounds));
+
+	unit_definition = unit_definition_get(unit->definition_index);
+	match_assert(THIS_FILE, 291, unit_definition);
+	unit_animation->left_eye_bone_index = (short)model_find_node(unit_definition->object.model.index, _string_id_eye_left);
+	unit_animation->right_eye_bone_index = (short)model_find_node(unit_definition->object.model.index, _string_id_eye_right);
+
+	animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->object.animation_manager);
+	if (animation_manager)
+	{
+		animation_manager->reset_weapon();
+	}
+
+	setup_emotional_data(unit_index);
+	setup_lipsync_data(unit_index);
+	reset_interpolators(unit_index);
+
+	unit_animation->cached_primary_weapon_class = _string_id_invalid;
+	unit_animation->cached_secondary_weapon_name = _string_id_invalid;
+}
 
 bool unit_animation_test_seat_and_state(long unit_index, string_id seat_name, string_id state_name)
 {
@@ -187,7 +248,567 @@ bool unit_animation_test_seat_and_state(long unit_index, string_id seat_name, st
 	return animation_manager->find_goal(seat_name, _string_id_current, _string_id_current, state_name, 0);
 }
 
-bool unit_animation_set_seat_weapons_and_state(long unit_index, string_id new_seat, string_id new_weapon_class, string_id new_weapon_type, string_id new_state, real minimum_interpolation_time, long animation_flags, bool force_interpolation);
+static void unit_animation_update_impulses_on_mode_change(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3514, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3515, unit)->object.animation_manager);
+
+	animation_manager->update_animation_channel_on_graph_change(&unit_animation->primary_impulse_channel, _string_id_current, _string_id_current);
+	animation_manager->update_animation_channel_on_graph_change(&unit_animation->overlay_channel, _string_id_current, _string_id_current);
+	animation_manager->update_animation_channel_on_graph_change(&unit_animation->secondary_impulse_channel, _string_id_dual, unit_animation->cached_secondary_weapon_name);
+}
+
+static void unit_animation_report_missing_animation(long unit_index, string_id desired_seat, string_id desired_weapon_class, string_id desired_weapon_type, string_id desired_state)
+{
+	if (unit_animation_report_missing_animations)
+	{
+		unit_datum const *unit = unit_get(unit_index);
+
+		if (!TEST_MASK(FLAG(unit->object.object_identifier.get_type()), _object_mask_vehicle) || desired_state != _string_id_idle)
+		{
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->object.animation_manager);
+
+			if (!animation_manager->awaiting_transition())
+			{
+				string_id requested_seat = desired_seat == _string_id_current ? animation_manager->get_mode_name() : desired_seat;
+				string_id requested_weapon_class = desired_weapon_class == _string_id_current ? animation_manager->get_weapon_class_name() : desired_weapon_class;
+				string_id requested_weapon_type = desired_weapon_type == _string_id_current ? animation_manager->get_weapon_type_name() : desired_weapon_type;
+				string_id requested_state = desired_state == _string_id_current ? animation_manager->get_state_name() : desired_state;
+
+				error(_error_category_animation, _error_silent, "unit %s animation %s:%s:%s:%s failed",
+					tag_name_strip_path(tag_get_name(unit->definition_index)),
+					string_id_get_string_const(requested_seat),
+					string_id_get_string_const(requested_weapon_class),
+					string_id_get_string_const(requested_weapon_type),
+					string_id_get_string_const(requested_state));
+			}
+		}
+	}
+}
+
+bool unit_animation_set_seat_weapons_and_state(long unit_index, string_id new_seat, string_id new_weapon_class, string_id new_weapon_type, string_id new_state, real minimum_interpolation_time, long animation_flags, bool force_interpolation)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 378, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 379, unit)->object.animation_manager);
+	string_id previous_seat = animation_manager->get_mode_name();
+	string_id previous_state = animation_manager->get_state_name();
+	bool success = false;
+
+	match_assert(THIS_FILE, 385, new_seat != _string_id_invalid);
+	match_assert(THIS_FILE, 386, new_seat != _string_id_empty_string);
+	match_assert(THIS_FILE, 387, new_state != _string_id_invalid);
+	match_assert(THIS_FILE, 388, new_state != _string_id_empty_string);
+
+	if (previous_state != _string_id_invalid)
+	{
+		if (previous_state == new_state || new_state == _string_id_current)
+		{
+			animation_flags |= FLAG(_transfer_relative_frame_position_bit);
+		}
+		else
+		{
+			string_id matched_state = find_matched_state(new_state, matched_movement_states, NUMBEROF(matched_movement_states));
+
+			if (previous_state == matched_state)
+			{
+				animation_flags |= FLAG(_transfer_inverted_relative_frame_position_bit);
+			}
+		}
+	}
+
+	if (unit->unit.player_index != NONE && !enable_player_transitions)
+	{
+		animation_flags |= FLAG(_disable_transitions_bit);
+	}
+
+	if (new_seat == _string_id_current && new_state == _string_id_current)
+	{
+		success = true;
+	}
+	else
+	{
+		success = animation_manager->set_goal(new_seat, new_weapon_class, new_weapon_type, new_state, animation_flags, k_animation_playback_default_flags);
+	}
+
+	if (success)
+	{
+		bool changed_seat = (previous_seat != new_seat && new_seat != _string_id_current) || force_interpolation;
+		bool changed_state = (previous_state != new_state && new_state != _string_id_current) || force_interpolation;
+
+		if (changed_seat)
+		{
+			bool acceleration_screen_exists = false;
+
+			unit_animation_update_impulses_on_mode_change(unit_index);
+			acceleration_screen_exists = animation_manager->acceleration_screen_exists_in_current_mode();
+			unit_animation->flags.set(_unit_animation_showing_acceleration_bit, acceleration_screen_exists);
+		}
+
+		if (changed_seat || changed_state)
+		{
+			real interpolation_time = unit_animation_compute_interpolation_time(false, changed_seat, previous_state, new_state, minimum_interpolation_time);
+
+			if (interpolation_time > 0.0f)
+			{
+				if (!animation_manager->interpolation_discouraged())
+				{
+					object_start_interpolation(unit_index, interpolation_time);
+				}
+			}
+
+			unit_animation_locate_auxilary_animations(unit_index);
+
+			if (player_index_from_unit_index(unit_index) != NONE)
+			{
+				h2a2_sub_180cd6d50();
+			}
+		}
+	}
+
+	if (!success)
+	{
+		unit_animation_report_missing_animation(unit_index, new_seat, new_weapon_class, new_weapon_type, new_state);
+	}
+
+	return success;
+}
+
+static bool update_interpolators(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3751, unit)->unit.animation_storage);
+	bool awake = false;
+
+	awake |= unit_animation->weapon_ik_interpolator.update();
+	awake |= unit_animation->mode_ik_interpolator.update();
+	awake |= unit_animation->lower_weapon_interpolator.update();
+	awake |= unit_animation->look_screen_interpolator.update();
+	awake |= unit_animation->aim_screen_interpolator.update();
+
+	return awake;
+}
+
+bool unit_animation_update(long unit_index, unit_animation_control_data const *control_data)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1954, unit)->unit.animation_storage);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->object.animation_manager);
+	bool need_new_state = false;
+	bool force_interrupt = false;
+	string_id desired_seat = _string_id_current;
+	string_id desired_state = _string_id_current;
+	bool urgent = false;
+	long animation_flags = 0;
+	bool needs_update = false;
+
+	profile_enter(L"unit_animation_update");
+
+	if (enable_animation_interpolators)
+	{
+		needs_update |= update_interpolators(unit_index);
+	}
+
+	if (control_data->mode_desired != _string_id_invalid && control_data->mode_desired != _string_id_empty_string)
+	{
+		desired_seat = control_data->mode_desired;
+	}
+
+	if (control_data->state_desired != _string_id_invalid && control_data->state_desired != _string_id_empty_string)
+	{
+		desired_state = control_data->state_desired;
+		urgent = control_data->state_is_urgent;
+	}
+
+	if (unit->object.parent_object_index != NONE)
+	{
+	}
+	else if (animation_manager->get_mode_name() == _string_id_ui)
+	{
+		desired_seat = _string_id_ui;
+	}
+	else if (unit->object.damage_flags.test(_object_dead_bit))
+	{
+		desired_seat = _string_id_combat;
+	}
+	else if (unit_action_get_current_posture(unit_index) != _unit_posture_none)
+	{
+		desired_state = _string_id_current;
+	}
+	else
+	{
+		if (desired_seat == _string_id_current)
+		{
+			desired_seat = unit_animation_get_desired_seat(unit_index, control_data->crouching, false);
+		}
+
+		if (unit->unit.flaming_death_delay > 0)
+		{
+			desired_seat = _string_id_flaming;
+		}
+
+		if (unit_animation->forced_animation_mode_name != _string_id_invalid)
+		{
+			desired_seat = unit_animation->forced_animation_mode_name;
+		}
+
+		if (debug_unit_animation_forced_seat != _string_id_invalid && unit->unit.player_index != NONE)
+		{
+			desired_seat = debug_unit_animation_forced_seat;
+		}
+	}
+
+	{
+		c_animation_channel const *state = animation_manager->get_animation_channel();
+
+		if (state->valid())
+		{
+			object_datum *object = object_get(unit_index);
+			long node_orientation_count;
+			long original_node_orientation_count;
+			real_orientation *node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(unit_index, object, &match_assert_return(THIS_FILE, 2046, object)->object.node_orientations, sizeof(real_orientation), &node_orientation_count);
+			real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(unit_index, object, &match_assert_return(THIS_FILE, 2047, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+
+			match_assert(THIS_FILE, 2050, original_node_orientation_count == node_orientation_count);
+
+			animation_manager->update_state_animation(object_animation_callback, unit_index, node_orientation_count, original_node_orientations, node_orientations);
+
+			string_id state_name = animation_manager->get_state_name();
+			string_id seat_name = animation_manager->get_mode_name();
+
+			if (state->event_flags())
+			{
+				unit_action_animation_event(unit_index, state_name, state->event_flags(), state->future_event_flags());
+			}
+
+			if (!animation_manager->paused() && state->playing() && state->get_animation()->get_frame_count() > 1)
+			{
+				needs_update = true;
+
+				if (TEST_BIT(state->state_flags(), _animation_state_reached_last_frame_bit)
+					|| TEST_BIT(state->state_flags(), _animation_state_change_requested_bit))
+				{
+					unsigned long playback_flags = state->playback_flags();
+
+					if (TEST_BIT(playback_flags, _animation_playback_custom_animation_bit) && TEST_BIT(playback_flags, _animation_playback_loop_bit))
+					{
+						need_new_state = false;
+					}
+					else if (TEST_BIT(playback_flags, _animation_playback_custom_animation_bit)
+						&& !unit_animation->flags.test(_unit_animation_reattach_after_custom_animation_bit))
+					{
+						need_new_state = false;
+						animation_manager->pause_playback(true);
+					}
+					else
+					{
+						long next_seat = _string_id_current;
+						long next_state = _string_id_current;
+
+						unit_action_animation_finished(unit_index, state_name, &next_seat, &next_state);
+
+						if (next_seat != _string_id_current || next_state != _string_id_current)
+						{
+							desired_seat = (string_id)next_seat;
+							desired_state = (string_id)next_state;
+							force_interrupt = true;
+						}
+
+						switch (state_name)
+						{
+						case _string_id_user_animation:
+							unit_stop_custom_animation(unit_index, desired_seat);
+							force_interrupt = true;
+							break;
+
+						case _string_id_opening:
+						case _string_id_closing:
+							animation_manager->pause_state_channel(true);
+							break;
+
+						case _string_id_airborne_dead:
+							need_new_state = false;
+							break;
+
+						case _string_id_landing_dead:
+						{
+							bool destroy_unit = false;
+
+							if (unit_definition->unit.flags.test(_unit_is_destroyed_after_dying_bit))
+							{
+								if (unit_animation_get_state(unit_index) == _string_id_airborne_dead && !unit->object.physics_flags.test(_object_at_rest_bit))
+								{
+								}
+								else
+								{
+									destroy_unit = true;
+								}
+							}
+
+#ifndef TAG_BUILD
+							if (simulation_query_object_is_predicted(unit_index))
+							{
+								destroy_unit = false;
+							}
+#endif
+
+							if (destroy_unit)
+							{
+								object_destroy(unit_index);
+							}
+							else
+							{
+								unit_animation->flags.set(_unit_animation_ignore_translation_bit, true);
+								animation_manager->pause_playback(true);
+							}
+							break;
+						}
+
+						case _string_id_climb_up:
+						case _string_id_climb_down:
+							if (unit->object.object_identifier.get_type() == _object_type_biped)
+							{
+								long biped_index = unit_index;
+								biped_datum *biped = biped_get(biped_index);
+								biped_definition *definition = biped_definition_get(biped->definition_index);
+								long node_index = definition->biped.runtime_pelvis_node_index;
+
+								if (node_index != NONE)
+								{
+									real_vector3d origin_translation;
+									c_animation_data animation_data;
+
+									state->get_animation_data(&animation_data);
+
+									if (animation_data.node_contains_animated_translation_data((short)node_index))
+									{
+										long adjusted_node_index = bit_vector_count_bits(animation_data.get_animated_translation_flags(), node_index + 1) - 1;
+										real_matrix4x3 world_matrix;
+										real_point3d starting_position;
+
+										object_get_world_matrix(biped_index, &world_matrix);
+										state->get_keyframe_translation(0.0f, (short)adjusted_node_index, (short)node_index, &starting_position);
+										matrix4x3_transform_point(&world_matrix, &starting_position, &starting_position);
+										vector_from_points3d(&starting_position, &object_get_node_matrix(biped_index, (short)node_index)->position, &origin_translation);
+									}
+									else
+									{
+										origin_translation = *global_zero_vector3d;
+									}
+
+									biped_sentinel_physics_translate_origin(unit_index, &origin_translation, !(desired_state == state_name && desired_seat == seat_name));
+									need_new_state = desired_state != state_name;
+								}
+							}
+							break;
+
+						case _string_id_land_soft:
+						case _string_id_land_hard:
+						case _string_id_leap_land:
+							if (unit->object.object_identifier.get_type() == _object_type_biped)
+							{
+								biped_stop_landing(unit_index);
+								need_new_state = true;
+							}
+							break;
+						}
+
+						if (!unit_animation_state_loops(unit_index))
+						{
+							need_new_state = true;
+
+							if (desired_state == _string_id_current)
+							{
+								desired_state = _string_id_idle;
+							}
+						}
+
+						if (unit->object.parent_object_index != NONE && unit_is_in_entering_state(unit_index))
+						{
+							unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
+							::unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+							unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2243, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+							if (parent_seat->flags.test(_unit_seat_boarding_bit) && parent_seat->boarding_seat != NONE)
+							{
+								animation_flags = FLAG(_animation_not_required_bit);
+								desired_seat = _string_id_current;
+								desired_state = _string_id_idle;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	{
+		bool animation_valid = animation_manager->get_animation_channel()->valid();
+		bool change_requested = false;
+		bool change_state = false;
+
+		if (desired_seat != animation_manager->get_mode_name() && desired_seat != _string_id_current)
+		{
+			change_requested = true;
+		}
+
+		if (desired_state != animation_manager->get_state_name() && desired_state != _string_id_current)
+		{
+			change_requested = true;
+		}
+
+		if (need_new_state || !animation_valid)
+		{
+			change_state = true;
+		}
+
+		if (change_requested && (force_interrupt || unit_animation_state_interruptable(unit_index, desired_state, urgent)))
+		{
+			change_state = true;
+		}
+
+		if (change_state)
+		{
+			if (unit_animation_set_seat_and_state(unit_index, desired_seat, desired_state, 0.0f, animation_flags | (FLAG(_allow_weapon_change_bit) | FLAG(_allow_transition_delays_bit))))
+			{
+			}
+			else if (((desired_state == _string_id_current && animation_manager->get_state_name() == _string_id_idle) || desired_state == _string_id_idle)
+				&& !animation_manager->awaiting_transition())
+			{
+				animation_manager->reset_state_channels();
+			}
+
+			if (animation_manager->valid_impulse() && !animation_manager->state_channel_paused())
+			{
+				needs_update = true;
+			}
+		}
+	}
+
+	if (!animation_manager->paused())
+	{
+		c_animation_channel *overlay_channel = &unit_animation->overlay_channel;
+
+		if (overlay_channel->valid())
+		{
+			animation_manager->update_animation_channel(overlay_channel, object_animation_callback, unit_index);
+
+			if ((TEST_BIT(overlay_channel->state_flags(), _animation_state_reached_last_frame_bit)
+				|| TEST_BIT(overlay_channel->state_flags(), _animation_state_change_requested_bit))
+				&& unit_animation->flags.test(_unit_animation_playing_soft_ping_bit))
+			{
+				overlay_channel->reset();
+				unit_animation->flags.set(_unit_animation_playing_soft_ping_bit, false);
+				unit_animation_locate_constant_overlay(unit_index);
+			}
+
+			if (overlay_channel->valid() && overlay_channel->playing())
+			{
+				needs_update = true;
+			}
+		}
+	}
+
+	if (!animation_manager->paused())
+	{
+		c_animation_channel *impulse_channel = &unit_animation->primary_impulse_channel;
+
+		if (impulse_channel->valid())
+		{
+			animation_manager->update_animation_channel(impulse_channel, object_animation_callback, unit_index);
+
+			string_id impulse_name = impulse_channel->get_impulse_name();
+
+			if (impulse_channel->event_flags())
+			{
+				unit_action_animation_event(unit_index, impulse_name, impulse_channel->event_flags(), impulse_channel->future_event_flags());
+			}
+
+			if (TEST_BIT(impulse_channel->state_flags(), _animation_state_reached_last_frame_bit)
+				|| TEST_BIT(impulse_channel->state_flags(), _animation_state_playback_complete_bit)
+				|| TEST_BIT(impulse_channel->state_flags(), _animation_state_change_requested_bit))
+			{
+				unsigned long playback_flags = impulse_channel->playback_flags();
+
+				if (TEST_BIT(playback_flags, _animation_playback_custom_animation_bit) && TEST_BIT(playback_flags, _animation_playback_loop_bit))
+				{
+				}
+				else
+				{
+					if (impulse_channel->playing_custom_animation())
+					{
+						unit_stop_custom_animation(unit_index, animation_manager->get_mode_name());
+					}
+
+					unit_action_animation_finished(unit_index, impulse_name, NULL, NULL);
+
+					if (impulse_channel->get_impulse_name() == impulse_name && !unit_animation_action_loops(unit_index))
+					{
+						impulse_channel->reset();
+
+						if (unit->object.object_identifier.get_type() != _object_type_vehicle)
+						{
+							object_start_interpolation(unit_index, k_standard_interpolation_time);
+						}
+					}
+				}
+			}
+
+			if (impulse_channel->valid() && impulse_channel->playing())
+			{
+				needs_update = true;
+			}
+		}
+	}
+
+	if (!animation_manager->paused())
+	{
+		c_animation_channel *impulse_channel = &unit_animation->secondary_impulse_channel;
+
+		if (impulse_channel->valid())
+		{
+			animation_manager->update_animation_channel(impulse_channel, object_animation_callback, unit_index);
+
+			string_id impulse_name = impulse_channel->get_impulse_name();
+
+			if (impulse_channel->event_flags())
+			{
+				unit_action_animation_event(unit_index, impulse_name, impulse_channel->event_flags(), impulse_channel->future_event_flags());
+			}
+
+			if (TEST_BIT(impulse_channel->state_flags(), _animation_state_reached_last_frame_bit)
+				|| TEST_BIT(impulse_channel->state_flags(), _animation_state_playback_complete_bit)
+				|| TEST_BIT(impulse_channel->state_flags(), _animation_state_change_requested_bit))
+			{
+				unit_action_animation_finished(unit_index, impulse_name, NULL, NULL);
+
+				if (impulse_channel->get_impulse_name() == impulse_name && !unit_animation_action_loops(unit_index))
+				{
+					impulse_channel->reset();
+
+					if (unit->object.object_identifier.get_type() != _object_type_vehicle)
+					{
+						object_start_interpolation(unit_index, k_short_interpolation_time);
+					}
+				}
+			}
+
+			if (impulse_channel->valid() && impulse_channel->playing())
+			{
+				needs_update = true;
+			}
+		}
+	}
+
+	unit_update_lipsync_state(unit_index);
+	unit_update_emotional_state(unit_index);
+
+	profile_exit();
+
+	return needs_update;
+}
 
 bool unit_animation_set_seat_and_state(long unit_index, string_id new_seat, string_id new_state, real minimum_interpolation_time, long animation_flags)
 {
@@ -439,6 +1060,382 @@ bool unit_animation_allows_playback_adjustment(long unit_index, e_animation_play
 	return permitted;
 }
 
+static void reset_interpolation_times(void)
+{
+	real base = k_default_standard_interpolation_time;
+
+	const_cast<real &>(k_standard_interpolation_time) = base;
+	const_cast<real &>(k_short_interpolation_time) = base * 0.5f;
+	const_cast<real &>(k_very_short_interpolation_time) = base * 0.25f;
+	const_cast<real &>(k_long_interpolation_time) = base * 2.0f;
+	g_aim_screen_interp_on = base;
+	g_aim_screen_interp_off = base * 0.5f;
+	g_slow_interpolation_active = false;
+}
+
+static void enable_slow_interpolation_times(void)
+{
+	const_cast<real &>(k_standard_interpolation_time) = 0.8f;
+	const_cast<real &>(k_short_interpolation_time) = 0.8f;
+	const_cast<real &>(k_very_short_interpolation_time) = 0.8f;
+	const_cast<real &>(k_long_interpolation_time) = 0.8f;
+	g_aim_screen_interp_on = 1.4f;
+	g_aim_screen_interp_off = 1.2f;
+	g_slow_interpolation_active = true;
+}
+
+void unit_animation_preprocess_node_orientations(long unit_index, c_static_flags<255> const *node_mask, long node_orientations_count, real_orientation *node_orientations)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2478, unit)->unit.animation_storage);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->object.animation_manager);
+	c_model_animation_graph const *graph = animation_manager->get_graph();
+	render_model_definition *render_model = model_get_render_model(unit_definition->object.model.index);
+	c_animation_channel temp_channel;
+
+	if (main_in_game_update())
+	{
+	c_interpolator_control *node_interpolator = (c_interpolator_control *)((byte *)animation_manager + 0x70);
+
+	if (g_slow_interpolation_enabled)
+	{
+		if (!g_slow_interpolation_active)
+		{
+			enable_slow_interpolation_times();
+		}
+
+		if (g_slow_interpolation_light)
+		{
+			node_interpolator->set_interpolation_type(k_light_deceleration_interpolation);
+		}
+		else
+		{
+			node_interpolator->set_interpolation_type(k_heavy_deceleration_interpolation);
+		}
+	}
+	else
+	{
+		if (g_slow_interpolation_active)
+		{
+			reset_interpolation_times();
+		}
+
+		node_interpolator->set_interpolation_type(k_light_ease_in_out_interpolation);
+	}
+
+	match_assert(THIS_FILE, 2512, render_model->nodes.count>=node_orientations_count);
+
+	{
+		c_animation_channel *primary_impulse_channel = &unit_animation->primary_impulse_channel;
+
+		if (primary_impulse_channel->valid())
+		{
+			primary_impulse_channel->apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+		}
+	}
+
+	{
+		c_animation_channel *secondary_impulse_channel = &unit_animation->secondary_impulse_channel;
+
+		if (secondary_impulse_channel->valid())
+		{
+			secondary_impulse_channel->apply_node_orientations(render_model, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+		}
+	}
+
+	{
+		c_animation_channel *overlay_channel = &unit_animation->overlay_channel;
+
+		if (overlay_channel->valid())
+		{
+			unit_seat *seat = unit_get_current_seat(unit_index);
+
+			if (unit_is_soft_pinging(unit_index) && seat && seat->ping_scale > 0.0f)
+			{
+				overlay_channel->apply_weighted_node_orientations(NULL, seat->ping_scale, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+			}
+			else
+			{
+				overlay_channel->apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+			}
+		}
+	}
+
+	if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_arm_offsets].valid())
+	{
+		if (animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_arm_offsets], FLAG(_animation_playback_right_arm_only_bit)))
+		{
+			temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+		}
+	}
+
+	if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_arm_offsets].valid())
+	{
+		if (animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_arm_offsets], FLAG(_animation_playback_left_arm_only_bit)))
+		{
+			temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+		}
+	}
+
+	unit_verify_vectors(unit_index, "unit-preprocess-nodes");
+	unit_animation->flags.set(_unit_animation_aiming_with_euler_screen_bit, false);
+	unit_animation->flags.set(_unit_animation_looking_with_euler_screen_bit, false);
+
+	if (!unit_definition->unit.flags.test(_unit_simple_creature_bit) && animation_manager->valid_graph())
+	{
+		if (unit->unit.mouth_aperture > 0.0f && !unit_can_animate_lipsync(unit_index))
+		{
+			c_animation_id animation_id = animation_manager->find_mouth_aperature_animation();
+
+			if (animation_id.valid() && animation_manager->setup_animation_channel_by_index(&temp_channel, animation_id, 0))
+			{
+				temp_channel.apply_weighted_node_orientations(render_model, unit->unit.mouth_aperture, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+			}
+		}
+
+		if (animation_manager->get_state_name() != _string_id_user_animation)
+		{
+			if (unit_animation->flags.test(_unit_animation_showing_acceleration_bit))
+			{
+				for (long axis = 0; axis < k_total_acceleration_impulses; axis++)
+				{
+					c_animation_id animation_id = unit_animation->acceleration_animation_ids[axis];
+
+					if (animation_id.valid())
+					{
+						real fraction = unit->unit.seat_acceleration.n[axis];
+
+						fraction = (fraction * 0.5f) + 0.5f;
+						fraction = PIN(fraction, 0.0f, 1.0f);
+
+						if (!((real)fabs(fraction - 0.5f) < k_real_epsilon) && animation_manager->setup_animation_channel_by_index(&temp_channel, animation_id, 0))
+						{
+							temp_channel.apply_node_orientations_at_fractional_time(render_model, fraction, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+						}
+					}
+				}
+			}
+
+			if (!unit_definition->unit.flags.test(_unit_has_no_aiming_bit))
+			{
+				real_matrix4x3 world_matrix;
+				real_euler_angles2d relative_aiming_angles = *global_zero_angles2d;
+				real_euler_angles2d relative_looking_angles;
+				real_vector3d relative_aiming_vector;
+				real_vector3d relative_looking_vector;
+
+				world_matrix.scale = 1.0f;
+				object_get_orientation(unit_index, &world_matrix.forward, &world_matrix.up);
+				cross_product3d(&world_matrix.up, &world_matrix.forward, &world_matrix.left);
+				world_matrix.position = *global_origin3d;
+
+				bool allow_screen = false;
+				c_animation_id weapon_up_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_aim_weapon_up];
+				c_animation_id weapon_down_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_aim_weapon_down];
+
+				if (weapon_up_id.valid() || weapon_down_id.valid())
+				{
+					animation_aiming_screen_bounds const *weapon_up_bounds = NULL;
+					animation_aiming_screen_bounds const *weapon_down_bounds = NULL;
+
+					if (weapon_up_id.valid())
+					{
+						weapon_up_bounds = graph->get_blend_screen_bounds(weapon_up_id);
+					}
+
+					if (weapon_down_id.valid())
+					{
+						weapon_down_bounds = graph->get_blend_screen_bounds(weapon_down_id);
+					}
+
+					if (weapon_up_bounds || weapon_down_bounds)
+					{
+						match_assert_valid_real_normal3d(THIS_FILE, 2696, &unit->unit.aiming_vector);
+						matrix4x3_inverse_transform_normal(&world_matrix, &unit->unit.aiming_vector, &relative_aiming_vector);
+						match_assert_valid_real_vector3d(THIS_FILE, 2700, &relative_aiming_vector);
+						euler_angles2d_from_vector3d(&relative_aiming_angles, &relative_aiming_vector);
+						match_assert_valid_real(THIS_FILE, 2702, relative_aiming_angles.pitch);
+						match_assert_valid_real(THIS_FILE, 2703, relative_aiming_angles.yaw);
+
+						unit_animation->flags.set(_unit_animation_aiming_with_euler_screen_bit, true);
+
+						if (weapon_up_bounds)
+						{
+							unit_animation->aiming_screen_bounds.x0 = -weapon_up_bounds->negative_yaw_delta * weapon_up_bounds->negative_yaw_frame_count;
+							unit_animation->aiming_screen_bounds.x1 = weapon_up_bounds->positive_yaw_frame_count * weapon_up_bounds->positive_yaw_delta;
+							unit_animation->aiming_screen_bounds.y0 = -weapon_up_bounds->negative_pitch_delta * weapon_up_bounds->negative_pitch_frame_count;
+							unit_animation->aiming_screen_bounds.y1 = weapon_up_bounds->positive_pitch_frame_count * weapon_up_bounds->positive_pitch_delta;
+						}
+						else if (weapon_down_bounds)
+						{
+							unit_animation->aiming_screen_bounds.x0 = -weapon_down_bounds->negative_yaw_delta * weapon_down_bounds->negative_yaw_frame_count;
+							unit_animation->aiming_screen_bounds.x1 = weapon_down_bounds->positive_yaw_frame_count * weapon_down_bounds->positive_yaw_delta;
+							unit_animation->aiming_screen_bounds.y0 = -weapon_down_bounds->negative_pitch_delta * weapon_down_bounds->negative_pitch_frame_count;
+							unit_animation->aiming_screen_bounds.y1 = weapon_down_bounds->positive_pitch_frame_count * weapon_down_bounds->positive_pitch_delta;
+						}
+
+						allow_screen = unit_animation_allows_playback_adjustment(unit_index, _disable_weapon_aiming_screen_bit);
+
+						string_id state_name = animation_manager->get_state_name();
+
+						if ((state_name == _string_id_opening || state_name == _string_id_closing) && !animation_manager->state_channel_paused())
+						{
+							allow_screen = false;
+						}
+
+						bool aiming_forward = ((real)fabs(relative_aiming_angles.pitch - 0.0f) < k_real_epsilon) && ((real)fabs(relative_aiming_angles.yaw - 0.0f) < k_real_epsilon);
+
+						if (unit_animation->aim_screen_interpolator.enabled())
+						{
+							real ratio = unit_animation->aim_screen_interpolator.get_ratio();
+							real weapon_down_ratio = unit_animation->lower_weapon_interpolator.get_ratio();
+							c_animation_channel weapon_up_animation_channel;
+							c_animation_channel weapon_down_animation_channel;
+
+							animation_manager->setup_animation_channel_by_index(&weapon_up_animation_channel, weapon_up_id, 0);
+							animation_manager->setup_animation_channel_by_index(&weapon_down_animation_channel, weapon_down_id, 0);
+
+							if (ratio > k_minimum_blend_ratio)
+							{
+								if (weapon_up_bounds && weapon_down_bounds)
+								{
+									real weapon_up_scale = (1.0f - weapon_down_ratio) * ratio;
+									real weapon_down_scale = weapon_down_ratio * ratio;
+
+									if (weapon_up_scale < k_minimum_blend_ratio)
+									{
+										weapon_up_scale = 0.0f;
+										weapon_down_scale = 1.0f;
+									}
+
+									if (weapon_down_scale < k_minimum_blend_ratio)
+									{
+										weapon_up_scale = 1.0f;
+										weapon_down_scale = 0.0f;
+									}
+
+									if (weapon_up_scale > k_minimum_blend_ratio && (weapon_up_scale < k_maximum_blend_ratio || !aiming_forward))
+									{
+										weapon_up_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, weapon_up_scale, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+									}
+
+									if (weapon_down_scale > k_minimum_blend_ratio)
+									{
+										weapon_down_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, weapon_down_scale, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+									}
+								}
+								else if (weapon_up_bounds)
+								{
+									if (ratio < k_maximum_blend_ratio || !aiming_forward)
+									{
+										weapon_up_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, ratio, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+									}
+								}
+								else if (weapon_down_bounds)
+								{
+									weapon_down_animation_channel.apply_weighted_blend_screen_node_orientations(relative_aiming_angles.yaw, relative_aiming_angles.pitch, ratio, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+								}
+							}
+						}
+					}
+				}
+
+				unit_animation->aim_screen_interpolator.set_interpolation_type(g_aim_screen_interpolation_type);
+				unit_animation->aim_screen_interpolator.set_status(allow_screen, allow_screen ? g_aim_screen_interp_on : g_aim_screen_interp_off);
+
+				allow_screen = false;
+
+				if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] == NONE && unit->unit.player_index == NONE)
+				{
+				}
+				else
+				{
+					c_animation_id looking_screen_id = unit_animation->auxilary_animation_ids[_unit_auxilary_animation_look];
+
+					if (looking_screen_id.valid())
+					{
+						animation_manager->setup_animation_channel_by_index(&temp_channel, looking_screen_id, 0);
+
+						if (temp_channel.valid())
+						{
+							animation_aiming_screen_bounds const *look_bounds = graph->get_blend_screen_bounds(looking_screen_id);
+
+							if (look_bounds)
+							{
+								match_assert_valid_real_normal3d(THIS_FILE, 2872, &unit->unit.looking_vector);
+								matrix4x3_inverse_transform_normal(&world_matrix, &unit->unit.looking_vector, &relative_looking_vector);
+								match_assert_valid_real_vector3d(THIS_FILE, 2874, &relative_looking_vector);
+								euler_angles2d_from_vector3d(&relative_looking_angles, &relative_looking_vector);
+								relative_looking_angles.yaw = relative_looking_angles.yaw - relative_aiming_angles.yaw;
+								relative_looking_angles.pitch = relative_looking_angles.pitch - relative_aiming_angles.pitch;
+								match_assert_valid_real(THIS_FILE, 2881, relative_looking_angles.yaw);
+								match_assert_valid_real(THIS_FILE, 2882, relative_looking_angles.pitch);
+
+								unit_animation->flags.set(_unit_animation_looking_with_euler_screen_bit, true);
+								unit_animation->looking_screen_bounds.x0 = -look_bounds->negative_yaw_delta * look_bounds->negative_yaw_frame_count;
+								unit_animation->looking_screen_bounds.x1 = look_bounds->positive_yaw_frame_count * look_bounds->positive_yaw_delta;
+								unit_animation->looking_screen_bounds.y0 = -look_bounds->negative_pitch_delta * look_bounds->negative_pitch_frame_count;
+								unit_animation->looking_screen_bounds.y1 = look_bounds->positive_pitch_frame_count * look_bounds->positive_pitch_delta;
+
+								allow_screen = unit_animation_allows_playback_adjustment(unit_index, _disable_look_aiming_screen_bit);
+
+								if (unit_animation->look_screen_interpolator.enabled())
+								{
+									real look_weight = unit_animation->look_screen_interpolator.get_ratio();
+
+									if (look_weight > k_minimum_blend_ratio
+										&& (look_weight < k_maximum_blend_ratio || !((real)fabs(relative_looking_angles.yaw - 0.0f) < k_real_epsilon) || !((real)fabs(relative_looking_angles.pitch - 0.0f) < k_real_epsilon)))
+									{
+										temp_channel.apply_weighted_blend_screen_node_orientations(relative_looking_angles.yaw, relative_looking_angles.pitch, look_weight, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+									}
+								}
+							}
+						}
+					}
+				}
+
+				unit_animation->look_screen_interpolator.set_status(allow_screen, allow_screen ? k_standard_interpolation_time : k_short_interpolation_time);
+			}
+		}
+	}
+
+	bool is_dual_wielding = unit_is_dual_wielding(unit_index);
+
+	if (!is_dual_wielding)
+	{
+		if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip].valid())
+		{
+			long playback_flags = 0;
+
+			if (unit_animation->weapon_ik_interpolator.enabled() && unit_animation->weapon_ik_interpolator.get_ratio() < k_minimum_blend_ratio)
+			{
+				playback_flags = FLAG(_animation_playback_right_arm_only_bit);
+			}
+
+			if (animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip], playback_flags))
+			{
+				temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+			}
+		}
+	}
+	else
+	{
+		if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip].valid()
+			&& animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_primary_grip], FLAG(_animation_playback_right_arm_only_bit)))
+		{
+			temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+		}
+
+		if (unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_grip].valid()
+			&& animation_manager->setup_animation_channel_by_index(&temp_channel, unit_animation->auxilary_animation_ids[_unit_auxilary_animation_secondary_grip], FLAG(_animation_playback_left_arm_only_bit)))
+		{
+			temp_channel.apply_node_orientations(NULL, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, unit_index);
+		}
+	}
+	}
+}
+
 void unit_animation_preprocess_root_node_matrix(long unit_index, real_matrix4x3 *node_matrix)
 {
 	unit_datum const *unit = unit_get(unit_index);
@@ -674,6 +1671,164 @@ bool unit_animation_set_animation_time(long unit_index, real animation_time, boo
 	return success;
 }
 
+bool unit_animation_set_ping_animation(long unit_index, long ping_type, short damage_direction, short damage_part, bool *set_impulse, short *actual_direction, short *actual_part)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 932, unit)->unit.animation_storage);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->object.animation_manager);
+	c_animation_channel *animation_channel;
+	string_id new_state = _string_id_invalid;
+	string_id desired_seat = _string_id_invalid;
+	string_id damage_name = _string_id_invalid;
+	long damage_type;
+	bool suppress_ping = false;
+	bool result = false;
+
+	match_assert(THIS_FILE, 943, ping_type>_unit_ping_none && ping_type<k_unit_ping_count);
+	match_assert(THIS_FILE, 944, damage_direction>=0 && damage_direction<NUMBER_OF_ANIMATION_DAMAGE_DIRECTIONS);
+	match_assert(THIS_FILE, 945, damage_part>=0 && damage_part<NUMBER_OF_DAMAGE_PARTS);
+	match_assert(THIS_FILE, 946, set_impulse);
+	match_assert(THIS_FILE, 947, actual_direction);
+	match_assert(THIS_FILE, 948, actual_part);
+
+	*set_impulse = false;
+	new_state = ping_state_names[ping_type];
+	desired_seat = ping_seat_names[ping_type];
+	damage_type = ping_damage_types[ping_type];
+
+	if (damage_type != NONE)
+	{
+		match_assert(THIS_FILE, 961, damage_type>=0 && damage_type<NUMBER_OF_ANIMATION_DAMAGE_TYPES);
+
+		damage_name = damage_type_string_id_list[damage_type];
+	}
+
+	if (new_state != _string_id_invalid)
+	{
+		animation_channel = NULL;
+
+		if (ping_type >= _unit_ping_death)
+		{
+			/* nothing stops a death */
+		}
+		else if (animation_manager->get_state_name() == _string_id_h_ping &&
+			animation_manager->get_state_animation_time() > unit_definition->unit.hard_ping_minimum_interrupt_time)
+		{
+			/* the last ping has played for long enough */
+		}
+		else if (!unit_animation_state_interruptable(unit_index, new_state, true))
+		{
+			suppress_ping = true;
+		}
+		else if (unit_get_current_seat(unit_index) ||
+			unit_action_get_current_posture(unit_index) != _unit_posture_none ||
+			(object_get_type(unit_index) == _object_type_biped && biped_in_airborne_state(unit_index)))
+		{
+			suppress_ping = true;
+		}
+
+		if (damage_name != _string_id_invalid)
+		{
+			c_animation_channel temp_channel(*animation_manager->get_animation_channel());
+
+			if (animation_manager->setup_animation_channel_by_death_or_damage(&temp_channel, damage_name, damage_direction, damage_part, NULL, NULL))
+			{
+			}
+			else
+			{
+				suppress_ping = true;
+			}
+		}
+
+		if (suppress_ping)
+		{
+			switch (damage_name)
+			{
+			case _string_id_h_ping:
+				damage_name = _string_id_s_ping;
+				new_state = _string_id_invalid;
+				suppress_ping = false;
+				break;
+
+			case _string_id_h_kill:
+				damage_name = _string_id_s_kill;
+				new_state = _string_id_invalid;
+				suppress_ping = false;
+				break;
+			}
+		}
+	}
+
+	if (new_state == _string_id_invalid)
+	{
+		animation_channel = &unit_animation->overlay_channel;
+
+		if (unit_animation->flags.test(_unit_animation_playing_soft_ping_bit) &&
+			animation_channel->valid() &&
+			animation_channel->get_animation_time() <= unit_definition->unit.soft_ping_minimum_interrupt_time)
+		{
+			suppress_ping = true;
+		}
+	}
+
+	if (!suppress_ping)
+	{
+		if (new_state != _string_id_invalid)
+		{
+			string_id new_seat = _string_id_current;
+			long animation_flags = FLAG(_allow_default_state_bit);
+
+			if (damage_name != _string_id_invalid)
+			{
+				animation_flags |= FLAG(_animation_not_required_bit) | FLAG(_do_not_play_animation_bit);
+			}
+
+			if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+			{
+				/* seated units stay in their seat */
+			}
+			else if (desired_seat != _string_id_invalid)
+			{
+				new_seat = desired_seat;
+			}
+
+			result = unit_animation_set_seat_and_state(unit_index, new_seat, new_state, 0.0f, animation_flags);
+		}
+
+		if (damage_name != _string_id_invalid)
+		{
+			bool impulse_success = false;
+
+			if (animation_channel)
+			{
+				impulse_success = animation_manager->setup_animation_channel_by_death_or_damage(animation_channel, damage_name, damage_direction, damage_part, actual_direction, actual_part);
+
+				if (impulse_success)
+				{
+					unit_animation->flags.set(_unit_animation_playing_soft_ping_bit, true);
+				}
+			}
+			else
+			{
+				impulse_success = animation_manager->set_goal_by_death_or_damage(damage_name, damage_direction, damage_part, actual_direction, actual_part);
+			}
+
+			if (impulse_success)
+			{
+				result = true;
+				*set_impulse = true;
+			}
+			else
+			{
+				match_assert(THIS_FILE, 1119, new_state==_string_id_invalid);
+			}
+		}
+	}
+
+	return result;
+}
+
 bool unit_animation_set_weapon(long unit_index, string_id weapon_class_name, string_id weapon_type_name, bool primary_weapon)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -745,6 +1900,78 @@ bool unit_animation_set_weapon(long unit_index, string_id weapon_class_name, str
 	}
 
 	return success;
+}
+
+static void process_weapon_ik(long unit_index, long weapon_index, long node_matrices_count, real_matrix4x3 *node_matrices)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3845, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3846, unit)->object.animation_manager);
+
+	if (animation_manager->valid() && weapon_index != NONE && unit_animation->weapon_ik_interpolator.enabled())
+	{
+		real ratio = unit_animation->weapon_ik_interpolator.get_ratio();
+
+		if (!((real)fabs(ratio - 0.0f) < k_real_epsilon))
+		{
+			ik_point_iterator iterator;
+
+			process_all_ik_points(unit_index, weapon_index, true, ratio, animation_manager, &iterator, node_matrices_count, node_matrices);
+		}
+	}
+}
+
+static void process_mode_ik(long unit_index, long parent_object_index, long node_matrices_count, real_matrix4x3 *node_matrices)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3880, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3881, unit)->object.animation_manager);
+
+	if (animation_manager->valid() && parent_object_index != NONE && unit_animation->mode_ik_interpolator.enabled())
+	{
+		real ratio = unit_animation->mode_ik_interpolator.get_ratio();
+
+		if (!((real)fabs(ratio - 0.0f) < k_real_epsilon))
+		{
+			ik_point_iterator iterator;
+
+			process_all_ik_points(unit_index, parent_object_index, false, ratio, animation_manager, &iterator, node_matrices_count, node_matrices);
+		}
+	}
+}
+
+void unit_animation_postprocess_node_matrices(long unit_index, long node_matrix_count, real_matrix4x3 *node_matrices)
+{
+	unit_datum *unit = unit_get(unit_index);
+	match_assert(THIS_FILE, 3096, unit);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3097, unit)->unit.animation_storage);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	match_assert(THIS_FILE, 3099, unit_definition);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->object.animation_manager);
+
+	if (!unit_definition->unit.flags.test(_unit_simple_creature_bit) && animation_manager->valid())
+	{
+		match_assert(THIS_FILE, 3104, unit_animation);
+
+		bool vehicle_ik = unit_animation_allows_vehicle_ik(unit_index);
+		bool weapon_ik = unit_animation_allows_weapon_ik(unit_index);
+
+		if (unit_is_dual_wielding(unit_index))
+		{
+			weapon_ik = false;
+		}
+
+		unit_animation->mode_ik_interpolator.set_status(vehicle_ik, vehicle_ik ? g_first_person_weapon_interpolation_time : g_first_person_weapon_quarter_interpolation_time);
+		unit_animation->weapon_ik_interpolator.set_status(weapon_ik, weapon_ik ? g_first_person_weapon_interpolation_time : g_first_person_weapon_quarter_interpolation_time);
+
+		process_mode_ik(unit_index, unit->object.parent_object_index, node_matrix_count, node_matrices);
+
+		if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] != NONE && animation_manager->weapon_is_valid())
+		{
+			process_weapon_ik(unit_index, unit_get_current_primary_weapon(unit_index), node_matrix_count, node_matrices);
+			unit_animation->flags.set(_unit_animation_postpone_weapon_ik_until_interpolation_ends_bit, false);
+		}
+	}
 }
 
 bool unit_animation_eye_tracking_in_progress(long unit_index)
@@ -1037,6 +2264,47 @@ bool unit_animation_start_action(long unit_index, string_id action_name, e_unit_
 				*animation_channel_reference = animation_manager->get_animation_channel();
 			}
 
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+bool unit_animation_stop_action(long unit_index, string_id action_name)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4100, unit)->unit.animation_storage);
+	c_animation_channel *animation_channel = &unit_animation->primary_impulse_channel;
+	bool result = false;
+
+	if (animation_channel->get_impulse_name() == action_name)
+	{
+		animation_channel->reset();
+		object_start_interpolation(unit_index, k_standard_interpolation_time);
+		result = true;
+	}
+
+	if (!result)
+	{
+		animation_channel = &unit_animation->secondary_impulse_channel;
+
+		if (animation_channel->get_impulse_name() == action_name)
+		{
+			animation_channel->reset();
+			object_start_interpolation(unit_index, k_standard_interpolation_time);
+			result = true;
+		}
+	}
+
+	if (!result)
+	{
+		string_id current_seat;
+		string_id current_state;
+
+		if (unit_animation_get_seat_and_state(unit_index, &current_seat, &current_state) && current_state == action_name)
+		{
+			unit_animation_set_seat_and_state(unit_index, _string_id_current, _string_id_default, 0.0f, 0);
 			result = true;
 		}
 	}

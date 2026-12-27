@@ -100,7 +100,7 @@ struct compressed_vertex_color
 /* An original bug: this file reads the compressed weights in steps of ten bytes, render_model_definitions.cpp writes twelve. The name is a guess. */
 struct s_compressed_pca_vertex_old
 {
-	short cluster_index;
+	real cluster_index;
 	short weights[k_pca_weights_per_vertex];
 };
 
@@ -115,6 +115,7 @@ static bool sample_radiosity(geometry_section const *section, long triangle_inde
 static bool sample_lightmap_vert_color(geometry_section const *section, long triangle_index, real s, real t, real_rgb_color *lightmap_color);
 static bool sample_instance_vert_color(geometry_section const *section, structure_lightmap_group const *group, long index, long triangle_index, real s, real t, real_rgb_color *lightmap_color);
 static void real_vector3d_exclude_from_up_by_angle(real_vector3d *vector, real angle, real_vector3d *result);
+static real light_attenuation(real radius, real distance);
 inline bool sample_lightmap(geometry_lightmap_lookup const &geometry, real_rgb_color *lightmap_sample, real *fake_sun);
 
 /* ---------- globals */
@@ -161,6 +162,11 @@ real object_light_primary_exclusion_cone_upper_bound = 30.0f;
 real object_light_secondary_exclusion_cone_lower_bound = 15.0f;
 real object_light_secondary_exclusion_cone_upper_bound = 80.0f;
 real object_light_secondary_rotation = 5.0f;
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
 
 static profile_section profile_section_distant_lighting_at_point_tv = { "distant_lighting_at_point_tv", NONE, true };
 static profile_section profile_section_distant_lighting_at_point = { "distant_lighting_at_point", NONE, true };
@@ -392,11 +398,185 @@ static long lights_flying_lighting_at_point(long flags, long object_index, real_
 	return result;
 }
 
+void object_lights_setup_fake_lightprobe(long object_index, s_object_fake_lightprobe *fake_lightprobe)
+{
+	match_assert(THIS_FILE, 527, fake_lightprobe);
+
+	long const maximum_samples = 64;
+	real_point3d center;
+	real radius;
+	long y_steps;
+	long x_steps;
+	render_radiosity radiosities[maximum_samples];
+	long sample_count;
+
+	object_get_bounding_sphere(object_index, &center, &radius);
+	y_steps = (long)square_root((real)maximum_samples);
+	x_steps = y_steps;
+	sample_count = 0;
+
+	for (long y = 0; y < y_steps; y++)
+	{
+		for (long x = 0; x < x_steps; x++)
+		{
+			real_euler_angles2d orientation;
+			real_vector3d direction;
+
+			orientation.pitch = (real)y / ((real)y_steps - 1.0f) * _pi * 0.85f - 0.5f * _pi * 0.85f;
+			orientation.yaw = (real)x / (real)x_steps * (2.0f * _pi);
+			vector3d_from_euler_angles2d(&direction, &orientation);
+			scale_vector3d(&direction, radius * 4.0f, &direction);
+
+			if (lights_distant_lighting_at_point(
+				FLAG(_distant_lighting_block_on_textures_bit) | FLAG(_distant_lighting_use_input_vector_bit),
+				object_index,
+				true,
+				&center,
+				&radiosities[sample_count],
+				&direction) == _distant_lighting_result_success)
+			{
+				if (render_debug_fake_lightprobes)
+				{
+					real_argb_color col;
+
+					pixel32_to_real_argb_color(radiosities[sample_count].lightmap_color, &col);
+					col.alpha = 1.0f;
+					render_debug_vector(true, &center, &direction, 1.0f, &col);
+				}
+
+				sample_count++;
+			}
+
+			/* All the columns are the same at the poles. */
+			if ((real)fabs(orientation.pitch - (-0.5f * _pi)) < k_real_epsilon || (real)fabs(orientation.pitch - (0.5f * _pi)) < k_real_epsilon)
+			{
+				x = x_steps;
+			}
+		}
+	}
+
+	{
+		real_euler_angles2d shadow;
+		real_euler_angles2d primary;
+		real_euler_angles2d secondary;
+		real_rgb_color ambient;
+		real_rgb_color primary_color;
+		real_rgb_color secondary_color;
+		real total_accuracy = 0.0f;
+		real shadow_opacity = 0.0f;
+		real axis_direction_primary_brightness[k_number_of_fake_lightprobe_axes] = { 0.0f, 0.0f, 0.0f, 0.0f };
+		real_vector3d directions[k_number_of_fake_lightprobe_axes] = { *global_forward3d, *global_backward3d, *global_left3d, *global_right3d };
+
+		ambient.red = ambient.green = ambient.blue = 0.0f;
+		primary_color.red = primary_color.green = primary_color.blue = 0.0f;
+		secondary_color.red = secondary_color.green = secondary_color.blue = 0.0f;
+		shadow.pitch = shadow.yaw = 0.0f;
+		primary.pitch = primary.yaw = 0.0f;
+		secondary.pitch = secondary.yaw = 0.0f;
+
+		for (long sample_index = 0; sample_index < sample_count; sample_index++)
+		{
+			real_euler_angles2d temp_angles;
+			render_lighting lighting;
+			real weight;
+
+			build_distant_lights(0, _object_type_biped, &radiosities[sample_index], &lighting);
+
+			add_vectors3d((real_vector3d *)&lighting.ambient_color, (real_vector3d *)&ambient, (real_vector3d *)&ambient);
+			add_vectors3d((real_vector3d *)&lighting.distant_lights[0].color, (real_vector3d *)&primary_color, (real_vector3d *)&primary_color);
+			add_vectors3d((real_vector3d *)&lighting.distant_lights[1].color, (real_vector3d *)&secondary_color, (real_vector3d *)&secondary_color);
+
+			euler_angles2d_from_vector3d(&temp_angles, &lighting.shadow_vector);
+			shadow.pitch += temp_angles.pitch;
+			shadow.yaw += temp_angles.yaw;
+			euler_angles2d_from_vector3d(&temp_angles, &lighting.distant_lights[0].direction);
+			primary.pitch += temp_angles.pitch;
+			primary.yaw += temp_angles.yaw;
+			euler_angles2d_from_vector3d(&temp_angles, &lighting.distant_lights[1].direction);
+			secondary.pitch += temp_angles.pitch;
+			secondary.yaw += temp_angles.yaw;
+
+			total_accuracy += lighting.radiosity_accuracy;
+			shadow_opacity += lighting.shadow_opacity;
+			weight = 0.0f;
+
+			if (lighting.distant_lights[0].direction.i > 0.0f)
+			{
+				axis_direction_primary_brightness[_fake_lightprobe_axis_forward] += weight;
+			}
+			else
+			{
+				axis_direction_primary_brightness[_fake_lightprobe_axis_backward] += weight;
+			}
+
+			if (lighting.distant_lights[0].direction.j > 0.0f)
+			{
+				axis_direction_primary_brightness[_fake_lightprobe_axis_left] += weight;
+			}
+			else
+			{
+				axis_direction_primary_brightness[_fake_lightprobe_axis_right] += weight;
+			}
+		}
+
+		real scale = 0.0f;
+
+		if (sample_count > 0)
+		{
+			scale = 1.0f / (real)sample_count;
+		}
+
+		real axis_relative_brightnesses[k_number_of_fake_lightprobe_axes] = { 0.0f, 0.0f, 0.0f, 0.0f };
+
+		for (long axis_index = 0; axis_index < k_number_of_fake_lightprobe_axes; axis_index++)
+		{
+			for (long other_axis_index = 0; other_axis_index < k_number_of_fake_lightprobe_axes; other_axis_index++)
+			{
+				if (axis_index == other_axis_index)
+				{
+					continue;
+				}
+
+				axis_relative_brightnesses[axis_index] += axis_direction_primary_brightness[axis_index] / PIN(axis_direction_primary_brightness[other_axis_index], _real_epsilon, 10000.0f);
+			}
+		}
+
+		long major_direction_index = NONE;
+
+		for (long axis_index = 0; axis_index < k_number_of_fake_lightprobe_axes; axis_index++)
+		{
+			if (axis_relative_brightnesses[axis_index] / 4.0f > 1.5f)
+			{
+				major_direction_index = axis_index;
+			}
+		}
+
+		scale_vector3d((real_vector3d *)&ambient, scale, (real_vector3d *)&ambient);
+		scale_vector3d((real_vector3d *)&primary_color, scale, (real_vector3d *)&primary_color);
+		scale_vector3d((real_vector3d *)&secondary_color, scale, (real_vector3d *)&secondary_color);
+		scale_vector2d((real_vector2d *)&shadow, scale, (real_vector2d *)&shadow);
+		scale_vector2d((real_vector2d *)&primary, scale, (real_vector2d *)&primary);
+		scale_vector2d((real_vector2d *)&secondary, scale, (real_vector2d *)&secondary);
+		total_accuracy *= scale;
+		shadow_opacity *= scale;
+
+		fake_lightprobe->lighting.ambient_color = ambient;
+		fake_lightprobe->lighting.distant_lights[0].color = primary_color;
+		fake_lightprobe->lighting.distant_lights[1].color = secondary_color;
+		vector3d_from_euler_angles2d(&fake_lightprobe->lighting.shadow_vector, &shadow);
+		vector3d_from_euler_angles2d(&fake_lightprobe->lighting.distant_lights[0].direction, &primary);
+		negate_vector3d(&fake_lightprobe->lighting.distant_lights[0].direction, &fake_lightprobe->lighting.distant_lights[1].direction);
+		fake_lightprobe->lighting.radiosity_accuracy = 0.1f;
+		fake_lightprobe->lighting.shadow_opacity = shadow_opacity;
+		fake_lightprobe->lighting.cinematic_light_index = NONE;
+	}
+}
+
 long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, render_radiosity *radiosity, unsigned long flags, bool ignore_transparent_surfaces)
 {
 	long result = _distant_lighting_result_failure;
 
-	match_assert(THIS_FILE, 960, geometry.object_index!=NONE || geometry.instance_index!=NONE || geometry.cluster_index!=NONE);
+	match_assert(THIS_FILE, 733, geometry.object_index!=NONE || geometry.instance_index!=NONE || geometry.cluster_index!=NONE);
 
 	if (geometry.object_index == NONE)
 	{
@@ -463,7 +643,7 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 				per_vertex_lighting = false;
 			}
 
-			geometry_material *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1027, global_structure_bsp_get())->materials, part->material_index, geometry_material);
+			geometry_material *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 800, global_structure_bsp_get())->materials, part->material_index, geometry_material);
 			real_vector3d radiosity_vector;
 			real_rgb_color diffuse_color;
 			real_rgb_color lightmap_color;
@@ -725,7 +905,7 @@ long lights_distant_lighting_at_point(long flags, long object_index, bool ignore
 	long vector_count = 0;
 	real_vector3d const *sample_vectors;
 
-	profile_enter(profile_section_distant_lighting_at_point);
+	profile_enter(L"distant_lighting_at_point");
 
 	if (TEST_FLAG(flags, _distant_lighting_raycast_sideways_bit))
 	{
@@ -734,7 +914,7 @@ long lights_distant_lighting_at_point(long flags, long object_index, bool ignore
 	}
 	else if (TEST_FLAG(flags, _distant_lighting_use_input_vector_bit))
 	{
-		match_assert(THIS_FILE, 1341, override_direction!=NULL);
+		match_assert(THIS_FILE, 1114, override_direction!=NULL);
 
 		sample_vectors = override_direction;
 		vector_count = 1;
@@ -757,9 +937,9 @@ long lights_distant_lighting_at_point(long flags, long object_index, bool ignore
 		{
 			point_from_line3d(position, &sample_vectors[vector_index], -0.001f, &cast_point);
 
-			profile_enter(profile_section_distant_lighting_at_point_tv);
+			profile_enter(L"distant_lighting_at_point_tv");
 			success = structure_test_vector(&cast_point, &sample_vectors[vector_index], &sample_point, object_index, true, ignore_non_prt_objects, &geometry);
-			profile_exit(profile_section_distant_lighting_at_point_tv);
+			profile_exit();
 
 			if (success)
 			{
@@ -785,7 +965,7 @@ long lights_distant_lighting_at_point(long flags, long object_index, bool ignore
 		}
 	}
 
-	profile_exit(profile_section_distant_lighting_at_point);
+	profile_exit();
 
 	return lighting_result;
 }
@@ -998,11 +1178,9 @@ long sample_lightmap_color(
 	real *accuracy)
 {
 	long result = _distant_lighting_result_temporary_failure;
-	void *texture = NULL;
 
 	if (global_structure_lightmap_get() && global_structure_lightmap_get()->groups.count > 0)
 	{
-		bitmap_data fake_lightmap_bitmap;
 		structure_lightmap_group const *lightmap_group = TAG_BLOCK_GET_ELEMENT(&global_structure_lightmap_get()->groups, 0, structure_lightmap_group);
 
 		if (lightmap_group->bitmap_group.index != NONE)
@@ -1030,22 +1208,8 @@ long sample_lightmap_color(
 			}
 			else if (bitmap)
 			{
-				if (texture_cache_bitmap_high_resolution_loaded(bitmap))
-				{
-					source = bitmap;
-					result = _distant_lighting_result_success;
-				}
-				else
-				{
-					texture_cache_bitmap_high_resolution_precache(bitmap);
-
-					texture = texture_cache_bitmap_loaded(bitmap, 0.0f);
-					if (rasterizer_build_fake_bitmap_from_texture(texture, &fake_lightmap_bitmap))
-					{
-						result = _distant_lighting_result_hit_but_failure;
-						source = &fake_lightmap_bitmap;
-					}
-				}
+				source = bitmap;
+				result = _distant_lighting_result_success;
 			}
 
 			if (source)
@@ -1057,17 +1221,12 @@ long sample_lightmap_color(
 				lightmap_uv.y = v;
 				pixel = bitmap_2d_get_pixel(source, &lightmap_uv, 1.0f);
 
-				if (source->format == _bitmap_format_p8)
+				if (_bitmap_format_p8 == source->format)
 				{
 					pixel = rasterizer_sample_hack_palette(palette_index, pixel);
 				}
 
 				pixel32_to_real_rgb_color(pixel, lightmap_color);
-
-				if (texture)
-				{
-					rasterizer_release_fake_bitmap(texture, source);
-				}
 			}
 			else
 			{
@@ -1088,16 +1247,14 @@ bool sample_diffuse_color(
 {
 	bool success = true;
 	bitmap_data *bitmap = bitmap_group_index != NONE ? bitmap_group_try_and_get_bitmap(bitmap_group_index, 0) : NULL;
-	bitmap_data fake_diffuse_bitmap;
 	bitmap_data *source = NULL;
-	void *texture = NULL;
 
 	if (TEST_BIT(flags, _distant_lighting_block_on_textures_bit) && bitmap && !texture_cache_bitmap_high_resolution_loaded(bitmap))
 	{
 		texture_cache_bitmap_high_resolution_load(bitmap);
 	}
 
-	if (bitmap && !texture_cache_bitmap_loaded(bitmap, 0.0f))
+	if (bitmap)
 	{
 		if (!bitmap->base_address)
 		{
@@ -1108,14 +1265,6 @@ bool sample_diffuse_color(
 			source = bitmap;
 		}
 	}
-	else if (bitmap)
-	{
-		texture = texture_cache_bitmap_loaded(bitmap, 0.0f);
-		if (rasterizer_build_fake_bitmap_from_texture(texture, &fake_diffuse_bitmap))
-		{
-			source = &fake_diffuse_bitmap;
-		}
-	}
 
 	if (source)
 	{
@@ -1124,11 +1273,6 @@ bool sample_diffuse_color(
 		diffuse_uv.x = u;
 		diffuse_uv.y = v;
 		pixel32_to_real_rgb_color(bitmap_2d_get_pixel(source, &diffuse_uv, 1.0f), diffuse_color);
-
-		if (texture)
-		{
-			rasterizer_release_fake_bitmap(texture, source);
-		}
 	}
 	else
 	{
@@ -1458,23 +1602,24 @@ void real_vector3d_exclude_from_up_by_angle(
 	real_vector3d *result)
 {
 	real cosine_angle = cosine(angle);
-	real k = fabs(vector->k);
+	real k = vector->k;
 
 	*result = *vector;
-	if (k > cosine_angle)
+	if ((real)fabs(k) > cosine_angle)
 	{
-		result->k = vector->k < 0.0f ? -cosine_angle : cosine_angle;
+		result->k = k < 0.0f ? -cosine_angle : cosine_angle;
 	}
 
-	if ((fabs(result->i) < 0.01f && fabs(result->j) < 0.01f) || realcmp(normalize2d((real_vector2d *)result), 0.0f))
+	if (((real)fabs(result->i) < 0.01f && (real)fabs(result->j) < 0.01f) || (real)fabs(normalize2d((real_vector2d *)result) - 0.0f) < k_real_epsilon)
 	{
 		result->i = 1.0f;
 		result->j = 0.0f;
 	}
 
 	normalize2d((real_vector2d *)result);
-	scale_vector2d((real_vector2d *)result, square_root(1.0f - result->k * result->k), (real_vector2d *)result);
-	match_assert(THIS_FILE, 1964, realcmp(magnitude3d(result), 1.f));
+	real z_squared = result->k * result->k;
+	scale_vector2d((real_vector2d *)result, square_root(1.0f - z_squared), (real_vector2d *)result);
+	match_vassert(THIS_FILE, 1694, (real)fabs(square_root(result->i * result->i + result->j * result->j + z_squared) - 1.f) < k_real_epsilon, "realcmp(magnitude3d(result), 1.f)");
 }
 
 void build_distant_lights(
@@ -1591,6 +1736,97 @@ void build_distant_lights(
 	PIN_REAL_RGB_COLOR(lighting->ambient_color);
 }
 
+__forceinline real distance3d_mcc(real_point3d const *a, real_point3d const *b)
+{
+	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1377, a && b);
+	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1369, a && b);
+	real_vector3d result;
+	match_vassert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.h", 1272, a && b && &result, "a && b && result");
+	result.i = b->x - a->x;
+	result.j = b->y - a->y;
+	result.k = b->z - a->z;
+	return square_root(result.j * result.j + result.i * result.i + result.k * result.k);
+}
+
+void find_lights_for_object_in_cluster(
+	long object_index,
+	long cluster_index,
+	real_point3d const *point,
+	real radius,
+	long *light_indices,
+	real *light_brightnesses,
+	real *light_attenuations,
+	long *light_count,
+	long maximum_count)
+{
+	long light_index;
+	long state;
+
+	for (light_index = cluster_get_first_light(&state, cluster_index);
+		light_index != NONE;
+		light_index = cluster_get_next_light(&state))
+	{
+		if (light_unmarked(light_index))
+		{
+			light_datum const *light = DATUM_GET(light_data, light_index, light_datum const);
+
+			if (light->attached_object_index != object_index ||
+				!TEST_BIT(match_assert_return(THIS_FILE, 2093, light_definition_get(light->definition_index))->flags, _light_ignore_parent_object_bit))
+			{
+				real distance = distance3d_mcc(&light->state.position, point);
+
+				if (distance < radius + light->bounding_radius)
+				{
+					real attenuation = light_attenuation(light->bounding_radius, distance);
+					real brightness = real_rgb_color_brightness(&light->state.diffuse_color) * attenuation;
+					long slot;
+
+					if (*light_count < maximum_count)
+					{
+						slot = *light_count;
+						*light_count = *light_count + 1;
+					}
+					else
+					{
+						long smallest_index = NONE;
+						real smallest_brightness = k_real_max;
+
+						for (slot = 0; slot < *light_count; slot++)
+						{
+							if (light_brightnesses[slot] < smallest_brightness)
+							{
+								smallest_brightness = light_brightnesses[slot];
+								smallest_index = slot;
+							}
+						}
+
+						if (smallest_brightness < brightness)
+						{
+							slot = smallest_index;
+						}
+					}
+
+					if (slot < maximum_count)
+					{
+						light_indices[slot] = light_index;
+						light_brightnesses[slot] = brightness;
+						light_attenuations[slot] = attenuation;
+					}
+				}
+			}
+
+			light_mark(light_index);
+		}
+	}
+}
+
+real light_attenuation(
+	real radius,
+	real distance)
+{
+	return 1.0f - (distance * distance) / (radius * radius);
+}
+
 void object_lights_debug_render(void)
 {
 	if (debug_lightmap_sampling)
@@ -1598,6 +1834,8 @@ void object_lights_debug_render(void)
 		render_debug_spray(lightmap_sample_debug_spray_proc, FLAG(_collision_test_structure_bit), 20, 20, NULL);
 	}
 }
+
+__declspec(noinline) real distance3d(real_point3d const *a, real_point3d const *b);
 
 void lightmap_sample_debug_spray_proc(
 	collision_result *collision,

@@ -26,6 +26,7 @@
 #include "sound/sound_definitions.h"
 #include "sound/sound_classes.h"
 #include "cache/geometry_cache.h"
+#include "cache/predicted_resources.h"
 #include "cseries/debug_memory.h"
 #include "tag_files/tag_groups.h"
 
@@ -50,7 +51,7 @@
 
 struct FILE;
 typedef int errno_t;
-extern "C" __declspec(dllimport) void _invalid_parameter_noinfo_noreturn(void);
+extern "C" __declspec(dllimport) __declspec(noreturn) void _invalid_parameter_noinfo_noreturn(void);
 void operator delete(void *ptr, unsigned __int64 size) noexcept;
 extern "C" char *strchr(char const *str, int ch);
 extern "C" char *strstr(char const *str, char const *sub);
@@ -146,7 +147,7 @@ struct s_mcc_game_options
 	unsigned char pad_7e[2]; // +0x7e
 	s_halo_guid campaign_id; // +0x80
 	s_halo_guid map_id; // +0x90
-	unsigned char pad_a0[4]; // +0xa0
+	long pad_a0; // +0xa0
 	long local_map_id; // +0xa4
 	wchar_t scenario_path[260]; // +0xa8
 	short initial_bsp_index; // +0x2b0
@@ -229,13 +230,14 @@ struct s_std_string
 			void *p = ptr;
 			if (bytes >= 0x1000)
 			{
-				void *orig = ((void **)p)[-1];
 				bytes += 0x27;
-				if ((unsigned __int64)((char *)p - (char *)orig - 8) > 0x1f)
+				unsigned __int64 ptr_container = ((unsigned __int64 *)p)[-1];
+				unsigned __int64 back_shift = (unsigned __int64)p - ptr_container;
+				if (back_shift < 8 || back_shift > 0x27)
 				{
 					_invalid_parameter_noinfo_noreturn();
 				}
-				p = orig;
+				p = (void *)ptr_container;
 			}
 			::operator delete(p, bytes);
 		}
@@ -275,7 +277,7 @@ struct s_mcc_cache_file_tag_instance
 	unsigned long group_tag;
 };
 
-struct s_mcc_language_pack
+struct c_language_pack
 {
 	unsigned char data[0x1c];
 
@@ -286,10 +288,10 @@ struct s_mcc_language_pack
 struct s_mcc_game_globals
 {
 	unsigned char pad_00[0x188];
-	s_mcc_language_pack language_packs[1];
+	c_language_pack language_packs[1];
 };
 
-struct s_mcc_particle_model_definition
+struct c_particle_model_definition
 {
 	unsigned char pad_00[0x90];
 	tag_block index_data; // +0x90
@@ -450,20 +452,13 @@ struct s_shell_unknown_c5830
 	long value;
 };
 
-struct s_prediction_stats
-{
-	static bool m_display_stats;
-	static long m_current_misses;
-	static long m_max_misses;
-};
-
 struct s_mcc_tags_working_set
 {
 	unsigned char *base_address;
-	unsigned long size;
+	long size;
 	unsigned char pad[4];
 	unsigned char *geom_cache_address;
-	unsigned long geom_cache_size;
+	long geom_cache_size;
 };
 
 struct s_game_results_context
@@ -481,6 +476,7 @@ extern long shell_exit_code;
 extern void *g_external_level_data_ptr;
 extern unsigned long g_external_level_data_size;
 extern long const k_main_game_special_map_id;
+extern s_halo_guid const k_empty_map_id;
 
 extern "C" int strcmp_debug(char const *a, char const *b);
 long ascii_to_wide(char const *src, long src_length, wchar_t *dest, long dest_length);
@@ -516,7 +512,7 @@ void main_game_unknown_180cbd760(game_options *options);
 short global_structure_bsp_index_get(void);
 bool scenario_switch_structure_bsp(short structure_bsp_index);
 bool scenario_switch_initial_structure_bsp(short structure_bsp_index);
-bool scenario_structure_bsp_load(short index, s_mcc_scenario_structure_bsp_reference *ref, bool preload);
+bool scenario_structure_bsp_load(short index, scenario_structure_bsp_reference *ref, bool preload);
 void structure_bsp_fixup(long structure_bsp_index);
 void scenario_unload(void);
 bool scenario_load_custom(wchar_t const *map_name, long attempt, bool *done);
@@ -547,7 +543,7 @@ void rasterizer_loading_unknown_1811f7c50(void);
 void rasterizer_loading_unknown_1811f97d0(bool fade_to_white);
 void rasterizer_loading_unknown_1811f9e20(void);
 
-bool _geometry_cache_block_query(s_mcc_geometry_block_info *info, long flags);
+bool _geometry_cache_block_query(geometry_block_info *info, long flags);
 void geometry_cache_open(void);
 void geometry_cache_close(void);
 bool texture_cache_open(void);
@@ -612,7 +608,17 @@ s_halo_guid *main_game_unknown_180ccd9e0(s_halo_guid *out, s_halo_guid const *ca
 char const *main_game_unknown_180cce680(long a, long local_map_id);
 char const *main_game_unknown_180cce420(s_halo_guid const *campaign_id, s_halo_guid const *map_id);
 bool main_game_unknown_181001b20(s_halo_guid const *campaign_id, s_halo_guid const *next_map_id, wchar_t const *scenario_path, s_game_options_player *players);
-s_std_string *mcc_map_id_to_string(s_halo_guid const *map_id, s_std_string *out);
+struct s_mcc_guid_str
+{
+	unsigned char data[16];
+
+	s_std_string to_string(void) const;
+};
+
+static inline s_std_string mcc_map_id_to_string(s_halo_guid const *map_id)
+{
+	return reinterpret_cast<s_mcc_guid_str const *>(map_id)->to_string();
+}
 long legacy_map_id_from_guid(s_halo_guid const &map_id);
 
 void network_memory_shared_dispose(void);
@@ -685,12 +691,12 @@ static bool (*g_external_next_map_override)(s_halo_guid *out_map_id, long *out_a
 
 static inline void geometry_cache_block_load_tracked(s_mcc_geometry_block_info *info)
 {
-	if (!_geometry_cache_block_query(info, 3))
+	if (!_geometry_cache_block_query(reinterpret_cast<geometry_block_info *>(info), 3))
 	{
-		s_prediction_stats::m_current_misses++;
-		if (s_prediction_stats::m_display_stats && s_prediction_stats::m_current_misses > s_prediction_stats::m_max_misses)
+		c_prediction_stats::m_stats[3].missed_count++;
+		if (c_prediction_stats::m_display_stats && c_prediction_stats::m_stats[3].missed_count > c_prediction_stats::m_stats[3].maximum_missed_count)
 		{
-			s_prediction_stats::m_max_misses = s_prediction_stats::m_current_misses;
+			c_prediction_stats::m_stats[3].maximum_missed_count = c_prediction_stats::m_stats[3].missed_count;
 		}
 	}
 }
@@ -705,23 +711,23 @@ static inline void *tag_block_get_data_inline(tag_block const *block)
 	}
 	if (offset < 0)
 	{
-		s_mcc_tags_working_set *ws = reinterpret_cast<s_mcc_tags_working_set *>(&g_tags_working_set);
-		unsigned char *ptr = ws->geom_cache_address + (offset & 0x7fffffff);
-		match_assert(TAG_GROUP_ACCESS_H, 250, ptr <= ws->geom_cache_address + ws->geom_cache_size);
-		return ptr;
+		s_mcc_tags_working_set &g_tags_working_set = *reinterpret_cast<s_mcc_tags_working_set *>(&::g_tags_working_set);
+		unsigned char *absolute_address = g_tags_working_set.geom_cache_address + ((unsigned long)offset & 0x7fffffff);
+		match_assert(TAG_GROUP_ACCESS_H, 250, absolute_address <= g_tags_working_set.geom_cache_address + g_tags_working_set.geom_cache_size);
+		return absolute_address;
 	}
 	else
 	{
-		s_mcc_tags_working_set *ws = reinterpret_cast<s_mcc_tags_working_set *>(&g_tags_working_set);
-		unsigned char *ptr = ws->base_address + offset;
-		match_assert(TAG_GROUP_ACCESS_H, 255, ptr <= ws->base_address + ws->size);
-		return ptr;
+		s_mcc_tags_working_set &g_tags_working_set = *reinterpret_cast<s_mcc_tags_working_set *>(&::g_tags_working_set);
+		unsigned char *absolute_address = g_tags_working_set.base_address + offset;
+		match_assert(TAG_GROUP_ACCESS_H, 255, absolute_address <= g_tags_working_set.base_address + g_tags_working_set.size);
+		return absolute_address;
 	}
 }
 
 /* ---------- constructors & methods */
 
-bool s_halo_guid::is_campaign(void) const
+__declspec(noinline) bool s_halo_guid::is_campaign(void) const
 {
 	return data3 == 0x1111 && tail() == 0 && data2 == 1 && data1 <= 6;
 }
@@ -729,11 +735,6 @@ bool s_halo_guid::is_campaign(void) const
 bool s_halo_guid::is_built_in_map_id(void) const
 {
 	return data3 == 0x8888 && tail() == 0;
-}
-
-bool s_halo_guid::is_valid(void) const
-{
-	return data1 != 0 || data2 != 0 || data3 != 0 || tail() != 0;
 }
 
 s_game_options_player::s_game_options_player(void)
@@ -1006,6 +1007,7 @@ void main_game_change_abort(void)
 	main_game_launch_state().map_change_pending = false;
 }
 
+#pragma strict_gs_check(push, on)
 bool main_game_change_update(void)
 {
 	bool change_map = main_game_launch_state().map_change_pending;
@@ -1016,7 +1018,7 @@ bool main_game_change_update(void)
 
 	if (main_game_launch_state().unknown_211 && !main_game_unknown_180cf6320())
 	{
-		bool flag = false;
+		bool flag;
 		if ((!game_in_progress() || !game_is_campaign() || !main_game_goto_next_level_internal()) &&
 			(!main_game_unknown_181000380(&flag) || flag))
 		{
@@ -1059,24 +1061,17 @@ bool main_game_change_update(void)
 
 	if (change_map)
 	{
-		if (unload_map)
-		{
-			if (main_game_loaded_pregame())
-			{
-				/* nothing to unload */
-			}
-			else
-			{
-				success = main_game_change_immediate(NULL);
-			}
-		}
-		else
+		if (!unload_map)
 		{
 			if (shell_get_game_engine() && !main_game_unknown_1800c72b0())
 			{
 				return success;
 			}
 			success = main_game_change_immediate(reinterpret_cast<game_options const *>(&main_game_launch_state().pending_game_options));
+		}
+		else if (!main_game_loaded_pregame())
+		{
+			success = main_game_change_immediate(NULL);
 		}
 
 		NETWORK_EVENT(_network_event_level_message, ("h2a2: main_game_globals.map_change_pending= false"));
@@ -1088,6 +1083,7 @@ bool main_game_change_update(void)
 
 	return success;
 }
+#pragma strict_gs_check(pop)
 
 bool main_game_change_immediate(game_options const *options)
 {
@@ -1123,30 +1119,24 @@ bool main_game_change_immediate(game_options const *options)
 	if (shell_get_game_engine())
 	{
 		bool should_exit_to_host = false;
-		if (!options)
+		if (options && mcc_options->game_mode == _game_mode_ui_shell)
 		{
-			should_exit_to_host = true;
-		}
-		else if (mcc_options->game_mode == _game_mode_ui_shell)
-		{
-			long entry_point = mcc_options->sub_618.main_menu_entry_point;
-			if (entry_point == _main_menu_entry_point_default)
+			switch (mcc_options->sub_618.main_menu_entry_point)
 			{
+			case _main_menu_entry_point_default:
 				match_assert(THIS_FILE, 665, !g_external_game_engine_host_allow_events);
-				goto external_check_done;
-			}
-			else if (entry_point == _main_menu_entry_point_postgame)
-			{
+				break;
+			case _main_menu_entry_point_postgame:
 				should_exit_to_host = true;
-			}
-			else
-			{
-				error(_error_silent, "main_menu_entry_point=%d", entry_point);
+				break;
+			default:
+				error(_error_silent, "main_menu_entry_point=%d", mcc_options->sub_618.main_menu_entry_point);
 				match_display_assert(THIS_FILE, 675, false, "We should not be hitting the mainmenu with an external host for anything other than postgame", true);
+				break;
 			}
 		}
 
-		if (should_exit_to_host)
+		if (!options || should_exit_to_host)
 		{
 			long reason = game_get_return_to_menu_reason();
 			long exit_code = 0;
@@ -1164,7 +1154,6 @@ bool main_game_change_immediate(game_options const *options)
 		}
 	}
 
-external_check_done:
 	if (g_external_game_engine_host_allow_events)
 	{
 		main_game_unknown_180cf90d0();
@@ -1370,7 +1359,7 @@ void main_game_notify_level_complete(void)
 static bool main_game_goto_next_level_internal(void)
 {
 	s_mcc_game_options options;
-	s_halo_guid next_campaign_map_id;
+	s_halo_guid next_campaign_map_id = k_empty_map_id;
 	wchar_t next_campaign_scenario_path_wide[256];
 	next_campaign_scenario_path_wide[0] = L'\0';
 	bool changed = false;
@@ -1418,9 +1407,7 @@ static bool main_game_goto_next_level_internal(void)
 				static c_network_event event;
 				if (event.query(_network_event_level_message))
 				{
-					s_std_string id_str;
-					mcc_map_id_to_string(&ext_id, &id_str);
-					event.generate("main_game_goto_next_level: external map id: %s", id_str.c_str());
+					event.generate("main_game_goto_next_level: external map id: %s", mcc_map_id_to_string(&ext_id).c_str());
 				}
 			}
 		}
@@ -1430,7 +1417,7 @@ static bool main_game_goto_next_level_internal(void)
 			char const *scenario_file = NULL;
 			if (next_campaign_map_id.is_built_in_map_id())
 			{
-				char const *level_data = main_game_unknown_180cce680(options.pad_a0[0], legacy_map_id_from_guid(next_campaign_map_id));
+				char const *level_data = main_game_unknown_180cce680(options.pad_a0, legacy_map_id_from_guid(next_campaign_map_id));
 				if (level_data)
 				{
 					scenario_file = level_data + 8;
@@ -1447,14 +1434,10 @@ static bool main_game_goto_next_level_internal(void)
 			}
 			else
 			{
-				s_std_string next_str;
-				mcc_map_id_to_string(&next_campaign_map_id, &next_str);
-				s_std_string map_str;
-				mcc_map_id_to_string(&options.map_id, &map_str);
-				s_std_string camp_str;
-				mcc_map_id_to_string(&options.campaign_id, &camp_str);
 				error(_error_silent, "### ERROR main_game_goto_next_level: unable to retrieve level data for next level (campaign %s map %s next-map %s)",
-					camp_str.c_str(), map_str.c_str(), next_str.c_str());
+					mcc_map_id_to_string(&options.campaign_id).c_str(),
+					mcc_map_id_to_string(&options.map_id).c_str(),
+					mcc_map_id_to_string(&next_campaign_map_id).c_str());
 			}
 		}
 	}
@@ -1470,9 +1453,7 @@ static bool main_game_goto_next_level_internal(void)
 			static c_network_event event;
 			if (event.query(_network_event_level_message))
 			{
-				s_std_string map_str;
-				mcc_map_id_to_string(&options.map_id, &map_str);
-				event.generate("h2a2: main_game_goto_next_level (%s:%S)", map_str.c_str(), options.scenario_path);
+				event.generate("h2a2: main_game_goto_next_level (%s:%S)", mcc_map_id_to_string(&options.map_id).c_str(), options.scenario_path);
 			}
 		}
 
@@ -1656,7 +1637,8 @@ void main_game_unload(game_options const *options)
 		main_game_internal_map_unload_complete();
 		break;
 	case _game_loaded_status_pregame:
-		main_game_internal_pregame_unload();
+		texture_cache_close_pregame();
+		main_game_globals.game_loaded_status = _game_loaded_status_none;
 		break;
 	default:
 		match_unreachable(THIS_FILE, 1572);
@@ -2026,15 +2008,14 @@ static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const 
 		{
 			s_mcc_tag_iterator iterator;
 			long tag_index;
-			s_mcc_scenario *scenario = reinterpret_cast<s_mcc_scenario *>(global_scenario);
 
 			main_game_profile_mark("before bsp preload");
-			for (long structure_bsp_index = 0; structure_bsp_index < scenario->structure_bsp_references.count; structure_bsp_index++)
+			for (long structure_bsp_index = 0; structure_bsp_index < reinterpret_cast<s_mcc_scenario *>(global_scenario)->structure_bsp_references.count; structure_bsp_index++)
 			{
 				s_mcc_scenario_structure_bsp_reference *reference = (s_mcc_scenario_structure_bsp_reference *)tag_block_get_element_with_size(
-					&match_assert_return(THIS_FILE, 2043, scenario)->structure_bsp_references, structure_bsp_index, sizeof(s_mcc_scenario_structure_bsp_reference));
+					&reinterpret_cast<s_mcc_scenario *>(match_assert_return(THIS_FILE, 2043, global_scenario))->structure_bsp_references, structure_bsp_index, sizeof(s_mcc_scenario_structure_bsp_reference));
 
-				if (scenario_structure_bsp_load((short)structure_bsp_index, reference, true))
+				if (scenario_structure_bsp_load((short)structure_bsp_index, reinterpret_cast<scenario_structure_bsp_reference *>(reference), true))
 				{
 					structure_bsp_fixup(reference->structure_bsp_index);
 				}
@@ -2092,7 +2073,7 @@ static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const 
 				tag_iterator_new(reinterpret_cast<tag_iterator *>(&iterator), PARTICLE_MODEL_DEFINITION_TAG);
 				for (tag_index = tag_iterator_next(reinterpret_cast<tag_iterator *>(&iterator)); tag_index != NONE; tag_index = tag_iterator_next(reinterpret_cast<tag_iterator *>(&iterator)))
 				{
-					s_mcc_particle_model_definition *particle_model = (s_mcc_particle_model_definition *)tag_get(PARTICLE_MODEL_DEFINITION_TAG, tag_index);
+					c_particle_model_definition *particle_model = (c_particle_model_definition *)tag_get(PARTICLE_MODEL_DEFINITION_TAG, tag_index);
 
 					if (particle_model->loaded_in_cache() && particle_model->index_data.count != 0 &&
 						(particle_model->index_buffer_index == NONE || particle_model->index_buffer_index == 0))
@@ -2183,12 +2164,11 @@ static void main_game_internal_map_unload_begin(void)
 
 	if (!is_dedicated_server())
 	{
-		s_mcc_tag_iterator iterator;
-		csmemset(&iterator, 0, sizeof(iterator));
+		s_mcc_tag_iterator iterator = { 0 };
 		tag_iterator_new(reinterpret_cast<tag_iterator *>(&iterator), PARTICLE_MODEL_DEFINITION_TAG);
 		for (long tag_index = tag_iterator_next(reinterpret_cast<tag_iterator *>(&iterator)); tag_index != NONE; tag_index = tag_iterator_next(reinterpret_cast<tag_iterator *>(&iterator)))
 		{
-			s_mcc_particle_model_definition *particle_model = (s_mcc_particle_model_definition *)tag_get(PARTICLE_MODEL_DEFINITION_TAG, tag_index);
+			c_particle_model_definition *particle_model = (c_particle_model_definition *)tag_get(PARTICLE_MODEL_DEFINITION_TAG, tag_index);
 			if (particle_model->loaded_in_cache())
 			{
 				if (particle_model->index_buffer_index != NONE)
@@ -2232,7 +2212,7 @@ static bool main_game_internal_pregame_load(void)
 	return success;
 }
 
-void main_game_internal_pregame_unload(void)
+__declspec(noinline) void main_game_internal_pregame_unload(void)
 {
 	match_assert(THIS_FILE, 2297, main_game_globals.game_loaded_status==_game_loaded_status_pregame);
 
