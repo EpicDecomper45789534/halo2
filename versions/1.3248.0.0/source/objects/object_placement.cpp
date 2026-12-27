@@ -153,7 +153,7 @@ void object_placement_reset_from_teleport(long object_index)
 	}
 }
 
-s_scenario_object *find_scenario_object(e_object_type object_type, long scenario_datum_index)
+__declspec(noinline) s_scenario_object *find_scenario_object(e_object_type object_type, long scenario_datum_index)
 {
 	s_scenario_object *scenario_object = NULL;
 	object_type_definition *definition = object_type_definition_get(object_type);
@@ -472,7 +472,7 @@ bool valid_object_creation_position(long object_definition_index, real_point3d c
 	return inside_bsp;
 }
 
-real scenario_object_get_scale(s_scenario_object const *scenario_object)
+__declspec(noinline) real scenario_object_get_scale(s_scenario_object const *scenario_object)
 {
 	match_assert(THIS_FILE, 1406, scenario_object);
 

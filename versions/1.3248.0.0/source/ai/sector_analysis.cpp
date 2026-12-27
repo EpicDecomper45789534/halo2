@@ -38,6 +38,8 @@ bool runtime_leanable_wall_alignment(pathfinding_data *pf_data, long link_index,
 
 /* ---------- code */
 
+__declspec(noinline) real normalize3d(real_vector3d *v);
+
 bool firing_position_get_normal(firing_position_ref firing_position_index, real_vector3d *normal)
 {
 	bool result = false;

@@ -87,6 +87,8 @@ bool smash_obstacle_test_direction(
 	long sector_index,
 	real *distance_ref);
 
+__declspec(noinline) real normalize3d(real_vector3d *v);
+
 bool behavior_plan_grenade_throw(
 	long actor_index,
 	ai_point3d const *grenade_target,

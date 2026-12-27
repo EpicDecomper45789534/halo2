@@ -1084,7 +1084,7 @@ void object_align_marker_to_matrix(long object_index, object_marker const *child
 	}
 }
 
-void object_detach_internal(long child_object_index)
+__declspec(noinline) void object_detach_internal(long child_object_index)
 {
 	object_datum *child_object = object_get(child_object_index);
 	object_header_datum *child_object_header = object_header_get(child_object_index);
@@ -2098,7 +2098,7 @@ void object_set_damage_owner(long object_index, s_damage_owner const *damage_own
 }
 
 #ifdef DEBUG
-void *object_header_block_get(long object_index, object_header_block_reference const *reference)
+__declspec(noinline) void *object_header_block_get(long object_index, object_header_block_reference const *reference)
 {
 	object_header_datum *object_header = object_header_get(object_index);
 	object_datum *object = object_get(object_index);

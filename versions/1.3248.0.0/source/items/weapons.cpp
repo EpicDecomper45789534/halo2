@@ -1510,7 +1510,7 @@ void emulated_first_person_animation_callback(long user_param, real frame, s_ani
 
 void weapon_send_message_to_unit(long weapon_index, e_unit_messages unit_message);
 
-bool weapon_owner_autoaimed_on_lockable_target(long owner_unit_index, long *lockable_object_index, char *lockable_model_target_index)
+__declspec(noinline) bool weapon_owner_autoaimed_on_lockable_target(long owner_unit_index, long *lockable_object_index, char *lockable_model_target_index)
 {
 	unit_datum *unit = unit_get(owner_unit_index);
 	s_aim_assist_targeting_result const *targeting_result = &unit->unit.aim_assist_data;

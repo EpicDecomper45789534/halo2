@@ -120,7 +120,7 @@ void model_skinning_transform_point(s_model_skinning const *skinning, long node_
 	matrix4x3_transform_point(&node_matrix, point, result);
 }
 
-void real_matrix4x3_from_model_skinning_matrix(real_matrix4x3 *result, s_model_skinning_matrix const *matrix)
+__declspec(noinline) void real_matrix4x3_from_model_skinning_matrix(real_matrix4x3 *result, s_model_skinning_matrix const *matrix)
 {
 	match_assert(THIS_FILE, 625, result);
 	match_assert(THIS_FILE, 626, matrix);

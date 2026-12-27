@@ -87,6 +87,8 @@ static profile_section ai_prop_perceive = { "ai_prop_perceive", NONE, true };
 
 /* ---------- code */
 
+__declspec(noinline) real normalize3d(real_vector3d *v);
+
 void props_initialize(void)
 {
 	prop_data = data_new("prop", 256, sizeof(prop_datum), 0, THIS_FILE, 70, (c_allocation_base *)g_gamestate_allocation);
@@ -249,7 +251,7 @@ void prop_view_reset_search(prop_view *view)
 	view->orphan_visibility = 0;
 }
 
-void prop_reset_search(long pref_index)
+__declspec(noinline) void prop_reset_search(long pref_index)
 {
 	prop_ref_datum *pref = PROP_REF_GET(pref_index);
 	prop_view *view = prop_view_get(pref);

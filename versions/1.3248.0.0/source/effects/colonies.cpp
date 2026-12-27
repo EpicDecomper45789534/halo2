@@ -414,7 +414,7 @@ long colony_new(long definition_index, real_point3d const *origin, real scale)
 	return colony_index;
 }
 
-void colony_delete(long colony_index)
+__declspec(noinline) void colony_delete(long colony_index)
 {
 	colony_datum *colony = DATUM_GET(colony_globals->colonies, colony_index, colony_datum);
 
@@ -608,7 +608,7 @@ real linear_ramp_pinned(real x, real x0, real y0, real x1, real y1)
 	}
 }
 
-real linear_ramp(real x, real x0, real y0, real x1, real y1)
+__declspec(noinline) real linear_ramp(real x, real x0, real y0, real x1, real y1)
 {
 	match_assert(THIS_FILE, 393, x1>x0);
 

@@ -786,7 +786,7 @@ void c_visibility_collection::sort_prt_objects_to_front_of_the_list()
 	}
 }
 
-void c_visibility_collection::region_cluster_bitvector_add_index(short array_index, short region_cluster_index)
+__declspec(noinline) void c_visibility_collection::region_cluster_bitvector_add_index(short array_index, short region_cluster_index)
 {
 	match_assert(THIS_FILE, 1657, array_index>=0 && array_index<k_maximum_region_memory_items);
 	match_assert(THIS_FILE, 1658, region_cluster_index>=0 && region_cluster_index<MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION);

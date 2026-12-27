@@ -1910,7 +1910,7 @@ void set_scariness(long actor_index, prop_ref_datum const *pref, prop_datum cons
 	view->scariness = MAX(0.0f, target_scariness - actor->input.scariness);
 }
 
-void actor_perception_set_target(long actor_index, long best_target_prop_index)
+__declspec(noinline) void actor_perception_set_target(long actor_index, long best_target_prop_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	long old_target_prop_index = actor->target.target_prop_index;

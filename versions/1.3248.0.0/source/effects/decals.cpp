@@ -217,6 +217,9 @@ static struct decal_wrap_parameters const decal_wrap_parameters[NUMBER_OF_DECAL_
 
 /* ---------- code */
 
+__declspec(noinline) real normalize2d(real_vector2d *v);
+__declspec(noinline) real_point3d *project_point2d(real_point2d const *p2d, real_plane3d const *plane, short projection, bool sign, real_point3d *p3d);
+
 void decals_update_indices(long game_state_proc_flags)
 {
 	match_assert(THIS_FILE, 738, global_decal_data);
