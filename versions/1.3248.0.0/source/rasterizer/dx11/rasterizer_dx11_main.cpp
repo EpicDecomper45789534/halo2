@@ -824,6 +824,11 @@ void rasterizer_emblems_initialize_for_new_map(void)
 	}
 }
 
+void rasterizer_set_texture_override(void *player_identifier)
+{
+	rasterizer_texture_override= player_identifier;
+}
+
 void rasterizer_flush_palettes_for_new_bsp(void)
 {
 }

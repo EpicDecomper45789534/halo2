@@ -196,6 +196,10 @@ bool rasterizer_default_bitmaps_initialize(void)
 	return true;
 }
 
+void rasterizer_default_bitmaps_dispose(void)
+{
+}
+
 void rasterizer_palette_delete(void *hardware_palette)
 {
 	if (hardware_palette)

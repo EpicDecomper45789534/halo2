@@ -319,6 +319,10 @@ void rasterizer_transparent_geometry_draw_unsorted(bool skip)
 	}
 }
 
+void rasterizer_transparent_geometry_stop(void)
+{
+}
+
 bool rasterizer_submit_transparent_geometry(rasterizer_transparent_render_func render_func, void *render_func_data, long render_func_data_size, real_point3d const *centroid, char const *name)
 {
 	bool success = false;

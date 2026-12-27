@@ -239,6 +239,10 @@ void rasterizer_decal_vertices_begin_update(void)
 	lruv_idle(local_vertex_cache);
 }
 
+void rasterizer_decal_vertices_end_update(void)
+{
+}
+
 long rasterizer_decal_vertices_new(long cache_size)
 {
 	match_assert(THIS_FILE, 358, cache_size>sizeof(struct decal_vertex));
