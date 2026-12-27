@@ -788,3 +788,11 @@ void c_havok_component::set_rigid_body_simulation_island_flag(long rigid_body_in
 		simulation_island->flags_update_time = game_time_get();
 	}
 }
+
+void havok_components_initialize()
+{
+}
+
+void havok_components_dispose()
+{
+}

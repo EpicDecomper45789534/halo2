@@ -1,7 +1,10 @@
 #include "mcc/vista.h"
 #include "cseries/cseries.h"
 #include "physics/havok.h"
+#include "havok_listeners.h"
 #include "physics/havok_shapes.h"
+#include "physics/havok_debug.h"
+#include "physics/havok_collision_damage.h"
 #include "physics/havok_component.h"
 #include "physics/impacts.h"
 #include "cache/cache_files.h"
@@ -27,12 +30,10 @@ enum { _MCW_EM = 0x8001F };
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok.cpp"
 
-class hkMonitorCaptureStreamUtility;
-
 struct s_havok_globals
 {
-	hkMonitorCaptureStreamUtility *monitor_capture_stream_utility;
 	hkRigidBody *environment_body;
+	hkRigidBody *environment_body_s3d;
 	long gamestate_disconnection_level;
 	long rigid_bodies_connected_to_world_count;
 	long last_time_object_rigid_bodies_added_to_world;
@@ -168,7 +169,7 @@ bool havok_garbage_collection_locked()
 	return g_havok_globals.garbage_collection_locked;
 }
 
-void havok_garbage_collection_lock(bool lock)
+__declspec(noinline) void havok_garbage_collection_lock(bool lock)
 {
 	match_assert(THIS_FILE, 3504, g_havok_globals.garbage_collection_locked!=lock);
 	g_havok_globals.garbage_collection_locked = lock;
@@ -764,4 +765,120 @@ void havok_restore_fpu_from_update()
 {
 	_clearfp();
 	real_math_reset_precision();
+}
+
+// MCC uses two callback pointers for the physics system lifecycle.
+extern void (*g_havok_base_system_initialize)();
+extern void (*g_havok_base_system_quit)();
+
+bool game_in_editor();
+void havok_verify_tag_data_reference_counts();
+void havok_initialize_havok_world();
+void havok_dispose_havok_world();
+void havok_simulation_island_cleanup_resources_dispose_from_old_structure_bsp();
+
+void havok_initialize_for_new_structure_bsp()
+{
+	if (g_havok_skip_game_state_procs)
+	{
+		return;
+	}
+
+	match_assert(THIS_FILE, 408, havok_can_modify_state());
+	match_assert(THIS_FILE, 412, g_havok_world==NULL);
+
+	havok_memory_initialize();
+	g_havok_base_system_initialize();
+	impacts_initialize();
+	havok_components_initialize();
+
+	match_assert(THIS_FILE, 424, g_havok_globals.environment_body == NULL);
+	match_assert(THIS_FILE, 425, g_havok_globals.environment_body_s3d == NULL);
+	g_havok_globals.gamestate_disconnection_level = 0;
+
+	c_entity_listener::intialize_for_new_map();
+	c_world_entity_listener::intialize_for_new_map();
+	impacts_initialize_for_new_map();
+	havok_components_initialize_for_new_map();
+	havok_collision_damage_initialize_for_new_map();
+	havok_debug_initialize_for_new_map();
+
+	if (game_in_editor())
+	{
+		havok_shapes_initialize_for_new_map();
+	}
+
+	havok_verify_tag_data_reference_counts();
+
+	match_assert(THIS_FILE, 454, g_havok_globals.rigid_bodies_connected_to_world_count==0);
+	match_assert(THIS_FILE, 455, g_havok_globals.rigid_bodies_active==false);
+	g_havok_globals.rigid_bodies_active = true;
+
+	havok_initialize_environment_rigid_bodies();
+	havok_initialize_havok_world();
+	havok_set_active_memory_allocator(_memory_allocator_type_runtime);
+
+	if (!is_havok_update_memory_initialized())
+	{
+		havok_memory_update_initialize();
+	}
+
+	havok_add_environment_rigid_bodies_to_world();
+	havok_initialize_object_rigid_bodies();
+	impacts_initialize_for_new_structure_bsp();
+}
+
+void havok_dispose_from_old_structure_bsp()
+{
+	if (g_havok_skip_game_state_procs)
+	{
+		return;
+	}
+
+	bool garbage_collection_was_locked = havok_garbage_collection_locked();
+
+	match_assert(THIS_FILE, 489, havok_can_modify_state());
+
+	if (!garbage_collection_was_locked)
+	{
+		havok_garbage_collection_lock(true);
+	}
+
+	impacts_dispose_from_old_structure_bsp();
+	havok_dispose_object_rigid_bodies();
+	havok_set_active_memory_allocator(_memory_allocator_type_startup);
+	havok_remove_environment_rigid_bodies_from_world();
+	havok_dispose_havok_world();
+	havok_dispose_environment_rigid_bodies();
+
+	match_assert(THIS_FILE, 507, g_havok_globals.rigid_bodies_active==true);
+	match_assert(THIS_FILE, 508, g_havok_globals.rigid_bodies_connected_to_world_count==0);
+	g_havok_globals.rigid_bodies_active = false;
+
+	havok_verify_tag_data_reference_counts();
+	havok_debug_dispose_from_old_map();
+	havok_collision_damage_dispose_from_old_map();
+	havok_components_dispose_from_old_map();
+	impacts_dispose_from_old_map();
+
+	match_assert(THIS_FILE, 528, g_havok_globals.environment_body == NULL);
+	match_assert(THIS_FILE, 529, g_havok_globals.environment_body_s3d == NULL);
+	g_havok_globals.gamestate_disconnection_level = NONE;
+
+	c_world_entity_listener::dispose_from_old_map();
+	c_entity_listener::dispose_from_old_map();
+	havok_verify_tag_data_reference_counts();
+	havok_components_dispose();
+	impacts_dispose();
+	g_havok_base_system_quit();
+	havok_memory_dispose();
+
+	match_assert(THIS_FILE, 551, g_havok_world==NULL);
+
+	if (!garbage_collection_was_locked)
+	{
+		havok_garbage_collection_lock(false);
+	}
+
+	havok_simulation_island_cleanup_resources_dispose_from_old_structure_bsp();
 }
