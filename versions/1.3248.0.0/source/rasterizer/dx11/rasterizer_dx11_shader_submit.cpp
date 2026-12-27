@@ -48,6 +48,10 @@ struct D3D11_SAMPLER_DESC
 	real MaxLOD;
 };
 
+/* reads the states of the device into the cache; the name is a guess */
+void rasterizer_shader_submit_cache_states(bool initialize);
+void rasterizer_submit_refresh(void);
+
 static s_shader_submit_globals g_shader_submit_globals;
 extern s_render_state g_render_states[k_render_state_count];
 extern bool g_reversed_depth;
@@ -80,6 +84,12 @@ void rasterizer_submit_renderstate(unsigned long state, unsigned long value)
 			}
 		}
 	}
+}
+
+unsigned long rasterizer_get_renderstate(
+	unsigned long state)
+{
+	return g_shader_submit_globals.cached_render_states[state];
 }
 
 enum
@@ -178,6 +188,12 @@ void rasterizer_submit_sampler_state(
 		rasterizer_set_sampler_state(sampler_stage, (D3DSAMPLERSTATETYPE)state, value);
 		g_shader_submit_globals.submitted_sampler_state_count++;
 	}
+}
+
+void rasterizer_shader_submit_refresh(void)
+{
+	rasterizer_shader_submit_cache_states(false);
+	rasterizer_submit_refresh();
 }
 
 bool rasterizer_uses_reverse_z(void)

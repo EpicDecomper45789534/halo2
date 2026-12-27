@@ -3078,6 +3078,16 @@ void player_appearance_initialize(s_player_appearance *player_appearance)
 	memset(player_appearance, 0, sizeof(*player_appearance));
 }
 
+void clan_identifier_invalidate(s_clan_identifier *clan_id)
+{
+	memset(clan_id, 0, sizeof(*clan_id));
+}
+
+bool clan_identifier_is_valid(s_clan_identifier const *clan_id)
+{
+	return memcmp(clan_id, g_zero_buffer, sizeof(*clan_id)) != 0;
+}
+
 void player_configuration_initialize(s_player_configuration *plyr_data)
 {
 	match_assert(THIS_FILE, 7839, plyr_data);
