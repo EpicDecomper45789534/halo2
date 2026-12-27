@@ -114,7 +114,7 @@ extern "C" __declspec(dllimport) int __stdcall CommentMarkProfileA(long marker, 
 #endif
 
 static void render_view(long player_window_index, render_camera const *render_camera, ::render_camera const *rasterizer_camera, bool is_texture_camera, long cluster_index, long leaf_index, bool lost_camera, real_rectangle2d const *frustum_bounds, long rasterizer_target, long user_index, e_controller_index controller_index, bool visible_sky_model, long visible_sky_index, s_render_fog const *fog, bool has_mirror, long mirror_index, c_rasterizer_autoexposure_settings *autoexposure_settings, bool vision_mode, render_screen_flash *screen_flash);
-static void render_prepare_for_window(void);
+void render_prepare_for_window(void);
 static void render_view_visibility_compute(long user_index);
 static void render_submit_lens_flares(bool draw_lens_flares);
 void render_submit_lens_flare_occlusion_tests(bool draw_lens_flares);
@@ -416,4 +416,35 @@ void render_blank_frame(void (*render_proc)(void *context), void *context, real_
 
 	rasterizer_window_end();
 	rasterizer_frame_end();
+}
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+void render_scene_geometry(long collection_type, long render_layer, long unused)
+{
+	profile_enter(L"render_scene_geometry");
+
+	match_assert(THIS_FILE, 1628, (collection_type>=0) && (collection_type<k_number_collection_types));
+	match_assert(THIS_FILE, 1629, (render_layer>=0) && (render_layer<k_number_of_render_layers));
+
+	if (render_layer == _render_layer_debug_view)
+	{
+	}
+	else if (render_layer_begin(render_layer))
+	{
+		render_layer_draw();
+		render_layer_end();
+	}
+
+	profile_exit();
+}
+
+void render_prepare_for_window(void)
+{
+	render_objects_prepare_for_window();
+	render_sky_prepare_for_window();
+	lights_prepare_for_window();
 }

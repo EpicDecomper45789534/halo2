@@ -46,7 +46,16 @@ struct s_render_layer_globals
 	c_render_primitive_list *primitive_list;
 };
 
+/* MCC uses different indices from the Vista target enum for these two surfaces. */
+enum
+{
+	_mcc_rasterizer_target_shadow_buffer = 9,
+	_mcc_rasterizer_target_shadow_primary
+};
+
 /* ---------- prototypes */
+
+void rasterizer_set_reverse_z(bool enabled);
 
 static bool render_layer_lightmap(bool begin);
 static bool render_layer_selfibloomination(bool begin);
@@ -151,11 +160,287 @@ bool get_layer_stipple_enabled(long layer_index)
 	return g_layer_settings[layer_index].stipple_mode == _rasterizer_stipple_mode_enabled;
 }
 
+bool render_layer_is_current(long layer_index)
+{
+	match_assert(THIS_FILE, 206, layer_index >= 0 && layer_index < k_number_of_render_layers);
+
+	return g_render_layer_globals.current_render_layer == layer_index;
+}
+
+bool render_layer_begin(long layer)
+{
+	c_render_primitive_list *primitive_list;
+	long scene_type;
+	bool success = true;
+
+	match_assert(THIS_FILE, 274, layer>=0 && layer<k_number_of_render_layers);
+	match_assert(THIS_FILE, 275, g_render_layer_globals.current_render_layer==_render_layer_none);
+	match_assert(THIS_FILE, 276, g_layer_settings[layer].layer==layer);
+
+	scene_type = g_layer_settings[layer].scene_type;
+	match_assert(THIS_FILE, 279, scene_type != NONE);
+	primitive_list = c_render_primitive_list::get_primitive_list_by_type(scene_type);
+
+	if (FLAG(layer) & g_primitive_list_layers)
+	{
+		match_assert(THIS_FILE, 285, primitive_list!=NULL);
+		success = !primitive_list->layer_is_empty(layer);
+	}
+
+	if (success)
+	{
+		switch (layer)
+		{
+		case _render_layer_environment_map:
+			success = render.split_screen_lod.draw_environment_maps;
+			break;
+		case _render_layer_selfibloomination:
+			success = render.split_screen_lod.draw_selfibloomination;
+			break;
+		case _render_layer_overlay:
+			success = render.split_screen_lod.draw_overlays;
+			break;
+		}
+	}
+
+	if (success)
+	{
+		long rasterizer_target = global_rasterizer_state.rasterizer_target;
+		char const *description;
+
+		g_render_layer_globals.current_render_layer = layer;
+		g_render_layer_globals.scene_type = scene_type;
+		g_render_layer_globals.primitive_list = primitive_list;
+
+		description = NULL;
+
+		switch (g_render_layer_globals.current_render_layer)
+		{
+		case _render_layer_texaccum: description = "texture accumulate"; break;
+		case _render_layer_overlay: description = "overlay"; break;
+		case _render_layer_lightmap_indirect: description = "lightmap (indirect)"; break;
+		case _render_layer_lightmap_specular: description = "lightmap (specular)"; break;
+		case _render_layer_sh_prt: description = "spherical harmonics PRT"; break;
+		case _render_layer_water_alpha: description = "water alpha masks"; break;
+		case _render_layer_selfillumination: description = "selfillumination"; break;
+		case _render_layer_environment_map: description = "env map"; break;
+		case _render_layer_stencil_shadows: description = "stencil shadows"; break;
+		case _render_layer_shadow_buffer_generate: description = "shadow buffer generate"; break;
+		case _render_layer_shadow_buffer_apply: description = "shadow buffer apply"; break;
+		case _render_layer_lightaccum_diffuse: description = "lightaccum diffuse"; break;
+		case _render_layer_lightaccum_specular: description = "lightaccum specular"; break;
+		case _render_layer_lightaccum_albedo: description = "lightaccum albedo"; break;
+		case _render_layer_transparent: description = "transparent"; break;
+		case _render_layer_fog: description = "fog"; break;
+		case _render_layer_selfibloomination: description = "selfibloomination"; break;
+		case _render_layer_error_report: description = "error report"; break;
+		case _render_layer_debug_view: description = "debug view"; break;
+		case _render_layer_hud: description = "hud"; break;
+		case _render_layer_active_camo: description = "active camo"; break;
+		case _render_layer_active_camo_stencil_modulate: description = "active camo stencil modulate"; break;
+		case _render_layer_decal: description = "decal"; break;
+		case _render_layer_hologram: description = "hologram"; break;
+		default: match_unreachable(THIS_FILE, 346); break;
+		}
+
+		rasterizer_profile_insert_section_begin(description, global_real_argb_yellow);
+
+		if (g_layer_settings[layer].rasterizer_target != NONE)
+		{
+			rasterizer_target = g_layer_settings[layer].rasterizer_target;
+		}
+		else if (layer == _render_layer_shadow_buffer_generate)
+		{
+			if (global_render_light_get_flag(_global_render_light_is_lightmap_bit) && !global_render_light_get_flag(_global_render_light_is_self_shadowing_bit))
+			{
+				rasterizer_target = _mcc_rasterizer_target_shadow_primary;
+			}
+			else
+			{
+				rasterizer_target = _mcc_rasterizer_target_shadow_buffer;
+			}
+		}
+		else
+		{
+			rasterizer_target = global_rasterizer_state.rasterizer_target;
+		}
+
+		global_rasterizer_state.layer_target = rasterizer_target;
+		rasterizer_set_target(rasterizer_target, 0, true);
+
+		if (g_layer_settings[layer].clear_flags)
+		{
+			if (!global_rasterizer_state.rendering_active_camo && !global_rasterizer_state.first_person)
+			{
+				rasterizer_clear(g_layer_settings[layer].clear_flags, g_layer_settings[layer].clear_color, g_layer_settings[layer].clear_z, g_layer_settings[layer].clear_stencil);
+			}
+		}
+		else if (layer == _render_layer_shadow_buffer_generate)
+		{
+			rasterizer_set_reverse_z(false);
+			if (rasterizer_target == _mcc_rasterizer_target_shadow_primary)
+			{
+				rasterizer_clear(FLAG(_rasterizer_clear_target_bit), 0xffffffff, 1.0f, 0);
+			}
+			else
+			{
+				rasterizer_clear(FLAG(_rasterizer_clear_target_bit) | FLAG(_rasterizer_clear_z_bit), 0xffffffff, 1.0f, 0);
+			}
+		}
+
+		if (g_layer_settings[layer].profile != NONE)
+		{
+			rasterizer_profile_begin(g_layer_settings[layer].profile);
+		}
+
+		if (!rasterizer_screenshot_in_progress())
+		{
+			rasterizer_set_stipple_mode(g_layer_settings[layer].stipple_mode);
+		}
+		else
+		{
+			rasterizer_set_stipple_mode(_rasterizer_stipple_mode_disabled);
+		}
+
+		switch (layer)
+		{
+		case _render_layer_lightmap_indirect:
+			success = render_layer_lightmap(true);
+			break;
+		case _render_layer_shadow_buffer_generate:
+			success = true;
+			rasterizer_shadowbuffer_generation_begin();
+			break;
+		case _render_layer_shadow_buffer_apply:
+			success = true;
+			rasterizer_shadowbuffer_application_begin();
+			break;
+		case _render_layer_fog:
+			success = render_layer_fog(true);
+			break;
+		case _render_layer_selfibloomination:
+			success = render_layer_selfibloomination(true);
+			break;
+		}
+
+	}
+
+	if (!success)
+	{
+		g_render_layer_globals.current_render_layer = _render_layer_none;
+		rasterizer_profile_insert_section_end();
+	}
+
+	if (layer == _render_layer_lightmap_indirect || layer == _render_layer_texaccum)
+	{
+		rasterizer_set_stencil_mode(_rasterizer_stencil_mode_world);
+	}
+	else
+	{
+		rasterizer_set_stencil_mode(_rasterizer_stencil_mode_none);
+	}
+
+	return success;
+}
+
+static bool render_layer_lightmap(bool begin)
+{
+	bool result = true;
+
+	if (begin)
+	{
+	}
+	else
+	{
+		rasterizer_unset_hack_palette(0);
+	}
+
+	return result;
+}
+
+static bool render_layer_selfibloomination(bool begin)
+{
+	bool result = true;
+
+	if (begin)
+	{
+		global_rasterizer_state.selfibloomination = true;
+	}
+
+	return result;
+}
+
+static bool render_layer_fog(bool begin)
+{
+	bool result = true;
+
+	return result;
+}
+
+void render_layer_end(void)
+{
+	rasterizer_submit_stipple(1.0f);
+
+	switch (g_render_layer_globals.current_render_layer)
+	{
+	case _render_layer_texaccum:
+		if (stencilshadow_control.shader_profile_mode > 0 || render_layers_enabled() == FLAG(_render_layer_texaccum))
+		{
+			rasterizer_fullscreen_quad_copy_rendertarget(_rasterizer_target_texture_accumulate, global_rasterizer_state.rasterizer_target);
+		}
+		else if (stencilshadow_control.texture_specular != 1.0f || stencilshadow_control.texture_diffuse != 1.0f)
+		{
+			rasterizer_fullscreen_quad_color_blend_with_render_target(
+				_rasterizer_target_texture_accumulate,
+				0x00ffffff,
+				_shader_framebuffer_blend_function_inverse_constant_color_blend,
+				(real_to_long_round(stencilshadow_control.texture_specular * 255.0f) << 24) |
+				(real_to_long_round(stencilshadow_control.texture_diffuse * 255.0f) << 16) |
+				(real_to_long_round(stencilshadow_control.texture_diffuse * 255.0f) << 8) |
+				real_to_long_round(stencilshadow_control.texture_diffuse * 255.0f));
+		}
+		break;
+	case _render_layer_lightmap_indirect:
+		render_layer_lightmap(false);
+		break;
+	case _render_layer_shadow_buffer_generate:
+		rasterizer_shadowbuffer_generation_end();
+		rasterizer_set_reverse_z(true);
+		break;
+	case _render_layer_shadow_buffer_apply:
+		rasterizer_shadowbuffer_application_end();
+		break;
+	case _render_layer_fog:
+		render_layer_fog(false);
+		break;
+	case _render_layer_selfibloomination:
+		render_layer_selfibloomination(false);
+		break;
+	}
+
+	rasterizer_profile_insert_section_end();
+
+	match_assert(THIS_FILE, 597, g_render_layer_globals.current_render_layer >= 0 && g_render_layer_globals.current_render_layer < _countof(g_layer_settings));
+
+	if (g_layer_settings[g_render_layer_globals.current_render_layer].profile != NONE)
+	{
+		rasterizer_profile_end(g_layer_settings[g_render_layer_globals.current_render_layer].profile);
+	}
+
+	g_render_layer_globals.current_render_layer = _render_layer_none;
+	global_rasterizer_state.layer_target = NONE;
+}
+
 bool render_layer_enabled_bits(long layer, unsigned long enabled_bits)
 {
 	match_assert(THIS_FILE, 617, layer>=0 && layer<k_number_of_render_layers);
 
 	return TEST_BIT(enabled_bits, layer);
+}
+
+long render_layers_enabled_bits(unsigned long enabled_bits)
+{
+	return enabled_bits & MASK(k_number_of_render_layers);
 }
 
 void render_layer_enable_bits(char const *render_layer_name, bool enable, unsigned long *enabled_bits)
@@ -180,6 +465,11 @@ void render_layer_enable_all_bits(bool enable, unsigned long *enabled_bits)
 bool render_layer_enabled(long layer)
 {
 	return render_layer_enabled_bits(layer, g_render_layer_enabled_bits);
+}
+
+long render_layers_enabled(void)
+{
+	return render_layers_enabled_bits(g_render_layer_enabled_bits);
 }
 
 void render_layer_enable(char const *render_layer_name, bool enable)
