@@ -11,8 +11,8 @@ int _vsnprintf(char *, size_t, const char *, va_list);
 typedef struct _iobuf FILE;
 extern "C" int fprintf(FILE *, const char *, ...);
 extern "C" int _snprintf_s(char *, size_t, size_t, const char *, ...);
-extern "C" int fopen_s(FILE **, const char *, const char *);
-extern "C" int fclose(FILE *);
+extern "C" __declspec(dllimport) int fopen_s(FILE **, const char *, const char *);
+extern "C" __declspec(dllimport) int fclose(FILE *);
 extern "C" char *fgets(char *, int, FILE *);
 #define FILENAME_MAX 260
 #define SEEK_SET 0

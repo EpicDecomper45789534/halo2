@@ -30,6 +30,11 @@ def adapt_header(name, text):
         text = text.replace("\tbyte unknown90[0x5A]; /* 0x90 */\n", "")
         text = text.replace("\trender_projection projection;\n\ts_render_fog fog;",
                             "\trender_projection projection;\n\tbyte unknown_before_fog[0x74];\n\ts_render_fog fog;")
+        # Two semaphore handles follow initialized. The target dimensions begin at +0x18.
+        text = '#include "cseries/threads.h"\n' + text
+        start = text.index("\tbool use_d3d9_ex;")
+        end = text.index("\tlong width;", start)
+        text = text[:start] + "\ts_semaphore_handle render_semaphore;\n\ts_semaphore_handle secondary_semaphore;\n" + text[end:]
     elif name == "bitmaps/bitmaps.h":
         # Size override used by both pixel size queries. Other new fields are unidentified.
         text = text.replace("\t_bitmap_unknown13_bit,", "\t_bitmap_unknown13_bit,\n\t_bitmap_explicit_pixel_data_size_bit,")
@@ -49,9 +54,34 @@ def adapt_header(name, text):
         text = text.replace("bool volatile *done);", "bool volatile *done, bool autosave);")
     elif name == "text/unicode.h":
         text = text.replace("unsigned int ustrnlen(", "size_t ustrnlen(")
+    elif name == "input/controllers.h":
+        text = text.replace("CONTROLLERS_H, 43,", "CONTROLLERS_H, 45,")
+    elif name == "input/input_abstraction.h":
+        # 0x17C4 bytes per controller. The mapping array begins at 0x1C.
+        text = text.replace("\tNUMBER_OF_CONTROL_BUTTONS,", "\tNUMBER_OF_CONTROL_BUTTONS = 48,")
+        text = text.replace("bool invert_look;", "real unknown10;\n\treal unknown14;\n\tbool invert_look;")
+        text = text.replace("real mouse_acceleration;", "real mouse_acceleration;\n\treal unknown17AC;\n\treal unknown17B0;")
+        text = text.replace("\t\tword unknown167E; // the name before this file was converted\n\t};",
+                            "\t\tword unknown167E;\n\t};\n\tbyte unknown17BC[4];\n\tbool unknown17C0;\n\tbool unknown17C1;")
+        text += '\nstatic_assert(sizeof(gamepad_input_preferences) == 0x17c4, "gamepad_input_preferences");\n'
+        text += 'static_assert(sizeof(game_input_state) == 0xc0, "game_input_state");\n'
     elif name == "saved_games/player_profile.h":
-        # The default file stride is 0x12E0. The added profile data is unresolved.
-        text = text.replace("byte unknown117A[142];", "byte unknown117A[354];")
+        # The 60 saved controls occupy 0xF00 bytes at controller offset 0x20.
+        # Appearance and subtitle setting are at 0x121C and 0x124D.
+        text = text.replace("k_saved_control_count = 57", "k_saved_control_count = 60")
+        text = text.replace("k_default_look_sensitivity = 3", "k_default_look_sensitivity = 5")
+        text = text.replace("_player_profile_search_gametype_all", "_player_profile_search_gametype_all = 12")
+        text = text.replace("_controller_settings_flag_invert_dual_wield,",
+                            "_controller_settings_flag_invert_dual_wield = 7,\n"
+                            "\t_controller_settings_flag_unknown10 = 10,\n"
+                            "\t_controller_settings_flag_unknown14 = 14,")
+        text = text.replace("byte unknown9[3];",
+                            "byte unknown09[11];\n\treal unknown14;\n\treal unknown18;\n"
+                            "\tbyte unknown1C;\n\tbyte unknown1D;\n\tbyte unknown1E[2];")
+        text = text.replace("byte unknown2D8[4];", "short unknown2D8;\n\tshort unknown2DA;")
+        text = text.replace("byte unknown1138[16];", "byte unknown120C[16];")
+        text = text.replace("byte unknown117A[142];", "byte unknown124E[142];")
+        text += '\nstatic_assert(sizeof(s_controller_settings) == 0xf20, "s_controller_settings");\n'
         text += '\nstatic_assert(sizeof(s_player_profile) == 0x12dc, "s_player_profile");\n'
     elif name == "saved_games/saved_game_files.h":
         text = text.replace("\tk_number_of_saved_game_file_types,",
@@ -195,6 +225,24 @@ def adapt_header(name, text):
         text += '\nstatic_assert(sizeof(s_network_session_parameters) == 0x22c0, "s_network_session_parameters");\n'
     elif name == "networking/session/network_session_virtual_couch.h":
         text = text.replace("s_transport_secure_address host_address;", "s_transport_secure_address host_address;\n\tbyte unknown_host[28];")
+    elif name == "units/bipeds.h":
+        # Collision damage checks put biped.physics at 0x428.
+        text = text.replace("byte unknown398[28];", "byte unknown398[32];")
+    elif name == "animations/animation_channel.h":
+        # In MCC the channel has separate current and initial playback speeds.
+        text = text.replace("real m_frame_time;", "real m_initial_playback_speed;\n\treal m_frame_time;")
+        text = text.replace("unsigned long playback_flags() const", """void set_initial_playback_speed(real speed)
+	{
+		match_assert(ANIMATION_CHANNEL_H, 381, valid());
+		match_assert(ANIMATION_CHANNEL_H, 384, speed>=0.0f);
+
+		m_initial_playback_speed = speed;
+	}
+
+	unsigned long playback_flags() const""")
+        lines = {272: 275, 278: 281, 284: 287, 293: 296, 313: 316, 362: 370, 365: 373, 390: 409}
+        text = re.sub(r"(ANIMATION_CHANNEL_H, )(\d+),", lambda m: f"{m[1]}{lines.get(int(m[2]), int(m[2]))},", text)
+        text += '\nstatic_assert(sizeof(c_animation_channel) == 0x24, "c_animation_channel");\n'
     elif name == "ai/actors.h":
         # actor_datum grew from 0x898 to 0x8a0. The two added regions
         # have unknown contents. State starts at 0x88 and input at 0x234.

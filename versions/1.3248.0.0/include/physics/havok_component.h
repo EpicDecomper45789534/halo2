@@ -41,6 +41,9 @@ void havok_components_dispose_global_allocations();
 void havok_components_initialize_for_new_map();
 void havok_components_dispose_from_old_map();
 void havok_components_disconnect_from_havok_world();
+class c_character_physics_component;
+struct s_character_physics_definition;
+
 class c_havok_component
 {
 public:
@@ -103,10 +106,43 @@ public:
 	real get_last_velocity_clipped_change_in_speed() const;
 	void get_rigid_body_position(long rigid_body_index, real_point3d *position);
 
+	void DEBUG_validate();
+	void notify_back_stepped();
+	bool is_force_deactivated();
+	void notify_activated(long havok_component_index);
+	void notify_force_deactivated();
+
 private:
+	void build_creature_component();
+	void build_machine_component();
+	void build_character_component(s_character_physics_definition const *physics_definition, c_character_physics_component *character_physics, e_havok_group havok_group, e_havok_group dead_havok_group, bool crouching, bool is_dead);
+	e_rigid_body_size build_physics_model_component(bool force_fixed_rigid_bodies, bool animated_nodes_are_keyframed, bool use_sweep_shape);
+
 	enum
 	{
-		_is_physics_model_havok_component_bit = 11
+		_records_contact_points_bit = 0,
+		_has_infinite_inertia_tensor_bit,
+		_ignores_gravity_bit,
+		_force_deactivated_bit,
+		_has_sweep_shape_bit,
+		_connected_to_world_bit,
+		_has_phantom_transform_bit,
+		_is_keyframed_bit,
+		_is_sentinel_bit,
+		_is_one_body_object_space_component_bit,
+		_is_constrained_to_world_bit,
+		_is_physics_model_havok_component_bit,
+		_is_outside_broadphase_bit,
+		_phantoms_powered_bit,
+		_has_phantom_shape_in_at_least_one_rigid_body_bit,
+		_has_dynamic_rigid_bodies_bit,
+		_matrices_dirty_bit,
+		_was_constructed_active_bit,
+		_automatic_conveyor_motion_disabled_bit,
+		_has_rigid_body_with_no_phantom_power_version_bit,
+		_using_rigid_body_no_phantom_power_version_bit,
+
+		k_havok_component_flags_count
 	};
 
 	// Only the prefix accessed by the reconstructed methods is declared here.
@@ -116,6 +152,11 @@ private:
 	long m_last_back_step_tick;
 	long m_last_velocity_clipped_tick;
 	real m_last_velocity_clipped_change_in_speed;
+	char m_object_postion_controlling_rigid_body_index;
+	char m_object_postion_controlling_node_index;
+	byte m_phantom_power_scale;
+	byte m_phantom_speed_scale;
+	char m_maximum_rigid_body_size;
 };
 
 class c_havok_contact_point
