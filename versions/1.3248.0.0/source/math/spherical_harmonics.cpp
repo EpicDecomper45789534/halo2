@@ -122,7 +122,7 @@ real *sh_rotate(real *out, unsigned long order, real_matrix3x3 const *matrix, re
 		real const t82 = r01 * r01;
 		real const t85 = r11 * r11;
 		fr[0] = r01 * r10 + r11 * r00;
-		fr[1] = -r01 * r12 - r11 * r02;
+		fr[1] = -(r01 * r12) - r11 * r02;
 		fr[2] = t9 * r02 * r12 / 5.0f;
 		fr[3] = -r00 * r12 - r10 * r02;
 		fr[4] = r00 * r10 - r01 * r11;

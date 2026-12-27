@@ -1,0 +1,105 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
+#include "game/game.h"
+#include "game/game_engine.h"
+#include "game/game_engine_events.h"
+#include "game/game_engine_internal.h"
+#include "game/game_engine_spawning.h"
+#include "game/game_engine_util.h"
+#include "game/game_results.h"
+#include "game/game_time.h"
+#include "game/multiplayer_definitions.h"
+#include "game/players.h"
+#include "interface/new_hud.h"
+#include "interface/new_hud_waypoints.h"
+#include "items/items.h"
+#include "items/weapon_definitions.h"
+#include "items/weapons.h"
+#include "math/color_math.h"
+#include "math/real_math.h"
+#include "memory/data.h"
+#include "memory/static_arrays.h"
+#include "objects/objects.h"
+#include "render/render.h"
+#include "saved_games/game_variant.h"
+#include "scenario/scenario.h"
+#include "simulation/game_interface/simulation_game_action.h"
+#include "simulation/game_interface/simulation_game_engine_globals.h"
+#include "simulation/game_interface/simulation_game_engine_oddball.h"
+#include "tag_files/string_ids.h"
+#include "units/units.h"
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_engine_oddball.cpp"
+
+/* ---------- types */
+
+class c_oddball_engine :
+	public c_game_engine
+{
+public:
+	virtual long get_type() const;
+	virtual bool initialize_for_new_map() const;
+	virtual void player_activated(long player_index) const;
+	virtual void game_starting() const;
+	virtual void render_nav_points(long user_index) const;
+	virtual void player_update(long player_index) const;
+	virtual void update() const;
+	virtual real get_desired_player_speed(long player_index) const;
+	virtual void multiplayer_weapon_register(long weapon_index) const;
+	virtual void multiplayer_weapon_picked_up(long weapon_index, long unit_index) const;
+	virtual void multiplayer_weapon_dropped(long weapon_index, long unit_index) const;
+	virtual void score_header_string(c_static_wchar_string<512> *text) const;
+	virtual void player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const;
+	virtual void build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers) const;
+	virtual bool test_flag(long flag) const;
+	virtual bool test_trait(long player_index, long trait) const;
+	virtual long get_player_state_index(long player_index, bool *state_is_overridable) const;
+	virtual long get_simulation_entity_type() const;
+	virtual void promote_to_simulation_authority() const;
+	virtual void build_simulation_baseline(long state_data_size, void *state_data) const;
+	virtual void build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const;
+	virtual bool apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const;
+};
+
+/* ---------- prototypes */
+
+static void oddball_get_ball_color(long ball_index, real_rgb_color *color);
+static void create_the_ball(long ball_index);
+static bool find_position_for_ball(long ball_index, real_point3d *position);
+static void oddball_update(long ball_index);
+static void reset_ball(long ball_index);
+static bool player_has_ball(long player_index);
+static void oddball_increment_score(long player_index);
+static bool oddball_engine_add_ball_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
+static bool oddball_engine_build_ball_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
+static bool oddball_away_from_spawn_point(long ball_index);
+
+/* ---------- globals */
+
+s_oddball_globals *oddball_globals;
+c_oddball_engine internal_oddball_engine;
+c_game_engine *oddball_engine = &internal_oddball_engine;
+
+/* ---------- code */
+
+void c_oddball_engine::build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers) const
+{
+	for (long ball_index = 0; ball_index < current_game_variant()->game_engine_variant.oddball.ball_count; ball_index++)
+	{
+		s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
+
+		if (ball_tracker && ball_tracker->weapon_index != NONE)
+		{
+			weapon_datum *weapon = weapon_get(ball_tracker->weapon_index);
+
+			build_dynamic_spawn_zone(&weapon->object.bounding_sphere_center, _dynamic_spawn_zone_oddball_exclusion, influencers);
+			build_dynamic_spawn_zone(&weapon->object.bounding_sphere_center, _dynamic_spawn_zone_oddball_inclusion, influencers);
+		}
+	}
+}

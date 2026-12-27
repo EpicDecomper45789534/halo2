@@ -1,0 +1,967 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <stdio.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
+#include "ai/actor_moving.h"
+#include "ai/actor_perception.h"
+#include "ai/actor_types.h"
+#include "ai/actors.h"
+#include "ai/ai.h"
+#include "ai/ai_debug.h"
+#include "ai/ai_dialogue.h"
+#include "ai/ai_dialogue_definitions.h"
+#include "ai/ai_dialogue_queue.h"
+#include "ai/ai_orders.h"
+#include "ai/ai_script.h"
+#include "ai/behavior.h"
+#include "ai/behavior_structures.h"
+#include "ai/cl_engine.h"
+#include "ai/clump.h"
+#include "ai/event_handling.h"
+#include "ai/joint_behavior.h"
+#include "ai/props.h"
+#include "ai/squads.h"
+#include "ai/styles.h"
+#include "cache/cache_files.h"
+#include "camera/observer.h"
+#include "cseries/cseries_errors.h"
+#include "cseries/profile.h"
+#include "game/game.h"
+#include "game/game_allegiance.h"
+#include "game/game_globals.h"
+#include "game/game_time.h"
+#include "game/players.h"
+#include "items/projectile_definitions.h"
+#include "math/color_math.h"
+#include "math/random_math.h"
+#include "math/real_math.h"
+#include "memory/data.h"
+#include "memory/static_arrays.h"
+#include "objects/damage_reporting.h"
+#include "objects/object_definitions.h"
+#include "objects/object_types.h"
+#include "objects/objects.h"
+#include "render/render_debug.h"
+#include "saved_games/game_state.h"
+#include "saved_games/game_state_allocation.h"
+#include "saved_games/player_profile.h"
+#include "scenario/scenario.h"
+#include "tag_files/files.h"
+#include "tag_files/string_ids.h"
+#include "tag_files/tag_group_tags.h"
+#include "tag_files/tag_groups.h"
+#include "units/bipeds.h"
+#include "units/dialogue_definitions.h"
+#include "units/emotion_animation.h"
+#include "units/unit_control.h"
+#include "units/unit_dialogue.h"
+#include "units/units.h"
+#include "units/vehicle_definitions.h"
+
+/* the original reads some header that brings this one: with its type aligned to 16 cl passes no parameter of a static function in ebx. Which header it was is not known */
+#include <xmmintrin.h>
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\ai_dialogue.cpp"
+
+enum
+{
+	k_max_dialogue_records = 300,
+	k_max_vocalization_records = 15,
+	k_maximum_dialogue_options = 100,
+	k_object_dialogue_mask = _object_mask_unit | _object_mask_projectile | _object_mask_creature,
+	k_max_unit_seats = 64
+};
+
+extern string_id const g_involuntary_vocalization_names[] =
+{
+	_string_id_dth,
+	_string_id_dth_fall,
+	_string_id_dth_mjr,
+	_string_id_dth_slw,
+	_string_id_dth_hdsht,
+	_string_id_dth_slnt,
+	_string_id_dth_drama,
+	_string_id_pain,
+	_string_id_pain_mdm,
+	_string_id_pain_mjr,
+	_string_id_pain_shld,
+	_string_id_pain_fall,
+	_string_id_flee,
+	_string_id_cower,
+	_string_id_fall,
+	_string_id_srprs,
+	_string_id_brsrk,
+	_string_id_pstcmbt,
+	_string_id_melee,
+	_string_id_meleeleap,
+	_string_id_panic,
+	_string_id_reanimate
+};
+
+static long const g_dialogue_animation_names[k_dialogue_animation_count] =
+{
+	_string_id_empty_string,
+	_string_id_shakefist,
+	_string_id_cheer,
+	_string_id_surprise_front,
+	_string_id_surprise_back,
+	_string_id_taunt,
+	_string_id_brace,
+	_string_id_point,
+	_string_id_hold,
+	_string_id_wave,
+	_string_id_advance,
+	_string_id_fallback
+};
+
+static real const k_vocalization_specificity_penalty = 0.8f;
+static real const k_max_dialogue_player_unit_distance = 8.0f;
+static real const k_max_dialogue_respond_distance = 8.0f;
+static real const k_dialogue_record_life = 1.5f;
+static real const k_response_delay = 0.2f;
+static real_argb_color const k_dialogue_subject_color = { 1.0f, 1.0f, 0.0f, 0.0f };
+static real_argb_color const k_dialogue_subject_color_dim = { 1.0f, 0.3f, 0.0f, 0.0f };
+static real_argb_color const k_dialogue_cause_color = { 1.0f, 0.0f, 1.0f, 0.0f };
+static real_argb_color const k_dialogue_cause_color_dim = { 1.0f, 0.0f, 0.3f, 0.0f };
+static real_argb_color const k_dialogue_speaker_color = { 1.0f, 0.0f, 0.0f, 1.0f };
+static real_argb_color const k_dialogue_speaker_color_dim = { 1.0f, 0.0f, 0.0f, 0.3f };
+
+/* ---------- types */
+
+struct s_dialogue_trigger_record
+{
+	short dialogue_type;
+	long subject_unit_index;
+	long cause_object_index;
+	long speaker_unit_index;
+	short vocalization_index;
+	long creation_time;
+};
+
+struct dialogue_option
+{
+	short vocalization_index;
+	long speaker_unit_index;
+	long listener_object_index;
+	long sound_definition_index;
+	real weight;
+};
+
+/* ---------- prototypes */
+
+static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
+static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
+static bool pattern_match_object_type(short type, long object_index, real *pattern_specificity);
+static bool vehicle_is_turret(long vehicle_index);
+static bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity);
+bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization_start_time, short dialogue_type, dialogue_option *option, ai_information_data *info, long reply_record_index, long *record_index_out);
+static bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out);
+static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long unit_index, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index_reference, real *vocalization_factor_reference);
+static long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+static long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+static long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool leader, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+static long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+static long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, team_dialogue_state *team_dialogue_state, short vocalization_index);
+short dialogue_choose_option(dialogue_option *options, short num_options);
+s_dialogue_trigger_record *dialogue_record_new(void);
+
+/* ---------- globals */
+
+char const *g_dialogue_names[k_dialogue_type_count] =
+{
+	"death",
+	"unused",
+	"unused",
+	"damage",
+	"damage unused 1",
+	"damage unused 2",
+	"sighted_new",
+	"sighted_new major",
+	"unused",
+	"sighted_old",
+	"sighted_first",
+	"sighted_special",
+	"unused",
+	"heard_new",
+	"unused",
+	"heard_old",
+	"unused",
+	"unused",
+	"unused",
+	"acknowledge_multiple",
+	"unused",
+	"unused",
+	"unused",
+	"found_unit",
+	"found_unit_presearch",
+	"found_unit_pursuit",
+	"found_unit_self_preserving",
+	"found_unit_retreating",
+	"throwing_grenade",
+	"noticed_grenade",
+	"fighting",
+	"charging",
+	"suppressing_fire",
+	"grenade_uncover",
+	"unused",
+	"unused",
+	"dive",
+	"evade",
+	"avoid",
+	"surprised",
+	"unused",
+	"unused",
+	"presearch",
+	"presearch_start",
+	"search",
+	"search_start",
+	"investigate_failed",
+	"uncover_failed",
+	"pursuit_failed",
+	"investigate_start",
+	"abandoned_search_space",
+	"abandoned_search_time",
+	"presearch_failed",
+	"abandoned_search_restricted",
+	"investigate_pursuit_start",
+	"postcombat_inspect_body",
+	"vehicle_slow_down",
+	"vehicle_get_in",
+	"idle",
+	"taunt",
+	"taunt_reply",
+	"retreat",
+	"retreat_from_scary_target",
+	"retreat_from_dead_leader",
+	"retreat_from_proximity",
+	"retreat_from_low_shield",
+	"flee",
+	"cowering",
+	"unused",
+	"unused",
+	"unused",
+	"cover",
+	"covered",
+	"unused",
+	"unused",
+	"unused",
+	"pursuit_start",
+	"pursuit_sync_start",
+	"pursuit_sync_join",
+	"pursuit_sync_quorum",
+	"melee",
+	"unused",
+	"unused",
+	"unused",
+	"vehicle_falling",
+	"vehicle_woohoo",
+	"vehicle_scared",
+	"vehicle_crazy",
+	"unused",
+	"unused",
+	"leap",
+	"unused",
+	"unused",
+	"postcombat_win",
+	"postcombat_lose",
+	"postcombat_neutral",
+	"shoot_corpse",
+	"postcombat start",
+	"inspect_body_start",
+	"postcombat_status",
+	"unused",
+	"vehicle_entry_start_driver",
+	"vehicle_enter",
+	"vehicle_entry_start_gun",
+	"vehicle_entry_start_passenger",
+	"vehicle_exit",
+	"evict_driver",
+	"evict_gunner",
+	"evict_passenger",
+	"unused",
+	"unused",
+	"new_order_advance",
+	"new_order_charge",
+	"new_order_fallback",
+	"new_order_retreat",
+	"new_order_moveon",
+	"new_order_arrival",
+	"new_order_entervcl",
+	"new_order_exitvcl",
+	"new_order_fllplr",
+	"new_order_leaveplr",
+	"new_order_support",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"emerge",
+	"unused",
+	"unused",
+	"unused",
+	"curse",
+	"unused",
+	"unused",
+	"unused",
+	"threaten",
+	"unused",
+	"unused",
+	"unused",
+	"cover_friend",
+	"unused",
+	"unused",
+	"unused",
+	"strike",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"gloat",
+	"unused",
+	"unused",
+	"unused",
+	"greet",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"player_look",
+	"player_look_longtime",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"panic_grenade_attached",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"help response",
+	"unused",
+	"unused",
+	"unused",
+	"remind",
+	"unused",
+	"unused",
+	"unused",
+	"unused",
+	"weapon_trade_better",
+	"weapon_trade_worse",
+	"weapon_reade_equal",
+	"unused",
+	"unused",
+	"unused",
+	"betray",
+	"unused",
+	"forgive",
+	"unused",
+	"reanimate",
+	"unused"
+};
+
+static profile_section profile_section_ai_dialogue_event = { "ai_dialogue_event", NONE, true };
+static profile_section profile_section_ai_dialogue_event_internal = { "ai_dialogue_event_internal", NONE, true };
+
+s_dialogue_trigger_record g_dialogue_record[k_max_dialogue_records];
+s_data_array *vocalization_record_data;
+team_dialogue_state *g_team_dialogue_state;
+short g_vocalization_log_by_team[k_dialogue_team_count][k_max_vocalizations];
+short g_vocalization_log[k_max_vocalizations];
+
+/* ---------- code */
+
+void ai_dialogue_finished(long unit_index, short priority, short vocalization_index, long record_index, ai_information_packet *ai_information)
+{
+	if (record_index != NONE)
+	{
+		ai_dialogue_queue_vocalization_finished(unit_index, record_index);
+	}
+}
+
+static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long unit_index, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index_reference, real *vocalization_factor_reference)
+{
+	bool success = true;
+	unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
+	real vocalization_factor = 1.0f;
+	team_dialogue_state *team_state;
+	long current_time;
+	actor_datum *actor = NULL;
+	long cause_unit_index = NONE;
+	unit_datum *cause_unit = NULL;
+	object_datum *cause_object = NULL;
+	short vocalization_index = pattern->vocalization_index;
+	unit_datum *subject_unit = NULL;
+	long sound_definition_index;
+	vocalization *vocalization;
+
+	if (subject_unit_index != NONE)
+	{
+		subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
+	}
+
+	if (cause_object_index != NONE)
+	{
+		cause_object = (object_datum *)object_get_and_verify_type(cause_object_index, _object_mask_all);
+		if (TEST_BIT(_object_mask_unit, cause_object->object.object_identifier.get_type()))
+		{
+			cause_unit_index = cause_object_index;
+			cause_unit = (unit_datum *)cause_object;
+		}
+	}
+
+	if (vocalization_index < 0 || vocalization_index >= dialogue_globals->vocalizations.count)
+	{
+		vocalization_index = NONE;
+		success = false;
+	}
+	else
+	{
+		vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
+		short priority = vocalization->priority;
+
+		match_assert(THIS_FILE, 2290, sound_definition_index_reference);
+		match_assert(THIS_FILE, 2291, vocalization_factor_reference);
+		match_assert(THIS_FILE, 2292, vocalization != NULL);
+
+		current_time = game_time_get();
+		team_state = team_dialogue_state_get(unit->unit.team_index);
+		if (unit->unit.actor_index != NONE)
+		{
+			actor = DATUM_GET(actor_data, unit->unit.actor_index, actor_datum);
+		}
+
+		if (success && actor)
+		{
+			if (actor->state.suppress_combat)
+			{
+				success = false;
+			}
+			else if ((actor->state.berserk || actor_executing(unit->unit.actor_index, _retreat_behavior)) && priority < _dialogue_priority_scream)
+			{
+				success = false;
+			}
+		}
+
+		if (unit->unit.flags.test(_unit_active_camouflaged_bit))
+		{
+			success = false;
+		}
+
+		if (unit->object.object_identifier.get_type() == _object_type_biped)
+		{
+			biped_datum *biped = (biped_datum *)unit;
+			if (biped->biped.stun_ticks > 0)
+			{
+				success = false;
+			}
+		}
+
+		if (success && reply_record_index != NONE)
+		{
+			s_vocalization_record *original_record = DATUM_GET(vocalization_record_data, reply_record_index, s_vocalization_record);
+			if (unit_get_dialogue_variant(unit_index) == original_record->variant_designator)
+			{
+				success = false;
+			}
+		}
+
+		if (pattern && success)
+		{
+			if (actor)
+			{
+				long condition_flags = behavior_build_condition_flags(unit->unit.actor_index);
+				if ((condition_flags & pattern->condition_flags) != condition_flags)
+				{
+					vocalization_index = NONE;
+					success = false;
+				}
+				else if (actor->commands.first_command_script_index != NONE)
+				{
+					command_script_datum *cs = DATUM_GET(command_script_data, actor->commands.first_command_script_index, command_script_datum);
+					success = cs->enable_dialogue;
+				}
+			}
+
+			if (success && TEST_BIT(pattern->flags, _pattern_subject_visible_bit) && unit_index != subject_unit_index && actor)
+			{
+				bool subject_visible = false;
+				if (subject_unit_index != NONE)
+				{
+					long pref_index = prop_ref_get_acknowledged_by_object_index(unit->unit.actor_index, subject_unit_index);
+					if (pref_index != NONE)
+					{
+						prop_ref_datum *pref = DATUM_GET(prop_ref_data, pref_index, prop_ref_datum);
+						subject_visible = pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned;
+					}
+				}
+				if (!subject_visible)
+				{
+					vocalization_index = NONE;
+					success = false;
+				}
+			}
+
+			if (success && TEST_BIT(pattern->flags, _pattern_cause_visible_bit) && unit_index != cause_unit_index && actor)
+			{
+				bool cause_visible = false;
+				if (cause_unit_index != NONE)
+				{
+					long pref_index = prop_ref_get_acknowledged_by_object_index(unit->unit.actor_index, cause_unit_index);
+					if (pref_index != NONE)
+					{
+						prop_ref_datum *pref = DATUM_GET(prop_ref_data, pref_index, prop_ref_datum);
+						cause_visible = pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned;
+					}
+				}
+				if (!cause_visible)
+				{
+					vocalization_index = NONE;
+					success = false;
+				}
+			}
+
+			if (success)
+			{
+				bool friends_present = false;
+				bool pattern_friends_present = TEST_BIT(pattern->flags, _pattern_friends_present_bit);
+				if (!game_team_is_enemy(unit->unit.team_index, _campaign_team_player))
+				{
+					friends_present = true;
+				}
+				else if (actor && actor->meta.clump_index != NONE)
+				{
+					clump_datum *clump = DATUM_GET(clump_data, actor->meta.clump_index, clump_datum);
+					if (clump->num_members > 1)
+					{
+						friends_present = true;
+					}
+				}
+
+				if (pattern_friends_present && !friends_present)
+				{
+					vocalization_index = NONE;
+					success = false;
+				}
+				else if (!pattern_friends_present && friends_present)
+				{
+					vocalization_factor *= 0.6f;
+				}
+			}
+
+			if (success && TEST_BIT(pattern->flags, _pattern_subject_is_target_bit) && actor)
+			{
+				bool subject_is_target = false;
+				if (subject_unit_index != NONE && actor->target.target_prop_index != NONE)
+				{
+					prop_ref_datum *target = DATUM_GET(prop_ref_data, actor->target.target_prop_index, prop_ref_datum);
+					subject_is_target = target->object_index == subject_unit_index;
+				}
+				if (!subject_is_target)
+				{
+					vocalization_index = NONE;
+					success = false;
+				}
+				else
+				{
+					vocalization_factor *= 1.1f;
+				}
+			}
+
+			if (success && TEST_BIT(pattern->flags, _pattern_cause_is_target_bit) && actor)
+			{
+				bool cause_is_target = false;
+				if (cause_unit_index != NONE && actor->target.target_prop_index != NONE)
+				{
+					prop_ref_datum *target = DATUM_GET(prop_ref_data, actor->target.target_prop_index, prop_ref_datum);
+					cause_is_target = target->object_index == cause_unit_index;
+				}
+				if (!cause_is_target)
+				{
+					vocalization_index = NONE;
+					success = false;
+				}
+				else
+				{
+					vocalization_factor *= 1.1f;
+				}
+			}
+
+			if (success && TEST_BIT(pattern->flags, _pattern_cause_is_player_or_speaker_is_player_ally_bit))
+			{
+				if (cause_unit && cause_unit->unit.player_index != NONE)
+				{
+				}
+				else if (!game_team_is_enemy(unit->unit.team_index, _campaign_team_player))
+				{
+				}
+				else
+				{
+					success = false;
+				}
+			}
+
+			if (success && TEST_BIT(pattern->flags, _pattern_speaker_is_searching_bit))
+			{
+				if (actor)
+				{
+					if (actor_executing(unit->unit.actor_index, _search_behavior) || actor_executing(unit->unit.actor_index, _presearch_behavior))
+					{
+					}
+					else
+					{
+						success = false;
+					}
+				}
+				else
+				{
+					success = false;
+				}
+			}
+
+			if (success && TEST_BIT(pattern->flags, _pattern_speaker_is_following_player_bit))
+			{
+				success = false;
+				if (actor && actor->meta.squad_index != NONE)
+				{
+					squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index), squad_datum);
+					orders_definition *orders = squad_get_orders(squad);
+					if (orders)
+					{
+						success = TEST_BIT(orders->flags, _order_follow_player);
+					}
+				}
+				else
+				{
+					success = false;
+				}
+			}
+
+			if (success && TEST_BIT(pattern->flags, _pattern_cause_is_primary_player_ally_bit))
+			{
+				success = false;
+				if (cause_unit && cause_unit->unit.player_index != NONE)
+				{
+					if (unit->unit.team_index == _campaign_team_player)
+					{
+						success = true;
+					}
+					else if (!game_team_is_enemy(unit->unit.team_index, _campaign_team_player))
+					{
+						player_datum *player = DATUM_GET(player_data, cause_unit->unit.player_index, player_datum);
+						switch (unit->unit.team_index)
+						{
+						case _campaign_team_human:
+							success = player->configuration.appearance.player_character_type == _player_character_type_masterchief;
+							break;
+						case _campaign_team_covenant:
+						case _campaign_team_prophet:
+							success = player->configuration.appearance.player_character_type == _player_character_type_dervish;
+							break;
+						default:
+							success = false;
+							break;
+						}
+					}
+				}
+			}
+
+			if (success && pattern->danger_level > _danger_none)
+			{
+				real danger_threshold = ai_danger_level(pattern->danger_level);
+				if (actor && actor->emotions.perceived_danger < danger_threshold)
+				{
+					vocalization_index = NONE;
+					success = false;
+				}
+			}
+
+			if (success)
+			{
+				if (actor)
+				{
+					long actor_index = unit->unit.actor_index;
+					short actor_attitude = actor_get_attitude(actor_index);
+					if (pattern->attitude == actor_attitude)
+					{
+					}
+					else if (pattern->attitude == 0)
+					{
+						vocalization_factor *= 0.6f;
+					}
+					else
+					{
+						vocalization_index = NONE;
+						success = false;
+					}
+				}
+				else if (pattern->attitude != 0)
+				{
+					vocalization_index = NONE;
+					success = false;
+				}
+			}
+
+			if (unit->unit.actor_index != NONE)
+			{
+				actor_datum *speaking_actor = DATUM_GET(actor_data, unit->unit.actor_index, actor_datum);
+				if (speaking_actor->state.combat_status <= vocalization->max_combat_status)
+				{
+				}
+				else
+				{
+					vocalization_index = NONE;
+					success = false;
+				}
+			}
+
+			if (success)
+			{
+				vocalization_factor *= ai_dialogue_queue_unit_vocalization_weight(unit_index, vocalization_index);
+			}
+		}
+
+		if (success)
+		{
+			if (unit->unit.player_index != NONE)
+			{
+				vocalization_index = NONE;
+				success = false;
+			}
+			else
+			{
+				real character_skip_fraction = vocalization->skip_fraction;
+				if ((subject_unit && subject_unit->unit.player_index != NONE) || (cause_unit && cause_unit->unit.player_index != NONE))
+				{
+					character_skip_fraction = vocalization->player_skip_fraction;
+				}
+
+				success = false;
+				real skip_roll = _real_random(get_random_seed_address(), "ai-dialogue-skip-fraction", THIS_FILE, 2699);
+				if (skip_roll < character_skip_fraction)
+				{
+				}
+				else
+				{
+					while (vocalization_index != NONE && vocalization)
+					{
+						sound_definition_index = NONE;
+						if (match_assert_return(THIS_FILE, 2711, team_state)->dialogue_vocalization_suppression_timer[vocalization_index] <= current_time && unit_can_vocalize(unit_index, vocalization_index, &sound_definition_index))
+						{
+							success = true;
+							break;
+						}
+						vocalization_factor *= k_vocalization_specificity_penalty;
+						vocalization_index = vocalization->parent_index;
+						if (vocalization_index != NONE)
+						{
+							vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, vocalization_index, struct vocalization);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	if (!success)
+	{
+		*vocalization_factor_reference = 0.0f;
+		*sound_definition_index_reference = NONE;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 2744, (vocalization_index != NONE) && (vocalization != NULL));
+		*vocalization_factor_reference = vocalization_factor;
+		*sound_definition_index_reference = sound_definition_index;
+	}
+
+	return vocalization_index;
+}
+
+real dialogue_player_weighting(long unit_index)
+{
+	real weight = 0.0f;
+	unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
+	actor_datum *actor = NULL;
+	bool found_weight = false;
+
+	if (unit->unit.actor_index != NONE)
+	{
+		actor = DATUM_GET(actor_data, unit->unit.actor_index, actor_datum);
+		if (actor->input.player_weighting_valid)
+		{
+			weight = actor->input.player_weighting;
+			found_weight = true;
+		}
+	}
+
+	if (!found_weight && actor)
+	{
+		real best_weight = 0.0f;
+		bool found_player = false;
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+			if (player->unit_index != NONE)
+			{
+				weight = 0.0f;
+				found_player = true;
+				real_point3d player_origin;
+				object_get_origin(player->unit_index, &player_origin);
+				real distance_sq = distance_squared3d(&actor->input.position.body_position, &player_origin);
+				if (distance_sq > k_max_dialogue_player_unit_distance * k_max_dialogue_player_unit_distance)
+				{
+					weight = 0.0f;
+				}
+				else
+				{
+					real_vector3d aiming_vector;
+					real_vector3d player_to_actor;
+					unit_get_aiming_vector(player->unit_index, &aiming_vector);
+					vector_from_points3d(&player_origin, &actor->input.position.body_position, &player_to_actor);
+					if (normalize3d(&player_to_actor) > 0.0f)
+					{
+						weight = 1.0f - (distance_sq / (k_max_dialogue_player_unit_distance * k_max_dialogue_player_unit_distance));
+						real dot = dot_product3d(&aiming_vector, &player_to_actor);
+						if (dot < 0.0f)
+						{
+							weight *= 0.5f * PIN(dot + 1.0f, 0.0f, 1.0f) + 0.5f;
+						}
+						long player_pref_index = prop_ref_get_by_object_index(unit->unit.actor_index, player->unit_index, false);
+						if (player_pref_index != NONE)
+						{
+							prop_ref_datum *pref = DATUM_GET(prop_ref_data, player_pref_index, prop_ref_datum);
+							if (pref->visibility < _actor_perception_partial)
+							{
+								weight *= 0.5f;
+							}
+						}
+					}
+					weight = 0.3f * weight + 0.7f;
+				}
+			}
+			if (weight > best_weight)
+			{
+				best_weight = weight;
+			}
+		}
+
+		if (!found_player)
+		{
+			best_weight = 1.0f;
+		}
+		actor->input.player_weighting = best_weight;
+		actor->input.player_weighting_valid = true;
+		weight = best_weight;
+	}
+
+	return weight;
+}
+
+static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+{
+	long best_unit_index = NONE;
+	real best_weighting = 0.0f;
+	real best_vocalization_factor = 0.0f;
+	real best_player_factor = 0.0f;
+	short best_vocalization = NONE;
+	long best_sound_definition_index = NONE;
+	unit_datum *subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
+	long result = NONE;
+
+	match_assert(THIS_FILE, 3193, sound_definition_index);
+	match_assert(THIS_FILE, 3194, chosen_vocalization_index);
+	match_assert(THIS_FILE, 3195, vocalization_factor);
+	match_assert(THIS_FILE, 3196, player_factor);
+
+	if (subject_unit->object.parent_object_index != NONE && subject_unit->unit.parent_seat_index != NONE && object_get_type(subject_unit->object.parent_object_index) == _object_type_vehicle)
+	{
+		long vehicle_index = vehicle_get_ultimate_parent(subject_unit->object.parent_object_index);
+		unit_seat_source seat_array[k_max_unit_seats];
+		short num_seats = 0;
+		num_seats = unit_get_all_seats(vehicle_index, seat_array, k_max_unit_seats);
+		for (short seat_array_index = 0; seat_array_index < num_seats; seat_array_index++)
+		{
+			long occupant_unit_index = unit_seat_get_occupant(seat_array[seat_array_index].unit_index, seat_array[seat_array_index].seat_index);
+			if (occupant_unit_index == subject_unit_index || occupant_unit_index == cause_object_index)
+			{
+				/* neither participant can reply */
+			}
+			else if (occupant_unit_index != NONE)
+			{
+				unit_datum *occupant_unit = (unit_datum *)object_get_and_verify_type(occupant_unit_index, _object_mask_unit);
+				if (game_team_is_enemy(occupant_unit->unit.team_index, subject_unit->unit.team_index))
+				{
+					/* ignore enemy occupants */
+				}
+				else if (occupant_unit->unit.actor_index != NONE)
+				{
+					long temp_sound_definition_index;
+					real temp_vocalization_factor;
+					short temp_chosen_vocalization = dialogue_unit_can_vocalize(dialogue_globals, pattern, occupant_unit_index, subject_unit_index, cause_object_index, reply_record_index, &temp_sound_definition_index, &temp_vocalization_factor);
+					if (temp_chosen_vocalization != NONE && temp_vocalization_factor > 0.0f)
+					{
+						real temp_player_factor = dialogue_player_weighting(occupant_unit_index);
+						real temp_weighting = temp_player_factor * temp_vocalization_factor;
+						if (temp_weighting > best_weighting)
+						{
+							best_weighting = temp_weighting;
+							best_vocalization_factor = temp_vocalization_factor;
+							best_player_factor = temp_player_factor;
+							best_vocalization = temp_chosen_vocalization;
+							best_sound_definition_index = temp_sound_definition_index;
+							best_unit_index = occupant_unit_index;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	*sound_definition_index = best_sound_definition_index;
+	*chosen_vocalization_index = best_vocalization;
+	*vocalization_factor = best_vocalization_factor;
+	*player_factor = best_player_factor;
+	result = best_unit_index;
+	return result;
+}
+
+short dialogue_team_get(short team_index)
+{
+	short result = _dialogue_team_player_enemy;
+	if (team_index == _campaign_team_player || game_team_is_ally(team_index, _campaign_team_player))
+	{
+		result = _dialogue_team_player_friend;
+	}
+	else
+	{
+		result = _dialogue_team_player_enemy;
+	}
+	return result;
+}
+
+team_dialogue_state *team_dialogue_state_get(short team_index)
+{
+	return &g_team_dialogue_state[dialogue_team_get(team_index)];
+}
