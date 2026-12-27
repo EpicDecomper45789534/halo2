@@ -44,6 +44,7 @@ def adapt_header(name, text):
         text = text.replace("long relative_space_identifier;", "long relative_space_identifier;\n\tlong unknown88;")
         text += '\nstatic_assert(sizeof(s_observer_command) == 0xb0);\n'
     if name == "sound/miles_sound_system.h":
+        text = text.replace("AIL_sample_buffer_ready(", "AIL_sample_buffer_available(")
         text = text.replace("typedef unsigned long HPROVIDER;", "typedef unsigned __int64 HPROVIDER;")
         text = text.replace("char const *name, void *before_value", "char const *name, long channel, void *before_value")
     if name == "math/integer_math.h":
@@ -103,6 +104,20 @@ def adapt_header(name, text):
         text = text.replace("short director_desired_perspective(", "e_director_perspective director_desired_perspective(")
     if name == "interface/user_interface_widget_window.h":
         text = text.replace("long unknownC;", "size_t unknown18;")
+    if name == "cache/cache_files.h":
+        text = text.replace("\tk_shared_resource_database_type_count\n", """#ifdef MCC_CACHE_WINDOWS
+	_shared_resource_database_type_bitmap,
+	_shared_resource_database_type_sound,
+	_shared_resource_database_type_sound_gestalt,
+	_shared_resource_database_type_sound_alternate,
+#endif
+	k_shared_resource_database_type_count
+""", 1)
+        text = text.replace("struct s_cache_file_header\n{", """#ifdef MCC_CACHE_WINDOWS
+#include "cache/cache_file_header.h"
+#else
+struct s_cache_file_header
+{""", 1).replace("struct s_cache_file_tag_group\n{", "#endif\n\nstruct s_cache_file_tag_group\n{", 1)
     if name == "sound/platform_sound.h":
         text = text.replace("c_static_flags<128> sources_by_state", "c_static_flags<256> sources_by_state")
     elif name == "sound/sound_manager.h":
@@ -119,7 +134,7 @@ def adapt_header(name, text):
         text = text.replace("k_game_results_statistic_count\n", "k_game_results_statistic_count = 54\n")
         text = text.replace("k_game_results_medal_count\n", "k_game_results_medal_count = 103\n")
         text = text.replace("struct s_game_results\n{", "struct s_game_results\n{\n\tlong unknown0;")
-        text = text.replace("short score;\n};", "short score;\n\tlong unknown94;\n};", 1)
+        text = text.replace("short score;\n};", "short score;\n\tlong ticks_played;\n};", 1)
         text += """
 static_assert(sizeof(s_game_results_player_data) == 0x98);
 static_assert(sizeof(s_game_results_player_statistics) == 0x40A);
@@ -619,6 +634,11 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "\tshort isolated_next_identifier;\n\t__int64 data_ofs;\n"
                             "\t__int64 in_use_bit_vector_ofs;\n};\n"
                             'static_assert(sizeof(s_data_array) == 0x58, "s_data_array");')
+    elif name == "render/render_cameras.h":
+        # Visibility and lighting callers request the normalized sphere diameter.
+        text = text.replace(
+            "render_projection_sphere_diameter_in_pixels(render_projection const *projection, real_point3d const *point, real radius);",
+            "render_projection_sphere_diameter_in_pixels(render_projection const *projection, real_point3d const *point, real radius, bool adjust_for_viewport = true);")
     elif name == "math/integer_math.h":
         start = text.index("inline int least_significant_bit(int value)\n{")
         end = text.index("\n}", start) + 2
