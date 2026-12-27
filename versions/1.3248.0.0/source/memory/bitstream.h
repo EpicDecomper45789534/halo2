@@ -5,6 +5,7 @@
 #include "cseries/cseries.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
+#include "memory/static_arrays.h"
 
 /* ---------- constants */
 
@@ -89,6 +90,20 @@ public:
 		{
 			pop_structure_internal(name, NONE, _bitstream_value_integer);
 		}
+	}
+
+	template<long k_size_in_bits, typename t_type, typename t_storage_type, long k_minimum_value, long k_maximum_value_plus_one>
+	void write_enum(char const *name, c_enum<t_type, t_storage_type, k_minimum_value, k_maximum_value_plus_one> enum_value)
+	{
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.h", 239, enum_value.in_range());
+		write_integer(name, static_cast<t_type>(enum_value), k_size_in_bits);
+	}
+
+	template<long k_size_in_bits, typename t_type, typename t_storage_type, long k_minimum_value, long k_maximum_value_plus_one>
+	void read_enum(char const *name, c_enum<t_type, t_storage_type, k_minimum_value, k_maximum_value_plus_one> *enum_value)
+	{
+		enum_value->set_raw_value(static_cast<t_storage_type>(read_integer(name, k_size_in_bits)));
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.h", 390, enum_value->in_range());
 	}
 
 	bool read_only_for_consistency() const;
