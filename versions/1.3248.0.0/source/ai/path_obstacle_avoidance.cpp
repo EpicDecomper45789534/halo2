@@ -436,9 +436,8 @@ bool path_avoid_obstacles(
 			if (avoidance_success)
 			{
 				bool segment_truncated = false;
-				path_step temporary_steps[MAXIMUM_OBSTACLE_AVOIDANCE_STEPS];
-				csmemset(temporary_steps, 0, sizeof(temporary_steps));
 				short temporary_step_count = 0;
+				path_step temporary_steps[MAXIMUM_OBSTACLE_AVOIDANCE_STEPS] = {};
 
 				if (obstacle_path->goal_found_exactly)
 				{

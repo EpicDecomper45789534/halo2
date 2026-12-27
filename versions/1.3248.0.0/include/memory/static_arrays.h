@@ -567,12 +567,7 @@ public:
 		return result;
 	}
 
-	void set(long index, bool value)
-	{
-		match_assert(STATIC_ARRAYS_H, 1890, VALID_INDEX(index, t_type_maximum_count));
-
-		BIT_VECTOR_SET_FLAG(match_assert_return(STATIC_ARRAYS_H, 1891, m_flags), index, value);
-	}
+	void set(long index, bool value);
 
 	bool test(long index) const;
 
@@ -611,7 +606,15 @@ private:
 	unsigned long m_flags[BIT_VECTOR_SIZE_IN_LONGS(t_type_maximum_count)];
 };
 
-/* Not marked inline: some callers of the original call it. */
+/* Neither is marked inline: the original keeps a copy of both in every file that uses them. */
+template<long t_type_maximum_count>
+void c_static_flags<t_type_maximum_count>::set(long index, bool value)
+{
+	match_assert(STATIC_ARRAYS_H, 1890, VALID_INDEX(index, t_type_maximum_count));
+
+	BIT_VECTOR_SET_FLAG(match_assert_return(STATIC_ARRAYS_H, 1891, m_flags), index, value);
+}
+
 template<long t_type_maximum_count>
 bool c_static_flags<t_type_maximum_count>::test(long index) const
 {
