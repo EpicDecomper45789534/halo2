@@ -37,7 +37,7 @@
 | **Sep 15 2004** [`02.09.15.09656`](versions/02.09.15.09656/source) | Xbox | `profile` `symbols` | 46,239 |
 | **Sep 27 2004** [`02.09.27.09809`](versions/02.09.27.09809/source) | Windows | `blam04` `guerilla04` `sapien04` `tool04` | 105,920 |
 | **Sep 27 2004** [`02.09.27.09809`](versions/02.09.27.09809/source) | Xbox | `sep27` | 19,368 |
-| **Mar 20 2007** [`02.09.27.09809_TU1.5`](versions/02.09.27.09809_TU1.5/source) | Xbox | `tu15_debug` | 26,662 |
+| **Mar 20 2007** [`02.09.27.09809_TU1.5`](versions/02.09.27.09809_TU1.5/source) | Xbox | `tu15_debug` | 26,662 identified |
 <!-- /progress -->
 
 [What each version is](docs/project.md#the-versions). Code in the 2003 and 2004 Windows programs that had to be reconstructed is marked and listed

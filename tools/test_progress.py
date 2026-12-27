@@ -116,7 +116,10 @@ class ReadmeTest(unittest.TestCase):
         ):
             total = progress.Total()
             total.add({"total_code": 2, "matched_code": matched, "total_functions": 2, "matched_functions": matched})
-            results.append(({"name": name, "title": title}, total, {}))
+            config = {"name": name, "title": title}
+            if name == "tu15_debug":
+                config["reconstructed_map"] = True
+            results.append((config, total, {}))
         text, complete = progress.markdown(results)
 
         self.assertEqual(complete, 3)
@@ -124,7 +127,8 @@ class ReadmeTest(unittest.TestCase):
         self.assertIn("| Windows | `win` | 2 |", text)
         self.assertIn("| Xbox | `profile` `symbols` | 4 |", text)
         completed_tu, _ = progress.markdown([(results[0][0], results[1][1], {})])
-        self.assertIn("[`02.09.27.09809_TU1.5`](versions/02.09.27.09809_TU1.5/source) | Xbox |", completed_tu)
+        self.assertIn("[`02.09.27.09809_TU1.5`](versions/02.09.27.09809_TU1.5/source) | Xbox | `tu15_debug` | 2 identified |",
+                      completed_tu)
 
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "README.md"

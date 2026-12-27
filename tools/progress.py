@@ -140,7 +140,8 @@ def markdown(results):
     for config, t, _ in results:
         number, day, program = config["title"].split(" (")[0].split(", ", 2)
         if t.matched_code == t.code and t.matched_functions == t.functions and t.matched_files == t.files:
-            complete[number, day, "Windows" if program.endswith(".exe") else "Xbox"].append((config["name"], t))
+            system = "Windows" if program.endswith(".exe") else "Xbox"
+            complete[number, day, system].append((config["name"], t.functions, config.get("reconstructed_map", False)))
         else:
             open_.append(f"| **{config['name']}** | `{program}`, {day} | `{bar(t)}` **{percent_text(t, 1)}** "
                          f"| {t.matched_functions:,} / {t.functions:,} |")
@@ -150,9 +151,10 @@ def markdown(results):
     if complete:
         lines += ["### Complete", "", "| Build | | Versions | Functions |", "|---|---|---|--:|"]
         for (number, day, system), found in sorted(complete.items()):
-            names = " ".join(f"`{name}`" for name, _ in sorted(found))
-            lines.append(f"| **{day}** [`{number}`](versions/{number}/source) | {system} | {names} "
-                         f"| {sum(t.functions for _, t in found):,} |")
+            names = " ".join(f"`{name}`" for name, _, _ in sorted(found))
+            count = sum(functions for _, functions, _ in found)
+            note = " identified" if any(reconstructed for _, _, reconstructed in found) else ""
+            lines.append(f"| **{day}** [`{number}`](versions/{number}/source) | {system} | {names} | {count:,}{note} |")
     return "\n".join(lines).rstrip(), sum(map(len, complete.values()))
 
 
