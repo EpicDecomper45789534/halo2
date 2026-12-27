@@ -243,7 +243,7 @@ bool c_screen_error_dialog_ok::handle_event(s_event_record *event)
 {
 	bool handled = false;
 
-	match_assert(THIS_FILE, 458, event!=NULL);
+	match_assert(THIS_FILE, 387, event!=NULL);
 
 	if (event->type == _event_type_automation && event->event_value == _automation_mode_matchmaking)
 	{
@@ -335,7 +335,7 @@ void c_error_dialog_ok_cancel_list::item_selected(s_event_record *const &event_r
 		}
 		break;
 	default:
-		match_unreachable(THIS_FILE, 612);
+		match_unreachable(THIS_FILE, 541);
 		break;
 	}
 
@@ -425,8 +425,8 @@ bool c_screen_error_dialog_ok_cancel::handle_automation_event(s_event_record *ev
 {
 	bool handled = false;
 
-	match_assert(THIS_FILE, 752, event!=NULL);
-	match_assert(THIS_FILE, 754, event->type==_event_type_automation);
+	match_assert(THIS_FILE, 681, event!=NULL);
+	match_assert(THIS_FILE, 683, event->type==_event_type_automation);
 
 	if (event->event_value == _automation_mode_matchmaking)
 	{

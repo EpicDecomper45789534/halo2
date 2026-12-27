@@ -3,9 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#ifndef TAG_BUILD
 #include "main/main_time.h" /* only for the number of its declarations: it decides the registers in some functions */
-#endif
 
 /* first: the winsock2.h in it does not like a windows.h before it */
 #include "cseries/system_headers.h"
@@ -71,9 +69,7 @@ struct s_cache_file_structure_bsp_header
 
 /* ---------- prototypes */
 
-#ifndef TAG_BUILD
 bool cache_file_load_tags(char const *name);
-#endif
 
 /* ---------- globals */
 
@@ -83,17 +79,13 @@ char const *k_main_menu_scenario_tag = "scenarios\\ui\\mainmenu\\mainmenu";
 char const *k_introduction_scenario_tag = "scenarios\\solo\\00a_introduction\\00a_introduction";
 wchar_t const *k_cache_file_extension = L".map";
 
-#ifndef TAG_BUILD
 void *global_tag_cache_base_address;                 /* nothing reads it; the name is a guess */
 cache_file_tag_instance *global_tag_instances;
 s_cache_file_memory_globals g_cache_file_memory_globals;
-#endif
 
 /* ---------- code */
 
 /* No tool calls this one: the name is a guess. */
-
-#ifndef TAG_BUILD
 
 /* path is the s_map_id of the map here. */
 bool scenario_tags_load_custom(wchar_t const *path, long attempt, bool *done)
@@ -120,15 +112,118 @@ void const *cache_file_globals_get_tag_cache_base_address(void)
 	return g_cache_file_memory_globals.tags_loaded ? g_cache_file_memory_globals.tag_cache_base_address : NULL;
 }
 
-#else
-
-#endif
-
 long cache_file_map_progress_estimated_miliseconds_remaining(e_scenario_type scenario_type, char const *map_name)
 {
 	return (long)cache_file_map_progress_helper(scenario_type, map_name, _cache_file_megabytes_remaining) / k_estimated_dvd_megabytes_per_second * k_milliseconds_per_second;
 }
 
-real cache_file_map_progress_helper(e_scenario_type scenario_type, char const *map_name, e_cache_file_progress_type progress_type);
+real cache_file_map_progress_helper(e_scenario_type scenario_type, char const *map_name, e_cache_file_progress_type progress_type)
+{
+	real individual_scale = 100.0f;
+	real progress = 0.0f;
+	e_cache_file_status individual_status = cache_files_get_file_status(map_name);
+	real individual_progress = cache_files_individual_map_progress(map_name);
+	real main_menu_progress = cache_files_individual_map_progress(k_main_menu_scenario_tag);
+	real shared_progress = cache_files_individual_map_progress(k_multiplayer_shared_scenario_tag);
+	real single_player_shared_progress = cache_files_individual_map_progress(k_single_player_shared_scenario_tag);
+
+	if (strcmp(map_name, k_introduction_scenario_tag) == 0)
+	{
+		individual_scale = 90.0f;
+	}
+	else if (scenario_type == _scenario_type_solo)
+	{
+		individual_scale = 280.0f;
+	}
+	else if (scenario_type == _scenario_type_multiplayer)
+	{
+		individual_scale = 100.0f;
+	}
+
+	{
+		e_cache_file_status main_menu_status = cache_files_get_file_status(k_main_menu_scenario_tag);
+		e_cache_file_status shared_status = cache_files_get_file_status(k_multiplayer_shared_scenario_tag);
+		e_cache_file_status single_player_shared_status = cache_files_get_file_status(k_single_player_shared_scenario_tag);
+
+		if (main_menu_status == _cache_file_failed_to_load)
+		{
+			main_menu_progress = 1.0f;
+		}
+
+		if (shared_status == _cache_file_failed_to_load)
+		{
+			shared_progress = 1.0f;
+		}
+
+		if (single_player_shared_status == _cache_file_failed_to_load)
+		{
+			single_player_shared_progress = 1.0f;
+		}
+	}
+
+	/* The introduction does not use the shared map. */
+	if (strcmp(map_name, k_introduction_scenario_tag) == 0)
+	{
+		single_player_shared_progress = 1.0f;
+	}
+
+	{
+		real total = 0.0f;
+
+		switch (scenario_type)
+		{
+		case _scenario_type_solo:
+			progress += single_player_shared_progress * 500.0f;
+			total += 500.0f;
+			fall_through;
+		case _scenario_type_multiplayer:
+			fall_through;
+		case _scenario_type_single_player_shared:
+			progress += shared_progress * 200.0f;
+			total += 200.0f;
+			fall_through;
+		case _scenario_type_multiplayer_shared:
+			progress += main_menu_progress * 80.0f;
+			total += 80.0f;
+			fall_through;
+		case _scenario_type_main_menu:
+			progress += individual_progress * individual_scale;
+			total += individual_scale;
+			break;
+		}
+
+		if (total >= 0.0f)
+		{
+			switch (progress_type)
+			{
+			case _cache_file_progress_completed:
+				progress = progress / total;
+				break;
+			case _cache_file_megabytes_remaining:
+				progress = total - progress;
+				break;
+			default:
+				match_unreachable(THIS_FILE, 1427);
+				break;
+			}
+		}
+		else
+		{
+			progress = 1.0f;
+		}
+	}
+
+	if (progress_type == _cache_file_progress_completed)
+	{
+		progress = PIN(progress, 0.0f, 1.0f);
+	}
+
+	if (individual_status == _cache_file_failed_to_load)
+	{
+		progress = 0.0f;
+	}
+
+	return progress;
+}
 
 unsigned long compute_realtime_checksum(char *buffer, int len);

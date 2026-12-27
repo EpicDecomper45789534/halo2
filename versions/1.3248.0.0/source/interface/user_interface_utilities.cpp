@@ -94,6 +94,7 @@ struct s_ui_error_category
 
 /* ---------- prototypes */
 
+static void draw_bitmap_internal(bitmap_data *bitmap, real_rectangle2d *dest, real_point2d uvs[2], dword argb_tint, long blend_function);
 static void user_interface_test_error_display(short error_code, bool ok_cancel, bool confirmation);
 
 /* ---------- public code */
@@ -164,9 +165,250 @@ void frame_rectangle2d(rectangle2d const *rect, real z, real_argb_color const *c
 	rasterizer_debug_end_screenspace();
 }
 
-void user_interface_transform_real_point3d(real_point3d *point, rectangle2d const *viewport_bounds);
+void draw_bitmap(bitmap_data *bitmap, real_rectangle2d *source, real_rectangle2d *dest, dword argb_tint, bool stretch_to_fit, long blend_function)
+{
+	match_assert(THIS_FILE, 133, bitmap != NULL);
+	match_assert(THIS_FILE, 134, source != NULL);
+	match_assert(THIS_FILE, 135, dest != NULL);
+
+	real true_width = (real)bitmap->width;
+	real true_height = (real)bitmap->height;
+	real used_width = source->x1 - source->x0;
+	real used_height = source->y1 - source->y0;
+	real_point2d uvs[2];
+
+	uvs[0].u = uvs[0].v = 0.0f;
+	uvs[1].u = used_width / MAX(1.0f, true_width);
+	uvs[1].v = used_height / MAX(1.0f, true_height);
+
+	if (stretch_to_fit)
+	{
+		uvs[1].u = CEILING(uvs[1].u, 1.0f);
+		uvs[1].v = CEILING(uvs[1].v, 1.0f);
+	}
+
+	if (TEST_BIT(bitmap->flags, _bitmap_linear_bit))
+	{
+		real surface_width = (real)bitmap->width;
+		real surface_height = (real)bitmap->height;
+
+		uvs[0].u *= surface_width;
+		uvs[1].u *= surface_width;
+		uvs[0].v *= surface_height;
+		uvs[1].v *= surface_height;
+	}
+
+	draw_bitmap_internal(bitmap, dest, uvs, argb_tint, blend_function);
+}
+
+void draw_bitmap_with_animated_uvs(bitmap_data *bitmap, real_rectangle2d *source, real_rectangle2d *dest, dword argb_tint, real_point2d *uv, long blend_function)
+{
+	match_assert(THIS_FILE, 174, bitmap != NULL);
+	match_assert(THIS_FILE, 175, source != NULL);
+	match_assert(THIS_FILE, 176, dest != NULL);
+	match_assert(THIS_FILE, 177, uv!=NULL);
+	match_assert(THIS_FILE, 178, 0.f<=uv->u && uv->u<=1.f);
+	match_assert(THIS_FILE, 179, 0.f<=uv->v && uv->v<=1.f);
+
+	for (long quadrant = 0; quadrant < 4; quadrant++)
+	{
+		real_rectangle2d quadrant_dest;
+		real_point2d uvs[2];
+
+		switch (quadrant)
+		{
+		case 0:
+			quadrant_dest.x0 = dest->x0;
+			quadrant_dest.y0 = dest->y0;
+			quadrant_dest.x1 = dest->x0 + (dest->x1 - dest->x0) * uv->u;
+			quadrant_dest.y1 = dest->y0 + (dest->y1 - dest->y0) * uv->v;
+			uvs[0].u = 1.0f - uv->u;
+			uvs[0].v = 1.0f - uv->v;
+			uvs[1].u = 1.0f;
+			uvs[1].v = 1.0f;
+			break;
+		case 1:
+			quadrant_dest.x0 = dest->x0 + (dest->x1 - dest->x0) * uv->u;
+			quadrant_dest.y0 = dest->y0;
+			quadrant_dest.x1 = dest->x1;
+			quadrant_dest.y1 = dest->y0 + (dest->y1 - dest->y0) * uv->v;
+			uvs[0].u = 0.0f;
+			uvs[0].v = 1.0f - uv->v;
+			uvs[1].u = 1.0f - uv->u;
+			uvs[1].v = 1.0f;
+			break;
+		case 2:
+			quadrant_dest.x0 = dest->x0;
+			quadrant_dest.y0 = dest->y0 + (dest->y1 - dest->y0) * uv->v;
+			quadrant_dest.x1 = dest->x0 + (dest->x1 - dest->x0) * uv->u;
+			quadrant_dest.y1 = dest->y1;
+			uvs[0].u = 1.0f - uv->u;
+			uvs[0].v = 0.0f;
+			uvs[1].u = 1.0f;
+			uvs[1].v = 1.0f - uv->v;
+			break;
+		case 3:
+			quadrant_dest.x0 = dest->x0 + (dest->x1 - dest->x0) * uv->u;
+			quadrant_dest.y0 = dest->y0 + (dest->y1 - dest->y0) * uv->v;
+			quadrant_dest.x1 = dest->x1;
+			quadrant_dest.y1 = dest->y1;
+			uvs[0].u = 0.0f;
+			uvs[0].v = 0.0f;
+			uvs[1].u = 1.0f - uv->u;
+			uvs[1].v = 1.0f - uv->v;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 236);
+			break;
+		}
+
+		if (quadrant_dest.x1 - quadrant_dest.x0 >= 1.0f && quadrant_dest.y1 - quadrant_dest.y0 >= 1.0f)
+		{
+			if (TEST_BIT(bitmap->flags, _bitmap_linear_bit))
+			{
+				real surface_width = (real)bitmap->width;
+				real surface_height = (real)bitmap->height;
+
+				uvs[0].u *= surface_width;
+				uvs[1].u *= surface_width;
+				uvs[0].v *= surface_height;
+				uvs[1].v *= surface_height;
+			}
+
+			draw_bitmap_internal(bitmap, &quadrant_dest, uvs, argb_tint, blend_function);
+		}
+	}
+}
+
+void user_interface_transform_real_point3d(real_point3d *point, rectangle2d const *viewport_bounds)
+{
+	real half_width = (viewport_bounds->x1 - viewport_bounds->x0) * 0.5f;
+	real scale_factor;
+	real half_height = (viewport_bounds->y1 - viewport_bounds->y0) * 0.5f;
+	real projection_plane_distance = user_interface_get_projection_plane_distance();
+	scale_factor = 0.0f;
+
+	if (fabs(projection_plane_distance - 0.0f) < k_real_epsilon)
+	{
+		projection_plane_distance = 1.0f;
+	}
+
+	point->z += projection_plane_distance;
+
+	if (point->z >= 0.0f)
+	{
+		point->z = MAX(point->z, 1.0f);
+	}
+	else
+	{
+		point->z = MIN(point->z, -1.0f);
+	}
+
+	scale_factor = 1.0f / ((1.0f / projection_plane_distance) * point->z);
+	point->x *= rasterizer_globals.aspect_scale * scale_factor;
+	point->y *= rasterizer_globals.aspect_scale * scale_factor;
+	point->x += half_width;
+	point->y = half_height - point->y;
+	point->z -= projection_plane_distance;
+}
+
+real_rectangle2d *user_interface_transform_real_rectangle2d(real_rectangle2d *rect, real z, rectangle2d const *viewport_bounds)
+{
+	match_assert(THIS_FILE, 341, rect!=NULL);
+
+	real_point3d top_left;
+	real_point3d bottom_right;
+
+	top_left.x = rect->x0;
+	top_left.y = rect->y0;
+	top_left.z = z;
+	bottom_right.x = rect->x1;
+	bottom_right.y = rect->y1;
+	bottom_right.z = z;
+
+	user_interface_transform_real_point3d(&top_left, viewport_bounds);
+	user_interface_transform_real_point3d(&bottom_right, viewport_bounds);
+
+	rect->x0 = top_left.x;
+	rect->y0 = top_left.y;
+	rect->x1 = bottom_right.x;
+	rect->y1 = bottom_right.y;
+
+	return rect;
+}
 
 /* The characters of the keys that the string list does not have. The name is a guess. */
+
+void user_interface_splitscreen_title_safe_calculate_render_offsets(rectangle2d const *viewport_bounds, short *horizontal_offset, short *vertical_offset)
+{
+	short const k_half_screen_width = 320;
+	short const k_half_frame_height = 240;
+	short const k_upper_left_offset_x = 20;
+	short const k_quad_tl_dy = -16;
+	short const k_upper_right_horizontal_offset = -20;
+	short const k_top_right_y_offset = -16;
+	short const k_bl_horiz = 20;
+	short const k_lower_left_vertical_offset = 16;
+	short const k_lower_right_x_offset = -20;
+	short const k_lower_right_offset_y = 16;
+	short const k_upper_vertical_offset = -16;
+	short const k_lower_half_y_offset = 16;
+
+	match_assert(THIS_FILE, 613, viewport_bounds!=NULL);
+	match_assert(THIS_FILE, 614, horizontal_offset!=NULL);
+	match_assert(THIS_FILE, 615, vertical_offset!=NULL);
+
+	short region_width = viewport_bounds->x1 - viewport_bounds->x0;
+	short viewport_height = viewport_bounds->y1 - viewport_bounds->y0;
+
+	if (region_width == k_half_screen_width)
+	{
+		if (viewport_bounds->y0 == 0)
+		{
+			if (viewport_bounds->x0 == 0)
+			{
+				*horizontal_offset = k_upper_left_offset_x;
+				*vertical_offset = k_quad_tl_dy;
+			}
+			else
+			{
+				*horizontal_offset = k_upper_right_horizontal_offset;
+				*vertical_offset = k_top_right_y_offset;
+			}
+		}
+		else
+		{
+			if (viewport_bounds->x0 == 0)
+			{
+				*horizontal_offset = k_bl_horiz;
+				*vertical_offset = k_lower_left_vertical_offset;
+			}
+			else
+			{
+				*horizontal_offset = k_lower_right_x_offset;
+				*vertical_offset = k_lower_right_offset_y;
+			}
+		}
+	}
+	else if (viewport_height == k_half_frame_height)
+	{
+		if (viewport_bounds->y0 == 0)
+		{
+			*horizontal_offset = 0;
+			*vertical_offset = k_upper_vertical_offset;
+		}
+		else
+		{
+			*horizontal_offset = 0;
+			*vertical_offset = k_lower_half_y_offset;
+		}
+	}
+	else
+	{
+		*horizontal_offset = 0;
+		*vertical_offset = 0;
+	}
+}
 
 bool user_interface_error_display_allowed(void)
 {
@@ -202,6 +444,49 @@ void user_interface_test_confirmation(short error_code)
 
 /* ---------- private code */
 
+static void draw_bitmap_internal(bitmap_data *bitmap, real_rectangle2d *dest, real_point2d uvs[2], dword argb_tint, long blend_function)
+{
+	real width = (dest->x1 - dest->x0);
+	real height = (dest->y1 - dest->y0);
+	real_point2d points[4];
+	dynamic_screen_vertex vertices[4];
+	rasterizer_dynamic_screen_geometry_parameters parameters;
+	void *handle;
+	bool bitmap_valid;
+	long vertex_index;
+
+	points[0].x = dest->x0 + width;
+	points[0].y = dest->y0;
+	points[1].x = dest->x0 + width;
+	points[1].y = dest->y0 + height;
+	points[2].x = dest->x0;
+	points[2].y = dest->y0;
+	points[3].x = dest->x0;
+	points[3].y = dest->y0 + height;
+
+	for (vertex_index = 0; vertex_index < 4; vertex_index++)
+	{
+		vertices[vertex_index].color = argb_tint;
+		vertices[vertex_index].texcoord.x = TEST_BIT(vertex_index, 1) ? uvs[0].u : uvs[1].u;
+		vertices[vertex_index].texcoord.y = TEST_BIT(vertex_index, 0) ? uvs[1].v : uvs[0].v;
+		vertices[vertex_index].position = points[vertex_index];
+	}
+
+	csmemset(&parameters, 0, sizeof(parameters));
+	parameters.map_scale[0].i = parameters.map_scale[0].j = 1.0f;
+	parameters.framebuffer_blend_function = (short)blend_function;
+	parameters.map[0] = bitmap;
+
+	handle = texture_cache_bitmap_load(bitmap, 0.0f);
+	bitmap_valid = handle != NULL;
+	if (bitmap_valid)
+	{
+		parameters.map_texture_scale[0].i = 1.0f / bitmap->width;
+		parameters.map_texture_scale[0].j = 1.0f / bitmap->height;
+		rasterizer_psuedo_dynamic_screen_quad_draw(&parameters, vertices);
+	}
+}
+
 static void user_interface_test_error_display(short error_code, bool ok_cancel, bool confirmation)
 {
 	if (error_code >= 0 && error_code < k_ui_error_count)
@@ -230,7 +515,20 @@ static void user_interface_test_error_display(short error_code, bool ok_cancel, 
 }
 
 /* From pixels with the origin in the upper left corner to the coordinates of the widgets, whose origin is the middle of the screen. */
-void user_interface_screen_point_to_widget_point(point2d *coords);
+void user_interface_screen_point_to_widget_point(point2d *coords)
+{
+	match_assert(THIS_FILE, 1129, coords!=NULL);
+	match_assert(THIS_FILE, 1130, coords->x >= 0);
+	match_assert(THIS_FILE, 1131, coords->y >= 0);
+
+	short half_height = (short)(rasterizer_globals.height >> 1);
+	short half_width = (short)(rasterizer_globals.width >> 1);
+
+	coords->x -= half_width;
+	coords->y = half_height - coords->y;
+	coords->x = (short)(coords->x / rasterizer_globals.aspect_scale);
+	coords->y = (short)(coords->y / rasterizer_globals.aspect_scale);
+}
 
 void user_interface_screen_rectangle_to_widget_rectangle(rectangle2d *rect)
 {

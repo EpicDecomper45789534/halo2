@@ -112,20 +112,14 @@ struct s_font_cache_globals
 /* ---------- prototypes */
 
 bool font_cache_load_internal_pixels(e_character_data_index character_data_index, c_font_cache_flags flags);
-s_font_character const *font_cache_load_internal(e_font_id font, e_utf32 character, c_font_cache_flags flags);
-static e_character_data_index font_cache_load_internal_character(e_font_id font, e_utf32 character, c_font_cache_flags flags);
 static e_character_data_index character_data_find(e_font_index font_index, e_utf32 character);
-e_character_data_index character_data_allocate(e_font_index font_index, e_utf32 character);
 void character_data_free(e_character_data_index character_data_index);
-static void character_data_touch(e_character_data_index character_data_index);
 static bool character_data_locked(e_character_data_index character_data_index);
 bool character_data_do_work(e_character_data_index character_data_index, bool block);
-static void character_data_idle(void);
 bool font_character_compare_function(void const *in_key1, void const *in_key2);
 void font_pixel_cache_delete_block_proc(long block_index);
 bool font_pixel_cache_locked_block_proc(long block_index);
 static void *font_pixel_get_address(long pixels_index);
-static void pixel_data_idle(void);
 
 /* ---------- globals */
 
@@ -139,32 +133,25 @@ inline s_character_datum *character_get(e_character_data_index character_index)
 	return DATUM_GET(font_cache_globals.character_data, character_index, s_character_datum);
 }
 
-void font_cache_idle_status_lines(void);
-
-void font_cache_idle(void)
+void font_cache_debug_render(void)
 {
-	c_data_iterator<s_font_cache_predicted_datum> iterator;
-
 	if (g_font_cache_status)
 	{
-		font_cache_idle_status_lines();
-	}
+		unsigned long white = 0xFFFFFFFF;
+		bitmap_data *bitmap = rasterizer_text_cache_get_bitmap();
+		long blend_function = 0;
+		real_rectangle2d bounds;
 
-	character_data_idle();
-	pixel_data_idle();
-	font_cache_globals.time++;
+		match_assert(THIS_FILE, 199, bitmap);
 
-	iterator.begin(font_cache_globals.predicted_data);
-	while (iterator.next())
-	{
-		s_font_character const *character = font_cache_character_precache(iterator.get_datum()->font, iterator.get_datum()->character);
-
-		if (character != NULL)
-		{
-			datum_delete(font_cache_globals.predicted_data, iterator.get_index());
-		}
+		bounds.x0 = bounds.y0 = 0.0f;
+		bounds.x1 = bitmap->width;
+		bounds.y1 = bitmap->height;
+		draw_bitmap(bitmap, &bounds, &bounds, white, false, blend_function);
 	}
 }
+
+void font_cache_idle(void);
 
 bool font_cache_get_pixels(e_character_data_index character_data_index, c_static_array<unsigned short, 32768> *pixel_buffer)
 {
@@ -186,73 +173,6 @@ bool font_cache_get_pixels(e_character_data_index character_data_index, c_static
 	return success;
 }
 
-s_font_character const *font_cache_load_internal(e_font_id font, e_utf32 character, c_font_cache_flags flags)
-{
-	s_font_character const *result = NULL;
-	e_character_data_index character_data_index = font_cache_load_internal_character(font, character, flags);
-
-	if (character_data_index != _character_data_index_none)
-	{
-		bool pixels_loaded = font_cache_load_internal_pixels(character_data_index, flags);
-
-		if (pixels_loaded)
-		{
-			result = character_data_get_character(character_data_index);
-		}
-	}
-
-	return result;
-}
-
-static e_character_data_index font_cache_load_internal_character(e_font_id font, e_utf32 character, c_font_cache_flags flags)
-{
-	e_font_index font_index = font_get_font_index(font);
-	e_character_data_index character_data_index = character_data_find(font_index, character);
-	bool load = flags.test(_font_cache_load_bit);
-	bool block = flags.test(_font_cache_block_bit);
-	bool loaded = false;
-
-	if (character_data_index == _character_data_index_none && load)
-	{
-		character_data_index = character_data_allocate(font_index, character);
-	}
-
-	if (character_data_index != _character_data_index_none)
-	{
-		s_character_datum const *character_datum = character_get(character_data_index);
-
-		loaded = character_datum->lifecycle == _character_lifecycle_done;
-		if (!loaded)
-		{
-			do
-			{
-				loaded = character_data_do_work(character_data_index, block);
-			} while (block && !loaded);
-		}
-
-		character_data_touch(character_data_index);
-	}
-
-	if (!loaded)
-	{
-		character_data_index = _character_data_index_none;
-	}
-
-	return character_data_index;
-}
-
-s_font_character const *font_cache_character_precache(e_font_id font, utf32 character)
-{
-	c_font_cache_flags flags;
-	s_font_character const *result = NULL;
-
-	flags.clear();
-	flags.set(_font_cache_load_bit, true);
-	result = font_cache_load_internal(font, character.character, flags);
-
-	return result;
-}
-
 static e_character_data_index character_data_find(e_font_index font_index, e_utf32 character)
 {
 	e_character_data_index index = _character_data_index_none;
@@ -265,11 +185,30 @@ static e_character_data_index character_data_find(e_font_index font_index, e_utf
 	return index;
 }
 
-static void character_data_touch(e_character_data_index character_data_index)
+void character_data_free(e_character_data_index character_data_index)
 {
 	s_character_datum *character_datum = character_get(character_data_index);
 
-	character_datum->last_used_time = font_cache_globals.time;
+	match_assert(THIS_FILE, 596, !character_data_locked(character_data_index));
+
+	if (character_datum->hardware_block_index != NONE)
+	{
+		rasterizer_text_flush_hardware_character(character_datum->hardware_block_index);
+		match_assert(THIS_FILE, 601, character_datum->hardware_block_index == NONE);
+	}
+
+	if (character_datum->pixels_index != NONE)
+	{
+		lruv_block_delete(font_cache_globals.pixel_cache, character_datum->pixels_index);
+	}
+
+	{
+		bool removed = font_cache_globals.character_hash_table.remove(&character_datum->key);
+
+		match_assert(THIS_FILE, 613, removed);
+	}
+
+	datum_delete(font_cache_globals.character_data, character_data_index);
 }
 
 static bool character_data_locked(e_character_data_index character_data_index)
@@ -291,8 +230,32 @@ static bool character_data_locked(e_character_data_index character_data_index)
 	return locked;
 }
 
-static void character_data_idle(void)
+long character_data_get_hardware_block_index(e_character_data_index character_data_index)
 {
+	long hardware_block_index = NONE;
+
+	match_assert(THIS_FILE, 806, character_data_index != _character_data_index_none);
+
+	if (character_data_index != _character_data_index_none)
+	{
+		s_character_datum const *character_datum = character_get(character_data_index);
+
+		hardware_block_index = character_datum->hardware_block_index;
+	}
+
+	return hardware_block_index;
+}
+
+void character_data_set_hardware_block_index(e_character_data_index character_data_index, long hardware_block_index)
+{
+	match_assert(THIS_FILE, 822, character_data_index != _character_data_index_none);
+
+	if (character_data_index != _character_data_index_none)
+	{
+		s_character_datum *character_datum = character_get(character_data_index);
+
+		character_datum->hardware_block_index = hardware_block_index;
+	}
 }
 
 e_character_data_index font_cache_get_character_data_index(e_font_id font, utf32 character)
@@ -363,11 +326,6 @@ static void *font_pixel_get_address(long pixels_index)
 	return address;
 }
 
-static void pixel_data_idle(void)
-{
-	lruv_idle(font_cache_globals.pixel_cache);
-}
-
 void font_cache_flush(void)
 {
 	if (font_cache_globals.character_data)
@@ -404,44 +362,4 @@ void font_cache_flush(void)
 			}
 		}
 	}
-}
-
-bool font_character_predict(e_font_id font, utf32 character)
-{
-	bool loaded = false;
-
-	if (font_cache_character_precache(font, character) == NULL)
-	{
-		bool already_predicted = false;
-		c_data_iterator<s_font_cache_predicted_datum> iterator;
-
-		iterator.begin(font_cache_globals.predicted_data);
-		while (iterator.next())
-		{
-			if (iterator.get_datum()->font == font && iterator.get_datum()->character.character == character.character)
-			{
-				already_predicted = true;
-				break;
-			}
-		}
-
-		if (!already_predicted)
-		{
-			long predicted_index = datum_new(font_cache_globals.predicted_data);
-
-			if (predicted_index != NONE)
-			{
-				s_font_cache_predicted_datum *predicted_datum = DATUM_GET(font_cache_globals.predicted_data, predicted_index, s_font_cache_predicted_datum);
-
-				predicted_datum->font = font;
-				predicted_datum->character = character;
-			}
-		}
-	}
-	else
-	{
-		loaded = true;
-	}
-
-	return loaded;
 }

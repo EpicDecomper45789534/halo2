@@ -83,3 +83,13 @@ bool c_hud_widget::ignore_for_list_skin_size_calculations(void)
 		TEST_FLAG(m_tag_block->flags, _hud_block_ignore_for_list_skin_size_calculations_bit) :
 		false;
 }
+
+void c_hud_widget::set_player_appearance(short team_index, short rank_index, s_player_appearance const *new_player_appearance)
+{
+	match_assert(THIS_FILE, 131, new_player_appearance);
+	m_player_appearance = *new_player_appearance;
+	m_team_index = team_index;
+	m_player_rank_index = rank_index;
+	bool hidden = m_player_rank_index == NONE && m_tag_block != NULL && TEST_FLAG(m_tag_block->flags, _hud_block_player_rank_bit);
+	set_visible(!hidden);
+}

@@ -152,6 +152,13 @@ s_new_hud_internal_globals *new_hud_globals = NULL;
 
 /* ---------- code */
 
+s_new_hud_persistent_user_state *new_hud_get_persistent_user_state(long user_index)
+{
+	match_assert(THIS_FILE, 304, user_index>=0 && user_index<k_number_of_users);
+
+	return &new_hud_globals->user_states[user_index];
+}
+
 real_rgb_color const *default_hud_color(long user_index)
 {
 	real_rgb_color const *color = &defualt_new_hud_human_color.rgb;
@@ -180,6 +187,29 @@ real get_global_hud_fade(long user_index)
 	}
 
 	return 1.0f;
+}
+
+void set_global_hud_player_appearance(s_player_appearance const *new_player_appearance)
+{
+	match_assert(THIS_FILE, 398, new_player_appearance);
+
+	real_rgb_color colors[4];
+	network_get_player_colors(NONE, false, new_player_appearance, colors);
+
+	for (long i = 0; i < 4; i++)
+	{
+		new_hud_get_shader_extern_info()->change_colors[i] = real_rgb_color_to_pixel32(&colors[i]);
+	}
+
+	new_hud_get_shader_extern_info()->change_color_count = 4;
+	new_hud_globals->player_appearance = *new_player_appearance;
+}
+
+void set_global_hud_player_rank_index(short new_rank_index)
+{
+	match_assert(THIS_FILE, 426, new_rank_index==NONE || IN_RANGE(new_rank_index, 0, k_player_rank_index_count-1));
+
+	new_hud_globals->player_rank_index = new_rank_index;
 }
 
 short get_global_hud_player_rank_index(void)

@@ -82,9 +82,7 @@ bool c_filter_select_list::handle_event(s_event_record *event)
 	return c_list_widget::handle_event(event);
 }
 
-#ifndef TAG_BUILD
 /* Nobody calls this in the game; the name is ours. */
-#endif
 
 void c_filter_select_list::item_selected(s_event_record * const &event, long const &data_index)
 {
@@ -135,7 +133,7 @@ void c_filter_select_list::item_selected(s_event_record * const &event, long con
 			build_default_search(&m_search_profile->search);
 			break;
 		default:
-			match_unreachable(THIS_FILE, 433);
+			match_unreachable(THIS_FILE, 429);
 		}
 	}
 }
@@ -144,20 +142,6 @@ c_screen_filter_select::c_screen_filter_select(e_user_interface_channel channel,
 	c_screen_widget(_screen_filter_select, channel, window_index, controller_mask),
 	m_list(controller_mask)
 {
-}
-
-void c_screen_filter_select::initialize(c_screen_widget_setup_parameters *parameters)
-{
-	long tag_index = user_interface_locate_tag(m_id);
-	s_screen_layout_map layout_map = { NULL, 1, { { 0, NULL, &m_list, 0 } } };
-
-	setup_from_tag(tag_index, &layout_map);
-	transfer_focus_to_child(&m_list);
-	c_user_interface_widget::initialize();
-
-	c_text_widget *header_text = try_and_get_nth_text_widget(1);
-
-	header_text->set_string_from_string_id(_string_id_key_online);
 }
 
 bool c_screen_filter_select::handle_event(s_event_record *event)

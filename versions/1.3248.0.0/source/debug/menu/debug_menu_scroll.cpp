@@ -59,3 +59,16 @@ short c_debug_menu_scroll::get_first()
 {
 	return m_first;
 }
+
+void c_debug_menu_scroll::set_first(short first)
+{
+	match_assert(THIS_FILE, 97, first >= 0 && first <= _tmpl_FLOOR(get_num_items(), get_num_visible()) - get_num_visible());
+
+	m_first = first;
+}
+
+void c_debug_menu_scroll::open()
+{
+	c_debug_menu::open();
+	set_first(0);
+}

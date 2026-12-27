@@ -274,3 +274,55 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 	}
 #endif
 }
+
+bool geometry_section_verify_block(geometry_block_info const *block_info, long block_data_size, byte const *block_data)
+{
+	bool valid = true;
+
+	match_assert(THIS_FILE, 1665, block_info);
+	match_assert(THIS_FILE, 1666, block_data);
+
+	valid = valid && geometry_block_info_valid(block_info);
+	valid = valid && (size_t)block_data_size == block_get_total_size(block_info);
+
+	{
+		geometry_block_header const *header = (geometry_block_header const *)block_data;
+
+		valid = valid && header->signature == GEOMETRY_BLOCK_HEADER_SIGNATURE;
+		valid = valid && header->resource_data_size == block_info->resource_data_size;
+	}
+
+	for (long resource_index = 0; resource_index < block_info->resources.count; resource_index++)
+	{
+		geometry_block_resource const *resource = TAG_BLOCK_GET_ELEMENT(&block_info->resources, resource_index, geometry_block_resource);
+
+		if (resource->resource_data_offset != NONE)
+		{
+			void *resource_pointer = geometry_section_get_resource_pointer(block_info, resource, block_data_size, block_data);
+			geometry_block_resource_header const *resource_header = (geometry_block_resource_header const *)resource_pointer - 1;
+
+			valid = valid && resource_header->signature == GEOMETRY_BLOCK_RESOURCE_SIGNATURE;
+		}
+	}
+
+	{
+		geometry_block_footer const *footer = (geometry_block_footer const *)(block_data + block_get_footer_base(block_info));
+
+		valid = valid && footer->signature == GEOMETRY_BLOCK_FOOTER_SIGNATURE;
+	}
+
+	return valid;
+}
+
+void *geometry_section_get_resource_pointer(geometry_block_info const *block_info, geometry_block_resource const *resource, long block_data_size, byte const *block_data)
+{
+	void *resource_pointer;
+
+	match_assert(THIS_FILE, 1799, resource->resource_data_offset!=NONE);
+	match_assert(THIS_FILE, 1800, resource->resource_data_offset>=0 && resource->resource_data_offset+resource->resource_data_size<=block_info->resource_data_size);
+
+	resource_pointer = (void *)(block_data + (block_get_resource_data_base(block_info) + resource->resource_data_offset));
+	match_assert(THIS_FILE, 1803, align_pointer(resource_pointer, resource->alignment_bits)==resource_pointer);
+
+	return resource_pointer;
+}

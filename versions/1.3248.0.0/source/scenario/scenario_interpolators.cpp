@@ -551,3 +551,26 @@ void hs_interpolator_flip_last_interpolator(void)
 		interpolator_index = hs_interpolator_start(name_id, value, k_scenario_interpolator_flip_time);
 	}
 }
+
+void scenario_interpolators_initialize(void)
+{
+	scenario_interpolator_globals = (s_scenario_interpolator_globals *)game_state_malloc("scenario interpolator globals", NULL, sizeof(s_scenario_interpolator_globals));
+
+	match_assert(THIS_FILE, 138, scenario_interpolator_globals);
+}
+
+long hs_interpolator_start_smooth(string_id name_id, real final_value, real time_to_reach_final_value)
+{
+	long interpolator_index = hs_interpolator_start(name_id, final_value, time_to_reach_final_value);
+
+	if (interpolator_index != NONE)
+	{
+		s_scenario_interpolator_state *state = scenario_get_interpolator_state(name_id, NULL);
+
+		match_assert(THIS_FILE, 368, state);
+
+		SET_BIT(state->flags, _scenario_interpolator_state_smooth_bit, true);
+	}
+
+	return interpolator_index;
+}

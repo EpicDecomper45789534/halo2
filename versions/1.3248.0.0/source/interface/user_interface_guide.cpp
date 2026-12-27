@@ -79,6 +79,21 @@ wchar_t *copy_command_line(bool replace_quotes);
 
 /* ---------- public code */
 
+void c_user_interface_guide_state_manager::show_signin(bool online_only, guide_signin_callback new_signin_callback)
+{
+	match_vassert(THIS_FILE, 440, new_signin_callback != NULL, "signin_callback!=NULL");
+	signin_callback = new_signin_callback;
+
+	if (online_only)
+	{
+		XShowSigninUI(1, 2);
+	}
+	else
+	{
+		XShowSigninUI(1, 0);
+	}
+}
+
 bool c_user_interface_guide_state_manager::has_multiplayer_privilege(void)
 {
 	int result = false;

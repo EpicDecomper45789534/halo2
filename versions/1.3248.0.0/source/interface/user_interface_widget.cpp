@@ -78,6 +78,15 @@ c_user_interface_widget::~c_user_interface_widget(void)
 	delete_all_children();
 }
 
+void c_user_interface_widget::initialize(void)
+{
+	m_serialization_id = get_new_serialization_id();
+	for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
+	{
+		child->initialize();
+	}
+}
+
 void c_user_interface_widget::dispose(void)
 {
 	for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
@@ -250,6 +259,12 @@ void c_user_interface_widget::set_current_animation_recursive(s_widget_animation
 	}
 }
 
+void c_user_interface_widget::set_bounds(rectangle2d const *new_bounds)
+{
+	match_assert(THIS_FILE, 857, new_bounds!=NULL);
+	m_bounds = *new_bounds;
+}
+
 real c_user_interface_widget::get_rendered_depth(void)
 {
 	real_point3d position;
@@ -259,12 +274,123 @@ real c_user_interface_widget::get_rendered_depth(void)
 
 rectangle2d *c_user_interface_widget::get_unprojected_bounds(rectangle2d *unprojected_bounds)
 {
-	match_assert(THIS_FILE, 889, unprojected_bounds!=NULL);
+	match_assert(THIS_FILE, 879, unprojected_bounds!=NULL);
 	*unprojected_bounds = m_bounds;
 	real_point3d offset;
 	get_current_animated_position(&offset);
 	offset_rectangle2d(unprojected_bounds, static_cast<short>(offset.x), static_cast<short>(offset.y));
 	return unprojected_bounds;
+}
+
+real_rectangle2d *c_user_interface_widget::get_real_projected_bounds(rectangle2d const *window_bounds, real_rectangle2d *projected_bounds)
+{
+	match_assert(THIS_FILE, 910, window_bounds!=NULL);
+	match_assert(THIS_FILE, 911, projected_bounds!=NULL);
+	projected_bounds->x0 = static_cast<real>(m_bounds.x0);
+	projected_bounds->y0 = static_cast<real>(m_bounds.y0);
+	projected_bounds->x1 = static_cast<real>(m_bounds.x1);
+	projected_bounds->y1 = static_cast<real>(m_bounds.y1);
+	real_point3d offset;
+	get_current_animated_position(&offset);
+	offset_real_rectangle2d(projected_bounds, offset.x, offset.y);
+	user_interface_transform_real_rectangle2d(projected_bounds, offset.z, window_bounds);
+	return projected_bounds;
+}
+
+void c_user_interface_widget::remove_one_child(c_user_interface_widget *child)
+{
+	match_assert(THIS_FILE, 1048, child->get_parent()==this);
+
+	c_user_interface_widget *test;
+	for (test = m_children; test != NULL; test = test->m_next)
+	{
+		if (test == child)
+		{
+			if (child->m_previous != NULL)
+			{
+				child->m_previous->m_next = child->m_next;
+			}
+			if (child->m_next != NULL)
+			{
+				child->m_next->m_previous = child->m_previous;
+			}
+			if (child == m_children)
+			{
+				m_children = child->m_next;
+			}
+			child->m_parent = NULL;
+			child->m_next = NULL;
+			child->m_previous = NULL;
+			child->m_serialization_id = NONE;
+			break;
+		}
+	}
+
+	match_assert(THIS_FILE, 1063, test!=NULL);
+}
+
+void c_user_interface_widget::transfer_focus_to_child(c_user_interface_widget *child)
+{
+	if (child != NULL)
+	{
+		match_assert(THIS_FILE, 1073, child->can_handle_events());
+		child->set_focus(true);
+		for (c_user_interface_widget *grandchild = child->get_children(); grandchild != NULL; grandchild = grandchild->get_next())
+		{
+			if (grandchild->can_handle_events())
+			{
+				child->transfer_focus_to_child(grandchild);
+				break;
+			}
+		}
+	}
+}
+
+void c_user_interface_widget::transfer_focus_to_next_sibling(void)
+{
+	match_assert(THIS_FILE, 1094, can_handle_events());
+	for (c_user_interface_widget *sibling = get_next() != NULL ? get_next() : get_head_linked_widget();
+		sibling != NULL;
+		sibling = sibling->get_next() != NULL ? sibling->get_next() : sibling->get_head_linked_widget())
+	{
+		if (sibling->can_handle_events())
+		{
+			set_focus(false);
+			sibling->set_focus(true);
+			break;
+		}
+	}
+}
+
+void c_user_interface_widget::transfer_focus_to_previous_sibling(void)
+{
+	match_assert(THIS_FILE, 1116, can_handle_events());
+	for (c_user_interface_widget *sibling = get_previous() != NULL ? get_previous() : get_tail_linked_widget();
+		sibling != NULL;
+		sibling = sibling->get_previous() != NULL ? sibling->get_previous() : sibling->get_tail_linked_widget())
+	{
+		if (sibling->can_handle_events())
+		{
+			set_focus(false);
+			sibling->set_focus(true);
+			break;
+		}
+	}
+}
+
+bool c_user_interface_widget::handle_event(s_event_record *event)
+{
+	bool handled = false;
+	match_assert(THIS_FILE, 1139, event);
+	match_assert(THIS_FILE, 1140, has_focus());
+	match_assert(THIS_FILE, 1141, can_handle_events());
+
+	if (get_parent() != NULL)
+	{
+		handled = get_parent()->handle_event(event);
+	}
+
+	return handled;
 }
 
 bool c_user_interface_widget::can_determine_channel(void)
@@ -275,7 +401,7 @@ bool c_user_interface_widget::can_determine_channel(void)
 
 e_user_interface_channel c_user_interface_widget::get_channel(void)
 {
-	match_assert(THIS_FILE, 1173, can_determine_channel());
+	match_assert(THIS_FILE, 1163, can_determine_channel());
 	c_screen_widget *parent_screen = get_parent_screen();
 	return parent_screen->get_channel();
 }
@@ -290,10 +416,55 @@ e_window_index c_user_interface_widget::get_render_window(void)
 	}
 	else
 	{
-		match_vwarn(THIS_FILE, 1192, false, "unable to determine this widget's render window!");
+		match_vwarn(THIS_FILE, 1182, false, "unable to determine this widget's render window!");
 		window = _console_window;
 	}
 	return window;
+}
+
+void c_user_interface_widget::set_focus(e_user_interface_focus focus, bool focused)
+{
+	c_user_interface_widget *old_focused = NULL;
+
+	if (focused)
+	{
+		match_assert(THIS_FILE, 1198, can_handle_events());
+		old_focused = user_interface_globals_get_focused_widget(focus, get_channel(), get_render_window());
+		user_interface_globals_set_focused_widget(focus, get_channel(), get_render_window(), this);
+		received_focus(focus);
+	}
+	else if (has_focus(focus))
+	{
+		old_focused = user_interface_globals_get_focused_widget(focus, get_channel(), get_render_window());
+		c_user_interface_widget *parent = get_parent();
+		if (parent != NULL)
+		{
+			match_assert(THIS_FILE, 1214, parent->can_handle_events());
+			user_interface_globals_set_focused_widget(focus, get_channel(), get_render_window(), parent);
+		}
+		else
+		{
+			user_interface_globals_set_focused_widget(focus, get_channel(), get_render_window(), NULL);
+		}
+	}
+
+	while (old_focused != NULL)
+	{
+		if (!old_focused->has_focus(focus))
+		{
+			old_focused->lost_focus(focus);
+			old_focused = old_focused->get_parent();
+		}
+		else
+		{
+			break;
+		}
+	}
+}
+
+void c_user_interface_widget::set_focus(bool focus)
+{
+	set_focus(_user_interface_focus_controller, focus);
 }
 
 bool c_user_interface_widget::has_focus(e_user_interface_focus focus)
@@ -331,6 +502,14 @@ void c_user_interface_widget::set_nth_text_widget_string_from_string_id(long n, 
 	{
 		text_widget->set_string_from_string_id(id);
 	}
+}
+
+void c_user_interface_widget::received_focus(e_user_interface_focus focus)
+{
+}
+
+void c_user_interface_widget::lost_focus(e_user_interface_focus focus)
+{
 }
 
 c_user_interface_widget *c_user_interface_widget::try_and_get_nth_widget_of_type(e_widget_type type, short n, bool recursive)
@@ -473,7 +652,7 @@ c_screen_widget *c_user_interface_widget::get_parent_screen(void)
 
 	if (parent != NULL)
 	{
-		match_vassert(THIS_FILE, 1482, parent->get_type()==_widget_type_screen, "top-most parent widget must always be a screen widget");
+		match_vassert(THIS_FILE, 1472, parent->get_type()==_widget_type_screen, "top-most parent widget must always be a screen widget");
 	}
 	else if (get_type() == _widget_type_screen)
 	{
@@ -481,4 +660,31 @@ c_screen_widget *c_user_interface_widget::get_parent_screen(void)
 	}
 
 	return static_cast<c_screen_widget *>(parent);
+}
+
+long c_user_interface_widget::get_new_serialization_id(void)
+{
+	c_screen_widget *parent_screen = get_parent_screen();
+	match_assert(THIS_FILE, 1491, parent_screen != NULL);
+	return parent_screen->get_next_serialization_id();
+}
+
+void c_user_interface_widget::update_player_widgets(c_player_widget_representation const *representations, long player_count)
+{
+	match_assert(THIS_FILE, 1574, representations || player_count==0);
+
+	for (long i = 0; i < player_count; i++)
+	{
+		c_player_widget *player_widget = try_and_get_nth_player_widget(i);
+		if (player_widget != NULL)
+		{
+			player_widget->set_player_information_direct(&representations[i]);
+			player_widget->set_visible(true);
+		}
+	}
+
+	for (long i = player_count; i < k_maximum_player_widgets_per_screen; i++)
+	{
+		set_nth_widget_of_type_visible(_widget_type_player, static_cast<short>(i), false);
+	}
 }

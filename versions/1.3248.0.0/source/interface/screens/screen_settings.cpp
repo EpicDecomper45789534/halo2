@@ -86,7 +86,7 @@ void c_settings_list::setting_selected(s_event_record *const &event, long const 
 		case _settings_list_item_last:
 			break;
 		default:
-			match_unreachable(THIS_FILE, 180);
+			match_unreachable(THIS_FILE, 174);
 		}
 	}
 }

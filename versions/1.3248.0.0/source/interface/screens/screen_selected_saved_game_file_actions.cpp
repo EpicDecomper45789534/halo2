@@ -104,7 +104,7 @@ void c_saved_game_file_actions_list::edit_player_profile(e_controller_index cont
 	long edit_profile_index = user_interface_get_edit_player_profile_index();
 	bool default_profile = saved_game_is_default_from_saved_game_file_index(edit_profile_index);
 
-	match_vassert(THIS_FILE, 153, edit_profile_index!=NONE, "we don't appear to be editing a player profile");
+	match_vassert(THIS_FILE, 146, edit_profile_index!=NONE, "we don't appear to be editing a player profile");
 
 	if (default_profile)
 	{
@@ -124,7 +124,7 @@ void c_saved_game_file_actions_list::rename_player_profile(e_controller_index co
 	long edit_profile_index = user_interface_get_edit_player_profile_index();
 	long storage_block_size = user_interface_get_player_profile_storage_block_size();
 
-	match_vassert(THIS_FILE, 184, edit_profile_index!=NONE, "we don't appear to be editing a player profile");
+	match_vassert(THIS_FILE, 177, edit_profile_index!=NONE, "we don't appear to be editing a player profile");
 
 	if (saved_game_is_default_from_saved_game_file_index(edit_profile_index))
 	{
@@ -189,17 +189,15 @@ void c_saved_game_file_actions_list::edit_variant(e_controller_index controller_
 {
 	long edit_variant_index = user_interface_get_edit_variant_index();
 
-	match_vassert(THIS_FILE, 271, edit_variant_index!=NONE, "we don't appear to be editing a variant");
+	match_vassert(THIS_FILE, 264, edit_variant_index!=NONE, "we don't appear to be editing a variant");
 
 	bool default_variant = saved_game_is_default_from_saved_game_file_index(edit_variant_index);
 
-#ifndef TAG_BUILD
 	if (default_variant)
 	{
 		user_interface_play_sound(_user_interface_sound_effect_error);
 	}
 	else
-#endif
 	{
 		c_screen_widget_setup_parameters parameters;
 		parameters.initialize(FLAG(controller_index), _user_interface_channel_gameshell_screen, _console_window, &c_screen_variant_editing_options::load);
@@ -212,7 +210,7 @@ void c_saved_game_file_actions_list::rename_variant(e_controller_index controlle
 	long storage_block_size = user_interface_get_variant_storage_block_size();
 	long variant_index = user_interface_get_edit_variant_index();
 
-	match_vassert(THIS_FILE, 306, variant_index!=NONE, "we don't appear to be editing a variant");
+	match_vassert(THIS_FILE, 299, variant_index!=NONE, "we don't appear to be editing a variant");
 
 	bool default_variant = saved_game_is_default_from_saved_game_file_index(variant_index);
 
@@ -223,7 +221,7 @@ void c_saved_game_file_actions_list::rename_variant(e_controller_index controlle
 	else if (saved_game_files_sufficient_storage_block_available(storage_block_size))
 	{
 		s_game_variant *edit_variant = user_interface_get_edit_variant();
-		match_assert(THIS_FILE, 317, edit_variant!=NULL);
+		match_assert(THIS_FILE, 310, edit_variant!=NULL);
 		virtual_keyboard_invoke_for_variant_name(
 			controller_index,
 			_context_edit_variant_name,
@@ -247,7 +245,7 @@ void c_saved_game_file_actions_list::delete_variant(e_controller_index controlle
 {
 	long edit_variant_index = user_interface_get_edit_variant_index();
 
-	match_vassert(THIS_FILE, 347, edit_variant_index!=NONE, "we don't appear to be editing a variant");
+	match_vassert(THIS_FILE, 340, edit_variant_index!=NONE, "we don't appear to be editing a variant");
 
 	bool default_variant = saved_game_is_default_from_saved_game_file_index(edit_variant_index);
 
@@ -264,6 +262,13 @@ void c_saved_game_file_actions_list::delete_variant(e_controller_index controlle
 			&c_screen_variant_editing_options::delete_edit_variant_confirmation_callback,
 			_ui_error_confirm_delete_variant);
 	}
+}
+
+c_screen_saved_game_file_actions::c_screen_saved_game_file_actions(e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
+	c_screen_with_menu(_screen_saved_game_file_actions, channel, window_index, controller_mask, &m_list),
+	m_saved_game_file_type(_saved_game_file_type_player_profile),
+	m_list(controller_mask)
+{
 }
 
 c_screen_widget *(*c_screen_saved_game_file_actions::get_load_function())(c_screen_widget_setup_parameters *)
@@ -284,4 +289,38 @@ c_screen_widget *(*c_screen_saved_game_file_actions::get_load_function())(c_scre
 	}
 
 	return load_function;
+}
+
+bool c_screen_saved_game_file_actions::handle_event(s_event_record *event)
+{
+	bool handled = false;
+
+	if (event->type == _event_type_button_press)
+	{
+		switch (event->component)
+		{
+		case _controller_component_button_b:
+		case _controller_component_button_back:
+			switch (m_saved_game_file_type)
+			{
+			case _saved_game_file_type_player_profile:
+				user_interface_cancel_player_profile_editing();
+				break;
+			case _saved_game_file_type_game_variant_slayer:
+				user_interface_cancel_variant_editing();
+				break;
+			default:
+				match_unreachable(THIS_FILE, 492);
+				break;
+			}
+			break;
+		}
+	}
+
+	if (!handled)
+	{
+		handled = c_screen_with_menu::handle_event(event);
+	}
+
+	return handled;
 }

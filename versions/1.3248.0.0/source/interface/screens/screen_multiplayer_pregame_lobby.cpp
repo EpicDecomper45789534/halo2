@@ -416,6 +416,53 @@ void c_screen_multiplayer_pregame_lobby::update_quick_options_data_fields(
 		_lobby_string_quick_option_separator);
 }
 
+void c_screen_multiplayer_pregame_lobby::update_coop_data_fields(
+	e_active_multiplayer_mode mode,
+	s_game_variant const *variant,
+	long network_player_indices[k_network_maximum_players_per_session],
+	long local_player_indices[k_number_of_controllers],
+	long network_player_count,
+	bool is_leader)
+{
+	c_text_widget *postgame_stats_text = try_and_get_nth_text_widget(_lobby_coop_text_postgame_statistics);
+	c_bitmap_widget *difficulty_bitmap = try_and_get_nth_bitmap_widget(_lobby_bitmap_difficulty);
+
+	if (postgame_stats_text != NULL)
+	{
+		postgame_stats_text->set_visible(user_interface_get_multiplayer_postgame_statistics_valid());
+	}
+
+	if (difficulty_bitmap != NULL)
+	{
+		short difficulty = user_interface_game_settings_get_campaign_difficulty();
+		match_assert(THIS_FILE, 1266, IN_RANGE(difficulty, 0, k_campaign_difficulty_levels_count));
+
+		long local_bitmap_index = NONE;
+		switch (difficulty)
+		{
+		case _campaign_difficulty_level_easy:
+			local_bitmap_index = 0;
+			break;
+		case _campaign_difficulty_level_normal:
+			local_bitmap_index = 1;
+			break;
+		case _campaign_difficulty_level_hard:
+			local_bitmap_index = 2;
+			break;
+		case _campaign_difficulty_level_impossible:
+			local_bitmap_index = 3;
+			break;
+		default:
+			break;
+		}
+
+		if (local_bitmap_index != NONE)
+		{
+			difficulty_bitmap->set_bitmap_from_tag_local_bitmap(0, local_bitmap_index);
+		}
+	}
+}
+
 void c_screen_multiplayer_pregame_lobby::update_single_box_online_help_text()
 {
 	short widget_index;
@@ -741,6 +788,4 @@ static bool can_change_teams(s_game_variant const *variant)
 		user_interface_is_active_mode_custom();
 }
 
-#ifndef TAG_BUILD
 /* Nobody calls these in the game; the names are ours. */
-#endif

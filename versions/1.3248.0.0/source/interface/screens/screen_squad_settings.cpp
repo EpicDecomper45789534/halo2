@@ -174,7 +174,7 @@ void c_squad_settings_list::change_quick_options(s_event_record *const &event)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
 	e_game_engine_setting setting = _game_engine_setting_none;
-	match_assert(THIS_FILE, 208, variant!=NULL);
+	match_assert(THIS_FILE, 213, variant!=NULL);
 
 	switch (variant->game_engine_index)
 	{

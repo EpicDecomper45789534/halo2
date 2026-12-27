@@ -78,6 +78,7 @@ private:
 
 /* ---------- prototypes */
 
+s_user_interface_storage_context *user_interface_storage_allocate_internal(c_user_interface_storage_work_pool *work_pool, e_user_interface_storage_type type);
 void user_interface_storage_free_internal(s_user_interface_storage_context *context);
 
 /* ---------- globals */
@@ -87,11 +88,18 @@ bool g_ui_force_long_progress;
 
 /* ---------- code */
 
+s_saved_game_io_completion *user_interface_storage_allocate_io_completion(c_user_interface_storage_work_pool *work_pool)
+{
+	match_assert(THIS_FILE, 189, work_pool!=NULL);
+
+	return user_interface_storage_allocate_internal(work_pool, _user_interface_storage_type_none);
+}
+
 void user_interface_storage_free_internal(s_user_interface_storage_context *context)
 {
 	if (context != NULL)
 	{
-		match_assert(THIS_FILE, 224, g_user_interface_storage_allocation_count>0);
+		match_assert(THIS_FILE, 235, g_user_interface_storage_allocation_count>0);
 		ui_track_delete(context);
 		g_user_interface_storage_allocation_count--;
 	}
@@ -130,8 +138,8 @@ void c_user_interface_storage_work_pool::wait_until_done(s_user_interface_storag
 
 void c_user_interface_storage_work_pool::dispose_context(s_user_interface_storage_context **context)
 {
-	match_assert(THIS_FILE, 346, context);
-	match_assert(THIS_FILE, 347, *context);
+	match_assert(THIS_FILE, 357, context);
+	match_assert(THIS_FILE, 358, *context);
 
 	user_interface_storage_free_internal(*context);
 	*context = NULL;

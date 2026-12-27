@@ -472,6 +472,26 @@ c_user_interface_text::~c_user_interface_text(void)
 {
 }
 
+void c_user_interface_text::initialize(
+	wchar_t const *initial_string,
+	short unused_buffer_size,
+	e_font_id font,
+	real_rgb_color const *color,
+	short flags,
+	e_text_style style,
+	e_text_justification justification,
+	e_controller_index controller_index)
+{
+	match_assert(THIS_FILE, 242, initial_string != NULL);
+	set_string(initial_string);
+	m_font = font;
+	m_color = *color;
+	m_flags = flags;
+	m_style = style;
+	m_justification = justification;
+	m_controller_index = controller_index;
+}
+
 void c_user_interface_text::compute_bounds_internal(
 	rectangle2d const *text_rect,
 	real depth,
@@ -507,7 +527,73 @@ void user_interface_text_compute_bounds(
 	rectangle2d const *window_bounds,
 	short caret_position_characters,
 	rectangle2d *out_caret_bounds,
-	rectangle2d *out_text_bounds);
+	rectangle2d *out_text_bounds)
+{
+	match_assert(THIS_FILE, 500, 0<=caret_position_characters && caret_position_characters<k_maximum_user_interface_text_rendered_length);
+	match_assert(THIS_FILE, 501, out_caret_bounds!=NULL);
+	match_assert(THIS_FILE, 502, out_text_bounds);
+
+	wchar_t rendered_text[k_maximum_user_interface_text_rendered_length];
+	if (string && string[0])
+	{
+		ustrnzcpy(rendered_text, string, k_maximum_user_interface_text_rendered_length);
+	}
+	else
+	{
+		rendered_text[0] = 0;
+	}
+
+	rendered_text[caret_position_characters] = 0;
+	user_interface_parse_string(rendered_text, k_maximum_user_interface_text_rendered_length);
+
+	draw_string_set_font(font);
+	draw_string_set_format(style, justification, format_flags, false);
+
+	real_point3d top_left;
+	top_left.x = (real)text_rect->x0;
+	top_left.y = (real)text_rect->y0;
+	top_left.z = depth;
+
+	real_point3d bottom_right;
+	bottom_right.x = (real)text_rect->x1;
+	bottom_right.y = (real)text_rect->y1;
+	bottom_right.z = depth;
+
+	user_interface_transform_real_point3d(&top_left, window_bounds);
+	user_interface_transform_real_point3d(&bottom_right, window_bounds);
+
+	rectangle2d transformed_text_rect;
+	transformed_text_rect.x0 = (short)top_left.x;
+	transformed_text_rect.y0 = (short)top_left.y;
+	transformed_text_rect.x1 = (short)bottom_right.x;
+	transformed_text_rect.y1 = (short)bottom_right.y;
+
+	match_assert(THIS_FILE, 533, (text_rect->x1-text_rect->x0)!=0);
+	real draw_scale = (bottom_right.x - top_left.x) * scale / (real)(text_rect->x1 - text_rect->x0);
+
+	rectangle2d text_bounds;
+	draw_wchar_string_compute_bounds(&transformed_text_rect, rendered_text, &text_bounds, out_caret_bounds, draw_scale);
+
+	out_text_bounds->x0 = transformed_text_rect.x0;
+	out_text_bounds->y0 = transformed_text_rect.y0;
+	out_text_bounds->x1 = text_bounds.x1;
+	out_text_bounds->y1 = text_bounds.y1;
+}
+
+real c_user_interface_text::get_percent_of_text_being_rendered(void)
+{
+	real result;
+	if (get_rendering_incrementally())
+	{
+		match_assert(THIS_FILE, 581, m_rendered_length<m_actual_length);
+		result = (real)m_rendered_length / (real)m_actual_length;
+	}
+	else
+	{
+		result = 1.0f;
+	}
+	return result;
+}
 
 /* the number of characters if the string begins like an emoticon, otherwise 0 */
 
@@ -582,6 +668,11 @@ void parse_multiplayer_game_countdown_string(e_utf32 character, c_static_wchar_s
 	{
 		text->set(L"-:--");
 	}
+}
+
+void parse_matchmaking_game_countdown_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	match_vassert(THIS_FILE, 1331, false, "0 && \"code removal in progress\"");
 }
 
 void parse_map_load_percent(e_utf32 character, c_static_wchar_string<512> *text)
@@ -664,6 +755,13 @@ void parse_vote_mapname(e_utf32 character, c_static_wchar_string<512> *text)
 	{
 		text->set(match_map);
 	}
+}
+
+void parse_vote_pending_votes(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	short votes;
+	match_vassert(THIS_FILE, 1793, network_squad_session_get_vote_state(NULL, NULL, NULL, NULL, NULL, NULL, NULL, &votes, NULL, NULL), "network_squad_session_get_vote_state");
+	text->print(L"%d", votes);
 }
 
 void parse_resolution_change_seconds_remaining(e_utf32 character, c_static_wchar_string<512> *text)
@@ -785,6 +883,71 @@ void parse_storage_blocks_string(e_utf32 character, c_static_wchar_string<512> *
 		break;
 	}
 	text->print(L"%d", blocks);
+}
+
+wchar_t get_gamepad_button_character(long button)
+{
+	c_static_wchar_string<512> thumbstick_text;
+	wchar_t character = _unicode_private_font_icon_weapon_bomb;
+
+	switch (button)
+	{
+	case _gamepad_analog_button_a:
+		character = _unicode_private_font_icon_a_button;
+		break;
+	case _gamepad_analog_button_b:
+		character = _unicode_private_font_icon_b_button;
+		break;
+	case _gamepad_analog_button_x:
+		character = _unicode_private_font_icon_x_button;
+		break;
+	case _gamepad_analog_button_y:
+		character = _unicode_private_font_icon_y_button;
+		break;
+	case _gamepad_analog_button_white:
+		character = _unicode_private_font_icon_black_button;
+		break;
+	case _gamepad_analog_button_black:
+		character = _unicode_private_font_icon_white_button;
+		break;
+	case _gamepad_analog_button_left_trigger:
+		character = _unicode_private_font_icon_left_trigger;
+		break;
+	case _gamepad_analog_button_right_trigger:
+		character = _unicode_private_font_icon_right_trigger;
+		break;
+	case _gamepad_binary_button_dpad_up:
+		character = _unicode_private_font_icon_dpad_up;
+		break;
+	case _gamepad_binary_button_dpad_down:
+		character = _unicode_private_font_icon_dpad_down;
+		break;
+	case _gamepad_binary_button_dpad_left:
+		character = _unicode_private_font_icon_dpad_left;
+		break;
+	case _gamepad_binary_button_dpad_right:
+		character = _unicode_private_font_icon_dpad_right;
+		break;
+	case _gamepad_binary_button_start:
+		character = _unicode_private_font_icon_start_button;
+		break;
+	case _gamepad_binary_button_back:
+		character = _unicode_private_font_icon_back_button;
+		break;
+	case _gamepad_binary_button_left_thumb:
+		parse_animating_thumbstick(_unicode_private_use_animating_left_thumbstick, &thumbstick_text);
+		character = thumbstick_text.get_string()[0];
+		break;
+	case _gamepad_binary_button_right_thumb:
+		parse_animating_thumbstick(_unicode_private_use_animating_right_thumbstick, &thumbstick_text);
+		character = thumbstick_text.get_string()[0];
+		break;
+	default:
+		match_vassert(THIS_FILE, 2193, false, "0");
+		break;
+	}
+
+	return character;
 }
 
 s_input_button_mapping get_control_button_text(gamepad_input_preferences const *preferences, char control, c_static_wchar_string<512> *text, long unused, char button_index, string_id const *mouse_string_ids)

@@ -22,13 +22,11 @@
 #include "cseries/system_headers.h"
 #include "architect/h2alang/h2alang.h"
 
-#ifndef TAG_BUILD
 #include "bink/bink_playback.h"
 #include "cache/cache_files_windows.h"
 #include "input/input_xbox.h"
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_networking.h"
-#endif
 
 /* ---------- constants */
 
@@ -44,7 +42,6 @@ enum
 
 /* ---------- types */
 
-#ifndef TAG_BUILD
 struct s_main_loading_action
 {
 	char const *map_name;
@@ -52,42 +49,23 @@ struct s_main_loading_action
 	bool start_only;
 };
 
-#endif
 struct s_loading_globals
 {
 	wchar_t const *blocking_map_name;
 	bool tag_load_in_progress;
 	unsigned long tag_load_start_milliseconds;
-#ifdef TAG_BUILD
-	long tag_load_structure_bsp_index;
-	wchar_t tag_load_name[256];
-	unsigned long tag_load_progress_start_milliseconds;
-	unsigned long tag_load_progress_last_render_milliseconds;
-#endif
 	bool progress_valid;
-#ifdef TAG_BUILD
-	wchar_t progress_string[256];
-#else
 	char progress_string[256];
-#endif
 	unsigned long progress_last_render_milliseconds;
 };
 
 /* ---------- prototypes */
 
-#ifdef TAG_BUILD
-#else
-
 /* in interface/user_interface_networking.cpp */
 bool user_interface_game_settings_get_map(e_campaign_id *campaign_id, e_map_id *map_id, s_map_id const **custom_map_id);
-#endif
-#ifdef TAG_BUILD
-void main_loading_progress_new(wchar_t const *description, void *user_data);
-void main_loading_progress_update(wchar_t const *description, wchar_t const *optional_description, real progress, void *user_data);
-#else
 void main_loading_progress_new(char const *description, void *user_data);
 void main_loading_progress_update(char const *description, char const *optional_description, long progress, void *user_data);
-#endif
+void main_loading_progress_done(char const *description, void *user_data);
 static void main_loading_progress_render(void);
 
 /* ---------- globals */
@@ -97,38 +75,124 @@ static s_loading_globals loading_globals;
 
 bool disable_progress_screen;
 
-#ifdef TAG_BUILD
-static tag_load_progress_callback previous_tag_load_progress_callback;
-#endif
-
 /* ---------- code */
 
-#ifdef TAG_BUILD
-/* the tools do not copy maps */
-#endif
-
-#ifdef TAG_BUILD
-
-void main_loading_progress_new(wchar_t const *description, void *user_data)
+e_map_load_status main_load_map_status_secure(s_map_id const *map_id)
 {
-	csnzprintf(loading_globals.progress_string, NUMBEROF(loading_globals.progress_string), L"%s...", description);
-	loading_globals.progress_valid = true;
-	main_loading_progress_render();
-}
+	e_map_load_status status = _map_load_status_none;
 
-void main_loading_progress_update(wchar_t const *description, wchar_t const *optional_description, real progress, void *user_data)
-{
-	csnzprintf(loading_globals.progress_string, NUMBEROF(loading_globals.progress_string), L"%s... %.3f%%", description, progress);
-
-	if (optional_description)
+	switch (cache_files_get_secure_file_status(map_id))
 	{
-		csnzappendf(loading_globals.progress_string, NUMBEROF(loading_globals.progress_string), L"|n    %s", optional_description);
+	case _cache_file_loaded:
+		status = _map_load_status_loaded;
+		break;
+	case _cache_file_failed_to_load:
+		status = _map_load_status_failed_to_load;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 356);
+		break;
 	}
 
-	main_loading_progress_render();
+	return status;
 }
 
-#else
+e_map_load_status main_load_map_status(wchar_t const *map_name)
+{
+	e_map_load_status status = _map_load_status_none;
+
+	char utf8_map_name[MAX_PATH];
+
+	if (!WideCharToMultiByte(CP_UTF8, 0, map_name, -1, utf8_map_name, sizeof(utf8_map_name), NULL, NULL))
+	{
+		match_assert(THIS_FILE, 377, false);
+	}
+
+	switch (cache_files_get_file_status(utf8_map_name))
+	{
+	case _cache_file_not_loaded:
+		status = _map_load_status_none;
+		break;
+	case _cache_file_pending:
+	case _cache_file_loading:
+		status = _map_load_status_loading;
+		break;
+	case _cache_file_loaded:
+		status = _map_load_status_loaded;
+		break;
+	case _cache_file_failed_to_load:
+		status = _map_load_status_failed_to_load;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 399);
+		break;
+	}
+
+	return status;
+}
+
+bool main_blocking_load_in_progress(real *progress)
+{
+	bool blocking_load_in_progress = false;
+
+	if (progress)
+	{
+		*progress = 1.0f;
+	}
+
+	if (loading_globals.blocking_map_name)
+	{
+		char utf8_map_name[MAX_PATH];
+		e_cache_file_status status;
+		bool done;
+
+		if (!WideCharToMultiByte(CP_UTF8, 0, loading_globals.blocking_map_name, -1, utf8_map_name, sizeof(utf8_map_name), NULL, NULL))
+		{
+			match_assert(THIS_FILE, 455, false);
+		}
+
+		status = cache_files_get_file_status(utf8_map_name);
+		done = status == _cache_file_loaded || status == _cache_file_failed_to_load;
+
+		if (!done)
+		{
+			if (progress)
+			{
+				*progress = cache_files_individual_map_progress(utf8_map_name);
+			}
+
+			blocking_load_in_progress = true;
+		}
+	}
+
+	return blocking_load_in_progress;
+}
+
+void main_tag_load_begin(long game_mode, long structure_bsp_index, wchar_t const *map_or_bsp_name)
+{
+	match_assert(THIS_FILE, 480, map_or_bsp_name);
+	match_assert(THIS_FILE, 481, !loading_globals.tag_load_in_progress);
+
+	tag_load_missing_tags_reset();
+	loading_globals.tag_load_in_progress = true;
+	loading_globals.tag_load_start_milliseconds = system_milliseconds();
+
+}
+
+void main_tag_load_end(void)
+{
+	match_assert(THIS_FILE, 505, loading_globals.tag_load_in_progress);
+
+	if (false)
+	{
+		long delta_in_milliseconds = system_milliseconds() - loading_globals.tag_load_start_milliseconds;
+
+		match_assert(THIS_FILE, 658, 1000 == k_milliseconds_per_second);
+		error(_error_delayed, c_string_resource(2273).c_str(), delta_in_milliseconds / 1000, delta_in_milliseconds / 100 % 10, delta_in_milliseconds / 10 % 10, delta_in_milliseconds % 10);
+	}
+
+	loading_globals.tag_load_in_progress = false;
+}
 
 void main_loading_progress_new(char const *description, void *user_data)
 {
@@ -149,7 +213,14 @@ void main_loading_progress_update(char const *description, char const *optional_
 	main_loading_progress_render();
 }
 
-#endif
+void main_loading_progress_done(char const *description, void *user_data)
+{
+	match_assert(THIS_FILE, 635, loading_globals.progress_valid);
+
+	csnzprintf(loading_globals.progress_string, sizeof(loading_globals.progress_string), "%s... done", description);
+	main_loading_progress_render();
+	loading_globals.progress_valid = false;
+}
 
 static void main_loading_progress_render(void)
 {
@@ -163,14 +234,7 @@ static void main_loading_progress_render(void)
 		loading_globals.progress_valid &&
 		!loading_globals.tag_load_in_progress)
 	{
-#ifdef TAG_BUILD
-		char utf8_progress_string[256];
-
-		wchar_string_to_utf8_string(loading_globals.progress_string, (utf8 *)utf8_progress_string, sizeof(utf8_progress_string));
-		main_loop_pregame(_main_pregame_frame_loading_debug, utf8_progress_string);
-#else
 		main_loop_pregame(_main_pregame_frame_loading_debug, loading_globals.progress_string);
-#endif
 		loading_globals.progress_last_render_milliseconds = now;
 	}
 }

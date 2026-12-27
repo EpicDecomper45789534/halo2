@@ -93,6 +93,7 @@ struct font_load_task
 
 e_async_completion font_load_callback(s_async_task *in_task);
 s_font_header const *font_get_header_internal(e_font_index internal_index);
+word decode_pixel(word pen_color, byte quantized_pixel);
 
 /* ---------- globals */
 
@@ -120,14 +121,6 @@ void font_initialize_emergancy(void)
 
 e_async_completion font_load_callback(s_async_task *in_task);
 
-s_font_header const *font_get_header(e_font_id font)
-{
-	e_font_index internal_index = g_font_indices[font];
-	s_font_header const *header = font_get_header_internal(internal_index);
-
-	return header;
-}
-
 s_font_header const *font_get_header_internal(e_font_index internal_index)
 {
 	s_font_header_global *font_header_global = &font_header_globals[internal_index];
@@ -153,28 +146,216 @@ s_font_header const *font_get_header_internal(e_font_index internal_index)
 	return header;
 }
 
-long font_get_line_height(e_font_id font)
+short font_get_kerning_pair_offset(s_font_header const *header, unsigned long first_character, unsigned long second_character)
 {
-	s_font_header const *header = font_get_header(font);
-	long line_height = k_default_font_line_height_pixels;
+	short offset = 0;
 
-	if (header)
+	if (header && first_character && second_character &&
+		first_character <= k_font_maximum_kerned_character && second_character <= k_font_maximum_kerned_character &&
+		BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 650, header->character_has_kerning_pair), first_character))
 	{
-		line_height = header->ascending_height + header->descending_height + header->leading_height;
+		long kerning_pair_index = 0;
+
+		do
+		{
+			if (header->kerning_pairs[kerning_pair_index].first_character < first_character)
+			{
+				kerning_pair_index++;
+			}
+			else
+			{
+				if (header->kerning_pairs[kerning_pair_index].first_character == first_character)
+				{
+					do
+					{
+						if (header->kerning_pairs[kerning_pair_index].second_character < second_character)
+						{
+							kerning_pair_index++;
+						}
+						else
+						{
+							if (header->kerning_pairs[kerning_pair_index].second_character == second_character)
+							{
+								offset = header->kerning_pairs[kerning_pair_index].offset;
+							}
+							break;
+						}
+					} while (kerning_pair_index < header->kerning_pair_count && header->kerning_pairs[kerning_pair_index].first_character == first_character);
+				}
+				break;
+			}
+		} while (kerning_pair_index < header->kerning_pair_count);
 	}
 
-	return line_height;
+	return offset;
 }
 
 /* Returns the packed size. With no destination it only measures. */
 
 /* Returns the count of pixels. With no destination it only counts. */
+long font_unpack_character_pixels(long size, void *in_src, word *in_dst)
+{
+	long bytes_remaining = size;
+	long unpacked_size = 0;
+	byte *src = (byte *)in_src;
+	word *dst = in_dst;
+	word pen_color = k_font_pixel_color_mask;
+
+	while (bytes_remaining > 0)
+	{
+		long run_length = 0;
+		word run_value = 0;
+		long bytes_decoded = 0;
+		e_font_character_pack_mode pack_mode = (e_font_character_pack_mode)((*src >> k_font_character_pack_mode_shift) & k_font_character_pack_mode_mask);
+		e_pack_single_extra extra;
+
+		switch (pack_mode)
+		{
+		case _font_character_pack_rle_0:
+		case _font_character_pack_rle_1:
+			if ((run_length = *src & k_font_character_pack_run_length_mask) == 0 && pack_mode == _font_character_pack_rle_0)
+			{
+				word src_hi = src[1] << 8;
+				word src_low = src[2];
+
+				pen_color = (src_hi | src_low) & k_font_pixel_color_mask;
+				if (dst)
+				{
+					*dst++ = src_hi | src_low;
+				}
+				unpacked_size++;
+				bytes_decoded = 3;
+			}
+			else
+			{
+				if (dst)
+				{
+					run_value = decode_pixel(pen_color, pack_mode == _font_character_pack_rle_0 ? k_font_pixel_transparent : k_font_pixel_opaque);
+					for (long index = 0; index < run_length; index++)
+					{
+						dst[index] = run_value;
+					}
+					dst += run_length;
+				}
+				unpacked_size += run_length;
+				bytes_decoded = 1;
+			}
+			break;
+
+		case _font_character_pack_double:
+			if (dst)
+			{
+				*dst++ = decode_pixel(pen_color, (*src >> 3) & k_font_pixel_alpha_mask);
+				*dst++ = decode_pixel(pen_color, *src & k_font_pixel_alpha_mask);
+			}
+			unpacked_size += 2;
+			bytes_decoded = 1;
+			break;
+
+		case _font_character_pack_single:
+			if (dst)
+			{
+				*dst++ = decode_pixel(pen_color, (*src >> 3) & k_font_pixel_alpha_mask);
+			}
+			unpacked_size++;
+
+			extra = (e_pack_single_extra)(*src & 0x7);
+			switch (extra)
+			{
+			case _pack_single_extra_normal:
+				run_length = 0;
+				break;
+			case _pack_single_extra_5_0:
+				run_length = 5;
+				run_value = decode_pixel(pen_color, k_font_pixel_transparent);
+				break;
+			case _pack_single_extra_4_7:
+				run_length = 4;
+				run_value = decode_pixel(pen_color, k_font_pixel_opaque);
+				break;
+			case _pack_single_extra_2_0:
+				run_length = 2;
+				run_value = decode_pixel(pen_color, k_font_pixel_transparent);
+				break;
+			case _pack_single_extra_2_7:
+				run_length = 2;
+				run_value = decode_pixel(pen_color, k_font_pixel_opaque);
+				break;
+			case _pack_single_extra_3_0:
+				run_length = 3;
+				run_value = decode_pixel(pen_color, k_font_pixel_transparent);
+				break;
+			case _pack_single_extra_3_7:
+				run_length = 3;
+				run_value = decode_pixel(pen_color, k_font_pixel_opaque);
+				break;
+			case _pack_single_extra_4_0:
+				run_length = 4;
+				run_value = decode_pixel(pen_color, k_font_pixel_transparent);
+				break;
+			default:
+				match_unreachable(THIS_FILE, 1091);
+				break;
+			}
+
+			if (run_length != 0 && dst)
+			{
+				for (long index = 0; index < run_length; index++)
+				{
+					dst[index] = run_value;
+				}
+				dst += run_length;
+			}
+			unpacked_size += run_length;
+			bytes_decoded = 1;
+			break;
+
+		default:
+			match_unreachable(THIS_FILE, 1112);
+		}
+
+		bytes_remaining -= bytes_decoded;
+		src += bytes_decoded;
+	}
+
+	if (dst)
+	{
+		match_assert(THIS_FILE, 1121, unpacked_size == (dst - in_dst));
+	}
+
+	return unpacked_size;
+}
+
+word decode_pixel(word pen_color, byte quantized_pixel)
+{
+	long pixel = quantized_pixel;
+	word result = (pixel << k_font_pixel_alpha_shift) | ((pixel & 1) << (k_font_pixel_alpha_shift - 1)) | pen_color;
+
+	match_assert(THIS_FILE, 754, quantized_pixel <= 0x7);
+
+	return result;
+}
 
 e_font_index font_get_font_index(e_font_id font)
 {
 	e_font_index internal_index = g_font_indices[font];
 
 	return internal_index;
+}
+
+s_file_handle font_index_get_file(e_font_index font_index)
+{
+	s_file_handle result;
+	s_font_header const *header = font_get_header_internal(font_index);
+
+	invalidate_file_handle(&result);
+	if (header)
+	{
+		match_assert(THIS_FILE, 1145, IN_RANGE(font_index, 0, k_maximum_font_index_count-1));
+		result = font_header_globals[font_index].file;
+	}
+
+	return result;
 }
 
 void font_invalidate_cached_fonts(void)
@@ -184,4 +365,14 @@ void font_invalidate_cached_fonts(void)
 		global_preferences_set_last_font_language(_language_invalid);
 		global_preferences_flush();
 	}
+}
+
+void font_header_validate(s_font_header *header)
+{
+	match_assert(THIS_FILE, 1178, k_font_version == header->version);
+	match_assert(THIS_FILE, 1179, header->total_packed_character_size > 0);
+	match_assert(THIS_FILE, 1180, header->total_packed_character_size < (128 * MEG));
+
+	match_assert(THIS_FILE, 1182, header->character_count > 0);
+	match_assert(THIS_FILE, 1183, header->character_count < (1 * MEG));
 }

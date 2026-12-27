@@ -97,7 +97,6 @@ void sound_debug_state(void);
 #else
 #define sound_debug_state() ((void)0)
 #endif
-real sound_source_calculate_distance_rolloff_factor_direct(s_sound_source const *source, long definition_index, real distance);
 
 /* ---------- globals */
 
@@ -208,6 +207,13 @@ void sound_stop_impulse_by_source_and_definition(long source_identifier, long de
 	}
 }
 
+void sound_manager_set_global_environment(s_sound_global_environment_parameters const *global_environment)
+{
+	match_assert(THIS_FILE, 1507, global_environment);
+
+	platform_sound_set_global_environment_parameters(global_environment);
+}
+
 void sound_start_fade(short mode, sound_event_fade_reason reason, real seconds, long fade_in_sound_index, long fade_out_sound_index);
 
 bool sound_update_readiness(long sound_index)
@@ -232,6 +238,39 @@ char const *sound_definition_get_debug_name(long sound_definition_index)
 	return sound_output_name;
 }
 
+void render_debug_sound_at_point(e_sound_volume_type volume_type, real_point3d const *position, real_vector3d const *forward, real cylinder_height, real minimum_distance, real maximum_distance, real inner_cone_angle, real outer_cone_angle, real_argb_color const *override_min_color, real_argb_color const *override_max_color)
+{
+	match_assert(THIS_FILE, 4484, position);
+	match_assert(THIS_FILE, 4485, forward);
+
+	real_argb_color const *min_color = override_min_color ? override_min_color : global_real_argb_green;
+	real_argb_color const *max_color = override_max_color ? override_max_color : global_real_argb_darkgreen;
+
+	switch (volume_type)
+	{
+	case _sound_volume_sphere:
+		render_debug_sphere(false, position, minimum_distance, min_color);
+		render_debug_sphere(false, position, maximum_distance, max_color);
+		break;
+
+	case _sound_volume_cylinder:
+		{
+			real_vector3d height;
+
+			scale_vector3d(global_up3d, cylinder_height, &height);
+			render_debug_cylinder(false, position, &height, minimum_distance, min_color);
+			render_debug_cylinder(false, position, &height, maximum_distance, max_color);
+		}
+		break;
+	}
+
+	if ((inner_cone_angle > 0.0f && inner_cone_angle < _pi) || (outer_cone_angle > 0.0f && outer_cone_angle < _pi))
+	{
+		render_debug_cone_outline(false, position, forward, maximum_distance, inner_cone_angle, global_real_argb_orange);
+		render_debug_cone_outline(false, position, forward, maximum_distance, outer_cone_angle, global_real_argb_red);
+	}
+}
+
 bool first_person_spatialization(long user_index)
 {
 	long const k_first_person_spatialization_modes = FLAG(_director_perspective_first_person) | FLAG(_director_perspective_third_person);
@@ -240,10 +279,27 @@ bool first_person_spatialization(long user_index)
 	return result;
 }
 
-real sound_source_calculate_distance_rolloff_factor_direct(s_sound_source const *source, long definition_index, real distance)
+void sound_source_get_world_position(s_sound_source const *source, long listener_index, real_point3d *out_source_position)
 {
-	real minimum_distance = MAX(sound_source_get_minimum_distance(source, definition_index), 0.001f);
-	real maximum_distance = sound_source_get_maximum_distance(source, definition_index);
+	switch (source->volume_type)
+	{
+	case _sound_volume_sphere:
+		*out_source_position = source->location.position;
+		break;
 
-	return calculate_distance_attenuation(minimum_distance, maximum_distance, distance);
+	case _sound_volume_cylinder:
+		{
+			s_sound_listener const *listener = sound_manager_get_listener(listener_index);
+			match_assert(THIS_FILE, 4609, listener->valid);
+
+			out_source_position->x = source->location.position.x;
+			out_source_position->y = source->location.position.y;
+			out_source_position->z = listener->matrix.origin.z;
+		}
+		break;
+
+	default:
+		match_vwarn(THIS_FILE, 4619, false, "invalid sound\tsource volume type");
+		break;
+	}
 }

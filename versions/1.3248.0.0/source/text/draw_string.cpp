@@ -6,12 +6,10 @@
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/real_math.h"
-#ifndef TAG_BUILD
 #include "interface/user_interface.h"
 #include "memory/static_arrays.h"
 #include "tag_files/string_ids.h"
 #include "text/text_group.h"
-#endif
 #include "text/draw_string.h"
 #include "text/font_cache.h"
 #include "text/font_group.h"
@@ -22,12 +20,8 @@
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\text\\draw_string.cpp"
 
 /* a variable in the game, a literal in the tools; the name is ours */
-#ifdef TAG_BUILD
-#define EMPTY_STRING L""
-#else
 static wchar_t const empty_string[] = L"";
 #define EMPTY_STRING empty_string
-#endif
 
 enum
 {
@@ -125,6 +119,38 @@ s_font_drawing_globals font_drawing_globals;
 
 /* Every font stands for itself: the table is there, but nothing is in it. */
 
+void draw_string_set_indents(short initial_indent, short paragraph_indent)
+{
+	match_assert(THIS_FILE, 411, initial_indent>=0);
+	match_assert(THIS_FILE, 412, paragraph_indent>=0);
+
+	font_drawing_globals.initial_indent = initial_indent;
+	font_drawing_globals.paragraph_indent = paragraph_indent;
+}
+
+void draw_string_set_color_allow_overbright(real_argb_color const *color)
+{
+	bool valid_color;
+
+	match_assert(THIS_FILE, 423, color);
+
+	valid_color = color->alpha >= 0.0f && color->alpha <= 1.0f
+		&& color->red >= 0.0f && color->red <= 1.0f
+		&& color->green >= 0.0f && color->green <= 1.0f
+		&& color->blue >= 0.0f && color->blue <= 1.0f;
+	font_drawing_globals.current_color = *color;
+
+	if (!valid_color)
+	{
+		match_vwarn(THIS_FILE, 431, valid_color, "draw_string_set_color was given an out of range color");
+
+		font_drawing_globals.current_color.alpha = PIN(font_drawing_globals.current_color.alpha, 0.0f, 1.0f);
+		font_drawing_globals.current_color.red = PIN(font_drawing_globals.current_color.red, 0.0f, 1.0f);
+		font_drawing_globals.current_color.green = PIN(font_drawing_globals.current_color.green, 0.0f, 1.0f);
+		font_drawing_globals.current_color.blue = PIN(font_drawing_globals.current_color.blue, 0.0f, 1.0f);
+	}
+}
+
 void color_reduce_overbright(real_argb_color *color)
 {
 	real intensity_threshold = 0.68f;
@@ -147,40 +173,49 @@ void color_reduce_overbright(real_argb_color *color)
 	}
 }
 
+void draw_string_set_color(real_argb_color const *in_color)
+{
+	real_argb_color color = *in_color;
+
+	color_reduce_overbright(&color);
+	draw_string_set_color_allow_overbright(&color);
+}
+
+void draw_string_set_shadow_color(real_argb_color const *shadow_color)
+{
+	if (shadow_color)
+	{
+		match_assert(THIS_FILE, 483, (shadow_color->alpha >= 0.f) && (shadow_color->alpha <= 1.f));
+		match_assert(THIS_FILE, 484, (shadow_color->red >= 0.f) && (shadow_color->red <= 1.f));
+		match_assert(THIS_FILE, 485, (shadow_color->green >= 0.f) && (shadow_color->green <= 1.f));
+		match_assert(THIS_FILE, 486, (shadow_color->blue >= 0.f) && (shadow_color->blue <= 1.f));
+
+		font_drawing_globals.has_shadow_color = true;
+		font_drawing_globals.current_shadow_color = *shadow_color;
+	}
+	else
+	{
+		font_drawing_globals.has_shadow_color = false;
+	}
+}
+
+void draw_string_get_color(real_argb_color *color)
+{
+	match_assert(THIS_FILE, 512, color);
+
+	*color = font_drawing_globals.current_color;
+}
+
+bool draw_string_get_shadow_color(real_argb_color *color)
+{
+	match_assert(THIS_FILE, 519, color);
+
+	*color = font_drawing_globals.current_shadow_color;
+
+	return font_drawing_globals.has_shadow_color;
+}
+
 /* Nobody calls it; the name and the first two parameters are ours. */
-
-bool precache_string_for_font(char const *string, e_font_id font)
-{
-	utf32 utf32_string[k_maximum_draw_string_buffer_size];
-	bool result;
-
-	ascii_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
-	result = precache_utf32_string_for_font(utf32_string, font);
-
-	return result;
-}
-
-bool precache_wchar_string_for_font(wchar_t const *string, e_font_id font)
-{
-	utf32 utf32_string[k_maximum_draw_string_buffer_size];
-	bool result;
-
-	wchar_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
-	result = precache_utf32_string_for_font(utf32_string, font);
-
-	return result;
-}
-
-bool precache_utf32_string_for_font(utf32 const *string, e_font_id font);
-
-void draw_utf32_string(
-	draw_character_proc draw_character,
-	rectangle2d const *bounds,
-	point2d *cursor_reference,
-	rectangle2d const *clip,
-	short height_adjust,
-	real scale,
-	utf32 const *string);
 
 e_parse_string_state parse_string(s_parse_string_state *parse_state)
 {
@@ -259,20 +294,4 @@ e_parse_string_state parse_string(s_parse_string_state *parse_state)
 	return result;
 }
 
-#ifndef TAG_BUILD
 /* The text that ends a line that is too long. The name of the function is ours. */
-#endif
-
-void draw_string(
-	draw_character_proc draw_character,
-	rectangle2d const *bounds,
-	point2d *cursor_reference,
-	rectangle2d const *clip,
-	short height_adjust,
-	char const *string)
-{
-	utf32 utf32_string[k_maximum_draw_string_buffer_size];
-
-	ascii_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
-	draw_utf32_string(draw_character, bounds, cursor_reference, clip, height_adjust, 1.0f, utf32_string);
-}

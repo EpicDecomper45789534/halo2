@@ -245,3 +245,65 @@ void first_person_weapon_detach_unit(long user_index)
 }
 
 void first_person_weapon_new_unit(long user_index, long unit_index, e_player_character_type character_type);
+
+c_model_animation const *weapon_get_deterministic_first_person_animation(long weapon_index, string_id animation_name, long *out_sound_definition_index);
+
+short weapon_get_deterministic_first_person_animation_duration_ticks(long weapon_index, string_id animation_name, short mode)
+{
+	short result_ticks = 0;
+	c_model_animation const *animation = weapon_get_deterministic_first_person_animation(weapon_index, animation_name, NULL);
+
+	if (animation != NULL)
+	{
+		long animation_frame_count = animation->get_frame_count();
+		long interruptable_frame_index = animation->find_first_key_of_type(_animation_frame_event_allow_interruption_bit);
+		long duration_frames = 0;
+
+		switch (mode)
+		{
+		case _first_person_animation_time_interruptable:
+			if (interruptable_frame_index != NONE)
+			{
+				duration_frames = MIN(animation_frame_count, interruptable_frame_index);
+			}
+			else
+			{
+				duration_frames = animation_frame_count;
+			}
+			break;
+
+		case _first_person_animation_time_end:
+			duration_frames = animation_frame_count;
+			break;
+
+		case _first_person_animation_time_key:
+			duration_frames = animation->get_primary_key_frame_index();
+			break;
+
+		case _first_person_animation_time_key_or_end:
+			duration_frames = animation->get_primary_key_frame_index();
+			if (duration_frames <= 0)
+			{
+				duration_frames = animation_frame_count;
+			}
+			break;
+
+		default:
+			match_unreachable(THIS_FILE, 3121);
+			break;
+		}
+
+		if (duration_frames == NONE)
+		{
+			match_assert(THIS_FILE, 3126, mode==_first_person_animation_time_key);
+			result_ticks = NONE;
+		}
+		else if (duration_frames > 0)
+		{
+			result_ticks = (short)game_seconds_to_ticks_round((real)duration_frames / k_animation_frames_per_second);
+			result_ticks = MAX(result_ticks, 1);
+		}
+	}
+
+	return result_ticks;
+}

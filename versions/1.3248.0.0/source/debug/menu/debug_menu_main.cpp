@@ -116,6 +116,16 @@ void debug_menu_open(void)
 	}
 }
 
+void debug_menu_close(void)
+{
+	if (debug_menu_get_main_menu()
+		&& debug_menu_get_active()
+		&& system_milliseconds() - g_debug_menu_globals.open_menu_time > 100)
+	{
+		debug_menu_set_active_menu(NULL, false);
+	}
+}
+
 gamepad_state const &debug_menu_get_gamepad_state(void)
 {
 	gamepad_state const *gamepad = get_debug_menu_gamepad();
@@ -130,7 +140,47 @@ gamepad_state const &debug_menu_get_last_gamepad_state(void)
 	return gamepad ? g_debug_menu_globals.m_last_gamepad : g_debug_menu_globals.m_current_gamepad;
 }
 
-void debug_menu_set_active_menu(c_debug_menu *active_menu, bool dont_open);
+void debug_menu_set_active_menu(c_debug_menu *active_menu, bool dont_open)
+{
+	bool parent = g_debug_menu_globals.m_active_menu
+		&& active_menu
+		&& g_debug_menu_globals.m_active_menu->get_parent()
+		&& g_debug_menu_globals.m_active_menu->get_parent() == active_menu;
+	c_debug_menu *old = g_debug_menu_globals.m_active_menu;
+
+	g_debug_menu_globals.m_active_menu = active_menu;
+
+	if (g_debug_menu_globals.m_active_menu)
+	{
+		if (!parent && !dont_open)
+		{
+			g_debug_menu_globals.m_active_menu->open();
+		}
+	}
+	else if (old)
+	{
+		old->notify_closed();
+	}
+
+	for (short caption_index = 0; caption_index < DEBUG_MENU_NUM_GLOBAL_CAPTIONS; caption_index++)
+	{
+		debug_menu_set_caption(caption_index, "");
+	}
+}
+
+void debug_menu_set_caption(short caption_index, char const *caption)
+{
+	match_assert(THIS_FILE, 370, caption_index >= 0 && caption_index < DEBUG_MENU_NUM_GLOBAL_CAPTIONS);
+
+	csstrnzcpy(g_debug_menu_globals.m_caption[caption_index], caption, sizeof(g_debug_menu_globals.m_caption[caption_index]));
+}
+
+char const *debug_menu_get_caption(short caption_index)
+{
+	match_assert(THIS_FILE, 377, caption_index >= 0 && caption_index < DEBUG_MENU_NUM_GLOBAL_CAPTIONS);
+
+	return g_debug_menu_globals.m_caption[caption_index];
+}
 
 static c_debug_menu *debug_menu_get_main_menu(void)
 {

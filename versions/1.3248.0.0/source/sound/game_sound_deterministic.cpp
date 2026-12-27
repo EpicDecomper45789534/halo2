@@ -38,18 +38,11 @@ struct s_game_sound_deterministic_globals
 	c_static_flags<k_maximum_deterministic_sound_flags> deterministic_permutation_flags;
 };
 
-#ifdef TAG_BUILD
-/* ---------- prototypes */
-
-#endif
 /* ---------- globals */
 
 s_game_sound_deterministic_globals *g_game_sound_deterministic_globals;
 s_game_sound_deterministic_globals *g_future_development_game_sound_deterministic_globals;
 s_game_sound_deterministic_globals *g_malloc_state_game_sound_deterministic_globals;
-#ifdef TAG_BUILD
-static long g_next_deterministic_flag_index;
-#endif
 
 /* ---------- public code */
 
@@ -60,11 +53,6 @@ void game_sound_deterministic_dispose(void)
 	g_future_development_game_sound_deterministic_globals = NULL;
 	g_game_sound_deterministic_globals = NULL;
 }
-
-#ifdef TAG_BUILD
-/* The flags of a cache file are handed out when it is built, those of a tag here. */
-
-#endif
 
 short game_sound_deterministic_get_permutation_state(long sound_definition_index, unsigned long *state_out)
 {
@@ -122,6 +110,39 @@ bool game_sound_deterministic_set_permutation_state(long sound_definition_index,
 	}
 
 	return result;
+}
+
+real game_sound_deterministic_get_permutation_playing_time(long sound_definition_index, s_game_sound_deterministic_permutation const *deterministic_permutation)
+{
+	real game_time = 0.0f;
+
+	match_assert(THIS_FILE, 289, deterministic_permutation);
+
+	if (sound_definition_index != NONE)
+	{
+		if (game_sound_deterministic_permutation_valid(deterministic_permutation))
+		{
+			if (game_is_language_neutral())
+			{
+				game_time = sound_definition_get_permutation_language_neutral_play_time(sound_definition_index, deterministic_permutation->pitch_range_index, deterministic_permutation->permutation_index);
+			}
+			else
+			{
+				game_time = sound_definition_get_permutation_play_time(sound_definition_index, deterministic_permutation->pitch_range_index, deterministic_permutation->permutation_index, 0.0f);
+			}
+		}
+		else
+		{
+			sound_definition *sound = sound_definition_get(sound_definition_index);
+
+			match_assert(THIS_FILE, 314, sound);
+			game_time = (real)sound->maximum_play_milliseconds;
+		}
+	}
+
+	game_time /= 1000.0f;
+
+	return game_time;
 }
 
 bool game_sound_deterministic_reset_timer(long sound_definition_index, real delay_in_seconds)
@@ -194,4 +215,11 @@ bool game_sound_deterministic_sound_delayed(long sound_definition_index)
 	}
 
 	return result;
+}
+
+bool game_sound_deterministic_permutation_valid(s_game_sound_deterministic_permutation const *permutation)
+{
+	match_assert(THIS_FILE, 397, permutation);
+
+	return permutation->permutation_index != NONE && permutation->pitch_range_index != NONE;
 }

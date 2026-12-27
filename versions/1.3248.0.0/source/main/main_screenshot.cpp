@@ -141,6 +141,33 @@ real screenshot_mipmap_lod_bias(void)
 	return screenshot_globals.in_progress && screenshot_globals.jittered ? (real)-(screenshot_globals.size_multiple - 1) : 0.0f;
 }
 
+void movie_record_distributed(short frame_rate, long seconds_to_record, short movie_screen_size_multiple, long mod_count, long mod_index)
+{
+	movie_record(frame_rate, seconds_to_record, movie_screen_size_multiple);
+	movie_globals.recording_frame_mod_count = MAX(mod_count, 1);
+	movie_globals.recording_frame_mod_index = PIN(mod_index, 0, movie_globals.recording_frame_mod_count);
+	movie_globals.distributed_recording = true;
+}
+
+void movie_record(short frame_rate, long seconds_to_record, short size_multiple)
+{
+	match_assert(THIS_FILE, 896, !movie_globals.in_progress);
+
+	movie_globals.in_progress = true;
+	directory_create_or_delete_contents("movie");
+	movie_globals.recording_frame_index = 0;
+	movie_globals.recording_dt = frame_rate == 0 ? game_tick_length() : 1.0f / (real)frame_rate;
+	movie_globals.recording_start_tick = game_time_get();
+	movie_globals.recording_stop_tick = game_time_get() + game_seconds_to_ticks_round((real)seconds_to_record);
+	movie_globals.distributed_recording = false;
+	screenshot_globals.downsample_shift = PIN(-size_multiple, 0, k_maximum_screenshot_downsample_shift);
+	size_multiple = PIN(size_multiple, 1, k_maximum_screenshot_size);
+	screenshot_globals.size_multiple = size_multiple;
+	screenshot_globals.jittered = true;
+	game_time_set_speed(1.0f);
+	console_close();
+}
+
 bool movie_recording(void)
 {
 	return movie_globals.in_progress;
