@@ -12,6 +12,18 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\animations\\animation_data.cpp"
 
+/* ---------- private code */
+
+static __forceinline real_vector3d *animation_data_vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result)
+{
+	match_assert(REAL_MATH_H, 1272, a && b && result);
+
+	result->i = b->n[0] - a->n[0];
+	result->j = b->n[1] - a->n[1];
+	result->k = b->n[2] - a->n[2];
+	return result;
+}
+
 /* ---------- public code */
 
 void c_animation_data::setup(byte const *data_address, long node_count, long movement_data_type, long frame_count, c_animation_data_sizes const *data_sizes)
@@ -205,6 +217,29 @@ void c_animation_data::get_average_motion_data(real_vector3d *translation, real 
 		translation->j /= m_frame_count - 1.0f;
 		translation->k /= m_frame_count - 1.0f;
 		*yaw /= m_frame_count;
+	}
+}
+
+void c_animation_data::get_pill_offset_for_frame(long frame_index, real_point3d *position, real_vector3d *position_delta) const
+{
+	match_assert(THIS_FILE, 207, frame_index>=0 && frame_index<m_frame_count);
+	match_assert(THIS_FILE, 208, position);
+	match_assert(THIS_FILE, 209, position_delta);
+	match_assert(THIS_FILE, 210, valid());
+
+	*position = *global_origin3d;
+	*position_delta = *global_zero_vector3d;
+
+	if (contains_pill_offset_data())
+	{
+		real_point3d const *offset_data = (real_point3d const *)get_pill_offset_data();
+
+		*position = offset_data[frame_index];
+
+		if (frame_index + 1 < m_frame_count)
+		{
+			animation_data_vector_from_points3d(&offset_data[frame_index], &offset_data[frame_index + 1], position_delta);
+		}
 	}
 }
 
