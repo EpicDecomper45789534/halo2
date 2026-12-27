@@ -13,6 +13,10 @@
 #undef memcpy
 #undef memset
 
+#undef memcpy
+
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\logic\\life_cycle\\life_cycle_manager.cpp"
@@ -176,4 +180,42 @@ void c_life_cycle_state_handler::exit(
 	c_life_cycle_state_handler *to)
 {
 	NETWORK_EVENT(_network_event_level_message, ("logic:life-cycle: exiting state %s", get_state_string()));
+}
+
+bool c_life_cycle_state_handler::is_map_precached(
+	c_network_session *session,
+	dword *out_peer_not_precached_mask)
+{
+	bool map_is_precached = true;
+	s_network_session_membership const *session_membership = session->get_session_membership(NULL, NULL);
+	dword peer_not_precached_mask = 0;
+
+	for (long peer_index = 0; peer_index < session_membership->peer_count; peer_index++)
+	{
+		switch (session_membership->peers[peer_index].properties.peer_map_status)
+		{
+		case _network_session_map_status_none:
+		case _network_session_map_status_failed:
+		case _network_session_map_status_precaching:
+		case _network_session_map_status_downloading:
+			SET_FLAG(peer_not_precached_mask, peer_index, true);
+			map_is_precached = false;
+			break;
+
+		case _network_session_map_status_precached:
+		case _network_session_map_status_loaded:
+			break;
+
+		default:
+			match_unreachable(THIS_FILE, 272);
+			break;
+		}
+	}
+
+	if (out_peer_not_precached_mask != NULL)
+	{
+		*out_peer_not_precached_mask = peer_not_precached_mask;
+	}
+
+	return map_is_precached;
 }

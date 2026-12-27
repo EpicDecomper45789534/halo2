@@ -952,3 +952,142 @@ bool network_session_get_membership(
 
 	return success;
 }
+
+bool network_squad_session_get_xsession_info(
+	s_xsession_info const **xsession_info)
+{
+	c_network_session *session = NULL;
+
+	if (network_life_cycle_in_squad_session(&session) && session != NULL)
+	{
+		return session->get_xsession_info(xsession_info);
+	}
+
+	return false;
+}
+
+e_network_game_start_mode network_squad_session_get_start_mode()
+{
+	c_network_session *session = NULL;
+	e_network_game_start_mode start_mode = _network_game_start_mode_none;
+
+	if (network_life_cycle_in_squad_session(&session) && session->established())
+	{
+		start_mode = session->get_start_mode();
+	}
+
+	return start_mode;
+}
+
+s_network_ui_state const *network_squad_session_get_ui_state()
+{
+	c_network_session *session = NULL;
+	s_network_ui_state const *ui_state = NULL;
+
+	if (network_life_cycle_in_squad_session(&session) && session->established())
+	{
+		ui_state = session->get_ui_state();
+	}
+
+	return ui_state;
+}
+
+e_network_game_countdown_delayed_reason network_squad_session_get_countdown_delayed_reason()
+{
+	e_network_game_countdown_delayed_reason delayed_reason = _network_game_countdown_delayed_reason_none;
+	c_network_session *session = NULL;
+
+	if (network_life_cycle_in_squad_session(&session) && session->established())
+	{
+		delayed_reason = session->get_countdown_delayed_reason();
+	}
+
+	return delayed_reason;
+}
+
+bool network_squad_session_send_text_chat(
+	s_network_text_chat_message *message)
+{
+	bool success = false;
+	c_network_session *session = NULL;
+
+	if (network_life_cycle_in_squad_session(&session) && session->established())
+	{
+		success = session->send_text_chat(message);
+	}
+
+	return success;
+}
+
+e_network_session_map_status network_life_cycle_get_global_map_precache_status(
+	long *out_progress_percentage,
+	e_network_session_map_status *local_status)
+{
+	c_network_session *session = NULL;
+	e_network_session_map_status status = _network_session_map_status_none;
+	long progress_percentage = 0;
+
+	if (local_status != NULL)
+	{
+		*local_status = _network_session_map_status_none;
+	}
+
+	if (network_life_cycle_in_session(&session) && session->established())
+	{
+		long local_peer_index;
+		s_network_session_membership const *membership = session->get_session_membership(&local_peer_index, NULL);
+
+		match_assert(THIS_FILE, 2546, local_peer_index>=0 && local_peer_index<membership->peer_count);
+
+		status = _network_session_map_status_loaded;
+		progress_percentage = 100;
+		if (local_status != NULL)
+		{
+			*local_status = membership->peers[local_peer_index].properties.peer_map_status;
+		}
+
+		bool downloading = false;
+		for (long peer_index = 0; peer_index < membership->peer_count; peer_index++)
+		{
+			if (membership->peers[peer_index].properties.peer_map_status == _network_session_map_status_failed)
+			{
+				status = _network_session_map_status_failed;
+				progress_percentage = 0;
+				break;
+			}
+			else if (membership->peers[peer_index].properties.peer_map_status == _network_session_map_status_loaded)
+			{
+				continue;
+			}
+			else if (membership->peers[peer_index].properties.peer_map_status == _network_session_map_status_downloading)
+			{
+				downloading = true;
+			}
+			else if (membership->peers[peer_index].properties.peer_map_status == _network_session_map_status_precached)
+			{
+				if (status == _network_session_map_status_loaded)
+				{
+					status = _network_session_map_status_precached;
+				}
+				continue;
+			}
+			else if (membership->peers[peer_index].properties.peer_map_status == _network_session_map_status_precaching)
+			{
+				status = _network_session_map_status_precaching;
+				progress_percentage = MIN(progress_percentage, membership->peers[peer_index].properties.peer_map_progress_percentage);
+			}
+		}
+
+		if (downloading && status != _network_session_map_status_failed)
+		{
+			status = _network_session_map_status_downloading;
+		}
+	}
+
+	if (out_progress_percentage != NULL)
+	{
+		*out_progress_percentage = progress_percentage;
+	}
+
+	return status;
+}

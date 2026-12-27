@@ -862,3 +862,16 @@ void c_network_channel::send_packet(
 		*out_bytes_voice_data = bytes_transmitted_voice;
 	}
 }
+
+void c_network_channel_simulation_gatekeeper::notify_packet_acknowledged(
+	long outgoing_packet_sequence_number)
+{
+	match_unreachable(THIS_FILE, 2193);
+}
+
+void c_network_channel_simulation_gatekeeper::notify_packet_retired(
+	long outgoing_packet_sequence_number,
+	bool delivered)
+{
+	match_unreachable(THIS_FILE, 2201);
+}
