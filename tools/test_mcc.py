@@ -89,8 +89,9 @@ class MccTest(unittest.TestCase):
             linked = dict(mcc.linked_functions(obj, {"switch": 0x180002000}, {"switch"}, 0x180000000))
             self.assertEqual(struct.unpack("<IIi", linked["switch"]), (0x2001, 0x2005, -0x200c))
 
+    @patch("mcc_calls.call_sizes", return_value={50: 6})
     @patch("mcc_hs.script_sizes", return_value={})
-    def test_inventory_counts_chained_code_and_mapped_leaves_once(self, scripts):
+    def test_inventory_counts_chained_code_and_mapped_leaves_once(self, scripts, calls):
         functions = {10: [(10, 13)], 20: [(20, 24), (26, 28)], 30: [(30, 35)]}
         findings = [(10, 10, "C:/PRJH2A2/original/source/math.cpp", 1, ""),
                     (20, 20, r"c:\prjh2a2\original\source\math.cpp", 1, ""),
@@ -98,7 +99,8 @@ class MccTest(unittest.TestCase):
         mapping = {"math": 10, "leaf": 40}, {"math.cpp": {"math": 3, "leaf": 2}}
         with patch("mcc_vtables.vtable_sizes", return_value={}), patch("mcc.Image"), patch("mcc.functions_of", return_value=functions), \
                 patch("mcc.assertions_64", return_value=findings), patch("mcc.read_map", return_value=mapping):
-            self.assertEqual(mcc.inventory(), (3, 11))
+            self.assertEqual(mcc.inventory(), (4, 17))
+            self.assertEqual(calls.call_args.args[2], {10: 13, 40: 42})
 
     @patch("mcc_hs.script_sizes", return_value={200: 30, 300: 15})
     def test_virtual_methods_share_source_addresses(self, scripts):

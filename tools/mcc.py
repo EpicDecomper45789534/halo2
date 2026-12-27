@@ -78,7 +78,9 @@ def discovered_sizes(image):
 
 
 def inventory(cache=False):
-    """Combine the source, class, script and manual inventories by address."""
+    """Combine the source, class, script, map and direct call inventories by address."""
+    from mcc_calls import call_sizes
+
     image = Image(DLL)
     if cache:
         # Only cache the expensive, map-independent survey. Every build reads the new map.
@@ -101,10 +103,14 @@ def inventory(cache=False):
             Path(tmp.name).replace(path)
     else:
         sizes = discovered_sizes(image)
-    addresses, units = read_map(VERSION / "map.txt")
+    path = VERSION / "map.txt"
+    addresses, units = read_map(path)
+    ranges = {}
     for unit in units.values():
         for name, size in unit.items():
             sizes[addresses[name]] = size
+            ranges[addresses[name]] = addresses[name] + size
+    sizes.update(call_sizes(image, path.read_text(encoding="utf-8").splitlines(), ranges, sizes))
     return len(sizes), sum(sizes.values())
 
 
