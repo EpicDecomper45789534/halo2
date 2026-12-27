@@ -485,10 +485,9 @@ inline int least_significant_bit(int value)
                       lambda m: m[1] + str(int(m[2]) + 1), text)
         start = text.index("inline long real_to_long_round(real x)\n{")
         end = text.index("\n}", start) + 2
-        text = text[:start] + """#include <xmmintrin.h>
-inline long real_to_long_round(real x)
+        text = text[:start] + """inline long real_to_long_round(real x)
 {
-    return _mm_cvt_ss2si(_mm_set_ss(x));
+    return x >= 0.0f ? (long)(x + 0.5f) : (long)(x - 0.5f);
 }""" + text[end:]
     elif name == "cseries/profile.h":
         start = text.index("#ifdef _XBOX\ninline __int64 RDTSC")
