@@ -7,6 +7,7 @@ NETWORK_SESSION_INTERFACE.CPP
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "shell/halo_guid.h"
 #include "cseries/cseries_errors.h"
 #ifndef TAG_BUILD
 #include "memory/crc.h" /* only for the number of its declarations: it decides the registers in some functions */
@@ -137,6 +138,7 @@ static_assert(sizeof(s_network_session_interface_globals) == 0x630, "s_network_s
 
 /* The shared shell flag that permits the host to change session parameters. */
 bool shell_flag_14(void);
+bool levels_get_multiplayer_team_count(s_halo_guid const &mcc_map_id, long game_engine_index, long *team_count);
 
 bool compare_player_status(void const *a, void const *b, void const *unused);
 void network_session_interface_update_local_state();
@@ -360,6 +362,36 @@ bool network_squad_session_can_set_game_settings()
 	return can_set_game_settings;
 }
 
+bool network_squad_session_set_coop_game_options(
+	s_halo_guid const &campaign_id,
+	s_halo_guid const &mcc_map_id,
+	wchar_t const *scenario_path,
+	game_player_options const *players)
+{
+	bool success = false;
+	c_network_session *session = NULL;
+
+	NETWORK_EVENT(_network_event_level_message, ("h2a2: network_squad_session_set_coop_game_options"));
+
+	if (network_life_cycle_in_squad_session(&session) && session->established())
+	{
+		if (session->is_leader())
+		{
+			if (mcc_map_id.IsNotNull() && scenario_path && scenario_path[0])
+			{
+				success = session->leader_request_parameters_set_map(campaign_id, mcc_map_id, scenario_path);
+				success &= session->host_parameters_set_persistent_players(players);
+			}
+		}
+		else
+		{
+			success = true;
+		}
+	}
+
+	return success;
+}
+
 bool network_squad_session_set_start_mode(
 	e_network_game_start_mode start_mode)
 {
@@ -442,6 +474,57 @@ bool network_squad_session_set_next_games(
 	return success;
 }
 
+bool network_squad_session_set_game_variant(
+	s_game_variant const *variant,
+	s_mcc_game_variant const *mcc_variant)
+{
+	bool success = false;
+
+	if (network_squad_session_can_set_game_settings())
+	{
+		c_network_session *session = NULL;
+		bool in_squad_session = network_life_cycle_in_squad_session(&session);
+		match_assert(THIS_FILE, 580, in_squad_session);
+
+		long simulation_protocol;
+		if (network_globals.distributed_simulation_forced)
+		{
+			simulation_protocol = _network_game_simulation_protocol_distributed;
+		}
+		else if (network_globals.distributed_simulation_disabled)
+		{
+			simulation_protocol = _network_game_simulation_protocol_synchronous;
+		}
+		else if (session->session_class() == _network_session_class_offline)
+		{
+			simulation_protocol = _network_game_simulation_protocol_local;
+		}
+		else if (variant == NULL)
+		{
+			simulation_protocol = _network_game_simulation_protocol_synchronous;
+		}
+		else
+		{
+			simulation_protocol = game_engine_variant_get_simulation_protocol(variant);
+		}
+
+		success = session->leader_request_parameters_set_variant(variant, mcc_variant);
+		match_assert(THIS_FILE, 617, success);
+
+		success = success && session->leader_request_parameters_set_simulation_protocol(simulation_protocol);
+		match_assert(THIS_FILE, 620, success);
+
+		success = success && session->leader_request_parameters_set_countdown_timer(false, 0, false, _network_game_countdown_delayed_reason_none, NULL);
+		match_assert(THIS_FILE, 624, success);
+	}
+	else
+	{
+		error(_error_silent, "network_squad_session_set_game_variant cannot set game settings, ignoring");
+	}
+
+	return success;
+}
+
 bool network_squad_session_teams_enabled(
 	c_network_session *session)
 {
@@ -475,17 +558,18 @@ bool network_squad_session_teams_enabled()
 word network_squad_session_get_available_teams(
 	c_network_session *session)
 {
-	word available_teams = 0;
-
 	match_assert(THIS_FILE, 678, session!=NULL);
 
-	bool in_progress = game_in_progress();
-	long team_count = g_available_team_count;
+	word available_teams = 0;
 
-	if (in_progress || team_count != NONE)
+	bool in_progress = game_in_progress();
+	long team_count;
+
+	if (in_progress || g_available_team_count != NONE)
 	{
-		if (team_count != NONE)
+		if (g_available_team_count != NONE)
 		{
+			team_count = g_available_team_count;
 			available_teams = 0;
 			for (short team_index = 0; team_index < team_count; team_index++)
 			{
@@ -497,7 +581,7 @@ word network_squad_session_get_available_teams(
 			team_count = k_multiplayer_team_count;
 			s_game_variant const *variant = session->get_game_variant();
 
-			if (variant != NULL)
+			if (variant != NULL && variant->game_engine_index != _game_engine_type_none)
 			{
 				match_assert(THIS_FILE, 702, IN_RANGE(variant->game_engine_index, k_first_usable_game_engine_type, k_last_usable_game_engine_type));
 
@@ -514,22 +598,17 @@ word network_squad_session_get_available_teams(
 				}
 				else
 				{
-					e_campaign_id campaign_id;
-					e_map_id map_id;
+					s_halo_guid campaign_id = {};
+					s_halo_guid mcc_map_id = {};
 					wchar_t const *scenario_path;
 
-					if (session->get_map(&campaign_id, &map_id, &scenario_path))
+					if (session->get_map(&campaign_id, &mcc_map_id, &scenario_path))
 					{
-						match_assert(THIS_FILE, 659, map_id!=_map_id_none);
+						match_assert(THIS_FILE, 733, mcc_map_id.IsNotNull());
 
-						s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(map_id);
-						if (level != NULL)
+						if (!levels_get_multiplayer_team_count(mcc_map_id, variant->game_engine_index, &team_count))
 						{
-							team_count = level->maximum_teams[variant->game_engine_index];
-						}
-						else
-						{
-							match_vassert(THIS_FILE, 668, false, "network_squad_session_get_available_teams could not retrieve level definition");
+							match_vassert(THIS_FILE, 740, false, "network_squad_session_get_available_teams could not retrieve level definition");
 						}
 					}
 				}
@@ -1141,6 +1220,39 @@ bool network_squad_session_set_countdown_timer(
 		else
 		{
 			NETWORK_EVENT(_network_event_level_error, ("networking:logic:session: countdown-timer responsible user [#%d] does not exist", user_index));
+		}
+	}
+
+	return success;
+}
+
+bool network_life_cycle_get_map(
+	s_halo_guid *mcc_campaign_id,
+	s_halo_guid *mcc_map_id,
+	wchar_t const **scenario_path,
+	s_map_id const **custom_map_id)
+{
+	c_network_session *session = NULL;
+	bool success = false;
+
+	match_assert(THIS_FILE, 1784, mcc_campaign_id);
+	match_assert(THIS_FILE, 1785, mcc_map_id);
+	match_assert(THIS_FILE, 1786, scenario_path);
+	match_assert(THIS_FILE, 1787, custom_map_id);
+
+	if (network_life_cycle_in_session(&session) && session->established())
+	{
+		if (session->map_is_custom())
+		{
+			*mcc_campaign_id = k_empty_campaign_id;
+			*mcc_map_id = k_empty_map_id;
+			*scenario_path = NULL;
+			success = session->get_custom_map_id(custom_map_id);
+		}
+		else
+		{
+			*custom_map_id = NULL;
+			success = session->get_map(mcc_campaign_id, mcc_map_id, scenario_path);
 		}
 	}
 
