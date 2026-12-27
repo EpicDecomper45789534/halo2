@@ -89,36 +89,6 @@ enum e_life_cycle_state;
 
 /* ---------- types */
 
-struct s_halo_guid
-{
-	unsigned long data1; // +0x00
-	unsigned short data2; // +0x04
-	unsigned short data3; // +0x06
-	unsigned char data4[8]; // +0x08
-
-	s_halo_guid(void)
-		: data1(0)
-		, data2(0)
-		, data3(0)
-		, data4()
-	{
-	}
-
-	unsigned __int64 tail(void) const
-	{
-		unsigned __int64 result = 0;
-		for (int i = 0; i < 8; i++)
-		{
-			result = (result << 8) | data4[i];
-		}
-		return result;
-	}
-
-	bool is_valid(void) const;
-	bool is_campaign(void) const;
-	bool is_built_in_map_id(void) const;
-};
-
 struct s_mcc_secure_map_id
 {
 	wchar_t map_name[32];
