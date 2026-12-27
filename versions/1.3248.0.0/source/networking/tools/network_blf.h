@@ -1,0 +1,144 @@
+#pragma once
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+
+/* ---------- constants */
+
+enum e_blf_authentication_type
+{
+	_blf_authentication_type_none = 0,
+	_blf_authentication_type_crc,
+	_blf_authentication_type_sha1,
+	_blf_authentication_type_rsa,
+	k_blf_authentication_type_count
+};
+
+enum
+{
+	k_blf_file_name_length = 32,
+	k_blf_signature_size = 256
+};
+
+/* ---------- types */
+
+/* A blf file is a row of chunks; everything in it is big endian. The assertions name the first two chunks and k_chunk_type, the other names are ours. */
+#pragma pack(push, 1)
+struct s_blf_header
+{
+	void setup(long type, long size, short major, short minor);
+	long get_chunk_type(void) const;
+	long get_chunk_size(void) const;
+	short get_version_major(void) const;
+	void set_chunk_type(long type);
+	void set_chunk_size(long size);
+	void set_version_major(short major);
+
+	long chunk_type;
+	long chunk_size;
+	short version_major;
+	short version_minor;
+};
+static_assert(sizeof(s_blf_header) == 0xC);
+
+struct s_blf_chunk_start_of_file
+{
+	static long const k_chunk_type = '_blf';
+	static short const k_version_major = 1;
+	static short const k_version_minor = 2;
+	static word const k_byte_order_mark = 0xFFFE;
+
+	s_blf_chunk_start_of_file(void);
+	void initialize(void);
+
+	s_blf_header header;
+	word byte_order_mark;
+	char name[k_blf_file_name_length];
+	byte pad[2];
+};
+static_assert(sizeof(s_blf_chunk_start_of_file) == 0x30);
+
+struct s_blf_chunk_end_of_file
+{
+	static long const k_chunk_type = '_eof';
+	static short const k_version_major = 1;
+	static short const k_version_minor = 1;
+
+	s_blf_chunk_end_of_file(void);
+	void initialize(void);
+	long get_total_file_size(void) const;
+	void set_total_file_size(long size);
+
+	s_blf_header header;
+	long total_file_size;
+	byte authentication_type;
+};
+static_assert(sizeof(s_blf_chunk_end_of_file) == 0x11);
+
+struct s_blf_chunk_end_of_file_with_crc
+{
+	s_blf_chunk_end_of_file_with_crc(void);
+	void initialize(void);
+	unsigned long get_checksum(void) const;
+	long get_total_file_size(void) const;
+	void set_checksum(unsigned long value);
+	void set_total_file_size(long size);
+
+	s_blf_header header;
+	long total_file_size;
+	byte authentication_type;
+	unsigned long checksum;
+};
+static_assert(sizeof(s_blf_chunk_end_of_file_with_crc) == 0x15);
+
+struct s_blf_chunk_end_of_file_with_rsa
+{
+	s_blf_chunk_end_of_file_with_rsa(void);
+	void initialize(void);
+	long get_total_file_size(void) const;
+	void set_total_file_size(long size);
+
+	s_blf_header header;
+	long total_file_size;
+	byte authentication_type;
+	byte signature[k_blf_signature_size];
+};
+static_assert(sizeof(s_blf_chunk_end_of_file_with_rsa) == 0x111);
+
+struct s_blf_chunk_end_of_file_with_sha1
+{
+	s_blf_chunk_end_of_file_with_sha1(void);
+	void initialize(void);
+	long get_total_file_size(void) const;
+	void set_total_file_size(long size);
+
+	s_blf_header header;
+	long total_file_size;
+	byte authentication_type;
+	byte signature[k_blf_signature_size];
+};
+static_assert(sizeof(s_blf_chunk_end_of_file_with_sha1) == 0x111);
+#pragma pack(pop)
+
+/* writes the first and the last chunk of a file in memory */
+class c_blf_buffer_writer
+{
+public:
+	c_blf_buffer_writer(byte *buffer, unsigned long buffer_bytes);
+	long finish_file(void);
+	void start_file(void);
+
+private:
+	byte *m_buffer;
+	unsigned long m_buffer_bytes;
+	long m_current_buffer_byte;
+};
+
+/* ---------- prototypes */
+
+long blf_eof_chunk_size(long authentication_type);
+bool blf_find_chunk(byte *buffer, long buffer_count, bool must_byte_swap, long desired_chunk_type, short desired_version_major, long *out_chunk_size, byte **out_found_chunk_data, long *out_found_chunk_data_size, short *out_found_chunk_version_minor, bool *out_eof_chunk);
+bool blf_read_for_known_chunk(byte *buffer, long buffer_count, bool must_byte_swap, long desired_chunk_type, short desired_version_major, long *out_chunk_size, byte **out_found_chunk_data, long *out_found_chunk_data_size, short *out_found_chunk_version_minor, bool *out_eof_chunk);
+bool blf_read_start_of_file_chunk(byte *buffer, long buffer_count, byte *out_must_byte_swap, unsigned long *out_chunk_size);
+bool blf_verify_end_of_file_chunk(byte *buffer, long buffer_count, byte must_byte_swap, byte *eof_chunk_buffer, long authentication_type);

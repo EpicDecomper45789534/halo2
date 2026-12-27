@@ -1490,6 +1490,14 @@
 # 181014380 ?get_peer_from_observer_channel stands between get_peer_from_incoming_address and get_peer_from_secure_address; the functions of the class are sorted by name
 # 181014580 ?get_peer_index slot 6 of the session's virtual table
 # 181046d40 ?packet_has_voice by Vista packet_has_voice before physical_link_available at 181046d50 and inlined false in packet processing
+# 18104f040 ?get_total_file_size by the order of the names in the object, as the four setters
+# 18104f050 ?get_total_file_size by the order of the names in the object, as the four setters
+# 18104f060 ?get_total_file_size by the order of the names in the object, as the four setters
+# 18104f070 ?get_total_file_size by the order of the names in the object, as the four setters
+# 18104fee0 ?set_total_file_size by the call after its initialize in 1800ce9f0
+# 18104ff00 ?set_total_file_size by the call after its initialize in 1800ce9f0
+# 18104ff20 ?set_total_file_size by the call after its initialize in 1800ce9f0
+# 18104ff40 ?set_total_file_size by the call after its initialize in 1800ce9f0
 # 1810579f0 ?telnet_console_transport_shutdown by telnet_console_initialize, which registers it as the shutdown function
 # 181057a80 ?remote_camera_force_update by remote_camera_force_update_evaluate
 # 181057ab0 ?remote_command_dispose by remote_command system table 18179af60 slot 18179af70
@@ -16944,9 +16952,38 @@
 18104e7a0  305 networking/transport/transport_security.cpp ?transport_security_startup@@YAXXZ
 18104e8e0    8 networking/transport/transport_security.cpp ?transport_unique_identifier_get@@YAPEBUs_transport_unique_identifier@@XZ
 18104e8f0  182 networking/transport/transport_security.cpp ?transport_unique_identifier_get_string@@YAPEBDPEBUs_transport_unique_identifier@@@Z
-18104ec80    - f ?blf_eof_chunk_size@@YAJJ@Z
+18104ea20  103 networking/tools/network_blf.cpp ??0c_blf_buffer_writer@@QEAA@PEAEK@Z
+18104eb50   29 networking/tools/network_blf.cpp ??0s_blf_chunk_end_of_file@@QEAA@XZ
+18104eb70   34 networking/tools/network_blf.cpp ??0s_blf_chunk_end_of_file_with_crc@@QEAA@XZ
+18104eba0   60 networking/tools/network_blf.cpp ??0s_blf_chunk_end_of_file_with_rsa@@QEAA@XZ
+18104ebe0   60 networking/tools/network_blf.cpp ??0s_blf_chunk_end_of_file_with_sha1@@QEAA@XZ
+18104ec40   55 networking/tools/network_blf.cpp ??0s_blf_chunk_start_of_file@@QEAA@XZ
+18104ec80  123 networking/tools/network_blf.cpp ?blf_eof_chunk_size@@YAJJ@Z
+18104f010   10 networking/tools/network_blf.cpp ?get_checksum@s_blf_chunk_end_of_file_with_crc@@QEBAKXZ
+18104f020   10 networking/tools/network_blf.cpp ?get_chunk_size@s_blf_header@@QEBAJXZ
+18104f030    9 networking/tools/network_blf.cpp ?get_chunk_type@s_blf_header@@QEBAJXZ
+18104f040   10 networking/tools/network_blf.cpp ?get_total_file_size@s_blf_chunk_end_of_file@@QEBAJXZ
+18104f050   10 networking/tools/network_blf.cpp ?get_total_file_size@s_blf_chunk_end_of_file_with_crc@@QEBAJXZ
+18104f060   10 networking/tools/network_blf.cpp ?get_total_file_size@s_blf_chunk_end_of_file_with_rsa@@QEBAJXZ
+18104f070   10 networking/tools/network_blf.cpp ?get_total_file_size@s_blf_chunk_end_of_file_with_sha1@@QEBAJXZ
+18104f090   11 networking/tools/network_blf.cpp ?get_version_major@s_blf_header@@QEBAFXZ
+18104f150   26 networking/tools/network_blf.cpp ?initialize@s_blf_chunk_end_of_file@@QEAAXXZ
+18104f170   31 networking/tools/network_blf.cpp ?initialize@s_blf_chunk_end_of_file_with_crc@@QEAAXXZ
+18104f190   42 networking/tools/network_blf.cpp ?initialize@s_blf_chunk_end_of_file_with_rsa@@QEAAXXZ
+18104f1c0   42 networking/tools/network_blf.cpp ?initialize@s_blf_chunk_end_of_file_with_sha1@@QEAAXXZ
+18104f210   52 networking/tools/network_blf.cpp ?initialize@s_blf_chunk_start_of_file@@QEAAXXZ
 18104fa20    - f ?blf_verify_end_of_file_chunk@@YA_NPEAEJE0J@Z
-18104fdf0    - f ?blf_read_start_of_file_chunk@@YA_NPEAEJ0PEAK@Z
+18104fdf0  131 networking/tools/network_blf.cpp ?blf_read_start_of_file_chunk@@YA_NPEAEJ0PEAK@Z
+18104fe80   26 networking/tools/network_blf.cpp ?set_checksum@s_blf_chunk_end_of_file_with_crc@@QEAAXK@Z
+18104fea0   26 networking/tools/network_blf.cpp ?set_chunk_size@s_blf_header@@QEAAXJ@Z
+18104fec0   25 networking/tools/network_blf.cpp ?set_chunk_type@s_blf_header@@QEAAXJ@Z
+18104fee0   26 networking/tools/network_blf.cpp ?set_total_file_size@s_blf_chunk_end_of_file@@QEAAXJ@Z
+18104ff00   26 networking/tools/network_blf.cpp ?set_total_file_size@s_blf_chunk_end_of_file_with_crc@@QEAAXJ@Z
+18104ff20   26 networking/tools/network_blf.cpp ?set_total_file_size@s_blf_chunk_end_of_file_with_rsa@@QEAAXJ@Z
+18104ff40   26 networking/tools/network_blf.cpp ?set_total_file_size@s_blf_chunk_end_of_file_with_sha1@@QEAAXJ@Z
+18104ff80   28 networking/tools/network_blf.cpp ?set_version_major@s_blf_header@@QEAAXF@Z
+18104ffa0   60 networking/tools/network_blf.cpp ?setup@s_blf_header@@QEAAXJJFF@Z
+18104ffe0  143 networking/tools/network_blf.cpp ?start_file@c_blf_buffer_writer@@QEAAXXZ
 181050070  108 simulation/game_interface/simulation_game_entities.cpp ?is_distributed@c_simulation_world@@QEBA_NXZ
 1810500e0  267 simulation/game_interface/simulation_game_action.cpp ?simulation_action_actor_create@@YAXJ@Z
 1810501f0  309 simulation/game_interface/simulation_game_action.cpp ?simulation_action_actor_died@@YAXJ@Z
@@ -22522,12 +22559,14 @@
 181632b78    - d __imp_ioctlsocket
 181632b80    - d __imp_getsockopt
 181632b98    - d __imp_shutdown
+181632ba0    - d __imp_htons
 181632ba8    - d __imp_inet_addr
 181632bb0    - d __imp_ntohs
 181632bc8    - d __imp_listen
 181632bd0    - d __imp_recv
 181632be0    - d __imp_WSASocketW
 181632bf0    - d __imp_accept
+181632bf8    - d __imp_htonl
 181632c08    - d __imp_WSARecvFrom
 181632c10    - d __imp_select
 181632c20    - d __imp_send
@@ -33656,6 +33695,9 @@
 1818b53e0    - d ??_C@_0BI@PFJIJGJP@unique_identifier?$CB?$DNNULL@
 1818b53f8    - d ??_C@_0CI@HGJHLBHA@?$CF02X?3?$CF02X?3?$CF02X?3?$CF02X?3?$CF02X?3?$CF02X?3?$CF@
 1818b5420    - d ??_C@_0BB@DMPGNAME@insecure_address@
+1818b5450    - d ??_C@_0EI@PMGLAMON@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1818b5b80    - d ??_C@_0FI@PDMILBJC@m_buffer_bytes?5?$DO?$DN?5?$CIsizeof?$CIs_blf@
+1818b5bd8    - d ??_C@_0BL@EEPFKKDD@m_current_buffer_byte?5?$DN?$DN?50@
 1818b5f60    - d ??_C@_0FM@MLEIOPAG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818b5fc0    - d ??_C@_0BJ@MOEOFMOE@out_exclude_player_index@
 1818b5fe0    - d ??_C@_0DA@IILCOLCG@game_engine_globals_get_gamesta@
