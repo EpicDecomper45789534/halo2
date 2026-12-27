@@ -66,6 +66,10 @@ struct s_simulation_weapon_state_data
 	real age;
 };
 
+/* ---------- prototypes */
+
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
+
 /* ---------- globals */
 
 c_simulation_weapon_entity_definition g_simulation_weapon_entity_definition;
@@ -1439,6 +1443,8 @@ bool c_simulation_weapon_put_away_event_definition::apply_game_event(long refere
 bool c_simulation_weapon_pickup_event_definition::apply_game_event(long reference_gamestate_count, long const *gamestate_indices, long payload_size, void const *payload)
 {
 	s_simulation_weapon_pickup_event_data const *weapon_pickup_data = (s_simulation_weapon_pickup_event_data const *)payload;
+	long unit_index = NONE;
+	long weapon_index = NONE;
 	bool handled = false;
 
 	match_assert(THIS_FILE, 2671, reference_gamestate_count ==number_of_entity_references());
@@ -1446,8 +1452,14 @@ bool c_simulation_weapon_pickup_event_definition::apply_game_event(long referenc
 	match_assert(THIS_FILE, 2673, payload_size==sizeof(struct s_simulation_weapon_pickup_event_data));
 	match_assert(THIS_FILE, 2674, payload);
 
-	long unit_index = gamestate_indices[0] == NONE ? NONE : simulation_gamestate_entity_get_object_index(gamestate_indices[0]);
-	long weapon_index = gamestate_indices[1] == NONE ? NONE : simulation_gamestate_entity_get_object_index(gamestate_indices[1]);
+	if (gamestate_indices[0] != NONE)
+	{
+		unit_index = simulation_gamestate_entity_get_object_index(gamestate_indices[0]);
+	}
+	if (gamestate_indices[1] != NONE)
+	{
+		weapon_index = simulation_gamestate_entity_get_object_index(gamestate_indices[1]);
+	}
 	if (unit_index != NONE && weapon_index != NONE)
 	{
 		e_object_type object1_type = object_get_type(unit_index);
