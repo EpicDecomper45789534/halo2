@@ -105,7 +105,7 @@ inline void *align_pointer(void *pointer, long alignment_bits)
 
 inline void *offset_pointer(void *pointer, long offset)
 {
-	return (byte *)pointer + offset;
+	return (void *)((size_t)pointer + offset);
 }
 
 inline __int64 pointer_difference(void const *start, void const *end)

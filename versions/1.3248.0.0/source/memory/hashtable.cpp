@@ -323,6 +323,107 @@ void hash_table_for_each(s_hash_table *table, void (*function)(void const *key, 
 	}
 }
 
+class c_murmur_hash2a
+{
+public:
+	void begin(unsigned long seed = 0)
+	{
+		m_hash = seed;
+		m_tail = 0;
+		m_count = 0;
+		m_size = 0;
+	}
+
+	void add_byte(byte value)
+	{
+		add(&value, 1);
+	}
+
+	void add(void const *data, long len)
+	{
+		m_size += len;
+
+		byte const *bytes = (byte const *)data;
+
+		mix_tail(bytes, len);
+
+		while (len >= 4)
+		{
+			long k = *(long const *)bytes;
+
+			mmix(m_hash, k);
+
+			bytes += 4;
+			len -= 4;
+		}
+
+		mix_tail(bytes, len);
+	}
+
+	unsigned long end()
+	{
+		mmix(m_hash, m_tail);
+		mmix(m_hash, m_size);
+
+		m_hash ^= m_hash >> 13;
+		m_hash *= m;
+		m_hash ^= m_hash >> 15;
+
+		return m_hash;
+	}
+
+private:
+	static long const m = 0x5bd1e995;
+	static long const r = 24;
+
+	static void mmix(long &h, long &k)
+	{
+		k *= m;
+		k ^= k >> r;
+		k *= m;
+		h *= m;
+		h ^= k;
+	}
+
+	void mix_tail(byte const *&data, long &len)
+	{
+		while (len && ((len < 4) || m_count))
+		{
+			long b = *data++;
+
+			m_tail |= b << (m_count * 8);
+
+			m_count++;
+			len--;
+			if (m_count == 4)
+			{
+				mmix(m_hash, m_tail);
+				m_tail = 0;
+				m_count = 0;
+			}
+		}
+	}
+
+	long m_hash;
+	long m_tail;
+	long m_count;
+	long m_size;
+};
+
+unsigned long string_hash_table_hash_function(void const *string)
+{
+	c_murmur_hash2a hash;
+
+	hash.begin();
+
+	for (char const *current = (char const *)string; *current; current++)
+	{
+		hash.add_byte(*current);
+	}
+
+	return hash.end();
+}
+
 bool string_hash_table_compare_function(void const *string1, void const *string2)
 {
 	bool result = strcmp_debug((char const *)string1, (char const *)string2) == 0;

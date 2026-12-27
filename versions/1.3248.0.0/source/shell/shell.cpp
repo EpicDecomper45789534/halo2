@@ -1942,3 +1942,76 @@ void shell_publish_map_variant(void)
 	}
 }
 #pragma strict_gs_check(pop)
+
+enum
+{
+	k_max_path = 260
+};
+
+#define GENERIC_READ 0x80000000UL
+#define FILE_SHARE_READ 0x00000001UL
+#define OPEN_EXISTING 3UL
+#define INVALID_HANDLE_VALUE ((void *)-1)
+
+extern "C"
+{
+	__declspec(dllimport) unsigned long GetModuleFileNameW(void *module, wchar_t *filename, unsigned long size);
+	__declspec(dllimport) void *CreateFileW(wchar_t const *filename, unsigned long desired_access, unsigned long share_mode, void *security_attributes, unsigned long creation_disposition, unsigned long flags_and_attributes, void *template_file);
+	__declspec(dllimport) int ReadFile(void *file, void *buffer, unsigned long bytes_to_read, unsigned long *bytes_read, void *overlapped);
+	__declspec(dllimport) int CloseHandle(void *object);
+	__declspec(dllimport) int wcscpy_s(wchar_t *dst, size_t count, wchar_t const *src);
+	__declspec(dllimport) int wcscat_s(wchar_t *dst, size_t count, wchar_t const *src);
+	char const *strstr(char const *str, char const *substr);
+	int sscanf_s(char const *buffer, char const *format, ...);
+}
+
+static wchar_t shell_product_id[128];
+static wchar_t shell_default_product_id[] = L"00000-000-00000-00000";
+
+wchar_t const *shell_get_product_id(void)
+{
+	if (shell_product_id[0] == L'\0')
+	{
+		wcscpy_s(shell_product_id, NUMBEROF(shell_product_id), shell_default_product_id);
+	}
+
+	return shell_product_id;
+}
+
+long shell_get_title_version(void)
+{
+	long version = NONE;
+	wchar_t path[k_max_path];
+
+	if (GetModuleFileNameW(NULL, path, NUMBEROF(path)))
+	{
+		void *file;
+
+		wcscat_s(path, NUMBEROF(path), L".cfg");
+		file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+		if (file != INVALID_HANDLE_VALUE)
+		{
+			char text[1024];
+			unsigned long bytes_read;
+
+			if (ReadFile(file, text, sizeof(text) - 1, &bytes_read, NULL))
+			{
+				char const *version_text;
+
+				/* a mistake of the original: the end of the text is meant */
+				path[bytes_read] = L'\0';
+				version_text = strstr(text, "<titleversion>");
+				if (version_text)
+				{
+					version_text += strlen_debug("<titleversion>");
+					sscanf_s(version_text, "%x", &version);
+				}
+			}
+
+			CloseHandle(file);
+		}
+	}
+
+	return version;
+}
+

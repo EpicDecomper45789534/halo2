@@ -4,7 +4,11 @@
 
 #include "cseries/cseries.h"
 #include "interface/screens/screen_confirm_resolution.h"
+/* MCC 180fdc2d0 takes a 64-bit string_count (size_t); Vista screen_refresh.h still declares unsigned long. */
+#define get_refresh_rate_string(refresh_rate_index_param, string_param, string_count_param) \
+	get_refresh_rate_string(refresh_rate_index_param, string_param, size_t string_count)
 #include "interface/screens/screen_refresh.h"
+#undef get_refresh_rate_string
 #include "interface/signal_slot.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_channel.h"
@@ -57,7 +61,7 @@ void c_refresh_edit_list::initialize()
 	}
 }
 
-void c_refresh_edit_list::get_refresh_rate_string(long refresh_rate_index, wchar_t *string, unsigned long string_count)
+void c_refresh_edit_list::get_refresh_rate_string(long refresh_rate_index, wchar_t *string, size_t string_count)
 {
 	swprintf_s(string, string_count, L"%dHz", rasterizer_settings_get_resolution_refresh_rate(m_resolution, refresh_rate_index));
 }

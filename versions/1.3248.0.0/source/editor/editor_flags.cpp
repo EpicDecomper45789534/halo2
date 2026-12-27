@@ -302,6 +302,32 @@ void editor_flags_export_named_filtered(char const *filter, char const *name)
 	}
 }
 
+void editor_flags_import(char const *comment_file_path)
+{
+}
+
+void render_debug_scenario_comments(void)
+{
+	if (render_comment_flags)
+	{
+		long comment_count;
+		editor_comment_definition const *all_comment_flags = editor_flags_get(&comment_count);
+
+		for (long comment_index = 0; comment_index < comment_count; comment_index++)
+		{
+			editor_comment_definition const *comment_flag = &all_comment_flags[comment_index];
+
+			editor_flag_render(comment_flag->name, render_comment_flags_text ? comment_flag->comment : NULL, &comment_flag->position,
+				global_real_argb_red, global_real_argb_salmon);
+		}
+	}
+
+	if (enable_controller_flag_drop || render_comment_flags_look_at)
+	{
+		editor_flag_render_look_at_point();
+	}
+}
+
 static long find_next_flag_with_substring(long index, char const *substring)
 {
 	long start_index = index;
