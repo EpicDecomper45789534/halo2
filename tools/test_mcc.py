@@ -45,6 +45,22 @@ class MccTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unmapped reference"):
                 list(mcc.linked_functions(obj, addresses, {"caller"}, 0x180000000))
 
+    def test_switch_table_with_reused_local_names(self):
+        header = struct.pack("<2H3I2H", 0x8664, 1, 0, 102, 4, 0, 0)
+        section = struct.pack("<8s6I2HI", b".text", 0, 0, 12, 60, 72, 0, 3, 0, 0x60001020)
+        # The image-relative table contains two entries. Use two labels with the same spelling.
+        body = bytes(12) + struct.pack("<IIH", 0, 1, 3) + struct.pack("<IIH", 4, 2, 3)
+        body += struct.pack("<IIH", 8, 3, 4)  # REL32 to __ImageBase
+        symbol = struct.Struct("<8sIhH2B")
+        symbols = symbol.pack(b"switch", 0, 1, 0x20, 2, 0)
+        symbols += b"".join(symbol.pack(b"$LN0", offset, 1, 0, 6, 0) for offset in (1, 5))
+        symbols += symbol.pack(struct.pack("<II", 0, 4), 0, 0, 0, 2, 0)
+        with tempfile.TemporaryDirectory() as work:
+            obj = Path(work) / "switch.obj"
+            obj.write_bytes(header + section + body + symbols + struct.pack("<I", 16) + b"__ImageBase\0")
+            linked = dict(mcc.linked_functions(obj, {"switch": 0x180002000}, {"switch"}, 0x180000000))
+            self.assertEqual(struct.unpack("<IIi", linked["switch"]), (0x2001, 0x2005, -0x200c))
+
     def test_inventory_counts_chained_code_and_mapped_leaves_once(self):
         functions = {10: [(10, 13)], 20: [(20, 24), (26, 28)], 30: [(30, 35)]}
         findings = [(10, 10, "C:/PRJH2A2/original/source/math.cpp", 1, ""),

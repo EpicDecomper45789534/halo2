@@ -203,7 +203,7 @@ def mcc_progress(readme):
     t = Total()
     with chdir(ROOT):
         t.matched_functions, _, t.matched_code = mcc.compare()
-        t.functions, t.code = mcc.inventory()
+        t.functions, t.code = mcc.inventory(cache=True)
     config = {"name": "mcc_release", "title": "1.3248.0.0, Jul 13 2023, halo2_release.dll"}
     table, _ = markdown([(config, t, {})])
     if not readme:

@@ -3,6 +3,7 @@
 import collections
 import difflib
 import hashlib
+import json
 import os
 import struct
 import subprocess
@@ -42,9 +43,7 @@ def read_map(path):
     return addresses, units
 
 
-def inventory():
-    """Union of the original game's assertion-identified functions and hand-mapped code, by VA."""
-    image = Image(DLL)
+def assertion_sizes(image):
     functions = functions_of(image)
     homes = collections.defaultdict(collections.Counter)
     for start, _, path, _, _ in assertions_64(image, functions):
@@ -53,6 +52,28 @@ def inventory():
     sizes = {start: sum(end - begin for begin, end in functions[start])
              for start, paths in homes.items()
              if "/prjh2a2/original/source/" in paths.most_common(1)[0][0].replace("\\", "/")}
+    return sizes
+
+
+def inventory(cache=False):
+    """Union of the original game's assertion-identified functions and hand-mapped code, by VA."""
+    image = Image(DLL)
+    if cache:
+        # Only cache the expensive, map-independent survey. Every build reads the new map.
+        key = hashlib.sha256(image.data)
+        key.update(Path(__file__).read_bytes())
+        key.update(Path(__file__).with_name("pe64_survey.py").read_bytes())
+        path = BUILD / f"inventory-{key.hexdigest()}.json"
+        if path.is_file():
+            sizes = dict(json.loads(path.read_text()))
+        else:
+            sizes = assertion_sizes(image)
+            BUILD.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile("w", dir=BUILD, delete=False) as tmp:
+                json.dump(list(sizes.items()), tmp)
+            Path(tmp.name).replace(path)
+    else:
+        sizes = assertion_sizes(image)
     addresses, units = read_map(VERSION / "map.txt")
     for unit in units.values():
         for name, size in unit.items():
@@ -74,7 +95,7 @@ def relocate(code, at, kind, target, address, base):
     struct.pack_into(fmt, code, at, value + addend)
 
 
-def linked_functions(path, addresses, wanted, base):
+def object_functions(path, wanted=None):
     """Read only the mapped AMD64 COMDATs. Each /Gy code section must hold exactly one function."""
     data = path.read_bytes()
     machine, count, _, table, total, optional, _ = struct.unpack_from("<2H3I2H", data)
@@ -88,7 +109,8 @@ def linked_functions(path, addresses, wanted, base):
         if raw[:4] == bytes(4):
             start = strings + int.from_bytes(raw[4:], "little")
             raw = data[start:data.index(0, start)]
-        name = symbols[i] = raw.rstrip(b"\0").decode("latin1")
+        name = raw.rstrip(b"\0").decode("latin1")
+        symbols[i] = name, section, offset
         if section > 0 and kind == 0x20:
             if section > count or section in functions or offset:
                 raise ValueError(f"{name}: expected one function per section, compile with /Gy")
@@ -96,22 +118,39 @@ def linked_functions(path, addresses, wanted, base):
         i += 1 + aux
 
     for section, name in functions.items():
-        if name not in wanted:
+        if wanted is not None and name not in wanted:
             continue
         size, raw, relocs, _, n, _, flags = struct.unpack_from("<4I2HI", data, 20 + (section - 1) * 40 + 16)
         if not raw or not flags & 0x20 or flags & 0x01000000:
             raise ValueError(f"{name}: unsupported code section")
-        code = bytearray(data[raw:raw + size])
+        references = []
         for i in range(n):
             at, index, kind = struct.unpack_from("<IIH", data, relocs + i * 10)
-            target = symbols[index]
-            if target not in addresses:
+            target, home, value = symbols[index]
+            # Switch tables and their destinations have local COFF names such as
+            # $LN36 that are reused across sections. Retain their offset in this one.
+            references.append((at, kind, target, value if home == section else None))
+        yield name, data[raw:raw + size], sorted(references)
+
+
+def linked_functions(path, addresses, wanted, base):
+    """Resolve labels from the compiler, and external references from the original's map."""
+    for name, raw, references in object_functions(path, wanted):
+        code = bytearray(raw)
+        for at, kind, target, local in references:
+            if local is not None:
+                va = addresses[name] + local
+            elif target == "__ImageBase":
+                va = base
+            elif target in addresses:
+                va = addresses[target]
+            else:
                 raise ValueError(f"{name}: unmapped reference to {target}")
-            relocate(code, at, kind, addresses[target], addresses[name], base)
+            relocate(code, at, kind, va, addresses[name], base)
         yield name, bytes(code)
 
 
-def compile_unit(source, output):
+def compile_unit(source, output, *, stdout=None):
     default = "build/compilers/vc141-14.16.27051/bin/cl.exe" if os.name == "nt" else BUILD / "wibo-27051/cl.exe"
     compiler = Path(os.environ.get("MCC_CL", default)).resolve()
     if not compiler.is_file():
@@ -125,7 +164,7 @@ def compile_unit(source, output):
         temp = str(output.parent.resolve())
         env.update(TMPDIR=temp, TMP=temp, TEMP=temp)
     subprocess.run([*command, "/nologo", "/c", "/O2", "/Gy", "/Zc:inline", "/fp:precise", f"/I{SOURCE}",
-                    f"/Fo{output}", str(source)], env=env, check=True)
+                    f"/Fo{output}", str(source)], env=env, check=True, stdout=stdout)
 
 
 def disassemble(code, address):

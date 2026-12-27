@@ -1,0 +1,35 @@
+"""Check inference independently of game data and wibo."""
+
+import struct
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from mcc_find import Search, recover
+
+
+class DiscoveryTest(unittest.TestCase):
+    def test_external_addends_and_local_labels(self):
+        base = 0x180000000
+        refs = [(0, 4, "external", None), (4, 5, "external", None),
+                (8, 3, "$LN0", 8), (12, 4, "__ImageBase", None)]
+        code = struct.pack("<4i", 1, 0, 0, 0)
+        linked = struct.pack("<4i", 0x101 - 4, 0x100 - 9, 0x208, -0x210)
+        self.assertEqual(recover(code, refs, linked, base + 0x200, base, {}), {"external": base + 0x300})
+        self.assertEqual(recover(code, refs, linked, base + 0x200, base, {"external": base + 0x300}), {})
+        self.assertIsNone(recover(code, refs, linked, base + 0x200, base, {"external": base + 0x301}))
+        for index in (0, 4, 8, 12):
+            wrong = bytearray(linked)
+            wrong[index] ^= 1
+            self.assertIsNone(recover(code, refs, wrong, base + 0x200, base, {}))
+
+    def test_find_exact_boundaries_and_duplicates(self):
+        body = bytes.fromhex("33 c0 c3")
+        slot = body.ljust(16, b"\xcc")
+        image = SimpleNamespace(base=0x1000, data=slot * 4, section=lambda name: (name, 0, 64, 64, 0))
+        spans = {0x1000: [(0x1000, 0x1013)], 0x1020: [(0x1020, 0x1022), (0x1022, 0x1023)]}
+        with patch("mcc_find.functions_of", return_value=spans):
+            search = Search(image)
+        self.assertEqual(list(search.find(body, [], {})), [(0x1020, {}), (0x1030, {})])
+        self.assertEqual(list(search.find(body, [], {}, 0x1020, 0x1030)), [(0x1020, {})])
+        self.assertFalse(list(search.find(body[:-1], [], {})))
