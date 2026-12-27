@@ -5799,7 +5799,7 @@ base 00400000
 005095b0 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getShape@hkCdBody@@QBEPBVhkShape@@XZ
 005095c0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getRootCollidable@hkCdBody@@QBEPBVhkCollidable@@XZ
 005095e0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getCollisionFilterInfo@hkTypedBroadPhaseHandle@@QBEIXZ
-005095f0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get_particle_list@c_particle_emitter@@QBEJXZ
+005095f0 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getSize@?$hkArray@VhkCollidablePair@@@@QBEHXZ
 00509600 f hand blamlibWin32Halo2PC_Cache_Debug:havok.obj ?havok_collision_damage_is_disabled@@YA_NXZ
 00509640 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ?getInstance@?$hkSingleton@VhkMonitorStream@@@@SAAAVhkMonitorStream@@XZ
 00509650 f code blamlibWin32Halo2PC_Cache_Debug:havok.obj ??4?$hkEnum@W4MotionType@hkRigidBodyCinfo@@C@@QAEXW4MotionType@hkRigidBodyCinfo@@@Z
@@ -7162,7 +7162,7 @@ base 00400000
 00557740 f hand blamlibWin32Halo2PC_Cache_Debug:particle_emitter.obj ?get@c_particle@@SAPAV1@J@Z
 00557760 f code blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?try_get@c_particle@@SAPAV1@J@Z
 00557780 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get@c_particle_emitter@@SAPAV1@J@Z
-005577a0 f none blamlibWin32Halo2PC_Cache_Debug:particle_system.obj halo07_sub_005577a0
+005577a0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get_particle_list@c_particle_emitter@@QBEJXZ
 005577b0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get_next_emitter@c_particle_emitter@@QBEJXZ
 005577c0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get@c_particle_location@@SAPAV1@J@Z
 005577e0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_system.obj ?get_next_location@c_particle_location@@QBEJXZ
