@@ -55,6 +55,10 @@
 #undef TEST_FLAG
 #define TEST_FLAG(flags, bit) ((flags).test(bit))
 
+/* ---------- prototypes */
+
+void aim_eye_matrix_at_world_point(real_point3d const *focus_point, real_matrix4x3 *eye_matrix, real_matrix4x3 *head_matrix);
+
 /* ---------- globals */
 
 string_id debug_unit_animation_forced_seat = _string_id_invalid;
@@ -167,6 +171,34 @@ void unit_enable_eye_tracking(long unit_index, bool setting)
 	}
 
 	unit->unit.flags.set(_unit_enable_eye_tracking_bit, setting);
+}
+
+void aim_eye_matrix_at_world_point(real_point3d const *focus_point, real_matrix4x3 *eye_matrix, real_matrix4x3 *head_matrix)
+{
+	match_assert(THIS_FILE, 3031, focus_point);
+	match_assert(THIS_FILE, 3032, eye_matrix);
+
+	real_vector3d eye_space_vector;
+	real_matrix4x3 normalized_eye_matrix;
+	real_matrix4x3 eye_rotation;
+	static real k_yaw_angle_bounds = 30.0f * k_degrees_to_radians;
+	static real k_pitch_angle_bounds = 15.0f * k_degrees_to_radians;
+
+	match_assert(THIS_FILE, 3046, focus_point);
+	match_assert(THIS_FILE, 3047, eye_matrix);
+	match_assert(THIS_FILE, 3048, head_matrix);
+
+	real eye_scale = eye_matrix->scale;
+	real_euler_angles2d euler_angles;
+	matrix4x3_from_point_and_vectors(&normalized_eye_matrix, &eye_matrix->position, &head_matrix->forward, &head_matrix->up);
+	matrix4x3_inverse_transform_point(&normalized_eye_matrix, focus_point, (real_point3d *)&eye_space_vector);
+	approximate_normalize3d(&eye_space_vector);
+	euler_angles2d_from_vector3d(&euler_angles, &eye_space_vector);
+	euler_angles.yaw = PIN(euler_angles.yaw, -k_yaw_angle_bounds, k_yaw_angle_bounds);
+	euler_angles.pitch = PIN(euler_angles.pitch, -k_pitch_angle_bounds, k_pitch_angle_bounds);
+	matrix4x3_rotation_from_angles(&eye_rotation, euler_angles.yaw, euler_angles.pitch, 0.0f);
+	matrix4x3_multiply(&normalized_eye_matrix, &eye_rotation, eye_matrix);
+	eye_matrix->scale = eye_scale;
 }
 
 void append_animation_name(char const *prefix, char const *suffix, char *debug_string, int string_size, c_model_animation_graph const *graph, c_animation_id animation_id)

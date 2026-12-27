@@ -46,10 +46,8 @@
 #include "units/bipeds.h"
 #include "units/vehicle_definitions.h"
 #include "units/vehicles.h"
-#ifndef TAG_BUILD
 /* The original sees a type aligned to 16 here, so that cl passes no parameter in ebx; which of its headers brings it is not known. */
 #include <xmmintrin.h>
-#endif
 
 /* ---------- constants */
 
@@ -106,6 +104,10 @@ struct s_compressed_pca_vertex_old
 	short weights[k_pca_weights_per_vertex];
 };
 
+/* ---------- prototypes */
+
+inline bool sample_lightmap(geometry_lightmap_lookup const &geometry, real_rgb_color *lightmap_sample, real *fake_sun);
+
 /* ---------- globals */
 
 render_lighting const default_object_lighting =
@@ -161,6 +163,11 @@ bool debug_object_lights = false;
 
 long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, render_radiosity *radiosity, unsigned long flags, bool ignore_transparent_surfaces);
 
+inline bool sample_lightmap(
+	geometry_lightmap_lookup const &geometry,
+	real_rgb_color *lightmap_sample,
+	real *fake_sun);
+
 long lights_distant_lighting_from_collision(
 	collision_result const *collision,
 	render_radiosity *radiosity)
@@ -188,3 +195,26 @@ void object_lights_debug_render(void)
 void lightmap_sample_debug_spray_proc(
 	collision_result *collision,
 	void *userdata);
+
+bool lightmap_sample_at_collision(
+	collision_result const *collision,
+	real_rgb_color *lightmap_color)
+{
+	geometry_lightmap_lookup geometry;
+	bool success = false;
+	real fake_sun;
+
+	match_assert(THIS_FILE, 2240, collision);
+	match_assert(THIS_FILE, 2241, lightmap_color);
+
+	*lightmap_color = global_real_argb_black->rgb;
+	fake_sun = 0.0f;
+
+	if (global_structure_lightmap_get() && structure_render_surface_from_point_and_leaf(collision, &geometry, false))
+	{
+		/* an original bug: the result is not kept, so the function always returns false and decals never take the brightness of the lightmap */
+		sample_lightmap(geometry, lightmap_color, &fake_sun);
+	}
+
+	return success;
+}

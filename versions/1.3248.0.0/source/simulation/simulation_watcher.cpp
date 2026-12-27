@@ -47,91 +47,41 @@ void c_simulation_watcher::destroy_watcher()
 	m_world = NULL;
 }
 
-e_simulation_status c_simulation_watcher::describe_status_simple() const
+bool c_simulation_watcher::get_machine_connectivity(s_machine_identifier const *machine_identifier) const
 {
-	e_simulation_status status = _simulation_state_unknown;
+	bool connectivity = false;
 
-	if (m_world != NULL)
+	match_assert(THIS_FILE, 1091, machine_identifier);
+
+	if (m_observer != NULL && get_machine_index_by_identifier(machine_identifier) != NONE)
 	{
-		if (m_world->is_local())
+		long observer_channel_index = m_observer->observer_channel_find_by_machine_identifier(_network_observer_owner_simulation, (s_transport_unique_identifier const *)machine_identifier);
+		if (observer_channel_index != NONE && m_observer->observer_channel_connected(_network_observer_owner_simulation, observer_channel_index))
 		{
-			status = _simulation_state_local_connection;
-		}
-		else if (main_blocking_load_in_progress(NULL))
-		{
-			status = _simulation_state_loading_map;
-		}
-		else if (network_life_cycle_game_is_in_progress())
-		{
-			if (m_world->is_authority())
-			{
-				switch (m_world->get_state())
-				{
-				case _simulation_world_state_joining:
-					status = _simulation_state_host_waiting_for_peers;
-					break;
-				case _simulation_world_state_active:
-					status = _simulation_state_running;
-					break;
-				case _simulation_world_state_handoff:
-					status = _simulation_state_host_handoff;
-					break;
-				case _simulation_world_state_leaving:
-					status = _simulation_state_host_leaving;
-					break;
-				}
-			}
-			else
-			{
-				switch (m_world->get_state())
-				{
-				case _simulation_world_state_joining:
-					status = _simulation_state_peer_simulation_joining;
-					break;
-				case _simulation_world_state_active:
-					status = _simulation_state_running;
-					break;
-				case _simulation_world_state_leaving:
-					status = _simulation_state_peer_leaving;
-					break;
-				}
-			}
-
-			if (status == _simulation_state_unknown && m_session != NULL)
-			{
-				switch (m_session->current_local_state())
-				{
-				case _network_session_state_peer_joining:
-					status = _simulation_state_peer_session_joining;
-					break;
-				case _network_session_state_peer_join_abort:
-					status = _simulation_state_peer_join_abort;
-					break;
-				case _network_session_state_peer_established:
-					status = _simulation_state_peer_connecting;
-					break;
-				case _network_session_state_peer_leaving:
-					status = _simulation_state_peer_leaving;
-					break;
-				case _network_session_state_host_established:
-					status = _simulation_state_host_waiting_for_peers;
-					break;
-				case _network_session_state_host_disband:
-					status = _simulation_state_host_leaving;
-					break;
-				case _network_session_state_host_handoff:
-					status = _simulation_state_host_handoff;
-					break;
-				case _network_session_state_host_reestablish:
-					status = _simulation_state_host_reestablish;
-					break;
-				case _network_session_state_election:
-					status = _simulation_state_peer_electing_new_host;
-					break;
-				}
-			}
+			connectivity = true;
 		}
 	}
 
-	return status;
+	return connectivity;
+}
+
+simulation_player_update *c_simulation_watcher::player_update_allocate(long *player_update_count, long maximum_player_update_count, simulation_player_update *player_updates) const
+{
+	match_assert(THIS_FILE, 1119, player_update_count);
+	match_assert(THIS_FILE, 1120, *player_update_count>=0 && *player_update_count<maximum_player_update_count);
+	match_assert(THIS_FILE, 1121, player_updates);
+
+	(*player_update_count)++;
+	return &player_updates[*player_update_count - 1];
+}
+
+void c_simulation_watcher::notify_channel_died(long observer_channel_index)
+{
+#ifdef DEBUG
+	if (m_world != NULL)
+	{
+		c_simulation_view *view = m_world->get_view_by_observer(observer_channel_index);
+		match_assert(THIS_FILE, 2126, view==NULL);
+	}
+#endif
 }

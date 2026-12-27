@@ -18,10 +18,8 @@
 #include "scenario/scenario.h"
 #include "tag_files/tag_groups.h"
 #include "visibility/visibility_collection.h"
-#ifndef TAG_BUILD
 /* The original sees a type aligned to 16 here, so that cl passes no parameter in ebx; which of its headers brings it is not known. */
 #include <xmmintrin.h>
-#endif
 
 /* ---------- constants */
 
@@ -73,6 +71,26 @@ void antenna_update(antenna_datum *antenna, antenna_definition *antenna_definiti
 s_data_array *antenna_data;
 
 /* ---------- public code */
+
+void antenna_render(long object_index, long antenna_index)
+{
+	antenna_datum *antenna = antenna_get(antenna_index);
+	antenna_definition *definition = antenna_definition_get(antenna->definition_index);
+
+	if (!antenna->error)
+	{
+		match_assert(THIS_FILE, 214, antenna->object_index==object_index);
+
+		if (antenna->updates_since_last_render > ANTENNA_RENDER_CATCH_UP_UPDATE_THRESHOLD)
+		{
+			antenna_update(antenna, definition, ANTENNA_RENDER_CATCH_UP_DT);
+			antenna_update(antenna, definition, ANTENNA_RENDER_CATCH_UP_DT);
+			antenna_update(antenna, definition, ANTENNA_RENDER_CATCH_UP_DT);
+		}
+
+		antenna->updates_since_last_render = 0;
+	}
+}
 
 void antennas_update(real dt)
 {

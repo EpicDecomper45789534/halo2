@@ -81,6 +81,7 @@ weapon_magazine *weapon_magazine_get(weapon_datum *weapon, short magazine_index)
 #define weapon_trigger_get(w, trigger_index) (&(w)->weapon.triggers[trigger_index])
 #define weapon_magazine_get(w, magazine_index) (&(w)->weapon.magazines[magazine_index])
 #endif
+long weapon_get_effect_object_index(long weapon_index);
 void weapon_magazine_finish_reload(long weapon_index, short magazine_index, bool interrupted);
 void weapon_barrel_clear_empty_click_bit(long weapon_index, short barrel_index);
 void weapon_magazine_set_state(long weapon_index, short magazine_index, short magazine_state);
@@ -126,6 +127,21 @@ bool weapon_is_dual_wielded(long weapon_index)
 	return dual_wielded;
 }
 
+long weapon_get_effect_object_index(long weapon_index)
+{
+	weapon_datum const *weapon = weapon_get(weapon_index);
+	struct weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
+	long effect_object_index = weapon_index;
+
+	if ((object_is_hidden_non_recursive(weapon_index) || match_assert_return(THIS_FILE, 3974, weapon_definition)->object.model.index == NONE)
+		&& weapon->object.parent_object_index != NONE)
+	{
+		effect_object_index = weapon->object.parent_object_index;
+	}
+
+	return effect_object_index;
+}
+
 bool weapon_magazine_starting_continuous_reload(long weapon_index, short magazine_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
@@ -162,6 +178,30 @@ void weapon_barrel_clear_empty_click_bit(long weapon_index, short barrel_index)
 		{
 			SET_BIT(barrel->flags, _weapon_barrel_did_empty_click_bit, false);
 		}
+	}
+}
+
+void emulated_first_person_animation_callback(long user_param, real frame, s_animation_key_event const *key_event)
+{
+	match_assert(THIS_FILE, 7239, key_event);
+	match_assert(THIS_FILE, 7240, user_param!= NONE);
+
+	long weapon_index = user_param;
+
+	if (key_event->type == _animation_event_sound_trigger && key_event->sound_or_effect_index != NONE)
+	{
+		object_marker marker;
+
+		if (key_event->marker_name == _string_id_invalid ||
+			key_event->marker_name == _string_id_unused ||
+			object_get_markers_by_string_id(weapon_index, key_event->marker_name, &marker, 1) < 1)
+		{
+			marker.node_index = 0;
+			marker.node_matrix.position = *global_origin3d;
+			marker.node_matrix.forward = *global_forward3d;
+		}
+
+		object_impulse_sound_new(weapon_index, key_event->sound_or_effect_index, marker.node_index, &marker.node_matrix.position, &marker.node_matrix.forward, 1.0f);
 	}
 }
 

@@ -6,9 +6,6 @@
 /* ---------- headers */
 
 #include "cache/cache_files.h"
-#ifdef TAG_BUILD
-#include "editor/editor_stubs.h"
-#endif
 #include "cseries/cseries.h"
 #include "architect/h2alang/h2alang.h"
 #include "cseries/progress.h"
@@ -17,15 +14,9 @@
 #include "game/game_options.h"
 #include "game/players.h"
 #include "math/color_math.h"
-#ifdef TAG_BUILD
-#include "math/random_math.h"
-#endif
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "memory/static_arrays.h"
-#ifdef TAG_BUILD
-#include "memory/wrapped_arrays.h"
-#endif
 #include "models/model_definitions.h"
 #include "models/render_model_definitions.h"
 #include "objects/object_definitions.h"
@@ -39,12 +30,6 @@
 #include "simulation/game_interface/simulation_game_action.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
-
-#ifdef TAG_BUILD
-#include "cseries/cseries_errors.h"
-#include "cseries/sort.h"
-#include "scenario/scenario_constants.h"
-#endif
 
 /* ---------- constants */
 
@@ -85,33 +70,15 @@ struct s_object_placement_globals
 	short placed_structure_bsp_index;
 };
 
-#ifdef TAG_BUILD
-/* where the scenario places the object with this identifier */
-struct s_scenario_object_lookup
-{
-	c_object_identifier object_identifier;
-	long scenario_datum_index;
-	long name_index;
-	s_scenario_object *scenario_object;
-	bool reconnected;
-};
-#endif
-
 /* ---------- prototypes */
 
-#ifdef TAG_BUILD
-static bool scenario_object_lookup_sort(s_scenario_object_lookup const *a, s_scenario_object_lookup const *b);
-static bool scenario_object_lookup_compare(s_scenario_object_lookup const &lookup, c_object_identifier const &object_identifier);
-static void object_placement_reconnect_to_map_internal(void);
-void havok_shapes_clear_mopp_object_index_array();
-#endif
-
-s_scenario_object *find_scenario_object(e_object_type object_type, long scenario_datum_index);
 bool object_inside_bsp_transition(long object_index, long bsp_index_key);
 bool scenario_object_managed_by_script(s_scenario_object const *scenario_object);
 
+bool object_definition_has_persistent_state(e_object_type object_type, long object_definition_index);
 bool scenario_object_is_placed_globally(s_scenario_object const *scenario_object);
 bool scenario_object_has_persistent_state(s_scenario_object const *scenario_object);
+bool valid_object_creation_position(long object_definition_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale);
 
 /* ---------- globals */
 
@@ -134,11 +101,6 @@ static long const g_maximum_scenario_object_datum_counts[NUMBER_OF_OBJECT_TYPES]
 	128
 };
 
-#ifdef TAG_BUILD
-/* objects of the structure whose position is locked in the editor are made anew when the scenario changes; a guess, nobody sets it */
-bool object_placement_recreate_locked_objects;
-#endif
-
 /* ---------- code */
 
 void object_placement_initialize(void)
@@ -156,63 +118,13 @@ void object_placement_initialize_for_new_structure_bsp(void)
 {
 	match_assert(THIS_FILE, 131, global_structure_bsp_index==object_placement_globals->placed_structure_bsp_index);
 
-#ifdef TAG_BUILD
-	progress_new(c_string_resource(0x139f).c_str());
-	havok_shapes_clear_mopp_object_index_array();
-	object_placement_reconnect_to_map_internal();
-#else
 	progress_new("placing objects on bsp");
-#endif
 
 	if (!cinematic_in_progress() || !cinematic_suppressing_bsp_object_creation())
 	{
 		object_placement_create_bsp_objects();
 	}
 	progress_done();
-}
-
-void object_placement_reset_from_teleport(long object_index)
-{
-	object_datum *object = object_get(object_index);
-
-#ifdef DEBUG
-	{
-		s_scenario_object *scenario_object = object->object.object_identifier.is_scenario_object()
-			? find_scenario_object(object->object.object_identifier.get_type(), object->object.scenario_datum_index)
-			: NULL;
-
-		match_assert(THIS_FILE, 263, !object->object.object_identifier.is_scenario_object() || scenario_object!=NULL);
-	}
-#endif
-
-	bool object_was_in_limbo = object->object.flags.test(_object_in_limbo_bit);
-	bool object_should_reconnect = object->object.flags.test(_object_reconnect_to_map_bit);
-
-	if (object_was_in_limbo && object_should_reconnect)
-	{
-		object_set_in_limbo(object_index, false);
-		object->object.flags.set(_object_reconnect_to_map_bit, false);
-		object->object.structure_bsp_index = (char)global_structure_bsp_index_get();
-	}
-}
-
-s_scenario_object *find_scenario_object(e_object_type object_type, long scenario_datum_index)
-{
-	s_scenario_object *scenario_object = NULL;
-	object_type_definition *definition = object_type_definition_get(object_type);
-
-	if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
-	{
-		long scenario_datum_element_size;
-		tag_block *scenario_datums = scenario_get_object_type_scenario_datums(global_scenario_get(), object_type, &scenario_datum_element_size);
-
-		if (IN_RANGE(scenario_datum_index, 0, scenario_datums->count - 1))
-		{
-			scenario_object = (s_scenario_object *)tag_block_get_element_with_size(scenario_datums, scenario_datum_index, scenario_datum_element_size);
-		}
-	}
-
-	return scenario_object;
 }
 
 long object_placement_bsp_index_key_from_bsp_indices(long first_bsp_index, long second_bsp_index)
@@ -227,39 +139,39 @@ bool object_inside_bsp_transition(long object_index, long bsp_index_key);
 
 /* The operands are the wrong way round for std::upper_bound. */
 
-void object_placement_create_bsp_objects(void);
-
-tag_block *scenario_get_object_type_scenario_datums(scenario *scenario, e_object_type object_type, long *size)
+bool object_placement_inside_structure_bsp(e_object_type object_type, s_scenario_object const *scenario_object)
 {
-	long placement_tag_block_element_size;
-	long placement_tag_block_offset;
+	bool inside_bsp = false;
 
-	object_type_get_placement_tag_block(object_type, &placement_tag_block_offset, &placement_tag_block_element_size);
-	match_assert(THIS_FILE, 1100, placement_tag_block_offset!=NONE);
-	match_assert(THIS_FILE, 1101, placement_tag_block_offset>=0 && placement_tag_block_offset<=sizeof(struct scenario)+sizeof(struct tag_block));
+	match_assert(THIS_FILE, 870, scenario_object);
 
-	if (size != NULL)
+	if (global_structure_bsp_index_get() != NONE && object_type != NONE && scenario_object->header.palette_entry_index != NONE)
 	{
-		*size = placement_tag_block_element_size;
+		scenario *scenario = global_scenario_get();
+		tag_block *scenario_palette = scenario_get_object_type_scenario_palette(scenario, object_type);
+		scenario_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(scenario_palette, scenario_object->header.palette_entry_index, scenario_object_palette_entry);
+		match_assert(THIS_FILE, 880, palette_entry);
+
+		if (palette_entry->reference.index != NONE)
+		{
+			real_vector3d forward;
+			real_vector3d up;
+
+			vectors3d_from_euler_angles3d(&forward, &up, &scenario_object->object.rotation);
+			inside_bsp = valid_object_creation_position(palette_entry->reference.index, &scenario_object->object.position, &forward, &up, scenario_object_get_scale(scenario_object));
+		}
 	}
 
-	return (tag_block *)((byte *)scenario + placement_tag_block_offset);
+	return inside_bsp;
 }
 
-tag_block *scenario_get_object_type_scenario_palette(scenario *scenario, e_object_type object_type)
+void object_placement_create_bsp_objects(void);
+
+tag_block *scenario_get_object_type_scenario_palette(scenario *scenario, e_object_type object_type);
+
+__declspec(noinline) scenario_object_palette_entry *scenario_object_get_palette_entry(scenario *scenario, s_scenario_object const *scenario_object)
 {
-	long palette_tag_block_offset = object_type_get_palette_tag_block_offset(object_type);
-
-	match_assert(THIS_FILE, 1114, palette_tag_block_offset!=NONE);
-	match_assert(THIS_FILE, 1115, palette_tag_block_offset>=0 && palette_tag_block_offset<=sizeof(struct scenario)+sizeof(struct tag_block));
-	match_assert(THIS_FILE, 1117, scenario);
-
-	return (tag_block *)((byte *)scenario + palette_tag_block_offset);
-}
-
-scenario_object_palette_entry *scenario_object_get_palette_entry(scenario *scenario, s_scenario_object const *scenario_object)
-{
-	match_assert(THIS_FILE, 1126, scenario_object);
+	match_assert(THIS_FILE, 1136, scenario_object);
 
 	scenario_object_palette_entry *palette_entry = NULL;
 
@@ -300,6 +212,13 @@ object_definition *scenario_object_get_object_definition(scenario *scenario, s_s
 	return object_definition;
 }
 
+__declspec(noinline) bool scenario_object_managed_by_script(s_scenario_object const *scenario_object)
+{
+	match_assert(THIS_FILE, 1243, scenario_object);
+
+	return scenario_object->header.name_index != NONE;
+}
+
 bool scenario_object_is_placed_globally(s_scenario_object const *scenario_object)
 {
 	bool object_is_placed_at_startup = !scenario_object->object.placement_flags.test(_scenario_object_placement_not_automatic_bit);
@@ -310,138 +229,115 @@ bool scenario_object_is_placed_globally(s_scenario_object const *scenario_object
 	return object_is_placed_at_startup && (object_is_persistent || global_placement);
 }
 
-e_object_bsp_placement_policy get_runtime_object_placement_policy(s_scenario_object const *scenario_object);
-
-#ifdef TAG_BUILD
-
-static bool scenario_object_lookup_sort(s_scenario_object_lookup const *a, s_scenario_object_lookup const *b)
+__declspec(noinline) bool scenario_object_has_persistent_state(s_scenario_object const *scenario_object)
 {
-	return csmemcmp(&b->object_identifier, &a->object_identifier, sizeof(c_object_identifier)) < 0;
-}
+	match_assert(THIS_FILE, 1252, scenario_object);
 
-static bool scenario_object_lookup_compare(s_scenario_object_lookup const &lookup, c_object_identifier const &object_identifier)
-{
-	return csmemcmp(&lookup.object_identifier, &object_identifier, sizeof(c_object_identifier)) < 0;
-}
+	bool persistent_state = false;
 
-/* The editor has moved, added or deleted elements of the placements of a type of object. */
-
-/* The same for the names of the objects. */
-
-static void object_placement_reconnect_to_map_internal(void)
-{
-	scenario *scenario = global_scenario_get();
-	long max_scenario_object_datum_count = 0;
-	c_static_stack<s_scenario_object_lookup, k_maximum_scenario_object_datum_count> object_id_key_list;
-	c_static_flags<k_maximum_scenario_object_datum_count> connected_object_id_keys(k_maximum_scenario_object_datum_count, 0);
-
-	for (e_object_type object_type = _object_type_biped; object_type < NUMBER_OF_OBJECT_TYPES; ++object_type)
+	if (scenario_object_managed_by_script(scenario_object))
 	{
-		object_type_definition *definition = object_type_definition_get(object_type);
+		persistent_state = true;
+	}
+	else
+	{
+		e_object_type object_type = scenario_object->object.object_identifier.get_type();
+		scenario_object_palette_entry *palette_entry = scenario_object_get_palette_entry(global_scenario_get(), scenario_object);
 
-		if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
+		if (palette_entry != NULL && palette_entry->reference.index != NONE)
 		{
-			long scenario_datum_element_size;
-			tag_block *scenario_datums = scenario_get_object_type_scenario_datums(scenario, object_type, &scenario_datum_element_size);
-			long scenario_datum_index;
+			long object_definition_index = palette_entry->reference.index;
 
-			max_scenario_object_datum_count += scenario_datums->definition->maximum_element_count;
-
-			for (scenario_datum_index = 0; scenario_datum_index < scenario_datums->count; scenario_datum_index++)
-			{
-				s_scenario_object *scenario_object = (s_scenario_object *)tag_block_get_element_with_size(scenario_datums, scenario_datum_index, scenario_datum_element_size);
-				s_scenario_object_lookup key = { scenario_object->object.object_identifier, scenario_datum_index, scenario_object->header.name_index, scenario_object, false };
-
-				object_id_key_list.push_back(key);
-			}
+			persistent_state = object_definition_has_persistent_state(object_type, object_definition_index);
 		}
 	}
 
-	match_assert(THIS_FILE, 1469, max_scenario_object_datum_count==k_maximum_scenario_object_datum_count);
-
-	qsort_elements(object_id_key_list.get_elements(), object_id_key_list.count(), sizeof(s_scenario_object_lookup), (sort_elements_compare_function)scenario_object_lookup_sort, NULL);
-	s_scenario_object_lookup *lookups = object_id_key_list.get_elements();
-	s_scenario_object_lookup *lookups_end = &lookups[object_id_key_list.count()];
-
-	{
-		c_object_iterator<object_datum> iterator;
-
-		iterator.begin(0, 0);
-
-		while (iterator.next())
-		{
-			object_datum *object = iterator.get_datum();
-			if (object->object.object_identifier.is_scenario_object())
-			{
-				bool reconnected = false;
-				s_scenario_object_lookup *key;
-
-				match_assert(THIS_FILE, 1487, object->object.scenario_datum_index!=NONE);
-
-				key = std::lower_bound(lookups, lookups_end, object->object.object_identifier, scenario_object_lookup_compare);
-				match_assert(THIS_FILE, 1489, key);
-
-				if (key != lookups_end)
-				{
-					scenario_object_palette_entry *palette_entry = scenario_object_get_palette_entry(scenario, key->scenario_object);
-					bool recreate = object_placement_recreate_locked_objects
-						&& key->scenario_object->object.placement_flags.test(_scenario_object_placement_editor_lock_position_and_rotation_bit)
-						&& object->object.object_identifier.get_source() == _object_source_structure_object;
-
-					if (key->object_identifier.is_equal(&object->object.object_identifier)
-						&& !recreate
-						&& palette_entry
-						&& palette_entry->reference.index == object->definition_index)
-					{
-						object->object.scenario_datum_index = (short)key->scenario_datum_index;
-						object->object.name_index = (short)key->name_index;
-						connected_object_id_keys.set(key - lookups, true);
-						reconnected = true;
-					}
-				}
-
-				if (!reconnected)
-				{
-					object->object.scenario_datum_index = NONE;
-					object->object.object_identifier.clear_for_deletion();
-					object_delete_immediately(iterator.get_index());
-				}
-			}
-		}
-	}
-
-	if (game_in_editor())
-	{
-		long lookup_index;
-
-		for (lookup_index = 0; lookup_index < object_id_key_list.count(); lookup_index++)
-		{
-			s_scenario_object_lookup *lookup = object_id_key_list.get(lookup_index);
-
-			if (!connected_object_id_keys.test(lookup_index))
-			{
-				e_object_type object_type = lookup->object_identifier.get_type();
-				object_type_definition *definition = object_type_definition_get(object_type);
-
-				if (definition->placement_tag_block_offset != NONE && definition->palette_tag_block_offset != NONE)
-				{
-					long scenario_datum_element_size;
-					tag_block *scenario_datums = scenario_get_object_type_scenario_datums(scenario, object_type, &scenario_datum_element_size);
-					tag_block *scenario_palette = scenario_get_object_type_scenario_palette(scenario, object_type);
-					s_scenario_object *scenario_object = (s_scenario_object *)tag_block_get_element_with_size(scenario_datums, lookup->scenario_datum_index, scenario_datum_element_size);
-					bool place = scenario_object_is_placed_globally(scenario_object);
-
-					if (place)
-					{
-						object_new_from_scenario(object_type, lookup->scenario_datum_index, scenario_object, scenario_palette, true);
-						connected_object_id_keys.set(lookup_index, true);
-					}
-				}
-			}
-		}
-	}
+	return persistent_state;
 }
 
-/* Makes the object like its placement in the scenario; creates or deletes it if it has to. */
+__declspec(noinline) e_object_bsp_placement_policy get_runtime_object_placement_policy(s_scenario_object const *scenario_object)
+{
+	match_assert(THIS_FILE, 1304, scenario_object);
 
-#endif // TAG_BUILD
+	e_object_bsp_placement_policy runtime_policy = _object_bsp_placement_policy_never;
+
+	switch (scenario_object->object.bsp_placement_policy)
+	{
+	case _scenario_object_bsp_placement_default:
+		switch (scenario_object->object.object_identifier.get_source())
+		{
+		case _object_source_structure_object:
+			runtime_policy = _object_bsp_placement_policy_only_on_origin_bsp;
+			break;
+		case _object_source_editor:
+			runtime_policy = scenario_object->object.object_identifier.get_origin_bsp() != NONE
+				&& !TEST_MASK(FLAG(scenario_object->object.object_identifier.get_type()), _object_mask_bsp_policy_always_placed)
+				? _object_bsp_placement_policy_only_on_origin_bsp
+				: _object_bsp_placement_policy_always;
+			break;
+		default:
+			match_vassert(THIS_FILE, 1327, false, "invalid scenario object source for runtime bsp policy");
+			break;
+		}
+		break;
+	case _scenario_object_bsp_placement_always:
+		runtime_policy = _object_bsp_placement_policy_always;
+		break;
+	case _scenario_object_bsp_placement_manual_flags:
+		runtime_policy = _object_bsp_placement_policy_manual_bsp_flags;
+		break;
+	}
+
+	return runtime_policy;
+}
+
+bool valid_object_creation_position(long object_definition_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale)
+{
+	match_assert(THIS_FILE, 1357, object_definition_index!=NONE);
+	match_assert(THIS_FILE, 1358, position);
+	match_assert(THIS_FILE, 1359, forward);
+	match_assert(THIS_FILE, 1360, up);
+
+	bool inside_bsp = scenario_leaf_index_from_point(position) != NONE;
+
+	if (!inside_bsp)
+	{
+		object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_definition_index);
+		real_matrix4x3 root_node_matrix = *global_identity4x3;
+
+		if (object_definition->object.model.index != NONE)
+		{
+			s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+			if (model_definition->render_model.index != NONE)
+			{
+				render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, model_definition->render_model.index);
+				real_orientation root_node_orientation;
+
+				render_model_definition_get_node_orientation(render_model, 0, &root_node_orientation);
+				matrix4x3_from_orientation(&root_node_matrix, &root_node_orientation);
+			}
+		}
+
+		real_matrix4x3 matrix;
+		real_point3d bounding_sphere_center;
+
+		matrix4x3_from_point_and_vectors(&matrix, position, forward, up);
+		matrix4x3_multiply(&matrix, &root_node_matrix, &matrix);
+		matrix4x3_transform_point(&matrix, &object_definition->object.bounding_offset, &bounding_sphere_center);
+
+		if (scenario_leaf_index_from_point(&bounding_sphere_center) != NONE)
+		{
+			inside_bsp = true;
+		}
+	}
+
+	return inside_bsp;
+}
+
+real scenario_object_get_scale(s_scenario_object const *scenario_object)
+{
+	match_assert(THIS_FILE, 1406, scenario_object);
+
+	return scenario_object->object.scale > 0.0f ? scenario_object->object.scale : 1.0f;
+}

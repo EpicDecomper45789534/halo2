@@ -65,9 +65,129 @@ static real const k_projectile_impact_effect_material_effect_max = 1.0f;
 
 /* ---------- public code */
 
+long c_simulation_projectile_entity_definition::state_data_size()
+{
+	return sizeof(s_simulation_projectile_state_data);
+}
+
 bool c_simulation_projectile_entity_definition::handle_delete_object(long projectile_index)
 {
 	projectile_hide(projectile_index);
 
 	return false;
+}
+
+bool c_simulation_projectile_entity_definition::get_object_interpolation_data(
+	long state_data_size,
+	void const *state_data,
+	s_simulation_object_interploation_data *object_interpolation_data_out)
+{
+	s_simulation_projectile_state_data const *projectile_state_data = (s_simulation_projectile_state_data const *)state_data;
+
+	match_assert(THIS_FILE, 406, state_data_size==sizeof(struct s_simulation_projectile_state_data));
+	match_assert(THIS_FILE, 407, object_interpolation_data_out);
+
+	*object_interpolation_data_out = projectile_state_data->object_state.interpolation_data;
+
+	return true;
+}
+
+void c_simulation_projectile_entity_definition::set_object_interpolation_data(
+	long state_data_size,
+	void *state_data,
+	s_simulation_object_interploation_data const *object_interpolation_data)
+{
+	s_simulation_projectile_state_data *projectile_state_data = (s_simulation_projectile_state_data *)state_data;
+
+	match_assert(THIS_FILE, 421, state_data_size==sizeof(struct s_simulation_projectile_state_data));
+	match_assert(THIS_FILE, 422, object_interpolation_data);
+
+	projectile_state_data->object_state.interpolation_data = *object_interpolation_data;
+}
+
+void c_simulation_projectile_entity_definition::write_creation_description_to_string(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = 0.0f;
+
+	match_assert(THIS_FILE, 525, buffer);
+
+	simulation_calculate_entity_creation_priority(entity, telemetry_data, &relevance);
+	csnzprintf(buffer, buffer_length, "projectile creation: relevance=%5.3f", relevance);
+}
+
+void c_simulation_projectile_entity_definition::write_update_description_to_string(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = 0.0f;
+	long update_period = 0;
+	char object_description[1024];
+
+	match_assert(THIS_FILE, 799, buffer);
+
+	object_write_update_description_to_string(entity, update_data, sizeof(object_description), object_description);
+	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
+	csnzprintf(buffer, buffer_length, "projectile update:%s relevance=%5.3f:period=%d", object_description, relevance, update_period);
+}
+
+void c_simulation_projectile_attached_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 899, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 111;
+}
+
+void c_simulation_projectile_effect_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	s_simulation_projectile_effect_event_data const *projectile_effect_data = (s_simulation_projectile_effect_event_data const *)event->get_payload_data();
+
+	match_assert(THIS_FILE, 1139, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 53;
+	*out_minimum_required_bits += simulation_definition_index_bits();
+	if (TEST_BIT(projectile_effect_data->projectile_effect_flags, _simulation_projectile_effect_material_response_bit))
+	{
+		*out_minimum_required_bits += 29;
+	}
+}
+
+void c_simulation_projectile_impact_effect_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	s_simulation_projectile_impact_effect_event_data const *projectile_impact_effect_data = (s_simulation_projectile_impact_effect_event_data const *)event->get_payload_data();
+
+	match_assert(THIS_FILE, 1412, event);
+	match_assert(THIS_FILE, 1413, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 68;
+	*out_minimum_required_bits += simulation_definition_index_bits();
+}
+
+void c_simulation_projectile_object_impact_effect_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	s_simulation_projectile_object_impact_effect_event_data const *projectile_object_impact_effect_data = (s_simulation_projectile_object_impact_effect_event_data const *)event->get_payload_data();
+
+	match_assert(THIS_FILE, 1761, event);
+	match_assert(THIS_FILE, 1762, telemetry_data);
+	match_assert(THIS_FILE, 1763, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 76;
+	*out_minimum_required_bits += simulation_definition_index_bits();
 }

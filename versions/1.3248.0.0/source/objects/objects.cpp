@@ -291,6 +291,8 @@ struct dump_datum
 
 /* ---------- prototypes */
 
+bool object_find_initial_location(long object_index, location *location);
+void object_debug_record_node_orientations_computed(long object_index, bool render_only_nodes, long node_count, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags, real elapsed_time);
 void objects_garbage_find(long mode, byte *working_memory, long working_memory_size);
 long objects_garbage_release(long mode, byte *working_memory, long working_memory_size, bool *out_more_to_release, char *out_description, long description_size);
 long objects_garbage_compact(long mode, byte *working_memory, long working_memory_size, bool *out_more_to_release, char *out_description, long description_size);
@@ -299,22 +301,32 @@ void objects_garbage_verify(void);
 #else
 #define objects_garbage_verify() ((void)0)
 #endif
+void object_disconnect_from_map(long object_index);
+void object_reconnect_to_map(long object_index, location const *location);
 void object_render_debug_internal(long object_index);
 #ifdef DEBUG
 void cluster_verify_object_payload(long object_index, s_object_cluster_payload const *payload);
 #else
 #define cluster_verify_object_payload(object_index, payload) ((void)0)
 #endif
+void object_prepare_axis_vectors(long object_index, real_vector3d *forward, real_vector3d *up);
+void object_detach_internal(long child_object_index);
+bool object_set_position_internal(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool update_node_matrices, bool update_havok_component, bool is_editor_update, bool ignore_map_attachment);
+static void object_connect_lights(long object_index, bool disconnect, bool reconnect);
+void object_choose_variant(long object_index, string_id variant_name);
 static long object_name_list_lookup(short name_index);
+void object_connect_lights_recursive(long object_index, bool disconnect, bool reconnect, bool connect_siblings, bool child_of_unhidden_parent);
 void object_compute_node_matrices_non_recursive(long object_index);
 long object_new_from_scenario_internal(e_object_type object_type, long scenario_datum_index, s_scenario_object *scenario_object, tag_block *palette, bool test_simulation_object_placement, bool force_physically_simulated_objects_at_rest);
 bool object_predict(long object_index, bool predict_low);
 void recursive_wake_children_awoken_by_movement(long object_index);
 void object_set_velocities_internal(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity, bool desired_velocities_only);
 bool object_compute_bounding_sphere(long object_index);
+bool object_should_be_active(long object_index, unsigned long const *cluster_activation);
 void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update);
 void object_pre_delete_recursive(long object_index, bool top_level_of_deletion);
 void object_delete_recursive(long object_index, bool top_level_of_deletion);
+bool objects_garbage_should_collect(long mode, bool *out_garbage_critical, char *out_description, long description_size);
 long recursive_object_adder(long object_index, bool (*add_object_function)(long, void *), void *custom_data, long object_count, long maximum_count, long *object_indices);
 s_object_override *object_override_get(long override_index);
 long object_override_create(long object_index);
@@ -407,7 +419,104 @@ static object_memory_release_function const object_memory_release_functions[] =
 
 /* ---------- code */
 
-void object_activate(long object_index);
+void objects_activation(unsigned long const *old_cluster_activation, unsigned long const *new_cluster_activation, long cluster_bitvector_size)
+{
+	c_data_iterator<object_header_datum> object_header_iterator;
+
+	object_header_iterator.begin(object_header_data);
+	while (object_header_iterator.next())
+	{
+		long object_index = object_header_iterator.get_index();
+		object_header_datum *object_header = object_header_iterator.get_datum();
+
+		if (TEST_BIT(object_header->flags, _object_header_connected_to_map_bit))
+		{
+			bool should_be_active = object_should_be_active(object_index, new_cluster_activation);
+
+			if (TEST_BIT(object_header->flags, _object_header_active_bit))
+			{
+				match_assert(THIS_FILE, 811, object_header->cluster_index!=NONE);
+
+				if (!should_be_active)
+				{
+					object_datum *object = object_get(object_index);
+
+					if (simulation_query_object_is_predicted(object_index))
+					{
+						/* the server decides */
+					}
+					else
+					if (object->object.flags.test(_object_deleted_when_deactivated_bit))
+					{
+						object_delete(object_index);
+					}
+					else if (!object->object.flags.test(_object_always_active_bit))
+					{
+						object_deactivate(object_index);
+						havok_component_notify_havok_object_deactivated(object->object.havok_component_index);
+					}
+				}
+			}
+			else if (should_be_active)
+			{
+				object_datum *object = object_get(object_index);
+
+				object_activate(object_index);
+				havok_component_notify_havok_object_activated(object->object.havok_component_index);
+			}
+		}
+	}
+}
+
+__declspec(noinline) void object_activate(long object_index)
+{
+	object_header_datum *object_header = object_header_get(object_index);
+
+	if (!TEST_BIT(object_header->flags, _object_header_active_bit) && object_header->cluster_index != NONE)
+	{
+		object_datum *object = object_get(object_index);
+
+		if (object->object.parent_object_index == NONE)
+		{
+			SET_BIT(object_header->flags, _object_header_active_bit, true);
+
+			if (TEST_BIT(_object_mask_physically_simulated, object_header->type))
+			{
+				havok_object_activate(object_index);
+			}
+
+			if (object->object.flags.test(_object_garbage_bit))
+			{
+				match_assert(THIS_FILE, 1143, object_globals->active_garbage_object_count<k_maximum_objects_per_map);
+				object_globals->active_garbage_object_count += 1;
+			}
+		}
+	}
+}
+
+void object_deactivate(long object_index)
+{
+	object_header_datum *object_header = object_header_get(object_index);
+
+	if (TEST_BIT(object_header->flags, _object_header_active_bit))
+	{
+		object_datum *object = object_get(object_index);
+
+		SET_BIT(object_header->flags, _object_header_active_bit, false);
+		SET_BIT(object_header->flags, _object_header_requires_motion_bit, false);
+
+		if (TEST_BIT(_object_mask_physically_simulated, object_header->type))
+		{
+			havok_object_deactivate(object_index);
+		}
+
+		if (object->object.flags.test(_object_garbage_bit))
+		{
+			match_assert(THIS_FILE, 1173, object_globals->active_garbage_object_count>0);
+			object_globals->active_garbage_object_count -= 1;
+		}
+	}
+}
 
 void object_set_always_active(long object_index, bool always_active)
 {
@@ -427,18 +536,63 @@ void object_set_always_active(long object_index, bool always_active)
 
 void object_wake(long object_index);
 
-void object_reset(long object_index)
-{
-	object_set_velocities(object_index, global_zero_vector3d, global_zero_vector3d);
-	object_set_at_rest(object_index, false);
-	havok_object_delete(object_index);
-	object_type_reset(object_index);
-	havok_object_new(object_index);
-}
-
 void object_set_position(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location)
 {
 	object_set_position_direct(object_index, position, forward, up, location, false);
+}
+
+__declspec(noinline) void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update)
+{
+	real_point3d fixed_position_storage;
+	real_point3d *fixed_position = NULL;
+	real_vector3d fixed_forward_storage;
+	real_vector3d *fixed_forward = NULL;
+	real_vector3d fixed_up_storage;
+	real_vector3d *fixed_up = NULL;
+
+	match_assert(THIS_FILE, 1375, object_get(object_index)->object.parent_object_index==NONE);
+
+	if (position)
+	{
+		fixed_position_storage = *position;
+		fixed_position = &fixed_position_storage;
+	}
+
+	if (forward)
+	{
+		fixed_forward_storage = *forward;
+		fixed_forward = &fixed_forward_storage;
+	}
+
+	if (up)
+	{
+		fixed_up_storage = *up;
+		fixed_up = &fixed_up_storage;
+	}
+
+	object_type_fix_transform(object_index, fixed_position, fixed_forward, fixed_up);
+
+	if (object_set_position_internal(object_index, fixed_position, fixed_forward, fixed_up, location, true, true, is_editor_update, false))
+	{
+		/* it is still inside the map */
+	}
+	else if (simulation_query_object_is_predicted(object_index))
+	{
+		/* the server decides */
+	}
+	else
+	{
+		object_datum *object = object_get(object_index);
+
+		error(_error_silent, "WARNING: %s went outside of the map at (%f %f %f) and was erased",
+			object_describe(object_index),
+			object->object.relative_position.x,
+			object->object.relative_position.y,
+			object->object.relative_position.z);
+		object_delete(object_index);
+	}
+
+	object_wake(object_index);
 }
 
 void object_set_position_in_editor(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location)
@@ -449,6 +603,14 @@ void object_set_position_in_editor(long object_index, real_point3d const *positi
 	{
 		object_set_at_rest(object_index, false);
 	}
+}
+
+void object_move_position(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location)
+{
+	match_assert(THIS_FILE, 1474, object_get(object_index)->object.parent_object_index==NONE);
+
+	object_set_position_internal(object_index, position, forward, up, location, false, true, false, false);
+	object_set_requires_motion(object_index);
 }
 
 void object_set_velocities(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity)
@@ -473,27 +635,20 @@ void object_set_velocities_direct(long object_index, real_vector3d const *transl
 void object_set_velocities_internal(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity, bool desired_velocities_only)
 {
 	object_datum *object = object_get(object_index);
-#ifndef TAG_BUILD
 	unsigned long simulation_updated_flags = 0;
-#endif
 
 	if (translational_velocity != NULL)
 	{
 		object->object.translational_velocity = *translational_velocity;
-#ifndef TAG_BUILD
 		SET_BIT(simulation_updated_flags, _simulation_object_update_translational_velocity_bit, true);
-#endif
 	}
 
 	if (angular_velocity != NULL)
 	{
 		object->object.angular_velocity = *angular_velocity;
-#ifndef TAG_BUILD
 		SET_BIT(simulation_updated_flags, _simulation_object_update_angular_velocity_bit, true);
-#endif
 	}
 
-#ifndef TAG_BUILD
 	if (desired_velocities_only)
 	{
 	}
@@ -501,7 +656,6 @@ void object_set_velocities_internal(long object_index, real_vector3d const *tran
 	{
 		simulation_action_object_update(object_index, simulation_updated_flags);
 	}
-#endif
 }
 
 void object_set_desired_velocities(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity, bool force_active)
@@ -526,6 +680,15 @@ void object_apply_acceleration(long object_index, long node_index, real_point3d 
 		accelerated_object->object.translational_velocity = new_translational_velocity;
 		accelerated_object->object.angular_velocity = new_angular_velocity;
 	}
+}
+
+void object_placement_data_set_location(object_placement_data *data, location *location)
+{
+	match_assert(THIS_FILE, 1705, data!=NULL);
+	match_assert(THIS_FILE, 1706, location!=NULL);
+
+	data->location = *location;
+	data->location_valid = true;
 }
 
 void c_object_identifier::create_dynamic(e_object_type type)
@@ -597,11 +760,46 @@ void c_object_identifier::clear_for_deletion()
 	m_unique_id = NONE;
 }
 
+void object_delete(long object_index);
+
 void object_delete_immediately(long object_index)
 {
 	object_pre_delete_recursive(object_index, true);
 	object_delete_recursive(object_index, true);
 }
+
+__declspec(noinline) void object_pre_delete_recursive(long object_index, bool top_level_of_deletion)
+{
+	object_datum *object = object_get(object_index);
+
+	object_delete(object_index);
+	match_assert(THIS_FILE, 2363, !TEST_FLAG(object->object.flags, _object_garbage_bit));
+	object_deleted_procs_call(object_index);
+
+	for (long child_object_index = object->object.first_child_object_index; child_object_index != NONE;)
+	{
+		object_datum *child_object = object_get(child_object_index);
+		long next_child_object_index = child_object->object.next_object_index;
+
+		if (simulation_query_object_is_predicted(child_object_index))
+		{
+			object_stop_having_parent(child_object_index);
+		}
+		else
+		{
+			object_pre_delete_recursive(child_object_index, false);
+		}
+
+		child_object_index = next_child_object_index;
+	}
+}
+
+bool objects_can_connect_to_map(void)
+{
+	return object_globals && object_globals->connected_to_structure_bsp;
+}
+
+void object_reconnect_to_physics(long object_index);
 
 void object_notify_in_local_physics_object(long object_index, long local_physics_space_object_index)
 {
@@ -609,6 +807,70 @@ void object_notify_in_local_physics_object(long object_index, long local_physics
 
 	object->object.physics_flags.set(_object_in_local_physics_bit, true);
 	object->object.local_physics_space_object_index = local_physics_space_object_index;
+}
+
+long cluster_get_first_noncollideable_object(long *reference_index, long cluster_reference)
+{
+	long first_object_index = cluster_partition_get_first_datum_index(&noncollideable_object_cluster_partition, reference_index, cluster_reference);
+
+	return first_object_index;
+}
+
+long cluster_get_next_noncollideable_object(long *reference_index)
+{
+	long next_object_index = cluster_partition_get_next_datum_index(&noncollideable_object_cluster_partition, reference_index);
+
+	return next_object_index;
+}
+
+long cluster_get_first_collideable_object(long *reference_index, long cluster_reference)
+{
+	long first_object_index = cluster_partition_get_first_datum_index(&collideable_object_cluster_partition, reference_index, cluster_reference);
+
+	return first_object_index;
+}
+
+long cluster_get_next_collideable_object(long *reference_index)
+{
+	long next_object_index = cluster_partition_get_next_datum_index(&collideable_object_cluster_partition, reference_index);
+
+	return next_object_index;
+}
+
+long cluster_get_first_collideable_object_and_payload(long *reference_index, long cluster_reference, s_object_cluster_payload const **payload)
+{
+	long first_object_index = cluster_partition_get_first_datum_and_payload(&collideable_object_cluster_partition, reference_index, cluster_reference, sizeof(s_object_cluster_payload), (void const **)payload);
+
+	cluster_verify_object_payload(first_object_index, *payload);
+
+	return first_object_index;
+}
+
+long cluster_get_next_collideable_object_and_payload(long *reference_index, s_object_cluster_payload const **payload)
+{
+	long next_object_index = cluster_partition_get_next_datum_and_payload(&collideable_object_cluster_partition, reference_index, sizeof(s_object_cluster_payload), (void const **)payload);
+
+	cluster_verify_object_payload(next_object_index, *payload);
+
+	return next_object_index;
+}
+
+long cluster_get_first_noncollideable_object_and_payload(long *reference_index, long cluster_reference, s_object_cluster_payload const **payload)
+{
+	long first_object_index = cluster_partition_get_first_datum_and_payload(&noncollideable_object_cluster_partition, reference_index, cluster_reference, sizeof(s_object_cluster_payload), (void const **)payload);
+
+	cluster_verify_object_payload(first_object_index, *payload);
+
+	return first_object_index;
+}
+
+long cluster_get_next_noncollideable_object_and_payload(long *reference_index, s_object_cluster_payload const **payload)
+{
+	long next_object_index = cluster_partition_get_next_datum_and_payload(&noncollideable_object_cluster_partition, reference_index, sizeof(s_object_cluster_payload), (void const **)payload);
+
+	cluster_verify_object_payload(next_object_index, *payload);
+
+	return next_object_index;
 }
 
 short object_get_first_cluster(object_cluster_iterator *iterator, long object_index)
@@ -626,9 +888,142 @@ short object_get_first_cluster(object_cluster_iterator *iterator, long object_in
 	return cluster_index;
 }
 
+short object_get_next_cluster(object_cluster_iterator *iterator, long object_index)
+{
+	short cluster_index;
+
+	match_assert(THIS_FILE, 2939, iterator->cluster_partition==&collideable_object_cluster_partition || iterator->cluster_partition==&noncollideable_object_cluster_partition);
+
+	cluster_index = cluster_partition_get_next_cluster(iterator->cluster_partition, &iterator->reference_index);
+
+	return cluster_index;
+}
+
 void object_update_collision_culling(long object_index);
 
 real_matrix4x3 *object_get_node_matrix(long object_index, short node_index);
+
+void object_prepare_axis_vectors(long object_index, real_vector3d *forward, real_vector3d *up)
+{
+	real_vector3d temp_right;
+
+	match_assert(THIS_FILE, 3200, forward);
+	match_assert(THIS_FILE, 3201, up);
+
+	cross_product3d(forward, up, &temp_right);
+	cross_product3d(&temp_right, forward, up);
+
+	if (normalize3d(forward) > 0.0f)
+	{
+		if (normalize3d(up) > 0.0f)
+		{
+		}
+		else
+		{
+			generate_up_vector3d(forward, up);
+		}
+	}
+	else
+	{
+		object_datum const *object = object_get(object_index);
+
+		*forward = object->object.forward;
+		*up = object->object.up;
+	}
+}
+
+void object_align_marker_to_matrix(long object_index, object_marker const *child_marker, real_matrix4x3 const *destination_matrix)
+{
+	object_datum const *object = object_get(object_index);
+	real_matrix4x3 marker_transform_matrix;
+	real_matrix4x3 final_matrix;
+
+	match_assert(THIS_FILE, 3238, object);
+	match_assert(THIS_FILE, 3239, child_marker);
+	match_assert(THIS_FILE, 3240, destination_matrix);
+	match_assert_valid_real_matrix4x3(THIS_FILE, 3242, destination_matrix);
+
+	matrix4x3_from_point_and_vectors(&final_matrix, &object->object.relative_position, &object->object.forward, &object->object.up);
+	matrix4x3_inverse(&final_matrix, &marker_transform_matrix);
+	matrix4x3_multiply(&marker_transform_matrix, &child_marker->matrix, &marker_transform_matrix);
+	matrix4x3_inverse(&marker_transform_matrix, &marker_transform_matrix);
+	matrix4x3_multiply(destination_matrix, &marker_transform_matrix, &final_matrix);
+
+	{
+		real_vector3d new_forward = final_matrix.forward;
+		real_vector3d new_up = final_matrix.up;
+
+		object_prepare_axis_vectors(object_index, &new_forward, &new_up);
+		object_set_position_internal(object_index, &final_matrix.position, &new_forward, &new_up, NULL, true, true, false, false);
+	}
+}
+
+void object_detach_from_node(long object_index, real_matrix4x3 const *parent_node_matrix)
+{
+	object_datum const *child_object = object_get(object_index);
+	real_matrix4x3 object_translation_matrix;
+	real_matrix4x3 object_rotation_matrix;
+	real_matrix4x3 matrix;
+
+	match_assert(THIS_FILE, 3473, child_object->object.parent_object_index==NONE);
+
+	matrix4x3_translation(&object_translation_matrix, &child_object->object.relative_position);
+	matrix4x3_rotation_from_vectors(&object_rotation_matrix, &child_object->object.forward, &child_object->object.up);
+	matrix4x3_multiply(parent_node_matrix, &object_translation_matrix, &matrix);
+	matrix4x3_multiply(&matrix, &object_rotation_matrix, &matrix);
+	object_set_position(object_index, &matrix.position, &matrix.forward, &matrix.up, NULL);
+}
+
+void object_stop_having_parent(long object_index)
+{
+	object_datum const *object = object_get(object_index);
+
+	if (object->object.parent_object_index != NONE)
+	{
+		if (TEST_MASK(FLAG(object->object.object_identifier.get_type()), _object_mask_unit))
+		{
+			unit_detach_from_parent(object_index);
+		}
+		else
+		{
+			object_detach(object_index);
+		}
+
+		match_assert(THIS_FILE, 3503, object->object.parent_object_index==NONE);
+	}
+}
+
+void object_detach(long object_index)
+{
+	object_datum *child_object = object_get(object_index);
+	object_datum const *parent_object = object_get(child_object->object.parent_object_index);
+	bool attached_to_map = object_is_connected_to_map(child_object->object.parent_object_index);
+	real_matrix4x3 const *parent_node_matrix = object_get_node_matrix(child_object->object.parent_object_index, child_object->object.parent_node_index);
+
+	if (attached_to_map)
+	{
+		object_connect_lights(object_index, true, false);
+	}
+
+	object_detach_internal(object_index);
+	object_detach_from_node(object_index, parent_node_matrix);
+
+	if (attached_to_map)
+	{
+		object_reconnect_to_map(object_index, NULL);
+	}
+
+	if (!child_object->object.physics_flags.test(_object_disable_physics_bit) &&
+		!TEST_MASK(FLAG(object_get_type(object_index)), _object_mask_machine))
+	{
+		object_reconnect_to_physics(object_index);
+	}
+
+	object_set_velocities(object_index, &parent_object->object.translational_velocity, &parent_object->object.angular_velocity);
+	object_activate(object_index);
+	object_wake(object_index);
+	child_object->object.flags.set(_object_created_with_parent_bit, false);
+}
 
 void object_set_at_rest(long object_index, bool at_rest)
 {
@@ -660,7 +1055,6 @@ void object_set_at_rest(long object_index, bool at_rest)
 		object_wake(object_index);
 	}
 
-#ifndef TAG_BUILD
 	if (TEST_MASK(FLAG(object_type), _object_mask_item))
 	{
 		simulation_action_object_update(object_index, FLAG(_simulation_item_update_at_rest_bit));
@@ -669,7 +1063,6 @@ void object_set_at_rest(long object_index, bool at_rest)
 	{
 		simulation_action_object_update(object_index, FLAG(_simulation_projectile_update_at_rest_bit));
 	}
-#endif
 }
 
 bool object_is_at_rest(long object_index)
@@ -679,7 +1072,13 @@ bool object_is_at_rest(long object_index)
 	return object->object.physics_flags.test(_object_at_rest_bit);
 }
 
-inline bool object_is_hidden_internal(object_header_datum const *object_header, object_datum const *object);
+__declspec(noinline) inline bool object_is_hidden_internal(object_header_datum const *object_header, object_datum const *object)
+{
+	match_assert(THIS_FILE, 3693, object_header);
+	match_assert(THIS_FILE, 3694, object);
+
+	return TEST_BIT(object_header->flags, _object_header_being_deleted_bit) || TEST_FLAG(object->object.flags, _object_hidden_bit);
+}
 
 bool object_is_hidden_non_recursive(long object_index)
 {
@@ -715,6 +1114,43 @@ real_point3d *object_get_origin(long object_index, real_point3d *origin)
 	return origin;
 }
 
+void object_get_orientation(long object_index, real_vector3d *forward, real_vector3d *up)
+{
+	object_datum *object = object_get(object_index);
+
+	if (object->object.parent_object_index == NONE)
+	{
+		if (forward)
+		{
+			*forward = object->object.forward;
+		}
+
+		if (up)
+		{
+			*up = object->object.up;
+		}
+	}
+	else
+	{
+		real_matrix4x3 *parent_node_matrix = object_get_node_matrix(object->object.parent_object_index, object->object.parent_node_index);
+
+		if (forward)
+		{
+			matrix4x3_transform_normal(parent_node_matrix, &object->object.forward, forward);
+		}
+
+		if (up)
+		{
+			matrix4x3_transform_normal(parent_node_matrix, &object->object.up, up);
+		}
+	}
+
+	if (forward && up)
+	{
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 3937, forward, up);
+	}
+}
+
 real_matrix4x3 *object_get_world_matrix(long object_index, real_matrix4x3 *matrix)
 {
 	object_datum *object = object_get(object_index);
@@ -743,6 +1179,31 @@ long object_get_variant_index(long object_index)
 	object_datum *object = object_get(object_index);
 
 	return object->object.model_variant_index;
+}
+
+long object_lookup_variant_index_from_name(long object_index, string_id variant_name)
+{
+	object_datum *object = object_get(object_index);
+	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 4189, object_definition);
+
+	if (variant_name == _string_id_empty_string)
+	{
+		variant_name = object_definition->object.default_model_variant;
+	}
+
+	return model_find_variant_by_name(object_definition->object.model.index, variant_name);
+}
+
+void object_choose_variant(long object_index, string_id variant_name)
+{
+	object_datum *object = object_get(object_index);
+	long variant_index = object_lookup_variant_index_from_name(object_index, variant_name);
+
+	match_assert(THIS_FILE, 3985, k_maximum_variants_per_model<=CHAR_MAX);
+	match_assert(THIS_FILE, 4212, variant_index==NONE || (variant_index>=0 && variant_index<=CHAR_MAX));
+
+	object->object.model_variant_index = (char)variant_index;
 }
 
 void object_set_model_state_property_per_region(long object_index, long region_index, long property_flag_index, short region_property_flag_value_bit_vector);
@@ -822,12 +1283,201 @@ void object_get_closest_point_and_normal(long object_index, real_point3d const *
 	}
 }
 
+short objects_in_sphere(unsigned long class_flags, unsigned long type_flags, location const *location, real_point3d const *center, real radius, long *object_indices, short maximum_count)
+{
+	short cluster_indices[512];
+	short cluster_count;
+	short object_count = 0;
+
+	match_assert(THIS_FILE, 4903, location);
+	match_assert(THIS_FILE, 4904, center);
+	match_assert(THIS_FILE, 4905, object_indices);
+
+	if (!type_flags)
+	{
+		type_flags = _object_mask_all;
+	}
+
+	if (!class_flags)
+	{
+		class_flags = NONE;
+	}
+
+	cluster_count = structure_clusters_in_sphere(location->cluster_index, center, radius, NUMBEROF(cluster_indices), cluster_indices, NULL);
+
+	object_marker_begin();
+
+	for (short cluster_index_index = 0; cluster_index_index < cluster_count; cluster_index_index++)
+	{
+		short cluster_index = cluster_indices[cluster_index_index];
+
+		if (TEST_BIT(class_flags, _object_class_collideable))
+		{
+			s_object_cluster_payload const *payload = NULL;
+			long state;
+			long object_index;
+
+			for (object_index = cluster_get_first_collideable_object_and_payload(&state, cluster_index, &payload);
+				object_index != NONE;
+				object_index = cluster_get_next_collideable_object_and_payload(&state, &payload))
+			{
+				match_assert(THIS_FILE, 4930, payload!=NULL);
+
+				if (TEST_BIT(type_flags, payload->object_type)
+					&& object_mark(object_index)
+					&& point_in_sphere(center, &payload->bounding_sphere_center, payload->bounding_sphere_radius + radius))
+				{
+					if (object_count < maximum_count)
+					{
+						object_indices[object_count++] = object_index;
+					}
+					else
+					{
+						object_marker_end();
+
+						return object_count;
+					}
+				}
+			}
+		}
+
+		if (TEST_BIT(class_flags, _object_class_noncollideable))
+		{
+			s_object_cluster_payload const *payload = NULL;
+			long state;
+			long object_index;
+
+			for (object_index = cluster_get_first_noncollideable_object_and_payload(&state, cluster_index, &payload);
+				object_index != NONE;
+				object_index = cluster_get_next_noncollideable_object_and_payload(&state, &payload))
+			{
+				match_assert(THIS_FILE, 4959, payload!=NULL);
+
+				if (TEST_BIT(type_flags, payload->object_type)
+					&& object_mark(object_index)
+					&& point_in_sphere(center, &payload->bounding_sphere_center, payload->bounding_sphere_radius + radius))
+				{
+					if (object_count < maximum_count)
+					{
+						object_indices[object_count++] = object_index;
+					}
+					else
+					{
+						object_marker_end();
+
+						return object_count;
+					}
+				}
+			}
+		}
+	}
+
+	object_marker_end();
+
+	return object_count;
+}
+
+short objects_in_clusters_by_indices(unsigned long class_flags, short cluster_count, short const *cluster_indices, short maximum_object_count, long *object_indices)
+{
+	short object_count = 0;
+
+	if (!class_flags)
+	{
+		class_flags = NONE;
+	}
+
+	object_marker_begin();
+
+	for (short cluster_index_index = 0; cluster_index_index < cluster_count; cluster_index_index++)
+	{
+		short cluster_index = cluster_indices[cluster_index_index];
+
+		if (TEST_BIT(class_flags, _object_class_collideable))
+		{
+			long state;
+			long object_index;
+
+			for (object_index = cluster_get_first_collideable_object(&state, cluster_index);
+				object_index != NONE;
+				object_index = cluster_get_next_collideable_object(&state))
+			{
+				if (object_mark(object_index))
+				{
+					if (object_count < maximum_object_count)
+					{
+						object_indices[object_count++] = object_index;
+					}
+					else
+					{
+						object_marker_end();
+
+						return object_count;
+					}
+				}
+			}
+		}
+
+		if (TEST_BIT(class_flags, _object_class_noncollideable))
+		{
+			long state;
+			long object_index;
+
+			for (object_index = cluster_get_first_noncollideable_object(&state, cluster_index);
+				object_index != NONE;
+				object_index = cluster_get_next_noncollideable_object(&state))
+			{
+				if (object_mark(object_index))
+				{
+					if (object_count < maximum_object_count)
+					{
+						object_indices[object_count++] = object_index;
+					}
+					else
+					{
+						object_marker_end();
+
+						return object_count;
+					}
+				}
+			}
+		}
+	}
+
+	object_marker_end();
+
+	return object_count;
+}
+
 long object_index_from_name_index(short name_index)
 {
 	return object_name_list_lookup(name_index);
 }
 
 void object_set_garbage(long object_index, bool garbage, long garbage_timer);
+
+void object_set_in_limbo(long object_index, bool in_limbo)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 5374, object->object.parent_object_index==NONE);
+
+	if (in_limbo)
+	{
+		object_deactivate(object_index);
+
+		if (object->object.flags.test(_object_connected_to_map_bit))
+		{
+			object_disconnect_from_map(object_index);
+		}
+	}
+
+	object->object.flags.set(_object_in_limbo_bit, in_limbo);
+
+	if (!in_limbo && !object->object.flags.test(_object_connected_to_map_bit) && objects_can_connect_to_map())
+	{
+		object_reconnect_to_map(object_index, NULL);
+	}
+}
 
 void object_set_requires_motion(long object_index)
 {
@@ -847,6 +1497,8 @@ void object_set_requires_motion(long object_index)
 
 	recursive_wake_children_awoken_by_movement(object_index);
 }
+
+bool object_visible_to_any_player(long object_index);
 
 bool object_definition_predict(long definition_index, bool predict_low);
 
@@ -945,6 +1597,66 @@ void object_cinematic_visibility(long object_index, bool visible)
 	}
 }
 
+void object_set_damage_owner(long object_index, s_damage_owner const *damage_owner)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 5844, damage_owner);
+
+	object->object.owner_object_index = damage_owner->damage_owner_object_index;
+	object->object.owner_player_index = damage_owner->damage_owner_player_index;
+	object->object.owner_team_index = damage_owner->damage_owner_team_index;
+}
+
+bool object_force_inside_bsp(long object_index, real_point3d const *known_good_point, long ignore_object_index)
+{
+	unsigned long const flags =
+		FLAG(_collision_test_structure_bit) |
+		FLAG(_collision_test_instanced_geometry_bit) |
+		FLAG(_collision_test_front_facing_surfaces_bit) |
+		FLAG(_collision_test_try_to_keep_location_valid_bit);
+	object_datum *object = object_get(object_index);
+	collision_result collision;
+	bool success = false;
+
+	match_assert(THIS_FILE, 5880, object->object.parent_object_index==NONE);
+
+	collision_log_begin_user(THIS_FILE, 5620, _collision_user_objects);
+
+	if (collision_test_line(flags, known_good_point, &object->object.relative_position, object_index, ignore_object_index, &collision) ||
+		object->object.location.cluster_index == NONE)
+	{
+		if (collision.location.cluster_index != NONE)
+		{
+			object_set_position(object_index, &collision.point, NULL, NULL, &collision.location);
+			success = true;
+		}
+	}
+	else
+	{
+		success = true;
+	}
+
+	collision_log_end_user(THIS_FILE, 5641);
+
+	return success;
+}
+
+#ifdef DEBUG
+void *object_header_block_get(long object_index, object_header_block_reference const *reference)
+{
+	object_header_datum *object_header = object_header_get(object_index);
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 5961, reference->offset>0);
+	match_assert(THIS_FILE, 5962, reference->size>0);
+	match_assert(THIS_FILE, 5963, reference->offset+reference->size<=object_header->data_size);
+
+	return (byte *)object + reference->offset;
+}
+
+#endif
+
 void object_compute_node_matrices(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -980,6 +1692,23 @@ real object_get_function_value_simple(long object_index, string_id function_name
 	return magnitude;
 }
 
+void object_marker_begin(void)
+{
+	match_assert(THIS_FILE, 8220, !object_marker_globals.object_marker_initialized);
+
+	object_marker_globals.marker_magic_number++;
+	object_marker_globals.object_marker_initialized = true;
+}
+
+void object_marker_end(void)
+{
+	match_assert(THIS_FILE, 8240, object_marker_globals.object_marker_initialized);
+
+	object_marker_globals.object_marker_initialized = false;
+}
+
+bool object_mark(long object_index);
+
 void object_render_debug(long object_index)
 {
 	bool render_this_object = true;
@@ -994,6 +1723,11 @@ void object_render_debug(long object_index)
 	{
 		object_render_debug_internal(object_index);
 	}
+}
+
+static void object_connect_lights(long object_index, bool disconnect, bool reconnect)
+{
+	object_connect_lights_recursive(object_index, disconnect, reconnect, false, false);
 }
 
 static long object_name_list_lookup(short name_index)
@@ -1013,10 +1747,79 @@ long object_new_from_scenario(e_object_type object_type, long scenario_datum_ind
 	return object_new_from_scenario_internal(object_type, scenario_datum_index, scenario_object, palette, true, force_physically_simulated_objects_at_rest);
 }
 
+long object_new_from_scenario_bypass_simulation_object_placement_test(e_object_type object_type, long scenario_datum_index, s_scenario_object *scenario_object, tag_block *palette)
+{
+	match_assert(THIS_FILE, 9502, game_is_predicted());
+
+	return object_new_from_scenario_internal(object_type, scenario_datum_index, scenario_object, palette, false, false);
+}
+
 void objects_memory_compact(void)
 {
 	objects_garbage_collection();
 	memory_pool_compact(object_memory_pool);
+}
+
+long objects_garbage_release(long mode, byte *working_memory, long working_memory_size, bool *out_more_to_release, char *out_description, long description_size)
+{
+	object_garbage_storage *storage = (object_garbage_storage *)working_memory;
+	long released_count = 0;
+
+	match_assert(THIS_FILE, 9629, working_memory_size>=sizeof(struct object_garbage_storage));
+	match_assert(THIS_FILE, 9631, storage->garbage_object_count>=0 && storage->garbage_object_count<=NUMBEROF(storage->garbage_object_indices));
+
+	if (storage->garbage_object_count > 0)
+	{
+		long object_index;
+		object_header_datum *object_header;
+		object_datum *object;
+		bool release;
+
+		storage->garbage_object_count--;
+		object_index = storage->garbage_object_indices[storage->garbage_object_count];
+		object_header = object_header_get(object_index);
+		object = object_get(object_index);
+		release = true;
+
+		match_assert(THIS_FILE, 9641, out_description);
+		csnzprintf(out_description, description_size, "%s", object_describe(object_index));
+
+		if (game_time_get() < object->object.recycling_time)
+		{
+			release = false;
+		}
+
+		if (mode == _garbage_collect_active_objects && !TEST_BIT(object_header->flags, _object_header_active_bit))
+		{
+			release = false;
+		}
+
+		if (mode == _garbage_collect_everything_unsafe)
+		{
+			/* even when somebody sees it */
+		}
+		else if (object_visible_to_any_player(object_index))
+		{
+			release = false;
+		}
+
+		if (release)
+		{
+			if (TEST_MASK(FLAG(object->object.object_identifier.get_type()), _object_mask_unit) && !TEST_FLAG(object->object.damage_flags, _object_dead_bit))
+			{
+				error(_error_silent, "WARNING: garbage collecting a living unit (%s)", object_describe(object_index));
+			}
+
+			object_set_garbage(object_index, false, NONE);
+			object_delete_immediately(object_index);
+			released_count++;
+		}
+	}
+
+	match_assert(THIS_FILE, 9693, out_more_to_release);
+	*out_more_to_release = storage->garbage_object_count > 0;
+
+	return released_count;
 }
 
 long objects_garbage_compact(long mode, byte *working_memory, long working_memory_size, bool *out_more_to_release, char *out_description, long description_size)
@@ -1027,12 +1830,249 @@ long objects_garbage_compact(long mode, byte *working_memory, long working_memor
 	return 0;
 }
 
+#ifdef DEBUG
+void objects_garbage_verify(void)
+{
+	c_data_iterator<object_header_datum> object_header_iterator;
+	long active_garbage_object_count = 0;
+
+	object_header_iterator.begin(object_header_data);
+	while (object_header_iterator.next())
+	{
+		object_header_datum *object_header = object_header_iterator.get_datum();
+
+		if (TEST_BIT(object_header->flags, _object_header_active_bit))
+		{
+			object_datum *object = object_get(object_header_iterator.get_index());
+
+			active_garbage_object_count += TEST_FLAG(object->object.flags, _object_garbage_bit);
+		}
+	}
+
+	match_assert(THIS_FILE, 9738, active_garbage_object_count==object_globals->active_garbage_object_count);
+}
+#endif
+
 bool garbage_collection_can_run(void)
 {
 	return !object_globals->garbage_collection_cannot_run;
 }
 
-void objects_garbage_collection(void);
+__declspec(noinline) void objects_garbage_collection(void)
+{
+	long mode = NONE;
+
+	match_assert(THIS_FILE, 9754, !object_globals->garbage_collection_cannot_run);
+
+	if (object_globals->force_garbage_collection)
+	{
+		/* _garbage_collect_everything_unsafe or _garbage_collect_everything */
+		mode = !object_globals->garbage_collection_unsafe;
+	}
+	else if (memory_pool_get_contiguous_free_size(object_memory_pool) <= GARBAGE_LIMIT_FREE_MEMORY_TRIGGER
+		|| k_maximum_objects_per_map - object_header_data->actual_count <= GARBAGE_LIMIT_FREE_OBJECTS_TRIGGER)
+	{
+		mode = _garbage_collect_for_space;
+	}
+	else if (object_globals->active_garbage_object_count >= GARBAGE_LIMIT_ACTIVE_GARBAGE_TRIGGER)
+	{
+		mode = _garbage_collect_active_objects;
+	}
+
+	if (mode != NONE)
+	{
+		char statusbuf[1024];
+		byte release_proc_working_memory[10240];
+		object_memory_release_function const *release_function;
+		bool release_function_initialized;
+		bool should_continue = true;
+		bool garbage_collection_critical = false;
+		long total_released_count = 0;
+		char debugbuf[4096];
+		bool trigger_printed = false;
+
+		if (debug_object_garbage_collection)
+		{
+			csnzprintf(debugbuf, sizeof(debugbuf), ": #%d objects (#%d active garbage) using %d bytes (%d contiguous free)",
+				object_header_data->actual_count,
+				object_globals->active_garbage_object_count,
+				OBJECT_MEMORY_POOL_SIZE - memory_pool_get_free_size(object_memory_pool),
+				memory_pool_get_contiguous_free_size(object_memory_pool));
+		}
+
+		objects_garbage_verify();
+
+		release_function = object_memory_release_functions;
+		release_function_initialized = false;
+		match_assert(THIS_FILE, 9379, release_function->function!=NULL);
+
+		while (should_continue && release_function->function != NULL)
+		{
+			should_continue = objects_garbage_should_collect(mode, &garbage_collection_critical, statusbuf, sizeof(statusbuf));
+
+			if (should_continue)
+			{
+				bool next_function;
+
+				if (debug_object_garbage_collection && !trigger_printed)
+				{
+					csnzappendf(debugbuf, sizeof(debugbuf), "(mode-%d trigger %s) ", mode, statusbuf);
+					trigger_printed = true;
+				}
+
+				if (!TEST_BIT(release_function->mode_flags, mode))
+				{
+					next_function = true;
+				}
+				else if (release_function->critical_only && !garbage_collection_critical)
+				{
+					next_function = true;
+				}
+				else
+				{
+					char descriptionbuf[512];
+					bool more_to_release;
+					long released_count;
+
+					if (!release_function_initialized)
+					{
+						if (release_function->initialize_function != NULL)
+						{
+							release_function->initialize_function(mode, release_proc_working_memory, sizeof(release_proc_working_memory));
+						}
+
+						release_function_initialized = true;
+					}
+
+					more_to_release = false;
+					released_count = release_function->function(mode, release_proc_working_memory, sizeof(release_proc_working_memory), &more_to_release, descriptionbuf, sizeof(descriptionbuf));
+					total_released_count += released_count;
+
+					if (debug_object_garbage_collection && released_count > 0)
+					{
+						csnzappendf(debugbuf, sizeof(debugbuf), "%s(%d) ", descriptionbuf, released_count);
+					}
+
+					next_function = !more_to_release;
+				}
+
+				if (next_function)
+				{
+					release_function++;
+					release_function_initialized = false;
+				}
+			}
+		}
+
+		if (debug_object_garbage_collection && total_released_count > 0)
+		{
+			csnzappendf(debugbuf, sizeof(debugbuf), "(final %s) ", statusbuf);
+		}
+
+		{
+			bool print_enable = false;
+
+			if (debug_object_garbage_collection && (should_continue || total_released_count > 0))
+			{
+				print_enable = true;
+			}
+			else if (garbage_collection_critical)
+			{
+				print_enable = game_time_get() >= object_globals->last_garbage_warn_time + game_seconds_integer_to_ticks(GARBAGE_WARNING_SECONDS);
+			}
+
+			if (print_enable)
+			{
+				error(_error_category_objects, _error_silent, "GARBAGE %s: %s",
+					garbage_collection_critical ? "CRITICAL" : (should_continue ? "WARNING" : "COLLECTED"),
+					debug_object_garbage_collection ? debugbuf : statusbuf);
+
+				object_globals->last_garbage_warn_time = game_time_get();
+			}
+		}
+
+		objects_garbage_verify();
+	}
+
+	object_globals->force_garbage_collection = false;
+	object_globals->garbage_collection_unsafe = false;
+}
+
+bool objects_garbage_should_collect(long mode, bool *out_garbage_critical, char *out_description, long description_size)
+{
+	bool should_collect = false;
+	bool is_critical = false;
+
+	switch (mode)
+	{
+	case _garbage_collect_everything_unsafe:
+	case _garbage_collect_everything:
+		should_collect = true;
+		csnzprintf(out_description, description_size, "forced%s", mode == _garbage_collect_everything_unsafe ? "-unsafe" : "");
+		break;
+
+	case _garbage_collect_active_objects:
+		should_collect = object_globals->active_garbage_object_count > GARBAGE_LIMIT_ACTIVE_GARBAGE_TARGET;
+		csnzprintf(out_description, description_size, "%d active garbage", object_globals->active_garbage_object_count);
+		break;
+
+	case _garbage_collect_for_space:
+		{
+			long free_memory = memory_pool_get_contiguous_free_size(object_memory_pool);
+			long free_objects = object_header_data->maximum_count - object_header_data->count;
+
+			should_collect = free_memory < GARBAGE_LIMIT_FREE_MEMORY_TARGET || free_objects < GARBAGE_LIMIT_FREE_OBJECTS_TARGET;
+			is_critical = free_memory < GARBAGE_LIMIT_FREE_MEMORY_CRITICAL || free_objects < GARBAGE_LIMIT_FREE_OBJECTS_CRITICAL;
+
+			if ((real)free_objects / GARBAGE_LIMIT_FREE_OBJECTS_TARGET < (real)free_memory / GARBAGE_LIMIT_FREE_MEMORY_TARGET)
+			{
+				/* prints the memory, not the slots */
+				csnzprintf(out_description, description_size, "%d slots free", free_memory);
+			}
+			else
+			{
+				csnzprintf(out_description, description_size, "%4.2f%% memory free", (free_memory * 100.0f) / OBJECT_MEMORY_POOL_SIZE);
+			}
+		}
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 9567);
+		break;
+	}
+
+	match_assert(THIS_FILE, 9570, out_garbage_critical);
+	*out_garbage_critical = is_critical;
+
+	return should_collect;
+}
+
+bool object_find_initial_location(long object_index, location *location)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 9932, object->object.parent_object_index==NONE);
+
+	scenario_location_from_point(location, &object->object.attached_bounds_center);
+
+	if (location->cluster_index == NONE)
+	{
+		collision_bsp_test_sphere_result collision;
+
+		collision_bsp_test_sphere(global_collision_bsp_get(), 0, NULL, &object->object.attached_bounds_center, object->object.attached_bounds_radius, &collision);
+
+		if (collision.leaf_count != 0)
+		{
+			scenario_location_from_leaf(location, collision.leaf_indices[0]);
+		}
+		else
+		{
+			scenario_location_from_point(location, &object->object.relative_position);
+		}
+	}
+
+	return location->cluster_index != NONE;
+}
 
 long recursive_object_adder(long object_index, bool (*add_object_function)(long, void *), void *custom_data, long object_count, long maximum_count, long *object_indices)
 {
@@ -1150,11 +2190,7 @@ void object_dump_write(FILE *stream, dump_datum *dump)
 		name);
 }
 
-#ifdef TAG_BUILD
-/* After the tags of an object changed: false if the blocks in its header no longer have the right sizes. */
-
-/* Deletes the object and makes it again, with the player and the weapons it had. */
-#endif
+char const *object_describe(long object_index);
 
 bool c_object_identifier::is_equal(c_object_identifier const *other) const
 {
@@ -1182,6 +2218,37 @@ void object_override_set_shader(long object_index, long shader_index)
 
 		override->shader_index = shader_index;
 	}
+}
+
+__declspec(noinline) s_object_override *object_override_get(long override_index)
+{
+	match_assert(THIS_FILE, 10871, override_index>=0 && override_index<k_maximum_object_override_count);
+
+	return &object_override_globals.overrides[override_index];
+}
+
+__declspec(noinline) long object_override_find(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	long override_index = NONE;
+
+	if (object->object.flags.test(_object_has_override_bit))
+	{
+		for (long test_override_index = 0; test_override_index < k_maximum_object_override_count; test_override_index++)
+		{
+			s_object_override *override = object_override_get(test_override_index);
+
+			if (override->valid && override->object_index == object_index)
+			{
+				override_index = test_override_index;
+				break;
+			}
+		}
+	}
+
+	match_assert(THIS_FILE, 10902, TEST_FLAG(object->object.flags, _object_has_override_bit)==(override_index!=NONE));
+
+	return override_index;
 }
 
 long object_override_get_shader(long object_index)
@@ -1253,10 +2320,45 @@ long object_list_children_by_definition(long parent_object_index, long object_de
 	return object_list_index;
 }
 
+__declspec(noinline) void resursive_add_child_objects_to_list(long object_index, long object_definition_index, long object_list_index)
+{
+	object_datum *object;
+
+	match_assert(THIS_FILE, 11099, object_index!=NONE);
+	match_assert(THIS_FILE, 11100, object_list_index!=NONE);
+
+	object = object_get(object_index);
+
+	if (object->definition_index == object_definition_index || object_definition_index == NONE)
+	{
+		object_list_add(object_list_index, object_index);
+	}
+
+	if (object->object.next_object_index != NONE)
+	{
+		resursive_add_child_objects_to_list(object->object.next_object_index, object_definition_index, object_list_index);
+	}
+
+	if (object->object.first_child_object_index != NONE)
+	{
+		resursive_add_child_objects_to_list(object->object.first_child_object_index, object_definition_index, object_list_index);
+	}
+}
+
+bool object_node_orientations_frozen(long object_index)
+{
+	object_datum *object;
+
+	match_assert(THIS_FILE, 11153, object_index!=NONE);
+
+	object = object_get(object_index);
+
+	return object->object.flags.test(_object_orientations_frozen_bit);
+}
+
 void object_make_noise(long object_index, e_sound_type effect_type, e_ai_sound_volume volume)
 {
 	/* nothing is left of it in the tools */
-#ifndef TAG_BUILD
 	if (object_index != NONE)
 	{
 		object_header_datum *object_header = object_header_get(object_index);
@@ -1271,7 +2373,36 @@ void object_make_noise(long object_index, e_sound_type effect_type, e_ai_sound_v
 	{
 		object_globals->last_loud_noise_time = game_time_get();
 	}
-#endif
+}
+
+void object_debug_record_node_orientations_computed(long object_index, bool render_only_nodes, long node_count, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags, real elapsed_time)
+{
+	if (object_index != NONE)
+	{
+		long object_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+
+		match_assert(THIS_FILE, 11401, object_absolute_index>=0 && object_absolute_index<k_maximum_objects_per_map);
+
+		if (render_only_nodes)
+		{
+			g_object_render_debug_data[object_absolute_index].calls_to_compute_render_only_nodes++;
+			g_object_render_debug_data[object_absolute_index].time_to_compute_render_only_nodes += elapsed_time;
+		}
+		else
+		{
+			g_object_render_debug_data[object_absolute_index].calls_to_compute_simulation_nodes++;
+			g_object_render_debug_data[object_absolute_index].time_to_compute_simulation_nodes += elapsed_time;
+		}
+
+		if (node_flags != NULL)
+		{
+			g_object_render_debug_data[object_absolute_index].total_nodes_solved += node_flags->count_bits_set();
+		}
+		else
+		{
+			g_object_render_debug_data[object_absolute_index].total_nodes_solved += node_count;
+		}
+	}
 }
 
 bool object_custom_animations_prevent_lipsync_head_movement(void)

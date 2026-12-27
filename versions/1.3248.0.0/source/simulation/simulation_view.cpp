@@ -112,6 +112,15 @@ bool c_simulation_view::get_bandwidth_events(long bandwidth_event_type_count, lo
 	return success;
 }
 
+c_replication_control_view *c_simulation_view::get_control_view()
+{
+	match_assert(THIS_FILE, 2367, exists());
+	match_assert(THIS_FILE, 2369, m_view_type==_simulation_view_type_distributed_to_remote_authority || m_view_type==_simulation_view_type_distributed_to_remote_client);
+	match_assert(THIS_FILE, 2370, m_distributed_view);
+
+	return &m_distributed_view->m_control_view;
+}
+
 char const *c_simulation_view::get_death_reason_string(long death_reason)
 {
 	char const *reason_string = "<unknown>";

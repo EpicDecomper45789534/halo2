@@ -11,11 +11,7 @@ VEHICLES.CPP
 #include "animations/animation_channel.h"
 #include "animations/animation_definitions.h"
 #include "animations/animation_manager.h"
-#ifndef TAG_BUILD
-#ifndef TAG_BUILD
 #include "cache/cache_files.h"
-#endif
-#endif
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "effects/effects.h"
@@ -106,12 +102,12 @@ struct debug_output_data
 
 /* ---------- prototypes */
 
+void vehicle_degrade_variable(real *variable, real degrade_rate, real minimum);
 void vehicle_impulse_channel_node_preprocess_callback(long vehicle_index, render_model_definition const *render_model, c_animation_channel *animation_channel, real scalar_x, real scalar_y, real blend_weight, void *user_data);
 void vehicle_process_animation_channels(long vehicle_index, vehicle_animation_channel_callback callback, void *user_data);
 real compute_fractional_value_between_limits(real value, real maximum, real minimum);
 void vehicle_impulse_channel_render_debug_callback(long vehicle_index, render_model_definition const *render_model, c_animation_channel *animation_channel, real scalar_x, real scalar_y, real blend_weight, void *user_data);
 real vehicle_calculate_stopping_fraction(long vehicle_index);
-real_vector3d *compute_acceleration(real_vector3d const *current_velocity, real_vector3d const *desired_velocity, real maximum_acceleration, real maximum_deceleration, real_vector3d *acceleration, real dt);
 
 /* ---------- globals */
 
@@ -140,6 +136,20 @@ static real turn_rate_scale_when_boosting = 2.5f;
 void vehicles_initialize(void)
 {
 	status_lines_initialize(vehicle_status_meters, &vehicle_status_display, NUMBEROF(vehicle_status_meters));
+}
+
+void vehicle_degrade_variable(real *variable, real degrade_rate, real minimum)
+{
+	match_assert(THIS_FILE, 755, variable!=NULL);
+
+	if (ABS(*variable) < minimum)
+	{
+		*variable = 0.0f;
+	}
+	else
+	{
+		*variable *= degrade_rate;
+	}
 }
 
 void vehicle_preprocess_node_orientations(long vehicle_index, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientation_count, real_orientation *node_orientations)
@@ -209,30 +219,6 @@ void vehicle_impulse_channel_render_debug_callback(long vehicle_index, render_mo
 	{
 		csnzappendf(output->string, output->string_size, "%s (t:%.02f) \r\n", string_id_get_string_const(impulse_name), scalar_x);
 	}
-}
-
-real_vector3d *compute_acceleration(real_vector3d const *current_velocity, real_vector3d const *desired_velocity, real maximum_acceleration, real maximum_deceleration, real_vector3d *acceleration, real dt)
-{
-	real dot;
-
-	subtract_vectors3d(desired_velocity, current_velocity, acceleration);
-	scale_vector3d(acceleration, 1.0f / dt, acceleration);
-
-	dot = dot_product3d(acceleration, desired_velocity);
-	if (dot > _real_epsilon)
-	{
-		real t = dot * dot / magnitude_squared3d(acceleration) / magnitude_squared3d(desired_velocity);
-
-		maximum_acceleration = (maximum_acceleration - maximum_deceleration) * t + maximum_deceleration;
-	}
-	else
-	{
-		maximum_acceleration = maximum_deceleration;
-	}
-
-	limit3d(acceleration, maximum_acceleration);
-
-	return acceleration;
 }
 
 bool vehicle_is_stopped(long vehicle_index)

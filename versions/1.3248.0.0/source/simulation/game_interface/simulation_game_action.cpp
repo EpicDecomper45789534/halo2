@@ -58,6 +58,11 @@ static bool const k_simulation_object_interpolation_enabled = true;
 bool simulation_query_predictive_control(long object_index, long query_type, long *out_player_index);
 void simulation_action_object_create_build_entity_types(long object_index, bool top_level, long maximum_entity_count, long *out_entity_count, long *out_entity_types, long *out_entity_object_indices);
 
+bool simulation_object_get_interpolation_data(long object_index, s_simulation_object_interploation_data *interpolation_data_out);
+void simulation_object_set_interpolation_data(long object_index, s_simulation_object_interploation_data const *interpolation_data);
+void simulation_update_object_interpolated_position(long object_index, s_simulation_object_interploation_data *interpolation_data);
+void simulation_update_object_interpolated_orientation(long object_index, s_simulation_object_interploation_data *interpolation_data);
+
 /* ---------- globals */
 
 static real const k_orientation_interpolation_threshold = 0.0001f;
@@ -101,6 +106,8 @@ bool simulation_query_object_is_predicted(long object_index)
 	return predicted;
 }
 
+bool simulation_query_local_predictive_control(long object_index, long query_type);
+
 bool simulation_query_predictive_control(long object_index, long query_type, long *out_player_index)
 {
 	long player_index = NONE;
@@ -141,6 +148,26 @@ bool simulation_query_predictive_control(long object_index, long query_type, lon
 	}
 
 	return player_index != NONE;
+}
+
+bool simulation_query_predictive_event(long object_index, long query_type, long *out_exclude_player_index)
+{
+	bool generate_event;
+
+	match_assert(THIS_FILE, 201, out_exclude_player_index);
+
+	if (game_is_authoritative())
+	{
+		generate_event = true;
+		simulation_query_predictive_control(object_index, query_type, out_exclude_player_index);
+	}
+	else
+	{
+		generate_event = simulation_query_local_predictive_control(object_index, query_type);
+		*out_exclude_player_index = NONE;
+	}
+
+	return generate_event;
 }
 
 void simulation_action_object_create_build_entity_types(long object_index, bool top_level, long maximum_entity_count, long *out_entity_count, long *out_entity_types, long *out_entity_object_indices)
@@ -189,80 +216,213 @@ void simulation_action_weapon_state_update(long weapon_index)
 	}
 }
 
-void simulation_action_pickup_equipment(long unit_index, long equipment_index)
-{
-	if (unit_index != NONE && equipment_index != NONE)
-	{
-		unit_datum *unit = unit_get(unit_index);
-		if (unit->unit.player_index != NONE)
-		{
-			long reference_object_index = unit_index;
-			s_simulation_unit_pickup_event_data event_data = { 0 };
-
-			event_data.definition_index = equipment_index;
-			event_data.pickup_type = _simulation_unit_pickup_type_grenade;
-
-			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
-		}
-	}
-}
-
-void simulation_action_pickup_powerup(long unit_index, long equipment_index)
-{
-	if (unit_index != NONE && equipment_index != NONE)
-	{
-		unit_datum *unit = unit_get(unit_index);
-		if (unit->unit.player_index != NONE)
-		{
-			long reference_object_index = unit_index;
-			s_simulation_unit_pickup_event_data event_data = { 0 };
-
-			event_data.definition_index = equipment_index;
-			event_data.pickup_type = _simulation_unit_pickup_type_powerup;
-
-			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
-		}
-	}
-}
-
-void simulation_action_pickup_weapon(long unit_index, long weapon_definition_index)
-{
-	if (unit_index != NONE && weapon_definition_index != NONE)
-	{
-		unit_datum *unit = unit_get(unit_index);
-		if (unit->unit.player_index != NONE)
-		{
-			long reference_object_index = unit_index;
-			s_simulation_unit_pickup_event_data event_data = { 0 };
-
-			event_data.definition_index = weapon_definition_index;
-			event_data.pickup_type = _simulation_unit_pickup_type_weapon;
-
-			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
-		}
-	}
-}
-
-void simulation_action_teleporter_blocked(long unit_index)
-{
-	if (unit_index != NONE)
-	{
-		unit_datum *unit = unit_get(unit_index);
-		if (unit->unit.player_index != NONE)
-		{
-			long reference_object_index = unit_index;
-			s_simulation_unit_pickup_event_data event_data = { 0 };
-
-			event_data.definition_index = NONE;
-			event_data.pickup_type = _simulation_unit_pickup_type_teleporter_blocked;
-
-			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
-		}
-	}
-}
-
 void simulation_action_apply_predicted_object(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity)
 {
 	long update_result = simulation_evaluate_position_update(object_index, _position_update_context_predicted, position, forward, up, translational_velocity, angular_velocity);
 	simulation_apply_position_update(object_index, _position_update_context_predicted, update_result, position, forward, up, translational_velocity, angular_velocity);
+}
+
+void simulation_update_object_interpolation(long object_index)
+{
+	object_datum *object = NULL;
+
+	match_assert(THIS_FILE, 2361, object_index != NONE);
+
+	object = object_get(object_index);
+	if (object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
+	{
+		if (object->object.parent_object_index != NONE)
+		{
+			simulation_disable_object_interpolation(object_index);
+		}
+		else
+		{
+			bool update_interpolation_data = false;
+			bool interpolation_data_exists = false;
+			s_simulation_object_interploation_data interpolation_data = {0};
+
+			interpolation_data_exists = simulation_object_get_interpolation_data(object_index, &interpolation_data);
+			match_assert(THIS_FILE, 2380, interpolation_data_exists);
+
+			if (TEST_BIT(interpolation_data.flags, _simulation_object_interpolation_relative_position_valid_bit))
+			{
+				simulation_update_object_interpolated_position(object_index, &interpolation_data);
+				update_interpolation_data = true;
+			}
+			if (TEST_BIT(interpolation_data.flags, _simulation_object_interpolation_orientation_valid_bit))
+			{
+				simulation_update_object_interpolated_orientation(object_index, &interpolation_data);
+				update_interpolation_data = true;
+			}
+			if (update_interpolation_data)
+			{
+				simulation_object_set_interpolation_data(object_index, &interpolation_data);
+			}
+			if (!update_interpolation_data || interpolation_data.flags == 0)
+			{
+				object->object.simulation_flags.set(_object_simulation_requires_interpolation_bit, false);
+			}
+		}
+	}
+}
+
+void simulation_disable_object_interpolation(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 2416, object_index != NONE);
+
+	if (object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
+	{
+		s_simulation_object_interploation_data interpolation_data = {0};
+		bool interpolation_data_exists = simulation_object_get_interpolation_data(object_index, &interpolation_data);
+
+		match_assert(THIS_FILE, 2425, interpolation_data_exists);
+
+		object->object.simulation_flags.set(_object_simulation_requires_interpolation_bit, false);
+		interpolation_data.flags = 0;
+		simulation_object_set_interpolation_data(object_index, &interpolation_data);
+	}
+}
+
+void simulation_set_object_position_for_interpolation(long object_index, real_point3d const *position)
+{
+	s_simulation_object_interploation_data interpolation_data = {0};
+
+	match_assert(THIS_FILE, 2441, object_index != NONE);
+	match_assert(THIS_FILE, 2442, position);
+
+	if (k_simulation_object_interpolation_enabled && simulation_object_get_interpolation_data(object_index, &interpolation_data))
+	{
+		object_datum *object = object_get(object_index);
+
+		match_assert(THIS_FILE, 2449, object->object.parent_object_index == NONE);
+
+		object->object.simulation_flags.set(_object_simulation_requires_interpolation_bit, true);
+		SET_BIT(interpolation_data.flags, _simulation_object_interpolation_relative_position_valid_bit, true);
+		interpolation_data.relative_position = *position;
+		simulation_object_set_interpolation_data(object_index, &interpolation_data);
+	}
+}
+
+void simulation_set_object_orientation_for_interpolation(long object_index, real_vector3d const *forward, real_vector3d const *up)
+{
+	s_simulation_object_interploation_data interpolation_data = {0};
+
+	match_assert(THIS_FILE, 2467, object_index != NONE);
+	match_assert(THIS_FILE, 2468, forward);
+	match_assert(THIS_FILE, 2469, up);
+
+	if (k_simulation_object_interpolation_enabled && simulation_object_get_interpolation_data(object_index, &interpolation_data))
+	{
+		object_datum *object = object_get(object_index);
+
+		match_assert(THIS_FILE, 2476, object->object.parent_object_index == NONE);
+
+		object->object.simulation_flags.set(_object_simulation_requires_interpolation_bit, true);
+		SET_BIT(interpolation_data.flags, _simulation_object_interpolation_orientation_valid_bit, true);
+		interpolation_data.forward = *forward;
+		interpolation_data.up = *up;
+		simulation_object_set_interpolation_data(object_index, &interpolation_data);
+	}
+}
+
+bool simulation_get_object_interpolated_position(long object_index, real_point3d *position_out)
+{
+	bool success = false;
+	object_datum *object = NULL;
+
+	match_assert(THIS_FILE, 2571, object_index != NONE);
+	match_assert(THIS_FILE, 2572, position_out);
+
+	object = object_get(object_index);
+	if (k_simulation_object_interpolation_enabled && object->object.parent_object_index == NONE && object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
+	{
+		s_simulation_object_interploation_data interpolation_data = {0};
+
+		if (simulation_object_get_interpolation_data(object_index, &interpolation_data) && TEST_BIT(interpolation_data.flags, _simulation_object_interpolation_relative_position_valid_bit))
+		{
+			*position_out = interpolation_data.relative_position;
+			success = true;
+		}
+	}
+
+	return success;
+}
+
+bool simulation_get_object_interpolated_orientation(long object_index, real_vector3d *forward_out, real_vector3d *up_out)
+{
+	bool success = false;
+	object_datum *object = NULL;
+
+	match_assert(THIS_FILE, 2601, object_index != NONE);
+	match_assert(THIS_FILE, 2602, forward_out);
+	match_assert(THIS_FILE, 2603, up_out);
+
+	object = object_get(object_index);
+	if (k_simulation_object_interpolation_enabled && object->object.parent_object_index == NONE && object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
+	{
+		s_simulation_object_interploation_data interpolation_data = {0};
+
+		if (simulation_object_get_interpolation_data(object_index, &interpolation_data) && TEST_BIT(interpolation_data.flags, _simulation_object_interpolation_orientation_valid_bit))
+		{
+			match_assert_valid_real_vector3d_axes2(THIS_FILE, 2616, &interpolation_data.forward, &interpolation_data.up);
+
+			*forward_out = interpolation_data.forward;
+			*up_out = interpolation_data.up;
+			success = true;
+		}
+	}
+
+	return success;
+}
+
+void simulation_update_object_interpolated_orientation(long object_index, s_simulation_object_interploation_data *interpolation_data)
+{
+	match_assert(THIS_FILE, 2706, object_index != NONE);
+	match_assert(THIS_FILE, 2707, interpolation_data);
+	match_assert(THIS_FILE, 2708, TEST_BIT(interpolation_data->flags, _simulation_object_interpolation_orientation_valid_bit));
+
+	if (k_simulation_object_interpolation_enabled)
+	{
+		object_datum *object = object_get(object_index);
+		real last_orientation_angle = 0.0f;
+		real current_orientation_angle = 0.0f;
+		real angle_delta = 0.0f;
+
+		match_assert(THIS_FILE, 2723, object->object.parent_object_index == NONE);
+		match_assert(THIS_FILE, 2724, object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit));
+
+		real_matrix3x3 last_orientation_matrix;
+		real_matrix3x3 current_orientation_matrix;
+		real_quaternion last_quat;
+		real_quaternion current_quat;
+		real_vector3d last_orientation_vector;
+		real_vector3d current_orientation_vector;
+
+		matrix3x3_from_forward_and_up(&last_orientation_matrix, &interpolation_data->forward, &interpolation_data->up);
+		matrix3x3_from_forward_and_up(&current_orientation_matrix, &object->object.forward, &object->object.up);
+		matrix3x3_rotation_to_quaternion(&last_orientation_matrix, &last_quat);
+		matrix3x3_rotation_to_quaternion(&current_orientation_matrix, &current_quat);
+		quaternion_to_angle_and_vector(&last_quat, &last_orientation_angle, &last_orientation_vector);
+		quaternion_to_angle_and_vector(&current_quat, &current_orientation_angle, &current_orientation_vector);
+
+		angle_delta = current_orientation_angle - last_orientation_angle;
+		if (angle_delta > k_orientation_interpolation_threshold)
+		{
+			real_quaternion result;
+			real_matrix3x3 rotation_matrix;
+
+			quaternions_interpolate_and_normalize(&last_quat, &current_quat, k_orientation_interpolation_scale, &result);
+			matrix3x3_rotation_from_quaternion(&rotation_matrix, &result);
+			interpolation_data->forward = rotation_matrix.forward;
+			interpolation_data->up = rotation_matrix.up;
+		}
+		else
+		{
+			interpolation_data->forward = object->object.forward;
+			interpolation_data->up = object->object.up;
+			SET_BIT(interpolation_data->flags, _simulation_object_interpolation_orientation_valid_bit, false);
+		}
+	}
 }

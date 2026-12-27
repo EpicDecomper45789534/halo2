@@ -61,6 +61,57 @@ static real const k_object_scale_maximum = 10.0f;
 
 /* ---------- public code */
 
+bool c_simulation_object_entity_definition::object_setup_placement_data(s_simulation_object_creation_data const *object_creation_data, s_simulation_object_state_data const *object_state_data, unsigned long *initial_update_mask, object_placement_data *placement_data)
+{
+	bool setup_placement = false;
+
+	match_assert(THIS_FILE, 622, object_creation_data);
+	match_assert(THIS_FILE, 623, placement_data);
+
+	if (object_creation_data->scenario_datum_index != NONE)
+	{
+		/* scenario objects are placed from their scenario datum */
+	}
+	else
+	{
+		object_placement_data_new(placement_data, object_creation_data->object_definition_index, NONE, NULL);
+		SET_BIT(placement_data->flags, _new_object_exact_placement_bit, true);
+		SET_BIT(placement_data->flags, _new_object_disable_automatic_deletion_bit, true);
+		placement_data->emblem_info = object_creation_data->emblem_info;
+
+		if (TEST_BIT(*initial_update_mask, _simulation_object_update_position_bit))
+		{
+			placement_data->position = object_state_data->position;
+			SET_BIT(*initial_update_mask, _simulation_object_update_position_bit, false);
+		}
+		if (TEST_BIT(*initial_update_mask, _simulation_object_update_forward_and_up_bit))
+		{
+			placement_data->forward = object_state_data->forward;
+			placement_data->up = object_state_data->up;
+			SET_BIT(*initial_update_mask, _simulation_object_update_forward_and_up_bit, false);
+		}
+		if (TEST_BIT(*initial_update_mask, _simulation_object_update_scale_bit))
+		{
+			placement_data->scale = object_state_data->scale;
+			SET_BIT(*initial_update_mask, _simulation_object_update_scale_bit, false);
+		}
+		if (TEST_BIT(*initial_update_mask, _simulation_object_update_translational_velocity_bit))
+		{
+			placement_data->translational_velocity = object_state_data->translational_velocity;
+			SET_BIT(*initial_update_mask, _simulation_object_update_translational_velocity_bit, false);
+		}
+		if (TEST_BIT(*initial_update_mask, _simulation_object_update_angular_velocity_bit))
+		{
+			placement_data->angular_velocity = object_state_data->angular_velocity;
+			SET_BIT(*initial_update_mask, _simulation_object_update_angular_velocity_bit, false);
+		}
+
+		setup_placement = true;
+	}
+
+	return setup_placement;
+}
+
 void c_simulation_object_entity_definition::object_calculate_update_requirements(s_simulation_entity const *entity, s_entity_update_data const *update_data, long *out_minimum_required_bits)
 {
 	long minimum_required_bits = LONG_MAX;

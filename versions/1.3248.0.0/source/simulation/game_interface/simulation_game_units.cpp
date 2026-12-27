@@ -123,3 +123,563 @@ bool c_simulation_unit_entity_definition::promote_object_to_authority(long unit_
 
 	return true;
 }
+
+void c_simulation_unit_entity_definition::creation_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *minimum_required_bits)
+{
+	match_assert(THIS_FILE, 821, minimum_required_bits);
+
+	*minimum_required_bits = object_creation_required_bits() + player_appearance_required_bits() + 1 + 4;
+}
+
+void c_simulation_unit_entity_definition::write_creation_description_to_string(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = 0.0f;
+
+	match_assert(THIS_FILE, 864, buffer);
+
+	simulation_calculate_entity_creation_priority(entity, telemetry_data, &relevance);
+	csnzprintf(buffer, buffer_length, "unit creation: relevance=%5.3f", relevance);
+}
+
+void c_simulation_unit_entity_definition::write_update_description_to_string(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = 0.0f;
+	long update_period = 0;
+	char object_description[1024];
+
+	match_assert(THIS_FILE, 1212, buffer);
+
+	object_write_update_description_to_string(entity, update_data, sizeof(object_description), object_description);
+	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
+	csnzprintf(buffer, buffer_length, "unit update:%srelevance=%5.3f:period=%d", object_description, relevance, update_period);
+}
+
+long c_simulation_unit_enter_vehicle_event_definition::payload_size()
+{
+	return sizeof(s_simulation_unit_enter_vehicle_event_data);
+}
+
+void c_simulation_unit_enter_vehicle_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 1685, event);
+	match_assert(THIS_FILE, 1686, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 5;
+}
+
+void c_simulation_unit_enter_vehicle_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_enter_vehicle_event_data const *unit_enter_vehicle_data = (s_simulation_unit_enter_vehicle_event_data const *)payload;
+
+	match_assert(THIS_FILE, 1745, payload_size==sizeof(struct s_simulation_unit_enter_vehicle_event_data));
+	match_assert(THIS_FILE, 1746, payload);
+	match_assert(THIS_FILE, 1747, packet);
+
+	packet->write_integer("parent-seat-index", unit_enter_vehicle_data->parent_seat_index, 5);
+}
+
+bool c_simulation_unit_enter_vehicle_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_enter_vehicle_event_data *unit_enter_vehicle_data = (s_simulation_unit_enter_vehicle_event_data *)payload;
+
+	match_assert(THIS_FILE, 1761, payload_size==sizeof(struct s_simulation_unit_enter_vehicle_event_data));
+	match_assert(THIS_FILE, 1762, payload);
+	match_assert(THIS_FILE, 1763, packet);
+
+	unit_enter_vehicle_data->parent_seat_index = packet->read_integer("parent-seat-index", 5);
+
+	return true;
+}
+
+long c_simulation_unit_exit_vehicle_event_definition::payload_size()
+{
+	return sizeof(s_simulation_unit_exit_vehicle_event_data);
+}
+
+void c_simulation_unit_exit_vehicle_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 1918, event);
+	match_assert(THIS_FILE, 1919, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 5;
+}
+
+void c_simulation_unit_exit_vehicle_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_exit_vehicle_event_data const *unit_exit_vehicle_data = (s_simulation_unit_exit_vehicle_event_data const *)payload;
+
+	match_assert(THIS_FILE, 1978, payload_size==sizeof(struct s_simulation_unit_exit_vehicle_event_data));
+	match_assert(THIS_FILE, 1979, payload);
+	match_assert(THIS_FILE, 1980, packet);
+
+	packet->write_integer("parent-seat-index", unit_exit_vehicle_data->parent_seat_index, 5);
+}
+
+bool c_simulation_unit_exit_vehicle_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_exit_vehicle_event_data *unit_exit_vehicle_data = (s_simulation_unit_exit_vehicle_event_data *)payload;
+
+	match_assert(THIS_FILE, 1994, payload_size==sizeof(struct s_simulation_unit_exit_vehicle_event_data));
+	match_assert(THIS_FILE, 1995, payload);
+	match_assert(THIS_FILE, 1996, packet);
+
+	unit_exit_vehicle_data->parent_seat_index = packet->read_integer("parent-seat-index", 5);
+
+	return true;
+}
+
+long c_simulation_unit_board_vehicle_event_definition::payload_size()
+{
+	return sizeof(s_simulation_unit_board_vehicle_event_data);
+}
+
+void c_simulation_unit_board_vehicle_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 2123, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 32;
+}
+
+void c_simulation_unit_board_vehicle_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_board_vehicle_event_data const *unit_board_vehicle_data = (s_simulation_unit_board_vehicle_event_data const *)payload;
+
+	match_assert(THIS_FILE, 2182, payload_size==sizeof(struct s_simulation_unit_board_vehicle_event_data));
+	match_assert(THIS_FILE, 2183, payload);
+	match_assert(THIS_FILE, 2184, packet);
+
+	packet->write_integer("boarding-seat-index", unit_board_vehicle_data->boarding_seat_index, 5);
+}
+
+bool c_simulation_unit_board_vehicle_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_board_vehicle_event_data *unit_board_vehicle_data = (s_simulation_unit_board_vehicle_event_data *)payload;
+
+	match_assert(THIS_FILE, 2198, payload_size==sizeof(struct s_simulation_unit_board_vehicle_event_data));
+	match_assert(THIS_FILE, 2199, payload);
+	match_assert(THIS_FILE, 2200, packet);
+
+	unit_board_vehicle_data->boarding_seat_index = packet->read_integer("boarding-seat-index", 5);
+
+	return true;
+}
+
+long c_simulation_unit_grenade_initiate_event_definition::payload_size()
+{
+	return sizeof(s_simulation_unit_grenade_initiate_event_data);
+}
+
+void c_simulation_unit_grenade_initiate_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 2399, event);
+	match_assert(THIS_FILE, 2400, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 1;
+}
+
+void c_simulation_unit_grenade_initiate_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_grenade_initiate_event_data const *unit_grenade_initiate_data = (s_simulation_unit_grenade_initiate_event_data const *)payload;
+
+	match_assert(THIS_FILE, 2459, payload_size==sizeof(struct s_simulation_unit_grenade_initiate_event_data));
+	match_assert(THIS_FILE, 2460, payload);
+	match_assert(THIS_FILE, 2461, packet);
+
+	match_assert(THIS_FILE, 2463, unit_grenade_initiate_data->grenade_type>=0 && unit_grenade_initiate_data->grenade_type<k_unit_grenade_types_count);
+	packet->write_integer("grenade-type", unit_grenade_initiate_data->grenade_type, 1);
+}
+
+bool c_simulation_unit_grenade_initiate_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_grenade_initiate_event_data *unit_grenade_initiate_data = (s_simulation_unit_grenade_initiate_event_data *)payload;
+	bool decode_success = true;
+
+	match_assert(THIS_FILE, 2477, payload_size==sizeof(struct s_simulation_unit_grenade_initiate_event_data));
+	match_assert(THIS_FILE, 2478, payload);
+	match_assert(THIS_FILE, 2479, packet);
+
+	unit_grenade_initiate_data->grenade_type = (short)packet->read_integer("grenade-type", 1);
+	decode_success = decode_success && unit_grenade_initiate_data->grenade_type >= 0 && unit_grenade_initiate_data->grenade_type < k_unit_grenade_types_count;
+
+	return decode_success;
+}
+
+long c_simulation_unit_grenade_release_event_definition::payload_size()
+{
+	return sizeof(s_simulation_unit_grenade_release_event_data);
+}
+
+void c_simulation_unit_grenade_release_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 2585, event);
+	match_assert(THIS_FILE, 2586, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 66;
+}
+
+void c_simulation_unit_grenade_release_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_grenade_release_event_data const *unit_grenade_release_data = (s_simulation_unit_grenade_release_event_data const *)payload;
+
+	match_assert(THIS_FILE, 2651, payload_size==sizeof(struct s_simulation_unit_grenade_release_event_data));
+	match_assert(THIS_FILE, 2652, payload);
+	match_assert(THIS_FILE, 2653, packet);
+
+	match_assert(THIS_FILE, 2655, unit_grenade_release_data->grenade_type>=0 && unit_grenade_release_data->grenade_type<k_unit_grenade_types_count);
+	packet->write_integer("grenade-type", unit_grenade_release_data->grenade_type, 1);
+	simulation_write_quantized_position(packet, &unit_grenade_release_data->aiming_origin, 16, false);
+	packet->write_unit_vector("aiming-vector", &unit_grenade_release_data->aiming_vector);
+}
+
+bool c_simulation_unit_grenade_release_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_grenade_release_event_data *unit_grenade_release_data = (s_simulation_unit_grenade_release_event_data *)payload;
+	bool decode_success = true;
+
+	match_assert(THIS_FILE, 2674, payload_size==sizeof(struct s_simulation_unit_grenade_release_event_data));
+	match_assert(THIS_FILE, 2675, payload);
+	match_assert(THIS_FILE, 2676, packet);
+
+	unit_grenade_release_data->grenade_type = (short)packet->read_integer("grenade-type", 1);
+	simulation_read_quantized_position(packet, &unit_grenade_release_data->aiming_origin, 16);
+	packet->read_unit_vector("aiming-vector", &unit_grenade_release_data->aiming_vector);
+	decode_success = decode_success && unit_grenade_release_data->grenade_type >= 0 && unit_grenade_release_data->grenade_type < k_unit_grenade_types_count;
+
+	return decode_success;
+}
+
+long c_simulation_unit_melee_damage_event_definition::payload_size()
+{
+	return sizeof(s_simulation_unit_melee_damage_event_data);
+}
+
+void c_simulation_unit_melee_damage_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 2788, event);
+	match_assert(THIS_FILE, 2789, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 33;
+	*out_minimum_required_bits += simulation_definition_index_bits();
+}
+
+void c_simulation_unit_melee_damage_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_melee_damage_event_data const *unit_melee_damage_data = (s_simulation_unit_melee_damage_event_data const *)payload;
+
+	match_assert(THIS_FILE, 2962, payload_size==sizeof(struct s_simulation_unit_melee_damage_event_data));
+	match_assert(THIS_FILE, 2963, payload);
+	match_assert(THIS_FILE, 2964, packet);
+
+	simulation_definition_index_encode_raw("damage-definition-index", packet, &unit_melee_damage_data->damage_definition_index);
+	packet->write_bool("breakable-surface-exists", unit_melee_damage_data->breakable_surface_index != NONE);
+	if (unit_melee_damage_data->breakable_surface_index != NONE)
+	{
+		match_assert(THIS_FILE, 2975, unit_melee_damage_data->surface_index!=NONE);
+		packet->write_integer("breakable-surface-index", unit_melee_damage_data->breakable_surface_index, 8);
+		packet->write_bool("instanced-geometry-instance-exists", unit_melee_damage_data->instanced_geometry_instance_index != NONE);
+		if (unit_melee_damage_data->instanced_geometry_instance_index != NONE)
+		{
+			packet->write_integer("instanced-geometry-instance-index", unit_melee_damage_data->instanced_geometry_instance_index, 10);
+		}
+		packet->write_integer("surface-index", unit_melee_damage_data->surface_index, 17);
+	}
+	packet->write_raw_data("material-type", &unit_melee_damage_data->global_material_type, SIZEOF_BITS(unit_melee_damage_data->global_material_type));
+	packet->write_quantized_real("scale", unit_melee_damage_data->scale, k_melee_damage_scale_minimum, k_melee_damage_scale_maximum, 8, false);
+	packet->write_integer("damage-reporting-info", unit_melee_damage_data->damage_reporting_info, 8);
+}
+
+bool c_simulation_unit_melee_damage_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_melee_damage_event_data *unit_melee_damage_data = (s_simulation_unit_melee_damage_event_data *)payload;
+	bool success = true;
+
+	match_assert(THIS_FILE, 3001, payload_size==sizeof(struct s_simulation_unit_melee_damage_event_data));
+	match_assert(THIS_FILE, 3002, payload);
+	match_assert(THIS_FILE, 3003, packet);
+
+	simulation_definition_index_decode_raw("damage-definition-index", packet, &unit_melee_damage_data->damage_definition_index);
+	if (packet->read_bool("breakable-surface-exists"))
+	{
+		unit_melee_damage_data->breakable_surface_index = packet->read_integer("breakable-surface-index", 8);
+		if (packet->read_bool("instanced-geometry-instance-exists"))
+		{
+			unit_melee_damage_data->instanced_geometry_instance_index = packet->read_integer("instanced-geometry-instance-index", 10);
+		}
+		else
+		{
+			unit_melee_damage_data->instanced_geometry_instance_index = NONE;
+		}
+		unit_melee_damage_data->surface_index = packet->read_integer("surface-index", 17);
+	}
+	else
+	{
+		unit_melee_damage_data->breakable_surface_index = NONE;
+		unit_melee_damage_data->instanced_geometry_instance_index = NONE;
+		unit_melee_damage_data->surface_index = NONE;
+	}
+	packet->read_raw_data("material-type", &unit_melee_damage_data->global_material_type, SIZEOF_BITS(unit_melee_damage_data->global_material_type));
+	unit_melee_damage_data->scale = packet->read_quantized_real("scale", k_melee_damage_scale_minimum, k_melee_damage_scale_maximum, 8, false);
+	unit_melee_damage_data->damage_reporting_info = (byte)packet->read_integer("damage-reporting-info", 8);
+
+	return success;
+}
+
+long c_simulation_unit_melee_initiate_event_definition::payload_size()
+{
+	return sizeof(s_simulation_unit_melee_initiate_event_data);
+}
+
+void c_simulation_unit_melee_initiate_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 3078, event);
+	match_assert(THIS_FILE, 3079, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 2;
+}
+
+void c_simulation_unit_melee_initiate_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_melee_initiate_event_data const *unit_melee_initiate_data = (s_simulation_unit_melee_initiate_event_data const *)payload;
+
+	match_assert(THIS_FILE, 3257, payload_size==sizeof(struct s_simulation_unit_melee_initiate_event_data));
+	match_assert(THIS_FILE, 3258, payload);
+	match_assert(THIS_FILE, 3259, packet);
+
+	match_assert(THIS_FILE, 3261, unit_melee_initiate_data->player_melee_type>_unit_melee_player_type_none && unit_melee_initiate_data->player_melee_type<k_unit_melee_player_type_count);
+	packet->write_integer("melee-type", unit_melee_initiate_data->player_melee_type, 2);
+}
+
+bool c_simulation_unit_melee_initiate_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_melee_initiate_event_data *unit_melee_initiate_data = (s_simulation_unit_melee_initiate_event_data *)payload;
+	bool success = true;
+
+	match_assert(THIS_FILE, 3157, payload_size==sizeof(struct s_simulation_unit_melee_initiate_event_data));
+	match_assert(THIS_FILE, 3158, payload);
+	match_assert(THIS_FILE, 3159, packet);
+
+	unit_melee_initiate_data->player_melee_type = (short)packet->read_integer("melee-type", 2);
+	success = success && unit_melee_initiate_data->player_melee_type > _unit_melee_player_type_none && unit_melee_initiate_data->player_melee_type < k_unit_melee_player_type_count;
+
+	return success;
+}
+
+long c_simulation_vehicle_flip_event_definition::payload_size()
+{
+	return 0;
+}
+
+void c_simulation_vehicle_flip_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 3280, event);
+	match_assert(THIS_FILE, 3281, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 0;
+}
+
+void c_simulation_vehicle_flip_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	match_assert(THIS_FILE, 3338, payload_size==0);
+	match_assert(THIS_FILE, 3339, payload==NULL);
+	match_assert(THIS_FILE, 3340, packet);
+}
+
+bool c_simulation_vehicle_flip_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	match_assert(THIS_FILE, 3353, payload_size==0);
+	match_assert(THIS_FILE, 3354, payload==NULL);
+	match_assert(THIS_FILE, 3355, packet);
+
+	return true;
+}
+
+long c_simulation_vehicle_trick_event_definition::payload_size()
+{
+	return sizeof(s_simulation_vehicle_trick_event_data);
+}
+
+void c_simulation_vehicle_trick_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	match_assert(THIS_FILE, 3482, event);
+	match_assert(THIS_FILE, 3483, out_minimum_required_bits);
+
+	*out_minimum_required_bits = 0;
+}
+
+void c_simulation_vehicle_trick_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	s_simulation_vehicle_trick_event_data const *simulation_vehicle_trick_event_data = (s_simulation_vehicle_trick_event_data const *)payload;
+
+	match_assert(THIS_FILE, 3542, payload_size==sizeof(s_simulation_vehicle_trick_event_data));
+	match_assert(THIS_FILE, 3543, packet);
+
+	packet->write_integer("vehicle-trick-type", simulation_vehicle_trick_event_data->vehicle_trick_type, 2);
+}
+
+bool c_simulation_vehicle_trick_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	s_simulation_vehicle_trick_event_data *simulation_vehicle_trick_event_data = (s_simulation_vehicle_trick_event_data *)payload;
+
+	match_assert(THIS_FILE, 3558, payload_size==sizeof(s_simulation_vehicle_trick_event_data));
+	match_assert(THIS_FILE, 3559, packet);
+
+	simulation_vehicle_trick_event_data->vehicle_trick_type = (e_vehicle_trick_type)packet->read_integer("vehicle-trick-type", 2);
+
+	return true;
+}
+
+long c_simulation_unit_pickup_event_definition::payload_size()
+{
+	return sizeof(s_simulation_unit_pickup_event_data);
+}
+
+void c_simulation_unit_pickup_event_definition::minimum_required_bits(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *out_minimum_required_bits)
+{
+	s_simulation_unit_pickup_event_data const *simulation_unit_pickup_event_data = (s_simulation_unit_pickup_event_data const *)event->get_payload_data();
+	long required_bits = 0;
+
+	match_assert(THIS_FILE, 3689, event);
+	match_assert(THIS_FILE, 3668, out_minimum_required_bits);
+
+	required_bits = 3;
+	required_bits += simulation_definition_index_bits();
+	if (simulation_unit_pickup_event_data->pickup_type == _simulation_unit_pickup_type_ammo)
+	{
+		required_bits += 16;
+	}
+
+	*out_minimum_required_bits = required_bits;
+}
+
+void c_simulation_unit_pickup_event_definition::event_payload_encode(
+	long payload_size,
+	void const *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_pickup_event_data const *simulation_unit_pickup_event_data = (s_simulation_unit_pickup_event_data const *)payload;
+
+	match_assert(THIS_FILE, 3751, payload_size == c_simulation_unit_pickup_event_definition::payload_size());
+	match_assert(THIS_FILE, 3752, packet);
+
+	packet->write_integer("unit-pickup-type", simulation_unit_pickup_event_data->pickup_type, 3);
+	simulation_definition_index_encode_raw("unit-pickup-definition-index", packet, &simulation_unit_pickup_event_data->definition_index);
+	if (simulation_unit_pickup_event_data->pickup_type == _simulation_unit_pickup_type_ammo)
+	{
+		packet->write_raw_data("count", &simulation_unit_pickup_event_data->count, SIZEOF_BITS(simulation_unit_pickup_event_data->count));
+	}
+}
+
+bool c_simulation_unit_pickup_event_definition::event_payload_decode(
+	long payload_size,
+	void *payload,
+	c_bitstream *packet)
+{
+	s_simulation_unit_pickup_event_data *simulation_unit_pickup_event_data = (s_simulation_unit_pickup_event_data *)payload;
+
+	match_assert(THIS_FILE, 3778, payload_size == c_simulation_unit_pickup_event_definition::payload_size());
+	match_assert(THIS_FILE, 3779, packet);
+
+	simulation_unit_pickup_event_data->pickup_type = (short)packet->read_integer("unit-pickup-type", 3);
+	simulation_definition_index_decode_raw("unit-pickup-definition-index", packet, &simulation_unit_pickup_event_data->definition_index);
+	if (simulation_unit_pickup_event_data->pickup_type == _simulation_unit_pickup_type_ammo)
+	{
+		packet->read_raw_data("count", &simulation_unit_pickup_event_data->count, SIZEOF_BITS(simulation_unit_pickup_event_data->count));
+	}
+
+	return true;
+}

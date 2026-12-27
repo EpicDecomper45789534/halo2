@@ -3,9 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#ifndef TAG_BUILD
 #include <ctype.h> /* only for the number of its declarations: it decides the registers in some functions */
-#endif
 #include "cache/texture_cache.h"
 #include "camera/director.h"
 #include "game/game.h"
@@ -1162,6 +1160,14 @@ c_simulation_view *c_simulation_world::get_client_view_by_machine_index(long rem
 	}
 
 	return view;
+}
+
+long c_simulation_world::get_machine_index_by_identifier(s_machine_identifier const *remote_machine_identifier) const
+{
+	match_assert(THIS_FILE, 3557, exists());
+	match_assert(THIS_FILE, 3558, m_watcher);
+
+	return m_watcher->get_machine_index_by_identifier(remote_machine_identifier);
 }
 
 void c_simulation_world::disconnect()

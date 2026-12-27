@@ -51,10 +51,8 @@
 #include "physics/havok_component.h"
 #include "physics/physics_model_definitions.h"
 #include "scenario/scenario.h"
-#ifndef TAG_BUILD
 #include "simulation/game_interface/simulation_game_action.h"
 #include "simulation/game_interface/simulation_game_object_constants.h"
-#endif
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
@@ -72,11 +70,7 @@
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\units\\unit_action_system.cpp"
 
 static real const k_fire_timer_length = 0.3f;
-#ifndef TAG_BUILD
 static real const k_smash_forward_velocity = 0.3f;
-#else
-#define k_smash_forward_velocity (0.1f * k_smash_horizontal_velocity)
-#endif
 static real const k_unit_interpolation_time_short = 0.1f;
 static real const k_unit_interpolation_time_medium = 0.2f;
 static real const k_grenade_fumble_velocity_lower_bound = 0.6f;
@@ -127,6 +121,7 @@ bool unit_action_vehicle_animation_submit(long unit_index, string_id animation_n
 bool unit_action_close_submit(long unit_index, unit_action_request const *request);
 bool unit_action_ai_impulse_submit(long unit_index, unit_action_request const *request);
 bool unit_action_melee_ai_submit(long unit_index, unit_action_request const *request);
+bool unit_action_melee_animation(long unit_index, long animation_name, bool align_facing, real_vector2d const *alignment_vector, c_animation_channel const **animation_channel);
 bool unit_action_melee_player_submit(long unit_index, unit_action_request const *request);
 bool unit_action_melee_player_update(long unit_index, long action_type);
 void unit_action_melee_player_interrupt(long unit_index, long action_type);
@@ -187,8 +182,6 @@ bool unit_action_deploy_turret_update(long unit_index, long action_type);
 void unit_action_deploy_turret_finished(long unit_index, long action_type);
 void unit_align_facing(long unit_index, real_vector2d const *alignment_vector);
 void unit_align_facing_to_aiming(long unit_index);
-bool unit_action_set_posture(long unit_index, e_unit_posture posture_index, string_id mode_name, real_point3d const *position, real_vector3d const *alignment);
-bool unit_action_set_posture(long unit_index, e_unit_posture posture_index, string_id state_name, string_id mode_name, real_point3d const *position, real_vector3d const *alignment);
 void unit_action_send_message_to_first_person(long unit_index, e_unit_messages unit_message);
 
 /* ---------- globals */
@@ -615,6 +608,81 @@ bool unit_action_validate_animation(long unit_index, string_id animation_name, b
 	return result;
 }
 
+bool unit_action_weapon_reload_update_helper(long unit_index, long action_type)
+{
+	long current_weapon_index;
+	short magazine_index;
+	bool result = false;
+
+	switch (action_type)
+	{
+	case _unit_action_primary_weapon_primary_reload:
+	case _unit_action_primary_weapon_secondary_reload:
+		current_weapon_index = unit_get_current_primary_weapon(unit_index);
+		break;
+
+	case _unit_action_secondary_weapon_primary_reload:
+	case _unit_action_secondary_weapon_secondary_reload:
+		current_weapon_index = unit_get_current_secondary_weapon(unit_index);
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 1014);
+		break;
+	}
+
+	switch (action_type)
+	{
+	case _unit_action_primary_weapon_primary_reload:
+	case _unit_action_secondary_weapon_primary_reload:
+		magazine_index = 0;
+		break;
+
+	case _unit_action_primary_weapon_secondary_reload:
+	case _unit_action_secondary_weapon_secondary_reload:
+		magazine_index = 1;
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 1030);
+		break;
+	}
+
+	if (current_weapon_index != NONE)
+	{
+		result = weapon_reloading(current_weapon_index, magazine_index);
+	}
+
+	return result;
+}
+
+void unit_action_weapon_reload_interrupt_helper(long unit_index, long action_type)
+{
+	long current_weapon_index;
+
+	switch (action_type)
+	{
+	case _unit_action_primary_weapon_primary_reload:
+	case _unit_action_primary_weapon_secondary_reload:
+		current_weapon_index = unit_get_current_primary_weapon(unit_index);
+		break;
+
+	case _unit_action_secondary_weapon_primary_reload:
+	case _unit_action_secondary_weapon_secondary_reload:
+		current_weapon_index = unit_get_current_secondary_weapon(unit_index);
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 1061);
+		break;
+	}
+
+	if (current_weapon_index != NONE)
+	{
+		weapon_stop_reload(current_weapon_index);
+	}
+}
+
 void unit_action_weapon_put_away_end(long unit_index, bool primary_weapon)
 {
 	long weapon_set_index = primary_weapon ? _unit_weapon_set_primary : _unit_weapon_set_secondary;
@@ -657,6 +725,50 @@ bool unit_action_vehicle_animation_submit(long unit_index, string_id animation_n
 	return result;
 }
 
+bool unit_action_melee_animation(long unit_index, long animation_name, bool align_facing, real_vector2d const *alignment_vector, c_animation_channel const **animation_channel_reference)
+{
+	bool result = false;
+	c_animation_channel const *animation_channel = NULL;
+
+	if (unit_animation_start_action(unit_index, (string_id)animation_name, k_unit_animation_current_weapon_config, 0.0f, &animation_channel))
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (!align_facing)
+		{
+			object_reset_interpolation(unit_index);
+		}
+
+		c_model_animation const *melee_animation = animation_channel->get_animation();
+		match_assert(THIS_FILE, 2791, melee_animation);
+
+		if (melee_animation->animation_type == _animation_base)
+		{
+			if (unit->object.parent_object_index != NONE)
+			{
+				/* the seat decides about the facing */
+			}
+			else if (alignment_vector)
+			{
+				unit_align_facing(unit_index, alignment_vector);
+			}
+			else
+			{
+				unit_align_facing_to_aiming(unit_index);
+			}
+		}
+
+		result = true;
+	}
+
+	if (animation_channel_reference)
+	{
+		*animation_channel_reference = animation_channel;
+	}
+
+	return result;
+}
+
 bool unit_action_vehicle_entry_update(long unit_index, long action_type)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -690,9 +802,7 @@ bool unit_action_exit_seat(long unit_index)
 		else if (unit_animation_set_seat_and_state(unit_index, _string_id_current, _string_id_exit, 0.0f, FLAG(_allow_default_state_bit)))
 		{
 			object_set_hidden(unit_index, false);
-#ifndef TAG_BUILD
 			simulation_action_unit_exit_vehicle(unit_index);
-#endif
 			result = true;
 		}
 
@@ -700,39 +810,6 @@ bool unit_action_exit_seat(long unit_index)
 		{
 			unit_seat_try_opening(parent_unit_index, old_seat_index, false, false);
 		}
-	}
-
-	return result;
-}
-
-bool unit_action_vehicle_exit_update(long unit_index, long action_type)
-{
-	unit_datum *unit = unit_get(unit_index);
-	bool result;
-
-	if (game_is_multiplayer() && (unit->object.parent_object_index == NONE || unit->unit.parent_seat_index == NONE))
-	{
-		result = false;
-	}
-	else
-	{
-		string_id mode_name;
-		string_id state_name;
-
-		unit_animation_get_seat_and_state(unit_index, &mode_name, &state_name);
-
-		if (state_name != _string_id_exit)
-		{
-			unit_action_exit_seat(unit_index);
-		}
-
-		if (TEST_MASK(FLAG(object_get_type(unit_index)), _object_mask_biped) && game_ticks_to_seconds(unit->unit.impulse_vehicle_from_seat_ticks) < k_vehicle_seat_impulse_time)
-		{
-			biped_impulse_vehicle_seat(unit_index, _biped_seat_impulse_exit);
-			unit->unit.impulse_vehicle_from_seat_ticks++;
-		}
-
-		result = true;
 	}
 
 	return result;
@@ -756,21 +833,6 @@ bool unit_action_vehicle_board_update(long unit_index, long action_type)
 	}
 
 	return true;
-}
-
-bool unit_action_set_posture_submit(long unit_index, unit_action_request const *request)
-{
-	bool result = false;
-	real_point3d point;
-	real_vector3d alignment;
-	unit_datum *unit = unit_get(unit_index);
-
-	object_get_origin(unit_index, &point);
-	object_get_orientation(unit_index, &alignment, NULL);
-
-	result = unit_action_set_posture(unit_index, request->posture.posture_index, request->posture.mode_name, &point, &alignment);
-
-	return result;
 }
 
 void unit_action_land_finished(long unit_index, long action_type)
@@ -823,13 +885,15 @@ void unit_action_leap_finished(long unit_index, long action_type)
 
 /* empty in the tools */
 
-void unit_align_facing_to_aiming(long unit_index)
+void unit_align_facing(long unit_index, real_vector2d const *alignment_vector)
 {
 	unit_datum *unit = unit_get(unit_index);
-	real_vector2d aiming_alignment = *(real_vector2d *)&unit->unit.aiming_vector;
 
-	if (normalize2d(&aiming_alignment) > 0.0f)
+	if (unit->object.parent_object_index == NONE)
 	{
-		unit_align_facing(unit_index, &aiming_alignment);
+		match_assert_valid_real_normal2d(THIS_FILE, 6385, alignment_vector);
+		set_real_vector3d(&unit->object.forward, alignment_vector->i, alignment_vector->j, 0.0f);
+		unit->object.up = *global_up3d;
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 6389, &unit->object.forward, &unit->object.up);
 	}
 }

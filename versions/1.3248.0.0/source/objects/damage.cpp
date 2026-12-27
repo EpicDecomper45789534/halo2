@@ -144,6 +144,7 @@ struct s_global_debug_damage_radius_data
 s_model_damage_info const *object_get_damage_info(long object_index);
 void object_destroy_notify_children(long object_index);
 static void object_set_damage_taking_internal(long object_list_index, bool can_take_damage);
+bool object_damage_update_decay(character_vitality_properties const *ai_vitality_properties, bool depleted, real *current_damage, real *recent_damage, char *decay_timer);
 static void damage_effect_new_on_object(long effect_definition_index, long object_index, s_damage_owner const *damage_owner);
 bool object_is_vehicle_occupied_by_object_or_player(long object_index, bool players_only, bool include_boarding_units);
 long object_find_constraint_connected_regions(long object_index, long region_index);
@@ -318,6 +319,14 @@ void damage_effect_new_on_object(long object_index, long damage_effect_definitio
 {
 }
 
+void object_cause_damage_simple(s_damage_data *damage_data, long object_index)
+{
+	match_assert(THIS_FILE, 1930, !game_is_predicted());
+	object_cause_damage(damage_data, object_index, NONE, NONE, NONE, NULL);
+}
+
+void object_cause_damage(s_damage_data *damage_data, long object_index, short node_index, short region_index, short material_index, real_vector3d const *object_normal);
+
 static void object_set_damage_taking_internal(long object_list_index, bool can_take_damage)
 {
 	if (object_list_index != NONE)
@@ -377,6 +386,76 @@ short object_model_targets_destroyed(long object_index, string_id model_target_n
 bool object_model_target_destroyed(long object_index, string_id model_target_name_id)
 {
 	return object_model_targets_destroyed(object_index, model_target_name_id) > 0;
+}
+
+bool object_damage_update_decay(character_vitality_properties const *ai_vitality_properties, bool depleted, real *current_damage, real *recent_damage, char *decay_timer)
+{
+	bool awake = false;
+
+	match_assert(THIS_FILE, 2885, current_damage);
+	match_assert(THIS_FILE, 2886, recent_damage);
+	match_assert(THIS_FILE, 2887, decay_timer);
+	match_assert(THIS_FILE, 2889, *decay_timer==NONE || *decay_timer>=0);
+	match_assert(THIS_FILE, 2890, *current_damage>=0.0f);
+	match_assert(THIS_FILE, 2891, *recent_damage>=0.0f);
+
+	if (*decay_timer != NONE)
+	{
+		real current_delay_time = k_current_damage_decay_delay_default;
+		real current_decay_time = k_current_damage_decay_time_default;
+		real recent_delay_time = k_recent_damage_decay_delay_default;
+		real recent_decay_time = k_recent_damage_decay_time_default;
+
+		if (ai_vitality_properties)
+		{
+			current_delay_time = ai_vitality_properties->current_damage_decay_delay;
+			current_decay_time = ai_vitality_properties->current_damage_decay_time;
+			recent_delay_time = ai_vitality_properties->recent_damage_decay_delay;
+			recent_decay_time = ai_vitality_properties->recent_damage_decay_time;
+		}
+
+		*decay_timer = MIN(*decay_timer + 1, CHAR_MAX);
+
+		if (*current_damage > 0.0f && *decay_timer >= game_seconds_to_ticks_round(current_delay_time))
+		{
+			if (current_decay_time > _real_epsilon)
+			{
+				*current_damage -= 1.0f / (game_tick_rate() * current_decay_time);
+				*current_damage = MAX(0.0f, *current_damage);
+			}
+			else
+			{
+				*current_damage = 0.0f;
+			}
+		}
+
+		if (*recent_damage > 0.0f && *decay_timer >= game_seconds_to_ticks_round(recent_delay_time))
+		{
+			if (recent_decay_time > _real_epsilon)
+			{
+				*recent_damage -= 1.0f / (game_tick_rate() * recent_decay_time);
+				*recent_damage = MAX(0.0f, *recent_damage);
+			}
+			else
+			{
+				*recent_damage = 0.0f;
+			}
+		}
+
+		if (depleted)
+		{
+			*current_damage = 0.0f;
+		}
+
+		if (*current_damage == 0.0f && *recent_damage == 0.0f)
+		{
+			*decay_timer = NONE;
+		}
+
+		awake = true;
+	}
+
+	return awake;
 }
 
 static void damage_effect_new_on_object(long effect_definition_index, long object_index, s_damage_owner const *damage_owner)

@@ -53,6 +53,34 @@ s_object_scripting_state *g_object_scripting_state;
 
 /* ---------- code */
 
+void object_scripting_initialize(void)
+{
+	match_assert(THIS_FILE, 51, g_object_scripting_state==NULL);
+
+	g_object_scripting_state = (s_object_scripting_state *)game_state_malloc("object scripting", NULL, sizeof(s_object_scripting_state));
+	g_object_scripting_state->map_initialized = false;
+}
+
+void object_scripting_dispose(void)
+{
+	match_assert(THIS_FILE, 63, g_object_scripting_state!=NULL);
+
+	g_object_scripting_state = NULL;
+}
+
+void object_scripting_initialize_for_new_map(void)
+{
+	match_assert(THIS_FILE, 73, g_object_scripting_state!=NULL);
+	match_assert(THIS_FILE, 74, !g_object_scripting_state->map_initialized);
+
+	for (long variable_index = 0; variable_index < NUMBEROF(g_object_scripting_state->variable_owner_indexes); variable_index++)
+	{
+		g_object_scripting_state->variable_owner_indexes[variable_index] = NONE;
+	}
+
+	g_object_scripting_state->map_initialized = true;
+}
+
 bool object_scripting_get_function_variable(long object_index, string_id function_variable_string, real *value)
 {
 	object_datum const *object = object_get(object_index);
@@ -110,6 +138,105 @@ bool object_scripting_get_function_variable(long object_index, string_id functio
 	}
 
 	return found;
+}
+
+void object_scripting_set_function_variable(long object_index, string_id function_variable_string, real value, real interpolation_time_in_ticks)
+{
+	match_assert(THIS_FILE, 172, g_object_scripting_state!=NULL);
+	match_assert(THIS_FILE, 173, g_object_scripting_state->map_initialized);
+
+	real const k_ticks_per_second_in_ntsc = 30.0f;
+	real interpolation_time = interpolation_time_in_ticks / k_ticks_per_second_in_ntsc;
+
+	if (object_index != NONE && function_variable_string != _string_id_empty_string && function_variable_string != _string_id_invalid)
+	{
+		real temp_old_value;
+		long working_variable_index = NONE;
+		real old_value = object_scripting_get_function_variable(object_index, function_variable_string, &temp_old_value, &working_variable_index) ? temp_old_value : value;
+
+		if (working_variable_index == NONE)
+		{
+			long oldest_variable_set_time = LONG_MAX;
+			long oldest_variable_index = NONE;
+
+			for (long variable_index = 0; variable_index < NUMBEROF(g_object_scripting_state->variables); variable_index++)
+			{
+				if (g_object_scripting_state->variable_owner_indexes[variable_index] == NONE)
+				{
+					working_variable_index = variable_index;
+					break;
+				}
+				else if (g_object_scripting_state->variables[variable_index].new_value_set_time < oldest_variable_set_time)
+				{
+					oldest_variable_set_time = g_object_scripting_state->variables[variable_index].new_value_set_time;
+					oldest_variable_index = variable_index;
+				}
+			}
+
+			if (working_variable_index == NONE)
+			{
+				working_variable_index = oldest_variable_index;
+				error(_error_category_objects, _error_silent, "ran out of object scripting function variables.  Had to throw one out to make room for vairiable for object %s", object_describe(object_index));
+			}
+		}
+
+		match_assert(THIS_FILE, 218, _tmpl_IN_RANGE<long>(working_variable_index, 0, static_cast<long>(NUMBEROF(g_object_scripting_state->variables))-1));
+
+		{
+			object_datum *object = object_get(object_index);
+
+			g_object_scripting_state->variable_owner_indexes[working_variable_index] = object_index;
+			g_object_scripting_state->variables[working_variable_index].function_variable_string = function_variable_string;
+			g_object_scripting_state->variables[working_variable_index].old_value = old_value;
+			g_object_scripting_state->variables[working_variable_index].new_value = value;
+			g_object_scripting_state->variables[working_variable_index].new_value_set_time = game_time_get();
+			g_object_scripting_state->variables[working_variable_index].interpolation_time = game_seconds_to_ticks_round(FLOOR(interpolation_time, 0.0f));
+
+			object->object.physics_flags.set(_object_has_scripted_function_variables_bit, true);
+		}
+	}
+}
+
+void object_scripting_clear_function_variable(long object_index, string_id function_variable_string)
+{
+	match_assert(THIS_FILE, 242, g_object_scripting_state!=NULL);
+	match_assert(THIS_FILE, 243, g_object_scripting_state->map_initialized);
+
+	if (object_index != NONE && function_variable_string != _string_id_empty_string && function_variable_string != _string_id_invalid)
+	{
+		for (long variable_index = 0; variable_index < NUMBEROF(g_object_scripting_state->variables); variable_index++)
+		{
+			if (g_object_scripting_state->variable_owner_indexes[variable_index] == object_index
+				&& g_object_scripting_state->variables[variable_index].function_variable_string == function_variable_string)
+			{
+				g_object_scripting_state->variable_owner_indexes[variable_index] = NONE;
+			}
+		}
+	}
+}
+
+void object_scripting_clear_all_function_variables(long object_index)
+{
+	match_assert(THIS_FILE, 267, g_object_scripting_state!=NULL);
+	match_assert(THIS_FILE, 268, g_object_scripting_state->map_initialized);
+
+	if (object_index != NONE)
+	{
+		object_datum *object = object_get(object_index);
+
+		if (object->object.physics_flags.test(_object_has_scripted_function_variables_bit))
+		{
+			for (long variable_index = 0; variable_index < NUMBEROF(g_object_scripting_state->variables); variable_index++)
+			{
+				if (g_object_scripting_state->variable_owner_indexes[variable_index] == object_index)
+				{
+					g_object_scripting_state->variable_owner_indexes[variable_index] = NONE;
+				}
+			}
+
+			object->object.physics_flags.set(_object_has_scripted_function_variables_bit, false);
+		}
+	}
 }
 
 void object_scripting_dynamic_simulation_disable(long object_index, bool dynamic_simulation_disabled)

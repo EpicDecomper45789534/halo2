@@ -102,3 +102,37 @@ bool simulation_compare_quantized_node_space_positions(real_point3d const *posit
 
 	return result;
 }
+
+bool player_action_compare(player_action const *action1, player_action *action2)
+{
+	bool actions_equal = true;
+	s_aim_assist_targeting_result const *aim_assist1;
+	s_aim_assist_targeting_result *aim_assist2;
+
+	match_assert(THIS_FILE, 394, action1);
+	match_assert(THIS_FILE, 395, action2);
+
+	aim_assist1 = &action1->aim_assist_data;
+	aim_assist2 = &action2->aim_assist_data;
+
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->desired_facing_angles.yaw, action2->desired_facing_angles.yaw, 0.0f, 2.0f * _pi, 13, false, true);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->desired_facing_angles.pitch, action2->desired_facing_angles.pitch, -_pi, _pi, 12, false, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->throttle.i, action2->throttle.i, -1.0f, 1.0f, 5, true, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->throttle.j, action2->throttle.j, -1.0f, 1.0f, 5, true, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->primary_trigger, action2->primary_trigger, 0.0f, 1.0f, 5, false, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(action1->secondary_trigger, action2->secondary_trigger, 0.0f, 1.0f, 5, false, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(aim_assist1->primary_autoaim_level, aim_assist2->primary_autoaim_level, k_player_action_autoaim_level_minimum, 1.0f, 4, false, false);
+	actions_equal = actions_equal && c_bitstream::compare_quantized_reals(aim_assist1->secondary_autoaim_level, aim_assist2->secondary_autoaim_level, k_player_action_autoaim_level_minimum, 1.0f, 4, false, false);
+
+	if (actions_equal)
+	{
+		action2->desired_facing_angles = action1->desired_facing_angles;
+		action2->throttle = action1->throttle;
+		action2->primary_trigger = action1->primary_trigger;
+		action2->secondary_trigger = action1->secondary_trigger;
+		aim_assist2->primary_autoaim_level = aim_assist1->primary_autoaim_level;
+		aim_assist2->secondary_autoaim_level = aim_assist1->secondary_autoaim_level;
+	}
+
+	return actions_equal;
+}

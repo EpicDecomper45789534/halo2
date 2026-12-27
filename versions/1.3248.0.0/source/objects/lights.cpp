@@ -48,10 +48,8 @@
 #include "visibility/visibility.h"
 #include "visibility/visibility_portal_traversal.h"
 #include "visibility/visibility_projections_and_volumes.h"
-#ifndef TAG_BUILD
 /* The original sees a type aligned to 16 here, so that cl passes no parameter in ebx; which of its headers brings it is not known. */
 #include <xmmintrin.h>
-#endif
 
 /* ---------- constants */
 
@@ -83,6 +81,7 @@ struct lights_game_globals_definition
 /* ---------- prototypes */
 
 long light_place(long scenario_light_index, bool create_lightmap_lights);
+void light_update_state(long light_index);
 void light_delete_internal(long light_index, bool maintain_unattached_list);
 void light_submit_lens_flares(long light_index, short flags);
 
@@ -124,6 +123,39 @@ void lights_dispose_from_old_map(void)
 	cluster_partition_make_invalid(&light_cluster_partition);
 }
 
+s_data_array *lights_get_data_array(void)
+{
+	match_assert(THIS_FILE, 160, light_data);
+	match_assert(THIS_FILE, 161, light_data->valid);
+
+	return light_data;
+}
+
+void lights_dispose_from_old_structure_bsp(void)
+{
+	c_data_iterator<light_datum> light_iterator;
+
+	light_iterator.begin(light_data);
+	while (light_iterator.next())
+	{
+		long light_index = light_iterator.get_index();
+		light_datum const *light = light_iterator.get_datum();
+
+		if (light->attached_object_index != NONE || light->unattached_object_index != NONE)
+		{
+			/* its object disconnects it */
+		}
+		else
+		{
+			if (TEST_BIT(light->flags, _light_connected_to_map_bit))
+			{
+				light_disconnect_from_map(light_index);
+			}
+			match_assert(THIS_FILE, 221, !TEST_BIT(light->flags, _light_connected_to_map_bit));
+		}
+	}
+}
+
 void lights_delete_all(void)
 {
 	c_data_iterator<light_datum> light_iterator;
@@ -143,6 +175,62 @@ void lights_delete_all(void)
 			light_delete(light_index);
 		}
 	}
+}
+
+long light_new_unattached(long definition_index, long object_index, short node_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale)
+{
+	long light_index = datum_new(light_data);
+
+	if (light_index != NONE)
+	{
+		light_datum *light = light_get(light_index);
+		light_definition const *definition = light_definition_get(definition_index);
+
+		light->flags = 0;
+		light->definition_index = definition_index;
+		light->creation_time = game_time_get();
+		light->scenario_light_index = NONE;
+		light->attached_object_index = NONE;
+		light->object_attachment_index = NONE;
+		light->object_function_reference = _string_id_empty_string;
+		light->object_change_color_reference = 0;
+		light->state.current_scale = scale;
+		light->state.maximum_scale = scale;
+		SET_FLAG(light->flags, _light_dynamic_bit, true);
+		SET_FLAG(light->flags, _light_has_duration_bit, definition->effect.duration > 0.0f);
+		light->first_cluster_reference_index = NONE;
+
+		if (object_index == NONE)
+		{
+			match_assert(THIS_FILE, 367, node_index == NONE);
+
+			light->state.position = *position;
+			point_from_line3d(position, forward, 1.0f, &light->state.target_position);
+			light->state.forward = *forward;
+			light->state.up = *up;
+			light->unattached_object_index = NONE;
+			light->object_node_index = NONE;
+		}
+		else
+		{
+			object_datum *object = object_get(object_index);
+
+			match_assert(THIS_FILE, 380, node_index != NONE);
+
+			light->node_relative_position = *position;
+			light->node_relative_forward = *forward;
+			light->node_relative_up = *up;
+			light->unattached_object_index = object_index;
+			light->object_node_index = node_index;
+			object->object.flags.set(_object_has_unattached_lights_bit, true);
+		}
+
+		light_update_state(light_index);
+		light->marker = lights_globals.marker - 1;
+		light->precomputed_structure_visibility_block_index = NONE;
+	}
+
+	return light_index;
 }
 
 void light_delete(long light_index)
@@ -269,6 +357,50 @@ long lights_unattached_connect_to_object(long object_index, bool disconnect, boo
 	return light_count;
 }
 
+bool light_build_render_geometry(long light_index, light_geometry *geometry, bool respect_game_engine, bool *geometry_initialized)
+{
+	light_datum const *light = light_get(light_index);
+	struct light_definition const *light_definition = light_definition_get(light->definition_index);
+	match_assert(THIS_FILE, 1332, light_definition);
+	bool render_light = false;
+	bool allowed = true;
+
+	if (geometry_initialized)
+	{
+		*geometry_initialized = false;
+	}
+
+	if (!TEST_BIT(light_definition->flags, _light_render_in_multiplayer_override_bit) && respect_game_engine)
+	{
+		allowed = game_engine_allow_dynamic_lighting();
+	}
+
+	match_assert(THIS_FILE, 1347, geometry);
+
+	if (lights_game_globals->render_lights && allowed && TEST_BIT(light->flags, _light_active_bit))
+	{
+		light_get_geometry(light_index, geometry);
+		light_build_intermediate_geometry(&light->state, light_definition, geometry);
+
+		if (geometry_initialized)
+		{
+			*geometry_initialized = true;
+		}
+
+		if (light_type_is_spherical(geometry->geometry_type))
+		{
+			render_light = geometry->intermediate.spherical.maximum_radius > _real_epsilon;
+		}
+		else
+		{
+			render_light = geometry->intermediate.frustum.cutoff_distance > _real_epsilon
+				&& magnitude_squared2d(&geometry->intermediate.frustum.cutoff_size) > _real_epsilon * _real_epsilon;
+		}
+	}
+
+	return render_light;
+}
+
 real game_flashlight_magnitude(void)
 {
 	real const FLASHLIGHT_MAGNITUDE_INTERPOLATION_TIME = 1.0f;
@@ -289,7 +421,25 @@ void game_can_use_flashlights_set(bool state)
 	}
 }
 
+void light_get_geometry(long light_index, light_geometry *geometry);
+
+void light_build_intermediate_geometry(light_state const *state, light_definition const *definition, light_geometry *geometry);
+
 void light_reconnect_to_map(long light_index);
+
+bool light_is_connected_to_map(long light_index)
+{
+	light_datum const *light = light_get(light_index);
+	bool connected = TEST_BIT(light->flags, _light_connected_to_map_bit);
+
+	if (connected)
+	{
+		match_assert(THIS_FILE, 2385, TEST_BIT(light->flags, _light_active_bit));
+		match_assert(THIS_FILE, 2386, objects_can_connect_to_map());
+	}
+
+	return connected;
+}
 
 short light_get_first_cluster(light_cluster_iterator *iterator, long light_index)
 {
@@ -298,6 +448,14 @@ short light_get_first_cluster(light_cluster_iterator *iterator, long light_index
 		iterator->cluster_partition,
 		&iterator->reference_index,
 		light_get(light_index)->first_cluster_reference_index);
+
+	return cluster_index;
+}
+
+short light_get_next_cluster(light_cluster_iterator *iterator, long light_index)
+{
+	match_assert(THIS_FILE, 2412, iterator->cluster_partition==&light_cluster_partition);
+	short cluster_index = (short)cluster_partition_get_next_cluster(iterator->cluster_partition, &iterator->reference_index);
 
 	return cluster_index;
 }
@@ -323,6 +481,52 @@ void light_get_lod_sphere(long light_index, real_point3d *position, real *radius
 	*radius = light->lod_sphere_radius;
 }
 
+void light_marker_begin(void)
+{
+	match_assert(THIS_FILE, 2475, !lights_globals.marker_initialized);
+	lights_globals.marker++;
+	lights_globals.marker_initialized = true;
+}
+
+bool light_unmarked(long light_index)
+{
+	light_datum const *light = light_get(light_index);
+
+	match_assert(THIS_FILE, 2486, lights_globals.marker_initialized);
+
+	if (light->marker != lights_globals.marker)
+	{
+		return true;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+bool light_mark(long light_index)
+{
+	light_datum *light = light_get(light_index);
+
+	match_assert(THIS_FILE, 2502, lights_globals.marker_initialized);
+
+	if (light->marker != lights_globals.marker)
+	{
+		light->marker = lights_globals.marker;
+		return true;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+void light_marker_end(void)
+{
+	match_assert(THIS_FILE, 2517, lights_globals.marker_initialized);
+	lights_globals.marker_initialized = false;
+}
+
 bool light_potentially_visible(long light_index)
 {
 	light_datum const *light = light_get(light_index);
@@ -340,99 +544,57 @@ bool light_potentially_visible(long light_index)
 	return visible;
 }
 
-void light_disconnect_from_map(long light_index);
-
-void light_submit_lens_flares(long light_index, short flags)
+void light_disconnect_from_map(long light_index)
 {
-	light_datum const *light = light_get(light_index);
-	struct light_definition const *light_definition = light_definition_get(light->definition_index);
+	light_datum *light = light_get(light_index);
 
-	if (render_light_is_active_according_to_first_third_person_flags(light_index))
+	if (TEST_BIT(light->flags, _light_active_bit))
 	{
-		if (TEST_BIT(light->flags, _light_active_bit) && light_definition->lens_flare.index != NONE)
-		{
-			if (light->object_attachment_index != NONE)
-			{
-				object_datum const *object = object_get(light->attached_object_index);
-				string_id marker_name = object_get_attachment_marker_name(light->attached_object_index, light->object_attachment_index);
-				object_marker markers[MAXIMUM_LENS_FLARES_PER_LIGHT + 1];
-				long marker_count = 0;
-				long marker_index;
-
-				if (object->object.object_identifier.get_type() == _object_type_weapon && object->object.parent_object_index != NONE)
-				{
-#ifdef TAG_BUILD
-					/* the tools have no first person weapons */
-#else
-					marker_count = first_person_weapon_get_markers_by_string_id_render(light->attached_object_index, marker_name, markers, MAXIMUM_LENS_FLARES_PER_LIGHT);
-#endif
-				}
-				if (marker_count == 0)
-				{
-					marker_count = object_get_markers_by_string_id(light->attached_object_index, marker_name, markers, NUMBEROF(markers));
-				}
-
-				if (marker_count > MAXIMUM_LENS_FLARES_PER_LIGHT)
-				{
-					static bool x_warned = false;
-
-					if (!x_warned)
-					{
-						error(_error_silent, "### WARNING light '%s' has too many lens flares associated via markers (MAX= %d)", tag_get_name(light->definition_index), MAXIMUM_LENS_FLARES_PER_LIGHT);
-						x_warned = true;
-					}
-					marker_count = MAXIMUM_LENS_FLARES_PER_LIGHT;
-				}
-
-				for (marker_index = 0; marker_index < marker_count; marker_index++)
-				{
-					rasterizer_lens_flare_submit(
-						light_definition->lens_flare.index,
-						render_object_is_first_person(light->attached_object_index),
-						_rasterizer_occlusion_attachment_type_light,
-						DATUM_INDEX_TO_ABSOLUTE_INDEX(light_index),
-						marker_index,
-						&markers[marker_index].matrix.position,
-						&markers[marker_index].matrix.forward,
-						&light->state.diffuse_color,
-						1.0f - light->state.fade,
-						light->state.current_scale,
-						1.0f);
-				}
-			}
-			else
-			{
-				rasterizer_lens_flare_submit(
-					light_definition->lens_flare.index,
-					render_object_is_first_person(light->attached_object_index),
-					_rasterizer_occlusion_attachment_type_light,
-					DATUM_INDEX_TO_ABSOLUTE_INDEX(light_index),
-					0,
-					&light->state.position,
-					&light->state.forward,
-					&light->state.diffuse_color,
-					1.0f - light->state.fade,
-					light->state.current_scale,
-					1.0f);
-			}
-		}
-
-		if (TEST_BIT(light->flags, _light_active_bit) && light_definition->light_volume.index != NONE)
-		{
-			render_submit_light_volume(
-				light->attached_object_index,
-				light_definition->light_volume.index,
-				&light->state.position,
-				&light->state.forward,
-				&light->state.up,
-				1.0f,
-				PIN((1.0f - light->state.fade) * light->state.current_scale, 0.0f, 1.0f),
-				&global_real_argb_white->rgb);
-		}
+		match_assert(THIS_FILE, 2552, TEST_BIT(light->flags, _light_connected_to_map_bit));
+		cluster_partition_disconnect(&light_cluster_partition, light_index, &light->first_cluster_reference_index);
+		SET_BIT(light->flags, _light_connected_to_map_bit, false);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 2559, !TEST_BIT(light->flags, _light_connected_to_map_bit));
 	}
 }
 
 void lights_submit_lens_flares(void)
 {
 	render_visible_lights_iterate(light_submit_lens_flares, NONE);
+}
+
+long lights_get_first_person_light_indices_for_window(long window_index, long *first_person_light_indices, long maximum_light_count)
+{
+	long light_count = 0;
+
+	match_assert(THIS_FILE, 3148, first_person_light_indices);
+
+	if (window_index != NONE)
+	{
+		c_data_iterator<light_datum> light_iterator;
+
+		light_iterator.begin(light_data);
+		while (light_iterator.next())
+		{
+			long light_index = light_iterator.get_index();
+			light_datum const *light = light_get(light_index);
+
+			if (light->definition_index != NONE)
+			{
+				light_definition const *definition = light_definition_get(light->definition_index);
+
+				if (render_light_is_active_according_to_first_third_person_flags(light_index) &&
+					TEST_BIT(definition->flags, _light_render_first_person_only_bit) &&
+					TEST_BIT(definition->flags, _light_first_person_move_to_camera_bit) &&
+					light_count < maximum_light_count)
+				{
+					first_person_light_indices[light_count++] = light_index;
+				}
+			}
+		}
+	}
+
+	return light_count;
 }

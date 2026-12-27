@@ -81,3 +81,92 @@ unsigned long c_simulation_generic_entity_definition::handle_object_update(
 
 	return valid_update_mask;
 }
+
+void c_simulation_generic_entity_definition::apply_object_update(
+	long generic_index,
+	unsigned long update_mask,
+	long state_data_size,
+	void const *state_data)
+{
+	s_simulation_generic_state_data const *generic_state_data = (s_simulation_generic_state_data const *)state_data;
+
+	match_assert(THIS_FILE, 263, update_mask!=0);
+	match_assert(THIS_FILE, 264, (update_mask & ~MASK(k_simulation_generic_update_flag_count))==0);
+	match_assert(THIS_FILE, 265, state_data_size==sizeof(struct s_simulation_generic_state_data));
+	match_assert(THIS_FILE, 266, state_data);
+
+	unsigned long object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+	if (object_update_mask != 0)
+	{
+		object_apply_update(generic_index, object_update_mask, &generic_state_data->object_state);
+	}
+}
+
+bool c_simulation_generic_entity_definition::get_object_interpolation_data(
+	long state_data_size,
+	void const *state_data,
+	s_simulation_object_interploation_data *object_interpolation_data_out)
+{
+	s_simulation_generic_state_data const *generic_state_data = (s_simulation_generic_state_data const *)state_data;
+
+	match_assert(THIS_FILE, 298, state_data_size==sizeof(struct s_simulation_generic_state_data));
+	match_assert(THIS_FILE, 299, object_interpolation_data_out);
+
+	*object_interpolation_data_out = generic_state_data->object_state.interpolation_data;
+
+	return true;
+}
+
+void c_simulation_generic_entity_definition::set_object_interpolation_data(
+	long state_data_size,
+	void *state_data,
+	s_simulation_object_interploation_data const *object_interpolation_data)
+{
+	s_simulation_generic_state_data *generic_state_data = (s_simulation_generic_state_data *)state_data;
+
+	match_assert(THIS_FILE, 313, state_data_size==sizeof(struct s_simulation_generic_state_data));
+	match_assert(THIS_FILE, 314, object_interpolation_data);
+
+	generic_state_data->object_state.interpolation_data = *object_interpolation_data;
+}
+
+void c_simulation_generic_entity_definition::creation_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *minimum_required_bits)
+{
+	match_assert(THIS_FILE, 333, minimum_required_bits);
+
+	*minimum_required_bits = object_creation_required_bits() + SIZEOF_BITS(string_id);
+}
+
+void c_simulation_generic_entity_definition::write_creation_description_to_string(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = 0.0f;
+
+	match_assert(THIS_FILE, 374, buffer);
+
+	simulation_calculate_entity_creation_priority(entity, telemetry_data, &relevance);
+	csnzprintf(buffer, buffer_length, "generic creation: relevance=%5.3f", relevance);
+}
+
+void c_simulation_generic_entity_definition::write_update_description_to_string(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long buffer_length,
+	char *buffer)
+{
+	char object_description[1024];
+	real relevance = 0.0f;
+	long update_period = 0;
+
+	match_assert(THIS_FILE, 511, buffer);
+
+	object_write_update_description_to_string(entity, update_data, sizeof(object_description), object_description);
+	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
+	csnzprintf(buffer, buffer_length, "generic update:%srelevance=%5.3f: period=%d", object_description, relevance, update_period);
+}

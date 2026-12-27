@@ -108,3 +108,134 @@ bool simulation_aborted()
 }
 
 /* Only game_results.cpp asks for it, the name is ours. */
+
+c_simulation_world *simulation_get_world()
+{
+	match_assert(THIS_FILE, 673, simulation_globals.initialized);
+	match_assert(THIS_FILE, 674, simulation_globals.world);
+	match_assert(THIS_FILE, 675, simulation_globals.world->exists());
+
+	return simulation_globals.world;
+}
+
+c_simulation_type_collection *simulation_get_type_collection()
+{
+	match_assert(THIS_FILE, 695, simulation_globals.initialized);
+	match_assert(THIS_FILE, 696, simulation_globals.type_collection);
+
+	return simulation_globals.type_collection;
+}
+
+bool simulation_in_progress()
+{
+	bool in_progress = false;
+
+	if (simulation_globals.initialized)
+	{
+		in_progress = game_in_progress();
+		in_progress = in_progress && game_get_active_structure_bsp_index() != NONE;
+		in_progress = in_progress && !simulation_globals.simulation_aborted;
+
+		match_assert(THIS_FILE, 945, simulation_globals.world);
+		in_progress = in_progress && simulation_globals.world->get_state() == _simulation_world_state_active;
+	}
+
+	return in_progress;
+}
+
+void simulation_process_input(unsigned long user_action_mask, player_action const *user_actions)
+{
+	match_assert(THIS_FILE, 1001, simulation_globals.initialized);
+	match_assert(THIS_FILE, 1002, simulation_globals.world);
+	match_assert(THIS_FILE, 1003, game_in_progress());
+
+	if (!simulation_globals.simulation_aborted && simulation_globals.world->exists())
+	{
+		simulation_globals.world->process_input(user_action_mask, user_actions);
+	}
+}
+
+void simulation_process_actor_control(long simulation_actor_index, unit_control_data const *actor_control)
+{
+	match_assert(THIS_FILE, 1019, simulation_globals.initialized);
+	match_assert(THIS_FILE, 1020, simulation_globals.world);
+	match_assert(THIS_FILE, 1021, game_in_progress());
+
+	if (!simulation_globals.simulation_aborted && simulation_globals.world->exists())
+	{
+		simulation_globals.world->process_actor_control(simulation_actor_index, actor_control);
+	}
+}
+
+void simulation_notify_channel_closure(void *simulation_context)
+{
+	c_simulation_view *view = (c_simulation_view *)simulation_context;
+
+	match_assert(THIS_FILE, 1425, view!=NULL);
+	view->notify_closed();
+}
+
+void simulation_add_view_to_world(long view_type, s_machine_identifier const *remote_machine_identifier, long remote_machine_index, char const *remote_machine_name)
+{
+	c_simulation_view *view;
+	c_simulation_distributed_view *distributed_view;
+	long view_datum_index = network_memory_allocate_simulation_view(&view, &distributed_view);
+
+	if (view_datum_index != NONE)
+	{
+		match_assert(THIS_FILE, 1445, view);
+		match_assert(THIS_FILE, 1446, simulation_globals.world);
+
+		view->initialize_view(view_datum_index, view_type, distributed_view, remote_machine_identifier, remote_machine_index, remote_machine_name);
+		view->attach_to_world(simulation_globals.world);
+	}
+}
+
+bool simulation_get_machine_is_host(s_machine_identifier const *machine_identifier)
+{
+	match_assert(THIS_FILE, 1595, simulation_globals.watcher);
+
+	return simulation_globals.watcher->get_machine_is_host(machine_identifier);
+}
+
+bool simulation_get_machine_connectivity(s_machine_identifier const *machine_identifier)
+{
+	match_assert(THIS_FILE, 1603, simulation_globals.watcher);
+
+	return simulation_globals.watcher->get_machine_connectivity(machine_identifier);
+}
+
+void simulation_debug_render()
+{
+	if (simulation_globals.initialized)
+	{
+		match_assert(THIS_FILE, 2122, simulation_globals.world);
+		simulation_globals.world->debug_render();
+	}
+}
+
+void simulation_describe_status(char *buffer, long buffer_length)
+{
+	if (simulation_globals.initialized)
+	{
+		match_assert(THIS_FILE, 2136, simulation_globals.watcher);
+		simulation_globals.watcher->describe_status(buffer, buffer_length);
+	}
+	else
+	{
+		csstrnzcpy(buffer, "", buffer_length);
+	}
+}
+
+e_simulation_status simulation_get_status()
+{
+	e_simulation_status status = _simulation_state_unknown;
+
+	if (simulation_globals.initialized)
+	{
+		match_assert(THIS_FILE, 2154, simulation_globals.watcher);
+		status = simulation_globals.watcher->describe_status_simple();
+	}
+
+	return status;
+}
