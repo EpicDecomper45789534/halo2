@@ -6,6 +6,8 @@
 #include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/sort.h"
+#include "cseries/async.h"
+#include "shell/shell.h"
 #include "game/game_globals.h"
 #ifndef TAG_BUILD
 #include "interface/user_interface_guide.h"
@@ -37,7 +39,7 @@
 
 enum
 {
-	k_maximum_campaign_levels = 20,
+	k_maximum_campaign_levels = 64,
 	k_maximum_multiplayer_levels = 50,
 	k_maximum_level_patches = 64
 };
@@ -216,10 +218,23 @@ struct s_level_globals
 	s_data_array *campaign_levels;
 	s_data_array *campaign_insertions;
 	s_data_array *multiplayer_levels;
-	byte unknown020[0x518];
+	long enumeration_task;
+	s_find_file_data enumeration_data;
+	bool volatile enumeration_done;
+	bool enumeration_requested;
+	bool initialized;
+	byte unknown4ff[0x29];
+	char const *campaign_extension;
+	char const *mapinfo_extension;
+
+	bool enumeration_in_progress() const
+	{
+		return enumeration_task != NONE && !enumeration_done;
+	}
 };
 
 static_assert(sizeof(s_mcc_campaign) == 0x414);
+static_assert(sizeof(s_find_file_data) == 0x4d8);
 static_assert(sizeof(s_level_globals) == 0x538);
 
 extern s_level_globals g_level_globals;
@@ -280,4 +295,283 @@ bool levels_get_multiplayer_level(s_halo_guid const &map, s_mcc_level *level)
 	match_assert(THIS_FILE, 567, level!=NULL);
 
 	return levels_get_level(g_level_globals.multiplayer_levels, map, level);
+}
+
+struct s_mcc_insertion
+{
+	unsigned short identifier;
+	byte unknown02[2];
+	s_halo_guid map_id;
+	byte unknown14[12];
+};
+
+struct s_mcc_level_handle
+{
+	unsigned short identifier;
+	bool requires_unlock;
+	byte unknown03;
+	s_halo_guid map_id;
+};
+
+static_assert(sizeof(s_mcc_insertion) == 0x20);
+static_assert(sizeof(s_mcc_level_handle) == 0x14);
+
+extern "C" __declspec(dllimport) void __stdcall InitializeCriticalSection(CRITICAL_SECTION *);
+extern "C" __declspec(dllimport) void __stdcall DeleteCriticalSection(CRITICAL_SECTION *);
+
+// The two extension lookups return "halo2_campaign" and "halo2_mapinfo" for this game.
+long levels_get_mcc_game_id();
+char const *mcc_campaign_extension(long game_id);
+char const *mcc_mapinfo_extension(long game_id);
+bool levels_enumeration_enabled();
+bool levels_enumeration_blocked();
+e_async_completion levels_enumerate_callback(s_async_task *task);
+long async_task_add(e_async_priority priority, s_async_task *task, e_async_category category, e_async_completion (*callback)(s_async_task *), char const *name, bool volatile *done);
+
+struct s_level_enumeration_task
+{
+	long state;
+	s_find_file_data *data;
+	byte unknown10[0x50];
+};
+
+bool levels_begin_dvd_enumeration()
+{
+	match_assert(THIS_FILE, 1120, !g_level_globals.enumeration_in_progress());
+
+	if (!levels_enumeration_blocked())
+	{
+		// The MCC async queue takes a 96-byte payload. The state and pointer are the active fields.
+		static_assert(sizeof(s_level_enumeration_task) == 96);
+		s_level_enumeration_task task;
+		task.state = 0;
+		task.data = &g_level_globals.enumeration_data;
+		g_level_globals.enumeration_task = async_task_add(_async_priority_important_non_blocking, (s_async_task *)&task,
+			(e_async_category)7, levels_enumerate_callback, "levels_begin_dvd_enumeration", &g_level_globals.enumeration_done);
+		if (g_level_globals.enumeration_task != NONE)
+		{
+			g_level_globals.enumeration_requested = false;
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void levels_update()
+{
+	if (shell_application_type() == _shell_application_game && g_level_globals.enumeration_requested &&
+		levels_enumeration_enabled() && !g_level_globals.enumeration_in_progress())
+	{
+		levels_begin_dvd_enumeration();
+	}
+
+	if (g_level_globals.enumeration_task != NONE && g_level_globals.enumeration_done == true)
+	{
+		g_level_globals.enumeration_task = NONE;
+	}
+}
+
+void levels_initialize()
+{
+	memset(&g_level_globals, 0, sizeof(g_level_globals));
+	g_level_globals.enumeration_task = NONE;
+	InitializeCriticalSection(g_level_critical_section);
+
+	g_level_globals.campaigns = data_new("campaigns", 2, sizeof(s_mcc_campaign), 0, THIS_FILE, 182, g_normal_allocation);
+	match_assert(THIS_FILE, 183, g_level_globals.campaigns!=NULL);
+
+	g_level_globals.campaign_levels = data_new("campaign levels", k_maximum_campaign_levels, sizeof(s_mcc_level), 0, THIS_FILE, 185, g_normal_allocation);
+	match_assert(THIS_FILE, 186, g_level_globals.campaign_levels!=NULL);
+
+	g_level_globals.campaign_insertions = data_new("campaign insertions", k_maximum_campaign_levels, sizeof(s_mcc_insertion), 0, THIS_FILE, 188, g_normal_allocation);
+	match_assert(THIS_FILE, 189, g_level_globals.campaign_insertions!=NULL);
+
+	g_level_globals.multiplayer_levels = data_new("multiplayer levels", k_maximum_multiplayer_levels, sizeof(s_mcc_level), 0, THIS_FILE, 191, g_normal_allocation);
+	match_assert(THIS_FILE, 192, g_level_globals.multiplayer_levels!=NULL);
+
+	data_make_valid(g_level_globals.campaigns);
+	data_make_valid(g_level_globals.campaign_levels);
+	data_make_valid(g_level_globals.campaign_insertions);
+	data_make_valid(g_level_globals.multiplayer_levels);
+
+	g_level_globals.campaign_extension = mcc_campaign_extension(levels_get_mcc_game_id());
+	g_level_globals.mapinfo_extension = mcc_mapinfo_extension(levels_get_mcc_game_id());
+
+	if (!g_level_globals.campaign_extension || !g_level_globals.mapinfo_extension)
+	{
+		match_vassert(THIS_FILE, 209, false, "mcc file extensions returned nullptr");
+		g_level_globals.campaign_extension = g_level_globals.mapinfo_extension = "";
+	}
+
+	g_level_globals.initialized = true;
+	g_level_globals.enumeration_requested = true;
+	if (is_dedicated_server() || shell_get_game_engine())
+	{
+		levels_begin_dvd_enumeration();
+		while (g_level_globals.enumeration_in_progress())
+		{
+			levels_update();
+		}
+	}
+
+	match_assert(THIS_FILE, 246, g_single_player_map_handles==NULL);
+	g_single_player_map_handles = data_new("level handles", k_maximum_campaign_levels, sizeof(s_mcc_level_handle), 0, THIS_FILE, 247, g_normal_allocation);
+	match_assert(THIS_FILE, 248, g_single_player_map_handles!=NULL);
+
+	match_assert(THIS_FILE, 250, g_multiplayer_map_handles==NULL);
+	g_multiplayer_map_handles = data_new("multiplayer level handles", k_maximum_multiplayer_levels, sizeof(s_mcc_level_handle), 0, THIS_FILE, 251, g_normal_allocation);
+	match_assert(THIS_FILE, 252, g_multiplayer_map_handles!=NULL);
+}
+
+void levels_dispose()
+{
+	if (g_level_globals.enumeration_in_progress() && g_level_globals.enumeration_task != NONE)
+	{
+		async_yield_until_done(&g_level_globals.enumeration_done, false);
+	}
+
+	g_level_globals.initialized = false;
+	data_make_invalid(g_level_globals.campaigns);
+	data_make_invalid(g_level_globals.campaign_levels);
+	data_make_invalid(g_level_globals.campaign_insertions);
+	data_make_invalid(g_level_globals.multiplayer_levels);
+
+	if (g_level_globals.campaigns)
+	{
+		data_dispose(g_level_globals.campaigns, THIS_FILE, 275);
+	}
+	if (g_level_globals.campaign_levels)
+	{
+		data_dispose(g_level_globals.campaign_levels, THIS_FILE, 279);
+	}
+	if (g_level_globals.campaign_insertions)
+	{
+		data_dispose(g_level_globals.campaign_insertions, THIS_FILE, 283);
+	}
+	if (g_level_globals.multiplayer_levels)
+	{
+		data_dispose(g_level_globals.multiplayer_levels, THIS_FILE, 287);
+	}
+
+	DeleteCriticalSection(g_level_critical_section);
+
+	if (g_multiplayer_map_handles)
+	{
+		data_dispose(g_multiplayer_map_handles, THIS_FILE, 295);
+		g_multiplayer_map_handles = NULL;
+	}
+
+	if (g_single_player_map_handles)
+	{
+		data_dispose(g_single_player_map_handles, THIS_FILE, 301);
+		g_single_player_map_handles = NULL;
+	}
+}
+
+bool levels_enumeration_complete()
+{
+	return !g_level_globals.enumeration_requested && !g_level_globals.enumeration_in_progress();
+}
+
+bool levels_enumeration_in_progress()
+{
+	return g_level_globals.enumeration_in_progress();
+}
+
+char const *levels_find_level_path(s_data_array *levels, s_halo_guid const &map)
+{
+	c_data_iterator<s_mcc_level> iterator;
+	iterator.begin(levels);
+	while (iterator.next())
+	{
+		s_mcc_level *level = iterator.get_datum();
+		if (level->map_id == map)
+		{
+			return level->scenario_path;
+		}
+	}
+
+	return NULL;
+}
+
+// Inferred names for the two file types and their loaders.
+struct s_campaign_file;
+struct s_mapinfo_file;
+char const *levels_get_maps_directory();
+void levels_read_campaign(s_file_reference *file, void *buffer, long size, s_campaign_file **result, bool *must_byte_swap);
+void levels_read_mapinfo(s_file_reference *file, void *buffer, long size, s_mapinfo_file **result, bool *must_byte_swap);
+void levels_add_campaign(s_campaign_file *data, char const *directory, bool custom);
+void levels_add_mapinfo(s_mapinfo_file *data, char const *directory, bool custom);
+
+e_async_completion levels_enumerate_callback(s_async_task *task)
+{
+	s_level_enumeration_task *enumeration = (s_level_enumeration_task *)task;
+
+	switch (enumeration->state)
+	{
+	case 0:
+	{
+		char directory[256];
+		s_file_reference reference;
+		csnzprintf(directory, sizeof(directory), "%sinfo", levels_get_maps_directory());
+		find_files_start(enumeration->data, 0, file_reference_create_from_path(&reference, directory, true));
+		enumeration->state++;
+		break;
+	}
+
+	case 1:
+	{
+		s_file_reference file;
+		s_file_last_modification_date date;
+		if (find_files_next(enumeration->data, &file, &date))
+		{
+			char directory[256];
+			char name[256] = {};
+			char extension[256];
+			error(_error_delayed, "levels: processing level file '%s'", file_reference_get_name(&file, FLAG(_name_filename_bit) | FLAG(_name_extension_bit), name));
+			file_reference_get_name(&file, FLAG(_name_directory_bit), directory);
+			file_reference_get_name(&file, FLAG(_name_extension_bit), extension);
+
+			if (!csstricmp(extension, "campaign") || !csstricmp(extension, g_level_globals.campaign_extension))
+			{
+				byte buffer[0xde1];
+				s_campaign_file *data = NULL;
+				bool must_byte_swap = false;
+				levels_read_campaign(&file, buffer, sizeof(buffer), &data, &must_byte_swap);
+				if (data)
+				{
+					match_assert(THIS_FILE, 1292, !must_byte_swap);
+					if (!must_byte_swap)
+					{
+						levels_add_campaign(data, directory, false);
+					}
+				}
+			}
+			else if (!csstricmp(extension, "mapinfo") || !csstricmp(extension, g_level_globals.mapinfo_extension))
+			{
+				byte buffer[0x911];
+				s_mapinfo_file *data = NULL;
+				bool must_byte_swap = false;
+				levels_read_mapinfo(&file, buffer, sizeof(buffer), &data, &must_byte_swap);
+				if (data)
+				{
+					match_assert(THIS_FILE, 1264, !must_byte_swap);
+					if (!must_byte_swap)
+					{
+						levels_add_mapinfo(data, directory, false);
+					}
+				}
+			}
+		}
+		else
+		{
+			find_files_end(enumeration->data);
+			enumeration->state++;
+		}
+		break;
+	}
+	}
+
+	return enumeration->state == 2 ? _async_completion_done : _async_completion_retry;
 }

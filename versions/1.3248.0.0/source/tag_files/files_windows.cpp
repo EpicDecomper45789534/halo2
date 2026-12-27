@@ -184,7 +184,7 @@ struct find_files_state
 };
 
 static_assert(sizeof(s_windows_file_reference_info) == FILE_REFERENCE_SIZE);
-static_assert(sizeof(find_files_state) <= FIND_FILE_DATA_SIZE);
+static_assert(sizeof(find_files_state) == FIND_FILE_DATA_SIZE);
 static_assert(sizeof(file_last_modification_date) >= sizeof(FILETIME));
 
 /* ---------- prototypes */
