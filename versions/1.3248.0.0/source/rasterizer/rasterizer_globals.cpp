@@ -19,13 +19,15 @@
 
 #include <math.h>
 
+bool shell_has_external_host(void);
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\rasterizer_globals.cpp"
 
 /* ---------- globals */
 
-rasterizer_clip_planes rasterizer_clip_defaults = { 0.015625f, 1024.0f };
+rasterizer_clip_planes rasterizer_clip_defaults = { 0.06f, 1024.0f };
 /* from shadow_buffer_lod_resolution_light_bias_scale on this is filled in by code, because that value is not a constant */
 s_rasterizer_debug_options rasterizer_debug_options =
 {
@@ -316,6 +318,35 @@ s_rasterizer_globals rasterizer_globals;
 
 /* ---------- public code */
 
+void rasterizer_globals_initialize(void)
+{
+	rasterizer_globals.frame_index = 1;
+	rasterizer_globals.clip_planes = rasterizer_clip_defaults;
+	rasterizer_globals.refresh_rate = 60;
+	rasterizer_globals.back_buffer_format = 28; /* DXGI_FORMAT_R8G8B8A8_UNORM */
+	rasterizer_globals.depth_stencil_format = 20; /* DXGI_FORMAT_D32_FLOAT_S8X24_UINT */
+	rasterizer_globals.display_mode = _rasterizer_display_mode_borderless;
+	rasterizer_globals.widescreen = false;
+	rasterizer_globals.unknown61 = true;
+	rasterizer_globals.display_width = 800;
+	rasterizer_globals.display_height = 600;
+	rasterizer_globals.width = 800;
+	rasterizer_globals.height = 600;
+	rasterizer_globals.render_scale = 1.0f;
+	rasterizer_globals.screen_bounds.x1 = 800;
+	rasterizer_globals.screen_bounds.x0 = 0;
+	rasterizer_globals.screen_bounds.y1 = 600;
+	rasterizer_globals.screen_bounds.y0 = 0;
+	rasterizer_globals.frame_bounds = rasterizer_globals.screen_bounds;
+	rasterizer_globals.unknownC0 = 1.0f;
+	rasterizer_globals.unknownC4 = 0.0f;
+	rasterizer_globals.unknownC8 = 0.05f;
+	rasterizer_globals.unknownCC = 1.0f;
+	rasterizer_globals.device_lost = false;
+	rasterizer_globals.unknownD5 = false;
+	rasterizer_globals.unknownE0 = false;
+}
+
 void rasterizer_globals_set_bounds(long width, long height, long border_x, long border_y, long offset_x, long offset_y, real aspect_scale, real scale)
 {
 	rasterizer_globals.screen_bounds.x0 = 0;
@@ -481,4 +512,99 @@ void rasterizer_unlock_secondary(void)
 		rasterizer_unlock_secondary_callback();
 	else if (semaphore_valid(rasterizer_globals.secondary_semaphore))
 		semaphore_release(rasterizer_globals.secondary_semaphore);
+}
+
+void rasterizer_globals_unused(long hud_size, long safe_area)
+{
+#ifndef TAG_BUILD
+	long height = rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
+
+	if (safe_area == NONE)
+	{
+		safe_area = rasterizer_settings_get_safe_area();
+	}
+
+	if (hud_size == NONE)
+	{
+		hud_size = rasterizer_settings_get_hud_size();
+	}
+
+	new_hud_safe_area_offset = safe_area ? height * 0.05f : 0.0f;
+
+	real scale = height / 960.0f;
+
+	if (!shell_has_external_host())
+	{
+		scale = MAX(scale, 1.0);
+	}
+
+	new_hud_screen_scale = scale;
+
+	switch (hud_size)
+	{
+	case 0:
+		new_hud_scale = scale * 0.8f;
+		break;
+
+	case 1:
+		new_hud_scale = scale * 0.9f;
+		break;
+
+	case 2:
+		new_hud_scale = scale;
+		break;
+
+	default:
+		new_hud_scale = scale * 0.8f;
+		break;
+	}
+#endif
+}
+
+long rasterizer_get_vblank_rate(void)
+{
+	return 60;
+}
+
+extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId(void);
+
+extern void (*rasterizer_lock_callback)(void);
+extern void (*rasterizer_unlock_callback)(void);
+
+static void rasterizer_update_thread_id(void)
+{
+	unsigned long current_thread_id = GetCurrentThreadId();
+	if (current_thread_id != rasterizer_thread_id)
+	{
+		rasterizer_previous_thread_id = rasterizer_thread_id;
+		rasterizer_thread_id = current_thread_id;
+	}
+}
+
+void rasterizer_lock(void)
+{
+	if (rasterizer_lock_callback)
+	{
+		rasterizer_lock_callback();
+		rasterizer_update_thread_id();
+	}
+	else if (semaphore_valid(rasterizer_globals.render_semaphore))
+	{
+		semaphore_take(rasterizer_globals.render_semaphore);
+		rasterizer_update_thread_id();
+	}
+}
+
+void rasterizer_unlock(void)
+{
+	if (rasterizer_unlock_callback)
+	{
+		rasterizer_unlock_callback();
+		rasterizer_update_thread_id();
+	}
+	else if (semaphore_valid(rasterizer_globals.render_semaphore))
+	{
+		semaphore_release(rasterizer_globals.render_semaphore);
+		rasterizer_update_thread_id();
+	}
 }

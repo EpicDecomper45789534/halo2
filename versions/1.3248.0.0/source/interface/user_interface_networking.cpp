@@ -1083,3 +1083,48 @@ bool user_interface_squad_are_player_stats_available(long player_index)
 
 	return valid;
 }
+
+void global_preferences_set_last_used_custom_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);
+
+bool user_interface_game_settings_set_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant)
+{
+	bool success = false;
+	bool variant_valid = false;
+
+	if (variant != NULL)
+	{
+		variant_valid = (variant->game_engine_index == _game_engine_type_none || game_engine_variant_is_valid(variant));
+		match_assert(THIS_FILE, 1898, variant_valid);
+	}
+
+	if (variant == NULL || variant_valid)
+	{
+		success = network_squad_session_set_game_variant(variant, mcc_variant);
+
+		if (success && variant != NULL)
+		{
+			user_interface_game_settings_set_campaign_difficulty(NONE);
+			global_preferences_set_last_used_custom_game_variant(variant, mcc_variant);
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR user_interface_game_settings_set_game_variant: game settings failed to set game variant");
+	}
+
+	return success;
+}
+
+bool user_interface_game_settings_set_campaign_difficulty(short difficulty)
+{
+	bool result = false;
+
+	result = network_squad_session_set_campaign_difficulty(difficulty);
+
+	if (result && difficulty != NONE)
+	{
+		user_interface_game_settings_set_game_variant(NULL, NULL);
+	}
+
+	return result;
+}

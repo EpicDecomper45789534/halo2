@@ -58,11 +58,12 @@ struct animation_playback
 struct animation_thread
 {
 	short identifier;
+	short animation_index;
 	long unit_index;
 	word ticks_left;
 	word flags;
 	long relative_ticks;
-	char const *event_stream;
+	long event_stream_offset;
 	unit_control_data controller;
 	animation_playback_controller animation_state;
 	short version;
@@ -72,9 +73,8 @@ struct animation_thread
 struct animation_thread_debug
 {
 	bool valid;
-	char const *event_stream_start;
+	long event_stream_start_offset;
 	long stream_length;
-	short animation_index;
 };
 #endif
 
@@ -222,4 +222,50 @@ static animation_thread *get_controlling_thread(long unit_index, long *thread_in
 	}
 
 	return thread;
+}
+
+#undef memset
+
+static_assert(sizeof(animation_thread) == 0xA8, "animation_thread");
+static_assert(sizeof(animation_thread_debug) == 0xC, "animation_thread_debug");
+
+void recorded_animations_initialize(void)
+{
+	animation_threads = data_new("recorded animations", MAX_RECORDINGS_PLAYING, sizeof(animation_thread), 0, THIS_FILE, 118, g_gamestate_allocation);
+	match_assert(THIS_FILE, 119, animation_threads);
+
+#ifdef DEBUG
+	animation_threads_debug = (animation_thread_debug *)match_malloc(THIS_FILE, 122, MAX_RECORDINGS_PLAYING * sizeof(animation_thread_debug));
+	match_malloc_assert(THIS_FILE, 123, animation_threads_debug);
+#endif
+}
+
+void recorded_animations_dispose(void)
+{
+#ifdef DEBUG
+	if (animation_threads_debug)
+	{
+		match_free(THIS_FILE, 134, animation_threads_debug);
+		animation_threads_debug = NULL;
+	}
+#endif
+}
+
+void recorded_animations_initialize_for_new_map(void)
+{
+	data_make_valid(animation_threads);
+	recorded_animations_clear_debug_storage(0);
+}
+
+void recorded_animations_dispose_from_old_map(void)
+{
+	data_make_invalid(animation_threads);
+}
+
+void recorded_animations_clear_debug_storage(long game_state_proc_flags)
+{
+#ifdef DEBUG
+	match_assert(THIS_FILE, 164, animation_threads_debug);
+	memset(animation_threads_debug, 0, MAX_RECORDINGS_PLAYING * sizeof(animation_thread_debug));
+#endif
 }

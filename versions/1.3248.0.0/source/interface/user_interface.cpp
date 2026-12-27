@@ -1455,3 +1455,76 @@ long controller_mask_from_controller(e_controller_index controller_index)
 
 	return controller_mask;
 }
+
+void user_interface_begin_variant_editing(long index, s_game_variant *variant)
+{
+	match_assert(THIS_FILE, 2215, variant!=NULL);
+
+	g_user_interface_globals.edit_variant_index = index;
+	g_user_interface_globals.edit_variant = *variant;
+}
+
+void user_interface_go_back_multiple(e_user_interface_channel channel_type, e_window_index window_index, short count)
+{
+	match_assert(THIS_FILE, 1167, 0<=window_index && window_index<k_number_of_render_windows);
+
+	switch (channel_type)
+	{
+	case _user_interface_channel_hardware_error:
+	case _user_interface_channel_game_error:
+		console_printf("cannot back out of error dialogs");
+		break;
+	case _user_interface_channel_gameshell_dialog:
+		g_user_interface_globals.dialog_channel[window_index].go_backward();
+		break;
+	case _user_interface_channel_online_menu:
+		g_user_interface_globals.dialog_history_channel[window_index].go_backward_multiple(count);
+		break;
+	case _user_interface_channel_gameshell_screen:
+		g_user_interface_globals.gameshell_channel[window_index].go_backward_multiple(count);
+		break;
+	case _user_interface_channel_virtual_keyboard:
+		g_user_interface_globals.virtual_keyboard_channel.go_backward();
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1204);
+	}
+
+	user_interface_play_sound(_user_interface_sound_effect_retreating);
+}
+
+void user_interface_handle_variant_file_error(short controller_mask, e_saved_game_file_error error_code)
+{
+	switch (error_code)
+	{
+	case _saved_game_file_error_no_free_slots:
+		display_error_dialog_ok(
+			_user_interface_channel_gameshell_dialog,
+			_ui_error_no_free_slots_variant,
+			_console_window,
+			controller_mask,
+			allow_backout_cancel_callback,
+			NULL);
+		break;
+	case _saved_game_file_error_need_more_space:
+		display_error_dialog_ok(
+			_user_interface_channel_gameshell_dialog,
+			_ui_error_need_more_space_for_variant,
+			_console_window,
+			controller_mask,
+			allow_backout_cancel_callback,
+			NULL);
+		break;
+	case _saved_game_file_error_unknown:
+		display_error_dialog_ok(
+			_user_interface_channel_gameshell_dialog,
+			_ui_error_variant_profile_creation_failed,
+			_console_window,
+			controller_mask,
+			allow_backout_cancel_callback,
+			NULL);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 2327);
+	}
+}

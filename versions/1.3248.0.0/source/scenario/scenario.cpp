@@ -566,3 +566,21 @@ void scenario_netpoint_get_position_and_facing(long netpoint_index, real_point3d
 /* Moves the exits of two teleporters that stand in a wall. The names of the function and of its two maps' constants are ours. */
 
 /* Nobody calls these in the game; the names are ours. */
+
+void scenario_initialize(void)
+{
+}
+
+void scenario_dispose(void)
+{
+}
+
+void scenario_initialize_for_new_map(void)
+{
+	wind_initialize_for_new_map();
+}
+
+void scenario_dispose_from_old_map(void)
+{
+	wind_dispose_from_old_map();
+}

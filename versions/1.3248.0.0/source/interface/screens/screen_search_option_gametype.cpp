@@ -86,8 +86,8 @@ void c_search_option_gametype_edit_list::setting_selected(s_event_record *const 
 		parameters.load();
 	}
 
-	profile->search.game_variant_index = NONE;
 	profile->search.specific_variant = false;
+	profile->search.game_variant_index = NONE;
 
 	user_interface_save_edit_player_profile_nonblocking();
 

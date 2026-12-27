@@ -17,7 +17,6 @@ struct s_entity_property
 class hkBool
 {
 public:
-	hkBool();
 	byte value;
 };
 
@@ -143,9 +142,12 @@ class hkCdBody
 {
 public:
 	hkShape const *shape;
-	byte opaque[0x10];
+	unsigned int shape_key;
+	byte opaque[0xC];
 	hkCdBody const *parent;
 };
+static_assert(offsetof(hkCdBody, shape_key) == 8);
+static_assert(offsetof(hkCdBody, parent) == 0x18);
 
 struct hkContactPointAddedEvent
 {

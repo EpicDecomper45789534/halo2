@@ -11,6 +11,7 @@ enum
 	_rasterizer_target_z = 3,
 	_rasterizer_target_sun_glow_primary = 16,
 	_rasterizer_target_sun_glow_secondary,
+	_rasterizer_target_render_secondary,
 	_rasterizer_target_z_texture = 24,
 	_rasterizer_target_render_resolved = 39,
 	k_rasterizer_target_count

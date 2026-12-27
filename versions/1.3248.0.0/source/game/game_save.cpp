@@ -287,3 +287,8 @@ void game_save_dispose(void)
 void game_save_dispose_from_old_map(void)
 {
 }
+
+void game_save_initialize(void)
+{
+	g_game_save_game_state_globals = (s_game_save_game_state_globals *)game_state_malloc("game save globals", NULL, sizeof(s_game_save_game_state_globals));
+}

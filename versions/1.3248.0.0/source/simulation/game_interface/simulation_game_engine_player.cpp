@@ -447,7 +447,7 @@ bool c_simulation_game_engine_player_entity_definition::entity_state_lossy_compa
 	return result;
 }
 
-__declspec(noinline) long game_engine_player_get_absolute_index_from_gamestate(long gamestate_index)
+long game_engine_player_get_absolute_index_from_gamestate(long gamestate_index)
 {
 	match_assert(THIS_FILE, 950, gamestate_index != NONE);
 
@@ -488,4 +488,130 @@ bool c_simulation_game_engine_player_entity_definition::build_updated_state_data
 	}
 
 	return updated_state_data;
+}
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+
+bool c_simulation_game_engine_player_entity_definition::check_gameworld_attachment(long gamestate_index)
+{
+	match_assert(THIS_FILE, 141, gamestate_index != NONE);
+
+	long player_index = game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_index == NONE)
+		return false;
+
+	long current_index = game_engine_globals_get_player_entity((short)player_index);
+	if (current_index != gamestate_index)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game_engine_players: gameworld attachment invalid, 0x%08X due to attachment problems 0x%08X 0x%08X", player_index, gamestate_index, current_index));
+		return false;
+	}
+
+	return true;
+}
+
+void c_simulation_game_engine_player_entity_definition::build_creation_data(long gamestate_index, long creation_data_size, void *creation_data)
+{
+	match_assert(THIS_FILE, 376, creation_data_size==sizeof(s_simulation_game_engine_player_creation_data));
+
+	s_simulation_game_engine_player_creation_data *player_creation_data = (s_simulation_game_engine_player_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 379, gamestate_index != NONE);
+
+	player_creation_data->absolute_player_index = (short)game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_creation_data->absolute_player_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:entities:game_engine_players: failed to get player for gamestate 0x%08X", gamestate_index));
+	}
+}
+
+bool c_simulation_game_engine_player_entity_definition::create_game_entity(long gamestate_index, long creation_data_size, void const *creation_data, unsigned long initial_update_mask, long initial_state_data_size, void const *initial_state_data)
+{
+	s_simulation_game_engine_player_creation_data const *player_creation_data = (s_simulation_game_engine_player_creation_data const *)creation_data;
+	short absolute_player_index = player_creation_data->absolute_player_index;
+
+	match_assert(THIS_FILE, 468, gamestate_index != NONE);
+	match_assert(THIS_FILE, 469, simulation_gamestate_entity_get_object_index(gamestate_index) == NONE);
+	match_assert(THIS_FILE, 475, initial_update_mask==0);
+
+	game_engine_globals_set_player_entity(absolute_player_index, gamestate_index);
+	return true;
+}
+
+bool c_simulation_game_engine_player_entity_definition::delete_game_entity(long gamestate_index)
+{
+	match_assert(THIS_FILE, 488, gamestate_index != NONE);
+
+	long player_index = game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_index != NONE)
+	{
+		if (!check_gameworld_attachment(gamestate_index))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: deleting player %d which is not attached properly to gamestate 0x%08X", player_index, gamestate_index));
+			return false;
+		}
+
+		game_engine_globals_set_player_entity((short)player_index, NONE);
+		return true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: player gamestate 0x%08X tried to delete but wasn't found", gamestate_index));
+		return false;
+	}
+}
+
+bool c_simulation_game_engine_player_entity_definition::update_game_entity(long gamestate_index, unsigned long update_mask, long update_state_data_size, void const *update_state_data)
+{
+	match_assert(THIS_FILE, 583, update_mask!=0);
+	match_assert(THIS_FILE, 584, update_state_data_size==state_data_size());
+	match_assert(THIS_FILE, 585, update_state_data);
+	match_assert(THIS_FILE, 586, gamestate_index != NONE);
+
+	long player_index = game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_index != NONE)
+	{
+		if (!check_gameworld_attachment(gamestate_index))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: player is not attached correctly for update [#%d] (gamestate 0x%08X)", player_index, gamestate_index));
+			return false;
+		}
+
+		if (game_engine_globals_apply_player_update((short)player_index, update_mask, update_state_data_size, update_state_data))
+		{
+			return true;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: unable to apply player state update to invalid player [#%d]", player_index));
+			return false;
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: player not found for entity index [%d]", gamestate_index));
+		return false;
+	}
+}
+
+bool c_simulation_game_engine_player_entity_definition::promote_entity_to_authority(long gamestate_index)
+{
+	match_assert(THIS_FILE, 104, gamestate_index != NONE);
+
+	long player_index = game_engine_player_get_absolute_index_from_gamestate(gamestate_index);
+	if (player_index != NONE)
+	{
+		if (!check_gameworld_attachment(gamestate_index))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game_engine_players: failed to promote player 0x%08X due to attachment problems 0x%08X", player_index, gamestate_index));
+			return false;
+		}
+
+		return true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game_engine_players: failed to promote player with bad player index gamestate 0x%08X", gamestate_index));
+		return false;
+	}
 }

@@ -8,12 +8,19 @@ void memmove_guarded(void *destination, void const *source, size_t size, void *b
 void *debug_malloc(size_t size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
 void debug_free(void *pointer, char const *source_file, long source_line);
 
+#define TEST_FLAG(flags, bit) (((flags) & FLAG(bit)) != 0)
+#define SET_FLAG(flags, bit, value) ((value) ? ((flags) |= FLAG(bit)) : ((flags) &= ~FLAG(bit)))
 #define match_malloc(file, line, size) debug_malloc(size, false, file, line, NULL, NULL, NULL)
 #define match_free(file, line, pointer) debug_free(pointer, file, line)
 
 inline bool real_near_equal(real x, real y)
 {
 	return (real)fabs(x - y) < k_real_epsilon;
+}
+
+inline bool real_near_equal(real x, real y, real epsilon)
+{
+	return (real)fabs(x - y) < epsilon;
 }
 
 /* ---------- constants */
@@ -1079,7 +1086,6 @@ bool convex_hull3d_test_vector(short point_count, real_point3d const *points, sh
 
 	return hit;
 }
-
 bool convex_hull2d_verify(short point_count, real_point2d const *points, short hull_count, short const *hull_indices, real epsilon)
 {
 	real winding = 0.0f;
@@ -1196,6 +1202,393 @@ bool convex_hull2d_intersects_box2d(long convex_hull_point_count, real_point2d *
 	}
 
 	return intersect;
+}
+
+short convex_polygon2d_clip_to_plane_new(short count, real_point2d const *points, real_plane2d const *plane, short maximum_count, real_point2d *outputs, real epsilon)
+{
+	enum inout_flag
+	{
+		e_p_in = 1,
+		e_p_out = 0,
+		e_p_boundary = -1,
+	};
+
+	long const MAX_COUNT = 128;
+	real_point2d storage[MAX_COUNT];
+	long positive;
+	long negative;
+	inout_flag inouts[MAX_COUNT];
+
+	match_assert(THIS_FILE, 1578, count < MAX_COUNT);
+	match_assert(THIS_FILE, 1579, maximum_count >= count+1);
+
+	if (points == outputs)
+	{
+		match_assert(THIS_FILE, 1585, count<=MAX_COUNT);
+		csmemcpy(storage, points, sizeof(real_point2d) * count);
+		points = storage;
+	}
+
+	positive = 0;
+	negative = 0;
+
+	for (long a = 0; a < count; a++)
+	{
+		real d = plane2d_distance_to_point(plane, &points[a]);
+
+		if (d > epsilon)
+		{
+			inouts[a] = e_p_in;
+			positive++;
+		}
+		else if (d < -epsilon)
+		{
+			inouts[a] = e_p_out;
+			negative++;
+		}
+		else
+		{
+			inouts[a] = e_p_boundary;
+		}
+	}
+
+	long out_count = 0;
+
+	if (negative == 0)
+	{
+		out_count = count;
+		csmemcpy(outputs, points, sizeof(real_point2d) * out_count);
+		return (short)out_count;
+	}
+	else if (positive == 0)
+	{
+		return 0;
+	}
+
+	long previous = count - 1;
+
+	for (long index = 0; index < count; index++)
+	{
+		long loc = inouts[index];
+
+		if (loc == e_p_out)
+		{
+			if (inouts[previous] == e_p_in)
+			{
+				real_point2d const *v1 = &points[previous];
+				real_point2d const *v2 = &points[index];
+				real_vector2d dv;
+
+				real_vector2d delta;
+				vector_from_points2d(v1, v2, &delta);
+				dv = delta;
+
+				real dot = dot_product2d(&plane->n, &dv);
+
+				if ((dot < -k_real_epsilon || dot > k_real_epsilon) && out_count < maximum_count)
+				{
+					real t = plane2d_distance_to_point(plane, v2) / dot;
+
+					outputs[out_count].x = v2->x - dv.i * t;
+					outputs[out_count].y = v2->y - dv.j * t;
+					out_count++;
+				}
+			}
+		}
+		else
+		{
+			real_point2d const *v1 = &points[index];
+
+			if (loc == e_p_in && inouts[previous] == e_p_out)
+			{
+				real_point2d const *v2 = &points[previous];
+				real_vector2d dv;
+
+				real_vector2d delta;
+				vector_from_points2d(v1, v2, &delta);
+				dv = delta;
+
+				real dot = dot_product2d(&plane->n, &dv);
+
+				if ((dot < -k_real_epsilon || dot > k_real_epsilon) && out_count < maximum_count)
+				{
+					real t = plane2d_distance_to_point(plane, v2) / dot;
+
+					outputs[out_count].x = v2->x - dv.i * t;
+					outputs[out_count].y = v2->y - dv.j * t;
+					out_count++;
+				}
+			}
+
+			if (out_count < maximum_count)
+			{
+				outputs[out_count] = *v1;
+				out_count++;
+			}
+		}
+
+		previous = index;
+	}
+
+	return (short)out_count;
+}
+
+short convex_polygon2d_clip_to_plane(short count, real_point2d const *points, real_plane2d const *plane, short maximum_count, real_point2d *result, unsigned long *clip_flags, bool *clipped, real epsilon)
+{
+	short result_count = 0;
+	bool found_in_vertex = false;
+	bool found_out_vertex = false;
+	real_point2d storage[CLIP_BUFFER_SIZE];
+	real_point2d const *last_vertex;
+	bool last_in;
+	unsigned long clip_flags_out = 0;
+	short vertex_index;
+
+	match_assert(THIS_FILE, 1707, count>=k_vertices_per_triangle_count);
+
+	if (clipped != NULL)
+	{
+		*clipped = false;
+	}
+
+	if (points == result)
+	{
+		match_assert(THIS_FILE, 1714, count<=CLIP_BUFFER_SIZE);
+		csmemcpy(storage, points, sizeof(real_point2d) * count);
+		points = storage;
+	}
+
+	last_vertex = &points[count - 1];
+	last_in = plane2d_distance_to_point(plane, last_vertex) >= 0.0f;
+
+	for (vertex_index = 0; vertex_index < count; vertex_index++)
+	{
+		real_point2d const *vertex = &points[vertex_index];
+		real d = plane2d_distance_to_point(plane, vertex);
+		bool in = d >= 0.0f;
+
+		if (d > epsilon)
+		{
+			found_in_vertex = true;
+		}
+		else if (d < -epsilon)
+		{
+			found_out_vertex = true;
+		}
+
+		if (in != last_in)
+		{
+			if (result_count == maximum_count)
+			{
+				result_count = NONE;
+				break;
+			}
+
+			if (clipped != NULL)
+			{
+				*clipped = true;
+			}
+
+			real_vector2d v;
+
+			vector_from_points2d(vertex, last_vertex, &v);
+
+			real t = vector_intersect_plane2d(vertex, &v, plane);
+
+			point_from_line2d(vertex, &v, CLAMP(t, 0.0f, 1.0f), &result[result_count]);
+			SET_FLAG(clip_flags_out, result_count++, true);
+
+			if (result_count != 1)
+			{
+				if ((real_near_equal(result[result_count - 1].x, result[0].x, epsilon) && real_near_equal(result[result_count - 1].y, result[0].y, epsilon))
+					|| (real_near_equal(result[result_count - 1].x, result[result_count - 2].x, epsilon) && real_near_equal(result[result_count - 1].y, result[result_count - 2].y, epsilon)))
+				{
+					result_count--;
+				}
+			}
+		}
+
+		if (in)
+		{
+			if (result_count == maximum_count)
+			{
+				result_count = NONE;
+				break;
+			}
+
+			result[result_count] = *vertex;
+			SET_FLAG(clip_flags_out, result_count++, clip_flags != NULL ? TEST_FLAG(*clip_flags, vertex_index) : false);
+
+			if (result_count != 1)
+			{
+				if ((real_near_equal(result[result_count - 1].x, result[0].x, epsilon) && real_near_equal(result[result_count - 1].y, result[0].y, epsilon))
+					|| (real_near_equal(result[result_count - 1].x, result[result_count - 2].x, epsilon) && real_near_equal(result[result_count - 1].y, result[result_count - 2].y, epsilon)))
+				{
+					result_count--;
+				}
+			}
+		}
+
+		last_vertex = vertex;
+		last_in = in;
+	}
+
+	if (result_count != NONE)
+	{
+		if (result_count < k_vertices_per_triangle_count)
+		{
+			result_count = 0;
+		}
+
+		if (!found_in_vertex)
+		{
+			result_count = 0;
+		}
+		else if (!found_out_vertex)
+		{
+			match_assert(THIS_FILE, 1797, count>=0 && count<=maximum_count);
+			csmemcpy(result, points, sizeof(real_point2d) * count);
+			result_count = count;
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1804, count>=0 && count<=maximum_count);
+		csmemcpy(result, points, sizeof(real_point2d) * count);
+	}
+
+	if (clip_flags != NULL)
+	{
+		*clip_flags = clip_flags_out;
+	}
+
+	return result_count;
+}
+
+short convex_polygon3d_clip_to_plane(short count, real_point3d const *points, real_plane3d const *plane, short maximum_count, real_point3d *result, bool *clipped, real epsilon, bool keep_coplanar)
+{
+	short result_count = 0;
+	bool found_in_vertex = false;
+	bool found_out_vertex = false;
+	real_point3d storage[CLIP_BUFFER_SIZE];
+	real_point3d const *last_vertex;
+	bool last_in;
+	short vertex_index;
+
+	match_assert(THIS_FILE, 1989, count>=k_vertices_per_triangle_count);
+
+	if (clipped != NULL)
+	{
+		*clipped = false;
+	}
+
+	if (points == result)
+	{
+		match_assert(THIS_FILE, 1996, count<=CLIP_BUFFER_SIZE);
+		csmemcpy(storage, points, sizeof(real_point3d) * count);
+		points = storage;
+	}
+
+	last_vertex = &points[count - 1];
+	last_in = plane3d_distance_to_point(plane, last_vertex) >= 0.0f;
+
+	for (vertex_index = 0; vertex_index < count; vertex_index++)
+	{
+		real_point3d const *vertex = &points[vertex_index];
+		real d = plane3d_distance_to_point(plane, vertex);
+		bool in = d >= 0.0f;
+
+		if (d > epsilon)
+		{
+			found_in_vertex = true;
+		}
+		else if (d < -epsilon)
+		{
+			found_out_vertex = true;
+		}
+
+		if (in != last_in)
+		{
+			if (result_count == maximum_count)
+			{
+				result_count = NONE;
+				break;
+			}
+
+			if (clipped != NULL)
+			{
+				*clipped = true;
+			}
+
+			real_vector3d v;
+			real_vector3d delta;
+
+			vector_from_points3d(vertex, last_vertex, &delta);
+			set_real_vector3d(&v, delta.i, delta.j, delta.k);
+
+			real t = vector_intersect_plane3d(vertex, &v, plane);
+
+			point_from_line3d(vertex, &v, CLAMP(t, 0.0f, 1.0f), &result[result_count++]);
+
+			if (result_count != 1)
+			{
+				if ((real_near_equal(result[result_count - 1].x, result[0].x, epsilon) && real_near_equal(result[result_count - 1].y, result[0].y, epsilon) && real_near_equal(result[result_count - 1].z, result[0].z, epsilon))
+					|| (real_near_equal(result[result_count - 1].x, result[result_count - 2].x, epsilon) && real_near_equal(result[result_count - 1].y, result[result_count - 2].y, epsilon) && real_near_equal(result[result_count - 1].z, result[result_count - 2].z, epsilon)))
+				{
+					result_count--;
+				}
+			}
+		}
+
+		if (in)
+		{
+			if (result_count >= maximum_count)
+			{
+				result_count = NONE;
+				break;
+			}
+
+			result[result_count++] = *vertex;
+
+			if (result_count != 1)
+			{
+				if ((real_near_equal(result[result_count - 1].x, result[0].x, epsilon) && real_near_equal(result[result_count - 1].y, result[0].y, epsilon) && real_near_equal(result[result_count - 1].z, result[0].z, epsilon))
+					|| (real_near_equal(result[result_count - 1].x, result[result_count - 2].x, epsilon) && real_near_equal(result[result_count - 1].y, result[result_count - 2].y, epsilon) && real_near_equal(result[result_count - 1].z, result[result_count - 2].z, epsilon)))
+				{
+					result_count--;
+				}
+			}
+		}
+
+		last_vertex = vertex;
+		last_in = in;
+	}
+
+	if (result_count != NONE)
+	{
+		if (result_count < k_vertices_per_triangle_count)
+		{
+			result_count = 0;
+		}
+
+		if (!found_in_vertex && (found_out_vertex || !keep_coplanar))
+		{
+			result_count = 0;
+		}
+		else if (!found_out_vertex)
+		{
+			match_assert(THIS_FILE, 2080, count>=0 && count<=maximum_count);
+			csmemcpy(result, points, sizeof(real_point3d) * count);
+			result_count = count;
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 2087, count>=0 && count<=maximum_count);
+		csmemcpy(result, points, sizeof(real_point3d) * count);
+	}
+
+	return result_count;
 }
 
 bool convex_polygon3d_verify(short count, real_point3d const *points)

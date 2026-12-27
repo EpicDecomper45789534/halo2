@@ -53,7 +53,7 @@ long c_simulation_game_engine_globals_definition::creation_data_size()
 	return 0;
 }
 
-void c_simulation_game_engine_globals_definition::build_creation_data(s_simulation_entity const *entity, long creation_data_size, void *creation_data)
+void c_simulation_game_engine_globals_definition::build_creation_data(long gamestate_index, long creation_data_size, void *creation_data)
 {
 	match_assert(THIS_FILE, 233, creation_data_size==0);
 }
@@ -754,4 +754,122 @@ bool c_simulation_game_engine_globals_definition::build_updated_state_data(s_sim
 
 void c_simulation_game_engine_globals_definition::rotate_entity_indices(s_simulation_entity const *entity)
 {
+}
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+
+bool c_simulation_game_engine_globals_definition::check_gameworld_attachment(long gamestate_index)
+{
+	bool attached = false;
+	long game_engine_entity_type = game_engine_globals_get_simulation_entity_type();
+
+	match_assert(THIS_FILE, 66, gamestate_index != NONE);
+
+	long current_index = game_engine_globals_get_simulation_entity();
+	if (current_index != gamestate_index)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: gameworld attachment invalid %d (game engine entity type %d) 0x%08X != 0x%08X", entity_type(), game_engine_entity_type, current_index, gamestate_index));
+	}
+	else
+	{
+		attached = true;
+	}
+
+	return attached;
+}
+
+bool c_simulation_game_engine_globals_definition::create_game_entity(long gamestate_index, long creation_data_size, void const *creation_data, unsigned long initial_update_mask, long initial_state_data_size, void const *initial_state_data)
+{
+	long current_index = game_engine_globals_get_simulation_entity();
+	long game_engine_entity_type = game_engine_globals_get_simulation_entity_type();
+
+	match_assert(THIS_FILE, 354, gamestate_index != NONE);
+	match_assert(THIS_FILE, 355, simulation_gamestate_entity_get_object_index(gamestate_index) == NONE);
+	match_assert(THIS_FILE, 357, creation_data_size==0);
+
+	if (entity_type() != game_engine_entity_type)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: can't create globals entity type %d (game engine entity type %d)", entity_type(), game_engine_entity_type));
+	}
+
+	game_engine_globals_set_simulation_entity(gamestate_index);
+	if (initial_update_mask)
+	{
+		game_engine_globals_apply_simulation_update(initial_update_mask, initial_state_data_size, initial_state_data);
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game_engine: game engine %s creation did not have an update mask!", entity_type_name()));
+	}
+
+	return true;
+}
+
+bool c_simulation_game_engine_globals_definition::delete_game_entity(long gamestate_index)
+{
+	match_assert(THIS_FILE, 391, gamestate_index != NONE);
+
+	if (!check_gameworld_attachment(gamestate_index))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: deleting globals which is not attached to globals (gamestate 0x%08X)", gamestate_index));
+		return false;
+	}
+
+	game_engine_globals_set_simulation_entity(NONE);
+	return true;
+}
+
+bool c_simulation_game_engine_globals_definition::update_game_entity(long gamestate_index, unsigned long update_mask, long update_state_data_size, void const *update_state_data)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 158, gamestate_index != NONE);
+	match_assert(THIS_FILE, 159, update_state_data_size==state_data_size());
+	match_assert(THIS_FILE, 160, update_state_data);
+
+	if (!check_gameworld_attachment(gamestate_index))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: can't update globals entity type %d (gamestate 0x%08X)", entity_type(), gamestate_index));
+	}
+	else
+	{
+		long game_engine_entity_type = game_engine_globals_get_simulation_entity_type();
+		if (entity_type() == game_engine_entity_type)
+		{
+			result = game_engine_globals_apply_simulation_update(update_mask, update_state_data_size, update_state_data);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: can't update globals entity type %d (game engine entity type %d)", entity_type(), game_engine_entity_type));
+		}
+	}
+
+	return result;
+}
+
+bool c_simulation_game_engine_globals_definition::promote_entity_to_authority(long gamestate_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 192, gamestate_index != NONE);
+
+	if (!check_gameworld_attachment(gamestate_index))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game-engine: can't promote globals entity type %d to authority (gamestate 0x%08X)", entity_type(), gamestate_index));
+	}
+	else
+	{
+		long game_engine_entity_type = game_engine_globals_get_simulation_entity_type();
+		if (entity_type() == game_engine_entity_type)
+		{
+			game_engine_globals_set_simulation_entity(gamestate_index);
+			result = true;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: can't promote globals entity type %d to authority (game engine entity type %d)", entity_type(), game_engine_entity_type));
+		}
+	}
+
+	return result;
 }

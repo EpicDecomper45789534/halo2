@@ -38,6 +38,10 @@
 /* ---------- prototypes */
 
 void rasterizer_shader_submit_unused1(void);
+void rasterizer_lock(void);
+void rasterizer_unlock(void);
+void rasterizer_emblems_initialize_for_new_map(void);
+void rasterizer_emblems_dispose_from_old_map(void);
 
 /* ---------- globals */
 
@@ -48,6 +52,87 @@ real g_screen_distortion_distance;
 static real_argb_color frame_index_color = { 1.0f, 1.0f, 0.3f, 1.0f };
 
 /* ---------- public code */
+
+void rasterizer_initialize_for_new_map(
+	void)
+{
+	s_game_globals *game_globals= scenario_get_game_globals();
+
+	match_assert(THIS_FILE, 45, game_globals);
+	global_rasterizer_data= GAME_GLOBALS_GET_BLOCK_ELEMENT(game_globals, rasterizer_data, 0, s_game_globals_rasterizer_data const);
+	match_assert(THIS_FILE, 47, global_rasterizer_data);
+
+	rasterizer_text_cache_flush();
+	rasterizer_cinematics_initialize_for_new_map();
+	rasterizer_profile_initialize_for_new_map();
+	rasterizer_global_bloom_initialize_for_new_map();
+	rasterizer_occlusion_initialize_for_new_map();
+	rasterizer_set_near_clip_distance(0.0f);
+	global_rasterizer_state.extern_info= NULL;
+	rasterizer_globals.texture_preload_queue.first_index= 0;
+	rasterizer_globals.texture_preload_queue.count= 0;
+	rasterizer_emblems_initialize_for_new_map();
+}
+
+void rasterizer_initialize_for_new_structure_bsp(
+	void)
+{
+	rasterizer_flush_palettes_for_new_bsp();
+	rasterizer_transparent_geometry_initialize_for_new_structure_bsp();
+	c_weather_renderer::initialize();
+}
+
+void rasterizer_dispose_from_old_structure_bsp(
+	void)
+{
+	rasterizer_transparent_geometry_dispose_from_old_structure_bsp();
+}
+
+void rasterizer_dispose_from_old_map(
+	void)
+{
+	rasterizer_lock();
+	rasterizer_globals.texture_preload_queue.first_index= 0;
+	rasterizer_globals.texture_preload_queue.count= 0;
+	rasterizer_cinematics_dispose_from_old_map();
+	rasterizer_occlusion_dispose_from_old_map();
+	rasterizer_shader_submit_unused1();
+	c_vertex_shader_definition::dispose_handles();
+	rasterizer_text_cache_flush();
+	global_rasterizer_data= NULL;
+	rasterizer_unlock();
+	rasterizer_emblems_dispose_from_old_map();
+}
+
+void rasterizer_frame_update(
+	real dt)
+{
+	rasterizer_globals.frame_dt= dt;
+}
+
+bool rasterizer_lightmaps_available(
+	void)
+{
+	bool lightmaps_available= false;
+
+	if (stencilshadow_control.lightmaps &&
+		global_structure_lightmap_get() &&
+		global_structure_lightmap_get()->groups.count > 0 &&
+		global_structure_bsp_get())
+	{
+		structure_lightmap_group const *lightmap_group= TAG_BLOCK_GET_ELEMENT(&global_structure_lightmap_get()->groups, 0, structure_lightmap_group);
+
+		if (lightmap_group->bitmap_group.index != NONE &&
+			lightmap_group->structure_checksum == global_structure_bsp_get()->import_info_checksum)
+		{
+			lightmaps_available= true;
+		}
+	}
+	lightmaps_available= lightmaps_available && !render_default_lighting;
+	lightmaps_available= lightmaps_available && render_layer_enabled(_render_layer_lightmap_indirect);
+
+	return lightmaps_available;
+}
 
 bool rasterizer_is_fullscreen(
 	void)
@@ -67,3 +152,27 @@ bool rasterizer_is_fullscreen(
 }
 
 /* the names of these two are made up: nothing is left in the first one, and nobody calls the second */
+void rasterizer_interface_draw(
+	void)
+{
+}
+
+void rasterizer_draw_frame_index(
+	void)
+{
+	rectangle2d bounds;
+	real_argb_color shadow_color;
+	char foo[20];
+
+	shadow_color.rgb= *global_real_rgb_black;
+	shadow_color.alpha= frame_index_color.alpha;
+
+	bounds.x0= 32;
+	bounds.x1= 128;
+	bounds.y0= 32;
+	bounds.y1= 128;
+
+	draw_string_set_draw_mode((e_font_id)6, _text_style_plain, _text_justification_center, 0, &frame_index_color, &shadow_color);
+	sprintf_s(foo, sizeof(foo), "%llu", rasterizer_globals.frame_index);
+	rasterizer_draw_string(&bounds, NULL, NULL, 0, foo);
+}
