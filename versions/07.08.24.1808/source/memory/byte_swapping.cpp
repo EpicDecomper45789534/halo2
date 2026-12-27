@@ -101,7 +101,12 @@ void byte_swap_memory(void *memory, long count, byte_swap_code code)
 
 			while (count-- > 0)
 			{
+#ifdef TAG_BUILD
 				*data = SWAP2(*data);
+#else
+				unsigned short value = *data;
+				*data = (byte)(value >> 8) | ((byte)value << 8);
+#endif
 				data++;
 			}
 		}
