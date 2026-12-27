@@ -90,34 +90,34 @@ static __forceinline bool licensing_initialize(void)
 
 static __forceinline bool licensing_is_valid(void)
 {
-	bool valid = false;
-	UINT count;
+	bool licensed = false;
+	UINT number_of_statuses;
 	SL_LICENSING_STATUS *statuses = NULL;
-	HSLC handle = NULL;
-	HRESULT hr = SLDLOpen(&handle);
+	HSLC license_context = NULL;
+	HRESULT hr = SLDLOpen(&license_context);
 
 	if (SUCCEEDED(hr))
 	{
-		hr = SLDLConsumeRight(handle, &k_licensing_application_id, NULL, NULL, NULL);
+		hr = SLDLConsumeRight(license_context, &k_licensing_application_id, NULL, NULL, NULL);
 	}
 
 	if (SUCCEEDED(hr))
 	{
-		hr = SLDLGetLicensingStatusInformation(handle, NULL, NULL, NULL, &count, &statuses);
+		hr = SLDLGetLicensingStatusInformation(license_context, NULL, NULL, NULL, &number_of_statuses, &statuses);
 	}
 
-	if (handle)
+	if (license_context)
 	{
-		SLDLClose(handle);
+		SLDLClose(license_context);
 	}
 
 	if (SUCCEEDED(hr) && statuses)
 	{
-		for (UINT index = 0; index < count; index++)
+		for (UINT index = 0; index < number_of_statuses; index++)
 		{
 			if (statuses[index].eStatus == k_sl_licensing_status_licensed)
 			{
-				valid = true;
+				licensed = true;
 				break;
 			}
 		}
@@ -125,7 +125,7 @@ static __forceinline bool licensing_is_valid(void)
 		LocalFree(statuses);
 	}
 
-	return valid;
+	return licensed;
 }
 
 static __forceinline bool licensing_get(long offset)
