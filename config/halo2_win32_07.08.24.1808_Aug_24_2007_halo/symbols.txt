@@ -4964,3 +4964,189 @@ constant 0x00FFFFE8 unit_animation.obj
 constant 0x01000000 unit_animation.obj
 constant 0x01000000 units.obj
 constant 0x01000001 units.obj
+
+# actor_looking.obj
+_k_real_epsilon = 0x00C8D9D4 actor_looking.obj size:0x4
+
+# actor_moving_flying_vehicle_obstacle_avoidance.obj
+_avoidance_ray_length = 0x00C8D30C actor_moving_flying_vehicle_obstacle_avoidance.obj size:0x4
+
+# ai_dialogue.obj
+?g_involuntary_vocalization_names@@3QBW4string_id@@B = 0x00C84FF0 ai_dialogue.obj size:0x58
+
+# audio_settings.obj
+_g_audio_settings = 0x01CF0330 audio_settings.obj size:0x2
+
+# character_physics_mode_ground.obj
+_k_real_epsilon = 0x00BB823C character_physics_mode_ground.obj size:0x4
+_k_maximum_simulation_velocity_reacceleration = 0x00CEF5EC character_physics_mode_ground.obj size:0x4
+
+# cheats.obj
+_k_ln2_gain = 0x00B7A108 cheats.obj size:0x4
+_k_ln10_gain = 0x00B7A10C cheats.obj size:0x4
+
+# console.obj
+?console_status_render@@3PA_NA = 0x00CD0400 console.obj size:0x4
+
+# debug_memory.obj
+?warned@?4??build_constant_string@@YAPBDPBD@Z@4_NA = 0x00D6DD88 debug_memory.obj size:0x1
+
+# deflate.obj
+_deflate_copyright = 0x00BD0390 deflate.obj size:0x38
+
+# director.obj
+_acceleration_scale = 0x00B20FF0 director.obj size:0x4
+_k_default_horizontal_field_of_view = 0x00CD231C director.obj size:0x4
+_k_horizontal_field_of_view_min = 0x00CD2320 director.obj size:0x4
+_k_horizontal_field_of_view_max = 0x00CD2324 director.obj size:0x4
+
+# game_engine.obj
+_k_ln2_gain = 0x00B25528 game_engine.obj size:0x4
+_k_ln10_gain = 0x00B2552C game_engine.obj size:0x4
+
+# game_sound.obj
+_k_ln2_gain = 0x00B711B0 game_sound.obj size:0x4
+_k_ln10_gain = 0x00B711B4 game_sound.obj size:0x4
+
+# havok.obj
+_k_default_horizontal_field_of_view = 0x00CDBAD4 havok.obj size:0x4
+_k_horizontal_field_of_view_min = 0x00CDBAD8 havok.obj size:0x4
+_k_horizontal_field_of_view_max = 0x00CDBADC havok.obj size:0x4
+
+# impacts.obj
+_g_impact_maximum_time_unreferenced = 0x00B7FA40 impacts.obj size:0x4
+_g_minimum_time_desiring_looping_effect_state = 0x00B7FA54 impacts.obj size:0x4
+_g_minimum_rolling_velocity = 0x00B7FA5C impacts.obj size:0x4
+_g_minimum_rolling_friction_velocity = 0x00B7FA64 impacts.obj size:0x4
+_g_minimum_grinding_velocity = 0x00B7FA74 impacts.obj size:0x4
+_g_minimum_grinding_friction_velocity = 0x00B7FA7C impacts.obj size:0x4
+_g_orphaned_impacts_score_scale = 0x00B7FA84 impacts.obj size:0x4
+_g_impacts_playing_effects_score_scale = 0x00B7FA88 impacts.obj size:0x4
+_k_degrees_to_radians = 0x00B7FA94 impacts.obj size:0x4
+_k_real_epsilon = 0x00B7FA98 impacts.obj size:0x4
+_k_default_horizontal_field_of_view = 0x00CE1650 impacts.obj size:0x4
+_k_horizontal_field_of_view_min = 0x00CE1654 impacts.obj size:0x4
+_k_horizontal_field_of_view_max = 0x00CE1658 impacts.obj size:0x4
+
+# inftrees.obj
+_inflate_copyright = 0x00BD1458 inftrees.obj size:0x30
+
+# input_abstraction.obj
+_mouse_speed = 0x00CD2574 input_abstraction.obj size:0x4
+?$S1@?1??update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z@4IA = 0x0137FF88 input_abstraction.obj size:0x4
+
+# looping_sound_manager.obj
+_k_ln2_gain = 0x00B6F2D0 looping_sound_manager.obj size:0x4
+_k_ln10_gain = 0x00B6F2D4 looping_sound_manager.obj size:0x4
+
+# map_file_validation.obj
+?g_shared_tag_data@@3PAEA = 0x013314B8 map_file_validation.obj size:0x8
+
+# network_globals.obj
+_g_network_session_class_active = 0x0183702C network_globals.obj size:0x3
+
+# object_lights.obj
+?object_light_primary_brightness@@3MA = 0x00D0EBBC object_lights.obj size:0x4
+
+# objects.obj
+_k_2pi = 0x00BBC588 objects.obj size:0x4
+_k_pi = 0x00BBC58C objects.obj size:0x4
+
+# online_message_of_the_day.obj
+?k_message_of_the_day_file_name@@3PBDB = 0x00D2E754 online_message_of_the_day.obj size:0x4
+
+# players.obj
+_k_player_maximum_tracking_time = 0x00B1B490 players.obj size:0x4
+_k_player_telefrag_time = 0x00B1B494 players.obj size:0x4
+_k_player_movement_facing_change_scale = 0x00B1B498 players.obj size:0x4
+_k_minimum_dash_range = 0x00B1B49C players.obj size:0x4
+_k_maximum_time_player_unit_in_illegal_position = 0x00B1B4A0 players.obj size:0x4
+_k_examine_nearby_object_bonus = 0x00B1B4A4 players.obj size:0x4
+_k_sword_exploit_timer_length = 0x00B1B4AC players.obj size:0x4
+
+# profile.obj
+_k_profile_gpu_scale_msec = 0x00B28508 profile.obj size:0x4
+
+# rasterizer_dx9_decals.obj
+_local_vertex_cache = 0x01DC57E8 rasterizer_dx9_decals.obj size:0x4
+_local_pixel_shaders = 0x01E6D654 rasterizer_dx9_decals.obj size:0x14
+
+# rasterizer_dx9_dynavobgeom.obj
+_local_pixel_shaders = 0x01E64DC8 rasterizer_dx9_dynavobgeom.obj size:0x8
+
+# rasterizer_dx9_main.obj
+?registered@?1??rasterizer_blackness_window_initialize@@YAXXZ@4_NA = 0x01DB70F8 rasterizer_dx9_main.obj size:0x1
+
+# rasterizer_dx9_motion_sensor.obj
+_local_pixel_shaders = 0x01EB700C rasterizer_dx9_motion_sensor.obj size:0x14
+
+# rasterizer_dx9_particles.obj
+?k_color_register@@3JA = 0x00D38F98 rasterizer_dx9_particles.obj size:0x4
+
+# rasterizer_dx9_porn_dof.obj
+_local_pixel_shaders = 0x01DE2A1C rasterizer_dx9_porn_dof.obj size:0x18
+
+# rasterizer_dx9_shader_submit_new.obj
+_k_maximum_mipmap_lod = 0x00C3DFD4 rasterizer_dx9_shader_submit_new.obj size:0x4
+_g_shader_submit_report = 0x01DDF934 rasterizer_dx9_shader_submit_new.obj size:0x1
+
+# rasterizer_dx9_text.obj
+_local_pixel_shaders = 0x01E64DF8 rasterizer_dx9_text.obj size:0x8
+
+# rasterizer_screen_effects.obj
+_x_convolution_resolution_warning = 0x01EB24FC rasterizer_screen_effects.obj size:0x1
+
+# rasterizer_settings.obj
+_g_initializing_video_settings = 0x01DB7104 rasterizer_settings.obj size:0x3
+
+# render_debug.obj
+_k_real_epsilon = 0x00BC9228 render_debug.obj size:0x4
+
+# render_layers.obj
+_g_primitive_list_layers = 0x00BCF7F0 render_layers.obj size:0x8
+
+# render_weather.obj
+_k_particle_fade_distance_squared = 0x00BCC104 render_weather.obj size:0x4
+
+# rockall_heap.obj
+__bad_alloc_Message = 0x00CF0A98 rockall_heap.obj size:0x4
+
+# screen_network_squad_browser.obj
+_g_currently_selected_advertised_squad_index = 0x00D319A0 screen_network_squad_browser.obj size:0x4
+
+# shell.obj
+_k_ln2_gain = 0x00AB7314 shell.obj size:0x4
+_k_ln10_gain = 0x00AB7318 shell.obj size:0x4
+
+# sound_definitions.obj
+_k_ln2_gain = 0x00B702B4 sound_definitions.obj size:0x4
+_k_ln10_gain = 0x00B702B8 sound_definitions.obj size:0x4
+_oo_unsigned_char_max = 0x00B70308 sound_definitions.obj size:0x4
+
+# sound_dsound_pc.obj
+_k_ln2_gain = 0x00ACB56C sound_dsound_pc.obj size:0x4
+_k_ln10_gain = 0x00ACB570 sound_dsound_pc.obj size:0x4
+_k_speed_of_sound = 0x00ACB574 sound_dsound_pc.obj size:0x4
+_k_reverb_decay_time_epsilon = 0x00ACB57C sound_dsound_pc.obj size:0x4
+_k_reverb_delay_epsilon = 0x00ACB580 sound_dsound_pc.obj size:0x4
+_k_reverb_damping_epsilon = 0x00ACB584 sound_dsound_pc.obj size:0x4
+
+# sound_effect_manager.obj
+_k_ln2_gain = 0x00B6F958 sound_effect_manager.obj size:0x4
+_k_ln10_gain = 0x00B6F95C sound_effect_manager.obj size:0x4
+_k_speed_of_sound = 0x00B6F960 sound_effect_manager.obj size:0x4
+
+# terminal.obj
+_k_insertion_point_flash_seconds = 0x00C27C0C terminal.obj size:0x4
+
+# user_interface_controller.obj
+_k_ln2_gain = 0x00C1C28C user_interface_controller.obj size:0x4
+_k_ln10_gain = 0x00C1C290 user_interface_controller.obj size:0x4
+_g_keyboard_tabbing = 0x01CE910C user_interface_controller.obj size:0x1
+_g_press_a_active = 0x01CE9118 user_interface_controller.obj size:0x1
+
+# user_interface_networking.obj
+_g_user_interface_networking_globals = 0x01CEE140 user_interface_networking.obj size:0x2
+
+# user_interface_widget_text_entry.obj
+_g_next_completed_player_index = 0x01CF15B8 user_interface_widget_text_entry.obj size:0x4

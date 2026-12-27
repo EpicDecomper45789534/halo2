@@ -361,6 +361,7 @@
             "versions/07.08.24.1808/source/interface/user_interface_utilities.cpp": "blamlibWin32Halo2PC_Cache_Debug/user_interface_utilities.obj",
             "versions/07.08.24.1808/source/interface/user_interface_widget.cpp": "blamlibWin32Halo2PC_Cache_Debug/user_interface_widget.obj",
             "versions/07.08.24.1808/source/interface/user_interface_widget_button.cpp": "blamlibWin32Halo2PC_Cache_Debug/user_interface_widget_button.obj",
+            "versions/07.08.24.1808/source/interface/user_interface_widget_group.cpp": "blamlibWin32Halo2PC_Cache_Debug/user_interface_widget_group.obj",
             "versions/07.08.24.1808/source/interface/user_interface_widget_list.cpp": "blamlibWin32Halo2PC_Cache_Debug/user_interface_widget_list.obj",
             "versions/07.08.24.1808/source/interface/user_interface_widget_list_item.cpp": "blamlibWin32Halo2PC_Cache_Debug/user_interface_widget_list_item.obj",
             "versions/07.08.24.1808/source/interface/user_interface_widget_tab_view.cpp": "blamlibWin32Halo2PC_Cache_Debug/user_interface_widget_tab_view.obj",
