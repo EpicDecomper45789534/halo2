@@ -1366,7 +1366,14 @@ static void dsound_platform_waveformat_initialize(long channel_type, WAVEFORMATE
 		out_waveformat->wBitsPerSample = 4;
 		out_waveformat->nChannels = (WORD)(channel_type == _sound_channel_source_stereo ? 2.0f : 1.0f);
 		out_waveformat->nBlockAlign = out_waveformat->nChannels * k_adpcm_bytes_per_block;
+#ifdef TAG_BUILD
 		out_waveformat->nSamplesPerSec = sound_samples_per_second(_sound_sample_rate_44k);
+#else
+		{
+			WAVEFORMATEX *__restrict format = out_waveformat;
+			format->nSamplesPerSec = sound_samples_per_second(_sound_sample_rate_44k);
+		}
+#endif
 		out_waveformat->nAvgBytesPerSec = out_waveformat->nSamplesPerSec / k_adpcm_samples_per_block * out_waveformat->nBlockAlign;
 		out_waveformat->cbSize = 2;
 	}
