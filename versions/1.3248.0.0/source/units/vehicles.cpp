@@ -1609,3 +1609,225 @@ void compute_airborne_ticks(long vehicle_index, s_havok_vehicle_physics_instance
 		vehicle->vehicle.upside_down_on_ground_ticks = 0;
 	}
 }
+
+bool vehicle_should_override_deactivation(long vehicle_index)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 741, vehicle_definition);
+
+	return (vehicle_definition->vehicle.flags.test(_vehicle_speed_wakes_physics_bit) && (vehicle->vehicle.speed != 0.0f || vehicle->vehicle.gear != _vehicle_gear_parking)) ||
+		(vehicle_definition->vehicle.flags.test(_vehicle_turn_wakes_physics_bit) && vehicle->vehicle.turn != 0.0f) ||
+		(vehicle_definition->vehicle.flags.test(_vehicle_driver_power_wakes_physics_bit) && vehicle->unit.seat_power[_powered_seat_driver] != 0.0f) ||
+		(vehicle_definition->vehicle.flags.test(_vehicle_gunner_power_wakes_physics_bit) && vehicle->unit.seat_power[_powered_seat_gunner] != 0.0f) ||
+		(vehicle_definition->vehicle.flags.test(_vehicle_slide_wakes_physics_bit) && vehicle->vehicle.slide != 0.0f);
+}
+
+bool vehicle_update_flipping(long vehicle_index)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	bool awake = false;
+
+	if (vehicle->vehicle.flags.test(_vehicle_upending_bit) &&
+		vehicle->vehicle.upending_type != _vehicle_not_upending &&
+		vehicle->vehicle.upending_ticks < game_seconds_to_ticks_round(2.0f) &&
+		vehicle->object.up.k <= 0.9f)
+	{
+		match_assert(THIS_FILE, 667, vehicle_definition);
+
+		real_vector3d axis;
+		real_vector3d dummy;
+		real scale = vehicle->vehicle.upending_type == _vehicle_upending_along_forward || vehicle->vehicle.upending_type == _vehicle_upending_along_right ? 0.3 : -0.3;
+		bool toward_up;
+		real_vector3d translational_velocity;
+		real_vector3d angular_velocity;
+
+		object_get_velocities(vehicle_index, &translational_velocity, &angular_velocity);
+
+		if (vehicle->vehicle.upending_type == _vehicle_upending_along_right || vehicle->vehicle.upending_type == _vehicle_upending_along_left)
+		{
+			cross_product3d(&vehicle->object.forward, &vehicle->object.up, &axis);
+		}
+		else
+		{
+			axis = vehicle->object.forward;
+		}
+
+		toward_up = dot_product3d(cross_product3d(&vehicle->object.up, global_up3d, &dummy), &axis) > 0.0f;
+		scale *= _tmpl_PIN<real>(-2.0f * vehicle->object.up.k / game_tick_length(), vehicle_definition->vehicle.flipping_angular_velocity_min, vehicle_definition->vehicle.flipping_angular_velocity_max);
+
+		if (vehicle->vehicle.upending_type == _vehicle_upending_along_forward || vehicle->vehicle.upending_type == _vehicle_upending_along_back)
+		{
+			real_vector3d object_right;
+
+			cross_product3d(&vehicle->object.forward, &vehicle->object.up, &object_right);
+			point_from_line3d((real_point3d *)&axis, &object_right, -vehicle->object.forward.k, (real_point3d *)&axis);
+		}
+
+		scale_vector3d(&axis, scale, &angular_velocity);
+
+		switch (vehicle_definition->vehicle.type)
+		{
+		case _vehicle_type_human_tank:
+			scale_vector3d(&vehicle->object.forward, dot_product3d(&vehicle->object.forward, &translational_velocity), &translational_velocity);
+			break;
+		}
+
+		object_set_velocities(vehicle_index, &translational_velocity, &angular_velocity);
+		vehicle->vehicle.upending_ticks++;
+		awake = true;
+	}
+	else
+	{
+		vehicle->vehicle.upending_ticks = 0;
+		vehicle->vehicle.upending_type = _vehicle_not_upending;
+		vehicle->vehicle.flags.set(_vehicle_upending_bit, false);
+	}
+
+	return awake;
+}
+
+bool vehicle_causes_collision_damage(long vehicle_index)
+{
+	vehicle_datum const *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 1484, vehicle_definition);
+
+	return vehicle_definition->vehicle.flags.test(_vehicle_causes_collision_damage_bit);
+}
+
+bool vehicle_physics_disabled(long vehicle_index)
+{
+	vehicle_datum const *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition const *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	bool physics_disabled = false;
+
+	if (vehicle->object.damage_flags.test(_object_dead_bit))
+	{
+		match_assert(THIS_FILE, 1756, vehicle_definition);
+
+		if (vehicle_definition->vehicle.type == _vehicle_type_alien_scout && vehicle_definition->vehicle.specific_type == _vehicle_specific_type_ghost)
+		{
+			physics_disabled = true;
+		}
+		else if (vehicle_definition->vehicle.type == _vehicle_type_alien_fighter)
+		{
+			physics_disabled = true;
+		}
+	}
+
+	return physics_disabled;
+}
+
+bool vehicle_moving_near_any_player(long *dangerous_object_index)
+{
+	long unit_indices[k_maximum_players];
+	real_point3d players_centers[k_maximum_players];
+	long player_count = 0;
+
+	{
+		c_data_iterator<player_datum> player_iterator;
+
+		player_iterator.begin(player_data);
+		while (player_iterator.next() && player_count < k_maximum_players)
+		{
+			player_datum *player = player_iterator.get_datum();
+
+			if (player->unit_index != NONE && unit_get(player->unit_index)->object.parent_object_index == NONE)
+			{
+				real dummy;
+
+				match_assert(THIS_FILE, 4443, player_count>=0 && player_count<k_maximum_players);
+				unit_indices[player_count] = player->unit_index;
+				object_get_bounding_sphere(player->unit_index, &players_centers[player_count], &dummy);
+				player_count++;
+			}
+		}
+	}
+
+	if (player_count > 0)
+	{
+		c_object_iterator<vehicle_datum> iterator;
+
+		iterator.begin(_object_mask_vehicle, 0);
+		while (iterator.next())
+		{
+			vehicle_datum *vehicle = iterator.get_datum();
+
+			for (short player_index = 0; player_index < player_count; player_index++)
+			{
+				if (unit_get(unit_indices[player_index])->object.parent_object_index != iterator.get_index()
+					&& distance_squared3d(&players_centers[player_index], &vehicle->object.bounding_sphere_center) < 100.0f
+					&& magnitude_squared3d(&vehicle->object.translational_velocity) >= 1.0f)
+				{
+					*dangerous_object_index = iterator.get_index();
+					return true;
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
+bool vehicle_about_to_detonate_near_any_player(long *dangerous_object_index)
+{
+	long unit_indices[k_maximum_players];
+	real_point3d players_centers[k_maximum_players];
+	long player_count = 0;
+
+	{
+		c_data_iterator<player_datum> player_iterator;
+
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+
+			if (player->unit_index != NONE)
+			{
+				real dummy;
+
+				match_assert(THIS_FILE, 4500, player_count>=0 && player_count<k_maximum_players);
+				unit_indices[player_count] = player->unit_index;
+				object_get_bounding_sphere(player->unit_index, &players_centers[player_count], &dummy);
+				player_count++;
+			}
+		}
+	}
+
+	if (player_count > 0)
+	{
+		c_object_iterator<vehicle_datum> iterator;
+
+		iterator.begin(_object_mask_vehicle, 0);
+		while (iterator.next())
+		{
+			vehicle_datum *vehicle = iterator.get_datum();
+
+			for (short player_index = 0; player_index < player_count; player_index++)
+			{
+				if (unit_get(unit_indices[player_index])->object.parent_object_index != iterator.get_index()
+					&& distance_squared3d(&players_centers[player_index], &vehicle->object.bounding_sphere_center) < 100.0f
+					&& vehicle->object.damage_flags.test(_object_dead_bit))
+				{
+					object_damage_section *object_damage_sections;
+					long damage_section_count;
+					object_damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(iterator.get_index(), vehicle, &match_assert_return(THIS_FILE, 4531, vehicle)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+
+					for (long damage_section_index = 0; damage_section_index < damage_section_count; damage_section_index++)
+					{
+						if (object_damage_sections[damage_section_index].timed_response_timer > 0)
+						{
+							*dangerous_object_index = iterator.get_index();
+							return true;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return false;
+}

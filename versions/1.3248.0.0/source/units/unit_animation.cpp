@@ -556,13 +556,15 @@ bool unit_animation_weapon_raised(long unit_index)
 }
 
 void unit_animation_locate_auxilary_animations(long unit_index);
-static real unit_animation_compute_interpolation_time(bool changed_weapon, bool changed_seat, long old_state, long new_state, real minimum_interpolation_time)
+extern real const k_short_interpolation_time;
+
+real unit_animation_compute_interpolation_time(bool changed_weapon, bool changed_seat, long old_state, long new_state, real minimum_interpolation_time)
 {
 	real interpolation_time = k_standard_interpolation_time;
 
 	if (new_state == _string_id_land_hard || new_state == _string_id_land_soft || new_state == _string_id_leap_land)
 	{
-		interpolation_time = k_standard_interpolation_time / 2.0f;
+		interpolation_time = k_short_interpolation_time;
 	}
 
 	if (changed_seat || changed_weapon)
@@ -1919,4 +1921,106 @@ void unit_animation_stop_animations(long unit_index)
 	}
 
 	unit_animation->flags.set(_unit_animation_showing_acceleration_bit, false);
+}
+
+void unit_animation_lower_weapon(long unit_index, real interpolation_time)
+{
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3928, unit)->unit.animation_storage);
+
+		unit_animation->lower_weapon_interpolator.set_status(true, interpolation_time);
+	}
+}
+
+bool unit_animation_weapon_lowered(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3949, unit)->unit.animation_storage);
+
+	return unit_animation->lower_weapon_interpolator.interpolating_on() && unit_animation->lower_weapon_interpolator.finished();
+}
+
+real unit_animation_weapon_height(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3959, unit)->unit.animation_storage);
+
+	return unit_animation->lower_weapon_interpolator.get_ratio();
+}
+
+bool unit_animation_is_active(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3968, unit)->object.animation_manager);
+
+	return animation_manager && animation_manager->valid() && !animation_manager->paused() && !animation_manager->state_channel_paused();
+}
+
+bool unit_animation_validate_animation(long unit_index, long animation_name, long mode_name, e_unit_weapon_config weapon_config)
+{
+	bool result = false;
+
+	if (unit_animation_validate_parallel_impulse(unit_index, animation_name, weapon_config))
+	{
+		result = true;
+	}
+	else if (unit_animation_validate_state(unit_index, animation_name, weapon_config))
+	{
+		result = true;
+	}
+
+	return result;
+}
+
+bool unit_animation_validate_state(long unit_index, long state_name, e_unit_weapon_config weapon_config)
+{
+	bool valid = false;
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4186, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4187, unit)->object.animation_manager);
+	string_id weapon_class = _string_id_current;
+	string_id weapon_type = _string_id_current;
+
+	if (weapon_config == k_unit_animation_dual_weapon_only || weapon_config == k_unit_animation_secondary_weapon_only)
+	{
+		weapon_class = _string_id_dual;
+		weapon_type = unit_animation->cached_secondary_weapon_name;
+	}
+	else if (weapon_config == k_unit_animation_primary_weapon_only && animation_manager->get_weapon_class_name() == _string_id_dual)
+	{
+		weapon_class = unit_animation->cached_primary_weapon_class;
+		weapon_type = _string_id_current;
+	}
+
+	valid = animation_manager->validate_state(weapon_class, weapon_type, (string_id)state_name);
+
+	return valid;
+}
+
+bool unit_animation_validate_parallel_impulse(long unit_index, long impulse_name, e_unit_weapon_config weapon_config)
+{
+	bool valid = false;
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4218, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4219, unit)->object.animation_manager);
+	c_animation_channel temp_player;
+	string_id weapon_class = _string_id_current;
+	string_id weapon_type = _string_id_current;
+
+	if (weapon_config == k_unit_animation_dual_weapon_only || weapon_config == k_unit_animation_secondary_weapon_only)
+	{
+		weapon_class = _string_id_dual;
+		weapon_type = unit_animation->cached_secondary_weapon_name;
+	}
+	else if (weapon_config == k_unit_animation_primary_weapon_only && animation_manager->get_weapon_class_name() == _string_id_dual)
+	{
+		weapon_class = unit_animation->cached_primary_weapon_class;
+		weapon_type = _string_id_current;
+	}
+
+	valid = animation_manager->setup_animation_channel_by_parallel_impulse(&temp_player, weapon_class, weapon_type, (string_id)impulse_name, 0);
+
+	return valid;
 }
