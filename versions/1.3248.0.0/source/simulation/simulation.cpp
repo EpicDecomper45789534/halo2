@@ -3,7 +3,6 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#include "cseries/profile.h"
 #include "game/game.h"
 #include "game/game_engine.h"
 #include "game/game_engine_events.h"
@@ -327,4 +326,52 @@ void simulation_update_dispose(struct simulation_update *update)
 {
 	match_assert(THIS_FILE, 1146, update);
 	c_simulation_world::dispose_update(update);
+}
+
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_profile_section_scoped
+{
+public:
+	explicit c_profile_section_scoped(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_profile_section_scoped()
+	{
+		profile_exit();
+	}
+};
+
+void simulation_build_machine_update(bool *machine_update_valid, simulation_machine_update *machine_update)
+{
+	c_profile_section_scoped profile(L"sim_build_machine_update");
+
+	match_assert(THIS_FILE, 1159, simulation_globals.initialized);
+	match_assert(THIS_FILE, 1160, simulation_globals.world);
+	match_assert(THIS_FILE, 1161, simulation_globals.world->runs_simulation());
+	match_assert(THIS_FILE, 1162, simulation_globals.watcher);
+	match_assert(THIS_FILE, 1163, game_in_progress());
+	simulation_globals.watcher->generate_machine_update(machine_update_valid, machine_update);
+}
+
+void simulation_queue_player_update(simulation_player_update const *player_update);
+
+void simulation_build_player_updates()
+{
+	long player_update_count = 0;
+	simulation_player_update player_updates[k_maximum_simulation_player_updates];
+
+	match_assert(THIS_FILE, 1177, simulation_globals.initialized);
+	match_assert(THIS_FILE, 1178, simulation_globals.world);
+	match_assert(THIS_FILE, 1179, simulation_globals.world->runs_simulation());
+	match_assert(THIS_FILE, 1180, simulation_globals.watcher);
+	match_assert(THIS_FILE, 1181, game_in_progress());
+	simulation_globals.watcher->generate_player_updates(&player_update_count, NUMBEROF(player_updates), player_updates);
+	for (long i = 0; i < player_update_count; i++)
+	{
+		simulation_queue_player_update(&player_updates[i]);
+	}
 }

@@ -16,6 +16,8 @@
 #include "game/players.h"
 #include "main/main.h"
 #include "math/random_math.h"
+#include "memory/bitstream.h"
+#include "simulation/simulation_encoding.h"
 #include "memory/data.h"
 #include "memory/data_compress.h"
 #include "networking/messages/network_messages.h"
@@ -44,6 +46,7 @@
 
 /* ---------- constants */
 
+#undef memcmp
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\simulation_world.cpp"
 
 enum
@@ -484,12 +487,7 @@ long c_simulation_world::synchronous_authority_get_maximum_updates()
 		iterator_begin(&iterator, FLAG(_simulation_view_type_synchronous_to_remote_client));
 		while (iterator_next(&iterator, &view))
 		{
-			match_assert(THIS_FILE, 1278, view);
-
-			if (!view->active())
-			{
-			}
-			else
+			if (view->active() || view->client_in_game())
 			{
 				long acknowledged_update_number = view->synchronous_client_get_acknowledged_update_number();
 				if (acknowledged_update_number < maximum_queue_length)
@@ -506,7 +504,7 @@ long c_simulation_world::synchronous_authority_get_maximum_updates()
 		long pending_updates = get_next_update_number() - 1 - maximum_queue_length;
 		long available_updates = k_simulation_maximum_queued_updates - pending_updates;
 
-		match_vassert(THIS_FILE, 1304, pending_updates>=0, "simulation world believes its clients are all in the future!");
+		match_vassert(THIS_FILE, 1474, pending_updates>=0, "simulation world believes its clients are all in the future!");
 
 		if (available_updates <= 0)
 		{
@@ -527,7 +525,6 @@ long c_simulation_world::synchronous_authority_get_maximum_updates()
 		{
 			bool block = view == blocked_view;
 
-			match_assert(THIS_FILE, 1330, view);
 			view->synchronous_client_block(block);
 		}
 	}
@@ -2194,5 +2191,173 @@ void c_simulation_world::synchronous_authority_dispatch_update(struct simulation
 	while (iterator_next(&iterator, &view))
 	{
 		view->dispatch_synchronous_update(update);
+	}
+}
+
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_profile_section_scoped
+{
+public:
+	explicit c_profile_section_scoped(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_profile_section_scoped()
+	{
+		profile_exit();
+	}
+};
+
+void determinism_debug_manager_build_verification(s_determinism_verification *verification);
+void determinism_debug_manager_finish_verification(s_determinism_verification *verification);
+
+void c_simulation_world::build_update(bool in_progress, struct simulation_update *update)
+{
+	if (runs_simulation())
+	{
+		update->update_number = get_next_update_number();
+		update->verify_game_time = get_time();
+		random_seed_allow_use();
+		update->verify_random_seed = get_random_seed();
+		random_seed_disallow_use();
+		determinism_debug_manager_build_verification(&update->determinism_verification);
+		determinism_debug_manager_finish_verification(&update->determinism_verification);
+		simulation_build_machine_update(&update->machine_update_valid, &update->machine_update);
+		simulation_build_player_updates();
+
+		c_flags_no_init<e_simulation_update_flag, word, 4> flags = update->flags;
+		flags.set(_simulation_update_simulation_in_progress_bit, in_progress);
+		update->flags = flags;
+		if (update->flags.test(_simulation_update_simulation_in_progress_bit))
+		{
+			build_player_actions(update);
+			is_distributed();
+			if (is_authority() && m_gamestate_flushed)
+			{
+				update->flags.set(_simulation_update_flush_gamestate_bit, true);
+				m_gamestate_flushed = false;
+			}
+		}
+
+		update->bookkeeping_simulation_queue.initialize();
+		update->game_simulation_queue.initialize();
+		build_update_queues(update);
+
+		c_profile_section_scoped profile(L"sim_encode_decode");
+		byte temporary_data[0x20000];
+		c_bitstream temporary_stream(temporary_data, sizeof(temporary_data));
+		temporary_stream.begin_writing(1, network_globals.bitstream_debug_mode, network_globals.enable_bitstream_structure_capture);
+		simulation_update_encode(&temporary_stream, update);
+		temporary_stream.finish_writing(NULL);
+		update->bookkeeping_simulation_queue.dispose();
+		update->game_simulation_queue.dispose();
+		temporary_stream.begin_reading();
+		bool decode_success = simulation_update_decode(&temporary_stream, update);
+		match_assert(THIS_FILE, 632, !temporary_stream.error_occurred());
+		temporary_stream.finish_reading();
+		match_assert(THIS_FILE, 635, decode_success);
+	}
+	else
+	{
+		c_profile_section_scoped profile(L"retrieve_update");
+		update_queue_retrieve_update(update);
+	}
+}
+
+void c_simulation_world::distribute_update(struct simulation_update const *update)
+{
+	match_assert(THIS_FILE, 685, update);
+	match_assert(THIS_FILE, 686, is_authority());
+
+	if (is_synchronous())
+	{
+		synchronous_authority_dispatch_update(update);
+	}
+	if (is_distributed())
+	{
+		match_assert(THIS_FILE, 696, update);
+		distributed_authority_dispatch_player_actions(update->valid_player_mask, update->player_actions);
+		distributed_authority_dispatch_actor_control(update->valid_actor_mask, update->actor_control);
+	}
+}
+
+void c_simulation_world::build_player_actions(struct simulation_update *update)
+{
+	c_profile_section_scoped profile(L"build_player_actions");
+
+	match_assert(THIS_FILE, 487, update);
+	match_assert(THIS_FILE, 488, runs_simulation());
+
+	update->valid_player_mask = 0;
+	update->valid_actor_mask = 0;
+	update->valid_player_prediction_mask.clear();
+
+	long player_index;
+	for (player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		if (m_players[player_index].exists() && m_players[player_index].generate_action(&update->player_actions[player_index]))
+		{
+			match_assert(THIS_FILE, 503, player_action_valid(&update->player_actions[player_index]));
+			SET_BIT(update->valid_player_mask, player_index, true);
+		}
+	}
+
+	for (player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		c_simulation_player *player = &m_players[player_index];
+		if (player->exists() && player->is_predictive() && player->generate_prediction(&update->player_prediction[player_index]))
+		{
+			simulation_game_resolve_player_prediction(&update->player_prediction[player_index]);
+			match_assert(THIS_FILE, 522, player_prediction_valid(&update->player_prediction[player_index]));
+			update->valid_player_prediction_mask.set(player_index, true);
+		}
+	}
+
+	long actor_index;
+	for (actor_index = 0; actor_index < k_network_maximum_actors_per_simulation; actor_index++)
+	{
+		if (m_actors[actor_index].exists() && m_actors[actor_index].generate_control(&update->actor_unit_indices[actor_index], &update->actor_control[actor_index]))
+		{
+			match_assert(THIS_FILE, 536, unit_try_and_get(update->actor_unit_indices[actor_index])!=NULL);
+			unit_control_verify(&update->actor_control[actor_index]);
+			SET_BIT(update->valid_actor_mask, actor_index, true);
+		}
+	}
+}
+
+void c_simulation_world::distributed_authority_dispatch_player_actions(unsigned long player_valid_mask, player_action const *player_actions)
+{
+	match_assert(THIS_FILE, 1709, player_actions);
+	match_assert(THIS_FILE, 1710, is_authority());
+
+	for (long player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		s_player_motion player_motion;
+		if (m_players[player_index].exists() && TEST_BIT(player_valid_mask, player_index) && m_players[player_index].build_motion_data(&player_actions[player_index], false, &player_motion))
+		{
+			long control_index = m_players[player_index].get_control_index();
+			s_machine_identifier player_machine_identifier;
+			m_players[player_index].get_machine_identifier(&player_machine_identifier);
+
+			s_simulation_world_view_iterator iterator;
+			c_simulation_view *view;
+			iterator_begin(&iterator, FLAG(_simulation_view_type_distributed_to_remote_client));
+			while (iterator_next(&iterator, &view))
+			{
+				s_machine_identifier view_machine_identifier;
+				view->get_machine_identifier(&view_machine_identifier);
+				if (memcmp(&view_machine_identifier, &player_machine_identifier, sizeof(s_machine_identifier)) != 0)
+				{
+					c_replication_control_view *control_view = view->get_control_view();
+					if (control_view)
+					{
+						control_view->send_motion(control_index, &player_motion);
+					}
+				}
+			}
+		}
 	}
 }
