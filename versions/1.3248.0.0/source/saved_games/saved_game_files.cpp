@@ -86,6 +86,7 @@ string_id const k_territories_display_name = (string_id)0x180006FE;
 string_id const k_medic_display_name = (string_id)0x120006FF;
 string_id const k_vip_display_name = (string_id)0x10000701;
 string_id const k_infection_display_name = (string_id)0x16000700;
+string_id const k_playlist_display_name = (string_id)0x15000702;
 string_id const k_saved_film_display_name = (string_id)0x17000703;
 
 /* ---------- types */
@@ -177,6 +178,32 @@ static void enumerate_memory_unit(e_memory_unit memory_unit, s_saved_game_file_m
 static void enumerate_default_player_profiles(void);
 static bool get_cached_saved_game_file_entry(long saved_game_file_index, s_enumerated_saved_game_file *file);
 static bool append_cached_saved_game_file_entry(e_memory_unit memory_unit, s_enumerated_saved_game_file const *file, long *enumerated_index);
+extern "C"
+{
+	__declspec(dllimport) BOOL WINAPI CreateDirectoryW(LPCWSTR lpPathName, void *lpSecurityAttributes);
+	unsigned __int64 *__local_stdio_printf_options(void);
+	__declspec(dllimport) int __cdecl __stdio_common_vswprintf(unsigned __int64 options, wchar_t *buffer, size_t buffer_count, wchar_t const *format, void *locale, va_list arg_list);
+}
+
+static int __cdecl local_vsnwprintf(wchar_t *buffer, size_t buffer_count, wchar_t const *format, va_list arguments)
+{
+	int result = __stdio_common_vswprintf(*__local_stdio_printf_options() | 1, buffer, buffer_count, format, NULL, arguments);
+	return result < 0 ? -1 : result;
+}
+
+static int __cdecl local_swprintf(wchar_t *buffer, size_t buffer_count, wchar_t const *format, ...)
+{
+	va_list arguments;
+
+	va_start(arguments, format);
+	int result = local_vsnwprintf(buffer, buffer_count, format, arguments);
+	va_end(arguments);
+
+	return result;
+}
+
+void memmove_guarded(void *destination, void const *source, size_t size, void *bounds_start, size_t bounds_size);
+bool shell_get_save_path(wchar_t *path, long size);
 static void remove_cached_saved_game_file_entry(long saved_game_file_index);
 static long count_enumerated_profiles_in_mapfile(e_memory_unit memory_unit);
 static long build_saved_game_file_index(e_saved_game_file_type type, e_memory_unit memory_unit, long enumerated_index, long salt, bool is_default);
@@ -196,6 +223,9 @@ static wchar_t const *get_hardcoded_headhunter_display_name_string(e_language la
 static wchar_t const *get_hardcoded_ctf_display_name_string(e_language language);
 static wchar_t const *get_hardcoded_assault_display_name_string(e_language language);
 static wchar_t const *get_hardcoded_territories_display_name_string(e_language language);
+static wchar_t const *get_hardcoded_medic_display_name_string(e_language language);
+static wchar_t const *get_hardcoded_vip_display_name_string(e_language language);
+static wchar_t const *get_hardcoded_infection_display_name_string(e_language language);
 static wchar_t const *get_hardcoded_playlist_display_name_string(e_language language);
 static wchar_t const *get_hardcoded_default_player_profile_name_string(e_language language);
 
@@ -208,6 +238,7 @@ inline ENUM_PREFIX_INCREMENT(e_language)
 inline ENUM_PREFIX_INCREMENT(e_saved_game_file_type)
 inline ENUM_POSTFIX_INCREMENT(e_saved_game_file_type)
 
+static long g_autosave_saved_game_file_index = NONE;
 unsigned long g_external_save_data_size;
 void const *g_external_save_data;
 s_saved_game_files_main_menu_globals *g_saved_game_main_menu_globals = NULL;
@@ -561,8 +592,7 @@ long create_enumerated_saved_game_file(e_saved_game_file_type saved_game_file_ty
 					c_static_string<256> full_path_char(full_path.get_string());
 
 					if (file_reference_create_from_path(&file_ref, full_path_char, false) &&
-						file_create(&file_ref) &&
-						saved_game_create_metadata_image(directory_path, saved_game_file_type))
+						file_create(&file_ref))
 					{
 						long profile_index;
 
@@ -1019,7 +1049,7 @@ static void enumerate_memory_unit(e_memory_unit memory_unit, s_saved_game_file_m
 				wchar_t message[256];
 				char ascii_message[256];
 
-				usnzprintf(message, NUMBEROF(message), L"unrecognized saved game file found by XFindNextSaveGame(): display name= '%s' path= '%hs'",
+				usnzprintf(message, NUMBEROF(message), L"unrecognized saved game file found by XFindNextSaveGame(): display name= '%s' path= '%s'",
 					game_data.szSaveGameName, game_data.wfd.cFileName);
 				wchar_string_to_ascii_string(message, ascii_message, NUMBEROF(ascii_message));
 				error(_error_silent, ascii_message);
@@ -1188,6 +1218,96 @@ static bool append_cached_saved_game_file_entry(e_memory_unit memory_unit, s_enu
 	}
 
 	return result;
+}
+
+bool saved_game_create_directory_recursive(wchar_t const *directory_path)
+{
+	bool success = true;
+
+	if (GetFileAttributesW(directory_path) != INVALID_FILE_ATTRIBUTES)
+	{
+		return true;
+	}
+
+	wchar_t path_copy[MAX_PATH];
+	c_static_wchar_string<256> current_path;
+
+	csstrnzcpy(path_copy, directory_path, MAX_PATH);
+
+	csstrtok_wide_data data;
+	wchar_t *token = csstrtok(path_copy, L"\\", true, &data);
+
+	current_path.set(L"");
+
+	while (token != NULL)
+	{
+		current_path.append(token);
+		token = csstrtok(NULL, L"\\", true, &data);
+
+		if (GetFileAttributesW(current_path.get_string()) == INVALID_FILE_ATTRIBUTES)
+		{
+			if (!CreateDirectoryW(current_path.get_string(), NULL))
+			{
+				success = false;
+			}
+		}
+
+		current_path.append(L"\\");
+	}
+
+	return success;
+}
+
+long saved_game_file_create_autosave(wchar_t const *display_name)
+{
+	long saved_game_file_index = NONE;
+
+	if (g_autosave_saved_game_file_index != NONE)
+	{
+		remove_cached_saved_game_file_entry(g_autosave_saved_game_file_index);
+	}
+
+	wchar_t directory_path[MAX_PATH] = L"";
+
+	if (shell_get_save_path(directory_path, NUMBEROF(directory_path)))
+	{
+		local_swprintf(directory_path, NUMBEROF(directory_path), L"%s%s", directory_path, L"autosave");
+
+		if (saved_game_create_directory_recursive(directory_path))
+		{
+			c_static_wchar_string<256> full_path(directory_path);
+			s_enumerated_saved_game_file enumerated_file;
+			s_file_reference file_ref;
+
+			full_path.append(L"\\");
+			full_path.append(display_name);
+
+			memset(&enumerated_file, 0, sizeof(enumerated_file));
+			enumerated_file.display_name.set(display_name);
+			enumerated_file.type = _saved_game_file_type_game_variant_slayer;
+			enumerated_file.original_language = get_current_language();
+			enumerated_file.directory_path.set(directory_path);
+
+			c_static_string<256> full_path_char(full_path.get_string());
+
+			if (file_reference_create_from_path(&file_ref, full_path_char, false) &&
+				file_create(&file_ref))
+			{
+				long profile_index;
+
+				if (append_cached_saved_game_file_entry(_memory_unit_hard_drive, &enumerated_file, &profile_index))
+				{
+					saved_game_file_index = build_saved_game_file_index(enumerated_file.type, _memory_unit_hard_drive, profile_index, g_saved_game_main_menu_globals->saved_game_file_index_salt, false);
+					if (saved_game_file_index != NONE)
+					{
+						g_autosave_saved_game_file_index = saved_game_file_index;
+					}
+				}
+			}
+		}
+	}
+
+	return saved_game_file_index;
 }
 
 static void remove_cached_saved_game_file_entry(long saved_game_file_index)
@@ -2057,14 +2177,25 @@ static void string_list_get_hardcoded_normal_string_by_language(long string_list
 	case k_territories_display_name:
 		hardcoded_string = get_hardcoded_territories_display_name_string(language);
 		break;
-	case _string_id_playlist_display_name:
+	case k_medic_display_name:
+		hardcoded_string = get_hardcoded_medic_display_name_string(language);
+		break;
+	case k_vip_display_name:
+		hardcoded_string = get_hardcoded_vip_display_name_string(language);
+		break;
+	case k_infection_display_name:
+		hardcoded_string = get_hardcoded_infection_display_name_string(language);
+		break;
+	case k_playlist_display_name:
 		hardcoded_string = get_hardcoded_playlist_display_name_string(language);
+		break;
+	case k_saved_film_display_name:
 		break;
 	case k_default_player_profile_name:
 		hardcoded_string = get_hardcoded_default_player_profile_name_string(language);
 		break;
 	default:
-		match_halt(THIS_FILE, 3054);
+		match_halt(THIS_FILE, 3055);
 		break;
 	}
 
@@ -2465,6 +2596,123 @@ static wchar_t const *get_hardcoded_territories_display_name_string(e_language l
 		break;
 	case _language_portuguese:
 		string = L"Territories";
+		break;
+	}
+
+	return string;
+}
+
+static wchar_t const *get_hardcoded_medic_display_name_string(e_language language)
+{
+	wchar_t const *string = L"";
+
+	switch (language)
+	{
+	default:
+	case _language_english:
+		string = L"Medic";
+		break;
+	case _language_japanese:
+		string = L"Race";
+		break;
+	case _language_german:
+		string = L"Rennen";
+		break;
+	case _language_french:
+		string = L"Course";
+		break;
+	case _language_spanish:
+		string = L"Carrera";
+		break;
+	case _language_italian:
+		string = L"Corsa";
+		break;
+	case _language_korean:
+		string = L"Race";
+		break;
+	case _language_traditional_chinese:
+		string = L"\x7af6\x901f\x4e4b\x738b";
+		break;
+	case _language_portuguese:
+		string = L"Race";
+		break;
+	}
+
+	return string;
+}
+
+static wchar_t const *get_hardcoded_vip_display_name_string(e_language language)
+{
+	wchar_t const *string = L"";
+
+	switch (language)
+	{
+	default:
+	case _language_english:
+		string = L"Vip";
+		break;
+	case _language_japanese:
+		string = L"Race";
+		break;
+	case _language_german:
+		string = L"Rennen";
+		break;
+	case _language_french:
+		string = L"Course";
+		break;
+	case _language_spanish:
+		string = L"Carrera";
+		break;
+	case _language_italian:
+		string = L"Corsa";
+		break;
+	case _language_korean:
+		string = L"Race";
+		break;
+	case _language_traditional_chinese:
+		string = L"\x7af6\x901f\x4e4b\x738b";
+		break;
+	case _language_portuguese:
+		string = L"Race";
+		break;
+	}
+
+	return string;
+}
+
+static wchar_t const *get_hardcoded_infection_display_name_string(e_language language)
+{
+	wchar_t const *string = L"";
+
+	switch (language)
+	{
+	default:
+	case _language_english:
+		string = L"Infection";
+		break;
+	case _language_japanese:
+		string = L"Race";
+		break;
+	case _language_german:
+		string = L"Rennen";
+		break;
+	case _language_french:
+		string = L"Course";
+		break;
+	case _language_spanish:
+		string = L"Carrera";
+		break;
+	case _language_italian:
+		string = L"Corsa";
+		break;
+	case _language_korean:
+		string = L"Race";
+		break;
+	case _language_traditional_chinese:
+		string = L"\x7af6\x901f\x4e4b\x738b";
+		break;
+	case _language_portuguese:
+		string = L"Race";
 		break;
 	}
 
