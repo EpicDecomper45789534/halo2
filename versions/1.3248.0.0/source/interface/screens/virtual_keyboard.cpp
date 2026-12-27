@@ -391,6 +391,14 @@ static s_context_validation_entry const k_context_validation_entries[k_context_c
 	{ FLAG(_validation_flag_allow_empty_bit), NULL }
 };
 
+/* ---------- private code */
+
+/* the name is ours */
+inline bool valid_index(short index, short count)
+{
+	return index >= 0 && index < count;
+}
+
 /* ---------- code */
 
 bool c_virtual_keyboard_button::handle_event(s_event_record *event)
@@ -549,7 +557,7 @@ void c_screen_virtual_keyboard::initialize(c_screen_widget_setup_parameters *par
 		c_button_widget *widgets[k_keyboard_button_count];
 		s_screen_layout_map layout_map = { NULL, 1, { { k_keyboard_button_count, widgets, NULL, 0 } } };
 
-		for (unsigned long index = 0; index < k_keyboard_button_count; index++)
+		for (long index = 0; index < NUMBEROF(widgets); index++)
 		{
 			widgets[index] = &m_buttons[index];
 		}
@@ -704,7 +712,7 @@ void c_screen_virtual_keyboard::render(rectangle2d const *bounds)
 
 char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 {
-	match_assert(THIS_FILE, 884, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+	match_vassert(THIS_FILE, 884, valid_index(m_row, k_number_of_virtual_keyboard_rows) && valid_index(m_column, k_number_of_virtual_keyboard_columns), "m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns");
 
 	char current_key = k_button_matrix[m_row][m_column];
 
@@ -713,7 +721,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 	case _event_type_tab_up:
 		while (true)
 		{
-			match_assert(THIS_FILE, 889, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+			match_vassert(THIS_FILE, 889, valid_index(m_row, k_number_of_virtual_keyboard_rows) && valid_index(m_column, k_number_of_virtual_keyboard_columns), "m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns");
 
 			if (k_button_matrix[m_row][m_column] != current_key)
 			{
@@ -730,7 +738,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 	case _event_type_tab_left:
 		while (true)
 		{
-			match_assert(THIS_FILE, 895, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+			match_vassert(THIS_FILE, 895, valid_index(m_row, k_number_of_virtual_keyboard_rows) && valid_index(m_column, k_number_of_virtual_keyboard_columns), "m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns");
 
 			if (k_button_matrix[m_row][m_column] != current_key)
 			{
@@ -747,7 +755,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 	case _event_type_tab_down:
 		while (true)
 		{
-			match_assert(THIS_FILE, 901, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+			match_vassert(THIS_FILE, 901, valid_index(m_row, k_number_of_virtual_keyboard_rows) && valid_index(m_column, k_number_of_virtual_keyboard_columns), "m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns");
 
 			if (k_button_matrix[m_row][m_column] != current_key)
 			{
@@ -764,7 +772,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 	case _event_type_tab_right:
 		while (true)
 		{
-			match_assert(THIS_FILE, 907, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+			match_vassert(THIS_FILE, 907, valid_index(m_row, k_number_of_virtual_keyboard_rows) && valid_index(m_column, k_number_of_virtual_keyboard_columns), "m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns");
 
 			if (k_button_matrix[m_row][m_column] != current_key)
 			{
@@ -780,7 +788,7 @@ char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 		break;
 	}
 
-	match_assert(THIS_FILE, 914, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
+	match_vassert(THIS_FILE, 914, valid_index(m_row, k_number_of_virtual_keyboard_rows) && valid_index(m_column, k_number_of_virtual_keyboard_columns), "m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns");
 
 	return k_button_matrix[m_row][m_column];
 }

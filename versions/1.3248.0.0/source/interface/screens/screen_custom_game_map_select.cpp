@@ -157,14 +157,14 @@ void c_screen_custom_game_map_select::initialize(c_screen_widget_setup_parameter
 	m_header_strings[_map_list_custom] = _string_id_mp_base_map_select_custom_map_header;
 
 	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
-	match_assert(THIS_FILE, 231, definition);
+	match_assert(THIS_FILE, 210, definition);
 	if (definition->panes.count <= 0)
 	{
 		error(_error_silent, "screen tag for screen id #%d had no pane blocks defined", m_id);
 	}
 	else
 	{
-		match_assert(THIS_FILE, 238, definition->screen_id == m_id);
+		match_assert(THIS_FILE, 217, definition->screen_id == m_id);
 		c_screen_with_menu::initialize(parameters);
 
 		/* the second list is set up from the same block of the tag */
@@ -178,26 +178,6 @@ void c_screen_custom_game_map_select::initialize(c_screen_widget_setup_parameter
 
 		m_custom_map_list.set_select_items_on_focus(false);
 		m_list.set_select_items_on_focus(false);
-
-		c_normal_text_widget *text = (c_normal_text_widget *)try_and_get_nth_text_widget(4);
-		m_respect_rights_text = *text;
-		m_respect_rights_text.set_string(custom_map_get_respect_rights_text());
-		m_respect_rights_text.clear_links();
-
-		rectangle2d bounds;
-		bounds.x0 = -530;
-		bounds.y0 = -410;
-		bounds.x1 = 580;
-		bounds.y1 = -550;
-		m_respect_rights_text.set_bounds(&bounds);
-		m_respect_rights_text.set_font((e_font_id)5);
-
-		real_rgb_color color;
-		color.red = 99.f / 255.f;
-		color.green = 148.f / 255.f;
-		color.blue = 193.f / 255.f;
-		m_respect_rights_text.get_text()->set_color(&color);
-		add_child_widget(&m_respect_rights_text);
 	}
 }
 

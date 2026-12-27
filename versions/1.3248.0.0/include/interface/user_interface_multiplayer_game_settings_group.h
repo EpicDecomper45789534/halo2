@@ -54,6 +54,19 @@ enum e_game_engine_setting
 	_game_engine_setting_team_juggernaut,
 	_game_engine_setting_team_territories,
 	_game_engine_setting_team_assault,
+	_game_engine_setting_unknown28,
+	_game_engine_setting_match_medic,
+	_game_engine_setting_match_vip,
+	_game_engine_setting_game_medic,
+	_game_engine_setting_game_vip,
+	_game_engine_setting_quick_options_medic,
+	_game_engine_setting_quick_options_vip,
+	_game_engine_setting_team_medic,
+	_game_engine_setting_team_vip,
+	_game_engine_setting_match_infection,
+	_game_engine_setting_game_infection,
+	_game_engine_setting_quick_options_infection,
+	_game_engine_setting_team_infection,
 	k_number_of_game_engine_settings
 };
 

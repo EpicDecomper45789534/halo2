@@ -213,47 +213,41 @@ static bool g_debug_frame_text_bounds;
 static s_input_button_mapping g_replacements[k_maximum_replacements];
 static long replacement_count;
 
-// The control prompt and mapping string IDs moved by 23 entries in MCC.
-static constexpr string_id mcc_control_string_id(string_id id)
-{
-	return (string_id)(id + 23);
-}
-
 /* by the button or axis of the mouse; the names of both are ours */
 static string_id g_mouse_prompt_string_ids[] =
 {
-	mcc_control_string_id(_string_id_prompt_mouse_button_left),
-	mcc_control_string_id(_string_id_prompt_mouse_button_middle),
-	mcc_control_string_id(_string_id_prompt_mouse_button_right),
-	mcc_control_string_id(_string_id_prompt_mouse_button_5),
-	mcc_control_string_id(_string_id_prompt_mouse_button_4),
-	mcc_control_string_id(_string_id_prompt_mouse_button_6),
-	mcc_control_string_id(_string_id_prompt_mouse_button_7),
-	mcc_control_string_id(_string_id_prompt_mouse_button_8),
-	mcc_control_string_id(_string_id_prompt_mouse_left),
-	mcc_control_string_id(_string_id_prompt_mouse_right),
-	mcc_control_string_id(_string_id_prompt_mouse_up),
-	mcc_control_string_id(_string_id_prompt_mouse_down),
-	mcc_control_string_id(_string_id_prompt_mouse_forward),
-	mcc_control_string_id(_string_id_prompt_mouse_back),
+	_string_id_prompt_mouse_button_left,
+	_string_id_prompt_mouse_button_middle,
+	_string_id_prompt_mouse_button_right,
+	_string_id_prompt_mouse_button_5,
+	_string_id_prompt_mouse_button_4,
+	_string_id_prompt_mouse_button_6,
+	_string_id_prompt_mouse_button_7,
+	_string_id_prompt_mouse_button_8,
+	_string_id_prompt_mouse_left,
+	_string_id_prompt_mouse_right,
+	_string_id_prompt_mouse_up,
+	_string_id_prompt_mouse_down,
+	_string_id_prompt_mouse_forward,
+	_string_id_prompt_mouse_back,
 };
 
 static string_id g_mouse_mapping_string_ids[] =
 {
-	mcc_control_string_id(_string_id_mapping_mouse_button_left),
-	mcc_control_string_id(_string_id_mapping_mouse_button_middle),
-	mcc_control_string_id(_string_id_mapping_mouse_button_right),
-	mcc_control_string_id(_string_id_mapping_mouse_button_5),
-	mcc_control_string_id(_string_id_mapping_mouse_button_4),
-	mcc_control_string_id(_string_id_mapping_mouse_button_6),
-	mcc_control_string_id(_string_id_mapping_mouse_button_7),
-	mcc_control_string_id(_string_id_mapping_mouse_button_8),
-	mcc_control_string_id(_string_id_mapping_mouse_left),
-	mcc_control_string_id(_string_id_mapping_mouse_right),
-	mcc_control_string_id(_string_id_mapping_mouse_up),
-	mcc_control_string_id(_string_id_mapping_mouse_down),
-	mcc_control_string_id(_string_id_mapping_mouse_forward),
-	mcc_control_string_id(_string_id_mapping_mouse_back),
+	_string_id_mapping_mouse_button_left,
+	_string_id_mapping_mouse_button_middle,
+	_string_id_mapping_mouse_button_right,
+	_string_id_mapping_mouse_button_5,
+	_string_id_mapping_mouse_button_4,
+	_string_id_mapping_mouse_button_6,
+	_string_id_mapping_mouse_button_7,
+	_string_id_mapping_mouse_button_8,
+	_string_id_mapping_mouse_left,
+	_string_id_mapping_mouse_right,
+	_string_id_mapping_mouse_up,
+	_string_id_mapping_mouse_down,
+	_string_id_mapping_mouse_forward,
+	_string_id_mapping_mouse_back,
 };
 
 static s_emoticon_entry const k_emoticon_table[k_emoticon_table_count] =

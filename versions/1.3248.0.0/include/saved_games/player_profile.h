@@ -138,6 +138,10 @@ enum e_player_profile_search_gametype
 	_player_profile_search_gametype_capture_the_flag,
 	_player_profile_search_gametype_assault,
 	_player_profile_search_gametype_territories,
+	_player_profile_search_gametype_medic,
+	_player_profile_search_gametype_vip,
+	_player_profile_search_gametype_infection,
+	_player_profile_search_gametype_headhunter,
 	_player_profile_search_gametype_all = 12
 };
 
