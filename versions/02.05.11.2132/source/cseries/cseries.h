@@ -224,13 +224,13 @@ struct csstrtok_data
 void cseries_initialize(void);
 void cseries_dispose(void);
 extern "C" char *__cdecl csstrupr(char *s);
-extern "C" char *csstrlwr(char *s);
+extern "C" char *__cdecl csstrlwr(char *s);
 int csstricmp(char const *s1, char const *s2);
 int csstrnicmp(char const *s1, char const *s2, unsigned int count);
 char *csstristr(char const *haystack, char const *needle);
 char *csstrnupr(char *s, unsigned int size);
 char *csstrnlwr(char *s, unsigned int size);
-extern "C" char *csstrlwr(char *s);
+extern "C" char *__cdecl csstrlwr(char *s);
 char *csstrtok(char *s, char const *delimiters, bool skip_multiple_delimiters, csstrtok_data *data);
 char *csnzappendf(char *buffer, unsigned int size, char const *format, ...);
 unsigned long string_to_tag(char const *s);
@@ -269,7 +269,7 @@ extern "C"
 	char *strcpy_debug(char *s1, char const *s2);
 	char *strncpy_debug(char *s1, char const *s2, unsigned int size);
 	char *__cdecl csstrupr(char *string);
-	char *csstrlwr(char *string);
+	char *__cdecl csstrlwr(char *string);
 }
 #endif
 

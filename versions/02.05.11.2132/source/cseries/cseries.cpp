@@ -219,7 +219,7 @@ char *__cdecl csstrupr(char *s)
 	return s;
 }
 
-char *csstrlwr(char *s)
+char *__cdecl csstrlwr(char *s)
 {
 	unsigned char *ptr;
 

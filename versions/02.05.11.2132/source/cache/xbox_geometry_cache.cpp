@@ -52,6 +52,7 @@ enum
 	k_geometry_cache_locked_block_age = 5,
 	k_geometry_cache_blocked_report_milliseconds = 3,
 	k_geometry_cache_stabbed_report_interval_milliseconds = 10000,
+	k_geometry_cache_predict_error_interval_milliseconds = 30000,
 
 	k_geometry_cache_debug_rows = 2,
 	k_geometry_cache_debug_row_height = 10
@@ -64,7 +65,7 @@ enum
 };
 
 /* Of the memory that is left when a map is loaded. */
-#define GEOMETRY_CACHE_MEMORY_FRACTION 0.35f
+#define GEOMETRY_CACHE_MEMORY_FRACTION 0.37f
 #define GEOMETRY_CACHE_HOG_MEMORY_FRACTION 0.55f
 
 /* ---------- macros */
@@ -78,7 +79,7 @@ struct geometry_block_datum :
 	s_datum_header
 {
 	bool available;
-	long unused;
+	unsigned char priority;
 	long geometry_block_task_id;
 	geometry_block_info *block_info;
 };
@@ -108,7 +109,7 @@ static unsigned char geometry_cache_usage_block_proc(long block_index);
 static bool geometry_cache_locked_block_proc(long block_index);
 static void geometry_cache_delete_block_proc(long block_index);
 static char const *geometry_cache_name_block_proc(char *buffer, long block_index);
-static bool geometry_cache_start_loading_block(geometry_block_info *block_info, bool blocking);
+static bool geometry_cache_start_loading_block(geometry_block_info *block_info, bool predicted, bool blocking, async_priority priority);
 static bool compare(long a, long b, void const *data);
 
 /* ---------- globals */
@@ -173,7 +174,7 @@ void geometry_cache_open(void)
 		page_count = (long)CEILING(free_page_count * memory_fraction, (real)k_maximum_geometry_cache_pages);
 		allocation_size = page_count << k_geometry_cache_page_size_bits;
 
-		xbox_geometry_cache_globals.cache_base_address = (char *)_physical_memory_malloc(_memory_stage_level_initialize, "geometry cache", allocation_size, 0, THIS_FILE, 202);
+		xbox_geometry_cache_globals.cache_base_address = (char *)_physical_memory_malloc(_memory_stage_level_initialize, "geometry cache", allocation_size, 0, THIS_FILE, 224);
 		match_assert(THIS_FILE, 203, xbox_geometry_cache_globals.cache_base_address != NULL);
 
 		lruv_resize(xbox_geometry_cache_globals.cache, page_count);
@@ -220,7 +221,11 @@ bool geometry_cache_in_use(void)
 
 void geometry_cache_predict(geometry_block_info *block_info)
 {
-	if (block_info->runtime_cache_block_index == NONE)
+	if (block_info->runtime_section_data_valid)
+	{
+		lruv_block_touch(xbox_geometry_cache_globals.cache, block_info->runtime_cache_block_index);
+	}
+	else
 	{
 		long predict_index = datum_new(xbox_geometry_cache_globals.predicted_geometry);
 
@@ -232,7 +237,13 @@ void geometry_cache_predict(geometry_block_info *block_info)
 		}
 		else
 		{
-			error(_error_silent, "failed to predict geometry (out of space)");
+			static unsigned long next_error_time = 0;
+
+			if (system_milliseconds() - next_error_time > k_geometry_cache_predict_error_interval_milliseconds)
+			{
+				error(_error_silent, "failed to predict geometry (out of space)");
+				next_error_time = system_milliseconds();
+			}
 		}
 	}
 }
@@ -304,78 +315,96 @@ void geometry_cache_block_delete(geometry_block_info *block_info)
 
 bool _geometry_cache_block_query(geometry_block_info *block_info, long flags)
 {
-	bool blocking = TEST_FLAG(flags, _geometry_cache_query_block_bit);
-	bool load = TEST_FLAG(flags, _geometry_cache_query_load_bit);
-	bool geometry_available = false;
+	bool result = false;
 
-	match_assert(THIS_FILE, 420, load || !blocking);
-
-	if (geometry_block_info_valid(block_info))
+	if (block_info->runtime_section_data_valid)
 	{
-		match_assert(THIS_FILE, 429, xbox_geometry_cache_globals.cache_base_address != NULL);
+		lruv_block_touch(xbox_geometry_cache_globals.cache, block_info->runtime_cache_block_index);
+		result = true;
+	}
+	else
+	{
+		bool blocking = TEST_FLAG(flags, _geometry_cache_query_block_bit);
+		bool load = TEST_FLAG(flags, _geometry_cache_query_load_bit);
+		async_priority priority = blocking ? _async_priority_blocking_render : _async_priority_predicted_resources;
 
-		if (block_info->runtime_cache_block_index == NONE && load)
+		match_assert(THIS_FILE, 420, load || !blocking);
+
+		if (geometry_block_info_valid(block_info))
 		{
-			geometry_cache_start_loading_block(block_info, blocking);
-		}
+			match_assert(THIS_FILE, 429, xbox_geometry_cache_globals.cache_base_address != NULL);
 
-		if (block_info->runtime_cache_block_index != NONE)
-		{
-			geometry_block_datum *geometry = geometry_block_datum_get(block_info->runtime_cache_block_index);
-
-			lruv_block_touch(xbox_geometry_cache_globals.cache, block_info->runtime_cache_block_index);
-
-			if (!async_test_completion_flag(&geometry->available) && blocking)
+			if (block_info->runtime_cache_block_index == NONE && load)
 			{
-				if (debug_geometry_cache)
+				geometry_cache_start_loading_block(block_info, false, blocking, priority);
+			}
+
+			if (block_info->runtime_cache_block_index != NONE)
+			{
+				geometry_block_datum *geometry = geometry_block_datum_get(block_info->runtime_cache_block_index);
+				bool loaded = async_test_completion_flag(&geometry->available);
+
+				lruv_block_touch(xbox_geometry_cache_globals.cache, block_info->runtime_cache_block_index);
+
+				if (!loaded)
 				{
-					console_warning("%s", tag_get_name(block_info->owner_tag_index));
+					if (priority > geometry->priority)
+					{
+						async_task_change_priority(geometry->geometry_block_task_id, _async_priority_blocking_render);
+						geometry->priority = (unsigned char)priority;
+					}
+
+					if (blocking)
+					{
+						if (debug_geometry_cache)
+						{
+							console_warning("%s", tag_get_name(block_info->owner_tag_index));
+							error(_error_log, "geometry cache block: %s", tag_get_name(block_info->owner_tag_index));
+						}
+
+						geometry_cache_block_begin(block_info->owner_tag_index);
+						async_yield_until_done_attributed(&geometry->available, true, _yield_for_geometry_cache);
+						geometry_cache_block_end(block_info->owner_tag_index);
+					}
 				}
 
-				async_task_change_priority(geometry->geometry_block_task_id, _async_priority_blocking_render);
-				geometry_cache_block_begin(block_info->owner_tag_index);
-				async_yield_until_done_attributed(&geometry->available, true, _yield_for_geometry_cache);
-				geometry_cache_block_end(block_info->owner_tag_index);
-			}
-
-			if (async_test_completion_flag(&geometry->available))
-			{
-				geometry_available = true;
-			}
-		}
-
-		if (!geometry_available)
-		{
-			if (blocking)
-			{
-				geometry_cache_report_stab(block_info);
-			}
-			else if (load && block_info->runtime_cache_block_index == NONE)
-			{
-				if (debug_geometry_cache)
+				if (async_test_completion_flag(&geometry->available))
 				{
-					console_warning("precache failed: %s", tag_get_name(block_info->owner_tag_index));
+					result = true;
 				}
 			}
-		}
 
-		if (geometry_available)
-		{
-			unsigned long block_address = lruv_block_get_address(xbox_geometry_cache_globals.cache, block_info->runtime_cache_block_index);
-			byte const *base_address = (byte const *)xbox_geometry_cache_globals.cache_base_address + block_address;
-
-			geometry_available = geometry_section_verify_block(block_info, block_info->geometry_block_size, base_address);
-			match_assert(THIS_FILE, 492, geometry_available);
-
-			if (geometry_available && !block_info->runtime_section_data_valid)
+			if (!result)
 			{
-				geometry_section_reconstruct_from_block(block_info, block_info->geometry_block_size, base_address);
-				block_info->runtime_section_data_valid = true;
+				if (blocking)
+				{
+					geometry_cache_report_stab(block_info);
+				}
+				else if (load && block_info->runtime_cache_block_index == NONE)
+				{
+					if (debug_geometry_cache)
+					{
+						console_warning("precache failed: %s", tag_get_name(block_info->owner_tag_index));
+						error(_error_log, "geometry cache precache failed: %s", tag_get_name(block_info->owner_tag_index));
+					}
+				}
+			}
+
+			if (result)
+			{
+				unsigned long block_address = lruv_block_get_address(xbox_geometry_cache_globals.cache, block_info->runtime_cache_block_index);
+				byte const *base_address = (byte const *)xbox_geometry_cache_globals.cache_base_address + block_address;
+
+				if (!block_info->runtime_section_data_valid)
+				{
+					geometry_section_reconstruct_from_block(block_info, block_info->geometry_block_size, base_address);
+					block_info->runtime_section_data_valid = true;
+				}
 			}
 		}
 	}
 
-	return geometry_available;
+	return result;
 }
 
 static void geometry_cache_block_begin(long owner_tag_index)
@@ -499,14 +528,13 @@ static char const *geometry_cache_name_block_proc(char *buffer, long block_index
 	return tag_get_name(geometry->block_info->owner_tag_index);
 }
 
-static bool geometry_cache_start_loading_block(geometry_block_info *block_info, bool blocking)
+static bool geometry_cache_start_loading_block(geometry_block_info *block_info, bool predicted, bool blocking, async_priority priority)
 {
 	long cache_block_index = lruv_block_new(xbox_geometry_cache_globals.cache, block_info->geometry_block_size, blocking ? 1 : k_geometry_cache_locked_block_age);
 	bool result = false;
 
 	if (cache_block_index != NONE)
 	{
-		async_priority priority = blocking ? _async_priority_blocking_render : _async_priority_predicted_resources;
 		char *base_address = xbox_geometry_cache_globals.cache_base_address + lruv_block_get_address(xbox_geometry_cache_globals.cache, cache_block_index);
 		long l_base_address = (long)base_address;
 		long l_start = (long)xbox_geometry_cache_globals.cache_base_address;
@@ -534,6 +562,7 @@ static bool geometry_cache_start_loading_block(geometry_block_info *block_info, 
 			base_address,
 			&geometry->available,
 			priority);
+		geometry->priority = (unsigned char)priority;
 
 		result = true;
 	}
@@ -543,18 +572,6 @@ static bool geometry_cache_start_loading_block(geometry_block_info *block_info, 
 
 void geometry_cache_debug_render(void)
 {
-	if (rasterizer_debug_options.debug_bitmap)
-	{
-		bitmap_data *bitmap = rasterizer_debug_options.debug_bitmap;
-		rectangle2d bounds;
-
-		bounds.x0 = 450;
-		bounds.x1 = 550;
-		bounds.y0 = 100;
-		bounds.y1 = 200;
-		draw_bitmap_in_rect_halo1(bitmap, &bounds, NULL, NULL, 0xffffffff, NULL, false);
-	}
-
 	if (geometry_cache_debug_options.display_cache_graph)
 	{
 		byte page_usage[k_maximum_geometry_cache_pages];

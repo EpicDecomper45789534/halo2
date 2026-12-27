@@ -20,6 +20,7 @@
 #include "rasterizer/xbox/rasterizer_xbox_stencilshadow_draw.h"
 #include "rasterizer/xbox/rasterizer_xbox_stencilshadow_helpers.h"
 #include "render/old_render_debug.h"
+#include "render/render_layers.h"
 #include "render/render_structure.h"
 #include "render/render_visibility.h"
 #include "scenario/scenario.h"
@@ -91,14 +92,14 @@ struct s_cluster_strip_state
 static void rasterizer_stencilshadow_isq_cluster_shadow_draw_caps(rasterizer_light const *light, long cluster_index, long const *cluster_first_subcluster_offsets, unsigned long const *subcluster_visible_bitvector, unsigned long const *subcluster_carmack_bitvector, long first_subcluster_offset);
 static void debug_cluster_shadow_caps(structure_cluster const *cluster, structure_cluster_data const *cluster_data, word const *strip_indices, word strip_index_count);
 static void rasterizer_stencilshadow_isq_cluster_shadow_draw_submit_subcluster_internal_edges(rasterizer_light const *light, long cluster_index, long const *cluster_first_subcluster_offsets, unsigned long const *subcluster_visible_bitvector, unsigned long const *subcluster_carmack_bitvector, long first_subcluster_offset, long *front_stitch_index_count, long *back_stitch_index_count);
-static long append_stitch_quad_to_list(unsigned long const *facing_bitvector, geometry_explicit_edge const *edge, word *stitch_indices, long *stitch_index_count);
-static long append_stitch_quad_to_list_explicit(word vertex_index0, word vertex_index1, bool facing0, bool facing1, word *stitch_indices, long *stitch_index_count);
+static __forceinline long append_stitch_quad_to_list(unsigned long const *facing_bitvector, geometry_explicit_edge const *edge, word *stitch_indices, long *stitch_index_count);
+static __forceinline long append_stitch_quad_to_list_explicit(word vertex_index0, word vertex_index1, bool facing0, bool facing1, word *stitch_indices, long *stitch_index_count);
 static void DEBUG_draw_extruded_quad_with_facing(structure_cluster const *cluster, structure_cluster_data const *cluster_data, word const *stitch_indices);
 static void rasterizer_stencilshadow_isq_cluster_shadow_draw_submit_subcluster_boundary_edges(rasterizer_light const *light, long cluster_index, long const *cluster_first_subcluster_offsets, unsigned long const *subcluster_visible_bitvector, unsigned long const *subcluster_carmack_bitvector, long first_subcluster_offset, long *front_stitch_index_count, long *back_stitch_index_count);
 static void rasterizer_stencilshadow_isq_cluster_shadow_draw_submit_shared_edges(rasterizer_light const *light, long cluster_index, long const *cluster_first_subcluster_offsets, unsigned long const *subcluster_visible_bitvector, unsigned long const *subcluster_carmack_bitvector, long *shared_edge_count, long maximum_shared_edge_count, long *cluster_shared_edge_offsets, unsigned long *shared_edge_visible_bitvector, unsigned long *shared_edge_facing_bitvector, unsigned long *shared_edge_carmack_bitvector, long first_subcluster_offset, long *front_stitch_index_count, long *back_stitch_index_count);
 static void DEBUG_draw_extruded_edge(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long vertex_index0, long vertex_index1, real_argb_color const *color);
 static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_isq_info const *info, real_plane3d const *soft_planes);
-static long append_triangle_to_strip(word *indices, long index_count, bool flipped, word const *triangle);
+static __forceinline long append_triangle_to_strip(word *indices, long index_count, bool flipped, word const *triangle);
 static void section_skin_from_rigid_point_groups(render_model_definition const *render_model, render_model_section_data const *section_data, s_model_skinning const *skinning);
 static long cluster_generate_shadow_strip(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long const *section_bitvector, unsigned long const *facing_bitvector, word *indices, long maximum_index_count);
 static void shadow_strip_builder(structure_cluster const *cluster, structure_cluster_data const *cluster_data, geometry_part const *part, long first_strip_index, long strip_index_count, long first_shadow_index, void *user_data);
@@ -174,6 +175,7 @@ void rasterizer_stencilshadow_isq_cluster_shadow_draw(rasterizer_light const *li
 
 /* ---------- private code */
 
+#pragma optimize("y", off)
 static void rasterizer_stencilshadow_isq_cluster_shadow_draw_caps(rasterizer_light const *light, long cluster_index, long const *cluster_first_subcluster_offsets, unsigned long const *subcluster_visible_bitvector, unsigned long const *subcluster_carmack_bitvector, long first_subcluster_offset)
 {
 	structure_bsp *structure = global_structure_bsp_get();
@@ -287,7 +289,7 @@ static void rasterizer_stencilshadow_isq_cluster_shadow_draw_submit_subcluster_i
 	}
 }
 
-static long append_stitch_quad_to_list(unsigned long const *facing_bitvector, geometry_explicit_edge const *edge, word *stitch_indices, long *stitch_index_count)
+static __forceinline long append_stitch_quad_to_list(unsigned long const *facing_bitvector, geometry_explicit_edge const *edge, word *stitch_indices, long *stitch_index_count)
 {
 	bool front_facing0 = BIT_VECTOR_TEST_FLAG(facing_bitvector, edge->triangle_indices[0]);
 	bool front_facing1 = BIT_VECTOR_TEST_FLAG(facing_bitvector, edge->triangle_indices[1]);
@@ -296,7 +298,7 @@ static long append_stitch_quad_to_list(unsigned long const *facing_bitvector, ge
 }
 
 /* Writes a quad without branches, and keeps it if one of the triangles faces the light and the other does not. */
-static long append_stitch_quad_to_list_explicit(word vertex_index0, word vertex_index1, bool facing0, bool facing1, word *stitch_indices, long *stitch_index_count)
+static __forceinline long append_stitch_quad_to_list_explicit(word vertex_index0, word vertex_index1, bool facing0, bool facing1, word *stitch_indices, long *stitch_index_count)
 {
 	long facing_mask0 = -(long)facing0;
 	long facing_mask1 = -(long)facing1;
@@ -314,6 +316,7 @@ static long append_stitch_quad_to_list_explicit(word vertex_index0, word vertex_
 	return silhouette;
 }
 
+#pragma optimize("y", on)
 static void DEBUG_draw_extruded_quad_with_facing(structure_cluster const *cluster, structure_cluster_data const *cluster_data, word const *stitch_indices)
 {
 	word indices[4];
@@ -366,6 +369,7 @@ static void DEBUG_draw_extruded_quad_with_facing(structure_cluster const *cluste
 	}
 }
 
+#pragma optimize("y", off)
 static void rasterizer_stencilshadow_isq_cluster_shadow_draw_submit_subcluster_boundary_edges(rasterizer_light const *light, long cluster_index, long const *cluster_first_subcluster_offsets, unsigned long const *subcluster_visible_bitvector, unsigned long const *subcluster_carmack_bitvector, long first_subcluster_offset, long *front_stitch_index_count, long *back_stitch_index_count)
 {
 	structure_bsp *structure = global_structure_bsp_get();
@@ -801,6 +805,7 @@ static void rasterizer_stencilshadow_isq_cluster_shadow_draw_submit_shared_edges
 	}
 }
 
+#pragma optimize("y", on)
 static void DEBUG_draw_extruded_edge(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long vertex_index0, long vertex_index1, real_argb_color const *color)
 {
 }
@@ -1005,8 +1010,13 @@ void rasterizer_stencilshadow_shadows_model_section_draw(void)
 
 	{
 		s_rasterizer_model const *model = global_rasterizer_state.model;
+		byte model_alpha;
 
-		alpha = MIN((byte)(global_rasterizer_state.light.shadow_fade * UNSIGNED_CHAR_MAX), model->shadow_alpha);
+		alpha = (byte)real_to_long_round(global_rasterizer_state.light.shadow_fade * UNSIGNED_CHAR_MAX);
+		model_alpha = global_rasterizer_state.pass_index == _render_layer_lightmap_shadow
+			? (byte)model->shadow_manifold
+			: model->shadow_alpha;
+		alpha = MIN(alpha, model_alpha);
 	}
 
 	match_assert(THIS_FILE, 1717, global_rasterizer_state.light.valid);
@@ -1241,7 +1251,7 @@ void rasterizer_stencilshadow_shadows_model_section_draw(void)
 /* ---------- private code */
 
 /* Repeats indices so that the triangle keeps its winding, which depends on whether its first index is even. */
-static long append_triangle_to_strip(word *indices, long index_count, bool flipped, word const *triangle)
+static __forceinline long append_triangle_to_strip(word *indices, long index_count, bool flipped, word const *triangle)
 {
 	if (index_count < 3)
 	{
@@ -1339,7 +1349,7 @@ void rasterizer_stencilshadow_isq_object_do_skinning_work(s_rasterizer_model *mo
 
 	for (region_index = 0; region_index < render_model->regions.count; region_index++)
 	{
-		s_rasterizer_model_region *region = rasterizer_model_get_region(model, region_index);
+		s_rasterizer_model_region const *region = rasterizer_model_get_region_const(model, region_index);
 
 		if (region)
 		{

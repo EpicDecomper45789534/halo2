@@ -31,6 +31,7 @@ bool rasterizer_debug_copy_vertices(void *data, unsigned long size, void *contex
 void rasterizer_debug_draw(void);
 bool rasterizer_debug_get_cluster_vertex_position(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long vertex_index, real_point3d *position);
 bool rasterizer_debug_get_cluster_vertex_normal(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long vertex_index, real_vector3d *normal);
+bool rasterizer_debug_get_cluster_tangent_space(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long vertex_index, real_vector3d *tangent, real_vector3d *binormal, real_vector3d *normal);
 bool rasterizer_debug_get_cluster_texture_coordinate(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long vertex_index, real_point2d *texcoord);
 bool rasterizer_debug_get_cluster_lightmap_texture_coordinate(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long vertex_index, real_point2d *texcoord);
 bool rasterizer_debug_get_cluster_incident_radiosity(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long vertex_index, long *incident_radiosity);

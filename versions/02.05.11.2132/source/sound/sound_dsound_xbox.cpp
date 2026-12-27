@@ -16,6 +16,7 @@
 #include "render/render.h"
 #include "sound/platform_sound.h"
 #include "sound/platform_sound_effects_xbox.h"
+#include "sound/sound_classes.h"
 #include "sound/sound_definitions.h"
 #include "sound/sound_dsound.h"
 #include "sound/sound_dsound_xbox.h"
@@ -142,7 +143,7 @@ struct s_dsound_globals_definition
 
 /* ---------- prototypes */
 
-static c_platform_source_datum *platform_source_get(short index);
+static c_platform_source_datum *platform_source_get(long index);
 static s_platform_voice_datum *platform_voice_get(short index);
 static bool dsound_download_effects_image(void);
 static void interrupt_time_error_update(void);
@@ -348,7 +349,7 @@ bool platform_sound_initialize(sound_preferences const *preferences)
 	return success;
 }
 
-static c_platform_source_datum *platform_source_get(short index)
+static c_platform_source_datum *platform_source_get(long index)
 {
 	match_assert(THIS_FILE, 162, index>=0 && index<g_dsound_globals->platform_source_count);
 	match_assert(THIS_FILE, 163, index<MAXIMUM_SOUND_SOURCES);
@@ -463,12 +464,14 @@ void platform_sound_begin_scene(void)
 
 	for (long source_index = 0; source_index < g_dsound_globals->platform_source_count; source_index++)
 	{
-		c_platform_source_datum *source = platform_source_get((short)source_index);
+		c_platform_source_datum *source = platform_source_get(source_index);
 
 		if (source->m_state == _sound_source_stopping)
 		{
 			source->update_stopped_status(false);
 		}
+
+		source->m_can_show_in_debug = true;
 	}
 }
 
@@ -525,6 +528,13 @@ void platform_sound_end_scene(void)
 	for (short source_index = 0; source_index < g_dsound_globals->platform_source_count; source_index++)
 	{
 		c_platform_source_datum *source = platform_source_get(source_index);
+
+		if (source->m_sound && source->m_sound->cache_tag_index != NONE)
+		{
+			sound_definition const *definition = sound_definition_get(source->m_sound->cache_tag_index);
+
+			source->m_can_show_in_debug = !sound_class_get(definition->class_index)->suppress_channel_debug;
+		}
 
 		source->fill(true);
 	}
@@ -1362,7 +1372,7 @@ void platform_sound_debug_render(void)
 				{
 					c_platform_source_datum *source = platform_source_get(source_index);
 
-					if (source->m_state != _sound_source_idle || source->m_queued_packet_count)
+					if (source->m_can_show_in_debug && (source->m_state != _sound_source_idle || source->m_queued_packet_count))
 					{
 						DSVOICEPROPS properties;
 

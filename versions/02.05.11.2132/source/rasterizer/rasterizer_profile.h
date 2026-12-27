@@ -71,7 +71,6 @@ enum e_rasterizer_profile
 	_rasterizer_profile_old_environment_decals_water,
 	_rasterizer_profile_old_detail_objects,
 	_rasterizer_profile_old_queued_transparents,
-	_rasterizer_profile_old_screen_effect,
 	_rasterizer_profile_old_hud,
 	_rasterizer_profile_old_screen_flash,
 	_rasterizer_profile_old_ui,

@@ -24,7 +24,11 @@ static void contrail_next_frame(contrail_datum *contrail);
 static short contrail_compute_new_point_count(long contrail_index, real dt);
 static void contrail_add_points(long contrail_index, short contrail_point_count, bool force);
 static void contrail_update_points(long contrail_index, real dt);
+#ifdef DEBUG
 static void contrail_verify(long contrail_index);
+#else
+#define contrail_verify(contrail_index) ((void)0)
+#endif
 
 /* ---------- globals */
 
@@ -572,6 +576,7 @@ static void contrail_update_points(long contrail_index, real dt)
 	}
 }
 
+#ifdef DEBUG
 static void contrail_verify(long contrail_index)
 {
 	contrail_datum const *contrail = contrail_get(contrail_index);
@@ -603,3 +608,4 @@ static void contrail_verify(long contrail_index)
 			csprintf(temporary, "contrail %s thinks it has %d points but really it has %d", tag_get_name(contrail->definition_index), contrail->contrail_point_counts[instance_index], point_count));
 	}
 }
+#endif

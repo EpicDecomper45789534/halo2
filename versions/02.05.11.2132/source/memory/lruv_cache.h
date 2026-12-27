@@ -4,6 +4,14 @@
 
 /* ---------- constants */
 
+enum e_hole_algorithm
+{
+	_lruv_hole_algorithm_age = 0,
+	_lruv_hole_algorithm_fragmentation,
+	_lruv_hole_algorithm_blend,
+	k_number_of_lruv_hole_algorithms
+};
+
 enum
 {
 	_lruv_cache_page_usage_allocated_bit = 0,
@@ -37,6 +45,7 @@ lruv_cache *lruv_new(char const *name, long page_count, long page_size_bits, lon
 lruv_cache *lruv_new_with_allocator(lruv_allocate_proc allocate_proc, char const *name, long page_count, long page_size_bits, long maximum_block_count, lruv_delete_block_proc delete_block_proc, lruv_locked_block_proc locked_block_proc, lruv_usage_block_proc usage_block_proc);
 long lruv_allocation_size(long maximum_block_count);
 void lruv_initialize(lruv_cache *cache, char const *name, long page_count, long page_size_bits, long maximum_block_count, lruv_delete_block_proc delete_block_proc, lruv_locked_block_proc locked_block_proc, lruv_usage_block_proc usage_block_proc);
+void lruv_set_hole_algorithm(lruv_cache *cache, e_hole_algorithm algorithm);
 void lruv_update_function_pointers(lruv_cache *cache, lruv_delete_block_proc delete_block_proc, lruv_locked_block_proc locked_block_proc);
 void lruv_delete(lruv_cache *cache);
 void lruv_idle(lruv_cache *cache);
@@ -50,6 +59,7 @@ bool lruv_block_touched(lruv_cache *cache, long block_index);
 void lruv_cache_get_page_usage(lruv_cache *cache, unsigned char *page_usage);
 void lruv_resize(lruv_cache *cache, long new_page_count);
 long lruv_get_page_count(lruv_cache *cache);
+long lruv_get_locked_pages(lruv_cache *cache, long minimum_age);
 bool lruv_has_locked_proc(lruv_cache const *cache);
 void lruv_debug_to_file(char const *path, char const *failed_allocation_name, long failed_allocation_size, lruv_cache *cache, lruv_header_proc header_proc, lruv_name_block_proc name_block_proc);
 

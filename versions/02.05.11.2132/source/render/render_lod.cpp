@@ -1,5 +1,6 @@
 /* ---------- headers */
 
+#include "cache/geometry_cache.h"
 #include "cseries/cseries.h"
 #include "cseries/profile.h"
 #include "cseries/sort.h"
@@ -55,8 +56,9 @@ struct s_render_lod_incoming_model
 	long existing_rendered_model_index;
 	real desired_level_of_detail;
 	s_rasterizer_memory_cost cost;
-	void (*build_submission_parameters)(long, unsigned long, s_render_submission_parameters *);
+	void (*build_submission_parameters)(long, long, unsigned long, s_render_submission_parameters *);
 	long model_index;
+	long model_data;
 };
 
 struct s_rendered_model
@@ -115,6 +117,8 @@ struct s_render_lod_globals
 
 /* ---------- prototypes */
 
+static bool render_lod_test_object_geometry_cache(long level_of_detail, long object_index, bool (*callback)(geometry_block_info *));
+static bool render_lod_adjust_level_of_detail_for_geometry_cache(long object_index, long *level_of_detail);
 static void render_lod_compute_model_alpha(s_model_level_of_detail const *level_of_detail_definition, real lod_distance, long level_of_detail, real level_of_detail_fraction, real *out_model_alpha, real *out_shadow_alpha);
 static long render_lod_compute_level_of_detail(s_model_level_of_detail const *level_of_detail_definition, real lod_distance, real *level_of_detail_fraction);
 static bool render_lod_adjust_incoming_model_flags(long object_index, long render_model_index, unsigned long *flags);
@@ -292,7 +296,7 @@ void render_lod_visible_models_end(void)
 		s_render_lod_incoming_model const *incoming_model = render_lod_get_incoming_model(incoming_model_index);
 		s_render_submission_parameters parameters;
 
-		incoming_model->build_submission_parameters(incoming_model->model_index, FLAG(_render_submission_parameters_shader_inputs_bit), &parameters);
+		incoming_model->build_submission_parameters(incoming_model->model_index, incoming_model->model_data, FLAG(_render_submission_parameters_shader_inputs_bit), &parameters);
 
 		if (parameters.object_index != NONE && incoming_model->header.level_of_detail != NONE)
 		{
@@ -347,7 +351,7 @@ void render_lod_lit_models_end(void)
 		s_render_lod_incoming_model const *incoming_model = render_lod_get_incoming_model(incoming_model_index);
 		s_render_submission_parameters parameters;
 
-		incoming_model->build_submission_parameters(incoming_model->model_index, FLAG(_render_submission_parameters_shader_inputs_bit), &parameters);
+		incoming_model->build_submission_parameters(incoming_model->model_index, incoming_model->model_data, FLAG(_render_submission_parameters_shader_inputs_bit), &parameters);
 
 		if (parameters.object_index != NONE && incoming_model->header.level_of_detail != NONE)
 		{
@@ -371,13 +375,13 @@ void render_lod_lit_models_end(void)
 	profile_attribute_exit_private(1, 2);
 }
 
-void render_lod_submit_model(void (*build_submission_parameters)(long, unsigned long, s_render_submission_parameters *), long model_index, unsigned long flags)
+void render_lod_submit_model(void (*build_submission_parameters)(long, long, unsigned long, s_render_submission_parameters *), long model_index, long model_data, unsigned long flags)
 {
 	s_render_submission_parameters parameters;
 
 	profile_attribute_enter_private(1, 2);
 
-	build_submission_parameters(model_index, FLAG(_render_submission_parameters_shader_inputs_bit), &parameters);
+	build_submission_parameters(model_index, model_data, FLAG(_render_submission_parameters_shader_inputs_bit), &parameters);
 
 	if (render_lod_adjust_incoming_model_flags(parameters.object_index, parameters.render_model_index, &flags))
 	{
@@ -387,6 +391,8 @@ void render_lod_submit_model(void (*build_submission_parameters)(long, unsigned 
 
 			if (incoming_model_index < NUMBEROF(render_lod_globals.incoming_models))
 			{
+				object_datum const *object = object_get(parameters.object_index);
+				bool cinematic_lod = TEST_FLAG(object->object.flags, _object_cinematic_lod_bit);
 				s_render_lod_incoming_model *new_incoming_model = &render_lod_globals.incoming_models[incoming_model_index];
 				long rendered_model_index = NONE;
 				long desired_level_of_detail = _geometry_detail_super_high;
@@ -400,9 +406,13 @@ void render_lod_submit_model(void (*build_submission_parameters)(long, unsigned 
 					desired_level_of_detail = PIN(desired_level_of_detail, 0, NUMBER_OF_GEOMETRY_DETAIL_LEVELS - 1);
 					desired_level_of_detail_fraction = 0.0f;
 				}
+				else if (cinematic_lod)
+				{
+					desired_level_of_detail = NUMBER_OF_GEOMETRY_DETAIL_LEVELS - 1;
+					desired_level_of_detail_fraction = 0.0f;
+				}
 				else
 				{
-					object_datum const *object = object_get(parameters.object_index);
 					object_definition const *object_definition = object_definition_get(object->definition_index);
 					s_model_definition const *model_definition = model_definition_get(object_definition->object.model.index);
 					s_model_level_of_detail const *level_of_detail_definition = &model_definition->level_of_detail;
@@ -410,8 +420,11 @@ void render_lod_submit_model(void (*build_submission_parameters)(long, unsigned 
 					real_point3d center;
 					real radius;
 					real lod_distance;
+					real alpha_lod_distance;
 
 					object_get_bounding_sphere(parameters.object_index, &center, &radius);
+					lod_distance = distance3d(&render.camera.position, &center);
+					alpha_lod_distance = lod_distance;
 
 					if (ultimate_parent_index != parameters.object_index)
 					{
@@ -424,19 +437,21 @@ void render_lod_submit_model(void (*build_submission_parameters)(long, unsigned 
 
 							level_of_detail_definition = &parent_model_definition->level_of_detail;
 							object_get_bounding_sphere(ultimate_parent_index, &center, &radius);
+							alpha_lod_distance = distance3d(&render.camera.position, &center);
 						}
 					}
 
-					lod_distance = distance3d(&render.camera.position, &center);
 					lod_distance *= render.camera.field_of_view_scale;
+					alpha_lod_distance *= render.camera.field_of_view_scale;
 
 					if (render_lod_debug_globals.lod_distance_scale > 0.0f)
 					{
 						lod_distance *= render_lod_debug_globals.lod_distance_scale;
+						alpha_lod_distance *= render_lod_debug_globals.lod_distance_scale;
 					}
 
 					desired_level_of_detail = render_lod_compute_level_of_detail(&model_definition->level_of_detail, lod_distance, &desired_level_of_detail_fraction);
-					render_lod_compute_model_alpha(level_of_detail_definition, lod_distance, desired_level_of_detail, desired_level_of_detail_fraction, &desired_model_alpha, &desired_shadow_alpha);
+					render_lod_compute_model_alpha(level_of_detail_definition, alpha_lod_distance, desired_level_of_detail, desired_level_of_detail_fraction, &desired_model_alpha, &desired_shadow_alpha);
 				}
 
 				match_assert(THIS_FILE, 593, desired_level_of_detail>=0 && desired_level_of_detail<NUMBER_OF_GEOMETRY_DETAIL_LEVELS);
@@ -447,6 +462,15 @@ void render_lod_submit_model(void (*build_submission_parameters)(long, unsigned 
 				if (desired_model_alpha > 0.0f)
 				{
 					rendered_model_index = render_lod_get_rendered_model_index_from_storage(parameters.rendered_model_storage, desired_level_of_detail);
+
+					if (rendered_model_index == NONE)
+					{
+						static profile_section profile_section_render_lod_geometry_cache = { "render_lod_geometry_cache", NONE, true };
+
+						profile_enter(profile_section_render_lod_geometry_cache);
+						render_lod_adjust_level_of_detail_for_geometry_cache(parameters.object_index, &desired_level_of_detail);
+						profile_exit(profile_section_render_lod_geometry_cache);
+					}
 
 					new_incoming_model->header.flags = (byte)flags;
 					new_incoming_model->header.model_alpha = desired_model_alpha;
@@ -469,6 +493,7 @@ void render_lod_submit_model(void (*build_submission_parameters)(long, unsigned 
 					new_incoming_model->existing_rendered_model_index = rendered_model_index;
 					new_incoming_model->build_submission_parameters = build_submission_parameters;
 					new_incoming_model->model_index = model_index;
+					new_incoming_model->model_data = model_data;
 					render_lod_compute_cost(new_incoming_model, new_incoming_model->existing_rendered_model_index != NONE, &new_incoming_model->cost);
 					rasterizer_memory_add_cost(&new_incoming_model->cost, &render_lod_globals.cost);
 					render_lod_globals.incoming_model_count++;
@@ -555,6 +580,81 @@ void render_lod_set_default_distances(real *max_distances)
 }
 
 /* ---------- private code */
+
+static bool render_lod_test_object_geometry_cache(long level_of_detail, long object_index, bool (*callback)(geometry_block_info *))
+{
+	object_datum const *object = (object_datum const *)object_try_and_get_and_verify_type(object_index, _object_mask_all);
+	bool result = true;
+
+	if (object != NULL)
+	{
+		object_definition const *object_definition = object_definition_get(object->definition_index);
+		s_model_definition const *model_definition = model_definition_get(object_definition->object.model.index);
+		render_model_definition *render_model = render_model_definition_get(model_definition->render_model.index);
+		long region_index;
+
+		for (region_index = 0; region_index < render_model->regions.count && result; region_index++)
+		{
+			long permutation_index = (object_index != NONE) ? object->object.region_states[region_index] : 0;
+			render_model_region *region = TAG_BLOCK_GET_ELEMENT(&render_model->regions, region_index, render_model_region);
+			render_model_permutation *permutation;
+			short section_index;
+			render_model_section *section;
+
+			permutation_index = PIN(permutation_index, 0, region->permutations.count - 1);
+			permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, permutation_index, render_model_permutation);
+			section_index = permutation->section_indices[level_of_detail];
+			section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
+
+			result &= callback(&section->block_info);
+		}
+	}
+
+	return result;
+}
+
+static bool render_lod_adjust_level_of_detail_for_geometry_cache(long object_index, long *level_of_detail)
+{
+	long desired_level_of_detail = *level_of_detail;
+	object_datum const *object = object_get(object_index);
+	bool found = false;
+	long test_level_of_detail;
+
+	object_definition_predict(object->definition_index);
+
+	for (test_level_of_detail = *level_of_detail; test_level_of_detail >= 0; test_level_of_detail--)
+	{
+		if (render_lod_test_object_geometry_cache(test_level_of_detail, object_index, (bool (*)(geometry_block_info *))geometry_cache_block_loaded))
+		{
+			found = true;
+			break;
+		}
+	}
+
+	if (!found)
+	{
+		for (test_level_of_detail = *level_of_detail + 1; test_level_of_detail < NUMBER_OF_GEOMETRY_DETAIL_LEVELS; test_level_of_detail++)
+		{
+			if (render_lod_test_object_geometry_cache(test_level_of_detail, object_index, (bool (*)(geometry_block_info *))geometry_cache_block_loaded))
+			{
+				found = true;
+				break;
+			}
+		}
+	}
+
+	if (test_level_of_detail != desired_level_of_detail)
+	{
+		render_lod_test_object_geometry_cache(*level_of_detail, object_index, geometry_cache_block_precache);
+
+		if (found)
+		{
+			*level_of_detail = test_level_of_detail;
+		}
+	}
+
+	return found;
+}
 
 static void render_lod_compute_model_alpha(s_model_level_of_detail const *level_of_detail_definition, real lod_distance, long level_of_detail, real level_of_detail_fraction, real *out_model_alpha, real *out_shadow_alpha)
 {
@@ -755,7 +855,7 @@ static void render_lod_compute_cost(s_render_lod_incoming_model const *incoming_
 	match_assert(THIS_FILE, 1047, incoming_model);
 	match_assert(THIS_FILE, 1048, cost);
 
-	incoming_model->build_submission_parameters(incoming_model->model_index, 0, &parameters);
+	incoming_model->build_submission_parameters(incoming_model->model_index, incoming_model->model_data, 0, &parameters);
 	render_lod_compute_cost_from_submission_parameters(&parameters, incoming_model->header.level_of_detail, ignore_memory, cost);
 }
 
@@ -979,7 +1079,7 @@ static void render_lod_compute_suck_factor(s_render_lod_incoming_model_reference
 	match_assert(THIS_FILE, 1382, reference);
 
 	incoming_model = render_lod_get_incoming_model(reference->incoming_model_index);
-	incoming_model->build_submission_parameters(incoming_model->model_index, 0, &parameters);
+	incoming_model->build_submission_parameters(incoming_model->model_index, incoming_model->model_data, 0, &parameters);
 	render_lod_build_rendered_model_info(
 		parameters.object_index,
 		incoming_model->header.level_of_detail,
