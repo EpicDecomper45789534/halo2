@@ -149,6 +149,11 @@ public:
 	{
 	}
 
+	virtual void pre_initialize()
+	{
+		c_screen_widget::pre_initialize();
+	}
+
 	virtual void post_initialize();
 
 	virtual c_screen_widget *(*get_load_function())(c_screen_widget_setup_parameters *)

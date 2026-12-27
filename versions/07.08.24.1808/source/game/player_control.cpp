@@ -164,6 +164,14 @@ static real player0_get_looking_pitch(void);
 wchar_t const **text_chat_command_names_get(void);
 #endif
 
+/* a variable in the game, a literal in the tools, as in text/draw_string.cpp; the name is ours */
+#ifdef TAG_BUILD
+#define EMPTY_STRING L""
+#else
+static wchar_t const empty_string[] = L"";
+#define EMPTY_STRING empty_string
+#endif
+
 /* ---------- globals */
 
 bool force_player_crouching;
@@ -388,7 +396,7 @@ static void player_control_get_controller_input(long input_user_index, e_control
 			{
 				c_static_wchar_string<512> command;
 
-				command.set(L"");
+				command.set(EMPTY_STRING);
 				command.append(text_chat_command_names_get()[1]);
 				command.append(L" ");
 				text_chat_widget->set_text(command.get_string());

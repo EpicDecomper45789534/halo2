@@ -1430,3 +1430,11 @@ static void geometry_block_info_move(geometry_block_info *dest, geometry_block_i
 }
 
 #endif // TAG_BUILD
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+long scenario_unused0(void)
+{
+	return 42;
+}
+#endif

@@ -32,6 +32,7 @@
         "versions/07.08.24.1808/source/ai/actor_perception.cpp": "game_stl_headers",
         "versions/07.08.24.1808/source/ai/behavior.cpp": "game_stl_headers",
         "versions/07.08.24.1808/source/sound/sound_manager.cpp": "game_stl_headers",
+        "versions/07.08.24.1808/source/networking/online/voice_observer.cpp": "game_stl_headers",
         "versions/07.08.24.1808/source/rasterizer/rasterizer_liquid.cpp": "game_headers",
         "versions/07.08.24.1808/source/physics/impacts.cpp": "game_stl_headers",
         "versions/07.08.24.1808/source/cseries/cseries.cpp": "game_headers",

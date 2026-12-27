@@ -4953,3 +4953,10 @@ void rasterizer_shader_constants_restore(void)
 	global_d3d_device->SetVertexShaderConstantF(0, (float const *)&global_vertex_shader_constant_cache, k_rasterizer_vertex_shader_constant_count);
 	global_d3d_device->SetPixelShaderConstantF(0, (float const *)&global_pixel_shader_constant_cache, k_rasterizer_pixel_shader_constant_count);
 }
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+void rasterizer_unused0(void)
+{
+}
+#endif

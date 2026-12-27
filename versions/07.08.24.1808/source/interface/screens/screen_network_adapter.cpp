@@ -75,9 +75,12 @@ void c_network_adapter_edit_list::initialize()
 	transfer_focus_to_child(get_children());
 	send_highlighted_signal_for_item(get_children());
 
-	for (; item_index > 0; item_index--)
+	if (item_index > 0)
 	{
-		advance_list(1);
+		do
+		{
+			advance_list(1);
+		} while (--item_index);
 	}
 }
 

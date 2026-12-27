@@ -975,3 +975,16 @@ bool rasterizer_ui_progress_running(void)
 {
 	return false;
 }
+
+#ifndef TAG_BUILD
+/* Nobody calls these in the game; the names are ours. */
+bool rasterizer_ui_progress_unused0(void)
+{
+	return false;
+}
+
+long rasterizer_ui_progress_unused1(void)
+{
+	return 0;
+}
+#endif
