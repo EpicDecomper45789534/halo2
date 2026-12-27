@@ -35,7 +35,7 @@ def recover(code, references, linked, va, base, known):
         else:
             return None
         value, = struct.unpack_from(fmt, linked, at)
-        addend, = struct.unpack_from(fmt, code, at)
+        addend = mcc.relocation_addend(code, at, kind)
         target = value - addend + origin
         if local is not None:
             expected = va + local

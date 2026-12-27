@@ -90,7 +90,12 @@ def short(path):
     return path.lstrip("./")
 
 
-def assertions_64(image, functions):
+def source_path(text):
+    return SOURCE.search(text) and re.search(r"[\\/]", text) and len(text) < 200 and "(" not in text
+
+
+def assertions_64(image, functions, source_paths=None):
+    """Optionally collect all direct references to source files, including calls without an assertion line."""
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
     md.skipdata = True
     rip = re.compile(r"\[rip ([+-]) (0x[0-9a-f]+|\d+)\]")
@@ -100,20 +105,24 @@ def assertions_64(image, functions):
             for address, size, mnemonic, operands in md.disasm_lite(image.data[at:at + end - begin], begin):
                 if mnemonic == "call":
                     texts = [v for v in known.values() if isinstance(v, str)]
-                    files = [t for t in texts if SOURCE.search(t) and re.search(r"[\\/]", t) and len(t) < 200 and "(" not in t]
+                    files = [t for t in texts if source_path(t)]
                     lines = [v for r, v in known.items() if isinstance(v, int) and r in ("r8", "r9") and 0 < v < 30000]
                     if files and lines:
                         yield start, address, files[0], lines[0], next((t for t in texts if t != files[0]), "")
                     known = {}
                     continue
                 target = operands.split(",", 1)[0]
-                if target not in WIDE:
+                if target not in WIDE and (source_paths is None or mnemonic != "lea"):
                     continue
                 source = operands.split(",", 1)[1].strip() if "," in operands else ""
-                known.pop(WIDE[target], None)
+                if target in WIDE:
+                    known.pop(WIDE[target], None)
                 if mnemonic == "lea" and (m := rip.search(source)):
                     if text := image.text(address + size + (1 if m[1] == "+" else -1) * int(m[2], 0)):
-                        known[WIDE[target]] = text
+                        if target in WIDE:
+                            known[WIDE[target]] = text
+                        if source_paths is not None and source_path(text):
+                            source_paths.setdefault(start, set()).add(text)
                 elif mnemonic == "mov" and re.fullmatch(r"0x[0-9a-f]+|\d+", source):
                     known[WIDE[target]] = int(source, 0)
 

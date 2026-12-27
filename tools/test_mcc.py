@@ -95,9 +95,17 @@ class MccTest(unittest.TestCase):
                     (20, 20, r"c:\prjh2a2\original\source\math.cpp", 1, ""),
                     (30, 30, "c:/common/code/math.cpp", 1, "")]
         mapping = {"math": 10, "leaf": 40}, {"math.cpp": {"math": 3, "leaf": 2}}
-        with patch("mcc.Image"), patch("mcc.functions_of", return_value=functions), \
+        with patch("mcc_vtables.vtable_sizes", return_value={}), patch("mcc.Image"), patch("mcc.functions_of", return_value=functions), \
                 patch("mcc.assertions_64", return_value=findings), patch("mcc.read_map", return_value=mapping):
             self.assertEqual(mcc.inventory(), (3, 11))
+
+    def test_virtual_methods_share_source_addresses(self):
+        with patch("mcc.source_sizes", return_value={100: 10}), patch("mcc_vtables.vtable_sizes") as tables:
+            tables.return_value = {100: 10, 200: 30}
+            self.assertEqual(mcc.discovered_sizes(None), {100: 10, 200: 30})
+            tables.return_value = {100: 9}
+            with self.assertRaisesRegex(ValueError, "Conflicting method size"):
+                mcc.discovered_sizes(None)
 
     def test_header_only_and_mixed_source_evidence(self):
         functions = {i: [(i, i + 1)] for i in (10, 20, 30)}
@@ -105,7 +113,7 @@ class MccTest(unittest.TestCase):
                 for i, file in [(10, "a.h"), (20, "b.inl"), (30, "c.cpp")]]
         rows.append((30, 30, "C:/other/source/file.h", 1, ""))
         with patch("mcc.functions_of", return_value=functions), patch("mcc.assertions_64", return_value=rows):
-            self.assertEqual(mcc.assertion_sizes(None), {10: 1, 20: 1})
+            self.assertEqual(mcc.source_sizes(None), {10: 1, 20: 1})
 
     def test_partial_readme_preserves_other_programs(self):
         with tempfile.TemporaryDirectory() as work, patch("mcc.compare", return_value=(1, 1, 39)), \

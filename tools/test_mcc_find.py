@@ -5,6 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from mcc import relocate
 from mcc_find import Search, recover
 
 
@@ -22,6 +23,17 @@ class DiscoveryTest(unittest.TestCase):
             wrong = bytearray(linked)
             wrong[index] ^= 1
             self.assertIsNone(recover(code, refs, wrong, base + 0x200, base, {}))
+
+    def test_negative_addend_with_unsigned_result(self):
+        base = 0x180000000
+        target = base + 0x80000010
+        for kind, fmt, result in [(1, "q", target - 2), (3, "i", 0x8000000e)]:
+            code = struct.pack("<" + fmt, -2)
+            linked = bytearray(code)
+            relocate(linked, 0, kind, target, base, base)
+            self.assertEqual(linked, struct.pack("<" + fmt.upper(), result))
+            refs = [(0, kind, "field", None)]
+            self.assertEqual(recover(code, refs, linked, base, base, {}), {"field": target})
 
     def test_find_exact_boundaries_and_duplicates(self):
         body = bytes.fromhex("33 c0 c3")

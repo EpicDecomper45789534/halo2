@@ -53,42 +53,63 @@ def read_map(path):
     return addresses, units
 
 
-def assertion_sizes(image):
+def source_sizes(image):
     functions = functions_of(image)
     homes = collections.defaultdict(set)
-    for start, _, path, _, _ in assertions_64(image, functions):
-        homes[start].add(path.lower().replace("\\", "/"))
+    for start, _, path, _, _ in assertions_64(image, functions, homes):
+        homes[start].add(path)
     # Inlined game headers and .inl files can be the only source evidence.
     # Leave functions with mixed original and external paths for manual review.
     return {start: sum(end - begin for begin, end in functions[start])
             for start, paths in homes.items()
-            if all("/prjh2a2/original/source/" in path for path in paths)}
+            if all("/prjh2a2/original/source/" in path.lower().replace("\\", "/") for path in paths)}
+
+
+def discovered_sizes(image):
+    from mcc_vtables import vtable_sizes
+
+    sizes = source_sizes(image)
+    for va, size in vtable_sizes(image, sizes).items():
+        if sizes.setdefault(va, size) != size:
+            raise ValueError(f"Conflicting method size at {va:#x}")
+    return sizes
 
 
 def inventory(cache=False):
-    """Union of the original game's assertion-identified functions and hand-mapped code, by VA."""
+    """Combine the source, class and manual inventories by address."""
     image = Image(DLL)
     if cache:
         # Only cache the expensive, map-independent survey. Every build reads the new map.
         key = hashlib.sha256(image.data)
         key.update(Path(__file__).read_bytes())
-        key.update(Path(__file__).with_name("pe64_survey.py").read_bytes())
+        from mcc_inventory import VISTA
+
+        for filename in ("pe64_survey.py", "mcc_inventory.py", "mcc_vtables.py"):
+            key.update(Path(__file__).with_name(filename).read_bytes())
+        for filename in ("objects.json", "map.txt"):
+            key.update((VISTA / filename).read_bytes())
         path = BUILD / f"inventory-{key.hexdigest()}.json"
         if path.is_file():
             sizes = dict(json.loads(path.read_text()))
         else:
-            sizes = assertion_sizes(image)
+            sizes = discovered_sizes(image)
             BUILD.mkdir(parents=True, exist_ok=True)
             with tempfile.NamedTemporaryFile("w", dir=BUILD, delete=False) as tmp:
                 json.dump(list(sizes.items()), tmp)
             Path(tmp.name).replace(path)
     else:
-        sizes = assertion_sizes(image)
+        sizes = discovered_sizes(image)
     addresses, units = read_map(VERSION / "map.txt")
     for unit in units.values():
         for name, size in unit.items():
             sizes[addresses[name]] = size
     return len(sizes), sum(sizes.values())
+
+
+def relocation_addend(code, at, kind):
+    # The object can reference a field before the symbol. The linked RVA or
+    # absolute address is unsigned, but the displacement stored in COFF is signed.
+    return struct.unpack_from("<q" if kind == 1 else "<i", code, at)[0]
 
 
 def relocate(code, at, kind, target, address, base):
@@ -101,7 +122,7 @@ def relocate(code, at, kind, target, address, base):
         fmt, value = "<i", target - (address + at + kind)
     else:
         raise ValueError(f"unsupported AMD64 relocation {kind}")
-    addend, = struct.unpack_from(fmt, code, at)
+    addend = relocation_addend(code, at, kind)
     struct.pack_into(fmt, code, at, value + addend)
 
 
