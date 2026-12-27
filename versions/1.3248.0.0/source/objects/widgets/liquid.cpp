@@ -60,6 +60,7 @@ struct liquid_datum
 
 /* ---------- prototypes */
 
+short object_get_markers_by_string_id_render(long object_index, string_id name, object_marker *markers, short maximum_marker_count);
 long liquid_find_weapon_object_index(long object_index, long weapon_object_index);
 
 /* ---------- globals */
@@ -77,6 +78,121 @@ void liquid_initialize(void)
 	}
 }
 
+void liquid_initialize_for_new_map(void)
+{
+	data_make_valid(g_liquid_data);
+}
+
+void liquid_dispose_from_old_map(void)
+{
+	data_make_invalid(g_liquid_data);
+}
+
+void liquid_dispose(void)
+{
+	if (g_liquid_data)
+	{
+		g_liquid_data = NULL;
+	}
+}
+
+long liquid_new(long liquid_definition_index, long object_index)
+{
+	long liquid_index = NONE;
+
+	if (g_liquid_data && g_liquid_data->valid && liquid_definition_index != NONE && object_index != NONE)
+	{
+		real time = game_time_get_safe_in_seconds();
+		s_liquid_definition *definition = liquid_definition_get(liquid_definition_index);
+		match_assert(THIS_FILE, 130, definition);
+
+		if (definition->type == _liquid_type_projectile_from_weapon)
+		{
+			if (object_get_type(object_index) == _object_type_projectile)
+			{
+				object_datum *projectile = object_get(object_index);
+				long owner_object_index = projectile->object.owner_object_index;
+				long ultimate_parent_object_index = object_get_ultimate_parent(owner_object_index);
+				object_datum *owner = object_try_and_get(owner_object_index);
+
+				if (owner)
+				{
+					long attached_count = 0;
+					long weapon_liquid_index;
+
+					for (weapon_liquid_index = data_next_index(g_liquid_data, NONE); weapon_liquid_index != NONE; weapon_liquid_index = data_next_index(g_liquid_data, weapon_liquid_index))
+					{
+						liquid_datum *weapon_liquid = liquid_get(weapon_liquid_index);
+						s_liquid_definition *weapon_definition = liquid_definition_get(weapon_liquid->definition_index);
+
+						if (weapon_definition->type == _liquid_type_weapon_to_projectile
+							&& liquid_find_weapon_object_index(ultimate_parent_object_index, weapon_liquid->object_index) != NONE)
+						{
+							static bool warned_about_multiple_weapons = false;
+							static bool warned_about_multiple_projectiles = false;
+
+							object_get_origin(object_index, &weapon_liquid->target);
+
+							if (false)
+							{
+								real_point3d projectile_owner_origin;
+								real_vector3d v;
+								real distance;
+
+								object_get_origin(owner_object_index, &projectile_owner_origin);
+								vector_from_points3d(&projectile_owner_origin, &weapon_liquid->target, &v);
+								distance = normalize3d(&v);
+								distance += 1000.0f;
+							}
+
+							if (time <= weapon_liquid->last_attached_time && !warned_about_multiple_projectiles)
+							{
+								match_vwarn(THIS_FILE, 183, false, "liquid attached to multiple projectiles!");
+								warned_about_multiple_projectiles = true;
+							}
+
+							if (attached_count > 0 && !warned_about_multiple_weapons)
+							{
+								match_vwarn(THIS_FILE, 195, false, "liquid attached from multiple weapons!");
+								warned_about_multiple_weapons = true;
+							}
+
+							weapon_liquid->last_attached_time = time;
+							attached_count++;
+						}
+					}
+				}
+			}
+		}
+		else if (definition->attachment_marker_name)
+		{
+			liquid_index = datum_new(g_liquid_data);
+			if (liquid_index != NONE)
+			{
+				liquid_datum *liquid = liquid_get(liquid_index);
+				long i;
+
+				SET_FLAG(liquid->flags, _liquid_active_bit, true);
+				SET_FLAG(liquid->flags, _liquid_unused_bit, false);
+				liquid->last_attached_time = definition->type == _liquid_type_standard ? -1.0f : 0.0f;
+				liquid->pad = 0;
+				liquid->scale = definition->type == _liquid_type_standard ? 0.0f : 1.0f;
+				liquid->definition_index = liquid_definition_index;
+				liquid->object_index = object_index;
+
+				for (i = 0; i < definition->arcs.count; i++)
+				{
+					s_liquid_state *state = &liquid->arc_states[i];
+
+					rasterizer_liquid_state_initialize(state);
+				}
+			}
+		}
+	}
+
+	return liquid_index;
+}
+
 void liquid_delete(long liquid_index)
 {
 	if (g_liquid_data && g_liquid_data->valid && liquid_index != NONE)
@@ -85,7 +201,54 @@ void liquid_delete(long liquid_index)
 	}
 }
 
-void liquid_render_submit(short collection_type, long liquid_index);
+void liquid_render_submit(short collection_type, long liquid_index)
+{
+	if (g_liquid_data && g_liquid_data->valid && collection_type == _visibility_collection_type_camera && liquid_index != NONE)
+	{
+		real time = game_time_get_safe_in_seconds();
+		liquid_datum *liquid = liquid_get(liquid_index);
+
+		if ((liquid->flags & FLAG(_liquid_active_bit))
+			&& liquid->object_index != NONE
+			&& (liquid->last_attached_time == -1.0f || liquid->last_attached_time >= (real)(time - k_liquid_fade_time)))
+		{
+			s_liquid_definition *definition = liquid_definition_get(liquid->definition_index);
+			match_assert(THIS_FILE, 287, definition);
+			object_marker markers;
+			long marker_count = 0;
+			bool first_person = false;
+
+			if (render_object_is_first_person(liquid->object_index))
+			{
+				marker_count = first_person_weapon_get_markers_by_string_id_render(liquid->object_index, definition->attachment_marker_name, &markers, 1);
+				first_person = true;
+			}
+			else
+			{
+				marker_count = object_get_markers_by_string_id_render(liquid->object_index, definition->attachment_marker_name, &markers, 1);
+			}
+
+			if (marker_count > 0)
+			{
+				real scale = 1.0f;
+
+				if (definition->type != _liquid_type_standard)
+				{
+					scale = PIN(-(time - liquid->last_attached_time - k_liquid_fade_time) / k_liquid_fade_time, 0.0f, 1.0f);
+				}
+				else
+				{
+					scale = liquid->scale;
+				}
+
+				if (scale > 0.0f)
+				{
+					render_submit_liquid(first_person, liquid->object_index, liquid->definition_index, liquid_index, &markers.matrix.position, &liquid->target, &markers.matrix.forward, &markers.matrix.up, scale);
+				}
+			}
+		}
+	}
+}
 
 void liquid_render_submit_all(void)
 {

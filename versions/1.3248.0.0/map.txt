@@ -1880,6 +1880,15 @@
 # 1811a9fb0 ?scenery_delete by the delete slot of the scenery entry 181ce78e0 of object_type_definitions
 # 1811c3ca0 ?damage_effect_new_on_object by weapon_ready at 181166500 and weapon_detonate at 181162ee0
 # 1811cf0b0 ?unit_scripting_close by unit_scripting_close_evaluate
+# 1811dc210 ?liquid_dispose by entry 'tdtl' of widget_type_definitions slot 181ce8e20
+# 1811dc220 ?liquid_dispose_from_old_map by entry 'tdtl' of widget_type_definitions slot 181ce8e18
+# 1811dc4a0 ?liquid_initialize_for_new_map by entry 'tdtl' of widget_type_definitions slot 181ce8e10
+# 1811df730 ?antenna_delete by entry 'ant!' of widget_type_definitions slot 181ce8d60
+# 1811e01b0 ?antennas_dispose by entry 'ant!' of widget_type_definitions slot 181ce8d50
+# 1811e01c0 ?antennas_dispose_from_old_map by entry 'ant!' of widget_type_definitions slot 181ce8d48
+# 1811e0260 ?antennas_initialize_for_new_map by entry 'ant!' of widget_type_definitions slot 181ce8d40
+# 1811e0270 ?antennas_render_submit by entry 'ant!' of widget_type_definitions slot 181ce8d90
+# 1811e0ac0 ?antennas_submit_transparent by antennas_render_submit (which has the table slot) and the order of names
 # 1811e27a0 ?rasterizer_index_buffer_delete by geometry_section_release_block at 181424a20
 # 1811e2a90 ?rasterizer_vertex_buffer_apply_offset by rasterizer_vertex_buffer_new at 18122f270
 # 1811e2aa0 ?rasterizer_vertex_buffer_block_until_idle by geometry_section_block_until_idle at 181423d30
@@ -3381,8 +3390,8 @@
 180c00790  121 ai/actor_moving_flying_vehicle_obstacle_avoidance.cpp ?actor_move_transform_avoidance_vector@@YAXPEAUvector_avoidance_data@@PEBTreal_vector3d@@PEAT2@@Z
 180c01430  359 ai/actor_moving_flying_vehicle_obstacle_avoidance.cpp ?debug_nondirectional_flying_vector_avoidance@@YAXJ@Z
 180c015a0   24 units/unit_action_system.cpp ??1c_unit_action_profile_scope@@QEAA@XZ
-180c015a0    - f ??1c_profile_section_scoped@@QEAA@XZ
 180c015a0    - f ??1c_mcc_profile_section_scoped@@QEAA@XZ
+180c015a0    - f ??1c_profile_section_scoped@@QEAA@XZ
 180c015c0 1160 ai/ai_dialogue.cpp ?ai_dialogue_debug_triggers@@YAXXZ
 180c01a50    - f ?ai_dialogue_dispose_from_old_map@@YAXXZ
 180c01a60  638 ai/ai_dialogue.cpp ?ai_dialogue_event@@YA_NFJJJFPEAUai_information_data@@@Z
@@ -13462,6 +13471,7 @@
 180f7d610  100 interface/user_interface_storage.cpp ?user_interface_storage_free_internal@@YAXPEAUs_user_interface_storage_context@@@Z
 180f7d680   11 interface/user_interface_storage.cpp ?user_interface_storage_io_in_progress@@YA_NXZ
 180f7d690  429 interface/user_interface_storage.cpp ?user_interface_storage_save_game_variant@@YAXW4e_controller_index@@JPEAUs_game_variant@@PEAVc_user_interface_storage_work_pool@@PEBUs_mcc_game_variant@@@Z
+180f7d690    - f ?user_interface_storage_save_game_variant@@YAXW4e_controller_index@@JPEAUs_game_variant@@PEAVc_user_interface_storage_work_pool@@PEBUs_game_variant_data@@@Z
 180f7d840  225 interface/user_interface_storage.cpp ?user_interface_storage_save_player_profile@@YAXW4e_controller_index@@JPEAUs_player_profile@@PEAVc_user_interface_storage_work_pool@@@Z
 180f7d930  148 interface/user_interface_storage.cpp ?user_interface_storage_update_callback@@YA?AW4e_saved_game_dialog_result@@_KPEAW4string_id@@PEAMPEAW4e_saved_game_file_error@@@Z
 180f7d9d0  109 interface/user_interface_storage.cpp ?user_interface_storage_work_pool_create@@YAPEAVc_user_interface_storage_work_pool@@XZ
@@ -20110,11 +20120,15 @@
 1811dbd10    - f ?sample_lightmap_vert_color@@YA_NPEBUgeometry_section@@JMMPEATreal_rgb_color@@@Z
 1811dc040  427 objects/object_lights.cpp ?sample_radiosity@@YA_NPEBUgeometry_section@@JMMPEATreal_vector3d@@@Z
 1811dc1f0   30 objects/widgets/liquid.cpp ?liquid_delete@@YAXJ@Z
+1811dc210   12 objects/widgets/liquid.cpp ?liquid_dispose@@YAXXZ
+1811dc220   12 objects/widgets/liquid.cpp ?liquid_dispose_from_old_map@@YAXXZ
 1811dc230  121 objects/widgets/liquid.cpp ?liquid_find_weapon_object_index@@YAJJJ@Z
 1811dc2b0  273 objects/widgets/liquid.cpp ?liquid_get_arc_state_const@@YAPEBUs_liquid_state@@JJ@Z
 1811dc3d0   52 objects/widgets/liquid.cpp ?liquid_get_object_index@@YAJJ@Z
 1811dc410  136 objects/widgets/liquid.cpp ?liquid_initialize@@YAXXZ
-1811dc7a0    - f ?liquid_render_submit@@YAXFJ@Z
+1811dc4a0   12 objects/widgets/liquid.cpp ?liquid_initialize_for_new_map@@YAXXZ
+1811dc4b0  731 objects/widgets/liquid.cpp ?liquid_new@@YAJJJ@Z
+1811dc7a0  472 objects/widgets/liquid.cpp ?liquid_render_submit@@YAXFJ@Z
 1811dc980  188 objects/widgets/liquid.cpp ?liquid_render_submit_all@@YAXXZ
 1811dca40  369 objects/widgets/liquid.cpp ?liquid_update@@YAXM@Z
 1811dcbc0  375 objects/widgets/liquid.cpp ?liquid_update_scale_for_effect@@YAXJJM@Z
@@ -20151,9 +20165,17 @@
 1811df2e0  238 items/garbage.cpp ?garbage_new@@YA_NJPEAUobject_placement_data@@PEA_N@Z
 1811df3d0  198 objects/crates.cpp ?crate_compute_function_value@@YA_NJW4string_id@@PEAMPEA_N@Z
 1811df660  121 objects/crates.cpp ?crate_update@@YA_NJ@Z
+1811df730   14 objects/widgets/antenna.cpp ?antenna_delete@@YAXJ@Z
 1811df740  747 objects/widgets/antenna.cpp ?antenna_new@@YAJJJ@Z
 1811dfa30  207 objects/widgets/antenna.cpp ?antenna_render@@YAXJJ@Z
-1811dfb00    - f ?antenna_update@@YAXPEAUantenna_datum@@PEAUantenna_definition@@M@Z
+1811dfb00 1697 objects/widgets/antenna.cpp ?antenna_update@@YAXPEAUantenna_datum@@PEAUantenna_definition@@M@Z
+1811e01b0   12 objects/widgets/antenna.cpp ?antennas_dispose@@YAXXZ
+1811e01c0   12 objects/widgets/antenna.cpp ?antennas_dispose_from_old_map@@YAXXZ
+1811e01d0  136 objects/widgets/antenna.cpp ?antennas_initialize@@YAXXZ
+1811e0260   12 objects/widgets/antenna.cpp ?antennas_initialize_for_new_map@@YAXXZ
+1811e0270   63 objects/widgets/antenna.cpp ?antennas_render_submit@@YAXFJ@Z
+1811e02b0 2060 objects/widgets/antenna.cpp ?antennas_render_transparent@@YAXJJ@Z
+1811e0ac0   63 objects/widgets/antenna.cpp ?antennas_submit_transparent@@YAXFJ@Z
 1811e0b00  183 objects/widgets/antenna.cpp ?antennas_update@@YAXM@Z
 1811e0bc0  239 main/main_screenshot.cpp ?dump_camera_to_file@@YAXPEBDPEBUrender_camera@@@Z
 1811e0cb0  322 main/main_screenshot.cpp ?movie_record@@YAXFJF@Z
@@ -20954,6 +20976,7 @@
 18122a6d0    - f ?rasterizer_light_volume_draw@@YAXPEAE@Z
 18122b510   30 rasterizer/rasterizer_light_volumes.cpp ?rasterizer_light_volume_stop@@YAXXZ
 18122c4f0    - f ?rasterizer_liquid_draw@@YAXPEAE@Z
+18122cfe0    - f ?rasterizer_liquid_state_initialize@@YAXPEAUs_liquid_state@@@Z
 18122d120    - f ?rasterizer_liquid_state_update@@YAXPEAUs_liquid_state@@PEBUs_liquid_arc@@M@Z
 18122df80  110 rasterizer/rasterizer_screen_effects.cpp ?rasterizer_screen_effect_get_input_value@@YAMJ@Z
 18122f000    - f ?rasterizer_dispose_helper_18122f000@@YAXXZ
@@ -22354,6 +22377,7 @@
 1816a866c    - d __real@bdcccccd
 1816a8670    - d __real@c0490fdb
 1816a8674    - d __real@c0800000
+1816a86a0    - d __xmm@000000003f8000003f8000003f800000
 1816a97a0    - d ??_C@_04OKGDLNCL@NONE@
 1816ab590    - d __real@3ea8f5c3
 1816ab74c    - d __real@3f7eb852
@@ -36553,8 +36577,11 @@
 1819021d8    - d __real@bf400000
 1819021e0    - d ??_C@_0EC@KPBKLNND@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181902228    - d ??_C@_0CB@FMLNEBNH@couldn?8t?5allocate?5liquid?5global@
+181902250    - d ??_C@_0CJ@JNKFMAMK@liquid?5attached?5to?5multiple?5pro@
+181902280    - d ??_C@_0CH@ECHKEJLO@liquid?5attached?5from?5multiple?5w@
 1819022a8    - d ??_C@_0BC@KGJLCFOA@liquid_definition@
 1819022c0    - d ??_C@_0DD@EPBNOLFP@IN_RANGE?$CIarc_index?0?50?0?5definiti@
+1819022f4    - d __real@beaaaaab
 181902300    - d ??_C@_0ED@CAEPODAG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181902348    - d ??_C@_0BA@HNHHKAEJ@payload_size?$DO?$DN0@
 181902358    - d ??_C@_0N@DOAKPICE@?$CFs?5reference@
@@ -36587,8 +36614,12 @@
 181902d90    - d ??_C@_0O@HKHGICLC@garbage?9timer@
 181902da0    - d ??_C@_0DK@HLDLMIMF@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181902ed0    - d ??_C@_0ED@HPEDPHBK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181902f18    - d ??_C@_07HJCCDMBN@antenna@
+181902f20    - d ??_C@_0CC@JBAGLFPJ@couldn?8t?5allocate?5antenna?5globa@
 181902f48    - d ??_C@_0CE@LMMDMCFP@antenna?9?$DOobject_index?$DN?$DNobject_i@
+181902f70    - d ??_C@_0BD@HHLPDKDB@antenna_definition@
 181902f84    - d __real@3d888889
+181902f90    - d __xmm@00000001000000020000000300000000
 181902fa0    - d ??_C@_0EA@DPGGMNJE@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181902fe0    - d ??_C@_0CI@LCAOOMLP@screenshot_globals?4bloom_bitmap@
 181903008    - d ??_C@_0CA@NPCNDPJJ@screenshot_globals?4bloom_bitmap@
@@ -41836,6 +41867,8 @@
 183b6e6f9    - d ?device_groups_non_gamestate@@3_NA
 183b6e701    - d ?debug_lightmap_sampling@@3_NA
 183b6e708    - d ?g_liquid_data@@3PEAUs_data_array@@EA
+183b6e710    - d ?warned_about_multiple_projectiles@?CB@??liquid_new@@YAJJJ@Z@4_NA
+183b6e711    - d ?warned_about_multiple_weapons@?CB@??liquid_new@@YAJJJ@Z@4_NA
 183b6e720    - d ?g_object_definition_profile_sections@@3PAUs_object_definition_profile_section@@A
 183beb720    - d ?g_object_instance_profile_sections@@3PAUs_object_instance_profile_section@@A
 183cf7720    - d ?g_object_definition_profile_queue@@3PAJA
