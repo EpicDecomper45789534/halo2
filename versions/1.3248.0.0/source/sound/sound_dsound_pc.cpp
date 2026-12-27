@@ -9,6 +9,7 @@
 #include "sound/miles_sound_system.h"
 #include "sound_dsound_pc_source.h"
 #include "sound/sound_dsound_xbox.h"
+#include "sound/platform_sound_effect_postprocess_xbox.h"
 #include "sound/platform_sound_effects_xbox.h"
 #include <dsound.h>
 #include "sound/sound_dsound.h"
@@ -804,4 +805,150 @@ void update_reverb(_DSP_IMAGE_halofx_FX_INDICES dsp_effect_index, sound_environm
 	effect_description.I3DL2Reverb.flDiffusion = environment->diffusion * 100.0f;
 	effect_description.I3DL2Reverb.flDensity = environment->density * 100.0f;
 	effect_description.I3DL2Reverb.flHFReference = environment->hf_reference;
+}
+
+enum { k_effect_type_distortion = 4, k_maximum_filter_width = 7 };
+
+class c_bit_iterator
+{
+public:
+	c_bit_iterator(unsigned long flags)
+	{
+		m_flags = flags;
+		m_bit = NONE;
+	}
+
+	bool next()
+	{
+		bool found = false;
+
+		for (long bit = m_bit + 1; bit < sizeof(m_flags) * 8 && m_flags >= (unsigned long)FLAG(bit); bit++)
+		{
+			if (TEST_BIT(m_flags, bit))
+			{
+				m_bit = bit;
+				found = true;
+				break;
+			}
+		}
+
+		if (!found)
+		{
+			m_bit = NONE;
+		}
+
+		return found;
+	}
+
+	long get_bit() const
+	{
+		return m_bit;
+	}
+
+private:
+	unsigned long m_flags;
+	long m_bit;
+};
+
+static s_platform_sound_dsp_effect_header const *dsp_effect_header_from_data(unsigned long const *effect_data)
+{
+	return (s_platform_sound_dsp_effect_header const *)effect_data;
+}
+
+static void dsound_set_effect_data(s_platform_sound_dsp_effect_header const *effect_header, long effect_data_size, c_dsound_source *source)
+{
+	if (effect_header && effect_data_size)
+	{
+		c_platform_sound_dsp_effect_iterator dsp_effect_iterator(effect_header, effect_data_size);
+
+		for (; !dsp_effect_iterator.done(); dsp_effect_iterator.next())
+		{
+			s_platform_sound_effect_data const *effect_data = dsp_effect_iterator.get_sound_effect_data();
+
+			if (!TEST_FLAG(effect_data->header.flags, _platform_sound_effect_disabled_bit))
+			{
+				c_bit_iterator dsp_effect_index_iterator(effect_data->header.dsp_effect_index_flags);
+
+				while (dsp_effect_index_iterator.next())
+				{
+					if (TEST_FLAG(effect_data->header.flags, _platform_sound_effect_high_level_bit))
+					{
+						match_assert(THIS_FILE, 1910, effect_data->header.effect_size==sizeof(s_dsound_effect_high_level_definition));
+
+						if (effect_data->high_level.effect_type == k_effect_type_distortion)
+						{
+							real rail_gain = effect_data->high_level.parameters[2].real_value;
+							real midpoint_gain = effect_data->high_level.parameters[0].real_value;
+							real base_gain = effect_data->high_level.parameters[5].real_value;
+
+							source->set_gain_block(&rail_gain, &midpoint_gain, &base_gain);
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+void dsound_platform_source_set_playback(long source_index, long listener_index, s_platform_sound_playback_submit_parameters const *playback, bool suppress_global_effects, bool initialize)
+{
+	if (playback)
+	{
+		c_dsound_source *source = platform_source_get(source_index);
+		unsigned long random_seed = playback->playback_random_seed;
+		real scale = playback->playback_scale;
+		long channel_type = source->get_channel_type();
+
+		if (playback->filter
+			&& (initialize || !((real)fabs(playback->playback_scale - source->m_playback_scale) < k_real_epsilon)))
+		{
+			s_platform_sound_source_filter const *filter = playback->filter;
+			bool use_parametric_eq = false;
+			bool use_band_pass_filter = false;
+
+			switch (filter->filter_type)
+			{
+			case _sound_filter_parametric_eq:
+				use_parametric_eq = true;
+				break;
+			case _sound_filter_dls2:
+				use_band_pass_filter = true;
+				break;
+			case _sound_filter_both:
+				if (channel_type == _sound_channel_source_mono)
+				{
+					use_parametric_eq = true;
+					use_band_pass_filter = true;
+				}
+				else
+				{
+					match_assert(THIS_FILE, 2342, false && "Can't use both filters with stereo sounds.");
+				}
+				break;
+			default:
+				match_assert(THIS_FILE, 2346, false && "Undefined  filter_type in dsound_platform_source_set_playback");
+				break;
+			}
+
+			if (use_parametric_eq)
+			{
+				real frequency = sound_playback_parameter_get_value(&filter->right_filter_frequency, &random_seed, scale);
+				real gain_db = sound_playback_parameter_get_value(&filter->right_filter_gain_db, &random_seed, scale);
+				long q_coefficient = PIN(filter->filter_width, 0, k_maximum_filter_width);
+
+				source->set_parametric_eq(frequency, gain_db, q_coefficient);
+			}
+
+			if (use_band_pass_filter)
+			{
+				real frequency_center = filter->left_filter_frequency.scale_lower_bound;
+				real frequency_width = filter->left_filter_frequency.scale_upper_bound;
+
+				source->set_band_pass_filter(frequency_center, frequency_width, scale);
+			}
+		}
+
+		source->m_playback_scale = scale;
+		dsound_set_effect_data(dsp_effect_header_from_data(playback->dsp_effect_data), playback->dsp_effect_size, source);
+	}
 }
