@@ -482,3 +482,29 @@ long c_juggernaut_engine::get_simulation_entity_type() const
 void c_juggernaut_engine::promote_to_simulation_authority() const
 {
 }
+
+void c_juggernaut_engine::player_added(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		player_set_juggernaut_status(player_index, false);
+	}
+}
+
+void c_juggernaut_engine::player_left(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		player_set_juggernaut_status(player_index, false);
+	}
+}
+
+void c_juggernaut_engine::player_update(long player_index) const
+{
+	c_game_engine::player_update(player_index);
+
+	if (game_engine_in_round() && game_time_get() % game_tick_rate() == 0 && player_is_juggernaut(player_index) && player_get(player_index)->unit_index != NONE)
+	{
+		game_engine_adjust_player_results_statistic(player_index, false, _game_results_statistic_juggernaut_total_control_time, 1);
+	}
+}

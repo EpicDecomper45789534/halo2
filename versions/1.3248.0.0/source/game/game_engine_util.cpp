@@ -997,3 +997,17 @@ long first_object_from_collection(long collection_tag_index)
 
 	return object_definition_index;
 }
+
+void game_engine_initialize_event(long event_type, long event, s_game_engine_event_data *event_data)
+{
+	event_data->event_type = event_type;
+	event_data->event = event;
+	event_data->audience_player_index = NONE;
+	event_data->cause_player_index = NONE;
+	event_data->cause_team_index = NONE;
+	event_data->effect_player_index = NONE;
+	event_data->effect_team_index = NONE;
+	event_data->event_quantity = 0;
+	event_data->unknown20 = 0xFF;
+	event_data->territory_index = NONE;
+}

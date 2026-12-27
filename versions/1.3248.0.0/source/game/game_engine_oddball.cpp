@@ -69,6 +69,8 @@ public:
 
 /* ---------- prototypes */
 
+void game_engine_send_medal_event(long cause_player_index, long effect_player_index, e_game_results_medal medal);
+
 static bool player_has_ball(long player_index);
 
 /* ---------- globals */
@@ -240,3 +242,121 @@ long c_oddball_engine::get_simulation_entity_type() const
 void c_oddball_engine::promote_to_simulation_authority() const
 {
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_oddball_engine::initialize_for_new_map() const
+{
+	oddball_globals = &game_engine_globals->oddball_globals;
+	memset(oddball_globals, 0, sizeof(s_oddball_globals));
+	oddball_globals->ball_spawn_netpoint_indices.set_all(NONE);
+
+	long ball_count = current_game_variant()->game_engine_variant.oddball.ball_count;
+	long netpoint_count = find_netpoints(NULL, 0.0f, 0.0f, _netpoint_type_oddball_spawn, _netpoint_team_neutral, NONE, k_maximum_oddball_balls, &oddball_globals->ball_spawn_netpoint_indices[0]);
+	if (netpoint_count != ball_count)
+	{
+		error(_error_silent, "###WARN: found %d oddballs for a %d ball game", netpoint_count, ball_count);
+	}
+
+	return true;
+}
+
+void c_oddball_engine::player_update(long player_index) const
+{
+	c_game_engine::player_update(player_index);
+
+	player_datum *player = player_get(player_index);
+
+	if (player->unit_index != NONE &&
+		player_has_ball(player_index) &&
+		!current_game_engine()->test_trait(player_index, _game_trait_invisible) &&
+		!game_is_predicted())
+	{
+		game_engine_player_depower_active_camo(player_index);
+	}
+}
+
+real c_oddball_engine::get_desired_player_speed(long player_index) const
+{
+	bool has_ball = player_has_ball(player_index);
+	real speed = 1.0f;
+
+	match_assert(THIS_FILE, 249, !game_is_predicted());
+
+	if (has_ball)
+	{
+		switch (current_game_variant()->game_engine_variant.oddball.speed_with_ball)
+		{
+		default:
+			speed = 0.75f;
+			break;
+		case _oddball_speed_with_ball_normal:
+			speed = 1.0f;
+			break;
+		case _oddball_speed_with_ball_fast:
+			speed = 1.25f;
+			break;
+		}
+	}
+
+	return speed;
+}
+
+void c_oddball_engine::multiplayer_weapon_picked_up(long weapon_index, long unit_index) const
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	long ball_index = weapon->weapon.multiplayer_weapon_identifier;
+
+	if (ball_index >= 0 && ball_index < k_maximum_oddball_balls)
+	{
+		oddball_globals->ball_second_timer[ball_index] = game_tick_rate();
+
+		if (unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(unit_index);
+
+			if (unit->unit.player_index != NONE)
+			{
+				s_game_engine_event_data event_data;
+
+				game_engine_initialize_event(_game_engine_event_type_oddball, _game_engine_oddball_event_ball_picked_up, &event_data);
+				game_engine_set_event_cause_player_and_team(unit->unit.player_index, &event_data);
+				game_engine_send_event(&event_data);
+
+				if (!oddball_globals->first_pickup_awarded)
+				{
+					game_engine_send_medal_event(unit->unit.player_index, NONE, _game_results_medal_oddball_first_pickup);
+					oddball_globals->first_pickup_awarded = true;
+				}
+			}
+		}
+	}
+}
+
+void c_oddball_engine::multiplayer_weapon_dropped(long weapon_index, long unit_index) const
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	long ball_index = weapon->weapon.multiplayer_weapon_identifier;
+
+	if (ball_index >= 0 && ball_index < k_maximum_oddball_balls)
+	{
+		if (unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(unit_index);
+
+			if (unit->unit.player_index != NONE)
+			{
+				s_game_engine_event_data event_data;
+
+				game_engine_initialize_event(_game_engine_event_type_oddball, _game_engine_oddball_event_ball_dropped, &event_data);
+				game_engine_set_event_cause_player_and_team(unit->unit.player_index, &event_data);
+				game_engine_send_event(&event_data);
+			}
+		}
+
+		oddball_globals->ball_second_timer[ball_index] = NONE;
+	}
+}
+
+#pragma pop_macro("memset")

@@ -4862,3 +4862,19 @@ void build_team_row(point2d const *origin, real alpha, wchar_t const *team_name,
 void game_engine_dispose(void)
 {
 }
+
+void game_engine_send_medal_event(long cause_player_index, long effect_player_index, e_game_results_medal medal)
+{
+	if (medal >= 0)
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_medal, medal, &event_data);
+		if (cause_player_index != NONE)
+			game_engine_set_event_cause_player_and_team(cause_player_index, &event_data);
+		if (effect_player_index != NONE)
+			game_engine_set_event_effect_player_and_team(effect_player_index, &event_data);
+		event_data.audience_player_index = cause_player_index;
+		game_engine_send_event(&event_data);
+	}
+}
