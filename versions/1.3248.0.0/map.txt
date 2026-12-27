@@ -79,6 +79,7 @@
 # 180c3a0f0 ?cs_stack_command_script by ai_stack_cs
 # 180c66490 ?deallocate by allocator vtable slot
 # 180c70a80 ?upload_error_file_complete by neighbours
+# 180c75440 ?cache_file_map_clear_all_failures by enter at 1810cb580 and load at 1800b9870
 # 180c766c0 ?cache_files_copy_do_work by main_load_map at 180ccf9a0
 # 180c766d0 ?cache_files_copy_halt by main_prepare_for_xlaunch_new_image at 180c78fc0
 # 180c766e0 ?cache_files_copy_in_progress by Vista order between cache_files_copy_halt and cache_files_copy_map
@@ -777,6 +778,7 @@
 # 1810a2780 ?attempt_channel_reconnection by vtable 181899830 slot 3
 # 1810a2880 ?channel_is_load_bearing by vtable 181899830 slot 1
 # 1810a3120 ?desire_channel_heartbeat by vtable 181899830 slot 0
+# 1810a42f0 ?get_machine_valid_mask by update_authority_join_initiate at 181074420
 # 1810a4300 ?get_peer_index by vtable 181899830 slot 6
 # 1810adb80 ?attach_handler by neighbours and field access
 # 1810adcb0 ?get_last_receive_time by gateway vtable and timestamp field
@@ -795,6 +797,7 @@
 # 1810f7980 ?dispose by message registration
 # 1810f88d0 ?network_storage_initialize by network_initialize
 # 1810f8920 ?network_storage_queue_clear by position between network_storage_initialize and network_storage_queue_dispose_member
+# 1810fbbd0 ?object_creation_compare by entity_creation_lossy_compare at 181124bc0 and entity_creation_lossy_compare at 18111e4d0
 # 1811073a0 ?event_type by vtable 1818e5f70 slot 0
 # 1811073b0 ?event_type_name by vtable 1818e5f70 slot 1
 # 1811073c0 ?payload_size by vtable 1818e5f70 slot 2
@@ -3306,6 +3309,7 @@
 180c89120    - f ?game_results_apply_incremental_update@@YAXPEAUs_game_results_incremental@@PEBUs_game_results_incremental_update@@@Z
 180c8ae70  296 game/game_results.cpp ?game_results_calculate_incremental_statistics_update@@YA_NPEBUs_integer_statistic@@0JPEAUs_integer_statistic_update@@J@Z
 180c8bee0  462 game/game_results.cpp ?game_results_damage_statistic_increment@@YAXJW4e_game_results_damage_statistic@@W4e_game_results_tracked_damage_type@@J@Z
+180c8c0b0  167 game/game_results.cpp ?game_results_dispose@@YAXXZ
 180c8c160  621 game/game_results.cpp ?game_results_dispose_from_old_map@@YAXXZ
 180c8c3d0    - f ?game_results_finalize@@YAXXZ
 180c8cdb0  399 game/game_results.cpp ?game_results_get_final_damage_statistic@@YAJJW4e_game_results_damage_statistic@@W4e_game_results_tracked_damage_type@@@Z
@@ -3322,11 +3326,14 @@
 180c8dd50   59 game/game_results.cpp ?game_results_get_final_team_score@@YAJJ@Z
 180c8dd90   59 game/game_results.cpp ?game_results_get_final_team_standing@@YAJJ@Z
 180c8de00   93 game/game_results.cpp ?game_results_get_game_finalized@@YA_NXZ
+180c8de60    8 game/game_results.cpp ?game_results_get_game_recording@@YA_NXZ
 180c8de70   93 game/game_results.cpp ?game_results_get_game_started@@YA_NXZ
 180c8ded0   24 game/game_results.cpp ?game_results_get_game_type@@YA?AW4e_game_engine_type@@XZ
+180c8def0    8 game/game_results.cpp ?game_results_get_game_updating@@YA_NXZ
 180c8e090   15 game/game_results.cpp ?game_results_get_game_variant_name@@YAXPEA_WJ@Z
-180c8e0a0    - f ?game_results_incremental_update_decode@@YA_NPEAVc_bitstream@@PEAUs_game_results_incremental_update@@@Z
-180c8e590    - f ?game_results_incremental_update_encode@@YAXPEAVc_bitstream@@PEBUs_game_results_incremental_update@@@Z
+180c8e0a0 1253 game/game_results.cpp ?game_results_incremental_update_decode@@YA_NPEAVc_bitstream@@PEAUs_game_results_incremental_update@@@Z
+180c8e590 1197 game/game_results.cpp ?game_results_incremental_update_encode@@YAXPEAVc_bitstream@@PEBUs_game_results_incremental_update@@@Z
+180c8eac0  237 game/game_results.cpp ?game_results_initialize@@YAXXZ
 180c8f320  217 game/game_results.cpp ?game_results_initialize_statistic_definitions@@YAXJPEAUs_integer_statistic_definition@@@Z
 180c8f400    - f ?game_results_insert_carry_event@@YAXJW4e_game_results_event_carry_type@@J@Z
 180c8f5c0  341 game/game_results.cpp ?game_results_insert_event@@YAXPEBUs_game_results_event@@@Z
@@ -3347,6 +3354,7 @@
 180c92780  717 game/game_results.cpp ?game_results_statistic_increment@@YAXJJW4e_game_results_statistic@@J@Z
 180c92a50  760 game/game_results.cpp ?game_results_statistic_set@@YAXJJW4e_game_results_statistic@@J@Z
 180c92d50  531 game/game_results.cpp ?game_results_statistics_decode@@YA_NPEAVc_bitstream@@PEAUs_integer_statistic_update@@JPEBUs_integer_statistic_definition@@J@Z
+180c92f70    - f ?game_results_statistics_encode@@YAXPEAVc_bitstream@@PEBUs_integer_statistic_update@@JPEBUs_integer_statistic_definition@@J@Z
 180c93250  238 game/game_results.cpp ?game_results_stop_recording@@YAXXZ
 180c93340  238 game/game_results.cpp ?game_results_stop_updating@@YAXXZ
 180c93430    - f ?game_results_tracked_damage_type_from_damage_reporting_info@@YA?AW4e_game_results_tracked_damage_type@@E@Z
@@ -16997,9 +17005,11 @@
 18179d154    - d ??_C@_06HDLLMMEJ@update@
 18179d190    - d ??_C@_0HK@GKLMGEMO@g_cluster_activation_reason?$FLclu@
 18179d220    - d ??_C@_0EH@PGDFOEJE@IN_RANGE?$CIgame_globals?9?$DOgame_rag@
+18179f5b0    - d ??_C@_0CH@PNOBPHLI@game?3results?3?5game?5results?5init@
 18179f600    - d ??_C@_0DN@IDAOADP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18179f640    - d ??_C@_0EB@OPKHNFAE@statistic_definition?9?$DOmaximum_v@
 18179f690    - d ??_C@_0HG@OJOPKADM@?$CIstatistic_definition?9?$DOmaximum_@
+18179f708    - d ??_C@_0CE@JGOLGCIG@game?3results?3?5game?5results?5disp@
 18179f840    - d ??_C@_0BJ@BBOGJJBJ@game_results?9?$DOvalidate?$CI?$CJ@
 18179f8a0    - d ??_C@_0DB@HKJPNIEM@game?3results?3?5game?5results?5disp@
 18179f8d8    - d ??_C@_0BK@JKMNMDHI@game_results?9?$DOinitialized@
@@ -17044,6 +17054,34 @@
 1817a0be0    - d ??_C@_0BA@GBEMFNCH@statistic?9valid@
 1817a0d60    - d ??_C@_0CO@HJONNPBE@statistics_count?$DN?$DNstatistic_def@
 1817a0d90    - d ??_C@_0GA@NDDOJBMH@game?3results?3?5statistics?5value?5@
+1817a0df0    - d ??_C@_0BD@ILOHOPDB@game?9result?9update@
+1817a0e08    - d ??_C@_07ELEPLNCO@started@
+1817a0e10    - d ??_C@_0L@BIJLIHMO@start?9time@
+1817a0e20    - d ??_C@_09HIPHBMBE@finalized@
+1817a0e30    - d ??_C@_0M@GEHPOAPH@finish?9time@
+1817a0e40    - d ??_C@_0N@OEIEKPBG@player?9valid@
+1817a0e50    - d ??_C@_0BC@ILDMPOCP@player?9data?9valid@
+1817a0e68    - d ??_C@_0M@HDAEOP@player?9data@
+1817a0e78    - d ??_C@_0O@GJKPFFDA@player?9exists@
+1817a0e88    - d ??_C@_0BA@PHCELAIC@player?9standing@
+1817a0e98    - d ??_C@_0BE@MEAGHMAK@player?9ticks?9played@
+1817a0eb0    - d ??_C@_0L@NJPHOBB@team?9valid@
+1817a0ec0    - d ??_C@_0BA@DIDLPIPH@team?9data?9valid@
+1817a0ed0    - d ??_C@_09HIAHDGOJ@team?9data@
+1817a0ee0    - d ??_C@_0M@PHCCNLEC@team?9exists@
+1817a0ef0    - d ??_C@_0O@OACNJLFM@team?9standing@
+1817a0f00    - d ??_C@_0L@DMEPGOPM@team?9score@
+1817a0f10    - d ??_C@_0BI@LHEBPMFK@player?9statistics?9valid@
+1817a0f28    - d ??_C@_0BE@HBMAIDOE@player?9medals?9valid@
+1817a0f40    - d ??_C@_0O@OGGJJMPN@player?9damage@
+1817a0f50    - d ??_C@_0BH@LHFMBMEF@player?9vs?9player?9valid@
+1817a0f68    - d ??_C@_0O@LCKBJGIN@machine?9valid@
+1817a0f78    - d ??_C@_0BD@OJDJJPLK@machine?9identifier@
+1817a0f90    - d ??_C@_0P@OCEDKMF@machine?9exists@
+1817a0fa0    - d ??_C@_0BC@EEAHBDPK@machine?9connected@
+1817a0fb8    - d ??_C@_0BF@FHOPMCPG@machine?9initial?9host@
+1817a0fd0    - d ??_C@_0N@IBFLNGHJ@machine?9host@
+1817a0fe0    - d ??_C@_0BH@OEAGONMH@machine?9voluntary?9quit@
 1817a0ff8    - d ??_C@_0CK@FCALFBNG@statistics_count?$DN?$DNstatistics_up@
 1817a1028    - d ??_C@_0CN@KHNHLBHJ@statistics_update?$FLstatistics_in@
 1817a1120    - d ??_C@_0CK@FHPBEELH@statistics_update_count?$DN?$DNstatis@
@@ -24999,6 +25037,10 @@
 182e39230    - d ?game_globals@@3PEAUgame_globals_storage@@EA
 182e39240    - d ?g_cluster_activation_reason@@3PAJA
 182e39a80    - d ?game_results_globals@@3Us_game_results_globals@@A
+182e482c0    - d ?event@?2??game_results_initialize@@YAXXZ@4Vc_network_event@@A
+182e482cc    - d ?$TSS0@?2??game_results_initialize@@YAXXZ@4HA
+182e482d0    - d ?event@?2??game_results_dispose@@YAXXZ@4Vc_network_event@@A
+182e482dc    - d ?$TSS0@?2??game_results_dispose@@YAXXZ@4HA
 182e48320    - d ?event@?2??game_results_dispose_from_old_map@@YAXXZ@4Vc_network_event@@A
 182e4832c    - d ?$TSS0@?2??game_results_dispose_from_old_map@@YAXXZ@4HA
 182e48330    - d ?event@?CM@??game_results_dispose_from_old_map@@YAXXZ@4Vc_network_event@@A

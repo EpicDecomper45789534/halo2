@@ -72,6 +72,7 @@ struct s_game_results_globals
 void game_results_initialize_statistic_definitions(long statistics_count, s_integer_statistic_definition *statistic_definitions);
 long game_results_statistic_get_internal(long player_absolute_index, long team_index, e_game_results_statistic statistic);
 void game_results_insert_event(s_game_results_event const *event);
+void game_results_statistics_encode(c_bitstream *bitstream, s_integer_statistic_update const *statistic_updates, long statistics_count, s_integer_statistic_definition const *statistic_definitions, long statistics_definitions_count);
 bool game_results_statistics_decode(c_bitstream *bitstream, s_integer_statistic_update *statistic_updates, long statistics_count, s_integer_statistic_definition const *statistic_definitions, long statistic_definitions_count);
 bool game_results_calculate_incremental_statistics_update(s_integer_statistic const *current_statistics, s_integer_statistic const *previous_statistics, long statistics_count, s_integer_statistic_update *statistics_update, long statistics_update_count);
 void game_results_apply_incremental_statistics_update(s_integer_statistic_update const *statistics_update, long statistics_update_count, s_integer_statistic *statistics, long statistics_count);
@@ -1031,3 +1032,290 @@ static bool game_results_team_exists(long team_index)
 #ifndef TAG_BUILD
 /* the name is ours; interface/user_interface_widget_text_entry.cpp uses it, too */
 #endif
+
+#undef memset
+
+void game_results_initialize(void)
+{
+	memset(&game_results_globals, 0, sizeof(game_results_globals));
+
+	NETWORK_EVENT(_network_event_level_message, ("game:results: game results initialized"));
+
+	game_results_initialize_statistic_definitions(k_game_results_statistic_count, g_game_results_statistic_definitions);
+	game_results_initialize_statistic_definitions(k_game_results_damage_statistic_count, g_game_results_damage_statistic_definitions);
+	game_results_initialize_statistic_definitions(k_game_results_player_vs_player_statistic_count, g_game_results_player_vs_player_statistic_definitions);
+	game_results_initialize_statistic_definitions(k_game_results_medal_count, g_game_results_medal_statistic_definitions);
+}
+
+void game_results_dispose(void)
+{
+	memset(&game_results_globals, 0, sizeof(game_results_globals));
+
+	NETWORK_EVENT(_network_event_level_message, ("game:results: game results disposed"));
+}
+
+void game_results_incremental_update_encode(c_bitstream *bitstream, s_game_results_incremental_update const *incremental_update)
+{
+	bitstream->push_structure("game-result-update", NONE, 0);
+
+	bitstream->write_bool("started", incremental_update->started);
+	if (incremental_update->started)
+	{
+		bitstream->write_raw_data("start-time", &incremental_update->start_time, SIZEOF_BITS(incremental_update->start_time));
+	}
+	bitstream->write_bool("finalized", incremental_update->finalized);
+	if (incremental_update->finalized)
+	{
+		bitstream->write_raw_data("finish-time", &incremental_update->finish_time, SIZEOF_BITS(incremental_update->finish_time));
+	}
+
+	for (long absolute_player_index = 0; absolute_player_index < k_maximum_players; absolute_player_index++)
+	{
+		s_game_results_player_data_update const *player_data_update = &incremental_update->players[absolute_player_index];
+
+		bitstream->write_bool("player-valid", player_data_update->valid);
+		if (player_data_update->valid)
+		{
+			bitstream->write_bool("player-data-valid", player_data_update->data_valid);
+			if (player_data_update->data_valid)
+			{
+				bitstream->write_raw_data("player-data", &player_data_update->data, SIZEOF_BITS(player_data_update->data));
+			}
+			else
+			{
+				bitstream->write_bool("player-exists", player_data_update->data.exists);
+				bitstream->write_integer("player-standing", player_data_update->data.standing + 1, 5);
+				bitstream->write_integer("player-ticks-played", player_data_update->data.ticks_played, 32);
+			}
+		}
+	}
+
+	for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+	{
+		s_game_results_team_data_update const *team_data_update = &incremental_update->teams[team_index];
+
+		bitstream->write_bool("team-valid", team_data_update->valid);
+		if (team_data_update->valid)
+		{
+			bitstream->write_bool("team-data-valid", team_data_update->data_valid);
+			if (team_data_update->data_valid)
+			{
+				bitstream->write_raw_data("team-data", &team_data_update->data, SIZEOF_BITS(team_data_update->data));
+			}
+			else
+			{
+				bitstream->write_bool("team-exists", team_data_update->data.exists);
+				bitstream->write_integer("team-standing", team_data_update->data.standing + 1, 5);
+				bitstream->write_signed_integer("team-score", team_data_update->data.score, SIZEOF_BITS(team_data_update->data.score));
+			}
+		}
+	}
+
+	for (long absolute_player_index = 0; absolute_player_index < k_maximum_players; absolute_player_index++)
+	{
+		s_game_results_player_statistics_update const *player_statistics_update = &incremental_update->statistics.players[absolute_player_index];
+
+		bitstream->write_bool("player-statistics-valid", player_statistics_update->statistics_valid);
+		if (player_statistics_update->statistics_valid)
+		{
+			game_results_statistics_encode(bitstream, player_statistics_update->statistics, NUMBEROF(player_statistics_update->statistics), g_game_results_statistic_definitions, NUMBEROF(g_game_results_statistic_definitions));
+		}
+
+		bitstream->write_bool("player-medals-valid", player_statistics_update->medals_valid);
+		if (player_statistics_update->medals_valid)
+		{
+			game_results_statistics_encode(bitstream, player_statistics_update->medals, NUMBEROF(player_statistics_update->medals), g_game_results_medal_statistic_definitions, NUMBEROF(g_game_results_medal_statistic_definitions));
+		}
+
+		for (long damage_index = 0; damage_index < k_game_results_tracked_damage_count; damage_index++)
+		{
+			bitstream->write_bool("player-damage", player_statistics_update->damage[damage_index].valid);
+			if (player_statistics_update->damage[damage_index].valid)
+			{
+				game_results_statistics_encode(bitstream, player_statistics_update->damage[damage_index].statistics, NUMBEROF(player_statistics_update->damage[damage_index].statistics), g_game_results_damage_statistic_definitions, NUMBEROF(g_game_results_damage_statistic_definitions));
+			}
+		}
+	}
+
+	long player_vs_player_index = 0;
+	for (long a_absolute_player_index = 0; a_absolute_player_index < k_maximum_players; a_absolute_player_index++)
+	{
+		for (long b_absolute_player_index = 0; b_absolute_player_index < k_maximum_players; b_absolute_player_index++)
+		{
+			s_game_results_player_vs_player_statistics_update const *player_vs_player_statistics_update = &incremental_update->statistics.player_vs_player[a_absolute_player_index][b_absolute_player_index];
+
+			bitstream->write_bool("player-vs-player-valid", player_vs_player_statistics_update->valid);
+			if (player_vs_player_statistics_update->valid)
+			{
+				game_results_statistics_encode(bitstream, player_vs_player_statistics_update->statistics, NUMBEROF(player_vs_player_statistics_update->statistics), g_game_results_player_vs_player_statistic_definitions, NUMBEROF(g_game_results_player_vs_player_statistic_definitions));
+			}
+			player_vs_player_index++;
+		}
+	}
+
+	for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+	{
+		s_game_results_team_statistics_update const *team_statistics_update = &incremental_update->statistics.teams[team_index];
+
+		bitstream->write_bool("team-valid", team_statistics_update->valid);
+		if (team_statistics_update->valid)
+		{
+			game_results_statistics_encode(bitstream, team_statistics_update->statistics, NUMBEROF(team_statistics_update->statistics), g_game_results_statistic_definitions, NUMBEROF(g_game_results_statistic_definitions));
+		}
+	}
+
+	for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
+	{
+		s_game_results_machine_data_update const *machine_data_update = &incremental_update->machines[machine_index];
+
+		bitstream->write_bool("machine-valid", machine_data_update->valid);
+		if (machine_data_update->valid)
+		{
+			bitstream->write_raw_data("machine-identifier", &machine_data_update->data.identifier, SIZEOF_BITS(machine_data_update->data.identifier));
+			bitstream->write_bool("machine-exists", machine_data_update->data.exists);
+			bitstream->write_bool("machine-connected", machine_data_update->data.connected_to_host);
+			bitstream->write_bool("machine-initial-host", machine_data_update->data.initial_host);
+			bitstream->write_bool("machine-host", machine_data_update->data.host);
+			bitstream->write_bool("machine-voluntary-quit", machine_data_update->data.voluntary_quit);
+		}
+	}
+
+	bitstream->pop_structure("game-result-update", NONE);
+}
+
+bool game_results_incremental_update_decode(c_bitstream *bitstream, s_game_results_incremental_update *incremental_update)
+{
+	bool message_success = true;
+
+	memset(incremental_update, 0, sizeof(*incremental_update));
+
+	bitstream->push_structure("game-result-update", NONE, 0);
+
+	incremental_update->started = bitstream->read_bool("started");
+	if (incremental_update->started)
+	{
+		bitstream->read_raw_data("start-time", &incremental_update->start_time, SIZEOF_BITS(incremental_update->start_time));
+	}
+	incremental_update->finalized = bitstream->read_bool("finalized");
+	if (incremental_update->finalized)
+	{
+		bitstream->read_raw_data("finish-time", &incremental_update->finish_time, SIZEOF_BITS(incremental_update->finish_time));
+	}
+
+	for (long absolute_player_index = 0; absolute_player_index < k_maximum_players; absolute_player_index++)
+	{
+		s_game_results_player_data_update *player_data_update = &incremental_update->players[absolute_player_index];
+
+		player_data_update->valid = bitstream->read_bool("player-valid");
+		if (player_data_update->valid)
+		{
+			player_data_update->data_valid = bitstream->read_bool("player-data-valid");
+			if (player_data_update->data_valid)
+			{
+				bitstream->read_raw_data("player-data", &player_data_update->data, SIZEOF_BITS(player_data_update->data));
+			}
+			else
+			{
+				player_data_update->data.exists = bitstream->read_bool("player-exists");
+				player_data_update->data.standing = bitstream->read_integer("player-standing", 5) - 1;
+				player_data_update->data.ticks_played = bitstream->read_integer("player-ticks-played", 32);
+			}
+		}
+	}
+
+	for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+	{
+		s_game_results_team_data_update *team_data_update = &incremental_update->teams[team_index];
+
+		team_data_update->valid = bitstream->read_bool("team-valid");
+		if (team_data_update->valid)
+		{
+			team_data_update->data_valid = bitstream->read_bool("team-data-valid");
+			if (team_data_update->data_valid)
+			{
+				bitstream->read_raw_data("team-data", &team_data_update->data, SIZEOF_BITS(team_data_update->data));
+			}
+			else
+			{
+				team_data_update->data.exists = bitstream->read_bool("team-exists");
+				team_data_update->data.standing = bitstream->read_integer("team-standing", 5) - 1;
+				team_data_update->data.score = bitstream->read_signed_integer("team-score", SIZEOF_BITS(team_data_update->data.score));
+			}
+		}
+	}
+
+	for (long absolute_player_index = 0; absolute_player_index < k_maximum_players; absolute_player_index++)
+	{
+		s_game_results_player_statistics_update *player_statistics_update = &incremental_update->statistics.players[absolute_player_index];
+
+		player_statistics_update->statistics_valid = bitstream->read_bool("player-statistics-valid");
+		if (player_statistics_update->statistics_valid)
+		{
+			message_success = message_success && game_results_statistics_decode(bitstream, player_statistics_update->statistics, NUMBEROF(player_statistics_update->statistics), g_game_results_statistic_definitions, NUMBEROF(g_game_results_statistic_definitions));
+		}
+
+		player_statistics_update->medals_valid = bitstream->read_bool("player-medals-valid");
+		if (player_statistics_update->medals_valid)
+		{
+			message_success = message_success && game_results_statistics_decode(bitstream, player_statistics_update->medals, NUMBEROF(player_statistics_update->medals), g_game_results_medal_statistic_definitions, NUMBEROF(g_game_results_medal_statistic_definitions));
+		}
+
+		for (long damage_index = 0; damage_index < k_game_results_tracked_damage_count; damage_index++)
+		{
+			player_statistics_update->damage[damage_index].valid = bitstream->read_bool("player-damage");
+			if (player_statistics_update->damage[damage_index].valid)
+			{
+				message_success = message_success && game_results_statistics_decode(bitstream, player_statistics_update->damage[damage_index].statistics, NUMBEROF(player_statistics_update->damage[damage_index].statistics), g_game_results_damage_statistic_definitions, NUMBEROF(g_game_results_damage_statistic_definitions));
+			}
+		}
+	}
+
+	long player_vs_player_index = 0;
+	for (long a_absolute_player_index = 0; a_absolute_player_index < k_maximum_players; a_absolute_player_index++)
+	{
+		for (long b_absolute_player_index = 0; b_absolute_player_index < k_maximum_players; b_absolute_player_index++)
+		{
+			s_game_results_player_vs_player_statistics_update *player_vs_player_statistics_update = &incremental_update->statistics.player_vs_player[a_absolute_player_index][b_absolute_player_index];
+
+			player_vs_player_statistics_update->valid = bitstream->read_bool("player-vs-player-valid");
+			if (player_vs_player_statistics_update->valid)
+			{
+				message_success = message_success && game_results_statistics_decode(bitstream, player_vs_player_statistics_update->statistics, NUMBEROF(player_vs_player_statistics_update->statistics), g_game_results_player_vs_player_statistic_definitions, NUMBEROF(g_game_results_player_vs_player_statistic_definitions));
+			}
+			player_vs_player_index++;
+		}
+	}
+
+	for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+	{
+		s_game_results_team_statistics_update *team_statistics_update = &incremental_update->statistics.teams[team_index];
+
+		team_statistics_update->valid = bitstream->read_bool("team-valid");
+		if (team_statistics_update->valid)
+		{
+			message_success = message_success && game_results_statistics_decode(bitstream, team_statistics_update->statistics, NUMBEROF(team_statistics_update->statistics), g_game_results_statistic_definitions, NUMBEROF(g_game_results_statistic_definitions));
+		}
+	}
+
+	for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
+	{
+		s_game_results_machine_data_update *machine_data_update = &incremental_update->machines[machine_index];
+
+		machine_data_update->valid = bitstream->read_bool("machine-valid");
+		if (machine_data_update->valid)
+		{
+			bitstream->read_raw_data("machine-identifier", &machine_data_update->data.identifier, SIZEOF_BITS(machine_data_update->data.identifier));
+			machine_data_update->data.exists = bitstream->read_bool("machine-exists");
+			machine_data_update->data.connected_to_host = bitstream->read_bool("machine-connected");
+			machine_data_update->data.initial_host = bitstream->read_bool("machine-initial-host");
+			machine_data_update->data.host = bitstream->read_bool("machine-host");
+			machine_data_update->data.voluntary_quit = bitstream->read_bool("machine-voluntary-quit");
+		}
+	}
+
+	bitstream->pop_structure("game-result-update", NONE);
+
+	message_success = message_success && !bitstream->error_occurred();
+
+	return message_success;
+}
