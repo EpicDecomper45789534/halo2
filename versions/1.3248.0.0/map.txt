@@ -143,9 +143,12 @@
 # 180f0af40 ?unsupported_animation_compressor by animation codec table pointer at 181ce2180
 # 180f0af70 ?enabled by unit_animation_weapon_raised at 1811c1730
 # 180f14880 ?get_backend_allocation_size by neighbours
+# 180f4f080 ??0_signal by c_list_item_widget constructor at 180f64eb0 and c_list_widget constructor at 180f65940
+# 180f4f550 ??0c_screen_widget_setup_parameters by item_selected at 180fc3410 and single_player_difficulty_selected at 180fc9470
 # 180f55c10 ?user_interface_favorites_get by confirmed_remove_favorite and compare_squads
 # 180f55c20 ?user_interface_friends_get by compare_squads and handle_signin_state
 # 180f55c30 ?user_interface_controller_get_user_history by handle_signin_state and handle_event
+# 180f57e40 ?user_interface_render_end by render_frame_pregame at 180f23750
 # 180f58310 ?user_interface_test_screen by user_interface_test_screen_evaluate
 # 180f591b0 ?get_list_item_array by vtable 1818732e0 slot 22
 # 180f591c0 ?get_list_item_array_count by vtable 1818732e0 slot 23
@@ -156,8 +159,11 @@
 # 180f5f5f0 ?user_interface_networking_get_network_adapter_name by format_item at 180fc2580
 # 180f5fba0 ?user_interface_squad_get_countdown_delaying_player by update_game_start_status_text and Vista call graph
 # 180f603f0 ?user_interface_squad_is_clan_based by neighbouring squad routines and Vista call graph
+# 180f62500 ?get_intro_animation_delay_milliseconds by vtable 181874a50 slot 7
+# 180f62890 ?get_render_alpha by render at 180fb98c0 and render_progress_bar at 180f7b270
 # 180f62dd0 ?lost_focus by vtable 18186f070 slot 16
 # 180f62de0 ?received_focus by vtable 18186f070 slot 15
+# 180f62f00 ?render by vtable 181874a50 slot 4
 # 180f64370 ?get_intro_animation_delay_milliseconds by vtable 1818750f0 slot 7
 # 180f64380 ?get_string by vtable 1818750c8 slot 3
 # 180f65010 ?get_intro_animation_delay_milliseconds by vtable 1818752f8 slot 7
@@ -169,6 +175,8 @@
 # 180f69f50 ?get_text by vtable 1818759a8 slot 19
 # 180f6a380 ?post_render by vtable 18186f070 slot 35
 # 180f6a390 ?pre_initialize by vtable 18186f070 slot 21
+# 180f6c790 ?allow_backout_cancel_callback by item_selected at 180fcc920
+# 180f6c7a0 ?declined_favorite_change by user_interface_change_favorite at 180f51860
 # 180f73470 ?get_list_item_array by vtable 181877598 slot 22
 # 180f73490 ?get_load_function by vtable 181877670 slot 38
 # 180f737a0 ?receive by vtable 181877588 slot 0
@@ -196,6 +204,7 @@
 # 180fa5b70 ?get_list_item_array by vtable 181882190 slot 22
 # 180fa5b80 ?get_list_item_array_count by vtable 181882190 slot 23
 # 180fa5fa0 ?receive by vtable 181882180 slot 0
+# 180fa6430 ?attract_mode_start by attract_mode_start_evaluate at 180e61b70
 # 180fa94b0 ?get_list_item_array by vtable 181882e88 slot 22
 # 180fa94c0 ?get_list_item_array_count by vtable 181882e88 slot 23
 # 180fa96e0 ?receive by vtable 181882e78 slot 0
@@ -204,8 +213,11 @@
 # 180faa420 ?receive by vtable 181883100 slot 0
 # 180faaaa0 ?dispose by vtable 181883598 slot 1
 # 180fab420 ?initialize_for_new_map by vtable 181883598 slot 2
+# 180fac500 ?prepare_for_tag_reload by vtable 181883980 slot 9
+# 180fac510 ?recover_from_tag_load by vtable 181883980 slot 10
 # 180facf50 ?receive by vtable 181883c28 slot 0
 # 180fad440 ?get_load_function by vtable 181883ed0 slot 38
+# 180fad450 ?handle_event by vtable 181883ed0 slot 12
 # 180fad8e0 ?get_list_item_array by vtable 1818840b8 slot 22
 # 180fad8f0 ?get_list_item_array_count by vtable 1818840b8 slot 23
 # 180fada30 ?receive by vtable 1818840a8 slot 0
@@ -213,6 +225,7 @@
 # 180fafa80 ?get_list_item_array by vtable 181884c78 slot 22
 # 180fafa90 ?get_list_item_array_count by vtable 181884c78 slot 23
 # 180fb0710 ?receive by vtable 181884c68 slot 0
+# 180fb6670 ?can_receive_mouse_focus by vtable 181886778 slot 18
 # 180fb7380 ?get_load_function by vtable 181886940 slot 38
 # 180fb7390 ?handle_event by vtable 181886940 slot 12
 # 180fb8c10 ?get_text by vtable 181887098 slot 19
@@ -241,6 +254,7 @@
 # 180fc2a80 ?get_list_item_array by vtable 181889450 slot 22
 # 180fc2a90 ?get_list_item_array_count by vtable 181889450 slot 23
 # 180fc2aa0 ?receive by vtable 181889440 slot 0
+# 180fc2ab0 ?setting_selected by c_about_dialog_edit_list constructor at 180fc2870
 # 180fc30e0 ?get_list_item_array by vtable 1818895f8 slot 22
 # 180fc30f0 ?get_list_item_array_count by vtable 1818895f8 slot 23
 # 180fc3400 ?receive by vtable 1818895e8 slot 0
@@ -495,7 +509,7 @@
 1800bcce0  116 interface/screens/screen_postgame_statistics.cpp ?pre_initialize@c_screen_pcr@@UEAAXXZ
 1800bdf90   11 interface/screens/screen_postgame_statistics.cpp ?user_interface_get_multiplayer_postgame_statistics_valid@@YA_NXZ
 1800be208    - f ??_9c_base_pcr_list@@$BNI@AA
-1800be7d0    - f ?print@?$c_static_wchar_string@$0CAA@@@QEAAPEB_WPEB_WZZ
+1800be7d0  121 game/game_engine.cpp ?print@?$c_static_wchar_string@$0CAA@@@QEAAPEB_WPEB_WZZ
 1800beab0   94 main/main_game.cpp ?main_game_launch_set_difficulty@@YAXJ@Z
 1800beb20   59 main/main_game.cpp ?main_game_launch_set_coop_player_count@@YAXJ@Z
 1800beb70    - f ?main_game_launch_set_multiplayer_variant@@YAXPEBD@Z
@@ -680,7 +694,7 @@
 180badbd0  199 ai/ai_reference_frame.cpp ?ai_vector_from_points3d@@YAXPEBTreal_point3d@@PEBUai_point3d@@PEATreal_vector3d@@@Z
 180badca0  450 ai/ai_reference_frame.cpp ?ai_vector_from_points3d@@YAXPEBUai_point3d@@0PEATreal_vector3d@@@Z
 180bade70  295 ai/ai_reference_frame.cpp ?environment_object_refresh_reference_frame@@YA_NPEAUpathfinding_data@@J@Z
-180badfa0    - f ?inverse_project_point3d@@YAPEATreal_point3d@@PEBT1@F_NPEAT1@@Z
+180badfa0  186 ai/ai_reference_frame.cpp ?inverse_project_point3d@@YAPEATreal_point3d@@PEBT1@F_NPEAT1@@Z
 180bae060  186 ai/ai_reference_frame.cpp ?project_point3d@@YAPEATreal_point3d@@PEBT1@F_NPEAT1@@Z
 180bae120  280 ai/ai_reference_frame.cpp ?sector_find_reference_frame@@YAFJ@Z
 180bae240  158 ai/behavior.cpp ?vector_from_points3d@@YAPEATreal_vector3d@@PEBTreal_point3d@@0PEAT1@@Z
@@ -2431,6 +2445,7 @@
 180c81ce0  100 text/unicode.cpp ?uungetc@@YA_W_WPEAU_iobuf@@@Z
 180c81d50  190 text/unicode.cpp ?uvfprintf@@YAHPEAU_iobuf@@PEB_WPEAD@Z
 180c81e10  140 text/unicode.cpp ?uvprintf@@YAHPEB_WPEAD@Z
+180c81ea0    - f ?uvsnzprintf@@YAHPEA_WJPEB_WPEAD@Z
 180c81fa0  343 text/unicode.cpp ?wchar_escape_character_to_utf32@@YA?AUutf32@@_WPEA_N@Z
 180c82100  159 text/unicode.cpp ?wchar_string_to_ascii_string@@YAXPEB_WPEADJ@Z
 180c821a0  153 text/unicode.cpp ?wchar_string_to_utf32_character@@YA?AUutf32@@PEB_WPEAPEB_W@Z
@@ -5295,7 +5310,7 @@
 180e097f0  115 game/game_engine_ctf.cpp ??A?$c_static_array@Us_return_zone_info@@$08@@QEAAAEAUs_return_zone_info@@J@Z
 180e09870  344 game/game_engine_ctf.cpp ?assault_find_bomb_placed_post_team_index@@YAJJ@Z
 180e099d0  649 game/game_engine_ctf.cpp ?assault_opaque_render_proc@@YAXJFJJJJPEBUs_rendered_geometry@@@Z
-180e09c60    - f ?assault_transparent_render_proc@@YAXPEAE@Z
+180e09c60   19 game/game_engine_ctf.cpp ?assault_transparent_render_proc@@YAXPEAE@Z
 180e09ff0  616 game/game_engine_ctf.cpp ?create_flag@@YAXJ@Z
 180e0a260  215 game/game_engine_ctf.cpp ?ctf_bomb_get_arming_theta@@YAMJ@Z
 180e0a340 3139 game/game_engine_ctf.cpp ?ctf_determine_arming_zone_data@@YAXJ@Z
@@ -5708,7 +5723,7 @@
 180e5ded0  384 sound/sound_math.cpp ?calculate_individual_positional_speaker_gain@@YAMPEBTreal_vector3d@@W4e_sound_speaker@@_N@Z
 180e5e050  179 sound/sound_math.cpp ?calculate_positional_plus_center_speaker_gain@@YAXPEBTreal_vector3d@@PEAV?$c_static_array@M$04@@_N@Z
 180e5e110  218 sound/sound_math.cpp ?calculate_positional_speaker_gain@@YAXPEBTreal_vector3d@@PEAV?$c_static_array@M$03@@_N@Z
-180e5e1f0    - f ?calculate_positional_speaker_gain_internal@@YAXPEBTreal_vector3d@@PEAV?$c_static_array@M$04@@_NJ@Z
+180e5e1f0  783 sound/sound_math.cpp ?calculate_positional_speaker_gain_internal@@YAXPEBTreal_vector3d@@PEAV?$c_static_array@M$04@@_NJ@Z
 180e5ec20    - f ?game_sound_calculate_obstruction@@YAXJPEAUs_game_sound_obstruction_parameters@@@Z
 180e5f130  151 sound/game_sound_transmission.cpp ?sound_occluded_simply@@YA_NJPEBUs_sound_source@@M@Z
 180e5f280    - f ?sound_manager_event_fire@@YAXJPEBUs_cache_file_sound_permutation@@FJJ@Z
@@ -6763,7 +6778,7 @@
 180e89420  393 animations/animation_definitions.cpp ?get_animation_starting_point@c_model_animation_graph@@QEBA_NVc_animation_id@@PEAUreal_orientation@@@Z
 180e895b0    - f ?get_animation_type@c_model_animation@@QEBAFXZ
 180e895c0  181 animations/animation_definitions.cpp ?get_blend_screen_bounds@c_model_animation_graph@@QEBAPEBUanimation_aiming_screen_bounds@@Vc_animation_id@@@Z
-180e89690    - f ?get_data@c_animation_data@@QEBAPEBEJJ@Z
+180e89690  344 animations/animation_data.cpp ?get_data@c_animation_data@@QEBAPEBEJJ@Z
 180e89800  108 animations/animation_definitions.cpp ?get_effect_event@c_model_animation@@QEBAPEBUs_effect_event@@J@Z
 180e89870   23 animations/animation_definitions.cpp ?get_effect_reference@c_model_animation_graph@@QEBAPEBUanimation_graph_effect_reference@@J@Z
 180e89890    - f ?get_frame_count@c_model_animation@@QEBAFXZ
@@ -7446,7 +7461,7 @@
 180f0c230    - f ??0c_debug_menu_item_type_long@@QEAA@PEAVc_debug_menu@@PEBD_NPEAVc_debug_menu_value@@JJJ@Z
 180f0c270    - f ??0c_debug_menu_item_type_real@@QEAA@PEAVc_debug_menu@@PEBD_NPEAVc_debug_menu_value@@MMM@Z
 180f0c2c0    - f ??0c_debug_menu_item_type_short@@QEAA@PEAVc_debug_menu@@PEBD_NPEAVc_debug_menu_value@@FFF@Z
-180f0cfd0    - f ??0c_debug_menu_value_hs_global_external@@QEAA@PEBD@Z
+180f0cfd0  247 debug/menu/debug_menu_value_hs_global_external.cpp ??0c_debug_menu_value_hs_global_external@@QEAA@PEBD@Z
 180f0d0d0  260 debug/menu/debug_menu_value_hs_global_external.cpp ?get@c_debug_menu_value_hs_global_external@@UEAAKXZ
 180f0d1e0   36 debug/menu/debug_menu_value_hs_global_external.cpp ?get_hs_type@c_debug_menu_value_hs_global_external@@QEBAFXZ
 180f0d210  287 debug/menu/debug_menu_value_hs_global_external.cpp ?set@c_debug_menu_value_hs_global_external@@UEAAXK@Z
@@ -7742,6 +7757,7 @@
 180f39660  256 render/render_submit.cpp ?render_submit_profile_increment@@YAXFJJ@Z
 180f39760  781 render/render_submit.cpp ?render_submit_profile_render@@YAXXZ
 180f39a70   20 render/render_submit.cpp ?render_submit_profile_reset@@YAXXZ
+180f39a90    - f ?render_submit_render_transparent@@YAXPEAEP6A_NJFJJJJPEAUs_rendered_geometry@@@ZP6AXJFJJJJPEBU1@@Z@Z
 180f39bf0    - f ?render_submit_shader_and_part_to_primitive@@YAXFJJMP6A_NJFJJJJPEAUs_rendered_geometry@@@ZP6AXJFJJJJPEBU1@@ZP6AXPEAE@ZJJPEBTreal_point3d@@PEBUreal_plane3d@@@Z
 180f39ff0    - f ?blam_zlib_free@@YAXPEAX0@Z
 180f3a0b0    - f ?blam_zlib_malloc@@YAPEAXPEAXII@Z
@@ -7843,10 +7859,10 @@
 180f4e7a0  821 render/render_light_suppression.cpp ?sort_list_by@c_environment_light_suppressor@@AEAAXW4e_sort_variable@1@JJ@Z
 180f4eed0  387 decorators/decorator_projected_decals.cpp ?decorator_build_decal_bounding_volume@@YAXAEBUs_decorator_projected_decal@@PEAUreal_matrix4x3@@PEATreal_rectangle3d@@@Z
 180f4f070   15 decorators/decorator_projected_decals.cpp ?get_projected_decal@c_decorator_placement_definition@@QEBAAEBUs_decorator_projected_decal@@J@Z
-180f4f080    - f ??0_signal@@QEAA@XZ
+180f4f080   11 interface/signal_slot.cpp ??0_signal@@QEAA@XZ
 180f4f090   17 interface/signal_slot.cpp ??0_slot@@QEAA@XZ
 180f4f0b0  266 interface/signal_slot.cpp ??1_signal@@QEAA@XZ
-180f4f1c0    - f ??1_slot@@QEAA@XZ
+180f4f1c0   50 interface/signal_slot.cpp ??1_slot@@QEAA@XZ
 180f4f200  334 interface/signal_slot.cpp ?_connect@_signal@@QEAAXPEAV_slot@@@Z
 180f4f350  205 interface/signal_slot.cpp ?disconnect@_signal@@QEAAXPEAV_slot@@@Z
 180f4f420  244 interface/signal_slot.cpp ?disconnect_all@_signal@@QEAAXXZ
@@ -7924,6 +7940,7 @@
 180f56440    - f ?user_interface_go_back@@YAXW4e_user_interface_channel@@W4e_window_index@@@Z
 180f566d0    - f ?user_interface_go_back_to_screen@@YA_NW4e_user_interface_channel@@W4e_window_index@@W4e_screen_id@@@Z
 180f56a00    - f ?user_interface_handle_player_profile_file_error@@YAXFW4e_saved_game_file_error@@@Z
+180f57070    - f ?user_interface_is_active_for_user@@YA_NJ@Z
 180f571f0   44 interface/user_interface.cpp ?user_interface_window_is_topmost@@YA_NW4e_user_interface_channel@@W4e_window_index@@@Z
 180f57220    - f ?user_interface_is_screen_active_on_channel@@YA_NW4e_user_interface_channel@@W4e_window_index@@W4e_screen_id@@@Z
 180f57340   69 interface/user_interface.cpp ?user_interface_locate_tag@@YAJW4e_screen_id@@@Z
@@ -8152,7 +8169,7 @@
 180f65720   50 interface/user_interface_widget_list_item.cpp ?should_render@c_list_item_widget@@UEAA_NXZ
 180f65760  307 interface/user_interface_widget_list_item.cpp ?update@c_list_item_widget@@UEAAXXZ
 180f658a0  138 interface/user_interface_widget_list_item.cpp ?update_child_bitmaps_based_on_focused_state@c_list_item_widget@@QEAAXXZ
-180f65940    - f ??0c_list_widget@@QEAA@F@Z
+180f65940  131 interface/user_interface_widget_list.cpp ??0c_list_widget@@QEAA@F@Z
 180f65a40 1000 interface/user_interface_widget_list.cpp ?advance_list@c_list_widget@@QEAAXD@Z
 180f65e30  439 interface/user_interface_widget_list.cpp ?handle_mouse_button_press@c_list_widget@@QEAA_NXZ
 180f65ff0   60 interface/user_interface_widget_list.cpp ?circular_data_next_index@c_list_widget@@SAJPEAUs_data_array@@J@Z
@@ -8710,7 +8727,7 @@
 180fa9550   42 interface/screens/screen_custom_game_map_select.cpp ?initialize@c_custom_game_map_list@@UEAAXXZ
 180fa96e0   11 interface/screens/screen_custom_game_map_select.cpp ?receive@?$c_slot2@Vc_custom_game_map_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fa96f0    - f ?try_setting_list_to_last_used_profile@c_custom_game_map_list@@QEAAXXZ
-180fa9b60    - f ??0c_screen_single_player_difficulty_select@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fa9b60  112 interface/screens/screen_single_player_level_select.cpp ??0c_screen_single_player_difficulty_select@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
 180fa9bd0    - f ??0c_single_player_level_list@@QEAA@F_N@Z
 180faa0d0    8 interface/screens/screen_single_player_level_select.cpp ?get_list_item_array@c_single_player_level_list@@UEAAPEAVc_list_item_widget@@XZ
 180faa0e0    6 interface/screens/screen_single_player_level_select.cpp ?get_list_item_array_count@c_single_player_level_list@@UEAAJXZ
@@ -9356,10 +9373,10 @@
 180fd7d60   16 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load@c_screen_invert_look_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fd7d70   10 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load@c_screen_look_sensitivity_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fd7d80   16 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load@c_screen_restore_controller_defaults_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180fd7d90    - f ?load_for_in_game@c_screen_auto_level_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180fd7da0    - f ?load_for_in_game@c_screen_invert_look_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180fd7db0    - f ?load_for_in_game@c_screen_look_sensitivity_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180fd7dc0    - f ?load_for_in_game@c_screen_restore_controller_defaults_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fd7d90   10 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load_for_in_game@c_screen_auto_level_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fd7da0   16 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load_for_in_game@c_screen_invert_look_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fd7db0   10 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load_for_in_game@c_screen_look_sensitivity_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fd7dc0   16 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load_for_in_game@c_screen_restore_controller_defaults_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fd7dd0   10 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load_for_mouse@c_screen_auto_level_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fd7de0   16 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load_for_mouse@c_screen_invert_look_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fd7df0   10 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?load_for_mouse@c_screen_look_sensitivity_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
@@ -9368,7 +9385,7 @@
 180fd7f60   82 interface/screens/screen_controller_settings_menu.cpp ?post_initialize@c_screen_vibration_setting_menu@@UEAAXXZ
 180fd7fc0   11 interface/screens/screen_multiplayer_controller_settings_menu.cpp ?receive@?$c_slot2@Vc_multiplayer_controller_settings_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fd7ff0  516 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ??0c_multiplayer_keyboard_settings_list@@QEAA@F@Z
-180fd8200    - f ??0c_screen_invert_dual_wield_setting_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd8200  112 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ??0c_screen_invert_dual_wield_setting_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
 180fd8270    - f ??0c_screen_keyboard_settings_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@FW4e_screen_id@@@Z
 180fd8480  168 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ?format_item@c_multiplayer_keyboard_settings_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180fd8530    8 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ?get_list_item_array@c_multiplayer_keyboard_settings_list@@UEAAPEAVc_list_item_widget@@XZ
@@ -9381,20 +9398,20 @@
 180fd8870  204 interface/screens/screen_keyboard_settings_menu.cpp ?load@c_screen_keyboard_settings_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fd8940  182 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ?load_for_in_game@c_screen_invert_dual_wield_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fd8a00  211 interface/screens/screen_keyboard_settings_menu.cpp ?load_for_in_game@c_screen_keyboard_settings_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180fd8ae0    - f ?load_for_mouse_in_game@c_screen_auto_level_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180fd8af0    - f ?load_for_mouse_in_game@c_screen_invert_look_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180fd8b10    - f ?load_for_mouse_in_game@c_screen_look_sensitivity_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180fd8b20    - f ?load_for_mouse_in_game@c_screen_restore_controller_defaults_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fd8ae0   12 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ?load_for_mouse_in_game@c_screen_auto_level_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fd8af0   18 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ?load_for_mouse_in_game@c_screen_invert_look_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fd8b10   12 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ?load_for_mouse_in_game@c_screen_look_sensitivity_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fd8b20   18 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ?load_for_mouse_in_game@c_screen_restore_controller_defaults_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fd8b40   82 interface/screens/screen_keyboard_settings_menu.cpp ?post_initialize@c_screen_invert_dual_wield_setting_menu@@UEAAXXZ
 180fd8ba0   11 interface/screens/screen_multiplayer_keyboard_settings_menu.cpp ?receive@?$c_slot2@Vc_multiplayer_keyboard_settings_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fd8bd0  551 interface/screens/screen_multiplayer_video_settings_menu.cpp ??0c_multiplayer_video_settings_list@@QEAA@F@Z
-180fd8e00    - f ??0c_screen_anti_aliasing_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
-180fd8e70    - f ??0c_screen_brightness_level_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
-180fd8ee0    - f ??0c_screen_display_mode_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
-180fd8f50    - f ??0c_screen_gamma_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
-180fd8fc0    - f ??0c_screen_resolution_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
-180fd9030    - f ??0c_screen_restore_video_defaults_setting_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
-180fd90a0    - f ??0c_screen_safe_area_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd8e00  112 interface/screens/screen_multiplayer_video_settings_menu.cpp ??0c_screen_anti_aliasing_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd8e70  112 interface/screens/screen_multiplayer_video_settings_menu.cpp ??0c_screen_brightness_level_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd8ee0  112 interface/screens/screen_multiplayer_video_settings_menu.cpp ??0c_screen_display_mode_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd8f50  112 interface/screens/screen_multiplayer_video_settings_menu.cpp ??0c_screen_gamma_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd8fc0  112 interface/screens/screen_multiplayer_video_settings_menu.cpp ??0c_screen_resolution_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd9030  112 interface/screens/screen_multiplayer_video_settings_menu.cpp ??0c_screen_restore_video_defaults_setting_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd90a0  112 interface/screens/screen_multiplayer_video_settings_menu.cpp ??0c_screen_safe_area_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
 180fd91e0  186 interface/screens/screen_multiplayer_video_settings_menu.cpp ?format_item@c_multiplayer_video_settings_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180fd92a0    8 interface/screens/screen_multiplayer_video_settings_menu.cpp ?get_list_item_array@c_multiplayer_video_settings_list@@UEAAPEAVc_list_item_widget@@XZ
 180fd92b0    6 interface/screens/screen_multiplayer_video_settings_menu.cpp ?get_list_item_array_count@c_multiplayer_video_settings_list@@UEAAJXZ
@@ -9409,8 +9426,8 @@
 180fd9990  182 interface/screens/screen_multiplayer_video_settings_menu.cpp ?load_for_in_game@c_screen_safe_area_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fd9a50   11 interface/screens/screen_multiplayer_video_settings_menu.cpp ?receive@?$c_slot2@Vc_multiplayer_video_settings_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fd9a80  399 interface/screens/screen_multiplayer_audio_settings_menu.cpp ??0c_multiplayer_audio_settings_list@@QEAA@F@Z
-180fd9c10    - f ??0c_screen_restore_audio_defaults_setting_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
-180fd9c80    - f ??0c_screen_volume_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd9c10  112 interface/screens/screen_multiplayer_audio_settings_menu.cpp ??0c_screen_restore_audio_defaults_setting_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fd9c80  112 interface/screens/screen_multiplayer_audio_settings_menu.cpp ??0c_screen_volume_menu@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
 180fd9dc0  114 interface/screens/screen_multiplayer_audio_settings_menu.cpp ?format_item@c_multiplayer_audio_settings_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180fd9e40    8 interface/screens/screen_multiplayer_audio_settings_menu.cpp ?get_list_item_array@c_multiplayer_audio_settings_list@@UEAAPEAVc_list_item_widget@@XZ
 180fd9e50    6 interface/screens/screen_multiplayer_audio_settings_menu.cpp ?get_list_item_array_count@c_multiplayer_audio_settings_list@@UEAAJXZ
@@ -9884,7 +9901,7 @@
 181002990   84 networking/logic/network_session_interface.cpp ?network_squad_session_get_xuids@@YA_NPEAJPEAPEB_K@Z
 181002a30   82 networking/logic/network_session_interface.cpp ?network_squad_session_set_xuids@@YA_NJPEB_K@Z
 181002a90   95 networking/session/network_session.cpp ?observer_owner@c_network_session@@QEBA?AW4e_network_observer_owner@@XZ
-181002af0    - f ?session_index@c_network_session@@QEBAJXZ
+181002af0   95 networking/logic/network_session_interface.cpp ?session_index@c_network_session@@QEBAJXZ
 181002b50  104 networking/logic/life_cycle/life_cycle_handler_joining.cpp ?session_mode@c_network_session@@QEBAJXZ
 181002bc0    - f ?session_type@c_network_session@@QEBA?AW4e_network_session_type@@XZ
 181002c20    - f ?network_webstats_disable@@YAX_N@Z
@@ -10311,7 +10328,7 @@
 181062580  428 networking/online/voice_observer.cpp ?update_local_player_dead_masks@c_voice_observer@@AEAAXXZ
 181062730  433 networking/online/voice_observer.cpp ?update_local_player_death_gurgles@c_voice_observer@@AEAAXXZ
 1810628f0    - f ?update_local_player_proximity_masks@c_voice_observer@@AEAAXXZ
-181062c00    - f ?update_local_player_push_to_talk_masks@c_voice_observer@@AEAAXXZ
+181062c00  622 networking/online/voice_observer.cpp ?update_local_player_push_to_talk_masks@c_voice_observer@@AEAAXXZ
 181062e70  568 networking/online/voice_observer.cpp ?update_local_player_push_to_talk_timers@c_voice_observer@@AEAAXXZ
 1810630b0  281 networking/online/voice_observer.cpp ?update_local_players_out_of_game_incoming_voice_status@c_voice_observer@@AEAAXXZ
 1810635d0   44 networking/session/network_voting_manager.cpp ?delete_ballot@c_network_voting_manager@@AEAAPEAUs_ballot@@XZ
@@ -11845,8 +11862,10 @@
 18116cd30  224 units/units.cpp ?unit_arbiter_active_camouflage_meter@@YAMJ@Z
 18116ce10  239 units/units.cpp ?unit_arbiter_active_camouflage_play_sound@@YAXJF@Z
 18116cf00    - f ?unit_arbiter_set_active_camouflage@@YAXJ_N@Z
+18116d890    - f ?unit_can_enter_seat@@YA_NJJFPEAJPEA_N@Z
 18116de00    - f ?unit_can_pickup_weapon@@YA_NJJPEAUunit_weapon_pickup_result@@@Z
 18116e410  378 units/units.cpp ?unit_can_see_point@@YA_NJPEBTreal_point3d@@M@Z
+18116e590    - f ?unit_can_use_seat_entry_marker@@YA_NJJFPEBTreal_point3d@@PEBTreal_vector3d@@@Z
 18116e860   13 units/units.cpp ?unit_can_use_weapon@@YA_NJJ@Z
 18116e870    - f ?unit_can_use_weapon_in_seat@@YA_NJJJ@Z
 18116ea60  302 units/units.cpp ?unit_can_zoom@@YA_NJ@Z
@@ -11857,7 +11876,7 @@
 1811713c0  271 units/units.cpp ?unit_compute_boost_fraction@@YAMJ@Z
 1811714d0  949 units/units.cpp ?unit_compute_function_value@@YA_NJW4string_id@@PEAMPEA_N@Z
 181171890    - f ?unit_compute_ping_type@@YAJJ_N0000MM@Z
-181171ad0    - f ?unit_consider_nearby_seats@@YAXJJPEAJPEAF1PEAMPEA_N@Z
+181171ad0 1381 units/units.cpp ?unit_consider_nearby_seats@@YAXJJPEAJPEAF1PEAMPEA_N@Z
 181172040    - f ?unit_control@@YAXJPEBUunit_control_data@@@Z
 181172180    - f ?unit_control_clear@@YAXPEAUunit_control_data@@@Z
 181172210    - f ?unit_control_verify@@YAXPEBUunit_control_data@@@Z
@@ -12595,7 +12614,7 @@
 1811e56f0   13 cache/pc_texture_cache.cpp ?texture_cache_bitmap_loaded@@YAPEAXPEAUbitmap_data@@MPEA_N@Z
 1811e57b0   26 cache/pc_texture_cache.cpp ?texture_cache_bitmap_permanently_lock@@YA_NPEAUbitmap_data@@@Z
 1811e57d0   16 cache/pc_texture_cache.cpp ?texture_cache_bitmap_precache@@YAPEAXPEAUbitmap_data@@MPEA_N@Z
-1811e5810    - f ?texture_cache_block_for_one_frame@@YAXW4e_texture_cache_block_type@@@Z
+1811e5810   17 cache/pc_texture_cache.cpp ?texture_cache_block_for_one_frame@@YAXW4e_texture_cache_block_type@@@Z
 1811e5a30    - f ?texture_cache_close_pregame@@YAXXZ
 1811e5ab0    - f ?texture_cache_free@@YAXPEAXPEBDJ@Z
 1811e5c10   30 cache/pc_texture_cache.cpp ?texture_cache_predict@@YA_NPEAUbitmap_data@@@Z
@@ -15552,6 +15571,7 @@
 1817b6d88    - d ??_C@_0DG@LDBKECHN@built_in_game_variant?5?$DM?5k_built@
 1817b6dc0    - d ??_C@_0GC@BOOABMOO@built_in_game_variant_table?$FLbui@
 1817b6e68    - d ?global_projection3d_mappings@@3QAY112$$CBFA
+1817b6e90    - d ?global_projection3d_inverse_mappings@@3QAY112$$CBFA
 1817b6f78    - d ??_C@_0BE@EJCPMPNA@p2d?5?$CG?$CG?5plane?5?$CG?$CG?5p3d@
 1817b6f90    - d ??_C@_0DK@BHDDICCM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817b6fd0    - d ??_C@_07CJMBKHEI@forward@
@@ -17050,6 +17070,7 @@
 1818278f0    - d ??_C@_0CI@BDHEMDKK@localized_and_normalized_sound_@
 181827918    - d ??_C@_0BC@HAJADPOI@out_speaker_gains@
 181827930    - d ??_C@_0CE@MLCNGIGH@MAX?$CIminimum_distance?0distance?$CJ?5@
+181827958    - d ??_C@_0CP@NEFJEHPN@speaker_count?5?$DM?$DN?5NUMBEROF?$CIk_spe@
 181827b84    - d ??_C@_03NFKEKGGK@all@
 181827cd0    - d ??_C@_0EA@PGPHDLDO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181827d10    - d ??_C@_0DB@DIMHOICB@IN_RANGE?$CIstripped_path?0?5origina@
@@ -17236,6 +17257,7 @@
 181858b50    - d ??_C@_0GG@GOEICHJK@IN_RANGE?$CIg_debug_collision_dama@
 181858d60    - d ??_C@_0ED@MBFLFEOH@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181858da8    - d ??_C@_0N@BKBIOOCD@m_data_sizes@
+181858db8    - d ??_C@_0BM@PNHGGPOF@offset?$CLsize?5?$DM?$DN?5total_size?$CI?$CJ@
 181858de0    - d ??_C@_0EM@KOCJHHEO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181858e30    - d ??_C@_0CF@MAEDGJAD@index?$DO?$DN0?5?$CG?$CG?5index?$DMframe_events?4@
 181858e58    - d ??_C@_0CF@MEOJJNOI@index?$DO?$DN0?5?$CG?$CG?5index?$DMsound_events?4@
@@ -17633,7 +17655,9 @@
 181863390    - d ??_C@_0BH@BHMGEFFM@duration_seconds?$DO?$DN0?40f@
 181863430    - d ??_C@_0EG@CCLKFDEC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181863478    - d __real@429e0000
+181863830    - d ??_7c_debug_menu_value_hs_global_external@@6B@
 181863840    - d ??_C@_0FK@MOIPGENM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1818638a0    - d ??_C@_0P@BJIANEEM@hs_global_name@
 1818638b0    - d ??_C@_0EB@FENHCMEI@hs_external_globals?$FLm_hs_global@
 181863a60    - d ??_C@_0EA@OGBLLHKE@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181863aa0    - d ??_C@_0N@PFNGGKAM@result_point@
@@ -18347,6 +18371,7 @@
 1818753b0    - d ??_C@_0FF@MHGHFDFF@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181875408    - d ??_C@_0BE@JCHHCOGA@get_parent_screen?$CI?$CJ@
 181875420    - d ??_C@_0BK@DPKLHMKF@animation_reference?$CB?$DNNULL@
+181875470    - d ??_7c_list_widget@@6B@
 181875540    - d ??_C@_0FA@INNJAOHL@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181875590    - d ??_C@_0BM@LFOBOHKJ@get_parent_screen?$CI?$CJ?5?$CB?$DN?5NULL@
 1818755b0    - d ??_C@_0CL@JENPNFLL@list?5referenced?5a?5skin?5that?5doe@
@@ -18516,6 +18541,7 @@
 181882da0    - d ??_C@_0DL@GMKNMDOE@user_interface_objectives_get_s@
 181882de0    - d ??_C@_0DE@GEDAEHOK@IN_RANGE?$CIindex?0?5NONE?0?5k_max_num@
 181882e14    - d ??_C@_15JNBOKNOG@?$AA?$AN?$AA?6@
+1818831e8    - d ??_7c_screen_single_player_difficulty_select@@6B@
 181883330    - d ??_C@_0GC@MDHEGNMJ@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181883480    - d ??_C@_0L@GBFOBFLP@text?$CB?$DNNULL@
 181883660    - d ??_C@_0EM@PIMJHJDJ@c?3?2mcc?2main?2h2?2prjh2a2?2original@
@@ -18849,6 +18875,7 @@
 181891590    - d ??_C@_0CB@IGMELKPF@mp?5controller?5settings?5game?5lis@
 181891700    - d ??_7?$c_slot2@Vc_multiplayer_keyboard_settings_list@@PEAUs_event_record@@J@@6B@
 181891710    - d ??_7c_multiplayer_keyboard_settings_list@@6B@
+1818917e8    - d ??_7c_screen_invert_dual_wield_setting_menu@@6B@
 181891930    - d ??_C@_0FM@CKPAGDMG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181891ae0    - d ??_C@_0FE@IEEBNEML@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181891b40    - d ??_C@_0GH@BJIHJIPP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
@@ -23518,6 +23545,7 @@
 183d18c81    - d ?g_geometry_cache_flushing@@3_NA
 183d18c90    - d ?geometry_cache_debug_options@@3Ugeometry_cache_debug_options_definition@@A
 183d18c98    - d ?pc_geometry_cache_globals@@3Us_pc_geometry_cache_globals@@A
+183d19690    - d ?pc_texture_cache_globals@@3Us_pc_texture_cache_globals@@A
 183d2d3b8    - d ?g_rasterizer_report_shader_code@@3_NA
 183d2d3ba    - d ?g_rasterizer_stencil_in_use@@3_NA
 183d2d3c0    - d ?rasterizer_bloom_globals@@3PEAUs_rasterizer_bloom_globals@@EA
