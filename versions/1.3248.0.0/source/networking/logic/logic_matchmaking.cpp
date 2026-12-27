@@ -75,3 +75,18 @@ void c_matchmaker::stop()
 
 	m_state = NULL;
 }
+
+long c_matchmaker::get_status() const
+{
+	return m_status;
+}
+
+bool c_matchmaker::matchmaker_aborted() const
+{
+	return m_status == _matchmaker_status_aborted;
+}
+
+bool c_matchmaker::matchmaker_succeeded() const
+{
+	return m_status == _matchmaker_status_succeeded;
+}
