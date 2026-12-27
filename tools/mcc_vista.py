@@ -30,8 +30,86 @@ def adapt_header(name, text):
         text = text.replace("\tbyte unknown90[0x5A]; /* 0x90 */\n", "")
         text = text.replace("\trender_projection projection;\n\ts_render_fog fog;",
                             "\trender_projection projection;\n\tbyte unknown_before_fog[0x74];\n\ts_render_fog fog;")
+    elif name == "bitmaps/bitmaps.h":
+        # Size override used by both pixel size queries. Other new fields are unidentified.
+        text = text.replace("\t_bitmap_unknown13_bit,", "\t_bitmap_unknown13_bit,\n\t_bitmap_explicit_pixel_data_size_bit,")
+        text = text.replace("\tlong cache_block_index[k_texture_size_count];",
+                            "\tlong explicit_pixel_data_size;\n\tbyte unknown2c[20];\n\tlong cache_block_index[k_texture_size_count];")
+        text += '\nstatic_assert(sizeof(bitmap_data) == 0xa8, "bitmap_data");\n'
+    elif name == "saved_games/game_variant.h":
+        text = text.replace("\tk_game_variant_type_count",
+                            "\t_game_variant_type_medic,\n\t_game_variant_type_vip,\n"
+                            "\t_game_variant_type_infection,\n\t_game_variant_type_headhunter,\n"
+                            "\tk_game_variant_type_count")
+        text = text.replace("\tk_built_in_game_variant_count",
+                            "\t_built_in_game_variant_medic,\n\t_built_in_game_variant_vip,\n"
+                            "\t_built_in_game_variant_infection,\n\tk_built_in_game_variant_count")
+    elif name == "saved_games/saved_game_files.h":
+        text = text.replace("\tk_number_of_saved_game_file_types,",
+                            "\t_saved_game_file_type_game_variant_medic,\n"
+                            "\t_saved_game_file_type_game_variant_vip,\n"
+                            "\t_saved_game_file_type_game_variant_infection,\n"
+                            "\tk_number_of_saved_game_file_types,")
+        text = text.replace("k_last_game_variant_saved_game_file_type = _saved_game_file_type_game_variant_territories",
+                            "k_last_game_variant_saved_game_file_type = _saved_game_file_type_game_variant_infection")
     elif name == "rasterizer/rasterizer_vertex_buffers.h":
         text = text.replace('#include "cseries/system_headers.h"', "")
+    elif name == "objects/objects.h":
+        # The header block references begin at 0x110 in an object datum.
+        text = text.replace("object_header_block_reference original_node_orientations;",
+                            "byte unknown108[4];\n\tobject_header_block_reference original_node_orientations;")
+        text += '\nstatic_assert(sizeof(object_datum) == 0x130, "object_datum");\n'
+    elif name == "units/units.h":
+        # The seat acceleration data now extends to 0x2ec in a unit datum.
+        # The predicted vehicle and the animation block are at 0x2ec and 0x384.
+        text = text.replace("long predicted_vehicle_index;", "byte unknown184[56];\n\tlong predicted_vehicle_index;")
+        text = text.replace("\tbyte unknown2ac[4];\n", "")
+        text += '\nstatic_assert(sizeof(unit_datum) == 0x390, "unit_datum");\n'
+    elif name == "ai/props.h":
+        # clump_new_prop_init and clump_new_prop_absorb establish the new
+        # field order. The state block now starts at 0x54.
+        text = text.replace("short lighting;", "char lighting;")
+        start = text.index("struct prop_datum\n{")
+        end = text.index("\n};", start)
+        text = text[:start] + """struct prop_datum
+{
+	short identifier;
+	short importance;
+	short type;
+	short status;
+	long object_index;
+	long forced_retention_time;
+	long next_prop_index;
+	long first_prop_ref_index;
+	long team_index;
+	long actor_index;
+	bool swarm;
+	bool enemy;
+	bool ally;
+	bool player;
+	bool ignore;
+	bool ally_status_changed;
+	bool sighted;
+	bool greeted;
+	real damage_sustained;
+	real damage_inflicted;
+	bool vocalized_investigate;
+	bool vocalized_pursuit;
+	bool vocalized_pursuit_failure;
+	bool vocalized_remind;
+	bool resurrecting;
+	char current_pursuit_index;
+	char num_discarded_areas;
+	long last_fight_vocalize_time;
+	zone_area_ref discarded_pursuit_areas[k_maximum_discarded_pursuit_areas];
+	zone_area_ref pursuit_area;
+	prop_state state;""" + text[end:]
+        text += '\nstatic_assert(sizeof(prop_datum) == 0xbc, "prop_datum");\n'
+        text += 'static_assert(sizeof(tracking_datum) == 0x120, "tracking_datum");\n'
+    elif name == "networking/session/network_session.h":
+        text = text.replace("bool host_parameters_clear_end_game();",
+                            "bool host_parameters_clear_end_game();\n\tbool host_parameters_clear_restart_game();"
+                            "\n\tbool host_parameters_clear_out_of_sync();")
     elif name == "ai/actors.h":
         # actor_datum grew from 0x898 to 0x8a0. The two added regions
         # have unknown contents. State starts at 0x88 and input at 0x234.
@@ -57,7 +135,7 @@ def adapt_header(name, text):
         text = text.replace("unsigned int mask = (1 << alignment_bits) - 1;",
                             "size_t mask = (long)((1ULL << alignment_bits) - 1);")
         text = text.replace("(unsigned int)pointer", "(size_t)pointer")
-    elif name in ("cseries/allocation.h", "saved_games/game_state_allocation.h"):
+    elif name in ("cseries/allocation.h", "saved_games/game_state_allocation.h", "cache/physical_memory_map.h"):
         text = text.replace("ALLOCATE(unsigned int size", "ALLOCATE(size_t size")
     elif name == "memory/static_arrays.h":
         text = text.replace("unsigned long const *arguments", "size_t const *arguments")
@@ -80,6 +158,12 @@ inline int least_significant_bit(int value)
         text = re.sub(r"match_header_line_base\((\d+)\)", lambda m: f"match_header_line_base({int(m[1]) + 3})", text)
     elif name == "math/color_math.h":
         text = text.replace("REAL_MATH_H, 2179,", "REAL_MATH_H, 2180,")
+    elif name == "tag_files/tag_groups.h":
+        # MCC stores a 32-bit offset in tag blocks and tag data.
+        text = text.replace("void *address; // of 2004, for code that is not converted yet", "void *__ptr32 address;")
+    elif name == "tag_files/tag_group_access.h":
+        access = Path("versions/1.3248.0.0/source/tag_files/tag_group_access.h")
+        text = access.read_text().replace('#include "tag_files/tag_groups.h"\n', '')
     elif name == "math/real_math.h":
         # After the 2D vector routines the MCC header lines advance by one.
         text = re.sub(r"(match_header_line_base\(|REAL_MATH_H, )(\d{4})",

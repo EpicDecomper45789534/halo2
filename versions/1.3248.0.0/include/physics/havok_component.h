@@ -98,6 +98,7 @@ public:
 		return TEST_BIT(m_flags, _is_physics_model_havok_component_bit);
 	}
 
+	void expire_next_update_last_clipping_velocity();
 	bool is_last_velocity_clipping_active() const;
 	real get_last_velocity_clipped_change_in_speed() const;
 	void get_rigid_body_position(long rigid_body_index, real_point3d *position);
@@ -115,4 +116,11 @@ private:
 	long m_last_back_step_tick;
 	long m_last_velocity_clipped_tick;
 	real m_last_velocity_clipped_change_in_speed;
+};
+
+class c_havok_contact_point
+{
+public:
+	real get_distance() const;
+	real_point3d const *get_position() const;
 };
