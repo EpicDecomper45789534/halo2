@@ -240,7 +240,6 @@ struct s_integer_statistic_update
 
 struct s_game_results_player_data
 {
-	s_game_results_player_data();
 	bool exists;
 	char machine_index;
 	s_player_identifier identifier;
