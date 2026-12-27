@@ -1008,3 +1008,142 @@ void havok_update()
 
 	profile_exit();
 }
+
+enum { k_maximum_rigid_bodies_connected_to_world_count = 850 };
+
+static void havok_make_space_for_connected_rigid_bodies(long havok_component_to_ignore_index)
+{
+	long const k_safe_rigid_bodies_connected_to_world_count = k_maximum_rigid_bodies_connected_to_world_count - 4;
+	bool active_islands = false;
+	long havok_reclaim_memory_level = _havok_reclaim_memory_level_garbage;
+	long iterations = 0;
+
+	if (g_havok_globals.rigid_bodies_connected_to_world_count > k_safe_rigid_bodies_connected_to_world_count)
+	{
+		error(_error_silent, "you have exceeded the maximum number of havok objects connected to the world %d, cleaning some up", k_safe_rigid_bodies_connected_to_world_count);
+
+		while (g_havok_globals.rigid_bodies_connected_to_world_count > k_safe_rigid_bodies_connected_to_world_count)
+		{
+			if (!havok_cull_objects((e_havok_reclaim_memory_level)havok_reclaim_memory_level, active_islands, false, true, havok_component_to_ignore_index))
+			{
+				if (havok_reclaim_memory_level < _havok_reclaim_memory_level_units)
+				{
+					havok_reclaim_memory_level++;
+				}
+				else if (!active_islands)
+				{
+					active_islands = true;
+					havok_reclaim_memory_level = _havok_reclaim_memory_level_garbage;
+				}
+				else
+				{
+					match_vassert(THIS_FILE, 3200, false, "we've tried all available options to lower the number of connected rigid bodies without any luck");
+				}
+			}
+
+			iterations++;
+			match_vassert(THIS_FILE, 3207, iterations < 200, "sanity check");
+		}
+	}
+}
+
+__declspec(noinline) void havok_world_add_entity(hkEntity *entity, bool add_inactive)
+{
+	match_assert(THIS_FILE, 1530, g_havok_world!=NULL && entity!=NULL);
+	match_assert(THIS_FILE, 1531, havok_can_modify_state());
+
+	if (g_havok_globals.rigid_bodies_connected_to_world_count >= k_maximum_rigid_bodies_connected_to_world_count)
+	{
+		havok_make_space_for_connected_rigid_bodies(havok_entity_get_havok_component_index(entity));
+	}
+
+	g_havok_globals.rigid_bodies_connected_to_world_count++;
+	g_havok_world->addEntity(entity);
+
+	if (add_inactive)
+	{
+		match_vassert(THIS_FILE, 1543, entity->simulation_island != NULL, "entity->getSimulationIsland()!=NULL");
+		if (entity->simulation_island->entity_count == 1)
+		{
+			entity->forceDeactivate();
+		}
+	}
+
+	havok_simulation_island_cleanup_resources();
+}
+
+__declspec(noinline) void havok_world_remove_entity(hkEntity *entity)
+{
+	match_assert(THIS_FILE, 1559, g_havok_world!=NULL && entity!=NULL);
+	match_assert(THIS_FILE, 1560, havok_can_modify_state());
+
+	g_havok_globals.rigid_bodies_connected_to_world_count--;
+	g_havok_world->removeEntity(entity);
+	c_havok_entity_iterator::notify_entity_activation_change();
+	havok_simulation_island_cleanup_resources();
+}
+
+void havok_world_add_phantom(hkPhantom *phantom)
+{
+	match_assert(THIS_FILE, 1579, g_havok_world!=NULL && phantom!=NULL);
+	match_assert(THIS_FILE, 1580, havok_can_modify_state());
+
+	g_havok_world->addPhantom(phantom);
+}
+
+void havok_world_remove_phantom(hkPhantom *phantom)
+{
+	match_assert(THIS_FILE, 1590, g_havok_world!=NULL && phantom!=NULL);
+	match_assert(THIS_FILE, 1591, havok_can_modify_state());
+
+	g_havok_world->removePhantom(phantom);
+}
+
+void havok_world_add_constraint(hkConstraint *constraint)
+{
+	match_assert(THIS_FILE, 1601, g_havok_world!=NULL && constraint!=NULL);
+	match_assert(THIS_FILE, 1602, havok_can_modify_state());
+
+	g_havok_world->addConstraint(constraint);
+}
+
+void havok_world_remove_constraint(hkConstraint *constraint)
+{
+	match_assert(THIS_FILE, 1612, g_havok_world!=NULL && constraint!=NULL);
+	match_assert(THIS_FILE, 1613, havok_can_modify_state());
+
+	g_havok_world->removeConstraint(constraint);
+}
+
+__declspec(noinline) void havok_add_environment_rigid_bodies_to_world()
+{
+	match_assert(THIS_FILE, 677, g_havok_globals.environment_body!=NULL);
+
+	havok_world_add_entity(g_havok_globals.environment_body, false);
+	g_havok_globals.environment_body->addCollisionListener(c_world_entity_listener::get_global_entity_listener());
+
+	if (g_havok_globals.environment_body_s3d)
+	{
+		havok_world_add_entity(g_havok_globals.environment_body_s3d, false);
+		g_havok_globals.environment_body_s3d->addCollisionListener(c_world_entity_listener::get_global_entity_listener());
+	}
+}
+
+__declspec(noinline) void havok_remove_environment_rigid_bodies_from_world()
+{
+	match_assert(THIS_FILE, 663, g_havok_globals.environment_body!=NULL);
+
+	g_havok_globals.environment_body->removeCollisionListener(c_world_entity_listener::get_global_entity_listener());
+	havok_world_remove_entity(g_havok_globals.environment_body);
+
+	if (g_havok_globals.environment_body_s3d)
+	{
+		g_havok_globals.environment_body_s3d->removeCollisionListener(c_world_entity_listener::get_global_entity_listener());
+		havok_world_remove_entity(g_havok_globals.environment_body_s3d);
+	}
+}
+
+void havok_notify_static_geometry_deleted()
+{
+	hkBvTreeAgent::setUseAabbCaching(false);
+}

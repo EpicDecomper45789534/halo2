@@ -1245,3 +1245,35 @@ bool string_is_absolute_path(char const *string)
 
 	return absolute_path;
 }
+
+extern "C" __declspec(dllimport) UINT GetTempFileNameA(LPCSTR path, LPCSTR prefix, UINT unique, char *file_name);
+
+bool file_reference_create_temporary(s_file_reference *out_file)
+{
+	bool success = false;
+
+	char temporary_file_name[MAX_PATH + 1];
+
+	success = GetTempFileNameA(".", "blam", 0, temporary_file_name) != 0;
+	if (success)
+	{
+		file_reference_create_from_path(out_file, temporary_file_name, false);
+	}
+
+	return success;
+}
+
+bool file_reference_create_temporary_from_path(s_file_reference *out_file, char const *path)
+{
+	bool success = false;
+
+	char temporary_file_name[MAX_PATH + 1];
+
+	success = GetTempFileNameA(path, "blam", 0, temporary_file_name) != 0;
+	if (success)
+	{
+		file_reference_create_from_path(out_file, temporary_file_name, false);
+	}
+
+	return success;
+}
