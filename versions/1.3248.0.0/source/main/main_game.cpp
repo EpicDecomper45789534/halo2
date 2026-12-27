@@ -2,7 +2,12 @@
 
 #include "cseries/cseries.h"
 #include "game/game_options.h"
+#define main_game_goto_next_level main_game_goto_next_level_legacy_unused
 #include "main/main_game.h"
+#undef main_game_goto_next_level
+#include "achievements/achievement_events.h"
+#include "achievements/achievement_manager.h"
+#include "cache/cache_file_verification.h"
 #include "cache/cache_files.h"
 #include "cache/sound_cache.h"
 #include "cache/texture_cache.h"
@@ -12,13 +17,18 @@
 #include "game/game.h"
 #include "game/game_engine_util.h"
 #include "game/players.h"
+#include "interface/screens/screen_error_dialog.h"
+#include "interface/user_interface_channel.h"
 #include "interface/user_interface.h"
+#include "main/level_definitions.h"
 #include "main/loading.h"
 #include "main/main.h"
 #include "main/main_time.h"
 #include "main/map_manager.h"
 #include "memory/static_arrays.h"
 #include "networking/network_event.h"
+#include "networking/online/online_cheater.h"
+#include "networking/panorama/panorama_user_history.h"
 #include "saved_games/game_variant.h"
 #include "scenario/scenario.h"
 #include "shell/shell.h"
@@ -55,6 +65,10 @@ extern "C" __declspec(dllimport) __declspec(noreturn) void _invalid_parameter_no
 void operator delete(void *ptr, unsigned __int64 size) noexcept;
 extern "C" char *strchr(char const *str, int ch);
 extern "C" char *strstr(char const *str, char const *sub);
+inline char *strstr(char *str, char const *sub)
+{
+	return strstr(static_cast<char const *>(str), sub);
+}
 extern "C" __declspec(dllimport) errno_t strcpy_s(char *dst, unsigned __int64 dst_size, char const *src);
 template<unsigned __int64 k_size>
 inline errno_t strcpy_s(char (&dst)[k_size], char const *src)
@@ -65,10 +79,21 @@ extern "C" __declspec(dllimport) errno_t fopen_s(FILE **stream, char const *file
 extern "C" __declspec(dllimport) int fclose(FILE *stream);
 extern "C" unsigned __int64 *__local_stdio_printf_options(void);
 extern "C" __declspec(dllimport) int __stdio_common_vfprintf_s(unsigned __int64 options, FILE *stream, char const *format, void *locale, char *arg_list);
+extern "C" __inline int _vfprintf_s_l(FILE *stream, char const *format, void *locale, char *arguments)
+{
+	return __stdio_common_vfprintf_s(*__local_stdio_printf_options(), stream, format, locale, arguments);
+}
+
 extern "C" int fprintf_s(FILE *stream, char const *format, ...)
 {
-	char *args = (char *)&format + sizeof(format);
-	return __stdio_common_vfprintf_s(*__local_stdio_printf_options(), stream, format, NULL, args);
+	int result;
+	char *args;
+
+	args = (char *)&format + sizeof(format);
+	result = _vfprintf_s_l(stream, format, NULL, args);
+	args = NULL;
+
+	return result;
 }
 extern "C" __declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned int code_page, unsigned long flags, char const *src, int src_count, wchar_t *dst, int dst_count);
 extern "C" __declspec(dllimport) int __stdcall WideCharToMultiByte(unsigned int code_page, unsigned long flags, wchar_t const *src, int src_count, char *dst, int dst_count, char const *default_char, int *used_default_char);
@@ -87,6 +112,8 @@ enum
 };
 
 enum e_life_cycle_state;
+
+struct ID3D11Device;
 
 /* ---------- types */
 
@@ -121,7 +148,7 @@ struct s_mcc_game_options
 	unsigned char pad_7e[2]; // +0x7e
 	s_halo_guid campaign_id; // +0x80
 	s_halo_guid map_id; // +0x90
-	long pad_a0; // +0xa0
+	long local_campaign_id; // +0xa0
 	long local_map_id; // +0xa4
 	wchar_t scenario_path[260]; // +0xa8
 	short initial_bsp_index; // +0x2b0
@@ -409,19 +436,7 @@ struct s_mcc_weapon_definition
 	tag_block barrels; // +0x2d0
 };
 
-struct s_cache_file_verify_failure
-{
-	long type;
-	long reason;
-};
-
-struct s_game_results_event_campaign_complete
-{
-	long type;
-	long map_id;
-};
-
-struct s_shell_unknown_c5830
+struct s_shell_launch_parameters
 {
 	unsigned char pad_00[0x0c];
 	long value;
@@ -436,21 +451,20 @@ struct s_mcc_tags_working_set
 	long geom_cache_size;
 };
 
-struct s_game_results_context
-{
-	void init_180c7e340(game_options const *options);
-	void finish_180c7e270(void);
-};
-
 /* ---------- external declarations */
 
 extern bool g_sound_remastered_audio_enabled;
 extern bool g_external_game_engine_host_allow_events;
 extern bool g_h2a2_cinematic_movie_enabled;
 extern long shell_exit_code;
-extern void *g_external_level_data_ptr;
-extern unsigned long g_external_level_data_size;
-extern long const k_main_game_special_map_id;
+struct s_external_save_data
+{
+	unsigned long size;
+	void *data;
+};
+
+extern s_external_save_data g_external_save_data;
+extern e_map_id const k_01a_tutorial_map_id;
 extern s_halo_guid const k_empty_map_id;
 
 extern "C" int strcmp_debug(char const *a, char const *b);
@@ -469,20 +483,18 @@ void shell_idle_while_loading(void);
 bool shell_has_external_host(void);
 void *shell_get_game_engine(void);
 bool is_dedicated_server(void);
-void h2a2_sub_180cd6d50(void);
+void player_control_update_host_weapon_state(void);
 char *shell_get_command_line(void);
 unsigned long generate_random_seed(void);
 
 void game_options_new(game_options *options);
 void game_options_setup_default_players(long player_count, game_options *options);
 bool game_options_verify(game_options const *options);
-game_options *main_game_unknown_1800c6400(void);
+game_options *shell_get_game_options(void);
 bool game_options_get_launch_settings(game_options *options, bool map_change_pending);
 void game_dispose_from_old_structure_bsp(void);
-void *get_achievement_manager_singleton(void);
-void game_results_record_event(void *context, void const *event, long size);
-void main_game_unknown_180cba6f0(game_options *options);
-void main_game_unknown_180cbd760(game_options *options);
+void players_build_persistent_player_options(game_options *options);
+void players_store_persistent_campaign_data_on_game_won(game_options *options);
 
 short global_structure_bsp_index_get(void);
 bool scenario_switch_structure_bsp(short structure_bsp_index);
@@ -512,11 +524,11 @@ void *tag_get(unsigned long group_tag, long tag_index);
 void rasterizer_index_buffer_delete(long index);
 void rasterizer_index_buffer_new(long count, void const *data, long *out_index);
 bool rasterizer_shader_preload(long shader_index);
-void **rasterizer_get_d3d_device(void);
-bool rasterizer_loading_unknown_1811f9d60(void);
-void rasterizer_loading_unknown_1811f7c50(void);
-void rasterizer_loading_unknown_1811f97d0(bool fade_to_white);
-void rasterizer_loading_unknown_1811f9e20(void);
+ID3D11Device **rasterizer_get_d3d_device(void);
+bool rasterizer_loading_initialized(void);
+void rasterizer_loading_dispose(void);
+void rasterizer_loading_initialize(bool fade_to_white);
+void rasterizer_loading_finish(void);
 
 bool _geometry_cache_block_query(geometry_block_info *info, long flags);
 void geometry_cache_open(void);
@@ -531,29 +543,26 @@ bool async_category_in_queue(e_async_category category);
 
 s_remastered_sound_reference *sound_definition_try_and_get_remastered_sound_reference(s_cache_file_sound_definition const *def);
 
-bool cache_file_verification_shared_map_done(void);
-bool cache_file_verification_shared_map_verify(s_cache_file_verify_failure *failure);
-void online_cheater_caught(long type, long reason);
 
-bool main_game_unknown_1800c72b0(void);
+bool shell_interface_s3d_is_ready(void);
 bool game_options_valid(void);
-void main_game_unknown_180fe1b40(unsigned long ms);
+extern "C" unsigned long __stdcall XNotifyDelayUI(unsigned long milliseconds);
 e_life_cycle_state network_life_cycle_get_state(void);
 bool network_life_cycle_game_is_in_progress(void);
 void network_life_cycle_end(void);
-bool main_game_unknown_180cf6320(void);
-bool main_game_unknown_180f50fe0(void);
-bool main_game_unknown_180f5f010(void);
-bool main_game_unknown_180f7d680(void);
-bool main_game_unknown_181000380(bool *flag);
-void main_game_unknown_180feb440(long value);
+bool game_incidents_get_display_option_0(void);
+bool user_interface_active_map_switch_preventing_dialog(void);
+bool user_interface_reset_networking_to_pregame(void);
+bool user_interface_storage_io_in_progress(void);
+bool network_squad_session_check_leader(bool *flag);
+void simulation_end(long value);
 void main_game_unknown_180cf7fc0(void);
 bool cache_file_suppresses_weather_callback(void);
-bool main_game_unknown_180fe4ab0(void);
+bool online_connection_established(void);
 long game_get_return_to_menu_reason(void);
 bool game_is_server(void);
 void shell_set_restart_override(long reason, void *context);
-void main_game_unknown_1800c58a0(long a, long b);
+void shell_ready_to_restart(long reason, void *context);
 long shell_get_restart_override(void);
 bool user_interface_squad_is_leader(void);
 bool network_loading_initialized(void);
@@ -561,28 +570,25 @@ void network_loading_initialize(void);
 void network_loading_lock(void);
 void network_loading_unlock(void);
 void network_loading_dispose(void);
-void main_game_unknown_180cf90d0(void);
-void main_game_unknown_180cf8f50(void);
-void main_game_unknown_180cea3d0(void);
-void main_game_unknown_180cea2f0(void);
-void main_game_unknown_180fe3bb0(long local_map_id);
-void main_game_unknown_180fe3b00(short difficulty);
-void main_game_unknown_180fe3da0(long value);
-void main_game_unknown_180f72f30(s_halo_guid const *map_id);
-bool main_game_unknown_180f55c80(void);
-long main_game_unknown_180f72d30(void);
-void main_game_unknown_180cdb070(long value);
-void *main_game_unknown_180fe1760(void);
-void main_game_unknown_180feff30(void *history, long local_map_id, s_mcc_secure_map_id const *secure_id, s_mcc_game_variant_header const *variant);
+void game_incidents_notify_load_started(void);
+void game_incidents_notify_load_completed(void);
+void determinism_debug_manager_log_reset(void);
+void determinism_debug_manager_log_end(void);
+void panorama_presence_set_campaign_map(e_map_id map_id);
+void panorama_presence_set_campaign_difficulty(short difficulty);
+void panorama_presence_set(long value);
+void user_interface_set_last_campaign_level(s_halo_guid const &map_id);
+bool user_interface_get_reload_from_persistent_storage(void);
+long user_interface_get_solo_campaign_player_profile_index(void);
+void game_state_try_and_load_from_persistent_storage(long value);
+c_panorama_user_history *panorama_user_history_get(void);
 char const *game_engine_type_get_name(long game_engine_type);
-unsigned short main_game_unknown_180f6fe10(void);
-void display_error_dialog_ok(long channel, long error_code, long a3, unsigned short mask, void *a5, void *a6);
-s_shell_unknown_c5830 *main_game_unknown_1800c5830(void);
-void main_game_unknown_181002e40(game_options const *options);
-s_halo_guid *main_game_unknown_180ccd9e0(s_halo_guid *out, s_halo_guid const *campaign_id, s_halo_guid const *map_id);
-char const *main_game_unknown_180cce680(long a, long local_map_id);
-char const *main_game_unknown_180cce420(s_halo_guid const *campaign_id, s_halo_guid const *map_id);
-bool main_game_unknown_181001b20(s_halo_guid const *campaign_id, s_halo_guid const *next_map_id, wchar_t const *scenario_path, s_game_options_player *players);
+short user_interface_controller_get_signed_in_controllers_mask(void);
+s_shell_launch_parameters const *shell_get_launch_parameters(void);
+bool network_webstats_submit_campaign_level_complete_results(game_options const *options);
+s_halo_guid levels_get_campaign_next_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
+char const *levels_get_path(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
+bool network_squad_session_set_coop_game_options(s_halo_guid const &campaign_id, s_halo_guid const &next_map_id, wchar_t const *scenario_path, game_player_options const *players);
 struct s_mcc_guid_str
 {
 	unsigned char data[16];
@@ -611,7 +617,7 @@ void geometry_cache_memory_initialize(e_map_memory_configuration configuration);
 
 void main_menu_launch_internal(e_main_menu_entry_point entry_point);
 void main_game_internal_pregame_unload(void);
-static bool main_game_goto_next_level_internal(void);
+bool main_game_goto_next_level(void);
 static void main_game_internal_map_load_begin(bool reload_map);
 static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const *scenario_path);
 static void main_game_internal_map_load_abort(bool reload_map);
@@ -657,10 +663,10 @@ bool debug_load_panic_to_main_menu;
 extern bool g_main_game_exit_requested;
 extern bool g_main_game_exit_pending;
 extern unsigned long g_main_game_exit_start_time;
-static bool (*g_main_game_launch_default_override)(void);
+extern bool (*g_shell_initialize_session_callback)(void);
 static bool (*g_main_menu_launch_override)(void);
 static void (*g_main_game_level_complete_callback)(void);
-static bool (*g_external_next_map_override)(s_halo_guid *out_map_id, long *out_a, void **out_ptr, unsigned long *out_size);
+extern bool (*g_shell_get_host_map)(s_halo_guid *map_id, short *insertion_point, wchar_t const **path, long *path_length);
 
 /* ---------- inline helpers */
 
@@ -787,7 +793,7 @@ bool main_game_options_build_from_map_file(char const *map_string, game_options 
 
 void main_game_launch_default(void)
 {
-	if (!main_game_loaded_map() && !main_game_loaded_pregame() && (!g_main_game_launch_default_override || !g_main_game_launch_default_override()))
+	if (!main_game_loaded_map() && !main_game_loaded_pregame() && (!g_shell_initialize_session_callback || !g_shell_initialize_session_callback()))
 	{
 		s_mcc_game_options options;
 
@@ -968,10 +974,10 @@ wchar_t const *main_game_change_get_pending_or_current_map_name(void)
 	{
 		return main_game_launch_state().pending_game_options.scenario_path;
 	}
-	s_mcc_game_options *options = reinterpret_cast<s_mcc_game_options *>(main_game_unknown_1800c6400());
+	s_mcc_game_options *options = reinterpret_cast<s_mcc_game_options *>(shell_get_game_options());
 	if (options)
 	{
-		return reinterpret_cast<s_mcc_game_options *>(main_game_unknown_1800c6400())->scenario_path;
+		return reinterpret_cast<s_mcc_game_options *>(shell_get_game_options())->scenario_path;
 	}
 	return NULL;
 }
@@ -991,11 +997,11 @@ bool main_game_change_update(void)
 
 	rasterizer_get_d3d_device();
 
-	if (main_game_launch_state().unknown_211 && !main_game_unknown_180cf6320())
+	if (main_game_launch_state().unknown_211 && !game_incidents_get_display_option_0())
 	{
 		bool flag;
-		if ((!game_in_progress() || !game_is_campaign() || !main_game_goto_next_level_internal()) &&
-			(!main_game_unknown_181000380(&flag) || flag))
+		if ((!game_in_progress() || !game_is_campaign() || !main_game_goto_next_level()) &&
+			(!network_squad_session_check_leader(&flag) || flag))
 		{
 			NETWORK_EVENT(_network_event_level_message, ("networking:main_game: congratulations, you won the game! or, the next map failed to load"));
 
@@ -1005,10 +1011,10 @@ bool main_game_change_update(void)
 			}
 			else
 			{
-				main_game_unknown_180feb440(1);
+				simulation_end(1);
 			}
 
-			if (!main_game_unknown_180f5f010())
+			if (!user_interface_reset_networking_to_pregame())
 			{
 				main_menu_launch_end_game();
 			}
@@ -1017,43 +1023,37 @@ bool main_game_change_update(void)
 		main_game_launch_state().unknown_211 = false;
 	}
 
-	bool important_file_io_in_progress = main_game_unknown_180f7d680();
+	bool important_file_io_in_progress = user_interface_storage_io_in_progress();
 
 	if (change_map && !unload_map && important_file_io_in_progress)
 	{
 		change_map = false;
 	}
 
-	if (main_game_unknown_180f50fe0())
+	if (user_interface_active_map_switch_preventing_dialog())
 	{
 		change_map = false;
 	}
 
-	if (game_in_progress() && game_is_campaign() && !main_game_unknown_181000380(NULL) && main_game_unknown_180cf6320())
+	if (!(game_in_progress() && game_is_campaign() && !network_squad_session_check_leader(NULL) && game_incidents_get_display_option_0()) && change_map)
 	{
-		return success;
-	}
-
-	if (change_map)
-	{
-		if (!unload_map)
+		if (unload_map || !shell_get_game_engine() || shell_interface_s3d_is_ready())
 		{
-			if (shell_get_game_engine() && !main_game_unknown_1800c72b0())
+			if (!unload_map)
 			{
-				return success;
+				success = main_game_change_immediate(reinterpret_cast<game_options const *>(&main_game_launch_state().pending_game_options));
 			}
-			success = main_game_change_immediate(reinterpret_cast<game_options const *>(&main_game_launch_state().pending_game_options));
-		}
-		else if (!main_game_loaded_pregame())
-		{
-			success = main_game_change_immediate(NULL);
-		}
+			else if (!main_game_loaded_pregame())
+			{
+				success = main_game_change_immediate(NULL);
+			}
 
-		NETWORK_EVENT(_network_event_level_message, ("h2a2: main_game_globals.map_change_pending= false"));
+			NETWORK_EVENT(_network_event_level_message, ("h2a2: main_game_globals.map_change_pending= false"));
 
-		main_game_launch_state().map_change_pending = false;
-		main_game_launch_state().map_change_pending_unload = false;
-		main_game_launch_state().map_change_timer = 0;
+			main_game_launch_state().map_change_pending = false;
+			main_game_launch_state().map_change_pending_unload = false;
+			main_game_launch_state().map_change_timer = 0;
+		}
 	}
 
 	return success;
@@ -1076,8 +1076,15 @@ bool main_game_change_immediate(game_options const *options)
 		(mcc_options->game_mode == _game_mode_multiplayer || mcc_options->game_mode == _game_mode_campaign || mcc_options->game_mode == _game_mode_ui_shell) &&
 		shell_application_type() == _shell_application_game;
 
-	main_game_profile_disabled = !options || external_skip_profile;
-	main_game_profile_start();
+	if (options && !external_skip_profile)
+	{
+		main_game_profile_disabled = false;
+		main_game_profile_start();
+	}
+	else
+	{
+		main_game_profile_disabled = true;
+	}
 	main_game_profile_mark("before rasterizer_loading_initialize");
 
 	if (shell_command_line_flag_is_set((e_shell_command_line_flag)18))
@@ -1093,13 +1100,15 @@ bool main_game_change_immediate(game_options const *options)
 
 	if (shell_get_game_engine())
 	{
-		bool should_exit_to_host = false;
+		bool should_exit_to_host = options == NULL;
+
 		if (options && mcc_options->game_mode == _game_mode_ui_shell)
 		{
 			switch (mcc_options->main_menu_entry_point)
 			{
 			case _main_menu_entry_point_default:
 				match_assert(THIS_FILE, 665, !g_external_game_engine_host_allow_events);
+				should_exit_to_host = false;
 				break;
 			case _main_menu_entry_point_postgame:
 				should_exit_to_host = true;
@@ -1111,7 +1120,7 @@ bool main_game_change_immediate(game_options const *options)
 			}
 		}
 
-		if (!options || should_exit_to_host)
+		if (should_exit_to_host)
 		{
 			long reason = game_get_return_to_menu_reason();
 			long exit_code = 0;
@@ -1123,7 +1132,7 @@ bool main_game_change_immediate(game_options const *options)
 			{
 				exit_code = 7;
 			}
-			main_game_unknown_1800c58a0(exit_code, 0);
+			shell_ready_to_restart(exit_code, NULL);
 			NETWORK_EVENT(_network_event_level_message, ("h2a2: main_game_change_immediate() decided should_exit %d", exit_code));
 			goto done_profile_only;
 		}
@@ -1131,28 +1140,26 @@ bool main_game_change_immediate(game_options const *options)
 
 	if (g_external_game_engine_host_allow_events)
 	{
-		main_game_unknown_180cf90d0();
+		game_incidents_notify_load_started();
+	}
+
+	if (main_game_launch_state().multiplayer_load_in_progress && shell_get_game_engine() && network_loading_initialized())
+	{
+		main_game_launch_state().multiplayer_load_in_progress = false;
 	}
 
 	if (main_game_launch_state().multiplayer_load_in_progress)
 	{
-		if (shell_get_game_engine() && network_loading_initialized())
-		{
-			main_game_launch_state().multiplayer_load_in_progress = false;
-		}
-		else
-		{
-			network_loading_initialize();
-		}
+		network_loading_initialize();
 	}
 
 	if (main_game_launch_state().show_loading_screen)
 	{
-		if (rasterizer_loading_unknown_1811f9d60())
+		if (rasterizer_loading_initialized())
 		{
-			rasterizer_loading_unknown_1811f7c50();
+			rasterizer_loading_dispose();
 		}
-		rasterizer_loading_unknown_1811f97d0(main_game_globals.loading_screen_fade_to_white);
+		rasterizer_loading_initialize(main_game_globals.loading_screen_fade_to_white);
 	}
 
 	main_game_unload(const_cast<game_options *>(options));
@@ -1176,14 +1183,14 @@ bool main_game_change_immediate(game_options const *options)
 		errors_clear();
 		input_flush();
 		match_assert(THIS_FILE, 785, game_options_verify(options));
-		main_game_unknown_180cea3d0();
+		determinism_debug_manager_log_reset();
 		main_slow_loading_callback();
 
 		if (mcc_options->campaign_id.is_campaign())
 		{
-			main_game_unknown_180fe3bb0(mcc_options->local_map_id);
-			main_game_unknown_180fe3b00(mcc_options->campaign_difficulty);
-			main_game_unknown_180fe3da0(3);
+			panorama_presence_set_campaign_map((e_map_id)mcc_options->local_map_id);
+			panorama_presence_set_campaign_difficulty(mcc_options->campaign_difficulty);
+			panorama_presence_set(3);
 		}
 
 		if (main_game_load_map(options) && main_game_start(options))
@@ -1205,15 +1212,15 @@ bool main_game_change_immediate(game_options const *options)
 				match_assert(THIS_FILE, 2987, game_in_progress() && game_is_campaign());
 				if (mcc_options->game_mode == _game_mode_campaign && mcc_options->local_map_id != NONE)
 				{
-					main_game_unknown_180f72f30(&mcc_options->map_id);
-					if (mcc_options->local_map_id == k_main_game_special_map_id)
+					user_interface_set_last_campaign_level(mcc_options->map_id);
+					if (mcc_options->local_map_id == k_01a_tutorial_map_id)
 					{
 						g_h2a2_cinematic_movie_enabled = false;
 					}
 				}
-				if (!mcc_options->campaign_is_cooperative && (main_game_unknown_180f55c80() || g_external_level_data_ptr != NULL))
+				if (!mcc_options->campaign_is_cooperative && (user_interface_get_reload_from_persistent_storage() || g_external_save_data.data != NULL))
 				{
-					main_game_unknown_180cdb070(main_game_unknown_180f72d30());
+					game_state_try_and_load_from_persistent_storage(user_interface_get_solo_campaign_player_profile_index());
 				}
 			}
 			else if (mcc_options->game_mode == _game_mode_ui_shell)
@@ -1227,7 +1234,7 @@ bool main_game_change_immediate(game_options const *options)
 			{
 				char variant_name[32];
 
-				main_game_unknown_180feff30(main_game_unknown_180fe1760(), mcc_options->local_map_id, &mcc_options->secure_map_id, &mcc_options->game_variant);
+				panorama_user_history_get()->handle_multiplayer_map_loaded((e_map_id)mcc_options->local_map_id, reinterpret_cast<s_map_id const *>(&mcc_options->secure_map_id), reinterpret_cast<s_game_variant const *>(&mcc_options->game_variant));
 				wchar_string_to_ascii_string(mcc_options->game_variant.name, variant_name, NUMBEROF(variant_name));
 
 				NETWORK_EVENT(_network_event_level_message, ("lifecycle: MULTIPLAYER-GAME %s", game_engine_type_get_name(mcc_options->game_variant.game_engine_index)));
@@ -1256,8 +1263,9 @@ bool main_game_change_immediate(game_options const *options)
 			{
 				main_menu_build_game_options((e_main_menu_entry_point)mcc_options->main_menu_entry_point, reinterpret_cast<game_options *>(&ui_options));
 				main_game_change_immediate(shell_get_game_engine() ? NULL : reinterpret_cast<game_options const *>(&ui_options));
-				long error_code = mcc_options->load_map_securely ? 192 : 230;
-				display_error_dialog_ok(1, error_code, 4, main_game_unknown_180f6fe10(), NULL, NULL);
+				e_ui_error error_code = (e_ui_error)(!mcc_options->load_map_securely ? 230 : 192);
+
+				display_error_dialog_ok(_user_interface_channel_game_error, error_code, _console_window, user_interface_controller_get_signed_in_controllers_mask(), NULL, NULL);
 			}
 			else
 			{
@@ -1275,7 +1283,7 @@ bool main_game_change_immediate(game_options const *options)
 
 	if (success)
 	{
-		s_cache_file_verify_failure failure;
+		s_cache_file_scenario_verify_failure failure;
 
 		while (!cache_file_verification_shared_map_done())
 		{
@@ -1295,18 +1303,18 @@ done_profile_only:
 
 	if (main_game_launch_state().show_loading_screen)
 	{
-		rasterizer_loading_unknown_1811f9e20();
-		rasterizer_loading_unknown_1811f7c50();
+		rasterizer_loading_finish();
+		rasterizer_loading_dispose();
 		main_game_globals.loading_screen_fade_to_white = false;
 	}
 
 	if (shell_has_external_host() &&
-		(main_game_unknown_1800c5830()->value == 3 || (options && !mcc_options->map_id.is_built_in_map_id() && mcc_options->map_id.is_valid())) &&
+		(shell_get_launch_parameters()->value == 3 || (options && !mcc_options->map_id.is_built_in_map_id() && mcc_options->map_id.IsNotNull())) &&
 		!debug_no_drawing_active() &&
 		g_external_game_engine_host_allow_events)
 	{
 		main_slow_loading_callback();
-		main_game_unknown_180cf8f50();
+		game_incidents_notify_load_completed();
 	}
 
 	if (main_game_launch_state().multiplayer_load_in_progress)
@@ -1315,7 +1323,7 @@ done_profile_only:
 	}
 
 	main_time_reset();
-	h2a2_sub_180cd6d50();
+	player_control_update_host_weapon_state();
 
 	return success;
 }
@@ -1331,7 +1339,7 @@ void main_game_notify_level_complete(void)
 	}
 }
 
-static bool main_game_goto_next_level_internal(void)
+bool main_game_goto_next_level(void)
 {
 	s_mcc_game_options options;
 	s_halo_guid next_campaign_map_id = k_empty_map_id;
@@ -1345,62 +1353,61 @@ static bool main_game_goto_next_level_internal(void)
 
 	if (options.local_map_id != NONE)
 	{
-		s_game_results_event_campaign_complete event;
-		event.type = 0;
-		event.map_id = options.local_map_id;
-		game_results_record_event(get_achievement_manager_singleton(), &event, NONE);
+		s_achievement_event_campaign_level_complete event((e_map_id)options.local_map_id);
+
+		achievement_manager::get()->handle_event(&event);
 	}
 
-	static_cast<s_game_results_context *>(get_achievement_manager_singleton())->finish_180c7e270();
+	achievement_manager::get()->start_next_level();
 
-	if (main_game_unknown_180fe4ab0())
+	if (online_connection_established())
 	{
-		main_game_unknown_181002e40(reinterpret_cast<game_options const *>(&options));
+		network_webstats_submit_campaign_level_complete_results(reinterpret_cast<game_options const *>(&options));
 	}
 
-	if (options.campaign_id.is_valid())
+	if (options.campaign_id.IsNotNull())
 	{
-		s_halo_guid tmp_id;
-		next_campaign_map_id = *main_game_unknown_180ccd9e0(&tmp_id, &options.campaign_id, &options.map_id);
+		next_campaign_map_id = levels_get_campaign_next_map(options.campaign_id, options.map_id);
 
-		if (g_external_next_map_override)
+		if (g_shell_get_host_map)
 		{
-			s_halo_guid ext_id;
-			long ext_a;
-			long ext_size;
-			void *ext_ptr;
+			s_halo_guid external_map_id;
+			short insertion_point;
+			wchar_t const *save_data;
+			long save_data_size;
 
-			if (g_external_next_map_override(&ext_id, &ext_a, &ext_ptr, (unsigned long *)&ext_size))
+			if (g_shell_get_host_map(&external_map_id, &insertion_point, &save_data, &save_data_size))
 			{
-				next_campaign_map_id = ext_id;
-				if (ext_ptr && ext_size)
+				next_campaign_map_id = external_map_id;
+				if (save_data && save_data_size)
 				{
-					g_external_level_data_ptr = ext_ptr;
-					g_external_level_data_size = ext_size;
+					g_external_save_data.data = (void *)save_data;
+					g_external_save_data.size = save_data_size;
 				}
 
 				static c_network_event event;
 				if (event.query(_network_event_level_message))
 				{
-					event.generate("main_game_goto_next_level: external map id: %s", mcc_map_id_to_string(&ext_id).c_str());
+					event.generate("main_game_goto_next_level: external map id: %s", mcc_map_id_to_string(&external_map_id).c_str());
 				}
 			}
 		}
 
-		if (next_campaign_map_id.is_valid())
+		if (next_campaign_map_id.IsNotNull())
 		{
 			char const *scenario_file = NULL;
 			if (next_campaign_map_id.is_built_in_map_id())
 			{
-				char const *level_data = main_game_unknown_180cce680(options.pad_a0, legacy_map_id_from_guid(next_campaign_map_id));
+				s_campaign_runtime_level_definition const *level_data = levels_get_runtime_campaign_map((e_campaign_id)options.local_campaign_id, (e_map_id)legacy_map_id_from_guid(next_campaign_map_id));
+
 				if (level_data)
 				{
-					scenario_file = level_data + 8;
+					scenario_file = level_data->scenario_file;
 				}
 			}
 			else if (!next_campaign_map_id.is_built_in_map_id())
 			{
-				scenario_file = main_game_unknown_180cce420(&options.campaign_id, &next_campaign_map_id);
+				scenario_file = levels_get_path(options.campaign_id, next_campaign_map_id);
 			}
 
 			if (scenario_file)
@@ -1417,7 +1424,7 @@ static bool main_game_goto_next_level_internal(void)
 		}
 	}
 
-	if (next_campaign_map_id.is_valid() && !wide_string_is_null_or_empty(next_campaign_scenario_path_wide))
+	if (next_campaign_map_id.IsNotNull() && !wide_string_is_null_or_empty(next_campaign_scenario_path_wide))
 	{
 		options.local_map_id = legacy_map_id_from_guid(next_campaign_map_id);
 		options.map_id = next_campaign_map_id;
@@ -1433,10 +1440,10 @@ static bool main_game_goto_next_level_internal(void)
 		}
 
 		options.random_seed = generate_random_seed();
-		main_game_unknown_180cba6f0(reinterpret_cast<game_options *>(&options));
-		main_game_unknown_180cbd760(reinterpret_cast<game_options *>(&options));
+		players_build_persistent_player_options(reinterpret_cast<game_options *>(&options));
+		players_store_persistent_campaign_data_on_game_won(reinterpret_cast<game_options *>(&options));
 
-		if (!main_game_unknown_181001b20(&options.campaign_id, &next_campaign_map_id, next_campaign_scenario_path_wide, options.players))
+		if (!network_squad_session_set_coop_game_options(options.campaign_id, next_campaign_map_id, next_campaign_scenario_path_wide, reinterpret_cast<game_player_options const *>(options.players)))
 		{
 			main_game_change(reinterpret_cast<game_options const *>(&options));
 		}
@@ -1444,11 +1451,6 @@ static bool main_game_goto_next_level_internal(void)
 	}
 
 	return changed;
-}
-
-void main_game_goto_next_level(void)
-{
-	main_game_goto_next_level_internal();
 }
 
 void main_game_launch_menu(void)
@@ -1593,7 +1595,7 @@ void main_game_unload(game_options const *options)
 
 	if (game_in_progress())
 	{
-		main_game_unknown_180cea2f0();
+		determinism_debug_manager_log_end();
 		simulation_stop();
 		scenario_switch_structure_bsp(NONE);
 		game_dispose_from_old_map();
@@ -2309,7 +2311,7 @@ static e_map_memory_configuration compute_desired_map_memory_configuration(game_
 		case _game_simulation_distributed_server:
 			break;
 		default:
-			if (main_game_unknown_180fe4ab0())
+			if (online_connection_established())
 			{
 				desired_memory_configuration = options->campaign_is_cooperative ? _map_memory_configuration_online_coop_campaign : _map_memory_configuration_online_campaign;
 				break;
@@ -2556,11 +2558,17 @@ void main_game_launch(char const *map_name)
 	}
 }
 
+/* a map that is neither one of the original maps nor missing */
+static inline bool map_id_is_custom(s_halo_guid const &map_id)
+{
+	return !map_id.is_built_in_map_id() && map_id.IsNotNull();
+}
+
 void main_menu_launch(void)
 {
 	if (main_menu_launched_from_startup && (!game_options_valid() || reinterpret_cast<s_mcc_game_options const *>(game_options_get())->map_id.is_built_in_map_id()))
 	{
-		main_game_unknown_180fe1b40(120000);
+		XNotifyDelayUI(120000);
 		main_menu_launch_internal(_main_menu_entry_point_startup);
 		main_menu_launched_from_startup = false;
 	}
@@ -2568,8 +2576,7 @@ void main_menu_launch(void)
 	{
 		if (game_options_valid())
 		{
-			s_mcc_game_options const *options = reinterpret_cast<s_mcc_game_options const *>(game_options_get());
-			if (!options->map_id.is_built_in_map_id() && options->map_id.is_valid())
+			if (map_id_is_custom(reinterpret_cast<s_mcc_game_options const *>(game_options_get())->map_id))
 			{
 				main_menu_launch_internal(_main_menu_entry_point_postgame);
 				return;
@@ -2608,7 +2615,7 @@ static bool main_game_start(game_options const *options_param)
 	game_initialize_for_new_map(options_param);
 	game_create_objects();
 	game_create_players();
-	static_cast<s_game_results_context *>(get_achievement_manager_singleton())->init_180c7e340(options_param);
+	achievement_manager::get()->handle_main_game_start(options_param);
 
 	if (scenario_switch_initial_structure_bsp(options->initial_bsp_index))
 	{
