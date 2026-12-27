@@ -62,6 +62,7 @@ enum
 	_object_damage_aftermath_primary_recipient_bit,
 	_object_damage_aftermath_outside_aoe_damage_range_bit,
 	_object_damage_aftermath_object_destroyed_bit,
+	_object_damage_aftermath_unknown11_bit,
 	_object_damage_aftermath_no_statistics_bit,
 	NUMBER_OF_OBJECT_DAMAGE_AFTERMATH_FLAGS
 };
@@ -159,7 +160,7 @@ real object_get_maximum_body_vitality(long object_index, bool ignore_difficulty)
 real object_get_maximum_shield_vitality(long object_index, bool ignore_difficulty);
 bool object_damage_update(long object_index);
 bool object_restore_body(long object_index);
-void object_deplete_body(long object_index, s_damage_owner const *depleter, bool can_euthanize_parents, bool special_death, bool report_event, long unknown_index);
+void object_deplete_body(long object_index, s_damage_owner const *depleter, bool can_euthanize_parents, bool special_death, byte damage_reporting_info, long unknown_index);
 void object_deplete_shield(long object_index);
 bool object_double_charge_shield(long object_index);
 void object_can_take_damage(long object_list_index);

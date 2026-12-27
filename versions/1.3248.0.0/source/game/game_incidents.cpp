@@ -1501,7 +1501,7 @@ bool game_incidents_report_damage_kill_internal(long player_index, long victim_o
 		{
 			unit_datum *victim = (unit_datum *)object_try_and_get_and_verify_type(victim_object_index, NONE);
 			if (victim && (victim->object.damage_flags.get_unsafe() >> 15) &&
-				(game_time_get() - victim->object.magic_number) <= game_seconds_to_ticks_round(3.0f))
+				(game_time_get() - victim->object.shield_overloaded_time) <= game_seconds_to_ticks_round(3.0f))
 			{
 				flags |= 0x20;
 			}

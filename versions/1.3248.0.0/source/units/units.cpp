@@ -6371,7 +6371,7 @@ bool unit_update_aiming(long unit_index);
 // Provisional names for the local player input notification and the assertion guard.
 void player_control_update_host_weapon_state(void);
 extern bool g_havok_skip_game_state_procs;
-void object_deplete_body(long object_index, s_damage_owner const *depleter, bool can_euthanize_parents, bool special_death, bool unknown, long unknown_index);
+void object_deplete_body(long object_index, s_damage_owner const *depleter, bool can_euthanize_parents, bool special_death, byte damage_reporting_info, long unknown_index);
 bool unit_apply_ping(long unit_index, long ping_type, short body_part, real_vector3d const *damage_vector);
 void unit_died(long unit_index, long death_acceleration_node_index, real_vector3d const *death_acceleration, bool created_dead, bool about_to_be_destroyed);
 

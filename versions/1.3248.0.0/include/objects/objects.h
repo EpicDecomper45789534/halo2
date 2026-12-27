@@ -130,6 +130,7 @@ enum e_object_damage_flags
 	_object_hanging_on_to_life_bit,
 	_object_die_from_no_riders_bit,
 	_object_cannot_die_from_damage_bit,
+	_object_shield_overloaded_bit, /* the name is ours */
 	k_object_damage_flags_count
 };
 
@@ -305,7 +306,7 @@ struct s_object_attachment
 struct _object_datum
 {
 	c_flags_no_init<e_object_data_flags, unsigned long, k_object_data_flags_count> flags;
-	long magic_number;
+	long shield_overloaded_time; /* was the magic number of the object; the name is ours */
 	long next_object_index;
 	long first_child_object_index;
 	long parent_object_index;
