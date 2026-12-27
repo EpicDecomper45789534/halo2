@@ -54639,10 +54639,10 @@ base 00400000
 0185c168 ds ref -:- ?$S20@?5??disconnect@c_simulation_world@@QAEXXZ@4IA
 0185c16c ds ref -:- ?event@?GD@??update_authority_join_progress@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
 0185c178 ds ref -:- ?$S3@?GD@??update_authority_join_progress@c_simulation_world@@AAEXXZ@4IA
-0185c17c ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?event@?JH@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
-0185c188 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?event@?IA@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
-0185c194 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?event@?HK@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
-0185c1a0 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?$S4@?HK@??update_authority_active@c_simulation_world@@AAEXXZ@4IA
+0185c17c ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?event@?JK@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
+0185c188 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?event@?ID@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
+0185c194 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?event@?HN@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
+0185c1a0 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?$S4@?HN@??update_authority_active@c_simulation_world@@AAEXXZ@4IA
 0185c1a4 ds ref -:- ?event@?EB@??update_client_join_progress@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
 0185c1b0 ds ref -:- ?event@?DI@??update_client_join_progress@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
 0185c1bc ds ref -:- ?event@?DA@??update_client_join_progress@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
