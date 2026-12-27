@@ -306,6 +306,11 @@ bool colonies_enable = false;
 
 /* ---------- code */
 
+inline float fabs(float x)
+{
+	return (float)fabs((double)x);
+}
+
 void colonies_initialize(void);
 
 void colonies_dispose(void)
@@ -602,14 +607,18 @@ static void colony_render_immediate(long object_index, long widget_index)
 		while (spore_index != NONE)
 		{
 			spore_datum *spore = DATUM_GET(colony_globals->spores, spore_index, spore_datum);
-			real radius = spore->quantized_radius * k_spore_radius_quantum;
 			real spore_alpha;
 			real opacity;
 			real_vector3d spore_size;
 			real size_scale;
 			real_vector3d spore_orientation;
-			unsigned long spore_random_seed = spore_index;
-			real spore_time = DATUM_INDEX_TO_ABSOLUTE_INDEX(spore_index) + colony->time / colonies_time_scale;
+			unsigned long spore_random_seed;
+			real spore_time;
+			real radius;
+
+			radius = spore->quantized_radius * k_spore_radius_quantum;
+			spore_random_seed = spore_index;
+			spore_time = DATUM_INDEX_TO_ABSOLUTE_INDEX(spore_index) + colony->time / colonies_time_scale;
 
 			if (debug_colonies_spores || debug_colonies_change && colony->time - spore->birth_time < 5.0f)
 			{
@@ -637,14 +646,12 @@ static void colony_render_immediate(long object_index, long widget_index)
 				growth_fraction = 1.0f - SQR(1.0f - CEILING(growth_fraction, 1.0f));
 
 				size_scale = MAX(0.4f * fade_in, growth_fraction);
-				opacity = fade_in * fade_in;
+				opacity = SQR(fade_in);
 			}
 
 			if (TEST_BIT(spore->flags, _spore_dead_bit))
 			{
-				real fade_out = (colony->time - spore->death_time) / 1.5f;
-
-				size_scale *= MAX(0.0f, 1.0f - fade_out);
+				size_scale *= MAX(0.0f, 1.0f - (colony->time - spore->death_time) / 1.5f);
 			}
 
 			if (TEST_BIT(spore->flags, _spore_biomass_bit))
@@ -1223,7 +1230,6 @@ bool colony_find_closest_fruiting_body(
 	bool found_fruiting_body = false;
 
 	match_assert(THIS_FILE, 1549, search_point);
-	match_assert(THIS_FILE, 1549, closest_distance_squared);
 
 	*closest_distance_squared = k_real_max;
 
@@ -1252,7 +1258,10 @@ bool colony_find_closest_fruiting_body(
 						*closest_point = fruiting_body->position;
 					}
 
-					*closest_distance_squared = distance_squared;
+					if (closest_distance_squared)
+					{
+						*closest_distance_squared = distance_squared;
+					}
 					found_fruiting_body = true;
 				}
 			}
@@ -2224,7 +2233,9 @@ real spore_generate_growth_action(long colony_index, long spore_index, spore_gro
 				}
 				else
 				{
-					point_from_line3d(&spread_point, &spread_vector, spread_distance / magnitude3d(&spread_vector), &spore_action->position);
+					real magnitude = magnitude3d(&spread_vector);
+
+					point_from_line3d(&spread_point, &spread_vector, spread_distance / magnitude, &spore_action->position);
 					spore_action->midair_chain_count = spore->midair_chain_count + 1;
 				}
 
@@ -2638,7 +2649,7 @@ static long cell_new(long const *cell_coordinates)
 
 		cell->spore_count = 0;
 		cell->first_spore_index = NONE;
-		csmemcpy(cell->coordinates, cell_coordinates, sizeof(cell->coordinates));
+		memcpy(cell->coordinates, cell_coordinates, sizeof(cell->coordinates));
 
 		{
 			unsigned long hash_value = cell_hash(cell->coordinates);
