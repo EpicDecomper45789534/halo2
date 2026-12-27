@@ -142,12 +142,30 @@ struct s_campaign_level_id
 	bool operator==(s_campaign_level_id const &other) const;
 };
 
+/* how players without a valid team get one; the names are ours */
+enum
+{
+	_network_session_team_mode_default = 0,
+	_network_session_team_mode_first_team,
+	_network_session_team_mode_launch,
+	_network_session_team_mode_reassign
+};
+
+enum
+{
+	k_multiplayer_team_none = NONE
+};
+
 /* ---------- prototypes */
 
 /* The shared shell flag that permits the host to change session parameters. */
+bool is_dedicated_server(void);
 bool shell_flag_14(void);
 bool shell_has_external_host(void);
 bool shell_flag_4(void);
+long shell_launch_player_team(unsigned __int64 identifier);
+bool shell_launch_mode_4(void);
+long shell_launch_option(void);
 bool shell_interface_engine_is_using_s3d(void);
 bool shell_interface_s3d_is_ready(void);
 long wide_to_ascii(wchar_t const *src, long src_len, char *dst, long dst_len);
@@ -457,6 +475,39 @@ bool network_squad_session_set_custom_map(
 	return success;
 }
 
+bool network_squad_session_set_map(
+	s_halo_guid const &mcc_campaign_id,
+	s_halo_guid const &mcc_map_id,
+	wchar_t const *scenario_path)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 498, scenario_path!=NULL);
+	match_assert(THIS_FILE, 499, scenario_path[0]!=L'\0');
+	match_assert(THIS_FILE, 500, mcc_map_id.IsNotNull());
+
+	s_halo_guid const &map_id = mcc_map_id;
+
+	if (network_squad_session_can_set_game_settings())
+	{
+		c_network_session *session = NULL;
+		bool in_squad_session = network_life_cycle_in_squad_session(&session);
+		match_assert(THIS_FILE, 509, in_squad_session);
+
+		success = session->leader_request_parameters_set_map(mcc_campaign_id, map_id, scenario_path);
+		match_assert(THIS_FILE, 512, success);
+
+		success = success && session->leader_request_parameters_set_countdown_timer(false, 0, false, _network_game_countdown_delayed_reason_none, NULL);
+		match_assert(THIS_FILE, 516, success);
+	}
+	else
+	{
+		error(_error_silent, "network_squad_session_set_map cannot set game settings, ignoring: %S", scenario_path);
+	}
+
+	return success;
+}
+
 bool network_squad_session_set_next_games(
 	char const *scenario_path,
 	s_network_game_description const *next_games,
@@ -740,6 +791,42 @@ wchar_t const *network_squad_session_get_server_name()
 	return NULL;
 }
 
+/* the name is from the events of life_cycle_handler_in_game.cpp */
+bool network_squad_session_meets_cgb_game_start_conditions()
+{
+	c_network_session *session = NULL;
+	bool conditions_met = false;
+
+	if (network_life_cycle_in_squad_session(&session) && session->established())
+	{
+		long local_peer_index = 0;
+		long host_peer_index = 0;
+		s_network_session_membership const *membership = session->get_session_membership(&local_peer_index, &host_peer_index);
+		long loaded_player_count = 0;
+		long player_count = membership->player_count;
+
+		if (player_count < shell_launch_option())
+		{
+			return false;
+		}
+
+		conditions_met = true;
+		for (long peer_index = membership->get_first_peer(); peer_index != NONE; peer_index = membership->get_next_peer(peer_index))
+		{
+			if (membership->peers[peer_index].properties.peer_map_status != _network_session_map_status_loaded)
+			{
+				conditions_met = false;
+				break;
+			}
+			loaded_player_count += membership->peers[peer_index].player_count;
+		}
+
+		conditions_met = loaded_player_count >= shell_launch_option() && conditions_met;
+	}
+
+	return conditions_met;
+}
+
 bool network_squad_session_set_campaign_difficulty(
 	short campaign_difficulty)
 {
@@ -816,6 +903,45 @@ s_network_ui_state const *network_squad_session_get_ui_state()
 	return ui_state;
 }
 
+bool network_squad_session_end_game(
+	bool restart_game)
+{
+	bool end_game_request_made = false;
+	c_network_session *squad_session = NULL;
+
+	if (network_life_cycle_get_state() == _life_cycle_state_in_game)
+	{
+		if (network_life_cycle_in_squad_session(&squad_session))
+		{
+			if (squad_session->is_leader())
+			{
+				if (restart_game ? squad_session->leader_request_parameters_set_restart_game() : squad_session->leader_request_parameters_set_end_game())
+				{
+					end_game_request_made = true;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: failed to request end game"));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: can not end game, we are not leader of our squad"));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: can not end game, no squad session exists"));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:logic:squad: can not end game, not in correct life cycle state (current state=%d)", network_life_cycle_get_state()));
+	}
+
+	return end_game_request_made;
+}
+
 bool network_squad_session_delegate_leadership(
 	long player_index)
 {
@@ -872,6 +998,144 @@ bool network_squad_session_delegate_leadership(
 	}
 
 	return delegated;
+}
+
+bool network_squad_session_boot_player_by_name(
+	wchar_t const *player_name,
+	long boot_reason)
+{
+	c_network_session *squad_session = NULL;
+	bool booted = false;
+
+	long local_peer_index;
+	long leader_peer_index;
+	long peer_count;
+	s_network_session_peer const *peers;
+	dword player_valid_flags;
+	s_network_session_player const *players;
+
+	if (network_life_cycle_in_squad_session(&squad_session) &&
+		network_squad_session_get_membership(NULL, &local_peer_index, NULL, &leader_peer_index, &peer_count, &peers, NULL, &player_valid_flags, &players))
+	{
+		if (local_peer_index == leader_peer_index)
+		{
+			for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+			{
+				if (TEST_BIT(player_valid_flags, player_index))
+				{
+					s_network_session_player const *player = &players[player_index];
+					if (_wcsicmp(player->current_player_data.name, player_name) == 0)
+					{
+						if (player->peer_index != local_peer_index)
+						{
+							match_assert(THIS_FILE, 1238, player->peer_index>=0 && player->peer_index<peer_count);
+							if (squad_session->leader_request_boot_machine(&peers[player->peer_index].secure_address, boot_reason))
+							{
+								booted = true;
+							}
+							else
+							{
+								NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: failed to boot player [%S] peer [#%d]", player_name, player->peer_index));
+							}
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: failed to boot player [%S], they are on our local machine peer [#%d]", player_name, local_peer_index));
+						}
+						break;
+					}
+				}
+			}
+
+			if (!booted)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: failed to boot player [%S], no player found with that name", player_name));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: can't boot player [%S], we are not leader of our squad us [#%d] != leader [#%d]", player_name, local_peer_index, leader_peer_index));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: can't boot player, no squad session exists"));
+	}
+
+	return booted;
+}
+
+bool network_squad_session_boot_player(
+	long player_index,
+	long boot_reason)
+{
+	c_network_session *squad_session = NULL;
+	bool booted = false;
+
+	match_assert(THIS_FILE, 1293, player_index>=0 && player_index<k_maximum_players);
+
+	long local_peer_index;
+	long leader_peer_index;
+	long peer_count;
+	s_network_session_peer const *peers;
+	dword player_valid_flags;
+	s_network_session_player const *players;
+
+	if (network_life_cycle_in_squad_session(&squad_session) &&
+		network_squad_session_get_membership(NULL, &local_peer_index, NULL, &leader_peer_index, &peer_count, &peers, NULL, &player_valid_flags, &players))
+	{
+		if (is_dedicated_server() || local_peer_index == leader_peer_index)
+		{
+			if (TEST_BIT(player_valid_flags, player_index))
+			{
+				s_network_session_player const *player = &players[player_index];
+				if (player->peer_index != local_peer_index)
+				{
+					match_assert(THIS_FILE, 1306, player->peer_index>=0 && player->peer_index<peer_count);
+					if (is_dedicated_server())
+					{
+						if (squad_session->host_boot_machine(player->peer_index, true, boot_reason))
+						{
+							booted = true;
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: failed to authoritatively boot player [#%d] peer [#%d]", player_index, player->peer_index));
+						}
+					}
+					else
+					{
+						if (squad_session->leader_request_boot_machine(&peers[player->peer_index].secure_address, boot_reason))
+						{
+							booted = true;
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: failed to boot player [#%d] peer [#%d]", player_index, player->peer_index));
+						}
+					}
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: failed to boot player [#%d], they are on our local machine peer [#%d]", player_index, local_peer_index));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: can't boot invalid player index [#%d]", player_index));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: can't boot player [#%d], we don't have authoritative privileges and we are not leader of our squad us [#%d] != leader [#%d]", player_index, local_peer_index, leader_peer_index));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:logic:squad: can't boot player, no squad session exists"));
+	}
+
+	return booted;
 }
 
 void network_session_calculate_peer_connectivity(
@@ -2498,10 +2762,10 @@ void network_session_check_properties(
 
 				if (available_team_count > 0 || !teams_enabled)
 				{
-					long mode = 0;
+					long mode = _network_session_team_mode_default;
 					if (shell_flag_4())
 					{
-						mode = 2;
+						mode = _network_session_team_mode_launch;
 					}
 					network_session_update_team_indices(
 						session,
@@ -2515,6 +2779,168 @@ void network_session_check_properties(
 		else
 		{
 			memset(&session_interface_globals.variant[session_index], 0, sizeof(*variant));
+		}
+	}
+}
+
+void network_session_update_team_indices(
+	c_network_session *session,
+	bool teams_enabled,
+	bool force_even_teams,
+	long available_team_count,
+	long mode)
+{
+	s_network_session_membership const *membership = session->get_session_membership(NULL, NULL);
+	bool team_indices_updated = false;
+	long host_assigned_teams[k_network_maximum_players_per_session];
+	long player_index;
+
+	memset(host_assigned_teams, NONE, sizeof(host_assigned_teams));
+	for (player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+	{
+		if (TEST_BIT(membership->player_valid_flags, player_index))
+		{
+			host_assigned_teams[player_index] = membership->players[player_index].current_player_data.team_index;
+		}
+	}
+
+	if (!teams_enabled)
+	{
+		for (player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+		{
+			if (TEST_BIT(membership->player_valid_flags, player_index) &&
+				membership->players[player_index].current_player_data.team_index != player_index)
+			{
+				team_indices_updated = true;
+				host_assigned_teams[player_index] = player_index;
+			}
+		}
+	}
+	else
+	{
+		long team_player_counts[k_multiplayer_team_count];
+		bool team_must_be_used[k_multiplayer_team_count];
+		long used_team_count;
+
+		memset(team_player_counts, 0, sizeof(team_player_counts));
+		memset(team_must_be_used, 0, sizeof(team_must_be_used));
+		used_team_count = 0;
+
+		for (player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+		{
+			if (TEST_BIT(membership->player_valid_flags, player_index))
+			{
+				s_network_session_player const *player = &membership->players[player_index];
+				long desired_team = player->desired_player_data.team_index;
+				long current_team = player->current_player_data.team_index;
+
+				if (mode == _network_session_team_mode_launch)
+				{
+					long launch_team = shell_launch_player_team(*(unsigned __int64 const *)&player->player_identifier);
+					if (launch_team != k_multiplayer_team_none)
+					{
+						desired_team = launch_team;
+					}
+				}
+				else if (shell_launch_mode_4())
+				{
+					desired_team = k_multiplayer_team_none;
+				}
+
+				if (mode == _network_session_team_mode_reassign)
+				{
+					host_assigned_teams[player_index] = k_multiplayer_team_none;
+					team_indices_updated = true;
+				}
+				else if (desired_team >= 0 && desired_team < available_team_count && desired_team != current_team)
+				{
+					host_assigned_teams[player_index] = desired_team;
+					if (team_player_counts[desired_team]++ == 0)
+					{
+						used_team_count++;
+					}
+					team_indices_updated = true;
+				}
+				else if (current_team >= 0 && current_team < available_team_count)
+				{
+					if (team_player_counts[current_team]++ == 0)
+					{
+						used_team_count++;
+					}
+				}
+				else
+				{
+					if (mode == _network_session_team_mode_first_team)
+					{
+						host_assigned_teams[player_index] = 0;
+						if (team_player_counts[0] == 0)
+						{
+							used_team_count++;
+						}
+						team_player_counts[0]++;
+					}
+					else
+					{
+						host_assigned_teams[player_index] = k_multiplayer_team_none;
+					}
+					team_indices_updated = true;
+				}
+			}
+		}
+
+		for (long team_index = 0; used_team_count < 2; team_index++)
+		{
+			if (team_player_counts[team_index] == 0)
+			{
+				team_must_be_used[team_index] = true;
+				used_team_count++;
+			}
+		}
+
+		for (player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+		{
+			if (TEST_BIT(membership->player_valid_flags, player_index) &&
+				host_assigned_teams[player_index] == k_multiplayer_team_none)
+			{
+				long fewest_players = k_network_maximum_players_per_session;
+				long fewest_players_team = k_multiplayer_team_none;
+
+				for (long team_index = 0; team_index < available_team_count; team_index++)
+				{
+					if (team_player_counts[team_index] < fewest_players &&
+						(team_player_counts[team_index] > 0 || team_must_be_used[team_index]))
+					{
+						fewest_players = team_player_counts[team_index];
+						fewest_players_team = team_index;
+					}
+				}
+
+				match_assert(THIS_FILE, 3657, fewest_players_team != k_multiplayer_team_none);
+				host_assigned_teams[player_index] = fewest_players_team;
+				team_player_counts[fewest_players_team]++;
+				match_assert(THIS_FILE, 3664, team_indices_updated==true);
+			}
+		}
+	}
+
+	if (team_indices_updated)
+	{
+		for (player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
+		{
+			if (TEST_BIT(membership->player_valid_flags, player_index))
+			{
+				match_assert(THIS_FILE, 3677, host_assigned_teams[player_index]!=k_multiplayer_team_none);
+
+				s_player_configuration configuration = membership->players[player_index].current_player_data;
+				if (configuration.team_index != host_assigned_teams[player_index])
+				{
+					configuration.team_index = (char)host_assigned_teams[player_index];
+					if (!session->host_set_player_current_properties(player_index, &configuration))
+					{
+						NETWORK_EVENT(_network_event_level_error, ("networking:logic:session: unable to request player properties update"));
+					}
+				}
+			}
 		}
 	}
 }

@@ -77,8 +77,6 @@ struct s_network_search_globals
 
 /* ---------- prototypes */
 
-__forceinline unsigned short _random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line);
-
 /* networking/locator/network_locator_advertisement.cpp; the names are ours */
 void network_locator_advertisement_update(s_network_squad_status_data const *status_data, wchar_t const *server_name);
 void network_locator_advertisement_stop(void);

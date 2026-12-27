@@ -101,6 +101,16 @@ struct s_network_session_player
 
 struct s_network_session_membership
 {
+	long get_first_peer() const
+	{
+		return peer_count > 0 ? 0 : NONE;
+	}
+
+	long get_next_peer(long peer_index) const
+	{
+		return peer_index >= 0 && peer_index < peer_count - 1 ? peer_index + 1 : NONE;
+	}
+
 	long update_number;
 	long leader_peer_index;
 	unsigned __int64 server_xuid;                   /* of a dedicated server */

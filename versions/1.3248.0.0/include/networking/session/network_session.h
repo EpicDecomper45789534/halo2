@@ -570,7 +570,7 @@ public:
 
 	/* what the leader may ask for */
 	bool leader_request_delegate_leadership(s_transport_secure_address const *leader_address);
-	bool leader_request_boot_machine(s_transport_secure_address const *boot_peer_address);
+	bool leader_request_boot_machine(s_transport_secure_address const *boot_peer_address, long boot_reason);
 	bool leader_request_mode_transition(long session_mode);
 	bool leader_request_parameters_set_language(e_language language);
 	bool leader_request_parameters_set_privacy_mode(long privacy_mode);
@@ -583,6 +583,7 @@ public:
 		e_network_game_countdown_delayed_reason delayed_reason,
 		s_player_identifier const *responsible_player);
 	bool leader_request_parameters_set_end_game();
+	bool leader_request_parameters_set_restart_game();
 	bool leader_request_parameters_set_custom_map(s_map_id const *map_id);
 	bool leader_request_parameters_set_map(s_halo_guid const &campaign_id, s_halo_guid const &mcc_map_id, wchar_t const *scenario_path);
 	bool leader_request_parameters_set_next_games(char const *scenario_path, s_network_game_description const *next_game, long next_game_count);

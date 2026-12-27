@@ -112,3 +112,9 @@ bool network_webstats_submit(
 
 	return false;
 }
+
+void network_webstats_disable(
+	bool disabled)
+{
+	g_webstats_globals.disabled = disabled;
+}

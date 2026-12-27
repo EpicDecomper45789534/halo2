@@ -1364,7 +1364,7 @@ bool shell_flag_14(void)
 	return (g_shell_launch_parameters.flags_high & FLAG(6)) != 0;
 }
 
-byte shell_launch_option(void)
+long shell_launch_option(void)
 {
 	return g_shell_launch_parameters.option;
 }
