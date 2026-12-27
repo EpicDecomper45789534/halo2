@@ -61,14 +61,27 @@
 #include "tag_files/tag_groups.h"
 #include "units/units.h"
 
+#undef memset
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_mcc_profile_scope
+{
+public:
+	explicit c_mcc_profile_scope(wchar_t const *name) { profile_enter(name); }
+	~c_mcc_profile_scope() { profile_exit(); }
+};
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\effects\\effects.cpp"
 
 enum
 {
-	MAXIMUM_EFFECTS_PER_MAP = 256,
-	MAXIMUM_EFFECT_LOCATIONS_PER_MAP = 512,
+	MAXIMUM_EFFECTS_PER_MAP = 512,
+	MAXIMUM_EFFECT_LOCATIONS_PER_MAP = 1024,
 	MAXIMUM_EFFECT_OBJECT_MARKERS = 16,
 	MAXIMUM_EFFECT_EVENTS_PER_UPDATE = 8,
 	MAXIMUM_EFFECT_PARTICLE_SYSTEMS = 16
@@ -171,7 +184,9 @@ struct effect_datum
 	long last_particle_system_index;
 	unsigned long lightmap_color;
 	unsigned long diffuse_texture_color;
-	byte unknown11C[0xc];
+	long unknown11C;
+	long delete_time_ticks;
+	long unknown124;
 	s_effect_particle_system_cache_entry particle_system_cache[MAXIMUM_EFFECT_PARTICLE_SYSTEMS];
 };
 
@@ -187,9 +202,15 @@ struct effect_marker_list
 
 static bool effect_is_looping(effect_datum const *effect);
 bool effect_in_player_range(s_effect_creation_data const *creation_data);
+long effect_update_particle_system(long effect_index, long particle_system_index, real dt);
+static bool effect_handle_deleted_object(long effect_index);
+void effect_update_lighting_samples(effect_datum *effect, long object_index, s_effect_creation_data *creation_data, bool force_sample);
 static void effect_stop_looping_sound(effect_datum *effect);
 void effect_stop_attached_liquids(effect_datum *effect);
 void effect_destroy(long effect_index);
+void effect_start(long effect_index, bool notify_callback);
+long effect_get_remaining_ticks_to_live(effect_datum const *effect);
+__declspec(noinline) bool effect_delete(long effect_index);
 void effect_delete_locations(long effect_index);
 static void effect_delete_particle_systems(effect_datum *effect);
 void effect_detach(long effect_index);
@@ -200,7 +221,14 @@ void effect_marker_list_get_marker(object_marker *result, effect_marker_list con
 bool effect_compute_scenario_location(effect_datum *effect);
 static void effect_render(long effect_index, long user_index);
 void effect_particle_system_cache_initialize(effect_datum *effect);
+void effect_particle_system_cache_remove(long effect_index, long particle_system_index);
 static c_particle_system *effect_particle_system_cache_query(effect_datum *effect, c_particle_system_definition const *particle_system_definition);
+static real_matrix4x3 const *effect_get_transformed_location_world_or_local(effect_datum *effect, effect_location_datum *location, real_matrix4x3 *storage, bool local);
+static real_matrix4x3 const *effect_get_transformed_location(effect_datum *effect, effect_location_datum *location, real_matrix4x3 *storage);
+static void effect_get_node_matrix(effect_datum *effect, short node_designator, real_matrix4x3 *node_matrix);
+static void effect_get_node_matrix_world_or_local(effect_datum *effect, short node_designator, real_matrix4x3 *node_matrix, bool local_space);
+static bool visible_sky_effect(effect_datum *effect);
+void object_get_node_matrix_render(long object_index, short node_index, real_matrix4x3 *out_matrix);
 #ifdef DEBUG
 void verify_effect(effect_datum *effect);
 #else
@@ -251,6 +279,22 @@ static profile_section effect_update_lighting_sample_section = { "effect_update_
 static profile_section effect_update_lighting_section = { "effect_update_lighting", NONE, true };
 
 /* ---------- code */
+
+void effects_initialize(void)
+{
+	effect_data = data_new("effect", MAXIMUM_EFFECTS_PER_MAP, sizeof(effect_datum), 0, THIS_FILE, 222, g_gamestate_allocation);
+	effect_location_data = data_new("effect location", MAXIMUM_EFFECT_LOCATIONS_PER_MAP, sizeof(effect_location_datum), 0, THIS_FILE, 223, g_gamestate_allocation);
+
+	if (effect_data && effect_location_data)
+	{
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 231, false, "couldn't allocate effect globals");
+	}
+
+	c_particle_system::initialize_for_game();
+}
 
 void effects_dispose(void)
 {
@@ -338,6 +382,27 @@ void effects_initialize_for_new_structure_bsp(void)
 	}
 
 	c_particle_system::initialize_for_new_structure_bsp();
+}
+
+void effect_creation_data_initialize(s_effect_creation_data *effect_creation_data)
+{
+	memset(effect_creation_data, 0, sizeof(s_effect_creation_data));
+
+	effect_creation_data->definition_index = NONE;
+	effect_creation_data->node_index = NONE;
+	effect_creation_data->object_index = NONE;
+	effect_creation_data->scale_a_function_reference = _string_id_empty_string;
+	effect_creation_data->scale_b_function_reference = _string_id_empty_string;
+	effect_creation_data->scale_a = 1.0f;
+	effect_creation_data->scale_b = 1.0f;
+	effect_creation_data->change_color_reference = 0;
+	effect_creation_data->damage_owner.damage_owner_object_index = NONE;
+	effect_creation_data->damage_owner.damage_owner_player_index = NONE;
+	effect_creation_data->damage_owner.damage_owner_team_index = NONE;
+	effect_creation_data->input_marker_name = _string_id_empty_string;
+	effect_creation_data->lightmap_color = 0xFF808080;
+	effect_creation_data->diffuse_texture_color = 0xFF808080;
+	effect_creation_data->collision = NULL;
 }
 
 c_particle_system *effect_get_system(long effect_index)
@@ -484,6 +549,241 @@ void build_common_effect_vectors(real_point3d const *point, real_vector3d const 
 	}
 }
 
+long effect_new_from_point_vector(long definition_index, real_point3d const *point, real_vector3d const *forward, real_vector3d const *normal, e_match_all_markers match_all_markers, e_effect_deterministic deterministic)
+{
+	long effect_index = NONE;
+
+	if (definition_index != NONE && point && (unsigned short)definition_index <= 0x7CFF)
+	{
+		s_effect_vector effect_vectors[k_common_effect_vector_count + 1];
+		long effect_vector_count = k_common_effect_vector_count;
+
+		build_common_effect_vectors(point, forward, normal, effect_vectors);
+
+		if (match_all_markers == _match_all_markers)
+		{
+			effect_vectors[k_common_effect_vector_count].position = *point;
+			effect_vectors[k_common_effect_vector_count].forward = *forward;
+			effect_vectors[k_common_effect_vector_count].name = _string_id_any;
+			effect_vector_count++;
+		}
+
+		/* The index of the new effect is not returned. */
+		effect_new_unattached_from_markers_lite(definition_index, NULL, effect_vector_count, effect_vectors, deterministic);
+	}
+
+	return effect_index;
+}
+
+long effect_new_looping(long definition_index, long object_index, string_id scale_a_function_reference, string_id scale_b_function_reference, short change_color_reference)
+{
+	s_effect_vector effect_vectors[k_gravity_effect_vector_count];
+	s_effect_creation_data creation_data;
+
+	if (object_index != NONE)
+	{
+		match_assert(THIS_FILE, 828, change_color_reference>=0 && change_color_reference<NUMBER_OF_CHANGE_COLOR_REFERENCES);
+	}
+
+	effect_creation_data_initialize(&creation_data);
+
+	creation_data.definition_index = definition_index;
+	creation_data.object_index = object_index;
+	creation_data.flags.set(_effect_creation_create_looping_bit, true);
+	creation_data.flags.set(_effect_creation_create_deterministic_bit, true);
+	creation_data.flags.set(_effect_creation_create_attached_bit, true);
+	creation_data.scale_a_function_reference = scale_a_function_reference;
+	creation_data.scale_b_function_reference = scale_b_function_reference;
+	creation_data.change_color_reference = change_color_reference;
+
+	{
+		real_point3d object_position;
+
+		object_get_origin(object_index, &object_position);
+		creation_data.effect_vector_count = k_gravity_effect_vector_count;
+		build_gravity_effect_vectors(&object_position, effect_vectors);
+	}
+	creation_data.effect_vectors = effect_vectors;
+
+	return effect_new_from_creation_data(&creation_data);
+}
+
+long effect_new_from_object(long definition_index, s_damage_owner const *damage_owner, long object_index, real scale_a, real scale_b, real_rgb_color const *color, effect_vector_field const *impulse_field)
+{
+	s_effect_creation_data creation_data;
+	s_effect_vector effect_vectors[k_gravity_effect_vector_count];
+
+	effect_creation_data_initialize(&creation_data);
+
+	creation_data.definition_index = definition_index;
+	creation_data.object_index = object_index;
+	creation_data.flags.set(_effect_creation_create_deterministic_bit, true);
+	creation_data.flags.set(_effect_creation_create_attached_bit, true);
+	creation_data.scale_a = scale_a;
+	creation_data.scale_b = scale_b;
+	creation_data.color = color;
+	creation_data.impulse_field = impulse_field;
+
+	{
+		real_point3d object_position;
+
+		object_get_origin(object_index, &object_position);
+		creation_data.effect_vector_count = k_gravity_effect_vector_count;
+		build_gravity_effect_vectors(&object_position, effect_vectors);
+	}
+
+	creation_data.effect_vectors = effect_vectors;
+
+	if (damage_owner)
+	{
+		creation_data.damage_owner = *damage_owner;
+	}
+
+	return effect_new_from_creation_data(&creation_data);
+}
+
+long effect_new_attached_from_marker_name(long definition_index, s_damage_owner const *damage_owner, long object_index, short node_index, string_id marker_name, real scale_a, real scale_b, real_rgb_color const *color, effect_vector_field const *impulse_field)
+{
+	s_effect_creation_data creation_data;
+	s_effect_vector effect_vectors[k_gravity_effect_vector_count];
+
+	effect_creation_data_initialize(&creation_data);
+
+	creation_data.flags.set(_effect_creation_create_attached_bit, true);
+	creation_data.flags.set(_effect_creation_create_deterministic_bit, true);
+	creation_data.definition_index = definition_index;
+
+	if (damage_owner)
+	{
+		creation_data.damage_owner = *damage_owner;
+	}
+
+	creation_data.object_index = object_index;
+	creation_data.node_index = node_index;
+	creation_data.input_marker_name = marker_name;
+	creation_data.scale_a = scale_a;
+	creation_data.scale_b = scale_b;
+	creation_data.color = color;
+	creation_data.impulse_field = impulse_field;
+
+	{
+		object_marker marker;
+
+		object_get_markers_by_string_id(object_index, marker_name, &marker, 1);
+		creation_data.effect_vector_count = k_gravity_effect_vector_count;
+		build_gravity_effect_vectors(&marker.matrix.position, effect_vectors);
+	}
+
+	creation_data.effect_vectors = effect_vectors;
+
+	return effect_new_from_creation_data(&creation_data);
+}
+
+long effect_new_attached_from_markers(long definition_index, s_damage_owner const *damage_owner, long object_index, short node_index, short marker_count, s_effect_vector const *effect_vectors, real scale_a, real scale_b, real_rgb_color const *color, effect_vector_field const *impulse_field, bool looping)
+{
+	s_effect_creation_data creation_data;
+
+	effect_creation_data_initialize(&creation_data);
+
+	creation_data.flags.clear();
+	creation_data.flags.set(_effect_creation_create_attached_bit, true);
+	creation_data.flags.set(_effect_creation_create_deterministic_bit, true);
+	creation_data.definition_index = definition_index;
+
+	if (damage_owner)
+	{
+		creation_data.damage_owner = *damage_owner;
+	}
+
+	creation_data.object_index = object_index;
+	creation_data.node_index = node_index;
+	creation_data.scale_a = scale_a;
+	creation_data.scale_b = scale_b;
+	creation_data.color = color;
+	creation_data.impulse_field = impulse_field;
+	creation_data.effect_vector_count = marker_count;
+	creation_data.effect_vectors = effect_vectors;
+
+	if (looping)
+	{
+		creation_data.flags.set(_effect_creation_create_looping_bit, true);
+	}
+
+	return effect_new_from_creation_data(&creation_data);
+}
+
+void effect_creation_data_initialize_from_markers(s_effect_creation_data *creation_data, long definition_index, long marker_count, s_effect_vector const *effect_vectors, e_effect_deterministic deterministic)
+{
+	effect_creation_data_initialize(creation_data);
+
+	creation_data->flags.clear();
+	creation_data->definition_index = definition_index;
+	creation_data->effect_vector_count = marker_count;
+	creation_data->effect_vectors = effect_vectors;
+	creation_data->flags.set(_effect_creation_create_deterministic_bit, deterministic == _effect_deterministic);
+}
+
+long effect_new_unattached_from_markers_ex(long definition_index, s_damage_owner const *damage_owner, string_id marker_name, real_vector3d const *translational_velocity, long marker_count, s_effect_vector const *effect_vectors, real scale_a, real scale_b, real_rgb_color const *color, effect_vector_field const *impulse_field, e_effect_deterministic deterministic)
+{
+	s_effect_creation_data creation_data;
+
+	effect_creation_data_initialize_from_markers(&creation_data, definition_index, marker_count, effect_vectors, deterministic);
+
+	if (damage_owner)
+	{
+		creation_data.damage_owner = *damage_owner;
+	}
+
+	if (translational_velocity)
+	{
+		creation_data.translational_velocity = *translational_velocity;
+	}
+
+	creation_data.scale_a = scale_a;
+	creation_data.scale_b = scale_b;
+	creation_data.color = color;
+	creation_data.impulse_field = impulse_field;
+	creation_data.input_marker_name = marker_name;
+
+	return effect_new_from_creation_data(&creation_data);
+}
+
+long effect_new_unattached_from_markers(long definition_index, s_damage_owner const *damage_owner, real_vector3d const *translational_velocity, long marker_count, s_effect_vector const *effect_vectors, real scale, e_effect_deterministic deterministic)
+{
+	s_effect_creation_data creation_data;
+
+	effect_creation_data_initialize_from_markers(&creation_data, definition_index, marker_count, effect_vectors, deterministic);
+
+	if (damage_owner)
+	{
+		creation_data.damage_owner = *damage_owner;
+	}
+
+	if (translational_velocity)
+	{
+		creation_data.translational_velocity = *translational_velocity;
+	}
+
+	creation_data.scale_a = scale;
+	creation_data.scale_b = scale;
+
+	return effect_new_from_creation_data(&creation_data);
+}
+
+long effect_new_unattached_from_markers_lite(long definition_index, s_damage_owner const *damage_owner, long marker_count, s_effect_vector const *effect_vectors, e_effect_deterministic deterministic)
+{
+	s_effect_creation_data creation_data;
+
+	effect_creation_data_initialize_from_markers(&creation_data, definition_index, marker_count, effect_vectors, deterministic);
+
+	if (damage_owner)
+	{
+		creation_data.damage_owner = *damage_owner;
+	}
+
+	return effect_new_from_creation_data(&creation_data);
+}
+
 void effects_render(long user_index)
 {
 	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
@@ -515,6 +815,37 @@ void effects_ui_render(long user_index)
 }
 
 /* Moves the locations of a particle system that lives in the space of its effect. Returns the next one of the effect. */
+long effect_update_particle_system(long effect_index, long particle_system_index, real dt)
+{
+	c_mcc_profile_scope profile_scope_effect_update_particle_system(L"effect_update_particle_system");
+	effect_datum *effect = effect_get(effect_index);
+	c_particle_system *particle_system = c_particle_system::get(particle_system_index);
+	long next_particle_system_index = particle_system->get_next_sibling();
+	c_particle_system_definition const *particle_system_definition = particle_system->get_particle_system_definition();
+
+	match_assert(THIS_FILE, 1215, particle_system_definition);
+
+	s_particle_system_pulse pulse;
+	long location_datum_index = effect->location_datum_indices[particle_system_definition->get_location_index()];
+	effect_location_datum *location;
+
+	if (particle_system_definition->get_coordinate_system())
+	{
+		particle_system->pulse_start(0.0f, 0.0f, effect->lightmap_color, effect->diffuse_texture_color, &pulse);
+
+		while ((location = effect_location_get_next_instance(effect, &location_datum_index, particle_system_definition->get_camera_mode())) != NULL)
+		{
+			real_matrix4x3 storage;
+			real_matrix4x3 const *transformed_location = effect_get_transformed_location_world_or_local(effect, location, &storage, true);
+
+			particle_system->pulse_location(&pulse, transformed_location, EFFECT_LOCATION_IS_FIRST_PERSON(location->node_designator));
+		}
+
+		particle_system->pulse_stop(&pulse);
+	}
+
+	return next_particle_system_index;
+}
 
 static void effect_stop_looping_sound(effect_datum *effect)
 {
@@ -640,6 +971,95 @@ __declspec(noinline) void effect_detach(long effect_index)
 
 /* Returns false while the effect has to wait for its particle systems. */
 
+long effect_get_remaining_ticks_to_live(effect_datum const *effect)
+{
+	effect_definition const *definition = effect_definition_get(effect->definition_index);
+
+	if (effect->event_index < definition->events.count)
+	{
+		real max_total_lifespan = 0.0f;
+		real time_offset = 0.0f;
+
+		for (short event_index = effect->event_index; event_index >= 0; event_index--)
+		{
+			effect_event_definition const *event_definition = TAG_BLOCK_GET_ELEMENT(&definition->events, event_index, effect_event_definition);
+			real max_event_lifespan = 0.0f;
+
+			for (long particle_system_index = 0; particle_system_index < event_definition->particle_systems.count; particle_system_index++)
+			{
+				c_particle_system_definition const *particle_system_definition = TAG_BLOCK_GET_ELEMENT(&event_definition->particle_systems, particle_system_index, c_particle_system_definition);
+
+				for (long emitter_index = 0; emitter_index < particle_system_definition->get_emitter_count(); emitter_index++)
+				{
+					c_particle_emitter_definition const *emitter = particle_system_definition->get_emitter(emitter_index);
+
+					max_event_lifespan = MAX(max_event_lifespan, emitter->get_max_particle_lifespan());
+				}
+			}
+
+			max_total_lifespan = MAX(max_total_lifespan, max_event_lifespan + time_offset);
+			if (!definition->flags.test(_effect_instant_bit))
+			{
+				time_offset -= event_definition->duration_lower_bound;
+			}
+		}
+
+		return game_seconds_to_ticks_round(max_total_lifespan);
+	}
+
+	return 0;
+}
+
+__declspec(noinline) bool effect_delete(long effect_index)
+{
+	effect_datum *effect = effect_try_and_get(effect_index);
+	bool result = true;
+
+	if (effect)
+	{
+		effect_detach(effect_index);
+		effect_stop_looping_sound(effect);
+
+		if (effect->first_particle_system_index == NONE && effect_get_remaining_ticks_to_live(effect) == 0)
+		{
+			effect_destroy(effect_index);
+		}
+		else
+		{
+			effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
+			long particle_system_index = effect->last_particle_system_index;
+
+			while (particle_system_index != NONE)
+			{
+				c_particle_system *particle_system = c_particle_system::get(particle_system_index);
+				long previous_particle_system_index = particle_system->get_previous_sibling();
+
+				particle_system->disable();
+				particle_system_index = previous_particle_system_index;
+			}
+
+			effect->flags.set(_effect_deleted_bit, true);
+			effect->flags.set(_effect_stopped_bit, true);
+			if (effect_definition->flags.test(_effect_must_be_deterministic_bit))
+			{
+				effect_datum const *current_effect = effect_try_and_get(effect_index);
+				long ticks_to_live = 0;
+
+				if (current_effect)
+				{
+					ticks_to_live = effect_get_remaining_ticks_to_live(current_effect);
+				}
+
+				match_assert(THIS_FILE, 1540, ticks_to_live > 0);
+				effect->delete_time_ticks = game_time_get() + ticks_to_live;
+			}
+			result = false;
+		}
+	}
+
+	return result;
+}
+
 void effects_information_get(effects_information *information)
 {
 	information->effect_count = effect_data->actual_count;
@@ -655,6 +1075,61 @@ void effects_information_get(effects_information *information)
 			information->active_effect_count++;
 		}
 	}
+}
+
+bool dangerous_effects_near_player(void)
+{
+	bool result = false;
+
+	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
+	{
+		effect_datum *effect = effect_get(effect_index);
+		effect_definition const *definition = effect_definition_get(effect->definition_index);
+
+		if (!effect->flags.test(_effect_stopped_bit) && match_assert_return(THIS_FILE, 1722, definition)->runtime_danger_radius != 0.0f)
+		{
+			c_data_iterator<player_datum> player_iterator;
+
+			player_iterator.begin(player_data);
+			while (player_iterator.next())
+			{
+				player_datum const *player = player_iterator.get_datum();
+
+				if (player->unit_index != NONE)
+				{
+					object_datum const *object = object_get(player->unit_index);
+					long location_datum_index = effect->location_datum_indices[0];
+					effect_location_datum const *location;
+
+					while ((location = effect_location_get_next_instance(effect, &location_datum_index, _effect_camera_mode_independent)) != NULL)
+					{
+						real_point3d world_point;
+
+						if (location->node_designator != NONE)
+						{
+							real_matrix4x3 node_matrix;
+
+							effect_get_node_matrix(effect, location->node_designator, &node_matrix);
+							matrix4x3_transform_point(&node_matrix, &location->matrix.position, &world_point);
+						}
+						else
+						{
+							world_point = location->matrix.position;
+						}
+
+						if (point_in_sphere(&object->object.bounding_sphere_center, &world_point, object->object.bounding_sphere_radius + definition->runtime_danger_radius))
+						{
+							result = true;
+							goto done;
+						}
+					}
+				}
+			}
+		}
+	}
+
+done:
+	return result;
 }
 
 
@@ -801,6 +1276,27 @@ void effect_particle_system_cache_add(long effect_index, c_particle_system_defin
 	match_vassert(THIS_FILE, 2492, success, "failed to add a particle system to the effects cache, fatal");
 }
 
+void effect_particle_system_cache_remove(long effect_index, long particle_system_index)
+{
+	effect_datum *effect = effect_get(effect_index);
+	bool success = false;
+
+	for (long index = 0; index < NUMBEROF(effect->particle_system_cache); index++)
+	{
+		s_effect_particle_system_cache_entry *entry = &effect->particle_system_cache[index];
+
+		if (entry->particle_system_index == particle_system_index)
+		{
+			entry->particle_system_index = NONE;
+			entry->particle_system_definition = NULL;
+			success = true;
+			break;
+		}
+	}
+
+	match_vassert(THIS_FILE, 2517, success, "failed to remove a particle system to the effects cache, fatal");
+}
+
 static c_particle_system *effect_particle_system_cache_query(effect_datum *effect, c_particle_system_definition const *particle_system_definition)
 {
 	c_particle_system *particle_system = NULL;
@@ -817,6 +1313,115 @@ static c_particle_system *effect_particle_system_cache_query(effect_datum *effec
 	}
 
 	return particle_system;
+}
+
+static real_matrix4x3 const *effect_get_transformed_location_world_or_local(effect_datum *effect, effect_location_datum *location, real_matrix4x3 *storage, bool local)
+{
+	real_matrix4x3 const *result = NULL;
+
+	if (location->node_designator != NONE && effect->object_index != NONE)
+	{
+		real_matrix4x3 node_matrix;
+
+		effect_get_node_matrix_world_or_local(effect, location->node_designator, &node_matrix, local);
+		matrix4x3_multiply(&node_matrix, &location->matrix, storage);
+		if (visible_sky_effect(effect))
+		{
+			object_datum const *object = object_get(effect->object_index);
+			real_vector3d offset;
+
+			vector_from_points3d(&object->object.relative_position, global_origin3d, &offset);
+			render_sky_modify_node_matrices(&offset, storage, storage, 1);
+		}
+		result = storage;
+	}
+	else
+	{
+		result = &location->matrix;
+	}
+
+	return result;
+}
+
+void effect_pulse_particle_systems(long effect_index, real last_event_time, real dt)
+{
+	effect_datum *effect = effect_get(effect_index);
+	effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
+	effect_event_definition const *event_definition = TAG_BLOCK_GET_ELEMENT(&effect_definition->events, effect->event_index, effect_event_definition);
+	e_effect_first_person first_person = effect_get_first_person(effect);
+	c_mcc_profile_scope profile_scope_effect_pulse_particle_systems(L"effect_pulse_particle_systems");
+
+	match_assert(THIS_FILE, 2698, event_definition);
+
+	for (long particle_system_index = 0; particle_system_index < event_definition->particle_systems.count; particle_system_index++)
+	{
+		c_particle_system_definition const *particle_system_definition = TAG_BLOCK_GET_ELEMENT(&event_definition->particle_systems, particle_system_index, c_particle_system_definition);
+		bool local = particle_system_definition->get_coordinate_system() != 0;
+
+		if (effect_particle_system_allowed(effect, particle_system_definition, first_person))
+		{
+			c_particle_system *particle_system = effect_particle_system_cache_query(effect, particle_system_definition);
+
+			if (!particle_system)
+			{
+				particle_system = effect_create_particle_system(effect_index, particle_system_index);
+			}
+			if (particle_system && particle_system_definition->get_location_index() != NONE)
+			{
+				effect_pulse_particle_system(effect, particle_system, particle_system_definition, last_event_time, dt, local);
+			}
+		}
+	}
+}
+
+static inline bool effect_allowed_by_environment_inline(short environment, location const *location, real_point3d const *world_point)
+{
+	bool allowed;
+
+	switch (environment)
+	{
+	case _effect_environment_anywhere:
+		allowed = true;
+		break;
+	case _effect_environment_air:
+		allowed = !scenario_location_underwater(location, world_point, NULL);
+		break;
+	case _effect_environment_water:
+		allowed = scenario_location_underwater(location, world_point, NULL);
+		break;
+	case _effect_environment_vacuum:
+		allowed = false;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1904);
+		break;
+	}
+
+	return allowed;
+}
+
+void effect_pulse_particle_system(effect_datum *effect, c_particle_system *particle_system, c_particle_system_definition const *particle_system_definition, real last_event_time, real dt, bool local_space)
+{
+	s_particle_system_pulse pulse;
+	long location_datum_index = effect->location_datum_indices[particle_system_definition->get_location_index()];
+	effect_location_datum *location;
+
+	if (effect->location.cluster_index != NONE)
+	{
+		particle_system->set_location(&effect->location);
+	}
+	particle_system->pulse_start(last_event_time, dt, effect->lightmap_color, effect->diffuse_texture_color, &pulse);
+	while ((location = effect_location_get_next_instance(effect, &location_datum_index, particle_system_definition->get_camera_mode())) != NULL)
+	{
+		if (effect_allowed_by_environment_inline(particle_system_definition->get_environment(), &effect->location, &location->matrix.position))
+		{
+			real_matrix4x3 storage;
+			real_matrix4x3 const *transformed_location = effect_get_transformed_location_world_or_local(effect, location, &storage, local_space);
+
+			particle_system->pulse(&pulse, transformed_location, location->node_designator != NONE && TEST_FLAG(location->node_designator, _effect_location_first_person_bit) ? true : false);
+		}
+	}
+	particle_system->pulse_stop(&pulse);
 }
 
 __declspec(noinline) bool effect_allowed_by_environment(short environment, location const *location, real_point3d const *world_point)
@@ -926,6 +1531,87 @@ long effect_get_next_event_index(effect_datum const *effect)
 	}
 
 	return next_event_index;
+}
+
+bool effect_update_visibility(long effect_index)
+{
+	c_mcc_profile_scope profile_scope_effect_update_visibility(L"effect_update_visibility");
+	effect_datum *effect = effect_get(effect_index);
+	bool invisible = true;
+
+	if (!effect->flags.test(_effect_delete_on_stop_bit) && effect->location.cluster_index != NONE)
+	{
+		if (visible_sky_effect(effect))
+		{
+			invisible = false;
+		}
+		else if (!cinematic_in_progress())
+		{
+			effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
+
+			match_assert(THIS_FILE, 3048, effect_definition);
+
+			if (effect_definition->flags.test(_effect_must_be_deterministic_bit))
+			{
+				invisible = !scenario_location_potentially_visible(&effect->location);
+			}
+			else
+			{
+				invisible = !scenario_location_potentially_visible_local(&effect->location);
+			}
+		}
+		else
+		{
+			invisible = false;
+		}
+	}
+
+	if (invisible != effect->flags.test(_effect_invisible_bit))
+	{
+		effect->flags.set(_effect_invisible_bit, invisible);
+		if (invisible && !effect_is_looping(effect))
+		{
+			if (effect_delete(effect_index))
+			{
+				effect = NULL;
+			}
+		}
+	}
+
+	return effect == NULL;
+}
+
+void effect_generate_beams(effect_datum *effect)
+{
+	effect_definition const *effect_definition = (::effect_definition *)tag_get(EFFECT_DEFINITION_TAG, effect->definition_index);
+	effect_event_definition const *event_definition = TAG_BLOCK_GET_ELEMENT(&effect_definition->events, effect->event_index, effect_event_definition);
+
+	match_assert(THIS_FILE, 3368, event_definition);
+
+	for (long beam_index = 0; beam_index < event_definition->beams.count; beam_index++)
+	{
+		c_beam_definition const *beam_definition = TAG_BLOCK_GET_ELEMENT(&event_definition->beams, beam_index, c_beam_definition);
+		real age = effect->event_duration > 0.0f ? effect->event_time / effect->event_duration : 0.0f;
+		effect_location_datum *location;
+		long location_datum_index = effect->location_datum_indices[beam_definition->get_location_index()];
+
+		while ((location = effect_location_get_next_instance(effect, &location_datum_index, _effect_camera_mode_both)) != NULL)
+		{
+			if (location->node_designator != NONE)
+			{
+				real_matrix4x3 node_matrix;
+				real_matrix4x3 xformed_matrix;
+
+				effect_get_node_matrix(effect, location->node_designator, &node_matrix);
+				matrix4x3_multiply(&node_matrix, &location->matrix, &xformed_matrix);
+				beam_definition->render(age, &xformed_matrix);
+			}
+			else
+			{
+				beam_definition->render(age, &location->matrix);
+			}
+		}
+	}
 }
 
 static bool effect_part_allowed_by_disposition(bool effect_is_nonviolent, short part_disposition)
@@ -1186,12 +1872,45 @@ effect_location_datum *effect_location_get_next_instance(effect_datum const *eff
 	return location;
 }
 
+static void effect_get_node_matrix(effect_datum *effect, short node_designator, real_matrix4x3 *node_matrix)
+{
+	if (EFFECT_LOCATION_IS_FIRST_PERSON(node_designator) && effect->first_person_user_index != NONE)
+	{
+		first_person_weapon_get_worldspace_node_matrix(effect->first_person_user_index, effect->object_index, EFFECT_LOCATION_NODE_INDEX(node_designator), node_matrix);
+
+		return;
+	}
+
+	object_get_node_matrix_render(effect->object_index, EFFECT_LOCATION_NODE_INDEX(node_designator), node_matrix);
+}
+
+static void effect_get_node_matrix_world_or_local(effect_datum *effect, short node_designator, real_matrix4x3 *node_matrix, bool local_space)
+{
+	if (local_space && EFFECT_LOCATION_IS_FIRST_PERSON(node_designator) && effect->first_person_user_index != NONE)
+	{
+		*node_matrix = *first_person_weapon_get_camera_relative_node_matrix(effect->first_person_user_index, effect->object_index, EFFECT_LOCATION_NODE_INDEX(node_designator));
+
+		return;
+	}
+
+	effect_get_node_matrix(effect, node_designator, node_matrix);
+}
+
 void effect_add_particle_system(long effect_index, long particle_system_index)
 {
 	effect_datum *effect = effect_get(effect_index);
 	c_particle_system *particle_system = c_particle_system::get(particle_system_index);
 
 	particle_system->add_to_list(&effect->first_particle_system_index, &effect->last_particle_system_index);
+}
+
+void effect_remove_particle_system(long effect_index, long particle_system_index)
+{
+	effect_datum *effect = effect_get(effect_index);
+	c_particle_system *particle_system = c_particle_system::get(particle_system_index);
+
+	particle_system->remove_from_list(&effect->first_particle_system_index, &effect->last_particle_system_index);
+	effect_particle_system_cache_remove(effect_index, particle_system_index);
 }
 
 bool effect_get_first_person(long location_datum_index)
@@ -1262,6 +1981,67 @@ real_vector3d const *effect_get_velocity(long effect_index)
 	return &effect->velocity;
 }
 
+bool effect_ping_from_impact(long effect_index, real scale_a, real scale_b, real_matrix4x3 const *location_matrix, real_vector3d const *impact_velocity, real_point2d const *impact_size)
+{
+	effect_datum *effect = (effect_datum *)datum_try_and_get(effect_data, effect_index);
+	bool still_there = false;
+
+	if (effect != NULL)
+	{
+		effect_definition const *effect_definition = (::effect_definition *)tag_get(EFFECT_DEFINITION_TAG, effect->definition_index);
+
+		effect->flags.set(_effect_dynamic_loop_bit, true);
+		if (impact_velocity != NULL)
+		{
+			effect->velocity = *impact_velocity;
+		}
+		if (impact_size != NULL)
+		{
+			effect->impact_size = *impact_size;
+		}
+		effect->scale_a = scale_a;
+		effect->scale_b = scale_b;
+
+		if (location_matrix != NULL)
+		{
+			match_assert(THIS_FILE, 4174, effect_definition);
+
+			for (long location_index = 0; location_index < effect_definition->locations.count; location_index++)
+			{
+				long location_datum_index = effect->location_datum_indices[location_index];
+
+				while (location_datum_index != NONE)
+				{
+					effect_location_datum *location_datum = DATUM_GET(effect_location_data, location_datum_index, effect_location_datum);
+
+					location_datum->matrix = *location_matrix;
+					location_datum->matrix.scale = 1.0f;
+					location_datum_index = location_datum->next_instance_location_index;
+				}
+			}
+		}
+
+		still_there = true;
+	}
+
+	return still_there;
+}
+
+bool effect_ping(long effect_index, long effect_definition_index)
+{
+	effect_datum *effect = (effect_datum *)datum_try_and_get(effect_data, effect_index);
+	bool still_there = false;
+
+	if (effect != NULL && effect->definition_index == effect_definition_index)
+	{
+		still_there = true;
+		effect->flags.set(_effect_deleted_bit, false);
+		effect_start(effect_index, true);
+	}
+
+	return still_there;
+}
+
 bool user_is_first_person(long user_index)
 {
 	bool is_first_person = false;
@@ -1329,6 +2109,206 @@ __declspec(noinline) bool effect_particle_system_allowed(effect_datum const *eff
 	}
 
 	return allowed;
+}
+
+bool effect_update_attached_sound(long effect_index, real_point3d *out_position, real_vector3d *out_direction, real *out_scale)
+{
+	bool valid = false;
+	effect_datum *effect = effect_get(effect_index);
+
+	if (effect != NULL)
+	{
+		effect_definition const *effect_definition = (::effect_definition *)tag_get(EFFECT_DEFINITION_TAG, effect->definition_index);
+
+		match_assert(THIS_FILE, 4334, effect_definition);
+
+		long location_datum_index = effect->location_datum_indices[effect_definition->looping_sound_location_index];
+		effect_location_datum *location = effect_location_get_next_instance(effect, &location_datum_index, _effect_camera_mode_both);
+
+		if (location != NULL)
+		{
+			real_matrix4x3 storage;
+			real_matrix4x3 const *matrix = effect_get_transformed_location(effect, location, &storage);
+
+			*out_position = matrix->position;
+			*out_direction = matrix->forward;
+			*out_scale = effect->scale_a;
+			valid = true;
+		}
+	}
+
+	return valid;
+}
+
+static real_matrix4x3 const *effect_get_transformed_location(effect_datum *effect, effect_location_datum *location, real_matrix4x3 *storage)
+{
+	real_matrix4x3 const *result = NULL;
+
+	if (location->node_designator != NONE)
+	{
+		real_matrix4x3 node_matrix;
+
+		effect_get_node_matrix(effect, location->node_designator, &node_matrix);
+		matrix4x3_multiply(&node_matrix, &location->matrix, storage);
+		result = storage;
+	}
+	else
+	{
+		result = &location->matrix;
+	}
+
+	return result;
+}
+
+void effects_handle_deleted_object(long deleted_object_index)
+{
+	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
+	{
+		effect_datum const *effect = effect_get(effect_index);
+
+		if (effect->object_index == deleted_object_index)
+		{
+			effect_handle_deleted_object(effect_index);
+		}
+	}
+}
+
+static bool effect_handle_deleted_object(long effect_index)
+{
+	effect_datum *effect = effect_get(effect_index);
+	bool result = true;
+
+	if (!effect_delete(effect_index))
+	{
+		effect_definition const *effect_definition = (::effect_definition *)tag_get(EFFECT_DEFINITION_TAG, effect->definition_index);
+
+		match_assert(THIS_FILE, 4386, effect_definition);
+
+		effect_location_datum *location_datum = NULL;
+
+		for (long location_index = 0; location_index < effect_definition->locations.count; location_index++)
+		{
+			long location_datum_index = effect->location_datum_indices[location_index];
+			bool local_location = location_index < SHORT_BITS ?
+				TEST_BIT(effect_definition->local_locations0, location_index) :
+				TEST_BIT(effect_definition->local_locations1, location_index - SHORT_BITS);
+
+			if (local_location)
+			{
+				while ((location_datum = effect_location_get_next_instance(effect, &location_datum_index, _effect_camera_mode_independent)) != NULL)
+				{
+					effect_get_transformed_location(effect, location_datum, &location_datum->matrix);
+					location_datum->node_designator = NONE;
+				}
+			}
+		}
+
+		effect->object_index = NONE;
+		effect_compute_scenario_location(effect);
+		result = false;
+	}
+
+	return result;
+}
+
+void effect_update_lighting_samples(effect_datum *effect, long object_index, s_effect_creation_data *creation_data, bool force_sample)
+{
+	bool valid_sample_made = false;
+
+	profile_enter(L"effect_update_lighting");
+
+	if (creation_data != NULL && creation_data->flags.test(_effect_creation_lighting_sampled_bit))
+	{
+		effect->lightmap_color = creation_data->lightmap_color;
+		effect->diffuse_texture_color = creation_data->diffuse_texture_color;
+		valid_sample_made = true;
+	}
+
+	if (!valid_sample_made && object_try_and_get_and_verify_type(object_index, _object_mask_all) != NULL)
+	{
+		long ultimate_parent_index = object_get_ultimate_parent(object_index);
+		long render_state_index = object_get_cached_render_state(ultimate_parent_index);
+
+		if (render_state_index != NONE)
+		{
+			object_render_state const *render_state = DATUM_GET(cached_object_render_states, render_state_index, object_render_state);
+
+			if (render_state->lighting_valid)
+			{
+				valid_sample_made = true;
+				effect->lightmap_color = render_state->radiosity.lightmap_color;
+				effect->diffuse_texture_color = render_state->radiosity.diffuse_color;
+			}
+		}
+	}
+
+	if (force_sample && !valid_sample_made)
+	{
+		long location_datum_index = effect->location_datum_indices[0];
+		effect_location_datum *location;
+		render_radiosity radiosity;
+
+		profile_enter(L"effect_update_lighting_sample");
+
+		radiosity.diffuse_color = 0xFF404040;
+		radiosity.lightmap_color = 0xFF404040;
+		radiosity.incident_radiosity_vector.i = 0.0f;
+		radiosity.incident_radiosity_vector.j = 0.0f;
+		radiosity.incident_radiosity_vector.k = -1.0f;
+
+		if (creation_data != NULL && creation_data->collision != NULL)
+		{
+			if (lights_distant_lighting_from_collision(creation_data->collision, &radiosity) == 0)
+			{
+				valid_sample_made = true;
+			}
+		}
+
+		if (!valid_sample_made)
+		{
+			location = effect_location_get_next_instance(effect, &location_datum_index, _effect_camera_mode_both);
+
+			if (location != NULL)
+			{
+				real_matrix4x3 storage;
+				real_matrix4x3 const *first_valid_location_matrix = effect_get_transformed_location_world_or_local(effect, location, &storage, false);
+
+				if (lights_distant_lighting_at_point(0, NONE, false, &first_valid_location_matrix->position, &radiosity, NULL) == 0)
+				{
+					valid_sample_made = true;
+				}
+			}
+		}
+
+		if (valid_sample_made)
+		{
+			effect->lightmap_color = radiosity.lightmap_color;
+			effect->diffuse_texture_color = radiosity.diffuse_color;
+		}
+
+		profile_exit();
+	}
+
+	if (creation_data != NULL && !creation_data->flags.test(_effect_creation_lighting_sampled_bit) && valid_sample_made)
+	{
+		creation_data->flags.set(_effect_creation_lighting_sampled_bit, true);
+		creation_data->lightmap_color = effect->lightmap_color;
+		creation_data->diffuse_texture_color = effect->diffuse_texture_color;
+	}
+
+	profile_exit();
+}
+
+static bool visible_sky_effect(effect_datum *effect)
+{
+	bool visible = false;
+
+	if (render_sky_cluster_is_visible_sky_cluster(effect->location.cluster_index) && effect->object_index != NONE)
+	{
+		visible = true;
+	}
+
+	return visible;
 }
 
 void effect_build_locations(long effect_index, long object_index, long first_person_user_index, s_effect_vector const *effect_vectors, long effect_vector_count, long node_index);

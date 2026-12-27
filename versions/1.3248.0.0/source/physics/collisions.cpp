@@ -8,8 +8,10 @@
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "memory/static_arrays.h"
+#include "models/model_definitions.h"
 #include "objects/crates.h"
 #include "objects/damage.h"
+#include "objects/object_definitions.h"
 #include "objects/objects.h"
 #include "physics/breakable_surfaces.h"
 #include "physics/bsp3d.h"
@@ -52,6 +54,11 @@ enum
 	k_object_collision_cull_flags_count
 };
 
+enum
+{
+	k_vertices_per_triangle_count = 3
+};
+
 /* ---------- macros */
 
 #define vector_intersects_sphere(point, vector, center, radius) fast_vector_intersects_sphere(point, vector, center, (radius))
@@ -80,7 +87,9 @@ enum
 bool instanced_geometry_test_point(long instanced_geometry_instance_index, unsigned long flags, real_point3d const *point);
 bool test_instanced_geometry(long instanced_geometry_instance_index, structure_instanced_geometry_instance const *instanced_geometry_instance, structure_instanced_geometry_definition const *instanced_geometry_definition, unsigned long flags);
 bool object_test_point(long object_index, unsigned long flags, real_point3d const *point, long first_ignore_object_index, long second_ignore_object_index);
-bool test_object(long object_index, object_header_datum const *object_header, object_datum const *object, unsigned long flags, long first_ignore_object_index, long second_ignore_object_index);
+inline bool test_object(long object_index, object_header_datum const *object_header, object_datum const *object, unsigned long flags, long first_ignore_object_index, long second_ignore_object_index);
+char const *tag_get_name(long tag_index);
+object_datum *object_header_get_datum(object_header_datum *object_header);
 bool object_test_point_internal(long object_index, bool early_rejection_success, unsigned long flags, real_point3d const *point, long first_ignore_object_index, long second_ignore_object_index);
 void build_collision_result_from_bsp_result(collision_result *collision, collision_bsp_test_vector_result const *result, real_matrix4x3 const *transform);
 void initialize_collision_result(collision_result *collision);
@@ -88,6 +97,10 @@ unsigned long build_bsp_flags_from_collision_flags(unsigned long flags);
 void instanced_geometry_get_features_in_sphere(long instanced_geometry_instance_index, unsigned long flags, real_point3d const *center, real radius, real height, real width, collision_feature_list *features);
 void object_get_features_in_sphere(long object_index, unsigned long flags, real_point3d const *center, real radius, real height, real width, long first_ignore_object_index, long second_ignore_object_index, collision_feature_list *features);
 void collision_fix_pill_nudge_collision(unsigned long flags, real_point3d const *point, real_vector3d const *vector, long first_ignore_object_index, long second_ignore_object_index, collision_plane *collision);
+static void clip_position_to_plane(real_point3d *position, real_plane3d const *plane, real_point3d *result);
+static void clip_velocity_to_plane(real_vector3d const *velocity, real_plane3d const *plane, real_vector3d *result);
+static void clip_position_to_line(real_point3d const *position, real_point3d const *point, real_vector3d const *vector, real_point3d *result);
+static void clip_velocity_to_line(real_vector3d const *velocity, real_point3d const *point, real_vector3d const *vector, real_vector3d *result);
 word collision_compute_cull_flags(unsigned long flags);
 
 bool object_test_vector_internal(long object_index, bool early_rejection_success, unsigned long flags, unsigned long bsp_flags, real_point3d const *point, real_vector3d const *vector, long first_ignore_object_index, long second_ignore_object_index, collision_result *collision);
@@ -416,6 +429,18 @@ bool collision_test_vector_exit(
 				exit_collision->breakable_surface_index = result.bsp_result.breakable_surface_index;
 				exit_collision->material_index = result.bsp_result.material_index;
 				hit = true;
+
+				object_datum const *object = (object_datum const *)object_get_and_verify_type(exit_collision->object_index, NONE);
+				object_definition const *obj_def = (object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+				s_model_definition const *model_def = (s_model_definition const *)tag_get(MODEL_DEFINITION_TAG, obj_def->object.model.index);
+				c_static_flags<MAXIMUM_NODES_PER_MODEL> render_only_node_flags = model_def->render_only_node_flags;
+
+				if (render_only_node_flags.test(exit_collision->node_index))
+				{
+					error(_error_log, "collision_test_vector_exit: collided with a render only node %d on object type %s", exit_collision->node_index, tag_get_name(object->definition_index));
+					match_vassert(THIS_FILE, 1138, false, "collision with render node happens");
+					hit = false;
+				}
 			}
 		}
 		break;
@@ -575,6 +600,579 @@ void instanced_geometry_get_features_in_sphere(
 			collision_bsp_get_features_in_sphere(&instanced_geometry_definition->bsp, &result, &instanced_geometry_instance->world_transform, height, width, NONE, NONE, features);
 		}
 	}
+}
+
+void object_get_features_in_sphere(
+	long object_index,
+	unsigned long flags,
+	real_point3d const *center,
+	real radius,
+	real height,
+	real width,
+	long first_ignore_object_index,
+	long second_ignore_object_index,
+	collision_feature_list *features)
+{
+	do
+	{
+		object_header_datum *object_header = DATUM_GET(object_header_data, object_index, object_header_datum);
+		object_datum const *object = object_header_get_datum(object_header);
+
+		if (test_object(object_index, object_header, object, flags, first_ignore_object_index, second_ignore_object_index) &&
+			point_in_sphere(center, &object->object.attached_bounds_center, object->object.attached_bounds_radius + radius))
+		{
+			switch (object->object.object_identifier.get_type())
+			{
+			case _object_type_biped:
+			{
+				real_point3d biped_base;
+				real biped_height;
+				real biped_width;
+
+				biped_get_physics_pill(object_index, &biped_base, &biped_height, &biped_width);
+				biped_base.z += biped_height;
+				collision_features_from_point(&biped_base, height + biped_height, width + biped_width, object_index, NONE, NONE, 0, 0xFF, NONE, features);
+				break;
+			}
+			case _object_type_weapon:
+				break;
+			case _object_type_vehicle:
+			case _object_type_scenery:
+			case _object_type_machine:
+			case _object_type_control:
+			case _object_type_crate:
+			{
+				collision_model_instance instance;
+
+				if (collision_model_instance_new(&instance, object_index))
+				{
+					collision_model_get_features_in_sphere(&instance, center, radius, height, width, features);
+				}
+				break;
+			}
+			}
+
+			if (!TEST_BIT(flags, _collision_test_ignore_child_objects_bit) && object->object.first_child_object_index != NONE)
+			{
+				object_get_features_in_sphere(object->object.first_child_object_index, flags, center, radius, height, width, first_ignore_object_index, second_ignore_object_index, features);
+			}
+		}
+
+		object_index = object->object.next_object_index;
+	}
+	while (object_index != NONE);
+}
+
+short collision_move_point(
+	real_point3d const *old_position,
+	real_vector3d const *old_velocity,
+	collision_feature_list const *features,
+	real_point3d *new_position,
+	real_vector3d *new_velocity,
+	short maximum_collision_count,
+	collision_plane *collisions)
+{
+	short collision_count = 0;
+	real_point3d position = *old_position;
+	real_vector3d velocity = *old_velocity;
+	real_point3d clipped_position = position;
+	real_vector3d clipped_velocity = velocity;
+	short clip_count = 0;
+	short clip_collisions[3];
+	real_plane3d clip_plane;
+	real_point3d clip_line_point;
+	real_vector3d clip_line_vector;
+	real_point3d clip_point;
+
+	match_assert_valid_real_point3d(THIS_FILE, 1524, old_position);
+	match_assert_valid_real_vector3d(THIS_FILE, 1525, old_velocity);
+	match_assert(THIS_FILE, 1526, features->count[_collision_feature_sphere]<=MAXIMUM_COLLISION_FEATURES_PER_TEST);
+	match_assert(THIS_FILE, 1527, features->count[_collision_feature_cylinder]<=MAXIMUM_COLLISION_FEATURES_PER_TEST);
+	match_assert(THIS_FILE, 1528, features->count[_collision_feature_prism]<=MAXIMUM_COLLISION_FEATURES_PER_TEST);
+
+	while (!((real)fabs(clipped_velocity.i - 0.0f) < _real_epsilon && (real)fabs(clipped_velocity.j - 0.0f) < _real_epsilon && (real)fabs(clipped_velocity.k - 0.0f) < _real_epsilon))
+	{
+		collision_plane *collision = &collisions[collision_count];
+
+		match_assert(THIS_FILE, 1541, collision_count<maximum_collision_count);
+		match_assert_valid_real_point3d(THIS_FILE, 1542, &clipped_position);
+		match_assert_valid_real_vector3d(THIS_FILE, 1543, &clipped_velocity);
+
+		if (collision_features_test_vector(features, &clipped_position, &clipped_velocity, collision))
+		{
+			short new_clip_count;
+			short new_clip_collisions[3];
+
+			collision_count += 1;
+			position = collision->point;
+			scale_vector3d(&velocity, 1.0f - collision->t, &velocity);
+
+			match_assert_valid_real_point3d(THIS_FILE, 1554, &position);
+			match_assert_valid_real_vector3d(THIS_FILE, 1555, &velocity);
+			match_assert_valid_real_plane3d(THIS_FILE, 1556, &collision->plane);
+
+			if (collision->surface_index == NONE || collision->object_index == NONE)
+			{
+				match_assert(THIS_FILE, 1561, collision->bsp_reference==NONE);
+			}
+			else
+			{
+				match_assert(THIS_FILE, 1565, collision->bsp_reference!=NONE);
+			}
+
+			match_assert(THIS_FILE, 1569, clip_count<3);
+			new_clip_count = 1;
+			new_clip_collisions[0] = collision_count - 1;
+			clip_plane = collisions[new_clip_collisions[0]].plane;
+			clip_velocity_to_plane(&velocity, &clip_plane, &clipped_velocity);
+			clip_position_to_plane(&position, &clip_plane, &clipped_position);
+
+			if (clip_count > 0)
+			{
+				if (dot_product3d(&clipped_velocity, &collisions[clip_collisions[0]].plane.n) < -_real_epsilon &&
+					line_from_planes3d(&collisions[new_clip_collisions[0]].plane, &collisions[clip_collisions[0]].plane, &clip_line_point, &clip_line_vector))
+				{
+					match_assert_valid_real_point3d(THIS_FILE, 1585, &clip_line_point);
+					match_assert_valid_real_vector3d(THIS_FILE, 1586, &clip_line_vector);
+
+					new_clip_count = 2;
+					new_clip_collisions[1] = clip_collisions[0];
+					clip_velocity_to_line(&velocity, &clip_line_point, &clip_line_vector, &clipped_velocity);
+					clip_position_to_line(&position, &clip_line_point, &clip_line_vector, &clipped_position);
+
+					if (clip_count > 1)
+					{
+						if (dot_product3d(&clipped_velocity, &collisions[clip_collisions[1]].plane.n) < -_real_epsilon &&
+							point_from_planes3d(&collisions[new_clip_collisions[0]].plane, &collisions[new_clip_collisions[1]].plane, &collisions[clip_collisions[1]].plane, &clip_point))
+						{
+							match_assert_valid_real_point3d(THIS_FILE, 1598, &clip_point);
+
+							new_clip_count = 3;
+							new_clip_collisions[2] = clip_collisions[1];
+							set_real_vector3d(&clipped_velocity, 0.0f, 0.0f, 0.0f);
+							clipped_position = clip_point;
+						}
+					}
+				}
+				else if (clip_count > 1 &&
+					dot_product3d(&clipped_velocity, &collisions[clip_collisions[1]].plane.n) < -_real_epsilon &&
+					line_from_planes3d(&collisions[new_clip_collisions[0]].plane, &collisions[clip_collisions[1]].plane, &clip_line_point, &clip_line_vector))
+				{
+					match_assert_valid_real_point3d(THIS_FILE, 1614, &clip_line_point);
+					match_assert_valid_real_vector3d(THIS_FILE, 1615, &clip_line_vector);
+
+					new_clip_count = 2;
+					new_clip_collisions[1] = clip_collisions[1];
+					clip_velocity_to_line(&velocity, &clip_line_point, &clip_line_vector, &clipped_velocity);
+					clip_position_to_line(&position, &clip_line_point, &clip_line_vector, &clipped_position);
+				}
+			}
+
+			match_assert_valid_real_point3d(THIS_FILE, 1626, &clipped_position);
+			match_assert_valid_real_vector3d(THIS_FILE, 1627, &clipped_velocity);
+
+			clip_count = new_clip_count;
+			csmemcpy(clip_collisions, new_clip_collisions, new_clip_count * sizeof(short));
+
+			if (collision_count >= maximum_collision_count)
+			{
+				break;
+			}
+		}
+		else
+		{
+			clipped_position = collision->point;
+			match_assert_valid_real_point3d(THIS_FILE, 1640, &clipped_position);
+			break;
+		}
+	}
+
+	*new_position = clipped_position;
+	switch (clip_count)
+	{
+	case 0:
+		*new_velocity = *old_velocity;
+		break;
+	case 1:
+		match_assert_valid_real_plane3d(THIS_FILE, 1656, &clip_plane);
+		clip_velocity_to_plane(old_velocity, &clip_plane, new_velocity);
+		break;
+	case 2:
+		match_assert_valid_real_point3d(THIS_FILE, 1661, &clip_line_point);
+		match_assert_valid_real_vector3d(THIS_FILE, 1662, &clip_line_vector);
+		clip_velocity_to_line(old_velocity, &clip_line_point, &clip_line_vector, new_velocity);
+		break;
+	case 3:
+		match_assert_valid_real_point3d(THIS_FILE, 1667, &clip_point);
+		set_real_vector3d(new_velocity, 0.0f, 0.0f, 0.0f);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1672);
+		break;
+	}
+
+	match_assert_valid_real_point3d(THIS_FILE, 1675, new_position);
+	match_assert_valid_real_vector3d(THIS_FILE, 1676, new_velocity);
+
+	if (clip_count > 1 && collision_count < maximum_collision_count)
+	{
+		collision_plane *composite = &collisions[collision_count++];
+		real downmost_clip_k;
+		short downmost_clip_index;
+		short clip_index;
+
+		composite->t = collisions[clip_collisions[clip_count - 1]].t;
+		composite->point = collisions[clip_collisions[clip_count - 1]].point;
+		composite->object_index = NONE;
+		composite->surface_index = NONE;
+		composite->bsp_reference = NONE;
+		composite->flags = 0;
+		composite->breakable_surface_index = 0;
+		composite->material_index = NONE;
+
+		downmost_clip_k = 0.0f;
+		downmost_clip_index = NONE;
+		for (clip_index = 0; clip_index < clip_count; clip_index++)
+		{
+			collision_plane const *clip_collision = &collisions[clip_collisions[clip_index]];
+
+			if (downmost_clip_k > clip_collision->plane.n.k)
+			{
+				downmost_clip_k = clip_collision->plane.n.k;
+				downmost_clip_index = clip_index;
+			}
+		}
+
+		if (clip_count == 2)
+		{
+			if (downmost_clip_index != NONE)
+			{
+				collision_plane const *downmost_clip_collision = &collisions[clip_collisions[downmost_clip_index]];
+
+				if (downmost_clip_index == 0)
+				{
+					cross_product3d(&clip_line_vector, &downmost_clip_collision->plane.n, &composite->plane.n);
+				}
+				else
+				{
+					cross_product3d(&downmost_clip_collision->plane.n, &clip_line_vector, &composite->plane.n);
+				}
+			}
+			else
+			{
+				point_from_line3d((real_point3d const *)global_up3d, &clip_line_vector, -clip_line_vector.k / magnitude_squared3d(&clip_line_vector), (real_point3d *)&composite->plane.n);
+			}
+
+			if (normalize3d(&composite->plane.n) != 0.0f)
+			{
+				composite->plane.d = dot_product3d((real_vector3d const *)&clip_line_point, &composite->plane.n);
+			}
+			else
+			{
+				collision_count -= 1;
+			}
+		}
+		else if (downmost_clip_index != NONE)
+		{
+			collision_plane *downmost_clip_collision = &collisions[clip_collisions[downmost_clip_index]];
+
+			point_from_line3d((real_point3d const *)global_up3d, &downmost_clip_collision->plane.n, -downmost_clip_collision->plane.n.k, (real_point3d *)&composite->plane.n);
+
+			if (normalize3d(&composite->plane.n) != 0.0f)
+			{
+				composite->plane.d = dot_product3d((real_vector3d const *)&clip_point, &composite->plane.n);
+			}
+			else
+			{
+				collision_count -= 1;
+			}
+		}
+		else
+		{
+			composite->plane.n = *global_up3d;
+			composite->plane.d = dot_product3d((real_vector3d const *)&clip_point, &composite->plane.n);
+		}
+	}
+
+	match_assert_valid_real_point3d(THIS_FILE, 1768, new_position);
+	match_assert_valid_real_vector3d(THIS_FILE, 1769, new_velocity);
+
+	return collision_count;
+}
+
+static void clip_position_to_plane(
+	real_point3d *position,
+	real_plane3d const *plane,
+	real_point3d *result)
+{
+	point_from_line3d(position, &plane->n, -(plane3d_distance_to_point(plane, position)), result);
+}
+
+static void clip_velocity_to_plane(
+	real_vector3d const *velocity,
+	real_plane3d const *plane,
+	real_vector3d *result)
+{
+	point_from_line3d((real_point3d const *)velocity, &plane->n, -(dot_product3d(velocity, &plane->n)), (real_point3d *)result);
+}
+
+static void clip_position_to_line(
+	real_point3d const *position,
+	real_point3d const *point,
+	real_vector3d const *vector,
+	real_point3d *result)
+{
+	real_vector3d offset;
+
+	vector_from_points3d(point, position, &offset);
+	point_from_line3d(point, vector, dot_product3d(&offset, vector) / magnitude_squared3d(vector), result);
+}
+
+static void clip_velocity_to_line(
+	real_vector3d const *velocity,
+	real_point3d const *point,
+	real_vector3d const *vector,
+	real_vector3d *result)
+{
+	scale_vector3d(vector, dot_product3d(velocity, vector) / magnitude_squared3d(vector), result);
+}
+
+bool collision_get_unobstructed_point(
+	unsigned long flags,
+	real_point3d const *center,
+	real radius,
+	long first_ignore_object_index,
+	long second_ignore_object_index,
+	real_point3d *new_center,
+	real *new_radius)
+{
+	bool fixed_sphere = false;
+
+	match_assert(THIS_FILE, 2032, center);
+	match_assert_valid_real_point3d(THIS_FILE, 2033, center);
+	match_assert(THIS_FILE, 2034, new_center);
+	match_assert(THIS_FILE, 2035, new_radius);
+
+	collision_log_begin_user(THIS_FILE, 2037, _collision_user_effects);
+
+	if (radius > 0.0f)
+	{
+		long found_clear_count;
+		real found_clear_radius;
+		real_point3d found_clear_accum;
+		long found_surface_count;
+		real found_surface_radius;
+		real_point3d found_surface_accum;
+		collision_feature_list features;
+
+		found_clear_count = 0;
+		found_clear_radius = radius;
+		found_clear_accum = *global_origin3d;
+		found_surface_count = 0;
+		found_surface_radius = radius;
+		found_surface_accum = *global_origin3d;
+
+		collision_get_features_in_sphere(flags, center, radius, 0.0f, 0.0f, first_ignore_object_index, second_ignore_object_index, &features);
+
+		for (long feature_index = 0; feature_index < features.count[_collision_feature_prism]; feature_index++)
+		{
+			collision_prism const *prism = &features.prisms[feature_index];
+			bool test_point_inside = true;
+			real_point3d test_point;
+			real plane_distance = plane3d_distance_to_point(&prism->plane, center);
+			real closest_distance_squared = k_real_max;
+			real_point3d closest_point;
+
+			point_from_line3d(center, &prism->plane.n, -plane_distance, &test_point);
+
+			match_assert(THIS_FILE, 2071, prism->point_count >= k_vertices_per_triangle_count);
+
+			{
+				long point_index;
+				long point_count = MIN(prism->point_count, MAXIMUM_POINTS_PER_COLLISION_PRISM);
+
+				match_assert(THIS_FILE, 2076, prism->point_count <= MAXIMUM_POINTS_PER_COLLISION_PRISM);
+
+				for (point_index = 0; point_index < point_count; point_index++)
+				{
+					long other_point_index = (point_index + 1) % prism->point_count;
+					real_point3d prism_point;
+					real_point3d prism_other_point;
+					real_vector3d edge_vector;
+					real_vector3d vector_to_point;
+
+					project_point2d(&prism->points[point_index], &prism->plane, prism->projection_axis, prism->projection_sign, &prism_point);
+					project_point2d(&prism->points[other_point_index], &prism->plane, prism->projection_axis, prism->projection_sign, &prism_other_point);
+					vector_from_points3d(&prism_point, &test_point, &vector_to_point);
+					vector_from_points3d(&prism_point, &prism_other_point, &edge_vector);
+
+					if (triple_product3d(&edge_vector, &vector_to_point, &prism->plane.n) < 0.0f)
+					{
+						test_point_inside = false;
+					}
+					else
+					{
+						real_vector3d perpendicular_edge_vector;
+						real_point3d edge_point;
+						real_point3d possible_closest_point;
+						real_vector3d vector_along_edge;
+						real distance_along_edge;
+						real edge_length_squared;
+						real distance_squared;
+
+						cross_product3d(&edge_vector, &prism->plane.n, &perpendicular_edge_vector);
+						point_from_line3d(&test_point, &perpendicular_edge_vector, -(dot_product3d(&vector_to_point, &perpendicular_edge_vector)), &edge_point);
+						vector_from_points3d(&prism_point, &edge_point, &vector_along_edge);
+						distance_along_edge = dot_product3d(&vector_along_edge, &edge_vector);
+						edge_length_squared = dot_product3d(&edge_vector, &edge_vector);
+						if (distance_along_edge <= 0.0f)
+						{
+							possible_closest_point = prism_point;
+						}
+						else if (distance_along_edge >= edge_length_squared)
+						{
+							possible_closest_point = prism_other_point;
+						}
+						else
+						{
+							possible_closest_point = edge_point;
+						}
+						distance_squared = distance_squared3d(&test_point, &possible_closest_point);
+						if (distance_squared < closest_distance_squared)
+						{
+							closest_distance_squared = distance_squared;
+							closest_point = possible_closest_point;
+						}
+					}
+				}
+			}
+
+			if (test_point_inside)
+			{
+				closest_distance_squared = 0.0f;
+				closest_point = test_point;
+			}
+
+			if (closest_distance_squared < SQR(radius))
+			{
+				real const k_obstructed_by_plane_tolerance = 0.01f;
+				real_vector3d ray_direction;
+				bool point_on_surface = true;
+
+				if ((real)fabs(plane_distance) < k_obstructed_by_plane_tolerance && test_point_inside)
+				{
+				}
+				else
+				{
+					vector_from_points3d(center, &closest_point, &ray_direction);
+					real magnitude = magnitude3d(&ray_direction);
+					if (!realcmp(magnitude, 0.0f))
+					{
+						scale_vector3d(&ray_direction, 1.0f / magnitude, &ray_direction);
+						if (magnitude > k_obstructed_by_plane_tolerance)
+						{
+							point_on_surface = false;
+						}
+					}
+				}
+				{
+					real_point3d bracket_point0;
+					real_point3d bracket_point1;
+					real_point3d midpoint;
+					real midpoint_radius;
+
+					if (point_on_surface)
+					{
+						collision_plane result;
+						real_vector3d ray_vector;
+						bool hit_feature;
+
+						scale_vector3d(&prism->plane.n, radius, &ray_vector);
+						hit_feature = collision_features_test_vector(&features, center, &ray_vector, &result);
+						if (hit_feature)
+						{
+							bracket_point0 = result.point;
+						}
+						else
+						{
+							point_from_line3d(center, &ray_vector, 1.0f, &bracket_point0);
+						}
+						bracket_point1 = *center;
+					}
+					else
+					{
+						collision_plane result;
+						real_vector3d ray_vector;
+						bool hit_feature;
+
+						scale_vector3d(&ray_direction, radius, &ray_vector);
+						hit_feature = collision_features_test_vector(&features, center, &ray_vector, &result);
+						if (hit_feature)
+						{
+							bracket_point0 = result.point;
+						}
+						else
+						{
+							point_from_line3d(center, &ray_vector, 1.0f, &bracket_point0);
+						}
+
+						scale_vector3d(&ray_direction, -radius, &ray_vector);
+						hit_feature = collision_features_test_vector(&features, center, &ray_vector, &result);
+						if (hit_feature)
+						{
+							bracket_point1 = result.point;
+						}
+						else
+						{
+							point_from_line3d(center, &ray_vector, 1.0f, &bracket_point1);
+						}
+					}
+
+					midpoint3d(&bracket_point0, &bracket_point1, &midpoint);
+					midpoint_radius = distance3d(&bracket_point0, &midpoint);
+					if (point_on_surface)
+					{
+						point_from_line3d(&found_surface_accum, (real_vector3d const *)&midpoint, 1.0f, &found_surface_accum);
+						found_surface_radius = MIN(found_surface_radius, midpoint_radius);
+						found_surface_count++;
+					}
+					else
+					{
+						point_from_line3d(&found_clear_accum, (real_vector3d const *)&midpoint, 1.0f, &found_clear_accum);
+						found_clear_radius = MIN(found_clear_radius, midpoint_radius);
+						found_clear_count++;
+					}
+				}
+			}
+		}
+
+		if (found_surface_count > 0)
+		{
+			scale_vector3d((real_vector3d const *)&found_surface_accum, 1.0f / found_surface_count, (real_vector3d *)new_center);
+			*new_radius = found_surface_radius;
+			fixed_sphere = true;
+		}
+		else if (found_clear_count > 0)
+		{
+			scale_vector3d((real_vector3d const *)&found_clear_accum, 1.0f / found_clear_count, (real_vector3d *)new_center);
+			*new_radius = found_clear_radius;
+			fixed_sphere = true;
+		}
+		else
+		{
+			*new_center = *center;
+			*new_radius = radius;
+		}
+	}
+	else
+	{
+		*new_center = *center;
+		*new_radius = radius;
+	}
+
+	collision_log_end_user(THIS_FILE, 2298);
+
+	return fixed_sphere;
 }
 
 short collision_move_sphere(
@@ -805,14 +1403,58 @@ bool test_instanced_geometry(long instanced_geometry_instance_index, structure_i
 	return hit;
 }
 
+inline bool test_object(long object_index, object_header_datum const *object_header, object_datum const *object, unsigned long flags, long first_ignore_object_index, long second_ignore_object_index)
+{
+	bool hit = false;
+
+	if (object_index != first_ignore_object_index &&
+		object_index != second_ignore_object_index &&
+		!object_is_hidden_internal(object_header, object))
+	{
+		short object_type = object_header->type;
+
+		if (TEST_BIT(flags, object_type + _collision_test_objects_first_type_bit) &&
+			!(TEST_BIT(flags, _collision_test_ignore_cinematic_objects_bit) && object->object.flags.test(_object_cinematic_collision_bit)) &&
+			!(TEST_BIT(flags, _collision_test_ignore_nonpathfindable_objects_bit) && !object->object.flags.test(_object_static_pathfinding_bit)) &&
+			!(TEST_BIT(flags, _collision_test_ignore_non_prt_objects_bit) && !object->object.flags.test(_object_is_prt_and_lightmapped_bit)))
+		{
+			if (object_type == _object_type_biped)
+			{
+				biped_datum const *biped = (biped_datum const *)object;
+
+				if (!(TEST_BIT(flags, _collision_test_ignore_dead_bipeds_bit) && biped->object.damage_flags.test(_object_dead_bit)) &&
+					!(TEST_BIT(flags, _collision_test_ignore_passthrough_bipeds_bit) && biped->biped.flags.test(_biped_movement_passes_through_bipeds_bit)))
+				{
+					hit = true;
+				}
+			}
+			else if (object_type == _object_type_crate)
+			{
+				crate_datum const *crate = (crate_datum const *)object;
+
+				if (!(TEST_BIT(flags, _collision_test_ignore_geometry_that_ignores_aoe_bit) && crate->crate.flags.test(_crate_does_not_block_aoe_bit)))
+				{
+					hit = true;
+				}
+			}
+			else
+			{
+				hit = true;
+			}
+		}
+	}
+
+	return hit;
+}
+
 bool object_test_point_internal(long object_index, bool early_rejection_success, unsigned long flags, real_point3d const *point, long first_ignore_object_index, long second_ignore_object_index)
 {
 	bool hit = false;
 
 	do
 	{
-		object_header_datum const *object_header = DATUM_GET(object_header_data, object_index, object_header_datum const);
-		object_datum const *object = object_header->datum;
+		object_header_datum *object_header = DATUM_GET(object_header_data, object_index, object_header_datum);
+		object_datum const *object = object_header_get_datum(object_header);
 
 		if (early_rejection_success)
 		{
@@ -934,7 +1576,7 @@ bool object_test_vector_internal(
 	do
 	{
 		object_header_datum *object_header = DATUM_GET(object_header_data, object_index, object_header_datum);
-		object_datum *object = object_header->datum;
+		object_datum *object = object_header_get_datum(object_header);
 
 		if (early_rejection_success)
 		{
@@ -963,6 +1605,18 @@ bool object_test_vector_internal(
 				collision->bsp_reference = object_result.bsp_reference;
 				build_collision_result_from_bsp_result(collision, &object_result.bsp_result, &instance.matrices[object_result.node_index]);
 				hit = true;
+
+				object_datum const *hit_object = (object_datum const *)object_get_and_verify_type(collision->object_index, NONE);
+				object_definition const *obj_def = (object_definition const *)tag_get(OBJECT_DEFINITION_TAG, hit_object->definition_index);
+				s_model_definition const *model_def = (s_model_definition const *)tag_get(MODEL_DEFINITION_TAG, obj_def->object.model.index);
+				c_static_flags<MAXIMUM_NODES_PER_MODEL> render_only_node_flags = model_def->render_only_node_flags;
+
+				if (render_only_node_flags.test(collision->node_index))
+				{
+					error(_error_log, "object_test_vector_internal: collided with a render only node %d on object type %s", collision->node_index, tag_get_name(hit_object->definition_index));
+					match_vassert(THIS_FILE, 680, false, "collision with render node happens");
+					hit = false;
+				}
 
 				if (TEST_BIT(flags, _collision_test_allow_early_out_bit))
 				{
@@ -1136,7 +1790,7 @@ bool collision_test_vector(
 							if (fog_plane->runtime_global_material_type.valid())
 							{
 								real distance = plane3d_distance_to_point(&fog_plane->plane, point);
-								real projection = dot_product3d(&fog_plane->plane.n, vector);
+								real projection = dot_product3d(vector, &fog_plane->plane.n);
 
 								if ((distance > 0.0f) != (projection > 0.0f) && (real)fabs(distance) < (real)fabs(projection) && (real)fabs(projection) >= _real_epsilon)
 								{
@@ -1285,7 +1939,7 @@ bool collision_test_vector(
 				scenario_location_from_point(&collision->location, &collision->point);
 				if (collision->location.leaf_index == NONE || (bsp != NULL && bsp3d_test_point(&bsp->bsp3d, 0, &collision->point) == NONE))
 				{
-					real projection = dot_product3d(&collision->plane.n, vector);
+					real projection = dot_product3d(vector, &collision->plane.n);
 					real dt = projection != 0.0f ? (1.0f / 4096.0f) / (real)fabs(projection) : 1.0f / 32.0f;
 
 					do
