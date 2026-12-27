@@ -61,8 +61,11 @@ struct hud_nav_point_player_datum
 
 /* ---------- prototypes */
 
+hud_nav_point_player_datum *get_nav_point_datum(long user_index);
 void hud_activate_nav_point(short nav_index, long player_index, short type, long reference_index, real vertical_offset);
+void hud_activate_team_nav_point(short nav_index, short team_index, short type, long reference_index, real vertical_offset);
 void hud_deactivate_nav_point(long player_index, short type, long reference_index);
+void hud_deactivate_team_nav_point(short team_index, short type, long reference_index);
 
 /* ---------- globals */
 
@@ -70,12 +73,60 @@ static hud_nav_point_player_datum *nav_point_data;
 
 /* ---------- code */
 
-void hud_activate_nav_point(
+hud_nav_point_player_datum *get_nav_point_datum(
+	long user_index);
+
+__declspec(noinline) void hud_activate_nav_point(
 	short nav_index,
 	long player_index,
 	short type,
 	long reference_index,
-	real vertical_offset);
+	real vertical_offset)
+{
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+		long user_index = player->user_index;
+
+		if (user_index != NONE && reference_index != NONE && nav_index != NONE)
+		{
+			hud_nav_point_player_datum *nav_data = get_nav_point_datum(user_index);
+			short free_index = NONE;
+
+			for (short index = 0; index < MAXIMUM_ACTIVE_NAV_POINTS; index++)
+			{
+				hud_nav_point_datum *nav_point = &nav_data->nav_points[index];
+
+				if (nav_point->type == type && nav_point->reference_index == reference_index)
+				{
+					nav_point->nav_index = nav_index;
+					nav_point->z_offset = vertical_offset;
+					return;
+				}
+				if (nav_point->type == NONE)
+				{
+					free_index = index;
+				}
+			}
+
+			if (free_index != NONE)
+			{
+				hud_nav_point_datum *nav_point = &nav_data->nav_points[free_index];
+
+				nav_point->type = type;
+				nav_point->reference_index = reference_index;
+				nav_point->nav_index = nav_index;
+				nav_point->z_offset = vertical_offset;
+			}
+			else
+			{
+				error(_error_silent, "Could not add another nav point");
+			}
+		}
+	}
+
+	return;
+}
 
 void hud_activate_nav_point_with_flag(
 	short nav_index,
@@ -99,10 +150,38 @@ void hud_activate_nav_point_with_object(
 	return;
 }
 
-void hud_deactivate_nav_point(
+__declspec(noinline) void hud_deactivate_nav_point(
 	long player_index,
 	short type,
-	long reference_index);
+	long reference_index)
+{
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+		long user_index = player->user_index;
+
+		if (user_index != NONE && reference_index != NONE)
+		{
+			hud_nav_point_player_datum *nav_data = get_nav_point_datum(user_index);
+			short free_index = NONE;
+
+			for (short index = 0; index < MAXIMUM_ACTIVE_NAV_POINTS; index++)
+			{
+				hud_nav_point_datum *nav_point = &nav_data->nav_points[index];
+
+				if (nav_point->type == type && nav_point->reference_index == reference_index)
+				{
+					nav_point->type = NONE;
+					nav_point->reference_index = NONE;
+					nav_point->nav_index = NONE;
+					break;
+				}
+			}
+		}
+	}
+
+	return;
+}
 
 void hud_deactivate_nav_point_with_flag(
 	long player_index,
@@ -179,6 +258,50 @@ void hud_unit_deactivate_nav_point_with_object(
 	if (player_index != NONE)
 	{
 		hud_deactivate_nav_point_with_object(player_index, object_index);
+	}
+
+	return;
+}
+
+void hud_activate_team_nav_point(
+	short nav_index,
+	short team_index,
+	short type,
+	long reference_index,
+	real vertical_offset)
+{
+	c_data_iterator<player_datum> player_iterator;
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+
+		if (player->user_index != NONE && team_index == player->configuration.team_index)
+		{
+			hud_activate_nav_point(nav_index, player_iterator.get_index(), type, reference_index, vertical_offset);
+		}
+	}
+
+	return;
+}
+
+void hud_deactivate_team_nav_point(
+	short team_index,
+	short type,
+	long reference_index)
+{
+	c_data_iterator<player_datum> player_iterator;
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+
+		if (player->user_index != NONE && team_index == player->configuration.team_index)
+		{
+			hud_deactivate_nav_point(player_iterator.get_index(), type, reference_index);
+		}
 	}
 
 	return;

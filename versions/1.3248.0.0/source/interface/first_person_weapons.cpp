@@ -162,7 +162,7 @@ struct s_first_person_orientations
 /* ---------- prototypes */
 
 first_person_weapon *first_person_weapon_get(long user_index);
-first_person_weapon_data *first_person_weapon_get_weapon_data(first_person_weapon *first_person_weapon, long weapon_slot);
+static first_person_weapon_data *first_person_weapon_get_weapon_data(first_person_weapon *first_person_weapon, long weapon_slot);
 long first_person_weapon_get_weapon_slot(long user_index, long weapon_index);
 
 /* ---------- globals */
@@ -237,7 +237,49 @@ short first_person_weapon_get_markers_by_string_id(
 	object_marker *markers,
 	short maximum_marker_count);
 
-first_person_weapon_data *first_person_weapon_get_weapon_data(struct first_person_weapon *first_person_weapon, long weapon_slot);
+bool first_person_weapon_adjust_light(
+	long object_index,
+	string_id marker_name,
+	real_point3d *position,
+	real_vector3d *forward,
+	real_vector3d *up)
+{
+	long parent_object_index = object_get_ultimate_parent(object_index);
+	long user_index = user_index_from_unit_index(parent_object_index);
+	bool adjusted = false;
+
+	if (user_index != NONE)
+	{
+		struct first_person_weapon *first_person_weapon = first_person_weapon_get(user_index);
+		long weapon_slot = first_person_weapon_get_weapon_slot(user_index, object_index);
+		if (weapon_slot == NONE)
+		{
+			weapon_slot = k_first_person_primary_weapon;
+		}
+		/* an original bug: weapon_slot is not used, so the light of the secondary weapon sits on the primary weapon */
+		first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(first_person_weapon, k_first_person_primary_weapon);
+
+		if (TEST_BIT(weapon_data->flags, _weapon_visible_bit))
+		{
+			object_marker marker;
+			if (first_person_weapon_get_markers_by_string_id(weapon_data->weapon_index, marker_name, &marker, 1) != 0)
+			{
+				*position = marker.matrix.position;
+				*forward = marker.matrix.forward;
+				*up = marker.matrix.up;
+				adjusted = true;
+			}
+		}
+	}
+
+	return adjusted;
+}
+
+static first_person_weapon_data *first_person_weapon_get_weapon_data(struct first_person_weapon *first_person_weapon, long weapon_slot)
+{
+	match_assert(THIS_FILE, 1339, weapon_slot>=0 && weapon_slot<k_first_person_max_weapons);
+	return &first_person_weapon->weapon[weapon_slot];
+}
 
 void first_person_weapon_detach_unit(long user_index)
 {

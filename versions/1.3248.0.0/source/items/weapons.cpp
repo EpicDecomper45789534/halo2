@@ -87,6 +87,13 @@ long weapon_get_effect_object_index(long weapon_index);
 void weapon_magazine_finish_reload(long weapon_index, short magazine_index, bool interrupted);
 void weapon_barrel_clear_empty_click_bit(long weapon_index, short barrel_index);
 long weapon_effect_new(long weapon_index, long effect_index, long effect_definition_index, real effect_scale, real effect_error);
+void weapon_trigger_recover(long weapon_index, short trigger_index, bool clear_firing_flags);
+static void weapon_trigger_idle(long weapon_index, short trigger_index);
+void weapon_trigger_begin_tracking(long weapon_index, short trigger_index);
+void weapon_trigger_begin_safe_tracking(long weapon_index, short trigger_index);
+void weapon_trigger_begin_locked(long weapon_index, short trigger_index);
+void weapon_trigger_begin_locking(long weapon_index, short trigger_index);
+static void weapon_trigger_change_state(long weapon_index, short trigger_index, short new_state, short new_state_timer);
 void weapon_reset(long weapon_index);
 bool weapon_set_state(long weapon_index, long new_state, bool immediate);
 void weapon_magazine_set_state(long weapon_index, short magazine_index, short magazine_state);
@@ -377,6 +384,11 @@ void weapon_magazine_finish_reload(long weapon_index, short magazine_index, bool
 	weapon_magazine_set_state(weapon_index, magazine_index, _magazine_unchambered);
 }
 
+static void weapon_trigger_idle(long weapon_index, short trigger_index)
+{
+	weapon_trigger_change_state(weapon_index, trigger_index, _trigger_state_idle, 0);
+}
+
 void weapon_barrel_clear_empty_click_bit(long weapon_index, short barrel_index)
 {
 	if (barrel_index >= 0 && barrel_index < k_barrels_per_weapon_datum)
@@ -420,6 +432,81 @@ long weapon_effect_new(long weapon_index, long effect_index, long effect_definit
 	}
 
 	return result_index;
+}
+
+void weapon_trigger_recover(long weapon_index, short trigger_index, bool clear_firing_flags)
+{
+	weapon_trigger_idle(weapon_index, trigger_index);
+
+	if (clear_firing_flags)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		weapon_trigger *trigger = weapon_trigger_get(weapon, trigger_index);
+
+		SET_BIT(trigger->flags, _weapon_trigger_did_primary_autofire_action_bit, false);
+		SET_BIT(trigger->flags, _weapon_trigger_did_secondary_autofire_action_bit, false);
+	}
+}
+
+void weapon_trigger_begin_tracking(long weapon_index, short trigger_index)
+{
+	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+
+	weapon_trigger_change_state(weapon_index, trigger_index, _trigger_state_tracking, 0);
+
+	if (owner_unit_index != NONE)
+	{
+		unit_unzoom(owner_unit_index, true);
+	}
+}
+
+void weapon_trigger_begin_safe_tracking(long weapon_index, short trigger_index)
+{
+	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+
+	weapon_trigger_change_state(weapon_index, trigger_index, _trigger_state_safe_tracking, 0);
+
+	if (owner_unit_index != NONE)
+	{
+		unit_unzoom(owner_unit_index, true);
+	}
+}
+
+void weapon_trigger_begin_locked(long weapon_index, short trigger_index)
+{
+	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+	long locked_ticks = game_tick_rate();
+
+	weapon_trigger_change_state(weapon_index, trigger_index, _trigger_state_locked, (short)locked_ticks);
+
+	if (owner_unit_index != NONE)
+	{
+		unit_unzoom(owner_unit_index, true);
+	}
+}
+
+void weapon_trigger_begin_locking(long weapon_index, short trigger_index)
+{
+	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+	long locking_ticks = game_seconds_to_ticks_round(k_weapon_locking_time);
+
+	weapon_trigger_change_state(weapon_index, trigger_index, _trigger_state_locking, (short)locking_ticks);
+
+	if (owner_unit_index != NONE)
+	{
+		unit_unzoom(owner_unit_index, true);
+	}
+}
+
+static void weapon_trigger_change_state(long weapon_index, short trigger_index, short new_state, short new_state_timer)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+
+	match_assert(THIS_FILE, 5988, trigger_index>=0 && trigger_index<k_triggers_per_weapon_datum);
+	match_assert(THIS_FILE, 5321, new_state>=0 && new_state<k_trigger_state_count);
+
+	weapon->weapon.triggers[trigger_index].state = (char)new_state;
+	weapon->weapon.triggers[trigger_index].state_timer = new_state_timer;
 }
 
 void emulated_first_person_animation_callback(long user_param, real frame, s_animation_key_event const *key_event)

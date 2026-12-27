@@ -189,6 +189,16 @@ real get_global_hud_fade(long user_index)
 	return 1.0f;
 }
 
+void set_global_hud_emblem_player_index(long player_index)
+{
+	new_hud_globals->emblem_player_index = player_index;
+	if (new_hud_globals->emblem_player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+		set_global_hud_player_appearance(&player->configuration.appearance);
+	}
+}
+
 void set_global_hud_player_appearance(s_player_appearance const *new_player_appearance)
 {
 	match_assert(THIS_FILE, 398, new_player_appearance);
@@ -385,6 +395,16 @@ void new_hud_prepare_hud(
 	*out_extra_flags = extra_flags;
 	*out_weapon_flags = weapon_hud_flags;
 	*out_game_engine_flags = hud_game_engine_flags;
+}
+
+void hud_tick_shield(long player_index, real amount)
+{
+	long user_index = player_get(player_index)->user_index;
+	if (user_index != NONE)
+	{
+		s_new_hud_persistent_user_state *user_state = new_hud_get_persistent_user_state(user_index);
+		user_state->last_shield -= amount;
+	}
 }
 
 bool new_hud_should_draw_widget(

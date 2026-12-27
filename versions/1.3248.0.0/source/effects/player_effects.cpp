@@ -172,6 +172,26 @@ void scripted_player_effect_stop(real decay)
 	SET_FLAG(player_effect_globals->global_flags, _scripted_effect_ending_bit, true);
 }
 
+void player_effect_screen_flash(long user_index, screen_flash_definition *screen_flash, real scale)
+{
+	if (user_index != NONE)
+	{
+		player_effect_datum *datum = player_effect_get(user_index);
+
+		player_effect_update_screen_flash(user_index, datum, screen_flash, scale);
+	}
+}
+
+void player_telefrag_effect_stop(long player_index)
+{
+	long user_index = player_get(player_index)->user_index;
+
+	if (user_index != NONE)
+	{
+		rumble_player_continuous(user_index, 0.0f, 0.0f);
+	}
+}
+
 void scripted_player_effect_screen_fade_in(real red, real green, real blue, short hs_ticks)
 {
 	real fade_time = hs_ticks_to_seconds(hs_ticks);

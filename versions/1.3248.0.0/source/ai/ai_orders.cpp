@@ -83,6 +83,7 @@ struct order_completion_condition_definition
 
 /* ---------- prototypes */
 
+bool players_in_trigger_volume(short trigger_volume_index, bool all);
 void verify_script_index(short index, char const *name);
 
 /* ---------- globals */
@@ -107,6 +108,32 @@ short order_dialogue_type_convert(short type)
 	else
 	{
 		result = type + _dialogue_new_order_advance - 1;
+	}
+
+	return result;
+}
+
+bool players_in_trigger_volume(short trigger_volume_index, bool all)
+{
+	c_data_iterator<player_datum> player_iterator;
+	bool result = false;
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+		bool inside = scenario_trigger_volume_test_object(trigger_volume_index, player->unit_index);
+
+		if (all)
+		{
+			/* an original bug: result starts as false, so with all set this is never true */
+			result &= inside;
+		}
+		else if (inside)
+		{
+			result = inside;
+			break;
+		}
 	}
 
 	return result;

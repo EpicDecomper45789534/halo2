@@ -191,6 +191,8 @@ void effect_destroy(long effect_index);
 void effect_delete_locations(long effect_index);
 static void effect_delete_particle_systems(effect_datum *effect);
 void effect_detach(long effect_index);
+void effect_build_locations(long effect_index, long object_index, long first_person_user_index, s_effect_vector const *effect_vectors, long effect_vector_count, long node_index);
+void effect_marker_list_get_marker(object_marker *result, effect_marker_list const *marker_list, short effect_marker_index);
 bool effect_compute_scenario_location(effect_datum *effect);
 void effect_particle_system_cache_initialize(effect_datum *effect);
 #ifdef DEBUG
@@ -198,7 +200,9 @@ void verify_effect(effect_datum *effect);
 #else
 #define verify_effect(effect) ((void)0)
 #endif
+bool effect_allowed_by_environment(short environment, location const *location, real_point3d const *world_point);
 void effect_restart_particle_systems(effect_datum *effect);
+effect_location_datum *effect_location_get_next_instance(effect_datum const *effect, long *location_datum_index, short camera_mode);
 e_effect_first_person effect_get_first_person(effect_datum const *effect);
 
 /* ---------- globals */
@@ -404,6 +408,31 @@ static void effect_delete_particle_systems(effect_datum *effect)
 	effect_particle_system_cache_initialize(effect);
 }
 
+__declspec(noinline) void effect_detach(long effect_index)
+{
+	effect_datum const *effect = effect_try_and_get(effect_index);
+
+	if (effect)
+	{
+		object_datum *object = object_try_and_get(effect->object_index);
+
+		if (object)
+		{
+			long attachment_count;
+			s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(effect->object_index, object, &match_assert_return(THIS_FILE, 1498, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+
+			for (long attachment_index = 0; attachment_index < attachment_count; attachment_index++)
+			{
+				if (attachments[attachment_index].attachment_index == effect_index && attachments[attachment_index].attachment_type == _object_attachment_type_effect)
+				{
+					attachments[attachment_index].attachment_index = NONE;
+					break;
+				}
+			}
+		}
+	}
+}
+
 /* Returns false while the effect has to wait for its particle systems. */
 
 void effects_information_get(effects_information *information)
@@ -420,126 +449,6 @@ void effects_information_get(effects_information *information)
 		{
 			information->active_effect_count++;
 		}
-	}
-}
-
-void effect_restart_particle_systems(effect_datum *effect)
-{
-	long particle_system_index = effect->first_particle_system_index;
-
-	while (particle_system_index != NONE)
-	{
-		c_particle_system *particle_system = c_particle_system::get(particle_system_index);
-
-		if (particle_system->get_event_index() == effect->event_index)
-		{
-			particle_system->restart(effect->event_duration);
-		}
-		else if (particle_system->get_event_index() == effect->last_event_index)
-		{
-			particle_system->disable();
-		}
-
-		particle_system_index = particle_system->get_next_sibling();
-	}
-}
-
-void effect_add_particle_system(long effect_index, long particle_system_index)
-{
-	effect_datum *effect = effect_get(effect_index);
-	c_particle_system *particle_system = c_particle_system::get(particle_system_index);
-
-	particle_system->add_to_list(&effect->first_particle_system_index, &effect->last_particle_system_index);
-}
-
-bool effect_get_first_person(long location_datum_index)
-{
-	effect_location_datum const *location = (effect_location_datum *)datum_try_and_get(effect_location_data, location_datum_index);
-
-	return location != NULL && EFFECT_LOCATION_IS_FIRST_PERSON(location->node_designator);
-}
-
-long effect_get_first_person_user_index(long effect_index)
-{
-	effect_datum const *effect = effect_get(effect_index);
-
-	return effect->first_person_user_index;
-}
-
-bool effect_get_visible(long effect_index)
-{
-	effect_datum const *effect = effect_get(effect_index);
-
-	return !effect->flags.test(_effect_invisible_bit);
-}
-
-bool effect_get_valid(long effect_index)
-{
-	return datum_try_and_get(effect_data, effect_index) != NULL;
-}
-
-real effect_get_scale_a(long effect_index)
-{
-	effect_datum const *effect = effect_get(effect_index);
-
-	return effect->scale_a;
-}
-
-real effect_get_scale_b(long effect_index)
-{
-	effect_datum const *effect = effect_get(effect_index);
-
-	return effect->scale_b;
-}
-
-real_point2d const *effect_get_impact_size(long effect_index)
-{
-	effect_datum const *effect = effect_get(effect_index);
-
-	return &effect->impact_size;
-}
-
-real_vector3d const *effect_get_velocity(long effect_index)
-{
-	effect_datum const *effect = effect_get(effect_index);
-
-	return &effect->velocity;
-}
-
-bool user_is_first_person(long user_index)
-{
-	bool is_first_person = false;
-
-	if (user_index != NONE && director_get_perspective(user_index) == _director_perspective_first_person)
-	{
-		is_first_person = true;
-	}
-
-	return is_first_person;
-}
-
-e_effect_first_person effect_get_first_person(effect_datum const *effect)
-{
-	e_effect_first_person first_person = _effect_not_first_person;
-
-	if (effect->first_person_user_index != NONE && user_is_first_person(effect->first_person_user_index))
-	{
-		first_person = _effect_first_person;
-	}
-
-	return first_person;
-}
-
-unsigned long *effect_get_random_seed(long effect_definition_index)
-{
-	/* the checked pointer is one to const */
-	if (_assert_return<effect_definition const>(effect_definition_get(effect_definition_index), "effect_definition_get(effect_definition_index)", THIS_FILE, 1734)->flags.test(_effect_must_be_deterministic_bit))
-	{
-		return get_random_seed_address();
-	}
-	else
-	{
-		return get_local_random_seed_address();
 	}
 }
 
@@ -596,6 +505,27 @@ bool effect_allowed_by_environment(short environment, location const *location, 
 	return allowed;
 }
 
+void effect_restart_particle_systems(effect_datum *effect)
+{
+	long particle_system_index = effect->first_particle_system_index;
+
+	while (particle_system_index != NONE)
+	{
+		c_particle_system *particle_system = c_particle_system::get(particle_system_index);
+
+		if (particle_system->get_event_index() == effect->event_index)
+		{
+			particle_system->restart(effect->event_duration);
+		}
+		else if (particle_system->get_event_index() == effect->last_event_index)
+		{
+			particle_system->disable();
+		}
+
+		particle_system_index = particle_system->get_next_sibling();
+	}
+}
+
 effect_location_datum *effect_location_get_next_instance(effect_datum const *effect, long *location_datum_index, short camera_mode)
 {
 	effect_location_datum *location = NULL;
@@ -630,4 +560,126 @@ effect_location_datum *effect_location_get_next_instance(effect_datum const *eff
 	}
 
 	return location;
+}
+
+void effect_add_particle_system(long effect_index, long particle_system_index)
+{
+	effect_datum *effect = effect_get(effect_index);
+	c_particle_system *particle_system = c_particle_system::get(particle_system_index);
+
+	particle_system->add_to_list(&effect->first_particle_system_index, &effect->last_particle_system_index);
+}
+
+bool effect_get_first_person(long location_datum_index)
+{
+	effect_location_datum const *location = (effect_location_datum *)datum_try_and_get(effect_location_data, location_datum_index);
+
+	return location != NULL && EFFECT_LOCATION_IS_FIRST_PERSON(location->node_designator);
+}
+
+long effect_get_first_person_user_index(long effect_index)
+{
+	effect_datum const *effect = effect_get(effect_index);
+
+	return effect->first_person_user_index;
+}
+
+bool effect_attached_to_user(long effect_index, long user_index)
+{
+	bool result = false;
+	effect_datum const *effect = effect_get(effect_index);
+	long player_index = player_index_from_unit_index(effect->object_index);
+
+	if (player_index != NONE)
+	{
+		result = player_get(player_index)->user_index == user_index;
+	}
+
+	return result;
+}
+
+bool effect_get_visible(long effect_index)
+{
+	effect_datum const *effect = effect_get(effect_index);
+
+	return !effect->flags.test(_effect_invisible_bit);
+}
+
+bool effect_get_valid(long effect_index)
+{
+	return datum_try_and_get(effect_data, effect_index) != NULL;
+}
+
+real effect_get_scale_a(long effect_index)
+{
+	effect_datum const *effect = effect_get(effect_index);
+
+	return effect->scale_a;
+}
+
+real effect_get_scale_b(long effect_index)
+{
+	effect_datum const *effect = effect_get(effect_index);
+
+	return effect->scale_b;
+}
+
+real_point2d const *effect_get_impact_size(long effect_index)
+{
+	effect_datum const *effect = effect_get(effect_index);
+
+	return &effect->impact_size;
+}
+
+real_vector3d const *effect_get_velocity(long effect_index)
+{
+	effect_datum const *effect = effect_get(effect_index);
+
+	return &effect->velocity;
+}
+
+bool user_is_first_person(long user_index)
+{
+	bool is_first_person = false;
+
+	if (user_index != NONE && director_get_perspective(user_index) == _director_perspective_first_person)
+	{
+		is_first_person = true;
+	}
+
+	return is_first_person;
+}
+
+void effects_object_model_state_changed(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	long attachment_count;
+	s_object_attachment const *object_attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 4269, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+
+	for (long attachment_index = 0; attachment_index < attachment_count; attachment_index++)
+	{
+		if (object_attachments[attachment_index].attachment_type == _object_attachment_type_effect)
+		{
+			long effect_index = object_attachments[attachment_index].attachment_index;
+			effect_datum const *effect = (effect_datum *)datum_try_and_get(effect_data, effect_index);
+
+			if (effect != NULL)
+			{
+				effect_build_locations(effect_index, effect->object_index, effect->first_person_user_index, NULL, 0, NONE);
+			}
+			break;
+		}
+	}
+}
+
+e_effect_first_person effect_get_first_person(effect_datum const *effect)
+{
+	e_effect_first_person first_person = _effect_not_first_person;
+
+	if (effect->first_person_user_index != NONE && user_is_first_person(effect->first_person_user_index))
+	{
+		first_person = _effect_first_person;
+	}
+
+	return first_person;
 }

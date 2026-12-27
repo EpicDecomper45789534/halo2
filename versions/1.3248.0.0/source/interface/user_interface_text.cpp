@@ -839,6 +839,26 @@ void parse_hud_quantity_string(e_utf32 character, c_static_wchar_string<512> *te
 	text->print(L"%d", quantity);
 }
 
+void parse_hud_betrayer_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	long betrayer_index = NONE;
+	switch (character)
+	{
+	case _unicode_private_use_hud_betraying_player:
+		betrayer_index = get_global_hud_betrayer_index();
+		break;
+	}
+	text->print(L"??");
+	if (betrayer_index != NONE)
+	{
+		player_datum *player = (player_datum *)datum_try_and_get(player_data, betrayer_index);
+		if (player)
+		{
+			text->print(L"%s", player->configuration.name);
+		}
+	}
+}
+
 void parse_game_engine_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	long const k_storage_size = 20;

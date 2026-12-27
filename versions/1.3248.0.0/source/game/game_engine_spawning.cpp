@@ -48,6 +48,8 @@ class hkShape;
 
 void build_scenario_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection);
 void build_dynamic_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection);
+void build_object_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection);
+static void build_player_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection);
 void game_engine_add_spawn_influencer_proxy(s_spawn_influencer_proxy_collection *collection, real_point3d const *point, real inner_radius, real outer_radius, real upper_height, real lower_height, real weight, string_id name);
 
 /* ---------- globals */
@@ -75,6 +77,8 @@ bool debug_spawn_player_initial;
 
 /* ---------- code */
 
+void build_dynamic_spawn_zone(real_point3d const *point, long dynamic_spawn_zone_index, s_spawn_influencer_proxy_collection *collection);
+
 void game_engine_debug_spawning(char const *player_name, bool initial)
 {
 	if (player_name)
@@ -95,6 +99,52 @@ void game_engine_populate_spawn_influencer_proxy_collection(long player_index, s
 	{
 		build_scenario_spawn_zones(player_index, collection);
 		build_dynamic_spawn_zones(player_index, collection);
+	}
+}
+
+__declspec(noinline) void build_dynamic_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection)
+{
+	build_object_spawn_zones(player_index, collection);
+	build_player_spawn_zones(player_index, collection);
+	current_game_engine()->build_starting_location_influencers(player_index, collection);
+}
+
+static void build_player_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection)
+{
+	player_datum *player = player_get(player_index);
+	c_player_in_game_iterator player_iterator;
+
+	player_iterator.begin();
+	while (player_iterator.next())
+	{
+		player_datum *other_player = player_iterator.get_datum();
+
+		if (other_player->unit_index != NONE && player_iterator.get_index() != player_index)
+		{
+			unit_datum *unit = unit_get(other_player->unit_index);
+
+			if (!unit->object.damage_flags.test(_object_dead_bit))
+			{
+				if (other_player->configuration.team_index == player->configuration.team_index)
+				{
+					build_dynamic_spawn_zone(&unit->object.bounding_sphere_center, _dynamic_spawn_zone_friend, collection);
+				}
+				else
+				{
+					build_dynamic_spawn_zone(&unit->object.bounding_sphere_center, _dynamic_spawn_zone_enemy, collection);
+				}
+			}
+		}
+		else if (!game_engine_has_teams() || !game_engine_team_is_enemy(player->configuration.team_index, other_player->configuration.team_index))
+		{
+			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index());
+			s_player_waypoint_data *waypoint = &game_engine_globals->player_waypoint_data[absolute_index];
+
+			if (waypoint->last_living_location_valid && waypoint->total_time_to_respawn_in_ticks)
+			{
+				build_dynamic_spawn_zone(&waypoint->last_living_location, _dynamic_spawn_zone_dead_ally, collection);
+			}
+		}
 	}
 }
 

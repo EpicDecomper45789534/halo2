@@ -31,6 +31,37 @@ enum
 
 /* ---------- public code */
 
+void c_game_engine::render_nav_points(long user_index) const
+{
+	long player_index = player_index_from_user_index(user_index);
+
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE)
+		{
+			c_player_in_game_iterator iterator;
+
+			iterator.begin();
+			while (iterator.next())
+			{
+				player_datum *other_player = iterator.get_datum();
+
+				if (iterator.get_index() != player_index && !game_engine_team_is_enemy(other_player->configuration.team_index, player->configuration.team_index))
+				{
+					s_waypoint_arrow_draw_data draw_data;
+
+					if (game_engine_build_player_nav_point(iterator.get_index(), &draw_data))
+					{
+						draw_waypoint_group(&draw_data);
+					}
+				}
+			}
+		}
+	}
+}
+
 bool c_game_engine::test_trait(long player_index, long trait) const
 {
 	bool result = false;

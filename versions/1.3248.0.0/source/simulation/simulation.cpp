@@ -239,3 +239,22 @@ e_simulation_status simulation_get_status()
 
 	return status;
 }
+
+
+
+
+c_simulation_view *simulation_get_remote_view_by_channel(long channel_index)
+{
+	c_simulation_view *view = NULL;
+
+	if (simulation_globals.initialized)
+	{
+		match_assert(THIS_FILE, 1408, simulation_globals.world);
+		if (simulation_globals.world->exists())
+		{
+			view = simulation_globals.world->get_view_by_channel(channel_index);
+		}
+	}
+
+	return view;
+}

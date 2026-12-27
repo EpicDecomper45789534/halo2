@@ -180,6 +180,14 @@ void ai_dispose_from_old_map(void)
 	}
 }
 
+void ai_dispose_from_old_structure_bsp(void)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		flocks_dispose_from_old_structure_bsp();
+	}
+}
+
 void ai_players_reset(void)
 {
 	for (short player_index = 0; player_index < NUMBER_OF_AI_PLAYERS; player_index++)
@@ -540,6 +548,77 @@ bool ai_test_line_of_fire(long actor_index, long ignore_unit_index, real_point3d
 	}
 
 	return clear_line_of_fire;
+}
+
+__declspec(noinline) short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short pill_count = 0;
+
+	if (actor->meta.clump_index != NONE)
+	{
+		clump_actor_iterator iterator;
+		actor_datum *friend_actor;
+		clump_actor_iterator_new(&iterator, actor->meta.clump_index);
+		while ((friend_actor = clump_actor_iterator_next(&iterator)) != NULL)
+		{
+			if (iterator.index != actor_index &&
+				pill_count < max_pill_count &&
+				friend_actor->meta.unit_index != NONE &&
+				friend_actor->input.root_vehicle_index == NONE &&
+				object_get_type(friend_actor->meta.unit_index) == _object_type_biped)
+			{
+				ai_generate_line_of_fire_pill(friend_actor->meta.unit_index, NONE, &pills[pill_count++]);
+			}
+		}
+	}
+
+	{
+		actor_prop_ref_iterator prop_iterator;
+		prop_ref_datum *pref;
+		actor_prop_ref_iterator_new(&prop_iterator, actor_index);
+		while ((pref = actor_prop_ref_iterator_next(&prop_iterator)) != NULL)
+		{
+			prop_state *state = prop_state_get(pref);
+			if (!prop_get(pref->prop_index)->enemy &&
+				!state->dead &&
+				pref->status == _prop_status_acknowledged &&
+				state->vehicle_index == NONE)
+			{
+				object_datum *object = object_get(pref->object_index);
+				if ((FLAG(object->object.object_identifier.get_type()) & _object_mask_biped) != 0 &&
+					pill_count < max_pill_count)
+				{
+					ai_generate_line_of_fire_pill(pref->object_index, prop_iterator.index, &pills[pill_count++]);
+				}
+			}
+		}
+	}
+
+	if (!game_team_is_enemy(actor->meta.team_index, _campaign_team_player))
+	{
+		c_data_iterator<player_datum> iterator;
+		iterator.begin(player_data);
+		while (iterator.next())
+		{
+			player_datum *player = iterator.get_datum();
+			if (player->unit_index != NONE && object_get_type(player->unit_index) == _object_type_biped)
+			{
+				unit_datum *player_unit = unit_get(player->unit_index);
+				if (player_unit->object.parent_object_index != NONE &&
+					ai_get_root_vehicle(player_unit->object.parent_object_index) == actor->input.root_vehicle_index)
+				{
+				}
+				else
+				{
+					long pref_index = prop_ref_get_by_object_index(actor_index, player->unit_index, false);
+					ai_generate_line_of_fire_pill(player->unit_index, pref_index, &pills[pill_count++]);
+				}
+			}
+		}
+	}
+
+	return pill_count;
 }
 
 void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line_of_fire_pill *pill)
@@ -1105,6 +1184,40 @@ void ai_scratch_free(void *buffer)
 		if (g_havok_memory_was_initialized)
 		{
 			havok_memory_update_initialize();
+		}
+	}
+}
+
+void ai_handle_player_bsp_teleport(long player_index, short structure_bsp_index)
+{
+	player_datum *player = player_get(player_index);
+	if (player->unit_index != NONE)
+	{
+		unit_datum *player_unit = unit_get(player->unit_index);
+		if (player_unit->unit.parent_seat_index != NONE)
+		{
+			long vehicle_index = object_get_ultimate_parent(player->unit_index);
+			if (vehicle_index != NONE)
+			{
+				object_datum *vehicle = object_get(vehicle_index);
+				if (TEST_BIT(_object_mask_unit, vehicle->object.object_identifier.get_type()))
+				{
+					c_multi_unit_passenger_iterator iterator;
+					iterator.begin(vehicle_index);
+					while (iterator.next())
+					{
+						unit_datum *passenger = unit_get(iterator.m_passenger_unit_index);
+						if (passenger->unit.actor_index != NONE)
+						{
+							actor_datum *actor = actor_get(passenger->unit.actor_index);
+							if (actor->meta.structure_bsp_index != structure_bsp_index)
+							{
+								unit_action_submit(iterator.m_passenger_unit_index, _unit_action_vehicle_exit_immediate);
+							}
+						}
+					}
+				}
+			}
 		}
 	}
 }

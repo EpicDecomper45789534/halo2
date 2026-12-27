@@ -1801,6 +1801,39 @@ void ai_scripting_render_paths_all(void)
 #endif
 }
 
+bool ai_index_player_nearby(long ai_index, real radius)
+{
+	real distance_sq = radius * radius;
+	bool result = false;
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+			if (player->unit_index != NONE)
+			{
+				object_datum *unit = (object_datum *)object_get_and_verify_type(player->unit_index, _object_mask_unit);
+				if (distance_squared3d(&actor->input.position.body_position, &unit->object.bounding_sphere_center) < distance_sq)
+				{
+					result = true;
+					break;
+				}
+			}
+		}
+		if (result)
+		{
+			break;
+		}
+	}
+
+	return result;
+}
+
 bool cs_command_script_running(long ai_index, long script_index)
 {
 	bool result = false;
@@ -2055,6 +2088,52 @@ void cs_approach_stop(void)
 	{
 		cs_approach_reset(cs_globals.cs_index);
 	}
+}
+
+__declspec(noinline) long cs_find_player_unit(long actor_index)
+{
+	real closest_distance = k_real_max;
+	long unit_index = NONE;
+
+	actor_prop_ref_iterator iterator;
+	actor_prop_ref_iterator_new(&iterator, actor_index);
+	prop_ref_datum *pref;
+	while ((pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
+	{
+		if (pref->status >= _prop_status_acknowledged && prop_get(pref->prop_index)->player)
+		{
+			if (pref->distance < closest_distance)
+			{
+				unit_index = pref->object_index;
+				closest_distance = pref->distance;
+			}
+		}
+	}
+
+	if (unit_index == NONE)
+	{
+		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+		real closest_distance_squared = k_real_max;
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+			if (player->unit_index != NONE)
+			{
+				real_point3d head_position;
+				unit_get_head_position(player->unit_index, &head_position);
+				real dist_sq = distance_squared3d(&head_position, &actor->input.position.head_position);
+				if (dist_sq < closest_distance_squared)
+				{
+					unit_index = player->unit_index;
+					closest_distance_squared = dist_sq;
+				}
+			}
+		}
+	}
+
+	return unit_index;
 }
 
 void cs_face(bool face, long point_ref)

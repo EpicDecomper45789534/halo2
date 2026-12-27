@@ -218,6 +218,24 @@ long player_control_get_target_object_index(long output_user_index)
 	return object_index;
 }
 
+long player_control_get_target_player_index(long output_user_index)
+{
+	player_control const *player_control = player_control_get(output_user_index);
+	long player_index = NONE;
+
+	if (player_control->aim_assist_targeting.target_player_index != NONE)
+	{
+		player_datum const *player = player_try_and_get(player_control->aim_assist_targeting.target_player_index);
+
+		if (player && player->unit_index != NONE)
+		{
+			player_index = player_control->aim_assist_targeting.target_player_index;
+		}
+	}
+
+	return player_index;
+}
+
 s_aim_assist_targeting_result const *player_control_get_targeting(long output_user_index)
 {
 	return &player_control_get(output_user_index)->aim_assist_targeting;
@@ -388,4 +406,27 @@ bool player0_looking_up(void)
 bool player0_looking_down(void)
 {
 	return -player0_get_looking_pitch() >= k_looking_pitch_threshold;
+}
+
+__declspec(noinline) real player0_get_looking_pitch(void)
+{
+	real pitch = 0.0f;
+	long first_user_index = players_first_active_user();
+
+	if (first_user_index != NONE)
+	{
+		long unit_index = player_get_unit_index_from_user_index(first_user_index);
+
+		if (unit_index != NONE)
+		{
+			real_vector3d looking_vector;
+			real_euler_angles2d angles;
+
+			unit_get_looking_vector(unit_index, &looking_vector);
+			euler_angles2d_from_vector3d(&angles, &looking_vector);
+			pitch = angles.pitch;
+		}
+	}
+
+	return pitch;
 }

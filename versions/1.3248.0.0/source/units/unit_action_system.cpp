@@ -132,6 +132,7 @@ void unit_action_melee_player_interrupt(long unit_index, long action_type);
 void unit_action_vehicle_entry_finished(long unit_index, long action_type);
 bool unit_action_vehicle_entry_update(long unit_index, long action_type);
 bool unit_action_vehicle_entry_submit(long unit_index, unit_action_request const *request);
+bool unit_action_enter_seat(long unit_index, long parent_unit_index, short seat_index, bool immediate, long action_type, bool *finished_reference, bool force_entry);
 bool unit_action_vehicle_exit_submit(long unit_index, unit_action_request const *request);
 bool unit_action_exit_seat(long unit_index);
 void unit_action_exit_seat_end(long unit_index, bool exit_to_standing);
@@ -178,6 +179,7 @@ void unit_action_leap_finished(long unit_index, long action_type);
 bool unit_action_resurrect_submit(long unit_index, unit_action_request const *request);
 bool unit_action_resurrect_update(long unit_index, long action_type);
 bool unit_action_emit_ai_submit(long vehicle_index, unit_action_request const *request);
+bool launch_emit_animation(long vehicle_index, s_unit_action_state *action_state);
 bool unit_action_emit_ai_update(long unit_index, long action_type);
 bool unit_action_berserk_submit(long unit_index, unit_action_request const *request);
 bool unit_action_berserk_update(long unit_index, long action_type);
@@ -873,6 +875,59 @@ void unit_action_weapon_put_away_end(long unit_index, bool primary_weapon)
 	}
 }
 
+bool unit_action_weapon_trade_submit(long unit_index, unit_action_request const *request)
+{
+	unit_datum *unit = unit_get(unit_index);
+	bool result = false;
+
+	if (unit->unit.player_index == NONE)
+	{
+		player_datum *player = player_get(request->weapon_trade.player_index);
+		long player_unit_index = player->unit_index;
+		long weapon_index = unit_get_current_primary_weapon(unit_index);
+		long player_weapon_index = unit_get_current_primary_weapon(player_unit_index);
+
+		if (weapon_index != NONE)
+		{
+			unit_action_request local_request;
+
+			local_request.type = _unit_action_primary_weapon_drop;
+			local_request.weapon_drop.dont_ready_next_weapon = true;
+			unit_action_weapon_drop_submit(unit_index, &local_request);
+
+			result = unit_add_weapon_to_inventory(player_unit_index, weapon_index, _unit_add_weapon_swap_for_primary_weapon);
+
+			if (result)
+			{
+				bool successful_trade = false;
+
+				if (player_weapon_index != NONE)
+				{
+					successful_trade = unit_add_weapon_to_inventory(unit_index, player_weapon_index, _unit_add_weapon_as_primary_weapon);
+				}
+
+				if (unit->unit.actor_index != NONE)
+				{
+					if (successful_trade)
+					{
+						ai_handle_weapon_trade(unit->unit.actor_index, request->weapon_trade.player_index, weapon_index, player_weapon_index);
+					}
+					else
+					{
+						ai_handle_weapon_trade(unit->unit.actor_index, request->weapon_trade.player_index, weapon_index, NONE);
+					}
+				}
+			}
+			else if (weapon_index != NONE)
+			{
+				unit_add_weapon_to_inventory(unit_index, weapon_index, _unit_add_weapon_as_primary_weapon);
+			}
+		}
+	}
+
+	return result;
+}
+
 bool unit_action_open_submit(long unit_index, unit_action_request const *request)
 {
 	bool result = false;
@@ -1091,6 +1146,61 @@ bool unit_action_vehicle_entry_update(long unit_index, long action_type)
 	return true;
 }
 
+bool unit_action_vehicle_entry_submit(long unit_index, unit_action_request const *request)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	bool immediate_entry = false;
+	bool result = false;
+
+	if (unit_action_enter_seat(unit_index, request->vehicle_enter.vehicle_index, request->vehicle_enter.seat_index, request->vehicle_enter.immediate, request->type, &immediate_entry, request->vehicle_enter.force_entry))
+	{
+		if (immediate_entry)
+		{
+			unit_action_vehicle_entry_finished(unit_index, request->type);
+		}
+		else
+		{
+			unit_action_state->executing_actions.set(_unit_action_vehicle_enter, true);
+			unit_seat_try_closing(unit->object.parent_object_index, unit->unit.parent_seat_index, false, true);
+		}
+		result = true;
+	}
+
+	return result;
+}
+
+bool unit_action_vehicle_exit_submit(long unit_index, unit_action_request const *request)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	bool result = false;
+
+	if (!unit_action_executing(unit_index, _unit_action_vehicle_exit) &&
+		!unit_action_executing(unit_index, _unit_action_vehicle_board) &&
+		!unit_action_executing(unit_index, _unit_action_vehicle_ejection))
+	{
+		unit_action_interrupted(unit_index, _unit_action_vehicle_exit);
+		unit_action_interrupted(unit_index, _unit_action_vehicle_enter);
+		unit_action_interrupted(unit_index, _unit_action_vehicle_board);
+		unit_action_interrupted(unit_index, _unit_action_vehicle_ejection);
+		unit->unit.impulse_vehicle_from_seat_ticks = 0;
+
+		if (unit_action_exit_seat(unit_index))
+		{
+			unit_action_state->executing_actions.set(_unit_action_vehicle_exit, true);
+			SET_FLAG(unit_action_state->flags, _unit_action_vehicle_exit_to_standing_bit, request->vehicle_exit.exit_to_standing);
+			if (unit->unit.actor_index != NONE)
+			{
+				actor_handle_vehicle_exit_start(unit->unit.actor_index);
+			}
+			result = true;
+		}
+	}
+
+	return result;
+}
+
 bool unit_action_exit_seat(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -1214,6 +1324,52 @@ bool unit_action_vehicle_board_update(long unit_index, long action_type)
 	}
 
 	return true;
+}
+
+bool unit_action_vehicle_ejection_submit(long unit_index, unit_action_request const *request)
+{
+	bool success = false;
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+	{
+		long parent_object_index = unit->object.parent_object_index;
+
+		if (request->vehicle_ejection.immediate)
+		{
+			unit_action_interrupted(unit_index, _unit_action_vehicle_ejection);
+		}
+
+		if (!unit_action_executing(unit_index, _unit_action_vehicle_ejection))
+		{
+			unit_action_interrupted(unit_index, _unit_action_vehicle_exit);
+			unit_action_interrupted(unit_index, _unit_action_vehicle_enter);
+			unit_action_interrupted(unit_index, _unit_action_vehicle_board);
+			unit_action_interrupted(unit_index, _unit_action_melee_player);
+			unit_action_interrupted(unit_index, _unit_action_melee_ai);
+			unit_action_interrupted(unit_index, _unit_action_grenade);
+
+			if (request->vehicle_ejection.immediate)
+			{
+				unit_action_finished(unit_index, _unit_action_vehicle_ejection);
+				success = true;
+			}
+			else if (unit_animation_set_seat_and_state(unit_index, _string_id_current, _string_id_ejection, 0.0f, FLAG(_allow_default_state_bit)))
+			{
+				SET_FLAG(unit_action_state->flags, _unit_action_vehicle_ejection_kill_bit, request->vehicle_ejection.kill);
+				unit_action_state->executing_actions.set(_unit_action_vehicle_ejection, true);
+				success = true;
+			}
+		}
+
+		if (success)
+		{
+			unit_update_driver_and_gunner(parent_object_index);
+		}
+	}
+
+	return success;
 }
 
 void unit_action_vehicle_ejection_finished(long unit_index, long action_type)
@@ -1411,6 +1567,21 @@ __declspec(noinline) void unit_action_posture_exit_end(long unit_index, string_i
 	unit_action_state->posture = _unit_posture_none;
 }
 
+bool unit_action_flight_posture_exit_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = false;
+
+	if (unit_action_posture_exit_submit(unit_index, request))
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		unit_action_state_get(unit_index, unit)->executing_actions.set(_unit_action_flight_posture_exit, true);
+		result = true;
+	}
+
+	return result;
+}
+
 void unit_action_land_finished(long unit_index, long action_type)
 {
 	unit_action_posture_exit_end(unit_index, _string_id_combat, _string_id_idle);
@@ -1419,6 +1590,23 @@ void unit_action_land_finished(long unit_index, long action_type)
 	{
 		biped_enter_ground_physics(unit_index);
 	}
+}
+
+bool unit_action_perch_jump_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = false;
+
+	if (unit_action_posture_exit_submit(unit_index, request))
+	{
+		unit_datum *unit = unit_get(unit_index);
+		s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+		unit_action_state->executing_actions.set(_unit_action_perch_jump, true);
+		unit_action_state->perch_jump_target_point = request->perch_jump.target_point;
+		result = true;
+	}
+
+	return result;
 }
 
 void unit_action_perch_jump_finished(long unit_index, long action_type)
@@ -1481,6 +1669,83 @@ void unit_action_leap_finished(long unit_index, long action_type)
 	{
 		biped_jump(unit_index);
 	}
+}
+
+bool unit_action_emit_ai_submit(long vehicle_index, unit_action_request const *request)
+{
+	unit_datum *unit = unit_get(vehicle_index);
+	s_unit_action_state *action_state = unit_action_state_get(vehicle_index, unit);
+	string_id seat_name;
+	string_id state_name;
+	bool result = false;
+
+	match_assert(THIS_FILE, 5946, request->emit_ai.squad_index!=NONE);
+
+	action_state->emit_ai_squad_index = request->emit_ai.squad_index;
+	action_state->emit_ai_starting_location_index = request->emit_ai.starting_location_index;
+	action_state->emit_ai_ticks = NONE;
+
+	unit_animation_get_seat_and_state(vehicle_index, &seat_name, &state_name);
+
+	if (state_name == _string_id_closing)
+	{
+		result = unit_action_vehicle_animation_submit(vehicle_index, _string_id_opening);
+	}
+	else
+	{
+		result = launch_emit_animation(vehicle_index, action_state);
+	}
+
+	if (result)
+	{
+		action_state->executing_actions.set(_unit_action_emit_ai, true);
+	}
+
+	return result;
+}
+
+bool unit_action_berserk_submit(long unit_index, unit_action_request const *request)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	bool success = false;
+
+	unit_action_state->berserk_ticks = 0;
+
+	if (unit_animation_set_seat_and_state(unit_index, _string_id_berserk, _string_id_berserk, k_unit_interpolation_time_medium, 0))
+	{
+		success = true;
+	}
+	else if (unit_animation_set_seat_and_state(unit_index, _string_id_combat, _string_id_berserk, k_unit_interpolation_time_medium, 0))
+	{
+		success = true;
+	}
+
+	if (success)
+	{
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 6057, unit)->object.animation_manager);
+		c_animation_channel const *animation_channel = animation_manager->get_animation_channel();
+		real primary_key_time;
+
+		match_assert(THIS_FILE, 6061, animation_channel);
+
+		primary_key_time = animation_channel->get_primary_key_time();
+
+		if (primary_key_time >= 0.0f)
+		{
+			unit_action_state->berserk_ticks = game_seconds_to_ticks_round(primary_key_time);
+		}
+		else
+		{
+			real animation_duration = animation_channel->get_animation_duration();
+
+			unit_action_state->berserk_ticks = game_seconds_to_ticks_round(animation_duration / 3.0f);
+		}
+	}
+
+	unit_action_state->executing_actions.set(_unit_action_berserk, true);
+
+	return true;
 }
 
 /* empty in the tools */

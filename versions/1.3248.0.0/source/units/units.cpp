@@ -170,7 +170,9 @@ struct euler_axis_plan
 
 bool unit_vectors_are_valid(long unit_index);
 short unit_arbiter_active_camouflage_duration(void);
+void unit_update_vision_mode(long unit_index);
 void unit_arbiter_set_active_camouflage(long unit_index, bool active);
+void unit_arbiter_active_camouflage_play_sound(long unit_index, short sound_index);
 void unit_consider_nearby_seats(long unit_index, long parent_unit_index, long *best_unit_index, short *best_seat_index, short *best_seat_type, real *best_seat_distance, bool *best_seat_driver);
 static bool units_debug_can_select_unit(long unit_index);
 void unit_delete_all_weapons_internal(long unit_index);
@@ -1461,6 +1463,97 @@ real unit_get_weapon_dual_error_theta(long unit_index, long weapon_index)
 	}
 
 	return theta;
+}
+
+void unit_update_vision_mode(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->unit.player_index != NONE && game_is_campaign())
+	{
+		player_datum *player = player_get(unit->unit.player_index);
+
+		if (player->configuration.appearance.player_character_type == _player_character_type_dervish || ice_cream_flavor_available(_ice_cream_flavor_envy))
+		{
+			if (TEST_BIT_64(unit->unit.control_flags, _unit_control_vision_mode_bit))
+			{
+				if (unit->unit.arbiter_active_camouflage_state != _arbiter_active_camouflage_active)
+				{
+					unit_arbiter_set_active_camouflage(unit_index, true);
+				}
+				unit->unit.flags.toggle(_unit_vision_mode_on_bit);
+			}
+
+			if (unit->unit.arbiter_active_camouflage_timer > 0)
+			{
+				unit->unit.arbiter_active_camouflage_timer -= 1;
+				if (unit->unit.arbiter_active_camouflage_timer == 0)
+				{
+					switch (unit->unit.arbiter_active_camouflage_state)
+					{
+					case _arbiter_active_camouflage_active:
+						unit_arbiter_set_active_camouflage(unit_index, false);
+						break;
+					case _arbiter_active_camouflage_recharging:
+						unit_arbiter_active_camouflage_play_sound(unit_index, _active_camouflage_sound_ready);
+						unit->unit.arbiter_active_camouflage_state = _arbiter_active_camouflage_ready;
+						break;
+					}
+				}
+			}
+		}
+		else
+		{
+			if (TEST_BIT_64(unit->unit.control_flags, _unit_control_vision_mode_bit))
+			{
+				if (unit->unit.flags.test(_unit_integrated_light_on_bit))
+				{
+					unit_arbiter_active_camouflage_play_sound(unit_index, _active_camouflage_sound_flashlight_on);
+					unit->unit.flags.set(_unit_integrated_light_on_bit, false);
+				}
+				else
+				{
+					unit_arbiter_active_camouflage_play_sound(unit_index, _active_camouflage_sound_flashlight_off);
+					unit->unit.flags.set(_unit_integrated_light_on_bit, true);
+					unit->unit.integrated_light_battery = 4.0f;
+				}
+			}
+
+			if (unit->unit.flags.test(_unit_integrated_light_on_bit))
+			{
+				if (unit->unit.integrated_light_battery > 0.0f)
+				{
+					unit->unit.integrated_light_battery -= game_tick_length();
+					if (unit->unit.integrated_light_battery <= 0.0f)
+					{
+						unit->unit.integrated_light_battery = 0.0f;
+					}
+				}
+
+				if (unit->object.parent_object_index != NONE || unit->object.damage_flags.test(_object_dead_bit)
+					|| (!game_can_use_flashlights() && unit->unit.integrated_light_battery == 0.0f))
+				{
+					unit->unit.flags.set(_unit_integrated_light_on_bit, false);
+				}
+
+				if (unit->unit.integrated_light_power != 1.0f)
+				{
+					unit->unit.integrated_light_power += 1.0f / game_seconds_to_ticks_round(0.2f);
+					if (unit->unit.integrated_light_power > 1.0f)
+					{
+						unit->unit.integrated_light_power = 1.0f;
+					}
+				}
+			}
+			else if (unit->unit.integrated_light_power != 0.0f)
+			{
+				if ((unit->unit.integrated_light_power -= 1.0f / game_seconds_to_ticks_round(0.8f)) < 0.0f)
+				{
+					unit->unit.integrated_light_power = 0.0f;
+				}
+			}
+		}
+	}
 }
 
 void unit_adjust_projectile_ray(

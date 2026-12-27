@@ -94,7 +94,10 @@ struct s_aim_assist_target
 
 /* ---------- prototypes */
 
+long find_aim_assist_targets(aim_assist_parameters const *parameters, short cluster_index, real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets);
+long find_aim_assist_targets_recursive(aim_assist_parameters const *parameters, long object_index, real_point3d const *position, real_vector3d const *direction, real distance, real angle_sine, real angle_cosine, long ignore_object_index, short ignore_team_index, long target_count, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets);
 bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, real relevance_scale, s_aim_assist_target *target);
+void pill_compute_autoaim_target(real_point3d const *base, real_vector3d const *height, real width, real_point3d const *position, real_vector3d const *direction, real_point3d *target);
 int __cdecl compare_targets(void const *vt0, void const *vt1);
 
 /* ---------- globals */
@@ -156,6 +159,60 @@ bool aim_assist_targeting_valid(s_aim_assist_targeting_result const *targeting)
 	}
 
 	return valid;
+}
+
+long find_aim_assist_targets(aim_assist_parameters const *parameters, short cluster_index, real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets)
+{
+	long target_count = 0;
+	real distance = MAX(parameters->autoaim_distance, MAX(parameters->secondary_autoaim_distance, parameters->magnetism_distance));
+	real angle = MAX(parameters->autoaim_angle, MAX(parameters->secondary_autoaim_angle, parameters->magnetism_angle));
+
+	if (distance > 0.0f && angle > 0.0f)
+	{
+		real angle_sine = sine(angle);
+		real angle_cosine = cosine(angle);
+		short cluster_indices[MAXIMUM_CLUSTERS_PER_STRUCTURE];
+		long cluster_count = structure_clusters_in_cone(cluster_index, position, direction, distance, angle_sine, angle_cosine, NUMBEROF(cluster_indices), cluster_indices, NULL);
+		long object_indices[k_maximum_objects_per_map];
+		long object_count = objects_in_clusters_by_indices(FLAG(_object_class_collideable), cluster_count, cluster_indices, NUMBEROF(object_indices), object_indices);
+		c_data_iterator<player_datum> player_iterator;
+
+		object_marker_reopen();
+
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			long unit_index = player_iterator.get_datum()->unit_index;
+
+			if (unit_index != NONE)
+			{
+				long parent_index = object_get_ultimate_parent(unit_index);
+
+				if (object_mark(parent_index))
+				{
+					match_assert(THIS_FILE, 725, object_count<k_maximum_objects_per_map);
+					object_indices[object_count++] = parent_index;
+				}
+			}
+		}
+
+		object_marker_end();
+
+		for (long object_index_index = 0; object_index_index < object_count; object_index_index++)
+		{
+			long object_index = object_indices[object_index_index];
+
+			target_count = find_aim_assist_targets_recursive(parameters, object_index, position, direction, distance, angle_sine, angle_cosine, ignore_object_index, ignore_team_index, target_count, targets);
+			if (target_count >= k_maximum_target_count)
+			{
+				break;
+			}
+		}
+	}
+
+	match_assert(THIS_FILE, 743, target_count<=k_maximum_target_count);
+
+	return target_count;
 }
 
 bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, real relevance_scale, s_aim_assist_target *target)
@@ -239,6 +296,43 @@ bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, real re
 	}
 
 	return valid_target;
+}
+
+void pill_compute_autoaim_target(real_point3d const *base, real_vector3d const *height, real width, real_point3d const *position, real_vector3d const *direction, real_point3d *target)
+{
+	{
+		real_vector3d hd;
+		real hdhd;
+
+		cross_product3d(height, direction, &hd);
+		hdhd = magnitude_squared3d(&hd);
+
+		if (hdhd > 0.0f)
+		{
+			real_vector3d x;
+			real_vector3d xd;
+			real t;
+
+			vector_from_points3d(base, position, &x);
+			cross_product3d(&x, direction, &xd);
+			t = dot_product3d(&xd, &hd) / hdhd;
+			point_from_line3d(base, height, PIN(t, 0.0f, 1.0f), target);
+		}
+		else
+		{
+			*target = *base;
+		}
+	}
+
+	{
+		real_vector3d x;
+		real_vector3d r;
+
+		vector_from_points3d(position, target, &x);
+		point_from_line3d((real_point3d const *)&x, direction, -dot_product3d(&x, direction), (real_point3d *)&r);
+		limit3d(&r, width);
+		point_from_line3d(target, &r, -1.0f, target);
+	}
 }
 
 int __cdecl compare_targets(void const *vt0, void const *vt1)

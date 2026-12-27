@@ -272,6 +272,149 @@ void player_training_initialize(void)
 	player_training_globals = (s_player_training_globals *)game_state_malloc("player training globals", "globals", sizeof(s_player_training_globals));
 }
 
+void player_training_examine_action(long player_index, player_action const *action)
+{
+	player_datum *player = player_get(player_index);
+	long user_index = player->user_index;
+
+	if (user_index != NONE)
+	{
+		player_training_globals->users[user_index].previous_action = player_training_globals->users[user_index].current_action;
+		player_training_globals->users[user_index].current_action = *action;
+
+		if (player->unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(player->unit_index);
+
+			if (unit->unit.parent_seat_index == NONE
+				&& action->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] != NONE
+				&& action->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] != unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_primary])
+			{
+				player_training_globals->users[user_index].recently_switched_weapons_count++;
+				player_training_globals->users[user_index].recently_switched_weapons_timer = 2 * game_tick_rate();
+			}
+		}
+
+		player_training_globals->users[user_index].hold_watcher.check_action(user_index, action);
+	}
+}
+
+void player_training_unit_submitted_action(long player_index, long unit_index, long action_index, bool action_result)
+{
+	player_datum *player = player_get(player_index);
+
+	if (player->user_index != NONE)
+	{
+		s_player_training_user *user_data = &player_training_globals->users[player->user_index];
+
+		user_data->recent_actions.submit_action(action_index, action_result);
+	}
+}
+
+inline void c_recent_actions::submit_action(long action_index, bool result)
+{
+	long target_index = action_replace_index();
+
+	m_recent_actions[target_index].time = game_time_get();
+	m_recent_actions[target_index].action = action_index;
+	m_recent_actions[target_index].result = result;
+}
+
+inline long c_recent_actions::action_replace_index(void)
+{
+	long replace_index = 0;
+	long replace_time = m_recent_actions[0].time;
+
+	for (long other_index = 1; other_index < k_recent_action_count; other_index++)
+	{
+		if (m_recent_actions[other_index].time < replace_time)
+		{
+			replace_index = other_index;
+			replace_time = m_recent_actions[other_index].time;
+		}
+	}
+
+	return replace_index;
+}
+
+void player_training_activate_flashlight(void)
+{
+	for (long user_index = players_first_active_user(); user_index != NONE; user_index = players_next_active_user(user_index))
+	{
+		long player_index = player_index_from_user_index(user_index);
+
+		if (player_index != NONE)
+		{
+			long training_user_index = player_get(player_index)->user_index;
+
+			if (training_user_index != NONE)
+			{
+				s_player_training_user *user_data = &player_training_globals->users[training_user_index];
+
+				SET_BIT(user_data->scripted_training, _scripted_training_flashlight_bit, true);
+			}
+		}
+	}
+}
+
+void player_training_activate_crouch(void)
+{
+	for (long user_index = players_first_active_user(); user_index != NONE; user_index = players_next_active_user(user_index))
+	{
+		long player_index = player_index_from_user_index(user_index);
+
+		if (player_index != NONE)
+		{
+			long training_user_index = player_get(player_index)->user_index;
+
+			if (training_user_index != NONE)
+			{
+				s_player_training_user *user_data = &player_training_globals->users[training_user_index];
+
+				SET_BIT(user_data->scripted_training, _scripted_training_crouch_bit, true);
+			}
+		}
+	}
+}
+
+void player_training_activate_stealth(void)
+{
+	for (long user_index = players_first_active_user(); user_index != NONE; user_index = players_next_active_user(user_index))
+	{
+		long player_index = player_index_from_user_index(user_index);
+
+		if (player_index != NONE)
+		{
+			long training_user_index = player_get(player_index)->user_index;
+
+			if (training_user_index != NONE)
+			{
+				s_player_training_user *user_data = &player_training_globals->users[training_user_index];
+
+				SET_BIT(user_data->scripted_training, _scripted_training_stealth_bit, true);
+			}
+		}
+	}
+}
+
+inline bool c_recent_actions::did_player_recently_perform_action(long action_index, long max_time_ago)
+{
+	long stored_index;
+	long current_time = game_time_get();
+	bool result = false;
+
+	for (stored_index = 0; stored_index < k_recent_action_count; stored_index++)
+	{
+		if (m_recent_actions[stored_index].action == action_index && current_time - m_recent_actions[stored_index].time < max_time_ago)
+		{
+			result = true;
+			break;
+		}
+	}
+
+	return result;
+}
+
 void c_hold_watcher::check_action(long user_index, player_action const *action)
 {
 	if (action->action_context.interaction.type != m_current_interaction_type
@@ -340,4 +483,60 @@ char *player_training_get_debug_string(long training_index)
 	match_assert(THIS_FILE, 2338, training_index>=0 && training_index<k_player_training_count);
 
 	return event_names[training_index];
+}
+
+void player_training_device_touched(long device_index, long player_index)
+{
+	long user_index = player_get(player_index)->user_index;
+
+	if (user_index != NONE)
+	{
+		s_player_training_user *user_data = &player_training_globals->users[user_index];
+
+		user_data->recently_touched_device_timer = game_tick_rate();
+	}
+}
+
+void player_training_notify_kill(long killing_player_index, long dead_object_index, byte damage_reporting_info)
+{
+	player_datum *player = player_get(killing_player_index);
+	long user_index = player->user_index;
+	object_datum *dead_object = object_get(dead_object_index);
+
+	if (user_index != NONE && TEST_BIT(_object_mask_unit, dead_object->object.object_identifier.get_type()))
+	{
+		unit_datum *dead_unit = (unit_datum *)dead_object;
+
+		if (game_team_is_enemy(player->configuration.team_index, dead_unit->unit.team_index))
+		{
+			s_player_training_user *user_data = &player_training_globals->users[user_index];
+			byte damage_reporting_type = damage_reporting_info_get_type(damage_reporting_info);
+
+			if (damage_reporting_type == _damage_reporting_type_frag_grenade || damage_reporting_type == _damage_reporting_type_plasma_grenade)
+			{
+				user_data->recent_grenade_kill_timer = game_tick_rate();
+			}
+			else if (damage_reporting_type == _damage_reporting_type_melee)
+			{
+				user_data->recent_melee_kill_timer = game_tick_rate();
+			}
+			else if (damage_reporting_type >= _damage_reporting_type_magnum_pistol && damage_reporting_type <= _damage_reporting_type_brute_plasma_rifle
+				|| damage_reporting_type >= _damage_reporting_type_sentinel_beam && damage_reporting_type <= _damage_reporting_type_sentinel_rpg)
+			{
+				user_data->recent_weapon_kill_timer = game_tick_rate();
+			}
+		}
+	}
+}
+
+void player_training_notify_grenade_pickup(long player_index)
+{
+	long user_index = player_get(player_index)->user_index;
+
+	if (user_index != NONE)
+	{
+		s_player_training_user *user_data = &player_training_globals->users[user_index];
+
+		user_data->recent_grenade_pickup_timer = game_tick_rate();
+	}
 }

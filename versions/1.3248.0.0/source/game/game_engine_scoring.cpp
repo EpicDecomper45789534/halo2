@@ -56,6 +56,7 @@ struct s_game_engine_scoring_context
 /* ---------- prototypes */
 
 long game_engine_scoring_compare_players_by_key_set(long player_index_a, long player_index_b, char const *key_set, bool building_list_for_display);
+static long game_engine_scoring_compare_players_by_key(long player_index_a, long player_index_b, char key, bool building_list_for_display);
 long game_engine_scoring_compare_teams_by_key(long team_index_a, long team_index_b, char key, bool building_list_for_display);
 long game_engine_scoring_compare_teams_by_key_set(long team_index_a, long team_index_b, char const *key_set, bool building_list_for_display);
 static char const *game_engine_scoring_get_key_set_from_scoring_type(long scoring_type);
@@ -68,6 +69,33 @@ static long game_engine_scoring_get_player_compound_rank_from_score_list(long pl
 static long game_engine_scoring_get_team_compound_rank_from_score_list(long team_index, s_game_engine_score_list *list);
 
 /* ---------- public code */
+
+long game_engine_scoring_get_player_compound_rank(long player_index, long scoring_type, short excluded_team_index)
+{
+	c_data_iterator<player_datum> player_iterator;
+	long players_ahead = 0;
+	long players_tied = 0;
+	char const *key_set = game_engine_scoring_get_key_set_from_scoring_type(scoring_type);
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		if (player_index != player_iterator.get_index() && player_iterator.get_datum()->configuration.team_index != excluded_team_index)
+		{
+			long compare_result = game_engine_scoring_compare_players_by_key_set(player_index, player_iterator.get_index(), key_set, false);
+			if (compare_result > 0)
+			{
+				players_ahead++;
+			}
+			else if (compare_result == 0)
+			{
+				players_tied++;
+			}
+		}
+	}
+
+	return (players_tied > 0) + 2 * players_ahead;
+}
 
 long game_engine_scoring_get_team_compound_rank(long team_index, long scoring_type)
 {
@@ -158,6 +186,83 @@ bool game_engine_scoring_update_leaders_is_dirty(void)
 }
 
 /* ---------- private code */
+
+__declspec(noinline) long game_engine_scoring_compare_players_by_key_set(long player_index_a, long player_index_b, char const *key_set, bool building_list_for_display)
+{
+	long key_set_index = 0;
+	long compare_result = 0;
+
+	while (key_set[key_set_index] != NONE)
+	{
+		compare_result = game_engine_scoring_compare_players_by_key(player_index_a, player_index_b, key_set[key_set_index], building_list_for_display);
+		if (compare_result != 0)
+		{
+			break;
+		}
+		key_set_index++;
+	}
+
+	return compare_result;
+}
+
+static long game_engine_scoring_compare_players_by_key(long player_index_a, long player_index_b, char key, bool building_list_for_display)
+{
+	c_game_statborg *statborg = game_engine_get_statborg();
+	match_assert(THIS_FILE, 315, statborg);
+	player_datum *player_a = player_get(player_index_a);
+	player_datum *player_b = player_get(player_index_b);
+	long compare_result = 0;
+
+	switch (key)
+	{
+	case _game_engine_rank_compare_key_left_game:
+		if (!game_engine_has_teams())
+		{
+			compare_result = !TEST_FLAG(player_b->flags, _player_left_game_bit) - !TEST_FLAG(player_a->flags, _player_left_game_bit);
+		}
+		break;
+	case _game_engine_rank_compare_key_connecting_to_game:
+		compare_result = TEST_FLAG(player_b->flags, _player_active_in_game_bit) - TEST_FLAG(player_a->flags, _player_active_in_game_bit);
+		break;
+	case _game_engine_rank_compare_key_out_of_lives:
+		compare_result = !game_engine_player_is_out_of_lives(player_index_b) - !game_engine_player_is_out_of_lives(player_index_a);
+		break;
+	case _game_engine_rank_compare_key_observer:
+		compare_result = (player_b->configuration.team_index != NONE) - (player_a->configuration.team_index != NONE);
+		break;
+	case _game_engine_rank_compare_key_rounds_won:
+		compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_rounds_won) - statborg->get_player_stat(player_index_a, _statborg_entry_rounds_won);
+		break;
+	case _game_engine_rank_compare_key_round_score:
+		compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_round_score) - statborg->get_player_stat(player_index_a, _statborg_entry_round_score);
+		break;
+	case _game_engine_rank_compare_key_total_score:
+		compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_total_score) - statborg->get_player_stat(player_index_a, _statborg_entry_total_score);
+		break;
+	case _game_engine_rank_compare_key_kills:
+		compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_kills) - statborg->get_player_stat(player_index_a, _statborg_entry_kills);
+		break;
+	case _game_engine_rank_compare_key_deaths:
+		compare_result = statborg->get_player_stat(player_index_a, _statborg_entry_deaths) - statborg->get_player_stat(player_index_b, _statborg_entry_deaths);
+		break;
+	case _game_engine_rank_compare_key_assists:
+		compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_assists) - statborg->get_player_stat(player_index_a, _statborg_entry_assists);
+		break;
+	case _game_engine_rank_compare_key_team_active:
+	case _game_engine_rank_compare_key_team_out_of_lives:
+	case _game_engine_rank_compare_key_team_rounds_won:
+	case _game_engine_rank_compare_key_team_round_score:
+	case _game_engine_rank_compare_key_team_total_score:
+	case _game_engine_rank_compare_key_team_kills:
+	case _game_engine_rank_compare_key_team_deaths:
+	case _game_engine_rank_compare_key_team_assists:
+	case _game_engine_rank_compare_key_team_index:
+		compare_result = game_engine_scoring_compare_teams_by_key(player_a->configuration.team_index, player_b->configuration.team_index, key, building_list_for_display);
+		break;
+	}
+
+	return compare_result;
+}
 
 long game_engine_scoring_compare_teams_by_key(long team_index_a, long team_index_b, char key, bool building_list_for_display)
 {

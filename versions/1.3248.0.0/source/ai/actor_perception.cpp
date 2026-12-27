@@ -2145,3 +2145,47 @@ short target_get_prop_class(actor_datum *actor)
 }
 
 void debug_render_vehicle_interest(void);
+
+
+
+
+void debug_render_vehicle_interest(void)
+{
+	actor_iterator iterator;
+	actor_iterator_new(&iterator, true);
+	actor_datum *actor;
+
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->memory.player_index_interested != NONE)
+		{
+			ai_player_state *player_state = &g_ai_players[actor->memory.player_index_interested];
+
+			if (player_state->player_index != NONE)
+			{
+				player_datum *player = player_get(player_state->player_index);
+
+				if (player->unit_index != NONE)
+				{
+					unit_datum *player_unit = unit_get(player->unit_index);
+					real_argb_color const *color;
+
+					if (actor->memory.player_interested_ticks > game_seconds_to_ticks_round(k_vehicle_interest_min_seconds))
+					{
+						color = global_real_argb_red;
+					}
+					else
+					{
+						color = global_real_argb_yellow;
+					}
+
+					render_debug_line(true, &actor->input.position.head_position, &player_unit->object.bounding_sphere_center, color);
+					real_point3d stack_base = actor->input.position.head_position;
+					ai_debug_drawstack_setup(&stack_base);
+					render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(temporary, sizeof(temporary), "uninterested ticks: %i", actor->memory.player_uninterested_ticks), color);
+					render_debug_string_at_point(ai_debug_drawstack(), csnzprintf(temporary, sizeof(temporary), "interested ticks: %i", actor->memory.player_interested_ticks), color);
+				}
+			}
+		}
+	}
+}

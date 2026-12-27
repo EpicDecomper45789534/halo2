@@ -75,6 +75,7 @@ struct temp_prop
 void clump_remove_dead_references(long clump_index);
 void clump_deactivate(long clump_index);
 real score_clump(actor_datum *actor, clump_datum *clump);
+void cull_dead_clumps(void);
 long new_clump(real_point3d *origin, short team_index);
 void clump_delete(long clump_index);
 int __cdecl clump_qsort_compare_temp_props(void const *p1, void const *p2);
@@ -219,6 +220,116 @@ void clump_mark_relevance(long clump_index)
 	clump->last_relevance_time = game_time_get();
 }
 
+void cull_dead_clumps(void)
+{
+	clump_datum *clump;
+	struct clump_iterator clump_iterator;
+
+	clump_iterator_new(&clump_iterator);
+	while ((clump = clump_iterator_next(&clump_iterator)) != NULL)
+	{
+		clump->contains_disposable |= AI_DEBUG_ENABLED(debug_all_disposable);
+		if (clump->contains_disposable
+			&& (clump->last_relevance_time == NONE
+				|| clump->last_relevance_time + game_seconds_to_ticks_round(k_irrelevant_disposal_time) < game_time_get()))
+		{
+			actor_datum *actor;
+			bool debug_force_dispose = false;
+			if (AI_DEBUG_ENABLED(debug_all_disposable) && clump->last_relevance_time != NONE)
+			{
+				debug_force_dispose = true;
+			}
+			clump->contains_disposable = false;
+			{
+				clump_actor_iterator actor_iterator;
+
+				clump_actor_iterator_new(&actor_iterator, clump);
+				while ((actor = clump_actor_iterator_next(&actor_iterator)) != NULL)
+				{
+					if (actor->meta.disposable || debug_force_dispose)
+					{
+						bool dispose = true;
+						if (!actor->meta.active)
+						{
+						}
+						else
+						{
+							bool player_visible = false;
+							c_data_iterator<player_datum> iterator;
+							iterator.begin(player_data);
+							while (iterator.next())
+							{
+								real_point3d player_position;
+								player_datum const *player = iterator.get_datum();
+								if (player->unit_index != NONE)
+								{
+									object_get_origin(player->unit_index, &player_position);
+									if (distance_squared3d(&actor->input.position.body_position, &player_position) < k_irrelevant_disposal_distance * k_irrelevant_disposal_distance)
+									{
+										player_visible = true;
+										break;
+									}
+								}
+							}
+							if (!player_visible && actor->meta.unit_index != NONE)
+							{
+								player_visible = object_visible_to_any_player(actor->meta.unit_index);
+							}
+							dispose = !player_visible;
+						}
+						if (dispose)
+						{
+							long vehicle_index = NONE;
+							if (actor->input.root_vehicle_index != NONE && actor->input.root_vehicle_index != actor->meta.unit_index)
+							{
+								vehicle_index = actor->input.root_vehicle_index;
+							}
+							if (AI_DEBUG_ENABLED(print_disposal))
+							{
+								char aibuf[256];
+								ai_describe_actor(actor_iterator.index, actor->meta.unit_index, true, aibuf, sizeof(aibuf));
+								error(_error_category_ai, _error_silent, "ai: disposing %s", aibuf);
+							}
+							actor_erase(actor_iterator.index, true);
+							if (vehicle_index != NONE && object_try_and_get(vehicle_index) != NULL)
+							{
+								bool empty = true;
+								c_multi_unit_passenger_iterator passenger_iterator;
+								passenger_iterator.begin(vehicle_index);
+								while (passenger_iterator.next())
+								{
+									unit_datum *passenger = unit_get(passenger_iterator.m_passenger_unit_index);
+									if (passenger->object.object_identifier.get_type() == _object_type_biped)
+									{
+										empty = false;
+										break;
+									}
+								}
+								if (empty)
+								{
+									if (AI_DEBUG_ENABLED(print_disposal))
+									{
+										error(_error_category_ai, _error_silent, "ai: disposing now empty vehicle %s", object_describe(vehicle_index));
+									}
+									object_delete(vehicle_index);
+								}
+							}
+						}
+						else
+						{
+							clump->contains_disposable = true;
+						}
+					}
+				}
+			}
+		}
+		if (clump->num_members == 0)
+		{
+			clump_delete(clump_iterator.index);
+		}
+	}
+}
+
 long new_clump(real_point3d *origin, short team_index)
 {
 	long new_clump_index = datum_new(clump_data);
@@ -282,7 +393,7 @@ long new_clump(real_point3d *origin, short team_index)
 	return new_clump_index;
 }
 
-void clump_delete(long clump_index)
+__declspec(noinline) void clump_delete(long clump_index)
 {
 	clump_datum *clump = clump_get(clump_index);
 	prop_datum *prop;

@@ -169,12 +169,83 @@ bool behavior_try_to_throw_grenade(long actor_index)
 	return success;
 }
 
-bool behavior_check_collateral_damage(
+__declspec(noinline) bool behavior_check_collateral_damage(
 	long actor_index,
 	real enemy_radius,
 	real collateral_damage_radius,
 	real_point3d const *target_point,
-	short *enemy_count_ref);
+	short *enemy_count_ref)
+{
+	clump_datum *clump;
+	real_point3d origin;
+	real max_radius = MAX(enemy_radius, collateral_damage_radius);
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	bool friendly_hit = false;
+	short num_enemies = 0;
+	bool enemy;
+	real collateral_radius_squared = SQR(max_radius);
+	real enemy_radius_squared = SQR(enemy_radius);
+	clump_iterator iterator;
+	clump_actor_iterator clump_actor_iter;
+	actor_datum *other;
+
+	clump_iterator_new(&iterator);
+	while ((clump = clump_iterator_next(&iterator)) != NULL)
+	{
+		enemy = game_team_is_enemy(actor->meta.team_index, clump->team_index);
+		if (distance3d(&clump->position, target_point) < max_radius + 6.0)
+		{
+			clump_actor_iterator_new(&clump_actor_iter, clump);
+			while ((other = clump_actor_iterator_next(&clump_actor_iter)) != NULL)
+			{
+				if (other->meta.unit_index != NONE)
+				{
+					object_get_origin(other->meta.unit_index, &origin);
+					real distance_squared = distance_squared3d(target_point, &origin);
+					if (enemy)
+					{
+						if (distance_squared < enemy_radius_squared)
+						{
+							num_enemies++;
+						}
+					}
+					else if (distance_squared < collateral_radius_squared)
+					{
+						friendly_hit = true;
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	if (!friendly_hit && !game_team_is_enemy(actor->meta.team_index, _campaign_team_player))
+	{
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+			if (player->unit_index != NONE)
+			{
+				object_datum *player_unit = (object_datum *)object_get_and_verify_type(player->unit_index, _object_mask_unit);
+				real distance_squared = distance_squared3d(target_point, &player_unit->object.bounding_sphere_center);
+				if (distance_squared < collateral_radius_squared)
+				{
+					friendly_hit = true;
+					break;
+				}
+			}
+		}
+	}
+
+	if (enemy_count_ref != NULL)
+	{
+		*enemy_count_ref = num_enemies;
+	}
+
+	return friendly_hit;
+}
 
 pursuit_location *actor_get_pursuit_location(long actor_index)
 {

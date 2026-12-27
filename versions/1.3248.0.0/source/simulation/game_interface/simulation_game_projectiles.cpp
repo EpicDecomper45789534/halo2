@@ -146,6 +146,21 @@ void c_simulation_projectile_attached_event_definition::minimum_required_bits(
 	*out_minimum_required_bits = 111;
 }
 
+real c_simulation_projectile_attached_event_definition::calculate_relevance(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance)
+{
+	real relevance = 0.0f;
+
+	match_assert(THIS_FILE, 1002, event);
+	match_assert(THIS_FILE, 1003, telemetry_data);
+
+	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
+
+	return relevance;
+}
+
 void c_simulation_projectile_effect_event_definition::minimum_required_bits(
 	c_replication_outgoing_event const *event,
 	s_simulation_view_telemetry_data const *telemetry_data,
@@ -163,6 +178,22 @@ void c_simulation_projectile_effect_event_definition::minimum_required_bits(
 	}
 }
 
+real c_simulation_projectile_effect_event_definition::calculate_relevance(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance)
+{
+	real relevance = 0.0f;
+	s_simulation_projectile_effect_event_data const *projectile_effect_data = (s_simulation_projectile_effect_event_data const *)event->get_payload_data();
+
+	match_assert(THIS_FILE, 1170, event);
+	match_assert(THIS_FILE, 1171, telemetry_data);
+
+	relevance = simulation_calculate_position_relevance(&projectile_effect_data->position, zero_relevance_distance, telemetry_data);
+
+	return relevance;
+}
+
 void c_simulation_projectile_impact_effect_event_definition::minimum_required_bits(
 	c_replication_outgoing_event const *event,
 	s_simulation_view_telemetry_data const *telemetry_data,
@@ -170,11 +201,27 @@ void c_simulation_projectile_impact_effect_event_definition::minimum_required_bi
 {
 	s_simulation_projectile_impact_effect_event_data const *projectile_impact_effect_data = (s_simulation_projectile_impact_effect_event_data const *)event->get_payload_data();
 
-	match_assert(THIS_FILE, 1412, event);
-	match_assert(THIS_FILE, 1413, out_minimum_required_bits);
+	match_assert(THIS_FILE, 1510, event);
+	match_assert(THIS_FILE, 1511, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 68;
 	*out_minimum_required_bits += simulation_definition_index_bits();
+}
+
+real c_simulation_projectile_impact_effect_event_definition::calculate_relevance(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance)
+{
+	real relevance = 0.0f;
+	s_simulation_projectile_impact_effect_event_data const *projectile_impact_effect_data = (s_simulation_projectile_impact_effect_event_data const *)event->get_payload_data();
+
+	match_assert(THIS_FILE, 1440, event);
+	match_assert(THIS_FILE, 1441, telemetry_data);
+
+	relevance = simulation_calculate_position_relevance(&projectile_impact_effect_data->collision_point, zero_relevance_distance, telemetry_data);
+
+	return relevance;
 }
 
 void c_simulation_projectile_object_impact_effect_event_definition::minimum_required_bits(
@@ -190,4 +237,20 @@ void c_simulation_projectile_object_impact_effect_event_definition::minimum_requ
 
 	*out_minimum_required_bits = 76;
 	*out_minimum_required_bits += simulation_definition_index_bits();
+}
+
+real c_simulation_projectile_object_impact_effect_event_definition::calculate_relevance(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance)
+{
+	real relevance = 0.0f;
+	s_simulation_projectile_object_impact_effect_event_data const *projectile_object_impact_effect_data = (s_simulation_projectile_object_impact_effect_event_data const *)event->get_payload_data();
+
+	match_assert(THIS_FILE, 1682, event);
+	match_assert(THIS_FILE, 1683, telemetry_data);
+
+	relevance = simulation_calculate_position_relevance(&projectile_object_impact_effect_data->impact_effect_event_data.collision_point, zero_relevance_distance, telemetry_data);
+
+	return relevance;
 }

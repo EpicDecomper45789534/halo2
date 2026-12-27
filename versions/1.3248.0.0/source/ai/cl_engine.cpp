@@ -669,6 +669,260 @@ void cs_approach_reset(long cs_index)
 	}
 }
 
+void cs_apply_persistent_state(long actor_index)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	match_assert(THIS_FILE, 2388, !actor->meta.swarm);
+
+	if (actor->commands.first_command_script_index != NONE)
+	{
+		command_script_datum *script = DATUM_GET(command_script_data, actor->commands.first_command_script_index, command_script_datum);
+		if (script->status == _cs_status_executing || script->status == _cs_status_sleeping)
+		{
+			if (script->shoot_at_target)
+			{
+				actor->orders.combat.shoot_at_target = true;
+				actor->orders.combat.raise_weapon = true;
+				actor->orders.combat.lower_weapon = false;
+			}
+			else if (script->aim_at_target)
+			{
+				if (script->face_lower_weapon)
+				{
+					actor->orders.combat.raise_weapon = false;
+					actor->orders.combat.lower_weapon = true;
+				}
+				else
+				{
+					actor->orders.combat.raise_weapon = true;
+					actor->orders.combat.lower_weapon = false;
+				}
+			}
+			else if (!script->enable_targeting)
+			{
+				actor->orders.combat.raise_weapon = false;
+				actor->orders.combat.lower_weapon = true;
+			}
+
+			if (script->look_at_target)
+			{
+				bool look_success = false;
+				switch (script->look_target.type)
+				{
+				case _cs_target_specification_object:
+					actor->orders.look.look_type = _look_type_default;
+					actor->orders.look.look_direction.type = _direction_specification_object;
+					actor->orders.look.look_direction.object_index = script->look_target.index;
+					actor->orders.look.idle_look_type = NONE;
+					look_success = true;
+					break;
+				case _cs_target_specification_point:
+					if (valid_point_ref(script->look_target.index))
+					{
+						cs_point *pref = cs_point_get(script->look_target.index);
+						real_point3d world_point;
+						ai_point_get_position(&pref->position, &world_point);
+						actor->orders.look.look_type = _look_type_default;
+						actor->orders.look.look_direction.type = _direction_specification_point;
+						actor->orders.look.look_direction.point = world_point;
+						actor->orders.look.idle_look_type = NONE;
+						look_success = true;
+					}
+					break;
+				}
+				if (!look_success)
+				{
+					actor->orders.look.look_type = _look_type_default;
+					actor->orders.look.look_direction.type = _direction_specification_vector;
+					actor->orders.look.look_direction.vector = actor->input.facing_vector;
+					actor->orders.look.idle_look_type = NONE;
+				}
+			}
+			else if (script->status == _cs_status_sleeping && !script->enable_looking && !script->aim_at_target)
+			{
+				actor->orders.look.look_type = _look_type_default;
+				actor->orders.look.look_direction.type = _direction_specification_vector;
+				actor->orders.look.look_direction.vector = actor->input.facing_vector;
+				actor->orders.look.idle_look_type = NONE;
+			}
+
+			if (script->aim_at_target)
+			{
+				bool aim_success = false;
+				ai_point3d aim_position;
+				switch (script->aim_target.type)
+				{
+				case _cs_target_specification_object:
+					{
+						void *object = object_try_and_get_and_verify_type(script->aim_target.index, NONE);
+						if (object)
+						{
+							actor->orders.look.aim_type = _aim_type_facing;
+							actor->orders.look.aim_direction.type = _direction_specification_object;
+							actor->orders.look.aim_direction.object_index = script->aim_target.index;
+							ai_get_center_of_mass(script->aim_target.index, &aim_position.point);
+							aim_position.reference_frame = NONE;
+							aim_success = true;
+						}
+					}
+					break;
+				case _cs_target_specification_point:
+					if (valid_point_ref(script->aim_target.index))
+					{
+						cs_point *pref = cs_point_get(script->aim_target.index);
+						real_point3d world_point;
+						ai_point_get_position(&pref->position, &world_point);
+						actor->orders.look.aim_type = _aim_type_facing;
+						actor->orders.look.aim_direction.type = _direction_specification_point;
+						actor->orders.look.aim_direction.point = world_point;
+						aim_position = pref->position;
+						aim_success = true;
+					}
+					break;
+				}
+				if (aim_success)
+				{
+					if (script->shoot_at_target)
+					{
+						actor->orders.combat.use_manual_target_point = true;
+						actor->orders.combat.target_point = aim_position;
+						actor->orders.combat.disregard_visibility = true;
+						actor->orders.combat.override_firing_restrictions = true;
+					}
+				}
+				else
+				{
+					actor->orders.look.aim_type = _aim_type_facing;
+					actor->orders.look.aim_direction.type = _direction_specification_vector;
+					actor->orders.look.aim_direction.vector = actor->input.facing_vector;
+				}
+				actor->orders.move.move_face_exactly = script->face_exactly;
+			}
+			else if (script->status == _cs_status_sleeping && !script->enable_looking)
+			{
+				actor->orders.look.aim_type = _aim_type_facing;
+				actor->orders.look.aim_direction.type = _direction_specification_vector;
+				actor->orders.look.aim_direction.vector = actor->input.facing_vector;
+			}
+			else if (script->enable_targeting)
+			{
+				if (script->shoot_at_target)
+				{
+					actor->orders.look.aim_type = _aim_type_facing;
+					actor->orders.look.aim_direction.type = _direction_specification_target;
+				}
+				else
+				{
+					actor->orders.look.aim_type = _aim_type_default;
+					actor->orders.look.aim_direction.type = _direction_specification_target;
+				}
+			}
+
+			actor->orders.move.ignore_obstacles = script->ignore_obstacles;
+			if (script->moving_after_start_to)
+			{
+				if (actor_path_executing(actor_index) || (actor_path_failed(actor_index) && !script->failsafe_pathfinding))
+				{
+					script->moving_after_start_to = true;
+				}
+				else
+				{
+					script->moving_after_start_to = false;
+				}
+			}
+			if (script->status == _cs_status_sleeping && !script->enable_moving && !script->moving_after_start_to)
+			{
+				actor->orders.move.scripted_disallow_movement = true;
+			}
+			if (script->boosting)
+			{
+				actor_unit_control_boost(actor_index, true);
+			}
+			if (!script->approach_pending && script->approach_object_index != NONE)
+			{
+				bool pathfind = true;
+				real_point3d origin;
+				object_get_origin(script->approach_object_index, &origin);
+				real distance_sq = distance_squared3d(&actor->input.position.body_position, &origin);
+				if (distance_sq < script->approach_distance_sq)
+				{
+					pathfind = false;
+					if (actor_path_executing(actor_index))
+					{
+						actor_path_clear(actor_index);
+					}
+					if (!script->approach_within_range)
+					{
+						actor_find_pathfinding_location(actor_index);
+						script->approach_anchor = actor->input.pathfinding_point;
+						script->approach_within_range = true;
+					}
+				}
+				else
+				{
+					real maximum_distance_squared;
+					if (script->approach_within_range)
+					{
+						maximum_distance_squared = script->approach_follow_distance_sq;
+					}
+					else
+					{
+						maximum_distance_squared = script->approach_max_distance_sq;
+					}
+					real_point3d anchor_point;
+					ai_point_get_position(&script->approach_anchor, &anchor_point);
+					real distance_from_anchor_sq = distance_squared3d(&anchor_point, &origin);
+					if (distance_from_anchor_sq > maximum_distance_squared)
+					{
+						pathfind = false;
+					}
+				}
+				if (pathfind && actor->meta.pathfinding_timeslice)
+				{
+					long sector_index;
+					ai_point3d position;
+					object_get_pathfinding_location(script->approach_object_index, &sector_index, &position);
+					if (actor_move_to_point(actor_index, &position, sector_index, script->approach_object_index, false))
+					{
+						if (script->approach_distance_sq > 0.0f)
+						{
+							actor->control.path.destination_orders.destination_tolerance = square_root(script->approach_distance_sq) * 0.75f;
+						}
+					}
+				}
+				behavior_stimulus_register(actor_index, _null_discrete_behavior, 1, _desire_important, _root_behavior, _dive_impulse, _custom_entry_type_after);
+				actor->orders.move.scripted_disallow_movement = false;
+			}
+			if (script->suppress_global_dialogue)
+			{
+				ai_globals_dialogue_suppress(2.0f);
+			}
+			if (script->turn_urgency_valid)
+			{
+				actor->orders.move.scripted_turn_urgency = script->turn_urgency;
+			}
+			else
+			{
+				actor->orders.move.scripted_turn_urgency = 0.0f;
+			}
+			if (script->vehicle_speed_valid)
+			{
+				actor->control.path.destination_orders.scripted_speed = script->vehicle_speed;
+			}
+			else
+			{
+				actor->control.path.destination_orders.scripted_speed = 0.0f;
+			}
+			if (script->animation_mode != NONE)
+			{
+				actor->orders.move.override_movement_type = (string_id)script->animation_mode;
+			}
+			actor->orders.move.stationary_crouch = script->crouch;
+			actor->orders.move.moving_crouch = script->crouch;
+		}
+	}
+}
+
 void cs_handle_deleted_object(long actor_index, long deleted_object_index)
 {
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
@@ -709,3 +963,5 @@ bool cs_get_crouch_modifier(long actor_index, real *speed)
 	}
 	return result;
 }
+
+bool valid_point_ref(long index);

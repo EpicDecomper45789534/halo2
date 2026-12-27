@@ -45,6 +45,52 @@ s_game_grief_globals game_grief_globals;
 
 /* ---------- public code */
 
+void game_grief_record_betrayal(long betraying_player_index)
+{
+	s_game_grief_user *user_data = game_grief_get_user_from_player_index(betraying_player_index);
+
+	if (user_data)
+	{
+		player_datum *player = DATUM_GET(player_data, betraying_player_index, player_datum);
+
+		user_data->last_betrayal_time = system_milliseconds();
+
+		long betrayal_count = (long)global_preferences_get_betrayal_count();
+		betrayal_count += 1.0f;
+		if (betrayal_count >= g_network_configuration.griefer_config.betrayal_cutoff)
+		{
+			user_interface_controller_set_griefer(player->controller_index, true);
+			user_interface_controller_update_network_properties(player->controller_index);
+		}
+		global_preferences_set_betrayal_count((real)betrayal_count);
+	}
+
+	console_printf("local absolute player %d betrayed!", DATUM_INDEX_TO_ABSOLUTE_INDEX(betraying_player_index));
+}
+
+void game_grief_record_betrayal_assist(long player_index)
+{
+	s_game_grief_user *user_data = game_grief_get_user_from_player_index(player_index);
+
+	if (user_data)
+	{
+		player_datum *player = DATUM_GET(player_data, player_index, player_datum);
+
+		user_data->last_betrayal_time = system_milliseconds();
+
+		long betrayal_count = (long)global_preferences_get_betrayal_count();
+		betrayal_count += g_network_configuration.griefer_config.friendly_assist_amount;
+		if (betrayal_count >= g_network_configuration.griefer_config.betrayal_cutoff)
+		{
+			user_interface_controller_set_griefer(player->controller_index, true);
+			user_interface_controller_update_network_properties(player->controller_index);
+		}
+		global_preferences_set_betrayal_count((real)betrayal_count);
+	}
+
+	console_printf("local absolute player %d betrayed-by-assist!", DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
+}
+
 void game_grief_record_ejection(long ejecting_player_index)
 {
 	s_game_grief_user *user_data = game_grief_get_user_from_player_index(ejecting_player_index);

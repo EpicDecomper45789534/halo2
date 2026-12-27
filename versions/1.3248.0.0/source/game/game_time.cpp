@@ -56,6 +56,7 @@ struct s_game_time_statistics
 
 /* ---------- prototypes */
 
+bool game_time_initialized(void);
 void game_time_set(long game_time);
 
 void game_time_set_rate_scale_direct(real rate_scale);
@@ -73,6 +74,11 @@ static s_game_time_statistics game_time_statistics;
 static game_time_globals_definition *game_time_globals;
 
 /* ---------- code */
+
+bool game_time_initialized(void)
+{
+	return game_time_globals && game_time_globals->initialized;
+}
 
 void game_time_dispose_from_old_map(void)
 {
@@ -108,6 +114,28 @@ void game_time_set(long game_time)
 	game_time_globals->time = game_time;
 }
 
+void game_time_discard(long desired_ticks, long actual_ticks, real *elapsed_game_dt)
+{
+	match_assert(THIS_FILE, 572, game_time_globals);
+	match_assert(THIS_FILE, 573, game_time_globals->initialized);
+
+	match_assert(THIS_FILE, 575, desired_ticks>0);
+	match_assert(THIS_FILE, 576, actual_ticks<desired_ticks);
+	match_assert(THIS_FILE, 577, elapsed_game_dt);
+
+	if (actual_ticks == 0)
+	{
+		*elapsed_game_dt = 0.0f;
+	}
+	else
+	{
+		real lost_dt = game_ticks_to_seconds((real)(desired_ticks - actual_ticks));
+
+		match_assert(THIS_FILE, 605, *elapsed_game_dt-lost_dt>-(_real_epsilon + game_tick_length()));
+		*elapsed_game_dt = MAX(*elapsed_game_dt - lost_dt, 0.0f);
+	}
+}
+
 void game_time_advance(void)
 {
 	match_assert(THIS_FILE, 616, game_time_globals);
@@ -139,6 +167,14 @@ real game_time_get_speed(void)
 	return game_time_globals->speed;
 }
 
+void game_time_set_speed(real speed)
+{
+	match_assert(THIS_FILE, 653, game_time_globals);
+	match_assert(THIS_FILE, 654, game_time_globals->initialized);
+
+	game_time_globals->speed = speed;
+}
+
 void game_time_set_rate_scale(real rate_scale_initial, real rate_scale_final, real interpolation_seconds)
 {
 	match_assert(THIS_FILE, 665, game_time_globals);
@@ -159,6 +195,14 @@ void game_time_set_rate_scale(real rate_scale_initial, real rate_scale_final, re
 	{
 		game_time_set_rate_scale_direct(rate_scale_final);
 	}
+}
+
+long game_tick_rate(void)
+{
+	match_assert(THIS_FILE, 752, game_time_globals);
+	match_assert(THIS_FILE, 753, game_time_globals->initialized);
+
+	return game_time_globals->tick_rate;
 }
 
 real game_tick_length(void)
@@ -198,17 +242,4 @@ real game_seconds_to_ticks_real(real seconds)
 static void game_time_statistics_stop(void)
 {
 	game_time_statistics.active = false;
-}
-
-bool game_time_initialized(void)
-{
-	return game_time_globals && game_time_globals->initialized;
-}
-
-long game_tick_rate(void)
-{
-	match_assert(THIS_FILE, 752, game_time_globals);
-	match_assert(THIS_FILE, 753, game_time_globals->initialized);
-
-	return game_time_globals->tick_rate;
 }

@@ -352,6 +352,16 @@ long c_simulation_breakable_surface_group_entity_definition::creation_data_size(
 	return sizeof(s_simulation_breakable_surface_group_creation_data);
 }
 
+void c_simulation_breakable_surface_group_entity_definition::creation_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *minimum_required_bits)
+{
+	match_assert(THIS_FILE, 1153, minimum_required_bits);
+
+	*minimum_required_bits = 16;
+}
+
 void c_simulation_breakable_surface_group_entity_definition::write_creation_description_to_string(
 	s_simulation_entity const *entity,
 	s_simulation_view_telemetry_data const *telemetry_data,

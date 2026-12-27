@@ -62,6 +62,7 @@ public:
 /* ---------- prototypes */
 
 void player_set_juggernaut_status(long player_index, bool juggernaut);
+void choose_new_juggernaut(long excluded_player_index);
 void compute_juggernaut_team_bitvector(void);
 
 /* ---------- globals */
@@ -105,6 +106,58 @@ real c_juggernaut_engine::get_desired_player_speed(long player_index) const
 	}
 
 	return speed;
+}
+
+void c_juggernaut_engine::update() const
+{
+	if (!game_is_predicted())
+	{
+		word juggernaut_bitvector = 0;
+		long juggernaut_count = 0;
+		c_player_in_game_iterator player_iterator;
+
+		player_iterator.begin();
+		while (player_iterator.next())
+		{
+			if (player_is_juggernaut(player_iterator.get_index()))
+			{
+				bool lost_status = false;
+
+				if (TEST_BIT(player_iterator.get_datum()->flags, _player_left_game_bit))
+				{
+					lost_status = true;
+				}
+				else if (!TEST_BIT(player_iterator.get_datum()->flags, _player_active_in_game_bit))
+				{
+				}
+				else if (game_engine_player_is_out(player_iterator.get_index()) || game_engine_player_is_out_of_lives(player_iterator.get_index()))
+				{
+					lost_status = true;
+				}
+
+				if (lost_status)
+				{
+					player_set_juggernaut_status(player_iterator.get_index(), false);
+				}
+				else
+				{
+					SET_BIT(juggernaut_bitvector, DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), true);
+					juggernaut_count++;
+				}
+			}
+		}
+
+		if (juggernaut_globals->juggernaut_player_flags ^ juggernaut_bitvector)
+		{
+			juggernaut_globals->juggernaut_player_flags = juggernaut_bitvector;
+			simulation_action_game_engine_globals_update(FLAG(_simulation_juggernaut_update_juggernaut_bit));
+		}
+
+		if (juggernaut_count == 0)
+		{
+			choose_new_juggernaut(NONE);
+		}
+	}
 }
 
 bool c_juggernaut_engine::team_is_enemy(short our_team, short other_team) const
@@ -167,6 +220,35 @@ long c_juggernaut_engine::get_player_state_index(long player_index, bool *state_
 	return state_index;
 }
 
+void c_juggernaut_engine::render_nav_points(long user_index) const
+{
+	long player_index = player_index_from_user_index(user_index);
+
+	if (player_index != NONE && !player_is_juggernaut(player_index))
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE)
+		{
+			c_player_in_game_iterator iterator;
+
+			iterator.begin();
+			while (iterator.next())
+			{
+				player_datum *other_player = iterator.get_datum();
+				s_waypoint_arrow_draw_data arrow_data;
+
+				if (iterator.get_index() != player_index &&
+					!game_engine_team_is_enemy(other_player->configuration.team_index, player->configuration.team_index) &&
+					game_engine_build_player_nav_point(iterator.get_index(), &arrow_data))
+				{
+					draw_waypoint_group(&arrow_data);
+				}
+			}
+		}
+	}
+}
+
 bool player_is_juggernaut(long player_index)
 {
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
@@ -200,4 +282,21 @@ void player_set_juggernaut_status(long player_index, bool juggernaut)
 	SET_BIT(juggernaut_globals->juggernaut_player_flags, player_absolute_index, juggernaut);
 	simulation_action_game_engine_globals_update(FLAG(_simulation_juggernaut_update_juggernaut_bit));
 	compute_juggernaut_team_bitvector();
+}
+
+__declspec(noinline) void compute_juggernaut_team_bitvector(void)
+{
+	c_player_in_game_iterator iterator;
+
+	juggernaut_globals->juggernaut_team_flags = 0;
+	iterator.begin();
+	while (iterator.next())
+	{
+		if (player_is_juggernaut(iterator.get_index()))
+		{
+			long team_index = iterator.get_datum()->configuration.team_index;
+
+			SET_BIT(juggernaut_globals->juggernaut_team_flags, team_index, true);
+		}
+	}
 }

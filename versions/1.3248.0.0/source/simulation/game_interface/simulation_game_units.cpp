@@ -528,9 +528,9 @@ bool c_simulation_unit_melee_initiate_event_definition::event_payload_decode(
 	s_simulation_unit_melee_initiate_event_data *unit_melee_initiate_data = (s_simulation_unit_melee_initiate_event_data *)payload;
 	bool success = true;
 
-	match_assert(THIS_FILE, 3157, payload_size==sizeof(struct s_simulation_unit_melee_initiate_event_data));
-	match_assert(THIS_FILE, 3158, payload);
-	match_assert(THIS_FILE, 3159, packet);
+	match_assert(THIS_FILE, 3277, payload_size==sizeof(struct s_simulation_unit_melee_initiate_event_data));
+	match_assert(THIS_FILE, 3278, payload);
+	match_assert(THIS_FILE, 3279, packet);
 
 	unit_melee_initiate_data->player_melee_type = (short)packet->read_integer("melee-type", 2);
 	success = success && unit_melee_initiate_data->player_melee_type > _unit_melee_player_type_none && unit_melee_initiate_data->player_melee_type < k_unit_melee_player_type_count;

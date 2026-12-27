@@ -48,6 +48,26 @@ void c_simulation_player::destroy()
 	m_world = NULL;
 }
 
+bool c_simulation_player::build_motion_data(player_action const *action, bool sending_to_authority, s_player_motion *motion) const
+{
+	player_datum *player = player_get(m_player_datum_index);
+	bool motion_valid = false;
+
+	simulation_game_build_motion_data_from_action(action, player->unit_index, motion);
+	match_assert(THIS_FILE, 404, player_motion_valid(motion));
+
+	if (sending_to_authority)
+	{
+		motion_valid = true;
+	}
+	else
+	{
+		motion_valid = player->unit_index != NONE;
+	}
+
+	return motion_valid;
+}
+
 unsigned long simulation_player_collection_get_in_game_mask(s_player_collection const *collection)
 {
 	unsigned long in_game_mask = 0;

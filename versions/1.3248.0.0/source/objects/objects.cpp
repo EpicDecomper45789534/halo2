@@ -1670,7 +1670,117 @@ void object_set_requires_motion(long object_index)
 	recursive_wake_children_awoken_by_movement(object_index);
 }
 
-bool object_visible_to_any_player(long object_index);
+__declspec(noinline) bool object_visible_to_any_player(long object_index)
+{
+	bool inside_pvs = false;
+	bool visible = false;
+
+	{
+		long parent_object_index = object_get_ultimate_parent(object_index);
+		object_header_datum *parent_object_header = object_header_get(parent_object_index);
+		object_datum *parent_object = object_get(parent_object_index);
+
+		if (TEST_BIT(parent_object_header->flags, _object_header_active_bit)
+			&& parent_object->object.flags.test(_object_connected_to_map_bit)
+			&& !parent_object->object.flags.test(_object_outside_of_map_bit))
+		{
+			unsigned long const *pvs = game_get_cluster_pvs();
+			object_cluster_iterator iterator;
+			short cluster_index;
+
+			for (cluster_index = object_get_first_cluster(&iterator, parent_object_index);
+				cluster_index != NONE;
+				cluster_index = object_get_next_cluster(&iterator, parent_object_index))
+			{
+				if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 5462, pvs), cluster_index))
+				{
+					inside_pvs = true;
+					break;
+				}
+			}
+		}
+	}
+
+	if (inside_pvs)
+	{
+		object_datum *object = object_get(object_index);
+		real radius_squared = SQR(object->object.bounding_sphere_radius);
+		real visibility_distance_squared;
+		long player_index;
+
+		{
+			object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+			match_assert(THIS_FILE, 5482, object_definition);
+
+			if (object_definition->object.model.index != NONE)
+			{
+				s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+				if (model_definition->level_of_detail.disappear_distance > 0.0f)
+				{
+					visibility_distance_squared = SQR(k_object_maximum_visibility_distance_multiplier * model_definition->level_of_detail.disappear_distance);
+				}
+				else
+				{
+					visibility_distance_squared = SQR(k_object_default_maximum_visibility_distance);
+				}
+			}
+			else
+			{
+				visibility_distance_squared = 0.0f;
+			}
+		}
+
+		for (player_index = data_next_index(player_data, NONE); player_index != NONE; player_index = data_next_index(player_data, player_index))
+		{
+			player_datum *player = player_get(player_index);
+
+			if (player->unit_index != NONE)
+			{
+				real_point3d player_position;
+				real player_distance_squared;
+
+				unit_get_head_position(player->unit_index, &player_position);
+				player_distance_squared = distance_squared3d(&player_position, &object->object.bounding_sphere_center);
+
+				{
+					long zoom_level = unit_get_zoom_level(player->unit_index);
+					real magnification = unit_get_zoom_magnification(player->unit_index, (short)zoom_level);
+
+					if (magnification > 0.0001f)
+					{
+						player_distance_squared /= magnification * magnification;
+					}
+				}
+
+				if (player_distance_squared < radius_squared)
+				{
+					visible = true;
+					break;
+				}
+				else if (player_distance_squared < visibility_distance_squared)
+				{
+					unit_datum *unit = unit_get(player->unit_index);
+					real_vector3d eye_to_point;
+					real distance;
+					real sloppy_maximum_field_of_view = 0.78539816f;
+
+					vector_from_points3d(&player_position, &object->object.bounding_sphere_center, &eye_to_point);
+					distance = normalize3d(&eye_to_point);
+
+					if (dot_product3d(&eye_to_point, &unit->unit.desired_aiming_vector) >
+						cosine(arctangent(object->object.bounding_sphere_radius, distance) + sloppy_maximum_field_of_view))
+					{
+						visible = true;
+						break;
+					}
+				}
+			}
+		}
+	}
+
+	return visible;
+}
 
 bool object_definition_predict(long definition_index, bool predict_low);
 
@@ -2002,6 +2112,13 @@ void object_marker_begin(void)
 	object_marker_globals.object_marker_initialized = true;
 }
 
+void object_marker_reopen(void)
+{
+	match_assert(THIS_FILE, 8231, !object_marker_globals.object_marker_initialized);
+
+	object_marker_globals.object_marker_initialized = true;
+}
+
 void object_marker_end(void)
 {
 	match_assert(THIS_FILE, 8240, object_marker_globals.object_marker_initialized);
@@ -2009,7 +2126,22 @@ void object_marker_end(void)
 	object_marker_globals.object_marker_initialized = false;
 }
 
-bool object_mark(long object_index);
+__declspec(noinline) bool object_mark(long object_index)
+{
+	long object_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+	bool marked = false;
+
+	match_assert(THIS_FILE, 8263, object_marker_globals.object_marker_initialized);
+	match_assert(THIS_FILE, 8264, object_absolute_index>=0 && object_absolute_index<NUMBEROF(object_marker_globals.object_magic_numbers));
+
+	if (object_marker_globals.object_magic_numbers[object_absolute_index] != object_marker_globals.marker_magic_number)
+	{
+		object_marker_globals.object_magic_numbers[object_absolute_index] = object_marker_globals.marker_magic_number;
+		marked = true;
+	}
+
+	return marked;
+}
 
 void object_render_debug(long object_index)
 {
