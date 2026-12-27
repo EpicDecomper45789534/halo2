@@ -608,7 +608,11 @@
 # 180f55c10 ?user_interface_favorites_get by confirmed_remove_favorite and compare_squads
 # 180f55c20 ?user_interface_friends_get by compare_squads and handle_signin_state
 # 180f55c30 ?user_interface_controller_get_user_history by handle_signin_state and handle_event
+# 180f55ca0 ?user_interface_get_selected_campaign_guid by parse_mapname_string at 180f937d0
+# 180f55cb0 ?user_interface_get_selected_campaign_map_guid by parse_mapname_string at 180f937d0
 # 180f57e40 ?user_interface_render_end by render_frame_pregame at 180f23750
+# 180f58080 ?user_interface_set_selected_campaign_id by user_interface_reset_game_settings at 180f5efc0 and c_single_player_level_list constructor at 180fa9bd0
+# 180f58090 ?user_interface_set_selected_campaign_map_id by user_interface_reset_game_settings at 180f5efc0 and single_player_level_selected at 180faa430
 # 180f58310 ?user_interface_test_screen by user_interface_test_screen_evaluate
 # 180f58b30 ~c_slot2<c_error_dialog_ok_cancel_list> by owner 180f58670 unwind 181c17800 state 2 cleanup 1815fc930
 # 180f58b40 ~c_button_widget by owner 180fac730 unwind 181c20850 state 1 cleanup 1815fdf20
@@ -11323,7 +11327,7 @@
 180f50580    - f ?initialize@c_screen_widget_setup_parameters@@QEAAXFW4e_user_interface_channel@@W4e_window_index@@P6APEAVc_screen_widget@@PEAU1@@Z@Z
 180f505b0    - f ?initialize_full@c_screen_widget_setup_parameters@@QEAAXFFW4e_user_interface_channel@@W4e_window_index@@PEAUs_screen_widget_state@@P6APEAVc_screen_widget@@PEAU1@@Z@Z
 180f50600    - f ?initialize_with_flags@c_screen_widget_setup_parameters@@QEAAXFFW4e_user_interface_channel@@W4e_window_index@@P6APEAVc_screen_widget@@PEAU1@@Z@Z
-180f50660    - f ?levels_get_selected_campaign_map@@YAPEBUs_campaign_runtime_level_definition@@XZ
+180f50660  450 interface/user_interface.cpp ?levels_get_selected_campaign_map@@YAPEBUs_campaign_runtime_level_definition@@XZ
 180f50a10    - f ?load@c_screen_widget_setup_parameters@@QEAAPEAVc_screen_widget@@XZ
 180f50a40    - f ?load_console_dialog@@YAPEAVc_screen_widget@@FP6APEAV1@PEAUc_screen_widget_setup_parameters@@@Z@Z
 180f50ac0    - f ?load_console_screen@@YAPEAVc_screen_widget@@FP6APEAV1@PEAUc_screen_widget_setup_parameters@@@Z@Z
@@ -11382,6 +11386,11 @@
 180f55c50    - f ?user_interface_get_player_profile_progress_block_size@@YAJXZ
 180f55c60    7 interface/user_interface.cpp ?user_interface_get_player_profile_storage_block_size@@YAJXZ
 180f55c70    9 interface/user_interface.cpp ?user_interface_get_projection_plane_distance@@YAMXZ
+180f55c80    8 interface/user_interface.cpp ?user_interface_get_reload_from_persistent_storage@@YA_NXZ
+180f55c90    7 interface/user_interface.cpp ?user_interface_get_selected_campaign_difficulty@@YAJXZ
+180f55ca0   14 interface/user_interface.cpp ?user_interface_get_selected_campaign_guid@@YA?AUs_halo_guid@@XZ
+180f55cb0   14 interface/user_interface.cpp ?user_interface_get_selected_campaign_map_guid@@YA?AUs_halo_guid@@XZ
+180f55cc0   84 interface/user_interface.cpp ?user_interface_get_selected_campaign_path@@YAPEBDXZ
 180f55d20    - f ?user_interface_get_target_player@@YAXPEAUs_target_online_player@@@Z
 180f55eb0   89 interface/user_interface.cpp ?user_interface_get_target_player_gamertag@@YAPEBDPEBUs_target_online_player@@@Z
 180f55f20   79 interface/user_interface.cpp ?user_interface_get_target_player_xuid@@YAPEBUs_xuid@@PEBUs_target_online_player@@@Z
@@ -11416,6 +11425,8 @@
 180f58010   42 interface/user_interface.cpp ?user_interface_set_bungie_news_active@@YAX_N@Z
 180f58050    7 interface/user_interface.cpp ?user_interface_set_reload_from_persistent_storage@@YAX_N@Z
 180f58060   32 interface/user_interface.cpp ?user_interface_set_selected_campaign_difficulty@@YAXJ@Z
+180f58080   11 interface/user_interface.cpp ?user_interface_set_selected_campaign_id@@YAXAEBUs_halo_guid@@@Z
+180f58090   11 interface/user_interface.cpp ?user_interface_set_selected_campaign_map_id@@YAXAEBUs_halo_guid@@@Z
 180f58190   38 interface/user_interface.cpp ?user_interface_shared_tag_globals_try_and_get@@YAPEBUs_user_interface_shared_globals@@XZ
 180f581c0    - f ?user_interface_should_render_at_origin@@YA_NXZ
 180f58220   74 interface/user_interface.cpp ?user_interface_should_render_fancy@@YA_NXZ
@@ -12233,6 +12244,7 @@
 180f93580  105 interface/user_interface_utilities.cpp ?user_interface_screen_rectangle_to_widget_rectangle@@YAXPEATrectangle2d@@@Z
 180f935f0  268 interface/user_interface_text.cpp ?parse_gametype_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93700  164 interface/user_interface_text.cpp ?parse_variant_name_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
+180f937d0  381 interface/user_interface_text.cpp ?parse_mapname_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93950   70 interface/user_interface_text.cpp ?parse_motion_sensor_enabled_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f939a0   67 interface/user_interface_text.cpp ?parse_teams_enabled_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f93a00   10 interface/user_interface_text.cpp ?parse_weapon_set_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
@@ -12262,7 +12274,7 @@
 180f951b0   69 interface/user_interface_text.cpp ?parse_matchmaking_game_countdown_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f95210   79 interface/user_interface_text.cpp ?parse_map_load_percent@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f95260  681 interface/user_interface_text.cpp ?parse_training_grouping_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
-180f95510    - f ?parse_nested_grouping_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
+180f95510  845 interface/user_interface_text.cpp ?parse_nested_grouping_string@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f95860   37 interface/user_interface_text.cpp ?parse_map_download_percent@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f95890  153 interface/user_interface_text.cpp ?parse_vote_proposer@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f95930  143 interface/user_interface_text.cpp ?parse_vote_yes_votes@@YAXW4e_utf32@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
@@ -12277,7 +12289,7 @@
 180f95d20   11 interface/user_interface_text.cpp ??1c_user_interface_text@@UEAA@XZ
 180f95d30   43 interface/user_interface_text.cpp ??_Gc_user_interface_text@@UEAAPEAXI@Z
 180f95d60  191 interface/user_interface_text.cpp ?compute_bounds_internal@c_user_interface_text@@IEAAXPEBTrectangle2d@@M0FPEAT2@1@Z
-180f95e20    - f ?compute_caret_bounds@c_user_interface_text@@QEAAXPEBTrectangle2d@@M0FPEAT2@_N@Z
+180f95e20  797 interface/user_interface_text.cpp ?compute_caret_bounds@c_user_interface_text@@QEAAXPEBTrectangle2d@@M0FPEAT2@_N@Z
 180f96140  245 interface/user_interface_text.cpp ?compute_text_bounds@c_user_interface_text@@QEAAXPEBTrectangle2d@@M0PEAT2@@Z
 180f96240    7 interface/user_interface_text.cpp ?debug_frame_text_bounds@@YAX_N@Z
 180f96250  130 interface/user_interface_text.cpp ?get_axis_device_of_control@@YAJJ@Z
@@ -14656,7 +14668,9 @@
 18105ebb0  110 networking/logic/network_bandwidth.cpp ?network_bandwidth_set_online_network_environment@@YAX_N@Z
 18105f100    - f ?network_bandwidth_update_estimate@@YAXXZ
 18105f730  168 networking/logic/network_bandwidth.cpp ?network_bandwidth_write_stored_data@@YAXXZ
+18105fe60    - f ?online_string_verify@@YA_NPEB_WPEA_N@Z
 181060160    - f ?online_strings_dispose@@YAXXZ
+181060540    - f ?online_strings_censor_map_name@@YAXPEA_WJ@Z
 1810606c0  235 networking/online/online_strings.cpp ?online_strings_get_multiplayer_text@@YAXW4string_id@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 181060ae0  762 networking/online/online_strings.cpp ?move_to_head@c_online_string_cache@@AEAAXJ@Z
 181060de0   12 networking/locator/network_locator_service.cpp ?locater_service_successful@@YA_NXZ
@@ -25725,6 +25739,9 @@
 18186f900    - d ??_C@_0N@FBOAOOF@screen?$CB?$DNNULL@
 18186fab8    - d ??_C@_0BE@LHJNFGKN@online_player?$CB?$DNNULL@
 18186faf8    - d ??_C@_0M@BMGGDDBD@out_variant@
+18186fb78    - d ??_C@_0BI@CFOMCFBJ@?$CBmcc_map_id?4IsMapGuid?$CI?$CJ@
+18186fb90    - d ??_C@_0ED@IDBPIHLC@?$CD?$CD?$CD?5ERROR?5retrieved?5single?9play@
+18186fbd8    - d ??_C@_0DA@DMIEMJLC@?$CD?$CD?$CD?5ERROR?5couldn?8t?5retrieve?5sin@
 18186fc08    - d ??_C@_08INAJGLOD@hardware@
 18186fc18    - d ??_C@_0P@HLNFKDEP@hardware_error@
 18186fc28    - d ??_C@_0L@HHJHCBKM@game_error@
@@ -26328,6 +26345,7 @@
 1818815e0    - d ??_C@_0CC@LHKMCBAL@characters_after_target_text?5?$DO?$DN@
 181881610    - d ??_C@_0EA@FONFPMMA@replacement_text_length?5?$DM?5maxim@
 181881650    - d ??_C@_0DP@NOGOBKHL@text?5parsing?5failed?5because?5the@
+181881690    - d ??_C@_0BN@EELDPNJM@index?5?$DM?5_countof?$CItextcopy?$CJ?91@
 1818818c0    - d ??_C@_0DN@CPFBHPFG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181881910    - d ??_C@_0BG@BOGHDJED@new_player_appearance@
 181881930    - d ??_C@_0FB@EONNMDLG@new_rank_index?$DN?$DNNONE?5?$HM?$HM?5IN_RANG@

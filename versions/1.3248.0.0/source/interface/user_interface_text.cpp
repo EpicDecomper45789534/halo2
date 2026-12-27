@@ -56,6 +56,7 @@
 #include <string.h>
 
 #undef memcpy
+#undef memset
 
 /* ---------- constants */
 
@@ -130,6 +131,11 @@ struct s_private_use_character_entry
 };
 
 /* ---------- prototypes */
+
+struct s_campaign_level_id;
+s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level(s_campaign_level_id const *map_id);
+s_halo_guid user_interface_get_selected_campaign_guid();
+s_halo_guid user_interface_get_selected_campaign_map_guid();
 
 void memmove_guarded(void *destination, void const *source, size_t size, void *bounds_start, size_t bounds_size);
 
@@ -507,6 +513,96 @@ void c_user_interface_text::initialize(
 	m_style = style;
 	m_justification = justification;
 	m_controller_index = controller_index;
+}
+
+void c_user_interface_text::compute_caret_bounds(
+	rectangle2d const *text_rect,
+	real depth,
+	rectangle2d const *window_bounds,
+	short caret_position_characters,
+	rectangle2d *out_caret_bounds,
+	bool scroll_to_caret)
+{
+	rectangle2d text_bounds;
+
+	if (!scroll_to_caret)
+	{
+		user_interface_text_compute_bounds(
+			get_string(),
+			m_font,
+			m_style,
+			m_justification,
+			m_format_flags,
+			m_scale,
+			text_rect,
+			depth,
+			window_bounds,
+			caret_position_characters,
+			out_caret_bounds,
+			&text_bounds);
+	}
+	else
+	{
+		user_interface_text_compute_bounds(
+			get_string(),
+			m_font,
+			m_style,
+			m_justification,
+			m_format_flags,
+			m_scale,
+			text_rect,
+			depth,
+			window_bounds,
+			(short)wcslen(get_string()),
+			out_caret_bounds,
+			&text_bounds);
+
+		real text_end = 0.0f;
+		if (wcslen(get_string()) != 0)
+		{
+			text_end = text_bounds.x1;
+		}
+
+		user_interface_text_compute_bounds(
+			get_string() + caret_position_characters,
+			m_font,
+			m_style,
+			m_justification,
+			m_format_flags,
+			m_scale,
+			text_rect,
+			depth,
+			window_bounds,
+			(short)wcslen(get_string() + caret_position_characters),
+			out_caret_bounds,
+			&text_bounds);
+		real remaining_width = text_bounds.x1 - text_bounds.x0;
+		if (remaining_width < 0.0f)
+		{
+			remaining_width = 0.0f;
+		}
+
+		rectangle2d caret_text_bounds;
+		user_interface_text_compute_bounds(
+			get_string(),
+			m_font,
+			m_style,
+			m_justification,
+			m_format_flags,
+			m_scale,
+			text_rect,
+			depth,
+			window_bounds,
+			caret_position_characters,
+			out_caret_bounds,
+			&caret_text_bounds);
+		real caret_width = out_caret_bounds->x1 - out_caret_bounds->x0;
+		if (text_end != 0.0f)
+		{
+			out_caret_bounds->x0 = (short)(text_end - remaining_width - caret_width);
+			out_caret_bounds->x1 = (short)(out_caret_bounds->x0 + caret_width);
+		}
+	}
 }
 
 void c_user_interface_text::compute_text_bounds(
@@ -961,6 +1057,66 @@ void parse_variant_name_string(e_utf32 character, c_static_wchar_string<512> *te
 	text->set(g_last_known_session_state.variant_name.get_string());
 }
 
+void parse_mapname_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	wchar_t const *name = NULL;
+	wchar_t censored_name[32];
+	s_halo_guid map_campaign_id;
+	s_halo_guid map_id;
+	s_map_id const *custom_map_id = NULL;
+	if (user_interface_game_settings_get_map(&map_campaign_id, &map_id, &custom_map_id))
+	{
+		if (map_campaign_id.IsNotNull())
+		{
+			s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(map_campaign_id, map_id);
+			if (level)
+			{
+				name = campaign_ui_level_definition_get_name(level);
+			}
+		}
+		else if (custom_map_id == NULL)
+		{
+			s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&map_id));
+			if (level)
+			{
+				name = multiplayer_ui_level_definition_get_name(level);
+			}
+		}
+		else
+		{
+			bool acceptable = false;
+			if (user_interface_squad_session_class_is_xbox_live() &&
+				(!online_string_verify(custom_map_id->map_name, &acceptable) || !acceptable))
+			{
+				online_strings_censor_map_name(censored_name, NUMBEROF(censored_name));
+				name = censored_name;
+			}
+			else
+			{
+				name = custom_map_id->map_name;
+			}
+		}
+	}
+	if (!name)
+	{
+		s_halo_guid campaign_id = user_interface_get_selected_campaign_guid();
+		s_halo_guid campaign_map_id = user_interface_get_selected_campaign_map_guid();
+		if (campaign_id.IsNotNull() && campaign_map_id.IsNotNull())
+		{
+			s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(campaign_id, campaign_map_id);
+			if (level)
+			{
+				name = campaign_ui_level_definition_get_name(level);
+			}
+		}
+	}
+	if (name)
+	{
+		g_last_known_session_state.map_name.set(name);
+	}
+	text->set((wchar_t const *)g_last_known_session_state.map_name);
+}
+
 void parse_motion_sensor_enabled_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
@@ -1281,6 +1437,71 @@ void parse_training_grouping_string(e_utf32 character, c_static_wchar_string<512
 		else
 		{
 			hud_get_string(entry_data->display_string3, text);
+		}
+		break;
+	}
+}
+
+void parse_nested_grouping_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	wchar_t textcopy[512];
+	memset(textcopy, 0, sizeof(textcopy));
+
+	unsigned long length = ustrnlen(text->get_string(), 512);
+	unsigned long index;
+	for (index = 0; index < _countof(textcopy) - 1 && index < length && text->get_string()[index] != 0; index++)
+	{
+		if (text->get_string()[index] == _unicode_private_use_grouping_end_of_string)
+		{
+			textcopy[index] = 0;
+		}
+		else
+		{
+			textcopy[index] = text->get_string()[index];
+		}
+	}
+	textcopy[index] = L'\0';
+
+	index = 0;
+	while (textcopy[index] != 0 && index < _countof(textcopy))
+	{
+		index++;
+	}
+
+	c_static_wchar_string<512> text_for_one_device;
+	match_assert(THIS_FILE, 1644, index < _countof(textcopy)-1);
+	index++;
+	text_for_one_device.set(&textcopy[index]);
+	while (textcopy[index] != 0 && index < _countof(textcopy))
+	{
+		index++;
+	}
+
+	c_static_wchar_string<512> text_for_buttons;
+	match_assert(THIS_FILE, 1650, index < _countof(textcopy)-1);
+	index++;
+	text_for_buttons.set(&textcopy[index]);
+
+	switch (character)
+	{
+	case _unicode_private_use_looklong_grouping_nested:
+		if (control_grouping_is_on_one_device(_control_grouping_look))
+		{
+			text->set(text_for_one_device.get_string());
+		}
+		else
+		{
+			text->set(text_for_buttons.get_string());
+		}
+		break;
+	case _unicode_private_use_move_grouping_nested:
+		if (control_grouping_is_on_one_device(_control_grouping_move))
+		{
+			text->set(text_for_one_device.get_string());
+		}
+		else
+		{
+			text->set(text_for_buttons.get_string());
 		}
 		break;
 	}
