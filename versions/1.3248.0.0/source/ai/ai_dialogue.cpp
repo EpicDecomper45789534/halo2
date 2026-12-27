@@ -171,8 +171,28 @@ long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vo
 long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool leader, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
 static long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, team_dialogue_state *team_dialogue_state, short vocalization_index);
-short dialogue_choose_option(dialogue_option *options, short num_options);
+__declspec(noinline) short dialogue_choose_option(dialogue_option *options, short num_options);
 s_dialogue_trigger_record *dialogue_record_new(void);
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+/* Enters a section and leaves it at the end of the scope. */
+class c_mcc_profile_section_scoped
+{
+public:
+	c_mcc_profile_section_scoped(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_mcc_profile_section_scoped()
+	{
+		profile_exit();
+	}
+};
 
 /* ---------- globals */
 
@@ -436,6 +456,357 @@ bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pa
 void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
 
 void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
+
+static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
+{
+	long speaker_unit_index = NONE;
+	short chosen_vocalization_index = NONE;
+	long sound_definition_index = NONE;
+	real weight = 0.0f;
+	real pattern_specificity_factor = 1.0f;
+	real vocalization_factor = 0.0f;
+	real player_factor = 0.0f;
+	bool match = true;
+	long cause_unit_index = NONE;
+	long listener_object_index = NONE;
+
+	if (cause_object_index != NONE && TEST_BIT(_object_mask_unit, object_get_type(cause_object_index)))
+	{
+		cause_unit_index = cause_object_index;
+	}
+
+	::vocalization *vocalization = NULL;
+	if (pattern->vocalization_index < 0 || pattern->vocalization_index >= dialogue_globals->vocalizations.count)
+	{
+#ifdef DEBUG
+		if (ai_debug.naimad_spew)
+		{
+			error(_error_silent, "AI WARNING: vocalization pattern has invalid vocalization reference");
+		}
+#endif
+		match = false;
+	}
+	else
+	{
+		vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, pattern->vocalization_index, ::vocalization);
+		weight = vocalization->weight;
+
+		if (pattern->hostility == _dialogue_hostility_none)
+		{
+			if (hostility != _dialogue_hostility_none && hostility != NONE)
+			{
+				pattern_specificity_factor *= 0.8f;
+			}
+		}
+		else if (pattern->hostility != hostility)
+		{
+			match = false;
+		}
+
+		if (match)
+		{
+			if (pattern->damage_type == 0)
+			{
+				if (damage_type != NONE && damage_type != 0)
+				{
+					pattern_specificity_factor *= 0.8f;
+				}
+			}
+			else if (damage_type != pattern->damage_type)
+			{
+				match = false;
+			}
+		}
+
+		if (match)
+		{
+			short pattern_subject_actor_type = pattern->subject_actor_type - 1;
+			short pattern_cause_actor_type = pattern->cause_actor_type - 1;
+
+			if (subject_actor_type != NONE && pattern_subject_actor_type == NONE)
+			{
+				pattern_specificity_factor *= 0.6f;
+			}
+			else if (subject_actor_type != pattern_subject_actor_type)
+			{
+				match = false;
+			}
+
+			if (match)
+			{
+				if (cause_actor_type != NONE && pattern_cause_actor_type == NONE)
+				{
+					pattern_specificity_factor *= 0.6f;
+				}
+				else if (cause_actor_type != pattern_cause_actor_type)
+				{
+					match = false;
+				}
+			}
+		}
+
+		if (match)
+		{
+			match = pattern_match_object_type(pattern->cause_type, cause_object_index, &pattern_specificity_factor);
+		}
+		if (match)
+		{
+			match = pattern_match_object_type(pattern->subject_type, subject_unit_index, &pattern_specificity_factor);
+		}
+		if (match && pattern->cause_ai_type_name != _string_id_empty_string)
+		{
+			match = pattern_match_ai_type_name(cause_object_index, pattern->cause_ai_type_name, &pattern_specificity_factor);
+		}
+		if (match && pattern->subject_ai_type_name != _string_id_empty_string)
+		{
+			match = pattern_match_ai_type_name(subject_unit_index, pattern->subject_ai_type_name, &pattern_specificity_factor);
+		}
+
+		if (match && pattern->spatial_relation != _pattern_spatial_none)
+		{
+			match = false;
+			if (subject_unit_index != NONE && cause_object_index != NONE)
+			{
+				real_point3d subject_origin;
+				real_point3d cause_origin;
+				object_get_origin(subject_unit_index, &subject_origin);
+				object_get_origin(cause_object_index, &cause_origin);
+				real distance_sq = distance_squared3d(&subject_origin, &cause_origin);
+
+				switch (pattern->spatial_relation)
+				{
+				case _pattern_spatial_extremely_near:
+					match = distance_sq <= 1.0f;
+					break;
+				case _pattern_spatial_near:
+					match = distance_sq <= 6.25f && distance_sq > 1.0f;
+					break;
+				case _pattern_spatial_medium:
+					match = distance_sq <= 25.0f && distance_sq > 6.25f;
+					break;
+				case _pattern_spatial_far:
+					match = distance_sq <= 100.0f && distance_sq > 25.0f;
+					break;
+				case _pattern_spatial_extremely_far:
+					match = distance_sq > 100.0f;
+					break;
+				case _pattern_spatial_in_front_of:
+					if (distance_sq < 9.0f)
+					{
+						unit_datum *subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
+						real_vector3d delta;
+						vector_from_points3d(&subject_origin, &cause_origin, &delta);
+						match = dot_product3d(&delta, &subject_unit->object.forward) > 0.0f;
+					}
+					break;
+				case _pattern_spatial_behind:
+					if (distance_sq < 9.0f)
+					{
+						unit_datum *subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
+						real_vector3d delta;
+						vector_from_points3d(&subject_origin, &cause_origin, &delta);
+						match = dot_product3d(&delta, &subject_unit->object.forward) < 0.0f;
+					}
+					break;
+				case _pattern_spatial_above:
+					match = cause_origin.z - subject_origin.z > 1.0f;
+					break;
+				case _pattern_spatial_below:
+					match = cause_origin.z - subject_origin.z < -1.0f;
+					break;
+				default:
+					match_display_assert(THIS_FILE, 1274, false, "AI ERROR: Invalid spatial relation specified in pattern", true);
+					break;
+				}
+			}
+
+			if (match)
+			{
+				pattern_specificity_factor *= 1.5f;
+			}
+		}
+	}
+
+	weight *= pattern_specificity_factor;
+
+	if (match && weight > 0.0f && vocalization)
+	{
+		switch (pattern->listener_type)
+		{
+		case _speaker_type_subject:
+			listener_object_index = subject_unit_index;
+			break;
+		case _speaker_type_cause:
+			listener_object_index = cause_object_index;
+			break;
+		default:
+			listener_object_index = NONE;
+			break;
+		}
+
+		switch (pattern->speaker_type)
+		{
+		case _speaker_type_subject:
+			if (subject_unit_index != NONE)
+			{
+				speaker_unit_index = subject_unit_index;
+				chosen_vocalization_index = dialogue_unit_can_vocalize(dialogue_globals, pattern, speaker_unit_index, subject_unit_index, cause_object_index, reply_record_index, &sound_definition_index, &vocalization_factor);
+				if (vocalization_factor > 0.0f)
+				{
+					player_factor = dialogue_player_weighting(speaker_unit_index);
+				}
+			}
+			break;
+		case _speaker_type_cause:
+			if (cause_unit_index != NONE)
+			{
+				speaker_unit_index = cause_unit_index;
+				chosen_vocalization_index = dialogue_unit_can_vocalize(dialogue_globals, pattern, speaker_unit_index, subject_unit_index, cause_object_index, reply_record_index, &sound_definition_index, &vocalization_factor);
+				if (vocalization_factor > 0.0f)
+				{
+					player_factor = dialogue_player_weighting(speaker_unit_index);
+				}
+			}
+			break;
+		case _speaker_type_friend:
+			speaker_unit_index = dialogue_find_speaker(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, ai_index, true, false, false, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
+			break;
+		case _speaker_type_target:
+			break;
+		case _speaker_type_peer:
+			speaker_unit_index = dialogue_find_speaker(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, ai_index, true, false, true, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
+			break;
+		case _speaker_type_enemy:
+			speaker_unit_index = dialogue_find_speaker(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, ai_index, false, false, false, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
+			break;
+		case _speaker_type_vehicle:
+			if (subject_unit_index != NONE)
+			{
+				speaker_unit_index = dialogue_find_speaker_vehicle(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, false, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
+			}
+			break;
+		case _speaker_type_joint:
+			if (subject_unit_index != NONE)
+			{
+				speaker_unit_index = dialogue_find_speaker_joint(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, false, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
+			}
+			break;
+		case _speaker_type_squad:
+			if (ai_index != NONE)
+			{
+				speaker_unit_index = dialogue_find_speaker_ai_index(dialogue_globals, pattern, ai_index, reply_record_index, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
+			}
+			break;
+		case _speaker_type_leader:
+			speaker_unit_index = dialogue_find_speaker(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, ai_index, true, true, false, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
+			break;
+		case _speaker_type_joint_leader:
+			speaker_unit_index = dialogue_find_speaker_joint(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, true, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
+			break;
+		case _speaker_type_clump:
+			speaker_unit_index = dialogue_find_speaker_clump(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, &sound_definition_index, &chosen_vocalization_index, &vocalization_factor, &player_factor);
+			break;
+		}
+
+		weight = (vocalization_factor * player_factor) * weight;
+		if (speaker_unit_index != NONE && weight > 0.0f)
+		{
+			match_assert(THIS_FILE, 1495, *num_options < max_num_options);
+			options[*num_options].speaker_unit_index = speaker_unit_index;
+			options[*num_options].listener_object_index = listener_object_index;
+			options[*num_options].vocalization_index = chosen_vocalization_index;
+			options[*num_options].sound_definition_index = sound_definition_index;
+			options[*num_options].weight = weight;
+			*num_options += 1;
+		}
+	}
+}
+
+static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options)
+{
+	struct dialogue_data *dialogue_data;
+	unit_datum *subject_unit = NULL;
+	long subject_team_index = NONE;
+	unit_datum *cause_unit = NULL;
+	long cause_unit_index = NONE;
+	long cause_team_index = NONE;
+	short hostility = _dialogue_hostility_neutral;
+	short cause_actor_type = NONE;
+	short subject_actor_type = NONE;
+	actor_datum *subject_actor = NULL;
+	actor_datum *cause_actor = NULL;
+	object_datum *cause_object = NULL;
+
+	c_mcc_profile_section_scoped profile_scope_ai_dialogue_event_internal(L"ai_dialogue_event_internal");
+
+	bool condition2 = dialogue_type < 0 || dialogue_type >= match_assert_return(THIS_FILE, 1533, dialogue_globals)->dialogue_data.count;
+	if (!(condition2))
+	{
+		dialogue_data = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->dialogue_data, dialogue_type, struct dialogue_data);
+
+		if (subject_unit_index != NONE)
+		{
+			subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
+			subject_team_index = subject_unit->unit.team_index;
+			if (subject_unit->unit.actor_index != NONE)
+			{
+				subject_actor = DATUM_GET(actor_data, subject_unit->unit.actor_index, actor_datum);
+				subject_actor_type = subject_actor->meta.type;
+			}
+		}
+
+		if (cause_object_index != NONE)
+		{
+			cause_object = (object_datum *)object_get_and_verify_type(cause_object_index, _object_mask_all);
+			if (TEST_BIT(_object_mask_unit, cause_object->object.object_identifier.get_type()))
+			{
+				cause_unit_index = cause_object_index;
+				cause_unit = (unit_datum *)cause_object;
+				cause_team_index = cause_unit->unit.team_index;
+				if (cause_unit->unit.actor_index != NONE)
+				{
+					cause_actor = DATUM_GET(actor_data, cause_unit->unit.actor_index, actor_datum);
+					cause_actor_type = cause_actor->meta.type;
+				}
+			}
+		}
+
+		if (cause_team_index == NONE && subject_team_index == NONE)
+		{
+			hostility = _dialogue_hostility_none;
+		}
+		else if (cause_team_index == subject_team_index)
+		{
+			hostility = _dialogue_hostility_friend;
+		}
+		else if (game_team_is_traitor((short)subject_team_index, (short)cause_team_index))
+		{
+			hostility = _dialogue_hostility_traitor;
+		}
+		else if (!game_team_is_enemy((short)subject_team_index, (short)cause_team_index))
+		{
+			hostility = _dialogue_hostility_friend;
+		}
+		else if (game_team_is_enemy((short)subject_team_index, (short)cause_team_index))
+		{
+			hostility = _dialogue_hostility_enemy;
+		}
+
+		if (dialogue_data->length > 0)
+		{
+			for (short pattern_index = dialogue_data->start_index; pattern_index < dialogue_data->length + dialogue_data->start_index && *num_options < max_num_options; pattern_index++)
+			{
+				vocalization_pattern *pattern = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->patterns, pattern_index, vocalization_pattern);
+				ai_dialogue_event_evaluate_pattern(dialogue_globals, pattern, subject_unit_index, cause_object_index, reply_record_index, ai_index, hostility, subject_actor_type, cause_actor_type, damage_type, options, max_num_options, num_options);
+			}
+		}
+	}
+	else
+	{
+		error(_error_silent, "AI ERROR: ai_dialogue_globals out of date or corrupt");
+		*num_options = 0;
+	}
+}
 
 bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out)
 {
@@ -1386,6 +1757,154 @@ long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, voca
 
 bool reply_filter_close(long original_unit_index, ai_information_packet *communication, long reply_actor_index);
 
+static long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool leader, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+{
+	long best_unit_index = NONE;
+	real best_weighting = 0.0f;
+	real best_vocalization_factor = 0.0f;
+	real best_player_factor = 0.0f;
+	short best_vocalization = NONE;
+	long best_sound_definition_index = NONE;
+	long result = NONE;
+
+	match_assert(THIS_FILE, 3293, sound_definition_index);
+	match_assert(THIS_FILE, 3294, chosen_vocalization_index);
+	match_assert(THIS_FILE, 3295, vocalization_factor);
+	match_assert(THIS_FILE, 3296, player_factor);
+
+	if (subject_unit_index != NONE)
+	{
+		unit_datum *subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
+		if (subject_unit->unit.actor_index != NONE)
+		{
+			actor_datum *actor = DATUM_GET(actor_data, subject_unit->unit.actor_index, actor_datum);
+			short layer_index = NONE;
+			for (short index = actor->state.leaf_layer; index >= 0; index--)
+			{
+				behavior_state *state = &actor->state.behavior_states[index];
+				if (state->behavior_index != NONE)
+				{
+					Behavior_header *header = global_behavior_list[state->behavior_index];
+					if (header->type == _behavior_type_primitive || header->type == _behavior_type_mutex)
+					{
+						Behavior *behavior = static_cast<Behavior *>(header);
+						if (behavior->joint)
+						{
+							layer_index = index;
+							break;
+						}
+					}
+				}
+			}
+
+			if (layer_index != NONE)
+			{
+				behavior_state *state = &actor->state.behavior_states[layer_index];
+				joint_state_datum *jstate = DATUM_GET(joint_data, state->joint.jindex, joint_state_datum);
+				for (short member_index = 0; member_index < MAX_JOINT_PARTICIPANTS; member_index++)
+				{
+					participant_entry *entry = &jstate->participants[member_index];
+					if (entry->actor_index != NONE && entry->status == _joint_actor_accepted && entry->actor_index != subject_unit->unit.actor_index)
+					{
+						if (!leader || actor_is_leader(subject_unit->unit.actor_index, entry->actor_index))
+						{
+							actor_datum *other_actor = DATUM_GET(actor_data, entry->actor_index, actor_datum);
+							if (other_actor->meta.unit_index != NONE)
+							{
+								long temp_sound_definition_index;
+								real temp_vocalization_factor;
+								short temp_chosen_vocalization = dialogue_unit_can_vocalize(dialogue_globals, pattern, other_actor->meta.unit_index, subject_unit_index, cause_object_index, reply_record_index, &temp_sound_definition_index, &temp_vocalization_factor);
+								if (temp_chosen_vocalization != NONE && temp_vocalization_factor > 0.0f)
+								{
+									real temp_player_factor = dialogue_player_weighting(other_actor->meta.unit_index);
+									real temp_weighting = temp_player_factor * temp_vocalization_factor;
+									if (temp_weighting > best_weighting)
+									{
+										best_weighting = temp_weighting;
+										best_vocalization_factor = temp_vocalization_factor;
+										best_player_factor = temp_player_factor;
+										best_vocalization = temp_chosen_vocalization;
+										best_sound_definition_index = temp_sound_definition_index;
+										best_unit_index = other_actor->meta.unit_index;
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	*sound_definition_index = best_sound_definition_index;
+	*chosen_vocalization_index = best_vocalization;
+	*vocalization_factor = best_vocalization_factor;
+	*player_factor = best_player_factor;
+	result = best_unit_index;
+	return result;
+}
+
+static long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+{
+	long best_unit_index = NONE;
+	real best_weighting = 0.0f;
+	real best_vocalization_factor = 0.0f;
+	real best_player_factor = 0.0f;
+	short best_vocalization = NONE;
+	long best_sound_definition_index = NONE;
+	long result = NONE;
+
+	match_assert(THIS_FILE, 3409, sound_definition_index);
+	match_assert(THIS_FILE, 3410, chosen_vocalization_index);
+	match_assert(THIS_FILE, 3411, vocalization_factor);
+	match_assert(THIS_FILE, 3412, player_factor);
+
+	if (subject_unit_index != NONE)
+	{
+		unit_datum *subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
+		if (subject_unit->unit.actor_index != NONE)
+		{
+			actor_datum *actor = DATUM_GET(actor_data, subject_unit->unit.actor_index, actor_datum);
+			if (actor->meta.clump_index != NONE)
+			{
+				clump_actor_iterator iterator;
+				clump_actor_iterator_new(&iterator, actor->meta.clump_index);
+				actor_datum *other_actor;
+				while ((other_actor = clump_actor_iterator_next(&iterator)) != NULL)
+				{
+					if (other_actor->meta.unit_index != NONE)
+					{
+						long temp_sound_definition_index;
+						real temp_vocalization_factor;
+						short temp_chosen_vocalization = dialogue_unit_can_vocalize(dialogue_globals, pattern, other_actor->meta.unit_index, subject_unit_index, cause_object_index, reply_record_index, &temp_sound_definition_index, &temp_vocalization_factor);
+						if (temp_chosen_vocalization != NONE && temp_vocalization_factor > 0.0f)
+						{
+							real temp_player_factor = dialogue_player_weighting(other_actor->meta.unit_index);
+							real temp_weighting = temp_player_factor * temp_vocalization_factor;
+							if (temp_weighting > best_weighting)
+							{
+								best_weighting = temp_weighting;
+								best_vocalization_factor = temp_vocalization_factor;
+								best_player_factor = temp_player_factor;
+								best_vocalization = temp_chosen_vocalization;
+								best_sound_definition_index = temp_sound_definition_index;
+								best_unit_index = other_actor->meta.unit_index;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	*sound_definition_index = best_sound_definition_index;
+	*chosen_vocalization_index = best_vocalization;
+	*vocalization_factor = best_vocalization_factor;
+	*player_factor = best_player_factor;
+	result = best_unit_index;
+	return result;
+}
+
 static long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, struct team_dialogue_state *team_dialogue_state, short vocalization_index)
 {
 	struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3504, dialogue_globals)->vocalizations, vocalization_index, struct vocalization);
@@ -1411,7 +1930,7 @@ team_dialogue_state *team_dialogue_state_get(short team_index)
 	return &g_team_dialogue_state[dialogue_team_get(team_index)];
 }
 
-short dialogue_choose_option(dialogue_option *options, short num_options);
+__declspec(noinline) short dialogue_choose_option(dialogue_option *options, short num_options);
 
 s_dialogue_trigger_record *dialogue_record_new(void)
 {
@@ -1762,6 +2281,64 @@ short ai_dialogue_get_involuntary_vocalization_index(short type)
 	return result;
 }
 
+bool ai_dialogue_event(short dialogue_type, long subject_unit_index, long cause_object_index, long ai_index, short damage_type, ai_information_data *info)
+{
+	bool result = false;
+	c_mcc_profile_section_scoped profile_scope_ai_dialogue_event(L"ai_dialogue_event");
+
+	if (ai_globals_dialogue_enabled())
+	{
+		dialogue_option options[k_maximum_dialogue_options];
+		short num_options = 0;
+		short best_option_index = NONE;
+		ai_dialogue_definitions *dialogue_globals = ai_dialogue_globals_get();
+		if (!dialogue_globals)
+		{
+			error(_error_silent, "AI ERROR: Missing ai\\ai_dialogue_globals tag (must be referenced in globals\\globals)");
+		}
+		else
+		{
+			s_dialogue_trigger_record *record = dialogue_record_new();
+			if (record)
+			{
+				record->dialogue_type = dialogue_type;
+				record->subject_unit_index = subject_unit_index;
+				record->cause_object_index = cause_object_index;
+				record->speaker_unit_index = NONE;
+				record->vocalization_index = NONE;
+				record->creation_time = game_time_get();
+			}
+
+			ai_dialogue_event_internal(dialogue_globals, dialogue_type, subject_unit_index, cause_object_index, NONE, ai_index, damage_type, options, k_maximum_dialogue_options, &num_options);
+			best_option_index = dialogue_choose_option(options, num_options);
+			if (best_option_index != NONE)
+			{
+				if (ai_debug.break_on_vocalization != NONE)
+				{
+					vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, options[best_option_index].vocalization_index, struct vocalization);
+					if (vocalization->vocalization_name == ai_debug.break_on_vocalization)
+					{
+						match_display_assert(THIS_FILE, 707, false, NULL, false);
+					}
+				}
+
+				long out_record_index;
+				if (dialogue_speak(dialogue_globals, game_time_get(), dialogue_type, &options[best_option_index], info, NONE, &out_record_index))
+				{
+					result = true;
+					if (record)
+					{
+						record->speaker_unit_index = options[best_option_index].speaker_unit_index;
+						record->vocalization_index = options[best_option_index].vocalization_index;
+					}
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
 bool vehicle_is_turret(long vehicle_index)
 {
 	bool result = false;
@@ -2054,6 +2631,95 @@ bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pa
 }
 
 
+
+void ai_dialogue_debug_triggers(void)
+{
+	ai_dialogue_definitions *dialogue_globals = ai_dialogue_globals_get();
+	if (dialogue_globals)
+	{
+		for (short i = 0; i < k_max_dialogue_records; i++)
+		{
+			s_dialogue_trigger_record *record = &g_dialogue_record[i];
+			if (record->dialogue_type != NONE)
+			{
+				match_assert(THIS_FILE, 3626, record->subject_unit_index != NONE);
+				if (record->creation_time + game_seconds_to_ticks_round(k_dialogue_record_life) < game_time_get())
+				{
+					record->dialogue_type = NONE;
+					record->subject_unit_index = NONE;
+				}
+				else
+				{
+					bool cause_valid = false;
+					bool speaker_valid = false;
+					real_point3d subject_position;
+					real_point3d cause_position;
+					real_point3d speaker_position;
+					object_get_origin(record->subject_unit_index, &subject_position);
+					subject_position.z += 0.3f;
+
+					if (record->cause_object_index != NONE && object_try_and_get_and_verify_type(record->cause_object_index, _object_mask_all))
+					{
+						object_get_origin(record->cause_object_index, &cause_position);
+						cause_position.z += 0.3f;
+						cause_valid = true;
+					}
+
+					if (record->speaker_unit_index != NONE && object_try_and_get_and_verify_type(record->speaker_unit_index, _object_mask_all))
+					{
+						object_get_origin(record->speaker_unit_index, &speaker_position);
+						speaker_position.z += 0.3f;
+						speaker_valid = true;
+					}
+
+					real_argb_color subject_color;
+					real_argb_color cause_color;
+					real_argb_color speaker_color;
+					if (speaker_valid)
+					{
+						subject_color = k_dialogue_subject_color;
+						cause_color = k_dialogue_cause_color;
+						speaker_color = k_dialogue_speaker_color;
+					}
+					else
+					{
+						subject_color = k_dialogue_subject_color_dim;
+						cause_color = k_dialogue_cause_color_dim;
+						speaker_color = k_dialogue_speaker_color_dim;
+					}
+
+					render_debug_sphere(true, &subject_position, 0.3f, &subject_color);
+					render_debug_string_at_point(&subject_position, g_dialogue_names[record->dialogue_type], &subject_color);
+
+					if (cause_valid)
+					{
+						render_debug_sphere(true, &cause_position, 0.25f, &cause_color);
+						render_debug_line(true, &subject_position, &cause_position, &subject_color);
+					}
+
+					if (speaker_valid)
+					{
+						struct vocalization *vocalization = TAG_BLOCK_GET_ELEMENT(&dialogue_globals->vocalizations, record->vocalization_index, struct vocalization);
+						s_observer_result const *camera = observer_get_camera(0);
+						real offset = 0.1f;
+						char text[128];
+						string_id_get_string(match_assert_return(THIS_FILE, 3691, vocalization)->vocalization_name, text);
+						render_debug_sphere(true, &speaker_position, 0.2f, &speaker_color);
+						render_debug_line(true, &subject_position, &speaker_position, &subject_color);
+						if (camera)
+						{
+							real_vector3d delta;
+							vector_from_points3d(&speaker_position, &camera->position, &delta);
+							offset = magnitude3d(&delta) / 40.0f;
+						}
+						speaker_position.z += offset;
+						render_debug_string_at_point(&speaker_position, text, &speaker_color);
+					}
+				}
+			}
+		}
+	}
+}
 
 void vocalization_get_name(short vocalization_index, char *buffer, long buffer_length)
 {
