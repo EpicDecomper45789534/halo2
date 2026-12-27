@@ -126,13 +126,13 @@ unsigned long constant_pool_hash(s_constant_pool *pool, void *data)
 	else
 	{
 		long size = constant_pool_size(pool, data);
-		long hash_polynomial[] = { 3, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59 };
+		unsigned long hash_polynomial[] = { 3, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59 };
 
-		unsigned long hash_polynomial_count = NUMBEROF(hash_polynomial);
+		unsigned long const hash_polynomial_count = NUMBEROF(hash_polynomial);
 
 		for (long byte_index = 0; byte_index < size; byte_index++)
 		{
-			long polynomial_index = byte_index % hash_polynomial_count;
+			unsigned long polynomial_index = byte_index % hash_polynomial_count;
 			long value = ((byte const *)data)[byte_index];
 
 			hash += value * hash_polynomial[polynomial_index];

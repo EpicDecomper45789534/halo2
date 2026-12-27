@@ -14,6 +14,7 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\input\\input_windows.cpp"
 
+#include <math.h>
 #include <stdlib.h>
 #include <windows.h>
 
@@ -553,6 +554,14 @@ void input_refresh_cursor(void)
 	{
 		input_globals.mouse_cursor->set_bitmap(input_globals.cursor_state);
 		input_globals.mouse_cursor->show(input_globals.mouse_shared);
+	}
+}
+
+void input_show_cursor(bool visible)
+{
+	if (input_globals.mouse_cursor)
+	{
+		input_globals.mouse_cursor->show(visible);
 	}
 }
 
@@ -1770,6 +1779,230 @@ void input_update(void)
 				input_device_vibration vibration_stop = {};
 				all_input_devices[device_index]->set_vibration(&vibration_stop);
 			}
+		}
+	}
+}
+
+#define INPUT_KEYBOARD 1
+#define KEYEVENTF_KEYUP 0x0002
+#define ANALOG_BUTTON_RELEASE_RANGE 32
+#define ANALOG_BUTTON_PRESS_RANGE 64
+#define SCREEN_SAVER_MSEC 15000
+
+struct KEYBDINPUT
+{
+	word wVk;
+	word wScan;
+	dword dwFlags;
+	dword time;
+	unsigned __int64 dwExtraInfo;
+};
+
+struct INPUT
+{
+	dword type;
+	union
+	{
+		KEYBDINPUT ki;
+		byte padding[32];
+	};
+};
+
+extern "C" __declspec(dllimport) unsigned int __stdcall SendInput(unsigned int cInputs, INPUT *pInputs, int cbSize);
+
+static long const gamepad_button_flags[NUMBER_OF_GAMEPAD_BINARY_BUTTONS] =
+{
+	0x0001,
+	0x0002,
+	0x0004,
+	0x0008,
+	0x0010,
+	0x0020,
+	0x0040,
+	0x0080,
+	0x0100,
+	0x0200,
+	0x1000,
+	0x2000,
+	0x4000,
+	0x8000
+};
+
+static void apply_radial_deadzone(real deadzone, point2d const *in, point2d *out)
+{
+	real y = (real)in->y;
+	real x = (real)in->x;
+	real angle = (real)atan2(y, x);
+	real mag = (real)sqrt(x * x + y * y);
+
+	mag = PIN(mag, (real)SHORT_MIN, (real)SHORT_MAX);
+
+	if (mag > deadzone)
+	{
+		double scaled = (double)(mag - deadzone) * 32767.0 / (32767.0 - (double)deadzone);
+		short sy = (short)((real)sin(angle) * scaled);
+		short sx = (short)((real)cos(angle) * scaled);
+
+		out->x = sx;
+		out->y = sy;
+	}
+	else
+	{
+		out->x = 0;
+		out->y = 0;
+	}
+}
+
+static short remove_dead_zone(short value, short dead_range)
+{
+	short result = 0;
+
+	if (value > dead_range)
+	{
+		result = (short)((value - dead_range) * SHORT_MAX / (SHORT_MAX - dead_range));
+	}
+
+	if (value < -dead_range)
+	{
+		result = (short)((value + dead_range) * SHORT_MIN / (SHORT_MIN + dead_range));
+	}
+
+	return result;
+}
+
+static void update_analog_button_threshold(byte *threshold, bool down, byte value)
+{
+	if (down)
+	{
+		byte new_threshold = value < ANALOG_BUTTON_RELEASE_RANGE ? 0 : value - ANALOG_BUTTON_RELEASE_RANGE;
+
+		if (new_threshold > *threshold)
+		{
+			*threshold = new_threshold;
+		}
+	}
+	else
+	{
+		byte new_threshold = value > UNSIGNED_CHAR_MAX - ANALOG_BUTTON_PRESS_RANGE ? UNSIGNED_CHAR_MAX : value + ANALOG_BUTTON_PRESS_RANGE;
+
+		if (new_threshold < *threshold)
+		{
+			*threshold = new_threshold;
+		}
+	}
+}
+
+void input_update_gamepads(long elapsed_msec)
+{
+	bool in_use = false;
+
+	for (short gamepad_index = 0; gamepad_index < k_number_of_controllers; gamepad_index++)
+	{
+		if (input_globals.gamepads[gamepad_index].connected)
+		{
+			input_device_state state;
+			unsigned long result = ERROR_DEVICE_NOT_CONNECTED;
+
+			if (all_input_devices[gamepad_index] &&
+				(result = all_input_devices[gamepad_index]->get_state(&state)) == ERROR_SUCCESS)
+			{
+				gamepad_state *gamepad = &input_globals.gamepads[gamepad_index].state;
+
+				for (short analog_button_index = 0; analog_button_index < NUMBER_OF_GAMEPAD_ANALOG_BUTTONS; analog_button_index++)
+				{
+					bool down;
+					byte button_value;
+
+					if (analog_button_index == _gamepad_analog_button_left_trigger)
+					{
+						button_value = state.left_trigger;
+					}
+					else if (analog_button_index == _gamepad_analog_button_right_trigger)
+					{
+						button_value = state.right_trigger;
+					}
+					else
+					{
+						match_vassert(THIS_FILE, 2015, false, "only supported analog buttons are left and right trigger and they're special cased");
+					}
+
+					gamepad->analog_buttons[analog_button_index] = button_value;
+					down = button_value > gamepad->analog_button_thresholds[analog_button_index];
+					update_button(&gamepad->button_frames[analog_button_index], &gamepad->button_msec[analog_button_index], NULL, down, elapsed_msec);
+
+					if (down)
+					{
+						in_use = true;
+					}
+
+					update_analog_button_threshold(&gamepad->analog_button_thresholds[analog_button_index], down, gamepad->analog_buttons[analog_button_index]);
+				}
+
+				for (short button_index = 0; button_index < NUMBER_OF_GAMEPAD_BINARY_BUTTONS; button_index++)
+				{
+					bool down = (state.buttons & gamepad_button_flags[button_index]) > 0;
+
+					update_button(
+						&gamepad->button_frames[FIRST_GAMEPAD_BINARY_BUTTON + button_index],
+						&gamepad->button_msec[FIRST_GAMEPAD_BINARY_BUTTON + button_index],
+						NULL,
+						down,
+						elapsed_msec);
+
+					if (down)
+					{
+						in_use = true;
+					}
+				}
+
+				gamepad_input_preferences preferences;
+
+				input_abstraction_get_controller_preferences(_controller0, &preferences);
+				gamepad->sticks[_gamepad_stick_left].x = remove_dead_zone(state.thumb_left_x, preferences.dead_zone_left[0]);
+				gamepad->sticks[_gamepad_stick_left].y = remove_dead_zone(state.thumb_left_y, preferences.dead_zone_left[1]);
+				if ((real)preferences.dead_zone_left[2] > 0.0f)
+				{
+					apply_radial_deadzone((real)preferences.dead_zone_left[2], &gamepad->sticks[_gamepad_stick_left], &gamepad->sticks[_gamepad_stick_left]);
+				}
+				gamepad->sticks[_gamepad_stick_right].x = remove_dead_zone(state.thumb_right_x, preferences.dead_zone_right[0]);
+				gamepad->sticks[_gamepad_stick_right].y = remove_dead_zone(state.thumb_right_y, preferences.dead_zone_right[1]);
+				if ((real)preferences.dead_zone_right[2] > 0.0f)
+				{
+					apply_radial_deadzone((real)preferences.dead_zone_right[2], &gamepad->sticks[_gamepad_stick_right], &gamepad->sticks[_gamepad_stick_right]);
+				}
+
+				if (gamepad->sticks[_gamepad_stick_left].x > 0 ||
+					gamepad->sticks[_gamepad_stick_left].y > 0 ||
+					gamepad->sticks[_gamepad_stick_right].x > 0 ||
+					gamepad->sticks[_gamepad_stick_right].y > 0)
+				{
+					in_use = true;
+				}
+			}
+			else
+			{
+				error(_error_silent, "XGetState (gamepad) failed (#%d) during input_update()", result);
+			}
+		}
+	}
+
+	if (in_use && g_input_window == GetFocus() && g_input_window == GetForegroundWindow() && !main_time_is_throttled())
+	{
+		static unsigned long last_dummy_input_time = system_milliseconds();
+		unsigned long time = system_milliseconds();
+
+		if (time - last_dummy_input_time > SCREEN_SAVER_MSEC)
+		{
+			INPUT dummy_input;
+
+			last_dummy_input_time = time;
+			dummy_input.type = INPUT_KEYBOARD;
+			dummy_input.ki.wVk = 0;
+			dummy_input.ki.wScan = 0;
+			dummy_input.ki.dwFlags = KEYEVENTF_KEYUP;
+			dummy_input.ki.time = 0;
+			dummy_input.ki.dwExtraInfo = 0;
+			SendInput(1, &dummy_input, sizeof(dummy_input));
 		}
 	}
 }

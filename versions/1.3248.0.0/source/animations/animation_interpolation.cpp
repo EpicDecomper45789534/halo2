@@ -14,12 +14,14 @@
 
 enum
 {
-	k_maximum_interpolation_ticks = 127
+	k_maximum_interpolation_ticks = 127,
+	k_exponential_interpolation = 5
 };
 
 /* ---------- globals */
 
 extern real const k_standard_interpolation_time = 0.267f;
+static long g_interpolation_type_override = NONE;
 
 /* ---------- public code */
 
@@ -58,6 +60,11 @@ void c_interpolator_control::set_status(bool on_off, real duration_seconds)
 	{
 		disable();
 	}
+}
+
+void c_interpolator_control::set_interpolation_type(e_interpolation_type type)
+{
+	m_interpolation_type = (char)type;
 }
 
 void c_interpolator_control::disable()
@@ -118,6 +125,58 @@ bool c_interpolator_control::interpolating_off() const
 	return enabled() && !TEST_BIT(m_flags, k_interpolating_on);
 }
 
+real c_interpolator_control::get_ratio() const
+{
+	real ratio = 0.0f;
+
+	if (enabled())
+	{
+		real ticks_total = MAX(m_ticks_total, 1.0f);
+
+		ratio = m_ticks_elapsed / ticks_total;
+
+		char interpolation_type = m_interpolation_type;
+		if (g_interpolation_type_override != NONE)
+		{
+			interpolation_type = (char)g_interpolation_type_override;
+		}
+
+		switch (interpolation_type)
+		{
+			case k_light_ease_in_out_interpolation:
+				ratio = ease_in_ease_out(ratio);
+				break;
+
+			case k_heavy_ease_in_out_interpolation:
+				ratio = ease_in_ease_out_heavy(ratio);
+				break;
+
+			case k_light_deceleration_interpolation:
+				ratio = 1.0f - (ratio - 1.0f) * (ratio - 1.0f);
+				break;
+
+			case k_heavy_deceleration_interpolation:
+				ratio = 1.0f - (1.0f - ratio) * (1.0f - ratio) * (1.0f - ratio);
+				break;
+
+			case k_exponential_interpolation:
+				if (TEST_BIT(m_flags, k_interpolating_on))
+				{
+					ratio = (real)pow(11.0f / 12.0f, m_ticks_elapsed);
+				}
+				else
+				{
+					ratio = 1.0f - (real)pow(11.0f / 12.0f, (char)(m_ticks_total - m_ticks_elapsed));
+				}
+				break;
+		}
+
+		ratio = PIN(ratio, 0.0f, 1.0f);
+	}
+
+	return ratio;
+}
+
 real c_interpolator_control::get_time_remaining() const
 {
 	real time_remaining = 0.0f;
@@ -141,4 +200,41 @@ real c_interpolator_control::get_time_remaining() const
 	return time_remaining;
 }
 
+void c_interpolator_control::interpolate_node_orientations(long node_count, c_static_flags<k_max_nodes_per_animation> const *node_mask, real_orientation *original_node_orientations, real_orientation *target_node_orientations) const
+{
+	if (enabled())
+	{
+		real ratio = get_ratio();
+
+		for (short node_index = 0; node_index < node_count; node_index++)
+		{
+			if (node_mask == NULL || node_mask->test(node_index))
+			{
+				orientations_interpolate(original_node_orientations, target_node_orientations, ratio, target_node_orientations);
+			}
+
+			original_node_orientations++;
+			target_node_orientations++;
+		}
+	}
+}
+
 /* Switched off: the target orientations stay as they are. */
+void c_interpolator_control::approximate_interpolate_node_orientations(long node_count, c_static_flags<k_max_nodes_per_animation> const *node_mask, real_orientation *original_node_orientations, real_orientation *target_node_orientations) const
+{
+	if (false)
+	{
+		real ratio = get_ratio();
+
+		for (short node_index = 0; node_index < node_count; node_index++)
+		{
+			if (node_mask == NULL || node_mask->test(node_index))
+			{
+				approximate_orientations_interpolate(original_node_orientations, target_node_orientations, ratio, target_node_orientations);
+			}
+
+			original_node_orientations++;
+			target_node_orientations++;
+		}
+	}
+}

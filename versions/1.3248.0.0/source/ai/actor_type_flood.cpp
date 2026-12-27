@@ -43,8 +43,8 @@ void behavior_flood_eject_parasite_control(long actor_index, behavior_state *dat
 
 /* ---------- globals */
 
-static short _actor_action_null = -1;
-static short _actor_action_continue = -2;
+static short const _actor_action_null = -1;
+static short const _actor_action_continue = -2;
 
 child_entry behavior_flood_self_preservation_children[4] =
 {
@@ -88,9 +88,22 @@ Mutex_group flood_self_preservation_behavior(
 
 short behavior_flood_self_preservation_get_desire(long actor_index);
 
-bool behavior_flood_self_preservation_activate(long actor_index, behavior_state *data);
+bool behavior_flood_self_preservation_activate(long actor_index, behavior_state *data)
+{
+	return true;
+}
 
-short behavior_flood_self_preservation_next(long actor_index, behavior_state *data, behavior_state *new_data);
+short behavior_flood_self_preservation_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = _actor_action_null;
+
+	if (behavior_flood_self_preservation_get_desire(actor_index) > _desire_none)
+	{
+		result = _actor_action_continue;
+	}
+
+	return result;
+}
 
 short behavior_flood_self_preservation_decide(long actor_index, short layer, behavior_state *new_state_data);
 
@@ -118,7 +131,131 @@ short behavior_flood_eject_parasite_get_desire(long actor_index)
 
 bool behavior_flood_eject_parasite_activate(long actor_index, behavior_state *data);
 
-short behavior_flood_eject_parasite_next(long actor_index, behavior_state *data, behavior_state *next_data);
+short behavior_flood_eject_parasite_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	short result = _actor_action_continue;
+
+	data->infection_form_eject.ejection_ticks--;
+
+	if (data->infection_form_eject.ejection_ticks <= 0)
+	{
+		real_point3d position;
+		object_marker marker;
+		long child_character_index = NONE;
+		long spawn_creature_definition_index = NONE;
+
+		if (object_get_markers_by_string_id(actor->meta.unit_index, _string_id_infection_front, &marker, 1) > 0)
+		{
+			position = marker.matrix.position;
+		}
+		else
+		{
+			position = actor->input.position.head_position;
+		}
+
+		real_vector3d forward = actor->input.facing_vector;
+
+		if (forward.k != 0.0f)
+		{
+			forward.k = 0.0f;
+
+			if (normalize3d(&forward) == 0.0f)
+			{
+				forward = *global_forward3d;
+			}
+		}
+
+		actor_starting_location_definition starting_location;
+
+		starting_location_new(&starting_location);
+		starting_location.position.point = position;
+		starting_location.position.reference_frame = NONE;
+		starting_location.facing_angles.yaw = signed_angle_between_vectors2d(global_forward2d, (real_vector2d *)&forward);
+		starting_location.facing_angles.pitch = 0.0f;
+		starting_location.flags = FLAG(_actor_swarm_lock_on_position_bit);
+		starting_location.swarm_count = 1;
+
+		biped_datum *biped = biped_get(actor->meta.unit_index);
+		biped_definition *biped_def = biped_definition_get(biped->definition_index);
+
+		child_character_index = biped_def->biped.death_spawn_character.index;
+		character_definition *character_definition;
+
+		if (child_character_index != NONE)
+		{
+			character_definition = character_definition_get(child_character_index);
+			spawn_creature_definition_index = character_definition->creature_reference.index;
+		}
+
+		if (child_character_index != NONE && spawn_creature_definition_index != NONE)
+		{
+			long creature_index = NONE;
+			long swarm_index = NONE;
+			character_general_properties *general_properties = character_definition_general_properties_get(child_character_index);
+
+			if (general_properties != NULL && TEST_BIT(general_properties->flags, _character_general_swarm_bit))
+			{
+				real best_distance_squared = 25.0f;
+				swarm_iterator iterator;
+				swarm_datum *swarm;
+
+				swarm_iterator_new(&iterator);
+				while ((swarm = swarm_iterator_next(&iterator)) != NULL)
+				{
+					real distance_sq = distance_squared3d(&swarm->swarm_center, &position);
+
+					if (distance_sq < best_distance_squared)
+					{
+						best_distance_squared = distance_sq;
+						swarm_index = iterator.index;
+					}
+				}
+			}
+
+			if (swarm_index != NONE)
+			{
+				creature_index = swarm_create_creature(swarm_index, child_character_index, spawn_creature_definition_index, &starting_location, false);
+			}
+			else
+			{
+				long new_actor_index = actor_place(child_character_index, actor->meta.squad_index, &starting_location, false);
+
+				if (new_actor_index != NONE)
+				{
+					actor_datum *new_actor = actor_get(new_actor_index);
+
+					if (actor->meta.squad_index == NONE)
+					{
+						actor_set_active(new_actor_index, true);
+					}
+
+					swarm_index = new_actor->meta.swarm_index;
+					if (swarm_index != NONE)
+					{
+						swarm_datum *swarm = swarm_get(swarm_index);
+
+						creature_index = swarm->first_swarm_creature_index;
+						match_assert(THIS_FILE, 177, swarm->member_count == 1);
+					}
+				}
+			}
+
+			if (creature_index != NONE)
+			{
+				real_vector3d velocity;
+
+				scale_vector3d(&forward, 0.03f, &velocity);
+				object_set_velocities(creature_index, &velocity, NULL);
+			}
+		}
+
+		actor_kill(actor_index, true, true);
+		result = _actor_action_null;
+	}
+
+	return result;
+}
 
 void behavior_flood_eject_parasite_control(long actor_index, behavior_state *data);
 

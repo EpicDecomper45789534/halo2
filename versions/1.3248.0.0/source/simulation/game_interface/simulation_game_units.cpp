@@ -83,7 +83,7 @@ struct s_simulation_unit_state_data
 	bool active_camouflage_active;
 	real active_camouflage;
 	real active_camouflage_regrowth_rate;
-	byte unknownF8[4];
+	long parent_vehicle_gamestate_index;
 };
 
 /* ---------- globals */
@@ -425,7 +425,7 @@ void c_simulation_unit_grenade_release_event_definition::minimum_required_bits(
 	match_assert(THIS_FILE, 2684, event);
 	match_assert(THIS_FILE, 2685, out_minimum_required_bits);
 
-	*out_minimum_required_bits = 66;
+	*out_minimum_required_bits = 68;
 }
 
 real c_simulation_unit_grenade_release_event_definition::calculate_relevance(
@@ -1357,3 +1357,1237 @@ bool c_simulation_unit_entity_definition::entity_state_lossy_compare(
 
 	return result;
 }
+
+bool c_simulation_unit_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	s_simulation_unit_state_data const *unit_state_data = (s_simulation_unit_state_data const *)entity->state_data;
+	bool creation_allowed = true;
+
+	if (unit_state_data->parent_vehicle_entity_index != NONE && !telemetry_data->provider->entity_is_active(unit_state_data->parent_vehicle_entity_index))
+	{
+		creation_allowed = false;
+	}
+
+	return creation_allowed;
+}
+
+void c_simulation_unit_entity_definition::update_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long *out_minimum_required_bits)
+{
+	unsigned long update_mask = update_data->update_mask;
+	long minimum_required_bits;
+
+	object_calculate_update_requirements(entity, update_data, &minimum_required_bits);
+	minimum_required_bits += 14;
+
+	if (update_mask & FLAG(_simulation_unit_update_control_bit))
+	{
+		long required_bits = 34;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG(_simulation_unit_update_parent_vehicle_bit))
+	{
+		long required_bits = 44;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG(_simulation_unit_update_desired_aiming_vector_bit))
+	{
+		long required_bits = 43;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG(_simulation_unit_update_desired_weapon_bit))
+	{
+		long required_bits = 35;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG_RANGE(_simulation_unit_update_first_weapon_type_bit, _simulation_unit_update_last_weapon_type_bit))
+	{
+		long required_bits = 30;
+		required_bits += simulation_definition_index_bits();
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG_RANGE(_simulation_unit_update_first_weapon_state_bit, _simulation_unit_update_last_weapon_state_bit))
+	{
+		long required_bits = 50;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	/* BUG: these two test the number of the bit, not the bit. */
+	if (update_mask & _simulation_unit_update_grenade_counts_bit)
+	{
+		long required_bits = 40;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & _simulation_unit_update_active_camouflage_bit)
+	{
+		long required_bits = 31;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	*out_minimum_required_bits = minimum_required_bits;
+}
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+long simulation_gamestate_entity_get_object_index_checked(long gamestate_index, unsigned long object_type_mask);
+
+#pragma push_macro("memset")
+#pragma push_macro("memcpy")
+#pragma push_macro("memcmp")
+#undef memset
+#undef memcpy
+#undef memcmp
+
+#pragma push_macro("realcmp")
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < k_real_epsilon)
+
+unsigned long c_simulation_unit_entity_definition::handle_object_update(
+	long unit_index,
+	unsigned long update_mask,
+	long state_data_size,
+	void *state_data)
+{
+	s_simulation_unit_state_data *unit_state_data = (s_simulation_unit_state_data *)state_data;
+	unit_datum *unit = unit_get(unit_index);
+	unsigned long valid_update_mask = 0;
+	unsigned long object_update_mask;
+
+	match_assert(THIS_FILE, 282, (update_mask & ~MASK(k_simulation_unit_update_flag_count))==0);
+	match_assert(THIS_FILE, 283, state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 284, state_data);
+
+	object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+	valid_update_mask |= object_handle_update(unit_index, object_update_mask, &unit_state_data->object_state);
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_control_bit))
+	{
+		short player_absolute_index = NONE;
+		short simulation_actor_index = (short)unit->unit.simulation_actor_index;
+
+		if (unit->unit.player_index != NONE)
+		{
+			player_absolute_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index);
+		}
+
+		if (player_absolute_index != NONE && simulation_actor_index != NONE)
+		{
+			NETWORK_EVENT(_network_event_level_error, ("unit [0x%08X] is controlled by both player [0x%08X] and simulation actor [0x%08X]", unit_index, unit->unit.player_index, unit->unit.simulation_actor_index));
+		}
+		else if (unit_state_data->controlling_player_absolute_index != player_absolute_index || unit_state_data->controlling_simulation_actor_index != simulation_actor_index)
+		{
+			unit_state_data->controlling_player_absolute_index = player_absolute_index;
+			unit_state_data->controlling_simulation_actor_index = simulation_actor_index;
+			SET_BIT(valid_update_mask, _simulation_unit_update_control_bit, true);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_parent_vehicle_bit))
+	{
+		long parent_entity_index = NONE;
+		short parent_seat_index = NONE;
+
+		if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+		{
+			parent_entity_index = simulation_object_get_authoritative_entity(unit->object.parent_object_index);
+			if (parent_entity_index != NONE)
+			{
+				parent_seat_index = unit->unit.parent_seat_index;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("unit [0x%08X] is riding in vehicle [0x%08X] with no entity", unit_index, unit->object.parent_object_index));
+			}
+		}
+
+		if (unit_state_data->parent_vehicle_entity_index != parent_entity_index || unit_state_data->parent_seat_index != parent_seat_index)
+		{
+			unit_state_data->parent_vehicle_entity_index = parent_entity_index;
+			unit_state_data->parent_seat_index = parent_seat_index;
+			SET_BIT(valid_update_mask, _simulation_unit_update_parent_vehicle_bit, true);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_desired_aiming_vector_bit))
+	{
+		if (!(realcmp(unit_state_data->desired_aiming_vector.i, unit->unit.desired_aiming_vector.i) &&
+			realcmp(unit_state_data->desired_aiming_vector.j, unit->unit.desired_aiming_vector.j) &&
+			realcmp(unit_state_data->desired_aiming_vector.k, unit->unit.desired_aiming_vector.k)))
+		{
+			unit_state_data->desired_aiming_vector = unit->unit.desired_aiming_vector;
+			SET_BIT(valid_update_mask, _simulation_unit_update_desired_aiming_vector_bit, true);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_desired_weapon_bit))
+	{
+		if (memcmp(&unit_state_data->desired_weapon_set, &unit->unit.desired_weapon_set, sizeof(s_unit_weapon_set)) != 0)
+		{
+			memcpy(&unit_state_data->desired_weapon_set, &unit->unit.desired_weapon_set, sizeof(s_unit_weapon_set));
+			SET_BIT(valid_update_mask, _simulation_unit_update_desired_weapon_bit, true);
+		}
+	}
+
+	for (long weapon_num = 0; weapon_num < NUMBEROF(unit_state_data->weapons); weapon_num++)
+	{
+		if (TEST_BIT(update_mask, _simulation_unit_update_first_weapon_type_bit + weapon_num) ||
+			TEST_BIT(update_mask, _simulation_unit_update_first_weapon_state_bit + weapon_num))
+		{
+			long weapon_object_index = unit_inventory_get_weapon(unit_index, (short)weapon_num);
+			long weapon_definition_index = NONE;
+			short multiplayer_weapon_identifier = NONE;
+			long rounds_loaded = 0;
+			long rounds_inventory = 0;
+			real age = 0.0f;
+
+			if (weapon_object_index != NONE)
+			{
+				weapon_datum *weapon = weapon_get(weapon_object_index);
+				weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+				match_assert(THIS_FILE, 389, weapon_definition);
+
+				weapon_definition_index = weapon->definition_index;
+				multiplayer_weapon_identifier = weapon->weapon.multiplayer_weapon_identifier;
+				age = weapon->weapon.age;
+				if (weapon_definition->weapon.magazines.count > 0)
+				{
+					weapon_magazine *primary_magazine = &weapon->weapon.magazines[0];
+
+					rounds_loaded = primary_magazine->rounds_loaded;
+					rounds_inventory = primary_magazine->rounds_inventory;
+				}
+			}
+
+			if (TEST_BIT(update_mask, _simulation_unit_update_first_weapon_type_bit + weapon_num))
+			{
+				if (unit_state_data->weapons[weapon_num].weapon_definition_index != weapon_definition_index ||
+					unit_state_data->weapons[weapon_num].multiplayer_weapon_identifier != multiplayer_weapon_identifier)
+				{
+					unit_state_data->weapons[weapon_num].weapon_definition_index = weapon_definition_index;
+					unit_state_data->weapons[weapon_num].multiplayer_weapon_identifier = multiplayer_weapon_identifier;
+					SET_BIT(valid_update_mask, _simulation_unit_update_first_weapon_type_bit + weapon_num, true);
+				}
+			}
+
+			if (TEST_BIT(update_mask, _simulation_unit_update_first_weapon_state_bit + weapon_num))
+			{
+				if (unit_state_data->weapons[weapon_num].rounds_loaded != rounds_loaded ||
+					unit_state_data->weapons[weapon_num].rounds_inventory != rounds_inventory ||
+					unit_state_data->weapons[weapon_num].age != age)
+				{
+					unit_state_data->weapons[weapon_num].rounds_loaded = (short)rounds_loaded;
+					unit_state_data->weapons[weapon_num].rounds_inventory = (short)rounds_inventory;
+					unit_state_data->weapons[weapon_num].age = age;
+					SET_BIT(valid_update_mask, _simulation_unit_update_first_weapon_state_bit + weapon_num, true);
+				}
+			}
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_grenade_counts_bit))
+	{
+		if (memcmp(unit_state_data->grenade_counts, unit->unit.grenade_counts, sizeof(unit_state_data->grenade_counts)) != 0)
+		{
+			memcpy(unit_state_data->grenade_counts, unit->unit.grenade_counts, sizeof(unit_state_data->grenade_counts));
+			SET_BIT(valid_update_mask, _simulation_unit_update_grenade_counts_bit, true);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_active_camouflage_bit))
+	{
+		bool update_active_camo_flag = false;
+		bool update_active_camo_value = false;
+		bool update_active_camo_regrowth_rate = false;
+		real pinned_active_camo = PIN(unit->unit.active_camouflage, k_active_camouflage_minimum, k_active_camouflage_maximum);
+		real pinned_active_camo_regrowth = PIN(unit->unit.active_camouflage_regrowth, k_active_camouflage_regrowth_minimum, k_active_camouflage_regrowth_maximum);
+
+		if (unit_state_data->active_camouflage_active != unit->unit.flags.test(_unit_active_camouflaged_bit))
+		{
+			unit_state_data->active_camouflage_active = unit->unit.flags.test(_unit_active_camouflaged_bit);
+			update_active_camo_flag = true;
+		}
+		if (unit_state_data->active_camouflage != pinned_active_camo)
+		{
+			unit_state_data->active_camouflage = pinned_active_camo;
+			update_active_camo_value = true;
+		}
+		if (unit_state_data->active_camouflage_regrowth_rate != pinned_active_camo_regrowth)
+		{
+			unit_state_data->active_camouflage_regrowth_rate = pinned_active_camo_regrowth;
+			update_active_camo_regrowth_rate = true;
+		}
+
+		if (update_active_camo_flag || update_active_camo_value || update_active_camo_regrowth_rate)
+		{
+			SET_BIT(valid_update_mask, _simulation_unit_update_active_camouflage_bit, true);
+		}
+	}
+
+	return valid_update_mask;
+}
+
+#pragma pop_macro("realcmp")
+
+void c_simulation_unit_entity_definition::apply_object_update(
+	long unit_index,
+	unsigned long update_mask,
+	long state_data_size,
+	void const *state_data)
+{
+	s_simulation_unit_state_data const *unit_state_data = (s_simulation_unit_state_data const *)state_data;
+	unsigned long object_update_mask;
+
+	match_assert(THIS_FILE, 600, update_mask!=0);
+	match_assert(THIS_FILE, 601, (update_mask & ~MASK(k_simulation_unit_update_flag_count))==0);
+	match_assert(THIS_FILE, 602, state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 603, state_data);
+
+	if (object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count))
+	{
+		object_apply_update(unit_index, object_update_mask, &unit_state_data->object_state);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_control_bit))
+	{
+		long player_index = NONE;
+		player_datum *player = NULL;
+
+		player = (player_datum *)datum_try_and_get_absolute(player_data, unit_state_data->controlling_player_absolute_index);
+		if (player)
+		{
+			player_index = player_index_from_absolute_player_index(unit_state_data->controlling_player_absolute_index);
+		}
+		unit_set_predicted_controller(unit_index, player_index, unit_state_data->controlling_simulation_actor_index);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_parent_vehicle_bit))
+	{
+		long parent_vehicle_index = NONE;
+		short parent_seat_index = unit_state_data->parent_seat_index;
+
+		if (unit_state_data->parent_vehicle_gamestate_index != NONE)
+		{
+			parent_vehicle_index = simulation_gamestate_entity_get_object_index(unit_state_data->parent_vehicle_gamestate_index);
+		}
+
+		if (parent_vehicle_index != NONE)
+		{
+			object_datum *parent_object = object_get(parent_vehicle_index);
+
+			if (FLAG(parent_object->object.object_identifier.get_type()) & _object_mask_unit)
+			{
+				unit_definition *parent_unit_definition = unit_definition_get(parent_object->definition_index);
+
+				if (parent_seat_index >= 0 && parent_seat_index < parent_unit_definition->unit.seats.count)
+				{
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("simulation:units: unit [0x%08X] in parent unit [0x%08X] '%s' entity [0x%08X] seat %d outside range [0, %d-1]", unit_index, parent_vehicle_index, tag_get_name(parent_object->definition_index), unit_state_data->parent_vehicle_entity_index, parent_seat_index, parent_unit_definition->unit.seats.count));
+					parent_vehicle_index = NONE;
+					parent_seat_index = NONE;
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:units: unit [0x%08X] in parent object [0x%08X] '%s' entity [0x%08X] not a unit (type %d)!", unit_index, parent_vehicle_index, tag_get_name(parent_object->definition_index), unit_state_data->parent_vehicle_entity_index, parent_object->object.object_identifier.get_type()));
+				parent_vehicle_index = NONE;
+				parent_seat_index = NONE;
+			}
+		}
+		else if (parent_seat_index != NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:units: unit 0x%08X in parent entity 0x%08X which does not exist!", unit_index, unit_state_data->parent_vehicle_entity_index));
+			parent_seat_index = NONE;
+		}
+
+		unit_set_predicted_vehicle(unit_index, parent_vehicle_index, parent_seat_index);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_desired_aiming_vector_bit))
+	{
+		unit_set_aiming_vector(unit_index, &unit_state_data->desired_aiming_vector);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_desired_weapon_bit))
+	{
+		unit_set_desired_weapon_set(unit_index, &unit_state_data->desired_weapon_set);
+	}
+
+	for (long weapon_num = 0; weapon_num < NUMBEROF(unit_state_data->weapons); weapon_num++)
+	{
+		if (TEST_BIT(update_mask, _simulation_unit_update_first_weapon_type_bit + weapon_num))
+		{
+			s_simulation_unit_weapon_state_data const *weapon_state_data = &unit_state_data->weapons[weapon_num];
+
+			if (weapon_state_data->weapon_definition_index == NONE || tag_try_and_get_unsafe(WEAPON_DEFINITION_TAG, weapon_state_data->weapon_definition_index))
+			{
+				unit_set_weapon_type(unit_index, weapon_num, weapon_state_data->weapon_definition_index, weapon_state_data->multiplayer_weapon_identifier, &unit_state_data->desired_weapon_set);
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:units: unit [0x%08X] weapon [%d] definition index [0x%08X] is invalid", unit_index, weapon_num, weapon_state_data->weapon_definition_index));
+			}
+		}
+
+		if (TEST_BIT(update_mask, _simulation_unit_update_first_weapon_type_bit + weapon_num) ||
+			TEST_BIT(update_mask, _simulation_unit_update_first_weapon_state_bit + weapon_num))
+		{
+			s_simulation_unit_weapon_state_data const *weapon_state_data = &unit_state_data->weapons[weapon_num];
+
+			unit_set_weapon_state(unit_index, weapon_num, weapon_state_data->rounds_loaded, weapon_state_data->rounds_inventory, weapon_state_data->age);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_grenade_counts_bit))
+	{
+		unit_set_grenade_counts(unit_index, unit_state_data->grenade_counts);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_unit_update_active_camouflage_bit))
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		unit->unit.active_camouflage = unit_state_data->active_camouflage;
+		if (unit_state_data->active_camouflage_active)
+		{
+			unit_active_camouflage_enable(unit_index, 1.0f, false);
+		}
+		else
+		{
+			unit_active_camouflage_disable(unit_index, 1.0f);
+		}
+		unit->unit.active_camouflage_regrowth = unit_state_data->active_camouflage_regrowth_rate;
+	}
+}
+
+void c_simulation_unit_entity_definition::build_object_creation_data(
+	long unit_index,
+	long creation_data_size,
+	void *creation_data)
+{
+	s_simulation_unit_creation_data *unit_creation_data = (s_simulation_unit_creation_data *)creation_data;
+	unit_datum *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 185, creation_data_size==sizeof(struct s_simulation_unit_creation_data));
+	match_assert(THIS_FILE, 186, creation_data);
+
+	memset(unit_creation_data, 0, sizeof(s_simulation_unit_creation_data));
+	object_build_creation_data(unit_index, &unit_creation_data->object_creation);
+	player_appearance_initialize(&unit_creation_data->player_appearance);
+	if (unit->unit.player_index != NONE)
+	{
+		player_datum *player = player_get(unit->unit.player_index);
+		unit_creation_data->player_appearance = player->configuration.appearance;
+	}
+	unit_creation_data->team_index = unit->unit.team_index;
+}
+
+bool c_simulation_unit_entity_definition::build_baseline_state_data(
+	long creation_data_size,
+	void const *creation_data,
+	long baseline_state_data_size,
+	void *baseline_state_data)
+{
+	s_simulation_unit_creation_data const *unit_creation_data = (s_simulation_unit_creation_data const *)creation_data;
+	s_simulation_unit_state_data *unit_baseline_state_data = (s_simulation_unit_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 218, creation_data_size==sizeof(struct s_simulation_unit_creation_data));
+	match_assert(THIS_FILE, 219, baseline_state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 220, creation_data);
+	match_assert(THIS_FILE, 221, baseline_state_data);
+
+	memset(unit_baseline_state_data, 0, sizeof(s_simulation_unit_state_data));
+	if (object_build_baseline_state_data(&unit_creation_data->object_creation, &unit_baseline_state_data->object_state))
+	{
+		unit_baseline_state_data->controlling_player_absolute_index = NONE;
+		unit_baseline_state_data->controlling_simulation_actor_index = NONE;
+		unit_baseline_state_data->parent_vehicle_entity_index = NONE;
+		unit_baseline_state_data->parent_seat_index = NONE;
+		unit_baseline_state_data->desired_aiming_vector = unit_baseline_state_data->object_state.forward;
+		unit_baseline_state_data->desired_weapon_set.set_identifier = NONE;
+		unit_baseline_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = NONE;
+		unit_baseline_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+
+		for (long weapon_num = 0; weapon_num < NUMBEROF(unit_baseline_state_data->weapons); weapon_num++)
+		{
+			unit_baseline_state_data->weapons[weapon_num].weapon_definition_index = NONE;
+			unit_baseline_state_data->weapons[weapon_num].multiplayer_weapon_identifier = NONE;
+		}
+
+		if (unit_creation_data->object_creation.object_definition_index != NONE)
+		{
+			unit_definition *unit_definition = unit_definition_get(unit_creation_data->object_creation.object_definition_index);
+
+			if (unit_definition->unit.grenade_type >= 0 && unit_definition->unit.grenade_type < k_unit_grenade_types_count && unit_definition->unit.grenade_count >= 0)
+			{
+				unit_baseline_state_data->grenade_counts[unit_definition->unit.grenade_type] = (char)unit_definition->unit.grenade_count;
+			}
+		}
+
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_unit_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	s_simulation_unit_state_data *unit_state_data = (s_simulation_unit_state_data *)entity->state_data;
+
+	match_assert(THIS_FILE, 965, entity->state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 966, entity->state_data);
+
+	object_rotate_entity_index(entity);
+
+	{
+		c_simulation_world *world = simulation_get_world();
+		c_simulation_entity_database *entity_database = world->get_entity_database();
+
+		entity_database->rotate_entity_index(&unit_state_data->parent_vehicle_entity_index);
+	}
+}
+
+long c_simulation_unit_entity_definition::create_object(
+	long creation_data_size,
+	void const *creation_data,
+	unsigned long *initial_update_mask,
+	long initial_state_data_size,
+	void const *initial_state_data)
+{
+	s_simulation_unit_creation_data *unit_creation_data = (s_simulation_unit_creation_data *)creation_data;
+	s_simulation_unit_state_data const *unit_state_data = (s_simulation_unit_state_data const *)initial_state_data;
+	object_placement_data placement_data;
+	long unit_index;
+
+	match_assert(THIS_FILE, 534, creation_data_size==sizeof(struct s_simulation_unit_creation_data));
+	match_assert(THIS_FILE, 535, initial_state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 536, creation_data);
+	match_assert(THIS_FILE, 537, initial_state_data);
+
+	object_placement_data_new(&placement_data, unit_creation_data->object_creation.object_definition_index, NONE, NULL);
+	object_setup_placement_data(&unit_creation_data->object_creation, &unit_state_data->object_state, initial_update_mask, &placement_data);
+
+	{
+		real_rgb_color change_colors[k_object_change_color_count];
+
+		if (game_engine_get_change_colors(&unit_creation_data->player_appearance, unit_creation_data->team_index, change_colors))
+		{
+			SET_FLAG(placement_data.change_color_override_mask, _object_change_color_primary, true);
+			SET_FLAG(placement_data.change_color_override_mask, _object_change_color_secondary, true);
+			SET_FLAG(placement_data.change_color_override_mask, _object_change_color_tertiary, true);
+			SET_FLAG(placement_data.change_color_override_mask, _object_change_color_quaternary, true);
+			memcpy(placement_data.change_color_overrides, change_colors, sizeof(change_colors));
+		}
+	}
+
+	unit_index = object_create_object(&unit_creation_data->object_creation, &unit_state_data->object_state, initial_update_mask, &placement_data);
+	if (unit_index != NONE)
+	{
+		unit_delete_all_weapons(unit_index);
+
+		NETWORK_EVENT(_network_event_level_status, ("simulation:objects: unit object 0x%08x created with team %d", unit_index, unit_creation_data->team_index));
+	}
+
+	return unit_index;
+}
+
+bool c_simulation_unit_exit_vehicle_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	s_simulation_unit_exit_vehicle_event_data const *unit_exit_vehicle_data = (s_simulation_unit_exit_vehicle_event_data const *)payload;
+	bool handled = false;
+	long unit_index;
+	long parent_unit_index;
+
+	match_assert(THIS_FILE, 2106, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 2107, gamestate_indices);
+	match_assert(THIS_FILE, 2108, payload_size==sizeof(struct s_simulation_unit_exit_vehicle_event_data));
+	match_assert(THIS_FILE, 2109, payload);
+
+	unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_unit);
+	parent_unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[1], _object_mask_unit);
+	if (unit_index != NONE && parent_unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.parent_object_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-exit-vehicle event recv. for a unit [0x%08X] not in a vehicle", unit_index));
+		}
+		else if (unit->object.parent_object_index != parent_unit_index)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-exit-vehicle parent index mismatch 0x%08X->0x%08X for unit 0x%08X", unit->object.parent_object_index, parent_unit_index, unit_index));
+		}
+		else if (unit->unit.parent_seat_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-exit-vehicle event for a unit with an invalid parent seat", unit_index));
+		}
+		else if (unit->unit.parent_seat_index != unit_exit_vehicle_data->parent_seat_index)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-exit-vehicle parent seat mismatch 0x%08X->0x%08X for unit 0x%08X", unit->unit.parent_seat_index, unit_exit_vehicle_data->parent_seat_index, unit_index));
+		}
+		else
+		{
+			unit_action_submit(unit_index, _unit_action_vehicle_exit);
+			handled = true;
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-exit-vehicle event referred to entities 0x%08X/0x%08X without objects (0x%08x/0x%08X)", gamestate_indices[0], gamestate_indices[1], unit_index, parent_unit_index));
+	}
+
+	return handled;
+}
+
+bool c_simulation_unit_grenade_initiate_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	s_simulation_unit_grenade_initiate_event_data const *unit_grenade_initiate_data = (s_simulation_unit_grenade_initiate_event_data const *)payload;
+	bool handled = false;
+	long unit_index;
+
+	match_assert(THIS_FILE, 2601, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 2602, gamestate_indices);
+	match_assert(THIS_FILE, 2603, payload_size==sizeof(struct s_simulation_unit_grenade_initiate_event_data));
+	match_assert(THIS_FILE, 2604, payload);
+
+	unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_biped);
+	if (unit_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-grenade-initiate event has invalid unit index (entity index 0x%08X)", gamestate_indices[0]));
+	}
+	else
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.damage_flags.test(_object_dead_bit))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-grenade-initiate event for dead unit 0x%08X", unit_index));
+		}
+		else
+		{
+			unit_action_request request;
+
+			unit_set_desired_grenade_type(unit_index, unit_grenade_initiate_data->grenade_type);
+			memset(&request, 0, sizeof(request));
+			request.type = _unit_action_grenade;
+			request.grenade.network_predicted = true;
+			unit_action_submit(unit_index, &request);
+			handled = true;
+		}
+	}
+
+	return handled;
+}
+
+bool c_simulation_unit_grenade_release_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	s_simulation_unit_grenade_release_event_data const *unit_grenade_release_data = (s_simulation_unit_grenade_release_event_data const *)payload;
+	bool handled = false;
+	long unit_index;
+
+	match_assert(THIS_FILE, 2806, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 2807, gamestate_indices);
+	match_assert(THIS_FILE, 2808, payload_size==sizeof(struct s_simulation_unit_grenade_release_event_data));
+	match_assert(THIS_FILE, 2809, payload);
+
+	unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_biped);
+	if (unit_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-grenade-release event has invalid unit index (entity index 0x%08X)", gamestate_indices[0]));
+	}
+	else
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.damage_flags.test(_object_dead_bit))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-grenade-release event for dead unit 0x%08X", unit_index));
+		}
+		else
+		{
+			unit_action_request request;
+
+			unit_set_desired_grenade_type(unit_index, unit_grenade_release_data->grenade_type);
+			memset(&request, 0, sizeof(request));
+			request.type = _unit_action_grenade;
+			request.grenade.network_throw_immediate = true;
+			request.grenade.network_aiming_origin = unit_grenade_release_data->aiming_origin;
+			request.grenade.network_aiming_vector = unit_grenade_release_data->aiming_vector;
+			unit_action_submit(unit_index, &request);
+			handled = true;
+		}
+	}
+
+	return handled;
+}
+
+bool c_simulation_unit_melee_initiate_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	s_simulation_unit_melee_initiate_event_data const *unit_melee_initiate_data = (s_simulation_unit_melee_initiate_event_data const *)payload;
+	bool handled = false;
+	long unit_index;
+	long target_unit_index = NONE;
+
+	match_assert(THIS_FILE, 3307, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 3308, gamestate_indices);
+	match_assert(THIS_FILE, 3309, payload_size==sizeof(struct s_simulation_unit_melee_initiate_event_data));
+	match_assert(THIS_FILE, 3310, payload);
+
+	unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_biped);
+	if (gamestate_indices[1] != NONE)
+	{
+		target_unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[1], _object_mask_unit);
+	}
+	if (unit_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-initiate event has invalid unit index (entity index 0x%08X)", gamestate_indices[0]));
+	}
+	else
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.damage_flags.test(_object_dead_bit))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-initiate event for dead unit 0x%08X", unit_index));
+		}
+		else
+		{
+			unit_action_request request;
+
+			memset(&request, 0, sizeof(request));
+			request.type = _unit_action_melee_player;
+			request.melee_player.melee_player_type = unit_melee_initiate_data->player_melee_type;
+			request.melee_player.target_unit_index = target_unit_index;
+			request.melee_player.melee_prediction_type = true;
+			unit_action_submit(unit_index, &request);
+		}
+	}
+
+	return handled;
+}
+
+bool c_simulation_vehicle_flip_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	long vehicle_index;
+	long unit_index;
+	bool handled = false;
+
+	match_assert(THIS_FILE, 3502, reference_gamestate_count==number_of_entity_references());
+	match_assert(THIS_FILE, 3503, gamestate_indices);
+	match_assert(THIS_FILE, 3504, payload_size==0);
+	match_assert(THIS_FILE, 3505, payload==NULL);
+
+	vehicle_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_vehicle);
+	unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[1], _object_mask_unit);
+	if (vehicle_index != NONE && unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		unit_datum *vehicle = unit_get(vehicle_index);
+
+		if (unit->object.damage_flags.test(_object_dead_bit))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-vehicle-flip event from dead unit 0x%08X", unit_index));
+		}
+		else if (vehicle->object.damage_flags.test(_object_dead_bit))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-vehicle-flip event from unit 0x%08X on dead vehicle 0x%08X", unit_index, vehicle_index));
+		}
+		else if (distance_squared3d(&unit->object.bounding_sphere_center, &vehicle->object.bounding_sphere_center) > 16.0f)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-vehicle-flip event from unit 0x%08X on vehicle 0x%08X failed distance sanity check", unit_index, vehicle_index));
+		}
+		else
+		{
+			unit_action_request request;
+
+			request.type = _unit_action_vehicle_flip;
+			request.vehicle_flip.flipper_unit_index = unit_index;
+			handled = unit_action_submit(vehicle_index, &request);
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: vehicle-flip event referred to entities 0x%08X/0x%08X without objects (0x%08x/0x%08X)", gamestate_indices[0], gamestate_indices[1], vehicle_index, unit_index));
+	}
+
+	return handled;
+}
+
+bool c_simulation_vehicle_trick_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	long vehicle_index;
+	bool handled = false;
+	s_simulation_vehicle_trick_event_data const *simulation_vehicle_trick_event_data;
+
+	match_assert(THIS_FILE, 3703, reference_gamestate_count==number_of_entity_references());
+	match_assert(THIS_FILE, 3704, gamestate_indices);
+	match_assert(THIS_FILE, 3705, payload_size==sizeof(s_simulation_vehicle_trick_event_data));
+
+	simulation_vehicle_trick_event_data = (s_simulation_vehicle_trick_event_data const *)payload;
+	vehicle_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_vehicle);
+	if (vehicle_index != NONE)
+	{
+		if (IN_RANGE(simulation_vehicle_trick_event_data->vehicle_trick_type, _vehicle_trick_type_none, _vehicle_trick_type_back_loop))
+		{
+			handled = vehicle_start_trick(vehicle_index, simulation_vehicle_trick_event_data->vehicle_trick_type);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:event: vehicle-trick event (entity [0x%08X], object [0x%08x]) had an out of range trick type. expected trick in range 0 -> %d, got %d", gamestate_indices[0], vehicle_index, _vehicle_trick_type_back_loop, simulation_vehicle_trick_event_data->vehicle_trick_type));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: vehicle-flip event referred to entity 0x%08X without object (0x%08x)", gamestate_indices[0], vehicle_index));
+	}
+
+	return handled;
+}
+
+bool c_simulation_unit_enter_vehicle_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	s_simulation_unit_enter_vehicle_event_data const *unit_enter_vehicle_data = (s_simulation_unit_enter_vehicle_event_data const *)payload;
+	bool handled = false;
+	long unit_index;
+	long parent_unit_index;
+
+	match_assert(THIS_FILE, 1874, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 1875, gamestate_indices);
+	match_assert(THIS_FILE, 1876, payload_size==sizeof(struct s_simulation_unit_enter_vehicle_event_data));
+	match_assert(THIS_FILE, 1877, payload);
+
+	unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_unit);
+	parent_unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[1], _object_mask_unit);
+	if (unit_index != NONE && parent_unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		unit_datum *parent_unit = unit_get(parent_unit_index);
+		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+
+		if (unit->object.damage_flags.test(_object_dead_bit))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-enter-vehicle for unit 0x%08X that is already dead", unit_index));
+		}
+		else if (unit->object.parent_object_index != NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-enter-vehicle for unit 0x%08X with existing parent 0x%08X (requested 0x%08X)", unit_index, unit->object.parent_object_index, parent_unit_index));
+		}
+		else if (parent_unit->object.damage_flags.test(_object_dead_bit))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-enter-vehicle for unit 0x%08X into parent unit 0x%08X that is already dead", unit_index, parent_unit_index));
+		}
+		else if (unit_enter_vehicle_data->parent_seat_index >= 0 && unit_enter_vehicle_data->parent_seat_index < match_assert_return(THIS_FILE, 1906, parent_unit_definition)->unit.seats.count)
+		{
+			long occupant_unit_index;
+			bool is_boarding_seat;
+
+			if (unit_can_enter_seat(unit_index, parent_unit_index, (short)unit_enter_vehicle_data->parent_seat_index, &occupant_unit_index, &is_boarding_seat))
+			{
+				if (distance_squared3d(&unit->object.bounding_sphere_center, &parent_unit->object.bounding_sphere_center) < 16.0f)
+				{
+					unit_action_request request;
+
+					memset(&request, 0, sizeof(request));
+					request.type = _unit_action_vehicle_enter;
+					request.vehicle_enter.vehicle_index = parent_unit_index;
+					request.vehicle_enter.seat_index = (short)unit_enter_vehicle_data->parent_seat_index;
+					handled = unit_action_submit(unit_index, &request);
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-enter-vehicle for unit 0x%08X parent 0x%08X seat #%d failed distance sanity check", unit_index, parent_unit_index, unit_enter_vehicle_data->parent_seat_index));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-enter-vehicle for unit 0x%08X parent 0x%08X seat #%d failed - occupant 0x%08X (%s)", unit_index, parent_unit_index, unit_enter_vehicle_data->parent_seat_index, occupant_unit_index, is_boarding_seat ? "boarding" : "normal"));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-enter-vehicle for unit 0x%08X seat #%d out of range for %s 0x%08X [0, %d)", unit_index, unit_enter_vehicle_data->parent_seat_index, tag_name_strip_path(tag_get_name(parent_unit->definition_index)), parent_unit_index, parent_unit_definition->unit.seats.count));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-enter-vehicle event referred to entities [0x%08X]/[0x%08X] without objects ([0x%08x]/[0x%08X])", gamestate_indices[0], gamestate_indices[1], unit_index, parent_unit_index));
+	}
+
+	return handled;
+}
+
+bool c_simulation_unit_board_vehicle_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	s_simulation_unit_board_vehicle_event_data const *unit_board_vehicle_data = (s_simulation_unit_board_vehicle_event_data const *)payload;
+	bool handled = false;
+	long unit_index;
+
+	match_assert(THIS_FILE, 2307, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 2308, gamestate_indices);
+	match_assert(THIS_FILE, 2309, payload_size==sizeof(struct s_simulation_unit_board_vehicle_event_data));
+	match_assert(THIS_FILE, 2310, payload);
+
+	unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_unit);
+	if (unit_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-board-vehicle event has invalid unit index (entity index 0x%08X)", gamestate_indices[0]));
+	}
+	else
+	{
+		unit_datum *unit = unit_get(unit_index);
+		long target_parent_object_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[1], _object_mask_vehicle);
+
+		if (unit->object.damage_flags.test(_object_dead_bit))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-board-vehicle event from unit 0x%08X that is dead", unit_index));
+		}
+		else if (target_parent_object_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-board-vehicle event has invalid target parent object index (entity index 0x%08X)", gamestate_indices[1]));
+		}
+		else
+		{
+			object_datum *target_parent_object = object_get(target_parent_object_index);
+
+			if (!(FLAG(target_parent_object->object.object_identifier.get_type()) & _object_mask_vehicle))
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-board-vehicle target parent object is not a vehicle [0x%08X] (entity index 0x%08X)", target_parent_object_index, gamestate_indices[1]));
+			}
+			else if (unit_board_vehicle_data->boarding_seat_index == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-board-vehicle invalid boarding seat"));
+			}
+			else if (unit_action_executing(unit_index, _unit_action_vehicle_board))
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-board-vehicle unit [0x%08X] is alread boarding", unit_index));
+			}
+			else
+			{
+				unit_datum *target_parent_unit = (unit_datum *)target_parent_object;
+				unit_definition *parent_unit_definition = unit_definition_get(target_parent_unit->definition_index);
+
+				match_assert(THIS_FILE, 2360, parent_unit_definition);
+
+				if (unit_board_vehicle_data->boarding_seat_index >= parent_unit_definition->unit.seats.count)
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-board-vehicle boarding seat index [0x%08X] is greater than parent object seat count [0x%08X]", unit_board_vehicle_data->boarding_seat_index, parent_unit_definition->unit.seats.count));
+				}
+				else
+				{
+					unit_seat *boarding_seat_definition = TAG_BLOCK_GET_ELEMENT(&parent_unit_definition->unit.seats, unit_board_vehicle_data->boarding_seat_index, unit_seat);
+
+					if (!boarding_seat_definition->flags.test(_unit_seat_boarding_bit) || boarding_seat_definition->boarding_seat == NONE)
+					{
+						NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-board-vehicle boarding seat is not bordable"));
+					}
+					else
+					{
+						bool enter_target_parent = false;
+
+						if (unit->object.parent_object_index == NONE)
+						{
+							enter_target_parent = true;
+						}
+						else if (unit->object.parent_object_index != target_parent_object_index || unit->unit.parent_seat_index != unit_board_vehicle_data->boarding_seat_index)
+						{
+							unit_action_submit(unit_index, _unit_action_vehicle_exit_immediate);
+							enter_target_parent = true;
+						}
+
+						if (target_parent_unit->object.damage_flags.test(_object_dead_bit))
+						{
+							enter_target_parent = false;
+						}
+
+						if (enter_target_parent)
+						{
+							long boarding_seat_occupant_index = unit_seat_get_occupant(target_parent_object_index, (short)unit_board_vehicle_data->boarding_seat_index);
+
+							if (boarding_seat_occupant_index != NONE && boarding_seat_occupant_index != unit_index)
+							{
+								unit_action_submit(boarding_seat_occupant_index, _unit_action_vehicle_exit_immediate);
+							}
+
+							unit_action_request request = { 0 };
+							request.type = _unit_action_vehicle_enter;
+							request.vehicle_enter.vehicle_index = target_parent_object_index;
+							request.vehicle_enter.seat_index = (short)unit_board_vehicle_data->boarding_seat_index;
+							request.vehicle_enter.immediate = false;
+							request.vehicle_enter.force_entry = false;
+							unit_action_submit(unit_index, &request);
+						}
+
+						if (unit->object.parent_object_index == target_parent_object_index && unit->unit.parent_seat_index == unit_board_vehicle_data->boarding_seat_index)
+						{
+							unit_action_submit(unit_index, _unit_action_vehicle_board);
+							handled = true;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return handled;
+}
+
+bool c_simulation_unit_melee_damage_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	s_simulation_unit_melee_damage_event_data const *unit_melee_damage_data = (s_simulation_unit_melee_damage_event_data const *)payload;
+	c_global_material_type global_material_type;
+	long unit_index;
+	long target_object_index = NONE;
+	long breakable_surface_index;
+	long instanced_geometry_instance_index;
+	long surface_index;
+	s_damage_reporting_info damage_reporting_info;
+	bool handled = false;
+
+	match_assert(THIS_FILE, 3061, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 3062, gamestate_indices);
+	match_assert(THIS_FILE, 3063, payload_size==sizeof(struct s_simulation_unit_melee_damage_event_data));
+	match_assert(THIS_FILE, 3064, payload);
+
+	unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_biped);
+	if (gamestate_indices[1] != NONE)
+	{
+		target_object_index = simulation_gamestate_entity_get_object_index(gamestate_indices[1]);
+	}
+
+	breakable_surface_index = unit_melee_damage_data->breakable_surface_index;
+	instanced_geometry_instance_index = unit_melee_damage_data->instanced_geometry_instance_index;
+	surface_index = unit_melee_damage_data->surface_index;
+	if (breakable_surface_index != NONE && !breakable_surface_valid(instanced_geometry_instance_index, breakable_surface_index, surface_index))
+	{
+		breakable_surface_index = NONE;
+		instanced_geometry_instance_index = NONE;
+		surface_index = NONE;
+	}
+
+	damage_reporting_info.info = unit_melee_damage_data->damage_reporting_info;
+	/* MCC adds 2 damage reporting types beyond Vista (44 vs 42). */
+	if (damage_reporting_info.type < 0 || damage_reporting_info.type >= k_damage_reporting_type_count + 2)
+	{
+		damage_reporting_info.type = _damage_reporting_type_unknown;
+	}
+
+	global_material_type = unit_melee_damage_data->global_material_type;
+	if (!global_get_material(global_material_type))
+	{
+		global_material_type = k_global_material_type_invalid;
+	}
+
+	if (unit_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event has invalid unit index (entity index 0x%08X)", gamestate_indices[0]));
+	}
+	else
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.object_identifier.get_type() != _object_type_biped)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event for a unit 0x%08X who is not a biped (%s)", unit_index, tag_name_strip_path(tag_get_name(unit->definition_index))));
+		}
+		else if (unit->object.damage_flags.test(_object_dead_bit))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event for dead unit 0x%08X", unit_index));
+		}
+		else if (target_object_index == NONE && breakable_surface_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event for unit 0x%08X has no valid target (entity 0x%08X surface %d/%d)", unit_index, gamestate_indices[1], unit_melee_damage_data->breakable_surface_index, unit_melee_damage_data->surface_index));
+		}
+		else if (!tag_try_and_get_unsafe(DAMAGE_EFFECT_DEFINITION_TAG, unit_melee_damage_data->damage_definition_index))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event for unit 0x%08X has corrupt damage definition tag index (0x%08X)", unit_index, unit_melee_damage_data->damage_definition_index));
+		}
+		else if (target_object_index != NONE &&
+			distance_squared3d(&unit->object.bounding_sphere_center, &object_get(target_object_index)->object.bounding_sphere_center) > k_maximum_melee_target_distance_squared)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event for unit 0x%08X vs object 0x%08X failed distance sanity check", unit_index, target_object_index));
+		}
+		else
+		{
+			s_unit_player_melee_damage_target damage_target;
+
+			damage_target.object_index = target_object_index;
+			damage_target.breakable_surface_index = breakable_surface_index;
+			damage_target.instanced_geometry_instance_index = instanced_geometry_instance_index;
+			damage_target.surface_index = surface_index;
+			damage_target.global_material_type = global_material_type;
+			damage_target.scale = unit_melee_damage_data->scale;
+			damage_target.damage_reporting_info = damage_reporting_info.info;
+			unit_cause_player_melee_damage(unit_index, unit_melee_damage_data->damage_definition_index, &damage_target);
+		}
+	}
+
+	return handled;
+}
+
+bool c_simulation_unit_pickup_event_definition::apply_game_event(
+	long reference_gamestate_count,
+	long const *gamestate_indices,
+	long payload_size,
+	void const *payload)
+{
+	bool handled = false;
+	long unit_index;
+
+	match_assert(THIS_FILE, 3933, reference_gamestate_count==number_of_entity_references());
+	match_assert(THIS_FILE, 3934, gamestate_indices);
+	match_assert(THIS_FILE, 3935, payload_size == c_simulation_unit_pickup_event_definition::payload_size());
+	match_assert(THIS_FILE, 3936, payload);
+
+	unit_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_unit);
+	if (unit_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: invalid unit index for unit pickup 0x%08X", gamestate_indices[0]));
+	}
+	else
+	{
+		s_simulation_unit_pickup_event_data const *simulation_unit_pickup_event_data = (s_simulation_unit_pickup_event_data const *)payload;
+		long user_index = NONE;
+		long player_index = player_index_from_unit_index(unit_index);
+		if (player_index != NONE)
+		{
+			user_index = player_get(player_index)->user_index;
+		}
+
+		if (user_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit index 0x%08X has invalid user index", unit_index));
+		}
+		else if (simulation_unit_pickup_event_data->pickup_type != _simulation_unit_pickup_type_teleporter_blocked && (simulation_unit_pickup_event_data->definition_index == NONE || !tag_try_and_get_unsafe(ITEM_DEFINITION_TAG, simulation_unit_pickup_event_data->definition_index)))
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit pickup bad definition index 0x%08X", simulation_unit_pickup_event_data->definition_index));
+		}
+		else
+		{
+			switch (simulation_unit_pickup_event_data->pickup_type)
+			{
+			case _simulation_unit_pickup_type_weapon:
+				hud_picked_up_weapon(user_index, simulation_unit_pickup_event_data->definition_index);
+				break;
+			case _simulation_unit_pickup_type_grenade:
+				hud_picked_up_grenade(user_index, simulation_unit_pickup_event_data->definition_index);
+				equipment_definition_handle_pickup(simulation_unit_pickup_event_data->definition_index);
+				break;
+			case _simulation_unit_pickup_type_ammo:
+			{
+				struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, simulation_unit_pickup_event_data->definition_index);
+
+				if (FLAG(object_definition->object.type) & _object_mask_weapon)
+				{
+					struct weapon_definition *weapon_definition = (struct weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, simulation_unit_pickup_event_data->definition_index);
+
+					if (weapon_definition->weapon.pickup_sound.index != NONE)
+					{
+						unspatialized_impulse_sound_new(weapon_definition->weapon.pickup_sound.index, 1.0f);
+					}
+				}
+				else
+				{
+					equipment_definition_handle_pickup(simulation_unit_pickup_event_data->definition_index);
+				}
+				hud_picked_up_ammunition(user_index, simulation_unit_pickup_event_data->definition_index, simulation_unit_pickup_event_data->count);
+				break;
+			}
+			case _simulation_unit_pickup_type_powerup:
+			{
+				equipment_definition *equipment = equipment_definition_get(simulation_unit_pickup_event_data->definition_index);
+				unit_datum *unit = unit_get(unit_index);
+				long player_index = unit->unit.player_index;
+
+				if (equipment->equipment.powerup_type == _equipment_powerup_over_shield)
+				{
+					player_over_shield_screen_effect(player_index);
+				}
+				else if (equipment->equipment.powerup_type == _equipment_powerup_health)
+				{
+					player_health_pack_screen_effect(player_index);
+				}
+				else if (equipment->equipment.powerup_type == _equipment_powerup_active_camouflage)
+				{
+					player_active_camo_screen_effect(player_index);
+				}
+				equipment_definition_handle_pickup(simulation_unit_pickup_event_data->definition_index);
+				hud_picked_up_powerup(user_index, simulation_unit_pickup_event_data->definition_index);
+				break;
+			}
+			case _simulation_unit_pickup_type_teleporter_blocked:
+			{
+				unit_datum *unit = unit_get(unit_index);
+
+				if (unit->unit.player_index == NONE)
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("simulation:unit: player blocking teleporter event has an invalid player index"));
+				}
+				else
+				{
+					display_teleporter_blocked_message(unit->unit.player_index);
+				}
+				break;
+			}
+			default:
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:event: unit pickup invalid type %d unit [0x%08X]", simulation_unit_pickup_event_data->pickup_type, unit_index));
+				break;
+			}
+			}
+		}
+	}
+
+	return handled;
+}
+
+#pragma pop_macro("memcmp")
+#pragma pop_macro("memcpy")
+#pragma pop_macro("memset")
