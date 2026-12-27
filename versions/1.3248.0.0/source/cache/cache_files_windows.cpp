@@ -63,7 +63,7 @@ enum
 
 enum
 {
-	CACHE_FILE_PAGE_SIZE = 512,
+	CACHE_FILE_PAGE_SIZE = 128,
 	CACHE_FILE_PAGE_SIZE_MASK = CACHE_FILE_PAGE_SIZE - 1,
 
 	k_current_map_geometry_max_size = 0x4000000,
@@ -126,16 +126,10 @@ struct s_failed_map
 	long count;
 };
 
+// The map handle is the initial member of the MCC cache state.
 struct s_cache_file_globals
 {
 	s_file_handle hOpenMapFile;
-	void *open_map_geometry;
-	s_file_extent open_map_geometry_extent;
-	s_file_handle shared_map_files[k_shared_map_files_count];
-	void *shared_map_geometry[k_shared_map_files_count];
-	s_file_extent shared_map_geometry_extents[k_shared_map_files_count];
-	s_cache_file_header shared_map_headers[k_shared_map_files_count];
-	s_failed_map failed_maps[k_maximum_failed_maps_count];
 };
 
 struct s_cache_copy_request
@@ -218,7 +212,7 @@ static long const k_action_to_copy_buffer_size[k_cache_file_load_action_count] =
 	MEG
 };
 
-static s_cache_file_globals cache_file_globals;
+extern s_cache_file_globals cache_file_globals;
 static s_cache_file_copy_globals cache_file_copy_globals;
 
 /* ---------- code */
@@ -242,54 +236,172 @@ long cache_file_read_from_file(s_file_handle const *file_handle, long tag_index,
 
 long cache_file_read_ex(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, bool blocking);
 
-/* copies map_name if it is missing, otherwise the next file of the disc */
+bool cache_file_read_geometry(long tag_index, long offset, long size, void *buffer, bool *geometry_available);
 
-e_cache_file_status cache_files_get_file_status(char const *map_name);
-
-/* The names of this function and of cache_files_exit_game are guesses: nothing calls them. */
-
-bool cache_file_copy_do_action(void);
-
-HANDLE cache_file_create_handle(char const *path);
-
-/* reads the geometry that every frame of the map needs in one piece */
-
-/* False if the map of the running game has been copied and is not the one whose patches the game knows. The name is a guess. */
-
-#endif // TAG_BUILD
-
-#ifdef TAG_BUILD
-
-/* ---------- constants */
-
-#define TEMPORARY_CACHE_FILE_NAME L"temporary uncompressed cache file.bin"
-
-enum
+long cache_file_read(long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
 {
-	CACHE_FILE_PAGE_SIZE = 512,
-	CACHE_FILE_PAGE_SIZE_MASK = CACHE_FILE_PAGE_SIZE - 1,
+	bool geometry_available;
+	if (category == _async_category_cache_file_geometry && cache_file_read_geometry(tag_index, offset, size, buffer, &geometry_available))
+	{
+		*completion_flag_reference = true;
+		return NONE;
+	}
 
-	k_realtime_checksum_buffer_size = 0x100000
+	return cache_file_read_ex(&cache_file_globals.hOpenMapFile, tag_index, offset, size, buffer, NULL, completion_flag_reference, category, priority, false);
+}
+
+long cache_file_round_up_read_size(long size)
+{
+	long rounded_size = size;
+
+	if ((size & (CACHE_FILE_PAGE_SIZE - 1)) != 0)
+	{
+		rounded_size = (size | (CACHE_FILE_PAGE_SIZE - 1)) + 1;
+	}
+
+	return rounded_size;
+}
+
+e_cache_file_status cache_files_get_secure_file_status(s_map_id const *map_id)
+{
+	match_assert(THIS_FILE, 812, map_id != nullptr);
+	match_assert(THIS_FILE, 813, ustrlen(map_id->map_name) > 0);
+
+	e_cache_file_status file_status;
+	map_descriptor *map_details = NULL;
+
+	if (g_map_manager.get_map_details(map_id, &map_details))
+	{
+		match_assert(THIS_FILE, 819, map_details!=NULL);
+
+		if (GetFileAttributesW(map_details->file_path) != INVALID_FILE_ATTRIBUTES)
+		{
+			file_status = _cache_file_loaded;
+		}
+		else
+		{
+			error(_error_silent, "cache file load status: map no longer present on disk");
+			file_status = _cache_file_failed_to_load;
+		}
+	}
+	else
+	{
+		error(_error_silent, "cache file load status: map details could not be fetched from repository.");
+		file_status = _cache_file_failed_to_load;
+	}
+
+	return file_status;
+}
+
+void cache_files_copy_do_work(void)
+{
+}
+
+void cache_files_copy_halt(void)
+{
+}
+
+bool cache_files_copy_in_progress(void)
+{
+	return false;
+}
+
+bool cache_files_copy_next_map(char const *map_name, e_cache_file_load_action action)
+{
+	return false;
+}
+
+void cache_files_copy_stop(char const *map_name)
+{
+}
+
+e_cache_file_status cache_files_get_file_status(char const *map_name)
+{
+	return _cache_file_loaded;
+}
+
+e_cache_file_load_action cache_files_get_load_action(char const *map_name)
+{
+	return _cache_file_load_action_none;
+}
+
+real cache_files_individual_map_progress(char const *map_name)
+{
+	return 1.0f;
+}
+
+// The name of the host callback and the path types are inferred from its two calls.
+enum e_cache_map_path_type
+{
+	_cache_map_path_ugc,
+	_cache_map_path_builtin
 };
 
-/* ---------- globals */
+struct s_cache_file_host;
 
-static struct
+struct s_cache_file_host_vtable
 {
-	bool building;
-	wchar_t scenario_name[256];
-	unsigned long checksum;
-	HANDLE file;
-	long file_size;
-} build_cache_file_globals;
+	void *unused[48];
+	void (*prepare_map)(s_cache_file_host *host, e_cache_map_path_type type, char *path, long capacity);
+};
 
-/* ---------- code */
+struct s_cache_file_host
+{
+	s_cache_file_host_vtable const *vtable;
 
-/* The name is a guess. */
+	void prepare_map(e_cache_map_path_type type, char *path, long capacity)
+	{
+		vtable->prepare_map(this, type, path, capacity);
+	}
+};
 
-/* The name is a guess. */
+void *shell_get_game_engine(void);
+char const *shell_get_data_directory(void);
+char const *cache_get_map_directory(void);
+bool levels_path_is_ugc(char const *name);
 
-/* There are no map files: everything is read from the tag at once. */
-long cache_file_read_ex(long tag_index, long offset, long size, void *buffer, long volatile *bytes_read, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority, long unused);
+static inline s_cache_file_host *shell_get_external_host(void)
+{
+	return static_cast<s_cache_file_host *>(shell_get_game_engine());
+}
+
+long cache_files_get_moved_file_count(void)
+{
+	return 0;
+}
+
+void canonicalize_map_path(char const *map_name, c_static_string<256> *path)
+{
+	if (levels_path_is_ugc(map_name))
+	{
+		match_assert(THIS_FILE, 1755, shell_get_external_host());
+		char map_path[256];
+		csstrnzcpy(map_path, map_name, NUMBEROF(map_path));
+		shell_get_external_host()->prepare_map(_cache_map_path_ugc, map_path, NUMBEROF(map_path));
+		path->set(map_path);
+	}
+	else if (string_is_absolute_path(map_name))
+	{
+		path->set(map_name);
+	}
+	else
+	{
+		char const *stripped_source = tag_name_strip_path(map_name);
+		char stripped[256];
+		csstrtok_data token_data;
+		csstrnzcpy(stripped, stripped_source, NUMBEROF(stripped));
+		csstrtok(stripped, ".", true, &token_data);
+		csstrnlwr(stripped, NUMBEROF(stripped));
+		path->print("%s%s%s.map", shell_get_data_directory(), cache_get_map_directory(), stripped);
+		shell_get_external_host()->prepare_map(_cache_map_path_builtin, const_cast<char *>(path->get_string()), 256);
+	}
+}
+
+bool cache_files_copy_map(char const *map_name, e_cache_file_load_action action)
+{
+	c_static_string<256> path;
+	canonicalize_map_path(map_name, &path);
+	return true;
+}
 
 #endif // TAG_BUILD
