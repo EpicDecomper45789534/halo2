@@ -202,4 +202,6 @@ private:
 	void make_ready();
 };
 
+static_assert(sizeof(c_replication_outgoing_event) == 0x40, "c_replication_outgoing_event");
+
 #endif // __REPLICATION_EVENT_H__
