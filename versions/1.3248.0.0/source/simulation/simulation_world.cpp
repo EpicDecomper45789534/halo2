@@ -577,6 +577,8 @@ void c_simulation_world::update_authority_join_initiate()
 	}
 }
 
+void simulation_queue_game_global_event(long event_type);
+
 void c_simulation_world::update_authority_join_progress()
 {
 	unsigned long machine_valid_mask = m_watcher->get_machine_valid_mask();
@@ -649,6 +651,10 @@ void c_simulation_world::update_authority_join_progress()
 			join_blocking_machine_mask,
 			join_wait_time_msec));
 
+		if (is_synchronous())
+		{
+			simulation_queue_game_global_event(8);
+		}
 		change_state_active();
 	}
 }
@@ -1228,7 +1234,7 @@ void c_simulation_world::send_player_acknowledgements(bool force_acknowledgement
 					m_watcher->get_acknowledgement_status(sizeof(acknowledgement_status), acknowledgement_status));
 			}
 
-			view->send_message(_network_message_player_acknowledge, sizeof(message), &message);
+			view->send_message(_network_message_player_acknowledge, sizeof(message), &message, false);
 		}
 	}
 }
@@ -2359,5 +2365,63 @@ void c_simulation_world::distributed_authority_dispatch_player_actions(unsigned 
 				}
 			}
 		}
+	}
+}
+
+void simulation_game_claim_authority()
+{
+	if (game_is_distributed())
+	{
+		match_assert(THIS_FILE, 3846, game_is_server());
+
+		game_create_missing_objects();
+		object_placement_create_bsp_objects();
+		breakable_surfaces_initialize_for_distributed_networking();
+
+		if (game_engine_running())
+		{
+			game_engine_promote_to_simulation_authority();
+		}
+		if (game_engine_running())
+		{
+			game_results_start_recording();
+		}
+	}
+}
+
+void simulation_gamestate_entities_reset();
+
+void c_simulation_world::reset_world()
+{
+	match_assert(THIS_FILE, 195, !is_authority());
+
+	m_time_immediate_update = false;
+	m_out_of_sync = false;
+	m_world_clean = false;
+	m_gamestate_flushed = false;
+
+	if (is_distributed())
+	{
+		match_assert(THIS_FILE, 209, m_distributed_world);
+
+		m_distributed_world->m_entity_manager.reset();
+		m_distributed_world->m_event_manager.reset();
+		m_distributed_world->m_entity_database.reset();
+		m_distributed_world->m_event_handler.reset();
+		simulation_gamestate_entities_reset();
+		delete_all_actors();
+	}
+
+	if (runs_simulation())
+	{
+		m_game_simulation_queue.clear();
+	}
+	if (time_running())
+	{
+		time_stop();
+	}
+	if (!runs_simulation())
+	{
+		update_queue_reset();
 	}
 }

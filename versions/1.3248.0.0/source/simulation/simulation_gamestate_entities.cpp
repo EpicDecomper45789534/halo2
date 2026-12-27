@@ -226,3 +226,34 @@ void simulation_gamestate_entities_delete_by_flags(c_static_flags<k_maximum_simu
 
 	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:gamestate: deleted %d gamestate entities by flags", count));
 }
+
+#undef memset
+
+void simulation_gamestate_entities_build_delete_flags(c_static_flags<k_maximum_simulation_gamestate_entities> *flags)
+{
+	long count = 0;
+	long already_marked_count = 0;
+	memset(flags, 0, sizeof(*flags));
+
+	c_data_iterator<s_simulation_gamestate_entity> iterator;
+	iterator.begin(simulation_gamestate_entity_data);
+	while (iterator.next())
+	{
+		s_simulation_gamestate_entity *gamestate_entity = iterator.get_datum();
+		if (!gamestate_entity->marked_for_deletion)
+		{
+			flags->set(iterator.get_absolute_index(), true);
+			gamestate_entity->marked_for_deletion = true;
+			count++;
+		}
+		else
+		{
+			already_marked_count++;
+		}
+	}
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:gamestate: build clear flags found %d gamestate entities to clear [%d already marked]", count, already_marked_count));
+	if (already_marked_count > 0)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:gamestate: foung %d entities already marked for deletion, which I don't think should happen", already_marked_count));
+	}
+}

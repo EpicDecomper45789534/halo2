@@ -68,9 +68,10 @@ struct s_simulation_globals
 	bool simulation_aborted;
 	unsigned long simulation_aborted_timestamp;
 	bool simulation_in_initial_state;
-	bool simulation_reset_pending;
 	bool simulation_reset_in_progress;
+	bool simulation_reset_pending;
 	bool gamestate_load_in_progress;
+	bool save_and_exit_pending;
 	c_simulation_world *world;
 	c_simulation_watcher *watcher;
 	c_simulation_type_collection *type_collection;
@@ -373,5 +374,93 @@ void simulation_build_player_updates()
 	for (long i = 0; i < player_update_count; i++)
 	{
 		simulation_queue_player_update(&player_updates[i]);
+	}
+}
+
+bool simulation_save_and_exit_pending()
+{
+	return simulation_globals.save_and_exit_pending;
+}
+
+void simulation_set_save_and_exit_pending(bool pending)
+{
+	simulation_globals.save_and_exit_pending = pending;
+}
+
+void players_notify_simulation_going_active();
+
+void simulation_notify_going_active()
+{
+	if (game_is_campaign() && game_is_cooperative())
+	{
+		players_notify_simulation_going_active();
+	}
+}
+
+void simulation_notify_reset_complete()
+{
+	if (!game_is_playback())
+	{
+		match_assert(THIS_FILE, 398, simulation_globals.simulation_reset_in_progress);
+		if (simulation_globals.world->is_authority())
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation: not calling send_player_acknowledgements() on reset complete as we have become the authority"));
+		}
+		else
+		{
+			simulation_globals.world->send_player_acknowledgements(true);
+		}
+	}
+	simulation_globals.simulation_reset_in_progress = false;
+}
+
+void simulation_queue_game_global_event(long event_type);
+void simulation_queue_gamestates_delete_insert(c_static_flags<2048> const *gamestate_clear_data);
+void simulation_gamestate_entities_build_delete_flags(c_static_flags<2048> *flags);
+static void simulation_reset_immediate();
+
+bool simulation_reset_in_progress()
+{
+	return simulation_globals.simulation_reset_in_progress;
+}
+
+void simulation_reset()
+{
+	match_assert(THIS_FILE, 355, simulation_globals.world);
+	match_assert(THIS_FILE, 356, !simulation_globals.world->is_authority());
+
+	if (simulation_globals.simulation_in_initial_state)
+	{
+		simulation_globals.simulation_in_initial_state = false;
+	}
+	else
+	{
+		simulation_reset_immediate();
+	}
+}
+
+static void simulation_reset_immediate()
+{
+	match_assert(THIS_FILE, 1786, simulation_globals.initialized);
+	if (simulation_globals.simulation_reset_in_progress)
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:simulation: calling simulation_reset_immediate() with a simulation reset already in progress"));
+	}
+	simulation_globals.simulation_reset_in_progress = true;
+
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation: resetting simulation world"));
+	match_assert(THIS_FILE, 1798, simulation_globals.world);
+	simulation_globals.world->reset_world();
+	if (simulation_globals.world->runs_simulation())
+	{
+		simulation_queue_game_global_event(4);
+		c_static_flags<2048> gamestate_clear_data;
+		simulation_gamestate_entities_build_delete_flags(&gamestate_clear_data);
+		simulation_queue_gamestates_delete_insert(&gamestate_clear_data);
+		simulation_queue_game_global_event(6);
+	}
+	else
+	{
+		simulation_globals.simulation_reset_in_progress = false;
 	}
 }
