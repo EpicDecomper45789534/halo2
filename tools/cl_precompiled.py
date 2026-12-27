@@ -82,10 +82,11 @@ def main():
         if given and not header:
             os.makedirs(os.path.dirname(path), exist_ok=True)
         used = given or os.path.relpath(pch, folder).replace("/", "\\")
-        seed_pdb = path if (given and header and "/ZI" in command) else None
+        seed_pdb = path if (given and header and "/ZI" in command) else (pch if (header and "/ZI" in command) else None)
         save_pdb = path if (given and not header and "/ZI" in command) else None
         code, headers, messages = run(command + [f"/Fp{used}"], source, output, folder, not header, seed_pdb=seed_pdb, save_pdb=save_pdb)
-        Path(pch).unlink(missing_ok=True)
+        for temp in (pch, f"{pch}.pdb", f"{pch}.idb"):
+            Path(temp).unlink(missing_ok=True)
         if code:
             return code
         headers += [h for h in inner if h not in headers]
