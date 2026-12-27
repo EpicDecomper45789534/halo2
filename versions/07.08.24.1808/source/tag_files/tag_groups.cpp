@@ -556,7 +556,7 @@ static long g_string_id_index_buffer[k_maximum_string_ids];
 static long g_string_id_count;
 static long g_string_id_buffers_offset;
 unsigned int g_tag_base_address;
-static long g_tag_base_size;
+long g_tag_base_size;
 
 #endif
 

@@ -168,9 +168,8 @@ struct s_user_interface_globals
 	bool bungie_news_active;
 	_SYSTEMTIME system_time;
 	c_user_interface_main_menu_music main_menu_music;
-	bool xbox_live_lobby;
 	dword last_fancy_render_milliseconds;
-	bool bad_download_flag;
+	bool xbox_live_lobby;
 	c_user_interface_text_chat_sender text_chat_sender;
 	c_user_interface_text_chat_receiver text_chat_receiver;
 };
@@ -266,7 +265,7 @@ void user_interface_initialize()
 	user_interface_networking_initialize();
 	g_user_interface_globals.beta_version = false;
 	csmemset(&g_user_interface_globals.system_time, 0, sizeof(g_user_interface_globals.system_time));
-	g_user_interface_globals.bad_download_flag = false;
+	g_user_interface_globals.xbox_live_lobby = false;
 	g_user_interface_initialized = true;
 }
 

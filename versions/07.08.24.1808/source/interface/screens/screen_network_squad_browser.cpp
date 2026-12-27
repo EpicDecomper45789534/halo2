@@ -55,6 +55,9 @@
 
 #define THIS_FILE "..\\interface\\screens\\screen_network_squad_browser.cpp"
 
+/* the program loads this number from a variable of this file; the name is ours */
+static real const k_disabled_refresh_alpha = 0.2f;
+
 enum
 {
 	k_maximum_listed_squads = 200,
@@ -991,7 +994,7 @@ void c_network_squad_list::update(void)
 			{
 				if (!network_search_can_restart(true))
 				{
-					refresh_widget->set_current_animated_alpha(0.2f);
+					refresh_widget->set_current_animated_alpha(k_disabled_refresh_alpha);
 					screen->set_button_key_widget_disabled(1, true);
 				}
 				else
@@ -1052,7 +1055,7 @@ static long compare_squads(long left_squad_index, long right_squad_index, s_squa
 	case _squad_sort_field_status:
 		if (xbox_live)
 		{
-			result = _wcsicmp(left_data->session_description, right_data->session_description);
+			result = wcsicmp(left_data->session_description, right_data->session_description);
 		}
 		else
 		{
@@ -1080,7 +1083,7 @@ static long compare_squads(long left_squad_index, long right_squad_index, s_squa
 		break;
 
 	case _squad_sort_field_session_name:
-		result = _wcsicmp(left_data->session_name, right_data->session_name);
+		result = wcsicmp(left_data->session_name, right_data->session_name);
 		break;
 
 	case _squad_sort_field_map_name:
@@ -1099,7 +1102,7 @@ static long compare_squads(long left_squad_index, long right_squad_index, s_squa
 			{
 				right_name = right_buffer;
 			}
-			result = _wcsicmp(left_name, right_name);
+			result = wcsicmp(left_name, right_name);
 		}
 		break;
 
@@ -1109,12 +1112,12 @@ static long compare_squads(long left_squad_index, long right_squad_index, s_squa
 			c_static_wchar_string<512> right_string;
 			user_interface_get_game_engine_type_string((e_game_engine_type)left_data->games[0].variant.game_engine_index, &left_string);
 			user_interface_get_game_engine_type_string((e_game_engine_type)right_data->games[0].variant.game_engine_index, &right_string);
-			result = _wcsicmp(left_string, right_string);
+			result = wcsicmp(left_string, right_string);
 		}
 		break;
 
 	case _squad_sort_field_variant_name:
-		result = _wcsicmp(left_data->games[0].variant.name, right_data->games[0].variant.name);
+		result = wcsicmp(left_data->games[0].variant.name, right_data->games[0].variant.name);
 		break;
 
 	case _squad_sort_field_custom_map:

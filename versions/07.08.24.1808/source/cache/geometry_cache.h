@@ -107,9 +107,6 @@ void geometry_cache_load_structure_bsp(short structure_bsp_index, scenario_struc
 void geometry_cache_unload_structure_bsp(short structure_bsp_index, scenario_structure_bsp_reference *reference);
 #endif
 
-#ifndef TAG_BUILD
-void geometry_cache_precache_structure_bsp(short structure_bsp_index, struct scenario_structure_bsp_reference *reference);
-#endif
 
 /* ---------- globals */
 

@@ -621,7 +621,7 @@ bool scenario_structure_bsp_load(short structure_bsp_index, scenario_structure_b
 
 	if (precache_geometry)
 	{
-		geometry_cache_precache_structure_bsp(structure_bsp_index, reference);
+		geometry_cache_load_structure_bsp(structure_bsp_index, reference);
 	}
 
 	return true;

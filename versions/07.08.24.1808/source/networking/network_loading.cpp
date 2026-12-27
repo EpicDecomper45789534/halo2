@@ -44,7 +44,7 @@ void network_loading_initialize(void)
 	if (!g_network_loading_initialized)
 	{
 		g_network_loading_initialized = true;
-		g_network_loading_exit_event = CreateEvent(NULL, FALSE, FALSE, NULL);
+		g_network_loading_exit_event = CreateEventA(NULL, FALSE, FALSE, NULL);
 		if (g_network_loading_exit_event == NULL)
 		{
 			network_loading_dispose();

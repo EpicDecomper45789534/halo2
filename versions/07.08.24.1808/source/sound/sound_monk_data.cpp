@@ -187,7 +187,11 @@ void monks_start(void)
 
 	if (success && !monk_event)
 	{
+#ifdef TAG_BUILD
 		monk_event = CreateEventW(NULL, FALSE, FALSE, NULL);
+#else
+		monk_event = CreateEventA(NULL, FALSE, FALSE, NULL);
+#endif
 		success = monk_event != NULL;
 	}
 

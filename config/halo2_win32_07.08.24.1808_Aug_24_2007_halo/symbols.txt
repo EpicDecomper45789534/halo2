@@ -1734,6 +1734,8 @@ _profile_section_visibility_intersection = 0x00CDFDF0 visibility_collection.obj 
 ?profile_section_visibility_collect_structure@?1??collect_structure_elements_from_regions@c_visibility_collection@@IAEXXZ@4Uprofile_section@@A = 0x00CE0408 visibility_collection.obj size:0x618
 _profile_section_collect_objects_and_lights = 0x00CE0A20 visibility_collection.obj size:0x618
 _profile_section_impacts = 0x00CE1038 impacts.obj size:0x618
+_map_repository_registry_key = 0x00CE17F4 - size:0x1C
+_map_repository_registry_value = 0x00CE1810 - size:0x8
 _local_player_missing_map_text = 0x00CE1818 multiplayer_map_names.obj size:0x24
 _party_member_missing_map_text = 0x00CE183C multiplayer_map_names.obj size:0x24
 ?profile_section_create@?1??create@c_particle_system@@SAJPBVc_particle_system_definition@@JJKJ@Z@4Uprofile_section@@A = 0x00CE1B40 particle_system.obj size:0x618
@@ -4477,7 +4479,7 @@ _last_tab_time = 0x01CE90FC user_interface_controller.obj size:0x10
 ?event@?BE@??user_interface_controller_set_player_profile@@YA_NW4e_controller_index@@PAUs_player_profile@@J_N@Z@4Vc_network_event@@A = 0x01CE913C user_interface_controller.obj size:0xC
 _g_user_interface_guide = 0x01CE9150 - size:0x610
 _g_user_interface_initialized = 0x01CE9760 user_interface.obj size:0x7
-_g_user_interface_globals = 0x01CE9768 - size:0x3FF8
+_g_user_interface_globals = 0x01CE9768 - size:0x3FF0
 ?g_ui_memory_status_line@@3Us_status_line@@A = 0x01CED780 - size:0x120
 ?text@?1??user_interface_get_precaching_failed_text@@YAPBGXZ@4V?$c_static_wchar_string@$0CAA@@@A = 0x01CED8B0 screen_error_dialog.obj size:0x400
 _g_player_list_users = 0x01CEDCC0 user_interface_networking.obj size:0x480
@@ -4828,6 +4830,26 @@ outside 0x01E6D658 rasterizer_dx9_decals.obj _local_pixel_shaders +0x4 in ?raste
 outside 0x01E6D65C rasterizer_dx9_decals.obj _local_pixel_shaders +0x8 in ?rasterizer_decals_begin@@YAXJ@Z at 0x2A4
 outside 0x01E6D660 rasterizer_dx9_decals.obj _local_pixel_shaders +0xC in ?rasterizer_decals_begin@@YAXJ@Z at 0x398
 outside 0x01E6D664 rasterizer_dx9_decals.obj _local_pixel_shaders +0x10 in ?rasterizer_decals_begin@@YAXJ@Z at 0x302
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose_from_old_map@@YAXXZ at 0x51
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose_from_old_map@@YAXXZ at 0xB
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose@@YAXXZ at 0xF
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_dispose@@YAXXZ at 0xF8
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_draw@@YAXJF@Z at 0x222
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_flush@@YAXXZ at 0x2
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_flush@@YAXXZ at 0x48
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_initialize@@YAXXZ at 0xFC
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_update_function_pointers@@YAXJ@Z at 0x2
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decals_update_function_pointers@@YAXJ@Z at 0x41
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_begin_update@@YAXXZ at 0x1
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_delete@@YAXJ@Z at 0x42
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_delete@@YAXJ@Z at 0x7B
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_delete@@YAXJ@Z at 0x90
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_lock@@YAPAXJJ@Z at 0x4D
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_lock@@YAPAXJJ@Z at 0xCC
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_lock@@YAPAXJJ@Z at 0xD9
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_new@@YAJJ@Z at 0x78
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_new@@YAJJ@Z at 0x8F
+outside 0x01E6D668 rasterizer_dx9_decals.obj _local_vertex_cache +0x0 in ?rasterizer_decal_vertices_purge_proc@@YAXJ@Z at 0x24
 outside 0x01EB78BE bitmap_utilities.obj ?negative_table@?1??bitmap_sharpen@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_sharpen@@YAXPAUbitmap_data@@M@Z at 0xDC
 outside 0x01EB7ABE bitmap_utilities.obj ?positive_table@?1??bitmap_sharpen@@YAXPAUbitmap_data@@M@Z@4PAFA -0x2 in ?bitmap_sharpen@@YAXPAUbitmap_data@@M@Z at 0xC0
 outside 0x01EBBB4C havok_halo_external.obj ?s_emptyStringRep@hkString@@0PADA +0x8 in ??0hkObjectPacket@@QAE@ABVhkString@@PBVhkClass@@@Z at 0x59

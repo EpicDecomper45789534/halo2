@@ -1176,7 +1176,7 @@ __int64 convert_32bit_address_to_64bit_value(void const *address)
 
 /* ---------- macros */
 
-#define THIS_FILE "\\halo2\\source\\cseries\\xbox_minidump.cpp"
+#define THIS_FILE "..\\cseries\\xbox_minidump.cpp"
 
 /* ---------- globals */
 

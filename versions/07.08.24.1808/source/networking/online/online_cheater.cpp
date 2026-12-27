@@ -75,7 +75,7 @@ static s_cheater_field const g_cheater_fields[k_cheater_field_count] =
 /* it does not say what it is for */
 static wchar_t const *g_cheater_data_section_name = L"Achievement Progress";
 
-static bool g_cheater_test_enabled = false;
+bool g_cheater_test_enabled = false;
 static bool g_cheater_detected = false;
 s_cheater_globals g_cheater_globals = { 0, NULL };
 

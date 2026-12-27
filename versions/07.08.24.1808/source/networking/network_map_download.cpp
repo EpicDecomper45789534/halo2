@@ -889,7 +889,7 @@ long c_map_download_client::get_progress() const
 			return 0;
 		}
 
-		return (long)((__int64)m_bytes_written * k_map_download_import_progress / m_header.file_size);
+		return (long)((unsigned __int64)m_bytes_written * k_map_download_import_progress / m_header.file_size);
 	}
 
 	match_assert(THIS_FILE, 959, m_state == _state_map_import);

@@ -39,7 +39,6 @@
 
 void uh_oh_xlaunch_new_image_returned(void);
 /* the player that the favorites dialog asks about; the name is ours, the function stands in user_interface_controller.cpp */
-t_xuid const *user_interface_get_favorite_to_change(void);
 
 static bool checkpoint_signin_callback(e_controller_index controller_index);
 static e_saved_game_dialog_result favorites_upload_update_callback(unsigned long context_data, string_id *out_title, real *out_progress, e_saved_game_file_error *out_error);
@@ -404,7 +403,7 @@ bool confirmed_add_favorite(e_controller_index controller_index)
 {
 	c_panorama_favorites *favorites = user_interface_favorites_get();
 
-	if (favorites->add_favorite(user_interface_get_favorite_to_change()))
+	if (favorites->add_favorite(user_interface_get_changed_favorite()))
 	{
 		favorites->start_upload();
 	}
@@ -423,7 +422,7 @@ bool confirmed_remove_favorite(e_controller_index controller_index)
 {
 	c_panorama_favorites *favorites = user_interface_favorites_get();
 
-	if (favorites->remove_favorite(user_interface_get_favorite_to_change()))
+	if (favorites->remove_favorite(user_interface_get_changed_favorite()))
 	{
 		favorites->start_upload();
 	}

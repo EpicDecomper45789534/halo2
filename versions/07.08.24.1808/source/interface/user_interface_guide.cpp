@@ -38,7 +38,6 @@
 
 class c_panorama_friends *user_interface_friends_get(void); /* user_interface_controller.cpp */
 class c_panorama_user_profile *user_interface_user_profile_get(void);
-bool user_interface_active(void); /* user_interface.cpp */
 
 /* ---------- constants */
 
@@ -682,7 +681,7 @@ void c_user_interface_guide_state_manager::update(void)
 					game_time_set_paused(true);
 					sound_pause(_sound_pause_state_pausing);
 				}
-				else if (!user_interface_active())
+				else if (!user_interface_active_any_channel_any_window())
 				{
 					game_time_set_paused(false);
 					sound_pause(_sound_pause_state_resuming);

@@ -27,6 +27,9 @@
 
 #define THIS_FILE "..\\interface\\screens\\screen_multiplayer_settings_menu.cpp"
 
+/* the program loads this number from a variable of this file; the name is ours */
+static real const k_disabled_button_key_alpha = 0.2f;
+
 /* ---------- public code */
 
 c_multiplayer_setting_edit_list::c_multiplayer_setting_edit_list(short controller_mask) :
@@ -193,9 +196,9 @@ void c_screen_multiplayer_setting_menu::update()
 
 			if (second_button_key != NULL || first_button_key != NULL)
 			{
-				second_button_key->set_current_animated_alpha(0.2f);
+				second_button_key->set_current_animated_alpha(k_disabled_button_key_alpha);
 				parent_screen->set_button_key_widget_disabled(1, true);
-				first_button_key->set_current_animated_alpha(0.2f);
+				first_button_key->set_current_animated_alpha(k_disabled_button_key_alpha);
 				parent_screen->set_button_key_widget_disabled(0, true);
 			}
 		}

@@ -46,6 +46,9 @@
 
 #define THIS_FILE "..\\simulation\\game_interface\\simulation_game_units.cpp"
 
+/* the program loads this number from a variable of this file; the name is ours */
+static real const k_maximum_melee_target_distance_squared = 4.0f;
+
 /* ---------- types */
 
 struct s_simulation_unit_creation_data
@@ -2282,7 +2285,7 @@ bool c_simulation_unit_melee_damage_event_definition::apply_game_event(
 			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event for unit 0x%08X has corrupt damage definition tag index (0x%08X)", unit_index, unit_melee_damage_data->damage_definition_index));
 		}
 		else if (target_object_index != NONE &&
-			distance_squared3d(&unit->object.bounding_sphere_center, &object_get(target_object_index)->object.bounding_sphere_center) > 4.0f)
+			distance_squared3d(&unit->object.bounding_sphere_center, &object_get(target_object_index)->object.bounding_sphere_center) > k_maximum_melee_target_distance_squared)
 		{
 			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit-melee-damage event for unit 0x%08X vs object 0x%08X failed distance sanity check", unit_index, target_object_index));
 		}

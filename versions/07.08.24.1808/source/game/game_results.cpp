@@ -259,7 +259,7 @@ void game_results_initialize_for_new_map(void)
 				}
 				match_assert(THIS_FILE, 308, result_player->machine_index!=NONE);
 
-				NETWORK_EVENT(_network_event_level_message, ("game:results: player #%d id %s clan %s team %d",
+				NETWORK_EVENT(_network_event_level_message, ("game:results: player #%d id %s clan %s team %d ",
 					player_index,
 					player_identifier_get_string(&result_player->identifier),
 					clan_identifier_get_string(&result_player->configuration.clan),
