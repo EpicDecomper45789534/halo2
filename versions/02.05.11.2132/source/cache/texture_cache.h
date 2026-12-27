@@ -33,6 +33,9 @@ struct texture_cache_debug_options_definition
 	bool display_cache_list;
 	bool force_low_detail;
 	bool force_medium_detail;
+	bool force_high_detail;
+	bool status;
+	bool block_warning;
 	long display_cache_list_page;
 };
 
@@ -45,7 +48,7 @@ void texture_cache_close(void);
 void texture_cache_idle(void);
 void texture_cache_bitmap_new(long tag_index, bitmap_data *bitmap);
 void texture_cache_bitmap_delete(bitmap_data *bitmap);
-D3DBaseTexture *get_specified_texture(bitmap_data *bitmap, e_texture_size texture_size, bool block, bool load, bool *stabbed);
+D3DBaseTexture *get_specified_texture(bitmap_data *bitmap, e_texture_size texture_size, bool block, bool load, bool *blocked, bool *stabbed);
 void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags, real lod_bias);
 void texture_cache_flush(void);
 void texture_cache_debug_render(void);

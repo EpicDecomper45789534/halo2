@@ -510,9 +510,11 @@ public:
 		{
 			if (region_index >= m_damage_resistance->regions.count)
 			{
+#ifdef ASSERTS_ENABLED
 				char const *object_name = tag_get_name(object->definition_index);
 
 				error(_error_silent, "object_damage_body: object %s does not have enough damage_resistance regions (expected %d < %d)", object_name, region_index, m_damage_resistance->regions.count);
+#endif
 			}
 			else
 			{
@@ -1103,11 +1105,16 @@ void area_of_effect_cause_damage(damage_data *damage_data, long unlucky_object_i
 	long i;
 	damage_effect_definition *damage_effect_definition = damage_effect_definition_get(damage_data->definition_index);
 	real radius = MAX(damage_effect_definition->cutoff_radius, damage_effect_definition->ai_stun_radius);
-	long object_count = objects_in_sphere(0, 0, &damage_data->location, &damage_data->origin, radius, object_indices, NUMBEROF(object_indices));
+	unsigned long type_flags = TEST_FLAG(damage_effect_definition->flags, _damage_effect_area_damage_only_affects_players_bit) ? _object_mask_unit : 0;
+	long object_count = objects_in_sphere(0, type_flags, &damage_data->location, &damage_data->origin, radius, object_indices, NUMBEROF(object_indices));
 
 	for (i = 0; i < object_count; i++)
 	{
-		area_of_effect_cause_damage_to_object(damage_data, object_indices[i], false);
+		if (!TEST_FLAG(damage_effect_definition->flags, _damage_effect_area_damage_only_affects_players_bit) ||
+			player_index_from_unit_index(object_indices[i]) != NONE)
+		{
+			area_of_effect_cause_damage_to_object(damage_data, object_indices[i], false);
+		}
 	}
 
 	breakable_surface_damage_area_of_effect(damage_data);
@@ -1117,14 +1124,15 @@ bool area_effect_damages_object(long object_index, damage_data *damage_data)
 {
 	object_datum *object = object_get(object_index);
 	damage_effect_definition *damage_effect_definition = damage_effect_definition_get(damage_data->definition_index);
-	bool result = false;
 
-	if (TEST_FLAG(object->object.flags, _object_hidden_bit))
-	{
-	}
-	else
+	if (!TEST_FLAG(object->object.flags, _object_hidden_bit))
 	{
 		bool obstructed = true;
+
+		if (TEST_FLAG(damage_effect_definition->flags, _damage_effect_area_damage_only_affects_players_bit))
+		{
+			return player_index_from_unit_index(object_index) != NONE;
+		}
 
 		collision_log_begin_user(THIS_FILE, 1481, _collision_user_area_damage);
 
@@ -1183,23 +1191,15 @@ bool area_effect_damages_object(long object_index, damage_data *damage_data)
 
 		collision_log_end_user(THIS_FILE, 1551);
 
-		if (obstructed)
+		if (!obstructed &&
+			(!TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_owner_bit) || object_index != damage_data->owner_object_index) &&
+			(!TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_friends_bit) || game_team_is_enemy(object->object.owner_team_index, damage_data->owner_team_index)))
 		{
-		}
-		else if (TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_owner_bit) && object_index == damage_data->owner_object_index)
-		{
-		}
-		else if (TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_friends_bit) &&
-			!game_team_is_enemy(object->object.owner_team_index, damage_data->owner_team_index))
-		{
-		}
-		else
-		{
-			result = true;
+			return true;
 		}
 	}
 
-	return result;
+	return false;
 }
 
 static void area_of_effect_cause_damage_to_object(damage_data *damage_data, long object_index, bool damage_next_object)
@@ -2220,7 +2220,7 @@ static void object_damage_shield(long object_index, c_damage_resistance_wrapper 
 			object->object.current_shield_damage = CEILING(object->object.current_shield_damage, 1.0f);
 		}
 
-		if (shield_damage >= damage_wrapper->get_minimum_shield_stun_damage() || object->object.shield_vitality == 0.0f)
+		if (damage_wrapper->get_minimum_shield_stun_damage() <= shield_damage || object->object.shield_vitality == 0.0f)
 		{
 			object->object.shield_stun_ticks = (short)(damage_wrapper->get_shield_stun_time() * TICKS_PER_SECOND);
 		}
@@ -2428,9 +2428,11 @@ static void object_destroy_region(long object_index, short region_index)
 
 				if (region_index >= damage_resistance->regions.count)
 				{
+#ifdef ASSERTS_ENABLED
 					char const *object_name = tag_get_name(object->definition_index);
 
 					error(_error_silent, "object_destroy_region: object %s does not have enough damage_resistance regions (expected %d < %d)", object_name, region_index, damage_resistance->regions.count);
+#endif
 				}
 				else
 				{
@@ -2469,7 +2471,7 @@ void damage_control_get(char const *name)
 {
 	for (long flag_index = 0; flag_index < k_number_of_damage_control_flags; flag_index++)
 	{
-		if (strstr(global_damage_control_name_table[flag_index], name) || strcmp(name, "all") == 0)
+		if (strstr(global_damage_control_name_table[flag_index], name) || 0 == strcmp(name, "all"))
 		{
 			console_printf(" %s: %s\n", global_damage_control_name_table[flag_index], TEST_FLAG(global_damage_control_flags, flag_index) ? "true" : "false");
 		}
@@ -2480,7 +2482,7 @@ void damage_control_set(char const *name, bool value)
 {
 	for (long flag_index = 0; flag_index < k_number_of_damage_control_flags; flag_index++)
 	{
-		if (strstr(global_damage_control_name_table[flag_index], name) || strcmp(name, "all") == 0)
+		if (strstr(global_damage_control_name_table[flag_index], name) || 0 == strcmp(name, "all"))
 		{
 			SET_FLAG(global_damage_control_flags, flag_index, value);
 			console_printf(" %s: %s\n", global_damage_control_name_table[flag_index], TEST_FLAG(global_damage_control_flags, flag_index) ? "true" : "false");

@@ -75,6 +75,17 @@ enum
 	_texture_cache_page_usage_reduced_size_bit = _lruv_cache_page_custom2_bit
 };
 
+enum
+{
+	_texture_cache_status_size = 0,
+	_texture_cache_status_locked,
+	_texture_cache_status_savings,
+	_texture_cache_status_low_detail,
+	_texture_cache_status_stab,
+	_texture_cache_status_block,
+	k_texture_cache_status_line_count
+};
+
 /* ---------- macros */
 
 #define texture_get(index) (DATUM_GET(xbox_texture_cache_globals.textures, index, texture_datum))
@@ -121,6 +132,7 @@ static void texture_cache_postprocess_texture(bitmap_data *bitmap, e_texture_siz
 static D3DBaseTexture *bitmap_get_low_detail_format(bitmap_data *bitmap);
 static void texture_cache_initialize_low_detail_hardware_format(bitmap_data *bitmap);
 static void texture_cache_report_stab(bitmap_data *bitmap);
+static void texture_cache_report_block(bitmap_data *bitmap, long flags, real lod_bias);
 static e_texture_size compute_ideal_texture_size(bitmap_data *bitmap, real lod);
 static unsigned char texture_cache_usage_block_proc(long block_index);
 static bool texture_cache_locked_block_proc(long block_index);
@@ -128,12 +140,15 @@ static void texture_cache_delete_block_proc(long block_index);
 static char const *texture_cache_name_block_proc(char *buffer, long block_index);
 static bool texture_cache_start_loading_bitmap(bitmap_data *bitmap, e_texture_size texture_size, bool block);
 static void texture_cache_initialize_hardware_format(bitmap_data *bitmap, e_texture_size texture_size, D3DBaseTexture *texture);
+static long texture_cache_compute_savings(void);
+static void texture_cache_idle_status(void);
 static long texture_get_size(texture_datum *texture);
 static bool compare_textures(long block_index0, long block_index1, void const *unused);
 
 /* ---------- globals */
 
 static unsigned long texture_cache_block_start_time;
+static status_line texture_cache_status_lines[k_texture_cache_status_line_count];
 static s_xbox_texture_cache_globals xbox_texture_cache_globals;
 
 texture_cache_debug_options_definition texture_cache_debug_options = { false };
@@ -156,6 +171,8 @@ void texture_cache_new(void)
 		texture_cache_locked_block_proc,
 		texture_cache_usage_block_proc);
 	match_assert(THIS_FILE, 171, xbox_texture_cache_globals.standard_cache);
+
+	status_line_initialize(texture_cache_status_lines, &texture_cache_debug_options.status, k_texture_cache_status_line_count);
 }
 
 void texture_cache_delete(void)
@@ -210,6 +227,7 @@ void texture_cache_close(void)
 void texture_cache_idle(void)
 {
 	lruv_idle(xbox_texture_cache_globals.standard_cache);
+	texture_cache_idle_status();
 }
 
 static void texture_cache_load_low_detail_textures(cache_file_header const *header)
@@ -391,8 +409,13 @@ void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags,
 	bool high_resolution_only = TEST_BIT(flags, _texture_cache_high_resolution_only_bit);
 	void *hardware_format = NULL;
 	real lod = lod_bias;
-	bool blocked = false;
 	bool stabbed = false;
+	bool blocked = false;
+
+	if (texture_cache_debug_options.force_high_detail)
+	{
+		lod = 0.0f;
+	}
 
 	if (texture_cache_debug_options.force_medium_detail)
 	{
@@ -456,6 +479,21 @@ void *_texture_cache_bitmap_get_hardware_format(bitmap_data *bitmap, long flags,
 					hardware_format = rasterizer_get_default_bitmap_hardware_format(bitmap);
 					match_assert(THIS_FILE, 753, hardware_format);
 				}
+			}
+
+			if (stabbed)
+			{
+				texture_cache_report_stab(bitmap);
+			}
+
+			if (blocked)
+			{
+				texture_cache_report_block(bitmap, flags, lod_bias);
+			}
+
+			if (texture_cache_debug_options.status && hardware_format && hardware_format == bitmap_get_low_detail_format(bitmap))
+			{
+				sprintf(texture_cache_status_lines[_texture_cache_status_low_detail].text, "low detail= %s", tag_name_strip_path(tag_get_name(bitmap->tag_index)));
 			}
 		}
 	}
@@ -536,18 +574,27 @@ static void texture_cache_initialize_low_detail_hardware_format(bitmap_data *bit
 
 static void texture_cache_report_stab(bitmap_data *bitmap)
 {
-	static unsigned long last_warning_milliseconds = 0;
-
-	if (!profile_active() && system_milliseconds() - last_warning_milliseconds > k_texture_cache_stabbed_interval_milliseconds)
+	if (texture_cache_debug_options.status)
 	{
-		char const *name = tag_get_name(bitmap->tag_index);
+		sprintf(texture_cache_status_lines[_texture_cache_status_stab].text, "stab= %s", tag_name_strip_path(tag_get_name(bitmap->tag_index)));
+	}
+}
 
-		terminal_printf(global_real_argb_purple, "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
-		error(_error_silent, "TEXTURE CACHE BLOWN!!!!");
-		terminal_printf(global_real_argb_purple, "!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!");
+static void texture_cache_report_block(bitmap_data *bitmap, long flags, real lod_bias)
+{
+	if (texture_cache_debug_options.status)
+	{
+		sprintf(texture_cache_status_lines[_texture_cache_status_block].text, "block = %s", tag_name_strip_path(tag_get_name(bitmap->tag_index)));
+	}
 
-		lruv_debug_to_file("d:\\texture_stabbed.txt", name, bitmap->pixels_size[_texture_size_standard], xbox_texture_cache_globals.standard_cache, scenario_debug_to_file, texture_cache_name_block_proc);
-		last_warning_milliseconds = system_milliseconds();
+	if (texture_cache_debug_options.block_warning)
+	{
+		error(
+			_error_silent,
+			"block lod %f high= %s texture %s",
+			lod_bias,
+			TEST_BIT(flags, _texture_cache_high_resolution_only_bit) ? "true" : "false",
+			tag_name_strip_path(tag_get_name(bitmap->tag_index)));
 	}
 }
 
@@ -798,6 +845,57 @@ static void texture_cache_initialize_hardware_format(bitmap_data *bitmap, e_text
 	}
 
 	IDirect3DBaseTexture8_Register(texture, bitmap->cache_base_address[texture_size]);
+}
+
+static long texture_cache_compute_savings(void)
+{
+	c_data_iterator<texture_datum> iterator;
+	long result = 0;
+
+	iterator.begin(xbox_texture_cache_globals.textures);
+	while (iterator.next())
+	{
+		texture_datum *texture = iterator.get_datum();
+		bitmap_data *bitmap = texture->texture_bitmap;
+
+		if (texture->texture_size == _texture_size_low)
+		{
+			/* This subtracts the index of the size, not the number of bytes. */
+			result -= texture->texture_size;
+
+			if (bitmap->cache_block_index[_texture_size_standard] == NONE)
+			{
+				result += bitmap->pixels_size[_texture_size_standard];
+			}
+		}
+	}
+
+	return result;
+}
+
+static void texture_cache_idle_status(void)
+{
+	if (texture_cache_debug_options.status)
+	{
+		long page_count = lruv_get_page_count(xbox_texture_cache_globals.standard_cache);
+		long locked_pages = lruv_get_locked_pages(xbox_texture_cache_globals.standard_cache, k_texture_cache_locked_age);
+		long page_size = k_texture_cache_page_size;
+
+		sprintf(
+			texture_cache_status_lines[_texture_cache_status_size].text,
+			"size= %d (%.2f megs)",
+			page_count,
+			(page_size * page_count) / 1048576.0f);
+		sprintf(
+			texture_cache_status_lines[_texture_cache_status_locked].text,
+			"locked= %d (%.2f%%)",
+			locked_pages,
+			((real)locked_pages) / ((real)page_count));
+		sprintf(
+			texture_cache_status_lines[_texture_cache_status_savings].text,
+			"savings= %.2f megs",
+			texture_cache_compute_savings() / 1048576.0f);
+	}
 }
 
 void texture_cache_debug_render(void)

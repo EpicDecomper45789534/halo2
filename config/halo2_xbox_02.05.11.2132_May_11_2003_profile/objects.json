@@ -363,6 +363,7 @@
             "versions/02.05.11.2132/source/structures/structure_bsp_definitions.cpp": "blamlibXboxCache_Profile/structure_bsp_definitions.obj",
             "versions/02.05.11.2132/source/structures/structure_detail_objects.cpp": "blamlibXboxCache_Profile/structure_detail_objects.obj",
             "versions/02.05.11.2132/source/structures/structure_lightmap_definitions.cpp": "blamlibXboxCache_Profile/structure_lightmap_definitions.obj",
+            "versions/02.05.11.2132/source/structures/structure_precomputed_lighting.cpp": "blamlibXboxCache_Profile/structure_precomputed_lighting.obj",
             "versions/02.05.11.2132/source/structures/structure_runtime_decals.cpp": "blamlibXboxCache_Profile/structure_runtime_decals.obj",
             "versions/02.05.11.2132/source/structures/structures.cpp": "blamlibXboxCache_Profile/structures.obj",
             "versions/02.05.11.2132/source/tag_files/files.cpp": "blamlibXboxCache_Profile/files.obj",

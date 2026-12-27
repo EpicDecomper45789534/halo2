@@ -280,7 +280,7 @@ public:
 
 struct hkArrayUtil
 {
-	static void _reserve(void *array, int count, int element_size);
+	static void __cdecl _reserve(void *array, int count, int element_size);
 };
 
 namespace hkAlgorithm

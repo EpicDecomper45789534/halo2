@@ -1096,3 +1096,43 @@ _oo_speed_of_sound = 0x0026C8AC sound_manager.obj size:0x4
 ?debug_objects_vehicle_powered_mass_points@@3_NA = 0x009C5DC8 vehicles.obj size:0x1
 ?vehicle_status_meters@@3PAUstatus_line@@A = 0x009C5DD0 vehicles.obj size:0x58C
 ?vehicle_status_display@@3_NA = 0x009C635C vehicles.obj size:0x3
+_texture_cache_status_lines = 0x005E4020 xbox_texture_cache.obj size:0x6A8
+?texture_cache_debug_options@@3Utexture_cache_debug_options_definition@@A = 0x005E46DC xbox_texture_cache.obj size:0xC
+??_7c_single_player_level_list@@6B@ = 0x002B3998 screen_single_player_level_select.obj size:0x44
+?timeout_for_endgame_sound@@3JA = 0x00775EA4 game_engine.obj size:0x4
+?profile_section_ai_handle_death@?1??ai_handle_death@@YIXJJF@Z@4Uprofile_section@@A = 0x002FB1F8 ai.obj size:0x5F8
+?profile_section_ai_handle_damage@?1??ai_handle_damage@@YIXJJFMPATreal_vector3d@@_N@Z@4Uprofile_section@@A = 0x002FB7F0 ai.obj size:0x5F8
+?profile_section_game_ai_unit_effects@?1??ai_handle_unit_effect@@YIXJFF@Z@4Uprofile_section@@A = 0x002FBDE8 ai.obj size:0x5F8
+?g_havok_collision_tolerance@@3MA = 0x002FFA78 havok.obj size:0x4
+?g_havok_shape_radius@@3MA = 0x002FFA80 havok.obj size:0x4
+?HK_KEYCODE@@3PBDB = 0x002FFA84 havok.obj size:0x4
+_g_environment_bodies = 0x002FFA88 havok.obj size:0xC
+_g_object_indices = 0x002FFA94 havok.obj size:0xC
+_g_world = 0x009C5B24 havok.obj size:0x4
+?g_havok_jumping_beans@@3_NA = 0x009C5B28 havok.obj size:0x1
+?global_damage_control_name_table@@3PAPBDA = 0x002F764C damage.obj size:0x24
+?profile_section_object_damage_aftermath@?1??object_damage_aftermath@@YIXJPAUdamage_data@@KMMF@Z@4Uprofile_section@@A = 0x002F7670 damage.obj size:0x5F8
+
+# bipeds.obj
+?profile_section_biped_exit_seat_end@?1??biped_exit_seat_end@@YIXJJ@Z@4Uprofile_section@@A = 0x002FCFD8 bipeds.obj size:0x5F8
+
+# game_engine.obj
+?green@?1??game_engine_update_teleporter@@YIXJ@Z@4MA = 0x002E7508 game_engine.obj size:0x4
+?alpha@?1??game_engine_update_teleporter@@YIXJ@Z@4MA = 0x002E750C game_engine.obj size:0x4
+?blue@?1??game_engine_update_teleporter@@YIXJ@Z@4MA = 0x002E7510 game_engine.obj size:0x4
+?duration@?1??game_engine_update_teleporter@@YIXJ@Z@4MA = 0x002E7514 game_engine.obj size:0x4
+?red@?1??game_engine_update_teleporter@@YIXJ@Z@4MA = 0x002E7518 game_engine.obj size:0x4
+?max_intensity@?1??game_engine_update_teleporter@@YIXJ@Z@4MA = 0x002E751C game_engine.obj size:0x4
+?screen_flash_type@?1??game_engine_update_teleporter@@YIXJ@Z@4FA = 0x002E7520 game_engine.obj size:0x2
+?fade_function@?1??game_engine_update_teleporter@@YIXJ@Z@4FA = 0x007762C8 game_engine.obj size:0x2
+?blocked_message_delay@?1??game_engine_update_teleporter@@YIXJ@Z@4JA = 0x007762CC game_engine.obj size:0x4
+
+# hs_runtime.obj
+_hs_type_inspectors = 0x002F4620 hs_runtime.obj size:0xE0
+_hs_runtime_globals = 0x009AEE50 hs_runtime.obj size:0x4
+?parameter_types@?1??hs_evaluate_inequality@@YIXFJ_N@Z@4PAFA = 0x009AEE74 hs_runtime.obj size:0x4
+
+# rasterizer_profile.obj
+
+# rasterizer_xbox_decals.obj
+_decal_profiles = 0x00278B80 rasterizer_xbox_decals.obj size:0xA

@@ -436,6 +436,15 @@ void vehicle_update_control(long vehicle_index, real *steering)
 		vehicle_update_control_classic(vehicle_index, steering);
 		break;
 	}
+
+	if (TEST_FLAG(vehicle->vehicle.flags, _vehicle_engine_hack_bit))
+	{
+		real_point3d const *position = &object_get_node_matrix(vehicle_index, 0)->position;
+
+		physics_variable_speed_update_seek(&vehicle->vehicle.engine_hack_speed, &vehicle_definition->vehicle.speed, physics_variable_speed_from_fraction(&vehicle_definition->vehicle.speed, vehicle->vehicle.engine_hack_param), 1.0f);
+		vector_from_points3d(&vehicle->vehicle.engine_hack_last_position, position, &vehicle->vehicle.engine_hack_velocity);
+		vehicle->vehicle.engine_hack_last_position = *position;
+	}
 }
 
 void vehicle_update_flipping(long vehicle_index)
@@ -2109,8 +2118,10 @@ void vehicle_export_function_values(long vehicle_index)
 
 			case _vehicle_function_engine_hack:
 				{
-					real velocity = fabs(dot_product3d(&vehicle->object.translational_velocity, &vehicle->object.forward)) / maximum_speed;
-					real speed = fabs(vehicle->vehicle.speed) / maximum_speed_forward;
+					real_vector3d const *translational_velocity = TEST_FLAG(vehicle->vehicle.flags, _vehicle_engine_hack_bit) ? &vehicle->vehicle.engine_hack_velocity : &vehicle->object.translational_velocity;
+					real vehicle_speed = TEST_FLAG(vehicle->vehicle.flags, _vehicle_engine_hack_bit) ? vehicle->vehicle.engine_hack_speed : vehicle->vehicle.speed;
+					real velocity = fabs(dot_product3d(translational_velocity, &vehicle->object.forward)) / maximum_speed;
+					real speed = fabs(vehicle_speed) / maximum_speed_forward;
 					real airborne_fraction = (vehicle->vehicle.airborne_ticks / 5.0f) * 0.5f + 0.5f;
 
 					airborne_fraction = PIN(airborne_fraction, 0.0f, 1.0f);
@@ -2244,4 +2255,33 @@ long vehicle_count_bipeds_killed(long vehicle_index)
 	}
 
 	return bipeds_killed;
+}
+
+void vehicle_engine_hack(long vehicle_index, bool enable, real speed)
+{
+	vehicle_datum *vehicle = vehicle_try_and_get(vehicle_index);
+
+	if (vehicle)
+	{
+		if (!unit_is_playing_custom_animation(vehicle_index))
+		{
+			error(_error_silent, "oops, you should only call vehicle_engine_hack while a custom animation is being played");
+		}
+
+		if (enable != TEST_FLAG(vehicle->vehicle.flags, _vehicle_engine_hack_bit))
+		{
+			if (enable)
+			{
+				vehicle->vehicle.engine_hack_speed = vehicle->vehicle.speed;
+			}
+			else
+			{
+				vehicle->vehicle.speed = vehicle->vehicle.engine_hack_speed;
+			}
+
+			SET_FLAG(vehicle->vehicle.flags, _vehicle_engine_hack_bit, enable);
+		}
+
+		vehicle->vehicle.engine_hack_param = speed;
+	}
 }

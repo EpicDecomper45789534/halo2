@@ -26,6 +26,7 @@ enum e_vehicle_flags
 	_vehicle_control_jump_bit,
 	_vehicle_upending_bit,
 	_vehicle_control_turning_around_bit,             /* a tank whose throttle points backward */
+	_vehicle_engine_hack_bit,
 	k_vehicle_flags_count
 };
 
@@ -82,6 +83,10 @@ struct _vehicle_datum
 	long squad_index;
 	long next_vehicle_index;
 	long bipeds_killed;
+	real engine_hack_speed;
+	real engine_hack_param;
+	real_point3d engine_hack_last_position;
+	real_vector3d engine_hack_velocity;
 };
 
 struct vehicle_datum
@@ -118,6 +123,7 @@ bool vehicle_causes_collision_damage(long vehicle_index);
 bool vehicle_build_update(long vehicle_index, void *buffer, short *offset, short size);
 bool vehicle_parse_update(long vehicle_index, void *buffer, short *offset, short size);
 void vehicle_accelerate(long vehicle_index, real_vector3d const *acceleration);
+void vehicle_engine_hack(long vehicle_index, bool enable, real speed);
 void vehicle_hover(long vehicle_index, bool hover_flag);
 void vehicle_render_debug(long vehicle_index);
 long vehicle_find_pathfinding_surface_index(long vehicle_index, real_point3d *pathfinding_point);

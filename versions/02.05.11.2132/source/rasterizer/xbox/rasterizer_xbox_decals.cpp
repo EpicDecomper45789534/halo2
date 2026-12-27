@@ -34,17 +34,6 @@ enum
 	MAXIMUM_DECAL_VERTICES_PER_MAP = 10240
 };
 
-/* the profiles of the old rasterizer's decal layers, with the names of Halo 1: e_rasterizer_profile has them after
-   k_rasterizer_profile_count, as _rasterizer_profile_old_environment_decals_* */
-enum
-{
-	_rasterizer_profile_environment_decals_light = 25,
-	_rasterizer_profile_environment_decals_alpha_tested,
-	_rasterizer_profile_environment_decals_primary = 28,
-	_rasterizer_profile_environment_decals_secondary,
-	_rasterizer_profile_environment_decals_water = 39
-};
-
 /* ---------- macros */
 
 #define RED32(color) PIXEL32_RED(color)
@@ -53,14 +42,34 @@ enum
 
 /* ---------- globals */
 
+static short const decal_profiles[NUMBER_OF_DECAL_LAYERS] =
+{
+	_rasterizer_profile_old_environment_decals_primary,
+	_rasterizer_profile_old_environment_decals_secondary,
+	_rasterizer_profile_old_environment_decals_light,
+	_rasterizer_profile_old_environment_decals_alpha_tested,
+	_rasterizer_profile_old_environment_decals_water
+};
+
+static char const *decal_layer_names[NUMBER_OF_DECAL_LAYERS] =
+{
+	"primary",
+	"secondary",
+	"light",
+	"alpha-test",
+	"water"
+};
+
 static short local_layer = 0;
 static long local_bitmap_group_index = 0;
 static short local_bitmap_index = 0;
 static short local_framebuffer_blend_function = 0;
 static IDirect3DVertexBuffer8 *local_d3d_vertex_buffer = NULL;
 static lruv_cache *local_vertex_cache = NULL;
+#ifdef DEBUG
 static bool locked_warning_issued = false;
 static bool permanent_warning_issued = false;
+#endif
 static bool local_filthy_decal_fog_hack_enabled = false;
 
 static long last_decal_index_queried_by_lruv_cache = NONE;
@@ -76,6 +85,7 @@ static void rasterizer_decal_vertices_purge_proc(long cache_index)
 	match_assert(THIS_FILE, 34, decal_index!=NONE);
 	match_assert(THIS_FILE, 35, decal_index!=0);
 
+#ifdef DEBUG
 	if (TEST_FLAG(decal_get(decal_index)->flags, _decal_locked_bit) && !locked_warning_issued)
 	{
 		error(_error_silent, "### ERROR decals: deleting locked decal (#%d, queried=#%d) in rasterizer -- tell Bernie!!", decal_index, last_decal_index_queried_by_lruv_cache);
@@ -87,6 +97,7 @@ static void rasterizer_decal_vertices_purge_proc(long cache_index)
 		error(_error_silent, "### ERROR decals: deleting permanent decal (#%d, queried=#%d) in rasterizer -- tell Bernie!!", decal_index, last_decal_index_queried_by_lruv_cache);
 		permanent_warning_issued = true;
 	}
+#endif
 
 	decal_delete(decal_index);
 }
@@ -247,19 +258,13 @@ void rasterizer_decals_begin(long layer)
 
 	match_assert(THIS_FILE, 288, global_d3d_device);
 
+	if (layer>=0 && layer<NUMBER_OF_DECAL_LAYERS)
 	{
-		short const decal_profiles[NUMBER_OF_DECAL_LAYERS] =
-		{
-			_rasterizer_profile_environment_decals_primary,
-			_rasterizer_profile_environment_decals_secondary,
-			_rasterizer_profile_environment_decals_light,
-			_rasterizer_profile_environment_decals_alpha_tested,
-			_rasterizer_profile_environment_decals_water
-		};
-		if (layer>=0 && layer<NUMBER_OF_DECAL_LAYERS)
-		{
-			rasterizer_profile_begin(decal_profiles[layer]);
-		}
+		char section_name[1024];
+
+		csnzprintf(section_name, sizeof(section_name), "decals (%s)", decal_layer_names[layer]);
+		rasterizer_profile_begin(decal_profiles[layer]);
+		rasterizer_profile_insert_section_begin(section_name, NULL);
 	}
 
 	local_layer = (short)layer;
@@ -469,18 +474,9 @@ void rasterizer_decals_end(void)
 
 	rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
 
+	if (local_layer>=0 && local_layer<NUMBER_OF_DECAL_LAYERS)
 	{
-		short const decal_profiles[NUMBER_OF_DECAL_LAYERS] =
-		{
-			_rasterizer_profile_environment_decals_primary,
-			_rasterizer_profile_environment_decals_secondary,
-			_rasterizer_profile_environment_decals_light,
-			_rasterizer_profile_environment_decals_alpha_tested,
-			_rasterizer_profile_environment_decals_water
-		};
-		if (local_layer>=0 && local_layer<NUMBER_OF_DECAL_LAYERS)
-		{
-			rasterizer_profile_end(decal_profiles[local_layer]);
-		}
+		rasterizer_profile_insert_section_end();
+		rasterizer_profile_end(decal_profiles[local_layer]);
 	}
 }
