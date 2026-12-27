@@ -663,11 +663,11 @@ void game_sound_restore(long game_state_proc_flags)
 	}
 
 	{
-		tag_iterator iterator;
+		tag_iterator the_devil;
 		long definition_index;
 
-		tag_iterator_new(&iterator, SOUND_DEFINITION_TAG);
-		while ((definition_index = tag_iterator_next(&iterator)) != NONE)
+		tag_iterator_new(&the_devil, SOUND_DEFINITION_TAG);
+		while ((definition_index = tag_iterator_next(&the_devil)) != NONE)
 		{
 			s_cache_file_sound_definition *definition = sound_definition_get(definition_index);
 			s_sound_promotion_parameters *promotion_parameters = sound_definition_try_and_get_promotion_parameters(definition);
@@ -3306,16 +3306,16 @@ void game_sound_set_lipsync_data(
 	if (dialogue_info->lipsync_data_size > 0 && game_looping_sound_data->valid && unit_try_and_get(object_index))
 	{
 		s_sound_encoded_dialogue_section *encoded_dialogue_section = sound_definition_get_encoded_dialogue_section(sound_definition_index);
-		tag_data lipsync_data;
+		tag_data fake_lipsync_data;
 
-		lipsync_data.address = TAG_DATA_GET_POINTER(
+		fake_lipsync_data.address = TAG_DATA_GET_POINTER(
 			&encoded_dialogue_section->encoded_data,
 			dialogue_info->lipsync_data_offset,
 			dialogue_info->lipsync_data_size,
 			void);
-		lipsync_data.size = dialogue_info->lipsync_data_size;
+		fake_lipsync_data.size = dialogue_info->lipsync_data_size;
 
-		unit_animation_process_lipsync_data(object_index, sound_definition_index, &lipsync_data, elapsed_time);
+		unit_animation_process_lipsync_data(object_index, sound_definition_index, &fake_lipsync_data, elapsed_time);
 	}
 }
 

@@ -114,17 +114,17 @@ unsigned long constant_pool_hash(s_constant_pool *pool, void *data)
 	}
 	else
 	{
-		long count = constant_pool_size(pool, data);
-		unsigned long prime_numbers[] = { 3, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59 };
-		unsigned long const prime_count = NUMBEROF(prime_numbers);
-		long index;
+		long size = constant_pool_size(pool, data);
+		unsigned long hash_polynomial[] = { 3, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59 };
+		unsigned long const prime_count = NUMBEROF(hash_polynomial);
+		long byte_index;
 
-		for (index = 0; index < count; index++)
+		for (byte_index = 0; byte_index < size; byte_index++)
 		{
-			unsigned long prime_index = index % prime_count;
-			unsigned long value = ((byte const *)data)[index];
+			unsigned long prime_index = byte_index % prime_count;
+			unsigned long value = ((byte const *)data)[byte_index];
 
-			hash += value * prime_numbers[prime_index];
+			hash += value * hash_polynomial[prime_index];
 		}
 	}
 

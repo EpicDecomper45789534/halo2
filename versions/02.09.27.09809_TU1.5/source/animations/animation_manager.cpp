@@ -1053,10 +1053,10 @@ void c_animation_manager::animation_get_root_orientation(c_animation_id animatio
 
 void c_animation_manager::animation_get_root_matrix(c_animation_id animation_id, real animation_time, render_model_definition const *model, real_matrix4x3 *matrix) const
 {
-	__declspec(align(16)) real_orientation orientation = *global_identity_orientation;
+	__declspec(align(16)) real_orientation frame_orientation = *global_identity_orientation;
 
-	animation_get_root_orientation(animation_id, animation_time, model, &orientation);
-	matrix4x3_from_point_and_quaternion(matrix, &orientation.translation, &orientation.rotation);
+	animation_get_root_orientation(animation_id, animation_time, model, &frame_orientation);
+	matrix4x3_from_point_and_quaternion(matrix, &frame_orientation.translation, &frame_orientation.rotation);
 }
 
 void c_animation_manager::animation_get_root_velocity(c_animation_id animation_id, real animation_time, real playback_speed, render_model_definition const *model, real_vector3d *velocity) const
@@ -1067,12 +1067,12 @@ void c_animation_manager::animation_get_root_velocity(c_animation_id animation_i
 
 	animation_time = MAX(animation_time, seconds_per_frame);
 
-	__declspec(align(16)) real_orientation orientation0 = *global_identity_orientation;
-	__declspec(align(16)) real_orientation orientation1 = *global_identity_orientation;
+	__declspec(align(16)) real_orientation frame_orientation_a = *global_identity_orientation;
+	__declspec(align(16)) real_orientation frame_orientation_b = *global_identity_orientation;
 
-	animation_get_root_orientation(animation_id, animation_time - seconds_per_frame, model, &orientation0);
-	animation_get_root_orientation(animation_id, animation_time, model, &orientation1);
-	vector_from_points3d(&orientation0.translation, &orientation1.translation, velocity);
+	animation_get_root_orientation(animation_id, animation_time - seconds_per_frame, model, &frame_orientation_a);
+	animation_get_root_orientation(animation_id, animation_time, model, &frame_orientation_b);
+	vector_from_points3d(&frame_orientation_a.translation, &frame_orientation_b.translation, velocity);
 	scale_vector3d(velocity, k_animation_frames_per_second * playback_speed, velocity);
 }
 
@@ -1610,19 +1610,19 @@ bool c_animation_manager::set_goal(string_id mode_name, string_id weapon_class_n
 		&& !TEST_BIT(flags, _do_not_play_animation_bit))
 	{
 		c_animation_id transition_animation;
-		bool wait_required = false;
+		bool wait_for_next_transition = false;
 
 		if (!TEST_BIT(flags, _disable_transitions_bit))
 		{
-			transition_animation = locate_transition_animation(filtered_settings.mode, filtered_settings.state, &wait_required);
-			wait_required &= !paused();
-			wait_required &= m_animation_channel[k_state_channel].valid() && !m_animation_channel[k_state_channel].paused();
-			wait_required &= TEST_BIT(flags, _allow_transition_delays_bit);
+			transition_animation = locate_transition_animation(filtered_settings.mode, filtered_settings.state, &wait_for_next_transition);
+			wait_for_next_transition &= !paused();
+			wait_for_next_transition &= m_animation_channel[k_state_channel].valid() && !m_animation_channel[k_state_channel].paused();
+			wait_for_next_transition &= TEST_BIT(flags, _allow_transition_delays_bit);
 		}
 
-		SET_BIT(m_internal_flags, _animation_manager_waiting_for_transition_bit, wait_required);
+		SET_BIT(m_internal_flags, _animation_manager_waiting_for_transition_bit, wait_for_next_transition);
 
-		if (transition_animation.valid() || !wait_required)
+		if (transition_animation.valid() || !wait_for_next_transition)
 		{
 			real transfer_fraction = 0.0f;
 
@@ -1980,21 +1980,21 @@ bool c_animation_manager::update_analog_movement_from_throttle(long object_index
 				&& m_animation_channel[k_blend_state_channel].get_animation()->frame_count > 0)
 			{
 				c_animation_data animation_data;
-				real_vector3d average_velocity;
-				real average_yaw_rate;
+				real_vector3d frame_vector;
+				real bugus_yaw;
 
 				m_animation_channel[k_state_channel].get_animation_data(&animation_data);
-				animation_data.get_average_motion_data(&average_velocity, &average_yaw_rate);
+				animation_data.get_average_motion_data(&frame_vector, &bugus_yaw);
 
 				real throttle_squared = magnitude_squared3d(throttle);
 				if (throttle_squared > 0.0f)
 				{
-					real_vector3d desired_velocity;
+					real_vector3d velocity;
 					real throttle_magnitude = approximate_square_root(throttle_squared);
 
 					throttle_magnitude = PIN(throttle_magnitude, 0.0f, 1.0f);
-					scale_vector3d(&average_velocity, game_tick_rate() * throttle_magnitude, &desired_velocity);
-					success = update_analog_movement_from_desired_velocity(object_index, &desired_velocity);
+					scale_vector3d(&frame_vector, game_tick_rate() * throttle_magnitude, &velocity);
+					success = update_analog_movement_from_desired_velocity(object_index, &velocity);
 				}
 			}
 		}

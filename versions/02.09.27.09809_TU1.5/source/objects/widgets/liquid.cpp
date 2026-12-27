@@ -302,18 +302,18 @@ void liquid_update_scale_for_effect(long liquid_definition_index, long object_in
 {
 	if (g_liquid_data && g_liquid_data->valid && liquid_definition_index != NONE && object_index != NONE)
 	{
-		liquid_definition *liquid_definition = liquid_definition_get(liquid_definition_index);
+		liquid_definition *s_liquid_definition = liquid_definition_get(liquid_definition_index);
 		long liquid_index;
 
 		for (liquid_index = data_next_index(g_liquid_data, NONE); liquid_index != NONE; liquid_index = data_next_index(g_liquid_data, liquid_index))
 		{
 			liquid_datum *liquid = liquid_get(liquid_index);
-			struct liquid_definition *this_definition = liquid_definition_get(liquid->definition_index);
+			struct liquid_definition *liquid_definition = liquid_definition_get(liquid->definition_index);
 
 			if (liquid->object_index == object_index
 				&& liquid->definition_index == liquid_definition_index
-				&& this_definition->type == _liquid_type_standard
-				&& liquid_definition->type == _liquid_type_standard)
+				&& liquid_definition->type == _liquid_type_standard
+				&& s_liquid_definition->type == _liquid_type_standard)
 			{
 				liquid->scale = PIN(scale, 0.0f, 1.0f);
 			}

@@ -58,11 +58,11 @@ bool lightmap_cluster_validate(structure_cluster const *cluster, structure_light
 
 	if (cluster_info)
 	{
-		real_rectangle3d intersection = *global_null_rectangle3d;
+		real_rectangle3d intersection_test = *global_null_rectangle3d;
 
-		if (real_rectangle3d_compute_intersection(&cluster->bounds, &cluster_info->bounds, &intersection))
+		if (real_rectangle3d_compute_intersection(&cluster->bounds, &cluster_info->bounds, &intersection_test))
 		{
-			real intersection_volume = real_rectangle3d_volume(&intersection);
+			real intersection_volume = real_rectangle3d_volume(&intersection_test);
 			real cluster_volume = real_rectangle3d_volume(&cluster->bounds);
 			real volume_threshold = 0.9f;
 

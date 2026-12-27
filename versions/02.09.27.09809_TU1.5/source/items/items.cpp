@@ -618,8 +618,8 @@ static void item_update_collsion_effects(long item_index, real_point3d const *ne
 	match_assert(THIS_FILE, 719, collision!=NULL);
 	match_assert(THIS_FILE, 720, new_position!=NULL);
 
-	real_vector3d impact_direction = *new_velocity;
-	real velocity_magnitude = normalize3d_with_default(&impact_direction, global_down3d);
+	real_vector3d normalized_velocity = *new_velocity;
+	real velocity_magnitude = normalize3d_with_default(&normalized_velocity, global_down3d);
 	real scale = velocity_magnitude / k_item_maximum_speed;
 
 	scale = PIN(scale, 0.0f, 1.0f);
@@ -643,7 +643,7 @@ static void item_update_collsion_effects(long item_index, real_point3d const *ne
 			(e_sweetener_size)sweetener_size,
 			collision->global_material_type,
 			&collision->point,
-			&impact_direction,
+			&normalized_velocity,
 			&collision->plane.n,
 			&collision->location,
 			scale);
@@ -880,7 +880,7 @@ void item_clear_resting_surface(long item_index)
 void item_accelerate(long item_index, real_vector3d const *acceleration, bool detonates_explosives)
 {
 	item_datum *item = item_get(item_index);
-	item_definition const *definition = item_definition_get(item->definition_index);
+	item_definition const *item_definition = item_definition_get(item->definition_index);
 
 	if (!item->item.flags.test(_item_does_not_accelerate_bit))
 	{
@@ -892,7 +892,7 @@ void item_accelerate(long item_index, real_vector3d const *acceleration, bool de
 
 			if (detonates_explosives
 				&& !game_is_multiplayer()
-				&& definition->item.flags.test(_item_destroyed_by_explosions_bit))
+				&& item_definition->item.flags.test(_item_destroyed_by_explosions_bit))
 			{
 				item_detonate(item_index);
 			}

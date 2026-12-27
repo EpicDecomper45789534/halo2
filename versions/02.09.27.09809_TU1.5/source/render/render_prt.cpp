@@ -686,10 +686,10 @@ rasterizer_vertex_buffer *c_prt_manager::get_pca_weights_vb_new(prt_info *info, 
 		{
 			rasterizer_vertex_buffer *vertex_buffer = TAG_BLOCK_GET_ELEMENT(&info->vertex_buffers, 0, rasterizer_vertex_buffer);
 			bool compressed = vertex_buffer->type == _rasterizer_vertex_declaration_pca_weights_compressed;
-			long offset_bytes = compressed ? vertex_offset * sizeof(s_compressed_pca_vertex) : vertex_offset * sizeof(s_pca_vertex);
+			long byte_offset = compressed ? vertex_offset * sizeof(s_compressed_pca_vertex) : vertex_offset * sizeof(s_pca_vertex);
 
-			vertex_buffer->actual_vertex_offset_bytes = offset_bytes;
-			vertex_buffer->default_vertex_offset_bytes = offset_bytes;
+			vertex_buffer->actual_vertex_offset_bytes = byte_offset;
+			vertex_buffer->default_vertex_offset_bytes = byte_offset;
 
 			return vertex_buffer;
 		}

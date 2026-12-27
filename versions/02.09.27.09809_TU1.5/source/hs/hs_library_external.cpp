@@ -375,13 +375,13 @@ void hs_object_destroy_all_type_mask(long mask)
 {
 	if (TEST_BIT(mask, _object_type_vehicle))
 	{
-		c_data_iterator<player_datum> iterator;
+		c_data_iterator<player_datum> player_iterator;
 
-		iterator.begin(player_data);
+		player_iterator.begin(player_data);
 
-		while (iterator.next())
+		while (player_iterator.next())
 		{
-			player_datum *player = iterator.get_datum();
+			player_datum *player = player_iterator.get_datum();
 
 			if (player->unit_index != NONE && object_get_ultimate_parent(player->unit_index) != player->unit_index)
 			{

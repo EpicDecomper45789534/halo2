@@ -375,7 +375,7 @@ void model_adjust_node_matrices_children_recursive(render_model_definition const
 void model_get_node_orientations(render_model_definition const *render_model, long node_orientation_count, real_orientation *node_orientations)
 {
 	static profile_section profile_section_model_get_node_orientations = { "model_get_node_orientations", NONE, true };
-	c_profile_section_scoped section(&profile_section_model_get_node_orientations);
+	c_profile_section_scoped profile_scope_model_get_node_orientations(&profile_section_model_get_node_orientations);
 	long node_index;
 
 	match_assert(THIS_FILE, 452, render_model);

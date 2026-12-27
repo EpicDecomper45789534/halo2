@@ -251,12 +251,12 @@ void editor_camera_set_unit_focus(long unit_index)
 	unit_focus = unit_index;
 	if (editor_camera)
 	{
-		real_matrix4x3 focus_space;
+		real_matrix4x3 object_space;
 
-		scripted_camera_get_relative_object_space(unit_focus, &focus_space);
+		scripted_camera_get_relative_object_space(unit_focus, &object_space);
 		if (unit_index != NONE)
 		{
-			matrix4x3_inverse_transform_point(&focus_space, &editor_camera->position, &unit_offset);
+			matrix4x3_inverse_transform_point(&object_space, &editor_camera->position, &unit_offset);
 		}
 		else
 		{

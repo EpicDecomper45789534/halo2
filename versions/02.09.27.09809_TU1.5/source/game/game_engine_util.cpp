@@ -225,26 +225,26 @@ bool c_netgame_teleporter::blocked(long player_index)
 	match_assert(THIS_FILE, 120, player->unit_index!=NONE);
 
 	real_point3d destination_position;
-	real_point3d biped_base;
+	real_point3d biped_position;
 	real biped_height;
 	real biped_width;
-	real_point3d sphere_center;
+	real_point3d feature_center;
 	real combined_radius;
 	collision_feature_list features;
 
 	scenario_netpoint_get_position_and_facing(m_destination_netpoint_index, &destination_position, NULL);
-	biped_get_physics_pill(player->unit_index, &biped_base, &biped_height, &biped_width);
-	sphere_center = destination_position;
+	biped_get_physics_pill(player->unit_index, &biped_position, &biped_height, &biped_width);
+	feature_center = destination_position;
 	combined_radius = 0.5f * biped_height + biped_width;
-	sphere_center.z += combined_radius;
+	feature_center.z += combined_radius;
 
-	if (collision_get_features_in_sphere(_collision_test_for_teleporters_flags, &sphere_center, combined_radius, biped_height, biped_width, player->unit_index, NONE, &features))
+	if (collision_get_features_in_sphere(_collision_test_for_teleporters_flags, &feature_center, combined_radius, biped_height, biped_width, player->unit_index, NONE, &features))
 	{
 		collision_plane collision;
 
-		biped_base = destination_position;
-		biped_base.z += biped_width;
-		if (collision_features_test_point(&features, &biped_base, &collision))
+		biped_position = destination_position;
+		biped_position.z += biped_width;
+		if (collision_features_test_point(&features, &biped_position, &collision))
 		{
 			if (collision.object_index != NONE)
 			{
@@ -410,8 +410,8 @@ void c_netgame_teleporter::update()
 					{
 						s_game_globals *game_globals = scenario_get_game_globals();
 						s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-						s_multiplayer_runtime_globals_definition *runtime = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
-						s_multiplayer_constants *spawn_constants = TAG_BLOCK_GET_ELEMENT(&runtime->multiplayer_constants, 0, s_multiplayer_constants);
+						s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
+						s_multiplayer_constants *spawn_constants = TAG_BLOCK_GET_ELEMENT(&runtime_data->multiplayer_constants, 0, s_multiplayer_constants);
 
 						m_recharge_ticks = game_seconds_to_ticks_round(spawn_constants->teleporter_recharge_time);
 					}
@@ -1099,12 +1099,12 @@ void game_engine_handle_event(s_game_engine_event_data const *event_data)
 {
 	if (event_data->audience_player_index == NONE)
 	{
-		c_player_in_game_iterator iterator;
+		c_player_in_game_iterator player_iterator;
 
-		iterator.begin();
-		while (iterator.next())
+		player_iterator.begin();
+		while (player_iterator.next())
 		{
-			notify_audience_member_of_event(iterator.get_index(), event_data);
+			notify_audience_member_of_event(player_iterator.get_index(), event_data);
 		}
 	}
 	else
@@ -1316,12 +1316,12 @@ static void player_submit_event_response(long player_index, s_game_engine_event_
 				build_multiplayer_string(display_string, event_data, NUMBEROF(buffer), buffer);
 				if (TEST_BIT(response_definition->flags, _multiplayer_event_response_quantity_message_bit))
 				{
-					c_static_wchar_string<256> list_string;
-					wchar_t plural_message[256];
+					c_static_wchar_string<256> plural_list_string;
+					wchar_t plural_buffer[256];
 
-					string_list_get_normal_string(runtime_data->multiplayer_text.index, response_definition->display_string_plural_string, &list_string);
-					build_multiplayer_string(list_string, event_data, NUMBEROF(plural_message), plural_message);
-					hud_print_quantity_message(player->user_index, buffer, plural_message, event_data->event_quantity);
+					string_list_get_normal_string(runtime_data->multiplayer_text.index, response_definition->display_string_plural_string, &plural_list_string);
+					build_multiplayer_string(plural_list_string, event_data, NUMBEROF(plural_buffer), plural_buffer);
+					hud_print_quantity_message(player->user_index, buffer, plural_buffer, event_data->event_quantity);
 				}
 				else
 				{
@@ -1440,10 +1440,10 @@ long find_netpoints(real_point3d *center, real radius, real height, short type, 
 		real distance_squared = 0.0f;
 		if (center)
 		{
-			real_point3d position;
+			real_point3d netpoint_position;
 
-			scenario_netpoint_get_position_and_facing(netpoint_index, &position, NULL);
-			distance_squared = distance_squared3d(&position, center);
+			scenario_netpoint_get_position_and_facing(netpoint_index, &netpoint_position, NULL);
+			distance_squared = distance_squared3d(&netpoint_position, center);
 		}
 
 		if (center && radius >= 0.0f && distance_squared > max_distance_squared)
@@ -1473,11 +1473,11 @@ long find_netpoints(real_point3d *center, real radius, real height, short type, 
 
 long find_netpoint(real_point3d *center, real radius, real height, short type, short team_index, short identifier)
 {
-	long netpoint_index = NONE;
+	long result = NONE;
 
-	find_netpoints(center, radius, height, type, team_index, identifier, 1, &netpoint_index);
+	find_netpoints(center, radius, height, type, team_index, identifier, 1, &result);
 
-	return netpoint_index;
+	return result;
 }
 
 void handle_scenario_default_starting_equipment(long unit_index, long *frag_grenade_count, long *plasma_grenade_count)
@@ -1504,8 +1504,8 @@ void handle_scenario_default_starting_equipment(long unit_index, long *frag_gren
 			{
 				if (starting_equipment->item_collections[collection_index].index != NONE)
 				{
-					string_id variant_name;
-					long item_definition_index = random_item(starting_equipment->item_collections[collection_index].index, &variant_name);
+					string_id dummy;
+					long item_definition_index = random_item(starting_equipment->item_collections[collection_index].index, &dummy);
 
 					if (item_definition_index != NONE)
 					{

@@ -637,9 +637,9 @@ static bool effect_in_player_range(s_effect_creation_data const *creation_data)
 
 	if (creation_data->definition_index != NONE && creation_data->collision && creation_data->collision->location.cluster_index != NONE && !cinematic_in_progress())
 	{
-		effect_definition const *effect_definition = effect_definition_get(creation_data->definition_index);
-		real always_play_distance = effect_definition->always_play_distance;
-		real never_play_distance = effect_definition->never_play_distance;
+		effect_definition const *definition = effect_definition_get(creation_data->definition_index);
+		real always_play_distance = definition->always_play_distance;
+		real never_play_distance = definition->never_play_distance;
 
 		if (always_play_distance != 0.0f && never_play_distance != 0.0f)
 		{
@@ -1345,9 +1345,9 @@ bool dangerous_effects_near_player(void)
 	for (long effect_index = data_next_index(effect_data, NONE); effect_index != NONE; effect_index = data_next_index(effect_data, effect_index))
 	{
 		effect_datum *effect = effect_get(effect_index);
-		effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
+		effect_definition const *definition = effect_definition_get(effect->definition_index);
 
-		if (!effect->flags.test(_effect_stopped_bit) && effect_definition->runtime_danger_radius != 0.0f)
+		if (!effect->flags.test(_effect_stopped_bit) && definition->runtime_danger_radius != 0.0f)
 		{
 			c_data_iterator<player_datum> player_iterator;
 
@@ -1378,7 +1378,7 @@ bool dangerous_effects_near_player(void)
 							world_point = location->matrix.position;
 						}
 
-						if (point_in_sphere(&object->object.bounding_sphere_center, &world_point, (object->object.bounding_sphere_radius) + effect_definition->runtime_danger_radius))
+						if (point_in_sphere(&object->object.bounding_sphere_center, &world_point, (object->object.bounding_sphere_radius) + definition->runtime_danger_radius))
 						{
 							result = true;
 							goto done;
@@ -1416,10 +1416,10 @@ static long effect_allocate(long definition_index, s_damage_owner const *damage_
 
 				if (debug_effects_allocation && effect_index == NONE && damage_owner && damage_owner->damage_owner_object_index != NONE)
 				{
-					real_point3d origin;
+					real_point3d position;
 
-					object_get_origin(damage_owner->damage_owner_object_index, &origin);
-					render_debug_string_at_point(&origin, "BLAM!", global_real_argb_red);
+					object_get_origin(damage_owner->damage_owner_object_index, &position);
+					render_debug_string_at_point(&position, "BLAM!", global_real_argb_red);
 				}
 
 				if (effect_index != NONE)
@@ -2506,11 +2506,11 @@ static void effect_generate_beams(effect_datum *effect)
 			if (location->node_designator != NONE)
 			{
 				real_matrix4x3 node_matrix;
-				real_matrix4x3 world_matrix;
+				real_matrix4x3 xformed_matrix;
 
 				effect_get_node_matrix(effect, location->node_designator, &node_matrix);
-				matrix4x3_multiply(&node_matrix, &location->matrix, &world_matrix);
-				beam_definition->render(age, &world_matrix);
+				matrix4x3_multiply(&node_matrix, &location->matrix, &xformed_matrix);
+				beam_definition->render(age, &xformed_matrix);
 			}
 			else
 			{
@@ -2628,7 +2628,7 @@ static void effect_generate_parts(effect_datum *effect)
 
 				if (part_definition->flags.test(_effect_part_definition_offset_sphere_bit))
 				{
-					real unobstructed_distance;
+					real obstructed_radius;
 					real radius_modifier = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 3339, part_definition->radius_modifier_lower_bound, part_definition->radius_modifier_upper_bound);
 					unsigned long collision_flags =
 						FLAG(_collision_test_structure_bit) |
@@ -2644,7 +2644,7 @@ static void effect_generate_parts(effect_datum *effect)
 						ignore_object_index = object_get_root_object(ignore_object_index);
 					}
 
-					collision_get_unobstructed_point(collision_flags, &world_point, radius_modifier, ignore_object_index, NONE, &world_point, &unobstructed_distance);
+					collision_get_unobstructed_point(collision_flags, &world_point, radius_modifier, ignore_object_index, NONE, &world_point, &obstructed_radius);
 					force_unattached = true;
 				}
 

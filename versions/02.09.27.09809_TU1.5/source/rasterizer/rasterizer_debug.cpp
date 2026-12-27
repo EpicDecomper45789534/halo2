@@ -357,18 +357,18 @@ void rasterizer_get_geometry_section_vertex(geometry_section const *section, geo
 	case _rasterizer_vertex_declaration_skinned_1_node_compressed:
 	{
 		vertex_position_node_compressed const *positions = (vertex_position_node_compressed const *)((char *)vb->base_address + vb->default_vertex_offset_bytes);
-		real_vector3d extent;
-		real_point3d result;
+		real_vector3d offset;
+		real_point3d compressed_triangle_point;
 
 		match_assert(THIS_FILE, 401, info);
 
-		extent.i = info->position_bounds.x1 - info->position_bounds.x0;
-		extent.j = info->position_bounds.y1 - info->position_bounds.y0;
-		extent.k = info->position_bounds.z1 - info->position_bounds.z0;
-		result.x = (UNCOMPRESS_POSITION(positions[vertex_buffer_position_index].x)) * extent.i + info->position_bounds.x0;
-		result.y = (UNCOMPRESS_POSITION(positions[vertex_buffer_position_index].y)) * extent.j + info->position_bounds.y0;
-		result.z = (UNCOMPRESS_POSITION(positions[vertex_buffer_position_index].z)) * extent.k + info->position_bounds.z0;
-		*point = result;
+		offset.i = info->position_bounds.x1 - info->position_bounds.x0;
+		offset.j = info->position_bounds.y1 - info->position_bounds.y0;
+		offset.k = info->position_bounds.z1 - info->position_bounds.z0;
+		compressed_triangle_point.x = (UNCOMPRESS_POSITION(positions[vertex_buffer_position_index].x)) * offset.i + info->position_bounds.x0;
+		compressed_triangle_point.y = (UNCOMPRESS_POSITION(positions[vertex_buffer_position_index].y)) * offset.j + info->position_bounds.y0;
+		compressed_triangle_point.z = (UNCOMPRESS_POSITION(positions[vertex_buffer_position_index].z)) * offset.k + info->position_bounds.z0;
+		*point = compressed_triangle_point;
 		if (node_index)
 		{
 			*node_index = positions[vertex_buffer_position_index].node_index;
@@ -400,10 +400,10 @@ bool rasterizer_debug_get_cluster_vertex_position(structure_cluster_data const *
 {
 	/* an original bug: not initialized; without vertices, or with a bad index, the function returns garbage */
 	bool success;
-	rasterizer_vertex_buffer const *vb = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.vertex_buffers, _cluster_vertex_buffer_position, rasterizer_vertex_buffer const);
+	rasterizer_vertex_buffer const *buffer = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.vertex_buffers, _cluster_vertex_buffer_position, rasterizer_vertex_buffer const);
 	real_point3d const *vertices;
 
-	if ((vertices = (real_point3d const *)((char *)vb->base_address + vb->default_vertex_offset_bytes)) != NULL && vertex_index >= 0 && vertex_index < vb->count)
+	if ((vertices = (real_point3d const *)((char *)buffer->base_address + buffer->default_vertex_offset_bytes)) != NULL && vertex_index >= 0 && vertex_index < buffer->count)
 	{
 		*position = vertices[vertex_index];
 		match_assert_valid_real_point3d(THIS_FILE, 449, position);

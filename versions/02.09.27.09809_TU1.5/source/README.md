@@ -48,10 +48,11 @@ baseline, run `git log 3ea5a5f9^..a5a6a1f2 -- versions/02.09.27.09809`.
 Two commits in that range touched September 27: `4b84dfe4` recovered names and
 corrected declarations, and `922b8eff` removed duplicate prototypes. Of the
 459 paths in their combined diff, 188 have the same relative path here.
-The migration changed declarations or names in 144 of those files. In
+The initial migration changed declarations or names in 144 of those files. In
 the other 44, the TU source already agreed or lacked the affected code.
 Related declarations, callers and earlier name recoveries account for 38
-more files. These counts exclude whitespace changes.
+more files. These counts exclude whitespace changes and the later pass
+over the names recovered in `dc1910ea` and `dc01377e`.
 
 The Xbox code uses the recovered names where the definitions agree. For
 example, [geometry parts](geometry/geometry_definitions_new.h) and their
@@ -60,10 +61,20 @@ use `indices_start_index` and `indices_length`. The [level records](main/level_d
 share `e_scenario_type` with the scenario code and retain the March layout.
 The header forward-declares that enum. Including `scenario/scenario.h`
 there brings 84 bytes of unused math constants into `level_definitions.obj`.
-The TU controller assertion keeps its own line number, 1193. The earlier
-Vista name recoveries in `dc1910ea` and `dc01377e` also supply local and
-member names, including `m_sh_order` in the [lighting code](render/render_prt.cpp).
-Windows editors and tag builders have no corresponding Xbox runtime code here.
+The TU controller assertion keeps its own line number, 1193.
+
+The Vista tools supply local and member names in both September trees.
+For example, [`c_havok_component::c_constraint::render_debug`](physics/havok_component.cpp)
+uses `constraint_position_a` and `constraint_position_b` for the two transformed
+pivots. Windows editors and tag builders have no corresponding Xbox runtime
+code here.
+
+The bodies of [`game_engine_update_performance_throttles`](game/game_engine.cpp)
+and [`player_effect_clear_initial_screen_fade`](effects/player_effects.cpp)
+agree with September 27. Their names are in `symbols.txt` because the
+reconstructed map omits both starts. No other TU file calls the fade routine.
+Adding its prototype to `player_effects.h` reverses two loads in `game_options_match`
+and changes the stack slots in `unit_euler_axis_buildplan` with VC7.1.
 
 The [rasterizer debug header](rasterizer/rasterizer_debug.h) uses `p0` and
 `p1` in `rasterizer_debug_line_screenspace`. The

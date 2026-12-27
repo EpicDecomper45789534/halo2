@@ -172,7 +172,7 @@ _k_action_to_copy_buffer_size = 0x00888D88 cache_files_windows.obj size:0x1C raw
 ?next_warning_time@?EC@??cache_file_copy_do_action@@YA_NXZ@4KA = 0x01417148 cache_files_windows.obj size:0x4
 
 # Inlined into game_engine_update and also emitted immediately after the team lookup.
-function 0x002C9BD0 blamlibXboxCache_Debug/game_engine.obj static ?game_engine_update_performance_settings@@YAXJ@Z
+function 0x002C9BD0 blamlibXboxCache_Debug/game_engine.obj static ?game_engine_update_performance_throttles@@YAXJ@Z
 
 # The independent tag reader precedes weapon_get_first_person_interface. The name and owner are inferred.
 function 0x00236570 objectslibXboxCache_Debug/weapons.obj global ?weapon_get_average_projectile_damage@@YAMJPAM@Z
@@ -334,7 +334,7 @@ function 0x000E0C50 networkinglibXboxCache_Debug/network_configuration.obj globa
 function 0x000E0C60 networkinglibXboxCache_Debug/network_configuration.obj global ?network_configuration_set_simulation_type@@YAXJ@Z
 ??_C@_0HG@EGIHKKEL@simulation_type?5?$DO?$DN?5_network_stor@ = 0x007F0188 network_storage_item.obj size:0x76 exact
 
-function 0x002D7070 blamlibXboxCache_Debug/player_effects.obj global ?scripted_player_effect_clear_initial_fade@@YAXXZ
+function 0x002D7070 blamlibXboxCache_Debug/player_effects.obj global ?player_effect_clear_initial_screen_fade@@YAXXZ
 _k_valid_real_epsilon = 0x0086D3CC player_effects.obj size:0x4
 _k_ring_fade_distance_scale = 0x009E9C50 game_engine_util.obj size:0x4
 _k_real_epsilon = 0x00881168 game_engine_util.obj size:0x4
@@ -2907,7 +2907,7 @@ _stipple_patterns = 0x00B3BEC0 rasterizer_stipple.obj size:0x880
 
 # rasterizer_text.obj
 _magic_number = 0x009905EC rasterizer_text.obj size:0x2
-_font_cache_changed_rect_profile = 0x009905F0 rasterizer_text.obj size:0x618
+_profile_section_font_cache_changed_rect = 0x009905F0 rasterizer_text.obj size:0x618
 _hardware_character_cache_globals = 0x00B30BB0 rasterizer_text.obj size:0x1810
 
 # rasterizer_transparent_geometry.obj
@@ -3362,7 +3362,7 @@ _profile_section_ai_path_test_ray2d_sector = 0x00A0D0B8 sector_geometry.obj size
 _profile_section_ai_path_test_ray2d = 0x00A0D6D0 sector_geometry.obj size:0x618
 
 # shader_postprocess_definitions.obj
-_k_shader_extern_definitions = 0x007A8CE0 shader_postprocess_definitions.obj size:0x468 raw
+_g_extern_remapping = 0x007A8CE0 shader_postprocess_definitions.obj size:0x468 raw
 
 # shell.obj
 _k_compatible_builds = 0x007A5D40 shell.obj size:0x8

@@ -156,62 +156,62 @@ bool geometry_part_type_is_transparent(long part_type)
 
 long geometry_material_get_diffuse_map_index(geometry_material const *material)
 {
-	long bitmap_index = NONE;
+	long bitmap_group_index = NONE;
 
 	if (material && material->shader.index != NONE)
 	{
 		s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, material->shader.index);
-		s_shader_postprocess_definition_new const *postprocess = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
+		s_shader_postprocess_definition_new const *shader_postprocess = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
 
-		bitmap_index = postprocess->get_bitmap_property(_shader_bitmap_property_diffuse_map)->bitmap_index;
+		bitmap_group_index = shader_postprocess->get_bitmap_property(_shader_bitmap_property_diffuse_map)->bitmap_index;
 
-		if (bitmap_index != NONE)
+		if (bitmap_group_index != NONE)
 		{
-			bitmap_index = postprocess->get_bitmap(bitmap_index)->bitmap_group_index;
+			bitmap_group_index = shader_postprocess->get_bitmap(bitmap_group_index)->bitmap_group_index;
 		}
 	}
 
-	return bitmap_index;
+	return bitmap_group_index;
 }
 
 long geometry_material_get_lightmap_alphatest_map_index(geometry_material const *material)
 {
-	long bitmap_index = NONE;
+	long bitmap_group_index = NONE;
 
 	if (material && material->shader.index != NONE)
 	{
 		s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, material->shader.index);
-		s_shader_postprocess_definition_new const *postprocess = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
+		s_shader_postprocess_definition_new const *shader_postprocess = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
 
-		bitmap_index = postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_alphatest_map)->bitmap_index;
+		bitmap_group_index = shader_postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_alphatest_map)->bitmap_index;
 
-		if (bitmap_index != NONE)
+		if (bitmap_group_index != NONE)
 		{
-			bitmap_index = postprocess->get_bitmap(bitmap_index)->bitmap_group_index;
+			bitmap_group_index = shader_postprocess->get_bitmap(bitmap_group_index)->bitmap_group_index;
 		}
 	}
 
-	return bitmap_index;
+	return bitmap_group_index;
 }
 
 long geometry_material_get_lightmap_translucent_map_index(geometry_material const *material)
 {
-	long bitmap_index = NONE;
+	long bitmap_group_index = NONE;
 
 	if (material && material->shader.index != NONE)
 	{
 		s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, material->shader.index);
-		s_shader_postprocess_definition_new const *postprocess = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
+		s_shader_postprocess_definition_new const *shader_postprocess = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
 
-		bitmap_index = postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_translucent_map)->bitmap_index;
+		bitmap_group_index = shader_postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_translucent_map)->bitmap_index;
 
-		if (bitmap_index != NONE)
+		if (bitmap_group_index != NONE)
 		{
-			bitmap_index = postprocess->get_bitmap(bitmap_index)->bitmap_group_index;
+			bitmap_group_index = shader_postprocess->get_bitmap(bitmap_group_index)->bitmap_group_index;
 		}
 	}
 
-	return bitmap_index;
+	return bitmap_group_index;
 }
 
 void geometry_material_get_lightmap_translucent_color(geometry_material const *material, real_rgb_color *color)
@@ -244,22 +244,22 @@ real geometry_material_get_lightmap_translucent_alpha(geometry_material const *m
 
 long geometry_material_get_lightmap_emissive_map_index(geometry_material const *material)
 {
-	long bitmap_index = NONE;
+	long bitmap_group_index = NONE;
 
 	if (material && material->shader.index != NONE)
 	{
 		s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, material->shader.index);
-		s_shader_postprocess_definition_new const *postprocess = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
+		s_shader_postprocess_definition_new const *shader_postprocess = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, 0, s_shader_postprocess_definition_new);
 
-		bitmap_index = postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_emissive_map)->bitmap_index;
+		bitmap_group_index = shader_postprocess->get_bitmap_property(_shader_bitmap_property_lightmap_emissive_map)->bitmap_index;
 
-		if (bitmap_index != NONE)
+		if (bitmap_group_index != NONE)
 		{
-			bitmap_index = postprocess->get_bitmap(bitmap_index)->bitmap_group_index;
+			bitmap_group_index = shader_postprocess->get_bitmap(bitmap_group_index)->bitmap_group_index;
 		}
 	}
 
-	return bitmap_index;
+	return bitmap_group_index;
 }
 
 void geometry_material_get_lightmap_emissive_color(geometry_material const *material, real_rgb_color *color)

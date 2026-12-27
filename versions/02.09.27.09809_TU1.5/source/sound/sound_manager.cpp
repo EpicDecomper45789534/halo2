@@ -525,7 +525,7 @@ void sound_render(void)
 	static profile_section profile_section_sound_debug_state_end = { "sound_debug_state_end", NONE, true };
 	static profile_section profile_section_sound_cache_idle = { "sound_cache_idle", NONE, true };
 
-	c_profile_attribute_scoped attribute(_profile_system_frame, _profile_frame_subsystem_sound);
+	c_profile_attribute_scoped profile_overview_sound_scope(_profile_system_frame, _profile_frame_subsystem_sound);
 
 	profile_enter(profile_section_sound_render);
 	collision_log_begin_period(_collision_period_sound_frame);
@@ -554,7 +554,7 @@ void sound_render(void)
 			profile_exit(profile_section_sound_get_platform_status);
 
 			{
-				c_profile_section_scoped section(&profile_section_sound_render_update);
+				c_profile_section_scoped profile_scope_sound_render_update(&profile_section_sound_render_update);
 
 				if (!g_sound_manager_globals->paused)
 				{
@@ -2793,36 +2793,36 @@ static void channel_refresh_location(short channel_index, s_sound_environment_pa
 				}
 
 				{
-					s_platform_sound_voice_update_definition voice_update;
+					s_platform_sound_voice_update_definition source_3d_update;
 					s_cache_file_sound_definition *definition = sound_definition_get(sound->definition_index);
 
-					voice_update.flags = 0;
-					voice_update.position = transformed_position;
+					source_3d_update.flags = 0;
+					source_3d_update.position = transformed_position;
 
 					if (environment_parameters)
 					{
 						real transmission_multiplier = sound_class_get(definition->class_index)->transmission_multiplier;
 						real exclusion_factor = 1.0f - environment_parameters->exclusion * transmission_multiplier;
 
-						voice_update.obstruction = PIN(environment_parameters->obstruction * transmission_multiplier, 0.0f, 1.0f);
-						voice_update.occlusion = PIN(environment_parameters->occlusion * transmission_multiplier, 0.0f, 1.0f);
-						voice_update.reverb_gain_db = sound_class_get(definition->class_index)->reverb_gain_db + real_gain_to_decibels(exclusion_factor);
-						voice_update.obstruction_interpolation_speed = sound_class_get(definition->class_index)->obstruction_maximum_bend * g_sound_manager_globals->seconds_elapsed;
-						voice_update.occlusion_interpolation_speed = sound_class_get(definition->class_index)->occlusion_maximum_bend * g_sound_manager_globals->seconds_elapsed;
+						source_3d_update.obstruction = PIN(environment_parameters->obstruction * transmission_multiplier, 0.0f, 1.0f);
+						source_3d_update.occlusion = PIN(environment_parameters->occlusion * transmission_multiplier, 0.0f, 1.0f);
+						source_3d_update.reverb_gain_db = sound_class_get(definition->class_index)->reverb_gain_db + real_gain_to_decibels(exclusion_factor);
+						source_3d_update.obstruction_interpolation_speed = sound_class_get(definition->class_index)->obstruction_maximum_bend * g_sound_manager_globals->seconds_elapsed;
+						source_3d_update.occlusion_interpolation_speed = sound_class_get(definition->class_index)->occlusion_maximum_bend * g_sound_manager_globals->seconds_elapsed;
 					}
 					else
 					{
-						voice_update.obstruction = 0.0f;
-						voice_update.occlusion = 0.0f;
-						voice_update.reverb_gain_db = sound_class_get(definition->class_index)->reverb_gain_db;
-						voice_update.obstruction_interpolation_speed = 0.0f;
-						voice_update.occlusion_interpolation_speed = 0.0f;
+						source_3d_update.obstruction = 0.0f;
+						source_3d_update.occlusion = 0.0f;
+						source_3d_update.reverb_gain_db = sound_class_get(definition->class_index)->reverb_gain_db;
+						source_3d_update.obstruction_interpolation_speed = 0.0f;
+						source_3d_update.occlusion_interpolation_speed = 0.0f;
 					}
 
-					SET_BIT(voice_update.flags, _platform_sound_voice_underwater_bit, listener->underwater);
-					SET_BIT(voice_update.flags, _platform_sound_voice_override_rolloff_bit, true);
+					SET_BIT(source_3d_update.flags, _platform_sound_voice_underwater_bit, listener->underwater);
+					SET_BIT(source_3d_update.flags, _platform_sound_voice_override_rolloff_bit, true);
 
-					platform_sound_voice_update_properties(channel->hardware_voice_index, &voice_update);
+					platform_sound_voice_update_properties(channel->hardware_voice_index, &source_3d_update);
 				}
 			}
 		}
@@ -3391,15 +3391,15 @@ void sound_debug_render(void)
 	if (debug_sound)
 	{
 		char buffer[8192];
-		short tab_stop;
+		short tab_stops;
 
 		for (long sound_index = data_next_index(g_sound_data, NONE); sound_index != NONE; sound_index = data_next_index(g_sound_data, sound_index))
 		{
 			render_debug_sound(sound_index);
 		}
 
-		tab_stop = 320;
-		draw_string_set_tab_stops(&tab_stop, 1);
+		tab_stops = 320;
+		draw_string_set_tab_stops(&tab_stops, 1);
 
 		csnzprintf(buffer, sizeof(buffer), "|tsound datums: %d|n|tlooping sound datums: %d|n|tplayback controllers: %d|n|tsound effects: %d|n|tvoices: %d",
 			g_sound_data ? g_sound_data->actual_count : NONE,

@@ -226,7 +226,7 @@ protected:
 	hkVector4 m_offsetLow;
 	hkVector4 m_offsetHigh;
 	hkVector4 m_scale;
-	hkArray<hkBpNode> m_nodes;
+	hkArray<hkBpNode> m_sphere_tree;
 	hkBpAxis m_axis[3];
 };
 
@@ -609,12 +609,12 @@ static void havok_initialize_object_rigid_bodies()
 #ifdef DEBUG
 	{
 		long current_havok_components_allocated_count = 0;
-		c_object_iterator<object_datum> iterator;
+		c_object_iterator<object_datum> local_iterator;
 
-		iterator.begin(0, 0);
-		while (iterator.next())
+		local_iterator.begin(0, 0);
+		while (local_iterator.next())
 		{
-			object_datum *object = object_get(iterator.get_index());
+			object_datum *object = object_get(local_iterator.get_index());
 			match_vassert(THIS_FILE, 680, object->object.havok_component_index==NONE || object->object.physics_flags.test(_object_allocated_havok_component_bit), "object->object.havok_component_index==NONE || TEST_FLAG(object->object.physics_flags, _object_allocated_havok_component_bit)");
 			if (object->object.physics_flags.test(_object_allocated_havok_component_bit))
 			{
@@ -767,7 +767,7 @@ static void havok_initialize_havok_world()
 
 			hkArray<hk3AxisSweep::hkBpNode> &getNodes()
 			{
-				return m_nodes;
+				return m_sphere_tree;
 			}
 
 			hk3AxisSweep::hkBpAxis &getAxis(long dimension)
@@ -1346,12 +1346,12 @@ static void havok_build_environment_surface_mopp()
 
 	match_vassert(THIS_FILE, 1698, mopp_shape, "havok couldn't create mopp shape for global collision bsp");
 
-	hkRigidBodyCinfo rigid_body_info;
-	rigid_body_info.m_shape = get_havok_constants()->havok_weld_environment ? static_cast<hkShape *>(welder_shape) : static_cast<hkShape *>(mopp_shape);
-	rigid_body_info.m_collisionFilterInfo = hkGroupFilter::calcFilterInfo(_havok_group_environment, 0);
-	rigid_body_info.m_motionType = hkRigidBodyCinfo::MOTION_FIXED;
+	hkRigidBodyCinfo body_info;
+	body_info.m_shape = get_havok_constants()->havok_weld_environment ? static_cast<hkShape *>(welder_shape) : static_cast<hkShape *>(mopp_shape);
+	body_info.m_collisionFilterInfo = hkGroupFilter::calcFilterInfo(_havok_group_environment, 0);
+	body_info.m_motionType = hkRigidBodyCinfo::MOTION_FIXED;
 
-	hkRigidBody *rigid_body = new hkRigidBody(rigid_body_info);
+	hkRigidBody *rigid_body = new hkRigidBody(body_info);
 	match_vassert(THIS_FILE, 1736, rigid_body, "havok couldn't create rigid body for global collision bsp");
 
 	match_assert(THIS_FILE, 1737, g_havok_globals.environment_body==NULL);
@@ -1416,13 +1416,13 @@ void havok_update()
 		}
 
 		{
-			hkStepInfo step_info;
-			step_info.m_deltaTime = time_step;
-			step_info.m_invDeltaTime = 1.0f / time_step;
+			hkStepInfo simulation_step_info;
+			simulation_step_info.m_deltaTime = time_step;
+			simulation_step_info.m_invDeltaTime = 1.0f / time_step;
 
 			havok_memory_garbage_collect();
 			havok_prepare_fpu_for_update();
-			g_havok_world->simulate(step_info);
+			g_havok_world->simulate(simulation_step_info);
 			havok_restore_fpu_from_update();
 		}
 		havok_simulation_island_cleanup_resources();
@@ -1488,31 +1488,31 @@ void havok_debug_render()
 	if (get_havok_constants()->havok_render_shape_properties)
 	{
 		s_observer_result const *camera = observer_get_camera(0);
-		hkWorldRayCastInput input;
-		hkWorldRayCastOutput output;
+		hkWorldRayCastInput ray_cast_input;
+		hkWorldRayCastOutput ray_cast_output;
 		real_point3d end_point;
 
 		point_from_line3d(&camera->position, &camera->forward, 100.0f, &end_point);
-		hkVector4_from_real_point3d(&input.m_from, &camera->position);
-		hkVector4_from_real_point3d(&input.m_to, &end_point);
-		input.m_enableShapeCollectionFilter = true;
-		input.m_filterInfo = 0;
+		hkVector4_from_real_point3d(&ray_cast_input.m_from, &camera->position);
+		hkVector4_from_real_point3d(&ray_cast_input.m_to, &end_point);
+		ray_cast_input.m_enableShapeCollectionFilter = true;
+		ray_cast_input.m_filterInfo = 0;
 
 		g_physics_debug_status_lines[0].text.clear();
 		g_physics_debug_status_lines[1].text.clear();
 
-		g_havok_world->castRay(input, output);
-		if (output.hasHit())
+		g_havok_world->castRay(ray_cast_input, ray_cast_output);
+		if (ray_cast_output.hasHit())
 		{
-			hkShape const *shape = output.m_rootCollidable->getShape();
+			hkShape const *shape = ray_cast_output.m_rootCollidable->getShape();
 			if (shape)
 			{
-				real_point3d point = camera->position;
-				point_from_line3d(&point, &camera->forward, 0.1f, &point);
-				render_debug_point(true, &point, 0.001f, global_real_argb_blue);
+				real_point3d retical = camera->position;
+				point_from_line3d(&retical, &camera->forward, 0.1f, &retical);
+				render_debug_point(true, &retical, 0.001f, global_real_argb_blue);
 
 				real_matrix4x3 matrix;
-				matrix4x3_from_hkTransform(&matrix, &output.m_rootCollidable->getTransform());
+				matrix4x3_from_hkTransform(&matrix, &ray_cast_output.m_rootCollidable->getTransform());
 
 				while (shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP || shape->getType() == HK_SHAPE_CONVEX_WELDER || shape->getType() == HK_SHAPE_MOPP)
 				{
@@ -1537,36 +1537,36 @@ void havok_debug_render()
 					bool phantom_shape = false;
 					hkShapeCollection::AllocBuffer buffer;
 
-					if (shape && is_havok_shape_collection(shape) && output.m_shapeKey != HK_INVALID_SHAPE_KEY)
+					if (shape && is_havok_shape_collection(shape) && ray_cast_output.m_shapeKey != HK_INVALID_SHAPE_KEY)
 					{
-						shape = static_cast<hkShapeCollection const *>(shape)->getChildShape(output.m_shapeKey, buffer);
+						shape = static_cast<hkShapeCollection const *>(shape)->getChildShape(ray_cast_output.m_shapeKey, buffer);
 					}
 
 					if (shape)
 					{
 						if (!is_havok_convex_shape(shape))
 						{
-							hkRigidBody *rigid_body = hkGetRigidBody(output.m_rootCollidable);
+							hkRigidBody *rigid_body = hkGetRigidBody(ray_cast_output.m_rootCollidable);
 							if (rigid_body)
 							{
-								hkShapeRayCastInput shape_input;
-								hkShapeRayCastOutput shape_output;
+								hkShapeRayCastInput shape_ray_cast_input;
+								hkShapeRayCastOutput shape_ray_cast_output;
 
-								shape_input.m_from.setTransformedInversePos(rigid_body->getTransform(), input.m_from);
-								shape_input.m_to.setTransformedInversePos(rigid_body->getTransform(), input.m_to);
-								shape_input.m_filterInfo = 0;
+								shape_ray_cast_input.m_from.setTransformedInversePos(rigid_body->getTransform(), ray_cast_input.m_from);
+								shape_ray_cast_input.m_to.setTransformedInversePos(rigid_body->getTransform(), ray_cast_input.m_to);
+								shape_ray_cast_input.m_filterInfo = 0;
 
-								shape->castRay(shape_input, shape_output);
-								if (shape_output.hasHit())
+								shape->castRay(shape_ray_cast_input, shape_ray_cast_output);
+								if (shape_ray_cast_output.hasHit())
 								{
 									while (shape->getType() == HK_SHAPE_UTILITY_CONVEX_SWEEP || shape->getType() == HK_SHAPE_CONVEX_WELDER || shape->getType() == HK_SHAPE_MOPP || shape->getType() == HK_SHAPE_TRANSFORM)
 									{
 										if (shape->getType() == HK_SHAPE_TRANSFORM)
 										{
 											hkTransformShape const *transform_shape = static_cast<hkTransformShape const *>(shape);
-											real_matrix4x3 transform_matrix;
-											matrix4x3_from_hkTransform(&transform_matrix, &transform_shape->getTransform());
-											matrix4x3_multiply(&matrix, &transform_matrix, &matrix);
+											real_matrix4x3 transform_shape_matrix;
+											matrix4x3_from_hkTransform(&transform_shape_matrix, &transform_shape->getTransform());
+											matrix4x3_multiply(&matrix, &transform_shape_matrix, &matrix);
 											shape = transform_shape->getChildShape();
 										}
 
@@ -1588,8 +1588,8 @@ void havok_debug_render()
 
 									if (is_havok_shape_collection(shape))
 									{
-										hkShapeCollection::AllocBuffer child_buffer;
-										shape = static_cast<hkShapeCollection const *>(shape)->getChildShape(shape_output.m_shapeKey, child_buffer);
+										hkShapeCollection::AllocBuffer buffer2;
+										shape = static_cast<hkShapeCollection const *>(shape)->getChildShape(shape_ray_cast_output.m_shapeKey, buffer2);
 									}
 								}
 								else
@@ -1599,10 +1599,10 @@ void havok_debug_render()
 							}
 						}
 
-						hkRigidBody const *rigid_body = hkGetRigidBody(output.m_rootCollidable);
+						hkRigidBody const *rigid_body = hkGetRigidBody(ray_cast_output.m_rootCollidable);
 						if (rigid_body)
 						{
-							c_global_material_type material_type = k_global_material_type_default;
+							c_global_material_type global_material_type = k_global_material_type_default;
 							real friction = 0.0f;
 							real restitution = 0.0f;
 
@@ -1613,11 +1613,11 @@ void havok_debug_render()
 								shape = static_cast<hkTransformShape const *>(shape)->getChildShape();
 							}
 
-							calculate_havok_shape_properties(shape, rigid_body, &friction, &restitution, &material_type);
+							calculate_havok_shape_properties(shape, rigid_body, &friction, &restitution, &global_material_type);
 
-							if (global_get_material(material_type))
+							if (global_get_material(global_material_type))
 							{
-								g_physics_debug_status_lines[0].text.print("global material: %s", string_id_get_string_const(global_get_material(material_type)->material_name));
+								g_physics_debug_status_lines[0].text.print("global material: %s", string_id_get_string_const(global_get_material(global_material_type)->material_name));
 								g_physics_debug_status_lines[1].text.print("friction: %.3f, restitution %.3f", friction, restitution);
 							}
 							else
@@ -1661,8 +1661,8 @@ void havok_profile_end()
 		heading += "useconds";
 		g_havok_globals.monitor_capture_stream_utility->m_heading = heading;
 
-		hkOstream stream(filename);
-		g_havok_globals.monitor_capture_stream_utility->writeStatistics(stream, hkMonitorCaptureStreamUtility::REPORT_ALL);
+		hkOstream ostr(filename);
+		g_havok_globals.monitor_capture_stream_utility->writeStatistics(ostr, hkMonitorCaptureStreamUtility::REPORT_ALL);
 		g_havok_globals.monitor_capture_stream_utility->reset();
 
 		delete g_havok_globals.monitor_capture_stream_utility;
@@ -2397,19 +2397,19 @@ bool havok_world_shape_collides(hkShape const *shape, long havok_component_to_ig
 
 	match_assert(THIS_FILE, 3090, g_havok_world && shape && transform);
 
-	hkSimpleShapePhantomCinfo phantom_info;
-	c_penetration_collector collector(havok_component_to_ignore_index);
+	hkSimpleShapePhantomCinfo info;
+	c_penetration_collector penetration_collector(havok_component_to_ignore_index);
 
-	phantom_info.m_shape = shape;
-	phantom_info.m_collisionFilterInfo = filter_info;
-	hkTransform_from_matrix4x3(&phantom_info.m_transform, transform);
+	info.m_shape = shape;
+	info.m_collisionFilterInfo = filter_info;
+	hkTransform_from_matrix4x3(&info.m_transform, transform);
 
-	hkSimpleShapePhantom *simple_shape_phantom = new hkSimpleShapePhantom(phantom_info);
+	hkSimpleShapePhantom *simple_shape_phantom = new hkSimpleShapePhantom(info);
 
 	havok_prepare_fpu_for_update();
 	g_havok_world->addPhantom(simple_shape_phantom);
-	simple_shape_phantom->getPenetrations(collector);
-	bool found_collision = collector.found_collision();
+	simple_shape_phantom->getPenetrations(penetration_collector);
+	bool found_collision = penetration_collector.found_collision();
 	g_havok_world->removePhantom(simple_shape_phantom);
 	havok_restore_fpu_from_update();
 
@@ -2610,29 +2610,29 @@ void havok_notify_environment_changed_shape_in_rectangle(real_rectangle3d const 
 		}
 	};
 
-	hkBroadPhase::hkCastAabbInput input;
-	input.m_from.set(rectangle->x0, rectangle->y0, rectangle->z0);
-	input.m_to.set(rectangle->x1, rectangle->y1, rectangle->z1);
-	input.m_halfExtents.setSub4(input.m_to, input.m_from);
-	input.m_halfExtents.mul4(0.5f);
+	hkBroadPhase::hkCastAabbInput aabb_input;
+	aabb_input.m_from.set(rectangle->x0, rectangle->y0, rectangle->z0);
+	aabb_input.m_to.set(rectangle->x1, rectangle->y1, rectangle->z1);
+	aabb_input.m_halfExtents.setSub4(aabb_input.m_to, aabb_input.m_from);
+	aabb_input.m_halfExtents.mul4(0.5f);
 
-	c_broad_phase_collector collector;
-	g_havok_world->getBroadPhase()->castAabb(input, collector);
+	c_broad_phase_collector broad_phase_collector;
+	g_havok_world->getBroadPhase()->castAabb(aabb_input, broad_phase_collector);
 }
 
 static void havok_activate_object_neighbors(long object_index)
 {
-	hkAabbPhantomCinfo phantom_info;
+	hkAabbPhantomCinfo aabb_phantom_construction_info;
 	real_point3d center;
 	real radius;
 
 	object_get_bounding_sphere(object_index, &center, &radius);
 	radius += 2.0f * get_havok_constants()->havok_collision_tolerance;
 
-	phantom_info.m_min.set(center.x - radius, center.y - radius, center.z - radius);
-	phantom_info.m_max.set(center.x + radius, center.y + radius, center.z + radius);
+	aabb_phantom_construction_info.m_min.set(center.x - radius, center.y - radius, center.z - radius);
+	aabb_phantom_construction_info.m_max.set(center.x + radius, center.y + radius, center.z + radius);
 
-	hkAabbPhantom *aabb_phantom = new hkAabbPhantom(phantom_info);
+	hkAabbPhantom *aabb_phantom = new hkAabbPhantom(aabb_phantom_construction_info);
 
 	match_assert(THIS_FILE, 3388, g_havok_world!=NULL);
 	g_havok_world->addPhantom(aabb_phantom);

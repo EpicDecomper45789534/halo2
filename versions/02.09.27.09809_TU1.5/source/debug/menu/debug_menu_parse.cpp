@@ -241,7 +241,7 @@ void debug_menu_parse(c_debug_menu *root_menu, char const *file_name)
 		long read_size;
 		long line_count;
 		char *buffer;
-		char *position;
+		char *file_data;
 		char error_message[1024];
 
 		fseek(file, 0, SEEK_END);
@@ -249,15 +249,15 @@ void debug_menu_parse(c_debug_menu *root_menu, char const *file_name)
 		fseek(file, 0, SEEK_SET);
 
 		buffer = (char *)match_malloc(THIS_FILE, 909, size + 1);
-		position = buffer;
+		file_data = buffer;
 		line_count = 1;
 
-		read_size = fread(position, 1, size, file);
+		read_size = fread(file_data, 1, size, file);
 		match_assert(THIS_FILE, 915, read_size <= size);
-		position[read_size] = '\0';
+		file_data[read_size] = '\0';
 		fclose(file);
 
-		debug_menu_build_recursive((char const *&)position, root_menu, &line_count, error_message, sizeof(error_message));
+		debug_menu_build_recursive((char const *&)file_data, root_menu, &line_count, error_message, sizeof(error_message));
 
 		match_free(THIS_FILE, 921, buffer);
 	}
