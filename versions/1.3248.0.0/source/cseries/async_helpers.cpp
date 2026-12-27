@@ -1919,3 +1919,256 @@ long async_comp_read_position(s_file_handle file, s_cache_file_compression_info 
 
 	return async_task_add(priority, (s_async_task *)&task, category, async_compressed_read_position_callback, "async_comp_read_position", done);
 }
+
+// The callback's profile name retains the s3d prefix. Its allocation sites,
+// asserts and destructor all name original\source\cseries\async_helpers.cpp.
+// Names for the two cache buffers and their state flags are inferred.
+void *debug_malloc(size_t size, long alignment_bits, char const *file, long line, char const *type, char const *subtype, char const *name);
+void debug_free(void *pointer, char const *file, long line);
+
+long const k_async_read_cache_size = 0xAA000;
+
+struct s_async_read_cache_buffer
+{
+	byte *data;
+	long size;
+	long offset;
+
+	bool contains(long position) const
+	{
+		return offset != NONE && size != NONE && offset <= position && offset + size >= position;
+	}
+};
+
+void debug_memory_initialize_for_exit();
+
+struct s_async_read_cache
+{
+	s_async_read_cache_buffer current;
+	s_async_read_cache_buffer next;
+	OVERLAPPED overlapped;
+	bool initialized;
+	bool busy;
+	bool pending;
+	bool next_ready;
+	bool current_ready;
+	bool at_eof;
+	bool retry;
+
+	s_async_read_cache() :
+		current{ NULL, NONE, NONE },
+		next{ NULL, NONE, NONE }
+	{
+		debug_memory_initialize_for_exit();
+		overlapped.hEvent = INVALID_HANDLE_VALUE;
+	}
+
+	~s_async_read_cache()
+	{
+		if (current.data)
+		{
+			debug_free(current.data, THIS_FILE, 850);
+		}
+		current.data = NULL;
+		if (next.data)
+		{
+			debug_free(next.data, THIS_FILE, 852);
+		}
+		next.data = NULL;
+		if (overlapped.hEvent != INVALID_HANDLE_VALUE)
+		{
+			CloseHandle(overlapped.hEvent);
+			overlapped.hEvent = INVALID_HANDLE_VALUE;
+		}
+	}
+
+	void initialize()
+	{
+		if (!initialized)
+		{
+			current.data = (byte *)debug_malloc(k_async_read_cache_size, 12, THIS_FILE, 844, NULL, NULL, NULL);
+			next.data = (byte *)debug_malloc(k_async_read_cache_size, 12, THIS_FILE, 845, NULL, NULL, NULL);
+			initialized = true;
+		}
+	}
+
+	void swap()
+	{
+		byte *data = current.data;
+		current.offset = next.offset;
+		current.size = next.size;
+		current.data = next.data;
+		next.offset = NONE;
+		next.size = NONE;
+		next.data = data;
+		next_ready = false;
+	}
+
+	bool start_read(void *file, long offset);
+	void update_read(void *file);
+	bool seek(void *file, long offset);
+};
+
+s_async_read_cache g_static_read_cache;
+long g_async_nb_read_request_index;
+
+__declspec(noinline) bool s_async_read_cache::start_read(void *file, long offset)
+{
+	if (!pending && !next_ready)
+	{
+		next.offset = offset;
+		next.size = k_async_read_cache_size;
+		if (overlapped.hEvent != INVALID_HANDLE_VALUE)
+		{
+			CloseHandle(overlapped.hEvent);
+			overlapped.hEvent = INVALID_HANDLE_VALUE;
+		}
+		overlapped.Offset = offset;
+		overlapped.hEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+		if (overlapped.hEvent != INVALID_HANDLE_VALUE)
+		{
+			if (!ReadFile(file, next.data, k_async_read_cache_size, NULL, &overlapped))
+			{
+				unsigned long error_code = GetLastError();
+				if (error_code != ERROR_IO_PENDING)
+				{
+					if (error_code == ERROR_HANDLE_EOF)
+					{
+						at_eof = true;
+						CloseHandle(overlapped.hEvent);
+						overlapped.hEvent = INVALID_HANDLE_VALUE;
+						pending = false;
+						return true;
+					}
+					report_io_error(false);
+					CloseHandle(overlapped.hEvent);
+					overlapped.hEvent = INVALID_HANDLE_VALUE;
+					return false;
+				}
+			}
+			pending = true;
+			return true;
+		}
+		else
+		{
+			report_io_error(false);
+		}
+	}
+
+	return false;
+}
+
+__declspec(noinline) void s_async_read_cache::update_read(void *file)
+{
+	if (at_eof)
+	{
+		at_eof = false;
+		return;
+	}
+	if (!next_ready)
+	{
+		unsigned long bytes_read;
+		if (!GetOverlappedResult(file, &overlapped, &bytes_read, FALSE))
+		{
+			unsigned long error_code = GetLastError();
+			if (error_code == ERROR_IO_INCOMPLETE || error_code == ERROR_IO_PENDING)
+			{
+				pending = true;
+				return;
+			}
+		}
+		else
+		{
+			next.size = bytes_read;
+			if (bytes_read < k_async_read_cache_size)
+			{
+				at_eof = true;
+			}
+			pending = false;
+			next_ready = true;
+		}
+		CloseHandle(overlapped.hEvent);
+		overlapped.hEvent = INVALID_HANDLE_VALUE;
+	}
+}
+
+bool s_async_read_cache::seek(void *file, long offset)
+{
+	if (current.contains(offset))
+	{
+		return true;
+	}
+	if (next.contains(offset) && next_ready)
+	{
+		swap();
+		return true;
+	}
+	if (!pending || !next.contains(offset))
+	{
+		if (pending)
+		{
+			unsigned long bytes_read;
+			if (GetOverlappedResult(file, &overlapped, &bytes_read, FALSE))
+			{
+				CloseHandle(overlapped.hEvent);
+				overlapped.hEvent = INVALID_HANDLE_VALUE;
+				pending = false;
+			}
+			else
+			{
+				match_assert(THIS_FILE, 891, GetLastError() == ERROR_IO_PENDING || GetLastError() == ERROR_IO_INCOMPLETE);
+				retry = true;
+				return false;
+			}
+		}
+		next_ready = false;
+		if (!start_read(file, offset))
+		{
+			match_assert(THIS_FILE, 901, false);
+		}
+	}
+	current_ready = false;
+	return false;
+}
+
+e_async_completion s3d_async_not_buffered_read_position_copy(s_async_nb_read_position_task *read_task);
+
+e_async_completion s3d_async_not_buffered_read_position_callback(s_async_task *in_task)
+{
+	c_async_profile_scope scope("s3d_async_not_buffered_read_position_callback");
+	s_async_nb_read_position_task *read_task = (s_async_nb_read_position_task *)in_task;
+	g_static_read_cache.initialize();
+	if (!read_task->started)
+	{
+		if (g_static_read_cache.busy)
+		{
+			return _async_completion_retry;
+		}
+		read_task->request_index = g_async_nb_read_request_index++;
+		read_task->started = true;
+		g_static_read_cache.busy = true;
+		if (!g_static_read_cache.seek(read_task->file, read_task->offset & ~(k_physical_memory_page_size - 1)))
+		{
+			if (g_static_read_cache.retry)
+			{
+				read_task->started = false;
+				g_static_read_cache.busy = false;
+				g_static_read_cache.retry = false;
+			}
+			return _async_completion_retry;
+		}
+	}
+
+	if (!g_static_read_cache.current_ready)
+	{
+		g_static_read_cache.update_read(read_task->file);
+		if (g_static_read_cache.next_ready == true)
+		{
+			g_static_read_cache.swap();
+			g_static_read_cache.current_ready = true;
+		}
+		return _async_completion_retry;
+	}
+
+	return s3d_async_not_buffered_read_position_copy(read_task);
+}
