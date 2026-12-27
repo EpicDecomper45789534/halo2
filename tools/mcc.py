@@ -114,12 +114,30 @@ def relocation_addend(code, at, kind):
     return struct.unpack_from("<q" if kind == 1 else "<i", code, at)[0]
 
 
-def relocate(code, at, kind, target, address, base):
+def tls_range(image):
+    """The linker may merge .tls into .rdata. The TLS directory still gives the template VAs."""
+    rva, size = struct.unpack_from("<II", image.data, image.directories + 9 * 8)
+    if not rva:
+        return None
+    at = image.offset(rva)
+    if at is None or size < 40:
+        raise ValueError("Invalid AMD64 TLS directory")
+    start, end = struct.unpack_from("<QQ", image.data, at)
+    if start >= end or image.offset(start - image.base) is None or image.offset(end - 1 - image.base) is None:
+        raise ValueError("Invalid AMD64 TLS template")
+    return start, end
+
+
+def relocate(code, at, kind, target, address, base, *, tls=None):
     """Apply the AMD64 COFF relocation at offset 'at' in a single-function section."""
     if kind == 1:  # ADDR64
         fmt, value = "<Q", target
     elif kind == 3:  # ADDR32NB (image relative)
         fmt, value = "<I", target - base
+    elif kind == 11:  # SECREL, supported only for symbols in the TLS template
+        if tls is None or not tls[0] <= target < tls[1]:
+            raise ValueError(f"SECREL target outside TLS: {target:#x}")
+        fmt, value = "<I", target - tls[0]
     elif 4 <= kind <= 9:  # REL32 through REL32_5
         fmt, value = "<i", target - (address + at + kind)
     else:
@@ -194,7 +212,8 @@ def linked_functions(path, addresses, wanted, base, *, image=None):
                     verify_literal(image, target, va, literals.pop(target))
             else:
                 raise ValueError(f"{name}: unmapped reference to {target}")
-            relocate(code, at, kind, va, addresses[name], base)
+            tls = tls_range(image) if kind == 11 and image is not None else None
+            relocate(code, at, kind, va, addresses[name], base, tls=tls)
         yield name, bytes(code)
 
 

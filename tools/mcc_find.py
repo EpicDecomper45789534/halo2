@@ -22,7 +22,7 @@ import mcc
 from pe64_survey import Image, functions_of
 
 
-def recover(code, references, linked, va, base, known):
+def recover(code, references, linked, va, base, known, *, tls=None):
     """Return inferred references, or None on any conflict with a local label, the map or another use."""
     result = {}
     for at, kind, name, local in references:
@@ -30,6 +30,8 @@ def recover(code, references, linked, va, base, known):
             fmt, origin = "<Q", 0
         elif kind == 3:
             fmt, origin = "<I", base
+        elif kind == 11 and tls is not None:
+            fmt, origin = "<I", tls[0]
         elif 4 <= kind <= 9:
             fmt, origin = "<i", va + at + kind
         else:
@@ -37,6 +39,8 @@ def recover(code, references, linked, va, base, known):
         value, = struct.unpack_from(fmt, linked, at)
         addend = mcc.relocation_addend(code, at, kind)
         target = value - addend + origin
+        if kind == 11 and not tls[0] <= target < tls[1]:
+            return None
         if local is not None:
             expected = va + local
         elif name == "__ImageBase":
@@ -87,6 +91,7 @@ class Search:
         return self.image.data.startswith(b"\xcc" * padding, end - self.delta)
 
     def find(self, code, references, known, low=None, high=None):
+        tls = mcc.tls_range(self.image) if any(r[1] == 11 for r in references) else None
         parts = sorted(literals(code, references), key=lambda p: -len(p[1]))
         if not parts:
             return
@@ -102,7 +107,7 @@ class Search:
                 continue
             if not self.boundary(va, len(code)):
                 continue
-            refs = recover(code, references, data[start:start + len(code)], va, self.image.base, known)
+            refs = recover(code, references, data[start:start + len(code)], va, self.image.base, known, tls=tls)
             if refs is not None:
                 yield va, refs
 
