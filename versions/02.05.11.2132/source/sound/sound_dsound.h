@@ -26,7 +26,7 @@ inline long dsound_volume_from_gain(real gain, long maximum_volume)
 	}
 	else
 	{
-		volume = (long)(log10(gain) * 2000.0f + maximum_volume);
+		volume = (long)((real)(log10(gain) * 2000.0f) + maximum_volume);
 		volume = PIN(volume, DSBVOLUME_MIN, maximum_volume);
 	}
 

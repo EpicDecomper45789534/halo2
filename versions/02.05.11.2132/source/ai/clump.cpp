@@ -520,7 +520,7 @@ void clump_add_actor(long clump_index, long actor_index)
 	while ((prop_ref = actor_prop_ref_iterator_next(&iterator)) != NULL)
 	{
 		long prop_index;
-		object_mark_function(prop_ref->object_index);
+		object_mark(prop_ref->object_index);
 		prop_index = clump_get_prop_datum(clump_index, prop_ref->object_index);
 		if (prop_index != NONE)
 		{
@@ -541,7 +541,7 @@ void clump_add_actor(long clump_index, long actor_index)
 	clump_prop_iterator_new(&cp_iterator, clump_index);
 	while ((prop = clump_prop_iterator_next(&cp_iterator)) != NULL)
 	{
-		if (object_mark_function(prop->object_index))
+		if (object_mark(prop->object_index))
 		{
 			long pref_index = clump_new_prop_ref(cp_iterator.index);
 			if (pref_index != NONE)
@@ -597,7 +597,7 @@ void clump_absorb_memory(long to_index, long from_index)
 		short object_index = (short)prop->object_index;
 		if (object_try_and_get(object_index) != NULL)
 		{
-			object_mark_function(object_index);
+			object_mark(object_index);
 		}
 	}
 
@@ -605,7 +605,7 @@ void clump_absorb_memory(long to_index, long from_index)
 	while ((prop = clump_prop_iterator_next(&cp_iterator)) != NULL)
 	{
 		short object_index = (short)prop->object_index;
-		if (object_try_and_get(object_index) != NULL && object_mark_function(object_index))
+		if (object_try_and_get(object_index) != NULL && object_mark(object_index))
 		{
 			long new_prop_index = clump_new_prop(to, prop);
 			if (new_prop_index != NONE)
@@ -831,7 +831,7 @@ short clump_consider_object(long object_index, clump_datum *clump, short existin
 
 	profile_enter(profile_section_ai_clump_consider_object);
 	object = object_try_and_get(object_index);
-	if (object != NULL && (prop == NULL || object_mark_function(object_index)))
+	if (object != NULL && (prop == NULL || object_mark(object_index)))
 	{
 		real_point3d object_position;
 		real distance_squared;
@@ -867,7 +867,14 @@ short clump_consider_object(long object_index, clump_datum *clump, short existin
 						team_index = object->object.owner_team_index;
 					}
 
-					enemy = game_team_is_enemy(team_index, clump->team_index);
+					if (team_index == clump->team_index)
+					{
+						enemy = false;
+					}
+					else
+					{
+						enemy = game_team_is_enemy(team_index, clump->team_index);
+					}
 					if (dead)
 					{
 						if (enemy)
@@ -955,7 +962,7 @@ void clump_refresh_props(long clump_index)
 		if (prop_unit != NULL)
 		{
 			prop->ignore = TEST_BIT(prop_unit->unit.flags, _unit_ignored_by_actors_bit);
-			if (prop->player && !game_is_networked() && ai_debug.ignore_player)
+			if (prop->player && AI_BEHAVIOR(ignore_player))
 			{
 				prop->ignore = true;
 			}
@@ -1529,9 +1536,11 @@ bool clump_request_grenade_throw(long actor_index, long clump_index)
 
 	if (clump_index != NONE)
 	{
+#ifdef DEBUG
 		clump_datum *clump = clump_get(clump_index);
 		clump->grenade_throw_actor_index = actor_index;
 		clump->grenade_throw_request_time = game_time_get();
+#endif
 		result = true;
 	}
 	return result;

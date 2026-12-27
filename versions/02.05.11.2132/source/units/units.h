@@ -427,6 +427,7 @@ bool unit_has_weapon(long unit_index, long weapon_index);
 void unit_flame_to_death(long unit_index);
 bool unit_flying_through_air(long unit_index);
 bool unit_desires_tight_camera_track(long unit_index);
+void unit_set_desires_tight_camera_track(long unit_index, bool setting);
 
 /* ---------- globals */
 

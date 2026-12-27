@@ -434,6 +434,7 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
 {
 	scenario *scenario = global_scenario_get();
 
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -443,6 +444,7 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index),
 			aibuf);
 	}
+#endif
 
 	if (AI_INDEX_GET_TYPE(ai_index) != _ai_index_squad)
 	{
@@ -468,10 +470,12 @@ void ai_scripting_attach_unit(long unit_index, long ai_index)
 					squads_update_dirty_status();
 				}
 			}
+#ifdef DEBUG
 			if (!found_actor_variant)
 			{
 				error(_error_silent, "ai_attach: no actor variant specified for %s, cannot create actor to attach to biped", squad_definition->name);
 			}
+#endif
 		}
 	}
 }
@@ -489,12 +493,14 @@ void ai_scripting_attach_units(long object_list_index, long ai_index)
 
 void ai_scripting_detach_unit(long unit_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_detach_unit 0x%04X",
 			hs_runtime_get_executing_thread_name(),
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index));
 	}
+#endif
 
 	if (unit_index != NONE)
 	{
@@ -519,6 +525,7 @@ void ai_scripting_detach_units(long object_list_index)
 
 void ai_scripting_place(long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -527,6 +534,7 @@ void ai_scripting_place(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -547,6 +555,7 @@ void ai_scripting_place(long ai_index)
 
 void ai_scripting_place_in_vehicle(long ai_index, long parent_ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -555,6 +564,7 @@ void ai_scripting_place_in_vehicle(long ai_index, long parent_ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -589,14 +599,33 @@ long ai_scripting_get_unit(long ai_index)
 
 long ai_scripting_get_object(long ai_index)
 {
-	ai_index_actor_iterator iterator;
-	ai_index_actor_iterator_new(ai_index, &iterator);
-	actor_datum *actor = ai_index_actor_iterator_next(&iterator);
-	return actor->meta.unit_index;
+	long result = NONE;
+
+	if (ai_index != NONE)
+	{
+		ai_index_actor_iterator iterator;
+		ai_index_actor_iterator_new(ai_index, &iterator);
+		actor_datum *actor = ai_index_actor_iterator_next(&iterator);
+		if (actor != NULL)
+		{
+			result = actor->meta.unit_index;
+		}
+		else
+		{
+			error(_error_silent, "AI WARNING: Empty ai reference passed to ai_get_object/unit");
+		}
+	}
+	else
+	{
+		error(_error_silent, "AI WARNING: AI_INDEX of NONE was passed into ai_get_object/unit");
+	}
+
+	return result;
 }
 
 void ai_scripting_kill(long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -605,6 +634,7 @@ void ai_scripting_kill(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	ai_scripting_kill_internal(ai_index, false);
 }
@@ -625,6 +655,7 @@ static void ai_scripting_kill_internal(long ai_index, bool silent)
 
 void ai_scripting_kill_silent(long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -633,12 +664,14 @@ void ai_scripting_kill_silent(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	ai_scripting_kill_internal(ai_index, true);
 }
 
 void ai_scripting_erase(long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -647,6 +680,7 @@ void ai_scripting_erase(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -707,25 +741,30 @@ void ai_scripting_erase(long ai_index)
 
 void ai_scripting_erase_all(void)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_erase_all",
 			hs_runtime_get_executing_thread_name());
 	}
+#endif
 
 	ai_erase(NONE, false);
 }
 
 void ai_scripting_deselect(void)
 {
+#ifdef DEBUG
 	if (ai_globals->ai_initialized_for_map)
 	{
 		ai_debug_select_actor(NONE, NONE);
 	}
+#endif
 }
 
 void ai_scripting_select_squad(long ai_index)
 {
+#ifdef DEBUG
 	if (ai_globals->ai_initialized_for_map)
 	{
 		if (AI_INDEX_GET_TYPE(ai_index) != _ai_index_squad)
@@ -738,10 +777,12 @@ void ai_scripting_select_squad(long ai_index)
 			ai_debug_select_squad(ai_index);
 		}
 	}
+#endif
 }
 
 void ai_scripting_set_deaf(long ai_index, bool deaf)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -751,6 +792,7 @@ void ai_scripting_set_deaf(long ai_index, bool deaf)
 			aibuf,
 			deaf ? "on" : "off");
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -766,6 +808,7 @@ void ai_scripting_set_deaf(long ai_index, bool deaf)
 
 void ai_scripting_set_blind(long ai_index, bool blind)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -775,6 +818,7 @@ void ai_scripting_set_blind(long ai_index, bool blind)
 			aibuf,
 			blind ? "on" : "off");
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -790,6 +834,7 @@ void ai_scripting_set_blind(long ai_index, bool blind)
 
 void ai_scripting_magically_see_squads(long ai_index, long target_ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -801,6 +846,7 @@ void ai_scripting_magically_see_squads(long ai_index, long target_ai_index)
 			aibuf,
 			target_aibuf);
 	}
+#endif
 
 	if (ai_index != NONE && target_ai_index != NONE)
 	{
@@ -823,6 +869,7 @@ void ai_scripting_magically_see_squads(long ai_index, long target_ai_index)
 
 void ai_scripting_magically_see_players(long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -831,6 +878,7 @@ void ai_scripting_magically_see_players(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -846,6 +894,7 @@ void ai_scripting_magically_see_players(long ai_index)
 
 void ai_scripting_magically_see_unit(long ai_index, long unit_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -855,6 +904,7 @@ void ai_scripting_magically_see_unit(long ai_index, long unit_index)
 			aibuf,
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index));
 	}
+#endif
 
 	if (ai_index != NONE && unit_index != NONE)
 	{
@@ -985,6 +1035,7 @@ void ai_scripting_timer_start(long ai_index)
 
 void ai_scripting_timer_expire(long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -993,6 +1044,7 @@ void ai_scripting_timer_expire(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -1110,6 +1162,7 @@ bool ai_scripting_is_attacking(long ai_index)
 
 void ai_scripting_migrate(long source_index, long target_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_migration || ai_debug.print_scripting)
 	{
 		char source_name[512];
@@ -1121,6 +1174,7 @@ void ai_scripting_migrate(long source_index, long target_index)
 			source_name,
 			target_name);
 	}
+#endif
 
 	if (AI_INDEX_GET_TYPE(target_index) == _ai_index_squad)
 	{
@@ -1145,6 +1199,7 @@ static void ai_scripting_migrate_internal(long source_ai_index, long target_squa
 
 void ai_scripting_migrate_by_unit(long object_list_index, long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_migration || ai_debug.print_scripting)
 	{
 		char target_name[512];
@@ -1153,6 +1208,7 @@ void ai_scripting_migrate_by_unit(long object_list_index, long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			target_name);
 	}
+#endif
 
 	if (object_list_index != NONE && ai_index != NONE)
 	{
@@ -1188,6 +1244,7 @@ static void ai_scripting_migrate_by_unit_internal(long unit_index, long ai_index
 
 void ai_scripting_migrate_and_speak(long source_index, long target_index, char const *speech_type)
 {
+#ifdef DEBUG
 	if (ai_debug.print_migration || ai_debug.print_scripting)
 	{
 		char source_name[512];
@@ -1200,6 +1257,7 @@ void ai_scripting_migrate_and_speak(long source_index, long target_index, char c
 			source_name,
 			target_name);
 	}
+#endif
 
 	bool advancing;
 	if (csstricmp(speech_type, "advance") == 0)
@@ -1221,6 +1279,7 @@ void ai_scripting_migrate_and_speak(long source_index, long target_index, char c
 
 void ai_scripting_allegiance(short team1_index, short team2_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_allegiance %d %d",
@@ -1228,6 +1287,7 @@ void ai_scripting_allegiance(short team1_index, short team2_index)
 			team1_index,
 			team2_index);
 	}
+#endif
 
 	if (team1_index != NONE && team2_index != NONE)
 	{
@@ -1273,6 +1333,7 @@ void ai_scripting_allegiance(short team1_index, short team2_index)
 
 void ai_scripting_allegiance_remove(short team1_index, short team2_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_allegiance_remove %d %d",
@@ -1280,6 +1341,7 @@ void ai_scripting_allegiance_remove(short team1_index, short team2_index)
 			team1_index,
 			team2_index);
 	}
+#endif
 
 	if (team1_index != NONE && team2_index != NONE)
 	{
@@ -1301,6 +1363,7 @@ bool ai_scripting_allegiance_broken(short team1_index, short team2_index)
 
 void ai_scripting_go_to_vehicle(long ai_index, long unit_index, char const *seat_substring_name)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -1311,6 +1374,7 @@ void ai_scripting_go_to_vehicle(long ai_index, long unit_index, char const *seat
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index),
 			seat_substring_name);
 	}
+#endif
 
 	ai_scripting_go_to_vehicle_internal(ai_index, unit_index, seat_substring_name, false);
 }
@@ -1386,6 +1450,7 @@ static int __cdecl ai_scripting_vehicle_candidate_qsort(void const *p1, void con
 
 void ai_scripting_go_to_vehicle_override(long ai_index, long unit_index, char const *seat_substring_name)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -1396,6 +1461,7 @@ void ai_scripting_go_to_vehicle_override(long ai_index, long unit_index, char co
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index),
 			seat_substring_name);
 	}
+#endif
 
 	ai_scripting_go_to_vehicle_internal(ai_index, unit_index, seat_substring_name, true);
 }
@@ -1408,6 +1474,7 @@ short ai_scripting_going_to_vehicle(long unit_index)
 
 void ai_scripting_exit_vehicle(long ai_index)
 {
+#ifdef DEBUG
 	char aibuf[256];
 	if (ai_debug.print_scripting)
 	{
@@ -1416,6 +1483,7 @@ void ai_scripting_exit_vehicle(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	ai_index_actor_iterator iterator;
 	ai_index_actor_iterator_new(ai_index, &iterator);
@@ -1431,6 +1499,7 @@ void ai_scripting_exit_vehicle(long ai_index)
 
 void ai_scripting_braindead(long ai_index, bool braindead)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -1440,6 +1509,7 @@ void ai_scripting_braindead(long ai_index, bool braindead)
 			aibuf,
 			braindead ? "on" : "off");
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -1457,12 +1527,14 @@ void ai_scripting_braindead_by_unit(long object_list_index, bool braindead)
 	long object_list_reference_index;
 	long object_index = object_list_get_first(object_list_index, &object_list_reference_index);
 
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_braindead_by_unit <some guys> %s",
 			hs_runtime_get_executing_thread_name(),
 			braindead ? "on" : "off");
 	}
+#endif
 
 	while (object_index != NONE)
 	{
@@ -1499,12 +1571,14 @@ void ai_scripting_ignore(long object_list_index, bool ignore)
 	long object_list_reference_index;
 	long object_index = object_list_get_first(object_list_index, &object_list_reference_index);
 
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_disregard <some guys> %s",
 			hs_runtime_get_executing_thread_name(),
 			ignore ? "on" : "off");
 	}
+#endif
 
 	while (object_index != NONE)
 	{
@@ -1522,12 +1596,14 @@ void ai_scripting_prefer_target(long object_list_index, bool prefer)
 	long object_list_reference_index;
 	long object_index = object_list_get_first(object_list_index, &object_list_reference_index);
 
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_prefer_target <some guys> %s",
 			hs_runtime_get_executing_thread_name(),
 			prefer ? "on" : "off");
 	}
+#endif
 
 	while (object_index != NONE)
 	{
@@ -1542,6 +1618,7 @@ void ai_scripting_prefer_target(long object_list_index, bool prefer)
 
 void ai_scripting_teleport_starting_location_if_unsupported(long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -1550,6 +1627,7 @@ void ai_scripting_teleport_starting_location_if_unsupported(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	ai_scripting_teleport_starting_location_private(ai_index, true);
 }
@@ -1570,6 +1648,7 @@ static void ai_scripting_teleport_starting_location_private(long ai_index, bool 
 
 void ai_scripting_teleport_starting_location(long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -1578,12 +1657,14 @@ void ai_scripting_teleport_starting_location(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	ai_scripting_teleport_starting_location_private(ai_index, false);
 }
 
 void ai_scripting_renew(long ai_index)
 {
+#ifdef DEBUG
 	char aibuf[256];
 	if (ai_debug.print_scripting)
 	{
@@ -1592,6 +1673,7 @@ void ai_scripting_renew(long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	ai_index_actor_iterator iterator;
 	ai_index_actor_iterator_new(ai_index, &iterator);
@@ -1624,6 +1706,7 @@ void ai_scripting_renew(long ai_index)
 
 void ai_scripting_force_active(long ai_index, bool active)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[512];
@@ -1633,6 +1716,7 @@ void ai_scripting_force_active(long ai_index, bool active)
 			aibuf,
 			active ? "true" : "false");
 	}
+#endif
 
 	if (ai_globals->ai_initialized_for_map && ai_index != NONE)
 	{
@@ -1648,12 +1732,14 @@ void ai_scripting_force_active(long ai_index, bool active)
 
 void ai_scripting_force_active_by_unit(long unit_index, bool active)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_force_active_by_unit <some unit> %s",
 			hs_runtime_get_executing_thread_name(),
 			active ? "true" : "false");
 	}
+#endif
 
 	if (unit_index != NONE)
 	{
@@ -1665,12 +1751,14 @@ void ai_scripting_force_active_by_unit(long unit_index, bool active)
 			{
 				actor->meta.force_active = active;
 			}
+#ifdef DEBUG
 			else
 			{
 				squad_definition *squad = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index), squad_definition);
 				error(_error_silent, "ai_force_active_by_unit: unit is a member of squad %s, you must use ai_force_active instead",
 					squad->name);
 			}
+#endif
 		}
 	}
 }
@@ -1684,6 +1772,7 @@ void ai_scripting_reconnect(void)
 
 void ai_scripting_playfight(long ai_index, bool playfight)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[512];
@@ -1693,6 +1782,7 @@ void ai_scripting_playfight(long ai_index, bool playfight)
 			aibuf,
 			playfight ? "on" : "off");
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -1743,11 +1833,13 @@ ai_vehicle_enterable *ai_scripting_find_vehicle_enterable(long vehicle_index)
 
 void ai_scripting_vehicle_enterable_distance(long unit_index, real distance)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_vehicle_enterable_distance <some vehicle>",
 			hs_runtime_get_executing_thread_name());
 	}
+#endif
 
 	if (unit_index != NONE)
 	{
@@ -1761,12 +1853,14 @@ void ai_scripting_vehicle_enterable_distance(long unit_index, real distance)
 
 void ai_scripting_vehicle_enterable_team(long unit_index, short team_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_vehicle_enterable_team <some vehicle> %d",
 			hs_runtime_get_executing_thread_name(),
 			team_index);
 	}
+#endif
 
 	if (unit_index != NONE)
 	{
@@ -1780,12 +1874,14 @@ void ai_scripting_vehicle_enterable_team(long unit_index, short team_index)
 
 void ai_scripting_vehicle_enterable_actor_type(long unit_index, short actor_type)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_vehicle_enterable_actor_type <some vehicle> %d",
 			hs_runtime_get_executing_thread_name(),
 			actor_type);
 	}
+#endif
 
 	if (unit_index != NONE)
 	{
@@ -1799,6 +1895,7 @@ void ai_scripting_vehicle_enterable_actor_type(long unit_index, short actor_type
 
 void ai_scripting_vehicle_enterable_actors(long unit_index, long ai_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[512];
@@ -1807,6 +1904,7 @@ void ai_scripting_vehicle_enterable_actors(long unit_index, long ai_index)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	if (unit_index != NONE && ai_index != NONE)
 	{
@@ -1827,11 +1925,13 @@ void ai_scripting_vehicle_enterable_actors(long unit_index, long ai_index)
 
 void ai_scripting_vehicle_enterable_disable(long unit_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_vehicle_enterable_disable <some vehicle>",
 			hs_runtime_get_executing_thread_name());
 	}
+#endif
 
 	if (unit_index != NONE)
 	{
@@ -1852,11 +1952,13 @@ void ai_scripting_vehicle_enterable_disable(long unit_index)
 
 void ai_scripting_look_at_object(long unit_index, long object_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_look_at_object <some unit> <some object>",
 			hs_runtime_get_executing_thread_name());
 	}
+#endif
 
 	if (unit_index != NONE && object_index != NONE)
 	{
@@ -1873,11 +1975,13 @@ void ai_scripting_look_at_object(long unit_index, long object_index)
 
 void ai_scripting_stop_looking(long unit_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		error(_error_silent, "%s: ai_stop_looking <some unit>",
 			hs_runtime_get_executing_thread_name());
 	}
+#endif
 
 	if (unit_index != NONE)
 	{
@@ -1896,6 +2000,7 @@ void ai_scripting_automatic_migration_target(long ai_index, bool enable)
 
 bool ai_scripting_conversation(short conversation_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		scenario *scenario = global_scenario_get();
@@ -1909,12 +2014,14 @@ bool ai_scripting_conversation(short conversation_index)
 			hs_runtime_get_executing_thread_name(),
 			conversation_name);
 	}
+#endif
 
 	return ai_conversation(conversation_index, true);
 }
 
 void ai_scripting_conversation_stop(short conversation_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		scenario *scenario = global_scenario_get();
@@ -1928,12 +2035,14 @@ void ai_scripting_conversation_stop(short conversation_index)
 			hs_runtime_get_executing_thread_name(),
 			conversation_name);
 	}
+#endif
 
 	ai_conversation_stop(conversation_index);
 }
 
 void ai_scripting_conversation_advance(short conversation_index)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		scenario *scenario = global_scenario_get();
@@ -1947,6 +2056,7 @@ void ai_scripting_conversation_advance(short conversation_index)
 			hs_runtime_get_executing_thread_name(),
 			conversation_name);
 	}
+#endif
 
 	ai_conversation_advance(conversation_index);
 }
@@ -1963,6 +2073,7 @@ short ai_scripting_conversation_status(short conversation_index)
 
 void ai_scripting_berserk(long ai_index, bool berserk)
 {
+#ifdef DEBUG
 	if (ai_debug.print_scripting)
 	{
 		char aibuf[256];
@@ -1971,6 +2082,7 @@ void ai_scripting_berserk(long ai_index, bool berserk)
 			hs_runtime_get_executing_thread_name(),
 			aibuf);
 	}
+#endif
 
 	if (ai_index != NONE)
 	{
@@ -2012,6 +2124,7 @@ void ai_scripting_set_team(long ai_index, short team_index)
 
 void ai_scripting_allow_dormant(long ai_index, bool allow_dormant)
 {
+#ifdef DEBUG
 	char aibuf[256];
 	if (ai_debug.print_scripting)
 	{
@@ -2021,6 +2134,7 @@ void ai_scripting_allow_dormant(long ai_index, bool allow_dormant)
 			aibuf,
 			allow_dormant ? "true" : "false");
 	}
+#endif
 
 	ai_index_squad_iterator iterator;
 	ai_index_squad_iterator_new(ai_index, &iterator);
@@ -2049,12 +2163,16 @@ void ai_scripting_set_orders(long ai_index, short order_index)
 	{
 		if (squad_index != NONE)
 		{
+#ifdef DEBUG
 			squad_debug_print_orders(squad_index, order_index);
+#endif
 			squad_change_orders(squad_index, order_index, true);
 		}
 		else if (squad_group_index != NONE)
 		{
+#ifdef DEBUG
 			squad_group_debug_print_orders(squad_group_index, order_index);
+#endif
 			hierarchical_set_orders(squad_group_index, order_index);
 		}
 		else
@@ -2189,11 +2307,13 @@ bool ai_attach_joint_cs2(short script_index, long ai_index_0, long ai_index_1)
 	result = cs_attach_joint_command_script(script_index, actor_indices, 2);
 
 done:
+#ifdef DEBUG
 	if (!result)
 	{
 		hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, script_index, hs_script);
 		error(_error_silent, "CS WARNING: Unable to attach joint command script %s", script->name);
 	}
+#endif
 
 	return result;
 }
@@ -2244,22 +2364,26 @@ bool ai_attach_joint_cs3(short script_index, long ai_index_0, long ai_index_1, l
 	result = cs_attach_joint_command_script(script_index, actor_indices, 3);
 
 done:
+#ifdef DEBUG
 	if (!result)
 	{
 		hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, script_index, hs_script);
 		error(_error_silent, "CS WARNING: Unable to attach joint command script %s", script->name);
 	}
+#endif
 
 	return result;
 }
 
 void ai_scripting_render_paths_all(void)
 {
+#ifdef DEBUG
 	ai_debug.render_paths = true;
 	ai_debug.render_paths_raw = true;
 	ai_debug.render_paths_smoothed = true;
 	ai_debug.render_paths_avoided = true;
 	ai_debug.render_paths_avoidance_obstacles = true;
+#endif
 }
 
 void ai_scripting_load_magic(long vehicle_index, char const *seat_substring_name, long ai_index)
@@ -2360,23 +2484,29 @@ void cs_transfer_helper(long ai_index, short mode)
 			if (cs_globals.actor_index != iterator.actor_index)
 			{
 				bool success = cs_transfer(cs_globals.cs_index, mode, cs_globals.actor_index, iterator.actor_index);
+#ifdef DEBUG
 				if (!success)
 				{
 					hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, cs->script_index, hs_script);
 					error(_error_silent, "CS WARNING: Transfer failed in joint command script %s", script->name);
 				}
+#endif
 			}
+#ifdef DEBUG
 			else
 			{
 				hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, cs->script_index, hs_script);
 				error(_error_silent, "CS WARNING: Attempted to cs_transfer to actor already running the script %s", script->name);
 			}
+#endif
 		}
+#ifdef DEBUG
 		else
 		{
 			hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, cs->script_index, hs_script);
 			error(_error_silent, "CS WARNING: Invalid transfer target in command script %s", script->name);
 		}
+#endif
 	}
 }
 
@@ -2405,11 +2535,13 @@ void cs_switch(short member_index)
 		if (cs->joint_cs_index != NONE)
 		{
 			bool success = cs_joint_switch(cs->joint_cs_index, member_index);
+#ifdef DEBUG
 			if (!success)
 			{
 				hs_script *script = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, cs->script_index, hs_script);
 				error(_error_silent, "CS WARNING: Switch failed in joint command script %s", script->name);
 			}
+#endif
 		}
 		else
 		{
@@ -2779,6 +2911,23 @@ void cs_shoot_at_target2(bool shoot, long object_index)
 	}
 }
 
+void cs_shoot_at_point(bool shoot, long point_ref)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->shoot_at_target = shoot;
+		if (shoot && point_ref != NONE)
+		{
+			cs->aim_at_target = true;
+			cs->aim_target.type = _cs_target_specification_point;
+			cs->aim_target.index = point_ref;
+			cs->look_at_target = false;
+		}
+	}
+}
+
 void cs_pause(real time)
 {
 	command_script_datum *cs = NULL;
@@ -2786,7 +2935,7 @@ void cs_pause(real time)
 	{
 		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
 		cs->command.atom_type = _ai_atom_pause;
-		cs->command.parameter1 = time * TICKS_PER_SECOND;
+		cs->command.parameter1 = (real)(time * TICKS_PER_SECOND);
 	}
 }
 
@@ -3058,6 +3207,7 @@ void cs_turn_sharpness(bool valid, real sharpness)
 	if (cs_globals.cs_index != NONE)
 	{
 		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+#ifdef DEBUG
 		if (cs_globals.actor_index != NONE)
 		{
 			actor_datum *actor = DATUM_GET(actor_data, cs_globals.actor_index, actor_datum);
@@ -3067,6 +3217,7 @@ void cs_turn_sharpness(bool valid, real sharpness)
 				error(_error_silent, "CS WARNING: cs_set_turn_sharpness only applicable to nondirectional flying vehicles (e.g. dropships) in script %s", script->name);
 			}
 		}
+#endif
 		cs->turn_urgency_valid = valid;
 		if (valid)
 		{

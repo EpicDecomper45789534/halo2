@@ -99,7 +99,6 @@ s_data_array *actor_data;
 void actors_initialize(
 	void)
 {
-	actor_types_initialize();
 	actor_data = game_state_data_new("actor", MAXIMUM_ACTORS_PER_MAP, sizeof(actor_datum));
 	match_assert(THIS_FILE, 146, actor_data);
 	swarm_data = game_state_data_new("swarm", MAXIMUM_NUMBER_OF_ACTIVE_SWARMS, sizeof(swarm_datum));
@@ -229,6 +228,7 @@ long actor_new(
 			actor->target.since_any_target_visible_timer = NONE;
 			actor_clear_discarded_firing_positions(actor_index, false);
 			actor->firing_positions.pursuit_prop_index = NONE;
+#ifdef DEBUG
 			{
 				actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 				csmemset(actor_debug, 0, sizeof(actor_debug_info));
@@ -242,6 +242,7 @@ long actor_new(
 				actor_debug->vision_last_time = NONE;
 				actor_debug->acknowledgement_player_current_state = NONE;
 			}
+#endif
 		}
 	}
 	return actor_index;
@@ -343,7 +344,9 @@ long actor_create_for_unit(
 			{
 				actor_set_team(actor_index, g_actor_type_default_team[actor->meta.type]);
 			}
+#ifdef DEBUG
 			actor_verify_activation(actor_index);
+#endif
 		}
 	}
 	return actor_index;
@@ -417,11 +420,13 @@ long actor_place(
 		vector3d_from_angle(&placement_data.forward, starting_location->facing);
 		unit_index = object_new(&placement_data);
 	}
+#ifdef DEBUG
 	if (unit_index == NONE)
 	{
 		squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), struct squad_definition);
 		error(_error_silent, "AI WARNING: cannot create unit for actor %s %s", tag_name_strip_path(tag_get_name(character_definition_index)), squad_definition->name);
 	}
+#endif
 	if (unit_index != NONE)
 	{
 		squad_definition *squad_definition = squad_index == NONE ? NULL : TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), struct squad_definition);
@@ -460,11 +465,13 @@ long actor_place(
 			initially_braindead = TEST_FLAG(squad_definition->flags, _squad_braindead_bit);
 		}
 		actor_index = actor_create_for_unit(swarm, unit_index, character_definition_index, squad_index, false, NONE, initially_braindead);
+#ifdef DEBUG
 		if (actor_index == NONE)
 		{
 			struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), struct squad_definition);
 			error(_error_silent, "AI WARNING: cannot create actor %s %s", tag_name_strip_path(tag_get_name(character_definition_index)), squad_definition->name);
 		}
+#endif
 	}
 	if (actor_index == NONE || unit_index == NONE)
 	{
@@ -479,10 +486,12 @@ long actor_place(
 			actor_index = NONE;
 		}
 	}
+#ifdef DEBUG
 	if (actor_index != NONE)
 	{
 		actor_verify_activation(actor_index);
 	}
+#endif
 	return actor_index;
 }
 
@@ -545,7 +554,9 @@ void actor_attach_unit(
 		}
 		unit_set_actively_controlled(unit_index, true);
 	}
+#ifdef DEBUG
 	actor_verify_activation(actor_index);
+#endif
 }
 
 void actor_set_team(
@@ -590,7 +601,9 @@ bool actor_set_active(
 {
 	actor_datum *actor = actor_get(actor_index);
 	bool success = true;
+#ifdef DEBUG
 	actor_verify_activation(actor_index);
+#endif
 	if (actor->meta.active != active)
 	{
 		if (active)
@@ -600,7 +613,9 @@ bool actor_set_active(
 				actor_swarm_cache_new(actor_index);
 				if (actor->meta.swarm_cache_index == NONE)
 				{
+#ifdef DEBUG
 					error(_error_silent, "swarm tried to become active but couldn't, erasing %d units", actor->meta.swarm_unit_count);
+#endif
 					actor->meta.erase_next_tick = true;
 					success = false;
 				}
@@ -636,7 +651,9 @@ bool actor_set_active(
 			}
 		}
 	}
+#ifdef DEBUG
 	actor_verify_activation(actor_index);
+#endif
 	return success;
 }
 
@@ -699,7 +716,9 @@ void actor_set_dormant(
 			actor->meta.become_dormant_timer = 0;
 		}
 	}
+#ifdef DEBUG
 	actor_verify_activation(actor_index);
+#endif
 }
 
 real_argb_color const *actor_activation_debug_color(
@@ -818,7 +837,9 @@ bool actor_swarm_attach_unit(
 		}
 		if (!success)
 		{
+#ifdef DEBUG
 			error(_error_silent, "unable to create any more swarm components (max %d)", MAXIMUM_NUMBER_OF_SWARM_COMPONENTS);
+#endif
 		}
 		else
 		{
@@ -980,6 +1001,7 @@ void actor_delete(
 	profile_enter(profile_section_actor_delete);
 	actor = actor_get(actor_index);
 	match_assert(THIS_FILE, 1529, actor_index != global_updating_actor_index);
+#ifdef DEBUG
 	if (ai_debug.selected_actor_index == actor_index)
 	{
 		ai_debug.selected_actor_index = NONE;
@@ -988,6 +1010,7 @@ void actor_delete(
 	{
 		ai_debug.aiming_validity_actor_index = NONE;
 	}
+#endif
 	for (short layer_index = 0; layer_index <= actor->state.leaf_layer; layer_index++)
 	{
 		Behavior *behavior = (Behavior *)global_behavior_list[actor->state.behavior_states[layer_index].behavior_index];
@@ -1054,7 +1077,9 @@ long actor_swarm_cache_new(
 		actor->meta.swarm_cache_index = datum_new(swarm_data);
 		if (actor->meta.swarm_cache_index == NONE)
 		{
+#ifdef DEBUG
 			error(_error_silent, "exceeded MAXIMUM_NUMBER_OF_ACTIVE_SWARMS (%d)", MAXIMUM_NUMBER_OF_ACTIVE_SWARMS);
+#endif
 		}
 		else
 		{
@@ -1069,7 +1094,9 @@ long actor_swarm_cache_new(
 				long swarm_component_index = datum_new(swarm_component_data);
 				if (swarm_component_index == NONE)
 				{
+#ifdef DEBUG
 					error(_error_silent, "unable to create any more swarm components (max %d)", MAXIMUM_NUMBER_OF_SWARM_COMPONENTS);
+#endif
 					break;
 				}
 				actor_swarm_component_setup(actor->meta.swarm_cache_index, unit_index, swarm_component_index);
@@ -1545,13 +1572,13 @@ void actor_died(
 				real new_chance = MIN(4.0f * chance, 0.6f);
 				chance = MAX(chance, new_chance);
 			}
-			if (_real_random(get_global_random_seed_address(), THIS_FILE, 2311) < chance)
+			if (_real_random(get_global_random_seed_address(), THIS_FILE, 2309) < chance)
 			{
 				real wildfire_time;
 				short drop_ticks;
 				if (!weapon_properties || weapon_properties->death_wildfire_time == 0.0f)
 				{
-					wildfire_time = _real_random_range(get_global_random_seed_address(), THIS_FILE, 2319, 0.8f, 1.3f);
+					wildfire_time = _real_random_range(get_global_random_seed_address(), THIS_FILE, 2317, 0.8f, 1.3f);
 				}
 				else
 				{
@@ -1615,7 +1642,7 @@ void actors_update(
 	ai_globals->time_given_this_frame = false;
 	ai_globals->selected_firing_position_this_tick = false;
 	ai_globals->built_path_this_tick = false;
-#ifdef _XBOX
+#ifdef DEBUG
 	{
 		c_data_iterator<actor_datum> iterator;
 		iterator.begin(actor_data);
@@ -1653,6 +1680,51 @@ void actors_update(
 		}
 	}
 #endif
+	{
+		short tokens = 10;
+		short new_last_index = 0;
+		actor_iterator iterator;
+		actor_datum *actor;
+		actor_iterator_new(&iterator, true);
+		while ((actor = actor_iterator_next(&iterator)) != NULL)
+		{
+			actor->meta.allowed_to_refresh_status = false;
+		}
+		actor_iterator_new(&iterator, true);
+		while ((actor = actor_iterator_next(&iterator)) != NULL && tokens > 0)
+		{
+			short abs_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
+			new_last_index = abs_index;
+			if (abs_index > ai_globals->perception_refresh_last_index)
+			{
+				actor->meta.allowed_to_refresh_status = true;
+				tokens--;
+			}
+		}
+		if (tokens > 0)
+		{
+			actor_iterator_new(&iterator, true);
+			while ((actor = actor_iterator_next(&iterator)) != NULL && tokens > 0)
+			{
+				short abs_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
+				if (abs_index <= ai_globals->perception_refresh_last_index)
+				{
+					actor->meta.allowed_to_refresh_status = true;
+					tokens--;
+					new_last_index = abs_index;
+				}
+				else
+				{
+					break;
+				}
+			}
+			if (tokens > 0)
+			{
+				new_last_index = NONE;
+			}
+		}
+		ai_globals->perception_refresh_last_index = new_last_index;
+	}
 	{
 		actor_iterator iterator;
 		actor_datum *actor;
@@ -1849,7 +1921,9 @@ static void actor_update(
 	profile_enter(profile_section_ai_general_actor_update);
 	actor = actor_get(actor_index);
 	global_updating_actor_index = actor_index;
+#ifdef DEBUG
 	actor_debug_preupdate(actor_index);
+#endif
 	if (actor->meta.general_update)
 	{
 		mark_executing_behaviors(actor_index);

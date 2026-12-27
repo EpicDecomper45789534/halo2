@@ -132,6 +132,7 @@ enum
 	_weapon_trigger_use_error_when_unzoomed_bit,
 	_weapon_trigger_projectiles_cannot_be_aimed_bit,
 	_weapon_trigger_projectiles_have_identical_error_bit,
+	_weapon_trigger_projectiles_fire_parallel_bit,
 	NUMBER_OF_WEAPON_TRIGGER_FLAGS
 };
 

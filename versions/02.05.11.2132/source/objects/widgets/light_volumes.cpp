@@ -14,6 +14,7 @@
 #include "render/render.h"
 #include "rasterizer/xbox/rasterizer_xbox_widgets.h"
 #include "saved_games/game_state.h"
+#include "tag_files/tag_files.h"
 #include "tag_files/tag_groups.h"
 
 /* ---------- constants */
@@ -164,7 +165,10 @@ void light_volume_submit(long object_index, long widget_index, render_lighting c
 
 			if (definition->far_fade_distance == 0.0f || dot_product3d(&render.camera.forward, &eye_to_marker_vector) < definition->far_fade_distance)
 			{
-				rasterizer_widget_submit(object_index, widget_index, &marker.matrix.position, light_volume_render, NULL);
+				char description[1024];
+
+				csnzprintf(description, sizeof(description), "light-volume %s", tag_name_strip_path(tag_get_name(light_volume->definition_index)));
+				rasterizer_widget_submit(object_index, widget_index, &marker.matrix.position, light_volume_render, description);
 			}
 		}
 	}

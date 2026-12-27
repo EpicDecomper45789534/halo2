@@ -82,6 +82,8 @@ enum HK_MEMORY_CLASS
 /* ---------- macros */
 
 #undef HK_ASSERT
+#undef HK_ASSERT2
+#if defined(ASSERTS_ENABLED)
 #define HK_ASSERT(file, line, expression) \
 	do \
 	{ \
@@ -92,7 +94,6 @@ enum HK_MEMORY_CLASS
 	} while (0)
 
 /* With a message. */
-#undef HK_ASSERT2
 #define HK_ASSERT2(file, line, expression, text) \
 	do \
 	{ \
@@ -105,6 +106,10 @@ enum HK_MEMORY_CLASS
 			hkError::getInstance().assertMessage("Assert failed", buffer.getString(), file, line); \
 		} \
 	} while (0)
+#else
+#define HK_ASSERT(file, line, expression) ((void)0)
+#define HK_ASSERT2(file, line, expression, text) ((void)0)
+#endif
 
 /* Havok's warnings are compiled out. */
 #undef HK_WARN

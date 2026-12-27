@@ -2161,6 +2161,7 @@ static void trigger_create_projectiles(long weapon_index, short trigger_index)
 		trigger_index,
 		weapon_trigger_definition);
 	long owner_object_index = weapon_get_owner_object_index(weapon_index);
+	real_point3d common_origin;
 	short marker_count;
 	short marker_index;
 
@@ -2176,6 +2177,18 @@ static void trigger_create_projectiles(long weapon_index, short trigger_index)
 	if (!TEST_FLAG(trigger_definition->flags, _weapon_trigger_uses_weapon_origin_bit))
 	{
 		marker_count = 1;
+	}
+
+	if (TEST_FLAG(trigger_definition->flags, _weapon_trigger_projectiles_fire_parallel_bit))
+	{
+		common_origin = *global_origin3d;
+
+		for (short index = 0; index < marker_count; index++)
+		{
+			add_vectors3d((real_vector3d *)&markers[index].matrix.position, (real_vector3d *)&common_origin, (real_vector3d *)&common_origin);
+		}
+
+		scale_vector3d((real_vector3d *)&common_origin, 1.0f / marker_count, (real_vector3d *)&common_origin);
 	}
 
 	for (marker_index = 0; marker_index < marker_count; marker_index++)
@@ -2243,7 +2256,14 @@ static void trigger_create_projectiles(long weapon_index, short trigger_index)
 			}
 			else if (owner_actor_index != NONE)
 			{
-				target_object_index = actor_aim_projectile(owner_actor_index, &origin, &forward, &desired_error_angle);
+				if (TEST_FLAG(trigger_definition->flags, _weapon_trigger_projectiles_fire_parallel_bit))
+				{
+					target_object_index = actor_aim_projectile(owner_actor_index, &common_origin, &forward, &desired_error_angle);
+				}
+				else
+				{
+					target_object_index = actor_aim_projectile(owner_actor_index, &origin, &forward, &desired_error_angle);
+				}
 			}
 		}
 
@@ -2306,7 +2326,7 @@ static void trigger_create_projectiles(long weapon_index, short trigger_index)
 
 				if (!TEST_FLAG(trigger_definition->flags, _weapon_trigger_use_error_when_unzoomed_bit) || !TEST_FLAG(weapon->weapon.control_flags, _weapon_control_zoomed_bit))
 				{
-					_random_vector_in_cone3d(get_global_random_seed_address(), THIS_FILE, 2803, &data.forward,
+					_random_vector_in_cone3d(get_global_random_seed_address(), THIS_FILE, 2824, &data.forward,
 						trigger_definition->projectile_error_inner_cone_angle,
 						desired_error_angle,
 						&data.forward);

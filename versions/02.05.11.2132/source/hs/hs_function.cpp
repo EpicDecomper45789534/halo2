@@ -1129,6 +1129,7 @@ HS_FUNCTION_1(_hs_type_void, camera_set_first_person, scripted_camera_set_first_
 HS_FUNCTION_1(_hs_type_void, camera_set_dead, scripted_camera_set_dead, "makes the scripted camera zoom out around a unit as if it were dead.", _hs_type_unit);
 HS_FUNCTION_TAG_BUILD_1(_hs_type_void, camera_place_relative, scripted_camera_set_placement_relative, "all subsequent camera placement in sapien be marked as relative to this object", _hs_type_object);
 HS_FUNCTION_TAG_BUILD_0(_hs_type_void, camera_place_worldspace, scripted_camera_set_placement_absolute, "all subsequent camera placement in sapien will be marked as worldspace");
+HS_FUNCTION_1(_hs_type_void, camera_predict, scripted_camera_predict, "predictes resources given a camera view", _hs_type_cutscene_camera_point);
 HS_FUNCTION_0(_hs_type_short_integer, camera_time, scripted_camera_time, "returns the number of ticks remaining in the current camera interpolation.");
 HS_FUNCTION_0(_hs_type_void, debug_camera_save, director_save_camera, "saves the camera position and facing.");
 HS_FUNCTION_0(_hs_type_void, debug_camera_load, director_load_camera, "loads the saved camera position and facing.");
@@ -1250,6 +1251,7 @@ HS_FUNCTION_3(_hs_type_void, sound_class_set_gain, sound_class_set_gain, "change
 HS_FUNCTION_1(_hs_type_void, sound_enable, sound_enable, "enables or disables all sound.", _hs_type_boolean);
 HS_FUNCTION_2(_hs_type_void, vehicle_hover, vehicle_hover, "stops the vehicle from running real physics and runs fake hovering physics instead.", _hs_type_vehicle, _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_long_integer, vehicle_count_bipeds_killed, vehicle_count_bipeds_killed, "returns how many people this vehicle has killed", _hs_type_vehicle);
+HS_FUNCTION_3(_hs_type_void, vehicle_engine_hack, vehicle_engine_hack, "enables or disables an entirely fake engine throttle", _hs_type_vehicle, _hs_type_boolean, _hs_type_real);
 HS_FUNCTION_1(_hs_type_boolean, show_hud, scripted_show_hud, "shows or hides the hud", _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_boolean, show_hud_help_text, scripted_show_hud_help_text, "shows or hides the hud help text", _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_boolean, show_hud_messages, scripted_show_hud_messages, "shows or hides the hud messages", _hs_type_boolean);
@@ -1312,7 +1314,7 @@ HS_FUNCTION_6(_hs_type_void, cinematic_screen_effect_set_filter, rasterizer_scre
 HS_FUNCTION_3(_hs_type_void, cinematic_screen_effect_set_filter_desaturation_tint, rasterizer_screen_effect_set_filter_desaturation_tint, "sets the desaturation filter tint color", _hs_type_real, _hs_type_real, _hs_type_real);
 HS_FUNCTION_2(_hs_type_void, cinematic_screen_effect_set_video, rasterizer_screen_effect_set_video, "sets the video effect: <noise intensity[0,1]>, <overbright: 0=none, 1=2x, 2=4x>", _hs_type_short_integer, _hs_type_real);
 HS_FUNCTION_7(_hs_type_void, cinematic_screen_effect_set_depth_of_field, rasterizer_screen_effect_set_depth_of_field, "sets dof: <seperation dist>, <near blur lower bound> <upper bound> <time> <far blur lower bound> <upper bound> <time>", _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real);
-HS_FUNCTION_4(_hs_type_void, cinematic_screen_effect_bloom, rasterizer_screen_effect_bloom, "ALL-YOUR-BASE-ARE-BELONG-TO-US", _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real);
+HS_FUNCTION_4(_hs_type_void, cinematic_screen_effect_bloom_LEGACY_OLD_SHIT, rasterizer_screen_effect_bloom, "ALL-YOUR-BASE-ARE-BELONG-TO-US", _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_real);
 HS_FUNCTION_0(_hs_type_void, cinematic_screen_effect_stop, rasterizer_screen_effect_stop, "returns control of the screen effects to the rest of the game");
 HS_FUNCTION_1(_hs_type_void, cinematic_set_near_clip_distance, rasterizer_set_near_clip_distance, "", _hs_type_real);
 HS_FUNCTION_1(_hs_type_void, cinematic_set_far_clip_distance, rasterizer_set_far_clip_distance, "", _hs_type_real);
@@ -1677,6 +1679,7 @@ hs_function_definition const *hs_function_table[] =
 	&scripted_camera_set_dead_definition,
 	&scripted_camera_set_placement_relative_definition,
 	&scripted_camera_set_placement_absolute_definition,
+	&scripted_camera_predict_definition,
 	&scripted_camera_time_definition,
 	&director_save_camera_definition,
 	&director_load_camera_definition,
@@ -1798,6 +1801,7 @@ hs_function_definition const *hs_function_table[] =
 	&sound_enable_definition,
 	&vehicle_hover_definition,
 	&vehicle_count_bipeds_killed_definition,
+	&vehicle_engine_hack_definition,
 	&scripted_show_hud_definition,
 	&scripted_show_hud_help_text_definition,
 	&scripted_show_hud_messages_definition,
