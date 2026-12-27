@@ -22,6 +22,10 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name in ("animations/animation_manager.h", "animations/animation_definitions.h"):
+        # MCC passes the table capacity as a qword and compares it unsigned at 0x180e872cc.
+        text = text.replace("unsigned long model_node_indices_to_animation_node_indices_count",
+                            "size_t model_node_indices_to_animation_node_indices_count")
     if name == "ai/path.h":
         # ai_debug_render_failed_link compares the full dword before reading the sector index.
         text = text.replace("struct path_step_source\n{\n\tshort type;", "struct path_step_source\n{\n\tlong type;")
@@ -255,7 +259,12 @@ def adapt_header(name, text):
         text += "\nvoid simulation_game_resolve_player_prediction(s_player_prediction *player_prediction);\n"
     if name == "simulation/game_interface/simulation_game_entities.h":
         text += "\nlong simulation_entity_get_gamestate_index(long entity_index);\n"
+    if name == "simulation/simulation_watcher.h":
+        text = text.replace("bool boot_machine(s_machine_identifier const *machine_identifier, bool notify)",
+                            "bool boot_machine(s_machine_identifier const *machine_identifier, bool notify, long reason)")
     if name == "simulation/simulation.h":
+        text = text.replace("bool simulation_boot_machine(s_machine_identifier const *machine_identifier, bool notify)",
+                            "bool simulation_boot_machine(s_machine_identifier const *machine_identifier, bool notify, long reason)")
         text = re.sub(r"void simulation_build_player_updates\(.*\);", "void simulation_build_player_updates();", text)
     if name == "simulation/simulation_entity_definition.h":
         text = text.replace("virtual bool entity_can_be_created(",
@@ -713,6 +722,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("byte staggered_marker_offset;\n\tbyte pad;", "byte staggered_marker_offset;\n\tbyte unknown2f;")
         text = text.replace("void weapon_barrel_recover(long weapon_index, short barrel_index);",
                             "void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_recovery);")
+        text = text.replace("bool fired;\n\treal barrel_spin;", "bool fired;\n\tbool infinite_ammo;\n\treal barrel_spin;")
         # weapon_build_weapon_interface_state clears 0x3C bytes and writes
         # the first 10-byte magazine record at +0x28 after the count at +0x24.
         text = text.replace("short magazine_count;\n\tweapon_interface_magazine_state",
@@ -829,6 +839,8 @@ struct s_game_engine_globals""", 1)
     elif name == "game/materials.h":
         text = text.replace("MATERIALS_H, 282,", "MATERIALS_H, 281,")
     elif name == "simulation/simulation_world.h":
+        text = text.replace("void process_pending_updates();", "void process_pending_updates();\n\tvoid send_synchronous_updates();")
+        text = text.replace("void create_player(long player_index);", "void create_player(long player_index, long game_simulation);")
         # The playback world follows local in get_type_string. Both are
         # local, but only playback and synchronous clients skip simulation.
         text = text.replace("_simulation_world_type_synchronous_authority,",
@@ -869,6 +881,7 @@ struct s_game_engine_globals""", 1)
 	void simulation_queue_deallocate(s_simulation_queue_element *element);
 	void build_update_queues(struct simulation_update *update);
 	static void dispose_update(struct simulation_update *update);
+	static void apply_simulation_queue(c_simulation_queue const *simulation_queue);
 
 	long get_world_type() const""")
         text = text.replace("bool is_distributed() const", r"""bool is_synchronous() const
