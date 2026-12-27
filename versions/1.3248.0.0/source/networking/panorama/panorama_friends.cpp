@@ -11,6 +11,8 @@
 
 #include <windows.h>
 
+#undef memcmp
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\panorama\\panorama_friends.cpp"
@@ -43,4 +45,33 @@ void c_panorama_friends::start_enumeration(void)
 	{
 		m_state = &c_panorama_friends::create_enumerator;
 	}
+}
+
+unsigned long c_panorama_friends::count_friends_in_session(s_transport_secure_identifier const *session_id, bool any) const
+{
+	unsigned long friend_count = 0;
+	s_transport_secure_identifier const invalid_session_id = { 0 };
+
+	/* only the first byte is compared, as in the original */
+	if (m_valid && memcmp(session_id, &invalid_session_id, sizeof(invalid_session_id.data[0])) != 0)
+	{
+		for (unsigned long friend_index = 0; friend_index < m_current_friends_block->friend_count; friend_index++)
+		{
+			if (memcmp(m_current_friends_block->buffer[friend_index].session_id, session_id, sizeof(*session_id)) == 0)
+			{
+				friend_count++;
+				if (any)
+				{
+					break;
+				}
+			}
+		}
+	}
+
+	return friend_count;
+}
+
+bool c_panorama_friends::session_has_friends(s_transport_secure_identifier const *session_id) const
+{
+	return count_friends_in_session(session_id, true) > 0;
 }
