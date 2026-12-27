@@ -32,6 +32,7 @@
 
 /* ---------- constants */
 
+#undef memset
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\units\\unit_dialogue.cpp"
 
 enum
@@ -41,9 +42,13 @@ enum
 
 static real const k_chance_of_playing_pain_medium_on_major_damage = 0.6667f;
 
-/* ---------- globals */
+/* ---------- prototypes */
 
-static profile_section profile_section_unit_speak = { "unit_speak", NONE, true };
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+void game_sound_notify_dialogue_achievement(long sound_definition_index);
 
 /* ---------- public code */
 
@@ -211,7 +216,7 @@ short unit_dialogue_get_speech_duration(short priority, long sound_definition_in
 
 void unit_speak(long unit_index, unit_speech_item *speech_item)
 {
-	profile_enter(profile_section_unit_speak);
+	profile_enter(L"unit_speak");
 
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
@@ -247,7 +252,7 @@ void unit_speak(long unit_index, unit_speech_item *speech_item)
 #endif
 	}
 
-	profile_exit(profile_section_unit_speak);
+	profile_exit();
 }
 
 void unit_notify_impulse_sound(long unit_index, long sound_definition_index, long impulse_sound_index)
@@ -261,7 +266,7 @@ void unit_notify_impulse_sound(long unit_index, long sound_definition_index, lon
 	{
 		unit_speech_item speech;
 
-		csmemset(&speech, 0, sizeof(speech));
+		memset(&speech, 0, sizeof(speech));
 		speech.priority = _dialogue_priority_scripted;
 		speech.vocalization_index = NONE;
 		speech.sound_definition_index = sound_definition_index;
@@ -289,6 +294,367 @@ bool unit_is_speaking(long unit_index)
 	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
 
 	return unit_speech->current.priority > _dialogue_priority_none;
+}
+
+bool unit_make_damage_sound(long unit_index, long damage_effect_definition_index, bool died, bool died_instantly, real body_damage, real shield_damage)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+	short vocalization_type = NONE;
+	bool spoke = false;
+	bool pain_major = false;
+	bool pain_medium = false;
+
+	{
+		short damage_category = _damage_category_none;
+		bool flaming_override = false;
+
+		if (damage_effect_definition_index != NONE)
+		{
+			s_damage_effect_definition const *damage_definition = damage_effect_definition_get(damage_effect_definition_index);
+			match_assert(THIS_FILE, 439, damage_definition);
+
+			damage_category = damage_definition->damage.category;
+			flaming_override = TEST_BIT(damage_definition->damage.flags, _damage_causes_flaming_death_bit);
+		}
+
+		if (died)
+		{
+			long actor_index = unit->unit.actor_index;
+			bool violent = false;
+			bool flying = false;
+
+			if (damage_effect_definition_index != NONE)
+			{
+				s_damage_effect_definition const *damage_effect_definition = damage_effect_definition_get(damage_effect_definition_index);
+
+				flying = damage_effect_definition->damage.instantaneous_acceleration >= 2.0f;
+			}
+
+			/* what the ai makes of all this is gone from the tools, the tests stayed */
+			if (actor_index != NONE)
+			{
+#ifndef TAG_BUILD
+				actor_datum const *actor = actor_get(actor_index);
+
+				violent = actor->state.combat_status >= _actor_combat_status_definite;
+#endif
+			}
+			else if (unit->object.recent_body_damage > body_damage + 0.2f)
+			{
+				violent = true;
+			}
+
+			if (damage_category == _damage_category_flame || flaming_override)
+			{
+#ifndef TAG_BUILD
+				vocalization_type = _vocalization_death_tormented;
+#endif
+			}
+			else if (damage_category == _damage_category_falling)
+			{
+				if (game_is_predicted())
+				{
+#ifndef TAG_BUILD
+					vocalization_type = _vocalization_death_default;
+#endif
+				}
+#ifndef TAG_BUILD
+				else
+				{
+					vocalization_type = _vocalization_death_impact;
+				}
+#endif
+			}
+#ifndef TAG_BUILD
+			else if (damage_category == _damage_category_grenade || damage_category == _damage_category_highexplosive || damage_category == _damage_category_vehicle)
+			{
+				vocalization_type = _vocalization_death_massive;
+			}
+			else if (!violent && damage_category == _damage_category_melee)
+			{
+				vocalization_type = _vocalization_death_silent;
+			}
+			else if (died_instantly)
+			{
+				vocalization_type = _vocalization_death_headshot;
+			}
+			else
+			{
+				vocalization_type = _vocalization_death_default;
+			}
+#endif
+		}
+		else if (unit_speech->damage_major_timer == 0)
+		{
+			bool pain_body = unit->object.recent_body_damage > 0.0f;
+			long unit_ping_type;
+
+			unit_check_ping_thresholds(unit_index, shield_damage, body_damage, &unit_ping_type);
+			pain_medium = unit_ping_type == _unit_ping_soft;
+			pain_major = unit_ping_type == _unit_ping_hard;
+
+			if (damage_category == _damage_category_falling)
+			{
+#ifndef TAG_BUILD
+				vocalization_type = _vocalization_pain_impact;
+#endif
+			}
+			else if (pain_major)
+			{
+				if (pain_body)
+				{
+					real chance = _real_random(get_random_seed_address(), "unit-play-body-pain-sound", THIS_FILE, 550);
+
+					if (chance < k_chance_of_playing_pain_medium_on_major_damage)
+					{
+#ifndef TAG_BUILD
+						vocalization_type = _vocalization_pain_medium;
+#endif
+					}
+#ifndef TAG_BUILD
+					else
+					{
+						vocalization_type = _vocalization_pain_major;
+					}
+#endif
+				}
+#ifndef TAG_BUILD
+				else
+				{
+					vocalization_type = _vocalization_pain_shield;
+				}
+#endif
+			}
+			else if (unit_speech->damage_minor_timer == 0 && unit_speech->damage_minor_sounds < k_maximum_damage_minor_sounds)
+			{
+				if (unit_speech->current.priority == _dialogue_priority_none
+					|| _real_random(get_random_seed_address(), "unit-minor-damage-chance", THIS_FILE, 575) < 0.4f)
+				{
+					if (pain_body)
+					{
+#ifndef TAG_BUILD
+						vocalization_type = _vocalization_pain_default;
+#endif
+					}
+#ifndef TAG_BUILD
+					else
+					{
+						vocalization_type = _vocalization_pain_shield;
+					}
+#endif
+				}
+			}
+		}
+
+		if (vocalization_type != NONE)
+		{
+#ifndef TAG_BUILD
+			short vocalization_index = NONE;
+			long sound_definition_index = NONE;
+			short priority = died ? _dialogue_priority_death : _dialogue_priority_involuntary;
+
+			vocalization_index = ai_dialogue_get_involuntary_vocalization_index(vocalization_type);
+
+			if (vocalization_index != NONE && unit_test_speech(unit_index, priority, vocalization_index, NULL, &sound_definition_index))
+			{
+				unit_speech_item speech;
+
+				memset(&speech, 0, sizeof(speech));
+				speech.priority = priority;
+				speech.vocalization_index = vocalization_index;
+				speech.sound_definition_index = sound_definition_index;
+				speech.pause_time = (short)game_seconds_to_ticks_round(0.25f);
+				speech.vocalization_record_index = NONE;
+				ai_information_packet_new(&speech.ai);
+				unit_speak(unit_index, &speech);
+				spoke = true;
+			}
+#endif
+		}
+	}
+
+	if (spoke)
+	{
+		if (pain_major)
+		{
+			unit_speech->damage_major_timer = (short)game_seconds_to_ticks_round(2.0f);
+		}
+		else
+		{
+			unit_speech->damage_minor_timer = (short)game_seconds_to_ticks_round(0.5f);
+			unit_speech->damage_minor_decay_timer = (short)game_seconds_to_ticks_round(1.5f);
+			unit_speech->damage_minor_sounds++;
+
+			if (unit_speech->damage_minor_sounds == k_maximum_damage_minor_sounds)
+			{
+				unit_speech->damage_minor_timer = (short)game_seconds_to_ticks_round(2.0f);
+			}
+		}
+	}
+
+	return spoke;
+}
+
+bool unit_scream(long unit_index, short scream_type, short vocalization_index, ai_information_packet *ai_packet)
+{
+	return unit_scream(unit_index, scream_type, vocalization_index, _dialogue_priority_scream, ai_packet);
+}
+
+bool unit_scream(long unit_index, short scream_type, short vocalization_index, short priority, ai_information_packet *ai_packet)
+{
+	bool result = false;
+
+	if (vocalization_index == NONE)
+	{
+		match_assert(THIS_FILE, 671, scream_type != NONE);
+#ifndef TAG_BUILD
+
+		vocalization_index = ai_dialogue_get_involuntary_vocalization_index(scream_type);
+#endif
+	}
+
+	if (vocalization_index != NONE)
+	{
+		long sound_definition_index = NONE;
+
+		if (unit_test_speech(unit_index, priority, vocalization_index, NULL, &sound_definition_index))
+		{
+			unit_speech_item speech;
+
+			memset(&speech, 0, sizeof(speech));
+			speech.priority = priority;
+			speech.vocalization_index = vocalization_index;
+			speech.sound_definition_index = sound_definition_index;
+			speech.pause_time = (short)game_seconds_to_ticks_round(0.25f);
+			speech.vocalization_record_index = NONE;
+
+#ifndef TAG_BUILD
+			if (ai_packet)
+			{
+				speech.ai = *ai_packet;
+			}
+			else
+			{
+				ai_information_packet_new(&speech.ai);
+			}
+
+#endif
+			unit_speak(unit_index, &speech);
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+void unit_dialogue_update(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+	if (unit_speech->damage_minor_decay_timer > 0)
+	{
+		unit_speech->damage_minor_decay_timer--;
+
+		if (unit_speech->damage_minor_decay_timer == 0 && unit_speech->damage_minor_sounds > 0)
+		{
+			unit_speech->damage_minor_sounds--;
+			unit_speech->damage_minor_decay_timer = (short)game_seconds_to_ticks_round(1.5f);
+		}
+	}
+
+	if (unit_speech->damage_major_timer > 0)
+	{
+		unit_speech->damage_major_timer--;
+	}
+
+	if (unit_speech->damage_minor_timer > 0)
+	{
+		unit_speech->damage_minor_timer--;
+	}
+
+	if (unit_speech->current.priority > _dialogue_priority_none)
+	{
+		if (!unit_speech->played)
+		{
+			if (unit_speech->current.sound_definition_index != NONE)
+			{
+				string_id vocalization_effect_label = unit_speech->dialogue_effect_id;
+
+				if (unit_speech->current.vocalization_record_index == NONE)
+				{
+					game_sound_deterministic_pick_permutation(unit_speech->current.sound_definition_index, &unit_speech->current.deterministic_permutation, NULL);
+				}
+
+				game_sound_notify_dialogue_achievement(unit_speech->current.sound_definition_index);
+				unit_speech->impulse_sound_index = c_game_sound_impulse_parameters(unit_speech->current.sound_definition_index, 1.0f)
+					.set_playback_label(vocalization_effect_label)
+					.set_deterministic_permutation(&unit_speech->current.deterministic_permutation)
+					.submit_attached_sound_from_marker(unit_index, _string_id_head);
+			}
+
+#ifndef TAG_BUILD
+			ai_dialogue_started(unit_index, unit_speech->current.priority, unit_speech->current.vocalization_index, unit_speech->current.vocalization_record_index, &unit_speech->current.ai);
+#endif
+			unit_speech->played = true;
+		}
+
+		if (unit_speech->ai_delay_timer > 0)
+		{
+			unit_speech->ai_delay_timer--;
+		}
+
+		if (unit_speech->sound_timer > 0)
+		{
+			match_assert(THIS_FILE, 789, unit_speech->current.priority > _dialogue_priority_none);
+
+			unit_speech->sound_timer--;
+
+			if (unit_speech->sound_timer == 0)
+			{
+				unit_speech->impulse_sound_index = NONE;
+			}
+		}
+		else
+		{
+			if (!unit_speech->finished)
+			{
+				unit_speech->finished = true;
+			}
+
+			if (unit_speech->post_delay_timer > 0)
+			{
+				unit_speech->post_delay_timer--;
+			}
+		}
+	}
+
+	if (unit_speech->current.priority > _dialogue_priority_none && unit_speech->ai_delay_timer == 0 && !unit_speech->notified_ai)
+	{
+#ifndef TAG_BUILD
+		ai_dialogue_notify(unit_index, unit_speech->current.priority, unit_speech->current.vocalization_index, unit_speech->current.vocalization_record_index, &unit_speech->current.ai);
+#endif
+		unit_speech->notified_ai = true;
+	}
+
+	if (unit_speech->current.priority > _dialogue_priority_none && unit_speech->sound_timer == 0 && unit_speech->post_delay_timer == 0)
+	{
+		if (!unit_speech->notified_ai)
+		{
+#ifndef TAG_BUILD
+			ai_dialogue_notify(unit_index, unit_speech->current.priority, unit_speech->current.vocalization_index, unit_speech->current.vocalization_record_index, &unit_speech->current.ai);
+#endif
+			unit_speech->notified_ai = true;
+		}
+
+#ifndef TAG_BUILD
+		ai_dialogue_finished(unit_index, unit_speech->current.priority, unit_speech->current.vocalization_index, unit_speech->current.vocalization_record_index, &unit_speech->current.ai);
+#endif
+		unit_speech->current.priority = _dialogue_priority_none;
+	}
+
+	interpolate_scalar(&unit->unit.mouth_aperture, 0.0f, 0.05f);
 }
 
 __declspec(noinline) void unit_dialogue_interrupt(long unit_index)
