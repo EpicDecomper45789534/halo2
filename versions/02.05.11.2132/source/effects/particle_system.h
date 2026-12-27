@@ -34,7 +34,8 @@ public:
 		_system_looping_bit,
 		_system_orphaned_bit,
 		_system_update_particles_bit,
-		_system_glow_bit
+		_system_glow_bit,
+		_system_cinematics_bit
 	};
 
 	static void initialize_for_game();
@@ -86,6 +87,11 @@ public:
 	bool get_looping() const
 	{
 		return TEST_FLAG(m_flags, _system_looping_bit);
+	}
+
+	bool get_cinematics() const
+	{
+		return TEST_FLAG(m_flags, _system_cinematics_bit);
 	}
 
 	bool get_is_orphaned() const
@@ -218,7 +224,7 @@ private:
 	long m_previous_sibling_index;
 	long m_location_index;
 	location m_location;
-	unsigned long m_unused_pad;
+	long m_sort_bias;
 	unsigned long m_allocated_particle_count;
 	unsigned long m_definition_index;
 	long m_event_index;

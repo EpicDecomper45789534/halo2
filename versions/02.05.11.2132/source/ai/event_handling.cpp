@@ -280,7 +280,7 @@ void actor_handle_sound(long actor_index, long actor_source_index, long object_s
 		deaf = ((bool *)squad)[0x29];
 	}
 
-	if (!game_is_networked() && ai_debug.deaf)
+	if (AI_DEBUG_ENABLED(deaf) && !game_is_networked())
 	{
 		deaf = true;
 	}

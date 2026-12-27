@@ -29,6 +29,7 @@
 #include "shaders/shader_definitions.h"
 #include "shaders/shader_setup.h"
 #include "structures/structure_bsp_definitions.h"
+#include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
@@ -108,7 +109,8 @@ void render_submit_dynamic_geometry(long scene_type, long shader_index, long glo
 
 void render_submit_scene(long scene_type)
 {
-	global_lighting_model = 0;
+	c_rasterizer_primitive_list::get_by_scene_type(scene_type)->reset();
+	global_lighting_model = !stencilshadow_control.unknown1e;
 
 	if (render_submit_unordered_enabled)
 	{
@@ -224,7 +226,26 @@ static void render_submit_model(long scene_type, long rendered_model_index)
 	model_part.rendered_model_index = rendered_model_index;
 	model = rendered_model_get_rasterizer_model(rendered_model_index);
 	definition = render_model_definition_get(model->render_model_index);
-	model->diameter_in_pixels = render_projection_sphere_diameter_in_pixels(&render.projection, &model->object_node_matrices->position, 1.0f);
+
+	if (distance_squared3d(&render.projection.view_to_world.position, &model->object_node_matrices->position) > 1.5f)
+	{
+		geometry_compression_info *compression_info = TAG_BLOCK_GET_ELEMENT(&definition->compression_info, 0, geometry_compression_info);
+		real max_extent = MAX(
+			compression_info->position_bounds.x1 - compression_info->position_bounds.x0,
+			MAX(
+				compression_info->position_bounds.y1 - compression_info->position_bounds.y0,
+				compression_info->position_bounds.z1 - compression_info->position_bounds.z0));
+
+		model->diameter_in_pixels = render_projection_sphere_diameter_in_pixels(&render.projection, &model->object_node_matrices->position, 0.5f);
+		if (max_extent > 1.0f)
+		{
+			model->diameter_in_pixels *= max_extent * 2.0f;
+		}
+	}
+	else
+	{
+		model->diameter_in_pixels = 100000.0f;
+	}
 
 	match_assert(THIS_FILE, 330, model->object_node_matrices);
 
@@ -276,7 +297,7 @@ static void render_submit_model(long scene_type, long rendered_model_index)
 
 						if (global_lighting_model_index != NONE)
 						{
-							s_shader_postprocess_global_lighting_model *lighting_model = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model, s_shader_postprocess_global_lighting_model);
+							s_shader_postprocess_global_lighting_model *lighting_model = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model_index, s_shader_postprocess_global_lighting_model);
 							s_shader_postprocess_layer *layer = TAG_BLOCK_GET_ELEMENT(&lighting_model->layers, _render_layer_transparent, s_shader_postprocess_layer);
 
 							if (layer->passes.count > 0)
@@ -313,6 +334,7 @@ static void render_submit_model(long scene_type, long rendered_model_index)
 									node->render_func = transparent_geometry_node_draw;
 									node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &vector);
 									node->centroid = center_point;
+									csnzprintf(node->name, sizeof(node->name), "model-skinned %s %s", tag_name_strip_path(tag_get_name(model->render_model_index)), tag_name_strip_path(tag_get_name(material->shader.index)));
 								}
 							}
 						}
@@ -378,6 +400,8 @@ static void render_submit_environment(long scene_type)
 		s_render_structure_built_geometry *built_geometry = render_structure_get_built_geometry(scene_type);
 		structure_bsp *structure = global_structure_bsp_get();
 
+		built_geometry->diameter_in_pixels = 0.0f;
+
 		for (long strip_index = 0; strip_index < built_geometry->material_strip_count; strip_index++)
 		{
 			s_render_structure_material_strip *strip = &built_geometry->material_strips[strip_index];
@@ -386,8 +410,17 @@ static void render_submit_environment(long scene_type)
 			geometry_part *geometry_part = TAG_BLOCK_GET_ELEMENT(&data->geometry.parts, strip->part_index, struct geometry_part);
 			real_point3d point;
 
-			rectangle3d_compute_nearest_point(&cluster->bounds, &render.camera.position, &point);
-			built_geometry->diameter_in_pixels = render_projection_sphere_diameter_in_pixels(&render.projection, &point, 1.0f);
+			if (point_in_rectangle3d(&render.camera.position, &geometry_part->bounds))
+			{
+				built_geometry->diameter_in_pixels = 100000.0f;
+			}
+			else
+			{
+				rectangle2d_compute_nearest_point((real_rectangle2d const *)&geometry_part->bounds, (real_point2d const *)&render.camera.position, (real_point2d *)&point);
+				built_geometry->diameter_in_pixels = MAX(
+					built_geometry->diameter_in_pixels,
+					render_projection_sphere_diameter_in_pixels(&render.projection, &point, 0.5f));
+			}
 
 			if (!geometry_part_type_is_shadow_only(geometry_part->type))
 			{
@@ -408,7 +441,7 @@ static void render_submit_environment(long scene_type)
 
 						if (global_lighting_model_index != NONE)
 						{
-							s_shader_postprocess_global_lighting_model *lighting_model = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model, s_shader_postprocess_global_lighting_model);
+							s_shader_postprocess_global_lighting_model *lighting_model = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model_index, s_shader_postprocess_global_lighting_model);
 							s_shader_postprocess_layer *layer = TAG_BLOCK_GET_ELEMENT(&lighting_model->layers, _render_layer_transparent, s_shader_postprocess_layer);
 
 							if (layer->passes.count > 0)
@@ -432,6 +465,7 @@ static void render_submit_environment(long scene_type)
 									node->render_func = transparent_environment_node_draw;
 									node->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &vector);
 									node->centroid = geometry_part->position;
+									csnzprintf(node->name, sizeof(node->name), "environment %s %d", tag_name_strip_path(tag_get_name(material->shader.index)), strip->cluster_index);
 								}
 							}
 						}
