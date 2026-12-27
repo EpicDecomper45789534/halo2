@@ -953,3 +953,114 @@ bool object_scripting_vitality_pinned(long object_index)
 
 	return result;
 }
+
+
+
+
+bool area_effect_damage_test_obstruction(long object_index, real_point3d const *closest_point, s_damage_data const *damage_data)
+{
+	object_datum *object = object_get(object_index);
+	s_damage_effect_definition const *damage_effect_definition = (s_damage_effect_definition const *)tag_get(DAMAGE_EFFECT_DEFINITION_TAG, damage_data->definition_index);
+	bool obstructed = true;
+
+	collision_log_begin_user(THIS_FILE, 1420, _collision_user_area_damage);
+
+	if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type())
+		&& match_assert_return(THIS_FILE, 1423, damage_effect_definition)->damage.area_of_effect_core_radius > _real_epsilon)
+	{
+		real_vector3d x_axis;
+		real_vector3d y_axis;
+
+		obstructed = true;
+
+		{
+			real_vector3d axis;
+
+			vector_from_points3d(&damage_data->epicenter, closest_point, &axis);
+			normalize3d(perpendicular3d(&axis, &x_axis));
+			normalize3d(cross_product3d(&axis, &x_axis, &y_axis));
+		}
+
+		for (long core_index = 0; core_index < NUMBER_OF_AREA_OF_EFFECT_CORE_RAYS; core_index++)
+		{
+			collision_result collision;
+			real_vector3d offset;
+			real_point3d offset_point;
+
+			switch (core_index)
+			{
+			case 0:
+				scale_vector3d(&x_axis, damage_effect_definition->damage.area_of_effect_core_radius, &offset);
+				break;
+			case 1:
+				scale_vector3d(&x_axis, -damage_effect_definition->damage.area_of_effect_core_radius, &offset);
+				break;
+			case 2:
+				scale_vector3d(&y_axis, damage_effect_definition->damage.area_of_effect_core_radius, &offset);
+				break;
+			case 3:
+				scale_vector3d(&y_axis, -damage_effect_definition->damage.area_of_effect_core_radius, &offset);
+				break;
+			}
+
+			collision_test_vector(_collision_test_for_damage_flags, &damage_data->epicenter, &offset, object_get_ultimate_parent(object_index), damage_data->damage_creating_object_index, &collision);
+			offset_point = collision.point;
+			obstructed = collision_test_line(_collision_test_for_damage_obstruction_flags, &offset_point, closest_point, object_get_ultimate_parent(object_index), damage_data->damage_creating_object_index, &collision);
+
+			if (!obstructed)
+			{
+				break;
+			}
+		}
+	}
+	else
+	{
+		collision_result collision;
+
+		obstructed = collision_test_line(_collision_test_for_damage_obstruction_flags, &damage_data->epicenter, closest_point, object_get_ultimate_parent(object_index), damage_data->damage_creating_object_index, &collision);
+	}
+
+	collision_log_end_user(THIS_FILE, 1494);
+
+	return obstructed;
+}
+
+void damage_section_damage_one_constraint(s_model_damage_info const *damage_info, s_instantaneous_damage_response const *response, word object_constraint_damage_flags, word *damage_response_constraint_damage_flags)
+{
+	real total_scale = 0.0f;
+
+	match_assert(THIS_FILE, 4619, damage_info!=NULL);
+	match_assert(THIS_FILE, 4620, response!=NULL);
+	match_assert(THIS_FILE, 4621, damage_response_constraint_damage_flags!=NULL);
+
+	for (long constraint_index = 0; constraint_index < damage_info->damage_constraint_infos.count; constraint_index++)
+	{
+		s_damage_constraint_info const *constraint_info = TAG_BLOCK_GET_ELEMENT(&damage_info->damage_constraint_infos, constraint_index, s_damage_constraint_info);
+
+		if (!TEST_BIT(object_constraint_damage_flags, constraint_index)
+			&& constraint_info->constraint_group_name == response->constraint_name_or_group_name)
+		{
+			total_scale += constraint_info->group_probability_scale;
+		}
+	}
+
+	real cutoff = (_real_random_range(get_random_seed_address(), "constraint breakage", THIS_FILE, 4635, 0.0f, total_scale));
+	real running_total = 0.0f;
+
+	for (long constraint_index = 0; constraint_index < damage_info->damage_constraint_infos.count; constraint_index++)
+	{
+		s_damage_constraint_info const *constraint_info = TAG_BLOCK_GET_ELEMENT(&damage_info->damage_constraint_infos, constraint_index, s_damage_constraint_info);
+
+		if (!TEST_BIT(object_constraint_damage_flags, constraint_index)
+			&& constraint_info->constraint_group_name == response->constraint_name_or_group_name)
+		{
+			running_total += constraint_info->group_probability_scale;
+
+			if (running_total >= cutoff)
+			{
+				SET_BIT(*damage_response_constraint_damage_flags, constraint_index, true);
+				break;
+			}
+		}
+	}
+}

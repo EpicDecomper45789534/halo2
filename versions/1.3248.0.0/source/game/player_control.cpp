@@ -113,6 +113,7 @@ struct player_control
 	real pitch_minimum;
 	real pitch_maximum;
 	bool crouching;
+	byte unknown99;
 	bool tracking_temporary_zoom;
 	short saved_zoom_level;
 	short tracking_temporary_zoom_ticks;
@@ -133,6 +134,9 @@ struct s_player_control_globals
 	c_flags_no_init<e_player_control_bit, unsigned long, k_number_of_player_control_bits> control_flags;
 	player_control players[k_number_of_users];
 };
+
+static_assert(sizeof(player_control) == 0xB8, "player_control");
+static_assert(sizeof(s_player_control_globals) == 0x2F8, "s_player_control_globals");
 
 struct input_blob
 {
@@ -172,6 +176,22 @@ static profile_section player_control_update_section = { "player_control_update"
 static real const k_looking_pitch_threshold = 15.0f * k_degrees_to_radians;
 
 /* ---------- code */
+
+player_control *player_control_get(long user_index)
+{
+	match_assert(THIS_FILE, 245, user_index>=0 && user_index<k_number_of_users);
+
+	return &player_control_globals->players[user_index];
+}
+
+void player_control_initialize(void)
+{
+	player_control_globals = (s_player_control_globals *)game_state_malloc("player control globals", NULL, sizeof(s_player_control_globals));
+
+	match_malloc_assert(THIS_FILE, 268, player_control_globals);
+
+	player_control_globals->initialized = false;
+}
 
 bool scripted_player_control_set_camera_control(bool enabled)
 {
@@ -284,6 +304,25 @@ void player_control_permanent_impulse(long input_user_index, real_euler_angles2d
 	player_control_modify_desired_angles(input_user_index, delta->yaw, delta->pitch);
 }
 
+void player_control_unzoom_all(void)
+{
+	for (long input_user_index = 0; input_user_index < k_number_of_users; input_user_index++)
+	{
+		player_control_unzoom(input_user_index);
+	}
+}
+
+void player_control_unzoom(long input_user_index)
+{
+	if (input_user_index != NONE)
+	{
+		player_control *player_control = player_control_get(input_user_index);
+
+		player_control->desired_zoom_level = NONE;
+		player_control->tracking_temporary_zoom = false;
+	}
+}
+
 short player_control_get_zoom_level(long output_user_index)
 {
 	short zoom_level = NONE;
@@ -296,6 +335,19 @@ short player_control_get_zoom_level(long output_user_index)
 	}
 
 	return zoom_level;
+}
+
+void player_control_handle_deleted_object(long deleted_object_index)
+{
+	for (long input_user_index = 0; input_user_index < k_number_of_users; input_user_index++)
+	{
+		player_control *player_control = player_control_get(input_user_index);
+
+		if (player_control->aim_assist_targeting.object_index == deleted_object_index)
+		{
+			aim_assist_targeting_clear(&player_control->aim_assist_targeting);
+		}
+	}
 }
 
 bool player_control_action_test_accept(void)
@@ -445,4 +497,26 @@ real player0_get_looking_pitch(void)
 	}
 
 	return pitch;
+}
+
+void player_control_handle_weapon_added(long input_user_index, short weapon_inventory_index)
+{
+	player_control_suppress_rotate_weapons(input_user_index);
+}
+
+void player_control_handle_weapon_put_away(long input_user_index, short weapon_set_index)
+{
+	player_control_suppress_rotate_weapons(input_user_index);
+}
+
+void player_control_suppress_rotate_weapons(long input_user_index)
+{
+	player_control *player_control = player_control_get(input_user_index);
+
+	if (player_control->rotate_weapons_in_progress)
+	{
+		player_control->rotate_weapons_suppress = true;
+	}
+
+	player_control->desired_weapon_set.set_identifier = NONE;
 }

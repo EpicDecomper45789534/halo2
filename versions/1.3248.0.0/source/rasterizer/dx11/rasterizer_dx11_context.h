@@ -26,6 +26,7 @@ struct ID3D11DeviceChild : IUnknown
 	virtual HRESULT SetPrivateDataInterface(REFGUID, IUnknown const *) = 0;
 };
 
+struct ID3D11PixelShader : ID3D11DeviceChild {};
 struct ID3D11VertexShader : ID3D11DeviceChild {};
 
 struct ID3D11Resource : ID3D11DeviceChild

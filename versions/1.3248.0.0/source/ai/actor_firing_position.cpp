@@ -2856,7 +2856,7 @@ void actor_set_current_firing_position(long actor_index, firing_position_ref fpi
 #ifdef DEBUG
 			long debug_index = NONE;
 			g_actor_firing_position_hash.find(FIRING_POSITION_REF_KEY(fpindex), &debug_index);
-			match_assert(THIS_FILE, 4272, debug_index == actor_index);
+			match_assert(THIS_FILE, 4277, debug_index == actor_index);
 #endif
 		}
 		else

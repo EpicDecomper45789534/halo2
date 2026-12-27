@@ -2413,3 +2413,219 @@ void ai_debug_render(void)
 		}
 	}
 }
+
+void ai_debug_speech_update(void);
+
+
+void ai_debug_update(void)
+{
+	if (ai_debug.render_lineofsight)
+	{
+		ai_debug_lineofsight_reset();
+	}
+
+	if (ai_debug.path_enable)
+	{
+		if (!ai_debug.path_start_freeze)
+		{
+			long unit_index = player_get_unit_index_from_user_index(players_first_active_user());
+
+			if (unit_index != NONE)
+			{
+				biped_datum *biped = (biped_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_biped);
+
+				if (biped != NULL)
+				{
+					long start_surface_index;
+					long pathfinding_object_index;
+					real_point3d start_point;
+					long start_sector_index;
+					unsigned long bsp_reference;
+
+					biped_find_pathfinding_location(unit_index, &start_surface_index, &start_sector_index, &start_point, &pathfinding_object_index, &bsp_reference);
+
+					if (start_surface_index != NONE)
+					{
+						ai_point3d_new(&start_point, pathfinding_object_index, bsp_reference, &ai_debug.path_start_point);
+						ai_debug.path_start_surface_index = start_surface_index;
+						ai_debug.path_start_sector_index = start_sector_index;
+						ai_debug.path_start_unit_index = unit_index;
+						ai_debug.path_start_valid = true;
+					}
+				}
+			}
+			else
+			{
+				ai_debug.path_start_valid = false;
+			}
+		}
+
+		if (!ai_debug.path_end_freeze)
+		{
+			s_observer_result const *camera = observer_get_camera(0);
+
+			if (camera != NULL)
+			{
+				collision_result collision;
+				real_vector3d collision_vector;
+
+				ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+				collision_log_begin_user(THIS_FILE, 520, _collision_user_debugging);
+
+				scale_vector3d(global_down3d, 1000.0f, &collision_vector);
+				collision.object_index = NONE;
+
+				if (collision_test_vector(
+						FLAG(_collision_test_front_facing_surfaces_bit) |
+							FLAG(_collision_test_structure_bit) |
+							FLAG(_collision_test_instanced_geometry_bit) |
+							FLAG(_collision_test_objects_bit) |
+							FLAG(_collision_test_ignore_nonpathfindable_objects_bit),
+						&camera->position, &collision_vector, NONE, NONE, &collision))
+				{
+					ai_debug.path_destination_valid = true;
+					ai_point3d_new(&collision.point, collision.object_index, collision.bsp_reference, &ai_debug.path_destination.point);
+					match_assert(THIS_FILE, 541, (collision.type != _collision_result_structure) || (collision.object_index==NONE));
+					ai_debug.path_destination.sector_index = collision_surface_get_sector(collision.surface_index, collision.instanced_geometry_instance_index, collision.object_index, collision.bsp_reference, &collision.point);
+					ai_debug.path_destination.target_radius = 0.0f;
+				}
+
+				collision_log_end_user(THIS_FILE, 552);
+			}
+		}
+
+		if (ai_debug.path_start_valid)
+		{
+			path_input input;
+			path_input_new(&input, 0.2f, false, ai_debug.path_start_unit_index, 0.0f);
+			path_input_set_start(&input, &ai_debug.path_start_point, ai_debug.path_start_sector_index);
+
+			if (ai_debug.path_maximum_radius > 0.0f)
+			{
+				path_input_set_search_bounds(&input, ai_debug.path_maximum_radius);
+			}
+
+			if (ai_debug.path_attractor)
+			{
+				long unit_index = player_get_unit_index_from_user_index(players_first_active_user());
+
+				if (unit_index != NONE)
+				{
+					real_point3d origin;
+
+					object_get_origin(unit_index, &origin);
+					path_input_set_attractor(&input, &origin,
+						ai_debug.path_attractor_radius == 0.0f ? 8.0f : ai_debug.path_attractor_radius, NONE,
+						ai_debug.path_attractor_weight == 0.0f ? 20.0f : ai_debug.path_attractor_weight, true);
+				}
+			}
+
+			match_assert(THIS_FILE, 594, k_hint_type_count < 32);
+			struct special_movement special_movement;
+
+			special_movement.flags = 0xff;
+			special_movement.jump_height_flags = 0x3f;
+			special_movement.jump_infinite = true;
+			special_movement.hint_type_flags = 0xffff;
+			special_movement.ignore_size = 1;
+			special_movement.swipable_size = 0;
+			special_movement.leapable_size_min = 0;
+			special_movement.leapable_size_max = 0;
+			special_movement.ignored_obstacle_object_index = NONE;
+
+			ai_debug.path.error_info.error_stage = 0;
+			ai_debug.path.error_info.num_thresholds = 0;
+			path_state_new(&input, &ai_debug.path_state, &ai_debug.path.error_info, &ai_debug.path_debug, &special_movement);
+
+			if (ai_debug.path_destination_valid && !ai_debug.path_flood)
+			{
+				path_state_destination(&ai_debug.path_state, &ai_debug.path_destination.point, ai_debug.path_destination.sector_index, ai_debug.path_accept_radius);
+			}
+
+			path_state_find(&ai_debug.path_state);
+
+			if (ai_debug.path_destination_valid && ai_debug.path_flood)
+			{
+				path_state_destination(&ai_debug.path_state, &ai_debug.path_destination.point, ai_debug.path_destination.sector_index, ai_debug.path_accept_radius);
+			}
+
+			ai_debug.path_state.force_destructible = ai_debug.path_destructible;
+			path_state_build_path(NONE, &ai_debug.path_state, &ai_debug.path);
+			ai_debug.path_state_valid = true;
+			ai_debug.path_debug.valid = true;
+			ai_debug.path_debug.path_time = game_time_get();
+			ai_debug.path_debug.actor_index = NONE;
+		}
+	}
+
+	if (ai_debug.fix_defending_guard_firing_positions && game_in_editor())
+	{
+		long count = 0;
+
+		console_printf("updated all %d squads' guard positions. glory!", count);
+		ai_debug.fix_defending_guard_firing_positions = false;
+	}
+
+	if (ai_debug.fix_actor_variants && game_in_editor())
+	{
+		scenario *scenario = global_scenario_get();
+		long count = 0;
+
+		for (short squad_index = 0; squad_index < scenario->ai_squads.count; squad_index++)
+		{
+			squad_definition *squad = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), squad_definition);
+
+			for (short location_index = 0; location_index < squad->starting_locations.count; location_index++)
+			{
+				actor_starting_location_definition *location = TAG_BLOCK_GET_ELEMENT(&squad->starting_locations, location_index, actor_starting_location_definition);
+
+				location->character_palette_index = NONE;
+				count++;
+			}
+		}
+
+		console_printf("reset the actor variant in all %d starting locations. glory!", count);
+		ai_debug.fix_actor_variants = false;
+	}
+
+	ai_debug_speech_update();
+	ai_debug_path_storage_update();
+}
+
+long ai_debug_get_this_actor(void)
+{
+	long actor_index = NONE;
+	long user_index = players_first_active_user();
+
+	if (user_index != NONE)
+	{
+		long ignore_object_index = NONE;
+		long object_index = NONE;
+		collision_result collision;
+		real_vector3d v;
+		s_observer_result const *camera = observer_get_camera(user_index);
+		match_assert(THIS_FILE, 4452, camera != NULL);
+
+		if (director_get_perspective(user_index) == _director_perspective_first_person)
+		{
+			ignore_object_index = player_get_unit_index_from_user_index(user_index);
+		}
+
+		scale_vector3d(&camera->forward, 50.0f, &v);
+		collision_log_begin_user(THIS_FILE, 4460, _collision_user_debugging);
+		if (collision_test_vector(FLAG(_collision_test_objects_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &camera->position, &v, ignore_object_index, NONE, &collision)
+			&& collision.type == _collision_result_object)
+		{
+			object_index = collision.object_index;
+		}
+
+		collision_log_end_user(THIS_FILE, 4468);
+
+		if (object_index != NONE)
+		{
+			actor_index = ai_debug_object_get_actor(object_index);
+		}
+	}
+
+	return actor_index;
+}

@@ -246,7 +246,7 @@ long player_training_profile_data_get_completion_count(s_player_training_profile
 void player_training_load_profiles(void);
 void player_training_save_changes_to_profiles(e_training_data_save save_type);
 
-static bool training_is_completed(long user_index, long training_index);
+bool training_is_completed(long user_index, long training_index);
 static bool training_is_triggerable(long user_index, long training_index);
 static long training_get_completion_count(long user_index, long training_index);
 static bool training_is_satisfied(long user_index, long training_index);
@@ -654,11 +654,11 @@ void player_training_set_scripted_training_text(string_id string_id_text);
 
 void player_training_enable_scripted(bool enable);
 
-static bool training_is_completed(long user_index, long training_index)
+bool training_is_completed(long user_index, long training_index)
 {
 	bool complete = false;
 
-	match_assert(THIS_FILE, 1122, user_index!=NONE);
+	match_assert(THIS_FILE, 1156, user_index!=NONE);
 
 	if (user_index != NONE)
 	{

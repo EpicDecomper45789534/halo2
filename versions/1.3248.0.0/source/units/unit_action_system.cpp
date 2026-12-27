@@ -3394,3 +3394,218 @@ bool unit_weapon_in_overheated_loop(long unit_index, long weapon_slot)
 
 	return overheated;
 }
+
+
+
+
+void unit_action_weapon_set_unarmed_animation(long unit_index, bool primary_weapon)
+{
+	unit_datum *unit = unit_get(unit_index);
+	string_id weapon_class_name = _string_id_default;
+	string_id weapon_type_name = _string_id_default;
+
+	match_assert(THIS_FILE, 1904, !primary_weapon || unit_get_current_primary_weapon(unit_index)==NONE);
+	match_assert(THIS_FILE, 1905, primary_weapon || unit_get_current_secondary_weapon(unit_index)==NONE);
+
+	if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+	{
+		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
+		match_assert(THIS_FILE, 1911, parent_unit);
+		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+		match_assert(THIS_FILE, 1913, parent_unit_definition);
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1914, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		match_assert(THIS_FILE, 1915, seat);
+		long parent_weapon_index = unit_get_current_primary_weapon(unit->object.parent_object_index);
+
+		if (seat->flags.test(_unit_seat_gunner_bit)
+			&& !seat->flags.test(_unit_seat_driver_bit)
+			&& parent_weapon_index != NONE)
+		{
+			weapon_datum *weapon = weapon_get(parent_weapon_index);
+			weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+			weapon_class_name = weapon_definition->weapon.weapon_class_name;
+			weapon_type_name = weapon_definition->weapon.weapon_name;
+		}
+	}
+
+	unit_animation_set_weapon(unit_index, weapon_class_name, weapon_type_name, primary_weapon);
+}
+
+s_unit_action_player_melee_strike const *unit_action_melee_player_choose_strike(long weapon_index)
+{
+	s_unit_action_player_melee_strike const *strike = NULL;
+	long strike_indices[NUMBEROF(k_melee_player_strikes)];
+	/* always 0 in the tools, which have no first person animations to look for the strikes in */
+	long strike_count = 0;
+#ifndef TAG_BUILD
+	long strike_num;
+
+	for (strike_num = 0; strike_num < NUMBEROF(k_melee_player_strikes); strike_num++)
+	{
+		if (weapon_get_deterministic_first_person_animation(weapon_index, k_melee_player_strikes[strike_num].first_person_weapon_attack_animation, NULL))
+		{
+			strike_indices[strike_count++] = strike_num;
+		}
+	}
+#endif
+
+	match_assert(THIS_FILE, 2908, strike_count<=NUMBEROF(strike_indices));
+
+	if (strike_count > 0)
+	{
+#ifdef TAG_BUILD
+		long strike_num;
+#endif
+		strike_num = _random_range(get_random_seed_address(), "melee-strike", THIS_FILE, 2913, 0, (short)strike_count);
+
+		match_assert(THIS_FILE, 2915, strike_num>=0 && strike_num<strike_count && strike_num<NUMBEROF(strike_indices));
+
+		strike = &k_melee_player_strikes[strike_indices[strike_num]];
+	}
+
+	return strike;
+}
+
+bool unit_action_smash_update(long unit_index, long action_type)
+{
+	bool result = true;
+	unit_datum *unit = unit_get(unit_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	unit_action_state->smash_object_ticks--;
+
+	if (unit_action_state->smash_object_index == NONE)
+	{
+		result = false;
+	}
+	else if (unit_action_state->smash_object_ticks <= 0)
+	{
+		object_datum *obstacle = object_try_and_get(unit_action_state->smash_object_index);
+
+		if (obstacle)
+		{
+			object_definition *obstacle_definition = object_definition_get(obstacle->definition_index);
+			real_vector3d forward;
+			real_vector3d velocity_offset;
+			long object_index = object_get_ultimate_parent(unit_action_state->smash_object_index);
+
+			obstacle = object_get(object_index);
+
+			forward = unit->object.forward;
+			forward.k = 0.0f;
+
+			if (normalize3d(&forward) != 0.0f)
+			{
+				static real const k_smash_horizontal_velocity = 3.0f;
+				static real const k_smash_vertical_velocity = 1.5f;
+
+				real_point3d obstacle_position;
+				real_point3d unit_position;
+				real_vector3d unit_to_obstacle;
+				real_vector3d left;
+
+				left.i = -forward.j;
+				left.j = forward.i;
+				left.k = 0.0f;
+
+				object_get_origin(unit_action_state->smash_object_index, &obstacle_position);
+				object_get_origin(unit_index, &unit_position);
+				vector_from_points3d(&unit_position, &obstacle_position, &unit_to_obstacle);
+
+				if (dot_product3d(&unit_to_obstacle, &forward) > 0.0f)
+				{
+					real_vector3d direction;
+
+					switch (unit_action_state->smash_type)
+					{
+						case _action_smash_forward:
+							scale_vector3d(&forward, k_smash_horizontal_velocity, &velocity_offset);
+							break;
+
+						case _action_smash_left:
+							scale_vector3d(&left, k_smash_horizontal_velocity, &velocity_offset);
+							point_from_line3d((real_point3d *)&velocity_offset, &forward, k_smash_forward_velocity, (real_point3d *)&velocity_offset);
+							break;
+
+						case _action_smash_right:
+							scale_vector3d(&left, -k_smash_horizontal_velocity, &velocity_offset);
+							point_from_line3d((real_point3d *)&velocity_offset, &forward, k_smash_forward_velocity, (real_point3d *)&velocity_offset);
+							break;
+					}
+
+					velocity_offset.k = k_smash_vertical_velocity;
+					direction = velocity_offset;
+
+					if (normalize3d(&direction) != 0.0f)
+					{
+						if (unit_definition->unit.obstacle_smash_damage.index != NONE)
+						{
+							s_damage_data damage_data;
+
+							damage_data_new(&damage_data, unit_index);
+							damage_data.damage_reporting_info = damage_reporting_info_build(_damage_reporting_type_melee, _damage_reporting_modifier_none);
+							damage_data.scale = 1.0f;
+							damage_compute_damage_owner_from_object_index(unit_index, &damage_data.damage_owner);
+							damage_data.collision_damage_object_index = unit_index;
+							damage_data.definition_index = unit_definition->unit.obstacle_smash_damage.index;
+							damage_data.origin = unit_position;
+							damage_data.epicenter = damage_data.origin;
+							damage_data.direction = velocity_offset;
+							normalize3d(&damage_data.direction);
+							damage_data.aoe_force_direction = damage_data.direction;
+
+							object_cause_damage_simple(&damage_data, unit_action_state->smash_object_index);
+						}
+						else
+						{
+							error(_error_silent, "unit action smash can not execute because unit %s does not have a obstacle smash damage effect defined", object_describe(unit_index));
+						}
+
+						if ((FLAG(unit_definition->object.type) & _object_mask_biped) && obstacle->object.havok_component_index != NONE)
+						{
+							biped_definition *biped_definition = (::biped_definition *)tag_get(BIPED_DEFINITION_TAG, unit->definition_index);
+							s_model_definition *model_definition = model_definition_get(biped_definition->object.model.index);
+
+							if (model_definition->physics_model.index != NONE)
+							{
+								c_havok_component *havok_component = havok_component_get(obstacle->object.havok_component_index);
+								c_global_material_type material_type = k_global_material_type_default;
+								long target_rigid_body_index = havok_component->get_object_postion_controlling_rigid_body_index();
+
+								if (target_rigid_body_index != NONE && havok_component->get_physics_model_rigid_body_index_count(target_rigid_body_index) > 0)
+								{
+									long obstacle_physics_model_rigid_body_index = havok_component->get_physics_model_rigid_body_index(target_rigid_body_index, 0);
+
+									if (obstacle_physics_model_rigid_body_index != NONE)
+									{
+										real_vector3d normal;
+
+										scale_vector3d(&direction, -1.0f, &normal);
+										physics_model_compute_best_material_rigid_body(model_definition->physics_model.index, obstacle_physics_model_rigid_body_index, &material_type);
+										material_effect_new(
+											biped_definition->object.material_effects.index,
+											unit_index,
+											_material_effect_collision_medium,
+											(e_sweetener_size)MIN(obstacle_definition->object.sweetener_size, biped_definition->object.sweetener_size),
+											material_type,
+											&unit_position,
+											global_down3d,
+											&normal,
+											&unit->object.location,
+											1.0f);
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+
+		result = false;
+	}
+
+	return result;
+}

@@ -352,7 +352,7 @@ static long lights_flying_lighting_at_point(long flags, long object_index, real_
 
 				normalize3d(&to_sun);
 
-				collision_log_begin_user(THIS_FILE, 549, _collision_user_structure_lighting);
+				collision_log_begin_user(THIS_FILE, 434, _collision_user_structure_lighting);
 
 				{
 					bool hit;
@@ -367,7 +367,7 @@ static long lights_flying_lighting_at_point(long flags, long object_index, real_
 					}
 				}
 
-				collision_log_end_user(THIS_FILE, 562);
+				collision_log_end_user(THIS_FILE, 447);
 
 				if (!hit_sky)
 				{
@@ -797,7 +797,7 @@ inline bool sample_lightmap(
 {
 	bool result = false;
 
-	match_assert(THIS_FILE, 132, geometry.object_index!=NONE || geometry.instance_index!=NONE || geometry.cluster_index!=NONE);
+	match_assert(THIS_FILE, 129, geometry.object_index!=NONE || geometry.instance_index!=NONE || geometry.cluster_index!=NONE);
 
 	if (geometry.object_index == NONE)
 	{
@@ -818,13 +818,13 @@ inline bool sample_lightmap(
 			is_instance = false;
 
 			lightmap = global_structure_lightmap_get();
-			match_assert(THIS_FILE, 150, lightmap);
+			match_assert(THIS_FILE, 147, lightmap);
 			lightmap_group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
 
 			if (geometry.instance_index != NONE)
 			{
 				lightmap_geometry_render_info const *lightmap_info = TAG_BLOCK_GET_ELEMENT(&lightmap_group->instance_render_infos, geometry.instance_index, lightmap_geometry_render_info);
-				match_assert(THIS_FILE, 156, lightmap_info);
+				match_assert(THIS_FILE, 153, lightmap_info);
 
 				lightmap_page_index = lightmap_info->palette_index;
 				lightmap_bitmap_index = lightmap_info->bitmap_index;
@@ -833,7 +833,7 @@ inline bool sample_lightmap(
 			else
 			{
 				lightmap_geometry_render_info const *lightmap_info = TAG_BLOCK_GET_ELEMENT(&lightmap_group->cluster_render_infos, geometry.cluster_index, lightmap_geometry_render_info);
-				match_assert(THIS_FILE, 164, lightmap_info);
+				match_assert(THIS_FILE, 161, lightmap_info);
 
 				lightmap_page_index = lightmap_info->palette_index;
 				lightmap_bitmap_index = lightmap_info->bitmap_index;
@@ -841,7 +841,7 @@ inline bool sample_lightmap(
 			}
 
 			geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.parts, geometry.part_index, geometry_part);
-			geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 171, global_structure_bsp_get())->materials, part->material_index, geometry_material);
+			geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 168, global_structure_bsp_get())->materials, part->material_index, geometry_material);
 			diffuse_map_index = geometry_material_get_diffuse_map_index(material);
 
 			real_rgb_color lightmap_color = *global_real_rgb_grey;

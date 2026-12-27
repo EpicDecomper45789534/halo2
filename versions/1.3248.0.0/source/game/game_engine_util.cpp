@@ -720,3 +720,280 @@ long player_get_composite_score(long player_index)
 
 	return player_composite_score;
 }
+
+void game_engine_get_player_name(long player_index, c_static_wchar_string<512> *text);
+
+
+void display_teleporter_blocked_message(long player_index)
+{
+	c_static_wchar_string<512> blocked_message;
+	player_datum *player = NULL;
+
+	match_assert(THIS_FILE, 73, player_index != NONE);
+
+	player = player_get(player_index);
+	blocked_message.set(L"");
+
+#ifndef TAG_BUILD
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+
+	if (match_assert_return(THIS_FILE, 81, multiplayer_globals)->runtime.count != 0)
+	{
+		s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
+		s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 86, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
+
+		hud_get_string(match_assert_return(THIS_FILE, 88, constants)->blocked_teleporter_string, &blocked_message);
+	}
+
+	hud_print_message_from_buffer(player->user_index, blocked_message.get_string());
+#endif
+}
+
+long parse_multiplayer_string_token(wchar_t const *token, long token_length, s_game_engine_event_data const *event_data, wchar_t *destination, long available_characters_to_write)
+{
+	long characters_written = 0;
+
+	if (ustrncmp(L"#cause_player", token, token_length) == 0 && event_data != NULL && event_data->cause_player_index != NONE)
+	{
+		c_static_wchar_string<512> name;
+
+		game_engine_get_player_name(event_data->cause_player_index, &name);
+
+		long player_name_length = ustrlen(name.get_string());
+
+		characters_written = MIN(available_characters_to_write - 1, player_name_length);
+		ustrnzcpy(destination, name.get_string(), characters_written + 1);
+	}
+	else if (ustrncmp(L"#effect_player", token, token_length) == 0 && event_data != NULL && event_data->effect_player_index != NONE)
+	{
+		c_static_wchar_string<512> name;
+
+		game_engine_get_player_name(event_data->effect_player_index, &name);
+
+		long player_name_length = ustrlen(name.get_string());
+
+		characters_written = MIN(available_characters_to_write - 1, player_name_length);
+		ustrnzcpy(destination, name.get_string(), characters_written + 1);
+	}
+	else if (ustrncmp(L"#cause_team", token, token_length) == 0 && event_data != NULL)
+	{
+		if ((event_data->event_type == _game_engine_event_type_general &&
+			(event_data->event == _game_engine_general_event_game_start_team_notification || event_data->event == _game_engine_general_event_player_switched_team)) ||
+			event_data->cause_team_index != NONE)
+		{
+			c_static_wchar_string<512> team_name;
+
+			game_engine_get_team_name(event_data->cause_team_index, &team_name);
+
+			long team_name_length = ustrlen(team_name);
+
+			characters_written = MIN(available_characters_to_write - 1, team_name_length);
+			ustrnzcpy(destination, team_name, characters_written + 1);
+		}
+	}
+	else if (ustrncmp(L"#effect_team", token, token_length) == 0 && event_data != NULL)
+	{
+		if ((event_data->event_type == _game_engine_event_type_general &&
+			(event_data->event == _game_engine_general_event_game_start_team_notification || event_data->event == _game_engine_general_event_player_switched_team)) ||
+			event_data->effect_team_index != NONE)
+		{
+			c_static_wchar_string<512> team_name;
+
+			game_engine_get_team_name(event_data->effect_team_index, &team_name);
+
+			long team_name_length = ustrlen(team_name);
+
+			characters_written = MIN(available_characters_to_write - 1, team_name_length);
+			ustrnzcpy(destination, team_name, characters_written + 1);
+		}
+	}
+	else if (ustrncmp(L"#cause_team_score", token, token_length) == 0 && event_data != NULL && event_data->cause_team_index != NONE)
+	{
+		c_static_wchar_string<512> score_buffer;
+
+		game_engine_get_score_string(game_engine_get_team_score(event_data->cause_team_index), &score_buffer);
+
+		characters_written = usnzprintf(destination, available_characters_to_write, L"%s", score_buffer.get_string());
+		if (characters_written < 0)
+		{
+			characters_written = available_characters_to_write - 1;
+		}
+	}
+	else if (ustrncmp(L"#cause_team_opponent_score", token, token_length) == 0 && game_engine_has_teams())
+	{
+		c_static_wchar_string<512> score_buffer;
+		long best_enemy_team_score = LONG_MIN;
+
+		for (long enemy_team_index = 0; enemy_team_index < k_multiplayer_team_count; enemy_team_index++)
+		{
+			if (game_engine_is_team_active(enemy_team_index) && enemy_team_index != event_data->cause_team_index)
+			{
+				best_enemy_team_score = _tmpl_MAX<long>(best_enemy_team_score, game_engine_get_team_score(enemy_team_index));
+			}
+		}
+
+		game_engine_get_score_string(best_enemy_team_score, &score_buffer);
+
+		characters_written = usnzprintf(destination, available_characters_to_write, L"%s", score_buffer.get_string());
+		if (characters_written < 0)
+		{
+			characters_written = available_characters_to_write - 1;
+		}
+	}
+	else if (ustrncmp(L"#local_player_score", token, token_length) == 0)
+	{
+		long user_index = render.user_index;
+		long local_player_index = player_index_from_user_index(user_index);
+
+		if (local_player_index != NONE)
+		{
+			c_static_wchar_string<512> score_buffer;
+
+			game_engine_get_score_string(game_engine_get_player_score(local_player_index), &score_buffer);
+
+			characters_written = usnzprintf(destination, available_characters_to_write, L"%s", score_buffer.get_string());
+			if (characters_written < 0)
+			{
+				characters_written = available_characters_to_write - 1;
+			}
+		}
+	}
+	else if (ustrncmp(L"#local_team_score", token, token_length) == 0 && game_engine_has_teams())
+	{
+		long user_index = render.user_index;
+		long local_player_index = player_index_from_user_index(user_index);
+
+		if (local_player_index != NONE)
+		{
+			player_datum *player = player_get(local_player_index);
+
+			if (player->configuration.team_index != NONE)
+			{
+				c_static_wchar_string<512> score_buffer;
+
+				game_engine_get_score_string(game_engine_get_team_score(player->configuration.team_index), &score_buffer);
+
+				characters_written = usnzprintf(destination, available_characters_to_write, L"%s", score_buffer.get_string());
+				if (characters_written < 0)
+				{
+					characters_written = available_characters_to_write - 1;
+				}
+			}
+		}
+	}
+	else if (ustrncmp(L"#score_to_win", token, token_length) == 0)
+	{
+		c_static_wchar_string<512> score_buffer;
+
+		game_engine_get_score_string(current_game_variant()->score_to_win_round, &score_buffer);
+
+		characters_written = usnzprintf(destination, available_characters_to_write, L"%s", score_buffer.get_string());
+		if (characters_written < 0)
+		{
+			characters_written = available_characters_to_write - 1;
+		}
+	}
+	else if (ustrncmp(L"#local_spawn_time", token, token_length) == 0)
+	{
+		long user_index = render.user_index;
+		long local_player_index = player_index_from_user_index(user_index);
+
+		if (local_player_index != NONE)
+		{
+			player_datum *player = player_get(local_player_index);
+
+			characters_written = usnzprintf(destination, available_characters_to_write, L"%d", player->respawn_timer_seconds);
+			if (characters_written < 0)
+			{
+				characters_written = available_characters_to_write - 1;
+			}
+		}
+	}
+	else if (ustrncmp(L"#local_lives_remaining", token, token_length) == 0)
+	{
+		long user_index = render.user_index;
+		long local_player_index = player_index_from_user_index(user_index);
+
+		if (local_player_index != NONE)
+		{
+			player_datum *player = player_get(local_player_index);
+			long lives_remaining = player->multiplayer.remaining_lives;
+
+			characters_written = usnzprintf(destination, available_characters_to_write, L"%d", lives_remaining);
+			if (characters_written < 0)
+			{
+				characters_written = available_characters_to_write - 1;
+			}
+		}
+	}
+	else if (ustrncmp(L"#switch_side_time", token, token_length) == 0)
+	{
+		long time_left_in_seconds = game_engine_globals->round_timer_in_seconds;
+
+		characters_written = usnzprintf(destination, available_characters_to_write, L"%d", time_left_in_seconds);
+		if (characters_written < 0)
+		{
+			characters_written = available_characters_to_write - 1;
+		}
+	}
+	else
+	{
+		long game_engine_characters_written = current_game_engine()->parse_multiplayer_string_token(token, token_length, event_data, destination, available_characters_to_write);
+
+		if (game_engine_characters_written != 0)
+		{
+			characters_written = game_engine_characters_written;
+		}
+		else
+		{
+			characters_written = MIN(available_characters_to_write - 1, token_length);
+			ustrnzcpy(destination, token, characters_written + 1);
+		}
+	}
+
+	return characters_written;
+}
+
+long first_object_from_collection(long collection_tag_index)
+{
+	long object_definition_index = NONE;
+
+	if (collection_tag_index != NONE)
+	{
+		unsigned long group_tag = tag_get_group_tag(collection_tag_index);
+		switch (group_tag)
+		{
+		case ITEM_COLLECTION_DEFINITION_TAG:
+			{
+				item_collection_definition *item_collection = (item_collection_definition *)tag_get(ITEM_COLLECTION_DEFINITION_TAG, collection_tag_index);
+				item_permutation_definition *permutations = (item_permutation_definition *)tag_block_get_address(&item_collection->permutations);
+				long permutation_count = item_collection->permutations.count;
+
+				if (permutation_count > 0)
+				{
+					match_assert(THIS_FILE, 2139, permutations);
+
+					object_definition_index = permutations->item.index;
+				}
+			}
+			break;
+		case VEHICLE_COLLECTION_DEFINITION_TAG:
+			{
+				vehicle_collection_definition *vehicle_collection = (vehicle_collection_definition *)tag_get(VEHICLE_COLLECTION_DEFINITION_TAG, collection_tag_index);
+				vehicle_permutation_definition *permutations = (vehicle_permutation_definition *)tag_block_get_address(&vehicle_collection->permutations);
+				long permutation_count = vehicle_collection->permutations.count;
+
+				if (permutation_count > 0)
+				{
+					match_assert(THIS_FILE, 2154, permutations);
+
+					object_definition_index = permutations->vehicle.index;
+				}
+			}
+			break;
+		}
+	}
+
+	return object_definition_index;
+}

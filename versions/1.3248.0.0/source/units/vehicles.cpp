@@ -1437,3 +1437,171 @@ bool vehicle_is_flipped(long vehicle_index)
 
 	return flipped;
 }
+
+
+
+
+void create_pelican_effect(long vehicle_index)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 3756, vehicle_definition);
+
+	if (vehicle_definition->vehicle.special_effect.index != NONE)
+	{
+		object_marker thrusters[MAXIMUM_THRUSTERS_PER_VEHICLE];
+		short hover_count = object_get_markers_by_string_id(vehicle_index, _string_id_hover_thrusters, thrusters, MAXIMUM_THRUSTERS_PER_VEHICLE - 1);
+		short jet_count = object_get_markers_by_string_id(vehicle_index, _string_id_jet_thrusters, &thrusters[hover_count], MAXIMUM_THRUSTERS_PER_VEHICLE - hover_count);
+		short thruster_index;
+
+		for (thruster_index = 0; thruster_index < hover_count + jet_count; thruster_index++)
+		{
+			object_marker *thruster = &thrusters[thruster_index];
+			real_vector3d direction;
+			real power;
+			real_vector3d vector;
+			collision_result collision;
+
+			_random_vector_in_cone3d(get_local_random_seed_address(), NULL, THIS_FILE, 3774, &thruster->matrix.forward, 0.0f, _pi / 12.0f, &direction);
+			power = thruster_index < hover_count ? vehicle->vehicle.hover : vehicle->vehicle.thrust;
+			scale_vector3d(&direction, power * 6.0f + 2.0f, &vector);
+
+			if (collision_test_vector(_collision_test_environment_flags, &thruster->matrix.position, &vector, vehicle_index, NONE, &collision))
+			{
+				s_effect_vector effect_vectors[6];
+				real_vector3d normalized_direction = direction;
+
+				normalize3d_with_default(&normalized_direction, global_down3d);
+				build_common_effect_vectors(&collision.point, &normalized_direction, &collision.plane.n, effect_vectors);
+				effect_new_unattached_from_markers(vehicle_definition->vehicle.special_effect.index, NULL, NULL, NUMBEROF(effect_vectors), effect_vectors, 1.0f - collision.t, _effect_deterministic);
+			}
+		}
+	}
+}
+
+void create_ghost_effect(long vehicle_index)
+{
+	if (g_enable_ghost_effects)
+	{
+		vehicle_datum *vehicle = vehicle_get(vehicle_index);
+		vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+		match_assert(THIS_FILE, 3818, vehicle_definition);
+
+		if (vehicle_definition->vehicle.special_effect.index != NONE && vehicle->unit.seat_power[_powered_seat_driver] > 0.0f)
+		{
+			object_marker thrusters[MAXIMUM_THRUSTERS_PER_VEHICLE];
+			short hover_thruster_count = object_get_markers_by_string_id(vehicle_index, _string_id_hover_thrusters, thrusters, MAXIMUM_THRUSTERS_PER_VEHICLE - 1);
+			short thruster_index;
+
+			for (thruster_index = 0; thruster_index < hover_thruster_count; thruster_index++)
+			{
+				object_marker *thruster = &thrusters[thruster_index];
+				real_vector3d direction;
+				real_vector3d vector;
+				collision_result collision;
+
+				/* 15.0f is meant in degrees, but the function takes radians */
+				_random_vector_in_cone3d(get_local_random_seed_address(), NULL, THIS_FILE, 3835, &thruster->matrix.forward, 0.0f, 15.0f, &direction);
+				scale_vector3d(&direction, 1.0f, &vector);
+
+				if (collision_test_vector(_collision_test_environment_flags, &thruster->matrix.position, &vector, vehicle_index, NONE, &collision))
+				{
+					real effect_intensity = PIN((1.0f - collision.t) * vehicle->unit.seat_power[_powered_seat_driver] * (-thruster->matrix.forward.k), 0.0f, 1.0f);
+
+					if (effect_intensity > 0.0f)
+					{
+						real_point3d midpoint;
+						s_effect_vector effect_vectors[7];
+						real_vector3d normalized_direction;
+
+						midpoint.x = (collision.point.x + thruster->matrix.position.x) * 0.5f;
+						midpoint.y = (collision.point.y + thruster->matrix.position.y) * 0.5f;
+						midpoint.z = (collision.point.z + thruster->matrix.position.z) * 0.5f;
+
+						normalized_direction = direction;
+						normalize3d_with_default(&normalized_direction, global_down3d);
+						build_common_effect_vectors(&collision.point, &normalized_direction, &collision.plane.n, effect_vectors);
+
+						effect_vectors[6].name = _string_id_midpoint;
+						effect_vectors[6].position = midpoint;
+						reflect_vector3d(&normalized_direction, &collision.plane.n, &effect_vectors[6].forward);
+
+						effect_new_unattached_from_markers(vehicle_definition->vehicle.special_effect.index, NULL, NULL, NUMBEROF(effect_vectors), effect_vectors, effect_intensity, _effect_deterministic);
+					}
+				}
+			}
+		}
+	}
+}
+
+void compute_airborne_ticks(long vehicle_index, s_havok_vehicle_physics_instance *instance)
+{
+	vehicle_datum *vehicle = vehicle_get(vehicle_index);
+	vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 4089, vehicle_definition);
+	s_havok_vehicle_physics_definition const *physics = &vehicle_definition->vehicle.physics;
+	real maximum_upside_down_up_k = vehicle_definition->vehicle.type == _vehicle_type_alien_fighter ? -0.075f : 0.0f;
+	bool on_ground = false;
+
+	if (vehicle->vehicle.airborne_ticks < UNSIGNED_CHAR_MAX)
+	{
+		vehicle->vehicle.airborne_ticks += 1;
+	}
+
+	for (long anti_gravity_point_index = 0; anti_gravity_point_index < physics->anti_gravity_points.count; anti_gravity_point_index++)
+	{
+		s_anti_gravity_vehicle_physics_point_datum *anti_gravity_point = &instance->anti_gravity_points[anti_gravity_point_index];
+
+		if (anti_gravity_point->anti_gravitating)
+		{
+			vehicle->vehicle.airborne_ticks = 0;
+			break;
+		}
+	}
+
+	for (long friction_point_index = 0; friction_point_index < physics->friction_points.count; friction_point_index++)
+	{
+		s_friction_vehicle_physics_point_datum *friction_point = &instance->friction_points[friction_point_index];
+
+		if (friction_point->on_ground)
+		{
+			on_ground = true;
+			break;
+		}
+	}
+
+	if (vehicle->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = havok_component_get(vehicle->object.havok_component_index);
+
+		if (havok_component->get_contact_point_count() != 0)
+		{
+			on_ground = true;
+		}
+	}
+
+	if (on_ground)
+	{
+		if (vehicle->vehicle.on_ground_ticks < UNSIGNED_CHAR_MAX)
+		{
+			vehicle->vehicle.on_ground_ticks += 1;
+		}
+		vehicle->vehicle.airborne_ticks = 0;
+	}
+	else
+	{
+		vehicle->vehicle.on_ground_ticks = 0;
+	}
+
+	if (on_ground && vehicle->object.up.k < maximum_upside_down_up_k)
+	{
+		if (vehicle->vehicle.upside_down_on_ground_ticks < UNSIGNED_CHAR_MAX)
+		{
+			vehicle->vehicle.upside_down_on_ground_ticks += 1;
+		}
+	}
+	else
+	{
+		vehicle->vehicle.upside_down_on_ground_ticks = 0;
+	}
+}
