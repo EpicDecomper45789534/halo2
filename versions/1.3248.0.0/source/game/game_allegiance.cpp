@@ -442,3 +442,11 @@ void game_allegiance_broken(game_allegiance *allegiance, bool currently_broken, 
 #endif
 	}
 }
+
+void game_allegiance_dispose(void)
+{
+}
+
+void game_allegiance_dispose_from_old_map(void)
+{
+}

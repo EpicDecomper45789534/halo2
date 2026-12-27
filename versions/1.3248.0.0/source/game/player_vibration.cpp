@@ -110,3 +110,7 @@ void rumble_initialize(void)
 {
 	vibration_globals = (rumble_global_data *)game_state_malloc("vibration", NULL, sizeof(rumble_global_data));
 }
+
+void rumble_dispose(void)
+{
+}

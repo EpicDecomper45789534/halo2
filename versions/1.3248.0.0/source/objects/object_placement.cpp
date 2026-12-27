@@ -478,3 +478,15 @@ __declspec(noinline) real scenario_object_get_scale(s_scenario_object const *sce
 
 	return scenario_object->object.scale > 0.0f ? scenario_object->object.scale : 1.0f;
 }
+
+void object_placement_dispose(void)
+{
+}
+
+void object_placement_dispose_from_old_map(void)
+{
+}
+
+void object_placement_dispose_from_old_structure_bsp(void)
+{
+}

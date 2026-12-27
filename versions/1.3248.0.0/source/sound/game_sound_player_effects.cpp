@@ -276,3 +276,11 @@ static void game_sound_player_effects_continuous_set_scale(string_id effect_labe
 		scripted_effect_datum->scripted.scale = scale;
 	}
 }
+
+void game_sound_player_effects_dispose(void)
+{
+}
+
+void game_sound_player_effects_dispose_from_old_map(void)
+{
+}

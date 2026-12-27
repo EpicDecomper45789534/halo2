@@ -148,3 +148,15 @@ static void portal_activation_door_portal_search_for_doors(void)
 		}
 	}
 }
+
+void portal_activation_dispose(void)
+{
+}
+
+void portal_activation_initialize_for_new_map(void)
+{
+}
+
+void portal_activation_dispose_from_old_map(void)
+{
+}

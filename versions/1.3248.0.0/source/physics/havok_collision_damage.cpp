@@ -758,3 +758,7 @@ bool havok_collision_damage_apply_game_damage(real_point3d const *origin, long o
 
 	return recieved_game_damage;
 }
+
+void havok_collision_damage_dispose_from_old_map()
+{
+}

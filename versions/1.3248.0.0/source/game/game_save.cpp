@@ -279,3 +279,11 @@ bool game_safe_to_save_internal(bool force_quiet)
 
 	return safe;
 }
+
+void game_save_dispose(void)
+{
+}
+
+void game_save_dispose_from_old_map(void)
+{
+}

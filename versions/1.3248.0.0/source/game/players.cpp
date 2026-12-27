@@ -2102,3 +2102,23 @@ void player_handle_weapon_put_away(long player_index, short weapon_set_index)
 		player_control_handle_weapon_put_away(player->user_index, weapon_set_index);
 	}
 }
+
+void player_positions_initialize(void)
+{
+}
+
+void player_positions_dispose(void)
+{
+}
+
+void player_positions_initialize_for_new_map(void)
+{
+}
+
+void player_positions_dispose_from_old_map(void)
+{
+}
+
+void player_positions_dispose_from_old_structure_bsp(void)
+{
+}

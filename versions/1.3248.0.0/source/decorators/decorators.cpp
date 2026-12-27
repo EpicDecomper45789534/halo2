@@ -151,3 +151,7 @@ bool c_decorator_placement_definition::update_placement_lighting(s_decorator_pla
 void c_decorator_cache_block::prepare_for_cache(long owner_tag_index)
 {
 }
+
+void c_decorator_placement_definition::dispose_from_old_structure_bsp(void)
+{
+}
