@@ -106,6 +106,15 @@ void flocks_initialize(void)
 	match_assert(THIS_FILE, 229, flocks_data);
 }
 
+void flocks_initialize_for_new_map(void)
+{
+	data_make_valid(flocks_data);
+}
+
+void flocks_create_for_new_map(void)
+{
+}
+
 void flocks_dispose_from_old_map(void)
 {
 	flock_iterator iterator;
