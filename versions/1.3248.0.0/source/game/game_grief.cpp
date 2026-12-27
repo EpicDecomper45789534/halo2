@@ -209,3 +209,15 @@ static s_game_grief_user *game_grief_get_user_from_profile_index(long profile_in
 void game_grief_dispose(void)
 {
 }
+
+#undef memset
+
+void game_grief_initialize(void)
+{
+	memset(&game_grief_globals, 0, sizeof(game_grief_globals));
+
+	for (long user_index = 0; user_index < k_maximum_game_grief_users; user_index++)
+	{
+		game_grief_globals.users[user_index].profile_index = NONE;
+	}
+}

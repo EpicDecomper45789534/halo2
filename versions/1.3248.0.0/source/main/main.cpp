@@ -247,7 +247,7 @@ void *shell_get_game_engine(void);
 bool shell_has_external_host(void);
 void game_state_unknown_180cf80f0(void);
 void h2a2_sub_180cd6d50(void);
-void main_unknown_180d4f080(void);
+void ice_cream_flavor_update(void);
 void main_unknown_180dbe420(void);
 void main_unknown_180cf9af0(void);
 void main_unknown_180d5edb0(void);
@@ -576,7 +576,7 @@ void main_loop_body(void)
 			}
 		}
 
-		main_unknown_180d4f080();
+		ice_cream_flavor_update();
 
 		if (!main_time_is_throttled())
 		{

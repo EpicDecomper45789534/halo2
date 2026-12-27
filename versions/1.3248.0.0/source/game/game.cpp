@@ -1251,3 +1251,75 @@ void game_simulation_set(long game_simulation)
 
 	game_globals->options.game_simulation = (char)game_simulation;
 }
+
+extern "C" __declspec(dllimport) size_t wcstombs(char *, wchar_t const *, size_t);
+void canonicalize_map_path(char const *map_name, c_static_string<256> *path);
+
+static bool game_scenario_paths_match(wchar_t const *scenario_path1, wchar_t const *scenario_path2)
+{
+	match_assert(THIS_FILE, 1413, scenario_path1 && scenario_path2);
+	char name1[256], name2[256];
+	wcstombs(name1, scenario_path1, sizeof(name1));
+	wcstombs(name2, scenario_path2, sizeof(name2));
+	c_static_string<256> path1, path2;
+	canonicalize_map_path(name1, &path1);
+	canonicalize_map_path(name2, &path2);
+	return strcmp(path1.get_string(), path2.get_string()) == 0;
+}
+
+#pragma push_macro("memcmp")
+#undef memcmp
+bool game_options_match(game_options const *options1, game_options const *options2)
+{
+	bool match = true;
+
+	match_assert(THIS_FILE, 1441, options1 && options2);
+
+	match = match && game_scenario_paths_match(options1->scenario_path, options2->scenario_path);
+	match = match && options1->game_mode == options2->game_mode;
+	match = match && options1->game_tick_rate == options2->game_tick_rate;
+
+	if (match)
+	{
+		unsigned long local_user_mask[2];
+		long options_index;
+
+		for (options_index = 0; options_index < 2; options_index++)
+		{
+			game_options const *options = options_index == 0 ? options1 : options2;
+
+			local_user_mask[options_index] = 0;
+			if (options->machines.local_machine_exists)
+			{
+				for (long player_index = 0; player_index < k_maximum_players; player_index++)
+				{
+					game_player_options const *player_options = &options->players[player_index];
+					if (player_options->valid && !player_options->player_left_game && memcmp(&player_options->machine_identifier, &options->machines.local_machine_identifier, sizeof(s_machine_identifier)) == 0)
+					{
+						match_assert(THIS_FILE, 1476, player_options->user_index>=0 && player_options->user_index<k_number_of_users);
+						SET_FLAG(local_user_mask[options_index], player_options->user_index, true);
+					}
+				}
+			}
+		}
+
+		match = match && local_user_mask[0] == local_user_mask[1];
+	}
+
+	if (match)
+	{
+		switch (options1->game_mode)
+		{
+		case _game_mode_campaign:
+			match = match && options1->campaign_is_cooperative == options2->campaign_is_cooperative;
+			match = match && options1->campaign_difficulty == options2->campaign_difficulty;
+			break;
+		case _game_mode_multiplayer:
+			match = match && memcmp(&options1->game_variant, &options2->game_variant, sizeof(s_game_variant)) == 0;
+			break;
+		}
+	}
+
+	return match;
+}
+#pragma pop_macro("memcmp")

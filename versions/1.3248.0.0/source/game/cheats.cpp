@@ -19,6 +19,8 @@
 #include "interface/hud_messaging.h"
 #include "interface/terminal.h"
 #include "items/equipment.h"
+#include "items/weapon_definitions.h"
+#include "items/weapons.h"
 #include "main/console.h"
 #include "math/color_math.h"
 #include "math/random_math.h"
@@ -30,6 +32,8 @@
 #include "objects/scenery_definitions.h"
 #include "physics/collisions.h"
 #include "scenario/scenario.h"
+#include "saved_games/game_state.h"
+#include "sound/game_sound.h"
 #include "simulation/game_interface/simulation_game_action.h"
 #include "sound/game_sound.h"
 #include "sound/sound_scenery.h"
@@ -79,7 +83,8 @@ static bool cheat_drop_effect(unsigned long drop_group_tag, char const *drop_tag
 
 char const *k_cheat_shader_scenery_path = "test\\shader_drop_object\\shader_drop_object";
 
-static bool ice_cream_flavor_stocked[k_ice_cream_flavor_count];
+enum { k_mcc_ice_cream_flavor_count = 35 };
+static bool ice_cream_flavor_stocked[k_mcc_ice_cream_flavor_count];
 
 static string_id const ice_cream_flavor_messages[k_ice_cream_flavor_count] =
 {
@@ -438,4 +443,160 @@ void cheats_dispose(void)
 
 void cheats_dispose_from_old_map(void)
 {
+}
+
+#undef memset
+
+char const *shell_get_data_directory(void);
+
+void cheats_initialize(void)
+{
+	memset(cheat_strings, 0, sizeof(cheat_strings));
+}
+
+void cheats_initialize_for_new_map(void)
+{
+	cheats_load();
+}
+
+void cheats_load(void)
+{
+	c_static_string<256> path;
+	path.print("%s%s", shell_get_data_directory(), "cheats.txt");
+	FILE *cheat_file;
+
+	if (fopen_s(&cheat_file, path.get_string(), "r") == 0)
+	{
+		short button_index;
+
+		for (button_index = 0; button_index < NUMBER_OF_GAMEPAD_BUTTONS; button_index++)
+		{
+			char filebuf[MAXIMUM_CHEAT_STRING_LENGTH];
+
+			if (fgets(filebuf, sizeof(filebuf) - 1, cheat_file))
+			{
+				char *nxt = NULL;
+				char *token = strtok_s(filebuf, "\r\n\t;", &nxt);
+
+				if (token == filebuf)
+				{
+					if (button_index == _gamepad_binary_button_back || button_index == _gamepad_binary_button_start)
+					{
+						error(_error_silent, "Cannot execute cheats attached to the back or start button");
+					}
+					else
+					{
+						csstrnzcpy(cheat_strings[button_index], token, sizeof(cheat_strings[button_index]));
+					}
+				}
+			}
+			else
+			{
+				break;
+			}
+		}
+
+		fclose(cheat_file);
+	}
+}
+
+struct s_ice_cream_flavor_globals
+{
+	long prophet_sound_index;
+};
+
+struct s_ice_cream_flavor_configuration
+{
+	void (*update)(void);
+	bool requires_cooperative;
+};
+
+void ice_cream_flavor_update_20(void);
+void ice_cream_flavor_update_23(void);
+void ice_cream_flavor_update_30(void);
+void ice_cream_flavor_update(void);
+void game_engine_apply_ice_cream_flavors(void);
+extern long ice_cream_flavor_sound_index;
+extern s_ice_cream_flavor_configuration ice_cream_flavor_configuration[k_mcc_ice_cream_flavor_count];
+extern bool ice_cream_flavor_previous_state[k_mcc_ice_cream_flavor_count];
+extern s_ice_cream_flavor_globals *ice_cream_flavor_globals;
+
+void ice_cream_flavor_initialize(void)
+{
+	ice_cream_flavor_sound_index = NONE;
+	ice_cream_flavor_configuration[20].update = ice_cream_flavor_update_20;
+	ice_cream_flavor_configuration[29].requires_cooperative = true;
+	ice_cream_flavor_configuration[30].requires_cooperative = true;
+	ice_cream_flavor_configuration[30].update = ice_cream_flavor_update_30;
+	ice_cream_flavor_configuration[23].update = ice_cream_flavor_update_23;
+
+	ice_cream_flavor_globals = (s_ice_cream_flavor_globals *)game_state_malloc("ice cream flavor globals", NULL, sizeof(s_ice_cream_flavor_globals));
+	memset(ice_cream_flavor_globals, 0, sizeof(s_ice_cream_flavor_globals));
+}
+
+void ice_cream_flavor_dispose(void)
+{
+}
+
+long ice_cream_flavor_get_sound_index(void)
+{
+	long tag_index = ice_cream_flavor_sound_index;
+	if (tag_index == NONE && scenario_get_game_globals()->unused1.count > 1)
+	{
+		tag_index = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), unused1, 1, tag_reference)->index;
+	}
+	return tag_index;
+}
+
+
+void ice_cream_flavor_initialize_for_new_map(void)
+{
+	memset(ice_cream_flavor_globals, 0, sizeof(s_ice_cream_flavor_globals));
+	memset(ice_cream_flavor_previous_state, 0, sizeof(ice_cream_flavor_previous_state));
+
+	ice_cream_flavor_sound_index = ice_cream_flavor_get_sound_index();
+
+	ice_cream_flavor_update();
+	game_engine_apply_ice_cream_flavors();
+}
+
+void ice_cream_flavor_dispose_from_old_map(void)
+{
+	ice_cream_flavor_sound_index = NONE;
+}
+
+extern unsigned __int64 ice_cream_flavor_multiplayer_mask;
+extern bool ice_cream_flavor_ignore_cooperative;
+
+bool ice_cream_flavor_available(long flavor)
+{
+	if (flavor >= 0 && flavor < k_mcc_ice_cream_flavor_count &&
+		(game_is_campaign() || TEST_BIT_64(ice_cream_flavor_multiplayer_mask, flavor)))
+	{
+		if (ice_cream_flavor_configuration[flavor].requires_cooperative && !ice_cream_flavor_ignore_cooperative && !game_is_cooperative())
+		{
+			return false;
+		}
+		return ice_cream_flavor_stocked[flavor];
+	}
+	return false;
+}
+
+extern void (*g_ice_cream_flavor_sound_callback)(char const *, real_point3d const *);
+bool cache_file_suppresses_weather_callback(void);
+
+void ice_cream_flavor_play_prophet_sound(real_point3d const *position)
+{
+	long sound_index = ice_cream_flavor_globals->prophet_sound_index++;
+	sound_index %= 6;
+	tag_reference *prophet_sound_reference = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), unused1, sound_index + 2, tag_reference);
+	match_assert(THIS_FILE, 1509, prophet_sound_reference);
+	if (prophet_sound_reference->index != NONE)
+	{
+		unspatialized_impulse_sound_new(prophet_sound_reference->index, 1.0f);
+	}
+	if (g_ice_cream_flavor_sound_callback && !cache_file_suppresses_weather_callback())
+	{
+		g_ice_cream_flavor_sound_callback("sfx_h2_prophet_birthday", position);
+	}
 }
