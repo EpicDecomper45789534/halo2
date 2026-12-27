@@ -222,10 +222,10 @@ __forceinline void fast_short_arc_quaternion_interpolate_and_normalize(real_quat
 
 	match_assert(COMPRESSION_TOOLS_H, 170, dot_result >= 0.0f);
 
-	result->v.i = (q1->v.i - q0->v.i) * t + q0->v.i;
-	result->v.j = (q1->v.j - q0->v.j) * t + q0->v.j;
-	result->v.k = (q1->v.k - q0->v.k) * t + q0->v.k;
-	result->w = (q1->w - q0->w) * t + q0->w;
+	result->v.i = ((q1->v.i - q0->v.i) * t + q0->v.i);
+	result->v.j = ((q1->v.j - q0->v.j) * t + q0->v.j);
+	result->v.k = ((q1->v.k - q0->v.k) * t + q0->v.k);
+	result->w = ((q1->w - q0->w) * t + q0->w);
 
 	real magnitude_squared = result->v.i * result->v.i + result->v.j * result->v.j + result->v.k * result->v.k + result->w * result->w;
 
