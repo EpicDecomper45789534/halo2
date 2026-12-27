@@ -22,6 +22,16 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name == "networking/session/network_observer.h":
+        text = text.replace("virtual bool attempt_channel_reconnection(",
+                            "virtual bool attempt_channel_connection(long observer_index) const = 0;\n\tvirtual bool attempt_channel_reconnection(")
+    if name in ("networking/session/network_session.h", "simulation/simulation_watcher.h"):
+        text = text.replace("virtual bool attempt_channel_reconnection(",
+                            "virtual bool attempt_channel_connection(long observer_index) const;\n\tvirtual bool attempt_channel_reconnection(")
+    if name == "networking/delivery/network_channel.h":
+        text = text.replace('network_channel.h", 514,', 'network_channel.h", 510,')
+    if name == "sound/sound_definitions.h":
+        text = text.replace("struct looping_sound_definition\n{", "struct looping_sound_definition\n{\n\ttag_reference remastered_sound;")
     text = text.replace("operator new(unsigned int size", "operator new(size_t size")
     if name == "sound/platform_sound.h":
         text = text.replace("c_static_flags<128> sources_by_state", "c_static_flags<256> sources_by_state")
@@ -101,6 +111,8 @@ def adapt_header(name, text):
     elif name == "input/input_dx9_mouse_cursor.h":
         text = text.replace("\t\tIDirect3DTexture9 **textures;\n\t\tIDirect3DSurface9 **surfaces;\n", "")
         text += '\nstatic_assert(sizeof(c_dx9_mouse_cursor) == 0x50);\n'
+    elif name == "input/input_windows.h":
+        text = text.replace("unsigned int wParam, long lParam", "size_t wParam, __int64 lParam")
     elif name == "input/input_xbox.h":
         text = text.replace("word left_speed, word right_speed);", "word left_speed, word right_speed, real left_trigger, real right_trigger);")
     elif name == "input/controllers.h":
@@ -314,11 +326,18 @@ def adapt_header(name, text):
         text = text.replace("bool remote_session_join_data_exists;", "byte unknown_before_join[4];\n\tbool remote_session_join_data_exists;")
         text = text.replace("long text_chat_repeater_peer_index;", "long text_chat_repeater_peer_index;\n\tbyte unknown_end[8];")
         text += '\nstatic_assert(sizeof(s_network_session_parameters) == 0x22c0, "s_network_session_parameters");\n'
+    elif name == "networking/session/network_observer.h":
+        text = text.replace("c_network_time_statistics received_bytes_statistics;",
+                            "byte unknown98[8];\n\t\tc_network_time_statistics received_bytes_statistics;")
+        text = text.replace("s_channel_observer m_channel_observers[",
+                            'static_assert(sizeof(s_channel_observer) == 0x738, "s_channel_observer");\n\ts_channel_observer m_channel_observers[')
+        for number in (602, 601, 598, 597, 585, 584, 581, 580):
+            text = text.replace(f'network_observer.h", {number},', f'network_observer.h", {number + 5},')
     elif name == "networking/session/network_session_virtual_couch.h":
         text = text.replace("s_transport_secure_address host_address;", "s_transport_secure_address host_address;\n\tbyte unknown_host[28];")
     elif name == "units/bipeds.h":
-        # Collision damage checks put biped.physics at 0x428.
-        text = text.replace("byte unknown398[28];", "byte unknown398[32];")
+        # biped_new stores the character definition index at 0x420 and uses physics at 0x428.
+        text = text.replace("long character_definition_index;", "long character_definition_index;\n\tbyte unknown424[4];")
     elif name == "physics/havok_memory.h":
         text = text.replace("unsigned int havok_get_maximum_memory_allocated()", "size_t havok_get_maximum_memory_allocated()")
     elif name == "animations/animation_compute_orientations.h":
@@ -330,6 +349,14 @@ def adapt_header(name, text):
         # debug-only dot product check before applying the short arc.
         text = text.replace("\treal dot_result = quaternions_dot(q0, q1);\n\n"
                             "\tmatch_assert(COMPRESSION_TOOLS_H, 170, dot_result >= 0.0f);\n", "")
+        # Raw codec payloads use a fixed-size copy directly, without
+        # dispatching to the debug memory wrapper.
+        text = text.replace("\t\tcsmemcpy(real_data, &base_class, sizeof(base_class));",
+                            '#pragma push_macro("memcpy")\n#undef memcpy\n'
+                            '\t\tmemcpy(real_data, &base_class, sizeof(base_class));\n'
+                            '#pragma pop_macro("memcpy")')
+    elif name == "animations/codecs/fullframe_codec_template.h":
+        text = text.replace("static real_point3d p", "real_point3d p")
     elif name == "animations/animation_channel.h":
         # In MCC the channel has separate current and initial playback speeds.
         text = text.replace("real m_frame_time;", "real m_initial_playback_speed;\n\treal m_frame_time;")
@@ -438,6 +465,7 @@ inline int least_significant_bit(int value)
     return bit;
 }""" + text[end:]
     elif name == "math/random_math.h":
+        text = re.sub(r"(_random_direction3d\([^;\n]+real_vector3d \*)direction\);", r"\1__restrict direction);", text)
         text = re.sub(r"match_header_line_base\((\d+)\)", lambda m: f"match_header_line_base({int(m[1]) + 3})", text)
     elif name == "math/color_math.h":
         text = text.replace("REAL_MATH_H, 2179,", "REAL_MATH_H, 2180,")
@@ -512,7 +540,7 @@ def include_options(source, build, version):
         def remap_static_id(match):
             value = int(match[2], 16)
             index = value & 0xffffff
-            if index in (0x146, 0x147):
+            if index in (0x12A, 0x146, 0x147):
                 return f"{match[1]}0x{value + 4:08x}"
             if (
                 0x182 <= index <= 0x185
@@ -525,7 +553,7 @@ def include_options(source, build, version):
                 return f"{match[1]}0x{value + 7:08x}"
             if (
                 index in (
-                    0x1DC, 0x202, 0x203, 0x204, 0x20A, 0x224, 0x225, 0x22A, 0x22B, 0x234,
+                    0x1DC, 0x1E0, 0x202, 0x203, 0x204, 0x20A, 0x224, 0x225, 0x22A, 0x22B, 0x234,
                 )
             ):
                 return f"{match[1]}0x{value + 13:08x}"
@@ -554,6 +582,12 @@ def include_options(source, build, version):
                     0x549, 0x54A, 0x54E, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
                     0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x67D, 0x6B0, 0x6B1, 0x6CB,
                 )
+                or index in (
+                    0x2EF, 0x2F0, 0x2F1, 0x2F5, 0x2F6, 0x2F7, 0x2F8, 0x2F9, 0x2FA, 0x2FB,
+                    0x2FC, 0x2FD, 0x2FE, 0x308, 0x309, 0x3D9, 0x3DA, 0x3DB, 0x3DC, 0x3DF,
+                    0x3E0, 0x3E1, 0x3E4, 0x3E5, 0x3E6, 0x423, 0x424, 0x425, 0x42C, 0x42E,
+                    0x431, 0x432, 0x433, 0x434, 0x441,
+                )
             ):
                 return f"{match[1]}0x{value + 14:08x}"
             if 0x6F4 <= index <= 0x701 or index == 0x713:
@@ -574,9 +608,25 @@ def include_options(source, build, version):
                 or 0x8CD <= index <= 0x8D5
                 or 0x8D7 <= index <= 0x8DB
                 or 0x8E2 <= index <= 0x8EA
+                or 0x922 <= index <= 0x925
+                or 0x927 <= index <= 0x92A
+                or index in (0x80A, 0x91C, 0x983)
                 or index in (
                     0x784, 0x785, 0x799, 0x7B9, 0x7C3, 0x7C4, 0x7C5, 0x806, 0x82D, 0x83F, 0x840, 0x841,
                     0x843, 0x844, 0x8AA, 0x8AB, 0x901, 0x902, 0x936, 0x957, 0x95D, 0x977,
+                )
+                or index in (
+                    0x79B, 0x79C, 0x79D, 0x79E, 0x79F, 0x7A0, 0x7A1, 0x7C2, 0x7C7, 0x81F,
+                    0x820, 0x82E, 0x82F, 0x830, 0x831, 0x832, 0x833, 0x834, 0x835, 0x836,
+                    0x837, 0x838, 0x83B, 0x83C, 0x83D, 0x83E, 0x846, 0x847, 0x848, 0x853,
+                    0x855, 0x856, 0x857, 0x858, 0x859, 0x85A, 0x85C, 0x85E, 0x85F, 0x861,
+                    0x862, 0x864, 0x865, 0x866, 0x867, 0x868, 0x869, 0x86B, 0x86C, 0x86D,
+                    0x86E, 0x86F, 0x876, 0x88A, 0x895, 0x896, 0x897, 0x899, 0x89A, 0x89C,
+                    0x89D, 0x89F, 0x8A0, 0x8A1, 0x8AC, 0x8AD, 0x8AE, 0x8AF, 0x8B0, 0x8B1,
+                    0x8B2, 0x8B3, 0x8B4, 0x8B5, 0x8B6, 0x8B7, 0x8B8, 0x8B9, 0x8BA, 0x8BB,
+                    0x8BC, 0x8BD, 0x8BE, 0x8BF, 0x8C0, 0x8DC, 0x907, 0x92B, 0x92C, 0x92D,
+                    0x956, 0x95F, 0x960, 0x961, 0x962, 0x963, 0x978, 0x979, 0x97A, 0x97E,
+                    0x97F,
                 )
             ):
                 return f"{match[1]}0x{value + 23:08x}"
