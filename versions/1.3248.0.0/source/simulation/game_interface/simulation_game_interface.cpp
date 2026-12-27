@@ -20,12 +20,16 @@
 #include "simulation/game_interface/simulation_game_device_machines.h"
 #include "simulation/game_interface/simulation_game_engine_ctf.h"
 #include "simulation/game_interface/simulation_game_engine_globals.h"
+#include "simulation/game_interface/simulation_game_engine_headhunter.h"
+#include "simulation/game_interface/simulation_game_engine_infection.h"
 #include "simulation/game_interface/simulation_game_engine_juggernaut.h"
 #include "simulation/game_interface/simulation_game_engine_king.h"
+#include "simulation/game_interface/simulation_game_engine_medic.h"
 #include "simulation/game_interface/simulation_game_engine_oddball.h"
 #include "simulation/game_interface/simulation_game_engine_player.h"
 #include "simulation/game_interface/simulation_game_engine_slayer.h"
 #include "simulation/game_interface/simulation_game_engine_territories.h"
+#include "simulation/game_interface/simulation_game_engine_vip.h"
 #include "simulation/game_interface/simulation_game_entities.h"
 #include "simulation/game_interface/simulation_game_events.h"
 #include "simulation/game_interface/simulation_game_generics.h"
@@ -51,9 +55,177 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\game_interface\\simulation_game_interface.cpp"
 
+/* ---------- prototypes */
+
+bool ice_cream_flavor_get_scarab_weapon(long weapon_index, weapon_definition **out_weapon, weapon_barrel_definition **out_barrel);
+
+static void simulation_game_build_predicted_weapon(long unit_index, s_aim_assist_targeting_result const *aim_assist_targeting, s_player_motion *motion);
+
+static void get_ultimate_parent_weapon_indicies(long unit_index, long *weapon_indices);
+static void get_ultimate_parent_weapon_control_weapon_indicies(long unit_index, long *weapon_indices);
+
 /* ---------- public code */
+
+void simulation_game_register_types(
+	c_simulation_type_collection *type_collection,
+	long *entity_type_count,
+	long *event_type_count)
+{
+	match_assert(THIS_FILE, 62, entity_type_count);
+	match_assert(THIS_FILE, 63, event_type_count);
+
+	type_collection->register_entity_definition(_simulation_entity_type_slayer_engine_globals, &g_simulation_slayer_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_ctf_engine_globals, &g_simulation_ctf_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_oddball_engine_globals, &g_simulation_oddball_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_king_engine_globals, &g_simulation_king_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_territories_engine_globals, &g_simulation_territories_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_juggernaut_engine_globals, &g_simulation_juggernaut_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_medic_engine_globals, &g_simulation_medic_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_headhunter_engine_globals, &g_simulation_headhunter_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_infection_engine_globals, &g_simulation_infection_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_vip_engine_globals, &g_simulation_vip_engine_globals_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_game_engine_player, &g_simulation_game_engine_player_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_game_statborg, &g_simulation_game_statborg_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_breakable_surface_group, &g_simulation_breakable_surface_group_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_unit, &g_simulation_unit_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_item, &g_simulation_item_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_generic, &g_simulation_generic_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_vehicle, &g_simulation_vehicle_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_projectile, &g_simulation_projectile_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_weapon, &g_simulation_weapon_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_parented_vehicle, &g_simulation_turret_entity_definition);
+	type_collection->register_entity_definition(_simulation_entity_type_device, &g_simulation_device_entity_definition);
+
+	type_collection->register_event_definition(_simulation_event_type_damage_aftermath, &g_simulation_damage_aftermath_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_damage_section_response, &g_simulation_damage_section_response_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_projectile_attached, &g_simulation_projectile_attached_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_projectile_effect, &g_simulation_projectile_effect_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_projectile_impact_effect, &g_simulation_projectile_impact_effect_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_projectile_object_impact_effect, &g_simulation_projectile_object_impact_effect_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_game_engine, &g_simulation_game_engine_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_unit_board_vehicle, &g_simulation_unit_board_vehicle_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_unit_pickup, &g_simulation_unit_pickup_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_breakable_surface_damage, &g_simulation_breakable_surface_damage_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_weapon_effect, &g_simulation_weapon_effect_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_unit_exit_vehicle, &g_simulation_unit_exit_vehicle_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_weapon_fire, &g_simulation_weapon_fire_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_weapon_reload, &g_simulation_weapon_reload_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_unit_grenade_initiate, &g_simulation_unit_grenade_initiate_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_unit_melee_initiate, &g_simulation_unit_melee_initiate_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_weapon_pickup, &g_simulation_weapon_pickup_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_weapon_put_away, &g_simulation_weapon_put_away_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_weapon_drop, &g_simulation_weapon_drop_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_vehicle_flip, &g_simulation_vehicle_flip_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_vehicle_trick, &g_simulation_vehicle_trick_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_device_touch, &g_simulation_device_touch_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_unit_grenade_release, &g_simulation_unit_grenade_release_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_unit_melee_damage, &g_simulation_unit_melee_damage_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_unit_enter_vehicle, &g_simulation_unit_enter_vehicle_event_definition);
+	type_collection->register_event_definition(_simulation_event_type_game_engine_request_boot_player, &g_simulation_game_engine_request_boot_player_event_definition);
+
+	*entity_type_count = k_simulation_entity_type_count;
+	*event_type_count = k_simulation_event_type_count;
+}
+
+void simulation_game_build_motion_data_from_action(
+	player_action const *action,
+	long unit_index,
+	s_player_motion *motion)
+{
+	match_assert(THIS_FILE, 141, action);
+	match_assert(THIS_FILE, 142, motion);
+	match_assert(THIS_FILE, 143, player_action_valid(action));
+
+	memset(motion, 0, sizeof(*motion));
+
+	motion->desired_facing_angles = action->desired_facing_angles;
+	motion->throttle = action->throttle;
+
+	SET_BIT(motion->motion_flags, _player_motion_crouch_bit, TEST_BIT(action->control_flags, _unit_control_crouch_modifier_bit));
+	SET_BIT(motion->motion_flags, _player_motion_jump_bit, TEST_BIT(action->control_flags, _unit_control_jump_bit));
+	SET_BIT(motion->motion_flags, _player_motion_boost_bit, TEST_BIT(action->control_flags, _unit_control_boost_bit));
+	SET_BIT(motion->motion_flags, _player_motion_e_brake_bit, TEST_BIT(action->control_flags, _unit_control_e_brake_bit));
+
+	if (unit_index != NONE)
+	{
+		unit_datum const *unit = unit_get(unit_index);
+		motion->weapon_set = unit->unit.current_weapon_set;
+		motion->zoom_level = unit->unit.current_zoom_level;
+		motion->player_velocity_exceeds_motion_sensor_threshold = motion_sensor_object_velocity_exceeds_threshold(unit_index);
+	}
+	else
+	{
+		motion->weapon_set.set_identifier = NONE;
+		motion->weapon_set.weapon_indices[_unit_weapon_set_primary] = NONE;
+		motion->weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+		motion->zoom_level = NONE;
+	}
+
+	if (action->desired_weapon_set.set_identifier == motion->weapon_set.set_identifier)
+	{
+		motion->weapon_set = action->desired_weapon_set;
+	}
+
+	if (action->desired_zoom_level != NONE)
+	{
+		motion->zoom_level = action->desired_zoom_level;
+	}
+
+	if (motion->weapon_set.weapon_indices[_unit_weapon_set_primary] != NONE && motion->weapon_set.weapon_indices[_unit_weapon_set_primary] == motion->weapon_set.weapon_indices[_unit_weapon_set_secondary])
+	{
+		motion->weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+	}
+
+	simulation_game_build_predicted_weapon(unit_index, &action->aim_assist_data, motion);
+
+	match_assert(THIS_FILE, 189, player_motion_valid(motion));
+}
+
+void simulation_game_build_motion_data_from_control(
+	unit_control_data const *control,
+	long unit_index,
+	s_player_motion *motion)
+{
+	unit_datum const *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 202, control);
+	match_assert(THIS_FILE, 203, motion);
+
+	unit_control_verify(control);
+
+	memset(motion, 0, sizeof(*motion));
+
+	euler_angles2d_from_vector3d(&motion->desired_facing_angles, &control->aiming_vector);
+
+	if (motion->desired_facing_angles.yaw < 0.0f)
+	{
+		motion->desired_facing_angles.yaw += 2.0f * _pi;
+	}
+
+	motion->throttle = *(real_vector2d const *)&control->throttle;
+
+	SET_BIT(motion->motion_flags, _player_motion_crouch_bit, TEST_BIT(control->control_flags, _unit_control_crouch_modifier_bit));
+	SET_BIT(motion->motion_flags, _player_motion_jump_bit, TEST_BIT(control->control_flags, _unit_control_jump_bit));
+	SET_BIT(motion->motion_flags, _player_motion_boost_bit, TEST_BIT(control->control_flags, _unit_control_boost_bit));
+	SET_BIT(motion->motion_flags, _player_motion_e_brake_bit, TEST_BIT(control->control_flags, _unit_control_e_brake_bit));
+
+	motion->weapon_set = unit->unit.current_weapon_set;
+
+	if (control->weapon_set.set_identifier == motion->weapon_set.set_identifier)
+	{
+		motion->weapon_set = control->weapon_set;
+	}
+
+	motion->zoom_level = control->zoom_level;
+
+	simulation_game_build_predicted_weapon(unit_index, (s_aim_assist_targeting_result const *)control->aim_assist_data, motion);
+
+	match_assert(THIS_FILE, 232, player_motion_valid(motion));
+}
 
 void simulation_game_reconstruct_simulated_action(
 	s_player_motion const *motion,
@@ -124,6 +296,58 @@ void simulation_game_reconstruct_simulated_control(
 	simulation_game_reconstruct_predicted_aim_assist(&motion->predicted_aim_assist, (s_aim_assist_targeting_result *)control->aim_assist_data);
 
 	unit_control_verify(control);
+}
+
+bool simulation_game_build_player_prediction(
+	long player_index,
+	s_player_prediction *player_prediction)
+{
+	player_datum const *player = player_get(player_index);
+	long predicted_object_index = NONE;
+	bool success = false;
+
+	match_assert(THIS_FILE, 331, player_prediction);
+
+	if (player->unit_index != NONE)
+	{
+		unit_datum const *unit = unit_get(player->unit_index);
+
+		if (unit->object.parent_object_index != NONE)
+		{
+			object_datum const *parent_object = object_get(unit->object.parent_object_index);
+
+			if (TEST_BIT(_object_mask_unit, parent_object->object.object_identifier.get_type()) && player->unit_index == ((unit_datum const *)parent_object)->unit.motion_control_unit_index)
+			{
+				predicted_object_index = unit->object.parent_object_index;
+			}
+		}
+		else
+		{
+			predicted_object_index = player->unit_index;
+		}
+	}
+
+	if (predicted_object_index != NONE)
+	{
+		long predicted_entity_index = simulation_object_get_predictive_entity(predicted_object_index);
+
+		if (predicted_entity_index != NONE)
+		{
+			memset(player_prediction, 0, sizeof(*player_prediction));
+
+			player_prediction->predicted_gamestate_index = NONE;
+			player_prediction->predicted_entity_index = predicted_entity_index;
+			object_get_origin(predicted_object_index, &player_prediction->position);
+			object_get_orientation(predicted_object_index, &player_prediction->forward, &player_prediction->up);
+			object_get_velocities(predicted_object_index, &player_prediction->translational_velocity, &player_prediction->angular_velocity);
+
+			match_assert(THIS_FILE, 370, player_prediction_valid(player_prediction));
+
+			success = true;
+		}
+	}
+
+	return success;
 }
 
 void simulation_game_calculate_control_relevance(
@@ -267,6 +491,185 @@ void simulation_game_process_player_prediction(
 		if (apply_prediction)
 		{
 			simulation_action_apply_predicted_object(predicted_object_index, &player_prediction->position, &player_prediction->forward, &player_prediction->up, &player_prediction->translational_velocity, &player_prediction->angular_velocity);
+		}
+	}
+}
+
+/* ---------- private code */
+
+static void get_ultimate_parent_weapon_indicies(
+	long unit_index,
+	long *weapon_indices)
+{
+	long ultimate_parent_object_index = object_get_ultimate_parent(unit_index);
+
+	match_assert(THIS_FILE, 578, unit_index != NONE);
+
+	if (ultimate_parent_object_index != NONE)
+	{
+		object_datum const *ultimate_parent_object = object_get(ultimate_parent_object_index);
+
+		if (TEST_BIT(_object_mask_unit, ultimate_parent_object->object.object_identifier.get_type()))
+		{
+			unit_datum const *ultimate_parent_unit = unit_get(ultimate_parent_object_index);
+
+			if (ultimate_parent_unit->unit.weapon_control_unit_index == unit_index)
+			{
+				weapon_indices[_unit_weapon_set_primary] = unit_get_current_primary_weapon(ultimate_parent_object_index);
+				weapon_indices[_unit_weapon_set_secondary] = unit_get_current_secondary_weapon(ultimate_parent_object_index);
+			}
+		}
+	}
+}
+
+static void get_ultimate_parent_weapon_control_weapon_indicies(
+	long unit_index,
+	long *weapon_indices)
+{
+	long ultimate_parent_object_index = object_get_ultimate_parent(unit_index);
+
+	if (ultimate_parent_object_index != NONE)
+	{
+		object_datum const *ultimate_parent_object = object_get(ultimate_parent_object_index);
+		long current_child_object_index = ultimate_parent_object->object.first_child_object_index;
+
+		while (current_child_object_index != NONE)
+		{
+			object_datum const *current_child_object = object_get(current_child_object_index);
+
+			if (TEST_BIT(_object_mask_unit, current_child_object->object.object_identifier.get_type()))
+			{
+				unit_datum const *current_child_unit = unit_get(current_child_object_index);
+
+				if (current_child_unit->unit.weapon_control_unit_index != NONE)
+				{
+					long weapon_control_unit_index = unit_get_ultimate_weapon_control_unit_index(current_child_object_index);
+
+					if (weapon_control_unit_index == unit_index)
+					{
+						if (weapon_indices[_unit_weapon_set_primary] == NONE)
+						{
+							weapon_indices[_unit_weapon_set_primary] = unit_get_current_primary_weapon(current_child_object_index);
+						}
+
+						if (weapon_indices[_unit_weapon_set_secondary] == NONE)
+						{
+							weapon_indices[_unit_weapon_set_secondary] = unit_get_current_secondary_weapon(current_child_object_index);
+						}
+					}
+				}
+			}
+
+			current_child_object_index = current_child_object->object.next_object_index;
+		}
+	}
+}
+
+static inline weapon_barrel_definition *weapon_definition_get_barrel(struct weapon_definition const *weapon_definition, long barrel_index)
+{
+	match_assert(THIS_FILE, 733, weapon_definition);
+
+	return TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.barrels, barrel_index, weapon_barrel_definition);
+}
+
+static void simulation_game_build_predicted_weapon(
+	long unit_index,
+	s_aim_assist_targeting_result const *aim_assist_targeting,
+	s_player_motion *motion)
+{
+	match_assert(THIS_FILE, 649, aim_assist_targeting);
+	match_assert(THIS_FILE, 650, motion);
+
+	motion->predicted_aim_assist.entity_index = NONE;
+	motion->predicted_aim_assist.model_target_index = NONE;
+	motion->predicted_aim_assist.primary_autoaim_level = 0.0f;
+	motion->predicted_aim_assist.secondary_autoaim_level = 0.0f;
+	motion->predicted_weapon_fire[_unit_weapon_set_primary][_weapon_trigger_primary] = false;
+	motion->predicted_weapon_fire[_unit_weapon_set_primary][_weapon_trigger_secondary] = false;
+	motion->predicted_weapon_fire[_unit_weapon_set_secondary][_weapon_trigger_primary] = false;
+	motion->predicted_weapon_fire[_unit_weapon_set_secondary][_weapon_trigger_secondary] = false;
+	motion->weapon_fire_empty[_unit_weapon_set_primary] = false;
+	motion->weapon_fire_empty[_unit_weapon_set_secondary] = false;
+	motion->predicted_aim_assist_valid = false;
+
+	if (unit_index != NONE)
+	{
+		long weapon_indices[k_unit_weapon_set_count];
+
+		weapon_indices[_unit_weapon_set_primary] = unit_get_current_primary_weapon(unit_index);
+		weapon_indices[_unit_weapon_set_secondary] = unit_get_current_secondary_weapon(unit_index);
+
+		if (weapon_indices[_unit_weapon_set_primary] == NONE && weapon_indices[_unit_weapon_set_secondary] == NONE)
+		{
+			get_ultimate_parent_weapon_indicies(unit_index, weapon_indices);
+
+			if (weapon_indices[_unit_weapon_set_primary] == NONE && weapon_indices[_unit_weapon_set_secondary] == NONE)
+			{
+				get_ultimate_parent_weapon_control_weapon_indicies(unit_index, weapon_indices);
+			}
+		}
+
+		for (long weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
+		{
+			if (weapon_indices[weapon_set_index] != NONE)
+			{
+				long weapon_index = weapon_indices[weapon_set_index];
+				weapon_datum *weapon = weapon_get(weapon_index);
+				struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+				match_assert(THIS_FILE, 696, weapon_definition);
+
+				ice_cream_flavor_get_scarab_weapon(weapon_index, &weapon_definition, NULL);
+
+				if (weapon_definition->weapon.triggers.count > 0)
+				{
+					for (long trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
+					{
+						weapon_trigger *trigger = &weapon->weapon.triggers[trigger_index];
+						weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.triggers, trigger_index, weapon_trigger_definition);
+						long barrel_index = trigger_definition->primary_barrel_index;
+
+						if (IN_RANGE(barrel_index, 0, weapon_definition->weapon.barrels.count - 1))
+						{
+							weapon_datum *firing_weapon = weapon_get(weapon_index);
+							weapon_barrel *primary_barrel = &firing_weapon->weapon.barrels[barrel_index];
+
+							if (TEST_BIT(primary_barrel->flags, _weapon_barrel_did_firing_effect_this_burst_bit))
+							{
+								SET_BIT(primary_barrel->flags, _weapon_barrel_did_firing_effect_this_burst_bit, false);
+								motion->weapon_fire_empty[weapon_set_index] = true;
+							}
+						}
+
+						switch (trigger_definition->trigger_prediction_type)
+						{
+						case _trigger_prediction_type_spew:
+							if (TEST_BIT(trigger->flags, _weapon_trigger_spewing_bit) && trigger_definition->primary_barrel_index != NONE)
+							{
+								weapon_barrel_definition *barrel_definition = weapon_definition_get_barrel(weapon_definition, trigger_definition->primary_barrel_index);
+
+								if (barrel_definition->barrel_prediction_type == _barrel_prediction_type_continuous)
+								{
+									motion->predicted_weapon_fire[weapon_set_index][trigger_index] = true;
+									motion->predicted_aim_assist_valid = true;
+								}
+							}
+							break;
+						case _trigger_prediction_type_charge:
+							if (trigger->state == _trigger_state_charging || trigger->state == _trigger_state_charged)
+							{
+								motion->predicted_weapon_fire[weapon_set_index][trigger_index] = true;
+							}
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		if (motion->predicted_aim_assist_valid)
+		{
+			simulation_game_build_predicted_aim_assist(aim_assist_targeting, &motion->predicted_aim_assist);
 		}
 	}
 }

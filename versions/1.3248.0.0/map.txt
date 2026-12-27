@@ -1,5 +1,23 @@
 # VA (hex), size (decimal), source file, symbol. A dash marks an external function (f) or data (d).
 # Evidence for repeated code and selected virtual methods (zero-based slots):
+# 18008a6c0 ?__Eg_simulation_slayer_engine_globals_definition by the definition whose destructor it registers
+# 18008a6d0 ?__Eg_simulation_game_engine_player_entity_definition by the definition whose destructor it registers
+# 18008a6e0 ?__Eg_simulation_ctf_engine_globals_definition by the definition whose destructor it registers
+# 18008a6f0 ?__Eg_simulation_oddball_engine_globals_definition by the definition whose destructor it registers
+# 18008a700 ?__Eg_simulation_king_engine_globals_definition by the definition whose destructor it registers
+# 18008a710 ?__Eg_simulation_territories_engine_globals_definition by the definition whose destructor it registers
+# 18008a720 ?__Eg_simulation_juggernaut_engine_globals_definition by the definition whose destructor it registers
+# 18008a730 ?__Eg_simulation_medic_engine_globals_definition by the definition whose destructor it registers
+# 18008a740 ?__Eg_simulation_infection_engine_globals_definition by the definition whose destructor it registers
+# 18008a750 ?__Eg_simulation_unit_entity_definition by the definition whose destructor it registers
+# 18008a760 ?__Eg_simulation_breakable_surface_group_entity_definition by the definition whose destructor it registers
+# 18008a770 ?__Eg_simulation_item_entity_definition by the definition whose destructor it registers
+# 18008a780 ?__Eg_simulation_generic_entity_definition by the definition whose destructor it registers
+# 18008a790 ?__Eg_simulation_vehicle_entity_definition by the definition whose destructor it registers
+# 18008a7a0 ?__Eg_simulation_turret_entity_definition by the definition whose destructor it registers
+# 18008a7b0 ?__Eg_simulation_projectile_entity_definition by the definition whose destructor it registers
+# 18008a7c0 ?__Eg_simulation_weapon_entity_definition by the definition whose destructor it registers
+# 18008a7d0 ?__Eg_simulation_device_entity_definition by the definition whose destructor it registers
 # 1800b8f20 ?game_in_editor by main_events_pending, editor_flags_clear and rasterizer_initialize
 # 1800b8f30 ?editor_should_render_object by render_object_should_be_lit and render_object_should_be_visible
 # 1800b8f70 ?editor_initialize by editor system table 18179c3b0 slot 18179c3b8
@@ -2193,6 +2211,8 @@
 # 1814211c0 ?initialized by neighbours and Vista call graph
 # 181425410 ?wdp_dispose by its place in cache/wdp.cpp, whose functions stand in alphabetical order
 # 181425420 ?wdp_initialize by its place in cache/wdp.cpp, whose functions stand in alphabetical order
+# 18162dd00 ?__Fg_simulation_item_entity_definition by the virtual table it writes to g_simulation_item_entity_definition
+# 18162dd40 ?__Fg_simulation_projectile_entity_definition by the virtual table it writes to g_simulation_projectile_entity_definition
 180000000    - d __ImageBase
 180008f90  101 interface/screens/screen_postgame_statistics.cpp ??__Eg_dedicated_server_postgame_statistics@@YAXXZ
 180009000   54 interface/screens/screen_postgame_statistics.cpp ??__Eg_postgame_players@@YAXXZ
@@ -14911,6 +14931,7 @@
 180fa04c0  106 interface/motion_sensor.cpp ?motion_sensor_initialize@@YAXXZ
 180fa0530    - f ?motion_sensor_initialize_for_new_map@@YAXXZ
 180fa0550  172 interface/motion_sensor.cpp ?motion_sensor_invalidate@@YAXJ@Z
+180fa0600    - f ?motion_sensor_object_velocity_exceeds_threshold@@YA_NJ@Z
 180fa0db0    - f ?motion_sensor_update@@YAXXZ
 180fa1700    - f ?render_motion_sensor@@YAXJ_NPEBTpoint2d@@@Z
 180fa1c70  153 interface/motion_sensor.cpp ?verify@motion_sensor_player_datum@@QEAAXXZ
@@ -18388,17 +18409,18 @@
 1810ab980  224 simulation/simulation_type_collection.cpp ?get_event_type_name@c_simulation_type_collection@@QEBAPEBDJ@Z
 1810aba60  767 simulation/simulation_type_collection.cpp ?register_entity_definition@c_simulation_type_collection@@QEAAXJPEAVc_simulation_entity_definition@@@Z
 1810abd60  682 simulation/simulation_type_collection.cpp ?register_event_definition@c_simulation_type_collection@@QEAAXJPEAVc_simulation_event_definition@@@Z
-1810ac010    - f ?simulation_game_build_motion_data_from_action@@YAXPEBUplayer_action@@JPEAUs_player_motion@@@Z
-1810ac280    - f ?simulation_game_build_motion_data_from_control@@YAXPEBUunit_control_data@@JPEAUs_player_motion@@@Z
-1810ac490    - f ?simulation_game_build_player_prediction@@YA_NJPEAUs_player_prediction@@@Z
+1810ac010  609 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_build_motion_data_from_action@@YAXPEBUplayer_action@@JPEAUs_player_motion@@@Z
+1810ac280  521 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_build_motion_data_from_control@@YAXPEBUunit_control_data@@JPEAUs_player_motion@@@Z
+1810ac490  418 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_build_player_prediction@@YA_NJPEAUs_player_prediction@@@Z
 1810ac640  550 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_build_predicted_aim_assist@@YAXPEBUs_aim_assist_targeting_result@@PEAUs_player_predicted_aim_assist@@@Z
+1810ac870 1283 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_build_predicted_weapon@@YAXJPEBUs_aim_assist_targeting_result@@PEAUs_player_motion@@@Z
 1810acd80  303 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_calculate_control_relevance@@YAXJPEBUs_simulation_view_telemetry_data@@PEAMPEAJ@Z
 1810aceb0  170 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_resolve_player_prediction@@YAXPEAUs_player_prediction@@@Z
 1810acf60  384 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_process_player_prediction@@YAXJPEBUs_player_prediction@@@Z
 1810ad0e0  430 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_reconstruct_predicted_aim_assist@@YAXPEBUs_player_predicted_aim_assist@@PEAUs_aim_assist_targeting_result@@@Z
 1810ad290  640 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_reconstruct_simulated_action@@YAXPEBUs_player_motion@@PEAUplayer_action@@@Z
 1810ad510  534 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_reconstruct_simulated_control@@YAXPEBUs_player_motion@@PEAUunit_control_data@@@Z
-1810ad730    - f ?simulation_game_register_types@@YAXPEAVc_simulation_type_collection@@PEAJ1@Z
+1810ad730 1104 simulation/game_interface/simulation_game_interface.cpp ?simulation_game_register_types@@YAXPEAVc_simulation_type_collection@@PEAJ1@Z
 1810adb80    5 networking/messages/network_message_gateway.cpp ?attach_handler@c_network_message_gateway@@QEAAXPEAVc_network_message_handler@@@Z
 1810adb90   65 networking/messages/network_message_gateway.cpp ?destroy_gateway@c_network_message_gateway@@QEAAXXZ
 1810adbe0  203 networking/messages/network_message_gateway.cpp ?initialize_gateway@c_network_message_gateway@@QEAA_NPEAVc_network_link@@PEBVc_network_message_type_collection@@@Z
@@ -19139,7 +19161,7 @@
 1810fa8e0  596 simulation/game_interface/simulation_game_objects.cpp ?delete_game_entity@c_simulation_object_entity_definition@@UEAA_NJ@Z
 1810fab40  136 simulation/game_interface/simulation_game_objects.cpp ?entity_replication_required_for_view_activation@c_simulation_object_entity_definition@@UEAA_NPEBUs_simulation_entity@@@Z
 1810fabe0  465 simulation/game_interface/simulation_game_objects.cpp ?check_gameworld_attachment@c_simulation_object_entity_definition@@UEAA_NJ@Z
-1810fadc0    - f ?object_apply_update@c_simulation_object_entity_definition@@IEAAXJKPEBUs_simulation_object_state_data@@@Z
+1810fadc0 1229 simulation/game_interface/simulation_game_objects.cpp ?object_apply_update@c_simulation_object_entity_definition@@IEAAXJKPEBUs_simulation_object_state_data@@@Z
 1810fb290  708 simulation/game_interface/simulation_game_objects.cpp ?object_build_baseline_state_data@c_simulation_object_entity_definition@@IEAA_NPEBUs_simulation_object_creation_data@@PEAUs_simulation_object_state_data@@@Z
 1810fb560  136 simulation/game_interface/simulation_game_objects.cpp ?object_build_creation_data@c_simulation_object_entity_definition@@IEAAXJPEAUs_simulation_object_creation_data@@@Z
 1810fb5f0  135 simulation/game_interface/simulation_game_objects.cpp ?object_calculate_update_requirements@c_simulation_object_entity_definition@@IEAAXPEBUs_simulation_entity@@PEBUs_entity_update_data@@PEAJ@Z
@@ -20355,6 +20377,7 @@
 18114dbf0    3 objects/objects.cpp ?object_set_scenario_permutation@@YAXJPEAUs_scenario_object_permutation@@@Z
 18114dc00  171 objects/objects.cpp ?object_set_shadowless@@YAXJ_N@Z
 18114dcb0   60 objects/objects.cpp ?object_set_shield_stun@@YAXJJ@Z
+18114dcf0  158 objects/objects.cpp ?object_set_shield_vitality@@YAXJMF_N@Z
 18114dd90  260 objects/objects.cpp ?object_set_velocities@@YAXJPEBTreal_vector3d@@0@Z
 18114dea0  141 objects/objects.cpp ?object_set_velocities_direct@@YAXJPEBTreal_vector3d@@0@Z
 18114df30  145 objects/objects.cpp ?object_set_velocities_internal@@YAXJPEBTreal_vector3d@@0_N@Z
@@ -36478,6 +36501,8 @@
 1818cdf78    - d ??_C@_0BG@JJFLJBNF@m_event_type_count?$DO?$DN0@
 1818cdf90    - d ??_C@_0CP@DLENBFFF@event_type?$DO?$DN0?5?$CG?$CG?5event_type?$DMm_e@
 1818cdfc0    - d ??_C@_0FP@MEFDGFLP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1818ce020    - d ??_C@_0BC@CPCJPIKJ@entity_type_count@
+1818ce038    - d ??_C@_0BB@GJKHBPK@event_type_count@
 1818ce04c    - d ??_C@_06IDNJIEJJ@motion@
 1818ce058    - d ??_C@_0BM@IBIBCKBO@player_motion_valid?$CImotion?$CJ@
 1818ce078    - d ??_C@_0BC@OAEDIKAK@player_prediction@
@@ -37897,6 +37922,8 @@
 1818e3360    - d ??_C@_0BC@EJNMDHGB@object_state_data@
 1818e3378    - d ??_C@_0DP@CLAEDDN@simulation?3objects?3?5object?50x?$CF0@
 1818e33c0    - d ??_C@_0EJ@IKDFNCBC@simulation?3objects?3?5object?50x?$CF0@
+1818e3410    - d ??_C@_0FH@IOAFJJIC@simulation?3objects?3?5object_set_@
+1818e3470    - d ??_C@_0FB@HJGMGFBP@simulation?3objects?3?5object?50x?$CF0@
 1818e34c8    - d ??_C@_0BA@MLMBCBPA@object?9creation@
 1818e34d8    - d ??_C@_0BI@NGHNMNCD@object?9definition?9index@
 1818e34f0    - d ??_C@_0CD@LOMAMFOH@object?9scenario?9datum?9index?9exi@
@@ -38666,6 +38693,7 @@
 1818efa30    - d ??_C@_0HC@FEGBLFIE@simulation?3event?3?5projectile?9ob@
 1818efab0    - d ??_C@_0GP@MHEPFIHN@simulation?3event?3?5projectile?9ob@
 1818efb20    - d ??_C@_0GP@JCGGFKMD@simulation?3event?3?5projectile?9ob@
+1818efb98    - d ??_7c_simulation_weapon_entity_definition@@6B@
 1818f00c0    - d ??_C@_0FN@FODMNHFF@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818f0120    - d ??_C@_0EF@BKECJCMK@creation_data_size?$DN?$DNsizeof?$CIstru@
 1818f0170    - d ??_C@_0EI@DBAIBBJP@baseline_state_data_size?$DN?$DNsizeo@
@@ -41307,6 +41335,8 @@
 181ce6890    - d ?k_election_refuse_reason_strings@@3PAPEBDA
 181ce68f0    - d ?k_connect_refuse_reason_strings@@3PAPEBDA
 181ce6930    - d ?g_virtual_couch_membership_update_number@@3JA
+181ce6938    - d ?g_simulation_game_engine_event_definition@@3Vc_simulation_game_engine_event_definition@@A
+181ce6940    - d ?g_simulation_game_engine_request_boot_player_event_definition@@3Vc_simulation_game_engine_request_boot_player_event_definition@@A
 181ce6948    - d ?g_simulation_slayer_engine_globals_definition@@3Vc_simulation_slayer_engine_globals_definition@@A
 181ce6950    - d ?g_simulation_game_engine_player_entity_definition@@3Vc_simulation_game_engine_player_entity_definition@@A
 181ce6958    - d ?g_simulation_ctf_engine_globals_definition@@3Vc_simulation_ctf_engine_globals_definition@@A
@@ -41315,16 +41345,43 @@
 181ce6970    - d ?g_simulation_territories_engine_globals_definition@@3Vc_simulation_territories_engine_globals_definition@@A
 181ce6978    - d ?g_simulation_juggernaut_engine_globals_definition@@3Vc_simulation_juggernaut_engine_globals_definition@@A
 181ce6980    - d ?g_simulation_medic_engine_globals_definition@@3Vc_simulation_medic_engine_globals_definition@@A
+181ce6988    - d ?g_simulation_headhunter_engine_globals_definition@@3Vc_simulation_headhunter_engine_globals_definition@@A
+181ce6990    - d ?g_simulation_vip_engine_globals_definition@@3Vc_simulation_vip_engine_globals_definition@@A
 181ce6998    - d ?g_simulation_infection_engine_globals_definition@@3Vc_simulation_infection_engine_globals_definition@@A
+181ce69a0    - d ?g_simulation_game_statborg_entity_definition@@3Vc_simulation_game_statborg_entity_definition@@A
 181ce69a8    - d ?g_simulation_unit_entity_definition@@3Vc_simulation_unit_entity_definition@@A
+181ce69b0    - d ?g_simulation_unit_enter_vehicle_event_definition@@3Vc_simulation_unit_enter_vehicle_event_definition@@A
+181ce69b8    - d ?g_simulation_unit_exit_vehicle_event_definition@@3Vc_simulation_unit_exit_vehicle_event_definition@@A
+181ce69c0    - d ?g_simulation_unit_board_vehicle_event_definition@@3Vc_simulation_unit_board_vehicle_event_definition@@A
+181ce69c8    - d ?g_simulation_unit_grenade_initiate_event_definition@@3Vc_simulation_unit_grenade_initiate_event_definition@@A
+181ce69d0    - d ?g_simulation_unit_grenade_release_event_definition@@3Vc_simulation_unit_grenade_release_event_definition@@A
+181ce69d8    - d ?g_simulation_unit_melee_initiate_event_definition@@3Vc_simulation_unit_melee_initiate_event_definition@@A
+181ce69e0    - d ?g_simulation_unit_melee_damage_event_definition@@3Vc_simulation_unit_melee_damage_event_definition@@A
+181ce69e8    - d ?g_simulation_vehicle_flip_event_definition@@3Vc_simulation_vehicle_flip_event_definition@@A
+181ce69f0    - d ?g_simulation_vehicle_trick_event_definition@@3Vc_simulation_vehicle_trick_event_definition@@A
+181ce69f8    - d ?g_simulation_unit_pickup_event_definition@@3Vc_simulation_unit_pickup_event_definition@@A
+181ce6a00    - d ?g_simulation_damage_aftermath_event_definition@@3Vc_simulation_damage_aftermath_event_definition@@A
+181ce6a08    - d ?g_simulation_damage_section_response_event_definition@@3Vc_simulation_damage_section_response_event_definition@@A
+181ce6a10    - d ?g_simulation_breakable_surface_damage_event_definition@@3Vc_simulation_breakable_surface_damage_event_definition@@A
 181ce6a18    - d ?g_simulation_breakable_surface_group_entity_definition@@3Vc_simulation_breakable_surface_group_entity_definition@@A
 181ce6a20    - d ?g_simulation_item_entity_definition@@3Vc_simulation_item_entity_definition@@A
 181ce6a28    - d ?g_simulation_generic_entity_definition@@3Vc_simulation_generic_entity_definition@@A
 181ce6a30    - d ?g_simulation_vehicle_entity_definition@@3Vc_simulation_vehicle_entity_definition@@A
 181ce6a38    - d ?g_simulation_turret_entity_definition@@3Vc_simulation_turret_entity_definition@@A
 181ce6a40    - d ?g_simulation_projectile_entity_definition@@3Vc_simulation_projectile_entity_definition@@A
+181ce6a48    - d ?g_simulation_projectile_attached_event_definition@@3Vc_simulation_projectile_attached_event_definition@@A
+181ce6a50    - d ?g_simulation_projectile_effect_event_definition@@3Vc_simulation_projectile_effect_event_definition@@A
+181ce6a58    - d ?g_simulation_projectile_impact_effect_event_definition@@3Vc_simulation_projectile_impact_effect_event_definition@@A
+181ce6a60    - d ?g_simulation_projectile_object_impact_effect_event_definition@@3Vc_simulation_projectile_object_impact_effect_event_definition@@A
 181ce6a68    - d ?g_simulation_weapon_entity_definition@@3Vc_simulation_weapon_entity_definition@@A
+181ce6a70    - d ?g_simulation_weapon_fire_event_definition@@3Vc_simulation_weapon_fire_event_definition@@A
+181ce6a78    - d ?g_simulation_weapon_reload_event_definition@@3Vc_simulation_weapon_reload_event_definition@@A
+181ce6a80    - d ?g_simulation_weapon_pickup_event_definition@@3Vc_simulation_weapon_pickup_event_definition@@A
+181ce6a88    - d ?g_simulation_weapon_put_away_event_definition@@3Vc_simulation_weapon_put_away_event_definition@@A
+181ce6a90    - d ?g_simulation_weapon_drop_event_definition@@3Vc_simulation_weapon_drop_event_definition@@A
+181ce6a98    - d ?g_simulation_weapon_effect_event_definition@@3Vc_simulation_weapon_effect_event_definition@@A
 181ce6aa0    - d ?g_simulation_device_entity_definition@@3Vc_simulation_device_entity_definition@@A
+181ce6aa8    - d ?g_simulation_device_touch_event_definition@@3Vc_simulation_device_touch_event_definition@@A
 181ce6ab0    - d ?global_damage_owner_unknown@@3PEBUs_damage_owner@@EB
 181ce6ac0    - d ?debug_object_index@@3JA
 181ce8560    - d ?object_type_definitions@@3PAPEAUobject_type_definition@@A
@@ -45576,6 +45633,10 @@
 183b630f4    - d ?$TSS0@?FI@??object_handle_update@c_simulation_object_entity_definition@@IEAAKJKPEAUs_simulation_object_state_data@@@Z@4HA
 183b630f8    - d ?event@?HN@??object_handle_update@c_simulation_object_entity_definition@@IEAAKJKPEAUs_simulation_object_state_data@@@Z@4Vc_network_event@@A
 183b63104    - d ?$TSS1@?HN@??object_handle_update@c_simulation_object_entity_definition@@IEAAKJKPEAUs_simulation_object_state_data@@@Z@4HA
+183b63108    - d ?event@?FH@??object_apply_update@c_simulation_object_entity_definition@@IEAAXJKPEBUs_simulation_object_state_data@@@Z@4Vc_network_event@@A
+183b63114    - d ?$TSS0@?FH@??object_apply_update@c_simulation_object_entity_definition@@IEAAXJKPEBUs_simulation_object_state_data@@@Z@4HA
+183b63118    - d ?event@?HH@??object_apply_update@c_simulation_object_entity_definition@@IEAAXJKPEBUs_simulation_object_state_data@@@Z@4Vc_network_event@@A
+183b63124    - d ?$TSS1@?HH@??object_apply_update@c_simulation_object_entity_definition@@IEAAXJKPEBUs_simulation_object_state_data@@@Z@4HA
 183b63128    - d ?event@?EE@??object_update_decode@c_simulation_object_entity_definition@@IEAA_N_NPEAKPEAUs_simulation_object_state_data@@PEAVc_bitstream@@0@Z@4Vc_network_event@@A
 183b63134    - d ?$TSS0@?EE@??object_update_decode@c_simulation_object_entity_definition@@IEAA_N_NPEAKPEAUs_simulation_object_state_data@@PEAVc_bitstream@@0@Z@4HA
 183b63138    - d ?event@?EO@??object_update_decode@c_simulation_object_entity_definition@@IEAA_N_NPEAKPEAUs_simulation_object_state_data@@PEAVc_bitstream@@0@Z@4Vc_network_event@@A

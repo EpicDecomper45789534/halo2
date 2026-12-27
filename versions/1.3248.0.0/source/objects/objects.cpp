@@ -4283,6 +4283,15 @@ void object_set_infinite_shield_stun(long object_index)
 	object->object.shield_stun_ticks = SHORT_MAX;
 }
 
+void object_set_shield_vitality(long object_index, real vitality, short stun_ticks, bool over_charging)
+{
+	object_datum *object = object_get(object_index);
+
+	object->object.shield_vitality = vitality;
+	object_set_shield_stun(object_index, stun_ticks);
+	object->object.damage_flags.set(_object_shield_over_charging_bit, over_charging);
+}
+
 void object_set_region_state(long object_index, long object_region_count, byte const *object_region_state)
 {
 	long region_index = 0;

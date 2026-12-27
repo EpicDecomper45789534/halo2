@@ -709,6 +709,135 @@ unsigned long c_simulation_object_entity_definition::object_handle_update(long o
 	return valid_update_mask;
 }
 
+void c_simulation_object_entity_definition::object_apply_update(long object_index, unsigned long update_mask, s_simulation_object_state_data const *object_state_data)
+{
+	match_assert(THIS_FILE, 930, update_mask!=0);
+	match_assert(THIS_FILE, 931, (update_mask & ~MASK(k_simulation_object_update_flag_count))==0);
+	match_assert(THIS_FILE, 932, object_state_data);
+
+	if (TEST_BIT(update_mask, _simulation_object_update_dead_bit) && object_state_data->dead)
+	{
+		object_cause_fatal_damage_aftermath(object_index);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_object_update_position_bit) ||
+		TEST_BIT(update_mask, _simulation_object_update_forward_and_up_bit) ||
+		TEST_BIT(update_mask, _simulation_object_update_translational_velocity_bit) ||
+		TEST_BIT(update_mask, _simulation_object_update_angular_velocity_bit))
+	{
+		object_datum *object = object_get(object_index);
+		if (object->object.parent_object_index == NONE)
+		{
+			real_point3d const *position = NULL;
+			real_vector3d const *forward = NULL;
+			real_vector3d const *up = NULL;
+			real_vector3d const *translational_velocity = NULL;
+			real_vector3d const *angular_velocity = NULL;
+
+			if (TEST_BIT(update_mask, _simulation_object_update_position_bit))
+			{
+				position = &object_state_data->position;
+				if (TEST_BIT(_object_mask_item, object_get_type(object_index)))
+				{
+					item_datum *item = item_get(object_index);
+					c_flags_no_init<e_item_datum_flags, unsigned short, k_item_datum_flags_count> item_flags = item->item.flags;
+
+					item_flags.set(_item_on_object_bit, false);
+					item->item.flags = item_flags;
+				}
+			}
+			if (TEST_BIT(update_mask, _simulation_object_update_forward_and_up_bit))
+			{
+				forward = &object_state_data->forward;
+				up = &object_state_data->up;
+			}
+			if (TEST_BIT(update_mask, _simulation_object_update_translational_velocity_bit))
+			{
+				translational_velocity = &object_state_data->translational_velocity;
+			}
+			if (TEST_BIT(update_mask, _simulation_object_update_angular_velocity_bit))
+			{
+				angular_velocity = &object_state_data->angular_velocity;
+			}
+
+			long update_context = simulation_query_local_predictive_control(object_index, _simulation_query_control_motion) ? _position_update_context_correction : _position_update_context_authoritative;
+			long update_result = simulation_evaluate_position_update(object_index, update_context, position, forward, up, translational_velocity, angular_velocity);
+			simulation_apply_position_update(object_index, update_context, update_result, position, forward, up, translational_velocity, angular_velocity);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_object_update_scale_bit))
+	{
+		object_set_scale(object_index, object_state_data->scale, 0.0f);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_object_update_body_vitality_bit))
+	{
+		object_set_body_vitality(object_index, object_state_data->body_vitality, !object_state_data->body_stun_ticks_is_zero);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_object_update_shield_vitality_bit))
+	{
+		object_datum *object = object_get(object_index);
+		real shield_vitality = object_state_data->shield_vitality;
+
+		/* a charging shield does not fall behind what is already here */
+		if (object->object.shield_vitality > shield_vitality && object_state_data->shield_charging && object->object.damage_flags.test(_object_shield_charging_bit))
+		{
+			shield_vitality = object->object.shield_vitality;
+		}
+		object_set_shield_vitality(object_index, shield_vitality, !object_state_data->shield_stun_ticks_is_zero, object_state_data->shield_is_over_charging);
+	}
+
+	if (TEST_BIT(update_mask, _simulation_object_update_region_state_bit))
+	{
+		long region_count = 0;
+
+		object_get_region_information(object_index, &region_count, NULL, NULL, NULL);
+		if (region_count != object_state_data->region_count)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:objects: object_set_region_state object 0x%08X region count mismatch %d->%d", object_index, object_state_data->region_count, region_count));
+		}
+		else
+		{
+			object_set_region_state(object_index, object_state_data->region_count, object_state_data->region_state);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_object_update_constraints_bit))
+	{
+		object_datum *object = object_get(object_index);
+		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+		match_assert(THIS_FILE, 1048, object_definition);
+
+		long constraint_count = 0;
+
+		if (object_definition->object.model.index != NONE)
+		{
+			s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+			if (model_definition->damage_info.count > 0)
+			{
+				s_model_damage_info *damage_info = TAG_BLOCK_GET_ELEMENT(&model_definition->damage_info, 0, s_model_damage_info);
+				constraint_count = damage_info->damage_constraint_infos.count;
+			}
+		}
+
+		if (object_state_data->constraint_count != constraint_count)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:objects: object 0x%08X updated constraint_count count mismatch %d->%d", object_index, object_state_data->constraint_count, constraint_count));
+		}
+		else
+		{
+			if (object_state_data->destroyed_constraints != 0 || object_state_data->loosened_constraints != 0)
+			{
+				object_damage_constraints(object_index, object_state_data->destroyed_constraints, object_state_data->loosened_constraints);
+				object_set_at_rest(object_index, false);
+			}
+		}
+	}
+}
+
 void c_simulation_object_entity_definition::object_creation_encode(s_simulation_object_creation_data const *object_creation_data, c_bitstream *packet, bool use_entity_index)
 {
 	match_assert(THIS_FILE, 1109, object_creation_data);
