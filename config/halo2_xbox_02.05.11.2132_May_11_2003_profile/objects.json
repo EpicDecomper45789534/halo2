@@ -171,6 +171,7 @@
             "versions/02.05.11.2132/source/interface/user_interface_widget_list.cpp": "blamlibXboxCache_Profile/user_interface_widget_list.obj",
             "versions/02.05.11.2132/source/interface/user_interface_widget_list_item.cpp": "blamlibXboxCache_Profile/user_interface_widget_list_item.obj",
             "versions/02.05.11.2132/source/interface/user_interface_widget_table_view.cpp": "blamlibXboxCache_Profile/user_interface_widget_table_view.obj",
+            "versions/02.05.11.2132/source/interface/user_interface_widget_tab_view.cpp": "blamlibXboxCache_Profile/user_interface_widget_tab_view.obj",
             "versions/02.05.11.2132/source/interface/user_interface_widget_table_view_list_item.cpp": "blamlibXboxCache_Profile/user_interface_widget_table_view_list_item.obj",
             "versions/02.05.11.2132/source/interface/user_interface_widget_window.cpp": "blamlibXboxCache_Profile/user_interface_widget_window.obj",
             "versions/02.05.11.2132/source/items/equipment.cpp": "blamlibXboxCache_Profile/equipment.obj",

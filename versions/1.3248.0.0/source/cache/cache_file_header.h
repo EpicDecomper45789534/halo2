@@ -44,12 +44,16 @@ struct s_cache_file_header
 	long string_id_data_offset;
 	long string_id_data_count;
 	long string_id_index_offset;
-	byte unknown40[0x50];
+	byte unknown40[4];
+	long minor_version_number;
+	byte unknown48[0x48];
 	char build_number[32];
 	char name[32];
 	byte unknownD0[0x204];
 	long tags_header_size;
-	byte unknown2D8[0x14];
+	byte unknown2D8[0xC];
+	long language_packs_offset;
+	long language_packs_size;
 	long custom_sound_gestalt_index;
 	long geometry_data_offset;
 	long geometry_data_size;

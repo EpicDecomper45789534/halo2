@@ -4,9 +4,8 @@
 
 #include "cseries/cseries.h"
 #include "cseries/debug_memory.h"
-#include "cache/cache_files.h"
-#include "cache/cache_files_windows.h"
-#include "cache/physical_memory_map.h"
+#include "cache/cache_file_memory_globals.h"
+#include "memory/data.h"
 #include "game/game_globals.h"
 #include "scenario/scenario.h"
 #include "tag_files/string_ids.h"
@@ -167,11 +166,8 @@ finished:
 	return current_string;
 }
 
-/* The strings of a tag are in the tag itself: a language pack is something of a cache file. */
-
-/* A custom map brings strings of its own: they are put behind those of the shared tags. */
-
 void *cache_pointers_get(long index);
+long cache_pointers_store(void *pointer);
 void *shell_get_game_engine(void);
 
 struct s_language_game_engine
@@ -190,8 +186,8 @@ struct s_language_game_engine
 	LANGUAGE_ENGINE_SLOT(52);
 	LANGUAGE_ENGINE_SLOT(53);
 	LANGUAGE_ENGINE_SLOT(54);
-	LANGUAGE_ENGINE_SLOT(55);
-	LANGUAGE_ENGINE_SLOT(56);
+	virtual bool wants_string_ids() = 0;
+	virtual void register_string_id(long tag_index, string_id id, char const *tag_name, char const *string_name) = 0;
 	virtual bool get_string(long tag_index, string_id string, wchar_t *buffer, size_t buffer_count) = 0;
 #undef LANGUAGE_ENGINE_SLOTS
 #undef LANGUAGE_ENGINE_SLOT
@@ -294,18 +290,18 @@ utf8 const *string_id_string_missing(string_id id)
 
 bool c_language_pack::unload_data()
 {
-	void *references = m_string_references ? cache_pointers_get(m_string_references) : NULL;
+	void *references = m_string_references.index ? cache_pointers_get(m_string_references.index) : NULL;
 	if (references)
 	{
 		debug_free(references, THIS_FILE, 609);
-		m_string_references = 0;
+		m_string_references.index = 0;
 	}
 
-	void *data = m_string_data ? cache_pointers_get(m_string_data) : NULL;
+	void *data = m_string_data.index ? cache_pointers_get(m_string_data.index) : NULL;
 	if (data)
 	{
 		debug_free(data, THIS_FILE, 615);
-		m_string_data = 0;
+		m_string_data.index = 0;
 	}
 
 	m_data_loaded = false;
@@ -316,8 +312,8 @@ utf8 const *c_language_pack::get_string_utf8(string_id string, long start_index,
 {
 	bool found = false;
 	utf8 const *utf8_text = NULL;
-	s_string_reference const *references = m_string_references == 0 ? NULL : (s_string_reference const *)cache_pointers_get(m_string_references);
-	utf8 const *data = m_string_data == 0 ? NULL : (utf8 const *)cache_pointers_get(m_string_data);
+	s_string_reference const *references = m_string_references.index == 0 ? NULL : (s_string_reference const *)cache_pointers_get(m_string_references.index);
+	utf8 const *data = m_string_data.index == 0 ? NULL : (utf8 const *)cache_pointers_get(m_string_data.index);
 
 	for (long si = start_index; si < start_index + count; si++)
 	{
@@ -346,7 +342,7 @@ bool c_language_pack::multilingual_unicode_string_list_test_string(string_id str
 
 	if (m_data_loaded)
 	{
-		s_string_reference const *references = m_string_references == 0 ? NULL : (s_string_reference const *)cache_pointers_get(m_string_references);
+		s_string_reference const *references = m_string_references.index == 0 ? NULL : (s_string_reference const *)cache_pointers_get(m_string_references.index);
 		for (long si = start_index; si < start_index + count; si++)
 		{
 			if (IN_RANGE(si, 0, m_num_of_strings - 1))
@@ -387,4 +383,179 @@ void c_language_pack::string_list_get_normal_string(string_id string, c_static_w
 		utf8_string_to_wchar_string(utf8_text, utf16_text, NUMBEROF(utf16_text));
 		buffer->set(utf16_text);
 	}
+}
+
+struct tag_iterator
+{
+	void *datum;
+	s_data_iterator iterator;
+	unsigned long key_group_tag;
+};
+
+bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer);
+long cache_file_round_up_read_size(long size);
+bool tag_index_is_shared(long tag_index);
+void tag_iterator_new(tag_iterator *iterator, unsigned long key_group_tag);
+long tag_iterator_next(tag_iterator *iterator);
+char const *tag_get_name(long tag_index);
+
+c_language_pack::c_language_pack()
+{
+	m_string_references.index = 0;
+	m_string_data.index = 0;
+	m_num_of_strings = 0;
+	m_string_data_size = 0;
+	m_string_reference_cache_offset = 0;
+	m_string_data_cache_offset = 0;
+	m_data_loaded = false;
+}
+
+/* A custom map brings strings of its own: they are put behind those of the shared tags. */
+bool c_language_pack::load_data(e_language language)
+{
+	bool result = true;
+	bool load_custom_strings = false;
+	bool load_strings = false;
+	bool success = true;
+	c_language_pack custom_language_pack;
+	long string_references_size = 0;
+	long string_data_size = 0;
+
+	if (language >= 0 && language < k_language_count)
+	{
+		long language_packs_offset = g_cache_file_memory_globals.header->language_packs_offset;
+		long language_packs_size = g_cache_file_memory_globals.header->language_packs_size;
+
+		if (language_packs_offset >= 0 && language_packs_size >= k_language_count * sizeof(c_language_pack))
+		{
+			c_language_pack *custom_language_packs = (c_language_pack *)debug_malloc(cache_file_round_up_read_size(language_packs_size), 12, THIS_FILE, 648, "physical memory", "_memory_stage_level_initialize", "custom language packs");
+
+			if (custom_language_packs)
+			{
+				if (cache_file_blocking_read(NONE, language_packs_offset, cache_file_round_up_read_size(language_packs_size), custom_language_packs))
+				{
+					custom_language_pack = custom_language_packs[language];
+					if (custom_language_pack.m_num_of_strings > 0 && custom_language_pack.m_string_data_size > 0)
+					{
+						load_custom_strings = true;
+					}
+				}
+
+				debug_free(custom_language_packs, THIS_FILE, 663);
+			}
+		}
+	}
+
+	if (m_num_of_strings > 0 && m_string_data_size > 0)
+	{
+		load_strings = true;
+	}
+	else
+	{
+		m_num_of_strings = 0;
+		m_string_data_size = 0;
+	}
+
+	if (load_strings)
+	{
+		string_references_size = cache_file_round_up_read_size(m_num_of_strings * sizeof(s_string_reference));
+		string_data_size = cache_file_round_up_read_size(m_string_data_size);
+	}
+
+	if (load_custom_strings)
+	{
+		string_references_size += cache_file_round_up_read_size(custom_language_pack.m_num_of_strings * sizeof(s_string_reference));
+		string_data_size += cache_file_round_up_read_size(custom_language_pack.m_string_data_size);
+	}
+
+	s_string_reference *the_string_references = (s_string_reference *)debug_malloc(string_references_size, 12, THIS_FILE, 698, "physical memory", "_memory_stage_level_initialize", "string references");
+	match_assert(THIS_FILE, 699, the_string_references);
+	m_string_references.index = cache_pointers_store(the_string_references);
+
+	if (load_strings && !cache_file_blocking_read(NONE, m_string_reference_cache_offset, cache_file_round_up_read_size(m_num_of_strings * sizeof(s_string_reference)), the_string_references))
+	{
+		success = false;
+	}
+
+	if (success)
+	{
+		if (load_custom_strings)
+		{
+			s_string_reference *destination = the_string_references + m_num_of_strings;
+			if (!cache_file_blocking_read(NONE, custom_language_pack.m_string_reference_cache_offset, cache_file_round_up_read_size(custom_language_pack.m_num_of_strings * sizeof(s_string_reference)), destination))
+			{
+				load_custom_strings = false;
+			}
+		}
+
+		utf8 *the_string_data = (utf8 *)debug_malloc(string_data_size, 12, THIS_FILE, 733, "physical memory", "_memory_stage_level_initialize", "string data");
+		match_assert(THIS_FILE, 734, the_string_data);
+		m_string_data.index = cache_pointers_store(the_string_data);
+
+		if (load_strings && !cache_file_blocking_read(NONE, m_string_data_cache_offset, cache_file_round_up_read_size(m_string_data_size), the_string_data))
+		{
+			success = false;
+		}
+
+		if (success && load_custom_strings)
+		{
+			utf8 *destination = the_string_data + m_string_data_size;
+			if (cache_file_blocking_read(NONE, custom_language_pack.m_string_data_cache_offset, cache_file_round_up_read_size(custom_language_pack.m_string_data_size), destination))
+			{
+				tag_iterator iterator;
+				long tag_index;
+
+				tag_iterator_new(&iterator, MULTILINGUAL_UNICODE_STRING_LIST_GROUP_TAG);
+				while ((tag_index = tag_iterator_next(&iterator)) != NONE && !tag_index_is_shared(tag_index))
+				{
+					s_multilingual_unicode_string_list_group_header *header = (s_multilingual_unicode_string_list_group_header *)tag_get(MULTILINGUAL_UNICODE_STRING_LIST_GROUP_TAG, tag_index);
+
+					header->language_pack_offsets[language].start_index += (short)m_num_of_strings;
+				}
+
+				for (long string_index = 0; string_index < custom_language_pack.m_num_of_strings; string_index++)
+				{
+					the_string_references[m_num_of_strings + string_index].offset += m_string_data_size;
+				}
+
+				m_num_of_strings += custom_language_pack.m_num_of_strings;
+				m_string_data_size += custom_language_pack.m_string_data_size;
+			}
+		}
+	}
+
+	if (success)
+	{
+		s_language_game_engine *engine = static_cast<s_language_game_engine *>(shell_get_game_engine());
+		if (engine && engine->wants_string_ids())
+		{
+			e_language current_language = get_current_language();
+			tag_iterator iterator;
+			long tag_index;
+			tag_iterator_new(&iterator, MULTILINGUAL_UNICODE_STRING_LIST_GROUP_TAG);
+			while ((tag_index = tag_iterator_next(&iterator)) != NONE)
+			{
+				char const *name = tag_get_name(tag_index);
+				s_multilingual_unicode_string_list_group_header const *header = (s_multilingual_unicode_string_list_group_header const *)tag_get(MULTILINGUAL_UNICODE_STRING_LIST_GROUP_TAG, tag_index);
+				long start = header->language_pack_offsets[current_language].start_index;
+				long end = start + header->language_pack_offsets[current_language].string_count;
+				for (long si = start; si < end; si++)
+				{
+					s_string_reference const *references = m_string_references.index == 0 ? NULL : (s_string_reference const *)cache_pointers_get(m_string_references.index);
+					string_id id = references[si].id;
+					char const *id_name = string_id_get_string_const(id);
+					engine->register_string_id(tag_index, id, name, id_name);
+				}
+			}
+		}
+	}
+	else
+	{
+		m_num_of_strings = 0;
+		m_string_data_size = 0;
+	}
+
+	m_data_loaded = result;
+
+	return result;
 }

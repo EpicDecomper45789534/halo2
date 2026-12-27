@@ -11,6 +11,7 @@
 #include "game/game_time.h"
 #include "game/players.h"
 #include "input/input.h"
+#include "input/input_abstraction.h"
 #include "input/input_xbox.h"
 #include "math/random_math.h"
 #include "math/real_math.h"
@@ -28,6 +29,8 @@ static real const fast_switch_timer = 2.0f;
 static real const falling_camera_delay = 0.33f;
 
 /* ---------- prototypes */
+
+bool object_get_interpolated_node_matrix(long object_index, long node_index, real_matrix4x3 *out_matrix);
 
 static bool player_has_allies(long player_index);
 static long player_get_next_player_with_a_unit(long player_index, long old_player_index, bool match_team);
@@ -180,4 +183,157 @@ static long player_get_next_player_with_a_unit(long player_index, long old_playe
 	}
 
 	return found_player_index;
+}
+
+void dead_camera_update(void *camera_data, s_camera_control const *controls, s_observer_command *result)
+{
+	s_dead_camera *camera = (s_dead_camera *)camera_data;
+	bool advance = false;
+
+	if (camera->unit_index != NONE && !object_try_and_get_and_verify_type(camera->unit_index, _object_mask_all))
+	{
+		camera->unit_index = NONE;
+	}
+
+	if (camera->unit_index == NONE)
+	{
+		dead_camera_advance(camera);
+	}
+
+	if (camera->unit_index == NONE)
+	{
+		if (game_is_multiplayer())
+		{
+			dead_camera_advance(camera);
+		}
+		else
+		{
+			camera->unit_index = find_an_object();
+		}
+	}
+
+	if (camera->unit_index != NONE)
+	{
+		object_datum const *object = object_try_and_get(camera->unit_index);
+
+		if (object)
+		{
+			real_matrix4x3 node_matrix;
+
+			if (object_get_interpolated_node_matrix(camera->unit_index, 0, &node_matrix))
+			{
+				result->focus_position = node_matrix.origin;
+			}
+			else
+			{
+				result->focus_position = object_get_node_matrix(camera->unit_index, 0)->origin;
+			}
+
+			if (TEST_BIT(_object_mask_biped, object->object.object_identifier.get_type()))
+			{
+				if ((((biped_datum const *)object)->biped.flags.test(_biped_falling_to_his_death_bit) || camera->falling_ticks > 0) &&
+					camera->falling_ticks < game_seconds_to_ticks_round(falling_camera_delay))
+				{
+					camera->falling_ticks++;
+				}
+
+				if (camera->falling_ticks == game_seconds_to_ticks_round(falling_camera_delay))
+				{
+					s_observer_result const *observer = observer_get_camera(camera->user_index);
+
+					camera->falling_camera_position = observer->position;
+				}
+			}
+		}
+		else
+		{
+			camera->falling_ticks = 0;
+			result->focus_position = camera->position;
+		}
+	}
+	else
+	{
+		result->focus_position = camera->position;
+	}
+
+	if (camera->falling_ticks == game_seconds_to_ticks_round(falling_camera_delay))
+	{
+		real_vector3d temp;
+		real_vector3d camera_to_object_normalized;
+		real distance;
+		real_vector3d previous_up = observer_get_camera(camera->user_index)->up;
+
+		vector_from_points3d(&camera->falling_camera_position, &result->focus_position, &camera_to_object_normalized);
+		distance = normalize3d(&camera_to_object_normalized);
+		result->focus_distance = distance;
+		result->forward = camera_to_object_normalized;
+		cross_product3d(&previous_up, &result->forward, &temp);
+		cross_product3d(&result->forward, &temp, &result->up);
+		normalize3d(&result->up);
+		result->horizontal_field_of_view = camera->field_of_view;
+		result->focus_offset = *global_zero_vector3d;
+		result->focus_velocity = *global_zero_vector3d;
+		result->flags = FLAG(_observer_command_valid_bit) | FLAG(_observer_command_force_time_bit) | FLAG(_observer_command_ignore_obstructions_bit);
+		result->timer = 0.0f;
+		result->position_timer = 0.0f;
+		result->position_flags = FLAG(_observer_time_valid_bit) | FLAG(_observer_time_force_bit);
+	}
+	else
+	{
+		result->focus_distance = camera->distance;
+		vector3d_from_euler_angles2d(&result->forward, &camera->orientation);
+		generate_up_vector3d(&result->forward, &result->up);
+		result->horizontal_field_of_view = camera->field_of_view;
+		result->focus_offset = *global_zero_vector3d;
+		result->focus_velocity = *global_zero_vector3d;
+		result->flags = FLAG(_observer_command_valid_bit);
+		result->timer = MAX(0.0f, camera->timer);
+		result->position_timer = 0.0f;
+		result->position_flags = FLAG(_observer_time_valid_bit) | FLAG(_observer_time_force_bit);
+	}
+
+	if (camera->timer == dead_timer)
+	{
+		result->focus_distance = 0.5f;
+		result->distance_timer = 0.0f;
+		result->distance_flags = FLAG(_observer_time_valid_bit) | FLAG(_observer_time_force_bit);
+	}
+
+	camera->timer -= controls->seconds_elapsed;
+	camera->switch_timer = MAX(0.0f, camera->switch_timer - controls->seconds_elapsed);
+
+	if (camera->player_index != NONE)
+	{
+		player_datum const *player = player_get(camera->player_index);
+
+		if (player->controller_index != NONE)
+		{
+			if (input_abstraction_get_active_input((e_controller_index)player->controller_index) == _input_type_gamepad)
+			{
+				gamepad_state const *gamepad = input_get_gamepad_state((short)player->controller_index);
+
+				if (gamepad && gamepad->button_frames[_gamepad_analog_button_a] == 1)
+				{
+					if (camera->switch_timer + 1.0f < (game_is_multiplayer() ? multiplayer_switch_timer : singleplayer_switch_timer))
+					{
+						advance = true;
+					}
+				}
+			}
+			else if (input_key_frames_down(_key_up_arrow) == 1)
+			{
+				if (camera->switch_timer + 1.0f < (game_is_multiplayer() ? multiplayer_switch_timer : singleplayer_switch_timer))
+				{
+					advance = true;
+				}
+			}
+		}
+	}
+
+	if ((0.0f == camera->switch_timer && !game_time_get_paused()) || advance)
+	{
+		dead_camera_advance(camera);
+	}
+
+	observer_validate_camera_command(result);
 }

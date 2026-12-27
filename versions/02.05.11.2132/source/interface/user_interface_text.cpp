@@ -170,7 +170,7 @@ void c_user_interface_text::render(rectangle2d const *text_rect, rectangle2d con
 		}
 
 		match_assert(THIS_FILE, 176, (text_rect->x1-text_rect->x0)!=0);
-		scale = ((bottom_right.x - p1.x) * m_scale) / (real)(text_rect->x1 - text_rect->x0);
+		scale = (bottom_right.x - p1.x) * m_scale / (real)(text_rect->x1 - text_rect->x0);
 		rasterizer_draw_unicode_string_scaled(&screen_text_rect, &bounds, NULL, 0, parsed_text, scale, NULL, NULL);
 
 		if (g_debug_frame_text_bounds)

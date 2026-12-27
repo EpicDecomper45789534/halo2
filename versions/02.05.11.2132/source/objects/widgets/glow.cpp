@@ -42,7 +42,7 @@ enum
 
 /* ---------- macros */
 
-#define glow_get(index) ((glow_datum *)datum_get(glow_globals.glow_data, (index)))
+#define glow_get(index) (DATUM_GET(glow_globals.glow_data, (index), glow_datum))
 #define glow_try_and_get(index) ((glow_datum *)datum_try_and_get(glow_globals.glow_data, (index)))
 #define glow_particle_get(index) ((glow_particle *)datum_get(glow_globals.glow_particle_data, (index)))
 #define glow_particle_try_and_get(index) ((glow_particle *)datum_try_and_get(glow_globals.glow_particle_data, (index)))

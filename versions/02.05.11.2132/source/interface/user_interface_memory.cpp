@@ -12,8 +12,10 @@
 /* ---------- globals */
 
 static memory_pool *g_ui_memory_pool;
+#ifdef DEBUG
 static long g_number_of_blocks_allocated;
 static long g_number_of_bytes_allocated;
+#endif
 
 /* ---------- code */
 
@@ -47,8 +49,10 @@ void *user_interface_malloc(unsigned int size)
 
 	if (memory_pool_block_allocate(g_ui_memory_pool, &ptr, size))
 	{
+#ifdef DEBUG
 		g_number_of_blocks_allocated++;
 		g_number_of_bytes_allocated += size;
+#endif
 	}
 	else
 	{
@@ -81,13 +85,17 @@ void *user_interface_realloc(void *ptr, unsigned int size)
 	}
 	else
 	{
+#ifdef DEBUG
 		g_number_of_blocks_allocated--;
 		g_number_of_bytes_allocated -= memory_pool_get_block_size(g_ui_memory_pool, &ptr);
+#endif
 
 		if (memory_pool_block_reallocate(g_ui_memory_pool, &ptr, size))
 		{
+#ifdef DEBUG
 			g_number_of_blocks_allocated++;
 			g_number_of_bytes_allocated += size;
+#endif
 		}
 		else
 		{
@@ -103,8 +111,10 @@ void user_interface_free(void *ptr)
 {
 	match_assert(THIS_FILE, 135, g_ui_memory_pool != NULL);
 
+#ifdef DEBUG
 	g_number_of_blocks_allocated--;
 	g_number_of_bytes_allocated -= memory_pool_get_block_size(g_ui_memory_pool, &ptr);
+#endif
 	memory_pool_block_free(g_ui_memory_pool, &ptr);
 }
 

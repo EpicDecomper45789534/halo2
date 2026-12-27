@@ -380,6 +380,7 @@ static void player_control_get_controller_input(long user_index, char controller
 	bool found_control_input = false;
 	bool aim_is_instantaneous = false;
 
+	csmemset(&input_state, 0, sizeof(input_state));
 	clear_input_blob(input);
 
 	if (input_has_gamepad(controller_index))

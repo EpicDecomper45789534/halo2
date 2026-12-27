@@ -108,6 +108,7 @@ struct rasterizer_debug_options rasterizer_debug_options =
 	0, /* pad4 */
 	true, /* shaders */
 	true, /* karma_events */
+	false, /* karma_events_detailed */
 	false, /* tiny */
 	0, /* busywork */
 	false, /* wbuffer_clip_enable */
@@ -209,6 +210,7 @@ struct rasterizer_debug_options rasterizer_debug_options =
 	0, /* pad4 */
 	true, /* shaders */
 	false, /* karma_events */
+	false, /* karma_events_detailed */
 	false, /* tiny */
 	0, /* busywork */
 	false, /* wbuffer_clip_enable */
@@ -227,6 +229,11 @@ stencilshadow_control_info stencilshadow_control =
 	true, /* lightmaps */
 	0, /* lightmap_control */
 	0.4f, /* lightmap_shadow_darkening */
+	3.0f, /* lightmap_shadow_extrusion */
+	true, /* lightmap_shadow_carmack_optimization */
+	true, /* lightmap_force_non_bumped */
+	false, /* unknown1e */
+	true, /* unknown1f */
 	true, /* scissor_enable */
 	true, /* shadow */
 	false, /* shadow_view */

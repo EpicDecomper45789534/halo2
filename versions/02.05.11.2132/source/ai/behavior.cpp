@@ -41,6 +41,12 @@ enum
 #define behavior_in_style(index) BIT_VECTOR_TEST_FLAG(global_style_vector, index)
 #define behavior_state_get(actor, layer) ((layer) < MAX_BEHAVIOR_LAYERS ? &(actor)->state.behavior_states[layer] : NULL)
 
+#ifndef DEBUG
+#define behavior_log_enter(message, index, is_error) ((void)0)
+#define behavior_log_display() ((void)0)
+#define behavior_log_reset() ((void)0)
+#endif
+
 /* ---------- types */
 
 struct behavior_log_entry
@@ -482,12 +488,14 @@ void test_child_entry(long actor_index, child_entry *child, short *bindex, short
 						Behavior_header *target_header = global_behavior_list[target_behavior_index];
 						if (behavior_allowed(target_header) && behavior_in_style(target_behavior_index))
 						{
+#ifdef DEBUG
 							if (ai_debug.render_decisions)
 							{
 								actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 								strncat(actor_debug->actor_decisions, behavior_names[temp_index], csstrnlen(behavior_names[temp_index], k_maximum_behavior_name_length));
 								strncat(actor_debug->actor_decisions, "->", 2);
 							}
+#endif
 							*bindex = target_behavior_index;
 							*desire = _desire_important;
 						}
@@ -583,23 +591,27 @@ void action_selection(long actor_index)
 	}
 
 	behavior_log_reset();
+#ifdef DEBUG
 	actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 	actor_debug->action_selection_failed = false;
 	if (ai_debug.render_decisions)
 	{
 		actor_debug->actor_decisions[0] = '\0';
 	}
+#endif
 
 	do
 	{
 		if (layer < 0)
 		{
+#ifdef DEBUG
 			if (ai_debug.render_action_selection_failure)
 			{
 				error(_error_silent, "ERROR: Action-selection FAILED ENTIRELY (tell naimad)\n");
 				behavior_log_display();
 			}
 			actor_debug->action_selection_failed = true;
+#endif
 			return;
 		}
 
@@ -624,11 +636,13 @@ void action_selection(long actor_index)
 		Behavior *behavior = (Behavior *)header;
 		behavior_state *bstate = behavior_state_get(actor, layer);
 
+#ifdef DEBUG
 		if (ai_debug.render_decisions)
 		{
 			strncat(actor_debug->actor_decisions, behavior_names[bindex], csstrnlen(behavior_names[bindex], k_maximum_behavior_name_length));
 			strncat(actor_debug->actor_decisions, ".", 1);
 		}
+#endif
 
 		if (!(behavior_allowed(header) && behavior_in_style(bindex)))
 		{
@@ -902,6 +916,7 @@ void verify_behavior_hierarchy(void)
 	}
 }
 
+#ifdef DEBUG
 void behavior_log_reset(void)
 {
 	current_log_entry = 0;
@@ -932,6 +947,7 @@ void behavior_log_display(void)
 		}
 	}
 }
+#endif
 
 short behavior_index_by_name(char *name)
 {

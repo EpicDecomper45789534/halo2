@@ -62,8 +62,10 @@ enum
 
 /* ---------- prototypes */
 
+#ifdef DEBUG
 static void temporary_hud_draw_reticle(real angle, real_argb_color const *color);
 static void temporary_hud_draw(long user_index);
+#endif
 static void hud_render_action_response(long user_index);
 static bool weapon_state_is_depleted(weapon_interface_state const *state);
 static short get_object_icon_text_index(long object_index);
@@ -201,15 +203,18 @@ void hud_draw_screen(void)
 			hud_messaging_update(render.user_index);
 		}
 
+#ifdef DEBUG
 		if (temporary_hud)
 		{
 			temporary_hud_draw(render.user_index);
 		}
+#endif
 	}
 
 	rasterizer_hud_end();
 }
 
+#ifdef DEBUG
 static void temporary_hud_draw(long user_index)
 {
 	long player_index = player_index_from_user_index(user_index);
@@ -322,6 +327,7 @@ static void temporary_hud_draw_reticle(real angle, real_argb_color const *color)
 		OLD_render_debug_line(false, &points[point_index], &points[(point_index + 1) % NUMBER_OF_TEMPORARY_HUD_RETICLE_POINTS], color);
 	}
 }
+#endif
 
 static void hud_render_action_response(long user_index)
 {
