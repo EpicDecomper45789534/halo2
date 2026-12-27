@@ -104,6 +104,16 @@ struct s_determinism_log_globals
 	s_random_use_history random_use_history;
 };
 
+/* one of the two files that are compared */
+class c_determinism_compare_file : public c_async_buffer_set
+{
+public:
+	c_determinism_compare_file() :
+		c_async_buffer_set(2)
+	{
+	}
+};
+
 /* the part of the manager's globals that this file uses */
 struct s_determinism_debug_manager_globals
 {
@@ -158,7 +168,7 @@ char const *g_determinism_compare_results_file_name = "saved_films\\compare_resu
 char const *g_determinism_failure_marker = "###";
 
 extern s_determinism_log_globals g_determinism_log_globals;
-extern c_async_buffer_set g_determinism_compare_files[k_determinism_compare_file_count];
+static c_determinism_compare_file g_determinism_compare_files[k_determinism_compare_file_count];
 
 /* ---------- code */
 

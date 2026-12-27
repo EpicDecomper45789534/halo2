@@ -11,6 +11,10 @@
 /* the impulse sound that sound_get_skip_fraction_override is for */
 long g_skip_fraction_override_sound_index = NONE;
 
+/* what the marines with this voice say in combat; the names are ours */
+static char const *g_dialogue_achievement_sound_prefix = "sound\\dialog\\combat\\marine_aussie";
+static size_t g_dialogue_achievement_sound_prefix_length = strlen(g_dialogue_achievement_sound_prefix);
+
 long sound_get_skip_fraction_override_index(void)
 {
 	return g_skip_fraction_override_sound_index;
@@ -19,6 +23,17 @@ long sound_get_skip_fraction_override_index(void)
 real sound_get_skip_fraction_override(void)
 {
 	return game_options_get()->map_id == 10 ? 0.86f : -1.0f;
+}
+
+void game_sound_notify_dialogue_achievement(long sound_definition_index)
+{
+	char const *name = tag_get_name(sound_definition_index);
+
+	if (strncmp(g_dialogue_achievement_sound_prefix, name, g_dialogue_achievement_sound_prefix_length) == 0)
+	{
+		s_achievement_event event((e_achievement_event_type)23);
+		achievement_manager::get()->handle_event(&event);
+	}
 }
 
 achievement_sound_earned::achievement_sound_earned(e_map_id map_id) :
