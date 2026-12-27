@@ -4235,3 +4235,35 @@ long c_network_election_decision_manipulator::add_agreeing_peer(
 
 	return peer_index;
 }
+
+bool c_network_session::get_game_map(wchar_t const **scenario_path) const
+{
+	bool result = false;
+	match_assert(THIS_FILE, 2256, scenario_path);
+	if (m_session_parameters.game.scenario_path[0] != L'\0')
+	{
+		*scenario_path = m_session_parameters.game.scenario_path;
+		result = true;
+	}
+	return result;
+}
+
+bool c_network_session::get_map(s_halo_guid *mcc_campaign_id, s_halo_guid *mcc_map_id, wchar_t const **scenario_path) const
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 2163, mcc_map_id);
+	match_assert(THIS_FILE, 2164, scenario_path);
+
+	if (established() &&
+		m_session_parameters.game.next_game[0].mcc_map_id.is_valid() &&
+		m_session_parameters.game.scenario_path[0] != L'\0')
+	{
+		*mcc_campaign_id = m_session_parameters.mcc_campaign_id;
+		*mcc_map_id = m_session_parameters.game.next_game[0].mcc_map_id;
+		*scenario_path = m_session_parameters.game.scenario_path;
+		result = true;
+	}
+
+	return result;
+}
