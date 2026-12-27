@@ -65,6 +65,7 @@ public:
 void player_set_juggernaut_status(long player_index, bool juggernaut);
 void choose_new_juggernaut(long excluded_player_index);
 void compute_juggernaut_team_bitvector(void);
+void game_engine_send_medal_event_with_effect(long cause_player_index, long effect_player_index, e_game_results_medal medal);
 
 /* ---------- globals */
 
@@ -83,6 +84,63 @@ void c_juggernaut_engine::player_activated(long player_index) const
 		game_engine_initialize_event(_game_engine_event_type_juggernaut, _game_engine_juggernaut_event_game_start, &event_data);
 		event_data.audience_player_index = player_index;
 		game_engine_send_event(&event_data);
+	}
+}
+
+void c_juggernaut_engine::player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const
+{
+	if (!game_is_predicted())
+	{
+		s_game_engine_event_data event_data;
+
+		if (killing_player_index != dead_player_index && dead_player_index != NONE && player_is_juggernaut(dead_player_index))
+		{
+			game_engine_initialize_event(_game_engine_event_type_juggernaut, _game_engine_juggernaut_event_player_kill_juggernaut, &event_data);
+			event_data.cause_player_index = killing_player_index;
+			event_data.effect_player_index = dead_player_index;
+			game_engine_send_event(&event_data);
+
+			player_set_juggernaut_status(dead_player_index, false);
+			if (killing_player_index != NONE && killing_player_index != dead_player_index)
+			{
+				player_set_juggernaut_status(killing_player_index, true);
+				game_engine_adjust_player_results_statistic(killing_player_index, false, _game_results_statistic_juggernaut_kills, 1);
+				game_engine_send_medal_event_with_effect(killing_player_index, dead_player_index, _game_results_medal_juggernaut_killed_juggernaut);
+			}
+		}
+		else if (killing_player_index != NONE && player_is_juggernaut(killing_player_index) && killing_player_index != dead_player_index && dead_player_index != NONE)
+		{
+			long killing_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
+
+			game_engine_adjust_player_score(killing_player_index, 1);
+			game_engine_adjust_player_results_statistic(killing_player_index, false, _game_results_statistic_juggernaut_kills_as_juggernaut, 1);
+
+			juggernaut_globals->consecutive_kills[killing_player_absolute_index]++;
+			if (juggernaut_globals->consecutive_kills[killing_player_absolute_index] == 5)
+			{
+				game_engine_send_medal_event_with_effect(killing_player_index, NONE, _game_results_medal_juggernaut_5_kills_in_a_row);
+			}
+			else if (juggernaut_globals->consecutive_kills[killing_player_absolute_index] == 10)
+			{
+				game_engine_send_medal_event_with_effect(killing_player_index, NONE, _game_results_medal_juggernaut_10_kills_in_a_row);
+			}
+		}
+		else if (TEST_BIT(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_betrayal_point_loss_bit) &&
+			killing_player_index != NONE && dead_player_index != NONE && killing_player_index != dead_player_index &&
+			!player_is_juggernaut(killing_player_index) && !player_is_juggernaut(dead_player_index))
+		{
+			game_engine_adjust_player_score(killing_player_index, -1);
+		}
+		else if (dead_player_index != NONE && player_is_juggernaut(dead_player_index))
+		{
+			player_set_juggernaut_status(dead_player_index, false);
+			choose_new_juggernaut(dead_player_index);
+		}
+
+		if (dead_player_index != NONE)
+		{
+			juggernaut_globals->consecutive_kills[DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index)] = 0;
+		}
 	}
 }
 
@@ -442,7 +500,7 @@ bool c_juggernaut_engine::initialize_for_new_map() const
 
 bool c_juggernaut_engine::initialize_for_new_round() const
 {
-	memset(juggernaut_globals->unknown4, 0, sizeof(juggernaut_globals->unknown4));
+	memset(&juggernaut_globals->consecutive_kills, 0, sizeof(juggernaut_globals->consecutive_kills));
 
 	return c_game_engine::initialize_for_new_round();
 }
