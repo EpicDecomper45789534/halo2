@@ -3652,8 +3652,16 @@ void rasterizer_set_target(short rasterizer_target, short mipmap_index, bool use
 		break;
 	case _rasterizer_target_motion_sensor:
 		match_assert(THIS_FILE, 4735, mipmap_index==0);
+#ifdef TAG_BUILD
 		d3d_surface= global_d3d_surface_motion_sensor;
 		match_assert(THIS_FILE, 4737, d3d_surface);
+#else
+		{
+			IDirect3DSurface9 *motion_sensor_surface= global_d3d_surface_motion_sensor;
+			d3d_surface= motion_sensor_surface;
+			match_vassert(THIS_FILE, 4737, motion_sensor_surface, "d3d_surface");
+		}
+#endif
 		break;
 	case _rasterizer_target_sun_glow_primary:
 		match_assert(THIS_FILE, 4741, mipmap_index==0);
@@ -3783,7 +3791,12 @@ void rasterizer_set_target(short rasterizer_target, short mipmap_index, bool use
 	}
 	else
 	{
+#ifdef TAG_BUILD
 		rasterizer_submit_render_target(d3d_surface, use_z ? d3d_surface_z : NULL, primary);
+#else
+		IDirect3DSurface9 *const &z_stencil= use_z ? d3d_surface_z : NULL;
+		rasterizer_submit_render_target(d3d_surface, z_stencil, primary);
+#endif
 		if (true)
 		{
 			D3DVIEWPORT8 d3d_viewport;
