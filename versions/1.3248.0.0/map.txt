@@ -17,9 +17,26 @@
 # 1800ba440 ?get_text by vtable 18186f070 slot 19
 # 1800ba450 ?handle_list_item_event by vtable 18186f070 slot 31
 # 1800ba950 ?format_item by vtable 18163e6e8 slot 24 (Vista class order, no RTTI)
+# 1800baad0 ?player_selected by vtable 18163e6e8 slot 27
 # 1800bad60 ?format_entry by vtable 18163e7c8 slot 26 (Vista class order, no RTTI)
+# 1800bb7e0 ?format_entry by vtable 18163eb48 slot 26
 # 1800bbbf0 ?post_initialize by vtable 18163ed08 slot 23 (Vista class order, no RTTI)
 # 1800bcce0 ?pre_initialize by vtable 18163f638 slot 21 (Vista class order, no RTTI)
+# 1800be6e0 ?get_list_item_array by vtable 18163e6e8 slot 22
+# 1800be6f0 ?get_list_item_array_count by vtable 18163e6e8 slot 23
+# 1800be710 ?get_load_function by vtable 18163f4e8 slot 38
+# 1800be720 ?get_load_function by vtable 18163f0f8 slot 38
+# 1800be730 ?get_load_function by vtable 18163f398 slot 38
+# 1800be740 ?get_load_function by vtable 18163efa8 slot 38
+# 1800be750 ?get_load_function by vtable 18163f248 slot 38
+# 1800be760 ?get_load_function by vtable 18163ee58 slot 38
+# 1800be770 ?load by caller 1800be710
+# 1800be780 ?load by caller 1800be720
+# 1800be790 ?load by caller 1800be730
+# 1800be7a0 ?load by caller 1800be740
+# 1800be7b0 ?load by caller 1800be750
+# 1800be7c0 ?load by caller 1800be760
+# 1800be850 ?receive by vtable 18163e6e0 slot 0
 # 1800c4080 ?player_profiles_initialize by saved_game_files_initialize
 # 1800c4090 ?player_profiles_dispose by saved_game_files_dispose
 # 1800c4a40 ?player_profile_create_from_command_line by player_profile_create_from_command_line_evaluate
@@ -404,6 +421,9 @@
 # 180fbe3a0 ??_Gc_player_profile_list by vtable 181887b68 slot 0
 # 180fbeb00 ?populate_player_profile_list_contents by Vista graph and adjacent single player profile list methods
 # 180fbeb60 ?receive by vtable 181887b58 slot 0
+# 180fc02f0 ?get_list_item_array by vtable 181887eb0 slot 22
+# 180fc0300 ?get_list_item_array_count by vtable 181887eb0 slot 23
+# 180fc0c60 ?receive by vtable 181887ea0 slot 0
 # 180fc1000 ??1c_anti_aliasing_edit_list by caller 180fc1400
 # 180fc1070 ??1c_brightness_level_edit_list by caller 180fc1450
 # 180fc10e0 ??1c_display_mode_edit_list by caller 180fc14a0
@@ -1130,12 +1150,14 @@
 1800b9350    - f ?item_selected@c_main_menu_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
 1800b9870  640 interface/screens/screen_main_menu.cpp ?load@c_screen_main_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 1800ba000  101 interface/screens/screen_bungie_news.cpp ??1c_bungie_news_list@@UEAA@XZ
+1800ba070  101 interface/screens/screen_campaign_options_dialog.cpp ??1c_campaign_options_list@@UEAA@XZ
 1800ba0e0   46 interface/screens/screen_controller_vibration_setting.cpp ??1c_list_item_widget@@UEAA@XZ
 1800ba110   46 interface/screens/screen_error_dialog.cpp ??1c_list_widget@@UEAA@XZ
 1800ba140  101 interface/screens/screen_main_menu.cpp ??1c_main_menu_list@@UEAA@XZ
 1800ba1c0  101 interface/screens/screen_settings.cpp ??1c_settings_list@@UEAA@XZ
 1800ba230   52 interface/screens/screen_main_menu.cpp ??_Gc_main_menu_list@@UEAAPEAXI@Z
 1800ba270   67 interface/user_interface_dialog_callbacks.cpp ??_Gc_screen_bungie_news@@UEAAPEAXI@Z
+1800ba2c0   67 interface/user_interface_dialog_callbacks.cpp ??_Gc_screen_campaign_options@@UEAAPEAXI@Z
 1800ba310   67 interface/screens/screen_main_menu.cpp ??_Gc_screen_main_menu@@UEAAPEAXI@Z
 1800ba3b0    3 interface/screens/screen_volume.cpp ?can_receive_mouse_focus@c_user_interface_widget@@UEAA_NXZ
 1800ba3c0    7 interface/screens/screen_volume.cpp ?get_intro_animation_delay_milliseconds@c_list_widget@@UEAAJXZ
@@ -1146,21 +1168,90 @@
 1800ba440    3 interface/screens/screen_settings.cpp ?get_text@c_screen_widget@@UEAAPEAVc_user_interface_text@@XZ
 1800ba450    3 interface/screens/screen_settings.cpp ?handle_list_item_event@c_screen_widget@@UEAA_NPEAUs_event_record@@@Z
 1800ba460  285 interface/user_interface_dialog_callbacks.cpp ?load@c_screen_bungie_news@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-1800ba580    - f ?load@c_screen_campaign_options@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+1800ba580  240 interface/user_interface_dialog_callbacks.cpp ?load@c_screen_campaign_options@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 1800ba790    8 interface/screens/screen_settings.cpp ?should_disable_overlays@c_screen_widget@@UEBA_NXZ
 1800ba7a0  420 interface/screens/screen_postgame_statistics.cpp ??0c_base_pcr_list@@QEAA@_NJW4e_voice_icon_display@0@F@Z
 1800ba950  337 interface/screens/screen_postgame_statistics.cpp ?format_item@c_base_pcr_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
+1800baab0   16 interface/screens/screen_postgame_statistics.cpp ?list_item_is_focused_item@c_base_pcr_list@@UEAA_NPEAVc_user_interface_widget@@@Z
+1800baad0    3 interface/screens/screen_postgame_statistics.cpp ?player_selected@c_base_pcr_list@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
+1800baae0    - f ?format_player_widget@c_base_pcr_list@@QEAAXPEAVc_list_item_widget@@J@Z
 1800bac30  178 interface/screens/screen_postgame_statistics.cpp ?format_voice_icon@c_base_pcr_list@@QEAAXPEAVc_list_item_widget@@J@Z
 1800bacf0   31 interface/screens/screen_postgame_statistics.cpp ?hide_voice_icon@c_base_pcr_list@@QEAAXPEAVc_list_item_widget@@J@Z
+1800bad20   55 interface/screens/screen_postgame_statistics.cpp ??0c_team_stats_list@@QEAA@F@Z
 1800bad60  385 interface/screens/screen_postgame_statistics.cpp ?format_entry@c_team_stats_list@@UEAAXPEAVc_list_item_widget@@J@Z
+1800baef0   86 interface/screens/screen_postgame_statistics.cpp ??0c_player_stats_list@@QEAA@_NF@Z
+1800baf50  648 interface/screens/screen_postgame_statistics.cpp ?format_entry@c_player_stats_list@@UEAAXPEAVc_list_item_widget@@J@Z
+1800bb1e0  113 interface/screens/screen_postgame_statistics.cpp ?player_selected@c_player_stats_list@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
+1800bb260   86 interface/screens/screen_postgame_statistics.cpp ??0c_kill_stats_list@@QEAA@_NF@Z
+1800bb2c0  490 interface/screens/screen_postgame_statistics.cpp ?format_entry@c_kill_stats_list@@UEAAXPEAVc_list_item_widget@@J@Z
+1800bb4b0  113 interface/screens/screen_postgame_statistics.cpp ?player_selected@c_kill_stats_list@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
+1800bb530   69 interface/screens/screen_postgame_statistics.cpp ??0c_player_vs_player_list@@QEAA@_NF@Z
+1800bb580  377 interface/screens/screen_postgame_statistics.cpp ?format_entry@c_player_vs_player_list@@UEAAXPEAVc_list_item_widget@@J@Z
+1800bb700  113 interface/screens/screen_postgame_statistics.cpp ?player_selected@c_player_vs_player_list@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
+1800bb780   86 interface/screens/screen_postgame_statistics.cpp ??0c_medals_list@@QEAA@_NF@Z
+1800bb7e0    3 interface/screens/screen_postgame_statistics.cpp ?format_entry@c_medals_list@@UEAAXPEAVc_list_item_widget@@J@Z
+1800bb7f0  113 interface/screens/screen_postgame_statistics.cpp ?player_selected@c_medals_list@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
+1800bb870   86 interface/screens/screen_postgame_statistics.cpp ??0c_damage_stats_list@@QEAA@_NF@Z
+1800bb8d0  598 interface/screens/screen_postgame_statistics.cpp ?format_entry@c_damage_stats_list@@UEAAXPEAVc_list_item_widget@@J@Z
+1800bbb30  113 interface/screens/screen_postgame_statistics.cpp ?player_selected@c_damage_stats_list@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
+1800bbbb0   43 interface/screens/screen_postgame_statistics.cpp ??0c_base_pcr_screen@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
 1800bbbf0  126 interface/screens/screen_postgame_statistics.cpp ?post_initialize@c_base_pcr_screen@@UEAAXXZ
-1800bc8c0    - f ?load_for_pregame@c_screen_pcr@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+1800bbd00   51 interface/screens/screen_postgame_statistics.cpp ?handle_event@c_base_pcr_screen@@UEAA_NPEAUs_event_record@@@Z
+1800bbd40  125 interface/screens/screen_postgame_statistics.cpp ??0c_screen_pcr_team_stats_pane@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
+1800bbdd0  159 interface/screens/screen_postgame_statistics.cpp ?initialize@c_screen_pcr_team_stats_pane@@UEAAXPEAUc_screen_widget_setup_parameters@@@Z
+1800bbe80  142 interface/screens/screen_postgame_statistics.cpp ??0c_screen_pcr_player_stats_pane@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
+1800bbf20  436 interface/screens/screen_postgame_statistics.cpp ?initialize@c_screen_pcr_player_stats_pane@@UEAAXPEAUc_screen_widget_setup_parameters@@@Z
+1800bc0e0  142 interface/screens/screen_postgame_statistics.cpp ??0c_screen_pcr_kill_stats_pane@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
+1800bc180  264 interface/screens/screen_postgame_statistics.cpp ?initialize@c_screen_pcr_kill_stats_pane@@UEAAXPEAUc_screen_widget_setup_parameters@@@Z
+1800bc290  150 interface/screens/screen_postgame_statistics.cpp ??0c_screen_pcr_player_vs_player_pane@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
+1800bc330  159 interface/screens/screen_postgame_statistics.cpp ?initialize@c_screen_pcr_player_vs_player_pane@@UEAAXPEAUc_screen_widget_setup_parameters@@@Z
+1800bc3e0  142 interface/screens/screen_postgame_statistics.cpp ??0c_screen_pcr_medals_pane@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
+1800bc480  159 interface/screens/screen_postgame_statistics.cpp ?initialize@c_screen_pcr_medals_pane@@UEAAXPEAUc_screen_widget_setup_parameters@@@Z
+1800bc530  142 interface/screens/screen_postgame_statistics.cpp ??0c_screen_pcr_damage_stats_pane@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
+1800bc5d0  264 interface/screens/screen_postgame_statistics.cpp ?initialize@c_screen_pcr_damage_stats_pane@@UEAAXPEAUc_screen_widget_setup_parameters@@@Z
+1800bc6e0  327 interface/screens/screen_postgame_statistics.cpp ?get_widget_at_point@c_screen_pcr@@UEAAPEAVc_user_interface_widget@@PEBTpoint2d@@@Z
+1800bc830  133 interface/screens/screen_postgame_statistics.cpp ?load@c_screen_pcr@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+1800bc8c0  133 interface/screens/screen_postgame_statistics.cpp ?load_for_pregame@c_screen_pcr@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+1800bc950  903 interface/screens/screen_postgame_statistics.cpp ??0c_screen_pcr@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
 1800bcce0  116 interface/screens/screen_postgame_statistics.cpp ?pre_initialize@c_screen_pcr@@UEAAXXZ
+1800bd4e0   54 interface/screens/screen_postgame_statistics.cpp ?get_special_widget_at_cursor@c_screen_pcr@@UEAAPEAVc_user_interface_widget@@XZ
 1800bdf90   11 interface/screens/screen_postgame_statistics.cpp ?user_interface_get_multiplayer_postgame_statistics_valid@@YA_NXZ
 1800be010   20 interface/screens/screen_postgame_statistics.cpp ??0s_postgame_statistics_entry@@QEAA@XZ
 1800be030   17 interface/screens/screen_postgame_statistics.cpp ??0s_postgame_statistics_team_entry@@QEAA@XZ
-1800be208    - f ??_9c_base_pcr_list@@$BNI@AA
+1800be060  101 interface/screens/screen_postgame_statistics.cpp ??1c_base_pcr_list@@UEAA@XZ
+1800be208    9 interface/screens/screen_postgame_statistics.cpp ??_9c_base_pcr_list@@$BNI@AA
+1800be220   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_base_pcr_list@@UEAAPEAXI@Z
+1800be260   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_base_pcr_screen@@UEAAPEAXI@Z
+1800be2a0   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_damage_stats_list@@UEAAPEAXI@Z
+1800be2e0   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_kill_stats_list@@UEAAPEAXI@Z
+1800be320   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_medals_list@@UEAAPEAXI@Z
+1800be360   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_player_stats_list@@UEAAPEAXI@Z
+1800be3a0   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_player_vs_player_list@@UEAAPEAXI@Z
+1800be3e0  222 interface/screens/screen_postgame_statistics.cpp ??_Gc_screen_pcr@@UEAAPEAXI@Z
+1800be4c0   67 interface/screens/screen_postgame_statistics.cpp ??_Gc_screen_pcr_damage_stats_pane@@UEAAPEAXI@Z
+1800be510   67 interface/screens/screen_postgame_statistics.cpp ??_Gc_screen_pcr_kill_stats_pane@@UEAAPEAXI@Z
+1800be560   67 interface/screens/screen_postgame_statistics.cpp ??_Gc_screen_pcr_medals_pane@@UEAAPEAXI@Z
+1800be5b0   67 interface/screens/screen_postgame_statistics.cpp ??_Gc_screen_pcr_player_stats_pane@@UEAAPEAXI@Z
+1800be600   67 interface/screens/screen_postgame_statistics.cpp ??_Gc_screen_pcr_player_vs_player_pane@@UEAAPEAXI@Z
+1800be650   67 interface/screens/screen_postgame_statistics.cpp ??_Gc_screen_pcr_team_stats_pane@@UEAAPEAXI@Z
+1800be6a0   52 interface/screens/screen_postgame_statistics.cpp ??_Gc_team_stats_list@@UEAAPEAXI@Z
+1800be6e0    8 interface/screens/screen_postgame_statistics.cpp ?get_list_item_array@c_base_pcr_list@@UEAAPEAVc_list_item_widget@@XZ
+1800be6f0    6 interface/screens/screen_postgame_statistics.cpp ?get_list_item_array_count@c_base_pcr_list@@UEAAJXZ
+1800be700    8 interface/screens/screen_postgame_statistics.cpp ?get_load_function@c_screen_pcr@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
+1800be710    8 interface/screens/screen_postgame_statistics.cpp ?get_load_function@c_screen_pcr_damage_stats_pane@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
+1800be720    8 interface/screens/screen_postgame_statistics.cpp ?get_load_function@c_screen_pcr_kill_stats_pane@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
+1800be730    8 interface/screens/screen_postgame_statistics.cpp ?get_load_function@c_screen_pcr_medals_pane@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
+1800be740    8 interface/screens/screen_postgame_statistics.cpp ?get_load_function@c_screen_pcr_player_stats_pane@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
+1800be750    8 interface/screens/screen_postgame_statistics.cpp ?get_load_function@c_screen_pcr_player_vs_player_pane@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
+1800be760    8 interface/screens/screen_postgame_statistics.cpp ?get_load_function@c_screen_pcr_team_stats_pane@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
+1800be770    3 interface/screens/screen_postgame_statistics.cpp ?load@c_screen_pcr_damage_stats_pane@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+1800be780    3 interface/screens/screen_postgame_statistics.cpp ?load@c_screen_pcr_kill_stats_pane@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+1800be790    3 interface/screens/screen_postgame_statistics.cpp ?load@c_screen_pcr_medals_pane@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+1800be7a0    3 interface/screens/screen_postgame_statistics.cpp ?load@c_screen_pcr_player_stats_pane@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+1800be7b0    3 interface/screens/screen_postgame_statistics.cpp ?load@c_screen_pcr_player_vs_player_pane@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+1800be7c0    3 interface/screens/screen_postgame_statistics.cpp ?load@c_screen_pcr_team_stats_pane@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 1800be7d0  121 game/game_engine.cpp ?print@?$c_static_wchar_string@$0CAA@@@QEAAPEB_WPEB_WZZ
+1800be850   11 interface/screens/screen_postgame_statistics.cpp ?receive@?$c_slot2@Vc_base_pcr_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 1800beab0   94 main/main_game.cpp ?main_game_launch_set_difficulty@@YAXJ@Z
 1800beb20   59 main/main_game.cpp ?main_game_launch_set_coop_player_count@@YAXJ@Z
 1800beb70    - f ?main_game_launch_set_multiplayer_variant@@YAXPEBD@Z
@@ -3871,6 +3962,7 @@
 180cd9e20   85 saved_games/game_state.cpp ?game_state_memory_pool_new@@YAPEAUs_memory_pool@@PEBD_K@Z
 180cd9ec0    - f ?game_state_prepare_for_revert@@YAXXZ
 180cda5b0  142 saved_games/game_state.cpp ?game_state_read_core@@YA_NPEBDPEAXK@Z
+180cda760    - f ?game_state_read_persistent_storage_header_nonblocking@@YA_NJAEAY0BMAA@EPEAUs_saved_game_io_completion@@@Z
 180cdaaf0    - f ?game_state_reverted@@YA_NXZ
 180cdac80  150 saved_games/game_state.cpp ?game_state_save_core@@YAXPEBD@Z
 180cdaf30    - f ?game_state_set_test_options@@YAXPEBD@Z
@@ -9307,6 +9399,7 @@
 180f6f9b0    - f ?user_interface_controller_get_player_profile@@YAXW4e_controller_index@@PEAUs_player_profile@@PEAJ@Z
 180f6fab0   44 interface/user_interface_controller.cpp ?user_interface_controller_get_player_profile_name@@YAPEB_WW4e_controller_index@@@Z
 180f6fae0   46 interface/user_interface_controller.cpp ?user_interface_controller_get_player_specific_render_window@@YA?AW4e_window_index@@W4e_controller_index@@@Z
+180f6fc90    - f ?user_interface_controller_get_saved_a_solo_level@@YA_NW4e_controller_index@@@Z
 180f6fd10    - f ?user_interface_controller_get_signed_in_controller_count@@YAFXZ
 180f6fe10    - f ?user_interface_controller_get_signed_in_controllers_mask@@YAFXZ
 180f6ff10    - f ?user_interface_controller_get_signed_in_live_account_count@@YAFXZ
@@ -9329,22 +9422,31 @@
 180f72460    - f ?user_interface_controller_update_and_save_player_profile@@YAXW4e_controller_index@@PEAUs_player_profile@@J@Z
 180f725d0    - f ?user_interface_controller_update_network_properties@@YAXW4e_controller_index@@@Z
 180f72980    - f ?user_interface_controller_xbox_live_account_signed_in@@YA_NW4e_controller_index@@@Z
+180f72c40    - f ?user_interface_get_solo_campaign_player_controller_index@@YA?AW4e_controller_index@@XZ
+180f72d30    - f ?user_interface_get_solo_campaign_player_profile_index@@YAJXZ
+180f73150  407 interface/screens/screen_campaign_options_dialog.cpp ??0c_campaign_options_list@@QEAA@F@Z
+180f73300   52 interface/screens/screen_campaign_options_dialog.cpp ??_Gc_campaign_options_list@@UEAAPEAXI@Z
 180f73340   52 interface/screens/screen_single_player_difficulty_select.cpp ??_Gc_screen_loading_progress@@UEAAPEAXI@Z
 180f73380   55 interface/screens/screen_campaign_options_dialog.cpp ?dispose@c_campaign_options_list@@UEAAXXZ
 180f733c0  110 interface/screens/screen_campaign_options_dialog.cpp ?format_item@c_campaign_options_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180f73470    8 interface/screens/screen_campaign_options_dialog.cpp ?get_list_item_array@c_campaign_options_list@@UEAAPEAVc_list_item_widget@@XZ
 180f73480   11 interface/screens/screen_campaign_options_dialog.cpp ?get_list_item_array_count@c_campaign_options_list@@UEAAJXZ
 180f73490    8 interface/screens/screen_single_player_difficulty_select.cpp ?get_load_function@c_screen_loading_progress@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
+180f734a0  556 interface/screens/screen_campaign_options_dialog.cpp ?item_selected@c_campaign_options_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
 180f736d0  205 interface/screens/screen_single_player_difficulty_select.cpp ?load@c_screen_loading_progress@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f737a0   11 interface/screens/screen_campaign_options_dialog.cpp ?receive@?$c_slot2@Vc_campaign_options_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
+180f737b0   69 interface/screens/screen_campaign_options_dialog.cpp ?saved_game_dialog_update@c_campaign_options_list@@KA?AW4e_saved_game_dialog_result@@_KPEAW4string_id@@PEAMPEAW4e_saved_game_file_error@@@Z
 180f73800    7 interface/screens/screen_campaign_options_dialog.cpp ?campaign_options_set_start_state@@YAXJ@Z
+180f739d0  171 interface/screens/screen_campaign_options_dialog.cpp ?update@c_screen_campaign_options@@UEAAXXZ
 180f73aa0  364 interface/screens/screen_settings.cpp ??0c_settings_list@@QEAA@F@Z
 180f73c20  101 interface/screens/screen_about_dialog.cpp ??1c_about_dialog_edit_list@@UEAA@XZ
+180f73c90  101 interface/screens/screen_search_option_gametype.cpp ??1c_game_engine_category_list@@UEAA@XZ
 180f73d00  101 interface/screens/screen_network_adapter.cpp ??1c_network_adapter_edit_list@@UEAA@XZ
 180f73d70  101 interface/screens/screen_settings.cpp ??1c_player_profile_list_fancy@@UEAA@XZ
 180f73de0   52 interface/screens/screen_settings.cpp ??_Gc_player_profile_list_fancy@@UEAAPEAXI@Z
 180f73e20   67 interface/screens/screen_settings.cpp ??_Gc_screen_about_dialog_menu@@UEAAPEAXI@Z
 180f73e70   67 interface/screens/screen_settings.cpp ??_Gc_screen_audio_settings@@UEAAPEAXI@Z
+180f73ec0   67 interface/screens/screen_search_option_gametype.cpp ??_Gc_screen_game_engine_category@@UEAAPEAXI@Z
 180f73f10   67 interface/screens/screen_settings.cpp ??_Gc_screen_network_adapter_menu@@UEAAPEAXI@Z
 180f73f60   67 interface/screens/screen_settings.cpp ??_Gc_screen_single_player_profile_select_fancy@@UEAAPEAXI@Z
 180f73fb0   67 interface/screens/screen_settings.cpp ??_Gc_screen_video_settings@@UEAAPEAXI@Z
@@ -9356,6 +9458,7 @@
 180f742e0   15 interface/screens/screen_settings.cpp ?get_list_item_array_count@c_settings_list@@UEAAJXZ
 180f742f0    8 interface/screens/screen_settings.cpp ?get_load_function@c_screen_about_dialog_menu@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
 180f74300    8 interface/screens/screen_settings.cpp ?get_load_function@c_screen_audio_settings@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
+180f74310   60 interface/screens/screen_search_option_gametype.cpp ?get_load_function@c_screen_game_engine_category@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
 180f74350    8 interface/screens/screen_settings.cpp ?get_load_function@c_screen_network_adapter_menu@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
 180f74360    8 interface/screens/screen_settings.cpp ?get_load_function@c_screen_single_player_profile_select_fancy@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
 180f74370    8 interface/screens/screen_settings.cpp ?get_load_function@c_screen_video_settings@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
@@ -9364,9 +9467,12 @@
 180f74560  240 interface/screens/screen_settings.cpp ?load@c_screen_network_adapter_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f74650    - f ?load@c_screen_single_player_profile_select_fancy@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f747e0  240 interface/screens/screen_settings.cpp ?load@c_screen_video_settings@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180f749e0    - f ?load_for_editing@c_screen_game_engine_category@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
-180f74ae0    - f ?load_for_play@c_screen_game_engine_category@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180f748d0  258 interface/screens/screen_search_option_gametype.cpp ?load_for_creating@c_screen_game_engine_category@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180f749e0  256 interface/screens/screen_search_option_gametype.cpp ?load_for_editing@c_screen_game_engine_category@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180f74ae0  269 interface/screens/screen_search_option_gametype.cpp ?load_for_play@c_screen_game_engine_category@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180f74bf0  269 interface/screens/screen_search_option_gametype.cpp ?load_for_playlist_editing@c_screen_game_engine_category@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f74d00    3 interface/screens/screen_settings.cpp ?post_initialize@c_screen_about_dialog_menu@@UEAAXXZ
+180f74d10   44 interface/screens/screen_search_option_gametype.cpp ?pre_initialize@c_screen_game_engine_category@@UEAAXXZ
 180f74d40   11 interface/screens/screen_settings.cpp ?receive@?$c_slot2@Vc_settings_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180f74d50  364 interface/screens/screen_settings.cpp ?setting_selected@c_settings_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
 180f74ee0    - f ??0c_network_squad_list@@QEAA@F_N@Z
@@ -10059,9 +10165,12 @@
 180fb98c0  327 interface/user_interface_hud_block.cpp ?render@c_hud_widget@@UEAAXPEBTrectangle2d@@@Z
 180fb9a10  178 interface/user_interface_hud_block.cpp ?set_player_appearance@c_hud_widget@@QEAAXFFPEBUs_player_appearance@@@Z
 180fb9ad0   94 interface/user_interface_hud_block.cpp ?update@c_hud_widget@@UEAAXXZ
+180fb9be0  109 interface/screens/screen_saved_game_dialog.cpp ??_Gc_screen_saved_game_dialog@@UEAAPEAXI@Z
+180fb9c50  226 interface/screens/screen_saved_game_dialog.cpp ?display_save_game_dialog@@YAXW4e_window_index@@FW4string_id@@P6A?AW4e_saved_game_dialog_result@@_KPEAW42@PEAMPEAW4e_saved_game_file_error@@@ZP6AX2@Z2@Z
 180fb9d40    8 interface/screens/screen_saved_game_dialog.cpp ?get_load_function@c_screen_saved_game_dialog@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
 180fb9d50    7 interface/screens/screen_saved_game_dialog.cpp ?handle_event@c_screen_saved_game_dialog@@UEAA_NPEAUs_event_record@@@Z
-180fb9e00    - f ?load@c_screen_saved_game_dialog@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fb9e00  236 interface/screens/screen_saved_game_dialog.cpp ?load@c_screen_saved_game_dialog@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fb9f20  287 interface/screens/screen_saved_game_dialog.cpp ?update@c_screen_saved_game_dialog@@UEAAXXZ
 180fba270   40 interface/screens/screen_advanced_keyboard_settings.cpp ??0c_advanced_keyboard_settings_edit_list_item@@QEAA@XZ
 180fba2b0  158 interface/screens/screen_advanced_keyboard_settings.cpp ??1c_advanced_keyboard_settings_edit_list@@UEAA@XZ
 180fba350    - f ??1c_advanced_keyboard_settings_edit_list_item@@UEAA@XZ
@@ -10129,6 +10238,13 @@
 180fbeeb0  193 interface/screens/screen_single_player_profile_select.cpp ?update@c_player_profile_list@@UEAAXXZ
 180fbf9d0   49 interface/screens/screen_loading_progress.cpp ?map_loading_failed_ok_button_callback@@YA_NW4e_controller_index@@@Z
 180fbfa10    5 interface/screens/screen_loading_progress.cpp ?render@c_screen_loading_progress@@UEAAXPEBTrectangle2d@@@Z
+180fbfe90  755 interface/screens/screen_variant_game_engine_type.cpp ??0c_game_engine_category_list@@QEAA@F@Z
+180fc01a0   52 interface/screens/screen_variant_game_engine_type.cpp ??_Gc_game_engine_category_list@@UEAAPEAXI@Z
+180fc01e0  272 interface/screens/screen_variant_game_engine_type.cpp ?format_item@c_game_engine_category_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
+180fc02f0    8 interface/screens/screen_variant_game_engine_type.cpp ?get_list_item_array@c_game_engine_category_list@@UEAAPEAVc_list_item_widget@@XZ
+180fc0300    6 interface/screens/screen_variant_game_engine_type.cpp ?get_list_item_array_count@c_game_engine_category_list@@UEAAJXZ
+180fc0540    - f ?item_selected@c_game_engine_category_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
+180fc0c60   11 interface/screens/screen_variant_game_engine_type.cpp ?receive@?$c_slot2@Vc_game_engine_category_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fc0e90  349 interface/screens/screen_video_settings.cpp ??0c_video_settings_list@@QEAA@F@Z
 180fc1000  101 interface/screens/screen_anti_aliasing.cpp ??1c_anti_aliasing_edit_list@@UEAA@XZ
 180fc1070  101 interface/screens/screen_brightness_level.cpp ??1c_brightness_level_edit_list@@UEAA@XZ
@@ -10764,7 +10880,7 @@
 180fdcb10  181 interface/screens/screen_search_option_gametype.cpp ?format_item@c_search_option_gametype_edit_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180fdcbd0    8 interface/screens/screen_search_option_gametype.cpp ?get_list_item_array@c_search_option_gametype_edit_list@@UEAAPEAVc_list_item_widget@@XZ
 180fdcbe0    6 interface/screens/screen_search_option_gametype.cpp ?get_list_item_array_count@c_search_option_gametype_edit_list@@UEAAJXZ
-180fdcbf0    - f ?load_for_search_option@c_screen_game_engine_category@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fdcbf0  300 interface/screens/screen_search_option_gametype.cpp ?load_for_search_option@c_screen_game_engine_category@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180fdcd20   11 interface/screens/screen_search_option_gametype.cpp ?receive@?$c_slot2@Vc_search_option_gametype_edit_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fdcd30    - f ?setting_selected@c_search_option_gametype_edit_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fdce70  364 interface/screens/screen_search_option_variant.cpp ??0c_search_option_variant_edit_list@@QEAA@F@Z
@@ -10906,6 +11022,7 @@
 180fe19a0    - f XLocatorServerUnAdvertise
 180fe19b0    - f XLocatorServiceInitialize
 180fe19c0    - f XLocatorServiceUnInitialize
+180fe1c00    - f XShowGamerCardUI
 180fe1c20    - f XShowSigninUI
 180fe1e10    - f XUserCheckPrivilege
 180fe1e30    - f XUserGetName
@@ -15237,6 +15354,7 @@
 18163dfb0    - d ??_7c_main_menu_list@@6B@
 18163e080    - d ??_7c_screen_main_menu@@6B@
 18163e1c8    - d ??_C@_0P@MCMHGIL@screen?5?$CB?$DN?5NULL@
+18163e1e0    - d ??_C@_0FK@BNJLAMJP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18163e3e0    - d ??_C@_0EO@IKGBPNOC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18163e430    - d ??_C@_0EO@OPFDCONN@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18163e480    - d ??_C@_0P@CPAOPJ@main?5menu?5list@
@@ -15247,12 +15365,27 @@
 18163e518    - d ??_C@_0M@EGELPLBO@event?$CB?$DNNULL@
 18163e6e0    - d ??_7?$c_slot2@Vc_base_pcr_list@@PEAUs_event_record@@J@@6B@
 18163e6e8    - d ??_7c_base_pcr_list@@6B@
+18163e7c8    - d ??_7c_team_stats_list@@6B@
+18163e8a8    - d ??_7c_player_stats_list@@6B@
+18163e988    - d ??_7c_kill_stats_list@@6B@
+18163ea68    - d ??_7c_player_vs_player_list@@6B@
+18163eb48    - d ??_7c_medals_list@@6B@
+18163ec28    - d ??_7c_damage_stats_list@@6B@
+18163ed08    - d ??_7c_base_pcr_screen@@6B@
+18163ee58    - d ??_7c_screen_pcr_team_stats_pane@@6B@
+18163efa8    - d ??_7c_screen_pcr_player_stats_pane@@6B@
+18163f0f8    - d ??_7c_screen_pcr_kill_stats_pane@@6B@
+18163f248    - d ??_7c_screen_pcr_player_vs_player_pane@@6B@
+18163f398    - d ??_7c_screen_pcr_medals_pane@@6B@
+18163f4e8    - d ??_7c_screen_pcr_damage_stats_pane@@6B@
+18163f638    - d ??_7c_screen_pcr@@6B@
 18163f780    - d ??_C@_0DK@HDLLBGKE@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18163f7bc    - d ??_C@_04MENKDCKE@seed@
 18163f7c8    - d ??_C@_0N@DCIABLOA@random_range@
 18163f7e0    - d ??_C@_0FI@EANFAFMK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18163f8f0    - d ??_C@_0BC@CILILEJL@m_list_data?$DN?$DNNULL@
 18163f908    - d ??_C@_08MMGCADNG@pcr?5list@
+18163f918    - d ??_C@_0O@MKFPMEPN@player_widget@
 18163f928    - d ??_C@_15KNBIKKIN@?$AA?$CF?$AAd@
 18163f930    - d ??_C@_0DO@GKGDFPIH@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18163f970    - d ??_C@_06DLEPGFEF@format@
@@ -20495,16 +20628,25 @@
 181876410    - d ??_C@_0CK@NHGOJBOP@i?5?$DO?$DN?50?5?$CG?$CG?5i?5?$DM?5_countof?$CIm_specia@
 181876440    - d ??_C@_0CD@DPPJIBN@Tried?5to?5remove?0?5but?5wasn?8t?5par@
 181876468    - d ??_C@_0CK@NMJFEBAN@Tried?5to?5deallocate?0?5but?5wasn?8t@
+1818765f0    - d ??_7c_screen_campaign_options@@6B@
 181876740    - d ??_7c_screen_single_player_level_select@@6B@
 181876890    - d ??_C@_0FN@DKCNKBLC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818768f0    - d ??_C@_0FN@CMDGLJIG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181876f60    - d ??_C@_0EP@LAHNLDKB@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181877448    - d ??_C@_0DN@LHGENCM@controller_index?5?$DO?$DN?50?5?$CG?$CG?5contro@
 181877528    - d ??_C@_17LGGGMOOB@?$AA?$CF?$AAh?$AAs@
+181877588    - d ??_7?$c_slot2@Vc_campaign_options_list@@PEAUs_event_record@@J@@6B@
+181877598    - d ??_7c_campaign_options_list@@6B@
 181877670    - d ??_7c_screen_loading_progress@@6B@
 1818777c0    - d ??_C@_0FD@PCIIHFNO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181877820    - d ??_C@_0FM@FDKAFBMC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181877880    - d ??_C@_0BG@HIBDOIKC@campaign?5options?5list@
+181877898    - d ??_C@_0CP@FDAAGFPJ@datum?9?$DOuser_data?5?$DN?$DN?5_item_resum@
+1818778c8    - d ??_C@_0BC@FENJNFOH@WHAT?5THE?5FUCK?$DP?$DP?$DP?$DP@
 181877b18    - d ??_7?$c_slot2@Vc_settings_list@@PEAUs_event_record@@J@@6B@
 181877b28    - d ??_7c_settings_list@@6B@
+181877e48    - d ??_7c_screen_game_engine_category@@6B@
+181877f90    - d ??_C@_0FL@FBCNHEKC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181877ff8    - d ??_7c_screen_audio_settings@@6B@
 181878140    - d ??_C@_0FB@HJLNNEOM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818781a0    - d ??_7c_screen_video_settings@@6B@
@@ -20742,6 +20884,9 @@
 181887210    - d ??_C@_0BC@GBJNCKOK@emblem_info?$CB?$DNNULL@
 181887258    - d ??_7c_hud_widget@@6B@
 181887300    - d ??_C@_0EO@KFNHPNPB@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1818873d0    - d ??_7c_screen_saved_game_dialog@@6B@
+181887520    - d ??_C@_0FG@JFNMKGCF@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181887578    - d ??_C@_0BC@ENMJJFIB@m_update_callback@
 1818875e8    - d ??_7c_advanced_keyboard_settings_edit_list_item@@6B@
 1818876c0    - d ??_7c_advanced_keyboard_settings_edit_list@@6B@
 1818877a0    - d ??_C@_0FP@HDKLIOHE@c?3?2mcc?2main?2h2?2prjh2a2?2original@
@@ -20758,6 +20903,10 @@
 181887c60    - d ??_C@_0GB@MLMAFOMA@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181887cc8    - d ??_C@_0BE@FKGOBLBN@player?5profile?5list@
 181887cf0    - d ??_C@_0CB@LKENNKCB@failed?5to?5load?5selected?5profile@
+181887ea0    - d ??_7?$c_slot2@Vc_game_engine_category_list@@PEAUs_event_record@@J@@6B@
+181887eb0    - d ??_7c_game_engine_category_list@@6B@
+181887f80    - d ??_C@_0FN@GHJGKMME@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181887fe0    - d ??_C@_0CC@BGCFLJC@game?5engine?5variant?5category?5li@
 181888008    - d ??_C@_0BD@BAELJIAA@edit_variant?$CB?$DNNULL@
 181888380    - d ??_7?$c_slot2@Vc_video_settings_list@@PEAUs_event_record@@J@@6B@
 181888390    - d ??_7c_video_settings_list@@6B@
@@ -24397,6 +24546,8 @@
 181cfa800    - d ?g_postgame_teams@@3PAUs_postgame_statistics_team_entry@@A
 181cfb040    - d ?g_postgame_players@@3PAUs_postgame_statistics_entry@@A
 181cfdad0    - d ?g_postgame_player_count@@3JA
+181cfdad4    - d ?g_postgame_team_count@@3JA
+181cfdad8    - d ?g_postgame_game_type@@3W4e_game_engine_type@@A
 181cfdb00    - d ?main_game_globals@@3Us_main_game_globals@@A
 181d00fec    - d ?g_shell_console_input_suppressed@@3_NA
 181d00fed    - d ?g_shell_game_start_requested@@3_NA
