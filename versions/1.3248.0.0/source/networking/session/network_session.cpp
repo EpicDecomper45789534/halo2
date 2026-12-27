@@ -3273,6 +3273,196 @@ bool c_network_session::handle_parameters_update(s_network_message_parameters_up
 	return handled_message;
 }
 
+bool c_network_session::handle_parameters_request(
+	long channel_index,
+	s_network_message_parameters_request const *message)
+{
+	bool handled_message = false;
+
+	if (established() && is_host())
+	{
+		long observer_channel_index = m_observer->observer_channel_find_by_network_channel(observer_owner(), channel_index);
+		long peer_index = get_peer_from_observer_channel(observer_channel_index);
+
+		if (peer_index != NONE && peer_index != m_local_peer_index)
+		{
+			bool changed = false;
+			handled_message = true;
+
+			if (message->out_of_sync_valid && !m_session_parameters.out_of_sync)
+			{
+				m_session_parameters.out_of_sync = message->out_of_sync;
+				m_session_parameters.out_of_sync_determinism_failure = message->out_of_sync_determinism_failure;
+				changed = true;
+			}
+
+			if (peer_index == m_session_membership.leader_peer_index)
+			{
+				if (message->session_mode_valid && m_session_parameters.session_mode != message->session_mode)
+				{
+					session_mode_transition(message->session_mode);
+				}
+
+				/* original bug: tests the language, not whether it is valid. A request for the first language does nothing. */
+				if (message->language && (m_session_parameters.language != message->language))
+				{
+					m_session_parameters.language = message->language;
+					changed = true;
+				}
+
+				if (message->privacy_mode_valid && m_session_parameters.privacy_mode != message->privacy_mode)
+				{
+					m_session_parameters.privacy_mode = message->privacy_mode;
+					changed = true;
+				}
+
+				if (message->start_mode_valid && m_session_parameters.start_mode != message->start_mode)
+				{
+					m_session_parameters.start_mode = message->start_mode;
+					changed = true;
+				}
+
+				if (message->end_game_valid && m_session_parameters.end_game != message->end_game)
+				{
+					m_session_parameters.end_game = message->end_game;
+					changed = true;
+				}
+
+				if (message->restart_game_valid && m_session_parameters.restart_game != message->restart_game)
+				{
+					m_session_parameters.restart_game = message->restart_game;
+					changed = true;
+				}
+
+				if (message->map_valid)
+				{
+					if (m_session_parameters.mcc_campaign_id != message->mcc_campaign_id ||
+						wcsncmp(m_session_parameters.game.scenario_path, message->scenario_path, NUMBEROF(message->scenario_path)) != 0)
+					{
+						m_session_parameters.mcc_campaign_id = message->mcc_campaign_id;
+						csstrnzcpy(m_session_parameters.game.scenario_path, message->scenario_path, NUMBEROF(message->scenario_path));
+						changed = true;
+					}
+
+					for (long map_index = 0; map_index < message->map_count; map_index++)
+					{
+						if (map_index >= m_session_parameters.game.next_game_count ||
+							m_session_parameters.game.next_game[map_index].mcc_map_id != message->mcc_map_ids[map_index] ||
+							memcmp(&m_session_parameters.game.next_game[map_index].custom_map_id, &message->secure_map_ids[map_index], sizeof(m_session_parameters.game.next_game[map_index].custom_map_id)) != 0)
+						{
+							m_session_parameters.game.next_game[map_index].mcc_map_id = message->mcc_map_ids[map_index];
+							m_session_parameters.game.next_game[map_index].map_id = (e_map_id)legacy_map_id_from_guid(message->mcc_map_ids[map_index]);
+							m_session_parameters.game.next_game[map_index].custom_map_id = message->secure_map_ids[map_index];
+							changed = true;
+						}
+					}
+
+					if (m_session_parameters.game.next_game_count != message->map_count)
+					{
+						m_session_parameters.game.next_game_count = message->map_count;
+						changed = true;
+					}
+				}
+
+				if (message->simulation_protocol_valid && m_session_parameters.game.simulation_protocol != message->simulation_protocol)
+				{
+					m_session_parameters.game.simulation_protocol = message->simulation_protocol;
+					changed = true;
+				}
+
+				if (message->variant_valid)
+				{
+					for (long variant_index = 0; variant_index < message->variant_count; variant_index++)
+					{
+						if (variant_index >= m_session_parameters.game.next_game_count ||
+							memcmp(&m_session_parameters.game.next_game[variant_index].variant, &message->variants[variant_index].variant, sizeof(m_session_parameters.game.next_game[variant_index].variant)) != 0)
+						{
+							m_session_parameters.game.next_game[variant_index].variant = message->variants[variant_index].variant;
+							m_session_parameters.game.next_game[variant_index].mcc_variant = message->variants[variant_index].mcc_variant;
+							changed = true;
+						}
+					}
+				}
+
+				if (message->ui_state_valid &&
+					memcmp(&m_session_parameters.ui_state, &message->ui_state, sizeof(m_session_parameters.ui_state)) != 0)
+				{
+					m_session_parameters.ui_state = message->ui_state;
+					changed = true;
+				}
+
+				if (message->campaign_difficulty_valid && m_session_parameters.game.campaign_difficulty != message->campaign_difficulty)
+				{
+					m_session_parameters.game.campaign_difficulty = message->campaign_difficulty;
+					changed = true;
+				}
+
+				if (message->remote_join_data_valid &&
+					(message->remote_join_data_exists != m_session_parameters.remote_session_join_data_exists ||
+					memcmp(&m_session_parameters.remote_session_join_data, &message->remote_join_data, sizeof(m_session_parameters.remote_session_join_data)) != 0))
+				{
+					if (!message->remote_join_data_exists)
+					{
+						m_session_parameters.remote_session_join_data_exists = false;
+						memset(&m_session_parameters.remote_session_join_data, 0, sizeof(m_session_parameters.remote_session_join_data));
+						changed = true;
+					}
+					else if (remote_session_join_data_valid(&message->remote_join_data))
+					{
+						m_session_parameters.remote_session_join_data_exists = true;
+						memcpy(&m_session_parameters.remote_session_join_data, &message->remote_join_data, sizeof(m_session_parameters.remote_session_join_data));
+						changed = true;
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_error, (
+							"networking:session:parameters: [%s] parameters-request remote join data change denied (invalid join session [%s])",
+							transport_secure_identifier_to_string(&m_session_id),
+							transport_secure_identifier_to_string(&message->session_id)));
+						handled_message = false;
+					}
+				}
+			}
+
+			if (changed)
+			{
+				m_session_parameters.update_number++;
+			}
+
+			if (handled_message)
+			{
+				NETWORK_EVENT(_network_event_level_status, (
+					"networking:session:parameters: [%s] parameters-request handled from peer [%s]",
+					transport_secure_identifier_to_string(&m_session_id),
+					get_peer_description(peer_index)));
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, (
+					"networking:session:parameters: [%s] parameters-request failed to handle from peer [%s]",
+					transport_secure_identifier_to_string(&m_session_id),
+					get_peer_description(peer_index)));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, (
+				"networking:session:parameters: [%s] parameters-request received from invalid peer [#%d]",
+				transport_secure_identifier_to_string(&m_session_id),
+				peer_index));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:session:parameters: [%s] parameters-request received but not host, can't process request (state %s)",
+			transport_secure_identifier_to_string(&m_session_id),
+			get_state_string()));
+	}
+
+	return handled_message;
+}
+
 bool c_network_session::handle_session_disband(
 	transport_address const *incoming_address,
 	s_network_message_session_disband const *message)
