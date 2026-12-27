@@ -194,56 +194,13 @@ struct players_global_data
 
 /* ---------- prototypes */
 
-static void player_submit_actions(long player_index, long unit_index, player_action *action);
-static void player_submit_control(long player_index, long unit_index, player_action *action);
-static void player_build_facing_vector_from_throttle(long player_index, real_vector3d const *desired_aiming_vector, real_vector2d const *desired_throttle, real_vector3d *out_facing_vector, real_vector3d *out_throttle);
-static void player_build_axes_from_desired_facing(real_vector3d const *desired_facing_vector, real_vector3d const *current_facing_vector, real_vector3d *axes);
-static bool player_should_rotate_facing(long player_index);
-static void player_suppress_control(long player_index, long unit_index);
-static void player_examine_nearby_objects(long player_index);
-static void player_examine_nearby_item(long player_index, long item_index);
-static bool player_should_auto_pickup_weapon(long player_index, long weapon_index);
-static void player_consider_vehicle_interaction(long player_index, long vehicle_index, s_player_action_context *result);
-static bool player_evaluate_interaction(long player_index, s_player_interaction const *interaction, s_player_interaction *current_interaction);
-static void player_consider_biped_interaction(long player_index, long biped_index, s_player_action_context *result);
-static void player_consider_control_interaction(long player_index, long control_index, s_player_action_context *result);
-static void player_consider_weapon_interaction(long player_index, long weapon_index, s_player_action_context *result);
-static bool player_try_to_swap_weapons(long player_index, unsigned long action_flags, bool primary_weapon, s_player_interaction const *interaction);
-static bool player_try_to_put_away_weapon(long player_index, unsigned long action_flags, bool primary_weapon);
-static bool player_try_to_drop_weapon(long player_index, unsigned long action_flags, bool primary_weapon);
-static bool player_handle_interaction_press(long player_index, unsigned long action_flags, s_player_interaction const *interaction);
-static bool player_handle_interaction_held(long player_index, unsigned long action_flags, s_player_interaction const *interaction);
-static void player_handle_powerup_equipment(long player_index, long equipment_index);
-static void player_set_user(long player_index, long user_index);
-static void player_set_controller(long player_index, e_controller_index controller_index);
 #ifdef DEBUG
-static void players_verify(void);
+void players_verify(void);
 #else
 #define players_verify() ((void)0)
 #endif
-static void players_remap_local_machine(s_machine_identifier const *local_machine_identifier, game_player_options const *local_players);
-static e_player_character_type player_remap_character_type(e_player_character_type character_type);
-static void players_coop_desire_respawn(void);
-static void players_coop_update_respawn(void);
-static void player_mostly_input_inhibit(long player_index, player_action *action);
-static void players_update_activation(void);
-static void player_validate_configuration(long player_index, s_player_configuration *configuration_data);
-static void player_reset(long player_index, bool initial_creation, game_player_options const *options);
-static void player_teleport_on_bsp_switch(long player_index, long source_unit_index, real_point3d const *position, real_point3d const *vehicle_position);
-static bool player_teleport_internal(long player_index, long source_unit_index, real_point3d const *position, bool play_coop_spawn_effect);
-static void player_pseudo_kill(long player_index, long source_unit_index);
-static void player_user_mapping_reset(void);
-static void player_leave_game_internal(long player_index);
-static void player_update_powerups(long player_index);
-static void player_powerup_on(long player_index, short powerup_type);
-static void player_powerup_additional(long player_index, short powerup_type);
-static void player_powerup_off(long player_index, short powerup_type);
-static void players_death_status_update(void);
-static void players_store_persistent_weapon(long weapon_index, s_persistent_campaign_weapon *campaign_weapon);
-static long players_build_weapon_from_persistent_campaign_data(s_persistent_campaign_weapon const *campaign_weapon, long unit_index, bool *invalid_weapon_found);
-static void player_predict_spawn(long player_index);
-static void find_player_character_unit_and_variant_info(long player_index, long *out_unit_definition_index, string_id *out_unit_variant_name);
-static void player_prepare_action(long player_index, player_action *action);
+bool player_teleport_internal(long player_index, long source_unit_index, real_point3d const *position, bool play_coop_spawn_effect);
+long players_build_weapon_from_persistent_campaign_data(s_persistent_campaign_weapon const *campaign_weapon, long unit_index, bool *invalid_weapon_found);
 
 /* ---------- globals */
 
@@ -275,6 +232,16 @@ bool player_interaction_valid(s_player_interaction const *interaction)
 	{
 		valid = valid && interaction->object_index != NONE;
 	}
+
+	return valid;
+}
+
+bool player_action_context_valid(s_player_action_context const *action_context)
+{
+	bool valid = true;
+
+	valid = valid && action_context;
+	valid = valid && player_interaction_valid(&action_context->interaction);
 
 	return valid;
 }
@@ -332,9 +299,29 @@ long player_index_from_unit_index(long unit_index)
 	return player_index;
 }
 
+bool players_all_are_dead(void)
+{
+	return players_globals->all_dead;
+}
+
+bool players_any_are_dead(void)
+{
+	return players_globals->any_dead;
+}
+
+void player_input_enable(bool enable)
+{
+	players_globals->input_inhibited = !enable;
+}
+
 bool player_input_enabled(void)
 {
 	return !players_globals->input_inhibited;
+}
+
+void player_input_mostly_inhibit(bool inhibit)
+{
+	players_globals->input_mostly_inhibited = inhibit;
 }
 
 bool players_arm_unit_from_persistent_campaign_data(s_persistent_campaign_player const *campaign_player, long unit_index)
@@ -403,96 +390,16 @@ bool players_arm_unit_from_persistent_campaign_data(s_persistent_campaign_player
 	return success;
 }
 
-static long players_build_weapon_from_persistent_campaign_data(s_persistent_campaign_weapon const *campaign_weapon, long unit_index, bool *invalid_weapon_found)
+void test_player_teleport(long user_index, long source_user_index)
 {
-	long definition_index = NONE;
-	long weapon_index = NONE;
+	long unit_index = player_get_unit_index_from_user_index(user_index);
+	long source_unit_index = player_get_unit_index_from_user_index(source_user_index);
 
-	if (campaign_weapon->damage_reporting_type != _damage_reporting_type_unknown)
+	if (unit_index != NONE && source_unit_index != NONE)
 	{
-		tag_iterator iterator;
-
-		tag_iterator_new(&iterator, WEAPON_DEFINITION_TAG);
-
-		long this_definition_index = tag_iterator_next(&iterator);
-		while (this_definition_index != NONE)
-		{
-			weapon_definition *weapon_def = weapon_definition_get(this_definition_index);
-
-			if (weapon_def->weapon.barrels.count > 0)
-			{
-				weapon_barrel_definition const *barrel_def = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6556, weapon_def)->weapon.barrels, 0, weapon_barrel_definition);
-
-				if (barrel_def->projectile.index != NONE)
-				{
-					projectile_definition const *projectile_def = projectile_definition_get(barrel_def->projectile.index);
-
-					if (campaign_weapon->damage_reporting_type == projectile_def->projectile.damage_reporting_type)
-					{
-						definition_index = this_definition_index;
-						break;
-					}
-				}
-				else if (barrel_def->damage_effect.index != NONE)
-				{
-					if (campaign_weapon->damage_reporting_type == barrel_def->damage_effect_reporting_type)
-					{
-						definition_index = this_definition_index;
-						break;
-					}
-				}
-			}
-
-			if (campaign_weapon->damage_reporting_type == weapon_def->weapon.melee_damage_reporting_type)
-			{
-				definition_index = this_definition_index;
-				break;
-			}
-
-			this_definition_index = tag_iterator_next(&iterator);
-		}
+		player_teleport_internal(player_index_from_unit_index(unit_index), source_unit_index, &unit_get(source_unit_index)->object.bounding_sphere_center, false);
 	}
-
-	if (definition_index != NONE)
-	{
-		object_placement_data placement_data;
-
-		object_placement_data_new(&placement_data, definition_index, unit_index, NULL);
-		weapon_index = object_new(&placement_data);
-
-		if (weapon_index != NONE)
-		{
-			weapon_datum *weapon = weapon_get(weapon_index);
-			weapon_definition const *weapon_definition = weapon_definition_get(weapon->definition_index);
-
-			if (weapon_definition->weapon.magazines.count > 0)
-			{
-				weapon_magazine *magazine = &weapon->weapon.magazines[0];
-
-				magazine->rounds_loaded = campaign_weapon->rounds_loaded;
-				magazine->rounds_inventory = campaign_weapon->rounds_inventory;
-			}
-
-			weapon->weapon.age = 1.0f - campaign_weapon->battery / 100.0f;
-		}
-		else
-		{
-			*invalid_weapon_found = true;
-		}
-	}
-	else if (campaign_weapon->damage_reporting_type != _damage_reporting_type_unknown)
-	{
-		*invalid_weapon_found = true;
-	}
-
-	return weapon_index;
 }
-
-#ifdef DEBUG
-#endif
-
-#ifdef DEBUG
-#endif
 
 char const *player_identifier_get_string(s_player_identifier const *player_id)
 {
@@ -506,10 +413,10 @@ char const *player_identifier_get_string(s_player_identifier const *player_id)
 	return player_id_string;
 }
 
-#ifdef _XBOX
-
-#endif
-
 /* The campaign's characters have their own versions in multiplayer. */
 
 /* the name is a guess of 22 */
+bool player_data_is_valid(void)
+{
+	return player_data && player_data->valid;
+}

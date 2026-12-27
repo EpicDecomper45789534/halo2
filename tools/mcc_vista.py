@@ -55,6 +55,9 @@ inline long real_to_long_round(real x)
 {
     return _mm_cvt_ss2si(_mm_set_ss(x));
 }""" + text[end:]
+    elif name == "rasterizer/rasterizer_vertex_buffers.h":
+        # The D3DVertexBuffer member is only declared under _XBOX.
+        text = text.replace('#include "cseries/system_headers.h"', "")
     elif name == "cseries/profile.h":
         start = text.index("#ifdef _XBOX\ninline __int64 RDTSC")
         end = text.index("\n}", start) + 2

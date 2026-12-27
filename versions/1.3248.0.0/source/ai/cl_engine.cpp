@@ -93,20 +93,11 @@ struct ai_recording_reference_definition
 
 /* ---------- prototypes */
 
-static long command_script_new(long script_index, long thread_index);
-static long joint_command_script_new(long script_index);
-static long cs_queue_command_script(long actor_index, short script_index, long thread_index);
-void cs_remove_joint_command_script(long joint_cs_index);
-void cs_remove_command_script(long actor_index, long cs_index);
-static short cs_advance_script(long actor_index, long cs_index);
+long cs_queue_command_script(long actor_index, short script_index, long thread_index);
+short cs_advance_script(long actor_index, long cs_index);
 static void cs_command_reset(cs_command *command);
-static short cs_helper(long actor_index, short (*function)(long, long, obey_individual_simple_control *, long), long cs_index);
-static short cs_engine_command_reset(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index);
-static short cs_engine_command_start(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index);
-static short cs_engine_command_execute(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index);
-static short cs_engine_command_end(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index);
-static bool cs_movement_perform(long actor_index, long cs_index);
-static void cs_directmovement_update_facing(long actor_index, long unit_index, obey_individual_simple_control *simple_control);
+short cs_helper(long actor_index, short (*function)(long, long, obey_individual_simple_control *, long), long cs_index);
+short cs_engine_command_end(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index);
 
 /* ---------- globals */
 
@@ -152,156 +143,15 @@ static short *global_new_behavior;
 
 /* ---------- code */
 
-long cs_attach_command_script(long actor_index, short script_index, long thread_index)
-{
-	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-	long cs_index;
+long cs_attach_command_script(long actor_index, short script_index, long thread_index);
 
-	if (global_script_context.current_actor_index != NONE && actor_index == ai_index_get_actor(global_script_context.current_actor_index))
-	{
-		long current_cs_index = actor->commands.first_command_script_index;
-		while (current_cs_index != NONE)
-		{
-			command_script_datum *cs = DATUM_GET(command_script_data, current_cs_index, command_script_datum);
-			cs->abort = true;
-			current_cs_index = cs->next_cs;
-		}
-		cs_index = cs_queue_command_script(actor_index, script_index, thread_index);
-	}
-	else
-	{
-		while (actor->commands.first_command_script_index != NONE)
-		{
-			cs_remove_command_script(actor_index, actor->commands.first_command_script_index);
-		}
-		cs_index = command_script_new(script_index, thread_index);
-		actor->commands.first_command_script_index = cs_index;
-		actor->commands.active_list = cs_index;
-		if (cs_index != NONE)
-		{
-			cs_helper(actor_index, cs_engine_command_reset, cs_index);
-		}
-	}
+long cs_attach_command_script(long actor_index, short script_index);
 
-	return cs_index;
-}
+long cs_stack_command_script(long actor_index, short script_index, long thread_index);
 
-static long command_script_new(long script_index, long thread_index)
-{
-	long cs_index = datum_new(command_script_data);
-	if (cs_index != NONE)
-	{
-		command_script_datum *cs = DATUM_GET(command_script_data, cs_index, command_script_datum);
-		cs->script_index = script_index;
-		if (thread_index != NONE)
-		{
-			cs->thread_index = thread_index;
-		}
-		else
-		{
-			cs->thread_index = hs_runtime_command_script_begin((short)script_index);
-		}
-		cs->status = _cs_status_sleeping;
-		cs->joint_cs_index = NONE;
-		cs->next_cs = NONE;
-		cs->shoot_at_target = false;
-		cs->look_at_target = false;
-		cs->face_lower_weapon = false;
-		cs->aim_at_target = false;
-		cs->crouch = false;
-		cs->crouch_speed = 0.0f;
-		cs->vehicle_speed_valid = false;
-		cs->turn_urgency_valid = false;
-		cs->boosting = false;
-		cs->ignore_obstacles = false;
-		cs->abort = false;
-		cs->abort_on_alert = false;
-		cs->abort_on_damage = false;
-		cs->abort_on_combat_status = NUMBER_OF_ACTOR_COMBAT_STATUS_LEVELS;
-		cs->enable_targeting = false;
-		cs->enable_looking = false;
-		cs->enable_moving = false;
-		cs->enable_dialogue = false;
-		cs->suppress_global_dialogue = false;
-		cs->forced_combat_status = 0;
-		cs->style_index_valid = false;
-		cs->action_pending = false;
-		cs->action_animation_impulse = NONE;
-		cs->animation_mode = NONE;
-		cs->grenade_throw_started = false;
-		cs->grenade_throw_trajectory_type = NONE;
-		cs->movement_started = false;
-		cs->moving_after_start_to = false;
-		cs_approach_reset(cs_index);
-	}
-	else
-	{
-		error(_error_category_ai, _error_silent, "Warning: ran out of command-script datums!");
-	}
+long cs_stack_command_script(long actor_index, short script_index);
 
-	return cs_index;
-}
-
-long cs_attach_command_script(long actor_index, short script_index)
-{
-	return cs_attach_command_script(actor_index, script_index, NONE);
-}
-
-long cs_stack_command_script(long actor_index, short script_index, long thread_index)
-{
-	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-	long cs_index = command_script_new(script_index, thread_index);
-	if (cs_index != NONE)
-	{
-		command_script_datum *cs = DATUM_GET(command_script_data, cs_index, command_script_datum);
-		if (actor->commands.first_command_script_index != NONE)
-		{
-			command_script_datum *old_cs = DATUM_GET(command_script_data, actor->commands.first_command_script_index, command_script_datum);
-			if (old_cs->status == _cs_status_executing)
-			{
-				old_cs->status = _cs_status_interrupted;
-			}
-		}
-		cs->next_cs = actor->commands.first_command_script_index;
-		actor->commands.first_command_script_index = cs_index;
-		actor->commands.active_list = cs_index;
-		cs_helper(actor_index, cs_engine_command_reset, cs_index);
-	}
-
-	return cs_index;
-}
-
-long cs_stack_command_script(long actor_index, short script_index)
-{
-	return cs_stack_command_script(actor_index, script_index, NONE);
-}
-
-static long cs_queue_command_script(long actor_index, short script_index, long thread_index)
-{
-	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-	long cs_index = command_script_new(script_index, thread_index);
-	if (cs_index != NONE)
-	{
-		long *link = &actor->commands.first_command_script_index;
-		while (*link != NONE)
-		{
-			command_script_datum *cs = DATUM_GET(command_script_data, *link, command_script_datum);
-			link = &cs->next_cs;
-		}
-		*link = cs_index;
-		if (actor->commands.first_command_script_index == cs_index)
-		{
-			actor->commands.active_list = cs_index;
-		}
-	}
-
-	return cs_index;
-}
-
-long cs_queue_command_script(long actor_index, short script_index)
-{
-	return cs_queue_command_script(actor_index, script_index, NONE);
-}
+long cs_queue_command_script(long actor_index, short script_index);
 
 bool cs_transfer(long cs_index, short transfer_mode, long from_actor_index, long to_actor_index)
 {
@@ -357,76 +207,7 @@ bool cs_transfer(long cs_index, short transfer_mode, long from_actor_index, long
 	return result;
 }
 
-void cs_remove_from_joint_cs(long joint_cs_index, long actor_index)
-{
-	joint_command_script_datum *joint_cs = DATUM_GET(joint_command_script_data, joint_cs_index, joint_command_script_datum);
-	bool any_remaining = false;
-
-	for (short member_index = 0; member_index < joint_cs->member_count; member_index++)
-	{
-		if (joint_cs->members[member_index].cs_index != NONE)
-		{
-			command_script_datum *cs = DATUM_GET(command_script_data, joint_cs->members[member_index].cs_index, command_script_datum);
-			match_assert(THIS_FILE, 599, joint_cs->members[member_index].actor_index != NONE);
-			if (joint_cs->members[member_index].actor_index == actor_index)
-			{
-				cs->joint_cs_index = NONE;
-				joint_cs->members[member_index].actor_index = NONE;
-				joint_cs->members[member_index].cs_index = NONE;
-			}
-			else if (joint_cs->members[member_index].actor_index != NONE)
-			{
-				any_remaining = true;
-				cs->abort = true;
-			}
-		}
-	}
-
-	if (!any_remaining)
-	{
-		if (joint_cs->thread_index != NONE)
-		{
-			hs_thread_delete(joint_cs->thread_index);
-		}
-		datum_delete(joint_command_script_data, joint_cs_index);
-	}
-}
-
-void cs_remove_command_script(long actor_index, long cs_index)
-{
-	command_script_datum *script = DATUM_GET(command_script_data, cs_index, command_script_datum);
-	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-
-	if (script->joint_cs_index != NONE)
-	{
-		cs_remove_from_joint_cs(script->joint_cs_index, actor_index);
-	}
-	else if (script->thread_index != NONE)
-	{
-		hs_thread_delete(script->thread_index);
-	}
-
-	long *next = &actor->commands.first_command_script_index;
-	while (*next != NONE)
-	{
-		if (*next == cs_index)
-		{
-			*next = script->next_cs;
-			break;
-		}
-		command_script_datum *cs = DATUM_GET(command_script_data, *next, command_script_datum);
-		next = &cs->next_cs;
-	}
-
-	if (actor->commands.active_list == cs_index)
-	{
-		actor->commands.active_list = NONE;
-	}
-
-	datum_delete(command_script_data, cs_index);
-}
-
-static short cs_advance_script(long actor_index, long cs_index)
+short cs_advance_script(long actor_index, long cs_index)
 {
 	command_script_datum *cs = DATUM_GET(command_script_data, cs_index, command_script_datum);
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
@@ -509,70 +290,7 @@ void cs_actor_interrupt_command_script(long actor_index, long cs_index)
 	cs->status = _cs_status_interrupted;
 }
 
-static short cs_helper(long actor_index, short (*function)(long, long, obey_individual_simple_control *, long), long cs_index)
-{
-	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-	short result = _cs_failed;
-
-	if (actor->meta.swarm)
-	{
-		if (actor->meta.swarm_index != NONE)
-		{
-			short num_failed = 0;
-			short num_finished = 0;
-			short total_count = 0;
-			result = _cs_failed;
-
-			swarm_creature_iterator iterator;
-			swarm_creature_iterator_new(actor->meta.swarm_index, &iterator);
-			creature_datum *creature;
-			while ((creature = swarm_creature_iterator_next(&iterator)) != NULL)
-			{
-				swarm_creature_state *creature_state = (creature->creature.ai_state_type == _ai_creature_state_swarm)
-					? (swarm_creature_state *)OBJECT_HEADER_BLOCK_GET(iterator.creature_index, creature, &creature->creature.ai_state_storage)
-					: NULL;
-				if (creature_state)
-				{
-					creature_state->obey.status = function(actor_index, iterator.creature_index, &creature_state->obey, cs_index);
-					if (creature_state->obey.status == _cs_failed)
-					{
-						num_failed++;
-					}
-					else if (creature_state->obey.status == _cs_finished)
-					{
-						num_finished++;
-					}
-					total_count++;
-				}
-			}
-
-			if ((real)(num_failed + num_finished) >= (real)total_count * 0.8f)
-			{
-				result = (num_failed > num_finished) ? _cs_failed : _cs_finished;
-			}
-			else
-			{
-				result = _cs_executing;
-			}
-		}
-	}
-	else
-	{
-		actor->commands.simple_control.status = function(actor_index, actor->meta.unit_index, &actor->commands.simple_control, cs_index);
-		result = actor->commands.simple_control.status;
-	}
-
-	return result;
-}
-
-static short cs_engine_command_reset(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index)
-{
-	csmemset(control, 0, sizeof(obey_individual_simple_control));
-	control->status = _cs_executing;
-	return _cs_executing;
-}
-
-static short cs_engine_command_end(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index)
+short cs_engine_command_end(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index)
 {
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
 	command_script_datum *script = DATUM_GET(command_script_data, cs_index, command_script_datum);

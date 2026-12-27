@@ -208,3 +208,32 @@ actor_type_definition *actor_type_definition_get(short actor_type)
 
 	return actor_type_definitions[actor_type];
 }
+
+char const *actor_type_get_name(short actor_type)
+{
+	actor_type_definition *definition = actor_type_definition_get(actor_type);
+
+	return definition->name;
+}
+
+bool actor_type_get_swarm(short actor_type)
+{
+	actor_type_definition *definition = actor_type_definition_get(actor_type);
+
+	return definition->swarm;
+}
+
+bool actor_is_leader(long follower_actor_index, long leader_actor_index)
+{
+	actor_datum *follower_datum = actor_get(follower_actor_index);
+	actor_datum *leader_datum = actor_get(leader_actor_index);
+	actor_type_definition *actor_type_definition = actor_type_definition_get(follower_datum->meta.type);
+	bool result = false;
+
+	if (actor_type_definition->leader_type == leader_datum->meta.type)
+	{
+		result = true;
+	}
+
+	return result;
+}

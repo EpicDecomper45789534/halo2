@@ -20,7 +20,6 @@
 
 /* ---------- prototypes */
 
-c_global_material_type global_material_name_resolve_internal(s_game_globals const *game_globals, string_id name);
 s_global_material_definition *global_get_material_internal(s_game_globals const *game_globals, c_global_material_type type);
 
 /* ---------- globals */
@@ -40,23 +39,6 @@ c_global_material_type::c_global_material_type(string_id global_material_name)
 c_global_material_type::c_global_material_type(s_game_globals const *game_globals, string_id global_material_name)
 {
 	m_index = resolve_material_name(game_globals, global_material_name);
-}
-
-s_global_material_definition *c_global_material_type::get_material(s_game_globals const *game_globals)
-{
-	s_global_material_definition *result = NULL;
-
-	if (valid())
-	{
-		match_vassert(THIS_FILE, 52, game_globals->materials.count > 0, "you need to get the globals tag (tags/globals/globals.globals)");
-
-		if (m_index >= 0 && m_index < game_globals->materials.count)
-		{
-			result = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, m_index, s_global_material_definition);
-		}
-	}
-
-	return result;
 }
 
 short c_global_material_type::resolve_material_name(s_game_globals const *game_globals, string_id global_material_name)

@@ -57,9 +57,13 @@ static bool flight_test_points(real_point3d const *point0, real_point3d const *p
 static bool firing_position_path_3d_available(real_point3d const *start_point, long ignore_object_index, firing_position_ref firing_position_index, flight_evaluation_cache *flight_cache);
 static bool flight_hint_any_point_visible(long flight_hint_index, real_point3d const *start_point, long ignore_object_index, flight_evaluation_cache *flight_cache);
 static short test_cache_entry_internal(real_point3d const *start_point, long ignore_object_index, short cache_entry_index, flight_evaluation_cache *flight_cache);
-static bool flight_hint_build_3d_path(real_point3d const *start_point, long ignore_object_index, firing_position_ref firing_position_index, flight_evaluation_cache *flight_cache, path_result *path);
 
 /* ---------- code */
+
+void flight_evaluation_cache_new(flight_evaluation_cache *cache)
+{
+	cache->point_count = 0;
+}
 
 bool path_3d_available(
 	real_point3d const *start_point,

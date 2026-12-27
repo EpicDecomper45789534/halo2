@@ -67,14 +67,6 @@ struct s_game_globals_tag_reference
 	tag_reference reference;
 };
 
-/* ---------- prototypes */
-
-static void cheat_objects(s_game_globals_tag_reference const *references, short name_count);
-static long cheat_player_index(void);
-static long cheat_get_tag_definition(unsigned long group_tag, char const *tag_path, bool local);
-static bool cheat_drop_object(unsigned long drop_group_tag, char const *drop_tag_path, unsigned long base_group_tag, long object_definition_index, long shader_definition_index, real_point3d const *position, real_vector3d const *forward);
-static bool cheat_drop_effect(unsigned long drop_group_tag, char const *drop_tag_path, long effect_definition_index, real_point3d const *position, real_vector3d const *forward);
-
 /* ---------- globals */
 
 char const *k_cheat_shader_scenery_path = "test\\shader_drop_object\\shader_drop_object";

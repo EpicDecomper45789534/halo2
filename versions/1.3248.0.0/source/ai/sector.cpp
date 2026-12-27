@@ -167,26 +167,10 @@ struct environment_object_reference_v1
 
 #ifdef TAG_BUILD
 bool translate_links_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-bool translate_links_v3_v4(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-bool translate_sectors_v1_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-bool translate_sectors_v2_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-bool translate_environment_object_bsp_refs_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-bool translate_environment_object_nodes_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-bool translate_environment_object_refs_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
 void ai_scenario_attach_structure_bsp(scenario *scenario, short structure_bsp_index, structure_bsp *structure_bsp);
 bool scenario_block_writeable(long scenario_index, tag_block_definition const *definition, bool *block_in_resource);
 void test_link(pathfinding_data *pf_data, long link_index);
-static bool create_pathfinding_data(scenario *scenario, short structure_bsp_index, bool verbose);
-static bool initialize_sector_constructor_from_surface(sector_constructor *sect, collision_bsp *bsp, long index, bool *out_open_edge_detected);
-static bool initialize_link_constructor_from_edge(link_constructor *link, collision_bsp *bsp, long index);
-static bool initialize_vertex_constructor_from_vertex(sector_vertex *vertex, collision_bsp *bsp, long index);
-void set_ccw_vertex(long link_index, sector_constructor *sector, long vertex_index);
 #endif
-
-#ifndef TAG_BUILD
-bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, long surface_index, long object_index, dword bsp_reference);
-#endif
-static long recursive_traverse_sector_bsp2d_node(long ref, pathfinding_data const *pf_data, real_point2d const *point);
 
 #ifdef TAG_BUILD
 
@@ -221,10 +205,6 @@ extern tag_block_definition user_hint_block;
 #endif // TAG_BUILD
 
 /* ---------- code */
-
-#ifdef TAG_BUILD
-
-#endif // TAG_BUILD
 
 inline void get_sector_flags_normal(long flags, real_vector3d *normal)
 {

@@ -155,21 +155,21 @@ struct dialogue_option
 
 /* ---------- prototypes */
 
-static void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
-static void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
-static bool pattern_match_object_type(short type, long object_index, real *pattern_specificity);
-static bool vehicle_is_turret(long vehicle_index);
-static bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity);
+void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
+void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
+bool pattern_match_object_type(short type, long object_index, real *pattern_specificity);
+bool vehicle_is_turret(long vehicle_index);
+bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity);
 bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization_start_time, short dialogue_type, dialogue_option *option, ai_information_data *info, long reply_record_index, long *record_index_out);
-static bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out);
+bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out);
 static short dialogue_unit_can_vocalize(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long unit_index, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index_reference, real *vocalization_factor_reference);
-static long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
-static long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
-static long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
-static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
-static long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool leader, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
-static long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
-static long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, team_dialogue_state *team_dialogue_state, short vocalization_index);
+long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool leader, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, team_dialogue_state *team_dialogue_state, short vocalization_index);
 short dialogue_choose_option(dialogue_option *options, short num_options);
 s_dialogue_trigger_record *dialogue_record_new(void);
 
@@ -389,6 +389,40 @@ short g_vocalization_log_by_team[k_dialogue_team_count][k_max_vocalizations];
 short g_vocalization_log[k_max_vocalizations];
 
 /* ---------- code */
+
+void ai_dialogue_initialize(void);
+
+void ai_dialogue_initialize_for_new_map(void);
+
+void ai_dialogue_dispose_from_old_map(void);
+
+void ai_dialogue_handle_ai_reset(void);
+
+ai_dialogue_definitions *ai_dialogue_globals_get(void);
+
+short ai_dialogue_get_involuntary_vocalization_index(short type);
+
+bool ai_dialogue_event(short dialogue_type, long subject_unit_index, long cause_object_index, long ai_index, short damage_type, ai_information_data *info);
+
+bool vehicle_is_turret(long vehicle_index);
+
+bool pattern_match_object_type(short type, long object_index, real *pattern_specificity);
+
+bool pattern_match_ai_type_name(long object_index, string_id type_name, real *pattern_specificity);
+
+void ai_dialogue_event_evaluate_pattern(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short hostility, short subject_actor_type, short cause_actor_type, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
+
+void ai_dialogue_event_internal(ai_dialogue_definitions *dialogue_globals, short dialogue_type, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, short damage_type, dialogue_option *options, short max_num_options, short *num_options);
+
+bool dialogue_reply_event(long speaker_unit_index, long listener_object_index, long original_record_index, dialogue_option *option_out, long *reply_record_index_out);
+
+bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization_start_time, short dialogue_type, dialogue_option *option, ai_information_data *info, long reply_record_index, long *record_index_out);
+
+void ai_dialogue_started(long unit_index, short priority, short vocalization_index, long record_index, ai_information_packet *ai_packet);
+
+void ai_dialogue_notify(long unit_index, short priority, short vocalization_index, long record_index, ai_information_packet *ai_information);
+
+void dialogue_emotion(long actor_index, short emotion, short duration);
 
 void ai_dialogue_finished(long unit_index, short priority, short vocalization_index, long record_index, ai_information_packet *ai_information)
 {
@@ -879,7 +913,57 @@ real dialogue_player_weighting(long unit_index)
 	return weight;
 }
 
-static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+long dialogue_find_speaker_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+{
+	long result = NONE;
+	real best_weighting = 0.0f;
+	long best_sound_definition_index = NONE;
+	long best_vocalization = NONE;
+	long best_unit_index = NONE;
+	real best_vocalization_factor = 0.0f;
+	real best_player_factor = 0.0f;
+
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		short temp_chosen_vocalization = NONE;
+		long temp_sound_definition_index = NONE;
+		real temp_vocalization_factor = 0.0f;
+		if (actor->meta.unit_index != NONE)
+		{
+			temp_chosen_vocalization = dialogue_unit_can_vocalize(dialogue_globals, pattern, actor->meta.unit_index, NONE, NONE, reply_record_index, &temp_sound_definition_index, &temp_vocalization_factor);
+			if (temp_chosen_vocalization != NONE && temp_vocalization_factor > 0.0f)
+			{
+				real temp_player_factor = dialogue_player_weighting(actor->meta.unit_index);
+				real temp_weighting = temp_player_factor * temp_vocalization_factor;
+				if (temp_weighting > best_weighting)
+				{
+					best_weighting = temp_weighting;
+					best_vocalization_factor = temp_vocalization_factor;
+					best_player_factor = temp_player_factor;
+					best_unit_index = actor->meta.unit_index;
+					best_vocalization = temp_chosen_vocalization;
+					best_sound_definition_index = temp_sound_definition_index;
+				}
+			}
+		}
+	}
+
+	*sound_definition_index = best_sound_definition_index;
+	*chosen_vocalization_index = (short)best_vocalization;
+	*vocalization_factor = best_vocalization_factor;
+	*player_factor = best_player_factor;
+	result = best_unit_index;
+	return result;
+}
+
+long dialogue_find_speaker_enemy_ai_index(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long ai_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+
+long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+
+long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool friendly, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
 {
 	long best_unit_index = NONE;
 	real best_weighting = 0.0f;
@@ -947,6 +1031,14 @@ static long dialogue_find_speaker_vehicle(ai_dialogue_definitions *dialogue_glob
 	return result;
 }
 
+long dialogue_find_speaker_joint(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, bool leader, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+
+long dialogue_find_speaker_clump(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor);
+
+bool reply_filter_close(long original_unit_index, ai_information_packet *communication, long reply_actor_index);
+
+long dialogue_get_team_vocalization_delay(ai_dialogue_definitions *dialogue_globals, struct team_dialogue_state *team_dialogue_state, short vocalization_index);
+
 short dialogue_team_get(short team_index)
 {
 	short result = _dialogue_team_player_enemy;
@@ -965,3 +1057,50 @@ team_dialogue_state *team_dialogue_state_get(short team_index)
 {
 	return &g_team_dialogue_state[dialogue_team_get(team_index)];
 }
+
+short dialogue_choose_option(dialogue_option *options, short num_options);
+
+s_dialogue_trigger_record *dialogue_record_new(void)
+{
+	s_dialogue_trigger_record *result = NULL;
+	for (short c = 0; c < k_max_dialogue_records; c++)
+	{
+		s_dialogue_trigger_record *record = &g_dialogue_record[c];
+		if (record->dialogue_type == NONE)
+		{
+			result = record;
+			break;
+		}
+	}
+	return result;
+}
+
+void ai_dialogue_debug_triggers(void);
+
+void vocalization_get_name(short vocalization_index, char *buffer, long buffer_length);
+
+char const *vocalization_get_line(short vocalization_index);
+
+char const *dialogue_priority_get_name(short priority);
+
+short dialogue_priority_get_by_name(char const *speech_priority_name);
+
+void ai_dialogue_render_player_weights(void);
+
+void ai_dialogue_log_reset(void)
+{
+	for (short i = 0; i < k_max_vocalizations; i++)
+	{
+		g_vocalization_log[i] = 0;
+	}
+
+	for (short team_index = 0; team_index < k_dialogue_team_count; team_index++)
+	{
+		for (short vocalization_index = 0; vocalization_index < k_max_vocalizations; vocalization_index++)
+		{
+			g_vocalization_log_by_team[team_index][vocalization_index] = 0;
+		}
+	}
+}
+
+void ai_dialogue_log_dump(char const *filename);

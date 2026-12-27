@@ -109,29 +109,9 @@ struct trackable_prop
 
 /* ---------- prototypes */
 
-short prop_update_salience(prop_ref_datum *pref);
-void actor_acknowledged_props_update(long actor_index);
-static int __cdecl perception_qsort_compare_tracks(void const *p1, void const *p2);
-void update_prop_timers(prop_ref_datum *pref);
+int __cdecl perception_qsort_compare_tracks(void const *p1, void const *p2);
 void actor_visibility_test_frustum(long actor_index, real_vector3d *relative_position, real_vector3d *forward, real_vector3d *left, real_vector3d *up, real vision_distance, real perception_factor, real *full_vision_distance, real *partial_vision_distance);
-static short facing_category(real_vector3d *actor_to_prop, real_vector3d *facing_vector, real distance);
-static void actor_perception_player_state_refresh(long actor_index, long pref_index);
-void prop_status_refresh(long actor_index, long pref_index, actor_position_data *sense_position, actor_position_data *target_data);
-static void actor_perception_assess_projectile_danger(long actor_index, long pref_index);
-static bool actor_perception_assess_vehicle_danger(long actor_index, long pref_index);
-static bool destroyed_vehicle_is_dangerous(long object_index, short *ticks);
-static bool actor_perception_assess_suicide_danger(long actor_index, long pref_index);
-static void actor_perception_refresh_danger_zone(long actor_index);
-long actor_perception_find_killer_prop_index(long actor_index, long killed_unit_index, bool skip_friendlies);
-long actor_perception_find_recent_damaging_prop_ref_index(long actor_index, bool skip_friendlies);
-void actor_situation_combat_status_update(long actor_index);
-static void actor_target_update(long actor_index);
-short set_prop_class(prop_ref_datum *pref);
-void set_awareness(prop_ref_datum *pref, prop_view *view);
-static bool unit_has_scary_weapon(long unit_index);
-void set_scariness(long actor_index, prop_ref_datum const *pref, prop_datum const *cprop, prop_view *view);
-bool actor_situation_try_new_target(long actor_index, long new_pref_index);
-real get_awareness_delta(long actor_index, long prop_index, short perception);
+bool unit_has_scary_weapon(long unit_index);
 
 /* ---------- globals */
 
@@ -179,6 +159,116 @@ static profile_section ai_prop_status_refresh = { "ai_prop_status_refresh", NONE
 static profile_section ai_prop_target_weight = { "ai_prop_target_weight", NONE, true };
 
 /* ---------- code */
+
+int __cdecl perception_qsort_compare_tracks(void const *p1, void const *p2)
+{
+	trackable_prop const *tp1 = (trackable_prop const *)p1;
+	trackable_prop const *tp2 = (trackable_prop const *)p2;
+
+	if (tp1->salience >= tp2->salience)
+	{
+		return -1;
+	}
+	return 1;
+}
+
+void actor_visibility_test_frustum(long actor_index, real_vector3d *relative_position, real_vector3d *forward, real_vector3d *left, real_vector3d *up, real vision_distance, real perception_factor, real *full_vision_distance, real *partial_vision_distance)
+{
+	real_vector3d head_relative_vector;
+	head_relative_vector.i = dot_product3d(relative_position, forward);
+	head_relative_vector.j = dot_product3d(relative_position, left);
+	head_relative_vector.k = dot_product3d(relative_position, up);
+	real horizontal_distance = magnitude2d((real_vector2d const *)&head_relative_vector);
+	real vertical_angle = arctangent(head_relative_vector.k, horizontal_distance);
+
+	if (vertical_angle > 30.0f * k_degrees_to_radians || vertical_angle < -(45.0f * k_degrees_to_radians))
+	{
+		*full_vision_distance = 0.0f;
+		*partial_vision_distance = 0.0f;
+	}
+	else
+	{
+		real horizontal_angle = arctangent(head_relative_vector.j, head_relative_vector.i);
+		actor_get_vision_distances(actor_index, vision_distance, perception_factor, fabs(horizontal_angle), full_vision_distance, partial_vision_distance);
+	}
+}
+
+void actor_get_vision_distances(long actor_index, real maximum_vision_distance, real perception_factor, real horizontal_angle, real *full_distance_reference, real *partial_distance_reference)
+{
+	character_perception_properties *perception_properties = actor_perception_properties_get(actor_index);
+	real full_distance = 0.0f;
+	real partial_distance = 0.0f;
+
+	if (perception_properties != NULL)
+	{
+		if (horizontal_angle > perception_properties->peripheral_vision_angle)
+		{
+			partial_distance = 0.0f;
+			full_distance = partial_distance;
+		}
+		else
+		{
+			real maximum_partial_distance = perception_factor * maximum_vision_distance;
+			real peripheral_partial_distance = perception_factor * perception_properties->peripheral_distance;
+			real maximum_full_distance = 0.7f * maximum_partial_distance;
+			real peripheral_full_distance = 0.7f * peripheral_partial_distance;
+
+			peripheral_full_distance = MIN(peripheral_full_distance, 3.5f);
+
+			if (horizontal_angle > perception_properties->maximum_vision_angle)
+			{
+				partial_distance = peripheral_partial_distance;
+				full_distance = peripheral_full_distance;
+			}
+			else
+			{
+				real central_partial_angle = perception_properties->central_vision_angle;
+				real central_full_angle = central_partial_angle * 0.8f;
+
+				if (horizontal_angle < central_partial_angle)
+				{
+					partial_distance = maximum_partial_distance;
+				}
+				else
+				{
+					real angle_delta = perception_properties->maximum_vision_angle - central_partial_angle;
+
+					if (angle_delta <= 0.0f)
+					{
+						partial_distance = peripheral_partial_distance;
+					}
+					else
+					{
+						real cone_falloff_amount = (horizontal_angle - central_partial_angle) / angle_delta;
+						partial_distance = maximum_partial_distance * (1.0f - cone_falloff_amount) + peripheral_partial_distance * cone_falloff_amount;
+					}
+				}
+
+				if (horizontal_angle < central_full_angle)
+				{
+					full_distance = maximum_full_distance;
+				}
+				else
+				{
+					real angle_delta = perception_properties->maximum_vision_angle - central_full_angle;
+
+					if (angle_delta <= 0.0f)
+					{
+						full_distance = peripheral_full_distance;
+					}
+					else
+					{
+						real cone_falloff_amount = (horizontal_angle - central_full_angle) / angle_delta;
+						full_distance = maximum_full_distance * (1.0f - cone_falloff_amount) + peripheral_full_distance * cone_falloff_amount;
+					}
+				}
+			}
+		}
+	}
+
+	*partial_distance_reference = partial_distance;
+	*full_distance_reference = full_distance;
+}
 
 void actor_perception_find_target_data(long object_index, actor_position_data *target_data)
 {
@@ -242,219 +332,24 @@ void actor_perception_unreachable(long actor_index, long pref_index, bool unreac
 	}
 }
 
-real actor_compute_prop_target_weight(long actor_index, long pref_index)
+void actor_compute_prop_target_weight_all(long actor_index)
 {
-	real weight;
-	actor_datum *actor = actor_get(actor_index);
-	prop_ref_datum *pref = PROP_REF_GET(pref_index);
-	prop_datum *cprop = PROP_GET(pref->prop_index);
-	prop_state *state = prop_state_get(pref);
-	prop_view *view = prop_view_get(pref);
+	actor_prop_ref_iterator iterator;
+	actor_prop_ref_iterator_new(&iterator, actor_index);
+	prop_ref_datum *pref;
 
-	profile_enter(ai_prop_target_weight);
-
-	if ((cprop->ignore
-		|| !cprop->enemy
-		|| pref->status <= _prop_status_unacknowledged
-		|| (state->dead && game_ticks_to_seconds((real)state->dead_ticks) >= 5.0f)
-		|| object_get(pref->object_index)->object.object_identifier.get_type() == 15 /* no object has this type */)
-		|| (pref->type != _prop_type_enemy && pref->type != _prop_type_enemy_body))
+	while ((pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
 	{
-		weight = 0.0f;
-	}
-	else
-	{
-		short status = 0;
-		short distance_weight = 0;
-		real current_target_weight = 0.0f;
-		short preferred_target_bonus = 0;
-		real scariness_weight = 0.0f;
-		real distance_bonus = 0.0f;
-		real occupant_weight = 0.0f;
-
-		if (actor->meta.swarm)
-		{
-			distance_weight = 0;
-		}
-		else if (pref_unreachable(pref_index))
-		{
-			distance_weight = 0;
-		}
-		else if (actor->input.boarding)
-		{
-			if (actor->input.root_vehicle_index == state->vehicle_index)
-			{
-				distance_weight = 10;
-			}
-			else
-			{
-				distance_weight = 0;
-			}
-		}
-		else if (!actor_has_ranged_weapon(actor_index))
-		{
-			real melee_range = 0.0f;
-			character_charge_properties *charge_properties = character_definition_charge_multi_properties_get(actor_index);
-
-			if (charge_properties != NULL)
-			{
-				melee_range = charge_properties->melee_consider_range;
-			}
-
-			if (pref->distance < 1.0f && !(pref->status == _prop_status_orphan && view != NULL && view->orphan_inspected))
-			{
-				distance_weight = 10;
-			}
-			else if (state->vehicle_index != NONE)
-			{
-				distance_weight = 0;
-			}
-			else if (state->underwater != actor->input.underwater)
-			{
-				distance_weight = 10;
-			}
-			else if (pref->distance < melee_range)
-			{
-				distance_weight = 10;
-			}
-		}
-		else
-		{
-			character_weapon_properties *weapon_properties = actor_weapon_properties_get(actor_index);
-
-			if (pref->distance < 1.0f && !(pref->status == _prop_status_orphan && view != NULL && view->orphan_inspected))
-			{
-				distance_weight = 7;
-			}
-			else if (weapon_properties != NULL)
-			{
-				real range = weapon_properties->normal_combat_range_upper_bound;
-				style_definition *style = actor_get_style(actor_index);
-
-				if (style != NULL)
-				{
-					short attitude = style_get_weapon_attitude(style);
-
-					switch (attitude)
-					{
-					case _style_attitude_timid:
-						range = weapon_properties->timid_combat_range_upper_bound;
-						break;
-
-					case _style_attitude_aggressive:
-						range = weapon_properties->aggressive_combat_range_upper_bound;
-						break;
-					}
-				}
-
-				if (pref->distance < range)
-				{
-					distance_weight = 5;
-				}
-				else if (pref->distance < weapon_properties->maximum_firing_range)
-				{
-					distance_weight = 3;
-				}
-			}
-		}
-
-		if (state->dead)
-		{
-			status = 1;
-		}
-		else if (view != NULL && !actor->meta.swarm && view->currently_damaging_me)
-		{
-			status = 6;
-		}
-		else if (pref->status >= _prop_status_acknowledged)
-		{
-			if (actor->meta.swarm)
-			{
-				status = 2;
-			}
-			else if (view != NULL && (view->line_of_sight == _ai_line_of_sight_clear || view->line_of_sight == _ai_line_of_sight_occluded))
-			{
-				if (state->shooting && view->quantized_facing <= _prop_facing_nearby)
-				{
-					status = 5;
-				}
-				else
-				{
-					status = 4;
-				}
-			}
-			else if (pref->status >= _prop_status_orphan)
-			{
-				if (view != NULL && !view->orphan_inspected)
-				{
-					status = 2;
-				}
-				else
-				{
-					status = 1;
-				}
-			}
-			else
-			{
-				status = 3;
-			}
-		}
-
-		if (pref_index == actor->target.target_prop_index && actor->state.combat_status >= _actor_combat_status_definite && !state->dead)
-		{
-			if (actor->target.loose_target_selection)
-			{
-				current_target_weight = 0.2f;
-			}
-			else
-			{
-				current_target_weight = 2.0f;
-			}
-		}
-
-		if (state->preferred_target)
-		{
-			preferred_target_bonus = 10;
-		}
+		prop_view *view = prop_view_get(pref);
 
 		if (view != NULL)
 		{
-			scariness_weight = (real)(view->scariness * 0.3);
-			scariness_weight = PIN(scariness_weight, 0.0f, 3.0f);
+			view->target_weight = actor_compute_prop_target_weight(actor_index, iterator.index);
 		}
-
-		distance_bonus += 5.0f / (0.1f * pref->distance + 1.0f);
-
-		if (actor->input.root_vehicle_index != NONE && !game_team_is_enemy(actor->meta.team_index, _campaign_team_player))
-		{
-			long occupant_index;
-			long vehicle_seat = vehicle_player_occupant(actor->input.root_vehicle_index, &occupant_index);
-
-			if (occupant_index != NONE)
-			{
-				unit_datum *occupant = unit_get(occupant_index);
-				real_vector3d direction;
-
-				if (view != NULL)
-				{
-					direction = view->actor_to_prop;
-				}
-				else
-				{
-					vector_from_points3d(&actor->input.position.body_position, &state->body_position, &direction);
-				}
-
-				occupant_weight = MAX(0.0f, dot_product3d(&occupant->unit.desired_facing_vector, &direction) * 6.0f);
-			}
-		}
-
-		weight = (real)(distance_weight + status) + current_target_weight + (real)preferred_target_bonus + distance_bonus + scariness_weight + occupant_weight;
 	}
-
-	profile_exit(ai_prop_target_weight);
-
-	return weight;
 }
+
+real actor_compute_prop_target_weight(long actor_index, long pref_index);
 
 bool actor_prop_has_scary_weapon(long pref_index)
 {
@@ -464,28 +359,6 @@ bool actor_prop_has_scary_weapon(long pref_index)
 	if (TEST_BIT(_object_mask_unit, object_get_type(pref->object_index)))
 	{
 		result = unit_has_scary_weapon(pref->object_index);
-	}
-
-	return result;
-}
-
-static bool unit_has_scary_weapon(long unit_index)
-{
-	long weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]);
-	bool result = false;
-
-	if (weapon_index != NONE)
-	{
-		s_game_globals *game_globals = scenario_get_game_globals();
-
-		if (game_globals->ai_globals.count > 0)
-		{
-			s_ai_globals_definition *sglobals = TAG_BLOCK_GET_ELEMENT(&game_globals->ai_globals, 0, s_ai_globals_definition);
-			weapon_datum *weapon = weapon_get(weapon_index);
-			weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
-			match_assert(THIS_FILE, 3571, weapon_definition);
-			result = weapon_definition->weapon.scariness >= sglobals->scary_weapon_threshold;
-		}
 	}
 
 	return result;

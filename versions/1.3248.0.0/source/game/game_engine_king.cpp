@@ -69,15 +69,8 @@ public:
 
 /* ---------- prototypes */
 
-static long find_next_hill(long current_hill_index);
-static void king_engine_handle_hill_messages(long old_players_in_hill, long new_players_in_hill);
-static word teams_in_hill_from_players_in_hill(word players_in_hill);
-static void render_dynamic_quad_initialize(void);
-static void bezier_curve_interpolate(real_point3d const *control_points, real t, real_point3d *result);
 void king_hill_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long user_data, s_rendered_geometry const *geometry);
-static void get_hill_color(long player_index, real_rgb_color *color);
-void king_hill_transparent_render_proc(byte *data);
-static void king_engine_update_scoring(void);
+void get_hill_color(long player_index, real_rgb_color *color);
 
 /* ---------- globals */
 
@@ -90,12 +83,18 @@ static short king_hill_indices[k_maximum_hills];
 
 /* ---------- code */
 
-void c_king_engine::render(long player_index) const
+void c_king_engine::player_activated(long player_index) const
 {
-	if (king_globals->hill.valid())
-	{
-		king_globals->hill.render();
-	}
+	s_game_engine_event_data event_data;
+
+	game_engine_initialize_event(_game_engine_event_type_king, _game_engine_king_event_game_start, &event_data);
+	event_data.audience_player_index = player_index;
+	game_engine_send_event(&event_data);
+}
+
+void c_king_engine::build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers) const
+{
+	king_globals->hill.build_starting_location_influencers(player_index, influencers);
 }
 
 void king_hill_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long user_data, s_rendered_geometry const *geometry)
@@ -111,137 +110,16 @@ void king_hill_opaque_render_proc(long shader_index, short part_index, long leve
 	}
 }
 
-static void get_hill_color(long player_index, real_rgb_color *color)
-{
-	match_assert(THIS_FILE, 997, color);
-
-	if (player_index != NONE)
-	{
-		player_datum *player = player_get(player_index);
-		bool friendlies_in_hill = false;
-		bool enemies_in_hill = false;
-		long player_in_hill = NONE;
-		c_player_with_unit_iterator player_iterator;
-
-		player_iterator.begin();
-		while (player_iterator.next())
-		{
-			long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index());
-
-			if (TEST_BIT(king_globals->players_in_hill, player_absolute_index))
-			{
-				if (player_iterator.get_datum()->configuration.team_index == player->configuration.team_index)
-				{
-					friendlies_in_hill = true;
-					player_in_hill = player_iterator.get_index();
-				}
-				else
-				{
-					enemies_in_hill = true;
-					player_in_hill = player_iterator.get_index();
-				}
-			}
-		}
-
-		if (friendlies_in_hill && enemies_in_hill)
-		{
-			*color = *global_real_rgb_grey;
-		}
-		else if (enemies_in_hill || friendlies_in_hill)
-		{
-			match_assert(THIS_FILE, 1034, player_in_hill!=NONE);
-
-			if (game_engine_has_teams())
-			{
-				player_datum *hill_player = player_get(player_in_hill);
-
-				game_engine_get_team_color(hill_player->configuration.team_index, color);
-			}
-			else
-			{
-				*color = *default_hud_color(render.user_index);
-			}
-		}
-		else
-		{
-			*color = *global_real_rgb_grey;
-		}
-	}
-	else
-	{
-		*color = *default_hud_color(render.user_index);
-	}
-}
-
-void king_hill_transparent_render_proc(byte *data)
-{
-	render_submit_render_transparent(data, widgets_render_build_default, king_hill_opaque_render_proc);
-}
-
-void c_king_hill::render()
-{
-	s_game_globals *game_globals = scenario_get_game_globals();
-	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1110, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
-	s_multiplayer_constants *constants = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1111, runtime_data)->multiplayer_constants, 0, s_multiplayer_constants);
-
-	render_submit_shader_and_part_to_primitive(0, match_assert_return(THIS_FILE, 1112, constants)->hill_shader.index, NONE, 640.0f, widgets_render_build_default, king_hill_opaque_render_proc, king_hill_transparent_render_proc, NONE, NONE, &m_center, NULL);
-}
-
 bool c_king_hill::valid()
 {
 	return m_netpoint_count >= 4 && (m_netpoint_count & 1) == 0;
 }
 
-bool c_king_hill::player_in_hill(long player_index)
+void c_king_hill::build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers)
 {
-	bool inside = false;
-
-	if (player_index != NONE && valid())
+	if (valid())
 	{
-		player_datum *player = player_get(player_index);
-
-		if (player->unit_index != NONE)
-		{
-			real_point3d position;
-
-			object_get_origin(player->unit_index, &position);
-			if (position.z >= m_bottom && position.z <= m_top &&
-				distance_squared2d((real_point2d const *)&position, (real_point2d const *)&m_center) < SQR(m_radius))
-			{
-				long crossing_count = 0;
-				real_point2d test_position;
-
-				test_position.x = position.x;
-				test_position.y = position.y;
-				for (long point_index = 0; point_index < k_maximum_hill_points; point_index++)
-				{
-					real ua;
-					real ub;
-					real_point2d *point1;
-					long last_index = point_index != 0 ? point_index - 1 : k_maximum_hill_points - 1;
-					real_point2d *point0 = &m_points[last_index];
-					real denom;
-
-					point1 = &m_points[point_index];
-					denom = -(point1->y - point0->y) * 100.0f;
-
-					if (fabs(denom) > 0.0001f)
-					{
-						ua = ((point0->y - test_position.y) * 100.0f) / denom;
-						ub = ((point0->y - test_position.y) * (point1->x - point0->x) - (point0->x - test_position.x) * (point1->y - point0->y)) / denom;
-
-						if (ua >= 0.0f && ua < 1.0f && ub >= 0.0f && ub < 1.0f)
-						{
-							crossing_count++;
-						}
-					}
-				}
-
-				inside = crossing_count & 1;
-			}
-		}
+		build_dynamic_spawn_zone(&m_center, _dynamic_spawn_zone_hill_exclusion, influencers);
+		build_dynamic_spawn_zone(&m_center, _dynamic_spawn_zone_hill_inclusion, influencers);
 	}
-
-	return inside;
 }

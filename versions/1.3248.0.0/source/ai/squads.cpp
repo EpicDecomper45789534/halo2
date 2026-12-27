@@ -252,18 +252,10 @@ struct squad_group_iterator
 
 /* ---------- prototypes */
 
-void squads_build_hierarchy(void);
-void squad_new(squad_definition *squad_definition);
 void squad_group_new(squad_group_definition *squad_group_definition);
-static void ai_handle_squad_group_placement(long squad_group_index, c_static_flags<k_maximum_squad_groups> *groups_visited);
-static long emitter_index_get_runtime_object_index(short emitter_index);
-static bool starting_location_emitter_is_usable(long squad_index, short starting_location_index);
-static bool emitter_is_usable(long vehicle_index);
-static void mark_unusable_starting_locations(long squad_index, c_static_flags<k_maximum_starting_locations> *disallowed_locations);
-void squad_add_vehicle(long squad_index, long vehicle_index);
-static void squad_run_placement_script(long actor_index, long squad_index, short starting_location_index);
+long emitter_index_get_runtime_object_index(short emitter_index);
+bool emitter_is_usable(long vehicle_index);
 void squads_test_activation(void);
-static bool squad_test_activation_cluster_bit_vector(long squad_index, long bit_vector_size, unsigned long const *bit_vector);
 void squad_groups_test_activation(void);
 void squad_group_test_activation(long squad_group_index);
 void squad_groups_update_status(void);
@@ -272,17 +264,10 @@ void squads_update_orders(void);
 void squad_group_update_orders(long squad_group_index, long forced_order_index);
 void squad_update_orders(long squad_index, long forced_order_index);
 void squad_group_change_order(long squad_group_index, short order_index, bool locked);
-void hierarchical_set_orders_helper(long squad_group_index, short order_index, bool root);
 bool squad_group_valid_orders(squad_group_datum *squad_group);
-orders_definition *squad_group_get_orders(squad_group_datum *squad_group);
-static long squad_place_actor(short squad_index, short starting_location_index, long emitter_object_index, bool run_garbage_collection);
-static short squad_get_actor_starting_location(long squad_index, c_static_flags<k_maximum_starting_locations> *available_flags, c_static_flags<k_maximum_starting_locations> *unusable_flags);
-static short starting_location_get_priority(actor_starting_location_definition *starting_location);
-static void squad_reset_starting_locations(short squad_index, c_static_flags<k_maximum_starting_locations> *available_flags);
-static bool squad_activate(long squad_index);
-static void squad_deactivate(long squad_index);
+bool squad_activate(long squad_index);
+void squad_deactivate(long squad_index);
 static void squad_group_activate(long squad_group_index);
-void calculate_dynamic_areas(long squad_index, long order_index);
 void squad_group_iterator_new(squad_group_iterator *iterator);
 squad_group_datum *squad_group_iterator_next(squad_group_iterator *iterator);
 void squad_group_add_group_child(long parent_index, long child_index);
@@ -511,6 +496,26 @@ TAG_BLOCK_WITH_FIELD_SETS(squads_block, "squads_block", 335, squads_field_sets, 
 
 /* ---------- code */
 
+void squad_group_new(squad_group_definition *squad_group_definition)
+{
+	long squad_group_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_new(squad_group_data));
+	squad_group_datum *squad_group = SQUAD_GROUP_GET(squad_group_index);
+
+	squad_group->first_group_child_index = NONE;
+	squad_group->first_leaf_child_index = NONE;
+	squad_group->next_sibling_index = NONE;
+	squad_group->orders_index = NONE;
+	squad_group->current_count = NONE;
+	squad_group->original_count = NONE;
+	squad_group->enemy_visible = false;
+	squad_group->prebattle_living_count = NONE;
+	squad_group->current_in_combat_count = NONE;
+	squad_group->highest_combat_status = 0;
+	squad_group->placed = false;
+	squad_group->parent_index = squad_group_definition->parent_index;
+	squad_group->next_sibling_index = NONE;
+}
+
 short squad_placement_find_seat(long vehicle_index, short seat_type, long *vehicle_index_ref, short *num_filled)
 {
 	short result = NONE;
@@ -599,7 +604,7 @@ short squad_placement_find_seat(long vehicle_index, short seat_type, long *vehic
 	return result;
 }
 
-static long emitter_index_get_runtime_object_index(short emitter_index)
+long emitter_index_get_runtime_object_index(short emitter_index)
 {
 	long result = NONE;
 	c_object_iterator<vehicle_datum> vehicle_iterator;
@@ -619,6 +624,257 @@ static long emitter_index_get_runtime_object_index(short emitter_index)
 	return result;
 }
 
+bool emitter_is_usable(long vehicle_index)
+{
+	bool result = true;
+	vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
+
+	if (vehicle->object.damage_flags.test(_object_dead_bit))
+	{
+		result = false;
+	}
+	else if (unit_action_executing(vehicle_index, _unit_action_emit_ai))
+	{
+		result = false;
+	}
+
+	return result;
+}
+
+void squads_update(void)
+{
+	long current_time = game_time_get();
+	long activation_test_time = game_seconds_to_ticks_round(1.0f);
+	long status_update_time = game_seconds_to_ticks_round(2.0f);
+	long update_time = game_seconds_to_ticks_round(0.5f);
+
+	if (current_time % activation_test_time == 0)
+	{
+		squads_update_dirty_status();
+		squads_test_activation();
+		squad_groups_test_activation();
+	}
+
+	if (current_time % status_update_time == 10)
+	{
+		squad_groups_update_status();
+		squads_update_orders();
+	}
+
+	squad_iterator iterator;
+	squad_iterator_new(&iterator);
+	squad_datum *squad;
+	while ((squad = squad_iterator_next(&iterator)) != NULL)
+	{
+		if (((DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index) + current_time) % update_time) == 0 &&
+			TEST_FLAG(squad->flags, _squad_runtime_active_bit))
+		{
+			squad_update_status(iterator.index);
+		}
+	}
+
+	squads_update_dirty_status();
+}
+
+void squads_update_dirty_status(void)
+{
+	squad_iterator iterator;
+	squad_iterator_new(&iterator);
+	squad_datum *squad;
+	while ((squad = squad_iterator_next(&iterator)) != NULL)
+	{
+		if (TEST_FLAG(squad->flags, _squad_runtime_status_dirty_bit))
+		{
+			squad_update_status(iterator.index);
+		}
+	}
+}
+
+void squad_groups_test_activation(void)
+{
+	squad_group_iterator iterator;
+	squad_group_iterator_new(&iterator);
+	squad_group_datum *squad_group;
+	while ((squad_group = squad_group_iterator_next(&iterator)) != NULL)
+	{
+		if (squad_group->parent_index == NONE)
+		{
+			squad_group_test_activation(iterator.index);
+		}
+	}
+}
+
+void squad_group_test_activation(long squad_group_index)
+{
+	squad_group_datum *squad_group = SQUAD_GROUP_GET(squad_group_index);
+	squad_datum *squad;
+	bool active = false;
+
+	long child_group_index = squad_group->first_group_child_index;
+	while (child_group_index != NONE)
+	{
+		squad_group_test_activation(child_group_index);
+		squad_group_datum *child_group = SQUAD_GROUP_GET(child_group_index);
+		active |= child_group->active;
+		child_group_index = child_group->next_sibling_index;
+	}
+
+	long child_index = squad_group->first_leaf_child_index;
+	while (child_index != NONE)
+	{
+		squad = SQUAD_GET(child_index);
+		active |= TEST_FLAG(squad->flags, _squad_runtime_active_bit);
+		child_index = squad->next_sibling_index;
+	}
+
+	if (active && !squad_group->active)
+	{
+		squad_group_activate(squad_group_index);
+	}
+}
+
+void squad_groups_update_status(void)
+{
+	squad_group_iterator iterator;
+	squad_group_iterator_new(&iterator);
+	squad_group_datum *group;
+	while ((group = squad_group_iterator_next(&iterator)) != NULL)
+	{
+		if (group->parent_index == NONE)
+		{
+			squad_group_update_status(iterator.index);
+		}
+	}
+}
+
+void squad_group_update_status(long squad_group_index)
+{
+	squad_datum *child_squad;
+	squad_group_datum *group = SQUAD_GROUP_GET(squad_group_index);
+	bool enemy_visible = false;
+	short count = 0;
+	short in_combat_count = 0;
+
+	group->highest_combat_status = 0;
+	group->original_count = 0;
+	real total_strength = 0.0f;
+
+	long child_group_index = group->first_group_child_index;
+	while (child_group_index != NONE)
+	{
+		squad_group_update_status(child_group_index);
+		squad_group_datum *child_group = SQUAD_GROUP_GET(child_group_index);
+
+		count += child_group->current_count;
+		in_combat_count += child_group->current_in_combat_count;
+		enemy_visible |= child_group->enemy_visible;
+
+		if (child_group->highest_combat_status > group->highest_combat_status)
+		{
+			group->highest_combat_status = child_group->highest_combat_status;
+		}
+
+		group->original_count += child_group->original_count;
+		if (child_group->original_count > 0)
+		{
+			total_strength += (real)child_group->original_count * child_group->current_strength_fraction;
+		}
+
+		child_group_index = child_group->next_sibling_index;
+	}
+
+	long child_index = group->first_leaf_child_index;
+	while (child_index != NONE)
+	{
+		child_squad = SQUAD_GET(child_index);
+
+		count += child_squad->current_count;
+		in_combat_count += child_squad->current_in_combat_count;
+		enemy_visible |= TEST_FLAG(child_squad->flags, _squad_runtime_sighted_enemy_bit);
+
+		group->original_count += child_squad->original_count;
+		if (child_squad->original_count > 0)
+		{
+			total_strength += (real)child_squad->original_count * child_squad->current_strength_fraction;
+		}
+
+		if (child_squad->highest_combat_status > group->highest_combat_status)
+		{
+			group->highest_combat_status = child_squad->highest_combat_status;
+		}
+
+		child_index = child_squad->next_sibling_index;
+	}
+
+	if (group->original_count > 0)
+	{
+		group->current_strength_fraction = total_strength / (real)group->original_count;
+	}
+	else
+	{
+		group->current_strength_fraction = 0.0f;
+	}
+
+	if ((group->current_in_combat_count == NONE || group->current_in_combat_count == 0) && in_combat_count > 0)
+	{
+		if (group->current_count == NONE)
+		{
+			group->prebattle_living_count = count;
+		}
+		else
+		{
+			group->prebattle_living_count = group->current_count;
+		}
+	}
+
+	group->current_count = count;
+	group->current_in_combat_count = in_combat_count;
+	group->enemy_visible = enemy_visible;
+}
+
+void squads_update_orders(void)
+{
+	squad_group_iterator sg_iterator;
+	squad_group_iterator_new(&sg_iterator);
+	squad_group_datum *squad_group;
+	while ((squad_group = squad_group_iterator_next(&sg_iterator)) != NULL)
+	{
+		if (squad_group->next_order_timer > 0)
+		{
+			squad_group->next_order_timer -= game_seconds_to_ticks_round(2.0f);
+		}
+	}
+
+	squad_iterator s_iterator;
+	squad_iterator_new(&s_iterator);
+	squad_datum *squad;
+	while ((squad = squad_iterator_next(&s_iterator)) != NULL)
+	{
+		if (squad->next_order_timer > 0)
+		{
+			squad->next_order_timer -= game_seconds_to_ticks_round(2.0f);
+		}
+	}
+
+	squad_group_iterator_new(&sg_iterator);
+	while ((squad_group = squad_group_iterator_next(&sg_iterator)) != NULL)
+	{
+		if (squad_group->parent_index == NONE)
+		{
+			squad_group_update_orders(sg_iterator.index, NONE);
+		}
+	}
+
+	squad_iterator_new(&s_iterator);
+	while ((squad = squad_iterator_next(&s_iterator)) != NULL)
+	{
+		if (squad->parent_index == NONE)
+		{
+			squad_update_orders(s_iterator.index, NONE);
+		}
+	}
+}
+
 void squad_group_change_order(long squad_group_index, short order_index, bool locked)
 {
 	squad_group_datum *squad_group = SQUAD_GROUP_GET(squad_group_index);
@@ -633,6 +889,18 @@ void squad_group_change_order(long squad_group_index, short order_index, bool lo
 		run_entry_script(DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_group_index) | (_ai_index_squad_group << 30), order_index);
 	}
 }
+
+bool squad_valid_orders(squad_datum *squad)
+{
+	return squad->orders_index != NONE;
+}
+
+bool squad_group_valid_orders(squad_group_datum *squad_group)
+{
+	return squad_group->orders_index != NONE;
+}
+
+void squad_update_status(long squad_index);
 
 void major_upgrade_chance(long character_definition_index, short upgrade_type, bool *force_major, bool *is_random, real *random_chance)
 {
@@ -696,7 +964,7 @@ bool squad_force_activate(long squad_index)
 	return squad_activate(squad_index);
 }
 
-static bool squad_activate(long squad_index)
+bool squad_activate(long squad_index)
 {
 	squad_datum *squad = SQUAD_GET(squad_index);
 
@@ -736,7 +1004,7 @@ void squad_force_deactivate(long squad_index)
 	squad_deactivate(squad_index);
 }
 
-static void squad_deactivate(long squad_index)
+void squad_deactivate(long squad_index)
 {
 	squad_datum *squad = SQUAD_GET(squad_index);
 	SET_FLAG(squad->flags, _squad_runtime_active_bit, false);
@@ -751,6 +1019,12 @@ static void squad_deactivate(long squad_index)
 			actor_set_active(iterator.index, false);
 		}
 	}
+}
+
+static void squad_group_activate(long squad_group_index)
+{
+	squad_group_datum *squad_group = SQUAD_GROUP_GET(squad_group_index);
+	squad_group->active = true;
 }
 
 void squad_attach_actor(long actor_index, short squad_index, bool has_previous_team)
@@ -926,6 +1200,28 @@ void squad_set_runtime_structure_bsp_reference_index(long squad_index, short bsp
 	squad->runtime_structure_bsp_reference_index = bsp_index;
 }
 
+void squad_iterator_new(squad_iterator *iterator)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		iterator->iterator.begin(squad_data);
+	}
+}
+
+squad_datum *squad_iterator_next(squad_iterator *iterator)
+{
+	squad_datum *squad = NULL;
+	if (ai_globals->ai_initialized_for_map)
+	{
+		if (iterator->iterator.next())
+		{
+			squad = iterator->iterator.get_datum();
+		}
+		iterator->index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator->iterator.get_index());
+	}
+	return squad;
+}
+
 void squad_actor_iterator_new(squad_actor_iterator *iterator, long squad_index)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -954,6 +1250,91 @@ actor_datum *squad_actor_iterator_next(squad_actor_iterator *iterator)
 		iterator->next_index = actor->meta.next_actor_index;
 	}
 	return actor;
+}
+
+void squad_group_iterator_new(squad_group_iterator *iterator)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		iterator->iterator.begin(squad_group_data);
+	}
+}
+
+squad_group_datum *squad_group_iterator_next(squad_group_iterator *iterator)
+{
+	squad_group_datum *squad_group = NULL;
+	if (ai_globals->ai_initialized_for_map)
+	{
+		if (iterator->iterator.next())
+		{
+			squad_group = iterator->iterator.get_datum();
+		}
+		iterator->index = iterator->iterator.get_index();
+	}
+	return squad_group;
+}
+
+void squad_group_squad_iterator_new(squad_group_squad_iterator *iterator, long squad_group_index)
+{
+	squad_group_datum *group = SQUAD_GROUP_GET(squad_group_index);
+
+	iterator->cur_group = group;
+	iterator->root_group = group;
+	iterator->last_squad_index = NONE;
+	iterator->squad_index = NONE;
+
+	long next_group_index = group->first_group_child_index;
+	while (next_group_index != NONE)
+	{
+		iterator->cur_group = SQUAD_GROUP_GET(next_group_index);
+		next_group_index = iterator->cur_group->first_group_child_index;
+	}
+
+	iterator->next_squad_index = iterator->cur_group->first_leaf_child_index;
+}
+
+squad_datum *squad_group_squad_iterator_next(squad_group_squad_iterator *iterator)
+{
+	if (iterator->cur_group == NULL)
+	{
+		return NULL;
+	}
+
+	if (iterator->next_squad_index == NONE)
+	{
+		if (iterator->cur_group == iterator->root_group)
+		{
+			iterator->cur_group = NULL;
+			return NULL;
+		}
+
+		long next_group_index = iterator->cur_group->next_sibling_index;
+		if (next_group_index == NONE)
+		{
+			next_group_index = iterator->cur_group->parent_index;
+			iterator->cur_group = SQUAD_GROUP_GET(next_group_index);
+			iterator->next_squad_index = iterator->cur_group->first_leaf_child_index;
+			return squad_group_squad_iterator_next(iterator);
+		}
+		else
+		{
+			while (next_group_index != NONE)
+			{
+				iterator->cur_group = SQUAD_GROUP_GET(next_group_index);
+				next_group_index = iterator->cur_group->first_group_child_index;
+			}
+			iterator->next_squad_index = iterator->cur_group->first_leaf_child_index;
+			return squad_group_squad_iterator_next(iterator);
+		}
+	}
+	else
+	{
+		squad_datum *squad = SQUAD_GET(iterator->next_squad_index);
+		iterator->last_squad_index = iterator->squad_index;
+		iterator->squad_index = iterator->next_squad_index;
+		iterator->next_squad_index = squad->next_sibling_index;
+		return squad;
+	}
 }
 
 void squad_group_add_group_child(long parent_index, long child_index)
@@ -1007,9 +1388,54 @@ void squad_group_add_leaf_child(long parent_index, long child_index)
 	}
 }
 
-#ifdef DEBUG
+bool squad_ancestor_of_squad_group(long squad_index, long squad_group_index)
+{
+	bool result = false;
+	squad_datum *squad = SQUAD_GET(squad_index);
+	long current_group_index = squad->parent_index;
 
-#endif
+	while (current_group_index != NONE)
+	{
+		if (current_group_index == squad_group_index)
+		{
+			result = true;
+			break;
+		}
+		squad_group_datum *group = SQUAD_GROUP_GET(current_group_index);
+		current_group_index = group->parent_index;
+	}
 
-#ifdef DEBUG
-#endif
+	return result;
+}
+
+void squad_set_blind(long squad_index, bool blind)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		squad_datum *squad = SQUAD_GET(squad_index);
+		SET_FLAG(squad->flags, _squad_runtime_blind_bit, blind);
+	}
+}
+
+void squad_set_deaf(long squad_index, bool deaf)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		squad_datum *squad = SQUAD_GET(squad_index);
+		SET_FLAG(squad->flags, _squad_runtime_deaf_bit, deaf);
+	}
+}
+
+void squads_handle_deleted_unit(long deleted_object_index)
+{
+	squad_iterator iterator;
+	squad_iterator_new(&iterator);
+	squad_datum *squad;
+	while ((squad = squad_iterator_next(&iterator)) != NULL)
+	{
+		if (squad->follow_target_unit_index == deleted_object_index)
+		{
+			squad->follow_target_unit_index = NONE;
+		}
+	}
+}

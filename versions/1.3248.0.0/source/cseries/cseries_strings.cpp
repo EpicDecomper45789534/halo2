@@ -194,3 +194,19 @@ long ascii_to_wide(char const *string, long length, wchar_t *wide_buffer, long b
 
 	return result;
 }
+
+// Names inferred from the three null and empty string tests.
+bool string_is_not_empty(char const *string)
+{
+	return string && string[0] != 0;
+}
+
+bool string_is_null_or_empty(char const *string)
+{
+	return !string || string[0] == 0;
+}
+
+bool wide_string_is_null_or_empty(wchar_t const *string)
+{
+	return !string || string[0] == 0;
+}

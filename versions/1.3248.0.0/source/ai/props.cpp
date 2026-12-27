@@ -55,8 +55,6 @@ class c_gamestate_allocation;
 /* ---------- prototypes */
 
 long prop_new_tracking_datum(long actor_index, long prop_index, short importance);
-void prop_reset_search(long pref_index);
-static long prop_object_get_actor_index(long object_index);
 
 /* ---------- globals */
 
@@ -86,6 +84,20 @@ static profile_section ai_prop_state_refresh = { "ai_prop_state_refresh", NONE, 
 static profile_section ai_prop_perceive = { "ai_prop_perceive", NONE, true };
 
 /* ---------- code */
+
+void props_initialize_for_new_map(void)
+{
+	data_make_valid(prop_data);
+	data_make_valid(prop_ref_data);
+	data_make_valid(tracking_data);
+}
+
+void props_dispose_from_old_map(void)
+{
+	data_make_invalid(prop_data);
+	data_make_invalid(prop_ref_data);
+	data_make_invalid(tracking_data);
+}
 
 void prop_ref_delete(long actor_index, long clump_index, long prop_ref_index)
 {
@@ -351,6 +363,17 @@ void prop_unacknowledge(long actor_index, long prop_index)
 	pref->awareness = 0.0f;
 }
 
+short prop_get_ineffability(long actor_index, long pref_index)
+{
+	short ineffability = 0;
+	prop_ref_datum *pref = PROP_REF_GET(pref_index);
+	if (pref->stimulus == _prop_stimulus_magic_sight)
+	{
+		ineffability = _actor_perception_unmistakable;
+	}
+	return ineffability;
+}
+
 void actor_unacknowledge_orphans(long actor_index)
 {
 	actor_prop_ref_iterator iterator;
@@ -396,33 +419,21 @@ prop_state *prop_state_get(prop_ref_datum *pref)
 	return result;
 }
 
-prop_view *prop_view_get(long prop_ref_index)
-{
-	prop_view *result = NULL;
-	prop_ref_datum *pref = PROP_REF_GET(prop_ref_index);
-	if (pref->tracking_index != NONE)
-	{
-		tracking_datum *tracking = TRACKING_GET(pref->tracking_index);
-		if (tracking != NULL)
-		{
-			result = &tracking->view;
-		}
-	}
-	return result;
-}
+prop_view *prop_view_get(long prop_ref_index);
 
-prop_view *prop_view_get(prop_ref_datum *pref)
+prop_view *prop_view_get(prop_ref_datum *pref);
+
+bool uninspected_orphan(prop_ref_datum *pref)
 {
-	prop_view *result = NULL;
-	if (match_assert_return(THIS_FILE, 1188, pref)->tracking_index != NONE)
+	if (pref->status >= _prop_status_orphan)
 	{
-		tracking_datum *tracking = TRACKING_GET(pref->tracking_index);
-		if (tracking != NULL)
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL)
 		{
-			result = &tracking->view;
+			return !view->orphan_inspected;
 		}
 	}
-	return result;
+	return false;
 }
 
 bool pref_unreachable(long pref_index)
@@ -435,6 +446,30 @@ bool pref_unreachable(long pref_index)
 		result = view->last_unreachable_time != NONE;
 	}
 	return result;
+}
+
+real pref_target_weight(prop_ref_datum *pref)
+{
+	prop_view *view = prop_view_get(pref);
+	if (view != NULL)
+	{
+		return view->target_weight;
+	}
+	return 0.0f;
+}
+
+bool pref_inspected_orphan(prop_ref_datum *pref)
+{
+	if (pref->status >= _prop_status_orphan)
+	{
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL)
+		{
+			return view->orphan_inspected;
+		}
+		return false;
+	}
+	return false;
 }
 
 bool track_prop_ref(prop_ref_datum *pref)

@@ -35,6 +35,22 @@ ai_reference_frame *g_ai_reference_frame_data;
 
 /* ---------- public code */
 
+void ai_reference_frame_handle_deleted_object(long object_index)
+{
+	object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
+	if (object->object.object_identifier.get_type() == _object_type_machine)
+	{
+		for (short frame_index = 0; frame_index < k_maximum_reference_frames_per_map; frame_index++)
+		{
+			ai_reference_frame *frame = &g_ai_reference_frame_data[frame_index];
+			if (frame->object_index == object_index)
+			{
+				frame->object_index = NONE;
+			}
+		}
+	}
+}
+
 collision_bsp const *ai_reference_frame_get_collision_bsp(short ai_reference_frame_index)
 {
 	collision_bsp const *bsp = NULL;
@@ -106,6 +122,39 @@ bool ai_reference_frame_transform_point(short ai_reference_frame_index, real_poi
 	{
 		*point_out = *point_in;
 		result = true;
+	}
+	return result;
+}
+
+bool ai_reference_frame_transform_point_manual(ai_reference_frame *frame, real_point3d const *point_in, real_point3d *point_out)
+{
+	bool result = false;
+	if (frame->object_index != NONE)
+	{
+		long node_count;
+		real_matrix4x3 *node_matrices = object_get_node_matrices(frame->object_index, &node_count);
+		if (frame->node_index >= 0 && frame->node_index < node_count)
+		{
+			real_point3d temp_point;
+			inverse_project_point3d(point_in, frame->projection_axis, frame->projection_sign, &temp_point);
+			matrix4x3_transform_point(&node_matrices[frame->node_index], &temp_point, point_out);
+			result = true;
+		}
+		else
+		{
+			*point_out = *point_in;
+#ifdef DEBUG
+			if (ai_debug.naimad_spew)
+			{
+				object_datum *object = (object_datum *)object_get_and_verify_type(frame->object_index, _object_mask_all);
+				error(_error_silent, "AI ERROR: Reference frame node reference out of bounds for object %s", tag_get_name(object->definition_index));
+			}
+#endif
+		}
+	}
+	else
+	{
+		*point_out = *point_in;
 	}
 	return result;
 }
@@ -239,6 +288,30 @@ bool ai_reference_frame_inverse_transform_vector(short ai_reference_frame_index,
 	return result;
 }
 
+bool ai_reference_frame_transform_ai_point(short reference_frame, ai_point3d const *point_in, ai_point3d *point_out)
+{
+	bool result = false;
+	if (point_in->reference_frame == reference_frame)
+	{
+		result = true;
+		if (point_in != point_out)
+		{
+			*point_out = *point_in;
+		}
+	}
+	else
+	{
+		real_point3d world_point_in;
+		ai_point_get_position(point_in, &world_point_in);
+		if (ai_reference_frame_inverse_transform_point(reference_frame, &world_point_in, &point_out->point))
+		{
+			result = true;
+		}
+		point_out->reference_frame = reference_frame;
+	}
+	return result;
+}
+
 real_point3d *ai_point_get_position(ai_point3d const *position, real_point3d *result)
 {
 	if (match_assert_return(THIS_FILE, 539, position)->reference_frame != NONE)
@@ -254,6 +327,91 @@ real_point3d *ai_point_get_position(ai_point3d const *position, real_point3d *re
 	else
 	{
 		*result = position->point;
+	}
+	return result;
+}
+
+bool ai_point_from_world_position(short reference_frame, real_point3d const *world_point, ai_point3d *point_out)
+{
+	bool result = false;
+	if (ai_reference_frame_inverse_transform_point(reference_frame, world_point, &point_out->point))
+	{
+		point_out->reference_frame = reference_frame;
+		result = true;
+	}
+	return result;
+}
+
+real ai_distance3d(ai_point3d const *p0, ai_point3d const *p1)
+{
+	return square_root(ai_distance_squared3d(p0, p1));
+}
+
+real ai_distance_squared3d(ai_point3d const *p0, ai_point3d const *p1)
+{
+	real result;
+	if (p0->reference_frame == p1->reference_frame)
+	{
+		result = distance_squared3d(&p0->point, &p1->point);
+	}
+	else
+	{
+		real_point3d wp0;
+		real_point3d wp1;
+		ai_point_get_position(p0, &wp0);
+		ai_point_get_position(p1, &wp1);
+		result = distance_squared3d(&wp0, &wp1);
+	}
+	return result;
+}
+
+real ai_distance3d(ai_point3d const *p0, real_point3d const *p1)
+{
+	return square_root(ai_distance_squared3d(p0, p1));
+}
+
+real ai_distance_squared3d(ai_point3d const *p0, real_point3d const *p1)
+{
+	real result;
+	if (p0->reference_frame == NONE)
+	{
+		result = distance_squared3d(&p0->point, p1);
+	}
+	else
+	{
+		real_point3d wp0;
+		ai_point_get_position(p0, &wp0);
+		result = distance_squared3d(&wp0, p1);
+	}
+	return result;
+}
+
+bool ai_reference_frame_verify(short frame_index)
+{
+	bool result = true;
+	if (frame_index == NONE)
+	{
+		result = true;
+	}
+	else
+	{
+		ai_reference_frame *frame = &g_ai_reference_frame_data[frame_index];
+		if (frame->object_index == NONE)
+		{
+			result = false;
+		}
+		else
+		{
+			object_datum *object = (object_datum *)object_get_and_verify_type(frame->object_index, _object_mask_all);
+			if (object->object.location.cluster_index == NONE)
+			{
+				result = false;
+			}
+			else
+			{
+				result = true;
+			}
+		}
 	}
 	return result;
 }

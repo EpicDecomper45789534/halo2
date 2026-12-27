@@ -135,15 +135,10 @@ struct s_ai_scratch_buffer
 
 /* ---------- prototypes */
 
-static void ai_globals_initialize(void);
-static void ai_globals_initialize_for_new_map(void);
-void ai_player_state_update(void);
 void ai_player_state_handle_deleted_object(long deleted_object_index);
-static void ai_globals_update(void);
-static bool compare_releasable_inactive_squads(void const *p1, void const *p2, void const *compare_data);
-static short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills);
-static void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line_of_fire_pill *pill);
-void ai_handle_squad_editing(void);
+bool compare_releasable_inactive_squads(void const *p1, void const *p2, void const *compare_data);
+short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills);
+void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line_of_fire_pill *pill);
 
 #ifdef TAG_BUILD
 void ai_scenario_attach_structure_bsp(scenario *scenario, short structure_bsp_index, structure_bsp *structure_bsp);
@@ -151,8 +146,7 @@ bool pathfinding_attach_firing_position(pathfinding_data *pf_data, short zone_in
 void user_hint_well_classify_point(user_hint_well *well, short point_index);
 #endif
 
-static long actor_endangering_player(bool must_be_attacking);
-static void ai_flush_spatial_effects(void);
+long actor_endangering_player(bool must_be_attacking);
 
 /* ---------- globals */
 
@@ -231,6 +225,20 @@ short ai_player_index_get(long player_index)
 	return result;
 }
 
+void ai_player_state_handle_deleted_object(long deleted_object_index)
+{
+	for (short player_state_index = 0; player_state_index < NUMBER_OF_AI_PLAYERS; player_state_index++)
+	{
+		ai_player_state *player_state = &g_ai_players[player_state_index];
+		if (player_state->recent_vehicle_index == deleted_object_index)
+		{
+			player_state->recent_vehicle_index = NONE;
+			player_state->recent_seat_index = NONE;
+			player_state->recent_vehicle_ticks = 0;
+		}
+	}
+}
+
 void ai_place(long game_mode)
 {
 	if (game_is_predicted())
@@ -271,6 +279,26 @@ void ai_erase(long squad_index, bool immediate)
 			}
 		}
 	}
+}
+
+bool compare_releasable_inactive_squads(void const *p1, void const *p2, void const *compare_data)
+{
+	potentially_releasable_squad const *r1 = (potentially_releasable_squad const *)p1;
+	potentially_releasable_squad const *r2 = (potentially_releasable_squad const *)p2;
+
+	if (r1->deactivation_time > r2->deactivation_time)
+	{
+		return true;
+	}
+	if (r2->deactivation_time > r1->deactivation_time)
+	{
+		return false;
+	}
+	if (r1->squadless_actor < r2->squadless_actor)
+	{
+		return true;
+	}
+	return false;
 }
 
 bool ai_test_line_of_fire(long actor_index, long ignore_unit_index, real_point3d const *origin, real_vector3d const *vector, long *prop_index_reference)
@@ -332,78 +360,7 @@ bool ai_test_line_of_fire(long actor_index, long ignore_unit_index, real_point3d
 	return clear_line_of_fire;
 }
 
-static short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills)
-{
-	actor_datum *actor = actor_get(actor_index);
-	short pill_count = 0;
-
-	if (actor->meta.clump_index != NONE)
-	{
-		clump_actor_iterator iterator;
-		actor_datum *friend_actor;
-		clump_actor_iterator_new(&iterator, actor->meta.clump_index);
-		while ((friend_actor = clump_actor_iterator_next(&iterator)) != NULL)
-		{
-			if (iterator.index != actor_index &&
-				pill_count < max_pill_count &&
-				friend_actor->meta.unit_index != NONE &&
-				friend_actor->input.root_vehicle_index == NONE &&
-				object_get_type(friend_actor->meta.unit_index) == _object_type_biped)
-			{
-				ai_generate_line_of_fire_pill(friend_actor->meta.unit_index, NONE, &pills[pill_count++]);
-			}
-		}
-	}
-
-	{
-		actor_prop_ref_iterator prop_iterator;
-		prop_ref_datum *pref;
-		actor_prop_ref_iterator_new(&prop_iterator, actor_index);
-		while ((pref = actor_prop_ref_iterator_next(&prop_iterator)) != NULL)
-		{
-			prop_state *state = prop_state_get(pref);
-			if (!prop_get(pref->prop_index)->enemy &&
-				!state->dead &&
-				pref->status == _prop_status_acknowledged &&
-				state->vehicle_index == NONE)
-			{
-				object_datum *object = object_get(pref->object_index);
-				if ((FLAG(object->object.object_identifier.get_type()) & _object_mask_biped) != 0 &&
-					pill_count < max_pill_count)
-				{
-					ai_generate_line_of_fire_pill(pref->object_index, prop_iterator.index, &pills[pill_count++]);
-				}
-			}
-		}
-	}
-
-	if (!game_team_is_enemy(actor->meta.team_index, _campaign_team_player))
-	{
-		c_data_iterator<player_datum> iterator;
-		iterator.begin(player_data);
-		while (iterator.next())
-		{
-			player_datum *player = iterator.get_datum();
-			if (player->unit_index != NONE && object_get_type(player->unit_index) == _object_type_biped)
-			{
-				unit_datum *player_unit = unit_get(player->unit_index);
-				if (player_unit->object.parent_object_index != NONE &&
-					ai_get_root_vehicle(player_unit->object.parent_object_index) == actor->input.root_vehicle_index)
-				{
-				}
-				else
-				{
-					long pref_index = prop_ref_get_by_object_index(actor_index, player->unit_index, false);
-					ai_generate_line_of_fire_pill(player->unit_index, pref_index, &pills[pill_count++]);
-				}
-			}
-		}
-	}
-
-	return pill_count;
-}
-
-static void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line_of_fire_pill *pill)
+void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line_of_fire_pill *pill)
 {
 	real biped_height;
 	real biped_width;
@@ -416,6 +373,27 @@ static void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line
 #ifdef DEBUG
 	pill->hit = false;
 #endif
+}
+
+bool ai_try_vehicle_eviction(long actor_index, long requesting_unit_index, bool actually_evict)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool eviction = false;
+
+	if (requesting_unit_index != NONE)
+	{
+		unit_datum *requesting_unit = unit_get(requesting_unit_index);
+		if (requesting_unit->unit.player_index != NONE && !game_team_is_enemy(requesting_unit->unit.team_index, actor->meta.team_index))
+		{
+			eviction = true;
+			if (actually_evict)
+			{
+				actor_stimulus_vehicle_eviction(actor_index, requesting_unit->unit.player_index);
+			}
+		}
+	}
+
+	return eviction;
 }
 
 long ai_get_unit_responsible_for_damage(long damage_owner_object_index, bool responsible_for_weapon_fire)
@@ -488,6 +466,72 @@ bool ai_handle_killing_spree(long unit_index, short killing_spree_count)
 	return communicated;
 }
 
+void ai_handle_bump(long biped_index, long object_index, real_vector3d const *old_velocity)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		long bumped_unit_index = ai_get_unit_responsible_for_damage(object_index, false);
+		if (bumped_unit_index != NONE)
+		{
+			unit_datum *bump_unit = unit_get(bumped_unit_index);
+			biped_datum *biped = biped_get(biped_index);
+			if (biped->unit.actor_index != NONE)
+			{
+				actor_handle_bump(biped->unit.actor_index, bumped_unit_index);
+			}
+			if (bumped_unit_index != NONE && bump_unit->unit.actor_index != NONE)
+			{
+				actor_handle_bump(bump_unit->unit.actor_index, biped_index);
+			}
+		}
+	}
+}
+
+void ai_handle_stun(long unit_index, real stun, real_vector3d const *damage_velocity)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		if (unit->unit.actor_index != NONE)
+		{
+			actor_handle_stun(unit->unit.actor_index, stun, damage_velocity);
+		}
+	}
+}
+
+void ai_create_mounted_weapons_for_unit(long unit_index)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		if (ai_globals->mounted_weapon_unit_count < MAXIMUM_NUMBER_OF_MOUNTED_WEAPON_UNITS)
+		{
+			ai_globals->mounted_weapon_unit_indices[ai_globals->mounted_weapon_unit_count] = unit_index;
+			ai_globals->mounted_weapon_unit_count++;
+		}
+		else
+		{
+			unit_datum *unit = unit_get(unit_index);
+			error(_error_silent, "WARNING: cannot create mounted weapons for %s, exceeded MAXIMUM_NUMBER_OF_MOUNTED_WEAPON_UNITS", tag_name_strip_path(tag_get_name(unit->definition_index)));
+		}
+	}
+}
+
+bool ai_enemies_can_see_player(long *object_index)
+{
+	long actor_index = actor_endangering_player(false);
+	if (actor_index != NONE)
+	{
+		*object_index = actor_get(actor_index)->meta.unit_index;
+		return true;
+	}
+	return false;
+}
+
+bool ai_enemies_attacking_player(void)
+{
+	return actor_endangering_player(true) != NONE;
+}
+
 /* these two functions are not optimized in the release version either */
 #pragma optimize("", off)
 
@@ -501,56 +545,7 @@ void ai_handle_projectile_impact(long projectile_index, long hit_object_index)
 
 #pragma optimize("", on)
 
-char *ai_describe_actor(long actor_index, long unit_index, bool include_squad, char *buffer, long bufsize)
-{
-	char squadbuf[256];
-	char const *model_name;
-	char objectnamebuf[256];
-
-	csstrnzcpy(squadbuf, "", sizeof(squadbuf));
-
-	if (actor_index != NONE)
-	{
-		actor_datum *actor = actor_get(actor_index);
-		if (unit_index == NONE)
-		{
-			unit_index = actor->meta.unit_index;
-		}
-		if (include_squad)
-		{
-			if (actor->meta.squad_index == NONE)
-			{
-				csstrnzcpy(squadbuf, "squadless ", sizeof(squadbuf));
-			}
-			else
-			{
-				squad_definition *squad = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index), squad_definition);
-				csnzprintf(squadbuf, sizeof(squadbuf), "%s ", squad->name);
-			}
-		}
-	}
-
-	model_name = "";
-	csstrnzcpy(objectnamebuf, "", sizeof(objectnamebuf));
-
-	if (unit_index != NONE)
-	{
-		unit_datum *unit = unit_get(unit_index);
-		struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
-		if (unit_definition->object.model.index != NONE)
-		{
-			model_name = tag_name_strip_path(tag_get_name(unit_definition->object.model.index));
-		}
-		if (unit->object.name_index != NONE)
-		{
-			scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3418, global_scenario_get())->object_names, unit->object.name_index, scenario_object_name);
-			csnzprintf(objectnamebuf, sizeof(objectnamebuf), " (%s)", object_name->name);
-		}
-	}
-
-	csnzprintf(buffer, bufsize, "%s%s%s", squadbuf, model_name, objectnamebuf);
-	return buffer;
-}
+char *ai_describe_actor(long actor_index, long unit_index, bool include_squad, char *buffer, long bufsize);
 
 long ai_get_root_vehicle(long vehicle_index)
 {

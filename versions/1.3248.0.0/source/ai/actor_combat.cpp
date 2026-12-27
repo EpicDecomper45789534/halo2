@@ -58,22 +58,6 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\actor_combat.cpp"
 
-/* ---------- prototypes */
-
-static bool actor_combat_enable_special_fire_situation(long actor_index, short special_fire_situation);
-static bool actor_combat_allow_special_fire_situation(long actor_index, short special_fire_situation);
-static void actor_get_weapon_vector(long actor_index, real_vector3d *weapon_vector);
-bool character_firing_pattern_calculate(long actor_index, real accuracy, character_firing_pattern *firing_pattern);
-static void actor_start_burst(long actor_index, character_weapon_properties *weapon_properties, character_firing_pattern *firing_pattern);
-static void actor_combat_find_nearby_target(real_point3d *target_point, real miss_distance);
-static void actor_start_pause(long actor_index, character_weapon_properties *weapon_properties, character_firing_pattern *firing_pattern);
-static bool actor_start_first_burst_delay(long actor_index, character_weapon_properties *weapon_properties, character_firing_pattern *firing_pattern);
-static bool actor_combat_retarget_grenade(long actor_index, ai_point3d const *desired_grenade_target);
-static bool actor_combat_reaim_grenade(long actor_index, real_point3d const *grenade_origin);
-static long actor_get_grenade_definition(short grenade_type);
-static bool actor_combat_build_grenade_trajectory(short grenade_type, real_point3d const *grenade_origin, real velocity_ideal, real velocity_max, real_point3d const *desired_impact_point, real *optional_ballistic_fraction_min, bool lob, real_vector3d *aim_vector, real *aim_speed, real *arc_time, real_vector3d *arc_initial_velocity, real *arc_acceleration);
-bool actor_target_get_target_point(long actor_index, long pref_index, real_point3d *world_position_ref, ai_point3d *target_position_ref);
-
 /* ---------- code */
 
 weapon_definition *actor_get_weapon_definition(

@@ -80,16 +80,16 @@ struct s_swarm_spawner
 static void initialize_creature_state(swarm_creature_state *creature_state);
 static bool swarm_add_creature(long swarm_index, long creature_index);
 static bool swarm_remove_creature(long swarm_index, long creature_index, bool allow_creature_delete, bool allow_actor_delete);
-static bool swarm_target_get_info(short target_type, long target_index, long *object_index, real_point3d *position, real_point3d *head_position);
-static void creature_generate_up_vector(long creature_index, swarm_creature_state *creature_state);
-static bool swarm_creature_infect(long creature_index, long object_index, object_marker const *marker, real_vector3d const *forward_ref);
-static bool swarm_action_execute_command_script(long actor_index, long creature_index, real_vector3d *facing_direction, real_vector3d *throttle);
-static void creature_state_refresh(long creature_index, swarm_creature_state *creature_state);
-static void swarm_freeze_creature(long creature_index);
-static bool swarm_creature_moving_jump(long creature_index, real ideal_velocity, real max_velocity, real_point3d const *target_position, real_vector3d *jump_velocity);
-static void swarm_spawner_new_at_index(long character_definition_index, short count, long object_index, short node_index, real velocity_min, real velocity_max, real_matrix4x3 *local_transform, short spawner_index);
-static bool swarm_spawner_starting_location_new(actor_starting_location_definition *starting_location, long object_index, short node_index, real_matrix4x3 *local_transform);
-static void swarm_spawner_accelerate_creature(short spawner_index, long creature_index);
+bool swarm_target_get_info(short target_type, long target_index, long *object_index, real_point3d *position, real_point3d *head_position);
+void creature_generate_up_vector(long creature_index, swarm_creature_state *creature_state);
+bool swarm_creature_infect(long creature_index, long object_index, object_marker const *marker, real_vector3d const *forward_ref);
+bool swarm_action_execute_command_script(long actor_index, long creature_index, real_vector3d *facing_direction, real_vector3d *throttle);
+void creature_state_refresh(long creature_index, swarm_creature_state *creature_state);
+void swarm_freeze_creature(long creature_index);
+bool swarm_creature_moving_jump(long creature_index, real ideal_velocity, real max_velocity, real_point3d const *target_position, real_vector3d *jump_velocity);
+void swarm_spawner_new_at_index(long character_definition_index, short count, long object_index, short node_index, real velocity_min, real velocity_max, real_matrix4x3 *local_transform, short spawner_index);
+bool swarm_spawner_starting_location_new(actor_starting_location_definition *starting_location, long object_index, short node_index, real_matrix4x3 *local_transform);
+void swarm_spawner_accelerate_creature(short spawner_index, long creature_index);
 static void swarm_spawner_end(short spawner_index);
 
 /* ---------- globals */
@@ -110,6 +110,12 @@ char *swarm_action_names[k_swarm_action_count] =
 };
 
 /* ---------- code */
+
+void swarms_initialize(void);
+
+void swarms_initialize_for_new_map(void);
+
+void swarms_dispose_from_old_map(void);
 
 long swarm_place(
 	long character_definition_index,
@@ -280,6 +286,10 @@ static void initialize_creature_state(swarm_creature_state *creature_state)
 	perlin_state_reset(&creature_state->perlin);
 }
 
+void actor_attach_swarm(long actor_index, long swarm_index);
+
+void actor_detach_swarm(long actor_index);
+
 void swarm_delete(long swarm_index)
 {
 	swarm_datum *swarm = DATUM_GET(swarm_data, swarm_index, swarm_datum);
@@ -315,6 +325,8 @@ void swarm_delete(long swarm_index)
 
 	datum_delete(swarm_data, swarm_index);
 }
+
+void swarm_kill(long swarm_index, bool silent);
 
 static bool swarm_add_creature(long swarm_index, long creature_index)
 {
@@ -400,7 +412,38 @@ static bool swarm_remove_creature(long swarm_index, long creature_index, bool al
 	return found;
 }
 
-static void creature_state_refresh(long creature_index, swarm_creature_state *creature_state)
+void swarm_creature_update_timers(long actor_index, long creature_index, swarm_creature_state *creature_state);
+
+void swarm_creature_update(long actor_index, long creature_index);
+
+bool swarm_target_get_info(
+	short target_type,
+	long target_index,
+	long *object_index,
+	real_point3d *position,
+	real_point3d *head_position);
+
+void creature_generate_up_vector(long creature_index, swarm_creature_state *creature_state);
+
+bool swarm_creature_infect(
+	long creature_index,
+	long object_index,
+	object_marker const *marker,
+	real_vector3d const *forward_ref);
+
+bool swarm_action_execute_command_script(
+	long actor_index,
+	long creature_index,
+	real_vector3d *facing_direction,
+	real_vector3d *throttle);
+
+void swarm_movement_update(long actor_index, long creature_index);
+
+void swarm_creature_control(long creature_index);
+
+void swarm_update(long actor_index);
+
+void creature_state_refresh(long creature_index, swarm_creature_state *creature_state)
 {
 	creature_datum *creature = creature_get(creature_index);
 
@@ -417,7 +460,47 @@ static void creature_state_refresh(long creature_index, swarm_creature_state *cr
 	}
 }
 
-static bool swarm_creature_moving_jump(
+void swarm_input_update(long swarm_index);
+
+bool swarm_perception_find_sense_position(
+	long swarm_index,
+	real_point3d const *position,
+	actor_position_data *sense_position);
+
+long swarm_perception_creature_from_swarm(
+	long swarm_index,
+	actor_position_data *sense_position,
+	long existing_creature_index);
+
+void swarm_handle_creature_death(long creature_index, long damage_owner_object_index, short damage_category);
+
+void swarm_handle_delete_object(long object_index);
+
+void swarm_flush_prop(long swarm_index, long pref_index);
+
+void swarm_flush_structure_indices(long swarm_index);
+
+void swarm_creature_handle_action_finished(long creature_index, string_id mode_name, string_id state_name);
+
+bool swarm_is_active(long swarm_index)
+{
+	bool result = false;
+	swarm_datum *swarm = DATUM_GET(swarm_data, swarm_index, swarm_datum);
+
+	if (swarm->actor_index != NONE)
+	{
+		actor_datum *actor = DATUM_GET(actor_data, swarm->actor_index, actor_datum);
+		result = actor->meta.active;
+	}
+
+	return result;
+}
+
+void swarm_freeze(long swarm_index);
+
+void swarm_freeze_creature(long creature_index);
+
+bool swarm_creature_moving_jump(
 	long creature_index,
 	real ideal_velocity,
 	real max_velocity,
@@ -446,7 +529,20 @@ static bool swarm_creature_moving_jump(
 	return result;
 }
 
-static void swarm_spawner_new_at_index(
+bool swarm_creature_aim_jump(long creature_index, real_vector3d *jump_velocity);
+
+void swarm_accelerate(long swarm_index, real_vector3d const *acceleration);
+
+void swarm_spawner_new(
+	long character_definition_index,
+	short count,
+	long object_index,
+	short node_index,
+	real velocity_min,
+	real velocity_max,
+	real_matrix4x3 *local_transform);
+
+void swarm_spawner_new_at_index(
 	long character_definition_index,
 	short count,
 	long object_index,
@@ -497,7 +593,7 @@ static void swarm_spawner_new_at_index(
 	}
 }
 
-static bool swarm_spawner_starting_location_new(
+bool swarm_spawner_starting_location_new(
 	actor_starting_location_definition *starting_location,
 	long object_index,
 	short node_index,
@@ -541,7 +637,9 @@ static bool swarm_spawner_starting_location_new(
 	return success;
 }
 
-static void swarm_spawner_accelerate_creature(short spawner_index, long creature_index)
+void swarm_spawners_update(void);
+
+void swarm_spawner_accelerate_creature(short spawner_index, long creature_index)
 {
 	s_swarm_spawner *spawner = &g_swarm_spawners[spawner_index];
 	real_vector3d forward;
@@ -551,3 +649,55 @@ static void swarm_spawner_accelerate_creature(short spawner_index, long creature
 	scale_vector3d(&forward, velocity, &forward);
 	object_set_velocities(creature_index, &forward, NULL);
 }
+
+static void swarm_spawner_end(short spawner_index)
+{
+	s_swarm_spawner *spawner = &g_swarm_spawners[spawner_index];
+
+	if (spawner->swarm_index != NONE)
+	{
+		swarm_datum *swarm = DATUM_GET(swarm_data, spawner->swarm_index, swarm_datum);
+		swarm->connected_to_spawner = false;
+	}
+
+	spawner->object_index = NONE;
+	spawner->swarm_index = NONE;
+	spawner->remaining_count = 0;
+}
+
+void swarm_spawners_handle_deleted_object(long deleted_object_index)
+{
+	for (short spawner_index = 0; spawner_index < k_maximum_swarm_spawners; spawner_index++)
+	{
+		s_swarm_spawner *spawner = &g_swarm_spawners[spawner_index];
+		if (spawner->object_index == deleted_object_index)
+		{
+			swarm_spawner_end(spawner_index);
+		}
+	}
+}
+
+void swarm_set_team(long swarm_index, short team_index);
+
+void swarm_iterator_new(swarm_iterator *iterator)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		iterator->iterator.begin(swarm_data);
+		iterator->index = NONE;
+	}
+}
+
+swarm_datum *swarm_iterator_next(swarm_iterator *iterator);
+
+void swarm_creature_iterator_new(long swarm_index, swarm_creature_iterator *iterator)
+{
+	swarm_datum *swarm = DATUM_GET(swarm_data, swarm_index, swarm_datum);
+
+	iterator->creature_index = NONE;
+	iterator->next_creature_index = swarm->first_swarm_creature_index;
+}
+
+creature_datum *swarm_creature_iterator_next(swarm_creature_iterator *iterator);
+
+void swarm_render_debug(long actor_index);

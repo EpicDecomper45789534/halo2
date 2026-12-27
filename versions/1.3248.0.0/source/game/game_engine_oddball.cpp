@@ -69,16 +69,7 @@ public:
 
 /* ---------- prototypes */
 
-static void oddball_get_ball_color(long ball_index, real_rgb_color *color);
-static void create_the_ball(long ball_index);
-static bool find_position_for_ball(long ball_index, real_point3d *position);
-static void oddball_update(long ball_index);
-static void reset_ball(long ball_index);
 static bool player_has_ball(long player_index);
-static void oddball_increment_score(long player_index);
-static bool oddball_engine_add_ball_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
-static bool oddball_engine_build_ball_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
-static bool oddball_away_from_spawn_point(long ball_index);
 
 /* ---------- globals */
 
@@ -87,6 +78,58 @@ c_oddball_engine internal_oddball_engine;
 c_game_engine *oddball_engine = &internal_oddball_engine;
 
 /* ---------- code */
+
+void c_oddball_engine::player_activated(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_oddball, _game_engine_oddball_event_game_start, &event_data);
+		event_data.audience_player_index = player_index;
+		game_engine_send_event(&event_data);
+	}
+}
+
+bool c_oddball_engine::test_trait(long player_index, long trait) const
+{
+	bool result = false;
+
+	if (player_has_ball(player_index))
+	{
+		if (trait == _game_trait_extra_damage)
+		{
+			result = current_game_variant()->game_engine_variant.oddball.ball_hit_damage == _game_variant_hit_damage_massive;
+		}
+		else if (trait == _game_trait_invisible)
+		{
+			result = TEST_BIT(current_game_variant()->game_engine_variant.oddball.flags, _oddball_variant_carrier_invisible_bit);
+		}
+		else if (trait == _game_trait_damage_resistant)
+		{
+			result = TEST_BIT(current_game_variant()->game_engine_variant.oddball.flags, _oddball_variant_carrier_damage_resistant_bit);
+		}
+	}
+	else
+	{
+		result = c_game_engine::test_trait(player_index, trait);
+	}
+
+	return result;
+}
+
+long c_oddball_engine::get_player_state_index(long player_index, bool *state_is_overridable) const
+{
+	long state_index = NONE;
+
+	*state_is_overridable = true;
+	if (player_has_ball(player_index))
+	{
+		state_index = _game_engine_status_carrying_oddball;
+	}
+
+	return state_index;
+}
 
 void c_oddball_engine::build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers) const
 {
@@ -102,4 +145,9 @@ void c_oddball_engine::build_starting_location_influencers(long player_index, s_
 			build_dynamic_spawn_zone(&weapon->object.bounding_sphere_center, _dynamic_spawn_zone_oddball_inclusion, influencers);
 		}
 	}
+}
+
+static bool player_has_ball(long player_index)
+{
+	return game_engine_get_carried_multiplayer_weapon_index(player_index, _weapon_multiplayer_type_oddball_ball) != NONE;
 }

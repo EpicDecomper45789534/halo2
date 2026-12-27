@@ -50,7 +50,7 @@ struct s_game_allegiance_globals
 
 /* ---------- prototypes */
 
-static void game_allegiance_broken(game_allegiance *allegiance, bool currently_broken, bool permanently_broken);
+void game_allegiance_broken(game_allegiance *allegiance, bool currently_broken, bool permanently_broken);
 
 /* ---------- globals */
 
@@ -103,6 +103,143 @@ void game_allegiance_update(void)
 			}
 		}
 	}
+}
+
+bool game_team_is_enemy(short our_team, short other_team)
+{
+	bool enemy = true;
+
+	if (our_team == NONE || other_team == NONE)
+	{
+		enemy = true;
+	}
+	else if (game_is_campaign())
+	{
+		if (our_team >= 0 && our_team < k_campaign_team_count && other_team >= 0 && other_team < k_campaign_team_count)
+		{
+			enemy = !game_allegiance_globals->friendly_bitvector.test(our_team * k_campaign_team_count + other_team);
+		}
+		else
+		{
+			error(_error_silent, "game_team_is_enemy: bad teams %d, %d outside range [0, %d)", our_team, other_team, k_campaign_team_count);
+		}
+	}
+	else if (game_is_multiplayer())
+	{
+		enemy = game_engine_team_is_enemy(our_team, other_team);
+	}
+	else
+	{
+		enemy = our_team != other_team;
+	}
+
+	return enemy;
+}
+
+bool game_team_is_ally(short our_team, short other_team)
+{
+	bool ally = false;
+
+	if (our_team == NONE || other_team == NONE)
+	{
+		ally = false;
+	}
+	else if (game_is_campaign())
+	{
+		if (our_team >= 0 && our_team < k_campaign_team_count && other_team >= 0 && other_team < k_campaign_team_count)
+		{
+			ally = game_allegiance_globals->ally_bitvector.test(our_team * k_campaign_team_count + other_team);
+		}
+		else
+		{
+			error(_error_silent, "game_team_is_ally: bad teams %d, %d outside range [0, %d)", our_team, other_team, k_campaign_team_count);
+		}
+	}
+	else if (game_is_multiplayer())
+	{
+		ally = !game_engine_team_is_enemy(our_team, other_team);
+	}
+	else
+	{
+		ally = our_team == other_team;
+	}
+
+	return ally;
+}
+
+bool game_team_is_traitor(short our_team, short other_team)
+{
+	bool traitor = false;
+
+	if (our_team == NONE || other_team == NONE || our_team == other_team)
+	{
+		traitor = false;
+	}
+	else if (game_is_campaign())
+	{
+		if (our_team >= 0 && our_team < k_campaign_team_count && other_team >= 0 && other_team < k_campaign_team_count)
+		{
+			traitor = game_allegiance_globals->ally_bitvector.test(our_team * k_campaign_team_count + other_team) &&
+				!game_allegiance_globals->friendly_bitvector.test(our_team * k_campaign_team_count + other_team);
+		}
+		else
+		{
+			error(_error_silent, "game_team_is_ally: bad teams %d, %d outside range [0, %d)", our_team, other_team, k_campaign_team_count);
+		}
+	}
+
+	return traitor;
+}
+
+bool game_team_ally_status_changed(short our_team_index, short other_team_index)
+{
+	bool changed = false;
+	game_allegiance *allegiance;
+	short index;
+
+	if (game_is_campaign())
+	{
+		for (index = 0, allegiance = game_allegiance_globals->allegiances; index < game_allegiance_globals->allegiance_count; index++, allegiance++)
+		{
+			if ((allegiance->team1_index == our_team_index && allegiance->team2_index == other_team_index) ||
+				(allegiance->team2_index == our_team_index && allegiance->team1_index == other_team_index))
+			{
+				changed = allegiance->status_changed;
+				break;
+			}
+		}
+	}
+
+	return changed;
+}
+
+short game_allegiance_get_incidents(short our_team_index, short other_team_index, short *incident_threshold)
+{
+	short count = 0;
+	short incident_limit = NONE;
+	game_allegiance *allegiance;
+	short index;
+
+	if (game_is_campaign())
+	{
+		for (index = 0, allegiance = game_allegiance_globals->allegiances; index < game_allegiance_globals->allegiance_count; index++, allegiance++)
+		{
+			if ((allegiance->team1_index == our_team_index && allegiance->team2_index == other_team_index) ||
+				(allegiance->team2_index == our_team_index && allegiance->team1_index == other_team_index))
+			{
+				count = allegiance->current_incidents;
+				incident_limit = allegiance->incident_threshold;
+				break;
+			}
+		}
+	}
+
+	if (incident_threshold)
+	{
+		*incident_threshold = incident_limit;
+	}
+
+	return count;
 }
 
 void game_allegiance_create(short team1_index, bool team1_suspicious, short team2_index, bool team2_suspicious, short incident_threshold, short incident_decay_time)
@@ -239,9 +376,51 @@ bool game_allegiance_incident(short aggressor_team_index, short victim_team_inde
 	return became_broken;
 }
 
+void game_allegiance_provoke(short aggressor_team_index, short victim_team_index)
+{
+	game_allegiance *allegiance;
+	short index;
+
+	if (game_is_campaign())
+	{
+		for (index = 0, allegiance = game_allegiance_globals->allegiances; index < game_allegiance_globals->allegiance_count; index++, allegiance++)
+		{
+			if ((allegiance->team1_index == aggressor_team_index && allegiance->team2_index == victim_team_index && allegiance->team2_suspicious) ||
+				(allegiance->team2_index == aggressor_team_index && allegiance->team1_index == victim_team_index && allegiance->team1_suspicious))
+			{
+				if (allegiance->current_incidents > 0 && allegiance->incident_decay_time != NONE)
+				{
+					allegiance->current_incident_decay_time = allegiance->incident_decay_time;
+				}
+
+				break;
+			}
+		}
+	}
+}
+
+void game_allegiance_notify_change(short aggressor_team_index, short victim_team_index)
+{
+	game_allegiance *allegiance;
+	short index;
+
+	if (game_is_campaign())
+	{
+		for (index = 0, allegiance = game_allegiance_globals->allegiances; index < game_allegiance_globals->allegiance_count; index++, allegiance++)
+		{
+			if ((allegiance->team1_index == aggressor_team_index && allegiance->team2_index == victim_team_index) ||
+				(allegiance->team2_index == aggressor_team_index && allegiance->team1_index == victim_team_index))
+			{
+				allegiance->status_changed = false;
+				break;
+			}
+		}
+	}
+}
+
 /* ---------- private code */
 
-static void game_allegiance_broken(game_allegiance *allegiance, bool currently_broken, bool permanently_broken)
+void game_allegiance_broken(game_allegiance *allegiance, bool currently_broken, bool permanently_broken)
 {
 	match_assert(THIS_FILE, 509, game_is_campaign());
 

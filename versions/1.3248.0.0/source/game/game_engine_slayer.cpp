@@ -1,0 +1,111 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
+#include "game/game.h"
+#include "game/game_engine.h"
+#include "game/game_engine_events.h"
+#include "game/game_engine_internal.h"
+#include "game/game_engine_scoring.h"
+#include "game/game_engine_util.h"
+#include "game/players.h"
+#include "memory/data.h"
+#include "memory/static_arrays.h"
+#include "saved_games/game_variant.h"
+#include "simulation/game_interface/simulation_game_action.h"
+#include "simulation/game_interface/simulation_game_engine_globals.h"
+#include "simulation/game_interface/simulation_game_engine_player.h"
+#include "simulation/game_interface/simulation_game_engine_slayer.h"
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_engine_slayer.cpp"
+
+/* ---------- types */
+
+class c_slayer_engine :
+	public c_game_engine
+{
+public:
+	virtual long get_type() const;
+	virtual bool initialize_for_new_map() const;
+	virtual void player_added(long player_index) const;
+	virtual void player_activated(long player_index) const;
+	virtual void player_changed_indices(long player_old_index, long player_new_index) const;
+	virtual void game_starting() const;
+	virtual void player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const;
+	virtual bool test_flag(long flag) const;
+	virtual long get_simulation_entity_type() const;
+	virtual void promote_to_simulation_authority() const;
+	virtual void build_simulation_baseline(long state_data_size, void *state_data) const;
+	virtual void build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const;
+	virtual bool apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const;
+};
+
+/* ---------- prototypes */
+
+void update_speed_for_score(long dead_player_index, long killing_player_index);
+
+/* ---------- globals */
+
+s_slayer_globals *slayer_globals;
+c_slayer_engine internal_slayer_engine;
+c_game_engine *slayer_engine = &internal_slayer_engine;
+
+/* ---------- public code */
+
+void c_slayer_engine::player_activated(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_slayer, _game_engine_slayer_event_game_start, &event_data);
+		event_data.audience_player_index = player_index;
+		game_engine_send_event(&event_data);
+	}
+}
+
+void update_speed_for_score(long dead_player_index, long killing_player_index)
+{
+	real kill_speed_change = 0.02f;
+	real fast_kill_speed_change = 0.15f;
+	real min_multiplier = 0.9f;
+	real death_speed_change = 0.1f;
+	real slow_death_speed_change = 0.1f;
+	real max_multiplier = 1.5f;
+	long killing_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
+	player_datum *killing_player = player_get(killing_player_index);
+	long dead_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
+	player_datum *dead_player = player_get(dead_player_index);
+
+	if (false)
+	{
+		killing_player->multiplayer.speed_multiplier -= kill_speed_change;
+
+		if (killing_player->multiplayer.speed_multiplier >= 1.0f)
+		{
+			killing_player->multiplayer.speed_multiplier -= fast_kill_speed_change;
+			killing_player->multiplayer.speed_multiplier = MAX(killing_player->multiplayer.speed_multiplier, 1.0f);
+		}
+
+		killing_player->multiplayer.speed_multiplier = MAX(killing_player->multiplayer.speed_multiplier, min_multiplier);
+		simulation_action_game_engine_player_update((short)killing_player_absolute_index, FLAG(_simulation_game_engine_player_update_speed_multiplier_bit));
+	}
+
+	if (false)
+	{
+		dead_player->multiplayer.speed_multiplier += death_speed_change;
+
+		if (dead_player->multiplayer.speed_multiplier <= 1.0f)
+		{
+			dead_player->multiplayer.speed_multiplier += slow_death_speed_change;
+			dead_player->multiplayer.speed_multiplier = MIN(dead_player->multiplayer.speed_multiplier, 1.0f);
+		}
+
+		dead_player->multiplayer.speed_multiplier = MIN(dead_player->multiplayer.speed_multiplier, max_multiplier);
+		simulation_action_game_engine_player_update((short)dead_player_absolute_index, FLAG(_simulation_game_engine_player_update_speed_multiplier_bit));
+	}
+}

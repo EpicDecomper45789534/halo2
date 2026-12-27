@@ -59,12 +59,6 @@ public:
 	virtual bool apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const;
 };
 
-/* ---------- prototypes */
-
-static void player_set_juggernaut_status(long player_index, bool juggernaut);
-static void choose_new_juggernaut(long excluded_player_index);
-static void compute_juggernaut_team_bitvector(void);
-
 /* ---------- globals */
 
 s_juggernaut_globals *juggernaut_globals;
@@ -73,6 +67,101 @@ c_game_engine *juggernaut_engine = &internal_juggernaut_engine;
 
 /* ---------- public code */
 
+void c_juggernaut_engine::player_activated(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_juggernaut, _game_engine_juggernaut_event_game_start, &event_data);
+		event_data.audience_player_index = player_index;
+		game_engine_send_event(&event_data);
+	}
+}
+
+real c_juggernaut_engine::get_desired_player_speed(long player_index) const
+{
+	real speed = 1.0f;
+
+	if (player_is_juggernaut(player_index))
+	{
+		switch (current_game_variant()->game_engine_variant.juggernaut.juggernaut_movement_speed)
+		{
+		case _juggernaut_movement_speed_slow:
+			speed = 0.75f;
+			break;
+		case _juggernaut_movement_speed_normal:
+			speed = 1.0f;
+			break;
+		case _juggernaut_movement_speed_fast:
+			speed = 1.5f;
+			break;
+		}
+	}
+
+	return speed;
+}
+
+bool c_juggernaut_engine::team_is_enemy(short our_team, short other_team) const
+{
+	bool enemy;
+
+	if (our_team == other_team)
+	{
+		enemy = false;
+	}
+	else if (juggernaut_globals->juggernaut_team_flags == 0)
+	{
+		enemy = true;
+	}
+	else
+	{
+		enemy = TEST_BIT(juggernaut_globals->juggernaut_team_flags, our_team) | TEST_BIT(juggernaut_globals->juggernaut_team_flags, other_team);
+	}
+
+	return enemy;
+}
+
+bool c_juggernaut_engine::test_trait(long player_index, long trait) const
+{
+	bool result = false;
+
+	if (player_is_juggernaut(player_index))
+	{
+		if (trait == _game_trait_invisible)
+		{
+			result = TEST_BIT(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_active_camo_bit);
+		}
+		if (trait == _game_trait_extra_damage)
+		{
+			result = TEST_BIT(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_extra_damage_bit);
+		}
+		if (trait == _game_trait_damage_resistant)
+		{
+			result = TEST_BIT(current_game_variant()->game_engine_variant.juggernaut.flags, _juggernaut_variant_damage_resistant_bit);
+		}
+	}
+	else
+	{
+		result = c_game_engine::test_trait(player_index, trait);
+	}
+
+	return result;
+}
+
+long c_juggernaut_engine::get_player_state_index(long player_index, bool *state_is_overridable) const
+{
+	long state_index = NONE;
+
+	*state_is_overridable = true;
+	if (player_is_juggernaut(player_index))
+	{
+		state_index = _game_engine_status_you_are_juggernaut;
+	}
+
+	return state_index;
+}
+
 bool player_is_juggernaut(long player_index)
 {
 	long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
@@ -80,5 +169,3 @@ bool player_is_juggernaut(long player_index)
 
 	return juggernaut;
 }
-
-/* ---------- private code */

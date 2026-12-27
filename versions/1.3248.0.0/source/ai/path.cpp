@@ -56,21 +56,6 @@ struct path_link
 	bool use_distance_metric;
 };
 
-/* ---------- prototypes */
-
-static short build_raw_path(long actor_index, path_state *state, path_result *path, short node_index, short max_raw_path_steps, path_step *raw_steps, bool *steps_finish_path_ref, short *threshold_count_ref, path_step_source *thresholds_crossed, short max_threshold_count);
-static bool step_source_threshold(pathfinding_data const *pf_data, path_step_source *source);
-static void path_state_reset(path_state *state);
-static bool path_state_begin(path_state *state);
-static bool path_state_traverse(path_state *state);
-static bool path_thresholds_equal(path_step_source const *source1, path_step_source const *source2);
-static bool path_heap_verify(path_state *state, short ignore_node_index, short ignore_heap_location);
-static void path_heap_bubble_up(path_state *state, short heap_location);
-static short path_heap_pop_cheapest_node(path_state *state);
-static void path_heap_bubble_down(path_state *state, short heap_location);
-static void path_heap_insert(path_state *state, short node_index, short quantized_cost_estimate);
-static short build_path_links_for_sector(pathfinding_data const *pf_data, path_node const *node, path_link *path_links, path_state *state);
-
 /* ---------- globals */
 
 static profile_section ai_path_approach_point_from_origin_section = { "ai_path_approach_point_from_origin", NONE, true };
@@ -108,6 +93,24 @@ void path_input_set_attractor(
 	input->obstacle_avoid_attractor = obstacle_avoid_attractor;
 }
 
+void path_input_set_search_bounds(
+	path_input *input,
+	real maximum_distance)
+{
+	input->search_bounded = true;
+	input->search_maximum_distance = maximum_distance;
+}
+
+void path_error_stage_advance(
+	path_error_info *error_info)
+{
+	error_info->error_stage++;
+	if (error_info->error_stage > k_path_error_max_error_stage)
+	{
+		error_info->error_stage = 0;
+	}
+}
+
 void path_state_destination(
 	path_state *state,
 	ai_point3d const *destination_point,
@@ -120,5 +123,20 @@ void path_state_destination(
 	state->destination.target_radius = destination_accept_radius;
 }
 
-#ifdef DEBUG
-#endif
+short path_node_from_hash_table(
+	path_state *state,
+	long sector_index)
+{
+	short hash_table_index = (short)((sector_index & PATH_HASH_KEY_MASK) * PATH_HASH_TABLE_SIZE_PER_KEY);
+	short node_index;
+	do
+	{
+		node_index = state->hash_table[hash_table_index];
+		hash_table_index = (short)((hash_table_index + 1) & PATH_HASH_TABLE_MASK);
+		if (node_index == NONE)
+		{
+			break;
+		}
+	} while (state->node_list[node_index].sector_index != sector_index);
+	return node_index;
+}

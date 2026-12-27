@@ -139,18 +139,12 @@ struct pathfinding_hint_data_v1
 
 /* ---------- prototypes */
 
-bool ai_hint_get_hoist_height(short height_index, real *min, real *max);
-bool ai_hint_get_vault_height(short height_index, real *min, real *max);
-static bool ai_hint_find_closest_point(object_marker *marker, real_point3d const *point, real radius, real_point3d *result);
 static bool ai_hint_find_root_entry_matrix(long unit_index, string_id mode_name, string_id state_name, real_point3d const *anchor_point, real_vector3d const *anchor_alignment, real_matrix4x3 *world_root_matrix);
-static void render_hoist_hints(long object_index, dword flags, bool active_only);
-static void render_vault_hints(long object_index, dword flags, bool active_only);
-static void render_mount_hints(long object_index, dword flags, bool active_only);
+void render_hoist_hints(long object_index, dword flags, bool active_only);
+void render_vault_hints(long object_index, dword flags, bool active_only);
+void render_mount_hints(long object_index, dword flags, bool active_only);
 
 #ifdef TAG_BUILD
-bool create_jump_hints(pathfinding_data *pf_data, collision_bsp *bsp, user_hint_parallelogram *parallelogram, char const *name, real_vector3d const *normal0, real_vector3d const *normal1, unsigned long const *jump_height_flags, bool magic_lift, bool report_errors);
-bool create_climb_hints(pathfinding_data *pf_data, collision_bsp *bsp, user_hint_line_segment *line_segment, char const *name, real_vector3d const *normal0, real_vector3d const *normal1, bool report_errors);
-static bool climb_hint_find_wall_normal(real_point3d const *start, real_vector3d const *surface_normal, real_vector3d const *direction, real_vector3d const *vector, real_vector3d *normal, real distance);
 
 /* sector_analysis.cpp and sector_geometry.cpp */
 bool sector_is_perch(pathfinding_data *pf_data, firing_position_definition *firing_position, long sector_index);
@@ -169,12 +163,6 @@ extern char const *character_jump_height_enum_strings[];
 extern char const *object_ai_size_enum_strings[];
 
 static bool translate_user_hint_point_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-static bool translate_user_hint_ray_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-static bool translate_user_hint_line_segment_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-static bool translate_user_hint_parallelogram_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-static bool translate_pathfinding_hint_v1(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-static bool translate_pathfinding_hint_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-static bool translate_pathfinding_hint_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
 
 /* whether an actor climbs or jumps to this point */
 
@@ -192,55 +180,6 @@ bool ai_hint_marker_valid(object_marker *marker)
 		result = true;
 	}
 	return result;
-}
-
-short ai_hint_get_vault_markers(long object_index, object_marker *markers, short max_vault_hints, short movement_flags)
-{
-	short current_index = 0;
-	if (TEST_BIT(movement_flags, _movement_hint_vault_step_bit))
-	{
-		current_index = object_get_markers_by_string_id(object_index, _string_id_hint_vault_step, &markers[current_index], max_vault_hints - current_index);
-	}
-	if (current_index < max_vault_hints && TEST_BIT(movement_flags, _movement_hint_vault_crouch_bit))
-	{
-		current_index += object_get_markers_by_string_id(object_index, _string_id_hint_vault_crouch, &markers[current_index], max_vault_hints - current_index);
-	}
-	return current_index;
-}
-
-short ai_hint_get_mount_markers(long object_index, object_marker *markers, short max_mount_hints, short movement_flags)
-{
-	short current_index = 0;
-	if (TEST_BIT(movement_flags, _movement_hint_mount_step_bit))
-	{
-		current_index = object_get_markers_by_string_id(object_index, _string_id_hint_mount_step, &markers[current_index], max_mount_hints - current_index);
-	}
-	if (current_index < max_mount_hints)
-	{
-		if (TEST_BIT(movement_flags, _movement_hint_mount_crouch_bit))
-		{
-			current_index += object_get_markers_by_string_id(object_index, _string_id_hint_mount_crouch, &markers[current_index], max_mount_hints - current_index);
-		}
-		if (current_index < max_mount_hints && TEST_BIT(movement_flags, _movement_hint_mount_stand_bit))
-		{
-			current_index += object_get_markers_by_string_id(object_index, _string_id_hint_mount_stand, &markers[current_index], max_mount_hints - current_index);
-		}
-	}
-	return current_index;
-}
-
-short ai_hint_get_hoist_markers(long object_index, object_marker *markers, short max_hoist_hints, short movement_flags)
-{
-	short current_index = 0;
-	if (TEST_BIT(movement_flags, _movement_hint_hoist_crouch_bit))
-	{
-		current_index += object_get_markers_by_string_id(object_index, _string_id_hint_hoist_crouch, &markers[current_index], max_hoist_hints - current_index);
-	}
-	if (current_index < max_hoist_hints && TEST_BIT(movement_flags, _movement_hint_hoist_stand_bit))
-	{
-		current_index += object_get_markers_by_string_id(object_index, _string_id_hint_hoist_stand, &markers[current_index], max_hoist_hints - current_index);
-	}
-	return current_index;
 }
 
 static bool ai_hint_find_root_entry_matrix(long unit_index, string_id mode_name, string_id state_name, real_point3d const *anchor_point, real_vector3d const *anchor_alignment, real_matrix4x3 *world_root_matrix)
@@ -344,60 +283,90 @@ bool ai_hint_find_root_entry_point(long actor_index, string_id mode_name, string
 	return result;
 }
 
-static void render_hoist_hints(long object_index, dword flags, bool active_only)
+void render_arrow(real_point3d *point, real_vector3d *vector, real length, real_argb_color const *color);
+
+void render_arrow(real_point3d *point0, real_point3d *point1, real_argb_color const *color);
+
+void user_hint_render_point(user_hint_point *point)
 {
-	object_marker markers[k_max_object_hint_markers];
-	short num_hoists = ai_hint_get_hoist_markers(object_index, markers, NUMBEROF(markers), (short)flags);
-	for (short hoist_index = 0; hoist_index < num_hoists; hoist_index++)
+	real_point3d world_point;
+	ai_point_get_position(&point->point, &world_point);
+	render_debug_sphere(true, &world_point, 0.06f, global_real_argb_blue);
+	render_debug_string_at_point(&world_point, "point", global_real_argb_blue);
+}
+
+void user_hint_render_ray(user_hint_ray *ray)
+{
+	real_point3d world_point;
+	ai_point_get_position(&ray->point, &world_point);
+	render_debug_sphere(true, &world_point, 0.06f, global_real_argb_blue);
+	render_arrow(&world_point, &ray->vector, 1.0f, global_real_argb_blue);
+	render_debug_string_at_point(&world_point, "ray", global_real_argb_blue);
+}
+
+void user_hint_render_line_segment(user_hint_line_segment *line_segment)
+{
+	real_point3d world_point0;
+	real_point3d world_point1;
+	ai_point_get_position(&line_segment->point0, &world_point0);
+	ai_point_get_position(&line_segment->point1, &world_point1);
+	render_debug_sphere(true, &world_point0, 0.06f, global_real_argb_blue);
+	render_debug_sphere(true, &world_point1, 0.06f, global_real_argb_blue);
+	render_debug_line(true, &world_point0, &world_point1, global_real_argb_yellow);
 	{
-		object_marker *current = &markers[hoist_index];
-		if (!active_only || ai_hint_marker_valid(current))
+		real_point3d guide_point;
+		if (world_point0.z < world_point1.z)
 		{
-			real_point3d point;
-			point_from_line3d(&current->matrix.position, &current->matrix.forward, 0.01f, &point);
-			render_debug_vector(true, &point, &current->matrix.forward, 0.2f, global_real_argb_red);
-			render_debug_vector(true, &point, &current->matrix.up, current->radius, global_real_argb_blue);
-			point_from_line3d(&point, &current->matrix.up, (current->radius / 2.0f), &point);
-			render_debug_string_at_point(&point, "H", global_real_argb_blue);
+			guide_point = world_point0;
+			guide_point.z = world_point1.z;
+			render_debug_line(true, &world_point0, &guide_point, global_real_argb_white);
+		}
+		else
+		{
+			guide_point = world_point1;
+			guide_point.z = world_point0.z;
+			render_debug_line(true, &world_point1, &guide_point, global_real_argb_white);
 		}
 	}
 }
 
-static void render_vault_hints(long object_index, dword flags, bool active_only)
+void user_hint_render_parallelogram(user_hint_parallelogram *parallelogram)
 {
-	object_marker markers[k_max_object_hint_markers];
-	short num_vaults = ai_hint_get_vault_markers(object_index, markers, NUMBEROF(markers), (short)flags);
-	for (short vault_index = 0; vault_index < num_vaults; vault_index++)
-	{
-		object_marker *current = &markers[vault_index];
-		if (!active_only || ai_hint_marker_valid(current))
-		{
-			real_point3d point;
-			point_from_line3d(&current->matrix.position, &current->matrix.forward, 0.01f, &point);
-			render_debug_vector(true, &point, &current->matrix.forward, 0.2f, global_real_argb_red);
-			render_debug_vector(true, &point, &current->matrix.up, current->radius, global_real_argb_green);
-			point_from_line3d(&point, &current->matrix.up, (current->radius / 2.0f), &point);
-			render_debug_string_at_point(&point, "V", global_real_argb_green);
-		}
-	}
+	real_point3d wp0;
+	real_point3d wp1;
+	real_point3d wp2;
+	real_point3d wp3;
+	real_point3d mean;
+	ai_point_get_position(&parallelogram->point0, &wp0);
+	ai_point_get_position(&parallelogram->point1, &wp1);
+	ai_point_get_position(&parallelogram->point2, &wp2);
+	ai_point_get_position(&parallelogram->point3, &wp3);
+	render_debug_sphere(true, &wp0, 0.06f, global_real_argb_blue);
+	render_debug_sphere(true, &wp1, 0.06f, global_real_argb_blue);
+	render_debug_sphere(true, &wp2, 0.06f, global_real_argb_blue);
+	render_debug_sphere(true, &wp3, 0.06f, global_real_argb_blue);
+	render_debug_line(true, &wp0, &wp1, global_real_argb_blue);
+	render_debug_line(true, &wp2, &wp3, global_real_argb_blue);
+	render_arrow(&wp0, &wp2, global_real_argb_yellow);
+	render_arrow(&wp1, &wp3, global_real_argb_yellow);
+	add_vectors3d((real_vector3d const *)&wp0, (real_vector3d const *)&wp1, (real_vector3d *)&mean);
+	add_vectors3d((real_vector3d const *)&mean, (real_vector3d const *)&wp2, (real_vector3d *)&mean);
+	add_vectors3d((real_vector3d const *)&mean, (real_vector3d const *)&wp3, (real_vector3d *)&mean);
+	scale_vector3d((real_vector3d const *)&mean, 0.25f, (real_vector3d *)&mean);
+	render_debug_string_at_point(&mean, "parallelogram", global_real_argb_blue);
 }
 
-static void render_mount_hints(long object_index, dword flags, bool active_only)
+void render_flight_hint(user_flight_hint *flight_hint)
 {
-	object_marker markers[k_max_object_hint_markers];
-	short num_mounts = ai_hint_get_mount_markers(object_index, markers, NUMBEROF(markers), (short)flags);
-	for (short mount_index = 0; mount_index < num_mounts; mount_index++)
+	for (short point_index = 0; point_index < flight_hint->points.count; point_index++)
 	{
-		object_marker *current = &markers[mount_index];
-		if (!active_only || ai_hint_marker_valid(current))
+		real_point3d *flight_point0 = &TAG_BLOCK_GET_ELEMENT(&flight_hint->points, point_index, user_hint_flight_point)->point;
+		if (point_index < flight_hint->points.count - 1)
 		{
-			real_point3d point;
-			point_from_line3d(&current->matrix.position, &current->matrix.forward, 0.01f, &point);
-			render_debug_vector(true, &point, &current->matrix.forward, 0.2f, global_real_argb_red);
-			render_debug_vector(true, &point, &current->matrix.up, current->radius, global_real_argb_orange);
-			point_from_line3d(&point, &current->matrix.up, (current->radius / 2.0f), &point);
-			render_debug_string_at_point(&point, "M", global_real_argb_orange);
+			real_point3d *flight_point1 = &TAG_BLOCK_GET_ELEMENT(&flight_hint->points, point_index + 1, user_hint_flight_point)->point;
+			render_debug_line(true, flight_point0, flight_point1, global_real_argb_yellow);
 		}
+		render_debug_point(true, flight_point0, 0.1f, global_real_argb_yellow);
 	}
 }
 

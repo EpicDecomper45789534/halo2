@@ -144,15 +144,9 @@ struct orders_definition_v2
 
 /* ---------- prototypes */
 
-bool orders_complete(order_ending_definition *ending, long squad_index, long squad_group_index);
-bool squad_condition_satisfied(order_completion_condition_definition *condition, long squad_index, bool *error_occurred);
-bool group_condition_satisfied(order_completion_condition_definition *condition, long squad_group_index, bool *error_occurred);
-bool players_in_trigger_volume(short trigger_volume_index, bool all);
 #ifndef TAG_BUILD
-static void verify_script_index(short index, char const *name);
+void verify_script_index(short index, char const *name);
 #endif
-bool ai_verify_order(long order_index, bool report_errors);
-bool ai_verify_trigger(long trigger_index, bool report_errors);
 
 /* ---------- tag definitions */
 
@@ -169,16 +163,44 @@ extern tag_block_definition order_completion_block;
 extern tag_block_definition order_ending_block;
 
 static char *format_order_completion_condition(long tag_index, tag_block *block, long element_index, char *string, long size);
-static tag_block *custom_area_block_search(long tag_index, tag_field const *field, void const *block_index_reference, void const *parent_element);
-static bool custom_area_block_matches(tag_field const *field, tag_block_definition const *block_definition);
-static char *format_area_reference(long tag_index, tag_block *block, long element_index, char *string, long size);
-static bool translate_area_reference_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-static bool translate_orders_v1_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-static bool translate_orders_v2_v3(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
 
 #endif
 
+short order_dialogue_type_convert(short type)
+{
+	short result = NONE;
+
+	if (type == 0)
+	{
+		result = NONE;
+	}
+	else
+	{
+		result = type + _dialogue_new_order_advance - 1;
+	}
+
+	return result;
+}
+
 #ifdef TAG_BUILD
+
+bool orders_verify_script_references(orders_definition *orders, bool suppress_errors)
+{
+	bool valid = true;
+
+	orders->enter_script_index = NONE;
+	if (strlen(orders->script_name) > 0)
+	{
+		orders->enter_script_index = hs_find_script_by_name(orders->script_name);
+		if (orders->enter_script_index == NONE && !suppress_errors)
+		{
+			error(_error_category_design, _error_silent, "AI ERROR: Entry script %s not found for orders %s", orders->script_name, orders->name);
+			valid = false;
+		}
+	}
+
+	return valid;
+}
 
 bool trigger_verify_script_references(trigger_definition *trigger, bool suppress_errors)
 {
@@ -204,7 +226,16 @@ bool trigger_verify_script_references(trigger_definition *trigger, bool suppress
 
 #else
 
-static void verify_script_index(short index, char const *name)
+bool orders_verify_script_references(orders_definition *orders, bool suppress_errors)
+{
+	bool valid = true;
+
+	verify_script_index(orders->enter_script_index, orders->script_name);
+
+	return valid;
+}
+
+void verify_script_index(short index, char const *name)
 {
 	match_vassert(
 		THIS_FILE,

@@ -1,3 +1,4 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 #include "cseries/cseries.h"
 #include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
@@ -596,6 +597,48 @@ wchar_t *csnzprintf(wchar_t *buffer, size_t buffer_size, size_t size, wchar_t co
 	return buffer;
 }
 
+char *csnzappendf(char *buffer, size_t size, char const *format, ...)
+{
+	va_list arglist;
+	long current_length = strlen_debug(buffer);
+
+	match_assert(THIS_FILE, 1237, current_length>=0 && current_length<size);
+
+	va_start(arglist, format);
+	cvsnzprintf(buffer + current_length, size - current_length, format, arglist);
+	va_end(arglist);
+
+	return buffer;
+}
+
+wchar_t *csnzappendf(wchar_t *buffer, size_t size, wchar_t const *format, ...)
+{
+	va_list arglist;
+	long current_length = wcslen(buffer);
+
+	match_assert(THIS_FILE, 1256, current_length>=0 && current_length<size);
+
+	va_start(arglist, format);
+	cvsnzprintf(buffer + current_length, size - current_length, format, arglist);
+	va_end(arglist);
+
+	return buffer;
+}
+
+char *csnzappendf(char *buffer, size_t buffer_size, size_t size, char const *format, ...)
+{
+	va_list arglist;
+	long current_length = strlen_debug(buffer);
+
+	match_assert(THIS_FILE, 1278, current_length>=0 && current_length<size);
+
+	va_start(arglist, format);
+	cvsnzprintf(buffer + current_length, buffer_size - current_length, size == _TRUNCATE ? _TRUNCATE : size - current_length, format, arglist);
+	va_end(arglist);
+
+	return buffer;
+}
+
 inline int _vsnprintf_s(char *buffer, size_t capacity, size_t count, char const *format, va_list args)
 {
 	int result = __stdio_common_vsnprintf_s(*__local_stdio_printf_options(), buffer, capacity, count, format, NULL, args);
@@ -740,6 +783,16 @@ void *cache_pointers_get(long handle)
 	match_assert(THIS_FILE, 248, handle >= 0 && handle < cache_pointers_count);
 
 	return cache_pointers[handle];
+}
+
+long cache_pointers_store(void *pointer)
+{
+	match_assert(THIS_FILE, 258, cache_pointers_count < cache_pointers_max_count);
+
+	long handle = cache_pointers_count;
+	cache_pointers_count++;
+	cache_pointers[handle] = pointer;
+	return handle;
 }
 
 void memmove_guarded(void *destination, void const *source, size_t size, void *bounds_start, size_t bounds_size)

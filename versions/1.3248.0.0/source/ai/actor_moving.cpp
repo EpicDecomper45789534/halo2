@@ -74,16 +74,10 @@
 
 /* ---------- prototypes */
 
-static void path_step_update(long actor_index);
 static bool actor_test_destination_internal(long actor_index, real destination_tolerance);
-static bool actor_persistent_override_get_movement(long actor_index, real_vector3d *override_direction);
-static void actor_movement_update_posing(long actor_index);
 static void reset_destination_orders(actor_destination_orders *orders);
-static bool actor_move_to_firing_position_internal(long actor_index, short type, firing_position_ref fp_ref, path_state *cached_path_state, bool keep_moving);
-static real climbing_finish_distance(long unit_index);
-static bool handle_jump_perch_attach(long actor_index, real_vector3d *desired_facing_vector, short *desired_facing_direction);
-static bool actor_moving_handle_object_hint(long actor_index, short hint_type, bool allow_jump, real_vector3d *desired_facing_vector, short *desired_facing_direction, real_vector3d *desired_throttle);
-static real actor_get_max_jump_speed(long actor_index, bool *infinite_jump);
+bool actor_move_to_firing_position_internal(long actor_index, short type, firing_position_ref fp_ref, path_state *cached_path_state, bool keep_moving);
+real actor_get_max_jump_speed(long actor_index, bool *infinite_jump);
 static void path_result_reset(long actor_index, bool reset_error_stage);
 static void path_finish(long actor_index, bool allow_attach);
 static void path_fail(long actor_index);
@@ -148,6 +142,66 @@ static bool actor_test_destination_internal(long actor_index, real destination_t
 	return finished_path;
 }
 
+bool actor_move_to_point(
+	long actor_index,
+	real_point3d *destination,
+	long sector_index,
+	long ignore_target_object_index,
+	bool keep_moving)
+{
+	ai_point3d ai_destination;
+
+	ai_destination.point = *destination;
+	ai_destination.reference_frame = NONE;
+	return actor_move_to_point(actor_index, &ai_destination, sector_index, ignore_target_object_index, keep_moving);
+}
+
+bool actor_move_to_point(
+	long actor_index,
+	ai_point3d *destination,
+	long sector_index,
+	long ignore_target_object_index,
+	bool keep_moving)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = true;
+
+	match_assert(THIS_FILE, 930, destination);
+
+	if (actor->state.flying || sector_index != NONE)
+	{
+		actor_set_current_firing_position(actor_index, FP_REF_NONE);
+		if (actor->control.path.destination_orders.destination_type != _destination_raw_location ||
+			actor->control.path.destination_orders.raw.sector_index != sector_index ||
+			ai_distance_squared3d(destination, &actor->control.path.destination_orders.raw.point) > (0.1f * 0.1f))
+		{
+			actor_path_clear(actor_index);
+			reset_destination_orders(&actor->control.path.destination_orders);
+			actor->control.path.destination_orders.destination_type = _destination_raw_location;
+			actor->control.path.destination_orders.keep_moving = keep_moving;
+			actor->control.path.destination_orders.raw.point = *destination;
+			actor->control.path.destination_orders.raw.sector_index = sector_index;
+			actor->control.path.destination_orders.ignore_target_object_index = ignore_target_object_index;
+			if (actor->state.flying)
+			{
+				actor->control.flying_turn.movement_mode = _movement_mode_none;
+			}
+			result = actor_path_refresh(actor_index, true, NULL);
+		}
+		else if (actor->meta.pathfinding_timeslice && !actor->control.path.refreshed_this_tick)
+		{
+			result = actor_path_refresh(actor_index, false, NULL);
+		}
+	}
+	else
+	{
+		actor_path_clear(actor_index);
+		result = false;
+	}
+
+	return result;
+}
+
 static void reset_destination_orders(actor_destination_orders *orders)
 {
 	orders->destination_type = _destination_none;
@@ -162,43 +216,12 @@ static void reset_destination_orders(actor_destination_orders *orders)
 	orders->arrive_at_cover = false;
 }
 
-static bool actor_move_to_firing_position_internal(
+bool actor_move_to_firing_position_internal(
 	long actor_index,
 	short type,
 	firing_position_ref fp_ref,
 	path_state *cached_path_state,
-	bool keep_moving)
-{
-	bool result = true;
-	actor_datum *actor = actor_get(actor_index);
-
-	if (actor->control.path.destination_orders.destination_type != type ||
-		*(long *)&actor->control.path.destination_orders.firing_position.firing_position_index != *(long *)&fp_ref)
-	{
-		actor_path_clear(actor_index);
-		if (cached_path_state != NULL)
-		{
-			actor->control.path.path.error_info = cached_path_state->error_info;
-		}
-		reset_destination_orders(&actor->control.path.destination_orders);
-		actor->control.path.destination_orders.destination_type = type;
-		actor->control.path.destination_orders.firing_position.firing_position_index = fp_ref;
-		actor->control.path.destination_orders.firing_position.hit_waypoint = false;
-		actor->firing_positions.moved_away_from_firing_position = false;
-		actor->control.path.destination_orders.keep_moving = keep_moving;
-		result = actor_path_refresh(actor_index, true, cached_path_state);
-	}
-	else if (actor->meta.pathfinding_timeslice && !actor->control.path.refreshed_this_tick)
-	{
-		if (actor->control.path.path.error_info.error_stage > 0)
-		{
-			cached_path_state = NULL;
-		}
-		result = actor_path_refresh(actor_index, false, cached_path_state);
-	}
-
-	return result;
-}
+	bool keep_moving);
 
 bool actor_move_to_perch(
 	long actor_index,
@@ -231,6 +254,43 @@ bool actor_move_animation_busy(long actor_index)
 	actor_datum *actor = actor_get(actor_index);
 	bool busy = actor->meta.unit_index != NONE && unit_is_busy(actor->meta.unit_index);
 	return busy;
+}
+
+bool actor_test_movement_type(long actor_index, long movement_type)
+{
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->meta.unit_index != NONE)
+	{
+		result = unit_animation_test_seat_and_state(actor->meta.unit_index, (string_id)movement_type, _string_id_idle);
+	}
+	return result;
+}
+
+bool actor_test_jump(long actor_index, real_point3d *departure_point, real_point3d *target_point)
+{
+	bool infinite_jump;
+	real max_jump_velocity = actor_get_max_jump_speed(actor_index, &infinite_jump);
+	bool result = false;
+
+	if (infinite_jump)
+	{
+		result = true;
+	}
+	else
+	{
+		real_vector3d aim_vector;
+		result = projectile_aim_ballistic(max_jump_velocity, 1.0f, departure_point, target_point, NULL, NULL, NULL, false, &aim_vector, NULL, NULL, NULL, NULL, NULL);
+	}
+
+	return result;
+}
+
+bool actor_test_jump(long actor_index, real_point3d *target_point)
+{
+	actor_datum *actor = actor_get(actor_index);
+	return actor_test_jump(actor_index, &actor->input.position.body_position, target_point);
 }
 
 static void path_result_reset(long actor_index, bool reset_error_stage)

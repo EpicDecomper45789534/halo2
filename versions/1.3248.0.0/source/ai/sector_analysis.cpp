@@ -55,22 +55,8 @@ struct wall_base_vertex
 
 /* ---------- prototypes */
 
-static bool runtime_leanable_wall_alignment(pathfinding_data *pf_data, long link_index, real_vector3d *alignment_out);
 #ifdef TAG_BUILD
 bool test_point_set_attachment(cs_point_set *point_set, short structure_bsp_index, structure_bsp *structure_bsp);
-static long link_get_wall_sector(long link_index);
-static bool wall_high_enough(long sector_index, real_point3d const *point);
-static void mark_wall_base(long link_index);
-static bool wall_leanable(long link_index, long wall_sector_index, bool *start_corner, bool *end_corner);
-static void mark_leanable_walls(void);
-static void mark_step_sectors(pathfinding_data *pf_data);
-static void mark_threshold_links(pathfinding_data *pf_data);
-static void create_breakable_surface_hints(pathfinding_data *pf_data);
-static bool wall_base_vertex_add_link(wall_base_vertex *vertices, long vertex_count, long vertex_index, long link_index);
-static bool wall_base_get_normal(pathfinding_data *pf_data, long link_index, real_vector3d *normal);
-static void verify_leanable_corners(pathfinding_data *pf_data);
-static void firing_position_classify(pathfinding_data *pf_data, firing_position_definition *firing_position, collision_result const *result);
-bool pathfinding_attach_firing_position(pathfinding_data *pf_data, short zone_index, short firing_position_index);
 #endif
 
 /* ---------- code */

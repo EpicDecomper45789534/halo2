@@ -94,17 +94,14 @@ struct ai_vehicle_candidate
 void squads_build_hierarchy(void);
 #endif
 
-void cs_transfer_helper(long ai_index, short mode);
 long cs_find_player_unit(long actor_index);
 
-static void ai_scripting_kill_internal(long ai_index, bool silent);
-static long ai_scripting_count_internal(long ai_index, short count_type, long *original_count_reference, real *strength_reference);
-static void ai_scripting_migrate_internal(long source_ai_index, long target_squad_index, bool generate_stimulus, bool advancing_stimulus);
+void ai_scripting_kill_internal(long ai_index, bool silent);
+long ai_scripting_count_internal(long ai_index, short count_type, long *original_count_reference, real *strength_reference);
+void ai_scripting_migrate_internal(long source_ai_index, long target_squad_index, bool generate_stimulus, bool advancing_stimulus);
 static void ai_scripting_migrate_by_unit_internal(long unit_index, long ai_index, bool generate_stimulus, bool advancing_stimulus);
-static short unit_get_driver_seat(long unit_index);
-static bool seat_occupied(long vehicle_index, short seat_index, unit_datum *vehicle_unit);
-static void ai_vehicle_enter_internal(long ai_index, long vehicle_index, long hs_unit_seat_designator, bool immediate);
-static int __cdecl ai_scripting_vehicle_candidate_qsort(void const *p1, void const *p2);
+void ai_vehicle_enter_internal(long ai_index, long vehicle_index, long hs_unit_seat_designator, bool immediate);
+int __cdecl ai_scripting_vehicle_candidate_qsort(void const *p1, void const *p2);
 
 /* ---------- globals */
 
@@ -112,87 +109,54 @@ ai_script_context global_script_context;
 
 /* ---------- code */
 
-void ai_index_to_string(long ai_index, scenario *scenario, char *buffer, long bufsize)
+void ai_index_to_string(long ai_index, scenario *scenario, char *buffer, long bufsize);
+
+long ai_index_get_actor(long ai_index);
+
+bool squad_member_of_ai_index(long squad_index, long ai_index)
 {
-	if (ai_index == NONE)
+	bool result = false;
+
+	switch (AI_INDEX_GET_TYPE(ai_index))
 	{
-		csstrnzcpy(buffer, "none", bufsize);
+	case _ai_index_squad:
+		result = squad_index == DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_index);
+		break;
+	case _ai_index_squad_group:
+		result = squad_ancestor_of_squad_group(squad_index, DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_index));
+		break;
+	case _ai_index_actor:
+	case _ai_index_starting_location:
+		result = false;
+		break;
 	}
-	else
-	{
-		switch (AI_INDEX_GET_TYPE(ai_index))
-		{
-		case _ai_index_squad:
-			{
-				struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_index)), struct squad_definition);
-				csnzprintf(buffer, bufsize, "%s", squad_definition->name);
-			}
-			break;
-		case _ai_index_squad_group:
-			{
-				struct squad_group_definition *squad_group_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squad_groups, DATUM_INDEX_TO_ABSOLUTE_INDEX(DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_index)), struct squad_group_definition);
-				csnzprintf(buffer, bufsize, "%s", squad_group_definition->name);
-			}
-			break;
-		case _ai_index_actor:
-		case _ai_index_starting_location:
-			csnzprintf(buffer, bufsize, "Actor (%i)", ai_index_get_actor(ai_index));
-			break;
-		default:
-			csstrnzcpy(buffer, "<error>", bufsize);
-			break;
-		}
-	}
+
+	return result;
 }
 
-long ai_index_get_actor(long ai_index)
+bool actor_member_of_ai_index(long actor_index, long ai_index)
 {
-	long actor_index = NONE;
+	bool result = false;
 
-	if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_actor)
+	switch (AI_INDEX_GET_TYPE(ai_index))
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_index);
-		actor_index = datum_absolute_index_to_index(actor_data, absolute_index);
-		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-	}
-	else if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_starting_location)
-	{
-		short squad_index = AI_INDEX_SQUAD_FROM_STARTING_LOCATION(ai_index);
-		if (squad_index >= 0 && squad_index < global_scenario_get()->ai_squads.count)
+	case _ai_index_squad:
+	case _ai_index_squad_group:
 		{
-			struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), struct squad_definition);
-			short start_location_index = AI_INDEX_STARTING_LOCATION_INDEX(ai_index);
-			if (start_location_index >= 0 && start_location_index < squad_definition->starting_locations.count)
+			actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+			if (actor->meta.squad_index != NONE)
 			{
-				actor_starting_location_definition *start_location = TAG_BLOCK_GET_ELEMENT(&squad_definition->starting_locations, start_location_index, actor_starting_location_definition);
-				squad_actor_iterator iterator;
-				squad_actor_iterator_new(&iterator, squad_index);
-				actor_datum *actor;
-				while ((actor = squad_actor_iterator_next(&iterator)) != NULL)
-				{
-					if (actor->meta.starting_location_name == *(long *)&start_location->name)
-					{
-						actor_index = iterator.index;
-						break;
-					}
-				}
-			}
-			else
-			{
-				error(_error_silent, "AI WARNING: Bad starting location index (%i) in ai_index", start_location_index);
+				result = squad_member_of_ai_index(actor->meta.squad_index, ai_index);
 			}
 		}
-		else if (squad_index != k_ai_index_none_squad_index)
-		{
-			error(_error_silent, "AI WARNING: Bad squad_index (%i) in ai_index", squad_index);
-		}
-	}
-	else
-	{
-		error(_error_silent, "AI WARNING: Attempted to call ai_index_get_actor on a non-actor ai_index");
+		break;
+	case _ai_index_actor:
+	case _ai_index_starting_location:
+		result = actor_index == ai_index_get_actor(ai_index);
+		break;
 	}
 
-	return actor_index;
+	return result;
 }
 
 void ai_index_squad_iterator_new(long ai_index, ai_index_squad_iterator *iterator)
@@ -320,6 +284,193 @@ actor_datum *ai_index_actor_iterator_next(ai_index_actor_iterator *iterator)
 	return result;
 }
 
+long object_list_from_ai_reference(long ai_index)
+{
+	long object_list_index = NONE;
+
+	if (ai_index != NONE)
+	{
+		object_list_index = object_list_new();
+		if (object_list_index != NONE)
+		{
+			ai_index_actor_iterator iterator;
+			ai_index_actor_iterator_new(ai_index, &iterator);
+			actor_datum *actor;
+			while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+			{
+				if (actor->meta.unit_index != NONE)
+				{
+					object_list_add(object_list_index, actor->meta.unit_index);
+				}
+				if (actor->meta.swarm_index != NONE)
+				{
+					swarm_creature_iterator creature_iterator;
+					swarm_creature_iterator_new(actor->meta.swarm_index, &creature_iterator);
+					creature_datum *creature;
+					while ((creature = swarm_creature_iterator_next(&creature_iterator)) != NULL)
+					{
+						object_list_add(object_list_index, creature_iterator.creature_index);
+					}
+				}
+			}
+		}
+	}
+
+	return object_list_index;
+}
+
+long object_get_ai(long object_index)
+{
+	bool valid = false;
+	long ai_index;
+
+	if (object_index != NONE)
+	{
+		object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
+		if (TEST_BIT(_object_mask_unit, object->object.object_identifier.get_type()))
+		{
+			unit_datum *unit = (unit_datum *)object;
+			if (unit->unit.actor_index != NONE)
+			{
+				ai_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.actor_index) | (_ai_index_actor << 30);
+				valid = true;
+			}
+		}
+	}
+
+	if (!valid)
+	{
+		ai_index = AI_INDEX_NONE_ACTOR;
+	}
+
+	return ai_index;
+}
+
+void ai_scripting_detach_unit(long unit_index)
+{
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		error(_error_silent, "%s: ai_detach_unit 0x%04X",
+			hs_runtime_get_executing_thread_name(),
+			DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index));
+	}
+#endif
+
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
+		if (unit->unit.actor_index != NONE)
+		{
+			actor_delete(unit->unit.actor_index, false);
+		}
+	}
+}
+
+void ai_scripting_detach_units(long object_list_index)
+{
+	long object_list_reference_index;
+	long object_index = object_list_get_first(object_list_index, &object_list_reference_index);
+	while (object_index != NONE)
+	{
+		ai_scripting_detach_unit(object_index);
+		object_index = object_list_get_next(object_list_index, &object_list_reference_index);
+	}
+}
+
+void ai_scripting_cannot_die(long ai_index, bool cannot_die)
+{
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->meta.unit_index != NONE)
+		{
+			object_scripting_cannot_die(actor->meta.unit_index, cannot_die);
+		}
+		else if (actor->meta.swarm_index != NONE)
+		{
+			swarm_creature_iterator creature_iterator;
+			swarm_creature_iterator_new(actor->meta.swarm_index, &creature_iterator);
+			creature_datum *creature;
+			while ((creature = swarm_creature_iterator_next(&creature_iterator)) != NULL)
+			{
+				object_scripting_cannot_die(creature_iterator.creature_index, cannot_die);
+			}
+		}
+	}
+}
+
+bool ai_scripting_vitality_pinned(long ai_index)
+{
+	bool result = true;
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->meta.unit_index != NONE)
+		{
+			result = object_scripting_vitality_pinned(actor->meta.unit_index);
+		}
+		else if (actor->meta.swarm_index != NONE)
+		{
+			swarm_creature_iterator creature_iterator;
+			swarm_creature_iterator_new(actor->meta.swarm_index, &creature_iterator);
+			creature_datum *creature;
+			while ((creature = swarm_creature_iterator_next(&creature_iterator)) != NULL)
+			{
+				result = object_scripting_vitality_pinned(creature_iterator.creature_index);
+				if (!result)
+				{
+					break;
+				}
+			}
+		}
+		if (!result)
+		{
+			break;
+		}
+	}
+
+	return result;
+}
+
+void ai_scripting_place2(long ai_index, short count)
+{
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		char aibuf[256];
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_place %s",
+			hs_runtime_get_executing_thread_name(),
+			aibuf);
+	}
+#endif
+
+	if (ai_index != NONE)
+	{
+#ifdef TAG_BUILD
+		squads_build_hierarchy();
+#endif
+		if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_squad)
+		{
+			if (count > 0)
+			{
+				short squad_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(ai_index);
+				squad_create(squad_index, NONE, count, false, true);
+			}
+		}
+		else
+		{
+			error(_error_silent, "AI WARNING: ai_place <squad> <count> must take a SQUAD");
+		}
+		ai_globals->last_squad_placed = ai_index;
+	}
+}
+
 void ai_scripting_place_in_vehicle(long ai_index, long parent_ai_index)
 {
 #ifdef DEBUG
@@ -374,7 +525,7 @@ void ai_scripting_kill(long ai_index)
 	ai_scripting_kill_internal(ai_index, false);
 }
 
-static void ai_scripting_kill_internal(long ai_index, bool silent)
+void ai_scripting_kill_internal(long ai_index, bool silent)
 {
 	if (ai_index != NONE)
 	{
@@ -405,6 +556,37 @@ void ai_scripting_kill_silent(long ai_index)
 	ai_scripting_kill_internal(ai_index, true);
 }
 
+void ai_scripting_disposable(long ai_index, bool disposable)
+{
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		char aibuf[256];
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_disposable %s %s",
+			hs_runtime_get_executing_thread_name(),
+			aibuf,
+			disposable ? "true" : "false");
+	}
+#endif
+
+	if (ai_index != NONE)
+	{
+		ai_index_actor_iterator iterator;
+		ai_index_actor_iterator_new(ai_index, &iterator);
+		actor_datum *actor;
+		while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+		{
+			actor->meta.disposable = disposable;
+			if (disposable && actor->meta.clump_index != NONE)
+			{
+				clump_datum *clump = DATUM_GET(clump_data, actor->meta.clump_index, clump_datum);
+				clump->contains_disposable = true;
+			}
+		}
+	}
+}
+
 void ai_scripting_erase_all(void)
 {
 #ifdef DEBUG
@@ -416,6 +598,16 @@ void ai_scripting_erase_all(void)
 #endif
 
 	ai_erase(NONE, false);
+}
+
+void ai_scripting_deselect(void)
+{
+#ifdef DEBUG
+	if (ai_globals->ai_initialized_for_map)
+	{
+		ai_debug_select_actor(NONE, NONE);
+	}
+#endif
 }
 
 void ai_scripting_select_squad(long ai_index)
@@ -462,7 +654,23 @@ void ai_scripting_set_deaf(long ai_index, bool deaf)
 	}
 }
 
-static long ai_scripting_count_internal(long ai_index, short count_type, long *original_count_reference, real *strength_reference)
+void ai_scripting_set_active_camo(long ai_index, bool camo)
+{
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		actor_set_active_camo(iterator.actor_index, camo);
+	}
+}
+
+long ai_scripting_swarm_count(long ai_index)
+{
+	return ai_scripting_count_internal(ai_index, _ai_count_swarm, NULL, NULL);
+}
+
+long ai_scripting_count_internal(long ai_index, short count_type, long *original_count_reference, real *strength_reference)
 {
 	long count = 0;
 	long original_count = 0;
@@ -534,6 +742,138 @@ long ai_scripting_nonswarm_count(long ai_index)
 	return ai_scripting_count_internal(ai_index, _ai_count_nonswarm, NULL, NULL);
 }
 
+long ai_scripting_living_count(long ai_index)
+{
+	return ai_scripting_count_internal(ai_index, _ai_count_living, NULL, NULL);
+}
+
+real ai_scripting_living_fraction(long ai_index)
+{
+	real living_fraction = 0.0f;
+	long original_count;
+	long living_count = ai_scripting_count_internal(ai_index, _ai_count_living, &original_count, NULL);
+	if (original_count > 0)
+	{
+		living_fraction = (real)living_count / (real)original_count;
+	}
+
+	return living_fraction;
+}
+
+real ai_scripting_strength(long ai_index)
+{
+	real strength = 0.0f;
+	ai_scripting_count_internal(ai_index, _ai_count_living, NULL, &strength);
+	return strength;
+}
+
+void ai_scripting_migrate(long source_index, long target_index)
+{
+#ifdef DEBUG
+	if (ai_debug.print_migration || ai_debug.print_scripting)
+	{
+		char source_name[512];
+		char target_name[512];
+		ai_index_to_string(source_index, global_scenario_get(), source_name, sizeof(source_name));
+		ai_index_to_string(target_index, global_scenario_get(), target_name, sizeof(target_name));
+		error(_error_silent, "%s: ai_migrate %s %s",
+			hs_runtime_get_executing_thread_name(),
+			source_name,
+			target_name);
+	}
+#endif
+
+	if (AI_INDEX_GET_TYPE(target_index) == _ai_index_squad)
+	{
+		ai_scripting_migrate_internal(source_index, DATUM_INDEX_TO_ABSOLUTE_INDEX(target_index), false, false);
+	}
+	else
+	{
+		error(_error_silent, "AI WARNING: Migration target is not a squad");
+	}
+}
+
+void ai_scripting_migrate_by_unit(long object_list_index, long ai_index)
+{
+#ifdef DEBUG
+	if (ai_debug.print_migration || ai_debug.print_scripting)
+	{
+		char target_name[512];
+		ai_index_to_string(ai_index, global_scenario_get(), target_name, sizeof(target_name));
+		error(_error_silent, "%s: ai_migrate_by_unit <some guys> %s",
+			hs_runtime_get_executing_thread_name(),
+			target_name);
+	}
+#endif
+
+	if (object_list_index != NONE && ai_index != NONE)
+	{
+		long object_list_reference_index;
+		long object_index = object_list_get_first(object_list_index, &object_list_reference_index);
+		while (object_index != NONE)
+		{
+			object_datum *unit = (object_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_unit);
+			if (unit != NULL)
+			{
+				ai_scripting_migrate_by_unit_internal(object_index, ai_index, false, false);
+				long child_object_index = unit->object.first_child_object_index;
+				while (child_object_index != NONE)
+				{
+					object_datum *child_object = (object_datum *)object_get_and_verify_type(child_object_index, _object_mask_all);
+					if (TEST_BIT(_object_mask_unit, child_object->object.object_identifier.get_type()))
+					{
+						ai_scripting_migrate_by_unit_internal(child_object_index, ai_index, false, false);
+					}
+					child_object_index = child_object->object.next_object_index;
+				}
+			}
+			object_index = object_list_get_next(object_list_index, &object_list_reference_index);
+		}
+		ai_update_team_status();
+		squads_update_dirty_status();
+	}
+}
+
+static void ai_scripting_migrate_by_unit_internal(long unit_index, long ai_index, bool generate_stimulus, bool advancing_stimulus)
+{
+	error(_error_silent, "AI WARNING: ai scripting migrate by unit is DEPRECATED");
+}
+
+void ai_scripting_migrate_and_speak(long source_index, long target_index, char const *speech_type)
+{
+#ifdef DEBUG
+	if (ai_debug.print_migration || ai_debug.print_scripting)
+	{
+		char source_name[512];
+		char target_name[512];
+		ai_index_to_string(source_index, global_scenario_get(), source_name, sizeof(source_name));
+		ai_index_to_string(target_index, global_scenario_get(), target_name, sizeof(target_name));
+		/* an original bug: speech_type is not passed, so the last %s reads garbage from the stack */
+		error(_error_silent, "%s: ai_migrate_and_speak %s %s %s",
+			hs_runtime_get_executing_thread_name(),
+			source_name,
+			target_name);
+	}
+#endif
+
+	bool advancing;
+	if (csstricmp(speech_type, "advance") == 0)
+	{
+		advancing = true;
+	}
+	else if (csstricmp(speech_type, "retreat") == 0)
+	{
+		advancing = false;
+	}
+	else
+	{
+		error(_error_silent, "ai_migrate_and_speak: unknown speech type '%s' (must be 'advance' or 'retreat')", speech_type);
+		advancing = false;
+	}
+
+	ai_scripting_migrate_internal(source_index, target_index, true, advancing);
+}
+
 void ai_scripting_allegiance(short team1_index, short team2_index)
 {
 #ifdef DEBUG
@@ -582,6 +922,199 @@ void ai_scripting_allegiance(short team1_index, short team2_index)
 	}
 }
 
+void ai_scripting_allegiance_remove(short team1_index, short team2_index)
+{
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		error(_error_silent, "%s: ai_allegiance_remove %d %d",
+			hs_runtime_get_executing_thread_name(),
+			team1_index,
+			team2_index);
+	}
+#endif
+
+	if (team1_index != NONE && team2_index != NONE)
+	{
+		game_allegiance_remove(team1_index, team2_index);
+	}
+}
+
+bool ai_scripting_allegiance_broken(short team1_index, short team2_index)
+{
+	bool result = false;
+
+	if (team1_index != NONE && team2_index != NONE)
+	{
+		result = game_team_is_ally(team1_index, team2_index) && game_team_is_enemy(team1_index, team2_index);
+	}
+
+	return result;
+}
+
+void ai_vehicle_enter(long ai_index, long unit_index, long hs_unit_seat_designator)
+{
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		char aibuf[256];
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_go_to_vehicle %s 0x%04X hs_seat_designator: 0x%x08",
+			hs_runtime_get_executing_thread_name(),
+			aibuf,
+			DATUM_INDEX_TO_ABSOLUTE_INDEX(unit_index),
+			hs_unit_seat_designator);
+	}
+#endif
+
+	ai_vehicle_enter_internal(ai_index, unit_index, hs_unit_seat_designator, false);
+}
+
+int __cdecl ai_scripting_vehicle_candidate_qsort(void const *p1, void const *p2)
+{
+	ai_vehicle_candidate const *candidate1 = (ai_vehicle_candidate const *)p1;
+	ai_vehicle_candidate const *candidate2 = (ai_vehicle_candidate const *)p2;
+
+	if (candidate1->executing != candidate2->executing)
+	{
+		return candidate1->executing ? 1 : -1;
+	}
+	if (candidate1->distance_squared < candidate2->distance_squared)
+	{
+		return -1;
+	}
+	if (candidate1->distance_squared > candidate2->distance_squared)
+	{
+		return 1;
+	}
+
+	return 0;
+}
+
+void ai_vehicle_enter2(long ai_index, long unit_index)
+{
+	ai_vehicle_enter(ai_index, unit_index, NONE);
+}
+
+void ai_scripting_braindead(long ai_index, bool braindead)
+{
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		char aibuf[256];
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_braindead %s %s",
+			hs_runtime_get_executing_thread_name(),
+			aibuf,
+			braindead ? "on" : "off");
+	}
+#endif
+
+	if (ai_index != NONE)
+	{
+		ai_index_actor_iterator iterator;
+		ai_index_actor_iterator_new(ai_index, &iterator);
+		while (ai_index_actor_iterator_next(&iterator) != NULL)
+		{
+			actor_braindead(iterator.actor_index, braindead);
+		}
+	}
+}
+
+void ai_scripting_braindead_by_unit(long object_list_index, bool braindead)
+{
+	long object_list_reference_index;
+	long object_index = object_list_get_first(object_list_index, &object_list_reference_index);
+
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		error(_error_silent, "%s: ai_braindead_by_unit <some guys> %s",
+			hs_runtime_get_executing_thread_name(),
+			braindead ? "on" : "off");
+	}
+#endif
+
+	while (object_index != NONE)
+	{
+		unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_unit);
+		if (unit != NULL)
+		{
+			long actor_index = unit->unit.actor_index;
+			if (actor_index != NONE)
+			{
+				actor_braindead(actor_index, braindead);
+			}
+			long child_object_index = unit->object.first_child_object_index;
+			while (child_object_index != NONE)
+			{
+				object_datum *child_object = (object_datum *)object_get_and_verify_type(child_object_index, _object_mask_all);
+				if (TEST_BIT(_object_mask_unit, child_object->object.object_identifier.get_type()))
+				{
+					unit_datum *child_unit = (unit_datum *)child_object;
+					long child_actor_index = child_unit->unit.actor_index;
+					if (child_actor_index != NONE)
+					{
+						actor_braindead(child_actor_index, braindead);
+					}
+				}
+				child_object_index = child_object->object.next_object_index;
+			}
+		}
+		object_index = object_list_get_next(object_list_index, &object_list_reference_index);
+	}
+}
+
+void ai_scripting_ignore(long object_list_index, bool ignore)
+{
+	long object_list_reference_index;
+	long object_index = object_list_get_first(object_list_index, &object_list_reference_index);
+
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		error(_error_silent, "%s: ai_disregard <some guys> %s",
+			hs_runtime_get_executing_thread_name(),
+			ignore ? "on" : "off");
+	}
+#endif
+
+	while (object_index != NONE)
+	{
+		unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_unit);
+		if (unit != NULL)
+		{
+			unit->unit.flags.set(_unit_ignored_by_actors_bit, ignore);
+		}
+		object_index = object_list_get_next(object_list_index, &object_list_reference_index);
+	}
+}
+
+void ai_scripting_prefer_target(long object_list_index, bool prefer)
+{
+	long object_list_reference_index;
+	long object_index = object_list_get_first(object_list_index, &object_list_reference_index);
+
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		error(_error_silent, "%s: ai_prefer_target <some guys> %s",
+			hs_runtime_get_executing_thread_name(),
+			prefer ? "on" : "off");
+	}
+#endif
+
+	while (object_index != NONE)
+	{
+		unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_unit);
+		if (unit != NULL)
+		{
+			unit->unit.flags.set(_unit_preferred_target_bit, prefer);
+		}
+		object_index = object_list_get_next(object_list_index, &object_list_reference_index);
+	}
+}
+
 void ai_scripting_force_active(long ai_index, bool active)
 {
 #ifdef DEBUG
@@ -604,6 +1137,31 @@ void ai_scripting_force_active(long ai_index, bool active)
 		while ((squad = ai_index_squad_iterator_next(&iterator)) != NULL)
 		{
 			SET_FLAG(squad->flags, _squad_runtime_force_active_bit, active);
+		}
+	}
+}
+
+void ai_scripting_berserk(long ai_index, bool berserk)
+{
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		char aibuf[256];
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_berserk %s",
+			hs_runtime_get_executing_thread_name(),
+			aibuf);
+	}
+#endif
+
+	if (ai_index != NONE)
+	{
+		ai_index_actor_iterator iterator;
+		ai_index_actor_iterator_new(ai_index, &iterator);
+		actor_datum *actor;
+		while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+		{
+			actor_berserk(iterator.actor_index, berserk);
 		}
 	}
 }
@@ -671,6 +1229,59 @@ bool ai_scripting_trigger_test(char const *trigger_name, long ai_index)
 	return result;
 }
 
+short ai_spawn_count(long ai_index)
+{
+	short result = 0;
+	ai_index_squad_iterator iterator;
+	ai_index_squad_iterator_new(ai_index, &iterator);
+	squad_datum *squad;
+	while ((squad = ai_index_squad_iterator_next(&iterator)) != NULL)
+	{
+		result += squad->spawn_count;
+	}
+
+	return result;
+}
+
+void ai_vehicle_flip(long vehicle_index)
+{
+	unit_action_request request;
+	request.type = _unit_action_vehicle_flip;
+	request.vehicle_flip.flipper_unit_index = NONE;
+	unit_action_submit(vehicle_index, &request);
+}
+
+long ai_vehicle_get(long ai_index)
+{
+	long result = NONE;
+	if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_actor || AI_INDEX_GET_TYPE(ai_index) == _ai_index_starting_location)
+	{
+		long actor_index = ai_index_get_actor(ai_index);
+		if (actor_index != NONE)
+		{
+			actor_datum *actor = (actor_datum *)datum_try_and_get(actor_data, actor_index);
+			if (actor != NULL)
+			{
+				unit_datum *unit = (unit_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_unit);
+				if (unit->object.parent_object_index != NONE)
+				{
+					object_datum *parent_object = (object_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_all);
+					if (parent_object->object.object_identifier.get_type() == _object_type_vehicle)
+					{
+						result = unit->object.parent_object_index;
+					}
+				}
+			}
+		}
+	}
+	else
+	{
+		error(_error_silent, "AI WARNING: Unable to retrieve vehicle for squads or squad-groups (only individual actors)");
+	}
+
+	return result;
+}
+
 real ai_scripting_play_sound_internal(long actor_index, long cs_index, long sound_definition_index, string_id sound_effect_id, real blocking_fraction, real scale)
 {
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
@@ -696,6 +1307,79 @@ real ai_scripting_play_sound_internal(long actor_index, long cs_index, long soun
 	return result;
 }
 
+short ai_play_line(long ai_index, string_id line_name)
+{
+	real max_duration = 0.0f;
+	if (line_name != _string_id_invalid)
+	{
+		ai_index_actor_iterator iterator;
+		ai_index_actor_iterator_new(ai_index, &iterator);
+		if (ai_index_actor_iterator_next(&iterator) != NULL)
+		{
+			real duration;
+			mission_dialogue_play_line(iterator.actor_index, NONE, line_name, &duration);
+			if (duration > max_duration)
+			{
+				max_duration = duration;
+			}
+		}
+	}
+
+	return (short)hs_seconds_to_ticks(max_duration);
+}
+
+short ai_play_line_on_object(long object_index, string_id line_name)
+{
+	real duration = 0.0f;
+	if (line_name != _string_id_invalid)
+	{
+		mission_dialogue_play_line_on_object(object_index, line_name, &duration);
+	}
+
+	return (short)hs_seconds_to_ticks(duration);
+}
+
+bool ai_scripting_wall_lean(long ai_index)
+{
+	bool result = false;
+	long actor_index = ai_index_get_actor(ai_index);
+	if (actor_index != NONE)
+	{
+		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+		result = unit_action_submit(actor->meta.unit_index, _unit_action_wall_lean);
+	}
+
+	return result;
+}
+
+bool flock_start(string_id flock_name)
+{
+	bool result = false;
+	long flock_index = flock_get_by_name(flock_name);
+	if (flock_index != NONE)
+	{
+		flock_datum *flock = DATUM_GET(flocks_data, flock_index, flock_datum);
+		flock->emitting = true;
+		result = true;
+	}
+
+	return result;
+}
+
+bool flock_stop(string_id flock_name)
+{
+	bool result = false;
+	long flock_index = flock_get_by_name(flock_name);
+	if (flock_index != NONE)
+	{
+		flock_datum *flock = DATUM_GET(flocks_data, flock_index, flock_datum);
+		flock->emitting = false;
+		result = true;
+	}
+
+	return result;
+}
+
 bool ai_scripting_flock_delete(string_id flock_name)
 {
 	bool result = false;
@@ -709,11 +1393,747 @@ bool ai_scripting_flock_delete(string_id flock_name)
 	return result;
 }
 
+bool ai_scene_start1(string_id scene_name, long cs_index, long ai_index0)
+{
+	bool result = false;
+	if (scene_name != _string_id_invalid)
+	{
+		result = mission_dialogue_start_scene(scene_name, cs_index, ai_index0, NONE, NONE);
+	}
+
+	return result;
+}
+
+bool ai_scene_start2(string_id scene_name, long cs_index, long ai_index0, long ai_index1)
+{
+	bool result = false;
+	if (scene_name != _string_id_invalid)
+	{
+		result = mission_dialogue_start_scene(scene_name, cs_index, ai_index0, ai_index1, NONE);
+	}
+
+	return result;
+}
+
+void ai_scripting_render_paths_all(void)
+{
+#ifdef DEBUG
+	ai_debug.render_paths = true;
+	ai_debug.render_paths_raw = true;
+	ai_debug.render_paths_smoothed = true;
+	ai_debug.render_paths_avoided = true;
+	ai_debug.render_paths_avoidance_obstacles = true;
+	ai_debug.render_paths_error_thresholds = true;
+#endif
+}
+
+void cs_fly_to(long point_ref)
+{
+	cs_fly_to2(point_ref, 0.0f);
+}
+
+void cs_fly_to2(long point_ref, real tolerance)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_fly_to;
+		cs->command.ref_index = point_ref;
+		cs->command.parameter1 = tolerance;
+	}
+}
+
+void cs_fly_to_and_face(long point_ref, long point_ref2)
+{
+	cs_fly_to_and_face2(point_ref, point_ref2, 0.0f);
+}
+
+void cs_fly_to_and_face2(long point_ref, long point_ref2, real tolerance)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_fly_to_and_face;
+		cs->command.ref_index = point_ref;
+		cs->command.ref_index2 = point_ref2;
+		cs->command.parameter1 = tolerance;
+	}
+}
+
+void cs_fly_by(long point_ref)
+{
+	cs_fly_by2(point_ref, 0.0f);
+}
+
+void cs_fly_by2(long point_ref, real tolerance)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_fly_by;
+		cs->command.ref_index = point_ref;
+		cs->command.parameter1 = tolerance;
+	}
+}
+
+void cs_go_to(long point_ref)
+{
+	cs_go_to2(point_ref, 0.0f);
+}
+
+void cs_go_to2(long point_ref, real throttle_scale)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_go_to;
+		cs->command.ref_index = point_ref;
+		cs->command.parameter1 = throttle_scale;
+	}
+}
+
+void cs_go_by(long p1, long p2)
+{
+	cs_go_by2(p1, p2, 0.0f);
+}
+
+void cs_go_by2(long p1, long p2, real throttle_scale)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_go_by;
+		cs->command.ref_index = p1;
+		cs->command.ref_index2 = p2;
+		cs->command.parameter1 = throttle_scale;
+	}
+}
+
+void cs_go_to_and_face(long p1, long p2)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_go_to_and_face;
+		cs->command.ref_index = p1;
+		cs->command.ref_index2 = p2;
+	}
+}
+
+void cs_start_to(long point_ref)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_start_to;
+		cs->command.ref_index = point_ref;
+	}
+}
+
+bool cs_moving(void)
+{
+	bool result = false;
+	if (cs_globals.actor_index != NONE)
+	{
+		result = actor_path_executing(cs_globals.actor_index);
+	}
+
+	return result;
+}
+
+void cs_approach(long object_index, real distance, real max_distance, real follow_distance)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs_approach_reset(cs_globals.cs_index);
+		cs->command.atom_type = _ai_atom_approach;
+		cs->approach_pending = true;
+		cs->approach_blocking = true;
+		cs->approach_object_index = object_index;
+		cs->approach_distance_sq = SQR(distance);
+		cs->approach_max_distance_sq = SQR(max_distance);
+		cs->approach_follow_distance_sq = SQR(follow_distance);
+		if (object_index != NONE)
+		{
+			cs_face_object(true, object_index);
+		}
+	}
+}
+
+void cs_start_approach(long object_index, real distance, real max_distance, real follow_distance)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_approach;
+		cs->approach_pending = true;
+		cs->approach_blocking = false;
+		cs->approach_object_index = object_index;
+		cs->approach_distance_sq = SQR(distance);
+		cs->approach_max_distance_sq = SQR(max_distance);
+		cs->approach_follow_distance_sq = SQR(follow_distance);
+		if (object_index != NONE)
+		{
+			cs_face_object(true, object_index);
+		}
+	}
+}
+
+void cs_approach_player(real distance, real max_distance, real follow_distance)
+{
+	cs_approach(NONE, distance, max_distance, follow_distance);
+}
+
+void cs_start_approach_player(real distance, real max_distance, real follow_distance)
+{
+	cs_start_approach(NONE, distance, max_distance, follow_distance);
+}
+
+void cs_approach_stop(void)
+{
+	if (cs_globals.cs_index != NONE)
+	{
+		cs_approach_reset(cs_globals.cs_index);
+	}
+}
+
+void cs_face(bool face, long point_ref)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs_aim(face, point_ref);
+		if (face)
+		{
+			cs->face_exactly = true;
+			cs->face_lower_weapon = true;
+		}
+	}
+}
+
+void cs_face_object(bool face, long object_index)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs_aim_object(face, object_index);
+		if (face)
+		{
+			cs->face_exactly = true;
+			cs->face_lower_weapon = true;
+		}
+	}
+}
+
+void cs_face_player(bool face)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs_aim_player(face);
+		if (face)
+		{
+			cs->face_exactly = true;
+			cs->face_lower_weapon = true;
+		}
+	}
+}
+
+void cs_aim(bool aim, long point_ref)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->aim_at_target = aim;
+		if (aim)
+		{
+			cs->aim_target.type = _cs_target_specification_point;
+			cs->aim_target.index = point_ref;
+			cs->face_lower_weapon = false;
+		}
+		cs_look(aim, point_ref);
+	}
+}
+
+void cs_aim_player(bool aim)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE && cs_globals.actor_index != NONE)
+	{
+		long actor_index = cs_globals.actor_index;
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		if (aim)
+		{
+			long unit_index = cs_find_player_unit(actor_index);
+			if (unit_index != NONE)
+			{
+				cs->aim_at_target = true;
+				cs->aim_target.type = _cs_target_specification_object;
+				cs->aim_target.index = unit_index;
+				cs_look_object(true, unit_index);
+				cs->face_lower_weapon = false;
+			}
+			else
+			{
+				cs->aim_at_target = false;
+				cs_look_object(false, NONE);
+			}
+		}
+		else
+		{
+			cs->aim_at_target = false;
+			cs_look_object(false, NONE);
+		}
+	}
+}
+
+void cs_aim_object(bool aim, long object_index)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->aim_at_target = aim;
+		if (aim)
+		{
+			cs->look_at_target = false;
+			cs->aim_target.type = _cs_target_specification_object;
+			cs->aim_target.index = object_index;
+			cs->face_lower_weapon = false;
+		}
+		cs_look_object(aim, object_index);
+	}
+}
+
+void cs_look(bool look, long point_ref)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->look_at_target = look;
+		if (look)
+		{
+			cs->look_target.type = _cs_target_specification_point;
+			cs->look_target.index = point_ref;
+		}
+	}
+}
+
+void cs_look_player(bool look)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE && cs_globals.actor_index != NONE)
+	{
+		long actor_index = cs_globals.actor_index;
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		if (look)
+		{
+			long unit_index = cs_find_player_unit(actor_index);
+			if (unit_index != NONE)
+			{
+				cs->look_at_target = true;
+				cs->look_target.type = _cs_target_specification_object;
+				cs->look_target.index = unit_index;
+			}
+			else
+			{
+				cs->look_at_target = false;
+			}
+		}
+		else
+		{
+			cs->look_at_target = false;
+		}
+	}
+}
+
+void cs_look_object(bool look, long object_index)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->look_at_target = look;
+		if (look)
+		{
+			cs->look_target.type = _cs_target_specification_object;
+			cs->look_target.index = object_index;
+		}
+	}
+}
+
+void cs_shoot_at_target(bool shoot)
+{
+	cs_shoot_at_target2(shoot, NONE);
+}
+
+void cs_shoot_at_target2(bool shoot, long object_index)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->shoot_at_target = shoot;
+		if (shoot && object_index != NONE)
+		{
+			cs->aim_at_target = true;
+			cs->aim_target.type = _cs_target_specification_object;
+			cs->aim_target.index = object_index;
+			cs->look_at_target = false;
+		}
+	}
+}
+
+void cs_shoot_at_point(bool shoot, long point_ref)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->shoot_at_target = shoot;
+		if (shoot && point_ref != NONE)
+		{
+			cs->aim_at_target = true;
+			cs->aim_target.type = _cs_target_specification_point;
+			cs->aim_target.index = point_ref;
+			cs->look_at_target = false;
+		}
+	}
+}
+
+void cs_pause(real time)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_pause;
+		cs->command.parameter1 = (real)game_seconds_to_ticks_round(time);
+	}
+}
+
+void cs_grenade(long point, short mod)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_grenade;
+		cs->command.ref_index = point;
+		cs->command.atom_modifier = mod;
+	}
+}
+
+void cs_jump(real angle, real velocity)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_jump;
+		cs->command.parameter1 = angle;
+		cs->command.parameter2 = velocity;
+	}
+}
+
+void cs_jump_to_point(real hor_vel, real vert_vel)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_targeted_jump;
+		cs->command.parameter1 = hor_vel;
+		cs->command.parameter2 = vert_vel;
+	}
+}
+
+void cs_vocalize(short type)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_vocalize;
+		cs->command.atom_modifier = type;
+	}
+}
+
+void cs_play_sound(long sound_definition_index)
+{
+	cs_play_sound3(sound_definition_index, 1.0f, 1.0f);
+}
+
 void cs_play_sound3(long sound_definition_index, real blocking_fraction, real scale)
 {
 	match_assert(THIS_FILE, 4481, cs_globals.actor_index != NONE);
 	if (cs_globals.cs_index != NONE)
 	{
 		ai_scripting_play_sound_internal(cs_globals.actor_index, cs_globals.cs_index, sound_definition_index, _string_id_empty_string, blocking_fraction, scale);
+	}
+}
+
+void cs_play_line(string_id line_name)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE && cs_globals.actor_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		mission_dialogue_play_line(cs_globals.actor_index, cs_globals.cs_index, line_name, NULL);
+	}
+}
+
+void cs_die(short type)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_die;
+		cs->command.atom_modifier = type;
+	}
+}
+
+void cs_movement_mode(short mode)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		if (mode >= 0 && mode < k_actor_movement_mode_count)
+		{
+			cs->animation_mode = g_movement_mode_names[mode];
+		}
+		else
+		{
+			cs->animation_mode = NONE;
+		}
+	}
+}
+
+void cs_crouch(bool crouch)
+{
+	cs_crouch2(crouch, 0.0f);
+}
+
+void cs_crouch2(bool crouch, real interval)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->crouch = crouch;
+		if (interval > _real_epsilon)
+		{
+			cs->crouch_speed = 1.0f / interval;
+		}
+	}
+}
+
+void cs_go_to_vehicle(long vehicle_index)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_vehicle;
+		cs->command.ref_index = vehicle_index;
+	}
+}
+
+void cs_set_behavior(short behavior)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_behavior;
+		cs->command.atom_modifier = behavior;
+	}
+}
+
+void cs_deploy_turret(long point_ref)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->command.atom_type = _ai_atom_deploy_turret;
+		cs->command.ref_index = point_ref;
+	}
+}
+
+void cs_ignore_obstacles(bool ignore)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->ignore_obstacles = ignore;
+	}
+}
+
+void cs_vehicle_speed(real speed)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		if (speed > 0.0f)
+		{
+			cs->vehicle_speed_valid = true;
+			cs->vehicle_speed = speed;
+		}
+		else
+		{
+			cs->vehicle_speed_valid = false;
+		}
+	}
+}
+
+void cs_boost(bool boost)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->boosting = boost;
+	}
+}
+
+void cs_abort_on_alert(bool abort)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->abort_on_alert = abort;
+	}
+}
+
+void cs_abort_on_damage(bool abort)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->abort_on_damage = abort;
+	}
+}
+
+void cs_abort_on_combat_status(short combat_status)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->abort_on_combat_status = combat_status;
+	}
+}
+
+void cs_enable_targeting(bool enable)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->enable_targeting = enable;
+		if (enable)
+		{
+			cs->enable_looking = enable;
+		}
+	}
+}
+
+void cs_enable_looking(bool enable)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->enable_looking = enable;
+	}
+}
+
+void cs_enable_moving(bool enable)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->enable_moving = enable;
+	}
+}
+
+void cs_enable_dialogue(bool enable)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->enable_dialogue = enable;
+	}
+}
+
+void cs_suppress_dialogue_global(bool suppress)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->suppress_global_dialogue = suppress;
+	}
+}
+
+void cs_set_style(long style_index)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->style_index = style_index;
+		cs->style_index_valid = true;
+	}
+}
+
+void cs_force_combat_status(short combat_status)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		if (combat_status >= 0 && combat_status < 5)
+		{
+			cs->forced_combat_status = combat_status;
+		}
+		else
+		{
+			error(_error_silent, "CS ERROR: cs_force_combat_status takes an integer between 0 (no override) and %i (active)", 5);
+		}
+	}
+}
+
+void cs_enable_pathfinding_failsafe(bool enable)
+{
+	command_script_datum *cs = NULL;
+	if (cs_globals.cs_index != NONE)
+	{
+		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
+		cs->failsafe_pathfinding = enable;
 	}
 }

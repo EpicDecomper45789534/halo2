@@ -32,18 +32,18 @@
 
 /* ---------- prototypes */
 
-static bool path_find(pathfinding_data const *pf_data, path_state const *state, obstacle_path *path, bool ignore_broken_surfaces, struct obstacles const *obstacles, real radius, real_point2d const *start, long start_sector_index, real_point2d const *goal, long goal_sector_index, bool final_step, bool ignore_optional);
-static void path_new(obstacle_path *path, struct obstacles const *obstacles, structure_bsp const *structure, bool ignore_broken_surfaces, real radius, real_point2d const *start, long start_sector_index, real_point2d const *goal, long goal_sector_index, bool ignore_optional);
+bool path_find(pathfinding_data const *pf_data, path_state const *state, obstacle_path *path, bool ignore_broken_surfaces, struct obstacles const *obstacles, real radius, real_point2d const *start, long start_sector_index, real_point2d const *goal, long goal_sector_index, bool final_step, bool ignore_optional);
+void path_new(obstacle_path *path, struct obstacles const *obstacles, structure_bsp const *structure, bool ignore_broken_surfaces, real radius, real_point2d const *start, long start_sector_index, real_point2d const *goal, long goal_sector_index, bool ignore_optional);
 static bool path_iterate(pathfinding_data const *pf_data, obstacle_path *path, bool final_step);
 static short path_add_steps(pathfinding_data const *pf_data, obstacle_path *path, short step_index, short seed_disc_index);
 static short path_add_step(obstacle_path *path, real_point2d const *point, long sector_index, short obstacle_index, bool obstacle_direction_index, short disc_index, real previous_distance, short previous_step_index);
 static void step_failed(obstacle_path *path, short step_index, short blocking_obstacle_index);
-static bool heap_insert(obstacle_path *path, short step_index);
+bool heap_insert(obstacle_path *path, short step_index);
 static short heap_remove(obstacle_path *path);
 static void heap_up(obstacle_path *path, short heap_index);
-static void heap_down(obstacle_path *path, short heap_index);
+void heap_down(obstacle_path *path, short heap_index);
 #ifdef DEBUG
-static bool heap_verify(obstacle_path *path, char const *string);
+bool heap_verify(obstacle_path *path, char const *string);
 static void error_heap(e_error_priority priority, obstacle_path *path);
 #else
 #define heap_verify(path, string) ((void)0)
@@ -74,6 +74,19 @@ static profile_section ai_path_obstacle_avoidance_add_step_section = { "ai_path_
 static profile_section ai_path_obstacle_avoidance_iterate_section = { "ai_path_obstacle_avoidance_iterate", NONE, true };
 
 /* ---------- code */
+
+bool path_avoid_obstacles(
+	long actor_index,
+	path_state *state,
+	short input_step_count,
+	path_step const *input_steps,
+	bool allow_high_threshold_hints,
+	short *avoided_step_count,
+	path_step *avoided_steps,
+	bool *steps_finish_path,
+	long *ignorable_obstacle_ref,
+	short *ignorable_obstacle_type_ref,
+	bool *obstacle_on_goal);
 
 void render_debug_obstacle_path(void)
 {
@@ -167,7 +180,7 @@ static void error_heap(e_error_priority priority, obstacle_path *path)
 	}
 }
 
-static bool heap_verify(obstacle_path *path, char const *string)
+bool heap_verify(obstacle_path *path, char const *string)
 {
 	for (short heap_index = 1; heap_index < path->heap_count; heap_index++)
 	{
@@ -203,7 +216,7 @@ static void heap_up(obstacle_path *path, short heap_index)
 	}
 }
 
-static void heap_down(obstacle_path *path, short heap_index)
+void heap_down(obstacle_path *path, short heap_index)
 {
 	if (heap_index < path->heap_count)
 	{
@@ -236,7 +249,7 @@ static void heap_down(obstacle_path *path, short heap_index)
 	}
 }
 
-static bool heap_insert(obstacle_path *path, short step_index)
+bool heap_insert(obstacle_path *path, short step_index)
 {
 	heap_verify(path, "heap_insert input");
 
@@ -269,7 +282,7 @@ static short heap_remove(obstacle_path *path)
 	return NONE;
 }
 
-static bool path_find(
+bool path_find(
 	pathfinding_data const *pf_data,
 	path_state const *state,
 	obstacle_path *path,
@@ -348,7 +361,7 @@ static bool path_find(
 	return path->goal_step_index != NONE;
 }
 
-static void path_new(
+void path_new(
 	obstacle_path *path,
 	struct obstacles const *obstacles,
 	structure_bsp const *structure,
