@@ -161,7 +161,7 @@ static void player_control_action_test_input(game_input_state *input_state, inpu
 static real player0_get_looking_pitch(void);
 #ifndef TAG_BUILD
 /* L"all", L"team", L"propose", L"vote", 0x83646d beside the text entry widget; the name is ours */
-wchar_t const **text_chat_command_names_get(void);
+wchar_t const **text_entry_get_commands(void);
 #endif
 
 /* a variable in the game, a literal in the tools, as in text/draw_string.cpp; the name is ours */
@@ -397,7 +397,7 @@ static void player_control_get_controller_input(long input_user_index, e_control
 				c_static_wchar_string<512> command;
 
 				command.set(EMPTY_STRING);
-				command.append(text_chat_command_names_get()[1]);
+				command.append(text_entry_get_commands()[1]);
 				command.append(L" ");
 				text_chat_widget->set_text(command.get_string());
 			}

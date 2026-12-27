@@ -56,6 +56,10 @@ public:
 
 	void item_selected(s_event_record * const &event, long const &data_index);
 
+#ifndef TAG_BUILD
+	long get_focused_item_value();
+#endif
+
 private:
 	c_list_item_widget m_list_items[k_number_of_filter_select_items];
 	c_slot2<c_filter_select_list, s_event_record *, long> m_item_selected_slot;

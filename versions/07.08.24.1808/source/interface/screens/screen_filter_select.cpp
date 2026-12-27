@@ -266,6 +266,16 @@ bool c_filter_select_list::handle_event(s_event_record *event)
 	return c_list_widget::handle_event(event);
 }
 
+#ifndef TAG_BUILD
+/* Nobody calls this in the game; the name is ours. */
+long c_filter_select_list::get_focused_item_value()
+{
+	s_list_item_datum *item = (s_list_item_datum *)datum_try_and_get(m_list_data, get_focused_item_index());
+
+	return item ? item->value : NONE;
+}
+#endif
+
 void c_filter_select_list::item_selected(s_event_record * const &event, long const &data_index)
 {
 	if (datum_try_and_get(m_list_data, data_index) != NULL)
