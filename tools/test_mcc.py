@@ -4,8 +4,10 @@ import struct
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import mcc
+import progress
 
 
 class MccTest(unittest.TestCase):
@@ -41,6 +43,20 @@ class MccTest(unittest.TestCase):
             del addresses["callee"]
             with self.assertRaisesRegex(ValueError, "unmapped reference"):
                 list(mcc.linked_functions(obj, addresses, {"caller"}, 0x180000000))
+
+    def test_partial_readme_preserves_other_programs(self):
+        with tempfile.TemporaryDirectory() as work, patch("mcc.compare", return_value=(1, 2, 39)):
+            path = Path(work) / "README.md"
+            legacy = f"badge/Programs_matched-17%20of%2017-green\n{progress.START}\nold\n{progress.END}"
+            path.write_text(legacy + "\nrest\n")
+            progress.mcc_progress(path)
+            updated = path.read_text()
+            self.assertTrue(updated.startswith(legacy))
+            self.assertTrue(updated.endswith("\nrest\n"))
+            self.assertIn("1 of 2 mapped functions", updated)
+            self.assertIn("39 bytes", updated)
+            progress.mcc_progress(path)
+            self.assertEqual(path.read_text(), updated)
 
     def test_bad_map(self):
         with tempfile.TemporaryDirectory() as work:

@@ -93,13 +93,16 @@ def linked_functions(path, addresses, wanted, base):
 
 
 def compile_unit(source, output):
-    compiler = Path(os.environ.get("MCC_CL", "build/compilers/vc141-14.16.27051/bin/cl.exe"))
+    default = "build/compilers/vc141-14.16.27051/bin/cl.exe" if os.name == "nt" else BUILD / "wibo-27051/cl.exe"
+    compiler = Path(os.environ.get("MCC_CL", default)).resolve()
     if not compiler.is_file():
         raise SystemExit(f"{compiler} is missing. See docs/mcc_2023.md for MCC setup.")
-    command = [str(compiler.resolve())]
+    command = [str(compiler)]
     env = os.environ.copy()
     if os.name != "nt":
         command.insert(0, env.get("MCC_RUNNER", "build/tools/wibo"))
+        if Path(command[0]).name == "wibo":
+            env["WIBO_PATH"] = str(compiler.parent)
         temp = str(output.parent.resolve())
         env.update(TMPDIR=temp, TMP=temp, TEMP=temp)
     subprocess.run([*command, "/nologo", "/c", "/O2", "/Gy", "/Zc:inline", "/fp:precise", f"/I{SOURCE}",
