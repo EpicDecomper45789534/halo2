@@ -5446,7 +5446,9 @@ void c_network_session::change_local_state_host_handoff(
 
 		if (new_host_peer_index == NONE)
 		{
-			state_data.handoff_eligable_peer_mask = MASK(m_session_membership.peer_count);
+			long const &peer_count = m_session_membership.peer_count;
+
+			state_data.handoff_eligable_peer_mask = FLAG(peer_count) - 1;
 			SET_BIT(state_data.handoff_eligable_peer_mask, m_local_peer_index, false);
 		}
 		else
