@@ -61,8 +61,8 @@ public:
 	virtual void set_object_interpolation_data(long state_data_size, void *state_data, s_simulation_object_interploation_data const *object_interpolation_data);
 
 protected:
-	bool item_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, s_simulation_item_state_data const *item_state_data, c_bitstream *packet, long must_leave_space_bits);
-	bool item_update_decode(bool initial_update, unsigned long *update_mask, s_simulation_item_state_data *item_state_data, c_bitstream *packet);
+	bool item_update_encode(bool initial_update, unsigned long update_mask, unsigned long *update_mask_written, s_simulation_item_state_data const *item_state_data, c_bitstream *packet, long must_leave_space_bits, bool use_entity_index);
+	bool item_update_decode(bool initial_update, unsigned long *update_mask, s_simulation_item_state_data *item_state_data, c_bitstream *packet, bool use_entity_index);
 };
 
 /* ---------- globals */
