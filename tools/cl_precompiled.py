@@ -22,7 +22,7 @@ import folded
 from cl_cache import Cache
 
 
-def run(command, source, output, folder, making):
+def run(command, source, output, folder, making, seed_pdb=None, save_pdb=None):
     """cl.run, with what wibo needs to write a precompiled header."""
     env = dict(os.environ)
     if making and os.name != "nt" and not cl.service_pack(command):
@@ -30,7 +30,7 @@ def run(command, source, output, folder, making):
         # along with wibo's own.
         dll = str(Path(__file__).absolute().parents[1] / "build/precompiled")
         env["WIBO_PATH"] = os.pathsep.join(filter(None, [dll, env.get("WIBO_PATH")]))
-    return cl.run(command, source, output, folder, env)
+    return cl.run(command, source, output, folder, env, seed_pdb=seed_pdb, save_pdb=save_pdb)
 
 
 def make(command, header, place, pch, folder):
@@ -39,7 +39,7 @@ def make(command, header, place, pch, folder):
     Path(stub).write_text(f'#include "{header}"\n')
     inside = lambda path: os.path.relpath(path, folder).replace("/", "\\")
     flags = [c for c in command if not c.startswith(("/Yu", "/Fp"))]
-    code, headers, _ = run(flags + [f"/I{inside(place)}", f"/Yc{header}", f"/Fp{inside(pch)}"], stub, obj, folder, True)
+    code, headers, _ = run(flags + [f"/I{inside(place)}", f"/Yc{header}", f"/Fp{inside(pch)}"], stub, obj, folder, True, save_pdb=pch)
     for path in (stub, obj):
         Path(path).unlink(missing_ok=True)
     if code:
@@ -82,7 +82,9 @@ def main():
         if given and not header:
             os.makedirs(os.path.dirname(path), exist_ok=True)
         used = given or os.path.relpath(pch, folder).replace("/", "\\")
-        code, headers, messages = run(command + [f"/Fp{used}"], source, output, folder, not header)
+        seed_pdb = path if (given and header and "/ZI" in command) else None
+        save_pdb = path if (given and not header and "/ZI" in command) else None
+        code, headers, messages = run(command + [f"/Fp{used}"], source, output, folder, not header, seed_pdb=seed_pdb, save_pdb=save_pdb)
         Path(pch).unlink(missing_ok=True)
         if code:
             return code

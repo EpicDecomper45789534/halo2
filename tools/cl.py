@@ -11,6 +11,7 @@ link to external_libraries in the folder of each version.
 import functools
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -254,7 +255,7 @@ def mark_padding(path):
             f.write(data)
 
 
-def run(command, source, obj, folder, env=None):
+def run(command, source, obj, folder, env=None, seed_pdb=None, save_pdb=None):
     """Compile in this folder. Returns the exit code, the headers and the messages, which are printed, too."""
     inside = lambda path: os.path.relpath(path, folder).replace("/", "\\")
     # /ZI writes a file beside the object, vc80.idb for all of a folder unless it gets a name, which wibo writes in small letters. Nobody
@@ -266,10 +267,22 @@ def run(command, source, obj, folder, env=None):
         for path in beside:
             if os.path.exists(path):  # of a compiler that was stopped
                 os.remove(path)
+        if seed_pdb:
+            for dst, end in zip(beside, (".pdb", ".idb")):
+                src = f"{seed_pdb}{end}"
+                if os.path.exists(src):
+                    shutil.copy2(src, dst)
     result = subprocess.run(command + ["/showIncludes", "/c", inside(source), f"/Fo{inside(obj)}"], cwd=folder, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    keep = set()
+    if beside and save_pdb and result.returncode == 0:
+        for src, end in zip(beside, (".pdb", ".idb")):
+            dst = f"{save_pdb}{end}"
+            keep.add(os.path.normcase(os.path.abspath(dst)))
+            if os.path.exists(src) and os.path.normcase(os.path.abspath(src)) != os.path.normcase(os.path.abspath(dst)):
+                shutil.copy2(src, dst)
     for path in beside:
-        if os.path.exists(path):
+        if os.path.exists(path) and os.path.normcase(os.path.abspath(path)) not in keep:
             os.remove(path)
     headers, messages = [], []
     for line in result.stdout.decode("latin1").splitlines():
