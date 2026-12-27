@@ -378,6 +378,253 @@ bool c_simulation_projectile_entity_definition::entity_state_lossy_compare(
 	return result;
 }
 
+void c_simulation_projectile_entity_definition::prepare_creation_data_for_gameworld(long creation_data_size, void *creation_data)
+{
+	s_simulation_projectile_creation_data *projectile_creation_data = (s_simulation_projectile_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 229, creation_data_size == sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 230, creation_data);
+
+	projectile_creation_data->target_gamestate_index = simulation_entity_get_gamestate_index(projectile_creation_data->target_entity_index);
+	if (projectile_creation_data->target_entity_index != NONE && projectile_creation_data->target_gamestate_index == NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:game:projectiles: failed to get gamestate index for entity 0x%08X", projectile_creation_data->target_entity_index));
+	}
+}
+
+void c_simulation_projectile_entity_definition::prepare_state_data_for_gameworld(unsigned long update_mask, long state_data_size, void *state_data)
+{
+	s_simulation_projectile_state_data *projectile_state_data = (s_simulation_projectile_state_data *)state_data;
+	unsigned long object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+
+	match_assert(THIS_FILE, 252, state_data_size == c_simulation_projectile_entity_definition::state_data_size());
+
+	if (object_update_mask != 0)
+	{
+		object_prepare_state_data_for_gameworld(object_update_mask, &projectile_state_data->object_state);
+	}
+}
+
+void c_simulation_projectile_entity_definition::entity_creation_encode(
+	long creation_data_size,
+	void const *creation_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_projectile_creation_data const *projectile_creation_data = (s_simulation_projectile_creation_data const *)creation_data;
+
+	match_assert(THIS_FILE, 545, creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 546, creation_data);
+	match_assert(THIS_FILE, 547, packet);
+
+	packet->push_structure("projectile-creation", NONE, 0);
+	object_creation_encode(&projectile_creation_data->object_creation, packet, use_entity_index);
+
+	packet->write_bool("owner-player-exists", projectile_creation_data->owner_player_absolute_index != NONE);
+	if (projectile_creation_data->owner_player_absolute_index != NONE)
+	{
+		packet->write_integer("owner-player-index", projectile_creation_data->owner_player_absolute_index, 4);
+	}
+
+	if (use_entity_index)
+	{
+		packet->write_bool("target-exists", projectile_creation_data->target_entity_index != NONE);
+		if (projectile_creation_data->target_entity_index != NONE)
+		{
+			replication_entity_index_encode(packet, projectile_creation_data->target_entity_index);
+			packet->write_bool("model-target-exists", projectile_creation_data->target_entity_model_target_index != NONE);
+			if (projectile_creation_data->target_entity_model_target_index != NONE)
+			{
+				packet->write_integer("target-model-target-index", projectile_creation_data->target_entity_model_target_index, 5);
+			}
+		}
+	}
+	else
+	{
+		packet->write_bool("target-exists", projectile_creation_data->target_gamestate_index != NONE);
+		if (projectile_creation_data->target_gamestate_index != NONE)
+		{
+			packet->write_integer("target-gamestate-index", projectile_creation_data->target_gamestate_index, LONG_BITS);
+			packet->write_bool("model-target-exists", projectile_creation_data->target_entity_model_target_index != NONE);
+			if (projectile_creation_data->target_entity_model_target_index != NONE)
+			{
+				packet->write_integer("target-model-target-index", projectile_creation_data->target_entity_model_target_index, 5);
+			}
+		}
+	}
+
+	packet->write_bool("tracer", projectile_creation_data->tracer);
+	packet->write_bool("disable-deceleration", projectile_creation_data->disable_deceleration);
+	packet->pop_structure("projectile-creation", NONE);
+}
+
+bool c_simulation_projectile_entity_definition::entity_creation_decode(
+	long creation_data_size,
+	void *creation_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_projectile_creation_data *projectile_creation_data = (s_simulation_projectile_creation_data *)creation_data;
+	bool decode_success = true;
+	bool object_success;
+
+	match_assert(THIS_FILE, 618, creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 619, creation_data);
+	match_assert(THIS_FILE, 620, packet);
+
+	packet->push_structure("projectile-creation", NONE, 0);
+	object_success = object_creation_decode(&projectile_creation_data->object_creation, packet, use_entity_index);
+	decode_success = decode_success && object_success;
+
+	if (packet->read_bool("owner-player-exists"))
+	{
+		projectile_creation_data->owner_player_absolute_index = packet->read_integer("owner-player-index", 4);
+		decode_success = decode_success && projectile_creation_data->owner_player_absolute_index >= 0 && projectile_creation_data->owner_player_absolute_index < k_maximum_players;
+	}
+	else
+	{
+		projectile_creation_data->owner_player_absolute_index = NONE;
+	}
+
+	if (packet->read_bool("target-exists"))
+	{
+		if (use_entity_index)
+		{
+			replication_entity_index_decode(packet, &projectile_creation_data->target_entity_index);
+		}
+		else
+		{
+			projectile_creation_data->target_gamestate_index = packet->read_integer("target-gamestate-index", LONG_BITS);
+		}
+
+		if (packet->read_bool("model-target-exists"))
+		{
+			projectile_creation_data->target_entity_model_target_index = packet->read_integer("target-model-target-index", 5);
+		}
+		else
+		{
+			projectile_creation_data->target_entity_model_target_index = NONE;
+		}
+	}
+	else
+	{
+		projectile_creation_data->target_entity_index = NONE;
+		projectile_creation_data->target_gamestate_index = NONE;
+		projectile_creation_data->target_entity_model_target_index = NONE;
+	}
+
+	projectile_creation_data->tracer = packet->read_bool("tracer");
+	projectile_creation_data->disable_deceleration = packet->read_bool("disable-deceleration");
+	packet->pop_structure("projectile-creation", NONE);
+
+	decode_success = decode_success && !packet->overflowed();
+
+	return decode_success;
+}
+
+bool c_simulation_projectile_entity_definition::entity_update_encode(
+	bool initial_update,
+	unsigned long update_mask,
+	unsigned long *update_mask_written,
+	long state_data_size,
+	void const *state_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet,
+	long must_leave_space_bits,
+	bool use_entity_index)
+{
+	s_simulation_projectile_state_data const *projectile_state_data = (s_simulation_projectile_state_data const *)state_data;
+	bool wrote_update = false;
+	unsigned long object_update_mask;
+	long object_must_leave_space_bits;
+
+	match_assert(THIS_FILE, 829, update_mask!=0);
+	match_assert(THIS_FILE, 830, (update_mask & ~MASK(k_simulation_projectile_update_flag_count))==0);
+	match_assert(THIS_FILE, 831, update_mask_written);
+	match_assert(THIS_FILE, 832, *update_mask_written==0);
+	match_assert(THIS_FILE, 833, state_data_size==sizeof(struct s_simulation_projectile_state_data));
+	match_assert(THIS_FILE, 834, state_data);
+	match_assert(THIS_FILE, 835, packet);
+
+	packet->push_structure("projectile-update", NONE, 0);
+	object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+	object_must_leave_space_bits = must_leave_space_bits + 1;
+	if (object_update_encode(initial_update, object_update_mask, update_mask_written, &projectile_state_data->object_state, packet, object_must_leave_space_bits, ensure_object_position_update_quantization_inside_bsp(), use_entity_index))
+	{
+		c_entity_update_encode_helper update;
+		long first_update_flag = k_simulation_object_update_flag_count;
+		long update_flag_count = k_simulation_projectile_update_flag_count - first_update_flag;
+		unsigned long projectile_update_mask = update_mask & (MASK(update_flag_count) << first_update_flag);
+
+		if (update.make_room_for_update(packet, must_leave_space_bits, first_update_flag, update_flag_count, projectile_update_mask))
+		{
+			if (update.write_component_header(_simulation_projectile_update_at_rest_bit, "at-rest-exists"))
+			{
+				packet->write_bool("at-rest", projectile_state_data->at_rest);
+			}
+			update.finish_component();
+
+			update.finish_update(update_mask_written);
+			wrote_update = true;
+		}
+	}
+	packet->pop_structure("projectile-update", NONE);
+
+	return wrote_update;
+}
+
+bool c_simulation_projectile_entity_definition::entity_update_decode(
+	bool initial_update,
+	unsigned long *update_mask,
+	long state_data_size,
+	void *state_data,
+	c_bitstream *packet,
+	bool use_entity_index)
+{
+	s_simulation_projectile_state_data *projectile_state_data = (s_simulation_projectile_state_data *)state_data;
+	bool decode_success = true;
+	bool object_success;
+
+	match_assert(THIS_FILE, 892, update_mask);
+	match_assert(THIS_FILE, 893, *update_mask==0);
+	match_assert(THIS_FILE, 894, state_data_size==sizeof(struct s_simulation_projectile_state_data));
+	match_assert(THIS_FILE, 895, state_data);
+	match_assert(THIS_FILE, 896, packet);
+
+	packet->push_structure("projectile-update", NONE, 0);
+	object_success = object_update_decode(initial_update, update_mask, &projectile_state_data->object_state, packet, use_entity_index);
+
+	if (packet->read_bool("at-rest-exists"))
+	{
+		projectile_state_data->at_rest = packet->read_bool("at-rest");
+		SET_FLAG(*update_mask, _simulation_projectile_update_at_rest_bit, true);
+	}
+
+	packet->pop_structure("projectile-update", NONE);
+
+	decode_success = decode_success && object_success;
+	decode_success = decode_success && !packet->overflowed();
+
+	return decode_success;
+}
+
+void c_simulation_projectile_attached_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
+}
+
+void c_simulation_projectile_effect_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
+}
+
+void c_simulation_projectile_impact_effect_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
+}
+
+void c_simulation_projectile_object_impact_effect_event_definition::prepare_event_payload(long payload_size, void *payload)
+{
+}
+
 long c_simulation_projectile_attached_event_definition::payload_size()
 {
 	return sizeof(s_simulation_projectile_attached_event_data);
