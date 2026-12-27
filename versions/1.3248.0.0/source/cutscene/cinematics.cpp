@@ -256,3 +256,26 @@ void scripted_time_code_reset(void)
 		g_time_code_stopwatch.reset();
 	}
 }
+
+real cinematic_get_vertical_field_of_view(real horizontal)
+{
+	real width = (real)(render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0);
+	real height = (real)(render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0);
+	real aspect_ratio = 16.0f / 9.0f;
+
+	if (width > 0.0f && height > 0.0f)
+	{
+		aspect_ratio = CLAMP(width / height, 0.2f, 5.0f);
+	}
+
+	real half_tangent = tangent(0.5f * horizontal);
+	if (aspect_ratio > 16.0f / 9.0f)
+	{
+		half_tangent /= 16.0f / 9.0f;
+	}
+	else
+	{
+		half_tangent /= aspect_ratio;
+	}
+	return 2.0f * arctangent(half_tangent, 1.0f);
+}
