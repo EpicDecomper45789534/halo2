@@ -23,6 +23,16 @@ def assert_paths(text):
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
     text = text.replace("operator new(unsigned int size", "operator new(size_t size")
+    if name == "sound/platform_sound.h":
+        text = text.replace("c_static_flags<128> sources_by_state", "c_static_flags<256> sources_by_state")
+    elif name == "sound/sound_manager.h":
+        text = text.replace("MAXIMUM_SOUND_SOURCES = 128,", "MAXIMUM_SOUND_SOURCES = 256,")
+    elif name == "sound/sound_manager_internals.h":
+        text = text.replace("long start_time;", "byte unknown94[8];\n\tlong start_time;")
+        for line in (327, 338, 349, 370, 381, 461, 480, 508, 515):
+            text = text.replace(f"SOUND_MANAGER_INTERNALS_H, {line},", f"SOUND_MANAGER_INTERNALS_H, {line + 10},")
+    elif name == "sound/sound_definitions.h":
+        text = text.replace("_sound_definition_use_class_minimum_distance_bit,", "_sound_definition_use_class_minimum_distance_bit = 12,")
     if name == "saved_games/game_state.h":
         text = text.replace("long unaligned_size", "size_t unaligned_size").replace("long in_size", "size_t in_size")
     elif name == "rasterizer/rasterizer_globals.h":
