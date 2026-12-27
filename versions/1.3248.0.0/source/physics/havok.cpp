@@ -1,6 +1,13 @@
 #include "mcc/vista.h"
 #include "cseries/cseries.h"
 #include "physics/havok.h"
+#include "physics/havok_component.h"
+#include "physics/impacts.h"
+#include "cache/cache_files.h"
+#include "objects/object_definitions.h"
+#include "saved_games/game_state.h"
+#include "main/console.h"
+#include "units/bipeds.h"
 #include "physics/havok_memory.h"
 #include "cseries/cseries_errors.h"
 #include "game/game_time.h"
@@ -28,6 +35,23 @@ struct s_havok_globals
 	bool garbage_collection_locked;
 };
 
+struct s_havok_gamestate
+{
+	long havok_components_allocated;
+};
+
+extern s_havok_gamestate *g_havok_game_state;
+void havok_shapes_initialize_for_new_map();
+void havok_shapes_dispose_from_old_map();
+void havok_shapes_dispose();
+void havok_simulation_island_cleanup_resources();
+void havok_shapes_initialize();
+extern c_static_array<s_status_line, 2> g_physics_debug_status_lines;
+
+// Provisional name for the MCC accessor that resolves a header's object pool handle.
+object_datum *object_header_get_datum(object_header_datum *object_header);
+__declspec(noinline) void havok_object_new(long object_index);
+void havok_object_new_internal(long object_index);
 extern s_havok_globals g_havok_globals;
 extern hkWorld *g_havok_world;
 extern s_havok_constants g_havok_constants;
@@ -189,4 +213,366 @@ void havok_notify_object_changing_region_permutation(long object_index)
 			havok_activate_object_neighbors(object_index);
 		}
 	}
+}
+
+void havok_dispose()
+{
+	match_assert(THIS_FILE, 320, havok_can_modify_state());
+
+	havok_shapes_dispose();
+	havok_memory_update_dispose();
+	havok_memory_dispose_global_allocations();
+	havok_components_dispose_global_allocations();
+	impacts_dispose_global_allocations();
+
+	match_assert(THIS_FILE, 334, g_havok_game_state!=NULL);
+}
+
+void havok_initialize_for_new_map()
+{
+	match_assert(THIS_FILE, 342, havok_can_modify_state());
+
+	havok_shapes_initialize_for_new_map();
+}
+
+void havok_dispose_from_old_map()
+{
+	match_assert(THIS_FILE, 371, havok_can_modify_state());
+
+	havok_shapes_dispose_from_old_map();
+}
+
+void havok_object_new(long object_index)
+{
+	match_assert(THIS_FILE, 1168, !g_havok_globals.rigid_bodies_active || is_havok_update_memory_initialized());
+
+	havok_memory_garbage_collect();
+	havok_object_new_internal(object_index);
+	havok_simulation_island_cleanup_resources();
+	havok_memory_garbage_collect();
+}
+
+void havok_object_new_recursive(long object_index)
+{
+	match_assert(THIS_FILE, 1232, !g_havok_globals.rigid_bodies_active || is_havok_update_memory_initialized());
+
+	havok_memory_garbage_collect();
+	havok_object_new_recursive(object_index, object_index);
+	havok_simulation_island_cleanup_resources();
+	havok_memory_garbage_collect();
+}
+
+void havok_object_rebuild(long object_index)
+{
+	havok_object_rebuild(object_index, 0);
+}
+
+void havok_object_rebuild(long object_index, long flags)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 1287, !g_havok_globals.rigid_bodies_active || is_havok_update_memory_initialized());
+
+	if (object->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+		bool was_connected_to_world = havok_component->is_connected_to_world();
+
+		match_vassert(THIS_FILE, 1294, object->object.physics_flags.test(_object_connected_to_physics_bit) || (!object->object.physics_flags.test(_object_connected_to_physics_bit)&& !was_connected_to_world), "TEST_FLAG(object->object.physics_flags, _object_connected_to_physics_bit) || (!TEST_FLAG(object->object.physics_flags, _object_connected_to_physics_bit)&& !was_connected_to_world)");
+
+		if (was_connected_to_world)
+		{
+			havok_component->disconnect_from_havok_world();
+		}
+
+		havok_component->clear_rigid_bodies();
+		havok_component->m_flags = flags;
+		havok_component_construct_rigid_bodies(object->object.havok_component_index);
+
+		if (was_connected_to_world)
+		{
+			havok_component->connect_to_havok_world();
+		}
+	}
+}
+
+void havok_object_delete(long object_index)
+{
+	match_assert(THIS_FILE, 1317, !g_havok_globals.rigid_bodies_active || is_havok_update_memory_initialized());
+
+	object_datum *object = object_get(object_index);
+	bool was_connected_to_physics = object->object.physics_flags.test(_object_connected_to_physics_bit);
+
+	if (was_connected_to_physics)
+	{
+		havok_memory_garbage_collect();
+	}
+
+	havok_object_delete_internal(object_index);
+
+	if (was_connected_to_physics)
+	{
+		havok_simulation_island_cleanup_resources();
+		havok_memory_garbage_collect();
+	}
+}
+
+void havok_object_delete_internal(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 1343, !g_havok_globals.rigid_bodies_active || is_havok_update_memory_initialized());
+
+	if (object->object.havok_component_index != NONE)
+	{
+		match_vassert(THIS_FILE, 1347, object->object.physics_flags.test(_object_allocated_havok_component_bit), "TEST_FLAG(object->object.physics_flags, _object_allocated_havok_component_bit)");
+		havok_component_delete(object->object.havok_component_index);
+		object->object.havok_component_index = NONE;
+	}
+
+	havok_notify_havok_component_deleted(object_index);
+}
+
+void havok_object_delete_recursive(long object_index)
+{
+	match_assert(THIS_FILE, 1391, !g_havok_globals.rigid_bodies_active || is_havok_update_memory_initialized());
+	match_assert(THIS_FILE, 1392, havok_can_modify_state());
+
+	object_datum *object = object_get(object_index);
+	bool was_connected_to_physics = object->object.physics_flags.test(_object_connected_to_physics_bit);
+
+	if (was_connected_to_physics)
+	{
+		havok_memory_garbage_collect();
+	}
+
+	havok_object_delete_recursive(object_index, object_index);
+
+	if (was_connected_to_physics)
+	{
+		havok_simulation_island_cleanup_resources();
+		havok_memory_garbage_collect();
+	}
+}
+
+void havok_object_new_internal(long object_index)
+{
+	object_header_datum *object_header = DATUM_GET(object_header_data, object_index, object_header_datum);
+
+	if (TEST_MASK(FLAG(object_header->type), _object_mask_unit | _object_mask_machine | _object_mask_crate | _object_mask_creature) && !TEST_BIT(object_header->flags, _object_header_being_deleted_bit))
+	{
+		object_header_datum *ultimate_parent_object_header = DATUM_GET(object_header_data, object_get_ultimate_parent(object_index), object_header_datum);
+
+		object_header_get_datum(object_header)->object.physics_flags.set(_object_has_havok_shape_phantoms_bit, false);
+
+		if (ultimate_parent_object_header->cluster_index != NONE)
+		{
+			object_datum *object = object_header_get_datum(object_header);
+
+			if (g_havok_globals.rigid_bodies_active)
+			{
+				match_assert(THIS_FILE, 1202, object->object.havok_component_index==NONE);
+
+				object->object.havok_component_index = havok_component_new(object_index);
+				havok_component_construct_rigid_bodies(object->object.havok_component_index);
+
+				c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+				if (object->object.physics_flags.test(_object_connected_to_physics_bit))
+				{
+					havok_component->connect_to_havok_world();
+				}
+
+				object_header_get_datum(object_header)->object.physics_flags.set(_object_has_havok_shape_phantoms_bit, havok_component->has_phantom_shape_in_at_least_one_rigid_body() || havok_component->using_rigid_body_no_phantom_power_version());
+			}
+
+			havok_notify_havok_component_created(object_index);
+		}
+	}
+}
+
+void havok_object_activate(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 1418, havok_can_modify_state());
+
+	if (object->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+		if (!havok_component->was_constructed_active())
+		{
+			havok_object_rebuild(object_index);
+		}
+	}
+}
+
+void havok_object_deactivate(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 1438, havok_can_modify_state());
+
+	if (TEST_MASK(FLAG(object_get_type(object_index)), _object_mask_biped))
+	{
+		biped_notify_deactivated(object_index);
+	}
+
+	if (object->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+		if (havok_component->was_constructed_active())
+		{
+			havok_object_rebuild(object_index);
+		}
+	}
+}
+
+bool havok_can_allocate_space_for_instance_of_object_definition(long object_definition_index)
+{
+	object_definition *definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object_definition_index);
+	match_assert(THIS_FILE, 1462, definition);
+	bool has_space = true;
+
+	match_assert(THIS_FILE, 1465, havok_can_modify_state());
+
+	if (TEST_MASK(FLAG(definition->object.type), _object_mask_unit | _object_mask_machine | _object_mask_crate | _object_mask_creature))
+	{
+		if (!g_havok_globals.rigid_bodies_active)
+		{
+			has_space = g_havok_game_state->havok_components_allocated < c_havok_component::k_maximum_havok_component_count;
+		}
+		else
+		{
+			match_assert(THIS_FILE, 1475, g_havok_component_data->maximum_count==c_havok_component::k_maximum_havok_component_count);
+			match_assert(THIS_FILE, 1476, g_havok_game_state->havok_components_allocated==g_havok_component_data->actual_count);
+			has_space = g_havok_component_data->actual_count < g_havok_component_data->maximum_count;
+		}
+	}
+
+	return has_space;
+}
+
+void havok_notify_havok_component_created(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 1491, havok_can_modify_state());
+
+	if (!object->object.physics_flags.test(_object_allocated_havok_component_bit))
+	{
+		match_assert(THIS_FILE, 1495, g_havok_game_state!=NULL);
+		object->object.physics_flags.set(_object_allocated_havok_component_bit, true);
+		g_havok_game_state->havok_components_allocated++;
+		match_assert(THIS_FILE, 1500, IN_RANGE(g_havok_game_state->havok_components_allocated, 1, c_havok_component::k_maximum_havok_component_count));
+	}
+}
+
+void havok_notify_havok_component_deleted(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 1511, havok_can_modify_state());
+
+	if (object->object.physics_flags.test(_object_allocated_havok_component_bit))
+	{
+		match_assert(THIS_FILE, 1515, g_havok_game_state!=NULL);
+		object->object.physics_flags.set(_object_allocated_havok_component_bit, false);
+		g_havok_game_state->havok_components_allocated--;
+		match_assert(THIS_FILE, 1520, IN_RANGE(g_havok_game_state->havok_components_allocated, 0, c_havok_component::k_maximum_havok_component_count-1));
+	}
+}
+
+void havok_object_set_position(long object_index, bool rotation_only, bool is_editor_update)
+{
+	object_datum *object = object_get(object_index);
+
+	if (object->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+
+		if (!havok_component->has_infinite_inertia_tensor() || !rotation_only)
+		{
+			bool const unmovable = havok_component->is_sentinal() || havok_component->is_keyframed();
+
+			match_assert(THIS_FILE, 2757, havok_component->get_object_index()==object_index);
+
+			if (!unmovable || (is_editor_update && !havok_component->is_sentinal()))
+			{
+				havok_component->align_rigid_bodies_to_object_tranform(object->object.havok_component_index);
+			}
+		}
+	}
+}
+
+void havok_object_set_velocities(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity, bool force_active)
+{
+	object_datum *object = object_get(object_index);
+
+	if (object->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+
+		if (force_active || havok_component->is_active())
+		{
+			e_object_type object_type = object_get_type(object_index);
+			long const object_mask_object_with_dangles = _object_mask_vehicle;
+
+			if (TEST_MASK(FLAG(object_type), object_mask_object_with_dangles))
+			{
+				long rigid_body_index = havok_component->get_object_postion_controlling_rigid_body_index();
+				if (rigid_body_index != NONE && !havok_component->get_rigid_body_is_fixed(rigid_body_index) && !havok_component->get_rigid_body_is_keyframed(rigid_body_index))
+				{
+					if (translational_velocity != NULL)
+					{
+						havok_component->set_rigid_body_linear_velocity(rigid_body_index, translational_velocity);
+					}
+
+					if (angular_velocity != NULL)
+					{
+						havok_component->set_rigid_body_angular_velocity(rigid_body_index, angular_velocity);
+					}
+				}
+			}
+			else
+			{
+				for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
+				{
+					if (!havok_component->get_rigid_body_is_fixed(rigid_body_index) && !havok_component->get_rigid_body_is_keyframed(rigid_body_index))
+					{
+						if (translational_velocity != NULL)
+						{
+							havok_component->set_rigid_body_linear_velocity(rigid_body_index, translational_velocity);
+						}
+
+						if (angular_velocity != NULL)
+						{
+							havok_component->set_rigid_body_angular_velocity(rigid_body_index, angular_velocity);
+						}
+					}
+				}
+			}
+
+			if (force_active && havok_component->is_connected_to_world())
+			{
+				havok_component->force_activate();
+			}
+		}
+	}
+}
+
+void havok_initialize()
+{
+	match_assert(THIS_FILE, 290, g_havok_game_state==NULL);
+	match_assert(THIS_FILE, 291, havok_can_modify_state());
+
+	g_havok_game_state = (s_havok_gamestate *)game_state_malloc("havok gamestate", NULL, sizeof(s_havok_gamestate));
+	g_havok_game_state->havok_components_allocated = 0;
+
+	status_lines_initialize(g_physics_debug_status_lines.get_elements(), &g_havok_constants.havok_render_shape_properties, g_physics_debug_status_lines.get_count());
+
+	havok_shapes_initialize();
+	impacts_initialize_global_allocations();
+	havok_components_initialize_global_allocations();
+	havok_memory_initialize_global_allocations();
+	havok_memory_update_initialize();
 }

@@ -4,6 +4,7 @@
 
 #include "cseries/cseries.h"
 #include "life_cycle_manager.h"
+#include "networking/network_event.h"
 #include "networking/logic/life_cycle/life_cycle_handler_post_game.h"
 #include "networking/panorama/panorama_presence.h"
 #include "networking/session/network_session.h"
@@ -48,4 +49,31 @@ void c_life_cycle_state_handler_post_game::exit(
 	c_life_cycle_state_handler *to)
 {
 	c_life_cycle_state_handler::exit(to);
+}
+
+bool c_life_cycle_state_handler_post_game::update()
+{
+	bool handled = false;
+	c_life_cycle_state_manager *manager = get_manager();
+	c_network_session *squad_session = manager->get_active_squad_session();
+
+	handled = c_life_cycle_state_handler::update();
+	if (!handled && !manager->is_state_change_pending())
+	{
+		if (squad_session->session_mode() == _network_session_mode_post_game)
+		{
+			if (h2a2_on_disconect)
+			{
+				NETWORK_EVENT(_network_event_level_message, ("h2a2: c_life_cycle_state_handler_post_game::update() call h2a2_on_disconect()"));
+				h2a2_on_disconect(0);
+			}
+		}
+		else
+		{
+			manager->request_state_change(_life_cycle_state_pre_game, 0, NULL);
+			handled = true;
+		}
+	}
+
+	return handled;
 }

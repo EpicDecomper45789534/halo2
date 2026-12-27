@@ -770,7 +770,7 @@ bool test_instanced_geometry(long instanced_geometry_instance_index, structure_i
 {
 	bool hit = true;
 
-	match_assert(THIS_FILE, 81, instanced_geometry_definition);
+	match_assert(THIS_FILE, 83, instanced_geometry_definition);
 
 	if (instanced_geometry_definition->bsp.surfaces.count > 0 &&
 		!TEST_BIT(TAG_BLOCK_GET_ELEMENT(&instanced_geometry_definition->bsp.surfaces, instanced_geometry_definition->bsp.surfaces.count - 1, collision_surface)->flags, _collision_surface_invalid_bit))
