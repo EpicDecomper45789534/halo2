@@ -54,7 +54,7 @@ extern bool (*g_h2a2_is_classic)(void);
 
 /* ---------- public code */
 
-void render_visibility_camera_collection_compute(render_camera const *camera, long camera_cluster_index, render_projection const *projection, long forced_object_index, long callback_index)
+void render_visibility_camera_collection_compute(render_camera const *camera, long camera_cluster_index, render_projection const *projection, long forced_object_index, long user_index)
 {
 	bool depth_of_field_on = false;
 	real depth_of_field_region_separation_distance = 0.0f;
@@ -104,7 +104,7 @@ void render_visibility_camera_collection_compute(render_camera const *camera, lo
 
 		if (g_render_visibility_camera_callback && !cache_file_suppresses_weather_callback())
 		{
-			g_render_visibility_camera_callback(callback_index);
+			g_render_visibility_camera_callback(user_index);
 		}
 
 		if (!g_h2a2_is_classic || g_h2a2_is_classic())
