@@ -829,3 +829,41 @@ bool c_simulation_weapon_entity_definition::entity_creation_lossy_compare(void *
 
 	return result;
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_simulation_weapon_entity_definition::build_baseline_state_data(long creation_data_size, void const *creation_data, long baseline_state_data_size, void *baseline_state_data)
+{
+	s_simulation_weapon_creation_data const *weapon_creation_data = (s_simulation_weapon_creation_data const *)creation_data;
+	s_simulation_weapon_state_data *weapon_baseline_state_data = (s_simulation_weapon_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 165, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+	match_assert(THIS_FILE, 166, baseline_state_data_size==sizeof(struct s_simulation_weapon_state_data));
+	match_assert(THIS_FILE, 167, creation_data);
+	match_assert(THIS_FILE, 168, baseline_state_data);
+
+	memset(weapon_baseline_state_data, 0, sizeof(s_simulation_weapon_state_data));
+	if (c_simulation_item_entity_definition::build_baseline_state_data(sizeof(s_simulation_item_creation_data), weapon_creation_data, sizeof(s_simulation_item_state_data), weapon_baseline_state_data))
+	{
+		weapon_baseline_state_data->multiplayer_state_flags = 0;
+		weapon_baseline_state_data->multiplayer_weapon_identifier = NONE;
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_weapon_entity_definition::build_object_creation_data(long weapon_index, long creation_data_size, void *creation_data)
+{
+	s_simulation_weapon_creation_data *weapon_creation_data = (s_simulation_weapon_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 144, creation_data_size==sizeof(struct s_simulation_weapon_creation_data));
+	match_assert(THIS_FILE, 145, creation_data);
+
+	memset(weapon_creation_data, 0, sizeof(s_simulation_weapon_creation_data));
+	c_simulation_item_entity_definition::build_object_creation_data(weapon_index, sizeof(s_simulation_item_creation_data), weapon_creation_data);
+}
+
+#pragma pop_macro("memset")

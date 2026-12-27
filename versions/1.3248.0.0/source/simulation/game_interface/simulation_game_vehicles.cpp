@@ -281,3 +281,77 @@ long c_simulation_vehicle_entity_definition::create_object(
 
 	return vehicle_index;
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_simulation_vehicle_entity_definition::entity_creation_lossy_compare(
+	void *creation_data_a,
+	void *creation_data_b,
+	long creation_data_size)
+{
+	s_simulation_vehicle_creation_data *vehicle_creation_data_a = (s_simulation_vehicle_creation_data *)creation_data_a;
+	s_simulation_vehicle_creation_data *vehicle_creation_data_b = (s_simulation_vehicle_creation_data *)creation_data_b;
+	bool result;
+
+	match_assert(THIS_FILE, 445, creation_data_size==sizeof(struct s_simulation_vehicle_creation_data));
+
+	result = object_creation_compare(&vehicle_creation_data_a->object_creation, &vehicle_creation_data_b->object_creation);
+
+	return result;
+}
+
+bool c_simulation_vehicle_entity_definition::build_baseline_state_data(
+	long creation_data_size,
+	void const *creation_data,
+	long baseline_state_data_size,
+	void *baseline_state_data)
+{
+	s_simulation_vehicle_creation_data const *vehicle_creation_data = (s_simulation_vehicle_creation_data const *)creation_data;
+	s_simulation_vehicle_state_data *vehicle_baseline_state_data = (s_simulation_vehicle_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 151, creation_data_size==sizeof(struct s_simulation_vehicle_creation_data));
+	match_assert(THIS_FILE, 152, baseline_state_data_size==sizeof(struct s_simulation_vehicle_state_data));
+	match_assert(THIS_FILE, 153, creation_data);
+	match_assert(THIS_FILE, 154, baseline_state_data);
+
+	memset(vehicle_baseline_state_data, 0, sizeof(s_simulation_vehicle_state_data));
+	if (object_build_baseline_state_data(&vehicle_creation_data->object_creation, &vehicle_baseline_state_data->object_state))
+	{
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_vehicle_entity_definition::build_object_creation_data(
+	long vehicle_index,
+	long creation_data_size,
+	void *creation_data)
+{
+	s_simulation_vehicle_creation_data *vehicle_creation_data = (s_simulation_vehicle_creation_data *)creation_data;
+	object_datum *object = object_get(vehicle_index);
+	object_definition *vehicle_definition;
+
+	match_assert(THIS_FILE, 111, creation_data_size==sizeof(struct s_simulation_vehicle_creation_data));
+	match_assert(THIS_FILE, 112, creation_data);
+
+	memset(vehicle_creation_data, 0, sizeof(s_simulation_vehicle_creation_data));
+	object_build_creation_data(vehicle_index, &vehicle_creation_data->object_creation);
+
+	vehicle_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	if (object->object.model_variant_index != NONE && vehicle_definition->object.model.index != NONE)
+	{
+		s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, vehicle_definition->object.model.index);
+		s_model_variant *model_variant = TAG_BLOCK_GET_ELEMENT(&model_definition->variants, object->object.model_variant_index, s_model_variant);
+
+		vehicle_creation_data->variant_name = model_variant->name;
+	}
+	else
+	{
+		vehicle_creation_data->variant_name = _string_id_empty_string;
+	}
+}
+
+#pragma pop_macro("memset")

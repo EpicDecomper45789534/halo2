@@ -44,7 +44,7 @@ struct s_simulation_projectile_creation_data
 	long target_entity_model_target_index;
 	bool tracer;
 	bool disable_deceleration;
-	byte unknown22[6];
+	long target_gamestate_index;
 };
 
 struct s_simulation_projectile_state_data
@@ -980,3 +980,118 @@ bool c_simulation_projectile_entity_definition::entity_creation_lossy_compare(
 
 	return result;
 }
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_simulation_projectile_entity_definition::build_baseline_state_data(
+	long creation_data_size,
+	void const *creation_data,
+	long baseline_state_data_size,
+	void *baseline_state_data)
+{
+	s_simulation_projectile_creation_data const *projectile_creation_data = (s_simulation_projectile_creation_data const *)creation_data;
+	s_simulation_projectile_state_data *projectile_baseline_state_data = (s_simulation_projectile_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 175, creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 176, baseline_state_data_size==sizeof(struct s_simulation_projectile_state_data));
+	match_assert(THIS_FILE, 177, creation_data);
+	match_assert(THIS_FILE, 178, baseline_state_data);
+
+	memset(projectile_baseline_state_data, 0, sizeof(s_simulation_projectile_state_data));
+	if (object_build_baseline_state_data(&projectile_creation_data->object_creation, &projectile_baseline_state_data->object_state))
+	{
+		projectile_baseline_state_data->at_rest = false;
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_projectile_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	s_simulation_projectile_creation_data *projectile_creation_data = (s_simulation_projectile_creation_data *)entity->creation_data;
+
+	match_assert(THIS_FILE, 701, entity->creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 702, entity->creation_data);
+
+	object_rotate_entity_index(entity);
+
+	c_simulation_world *world = simulation_get_world();
+	c_simulation_entity_database *entity_database = world->get_entity_database();
+	entity_database->rotate_entity_index(&projectile_creation_data->target_entity_index);
+}
+
+long c_simulation_projectile_entity_definition::create_object(
+	long creation_data_size,
+	void const *creation_data,
+	unsigned long *initial_update_mask,
+	long initial_state_data_size,
+	void const *initial_state_data)
+{
+	s_simulation_projectile_creation_data const *projectile_creation_data = (s_simulation_projectile_creation_data const *)creation_data;
+	s_simulation_projectile_state_data const *projectile_state_data = (s_simulation_projectile_state_data const *)initial_state_data;
+	object_placement_data placement_data;
+	long projectile_index = NONE;
+
+	match_assert(THIS_FILE, 275, creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 276, initial_state_data_size==sizeof(struct s_simulation_projectile_state_data));
+	match_assert(THIS_FILE, 277, creation_data);
+	match_assert(THIS_FILE, 278, initial_state_data);
+
+	object_setup_placement_data(&projectile_creation_data->object_creation, &projectile_state_data->object_state, initial_update_mask, &placement_data);
+
+	if (projectile_creation_data->owner_player_absolute_index != NONE)
+	{
+		player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, projectile_creation_data->owner_player_absolute_index);
+
+		if (player)
+		{
+			long player_index = player_index_from_absolute_player_index(projectile_creation_data->owner_player_absolute_index);
+
+			placement_data.creator_object_index = player->unit_index;
+			placement_data.creator_player_index = player_index;
+			placement_data.creator_team_index = player->configuration.team_index;
+			placement_data.damage_owner.damage_owner_object_index = player->unit_index;
+			placement_data.damage_owner.damage_owner_player_index = player_index;
+			placement_data.damage_owner.damage_owner_team_index = player->configuration.team_index;
+		}
+	}
+
+	projectile_index = object_create_object(&projectile_creation_data->object_creation, &projectile_state_data->object_state, initial_update_mask, &placement_data);
+	if (projectile_index != NONE)
+	{
+		projectile_datum *projectile = projectile_get(projectile_index);
+
+		if (projectile_creation_data->disable_deceleration)
+		{
+			projectile->projectile.flags.set(_projectile_disable_deceleration_bit, true);
+		}
+
+		if (projectile_creation_data->target_gamestate_index != NONE)
+		{
+			long target_object_index = simulation_gamestate_entity_get_object_index(projectile_creation_data->target_gamestate_index);
+			if (target_object_index != NONE)
+			{
+				s_projectile_targeting_data targeting_data;
+
+				projectile_targeting_data_new(&targeting_data);
+				targeting_data.object_index = target_object_index;
+				targeting_data.model_target_index = projectile_creation_data->target_entity_model_target_index;
+				projectile_set_targeting_data(projectile_index, &targeting_data);
+			}
+		}
+
+		if (!projectile_creation_data->tracer)
+		{
+			projectile_kill_tracer(projectile_index);
+		}
+	}
+
+	return projectile_index;
+}
+
+#pragma pop_macro("memset")

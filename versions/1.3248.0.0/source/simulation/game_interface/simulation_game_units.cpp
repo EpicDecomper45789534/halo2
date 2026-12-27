@@ -1357,3 +1357,223 @@ bool c_simulation_unit_entity_definition::entity_state_lossy_compare(
 
 	return result;
 }
+
+#pragma push_macro("memset")
+#undef memset
+#pragma push_macro("memcpy")
+#undef memcpy
+
+bool c_simulation_unit_entity_definition::build_baseline_state_data(
+	long creation_data_size,
+	void const *creation_data,
+	long baseline_state_data_size,
+	void *baseline_state_data)
+{
+	s_simulation_unit_creation_data const *unit_creation_data = (s_simulation_unit_creation_data const *)creation_data;
+	s_simulation_unit_state_data *unit_baseline_state_data = (s_simulation_unit_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 218, creation_data_size==sizeof(struct s_simulation_unit_creation_data));
+	match_assert(THIS_FILE, 219, baseline_state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 220, creation_data);
+	match_assert(THIS_FILE, 221, baseline_state_data);
+
+	memset(unit_baseline_state_data, 0, sizeof(s_simulation_unit_state_data));
+	if (object_build_baseline_state_data(&unit_creation_data->object_creation, &unit_baseline_state_data->object_state))
+	{
+		unit_baseline_state_data->controlling_player_absolute_index = NONE;
+		unit_baseline_state_data->controlling_simulation_actor_index = NONE;
+		unit_baseline_state_data->parent_vehicle_entity_index = NONE;
+		unit_baseline_state_data->parent_seat_index = NONE;
+		unit_baseline_state_data->desired_aiming_vector = unit_baseline_state_data->object_state.forward;
+		unit_baseline_state_data->desired_weapon_set.set_identifier = NONE;
+		unit_baseline_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = NONE;
+		unit_baseline_state_data->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+
+		for (long weapon_num = 0; weapon_num < NUMBEROF(unit_baseline_state_data->weapons); weapon_num++)
+		{
+			unit_baseline_state_data->weapons[weapon_num].weapon_definition_index = NONE;
+			unit_baseline_state_data->weapons[weapon_num].multiplayer_weapon_identifier = NONE;
+		}
+
+		if (unit_creation_data->object_creation.object_definition_index != NONE)
+		{
+			unit_definition *unit_definition = unit_definition_get(unit_creation_data->object_creation.object_definition_index);
+
+			if (unit_definition->unit.grenade_type >= 0 && unit_definition->unit.grenade_type < k_unit_grenade_types_count && unit_definition->unit.grenade_count >= 0)
+			{
+				unit_baseline_state_data->grenade_counts[unit_definition->unit.grenade_type] = (char)unit_definition->unit.grenade_count;
+			}
+		}
+
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+void c_simulation_unit_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	s_simulation_unit_state_data *unit_state_data = (s_simulation_unit_state_data *)entity->state_data;
+
+	match_assert(THIS_FILE, 965, entity->state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 966, entity->state_data);
+
+	object_rotate_entity_index(entity);
+
+	{
+		c_simulation_world *world = simulation_get_world();
+		c_simulation_entity_database *entity_database = world->get_entity_database();
+
+		entity_database->rotate_entity_index(&unit_state_data->parent_vehicle_entity_index);
+	}
+}
+
+void c_simulation_unit_entity_definition::build_object_creation_data(
+	long unit_index,
+	long creation_data_size,
+	void *creation_data)
+{
+	s_simulation_unit_creation_data *unit_creation_data = (s_simulation_unit_creation_data *)creation_data;
+	unit_datum *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 185, creation_data_size==sizeof(struct s_simulation_unit_creation_data));
+	match_assert(THIS_FILE, 186, creation_data);
+
+	memset(unit_creation_data, 0, sizeof(s_simulation_unit_creation_data));
+	object_build_creation_data(unit_index, &unit_creation_data->object_creation);
+	player_appearance_initialize(&unit_creation_data->player_appearance);
+	if (unit->unit.player_index != NONE)
+	{
+		player_datum *player = player_get(unit->unit.player_index);
+		unit_creation_data->player_appearance = player->configuration.appearance;
+	}
+	unit_creation_data->team_index = unit->unit.team_index;
+}
+
+void c_simulation_unit_entity_definition::update_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long *out_minimum_required_bits)
+{
+	unsigned long update_mask = update_data->update_mask;
+	long minimum_required_bits;
+
+	object_calculate_update_requirements(entity, update_data, &minimum_required_bits);
+	minimum_required_bits += 14;
+
+	if (update_mask & FLAG(_simulation_unit_update_control_bit))
+	{
+		long required_bits = 34;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG(_simulation_unit_update_parent_vehicle_bit))
+	{
+		long required_bits = 44;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG(_simulation_unit_update_desired_aiming_vector_bit))
+	{
+		long required_bits = 43;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG(_simulation_unit_update_desired_weapon_bit))
+	{
+		long required_bits = 35;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG_RANGE(_simulation_unit_update_first_weapon_type_bit, _simulation_unit_update_last_weapon_type_bit))
+	{
+		long required_bits = 30;
+		required_bits += simulation_definition_index_bits();
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & FLAG_RANGE(_simulation_unit_update_first_weapon_state_bit, _simulation_unit_update_last_weapon_state_bit))
+	{
+		long required_bits = 50;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	/* BUG: these two test the number of the bit, not the bit. */
+	if (update_mask & _simulation_unit_update_grenade_counts_bit)
+	{
+		long required_bits = 40;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	if (update_mask & _simulation_unit_update_active_camouflage_bit)
+	{
+		long required_bits = 31;
+		minimum_required_bits = MIN(minimum_required_bits, required_bits);
+	}
+
+	*out_minimum_required_bits = minimum_required_bits;
+}
+
+long c_simulation_unit_entity_definition::create_object(
+	long creation_data_size,
+	void const *creation_data,
+	unsigned long *initial_update_mask,
+	long initial_state_data_size,
+	void const *initial_state_data)
+{
+	s_simulation_unit_creation_data *unit_creation_data = (s_simulation_unit_creation_data *)creation_data;
+	s_simulation_unit_state_data const *unit_state_data = (s_simulation_unit_state_data const *)initial_state_data;
+	object_placement_data placement_data;
+	long unit_index;
+
+	match_assert(THIS_FILE, 534, creation_data_size==sizeof(struct s_simulation_unit_creation_data));
+	match_assert(THIS_FILE, 535, initial_state_data_size==sizeof(struct s_simulation_unit_state_data));
+	match_assert(THIS_FILE, 536, creation_data);
+	match_assert(THIS_FILE, 537, initial_state_data);
+
+	object_placement_data_new(&placement_data, unit_creation_data->object_creation.object_definition_index, NONE, NULL);
+	object_setup_placement_data(&unit_creation_data->object_creation, &unit_state_data->object_state, initial_update_mask, &placement_data);
+
+	{
+		real_rgb_color change_colors[k_object_change_color_count];
+
+		if (game_engine_get_change_colors(&unit_creation_data->player_appearance, unit_creation_data->team_index, change_colors))
+		{
+			SET_FLAG(placement_data.change_color_override_mask, _object_change_color_primary, true);
+			SET_FLAG(placement_data.change_color_override_mask, _object_change_color_secondary, true);
+			SET_FLAG(placement_data.change_color_override_mask, _object_change_color_tertiary, true);
+			SET_FLAG(placement_data.change_color_override_mask, _object_change_color_quaternary, true);
+			memcpy(placement_data.change_color_overrides, change_colors, sizeof(change_colors));
+		}
+	}
+
+	unit_index = object_create_object(&unit_creation_data->object_creation, &unit_state_data->object_state, initial_update_mask, &placement_data);
+	if (unit_index != NONE)
+	{
+		unit_delete_all_weapons(unit_index);
+
+		NETWORK_EVENT(_network_event_level_status, ("simulation:objects: unit object 0x%08x created with team %d", unit_index, unit_creation_data->team_index));
+	}
+
+	return unit_index;
+}
+
+bool c_simulation_unit_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	s_simulation_unit_state_data const *unit_state_data = NULL;
+	bool creation_allowed = true;
+
+	unit_state_data = (s_simulation_unit_state_data const *)entity->state_data;
+	if (unit_state_data->parent_vehicle_entity_index != NONE && !telemetry_data->provider->entity_is_active(unit_state_data->parent_vehicle_entity_index))
+	{
+		creation_allowed = false;
+	}
+
+	return creation_allowed;
+}
+
+#pragma pop_macro("memcpy")
+#pragma pop_macro("memset")

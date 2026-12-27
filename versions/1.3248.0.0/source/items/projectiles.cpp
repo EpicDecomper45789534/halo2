@@ -126,6 +126,12 @@ void projectiles_delete_all(void)
 	}
 }
 
+void projectile_targeting_data_new(s_projectile_targeting_data *targeting_data)
+{
+	targeting_data->object_index = NONE;
+	targeting_data->model_target_index = NONE;
+}
+
 bool projectile_targeting_data_valid(s_projectile_targeting_data const *targeting_data)
 {
 	return targeting_data->object_index != NONE && object_try_and_get_and_verify_type(targeting_data->object_index, _object_mask_all) != NULL;
