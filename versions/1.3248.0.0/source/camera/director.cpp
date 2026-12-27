@@ -16,6 +16,7 @@
 #include "camera/following_camera.h"
 #include "camera/observer.h"
 #include "camera/orbiting_camera.h"
+#include "cseries/cseries_errors.h"
 #include "editor/editor_stubs.h"
 #include "game/game.h"
 #include "game/game_globals.h"
@@ -30,6 +31,7 @@
 #include "physics/collision_usage.h"
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
+#include "tag_files/files.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
 #include "units/unit_animation.h"
@@ -37,6 +39,31 @@
 #include "units/units.h"
 
 #include <stdio.h>
+
+extern "C" int fscanf_s(FILE *, const char *, ...);
+
+struct s_shell_launch_parameters
+{
+	byte flags;
+	byte flags_high;
+};
+
+s_shell_launch_parameters const *shell_get_launch_parameters(void);
+bool shell_has_external_host(void);
+void *shell_get_game_engine(void);
+bool input_host_is_using_gamepad(e_controller_index controller_index);
+
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
 
 /* ---------- constants */
 
@@ -85,7 +112,7 @@ static short const director_script_camera_record_camera_modes[k_number_of_direct
 	_camera_orbiting
 };
 
-#define k_camera_filename_format "%s_%s.txt"
+#define k_camera_filename_format "%s%s_%s.txt"
 
 /* ---------- types */
 
@@ -183,7 +210,7 @@ static char const *director_camera_mode_names[k_number_of_director_cameras] =
 char const *k_camera_save_filename = "camera";
 char const *k_xsync_camera_save_filename = "xsync_camera";
 
-static s_director_variable_definition variables[k_number_of_director_variables] =
+static s_director_variable_definition const variables[k_number_of_director_variables] =
 {
 	{ _camera_control_down_bit, _camera_control_up_bit, (e_camera_control_flags)NONE, 0.15f, 0.0f, k_real_min, k_real_max, true },
 	{ _camera_control_roll_left_bit, _camera_control_roll_right_bit, (e_camera_control_flags)NONE, 0.075f, 0.0f, k_real_min, k_real_max, false },
@@ -468,7 +495,7 @@ static void director_choose_camera(long user_index, bool initialize, bool key)
 	}
 }
 
-__declspec(noinline) void director_set_flying_camera_direct(real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real field_of_view)
+void director_set_flying_camera_direct(real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real field_of_view)
 {
 	if (game_in_editor())
 	{
@@ -826,4 +853,327 @@ static void director_initialize_variables(long user_index)
 void director_notify_map_reset(void)
 {
 	g_director_persist_camera = true;
+}
+
+bool director_get_flying_camera_direct(real_point3d *position, real_vector3d *forward, real_vector3d *up, real *field_of_view)
+{
+	bool success = false;
+	s_observer_result const *observer = observer_try_and_get_camera(0);
+
+	if (observer)
+	{
+		*position = observer->position;
+		*forward = observer->forward;
+		*up = observer->up;
+		*field_of_view = observer->horizontal_field_of_view;
+		success = true;
+	}
+
+	return success;
+}
+
+void director_save_camera_named(char const *name)
+{
+	if (global_scenario_try_and_get())
+	{
+		c_report_directory directory;
+		char filename[256];
+		FILE *camera_file;
+
+		csnzprintf(filename, sizeof(filename), k_camera_filename_format, directory.get_path(), name, scenario_get_name());
+		fopen_s(&camera_file, filename, "w");
+
+		if (camera_file)
+		{
+			long user_index = 0;
+			s_observer_result const *observer = NULL;
+
+			while (!observer && user_index < k_number_of_users)
+			{
+				observer = observer_try_and_get_camera(user_index++);
+			}
+
+			if (observer)
+			{
+				fprintf(camera_file, "%f %f %f\n", observer->position.x, observer->position.y, observer->position.z);
+				fprintf(camera_file, "%f %f %f\n", observer->forward.i, observer->forward.j, observer->forward.k);
+				fprintf(camera_file, "%f %f %f\n", observer->up.i, observer->up.j, observer->up.k);
+				fprintf(camera_file, "%f\n", observer->horizontal_field_of_view);
+				console_printf("%s written successfully", filename);
+			}
+
+			fclose(camera_file);
+		}
+	}
+}
+
+void director_save_camera(void)
+{
+	director_save_camera_named(k_camera_save_filename);
+}
+
+void director_load_camera_named(char const *name)
+{
+	if (global_scenario_try_and_get())
+	{
+		c_report_directory directory;
+		char filename[256];
+		s_file_reference reference;
+
+		csnzprintf(filename, sizeof(filename), k_camera_filename_format, directory.get_path(), name, scenario_get_name());
+		file_reference_create_from_path(&reference, filename, false);
+		if (file_exists(&reference))
+		{
+			FILE *camera_file = NULL;
+
+			fopen_s(&camera_file, filename, "r");
+			if (camera_file)
+			{
+				real_point3d position;
+				real_vector3d forward;
+				real_vector3d up;
+				real field_of_view;
+
+				fscanf_s(camera_file, "%f %f %f\n", &position.x, &position.y, &position.z);
+				fscanf_s(camera_file, "%f %f %f\n", &forward.i, &forward.j, &forward.k);
+				fscanf_s(camera_file, "%f %f %f\n", &up.i, &up.j, &up.k);
+				fscanf_s(camera_file, "%f\n", &field_of_view);
+				fclose(camera_file);
+
+				if (valid_real_point3d(&position) && valid_real_vector3d_axes2(&forward, &up) && valid_real(field_of_view) && field_of_view > 0.0f)
+				{
+					director_set_flying_camera_direct(&position, &forward, &up, field_of_view);
+				}
+				else
+				{
+					error(_error_silent, "saved camera '%s' isn't valid", filename);
+				}
+			}
+			else
+			{
+				error(_error_silent, "saved camera '%s' couldn't be opened", filename);
+			}
+		}
+		else
+		{
+			error(_error_silent, "saved camera '%s' doesn't exist", filename);
+		}
+	}
+	else
+	{
+		error(_error_silent, "no scenario loaded");
+	}
+}
+
+void director_load_camera(void)
+{
+	director_load_camera_named(k_camera_save_filename);
+}
+
+void debug_camera_load_text(char const *text)
+{
+	if (global_scenario_try_and_get())
+	{
+		real_point3d position;
+		real_vector3d forward;
+		real_vector3d up;
+		real field_of_view;
+
+		if (sscanf(text, "%f %f %f %f %f %f %f %f %f %f", &position.x, &position.y, &position.z, &forward.i, &forward.j, &forward.k, &up.i, &up.j, &up.k, &field_of_view) == 10 &&
+			valid_real_point3d(&position) && valid_real_vector3d_axes2(&forward, &up) && valid_real(field_of_view) && field_of_view > 0.0f)
+		{
+			director_set_flying_camera_direct(&position, &forward, &up, field_of_view);
+		}
+	}
+}
+
+template<>
+inline bool c_flags_no_init<e_camera_control_flags, unsigned short, k_number_of_camera_control_flags>::test(e_camera_control_flags bit) const
+{
+	match_assert(STATIC_ARRAYS_H, 1454, valid_bit(bit));
+
+	return (m_flags & (unsigned short)FLAG(bit)) != 0;
+}
+
+void director_process_variables(long user_index, c_camera_control_flags control_flags, real speed_delta)
+{
+	s_director *director = director_get(user_index);
+	short variable_index;
+
+	director->debug_input_scale *= powf(1.3f, speed_delta);
+	director->debug_input_scale = PIN(director->debug_input_scale, 1.0f / 1024.0f, 256.0f);
+
+	for (variable_index = 0; variable_index < k_number_of_director_variables; variable_index++)
+	{
+		bool negative;
+		bool positive;
+		bool reset;
+		s_director_variable_definition const *variable_definition = &variables[variable_index];
+		s_director_variable_instance *debug_variable = &director->debug_variables[variable_index];
+		/* The first variable controls the scale for all axes. */
+		real scale = variables[0].has_hyper_scale ? director->debug_input_scale : 1.0f;
+		real velocity_scale = 1.0f - PIN(friction * director_globals.dtime, 0.0f, 1.0f);
+
+		negative = variable_definition->negative_bit != NONE && control_flags.test(variable_definition->negative_bit);
+		positive = variable_definition->positive_bit != NONE && control_flags.test(variable_definition->positive_bit);
+		reset = variable_definition->reset_bit != NONE && control_flags.test(variable_definition->reset_bit);
+
+		debug_variable->velocity *= velocity_scale;
+		if (negative && !positive)
+		{
+			debug_variable->velocity += -variable_definition->scale * scale * director_globals.dtime * acceleration_scale;
+		}
+		else if (positive && !negative)
+		{
+			debug_variable->velocity += variable_definition->scale * scale * director_globals.dtime * acceleration_scale;
+		}
+		else if (game_in_editor())
+		{
+			debug_variable->velocity = 0.0f;
+		}
+
+		debug_variable->delta = debug_variable->velocity * director_globals.dtime;
+		if (reset)
+		{
+			debug_variable->value = variable_definition->initial_value;
+		}
+		else
+		{
+			debug_variable->value = debug_variable->value + debug_variable->delta;
+		}
+		debug_variable->value = PIN(debug_variable->value, variable_definition->minimum, variable_definition->maximum);
+	}
+}
+
+bool director_update_controls(long user_index, e_controller_index controller_index, s_camera_control *controls, real dt)
+{
+	bool key = false;
+	s_director *director = director_get(user_index);
+	c_camera_control_flags control_flags;
+
+	control_flags.clear();
+	memset(controls, 0, sizeof(s_camera_control));
+	controls->user_index = user_index;
+	controls->seconds_elapsed = director_globals.dtime;
+
+	bool controls_enabled = true;
+	s_shell_launch_parameters const *parameters = shell_get_launch_parameters();
+	if (parameters)
+	{
+		controls_enabled = TEST_FLAG(parameters->flags_high, 2);
+	}
+
+	if (controls_enabled && controller_index != NONE && input_has_gamepad(controller_index))
+	{
+		gamepad_state const *gamepad = input_get_gamepad_state(controller_index);
+
+		match_assert(THIS_FILE, 1234, gamepad);
+
+		if (director_camera_switch_fast)
+		{
+			key = gamepad->button_frames[_gamepad_analog_button_white] == 1;
+		}
+		else if (gamepad->button_frames[_gamepad_analog_button_white] > 0)
+		{
+			if (gamepad->button_msec[_gamepad_analog_button_white] > director->camera_rotate_msec + 1000)
+			{
+				director->camera_rotate_msec = gamepad->button_msec[_gamepad_analog_button_white];
+				key = true;
+			}
+		}
+		else
+		{
+			director->camera_rotate_msec = 0;
+		}
+
+		if (director->camera_proc != first_person_camera_update && director->camera_proc != following_camera_update)
+		{
+			if (gamepad->button_frames[_gamepad_binary_button_right_thumb] == 1)
+			{
+				director->debug_controls = !director->debug_controls;
+			}
+
+			if (director->debug_controls)
+			{
+				if (!console_is_active())
+				{
+					real yaw_scale = -(_pi / 80000.0f);
+					real pitch_scale = _pi / 160000.0f;
+					real forward_scale = 0.00005f;
+					real side_scale = -0.00005f;
+
+					control_flags.set(_camera_control_up_bit, gamepad->button_frames[_gamepad_analog_button_right_trigger] > 0);
+					control_flags.set(_camera_control_down_bit, gamepad->button_frames[_gamepad_analog_button_left_trigger] > 0);
+
+					{
+						real const default_frame_time = 1.0f / 30.0f;
+						real wheel_scale = (PIN(dt, 0.0f, 0.25f) / default_frame_time) * 0.25f;
+
+						controls->wheel_delta = ((gamepad->button_frames[_gamepad_binary_button_dpad_up] > 1) - (gamepad->button_frames[_gamepad_binary_button_dpad_down] > 1)) * wheel_scale;
+					}
+
+					director_process_variables(user_index, control_flags, controls->wheel_delta);
+					controls->facing_delta.yaw = gamepad->sticks[_gamepad_stick_right].x * yaw_scale * director_globals.dtime;
+					controls->facing_delta.pitch = gamepad->sticks[_gamepad_stick_right].y * pitch_scale * director_globals.dtime;
+					controls->position_delta.i = gamepad->sticks[_gamepad_stick_left].y * forward_scale * director->debug_input_scale * director_globals.dtime;
+					controls->position_delta.j = gamepad->sticks[_gamepad_stick_left].x * side_scale * director->debug_input_scale * director_globals.dtime;
+					controls->position_delta.k = controls->position_delta.k + director->debug_variables[_variable_height].delta;
+					controls->button_a_pressed = (gamepad->button_frames[_gamepad_analog_button_a] == 1) ? true : false;
+					controls->button_b_pressed = (gamepad->button_frames[_gamepad_analog_button_b] == 1) ? true : false;
+					controls->button_x_pressed = (gamepad->button_frames[_gamepad_analog_button_x] == 1) ? true : false;
+					controls->button_y_pressed = (gamepad->button_frames[_gamepad_analog_button_y] == 1) ? true : false;
+					controls->active = true;
+				}
+
+				director_inhibit_input(user_index);
+				director_inhibit_facing(user_index);
+			}
+		}
+	}
+
+	if (controls_enabled && user_index == players_first_active_user() && input_get_mouse_state() &&
+		(!shell_has_external_host() || !input_host_is_using_gamepad(controller_index)))
+	{
+		mouse_state const *mouse = input_get_mouse_state();
+
+		key = input_key_frames_down(_key_backspace) == 1;
+		if ((debug_camera_director || director->camera_proc != first_person_camera_update) &&
+			(mouse->button_frames[_mouse_button_middle] || input_key_frames_down(_key_tab) == 0) &&
+			(director->camera_proc == editor_camera_update || director->camera_proc == flying_camera_update))
+		{
+			real speed_scale = 5.0f;
+			if (input_key_frames_down(_key_left_control))
+			{
+				speed_scale = 50.0f;
+			}
+			real facing_scale = -(_pi / 1000.0f);
+			if (shell_get_game_engine())
+			{
+				facing_scale = -1.0f;
+			}
+
+			control_flags.set(_camera_control_forward_bit, input_key_frames_down(_key_w) > 0);
+			control_flags.set(_camera_control_reverse_bit, input_key_frames_down(_key_s) > 0);
+			control_flags.set(_camera_control_left_bit, input_key_frames_down(_key_a) > 0);
+			control_flags.set(_camera_control_right_bit, input_key_frames_down(_key_d) > 0);
+			control_flags.set(_camera_control_up_bit, input_key_frames_down(_key_r) > 0);
+			control_flags.set(_camera_control_down_bit, input_key_frames_down(_key_f) > 0);
+			control_flags.set(_camera_control_roll_left_bit, input_key_frames_down(_key_t) > 0);
+			control_flags.set(_camera_control_roll_right_bit, input_key_frames_down(_key_g) > 0);
+			director_process_variables(user_index, control_flags, mouse->dw);
+			controls->facing_delta.yaw += mouse->dx * facing_scale;
+			controls->facing_delta.pitch += mouse->dy * facing_scale;
+			controls->facing_delta.roll = controls->facing_delta.roll + director->debug_variables[_variable_roll].delta;
+			controls->wheel_delta += mouse->dw;
+			controls->position_delta.i = controls->position_delta.i + director->debug_variables[_variable_forward].delta;
+			controls->position_delta.j = controls->position_delta.j + director->debug_variables[_variable_right].delta;
+			controls->position_delta.k = controls->position_delta.k + director->debug_variables[_variable_height].delta;
+			scale_vector3d(&controls->position_delta, speed_scale, &controls->position_delta);
+			controls->active = true;
+			director_inhibit_input(user_index);
+			director_inhibit_facing(user_index);
+		}
+	}
+
+	return key;
 }

@@ -39,23 +39,23 @@ bool sound_opus_create_decoder(long channels, s_sound_opus_state *state)
 	return true;
 }
 
-long sound_opus_add_decoder(long block_index, long channels)
+long sound_opus_add_decoder(long tag_index, long channels)
 {
 	long index = sound_opus_globals.decoder_queue.add_element();
 
-	sound_opus_globals.block_indices[index] = block_index;
+	sound_opus_globals.tag_indices[index] = tag_index;
 	sound_opus_globals.states[index].use_count = 0;
 	sound_opus_create_decoder(channels, &sound_opus_globals.states[index]);
 	return index;
 }
 
-long sound_opus_find_decoder(long block_index)
+long sound_opus_find_decoder(long tag_index)
 {
 	long index = sound_opus_globals.decoder_queue.first_element();
 
 	for (long i = 0; i < sound_opus_globals.decoder_queue.count();)
 	{
-		if (sound_opus_globals.block_indices[index] == block_index)
+		if (sound_opus_globals.tag_indices[index] == tag_index)
 		{
 			return index;
 		}
@@ -72,8 +72,8 @@ long sound_opus_remove_decoder()
 	long index = sound_opus_globals.decoder_queue.remove_element();
 
 	sound_opus_destroy_decoder(&sound_opus_globals.states[index]);
-	sound_opus_globals.block_indices[index] = NONE;
-	sound_opus_globals.states[index] = s_sound_opus_state{};
+	sound_opus_globals.tag_indices[index] = NONE;
+	sound_opus_globals.states[index] = s_sound_opus_state();
 	return index;
 }
 
@@ -81,7 +81,7 @@ void sound_opus_dispose_from_old_map()
 {
 	sound_opus_globals.decoder_queue.clear();
 	// MCC clears 128 bytes here, one quarter of the index array.
-	memset(sound_opus_globals.block_indices, 0, k_sound_opus_decoder_count);
+	memset(sound_opus_globals.tag_indices, 0, k_sound_opus_decoder_count);
 
 	for (unsigned long i = 0; i < k_sound_opus_decoder_count; i++)
 	{
@@ -104,9 +104,9 @@ void sound_opus_release_decoder(long idx)
 
 	sound_opus_destroy_decoder(&sound_opus_globals.states[idx]);
 	sound_opus_globals.states[idx] = sound_opus_globals.states[sound_opus_globals.decoder_queue.first_element()];
-	sound_opus_globals.block_indices[idx] = sound_opus_globals.block_indices[sound_opus_globals.decoder_queue.first_element()];
-	sound_opus_globals.states[sound_opus_globals.decoder_queue.first_element()] = s_sound_opus_state{};
-	sound_opus_globals.block_indices[sound_opus_globals.decoder_queue.first_element()] = NONE;
+	sound_opus_globals.tag_indices[idx] = sound_opus_globals.tag_indices[sound_opus_globals.decoder_queue.first_element()];
+	sound_opus_globals.states[sound_opus_globals.decoder_queue.first_element()] = s_sound_opus_state();
+	sound_opus_globals.tag_indices[sound_opus_globals.decoder_queue.first_element()] = NONE;
 	sound_opus_globals.decoder_queue.remove_element();
 }
 
@@ -168,3 +168,10 @@ bool sound_opus_decode(s_sound_opus_state *decoder_state, byte const *encoded_da
 	*encoded_size_processed = encoded_data_size;
 	return true;
 }
+
+s_sound_opus_globals::~s_sound_opus_globals()
+{
+	sound_opus_dispose_from_old_map();
+}
+
+s_sound_opus_globals sound_opus_globals;
