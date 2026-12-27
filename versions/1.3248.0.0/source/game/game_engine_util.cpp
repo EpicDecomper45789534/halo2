@@ -181,13 +181,6 @@ struct s_main_game_launch_data
 	s_main_game_launch_data(void);
 };
 
-struct s_game_options_player
-{
-	unsigned char data[0xd4];
-
-	s_game_options_player(void);
-};
-
 struct s_mcc_game_options
 {
 	unsigned char pad_00[0x80];

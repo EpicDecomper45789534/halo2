@@ -96,13 +96,6 @@ struct s_mcc_secure_map_id
 	unsigned char hash[32];
 };
 
-struct s_game_options_player
-{
-	unsigned char data[0xd4];
-
-	s_game_options_player(void);
-};
-
 struct s_mcc_game_variant_header
 {
 	unsigned char pad_00[0x04];

@@ -3028,13 +3028,6 @@ bool player_try_to_swap_weapons(long player_index, unsigned long action_flags, b
 #undef memcpy
 #undef memcmp
 
-struct s_game_options_player
-{
-	unsigned char data[0xd4];
-
-	s_game_options_player(void);
-};
-
 void ice_cream_player_died(void);
 void players_remap_local_machine(s_machine_identifier const *local_machine_identifier, s_game_options_player const *local_players);
 void user_interface_build_local_machine_and_players(s_machine_identifier *local_machine_identifier, long *local_player_count, s_game_options_player *local_players);
@@ -4324,7 +4317,7 @@ void players_remap_local_machine(s_machine_identifier const *local_machine_ident
 				{
 					for (long local_player_index = 0; local_player_index < k_maximum_players; local_player_index++)
 					{
-						game_player_options const *local_player = (game_player_options const *)local_players[local_player_index].data;
+						game_player_options const *local_player = &local_players[local_player_index];
 
 						if (local_player->valid && !TEST_BIT(local_player_used_mask, local_player_index))
 						{

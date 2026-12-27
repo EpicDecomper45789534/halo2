@@ -112,6 +112,12 @@ s_player_appearance const *c_player_widget_representation::get_player_appearance
 	return m_valid_bits.test(_valid_bit_player_appearance) ? &m_player_appearance : NULL;
 }
 
+void c_player_widget_representation::set_player_name_override(string_id player_name_override)
+{
+	m_player_name_override = player_name_override;
+	m_valid_bits.set(_valid_bit_player_name_override, true);
+}
+
 string_id c_player_widget_representation::get_player_name_override(void) const
 {
 	return m_valid_bits.test(_valid_bit_player_name_override) ? m_player_name_override : _string_id_invalid;

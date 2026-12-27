@@ -96,6 +96,10 @@ struct s_ui_error_category
 
 /* ---------- prototypes */
 
+s_halo_guid user_interface_get_selected_campaign_guid(void);
+s_halo_guid user_interface_get_selected_campaign_map_guid(void);
+long legacy_map_id_from_guid(s_halo_guid const &map);
+
 static void draw_bitmap_internal(bitmap_data *bitmap, real_rectangle2d *dest, real_point2d uvs[2], dword argb_tint, long blend_function);
 static void user_interface_test_error_display(short error_code, bool ok_cancel, bool confirmation);
 
@@ -300,7 +304,7 @@ void user_interface_transform_real_point3d(real_point3d *point, rectangle2d cons
 	real projection_plane_distance = user_interface_get_projection_plane_distance();
 	scale_factor = 0.0f;
 
-	if (fabs(projection_plane_distance - 0.0f) < k_real_epsilon)
+	if ((real)fabs(projection_plane_distance - 0.0f) < k_real_epsilon)
 	{
 		projection_plane_distance = 1.0f;
 	}
@@ -365,7 +369,7 @@ static bool user_interface_get_key_string(string_id id, c_static_wchar_string<51
 		{ _string_id_key_grave_e, L"\x00E8" }
 	};
 
-	for (unsigned long index = 0; index < NUMBEROF(key_strings); index++)
+	for (long index = 0; index < NUMBEROF(key_strings); index++)
 	{
 		if (id == key_strings[index].id)
 		{
@@ -472,8 +476,8 @@ void user_interface_splitscreen_title_safe_calculate_render_offsets(rectangle2d 
 
 void user_interface_setup_and_launch_campaign_game(void)
 {
-	e_campaign_id campaign_id_index = user_interface_get_selected_campaign_id();
-	e_map_id level_id = user_interface_get_selected_campaign_map_id();
+	s_halo_guid campaign_guid = user_interface_get_selected_campaign_guid();
+	s_halo_guid map_guid = user_interface_get_selected_campaign_map_guid();
 	long campaign_difficulty_level = user_interface_get_selected_campaign_difficulty();
 	s_campaign_runtime_level_definition const *campaign_map_definition = levels_get_selected_campaign_map();
 	e_map_load_status main_load_status = _map_load_status_failed_to_load;
@@ -494,8 +498,10 @@ void user_interface_setup_and_launch_campaign_game(void)
 		temp_campaign_options.game_mode = _game_mode_campaign;
 		temp_campaign_options.campaign_difficulty = (short)campaign_difficulty_level;
 		temp_campaign_options.campaign_allow_persistent_storage = false;
-		temp_campaign_options.campaign_id = campaign_id_index;
-		temp_campaign_options.map_id = level_id;
+		temp_campaign_options.unknown2BC = true;
+		temp_campaign_options.campaign_guid = campaign_guid;
+		temp_campaign_options.map_guid = map_guid;
+		temp_campaign_options.map_id = (e_map_id)legacy_map_id_from_guid(map_guid);
 		csstrnzcpy(temp_campaign_options.scenario_path, scenario_filename, NUMBEROF(temp_campaign_options.scenario_path));
 		temp_campaign_options.random_seed = generate_random_seed();
 
@@ -516,7 +522,7 @@ void user_interface_setup_and_launch_campaign_game(void)
 	}
 }
 
-void user_interface_build_local_machine_and_players(s_machine_identifier *local_machine_identifier, long *local_player_count, game_player_options *local_players)
+void user_interface_build_local_machine_and_players(s_machine_identifier *local_machine_identifier, long *local_player_count, s_game_options_player *local_players)
 {
 	match_assert(THIS_FILE, 764, local_machine_identifier);
 	match_assert(THIS_FILE, 765, local_player_count);
@@ -529,7 +535,7 @@ void user_interface_build_local_machine_and_players(s_machine_identifier *local_
 	*local_machine_identifier = *(s_machine_identifier const *)machine_identifier;
 
 	long player_count = 0;
-	csmemset(local_players, 0, sizeof(game_player_options) * k_maximum_players);
+	memset(local_players, 0, sizeof(game_player_options) * k_maximum_players);
 
 	for (e_controller_index controller = first_controller();
 		controller != k_no_controller;
@@ -593,7 +599,7 @@ void user_interface_get_error_display_data(e_ui_error error_code, e_error_displa
 
 	match_assert(THIS_FILE, 886, result != NULL);
 
-	csmemset(result, 0, sizeof(s_displayed_error));
+	memset(result, 0, sizeof(s_displayed_error));
 	result->error = error_code;
 	result->string_list_index = NONE;
 	result->title = _string_id_empty_string;
@@ -844,87 +850,6 @@ void user_interface_precache_bitmaps_from_tag(long bitmap_tag_index)
 			real lod_bias = 0.0f;
 
 			texture_cache_bitmap_load(bitmap, lod_bias);
-		}
-	}
-}
-
-void user_interface_play_sound(e_user_interface_sound_effect sound_effect)
-{
-	s_user_interface_shared_globals const *ui_globals = user_interface_shared_tag_globals_try_and_get();
-
-	if (ui_globals != NULL)
-	{
-		long sound_tag_index = sound_effect < k_number_of_user_interface_sound_effects ? ui_globals->sounds[sound_effect].index : NONE;
-
-		if (sound_tag_index != NONE)
-		{
-			sound_definition *definition = sound_definition_get(sound_tag_index);
-
-			if (TEST_BIT(definition->flags, _sound_definition_pitch_range_is_language_bit))
-			{
-				string_id language_id = _string_id_invalid;
-
-				switch (get_current_language())
-				{
-				case _language_english:
-					language_id = _string_id_english;
-					break;
-				case _language_japanese:
-					language_id = _string_id_japanese;
-					break;
-				case _language_german:
-					language_id = _string_id_german;
-					break;
-				case _language_french:
-					language_id = _string_id_french;
-					break;
-				case _language_spanish:
-					language_id = _string_id_spanish;
-					break;
-				case _language_italian:
-					language_id = _string_id_italian;
-					break;
-				case _language_korean:
-					language_id = _string_id_korean;
-					break;
-				case _language_traditional_chinese:
-					language_id = _string_id_chinese;
-					break;
-				case _language_portuguese:
-					language_id = _string_id_portuguese;
-					break;
-				default:
-					match_unreachable(THIS_FILE, 648);
-					break;
-				}
-
-				if (language_id != _string_id_invalid)
-				{
-					for (long pitch_range_index = 0, pitch_range_count = sound_definition_get_pitch_range_count(definition);
-						pitch_range_index < pitch_range_count;
-						pitch_range_index++)
-					{
-						s_sound_pitch_range *pitch_range = sound_definition_get_pitch_range(definition, pitch_range_index);
-
-						if (sound_pitch_range_get_name(pitch_range) == language_id)
-						{
-							s_game_sound_deterministic_permutation permutation;
-
-							permutation.pitch_range_index = pitch_range_index;
-							permutation.permutation_index = sound_definition_next_permutation(definition, (short)pitch_range_index);
-
-							c_game_sound_impulse_parameters(sound_tag_index, 1.0f)
-								.set_deterministic_permutation(&permutation)
-								.submit_unspatialized_sound();
-							break;
-						}
-					}
-				}
-			}
-			else
-			{
-				unspatialized_impulse_sound_new(sound_tag_index, 1.0f);
-			}
 		}
 	}
 }

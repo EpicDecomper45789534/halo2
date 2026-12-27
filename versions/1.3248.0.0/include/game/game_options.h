@@ -58,6 +58,12 @@ struct game_player_options
 	}
 };
 
+/* the element of the arrays; only it has a constructor, which does nothing */
+struct s_game_options_player : game_player_options
+{
+	s_game_options_player();
+};
+
 struct game_machine_options
 {
 	unsigned long machine_valid_mask;
@@ -97,10 +103,10 @@ struct game_options
 	bool campaign_is_cooperative;
 	bool campaign_allow_persistent_storage;
 	s_game_variant game_variant;
+	s_mcc_game_variant game_variant_data;
 	e_main_menu_entry_point main_menu_entry_point;
-	byte unknown3F8[0x62C];
 	game_machine_options machines;
-	game_player_options players[k_maximum_players];
+	s_game_options_player players[k_maximum_players];
 };
 
 #endif // __GAME_OPTIONS_H__
