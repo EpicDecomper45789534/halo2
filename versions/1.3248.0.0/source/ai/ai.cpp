@@ -80,6 +80,15 @@
 
 /* ---------- constants */
 
+#undef profile_enter
+#undef profile_exit
+#undef memset
+#undef csmemset
+#define csmemset memset
+#pragma intrinsic(memset)
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\ai.cpp"
 
 enum
@@ -122,17 +131,21 @@ struct s_ai_scratch_buffer
 {
 	bool in_use;
 	void *buffer;
-	unsigned int size;
+	long size;
 };
 
 /* ---------- prototypes */
 
+void ai_globals_initialize(void);
+void ai_globals_initialize_for_new_map(void);
+void ai_player_state_update(void);
 void ai_player_state_handle_deleted_object(long deleted_object_index);
 bool compare_releasable_inactive_squads(void const *p1, void const *p2, void const *compare_data);
 short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills);
 void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line_of_fire_pill *pill);
 
 long actor_endangering_player(bool must_be_attacking);
+void ai_flush_spatial_effects(void);
 
 /* ---------- globals */
 
@@ -157,6 +170,87 @@ static profile_section profile_section_game_ai_unit_effects = { "game_ai_unit_ef
 
 /* ---------- code */
 
+void ai_initialize(void)
+{
+	ai_globals = (ai_globals_type *)game_state_malloc("ai globals", NULL, sizeof(ai_globals_type));
+	g_ai_players = (ai_player_state *)game_state_malloc("ai player state globals", NULL, sizeof(ai_player_state) * NUMBER_OF_AI_PLAYERS);
+
+	match_assert(THIS_FILE, 207, ai_globals);
+	match_assert(THIS_FILE, 208, g_ai_players);
+
+	ai_globals_initialize();
+	ai_debug_initialize();
+	ai_profile_initialize();
+	paths_initialize();
+	actors_initialize();
+	swarms_initialize();
+	props_initialize();
+	squads_initialize();
+	orders_initialize();
+	clumps_initialize();
+	joint_behavior_initialize();
+	event_handling_initialize();
+	dynamic_firing_sets_initialize();
+	cs_initialize();
+	ai_script_initialize();
+	ai_dialogue_initialize();
+	mission_dialogue_initialize();
+	actor_move_initialize();
+	behaviors_initialize();
+	flocks_initialize();
+	gravemind_initialize();
+}
+
+void ai_dispose(void)
+{
+	ai_script_dispose();
+	squads_dispose();
+	clumps_dispose();
+	joint_behavior_dispose();
+	cs_dispose();
+	props_dispose();
+	actors_dispose();
+	paths_dispose();
+	ai_profile_dispose();
+	ai_debug_dispose();
+}
+
+void ai_initialize_for_new_map(void)
+{
+	if (game_mode_get() == _game_mode_multiplayer)
+	{
+		memset(ai_globals, 0, sizeof(ai_globals_type));
+		memset(g_ai_reference_frame_data, 0, sizeof(ai_reference_frame) * k_maximum_reference_frames_per_map);
+	}
+	else
+	{
+		ai_globals_initialize_for_new_map();
+		ai_debug_initialize_for_new_map(0);
+		ai_profile_initialize_for_new_map();
+		paths_initialize_for_new_map();
+		actors_initialize_for_new_map();
+		swarms_initialize_for_new_map();
+		props_initialize_for_new_map();
+		zones_initialize_for_new_map();
+		squads_initialize_for_new_map();
+		orders_initialize_for_new_map();
+		clumps_initialize_for_new_map();
+		joint_behavior_initialize_for_new_map();
+		dynamic_firing_sets_initialize_for_new_map();
+		cs_initialize_for_new_map();
+		ai_script_initialize_for_new_map();
+		ai_dialogue_initialize_for_new_map();
+		mission_dialogue_initialize_for_new_map();
+		flocks_initialize_for_new_map();
+		gravemind_initialize_for_new_map();
+		ai_flush_spatial_effects();
+
+		ai_globals->ai_initialized_for_map = true;
+
+		ai_verify_tags();
+	}
+}
+
 void ai_dispose_from_old_map(void)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -180,12 +274,102 @@ void ai_dispose_from_old_map(void)
 	}
 }
 
+void ai_initialize_for_new_structure_bsp(void)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		{
+			short bsp_index = global_structure_bsp_index_get();
+			squad_iterator iterator;
+			squad_datum *squad;
+
+			squad_iterator_new(&iterator);
+			while ((squad = squad_iterator_next(&iterator)) != NULL)
+			{
+				if (squad_runtime_within_structure_bsp(iterator.index))
+				{
+					squad_set_runtime_structure_bsp_reference_index(iterator.index, bsp_index);
+
+					squad_actor_iterator actor_iterator;
+					actor_datum *actor;
+					squad_actor_iterator_new(&actor_iterator, iterator.index);
+					while ((actor = squad_actor_iterator_next(&actor_iterator)) != NULL)
+					{
+						if (!actor_switch_bsp(actor_iterator.index))
+						{
+							actor->meta.target_squad_index = actor->meta.squad_index;
+							squad_detach_actor(actor_iterator.index, false);
+							squadless_attach_actor(actor_iterator.index);
+						}
+					}
+				}
+				else
+				{
+					squad_set_runtime_structure_bsp_reference_index(iterator.index, NONE);
+				}
+				if (TEST_FLAG(squad->flags, _squad_runtime_active_bit))
+				{
+					squad_force_deactivate(iterator.index);
+				}
+			}
+
+			{
+				long next_actor_index = ai_globals->first_squadless_actor_index;
+				while (next_actor_index != NONE)
+				{
+					actor_datum *actor = actor_get(next_actor_index);
+					long squadless_actor_index = next_actor_index;
+					next_actor_index = actor->meta.next_actor_index;
+
+					match_assert(THIS_FILE, 412, actor->meta.squadless);
+
+					if (actor_runtime_within_structure_bsp(squadless_actor_index))
+					{
+						bool activated = actor_switch_bsp(squadless_actor_index);
+						if (activated && actor->meta.target_squad_index != NONE &&
+							squad_get_runtime_structure_bsp_reference_index(actor->meta.target_squad_index) == bsp_index)
+						{
+							squadless_detach_actor(squadless_actor_index);
+							squad_attach_actor(squadless_actor_index, actor->meta.target_squad_index, true);
+						}
+					}
+					actor_set_active(squadless_actor_index, false);
+				}
+			}
+
+			{
+				struct scenario *scenario = global_scenario_get();
+				environment_objects_fix_runtime_references(scenario, bsp_index);
+				ai_refresh_reference_frames();
+
+				bool valid_pathfinding = pathfinding_data_valid(global_scenario_index, global_structure_bsp_index);
+				if (!valid_pathfinding && global_scenario_get()->ai_squads.count > 0 && game_is_campaign())
+				{
+					error(_error_silent, "################################################################");
+					error(_error_silent, "############# ERROR: INVALID PATHFINDING DATA ##################");
+					error(_error_silent, "################################################################");
+				}
+			}
+		}
+
+		flocks_initialize_for_new_structure_bsp();
+		ai_debug.path_start_valid = false;
+		ai_debug.path_destination_valid = false;
+	}
+}
+
 void ai_dispose_from_old_structure_bsp(void)
 {
 	if (ai_globals->ai_initialized_for_map)
 	{
 		flocks_dispose_from_old_structure_bsp();
 	}
+}
+
+void ai_globals_initialize(void)
+{
+	memset(ai_globals, 0, sizeof(ai_globals_type));
+	ai_players_reset();
 }
 
 void ai_players_reset(void)
@@ -196,6 +380,56 @@ void ai_players_reset(void)
 		ai_player->player_index = NONE;
 		ai_player->recent_vehicle_index = NONE;
 		ai_player->recent_vehicle_ticks = 0;
+	}
+}
+
+void ai_globals_initialize_for_new_map(void)
+{
+	memset(ai_globals, 0, sizeof(ai_globals_type));
+
+	ai_globals->ai_active = true;
+	ai_globals->ai_has_control_data = true;
+	ai_globals->first_squadless_actor_index = NONE;
+	ai_globals->grenades_enabled = true;
+	ai_globals->dialogue_enabled = true;
+	ai_globals->last_squad_placed = NONE;
+	ai_globals->last_player_shooting_time = NONE;
+	memset(ai_globals->last_chatter_time, NONE, sizeof(ai_globals->last_chatter_time));
+	memset(ai_globals->last_talk_time, NONE, sizeof(ai_globals->last_talk_time));
+	memset(ai_globals->last_shout_time, NONE, sizeof(ai_globals->last_shout_time));
+
+	ai_players_reset();
+
+	c_data_iterator<player_datum> player_iterator;
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		ai_player_state_create(player_iterator.get_index());
+	}
+}
+
+void ai_player_state_create(long player_index)
+{
+	if (game_is_campaign())
+	{
+		bool created = false;
+		long player_state_index;
+		for (player_state_index = 0; player_state_index < NUMBER_OF_AI_PLAYERS; player_state_index++)
+		{
+			ai_player_state *player_state = &g_ai_players[player_state_index];
+			match_assert(THIS_FILE, 632, player_state->player_index!=player_index);
+			if (player_state->player_index == NONE && !created)
+			{
+				memset(player_state, 0, sizeof(ai_player_state));
+				player_state->player_index = player_index;
+				player_state->recent_vehicle_index = NONE;
+				player_state->recent_seat_index = NONE;
+				player_state->recent_vehicle_ticks = 0;
+				created = true;
+			}
+		}
+
+		match_vwarn(THIS_FILE, 646, created, "unable to create AI player state!");
 	}
 }
 
@@ -254,6 +488,71 @@ ai_player_state *ai_player_state_get(long player_index)
 	return result;
 }
 
+void ai_player_state_update(void)
+{
+	for (short player_state_index = 0; player_state_index < NUMBER_OF_AI_PLAYERS; player_state_index++)
+	{
+		ai_player_state *player_state = &g_ai_players[player_state_index];
+		if (player_state->player_index != NONE)
+		{
+			player_datum *player = player_get(player_state->player_index);
+			if (player->unit_index != NONE)
+			{
+				unit_datum *player_unit = unit_get(player->unit_index);
+				if (player_state->recent_vehicle_ticks > 0 && player_state->recent_vehicle_index != NONE && object_get_type(player_state->recent_vehicle_index) == _object_type_vehicle)
+				{
+					vehicle_datum *vehicle = vehicle_get(player_state->recent_vehicle_index);
+					real distance = distance3d(&player_unit->object.bounding_sphere_center, &vehicle->object.bounding_sphere_center) - vehicle->object.bounding_sphere_radius;
+					if (distance < 3.0f)
+					{
+					}
+					else
+					{
+						player_state->recent_vehicle_ticks--;
+						if (player_state->recent_vehicle_ticks <= 0)
+						{
+							player_state->recent_vehicle_index = NONE;
+							player_state->recent_seat_index = NONE;
+							player_state->recent_vehicle_ticks = 0;
+						}
+					}
+				}
+				else
+				{
+					player_state->recent_vehicle_ticks = 0;
+				}
+
+				if (player_unit->unit.parent_seat_index != NONE && object_get_type(player_unit->object.parent_object_index) == _object_type_vehicle)
+				{
+					vehicle_datum *vehicle = vehicle_get(player_unit->object.parent_object_index);
+					real_vector3d forward;
+					real_vector3d up;
+					object_get_orientation(player_unit->object.parent_object_index, &forward, &up);
+					if (vehicle->unit.motion_control_unit_index == player->unit_index)
+					{
+						if (vehicle->vehicle.on_ground_ticks > 0 &&
+							player_state->last_vehicle_airborne_ticks > game_seconds_integer_to_ticks(1) &&
+							up.k > 0.70710677f)
+						{
+							ai_dialogue_event(_dialogue_vehicle_woohoo, player->unit_index, NONE, NONE, NONE, NULL);
+						}
+						else if (up.k < 0.0f && !player_state->crazy_vehicle_vocalized)
+						{
+							player_state->crazy_vehicle_vocalized = ai_dialogue_event(_dialogue_vehicle_crazy, player->unit_index, NONE, NONE, NONE, NULL);
+						}
+					}
+					player_state->last_vehicle_airborne_ticks = vehicle->vehicle.airborne_ticks;
+				}
+				else
+				{
+					player_state->last_vehicle_airborne_ticks = 0;
+					player_state->crazy_vehicle_vocalized = false;
+				}
+			}
+		}
+	}
+}
+
 void ai_player_state_handle_deleted_object(long deleted_object_index)
 {
 	for (short player_state_index = 0; player_state_index < NUMBER_OF_AI_PLAYERS; player_state_index++)
@@ -281,6 +580,46 @@ void ai_place(long game_mode)
 		clumps_create_for_new_map();
 		flocks_create_for_new_map();
 	}
+}
+
+void ai_update(void)
+{
+	bool execute_ai = ai_globals->ai_initialized_for_map && !ai_profile.disable_ai && !game_is_predicted();
+	bool move_randomly = ai_profile.move_randomly;
+
+	profile_enter(L"ai_update");
+
+	if (execute_ai)
+	{
+		ai_debug_update();
+		ai_profile_update();
+		if (move_randomly)
+		{
+			actors_move_randomly();
+			ai_globals->ai_has_control_data = true;
+		}
+		else if (ai_globals->ai_active)
+		{
+			ai_player_state_update();
+			if (ai_globals->dialogue_suppression_ticks > 0)
+			{
+				ai_globals->dialogue_suppression_ticks--;
+			}
+			squads_update();
+			clumps_update();
+			actors_update();
+			ai_dialogue_queue_update();
+			flocks_update();
+			ai_globals->ai_has_control_data = true;
+		}
+		else if (ai_globals->ai_has_control_data)
+		{
+			actors_freeze();
+			ai_globals->ai_has_control_data = false;
+		}
+	}
+
+	profile_exit();
 }
 
 bool ai_globals_get_ai_active(void)
@@ -674,6 +1013,353 @@ void ai_generate_line_of_fire_pill(long unit_index, long prop_index, line_of_fir
 #endif
 }
 
+short ai_test_line_of_sight(
+	real_point3d const *p0,
+	short p0_cluster_index,
+	real_point3d const *p1,
+	short p1_cluster_index,
+	short mode,
+	bool ignore_breakable_surfaces,
+	long ignore_object_index,
+	bool ignore_vehicles,
+	bool allow_early_out,
+	long *blocking_object_index_reference)
+{
+	bool occluded = false;
+	long blocking_object_index = NONE;
+	short result;
+	bool clear_line_of_sight;
+	real collision_t;
+	real fog_density;
+
+	if (blocking_object_index_reference != NULL)
+	{
+		*blocking_object_index_reference = NONE;
+	}
+
+	if (ai_debug.render_lineofsight)
+	{
+		ai_debug_lineofsight(p0, p0_cluster_index, p1, p1_cluster_index);
+	}
+
+	if (ignore_object_index != NONE && ignore_object_index != object_get_root_object(ignore_object_index))
+	{
+		error(_error_silent, "WARNING: ai_test_line_of_sight ignoring non-root object '%s' (this is probably a bug, tell damian)", object_describe(ignore_object_index));
+	}
+
+	profile_enter(L"game_ai_line_of_sight");
+
+	if (global_collision_log_enable)
+	{
+		match_assert(THIS_FILE, 1458, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
+		global_current_collision_users[global_current_collision_user_depth] = _collision_user_ai_lineofsight;
+		global_current_collision_user_depth++;
+	}
+
+	ai_profile.meters[_ai_meter_line_of_sight].current_count += 1;
+
+	if (p0_cluster_index != NONE && p1_cluster_index != NONE && !scenario_test_pvs(p0_cluster_index, p1_cluster_index))
+	{
+		result = _ai_line_of_sight_obstructed;
+		occluded = true;
+		clear_line_of_sight = false;
+		collision_t = 0.0f;
+	}
+	else
+	{
+		collision_result collision;
+		unsigned long collision_test_flags = allow_early_out ? k_perception_early_out_collision_flags : k_perception_collision_flags;
+		if (ai_behavior_modification_allowed() && ai_debug.fast_los)
+		{
+			collision_test_flags &= ~(FLAG(_collision_test_objects_bit) | _collision_test_objects_all_types_flags);
+		}
+		if (ignore_breakable_surfaces)
+		{
+			collision_test_flags |= FLAG(_collision_test_ignore_breakable_surfaces_bit);
+		}
+		if (ignore_vehicles)
+		{
+			collision_test_flags &= ~FLAG(_collision_test_objects_vehicles_bit);
+		}
+
+		if (allow_early_out)
+		{
+			profile_enter(L"game_ai_line_of_sight_early_out");
+			profile_exit();
+		}
+
+		ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+		profile_enter(L"game_ai_line_of_sight_primary");
+		if (!collision_test_line(collision_test_flags, p0, p1, ignore_object_index, NONE, &collision))
+		{
+			clear_line_of_sight = true;
+		}
+		else
+		{
+			clear_line_of_sight = false;
+			collision_t = collision.t;
+			blocking_object_index = collision.object_index;
+		}
+		profile_exit();
+
+		fog_density = scenario_get_fog_at_point(&collision.start_location, p0, &collision.point);
+		if (fog_density > 0.8f)
+		{
+			collision_t = 0.5f;
+			clear_line_of_sight = false;
+		}
+		else if (fog_density > 0.6f)
+		{
+			occluded = true;
+		}
+		else if (mode != _ai_line_of_sight_normal)
+		{
+			real_vector3d perpendicular;
+			perpendicular.i = p0->y - p1->y;
+			perpendicular.j = p1->x - p0->x;
+			perpendicular.k = 0.0f;
+			if (normalize3d(&perpendicular) == 0.0f)
+			{
+				perpendicular = *global_forward3d;
+			}
+			collision_test_flags |= FLAG(_collision_test_allow_early_out_bit);
+
+			if (mode == _ai_line_of_sight_expand_source)
+			{
+				profile_enter(L"game_ai_line_of_sight_primary_expand_source");
+				real_point3d p0a;
+				real_point3d p0b;
+				point_from_line3d(p0, &perpendicular, 0.25f, &p0a);
+				point_from_line3d(p0, &perpendicular, -0.25f, &p0b);
+
+				if (clear_line_of_sight)
+				{
+					ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+					occluded = collision_test_line(collision_test_flags, &p0a, p1, ignore_object_index, NONE, &collision);
+					if (!occluded)
+					{
+						ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+						occluded = collision_test_line(collision_test_flags, &p0b, p1, ignore_object_index, NONE, &collision);
+					}
+					if (occluded)
+					{
+						blocking_object_index = collision.object_index;
+						collision_t = collision.t;
+					}
+				}
+				else
+				{
+					ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+					occluded = !collision_test_line(collision_test_flags, &p0a, p1, ignore_object_index, NONE, &collision);
+					if (!occluded)
+					{
+						ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+						occluded = !collision_test_line(collision_test_flags, &p0b, p1, ignore_object_index, NONE, &collision);
+					}
+				}
+				profile_exit();
+			}
+			else
+			{
+				profile_enter(L"game_ai_line_of_sight_primary_expand_target");
+				if (clear_line_of_sight)
+				{
+					real_point3d p1a;
+					real_point3d p1b;
+					real_point3d p1c;
+					point_from_line3d(p1, &perpendicular, 0.1f, &p1a);
+					point_from_line3d(p1, &perpendicular, -0.1f, &p1b);
+					point_from_line3d(p1, global_down3d, 0.1f, &p1c);
+
+					ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+					occluded = collision_test_line(collision_test_flags, &p1a, p0, ignore_object_index, NONE, &collision);
+					if (!occluded)
+					{
+						ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+						occluded = collision_test_line(collision_test_flags, &p1b, p0, ignore_object_index, NONE, &collision);
+						if (!occluded)
+						{
+							ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+							occluded = collision_test_line(collision_test_flags, &p1c, p0, ignore_object_index, NONE, &collision);
+						}
+					}
+					if (occluded)
+					{
+						blocking_object_index = collision.object_index;
+						collision_t = collision.t;
+					}
+				}
+				profile_exit();
+			}
+		}
+
+		if (occluded)
+		{
+			result = _ai_line_of_sight_occluded;
+		}
+		else if (clear_line_of_sight)
+		{
+			result = _ai_line_of_sight_clear;
+		}
+		else
+		{
+			real total_distance = distance3d(p0, p1);
+			if (total_distance < 1.0f)
+			{
+				result = _ai_line_of_sight_obstructed;
+			}
+			else if (collision_t * total_distance < 1.0f)
+			{
+				result = _ai_line_of_sight_from_cover;
+			}
+			else if (allow_early_out)
+			{
+				result = _ai_line_of_sight_obstructed;
+			}
+			else if ((1.0f - collision_t) * total_distance < 4.0f)
+			{
+				result = _ai_line_of_sight_to_cover;
+			}
+			else
+			{
+				result = _ai_line_of_sight_obstructed;
+			}
+		}
+	}
+
+	if (blocking_object_index_reference != NULL && !allow_early_out && result >= _ai_line_of_sight_occluded)
+	{
+		real total_distance = distance3d(p0, p1);
+		if ((1.0f - collision_t) * total_distance < 4.0f)
+		{
+			*blocking_object_index_reference = blocking_object_index;
+		}
+	}
+
+	if (global_collision_log_enable)
+	{
+		match_assert(THIS_FILE, 1669, global_current_collision_user_depth > 1);
+		global_current_collision_user_depth--;
+	}
+
+	profile_exit();
+
+	return result;
+}
+
+bool ai_test_ballistic_line_of_fire(
+	long actor_index,
+	real_point3d const *origin,
+	real arc_time,
+	real_vector3d const *arc_initial_velocity,
+	real arc_acceleration,
+	long ignore_object_index,
+	bool ignore_vehicles)
+{
+	line_of_fire_pill friend_pills[k_maximum_line_of_fire_pills];
+	bool clear_line_of_fire = true;
+	short friend_pill_count = 0;
+
+	if (ignore_object_index != NONE && ignore_object_index != object_get_root_object(ignore_object_index))
+	{
+		error(_error_silent, "WARNING: ai_test_ballistic_line_of_fire ignoring non-root object '%s' (this is probably a bug, tell damian)", object_describe(ignore_object_index));
+	}
+
+	if (global_collision_log_enable)
+	{
+		match_assert(THIS_FILE, 1702, global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH);
+		global_current_collision_users[global_current_collision_user_depth] = _collision_user_ai_lineoffire;
+		global_current_collision_user_depth++;
+	}
+
+	friend_pill_count = ai_find_line_of_fire_friend_pills(actor_index, k_maximum_line_of_fire_pills, friend_pills);
+
+	if (!ai_debug.ballistic_lineoffire_freeze)
+	{
+		ai_debug.ballistic_valid = true;
+		ai_debug.ballistic_origin = *origin;
+		ai_debug.ballistic_initial_velocity = *arc_initial_velocity;
+		ai_debug.ballistic_numpoints = 0;
+		ai_debug.ballistic_numpills = MIN(friend_pill_count, MAXIMUM_BALLISTIC_PILLS);
+		for (short pill_index = 0; pill_index < ai_debug.ballistic_numpills; pill_index++)
+		{
+			ai_debug.ballistic_pillbase[pill_index] = friend_pills[pill_index].point;
+			ai_debug.ballistic_pilldirectedheight[pill_index] = friend_pills[pill_index].axis;
+			ai_debug.ballistic_pillwidth[pill_index] = friend_pills[pill_index].radius;
+		}
+	}
+
+	{
+		unsigned long collision_test_flags = k_perception_early_out_collision_flags;
+		if (ignore_vehicles)
+		{
+			collision_test_flags &= ~FLAG(_collision_test_objects_vehicles_bit);
+		}
+
+		arc_time *= 0.9f;
+		real current_t = 0.0f;
+		real_point3d current_point = *origin;
+		real_vector3d current_velocity = *arc_initial_velocity;
+		real end_t = MIN(0.2f, arc_time);
+		real_point3d end_point;
+
+		do
+		{
+			if (!ai_debug.ballistic_lineoffire_freeze && ai_debug.ballistic_numpoints < MAXIMUM_BALLISTIC_POINTS)
+			{
+				ai_debug.ballistic_points[ai_debug.ballistic_numpoints] = current_point;
+				ai_debug.ballistic_numpoints++;
+			}
+
+			point_from_line3d(&current_point, &current_velocity, end_t - current_t, &end_point);
+			end_point.z += arc_acceleration * 0.5f * SQR(end_t - current_t);
+
+			collision_result collision;
+			clear_line_of_fire = !collision_test_line(collision_test_flags, &current_point, &end_point, ignore_object_index, NONE, &collision);
+			if (clear_line_of_fire)
+			{
+				real_vector3d current_delta;
+				vector_from_points3d(&current_point, &end_point, &current_delta);
+				for (short pill_index = 0; pill_index < friend_pill_count; pill_index++)
+				{
+					if (vector_intersects_pill3d(&current_point, &current_delta, &friend_pills[pill_index].point, &friend_pills[pill_index].axis, friend_pills[pill_index].radius))
+					{
+						clear_line_of_fire = false;
+						break;
+					}
+				}
+
+				if (clear_line_of_fire)
+				{
+					current_velocity.k += (end_t - current_t) * arc_acceleration;
+					current_t = end_t;
+					current_point = end_point;
+					end_t += 0.2f;
+					end_t = MIN(end_t, arc_time);
+				}
+			}
+		} while (clear_line_of_fire && current_t < arc_time);
+
+		if (!ai_debug.ballistic_lineoffire_freeze && ai_debug.ballistic_numpoints < MAXIMUM_BALLISTIC_POINTS)
+		{
+			ai_debug.ballistic_points[ai_debug.ballistic_numpoints] = end_point;
+			ai_debug.ballistic_numpoints++;
+		}
+		if (!ai_debug.ballistic_lineoffire_freeze)
+		{
+			ai_debug.ballistic_success = clear_line_of_fire;
+		}
+	}
+
+	if (global_collision_log_enable)
+	{
+		match_assert(THIS_FILE, 1813, global_current_collision_user_depth > 1);
+		global_current_collision_user_depth--;
+	}
+
+	return clear_line_of_fire;
+}
+
 bool ai_try_vehicle_eviction(long actor_index, long requesting_unit_index, bool actually_evict)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -729,6 +1415,120 @@ long ai_get_unit_responsible_for_damage(long damage_owner_object_index, bool res
 	}
 
 	return responsible_unit_index;
+}
+
+void ai_handle_death(long unit_index, long damage_owner_object_index, short damage_category, real damage_fraction)
+{
+	profile_enter(L"ai_handle_death");
+
+	if (ai_globals->ai_initialized_for_map)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		if (unit->unit.actor_index != NONE || unit->unit.player_index != NONE)
+		{
+			long killer_unit_index = ai_get_unit_responsible_for_damage(damage_owner_object_index, damage_category != _damage_category_vehicle);
+			bool has_information = false;
+			ai_information_data allegiance_information;
+
+			if (unit->unit.actor_index != NONE && killer_unit_index != NONE)
+			{
+				unit_datum *killer = unit_get(killer_unit_index);
+				if (killer && killer->unit.player_index != NONE)
+				{
+					actor_datum *actor = actor_get(unit->unit.actor_index);
+					if (!game_team_is_ally(_campaign_team_player, actor->meta.team_index))
+					{
+						bool berserking_brute = false;
+						if (actor->meta.type == _actor_brute)
+						{
+							berserking_brute = actor->state.berserk ? true : false;
+						}
+						s_achievement_event_enemy_killed event;
+						event.type = _achievement_event_enemy_killed;
+						event.unit_index = unit_index;
+						event.damage_category = damage_category;
+						event.berserking_brute = berserking_brute;
+						achievement_manager::get()->handle_event(&event, unit->unit.player_index);
+					}
+				}
+			}
+
+			if (unit->unit.actor_index != NONE && killer_unit_index != NONE)
+			{
+				actor_datum *victim_actor = actor_get(unit->unit.actor_index);
+				unit_datum *killer_unit = unit_get(killer_unit_index);
+				if (unit->unit.team_index != killer_unit->unit.team_index && game_team_is_ally(unit->unit.team_index, killer_unit->unit.team_index))
+				{
+					bool betrayal = false;
+					bool report = true;
+					if (victim_actor->meta.clump_index != NONE)
+					{
+						clump_datum *clump = clump_get(victim_actor->meta.clump_index);
+						betrayal = clump->behavior_state < _clump_state_attacking;
+					}
+
+					switch (damage_category)
+					{
+					case _damage_category_highexplosive:
+					case _damage_category_vehicle:
+						if (!betrayal)
+						{
+							report = false;
+						}
+						break;
+					case _damage_category_grenade:
+						if (!betrayal)
+						{
+							report = false;
+						}
+						betrayal = false;
+						break;
+					}
+
+					if (report)
+					{
+						allegiance_information.information_type = _ai_information_allegiance;
+						allegiance_information.pref_index = NONE;
+						allegiance_information.allegiance.team1_index = killer_unit->unit.team_index;
+						allegiance_information.allegiance.team2_index = unit->unit.team_index;
+						allegiance_information.allegiance.type = betrayal ? _allegiance_incident_betrayal : _allegiance_incident_accident;
+						has_information = true;
+					}
+				}
+			}
+
+			ai_dialogue_queue_handle_unit_death(unit_index);
+			if (unit->unit.player_index != NONE)
+			{
+				ai_dialogue_queue_obsess(unit_index);
+			}
+
+			ai_dialogue_event(_dialogue_death, unit_index, killer_unit_index, NONE, damage_category, has_information ? &allegiance_information : NULL);
+
+			if (unit->unit.actor_index != NONE)
+			{
+				ai_information_data scream_information = { _ai_information_death_scream, NONE };
+				actor_datum *victim_actor = actor_get(unit->unit.actor_index);
+				ai_sound_data sound;
+				sound.type = _sound_type_speech;
+				sound.volume = _ai_sound_volume_medium;
+				sound.comm = scream_information;
+				handle_sound(unit->unit.actor_index, unit_index, _recipients_clump, true, &sound);
+
+				if (victim_actor->meta.clump_index != NONE)
+				{
+					long prop_index = clump_get_clump_prop(victim_actor->meta.clump_index, killer_unit_index);
+					if (prop_index != NONE)
+					{
+						prop_datum *cprop = prop_get(prop_index);
+						cprop->damage_inflicted += MIN(damage_fraction, 1.0f);
+					}
+				}
+			}
+		}
+	}
+
+	profile_exit();
 }
 
 bool ai_handle_killing_spree(long unit_index, short killing_spree_count)
@@ -873,6 +1673,30 @@ void ai_update_team_status(void)
 	}
 }
 
+bool ai_get_active_clusters(unsigned long *activation_bitvector, short cluster_count)
+{
+	memset(activation_bitvector, 0, BIT_VECTOR_SIZE_IN_LONGS(cluster_count) * sizeof(unsigned long));
+
+	if (ai_globals->ai_initialized_for_map)
+	{
+		actor_iterator iterator;
+		actor_datum *actor;
+		actor_iterator_new(&iterator, true);
+		while ((actor = actor_iterator_next(&iterator)) != NULL)
+		{
+			match_assert(THIS_FILE, 2271, actor->meta.active);
+
+			short cluster_index = actor->input.position.body_location.cluster_index;
+			if (cluster_index >= 0 && cluster_index < cluster_count)
+			{
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 2275, activation_bitvector), actor->input.position.body_location.cluster_index, true);
+			}
+		}
+	}
+
+	return true;
+}
+
 void ai_handle_bump(long biped_index, long object_index, real_vector3d const *old_velocity)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -892,6 +1716,60 @@ void ai_handle_bump(long biped_index, long object_index, real_vector3d const *ol
 			}
 		}
 	}
+}
+
+void ai_handle_damage(long unit_index, long damage_owner_object_index, short damage_category, real fraction, real_vector3d const *damage_velocity, bool delayed)
+{
+	profile_enter(L"ai_handle_damage");
+
+	if (ai_globals->ai_initialized_for_map && fraction >= 0.0f)
+	{
+		long shooter_unit_index = ai_get_unit_responsible_for_damage(damage_owner_object_index, damage_category != _damage_category_vehicle);
+		unit_datum *shooter_unit = (shooter_unit_index == NONE) ? NULL : unit_get(shooter_unit_index);
+		unit_datum *unit = unit_get(unit_index);
+
+		if (shooter_unit != NULL && shooter_unit->unit.actor_index != NONE)
+		{
+			long pref_index = prop_ref_get_acknowledged_by_object_index(shooter_unit->unit.actor_index, unit_index);
+			if (pref_index != NONE)
+			{
+				prop_ref_datum *pref = prop_ref_get(pref_index);
+				prop_view *view = prop_view_get(pref);
+				prop_datum *cprop = prop_get(pref->prop_index);
+				if (view != NULL)
+				{
+					view->awareness_of_me += 0.2f;
+				}
+				cprop->damage_sustained += fraction;
+			}
+
+			if (shooter_unit->unit.player_index != NONE &&
+				unit->unit.parent_seat_index != NONE &&
+				!game_team_is_enemy(shooter_unit->unit.team_index, unit->unit.team_index))
+			{
+				ai_player_state *player_state = ai_player_state_get(shooter_unit->unit.player_index);
+				if (player_state != NULL)
+				{
+					player_state->last_friendly_vehicle_shoot_time = game_time_get();
+					player_state->last_friendly_vehicle_shoot_index = object_get_root_object(unit->object.parent_object_index);
+				}
+			}
+		}
+
+		if (unit->unit.actor_index != NONE)
+		{
+			if (!delayed && damage_category != _damage_category_falling && unit->unit.actor_index != NONE)
+			{
+				actor_handle_damage(unit->unit.actor_index, damage_category, shooter_unit_index, fraction, damage_velocity);
+			}
+			if (shooter_unit != NULL)
+			{
+				game_allegiance_provoke(shooter_unit->unit.team_index, unit->unit.team_index);
+			}
+		}
+	}
+
+	profile_exit();
 }
 
 void ai_handle_stun(long unit_index, real stun, real_vector3d const *damage_velocity)
@@ -956,6 +1834,12 @@ real ai_danger_level(short danger_level)
 	}
 
 	return result;
+}
+
+real ai_chance_this_tick(real chance_per_second)
+{
+	chance_per_second = PIN(chance_per_second, 0.0f, 1.0f);
+	return 1.0f - powf(1.0f - chance_per_second, game_tick_length());
 }
 
 void ai_create_mounted_weapons_for_unit(long unit_index)
@@ -1066,6 +1950,32 @@ void ai_handle_deleted_object(long deleted_object_index)
 	}
 }
 
+void ai_reset(void)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		console_printf("*** AI Reset ***");
+		ai_debug.selected_squad_index = NONE;
+		ai_debug.selected_actor_index = NONE;
+
+		actor_iterator iterator;
+		actor_datum *actor;
+		actor_iterator_new(&iterator, false);
+		while ((actor = actor_iterator_next(&iterator)) != NULL)
+		{
+			actor_kill(iterator.index, false, false);
+		}
+
+		ai_dialogue_handle_ai_reset();
+		ai_dispose_from_old_map();
+		ai_initialize_for_new_map();
+		if (global_structure_bsp_index != NONE)
+		{
+			ai_initialize_for_new_structure_bsp();
+		}
+	}
+}
+
 void ai_handle_orders_addition(long unused, long order_index)
 {
 	orders_definition *orders = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_orders, order_index, orders_definition);
@@ -1132,6 +2042,55 @@ void ai_handle_ai_point_move(real_point3d *point_in, ai_point3d *ai_point_out)
 	else
 	{
 		error(_error_silent, "AI WARNING: No pathfinding data for structure bsp %d", global_structure_bsp_index);
+	}
+}
+
+void ai_handle_unit_effect(long owner_unit_index, e_sound_type effect_type, e_ai_sound_volume volume)
+{
+	if (ai_globals->ai_initialized_for_map)
+	{
+		match_assert(THIS_FILE, 2930, volume>=0 && volume<k_ai_sound_volumes_count);
+		match_assert(THIS_FILE, 2931, effect_type>=0 && effect_type<k_sound_type_count);
+
+		profile_enter(L"game_ai_unit_effects");
+
+		if (owner_unit_index != NONE && volume > _ai_sound_volume_silent)
+		{
+			unit_datum *unit = unit_get(owner_unit_index);
+			long current_time = game_time_get();
+			if (ai_behavior_modification_allowed() && ai_debug.ignore_player && unit->unit.player_index != NONE)
+			{
+			}
+			else if (effect_type <= unit->unit.last_unit_effect_type && current_time <= unit->unit.game_time_at_last_unit_effect + game_seconds_to_ticks_round(1.0f))
+			{
+			}
+			else
+			{
+				ai_sound_data sound = { (short)effect_type, (short)volume };
+				unit->unit.last_unit_effect_type = (short)effect_type;
+				unit->unit.game_time_at_last_unit_effect = current_time;
+
+				if (unit->object.object_identifier.get_type() == _object_type_vehicle)
+				{
+					long rider_index = unit->object.first_child_object_index;
+					while (rider_index != NONE)
+					{
+						object_datum *rider = object_get(rider_index);
+						if (rider->object.object_identifier.get_type() == _object_type_biped)
+						{
+							handle_sound(((unit_datum *)rider)->unit.actor_index, rider_index, _recipients_all, true, &sound);
+						}
+						rider_index = rider->object.next_object_index;
+					}
+				}
+				else if (unit->object.object_identifier.get_type() == _object_type_biped)
+				{
+					handle_sound(unit->unit.actor_index, owner_unit_index, _recipients_all, true, &sound);
+				}
+			}
+		}
+
+		profile_exit();
 	}
 }
 
@@ -1264,6 +2223,14 @@ long actor_endangering_player(bool must_be_attacking)
 bool ai_enemies_attacking_player(void)
 {
 	return actor_endangering_player(true) != NONE;
+}
+
+void ai_flush_spatial_effects(void)
+{
+	match_assert(THIS_FILE, 3137, NEXT_SPATIAL_EFFECT_INDEX(NUMBER_OF_CACHED_SPATIAL_EFFECTS-1)==0);
+	ai_globals->spatial_effects_last_index = 0;
+	ai_globals->spatial_effects_first_index = 0;
+	memset(ai_globals->spatial_effects, 0, sizeof(ai_globals->spatial_effects));
 }
 
 /* these two functions are not optimized in the release version either */
@@ -1480,6 +2447,48 @@ void ai_get_center_of_mass(long object_index, real_point3d *center_of_mass)
 	{
 		*center_of_mass = object->object.bounding_sphere_center;
 	}
+}
+
+void *ai_scratch_allocate(size_t size)
+{
+	void *buffer = NULL;
+
+	if (!g_ai_scratch_buffers_initialized)
+	{
+		g_havok_memory_was_initialized = is_havok_update_memory_initialized();
+		if (g_havok_memory_was_initialized)
+		{
+			havok_memory_update_dispose();
+		}
+
+		long visibility_scratch_buffer_size = 0;
+		void *scratch_buffer = visibility_collection_borrow_region_memory(&visibility_scratch_buffer_size);
+		long ai_scratch_buffer_size = visibility_scratch_buffer_size / k_maximum_ai_scratch_buffers;
+		for (long scratch_buffer_index = 0; scratch_buffer_index < k_maximum_ai_scratch_buffers; scratch_buffer_index++)
+		{
+			g_ai_scratch_buffers[scratch_buffer_index].in_use = false;
+			g_ai_scratch_buffers[scratch_buffer_index].size = ai_scratch_buffer_size;
+			g_ai_scratch_buffers[scratch_buffer_index].buffer = (byte *)scratch_buffer + ai_scratch_buffer_size * scratch_buffer_index;
+		}
+		g_ai_scratch_buffers_initialized = true;
+	}
+
+	match_assert(THIS_FILE, 3531, g_ai_scratch_buffers_initialized);
+
+	for (long scratch_buffer_index = 0; scratch_buffer_index < k_maximum_ai_scratch_buffers; scratch_buffer_index++)
+	{
+		if (!g_ai_scratch_buffers[scratch_buffer_index].in_use)
+		{
+			match_assert(THIS_FILE, 3537, size <= g_ai_scratch_buffers[scratch_buffer_index].size);
+			g_ai_scratch_buffers[scratch_buffer_index].in_use = true;
+			buffer = g_ai_scratch_buffers[scratch_buffer_index].buffer;
+			break;
+		}
+	}
+
+	match_assert(THIS_FILE, 3544, buffer!=NULL);
+
+	return buffer;
 }
 
 void ai_scratch_free(void *buffer)
