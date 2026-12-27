@@ -270,7 +270,7 @@ s_integer_statistic_definition g_game_results_medal_statistic_definitions[k_game
 static_assert(sizeof(s_game_results_globals) == 0xE7F8);
 
 static long g_return_to_menu_reason;
-s_game_results_globals game_results_globals;
+s_game_results_globals game_results_globals = {};
 
 /* ---------- code */
 

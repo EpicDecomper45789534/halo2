@@ -20,6 +20,11 @@ enum
 
 struct s_zlib_buffer
 {
+	s_zlib_buffer()
+	{
+		in_use = 0;
+	}
+
 	long in_use;
 	byte data[k_zlib_buffer_size];
 };

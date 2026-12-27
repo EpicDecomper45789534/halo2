@@ -148,6 +148,11 @@ struct s_game_state_storage
 	void *address;
 	size_t size;
 
+	s_game_state_storage()
+	{
+		clear();
+	}
+
 	void clear()
 	{
 		address = NULL;

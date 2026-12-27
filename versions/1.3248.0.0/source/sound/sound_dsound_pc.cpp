@@ -246,7 +246,7 @@ s_speaker_reverb_definition g_supermix_reverb =
 };
 
 extern s_dsound_globals_definition *g_dsound_globals;
-extern sound_environment g_debug_sound_environment;
+sound_environment g_debug_sound_environment = default_sound_environment;
 extern bool g_platform_debug_sound_environment_dirty;
 extern bool g_platform_sound_debug_sound_environment;
 extern unsigned long g_last_peak_output_time[k_number_of_speaker_output_types][k_number_of_speaker_meters];

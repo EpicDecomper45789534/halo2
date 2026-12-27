@@ -184,4 +184,14 @@ private:
 static_assert(sizeof(s_async_buffer) == 0x28, "async buffer");
 static_assert(sizeof(c_async_buffer_set) == 0xA8, "async buffer set");
 
+/* named after saved_film_globals.async_double_buffer */
+class c_async_double_buffer : public c_async_buffer_set
+{
+public:
+	c_async_double_buffer() :
+		c_async_buffer_set(2)
+	{
+	}
+};
+
 #endif // __ASYNC_HELPERS_H__

@@ -847,6 +847,17 @@ struct s_game_control_mask
 {
 	unsigned __int64 flags;
 
+	s_game_control_mask(unsigned __int64 initial_flags) throw() :
+		flags(initial_flags)
+	{
+		match_assert(STATIC_ARRAYS_H, 1588, valid());
+	}
+
+	bool valid() const
+	{
+		return (flags & ~(FLAG_64(NUMBER_OF_EXTENDED_CONTROL_BUTTONS) - 1)) == 0;
+	}
+
 	__forceinline bool test(long bit) const
 	{
 		match_assert(STATIC_ARRAYS_H, 1454, valid_bit(bit));

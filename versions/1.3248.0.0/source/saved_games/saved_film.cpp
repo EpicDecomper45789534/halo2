@@ -60,6 +60,8 @@ struct game_options
 
 struct s_saved_film_header
 {
+	s_saved_film_header(void);
+
 	long executable_type;
 	long executable_version;
 	game_options options;
@@ -76,7 +78,7 @@ struct s_saved_film_globals
 	e_saved_film_open_state open_film_state;
 	s_saved_film_header header;
 	long current_film_offset;
-	c_async_buffer_set async_double_buffer;
+	c_async_double_buffer async_double_buffer;
 	s_file_reference file;
 };
 
@@ -84,7 +86,11 @@ static_assert(sizeof(game_options) == 0x1800, "game_options");
 static_assert(sizeof(s_saved_film_header) == 0x1858, "saved_film_header");
 static_assert(sizeof(s_saved_film_globals) == 0x1A28, "saved_film_globals");
 
-extern s_saved_film_globals saved_film_globals;
+s_saved_film_header::s_saved_film_header(void)
+{
+}
+
+s_saved_film_globals saved_film_globals;
 extern c_normal_allocation *g_normal_allocation;
 
 char const *k_saved_film_extension = ".film";

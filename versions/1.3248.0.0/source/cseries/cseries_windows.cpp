@@ -127,7 +127,7 @@ static unsigned long g_system_milliseconds_offset;
 static bool volatile g_set_always_a_debugger_present;
 static bool volatile g_set_never_a_debugger_present;
 
-static __int64 g_system_start_ticks;
+static __int64 g_system_start_ticks = system_performance_counter();
 
 void system_exit(int code)
 {

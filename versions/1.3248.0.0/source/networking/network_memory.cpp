@@ -199,7 +199,7 @@ char const *k_network_memory_block_names[k_network_memory_block_count] =
 };
 
 s_network_base_memory_globals network_base_memory_globals;
-s_network_shared_memory_globals network_shared_memory_globals;
+s_network_shared_memory_globals network_shared_memory_globals = {};
 
 /* ---------- code */
 

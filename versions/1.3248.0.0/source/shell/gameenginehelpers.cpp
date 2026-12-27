@@ -4,7 +4,7 @@
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\shell\\gameenginehelpers.cpp"
 
 // The map ID and GUID helper names are inferred from callers and assertions.
-enum e_campaign_id
+enum e_campaign_id : int
 {
 	_campaign_id_none = NONE,
 	_campaign_id_default = 1
@@ -43,6 +43,18 @@ s_halo_guid::s_halo_guid(e_mcc_map_id map_id)
 	data2 = 0;
 	data3 = 0x8888;
 }
+
+s_halo_guid::s_halo_guid(e_campaign_id campaign_id)
+{
+	csmemset(data4, 0, sizeof(data4));
+	data1 = campaign_id;
+	data2 = 1;
+	data3 = 0x1111;
+}
+
+s_halo_guid g_default_campaign_id(_campaign_id_default);
+/* the first level of the campaign; the name is ours */
+s_halo_guid g_default_campaign_map_id((e_mcc_map_id)29);
 
 struct s_map_and_insertion_point
 {

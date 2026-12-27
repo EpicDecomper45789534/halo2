@@ -7,6 +7,8 @@
 #include "memory/crc.h"
 #include "memory/constant_pool.h"
 #include "memory/hashtable.h"
+#include "memory/static_arrays.h"
+#include "math/color_math.h"
 #include "tag_files/files.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\cseries\\debug_memory.cpp"
@@ -67,6 +69,7 @@ enum
 	k_maximum_constant_string_size = 0x20000,
 	k_maximum_pointer_size = 0x60000000,
 	k_maximum_alignment_bits = 12,
+	k_debug_memory_line_count = 9,
 	k_allocated_memory_fill = 0xCD,
 	k_freed_memory_fill = 0xDD
 };
@@ -139,6 +142,66 @@ s_debug_memory_globals debug_memory_globals =
 	NONE, NONE,
 	DEBUG_MEMORY_GLOBALS_SIGNATURE
 };
+
+template<long k_maximum_count>
+class c_static_string
+{
+public:
+	c_static_string()
+	{
+		m_string[0] = '\0';
+	}
+
+private:
+	char m_string[k_maximum_count];
+};
+
+enum e_status_line_flags
+{
+	_status_line_blink_bit = 0,
+	_status_line_inhibit_drawing_bit,
+	_status_line_left_justify_bit,
+	_status_line_draw_once_bit,
+	k_status_line_flags_count
+};
+
+struct s_status_line
+{
+	c_static_string<256> text;
+	real_rgb_color color;
+	real alpha;
+	c_flags<e_status_line_flags, unsigned long, k_status_line_flags_count> flags;
+	bool *in_use;
+	s_status_line *prev;
+	s_status_line *next;
+};
+static_assert(sizeof(s_status_line) == 0x130, "status line size");
+
+/* The two objects without data run the initialization before main; their names are ours. */
+class c_debug_memory_initializer
+{
+public:
+	c_debug_memory_initializer()
+	{
+		debug_memory_initialize_for_exit();
+	}
+};
+
+class c_debug_memory_initializer_enforcer
+{
+public:
+	c_debug_memory_initializer_enforcer()
+	{
+		display_debug_string("Force running global_memory_initialize_static()");
+		debug_memory_initialize_for_exit();
+	}
+};
+
+static c_debug_memory_initializer g_debug_memory_initializer;
+static c_debug_memory_initializer_enforcer g_debug_memory_initializer_enforcer;
+
+/* cache/pc_geometry_cache.cpp fills the lines */
+s_status_line debug_memory_lines[k_debug_memory_line_count];
 
 static s_constant_pool *g_debug_memory_constant_strings;
 static CRITICAL_SECTION g_debug_memory_critical_section;

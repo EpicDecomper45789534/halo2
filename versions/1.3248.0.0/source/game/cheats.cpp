@@ -510,6 +510,12 @@ struct s_ice_cream_flavor_globals
 
 struct s_ice_cream_flavor_configuration
 {
+	s_ice_cream_flavor_configuration() :
+		update(NULL),
+		requires_cooperative(false)
+	{
+	}
+
 	void (*update)(void);
 	bool requires_cooperative;
 };
@@ -520,7 +526,7 @@ void ice_cream_flavor_update_30(void);
 void ice_cream_flavor_update(void);
 void game_engine_apply_ice_cream_flavors(void);
 extern long ice_cream_flavor_sound_index;
-extern s_ice_cream_flavor_configuration ice_cream_flavor_configuration[k_mcc_ice_cream_flavor_count];
+s_ice_cream_flavor_configuration ice_cream_flavor_configuration[k_mcc_ice_cream_flavor_count];
 extern bool ice_cream_flavor_previous_state[k_mcc_ice_cream_flavor_count];
 extern s_ice_cream_flavor_globals *ice_cream_flavor_globals;
 

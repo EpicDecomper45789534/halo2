@@ -185,8 +185,10 @@ void first_person_weapon_set_state(long user_index, long weapon_slot, string_id 
 /* ---------- globals */
 
 bool debug_first_person_weapons = false;
-extern real g_first_person_weapon_interpolation_time;
-extern real g_first_person_weapon_short_interpolation_time;
+real g_first_person_weapon_interpolation_time = k_default_standard_interpolation_time;
+real g_first_person_weapon_short_interpolation_time = k_default_standard_interpolation_time * 0.5f;
+real g_first_person_weapon_quarter_interpolation_time = k_default_standard_interpolation_time * 0.25f;
+real g_first_person_weapon_long_interpolation_time = k_default_standard_interpolation_time * 2.0f;
 bool debug_first_person_models = false;
 bool debug_first_person_hide_base = false;
 bool debug_first_person_hide_movement = false;

@@ -1544,7 +1544,7 @@ bool input_set_mouse_cooperative_level(bool force)
 bool game_in_progress(void);
 bool game_time_get_paused(void);
 extern bool g_display_rumble_status_lines;
-extern s_status_line g_rumble_status_lines[k_number_of_controllers];
+s_status_line g_rumble_status_lines[k_number_of_controllers];
 extern input_device_vibration input_vibrations[k_number_of_controllers];
 
 void input_update_rumblers(void)

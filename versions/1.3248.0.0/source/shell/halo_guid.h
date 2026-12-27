@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 
 enum e_mcc_map_id : int;
+enum e_campaign_id : int;
 struct s_std_string;
 
 struct s_halo_guid
@@ -14,6 +15,7 @@ struct s_halo_guid
 
 	constexpr s_halo_guid() : data1(0), data2(0), data3(0), data4{} {}
 	explicit s_halo_guid(e_mcc_map_id map_id);
+	explicit s_halo_guid(e_campaign_id campaign_id);
 
 	unsigned __int64 tail() const
 	{
