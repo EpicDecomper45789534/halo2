@@ -11,7 +11,6 @@
 void *tag_address_from_offset(long offset_from_base_address);
 
 #define strcmp strcmp_debug
-#define PIN(n, floor, ceiling) ((n) < (floor) ? (floor) : MIN(n, ceiling))
 #define IN_RANGE(value, begin, end) (PIN(value, begin, end) == (value))
 #define match_unreachable(file, line) match_vassert(file, line, false, "unreachable")
 

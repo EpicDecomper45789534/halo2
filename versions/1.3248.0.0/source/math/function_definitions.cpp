@@ -1,5 +1,6 @@
 #define CSERIES_ASSERT_ACTION_LOOP
 #include "math/function_definitions.h"
+#include "tag_files/tag_groups.h"
 #include "math/periodic_functions.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\function_definitions.cpp"

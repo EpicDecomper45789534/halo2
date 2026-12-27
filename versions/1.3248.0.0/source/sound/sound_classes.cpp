@@ -1,7 +1,6 @@
 #define CSERIES_ASSERT_ACTION_LOOP
 #include "sound/sound_cache_file_definitions.h"
 
-#define PIN(n, floor, ceiling) ((n) < (floor) ? (floor) : MIN(n, ceiling))
 #define IN_RANGE(value, begin, end) (PIN(value, begin, end) == (value))
 #define TEST_BIT(flags, bit) (((flags) & FLAG(bit)) != 0)
 #define SET_BIT(flags, bit, value) ((value) ? ((flags) |= FLAG(bit)) : ((flags) &= ~FLAG(bit)))

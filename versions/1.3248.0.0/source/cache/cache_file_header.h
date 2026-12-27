@@ -6,8 +6,8 @@ class c_allocation_base;
 
 struct s_cache_file_compression_block
 {
-	long offset;
 	long size;
+	long offset;
 };
 
 struct s_cache_file_compression_info

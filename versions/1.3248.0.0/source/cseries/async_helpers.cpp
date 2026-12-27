@@ -1,6 +1,9 @@
 #define CSERIES_ASSERT_ACTION_LOOP
 #include "cseries/cseries.h"
 #include "cseries/async_helpers.h"
+#include "cache/cache_file_header.h"
+#include "cache/cache_file_compress_windows.h"
+#include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 
@@ -1347,7 +1350,7 @@ bool c_async_buffer_set::set_state(e_async_buffer_state new_state)
 	return false;
 }
 
-__declspec(noinline) bool c_async_buffer_set::internal_set_state(e_async_buffer_state new_state)
+bool c_async_buffer_set::internal_set_state(e_async_buffer_state new_state)
 {
 	match_assert(THIS_FILE, 2786, new_state != k_async_buffer_state_none);
 	bool success = false;
@@ -1459,4 +1462,460 @@ void c_async_buffer_set::complete_pending_async_buffer_activity()
 	{
 		match_unreachable(THIS_FILE, 2775);
 	}
+}
+
+void c_async_buffer_set::read(void *destination, long bytes_to_read, long *bytes_read)
+{
+	long required_bytes = bytes_to_read;
+	match_assert(THIS_FILE, 2596, destination);
+	match_assert(THIS_FILE, 2597, bytes_to_read > 0);
+	match_assert(THIS_FILE, 2598, bytes_read);
+
+	*bytes_read = 0;
+	if (async_usable() && ready_to_read() && internal_set_state(_async_buffer_state_read))
+	{
+		match_assert(THIS_FILE, 2606, m_storage_initialized);
+		while (bytes_to_read > 0)
+		{
+			long count = copy_from_buffer(destination, bytes_to_read);
+			*bytes_read += count;
+			bytes_to_read -= count;
+			destination = (byte *)destination + count;
+			if (m_fatal_error)
+			{
+				error(_error_category_generic, _error_log, "async:double_buffer: fatal error encountered reading data, closing");
+				close_file();
+				break;
+			}
+			if (count == 0 && m_at_end_of_file)
+			{
+				break;
+			}
+		}
+		m_file_position += *bytes_read;
+	}
+	if (*bytes_read != required_bytes)
+	{
+		if (m_at_end_of_file)
+		{
+			error(_error_category_generic, _error_silent, "async:double_buffer: end of file reached before being able to read all %d required bytes (%d bytes read)", required_bytes, *bytes_read);
+		}
+		else
+		{
+			error(_error_category_generic, _error_silent, "async:double_buffer: Could not read all %d required bytes (%d bytes read)", required_bytes, *bytes_read);
+		}
+	}
+}
+
+extern "C" __declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned int, unsigned long, char const *, int, wchar_t *, int);
+
+void async_create_file_from_reference_blocking(s_file_reference *file_reference, unsigned long desired_access, e_file_open_disposition creation_disposition, unsigned long flags_and_attributes, e_async_category category, s_file_handle volatile *file)
+{
+	long task_id;
+	char file_path[256];
+	bool volatile done;
+	wchar_t file_path_wide[260];
+
+	file_reference_get_path(file_reference, file_path);
+	if (!MultiByteToWideChar(65001, 0, file_path, -1, file_path_wide, NUMBEROF(file_path_wide)))
+	{
+		match_assert(THIS_FILE, 292, false);
+	}
+
+	task_id = async_create_file(file_path_wide, desired_access, creation_disposition, flags_and_attributes, category, _async_priority_blocking_generic, file, &done);
+	async_yield_until_done(&done, false);
+}
+
+void c_async_buffer_set::release_storage(c_allocation_base *allocator)
+{
+	if (m_storage_initialized)
+	{
+		close_file();
+		for (long i = 0; i < get_buffer_count(); i++)
+		{
+			s_async_buffer *buffer = &m_buffers[i];
+			match_assert(THIS_FILE, 2307, buffer->data);
+			if (!buffer->externally_allocated)
+			{
+				match_assert(THIS_FILE, 2311, allocator);
+				allocator->deallocate(buffer->data, THIS_FILE, 2314);
+			}
+			buffer->buffer_size = 0;
+			buffer->externally_allocated = false;
+		}
+		m_storage_initialized = false;
+	}
+}
+
+// Original engine scope is confirmed by the async_helpers.cpp assertion at line 1114.
+struct s_async_nb_read_position_task
+{
+	void *file;
+	void *buffer;
+	long volatile *bytes_read;
+	unsigned long size;
+	unsigned long offset;
+	unsigned long total_bytes_read;
+	long request_index;
+	bool started;
+};
+
+e_async_completion s3d_async_not_buffered_read_position_callback(s_async_task *in_task);
+
+long async_nb_read_position(s_file_handle file, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done)
+{
+	match_assert(THIS_FILE, 1114, file_handle_is_valid(file));
+
+	s_async_nb_read_position_task task;
+	csmemset(&task, 0, sizeof(task));
+	task.file = file.handle;
+	task.buffer = buffer;
+	task.bytes_read = bytes_read;
+	task.size = size;
+	task.offset = offset;
+
+	return async_task_add(priority, (s_async_task *)&task, category, s3d_async_not_buffered_read_position_callback, "async_nb_read_position", done);
+}
+
+#define ERROR_IO_INCOMPLETE 996
+
+unsigned long const k_async_read_history_count = 128;
+unsigned long const k_async_read_history_buffer_size = 2 * 1024 * 1024;
+
+struct s_async_read_history_entry
+{
+	s_async_task task;
+	unsigned long time;
+	void const *buffer;
+	unsigned long size;
+	byte *data;
+};
+
+byte g_async_read_data[k_async_read_history_buffer_size];
+long g_async_read_data_offset;
+long g_async_read_entry_index;
+s_async_read_history_entry g_async_read_entries[k_async_read_history_count];
+
+/* the copies in this part of the buffer are about to be overwritten */
+static void async_read_history_invalidate(byte const *data, unsigned long size)
+{
+	if (size > 0)
+	{
+		byte const *last = data + (size - 1);
+
+		for (long entry_index = 0; entry_index < NUMBEROF(g_async_read_entries); entry_index++)
+		{
+			s_async_read_history_entry *entry = &g_async_read_entries[entry_index];
+
+			if (entry->data && data <= entry->data + (entry->size - 1) && last >= entry->data)
+			{
+				entry->data = NULL;
+			}
+		}
+	}
+}
+
+static void async_read_history_add(s_async_task const *task, void const *buffer, unsigned long size)
+{
+	s_async_read_history_entry *entry = &g_async_read_entries[g_async_read_entry_index];
+
+	g_async_read_entry_index = (g_async_read_entry_index + 1) % k_async_read_history_count;
+
+	entry->task = *task;
+	entry->time = system_milliseconds();
+	entry->buffer = buffer;
+	entry->size = size;
+	entry->data = NULL;
+
+	if (size <= k_async_read_history_buffer_size)
+	{
+		if (g_async_read_data_offset + size > k_async_read_history_buffer_size)
+		{
+			g_async_read_data_offset = 0;
+		}
+
+		byte *data = &g_async_read_data[g_async_read_data_offset];
+
+		async_read_history_invalidate(data, size);
+		g_async_read_data_offset += size;
+		entry->data = data;
+		csmemcpy(data, buffer, size);
+	}
+}
+
+e_async_completion async_read_position_callback(s_async_task *in_task)
+{
+	s_read_position_task *read_task = (s_read_position_task *)in_task;
+	bool pending = read_task->overlapped.hEvent != NULL;
+	unsigned long bytes_read = 0;
+	unsigned long read_size = MIN(read_task->size - read_task->total_bytes_read, k_maximum_async_read_size);
+
+	c_async_profile_scope scope("async_read_position_callback");
+	if (pending)
+	{
+		BOOL result = GetOverlappedResult(read_task->file, &read_task->overlapped, &bytes_read, FALSE);
+
+		if (!result)
+		{
+			unsigned long error_code = GetLastError();
+
+			if (error_code == ERROR_IO_INCOMPLETE || error_code == ERROR_IO_PENDING)
+			{
+				pending = true;
+			}
+			else
+			{
+				CloseHandle(read_task->overlapped.hEvent);
+				read_task->overlapped.hEvent = NULL;
+			}
+		}
+		else
+		{
+			pending = false;
+			read_size = read_task->size;
+			async_record_read(bytes_read);
+			match_assert(THIS_FILE, 668, bytes_read==read_size);
+
+			read_task->total_bytes_read += bytes_read;
+			read_task->offset += bytes_read;
+
+			if (read_task->bytes_read != NULL)
+			{
+				*read_task->bytes_read = read_task->total_bytes_read;
+			}
+
+			async_read_history_add(in_task, read_task->buffer, read_task->size);
+			CloseHandle(read_task->overlapped.hEvent);
+			read_task->overlapped.hEvent = NULL;
+		}
+	}
+	else
+	{
+		void *destination = (byte *)read_task->buffer + read_task->total_bytes_read;
+		bool read_file_success = false;
+
+		if (read_task->overlapped.hEvent = CreateEventW(NULL, FALSE, FALSE, NULL))
+		{
+			read_size = read_task->size;
+			read_file_success = ReadFile(read_task->file, destination, read_size, NULL, &read_task->overlapped) != FALSE;
+			if (!read_file_success)
+			{
+				unsigned long error_code = GetLastError();
+
+				if (error_code == ERROR_IO_PENDING)
+				{
+					pending = true;
+				}
+				else
+				{
+					report_io_error(false);
+					CloseHandle(read_task->overlapped.hEvent);
+					read_task->overlapped.hEvent = NULL;
+				}
+			}
+			else
+			{
+				GetOverlappedResult(read_task->file, &read_task->overlapped, &bytes_read, TRUE);
+				CloseHandle(read_task->overlapped.hEvent);
+			}
+		}
+		else
+		{
+			report_io_error(false);
+		}
+
+		if (!pending)
+		{
+			async_record_read(read_size);
+			report_io_error(read_file_success);
+
+			read_task->total_bytes_read += bytes_read;
+			read_task->offset += bytes_read;
+
+			if (read_task->bytes_read != NULL)
+			{
+				*read_task->bytes_read = read_task->total_bytes_read;
+			}
+
+			async_read_history_add(in_task, destination, read_size);
+		}
+	}
+
+	return !pending && (read_task->size == read_task->total_bytes_read || bytes_read < read_size) ? _async_completion_done : _async_completion_retry;
+}
+
+/* Name inferred from the corresponding Vista loop. */
+bool async_read_position_blocking(s_file_handle file, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done)
+{
+	s_read_position_task task;
+	e_async_completion completion = _async_completion_retry;
+
+	match_assert(THIS_FILE, 1223, priority>=k_async_priorities_first_blocking && priority<=k_async_priorities_last_blocking);
+
+	csmemset(&task, 0, sizeof(task));
+
+	task.file = file.handle;
+	task.buffer = buffer;
+	task.size = size;
+	task.offset = offset;
+	task.bytes_read = bytes_read;
+	task.overlapped.Offset = offset;
+
+	while (completion != _async_completion_done)
+	{
+		completion = async_read_position_callback((s_async_task *)&task);
+	}
+
+	*done = true;
+
+	return *done;
+}
+
+struct s_async_compressed_read_task
+{
+	void *file;
+	s_cache_file_compression_info const *compression_info;
+	void *buffer;
+	unsigned long size;
+	unsigned long offset;
+	long volatile *bytes_read;
+	void *compressed_buffer;
+	void *decompressed_buffer;
+	unsigned long total_bytes_read;
+	OVERLAPPED overlapped;
+};
+static_assert(sizeof(s_async_compressed_read_task) == sizeof(s_async_task), "compressed read task size");
+
+extern void *blam_zlib_malloc(void *context, unsigned int count, unsigned int size);
+extern void blam_zlib_free(void *context, void *pointer);
+
+static void async_compressed_read_start(s_async_compressed_read_task *task)
+{
+	s_cache_file_compression_block const *block = task->compression_info->get_block(task->offset + task->total_bytes_read);
+	long compressed_size = block->size < 0 ? -block->size : block->size;
+	long compressed_offset = block->offset;
+	match_assert(THIS_FILE, 1293, compressed_size > 0 && task->compression_info->m_block_size > 0);
+
+	task->overlapped.Offset = compressed_offset;
+	if (task->overlapped.hEvent = CreateEventW(NULL, FALSE, FALSE, NULL))
+	{
+		if (!task->compressed_buffer)
+		{
+			task->compressed_buffer = blam_zlib_malloc(NULL, task->compression_info->m_block_size, 1);
+		}
+		if (!task->decompressed_buffer)
+		{
+			task->decompressed_buffer = blam_zlib_malloc(NULL, task->compression_info->m_block_size, 1);
+		}
+
+		if (!ReadFile(task->file, task->compressed_buffer, compressed_size, NULL, &task->overlapped) && GetLastError() != ERROR_IO_PENDING)
+		{
+			report_io_error(false);
+			CloseHandle(task->overlapped.hEvent);
+			task->overlapped.hEvent = NULL;
+		}
+	}
+	else
+	{
+		report_io_error(false);
+	}
+}
+
+static void async_compressed_read_finish(s_async_compressed_read_task *task, unsigned long bytes_read)
+{
+	async_record_read(bytes_read);
+	async_read_history_add((s_async_task *)task, task->compressed_buffer, bytes_read);
+
+	void *source;
+	long decompressed_size;
+	s_cache_file_compression_block const *block = task->compression_info->get_block(task->offset + task->total_bytes_read);
+	if (block->size > 0)
+	{
+		source = task->decompressed_buffer;
+		decompressed_size = cache_file_decompress_block(task->compressed_buffer, bytes_read, source, task->compression_info->m_block_size);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1358, bytes_read <= task->compression_info->m_block_size);
+		source = task->compressed_buffer;
+		decompressed_size = bytes_read;
+	}
+
+	long out_buffer_bytes_free = task->size - task->total_bytes_read;
+	long within_block_offset = task->compression_info->get_block_offset(task->offset + task->total_bytes_read);
+	long within_block_size = MIN(out_buffer_bytes_free, decompressed_size - within_block_offset);
+	match_assert(THIS_FILE, 1370, within_block_size <= out_buffer_bytes_free);
+	csmemcpy((byte *)task->buffer + task->total_bytes_read, (byte *)source + within_block_offset, within_block_size);
+
+	task->total_bytes_read += within_block_size;
+	if (task->bytes_read)
+	{
+		*task->bytes_read = task->total_bytes_read;
+	}
+
+	CloseHandle(task->overlapped.hEvent);
+	task->overlapped.hEvent = NULL;
+	if (task->total_bytes_read < task->size)
+	{
+		async_compressed_read_start(task);
+	}
+}
+
+e_async_completion async_compressed_read_position_callback(s_async_task *in_task)
+{
+	c_async_profile_scope scope("async_compressed_read_position_callback");
+	s_async_compressed_read_task *task = (s_async_compressed_read_task *)in_task;
+	if (task->overlapped.hEvent)
+	{
+		unsigned long bytes_read = 0;
+		if (!GetOverlappedResult(task->file, &task->overlapped, &bytes_read, FALSE))
+		{
+			unsigned long error_code = GetLastError();
+			if (error_code != ERROR_IO_INCOMPLETE && error_code != ERROR_IO_PENDING)
+			{
+				CloseHandle(task->overlapped.hEvent);
+				task->overlapped.hEvent = NULL;
+			}
+		}
+		else
+		{
+			async_compressed_read_finish(task, bytes_read);
+		}
+	}
+	else
+	{
+		async_compressed_read_start(task);
+	}
+
+	bool pending = task->overlapped.hEvent != NULL;
+	if (!pending)
+	{
+		if (task->compressed_buffer)
+		{
+			blam_zlib_free(NULL, task->compressed_buffer);
+			task->compressed_buffer = NULL;
+		}
+		if (task->decompressed_buffer)
+		{
+			blam_zlib_free(NULL, task->decompressed_buffer);
+			task->decompressed_buffer = NULL;
+		}
+	}
+
+	return pending ? _async_completion_retry : _async_completion_done;
+}
+
+long async_comp_read_position(s_file_handle file, s_cache_file_compression_info const *compression_info, void *buffer, long size, unsigned long offset, e_async_category category, e_async_priority priority, long volatile *bytes_read, bool volatile *done)
+{
+	s_async_compressed_read_task task;
+	csmemset(&task, 0, sizeof(task));
+	task.file = file.handle;
+	task.compression_info = compression_info;
+	task.buffer = buffer;
+	task.size = size;
+	task.offset = offset;
+	task.bytes_read = bytes_read;
+	match_assert(THIS_FILE, 1468, task.compression_info && task.compression_info->m_blocks);
+
+	return async_task_add(priority, (s_async_task *)&task, category, async_compressed_read_position_callback, "async_comp_read_position", done);
 }
