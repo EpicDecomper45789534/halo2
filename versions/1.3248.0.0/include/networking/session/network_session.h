@@ -524,8 +524,8 @@ public:
 	bool remote_session_join_data_valid(s_network_session_remote_session_join_data const *remote_join_data) const;
 	long get_voice_repeater_peer_index() const;
 	wchar_t const *get_session_name() const;
-	void get_session_description(wchar_t *out_description, unsigned long character_count) const;
-	void set_session_description(wchar_t const *description, unsigned long character_count);
+	void get_session_description(wchar_t *out_description, size_t character_count) const;
+	void set_session_description(wchar_t const *description, size_t character_count);
 	s_network_session_vote_state const *get_vote_state() const;
 
 	/* text chat and votes */
