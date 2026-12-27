@@ -1,0 +1,299 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "bitmaps/bitmap_group.h"
+#include "bitmaps/bitmaps.h"
+#include "cache/cache_files.h"
+#include "cache/texture_cache.h"
+#include "cutscene/cinematics.h"
+#include "game/campaign.h"
+#include "game/game.h"
+#include "game/game_allegiance.h"
+#include "game/game_engine.h"
+#include "game/game_grief.h"
+#include "game/game_time.h"
+#include "game/player_control.h"
+#include "game/player_training.h"
+#include "game/player_training_definitions.h"
+#include "game/players.h"
+#include "input/input.h"
+#include "input/input_xbox.h"
+#include "interface/hud.h"
+#include "interface/hud_definitions.h"
+#include "interface/motion_sensor.h"
+#include "interface/new_hud.h"
+#include "interface/new_hud_draw.h"
+#include "interface/user_interface_controller.h"
+#include "interface/user_interface_text.h"
+#include "items/weapons.h"
+#include "main/console.h"
+#include "math/color_math.h"
+#include "math/integer_math.h"
+#include "math/real_math.h"
+#include "memory/data.h"
+#include "networking/online/voice_xbox.h"
+#include "objects/damage_reporting.h"
+#include "objects/objects.h"
+#include "rasterizer/rasterizer_text.h"
+#include "render/render.h"
+#include "saved_games/game_state.h"
+#include "saved_games/player_profile.h"
+#include "tag_files/string_ids.h"
+#include "tag_files/tag_group_tags.h"
+#include "tag_files/tag_groups.h"
+#include "text/draw_string.h"
+#include "text/font_group.h"
+#include "text/unicode.h"
+#include "units/unit_action_system.h"
+#include "units/unit_definitions.h"
+#include "units/units.h"
+#include "units/vehicle_definitions.h"
+#include "units/vehicles.h"
+#include "architect/h2alang/h2alang.h"
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\player_training.cpp"
+
+#define HUD_SCREEN_SCALE new_hud_screen_scale
+
+enum
+{
+	_player_training_flashlight = 0,
+	_player_training_crouch,
+	_player_training_look_stick_long,
+	_player_training_vehicle_driving_long,
+	_player_training_exit_stationary_vehicle_passenger,
+	_player_training_activate_device_hold,
+	_player_training_enter_vehicle_hold,
+	_player_training_weapon_swap_hold,
+	_player_training_dual_wield_hold,
+	_player_training_fire_both_weapons,
+	_player_training_vehicle_look_stick,
+	_player_training_vehicle_move_stick,
+	_player_training_look_stick,
+	_player_training_move_stick,
+	_player_training_unzoom,
+	_player_training_primary_trigger,
+	_player_training_zoom,
+	_player_training_grenades,
+	_player_training_melee_attack,
+	_player_training_rear_melee,
+	_player_training_board_vehicle,
+	_player_training_shields_recharging_take_cover,
+	_player_training_low_shields_take_cover,
+	_player_training_reload_when_safe,
+	_player_training_warthog_slide,
+	_player_training_ghost_guns,
+	_player_training_banshee_boost,
+	_player_training_banshee_bomb,
+	_player_training_ghost_boost,
+	_player_training_banshee_trick,
+	_player_training_team_chat,
+	_player_training_stealth,
+	k_player_training_count
+};
+
+enum
+{
+	_player_training_state_idle = 0,
+	_player_training_state_triggered_predisplay,
+	_player_training_state_triggered_display,
+	_player_training_state_untriggered_display,
+	_player_training_state_postdisplay,
+	_player_training_state_complete,
+	k_player_training_state_count
+};
+
+enum
+{
+	_scripted_training_flashlight_bit = 0,
+	_scripted_training_crouch_bit,
+	_scripted_training_stealth_bit,
+	k_scripted_training_count
+};
+
+enum
+{
+	_player_training_not_in_multiplayer_bit = 0,
+	k_player_training_flag_count
+};
+
+enum
+{
+	_player_training_vehicle_type_none = 0,
+	_player_training_vehicle_type_warthog,
+	_player_training_vehicle_type_warthog_turret,
+	_player_training_vehicle_type_ghost,
+	_player_training_vehicle_type_banshee,
+	_player_training_vehicle_type_tank,
+	_player_training_vehicle_type_wraith,
+	k_player_training_vehicle_type_count
+};
+
+enum
+{
+	k_maximum_training_completion_count = 3,
+	k_hold_fails_before_training = 3
+};
+
+enum e_training_data_save
+{
+	_training_data_save_to_profile_only = 0,
+	_training_data_save_to_profile_and_disk
+};
+
+/* ---------- types */
+
+class c_hold_watcher
+{
+public:
+	void check_action(long user_index, player_action const *action);
+
+	word m_current_interaction_type;
+	long m_current_interaction_object_index;
+	word m_primary_hold_fails;
+	word m_secondary_hold_fails;
+	word m_current_interaction_flags;
+};
+
+class c_recent_actions
+{
+public:
+	void submit_action(long action_index, bool result);
+	bool did_player_recently_perform_action(long action_index, long max_time_ago);
+
+private:
+	static long const k_recent_action_count = 4;
+
+	struct s_recent_action
+	{
+		long time;
+		word action;
+		word result;
+	};
+
+	long action_replace_index(void);
+
+	s_recent_action m_recent_actions[k_recent_action_count];
+};
+
+struct s_player_training_state
+{
+	word state;
+	short timer;
+};
+
+struct s_player_training_user
+{
+	s_player_training_state training_state[k_player_training_count];
+	long current_active_training_index;
+	long current_active_training_display_time;
+	player_action current_action;
+	player_action previous_action;
+	c_hold_watcher hold_watcher;
+	c_recent_actions recent_actions;
+	s_player_training_profile_data user_profile_data;
+	long profile_index;
+	byte scripted_training;
+	byte recently_touched_device_timer;
+	byte recently_switched_weapons_timer;
+	byte recently_switched_weapons_count;
+	byte recent_grenade_kill_timer;
+	byte recent_melee_kill_timer;
+	byte recent_weapon_kill_timer;
+	byte recent_grenade_pickup_timer;
+	byte unknown19C;
+	bool training_is_dirty_and_should_be_saved_to_disk_on_map_dispose;
+	union
+	{
+		struct
+		{
+			bool initialized;
+			real initial_yaw;
+			real initial_pitch;
+			bool enough_right;
+			bool enough_left;
+		} look_stick;
+		struct
+		{
+			bool initialized;
+			real_point3d initial_origin;
+		} move_stick;
+		struct
+		{
+			bool initialized;
+			long zoom_ticks;
+		} zoom;
+	} runtime_data;
+};
+
+struct s_player_training_globals
+{
+	s_player_training_user users[k_number_of_users];
+	string_id scripted_training_string;
+	bool show_scripted_training_string;
+	bool player_training_enabled;
+};
+
+/* ---------- globals */
+
+s_player_training_globals *player_training_globals;
+bool player_training_debug;
+bool player_training_disable = true;
+
+long const c_recent_actions::k_recent_action_count;
+
+/* ---------- code */
+
+void player_training_initialize(void)
+{
+	player_training_globals = (s_player_training_globals *)game_state_malloc("player training globals", "globals", sizeof(s_player_training_globals));
+}
+
+inline bool c_recent_actions::did_player_recently_perform_action(long action_index, long max_time_ago)
+{
+	long stored_index;
+	long current_time = game_time_get();
+	bool result = false;
+
+	for (stored_index = 0; stored_index < k_recent_action_count; stored_index++)
+	{
+		if (m_recent_actions[stored_index].action == action_index && current_time - m_recent_actions[stored_index].time < max_time_ago)
+		{
+			result = true;
+			break;
+		}
+	}
+
+	return result;
+}
+
+void c_hold_watcher::check_action(long user_index, player_action const *action)
+{
+	if (action->action_context.interaction.type != m_current_interaction_type
+		|| action->action_context.interaction.object_index != m_current_interaction_object_index)
+	{
+		m_current_interaction_type = action->action_context.interaction.type;
+		m_current_interaction_object_index = action->action_context.interaction.object_index;
+		m_current_interaction_flags = action->action_context.interaction.pick_up_flags;
+		m_primary_hold_fails = 0;
+		m_secondary_hold_fails = 0;
+	}
+
+	if (m_current_interaction_type == _player_interaction_pick_up_weapon
+		|| m_current_interaction_type == _player_interaction_touch_device
+		|| m_current_interaction_type == _player_interaction_evict_from_vehicle
+		|| m_current_interaction_type == _player_interaction_enter_vehicle
+		|| m_current_interaction_type == _player_interaction_board_vehicle)
+	{
+		if (TEST_BIT(action->action_flags, _player_action_primary_release_bit))
+		{
+			m_primary_hold_fails++;
+		}
+	}
+}
+
+/* the name is a guess; in the game user_interface_text.cpp calls it for the icons of the buttons */
