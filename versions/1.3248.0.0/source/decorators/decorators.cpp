@@ -25,6 +25,25 @@ c_decorator_placement_definition c_decorator_placement_definition::g_placement;
 
 /* ---------- public code */
 
+c_decorator_placement_definition const &c_decorator_placement_definition::get()
+{
+	return *TAG_BLOCK_GET_ELEMENT(&global_structure_bsp->decorator_placement, 0, c_decorator_placement_definition);
+}
+
+c_decorator_placement_definition const &c_decorator_placement_definition::get_tag(long tag_index)
+{
+	return *(c_decorator_placement_definition const *)tag_get(DECORATORS_DEFINITION_TAG, tag_index);
+}
+
+void c_decorator_placement_definition::initialize_for_new_structure_bsp()
+{
+	m_number_of_visible_cells = 0;
+}
+
+void c_decorator_placement_definition::dispose_from_old_structure_bsp()
+{
+}
+
 void c_decorator_placement_definition::new_block_proc(void *block)
 {
 	c_decorator_placement_definition *placement = (c_decorator_placement_definition *)block;
@@ -41,6 +60,16 @@ c_decorator_placement_definition::c_decorator_placement_definition()
 	m_cell_count_per_dimension = k_maximum_decorator_cells_per_dimension;
 }
 
+c_decorator_cell_collection &c_decorator_placement_definition::get_decorator_collection(long collection_index)
+{
+	return *TAG_BLOCK_GET_ELEMENT(&m_decorator_cell_collections, collection_index, c_decorator_cell_collection);
+}
+
+c_decorator_cell_collection const &c_decorator_placement_definition::get_decorator_collection(long collection_index) const
+{
+	return *TAG_BLOCK_GET_ELEMENT(&m_decorator_cell_collections, collection_index, c_decorator_cell_collection);
+}
+
 c_decorator_cache_block &c_decorator_placement_definition::get_decorator_cache_block(long cache_block_index)
 {
 	return *TAG_BLOCK_GET_ELEMENT(&m_cache_blocks, cache_block_index, c_decorator_cache_block);
@@ -49,6 +78,21 @@ c_decorator_cache_block &c_decorator_placement_definition::get_decorator_cache_b
 c_decorator_cache_block const &c_decorator_placement_definition::get_decorator_cache_block(long cache_block_index) const
 {
 	return *TAG_BLOCK_GET_ELEMENT(&m_cache_blocks, cache_block_index, c_decorator_cache_block);
+}
+
+s_decorator_group &c_decorator_placement_definition::get_decorator_group(long group_index)
+{
+	return *TAG_BLOCK_GET_ELEMENT(&m_groups, group_index, s_decorator_group);
+}
+
+s_decorator_group const &c_decorator_placement_definition::get_decorator_group(long group_index) const
+{
+	return *TAG_BLOCK_GET_ELEMENT(&m_groups, group_index, s_decorator_group);
+}
+
+long c_decorator_placement_definition::get_group_count() const
+{
+	return m_groups.count;
 }
 
 /* nobody calls it; the name is ours */
@@ -146,6 +190,47 @@ bool c_decorator_placement_definition::update_placement_lighting(s_decorator_pla
 	}
 
 	return sample_count > 0;
+}
+
+c_decorator_cell_collection::c_decorator_cell_collection()
+{
+	long child_index;
+
+	for (child_index = 0; child_index < k_children_per_decorator_cell; child_index++)
+	{
+		m_child_indices[child_index] = NONE;
+	}
+}
+
+s_decorator_placement const &c_decorator_cache_block::get_placement(long placement_index) const
+{
+	s_decorator_cache_block_data const *data = get_data();
+
+	return *TAG_BLOCK_GET_ELEMENT(&data->placements, placement_index, s_decorator_placement);
+}
+
+long c_decorator_cache_block::get_placement_count() const
+{
+	s_decorator_cache_block_data const *data = get_data();
+
+	match_assert(THIS_FILE, 341, data);
+
+	return data->placements.count;
+}
+
+s_decorator_cache_block_data const *c_decorator_cache_block::get_data() const
+{
+	return TAG_BLOCK_GET_ELEMENT(&m_cache_block_data, 0, s_decorator_cache_block_data);
+}
+
+s_decorator_cache_block_data *c_decorator_cache_block::get_data()
+{
+	return TAG_BLOCK_GET_ELEMENT(&m_cache_block_data, 0, s_decorator_cache_block_data);
+}
+
+bool c_decorator_cache_block::loaded_in_cache() const
+{
+	return geometry_cache_block_load((geometry_block_info *)&m_geometry_block_info);
 }
 
 void c_decorator_cache_block::prepare_for_cache(long owner_tag_index)

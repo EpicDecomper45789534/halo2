@@ -23,7 +23,9 @@
 #include "input/controllers.h"
 #include "interface/terminal.h"
 #include "interface/user_interface_automation.h"
+#define user_interface_controller_get_last_campaign_level user_interface_controller_get_last_campaign_level_legacy
 #include "interface/user_interface_controller.h"
+#undef user_interface_controller_get_last_campaign_level
 #include "main/console.h"
 #include "main/levels.h"
 #include "math/color_math.h"
@@ -38,6 +40,7 @@
 #include "objects/objects.h"
 #include "scenario/scenario.h"
 #include "shaders/shader_definitions.h"
+#include "shell/halo_guid.h"
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_group_tags.h"
@@ -67,6 +70,10 @@ struct s_automation_mode_name
 
 /* ---------- prototypes */
 
+extern void *shell_get_game_engine(void);
+long legacy_map_id_from_guid(s_halo_guid const &map);
+s_halo_guid user_interface_controller_get_last_campaign_level(e_controller_index controller_index);
+
 bool hs_trigger_volume_test_objects(short trigger_volume_index, long object_list_index, bool and);
 bool hs_unit_can_see_object(long unit_index, long object_index, real degrees);
 static void hs_object_iterate_names_containing(char const *name_string, void (*iterator)(short));
@@ -74,6 +81,39 @@ void hs_object_orient(long object_index, short flag_index, bool set_position, bo
 void hs_objects_predict(long object_list_index, bool low_detail);
 
 /* ---------- code */
+
+void TestPrintBool(char const *string, bool value)
+{
+	if (shell_get_game_engine())
+	{
+		char buffer[100];
+
+		if (value)
+		{
+			csnzprintf(buffer, sizeof(buffer), "%s = 'true'", string);
+		}
+		else
+		{
+			csnzprintf(buffer, sizeof(buffer), "%s = 'false'", string);
+		}
+
+		void *engine = shell_get_game_engine();
+		((void (*)(void *, char const *))(*(void ***)engine)[0x160 / 8])(engine, buffer);
+	}
+}
+
+void TestPrintReal(char const *string, real value)
+{
+	if (shell_get_game_engine())
+	{
+		char buffer[100];
+
+		csnzprintf(buffer, sizeof(buffer), "%s = '%f'", string, (double)value);
+
+		void *engine = shell_get_game_engine();
+		((void (*)(void *, char const *))(*(void ***)engine)[0x160 / 8])(engine, buffer);
+	}
+}
 
 bool hs_not(bool value)
 {
@@ -246,6 +286,127 @@ bool hs_objects_can_see_flag(long object_list_index, short flag_index, real degr
 	}
 
 	return visible;
+}
+
+static __forceinline real_vector3d *hs_vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result)
+{
+	match_assert(REAL_MATH_H, 1272, a && b && result);
+
+	result->i = b->n[0] - a->n[0];
+	result->j = b->n[1] - a->n[1];
+	result->k = b->n[2] - a->n[2];
+	return result;
+}
+
+static __forceinline real hs_distance_squared3d(real_point3d const *a, real_point3d const *b)
+{
+	real_vector3d v;
+
+	match_assert(REAL_MATH_H, 1369, a && b);
+
+	return magnitude_squared3d(hs_vector_from_points3d(a, b, &v));
+}
+
+static __forceinline real hs_distance3d(real_point3d const *a, real_point3d const *b)
+{
+	match_assert(REAL_MATH_H, 1377, a && b);
+
+	return square_root(hs_distance_squared3d(a, b));
+}
+
+real hs_objects_distance_to_object(long object_list_index, long target_object_index)
+{
+	real minimum_distance = k_real_max;
+
+	if (target_object_index != NONE)
+	{
+		real_point3d target_object_origin;
+		long reference_index;
+		long object_index;
+
+		object_get_origin(target_object_index, &target_object_origin);
+
+		for (object_index = object_list_get_first(object_list_index, &reference_index);
+			object_index != NONE;
+			object_index = object_list_get_next(object_list_index, &reference_index))
+		{
+			real_point3d object_origin;
+			real distance;
+
+			object_get_origin(object_index, &object_origin);
+			distance = hs_distance3d(&target_object_origin, &object_origin);
+			minimum_distance = MIN(minimum_distance, distance);
+		}
+	}
+
+	if (minimum_distance == k_real_max)
+	{
+		minimum_distance = -1.0f;
+	}
+
+	return minimum_distance;
+}
+
+real hs_objects_distance_to_flag(long object_list_index, short flag_index)
+{
+	real minimum_distance = k_real_max;
+
+	if (flag_index >= 0 && flag_index < global_scenario_get()->cutscene_flags.count)
+	{
+		real_point3d const *flag_position = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 297, global_scenario_get())->cutscene_flags, flag_index, scenario_cutscene_flag)->position;
+		long reference_index;
+		long object_index;
+
+		for (object_index = object_list_get_first(object_list_index, &reference_index);
+			object_index != NONE;
+			object_index = object_list_get_next(object_list_index, &reference_index))
+		{
+			real_point3d object_origin;
+			real distance;
+
+			object_get_origin(object_index, &object_origin);
+			distance = hs_distance3d(flag_position, &object_origin);
+			minimum_distance = MIN(minimum_distance, distance);
+		}
+	}
+
+	if (minimum_distance == k_real_max)
+	{
+		minimum_distance = -1.0f;
+	}
+
+	return minimum_distance;
+}
+
+real objects_distance_to_position(long object_list_index, real x, real y, real z)
+{
+	real minimum_distance = k_real_max;
+	real_point3d position;
+	long reference_index;
+	long object_index;
+
+	position.x = x;
+	position.y = y;
+	position.z = z;
+
+	for (object_index = object_list_get_first(object_list_index, &reference_index);
+		object_index != NONE;
+		object_index = object_list_get_next(object_list_index, &reference_index))
+	{
+		real_point3d object_origin;
+		real distance;
+
+		object_get_origin(object_index, &object_origin);
+		distance = hs_distance3d(&position, &object_origin);
+		minimum_distance = MIN(minimum_distance, distance);
+	}
+
+	if (minimum_distance == k_real_max)
+	{
+		minimum_distance = -1.0f;
+	}
+
+	return minimum_distance;
 }
 
 void hs_object_create(short object_name_index)
@@ -682,6 +843,33 @@ void hs_effect_new(long definition_index, short flag_index)
 	effect_new_from_point_vector(definition_index, &flag->position, &direction, global_up3d, _match_all_markers, _effect_deterministic);
 }
 
+void hs_effect_new_from_object_marker(long definition_index, long object_index, string_id marker_id)
+{
+	if (definition_index != NONE && object_index != NONE && (unsigned short)definition_index <= 0x7CFF)
+	{
+		object_marker marker;
+
+		if (object_get_markers_by_string_id(object_index, marker_id, &marker, 1))
+		{
+			effect_new_attached_from_marker_name(definition_index, NULL, object_index, NONE, marker_id, 1.0f, 1.0f, NULL, NULL);
+		}
+		else
+		{
+			object_datum *object = object_get(object_index);
+			tag_block *object_names = &global_scenario_get()->object_names;
+			scenario_object_name *object_name = PIN(object->object.name_index, 0, object_names->count - 1) == object->object.name_index ?
+				TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 940, global_scenario_get())->object_names, object->object.name_index, scenario_object_name) : NULL;
+
+			error(
+				_error_silent,
+				"### ERROR object %s(%s) does not have marker '%s'",
+				tag_name_strip_path(tag_get_name(object->definition_index)),
+				object_name ? object_name->name : "",
+				string_id_get_string_const(marker_id));
+		}
+	}
+}
+
 void hs_damage_new(long definition_index, short flag_index)
 {
 	if (!game_is_predicted())
@@ -721,6 +909,32 @@ void hs_damage_object(long definition_index, long object_index)
 		damage.epicenter = damage.origin;
 		scenario_location_from_point(&damage.location, &damage.origin);
 		object_cause_damage_simple(&damage, object_index);
+	}
+}
+
+void hs_damage_players(long definition_index)
+{
+	if (!game_is_predicted())
+	{
+		c_data_iterator<player_datum> player_iterator;
+
+		player_iterator.begin(player_data);
+
+		while (player_iterator.next())
+		{
+			long unit_index = player_iterator.get_datum()->unit_index;
+
+			if (unit_index != NONE)
+			{
+				s_damage_data damage;
+
+				damage_data_new(&damage, definition_index);
+				object_get_origin(unit_index, &damage.origin);
+				damage.epicenter = damage.origin;
+				scenario_location_from_point(&damage.location, &damage.origin);
+				object_cause_damage_simple(&damage, unit_index);
+			}
+		}
 	}
 }
 
@@ -792,4 +1006,11 @@ void hs_user_interface_set_automation_mode(char const *mode_string)
 			console_printf("  %s", mode->name);
 		}
 	}
+}
+
+long hs_user_interface_controller_get_last_level_played(short controller)
+{
+	s_halo_guid level_id = user_interface_controller_get_last_campaign_level((e_controller_index)controller);
+
+	return legacy_map_id_from_guid(level_id);
 }
