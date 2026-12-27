@@ -65,9 +65,10 @@
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_group_tags.h"
 
-/* the order of the temporaries in get_entire_hierarchy depends on the number of declarations in front: these two headers were chosen because their number fits, nothing else shows them */
+/* The declaration count of these headers gives the order of the /ZI temporaries in get_entire_hierarchy. */
 #include "objects/object_scenario_definitions.h"
-#include "sapien/organizer_node.h"
+#include "main/game_preferences.h"
+#include "tag_files/windows_file_wrappers.h"
 
 /* ---------- constants */
 

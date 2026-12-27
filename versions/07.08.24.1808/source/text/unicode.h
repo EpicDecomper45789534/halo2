@@ -124,6 +124,7 @@ enum e_utf32
 	/* keys of the keyboard, the text of the key follows; both names are ours */
 	_unicode_private_font_icon_first_key = 0xE132,
 	_unicode_private_font_icon_last_key = 0xE13B,
+#ifndef TAG_BUILD
 	_unicode_private_font_icon_keyboard_button_background0 = 0xE132,
 	_unicode_private_font_icon_keyboard_button_background1 = 0xE133,
 	_unicode_private_font_icon_keyboard_button_background2 = 0xE134,
@@ -135,6 +136,7 @@ enum e_utf32
 	_unicode_private_font_icon_footer_button_background1_hovered = 0xE13A,
 	_unicode_private_font_icon_footer_button_background2_hovered = 0xE13B,
 	_unicode_private_font_icon_gold_only = 0xE13C,
+#endif
 
 	k_last_unicode_private_font_icon = 0xE2FF,
 	k_first_unicode_private_sequence_character = 0xE300,
@@ -223,12 +225,15 @@ enum e_utf32
 	_unicode_private_use_button_back = 0xE44F,
 	_unicode_private_use_button_crouch = 0xE450,
 	_unicode_private_use_button_scope_zoom = 0xE451,
+#ifndef TAG_BUILD
 	_unicode_private_use_button_scope_zoom_in = 0xE452,
 	_unicode_private_use_button_scope_zoom_out = 0xE453,
+#endif
 	_unicode_private_use_button_lean_left = 0xE454,
 	_unicode_private_use_button_lean_right = 0xE455,
 	_unicode_private_use_button_accept = 0xE456,
 	_unicode_private_use_button_cancel = 0xE457,
+#ifndef TAG_BUILD
 	_unicode_private_use_button_trick = 0xE458,
 	_unicode_private_use_button_brake = 0xE459,
 	_unicode_private_use_button_pickup_weapon = 0xE45A,
@@ -251,6 +256,7 @@ enum e_utf32
 	_unicode_private_use_button_yaw_right = 0xE470,
 	_unicode_private_use_button_pitch_forward = 0xE471,
 	_unicode_private_use_button_pitch_backward = 0xE472,
+#endif
 	_unicode_private_use_stick_move = 0xE473,
 	_unicode_private_use_stick_look = 0xE474,
 	_unicode_private_use_hud_betraying_player = 0xE475,
@@ -260,6 +266,7 @@ enum e_utf32
 	_unicode_private_use_new_content_available = 0xE479,
 	_unicode_private_use_map_load_percent = 0xE47A,
 	_unicode_private_use_button_fire_dual_weapon = 0xE47B,
+#ifndef TAG_BUILD
 	_unicode_private_use_button_verb1 = 0xE47C,
 	_unicode_private_use_button_verb2 = 0xE47D,
 	_unicode_private_use_button_verb3 = 0xE47E,
@@ -281,6 +288,7 @@ enum e_utf32
 	_unicode_private_use_vote_mapname = 0xE490,
 	_unicode_private_use_vote_pending_votes = 0xE491,
 	_unicode_private_use_resolution_change_seconds_remaining = 0xE492,
+#endif
 	k_last_unicode_private_use_character = 0xF8FF
 };
 

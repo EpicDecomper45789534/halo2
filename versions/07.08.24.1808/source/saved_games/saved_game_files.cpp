@@ -1098,6 +1098,13 @@ static void enumerate_memory_unit(e_memory_unit memory_unit, s_saved_game_file_m
 	}
 }
 
+#ifdef TAG_BUILD
+/* The calls to this empty function match those of xbox_memory_consumer_end in 2004. */
+void xbox_memory_consumer_end(void)
+{
+}
+#endif
+
 static void enumerate_default_player_profiles(void)
 {
 	if (g_saved_game_main_menu_globals && !g_saved_game_main_menu_globals->default_saved_game_files.full())
