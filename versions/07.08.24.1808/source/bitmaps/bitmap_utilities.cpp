@@ -2299,6 +2299,10 @@ static void bitmap_2d_uncompress_from_mipmap(bitmap_data const *source_bitmap, b
 	match_assert(THIS_FILE, 2989, source_mipmap_index>=0 && source_mipmap_index<=source_bitmap->mipmap_count);
 	match_assert(THIS_FILE, 2990, MAX(1, source_bitmap->width >>source_mipmap_index)==destination_bitmap->width);
 	match_assert(THIS_FILE, 2991, MAX(1, source_bitmap->height>>source_mipmap_index)==destination_bitmap->height);
+#ifndef TAG_BUILD
+	/* This local is optimized away, but it fixes the order of two register loads after the block. */
+	long depth = source_bitmap->depth;
+#endif
 	match_assert(THIS_FILE, 2992, MAX(1, source_bitmap->depth >>source_mipmap_index)==destination_bitmap->depth);
 	match_assert(THIS_FILE, 2993, TEST_BIT(source_bitmap->flags, _bitmap_compressed_bit));
 	match_assert(THIS_FILE, 2995, bitmap_verify(destination_bitmap, TRUE));
