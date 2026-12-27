@@ -95,6 +95,18 @@ struct s_cache_buffer
 {
 	byte *data;
 	size_t capacity;
+
+	size_t size() const
+	{
+		return capacity;
+	}
+
+	void read(void *buffer, size_t offset, size_t size) const
+	{
+		match_assert(WRAPPED_ARRAYS_FILE, 731, IN_RANGE_INCLUSIVE(offset, 0, this->size()));
+		match_assert(WRAPPED_ARRAYS_FILE, 732, IN_RANGE_INCLUSIVE(offset+size, 0, this->size()));
+		memcpy(buffer, data + offset, size);
+	}
 };
 
 struct s_cache_geometry : s_cache_buffer
@@ -115,7 +127,24 @@ struct s_cache_file_globals
 	s_cache_geometry shared_map_geometry[3];
 
 	void dispose();
-	s_cache_geometry *get_geometry(e_shared_resource_database_type type);
+	s_cache_map *get_map(e_shared_resource_database_type type)
+	{
+		switch (type)
+		{
+		case _shared_resource_database_type_none:
+			return &opened_map;
+		case _shared_resource_database_type_ui:
+			return &shared_maps[0];
+		case _shared_resource_database_type_multiplayer:
+			return &shared_maps[1];
+		case _shared_resource_database_type_single_player:
+			return &shared_maps[2];
+		default:
+			return NULL;
+		}
+	}
+
+	__declspec(noinline) s_cache_geometry *get_geometry(e_shared_resource_database_type type);
 	s_file_handle *get_file(e_shared_resource_database_type type);
 };
 
@@ -302,7 +331,7 @@ bool cache_files_copy_map(char const *map_name, e_cache_file_load_action action)
 	return true;
 }
 
-__declspec(noinline) bool cache_file_blocking_read_from_file(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, bool blocking)
+bool cache_file_blocking_read_from_file(s_file_handle const *file_handle, long tag_index, long offset, long size, void *buffer, bool blocking)
 {
 	bool success = false;
 	long volatile bytes_read;
@@ -327,6 +356,18 @@ __declspec(noinline) bool cache_file_blocking_read_from_file(s_file_handle const
 bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer)
 {
 	return cache_file_blocking_read_from_file(&cache_file_globals.opened_map.cache_file_handle, tag_index, offset, size, buffer, false);
+}
+
+bool shared_cache_file_blocking_read(e_shared_resource_database_type database_type, long tag_index, long offset, long size, void *buffer, bool blocking)
+{
+	s_cache_map *map = cache_file_globals.get_map(database_type);
+	if (!map)
+	{
+		match_unreachable(THIS_FILE, 501);
+		return false;
+	}
+	s_file_handle *file = &map->cache_file_handle;
+	return cache_file_blocking_read_from_file(file, tag_index, offset, size, buffer, blocking);
 }
 
 void cache_file_map_clear_all_failures(void)
@@ -399,7 +440,7 @@ s_file_handle *s_cache_file_globals::get_file(e_shared_resource_database_type ty
 	return &opened_map.cache_file_handle;
 }
 
-void cache_file_block_until_not_busy(void)
+static __forceinline void cache_file_drain_requests(void)
 {
 	e_async_category categories[] =
 	{
@@ -418,12 +459,34 @@ void cache_file_block_until_not_busy(void)
 	}
 }
 
+void cache_file_block_until_not_busy(void)
+{
+	cache_file_drain_requests();
+}
+
+void cache_file_close_handle(s_file_handle *file_handle)
+{
+	match_assert(THIS_FILE, 421, file_handle);
+
+	if (file_handle_is_valid(*file_handle))
+	{
+		if (file_handle == &cache_file_globals.opened_map.cache_file_handle)
+		{
+			cache_file_globals.open_map_geometry.size = 0;
+			match_assert(THIS_FILE, 739, file_handle_is_valid(cache_file_globals.opened_map.cache_file_handle));
+			cache_file_drain_requests();
+		}
+		cache_file_scenario_verify_close_file_handle(file_handle->handle);
+		invalidate_file_handle(file_handle);
+	}
+}
+
 void cache_file_close(void)
 {
 	cache_file_globals.open_map_geometry.size = 0;
 	if (file_handle_is_valid(cache_file_globals.opened_map.cache_file_handle))
 	{
-		cache_file_block_until_not_busy();
+		cache_file_drain_requests();
 		cache_file_scenario_verify_close_file_handle(cache_file_globals.opened_map.cache_file_handle.handle);
 		invalidate_file_handle(&cache_file_globals.opened_map.cache_file_handle);
 	}
@@ -440,7 +503,7 @@ bool cache_files_exit_game(void)
 
 extern "C" __declspec(dllimport) DWORD WINAPI GetFileAttributesA(char const *path);
 void set_language_override(e_language language);
-bool cache_files_open_shared_file(e_shared_resource_database_type type, char const *path, bool optional);
+void cache_files_open_shared_file(e_shared_resource_database_type type, char const *path, bool unbuffered);
 
 __declspec(noinline) bool cache_files_open_shared_maps(void)
 {
@@ -514,6 +577,80 @@ void s_cache_file_globals::dispose()
 void cache_files_dispose(void)
 {
 	cache_file_globals.dispose();
+}
+
+e_shared_resource_database_type cache_file_offset_get_shared_type(long offset, long tag_index);
+long cache_file_offset_make_not_shared(long offset, long tag_index);
+
+extern "C" __declspec(dllimport) BOOL WINAPI GetFileSizeEx(HANDLE handle, LARGE_INTEGER *file_size);
+
+bool cache_file_get_size(s_file_handle const *file_handle, long *out_size_high, unsigned long *out_size_low)
+{
+	HANDLE handle = file_handle->handle;
+	LARGE_INTEGER file_size;
+
+	if (GetFileSizeEx(handle, &file_size))
+	{
+		*out_size_high = file_size.HighPart;
+		*out_size_low = file_size.LowPart;
+
+		return true;
+	}
+
+	*out_size_high = 0;
+	*out_size_low = 0;
+
+	return false;
+}
+
+e_shared_resource_database_type cache_file_resolve_shared_type(long offset, long tag_index)
+{
+	e_shared_resource_database_type type = cache_file_offset_get_shared_type(offset, tag_index);
+	if (VALID_INDEX(type, k_shared_resource_database_type_count) && !(cache_file_globals.opened_map.header.flags[2] & (1 << type)))
+	{
+		type = _shared_resource_database_type_none;
+	}
+	return type;
+}
+
+bool cache_file_read_geometry(long tag_index, long offset, long size, void *buffer, bool *geometry_available)
+{
+	e_shared_resource_database_type type = cache_file_resolve_shared_type(offset, tag_index);
+	offset = cache_file_offset_make_not_shared(offset, tag_index);
+	s_cache_geometry *geometry = cache_file_globals.get_geometry(type);
+	if (geometry)
+	{
+		*geometry_available = true;
+		long base = cache_file_globals.get_map(type)->header.geometry_data_offset;
+		long geometry_size = geometry->size;
+		bool valid_offset = IN_RANGE(offset, base, base + geometry_size);
+		bool valid_size = IN_RANGE(size, 0, base + geometry_size - offset);
+		if (valid_offset && valid_size)
+		{
+			geometry->read(buffer, offset - base, size);
+			return true;
+		}
+	}
+	else
+	{
+		*geometry_available = false;
+	}
+	return false;
+}
+
+bool cache_file_open(char const *scenario_name, void *out_header, long index, bool *done)
+{
+	*done = true;
+
+	match_assert(THIS_FILE, 409, scenario_name);
+	match_assert(THIS_FILE, 410, out_header);
+	match_assert(THIS_FILE, 411, index == 0);
+
+	if (cache_file_open_scenario(scenario_name, out_header))
+	{
+		return true;
+	}
+	return false;
 }
 
 #endif // TAG_BUILD

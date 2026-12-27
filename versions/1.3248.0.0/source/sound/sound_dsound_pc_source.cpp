@@ -450,3 +450,64 @@ void c_dsound_source::update()
 	}
 	while (m_buffer_state != previous_state && !stopped);
 }
+
+void c_dsound_source::reset_sample()
+{
+	AILSOUNDINFO info = { 0 };
+
+	info.format = m_format.wFormatTag;
+	info.rate = m_format.nSamplesPerSec;
+	info.bits = m_format.wBitsPerSample;
+	info.channels = m_format.nChannels;
+	info.channel_mask = NONE;
+	if (info.channels == 4)
+	{
+		info.channel_mask = 0x33;
+	}
+
+	if (!AIL_set_sample_info(m_sample, &info))
+	{
+		match_vassert(THIS_FILE, 615, false, "cannot AIL_set_sample_info");
+	}
+
+	long speaker_count = dsound_get_speaker_count();
+	long speakers[] = { 0, 1, 2, 3, 4, 5, 9, 10 };
+
+	if (m_format.nChannels == 4)
+	{
+		if (speaker_count > 2)
+		{
+			long channels[] = { 0, 1, 2, 3, 2, 3, 0, 0 };
+			real levels[] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+			levels[2] = 0.0f;
+			levels[3] = 0.0f;
+
+			AIL_set_sample_channel_levels(m_sample, channels, speakers, levels, 6);
+		}
+		else
+		{
+			long outputs[] = { 0, 1, 1, 0, 0, 1, 1, 0 };
+			long channels[] = { 0, 1, 0, 1, 2, 3, 2, 3 };
+			real levels[] = { 1.0f, 1.0f, 0.0f, 0.0f, 0.70710678f, 0.70710678f, 0.0f, 0.0f };
+
+			AIL_set_sample_channel_levels(m_sample, channels, outputs, levels, 8);
+		}
+	}
+	else if (m_format.nChannels == 2)
+	{
+		real left[] = { 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f };
+		real right[] = { 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f, 0.0f, 1.0f };
+		long channels_left[] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+		long channels_right[] = { 1, 1, 1, 1, 1, 1, 1, 1 };
+
+		AIL_set_sample_channel_levels(m_sample, channels_left, speakers, left, speaker_count);
+		AIL_set_sample_channel_levels(m_sample, channels_right, speakers, right, speaker_count);
+	}
+	else
+	{
+		real levels[] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+		long channels[] = { 0, 0, 0, 0, 0, 0, 0, 0 };
+
+		AIL_set_sample_channel_levels(m_sample, channels, speakers, levels, speaker_count);
+	}
+}

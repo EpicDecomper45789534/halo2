@@ -624,3 +624,29 @@ long dsound_get_speaker_count(void)
 {
 	return g_dsound_globals->speaker_count;
 }
+
+struct s_sound_low_pass_cut_off_parameters
+{
+	real minimum;
+	real maximum;
+	c_function_definition function;
+
+	__declspec(noinline) bool is_default() const;
+};
+
+real source_distance(long listener_index, s_sound_source const *source);
+s_sound_low_pass_cut_off_parameters const *sound_definition_get_low_pass_cut_off_parameters(sound_definition const *definition);
+
+real platform_sound_get_low_pass_cut_off(long sound_index)
+{
+	sound_datum const *sound = sound_get(sound_index);
+	sound_definition const *definition = sound_definition_get(sound->definition_index);
+	s_sound_low_pass_cut_off_parameters const *parameters = sound_definition_get_low_pass_cut_off_parameters(definition);
+	real distance = source_distance(sound->listener_index, &sound->source);
+
+	distance = PIN(distance, parameters->minimum, parameters->maximum);
+	real scale = (distance - parameters->minimum) / (parameters->maximum - parameters->minimum);
+
+	scale = (real)PIN(scale, 0.0, 1.0f);
+	return parameters->function.evaluate_and_map_to_output_range(scale, 0.0f);
+}

@@ -51,7 +51,9 @@ struct s_cache_file_header
 	long tags_header_size;
 	byte unknown2D8[0x14];
 	long custom_sound_gestalt_index;
-	byte unknown2F0[0xC];
+	long geometry_data_offset;
+	long geometry_data_size;
+	byte unknown2F8[4];
 	unsigned long checksum;
 	byte unknown300[8];
 	s_cache_file_compression_info compression_info;
