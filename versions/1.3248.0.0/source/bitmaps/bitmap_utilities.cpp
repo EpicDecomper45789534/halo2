@@ -319,6 +319,76 @@ bitmap_data *bitmap_extract_mipmap(bitmap_data const *source_bitmap, short mipma
 	return cloned_bitmap;
 }
 
+bitmap_data *bitmap_expand(bitmap_data const *source_bitmap, real source_offset_x, real source_offset_y, real source_size_x, real source_size_y, short destination_size_x, short destination_size_y)
+{
+	bitmap_data *destination_bitmap = NULL;
+
+	match_assert(THIS_FILE, 441, bitmap_verify(source_bitmap, TRUE));
+	match_assert(THIS_FILE, 442, source_bitmap->type==_bitmap_type_2d);
+
+	match_assert(THIS_FILE, 444, source_size_x>1);
+	match_assert(THIS_FILE, 445, source_size_y>1);
+	match_assert(THIS_FILE, 446, destination_size_x>1);
+	match_assert(THIS_FILE, 447, destination_size_y>1);
+	match_assert(THIS_FILE, 448, source_offset_x>=0 && source_offset_x + source_size_x<=source_bitmap->width);
+	match_assert(THIS_FILE, 449, source_offset_y>=0 && source_offset_y + source_size_y<=source_bitmap->height);
+
+	{
+		long y;
+		long x;
+
+		destination_bitmap = bitmap_2d_new(destination_size_x, destination_size_y, 0, _bitmap_format_a8r8g8b8, 0);
+
+		for (y = 0; y < destination_size_y; y++)
+		{
+			for (x = 0; x < destination_size_x; x++)
+			{
+				real source_x = ((source_size_x - 1.0f) * x) / ((real)(destination_size_x - 1)) + source_offset_x;
+				real source_y = ((source_size_y - 1.0f) * y) / ((real)(destination_size_y - 1)) + source_offset_y;
+				long x_index = (long)floorf(source_x);
+				long y_index = (long)floorf(source_y);
+				real tx = source_x - x_index;
+				real ty = source_y - y_index;
+
+				x_index = PIN(x_index, 0, source_bitmap->width - 1);
+				y_index = PIN(y_index, 0, source_bitmap->height - 1);
+
+				pixel32 src00;
+				pixel32 src10;
+				pixel32 src01;
+				pixel32 src11;
+
+				src00 = *(pixel32 *)bitmap_2d_address(source_bitmap, (short)x_index, (short)y_index, 0);
+				src01 = *(pixel32 *)bitmap_2d_address(source_bitmap, (short)x_index, (short)MIN(y_index + 1, source_bitmap->height - 1), 0);
+				src10 = *(pixel32 *)bitmap_2d_address(source_bitmap, (short)MIN(x_index + 1, source_bitmap->width - 1), (short)y_index, 0);
+				src11 = *(pixel32 *)bitmap_2d_address(source_bitmap, (short)MIN(x_index + 1, source_bitmap->width - 1), (short)MIN(y_index + 1, source_bitmap->height - 1), 0);
+
+				real r_top = PIXEL32_RED(src00) * (1.0f - tx) + PIXEL32_RED(src10) * tx;
+				real r_bot = PIXEL32_RED(src01) * (1.0f - tx) + PIXEL32_RED(src11) * tx;
+				real r_final = (1.0f - ty) * r_top + r_bot * ty;
+				real g_top = PIXEL32_GREEN(src00) * (1.0f - tx) + PIXEL32_GREEN(src10) * tx;
+				real g_bot = PIXEL32_GREEN(src01) * (1.0f - tx) + PIXEL32_GREEN(src11) * tx;
+				real g_final = (1.0f - ty) * g_top + g_bot * ty;
+				real b_top = PIXEL32_BLUE(src00) * (1.0f - tx) + PIXEL32_BLUE(src10) * tx;
+				real b_bot = PIXEL32_BLUE(src01) * (1.0f - tx) + PIXEL32_BLUE(src11) * tx;
+				real b_final = (1.0f - ty) * b_top + b_bot * ty;
+				real a_top = PIXEL32_ALPHA(src00) * (1.0f - tx) + PIXEL32_ALPHA(src10) * tx;
+				real a_bot = PIXEL32_ALPHA(src01) * (1.0f - tx) + PIXEL32_ALPHA(src11) * tx;
+				real a_final = (1.0f - ty) * a_top + a_bot * ty;
+
+				long r = PIN((long)floorf(r_final), 0, PIXEL32_COMPONENT_MASK);
+				long g = PIN((long)floorf(g_final), 0, PIXEL32_COMPONENT_MASK);
+				long b = PIN((long)floorf(b_final), 0, PIXEL32_COMPONENT_MASK);
+				long a = PIN((long)floorf(a_final), 0, PIXEL32_COMPONENT_MASK);
+
+				*(pixel32 *)bitmap_2d_address(destination_bitmap, (short)x, (short)y, 0) = PIXEL32_FROM_ARGB(a, r, g, b);
+			}
+		}
+	}
+
+	return destination_bitmap;
+}
+
 void bitmap_add(bitmap_data const *source_bitmap, bitmap_data *destination_bitmap)
 {
 	long y;
@@ -404,7 +474,139 @@ bitmap_data *bitmap_shrink(bitmap_data const *source_bitmap, short scale, short 
 	return result;
 }
 
-bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components);
+bitmap_data *bitmap_2d_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components)
+{
+	bitmap_data *destination_bitmap = NULL;
+	short destination_x;
+	short destination_y;
+	short scale_x;
+	short scale_y;
+
+	match_assert(THIS_FILE, 698, bitmap_verify(source_bitmap, TRUE));
+	match_assert(THIS_FILE, 699, source_bitmap->type==_bitmap_type_2d);
+	match_assert(THIS_FILE, 700, scale>1);
+	match_assert(THIS_FILE, 701, gamma>0.0f);
+
+	scale_x = MIN(scale, source_bitmap->width);
+	scale_y = MIN(scale, source_bitmap->height);
+	destination_x = source_bitmap->width / scale_x;
+	destination_y = source_bitmap->height / scale_y;
+
+	destination_bitmap = bitmap_2d_new(destination_x, destination_y, 0, _bitmap_format_a8r8g8b8, 0);
+
+	if (destination_bitmap && destination_bitmap->base_address)
+	{
+		real inverse_gamma = 1.0f / gamma;
+		short shrunk_y;
+		short shrunk_x;
+
+		for (shrunk_y = 0; shrunk_y < destination_y; shrunk_y++)
+		{
+			for (shrunk_x = 0; shrunk_x < destination_x; shrunk_x++)
+			{
+				long used_pixel_count = 0;
+				short local_y;
+
+				if (!signed_components)
+				{
+					real alpha = 0.0f;
+					real red = 0.0f;
+					real green = 0.0f;
+					real blue = 0.0f;
+					pixel32 *destination_address = (pixel32 *)bitmap_2d_address(destination_bitmap, shrunk_x, shrunk_y, 0);
+
+					for (local_y = 0; local_y < scale_y; local_y++)
+					{
+						for (short local_x = 0; local_x < scale_x; local_x++)
+						{
+							pixel32 pixel = *(pixel32 *)bitmap_2d_address(source_bitmap, shrunk_x * scale_x + local_x, shrunk_y * scale_y + local_y, 0);
+
+							if (PIXEL32_ALPHA(pixel) || !ignore_zero_alpha)
+							{
+								alpha += PIXEL32_ALPHA(pixel);
+								red += power(PIXEL32_RED(pixel), inverse_gamma);
+								green += power(PIXEL32_GREEN(pixel), inverse_gamma);
+								blue += power(PIXEL32_BLUE(pixel), inverse_gamma);
+								used_pixel_count++;
+							}
+						}
+					}
+
+					if (used_pixel_count)
+					{
+						*destination_address = PIXEL32_FROM_ARGB(
+							PIN(((long)alpha + used_pixel_count / 2) / used_pixel_count + alpha_bias, 0, PIXEL32_COMPONENT_MASK),
+							(long)power(red / used_pixel_count, gamma),
+							(long)power(green / used_pixel_count, gamma),
+							(long)power(blue / used_pixel_count, gamma));
+					}
+					else
+					{
+						*destination_address = 0;
+					}
+				}
+				else
+				{
+					struct signed_pixel32
+					{
+						char blue;
+						char green;
+						char red;
+						char alpha;
+					};
+
+					real avg0 = 0.0f;
+					real avg1 = 0.0f;
+					real avg2 = 0.0f;
+					real avg3 = 0.0f;
+					signed_pixel32 *destination_address = (signed_pixel32 *)bitmap_2d_address(destination_bitmap, shrunk_x, shrunk_y, 0);
+
+					for (local_y = 0; local_y < scale_y; local_y++)
+					{
+						for (short local_x = 0; local_x < scale_x; local_x++)
+						{
+							signed_pixel32 pixel = *(signed_pixel32 *)bitmap_2d_address(source_bitmap, shrunk_x * scale_x + local_x, shrunk_y * scale_y + local_y, 0);
+
+							if (PIXEL32_ALPHA(*(pixel32 *)&pixel) || !ignore_zero_alpha)
+							{
+								avg0 += pixel.blue;
+								avg1 += pixel.green;
+								avg2 += pixel.red;
+								avg3 += pixel.alpha;
+								used_pixel_count++;
+							}
+						}
+					}
+
+					if (used_pixel_count)
+					{
+						destination_address->blue = PIN((long)((avg0 + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+						destination_address->green = PIN((long)((avg1 + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+						destination_address->red = PIN((long)((avg2 + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+						destination_address->alpha = PIN((long)((avg3 + used_pixel_count / 2) / used_pixel_count), -SCHAR_MAX, SCHAR_MAX);
+					}
+					else
+					{
+						destination_address->blue = 0;
+						destination_address->green = 0;
+						destination_address->red = 0;
+						destination_address->alpha = 0;
+					}
+				}
+			}
+		}
+	}
+	else
+	{
+#ifdef TAG_BUILD
+		error(_error_silent, c_string_resource(2382).c_str());
+#else
+		error(_error_silent, "### ERROR failed to allocate temporary bitmap");
+#endif
+	}
+
+	return destination_bitmap;
+}
 
 bitmap_data *bitmap_3d_shrink(bitmap_data const *source_bitmap, short scale, short alpha_bias, real gamma, bool ignore_zero_alpha, bool signed_components);
 

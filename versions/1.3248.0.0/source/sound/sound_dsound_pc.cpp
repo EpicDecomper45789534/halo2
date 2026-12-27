@@ -2,6 +2,7 @@
 
 #include "cseries/cseries.h"
 #include "cseries/cseries_windows.h"
+#include "cseries/debug_memory.h"
 #include "cseries/cseries_errors.h"
 #include "shell/shell.h"
 #include "interface/audio_settings.h"
@@ -18,24 +19,88 @@
 #include "sound/sound_manager_internals.h"
 #include "sound/sound_preferences.h"
 #include "sound/sound_environment_definitions.h"
+#include "sound/sound_classes.h"
+#include "sound/sound_xbox_shell.h"
+#include "cseries/runtime_state.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\sound\\sound_dsound_pc.cpp"
 
 enum
 {
 	k_number_of_debug_sound_environment_parameters = 12,
+	k_number_of_dsound_oscillators = 2,
+	k_number_of_debug_display_lines = 128,
+	k_number_of_speaker_output_types = 2,
+	k_number_of_speaker_meters = 6,
+	k_device_check_frame_count = 30,
+	k_reverb_update_interval = 48,
+	k_low_pass_frequency_threshold = 1200,
+	k_adpcm_samples_per_block = 64,
+	k_adpcm_bytes_per_block = 36,
+	WAVE_FORMAT_XBOX_ADPCM_LOCAL = 0x0069,
+	_audio_device_state_active = 1,
 	_speaker_configuration_default = 0,
+	_speaker_configuration_headphones = 1,
+	_speaker_configuration_stereo = 2,
+	_speaker_configuration_quadraphonic = 3,
+	_speaker_configuration_5_1 = 4,
+	_speaker_configuration_7_1 = 5,
+	_miles_driver_stereo = 2,
+	_miles_driver_default = 16,
+	_miles_driver_headphones = 32,
+	_miles_driver_quadraphonic = 80,
+	_miles_driver_5_1 = 96,
+	_miles_driver_7_1 = 128,
 	k_dsound_base_pitch_22k = -4597,
 	k_dsound_base_pitch_44k = -501,
 	k_dsound_base_pitch_32k = -2396,
 	_sound_sample_rate_48k = 3
 };
 
+static real const k_reverb_gain_epsilon = 0.01f;
+static real const k_reverb_decay_time_epsilon = 0.1f;
+static real const k_reverb_delay_epsilon = 0.01f;
+static real const k_reverb_damping_epsilon = 0.01f;
+
+#ifndef S_OK
+#define S_OK ((HRESULT)0L)
+#endif
+
+struct s_dsound_propvariant
+{
+	unsigned short vt;
+	unsigned short reserved[3];
+	wchar_t *pwszVal;
+	unsigned long long padding;
+};
+
+struct s_dsound_property_key
+{
+	GUID fmtid;
+	DWORD pid;
+};
+
+struct IPropertyStore : public IUnknown
+{
+	STDMETHOD(GetCount)(DWORD *count) = 0;
+	STDMETHOD(GetAt)(DWORD prop, s_dsound_property_key *key) = 0;
+	STDMETHOD(GetValue)(s_dsound_property_key const &key, s_dsound_propvariant *value) = 0;
+};
+
 #define CLSCTX_INPROC_SERVER 1
+extern "C" __declspec(dllimport) HRESULT WINAPI CoInitialize(void *reserved);
 extern "C" __declspec(dllimport) HRESULT WINAPI CoCreateInstance(GUID const &, IUnknown *, DWORD, REFIID, void **);
 extern "C" __declspec(dllimport) void WINAPI CoUninitialize(void);
+extern "C" __declspec(dllimport) HRESULT WINAPI CLSIDFromString(wchar_t const *str, GUID *clsid);
+extern "C" __declspec(dllimport) HRESULT WINAPI PropVariantClear(s_dsound_propvariant *pvar);
 
-struct IMMDevice : public IUnknown {};
+struct IMMDevice : public IUnknown
+{
+	STDMETHOD(Activate)(GUID const &id, DWORD context, s_dsound_propvariant *parameters, void **object) = 0;
+	STDMETHOD(OpenPropertyStore)(DWORD access, IPropertyStore **properties) = 0;
+	STDMETHOD(GetId)(WCHAR **id) = 0;
+	STDMETHOD(GetState)(DWORD *state) = 0;
+};
 struct IMMDeviceCollection;
 struct IMMDeviceEnumerator : public IUnknown
 {
@@ -46,6 +111,7 @@ struct IMMDeviceEnumerator : public IUnknown
 
 static GUID const CLSID_MMDeviceEnumerator = { 0xBCDE0395, 0xE52F, 0x467C, { 0x8E, 0x3D, 0xC4, 0x57, 0x92, 0x91, 0x69, 0x2E } };
 static GUID const IID_IMMDeviceEnumerator = { 0xA95664D2, 0x9614, 0x4F35, { 0xA7, 0x46, 0xDE, 0x8D, 0xB6, 0x36, 0x17, 0xE6 } };
+static s_dsound_property_key const PKEY_AudioEndpoint_GUID_local = { { 0x1da5d803, 0xd492, 0x4edd, { 0x8c, 0x23, 0xe0, 0xc0, 0xff, 0xee, 0x7f, 0x0e } }, 4 };
 
 /* Fields between the listener and the mixer are only partially identified. */
 struct s_dsound_globals_definition
@@ -63,7 +129,9 @@ struct s_dsound_globals_definition
 	s_sound_azimuth_image listener_environment_images[k_number_of_simultaneous_sound_environments];
 	c_static_array<bool, k_number_of_simultaneous_sound_environments> listener_environments_dirty;
 	bool listener_environment_gains_dirty[k_number_of_simultaneous_sound_environments];
-	byte unknownf914[0xf9ac - 0xf914];
+	byte unknownf914[0xf998 - 0xf914];
+	c_static_array<long, k_number_of_dsound_oscillators> oscillator_function_identifiers;
+	byte unknownf9a0[0xf9ac - 0xf9a0];
 	s_sound_global_environment_parameters global_environment;
 	unsigned long effects_processor_reset_count;
 	HDIGDRIVER stereo_driver;
@@ -76,7 +144,13 @@ struct s_dsound_globals_definition
 	IMMDevice *device;
 	bool low_pass_enabled;
 	long low_pass_frequency_threshold;
-	byte unknownfa00[0x20];
+	short current_master_reverb_type;
+	real current_dry_gain;
+	real current_wet_gain;
+	real current_reverb_time;
+	real current_reverb_predelay;
+	real current_reverb_damping;
+	unsigned long last_reverb_update_time;
 };
 
 static_assert(sizeof(s_dsound_globals_definition) == 0xfa20);
@@ -137,6 +211,79 @@ s_speaker_reverb_definition g_supermix_reverb =
 extern s_dsound_globals_definition *g_dsound_globals;
 extern sound_environment g_debug_sound_environment;
 extern bool g_platform_debug_sound_environment_dirty;
+extern bool g_platform_sound_debug_sound_environment;
+extern unsigned long g_last_peak_output_time[k_number_of_speaker_output_types][k_number_of_speaker_meters];
+extern long g_debug_display_source_indices[k_number_of_debug_display_lines];
+extern GUID g_miles_device_guid;
+extern long const sound_sample_rate_samples_per_second[];
+extern real_decibel const k_minimum_sound_gain_db;
+extern bool g_main_game_use_remastered_sound;
+extern bool g_dsound_weapon_sound_flag;
+extern bool g_dsound_remaster_fade_out;
+extern bool g_dsound_remaster_fading;
+extern unsigned long g_dsound_remaster_fade_start_time;
+extern real g_dsound_remaster_fade_speed;
+extern real g_dsound_remaster_gain_offset;
+extern long g_dsound_override_sound_index;
+extern real g_dsound_master_volume;
+extern real g_dsound_sfx_volume;
+extern real g_dsound_music_volume;
+
+bool shell_can_use_remastered_audio(void);
+long ice_cream_flavor_get_sound_index(void);
+bool dsound_should_mute_audio(void);
+real_decibel scale_real_decibel(e_sound_gain_scale_type scale_type, real_decibel gain_db, real scale);
+sound_class_definition const *sound_class_get(sound_definition const *sound);
+
+static long const g_reverb_dsp_indices[k_number_of_simultaneous_sound_environments] = { GraphI3DL2_I3DL2Reverb, GraphSecondaryI3DL2_I3DL2Reverb };
+static long const g_reverb_gain_dsp_state_offsets[k_number_of_simultaneous_sound_environments] = { 0, 0 };
+
+struct s_dsound_source_format
+{
+	WAVEFORMATEX wfx;
+	byte extra[32];
+};
+
+struct s_sound_preferences_mcc
+{
+	long reverb_enable;
+	long low_pass_enable;
+	long mono_count;
+	long stereo_count;
+	long codec_count;
+};
+
+#define SOUND_ENVIRONMENT_GET(index) \
+	((index) == NONE ? &default_sound_environment : sound_environment_get(index))
+
+bool shell_has_external_host(void);
+void thread_set_affinity(s_thread_handle thread, unsigned long mask);
+
+typedef void *(__stdcall *AIL_mem_alloc_fn)(size_t);
+typedef void (__stdcall *AIL_mem_free_fn)(void *);
+extern "C" __declspec(dllimport) void *WINAPI AIL_mem_use_malloc(AIL_mem_alloc_fn fn);
+extern "C" __declspec(dllimport) void *WINAPI AIL_mem_use_free(AIL_mem_free_fn fn);
+extern "C" __declspec(dllimport) long WINAPI AIL_timer_thread_handle(s_thread_handle *handle);
+extern "C" __declspec(dllimport) long WINAPI AIL_IO_thread_handle(s_thread_handle *handle);
+extern "C" __declspec(dllimport) long WINAPI AIL_set_preference_mcc(unsigned long number, long long value);
+extern "C" __declspec(dllimport) void WINAPI AIL_set_speaker_reverb_levels_mcc(HDIGDRIVER driver, real *wet_array, real *dry_array, long *channel_map, long level_count);
+extern "C" __declspec(dllimport) void WINAPI AIL_set_room_type_mcc(HDIGDRIVER driver, long bus, long room_type);
+extern "C" __declspec(dllimport) void WINAPI AIL_set_digital_master_reverb_levels_mcc(HDIGDRIVER driver, long bus, real dry_level, real wet_level);
+extern "C" __declspec(dllimport) void WINAPI AIL_set_digital_master_reverb_mcc(HDIGDRIVER driver, long bus, real reverb_time, real reverb_predelay, real reverb_damping);
+extern "C" __declspec(dllimport) HDIGDRIVER WINAPI AIL_open_digital_driver_mcc(unsigned long frequency, long bits, long channels, unsigned long flags);
+extern "C" __declspec(dllimport) char *WINAPI AIL_set_redist_directory_mcc(char const *directory);
+extern "C" __declspec(dllimport) long WINAPI AIL_startup_mcc(void);
+extern "C" __declspec(dllimport) void WINAPI AIL_speaker_configuration_mcc(HDIGDRIVER driver, long *physical_channels, long *logical_channels, real *falloff_power, long *channel_specification);
+
+#define AIL_set_preference AIL_set_preference_mcc
+#define AIL_set_speaker_reverb_levels AIL_set_speaker_reverb_levels_mcc
+#define AIL_set_room_type AIL_set_room_type_mcc
+#define AIL_set_digital_master_reverb_levels AIL_set_digital_master_reverb_levels_mcc
+#define AIL_set_digital_master_reverb AIL_set_digital_master_reverb_mcc
+#define AIL_open_digital_driver AIL_open_digital_driver_mcc
+#define AIL_set_redist_directory AIL_set_redist_directory_mcc
+#define AIL_startup AIL_startup_mcc
+#define AIL_speaker_configuration AIL_speaker_configuration_mcc
 
 #undef profile_enter
 #undef profile_exit
@@ -1205,4 +1352,756 @@ void platform_sound_reinitialize()
 	{
 		platform_sound_dispose();
 	}
+}
+
+bool platform_sound_initialize(s_sound_preferences const *preferences)
+{
+	HRESULT result = S_OK;
+	bool success = true;
+	s_system_memory_information memory_information;
+
+	g_dsound_globals = (s_dsound_globals_definition *)runtime_state_malloc("dsound globals", NULL, sizeof(s_dsound_globals_definition));
+	match_malloc_assert(THIS_FILE, 577, g_dsound_globals);
+	memset(g_dsound_globals, 0, sizeof(s_dsound_globals_definition));
+	g_dsound_globals->initialized = false;
+	match_assert(THIS_FILE, 582, preferences);
+
+	memset(g_last_peak_output_time, 0, sizeof(g_last_peak_output_time));
+	memset(g_debug_display_source_indices, NONE, sizeof(g_debug_display_source_indices));
+
+	system_debug_memory_internal("after everything else", THIS_FILE, 592);
+	shell_sound_memory_initialize();
+	debug_begin_tracking_nonheap_allocation(&memory_information);
+
+	CoInitialize(NULL);
+
+	result = CoCreateInstance(CLSID_MMDeviceEnumerator, NULL, CLSCTX_INPROC_SERVER, IID_IMMDeviceEnumerator, (void **)&g_dsound_globals->device_enumerator);
+	if (FAILED(result))
+	{
+		success = false;
+		sound_disable();
+		goto done;
+	}
+
+	g_dsound_globals->device = dsound_get_audio_device();
+	if (!g_dsound_globals->device)
+	{
+		success = false;
+		sound_disable();
+		goto done;
+	}
+
+	audio_settings_read();
+	success = success && platform_sound_initialize_sources(preferences);
+	if (!success)
+	{
+		sound_disable();
+		goto done;
+	}
+
+	debug_end_tracking_nonheap_allocation(&memory_information, platform_source_get(0), THIS_FILE, 664, "dsound", "platform sources", NULL);
+
+	{
+		platform_sound_listener_properties properties;
+
+		memset(&properties, 0, sizeof(properties));
+		properties.forward = *global_forward3d;
+		properties.up = *global_up3d;
+		platform_sound_listener_set_properties(&properties);
+	}
+
+	g_dsound_globals->global_environment.direct_gain = 1.0f;
+	g_dsound_globals->global_environment.direct_hf_gain = 1.0f;
+	g_dsound_globals->global_environment.reverb_gain = 1.0f;
+	g_dsound_globals->global_environment.reverb_hf_gain = 1.0f;
+	g_dsound_globals->global_environment.speaker_filter_frequency = 8000;
+	g_dsound_globals->global_environment.speaker_filter_gain = 0.0f;
+	g_dsound_globals->low_pass_frequency_threshold = k_low_pass_frequency_threshold;
+
+done:
+	if (success)
+	{
+		g_dsound_globals->initialized = true;
+	}
+	else
+	{
+		platform_sound_dispose();
+	}
+
+	system_debug_memory_internal("after everything else sound related", THIS_FILE, 697);
+
+	return success;
+}
+
+static void dsound_platform_waveformat_initialize(long channel_type, WAVEFORMATEX *out_waveformat)
+{
+	out_waveformat->wFormatTag = WAVE_FORMAT_XBOX_ADPCM_LOCAL;
+	out_waveformat->wBitsPerSample = 4;
+
+	if (channel_type == _sound_channel_source_stereo)
+	{
+		out_waveformat->nChannels = 2;
+	}
+	else
+	{
+		out_waveformat->nChannels = channel_type == _sound_channel_source_codec ? 4 : 1;
+	}
+
+	out_waveformat->nBlockAlign = out_waveformat->nChannels * k_adpcm_bytes_per_block;
+	out_waveformat->nSamplesPerSec = sound_sample_rate_samples_per_second[_sound_sample_rate_44k];
+	out_waveformat->nAvgBytesPerSec = out_waveformat->nSamplesPerSec / k_adpcm_samples_per_block * out_waveformat->nBlockAlign;
+	out_waveformat->cbSize = 2;
+}
+
+static bool dsound_platform_source_initialize(long source_index, long channel_type)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+	byte wfex[sizeof(WAVEFORMATEX) + 32];
+
+	memset(wfex, 0, sizeof(wfex));
+	dsound_platform_waveformat_initialize(channel_type, (WAVEFORMATEX *)wfex);
+
+	return source->initialize((WAVEFORMATEX *)wfex, (short)channel_type);
+}
+
+bool platform_sound_initialize_sources(s_sound_preferences const *preferences)
+{
+	bool success = true;
+	unsigned long driver_flags;
+
+	g_dsound_globals->speaker_configuration = g_dsound_globals->wanted_speaker_configuration;
+	driver_flags = _miles_driver_default;
+
+	switch (g_dsound_globals->speaker_configuration)
+	{
+	case _speaker_configuration_default:
+		driver_flags = _miles_driver_default;
+		break;
+	case _speaker_configuration_headphones:
+		driver_flags = _miles_driver_headphones;
+		break;
+	case _speaker_configuration_stereo:
+		driver_flags = _miles_driver_stereo;
+		break;
+	case _speaker_configuration_quadraphonic:
+		driver_flags = _miles_driver_quadraphonic;
+		break;
+	case _speaker_configuration_5_1:
+		driver_flags = _miles_driver_5_1;
+		break;
+	case _speaker_configuration_7_1:
+		driver_flags = _miles_driver_7_1;
+		break;
+	}
+
+	long open_flags = 0;
+	AIL_mem_use_malloc(miles_malloc);
+	AIL_mem_use_free(miles_free);
+	AIL_set_redist_directory("*.\\");
+	AIL_startup();
+	AIL_set_preference(3, 128);
+	AIL_set_preference(20, 0);
+
+	if (shell_has_external_host() && g_dsound_globals->device)
+	{
+		IPropertyStore *property_store = NULL;
+
+		if (g_dsound_globals->device->OpenPropertyStore(0, &property_store) == S_OK)
+		{
+			s_dsound_propvariant value;
+
+			memset(&value, 0, sizeof(value));
+
+			if (property_store->GetValue(PKEY_AudioEndpoint_GUID_local, &value) == S_OK)
+			{
+				CLSIDFromString(value.pwszVal, &g_miles_device_guid);
+				AIL_set_preference(20, (long long)&g_miles_device_guid);
+				open_flags = 1;
+			}
+
+			PropVariantClear(&value);
+			property_store->Release();
+		}
+	}
+
+	sound_set_trace_callback_level(0);
+
+	g_dsound_globals->stereo_driver = AIL_open_digital_driver(44100, 16, driver_flags, open_flags);
+	if (!g_dsound_globals->stereo_driver)
+	{
+		AIL_shutdown();
+		return false;
+	}
+
+	g_dsound_globals->mono_driver = AIL_open_digital_driver(44100, 16, driver_flags, open_flags);
+	if (!g_dsound_globals->mono_driver)
+	{
+		AIL_shutdown();
+		return false;
+	}
+
+	long physical_channels = 0;
+
+	AIL_speaker_configuration(g_dsound_globals->mono_driver, &physical_channels, &g_dsound_globals->speaker_count, NULL, NULL);
+
+	if (g_dsound_globals->speaker_count > 2)
+	{
+		g_dsound_globals->surround_sound_enabled = true;
+
+		if (g_dsound_globals->speaker_count == 6 || g_dsound_globals->speaker_count == 8)
+		{
+			real dry_level_array[8] = { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+			real wet_level_array[8] = { 1.0f, 1.0f, 0.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+			long channel_map[8] = { 0, 1, 2, 3, 4, 5, 9, 10 };
+
+			AIL_set_speaker_reverb_levels(g_dsound_globals->stereo_driver, wet_level_array, dry_level_array, channel_map, g_dsound_globals->speaker_count);
+			AIL_set_speaker_reverb_levels(g_dsound_globals->mono_driver, wet_level_array, dry_level_array, channel_map, g_dsound_globals->speaker_count);
+		}
+	}
+	else
+	{
+		g_dsound_globals->surround_sound_enabled = false;
+	}
+
+	{
+		s_sound_preferences_mcc const *mcc_preferences = (s_sound_preferences_mcc const *)preferences;
+		short sound_channel_counts[k_number_of_sound_channel_source_types] =
+		{
+			(short)mcc_preferences->mono_count,
+			(short)mcc_preferences->stereo_count,
+			(short)mcc_preferences->codec_count
+		};
+
+		for (long channel_type = 0; channel_type < k_number_of_sound_channel_source_types; channel_type++)
+		{
+			long first_source_index = g_dsound_globals->platform_source_count;
+
+			g_dsound_globals->source_first_indices[channel_type] = g_dsound_globals->platform_source_count;
+			g_dsound_globals->platform_source_count += sound_channel_counts[channel_type];
+
+			for (long source_index = 0; success && source_index < sound_channel_counts[channel_type]; source_index++)
+			{
+				success = success && dsound_platform_source_initialize(first_source_index + source_index, channel_type);
+			}
+
+			g_dsound_globals->source_last_indices[channel_type] = g_dsound_globals->platform_source_count - 1;
+		}
+	}
+
+	for (long oscillator_index = 0; oscillator_index < k_number_of_dsound_oscillators; oscillator_index++)
+	{
+		g_dsound_globals->oscillator_function_identifiers[oscillator_index] = NONE;
+	}
+
+	s_thread_handle thread_handle;
+
+	if (AIL_timer_thread_handle(&thread_handle))
+	{
+		thread_set_affinity(thread_handle, 0x30);
+	}
+
+	if (AIL_IO_thread_handle(&thread_handle))
+	{
+		thread_set_affinity(thread_handle, 0x30);
+	}
+
+	return success;
+}
+
+void platform_sound_end_scene(void)
+{
+	static char frame_count = 0;
+	DWORD dwState;
+	s_sound_preferences const *current_sound_preferences;
+
+	if (g_dsound_globals && platform_sound_speaker_configuration_changed())
+	{
+		platform_sound_dispose_sources();
+		platform_sound_dispose_drivers();
+
+		s_sound_preferences const *preferences;
+
+		read_sound_preferences(&preferences);
+		platform_sound_initialize_sources(preferences);
+		g_dsound_globals->initialized = true;
+	}
+
+	read_sound_preferences(&current_sound_preferences);
+
+	if (frame_count++ > k_device_check_frame_count)
+	{
+		frame_count = 0;
+
+		if (!g_dsound_globals->initialized || (g_dsound_globals->device->GetState(&dwState) == S_OK && dwState != _audio_device_state_active))
+		{
+			platform_sound_reinitialize();
+			return;
+		}
+	}
+
+	miles_delay_update();
+
+	if (g_platform_sound_debug_sound_environment)
+	{
+		if (g_platform_debug_sound_environment_dirty)
+		{
+			update_reverb(GraphI3DL2_I3DL2Reverb, &g_debug_sound_environment);
+			g_platform_debug_sound_environment_dirty = false;
+		}
+	}
+	else if (current_sound_preferences->reverb_enable)
+	{
+		if (!g_dsound_globals->last_reverb_update_time
+			|| system_milliseconds() - g_dsound_globals->last_reverb_update_time >= k_reverb_update_interval)
+		{
+			for (long reverb_index = 0; reverb_index < k_number_of_simultaneous_sound_environments; reverb_index++)
+			{
+				match_assert(THIS_FILE, 1356, IN_RANGE(reverb_index, 0, (long)_countof(g_reverb_dsp_indices)-1));
+				match_assert(THIS_FILE, 1357, IN_RANGE(reverb_index, 0, (long)_countof(g_reverb_gain_dsp_state_offsets)-1));
+				match_assert(THIS_FILE, 1358, IN_RANGE(reverb_index, 0, (long)_countof(g_dsound_globals->listener_environments)-1));
+				match_assert(THIS_FILE, 1359, IN_RANGE(reverb_index, 0, (long)_countof(g_dsound_globals->listener_environment_gains)-1));
+
+				if (g_dsound_globals->listener_environments_dirty[reverb_index])
+				{
+					update_reverb((_DSP_IMAGE_halofx_FX_INDICES)g_reverb_dsp_indices[reverb_index], &g_dsound_globals->listener_environments[reverb_index]);
+					g_dsound_globals->listener_environments_dirty[reverb_index] = false;
+				}
+			}
+
+			long dominant_reverb_index = 0;
+			real azimuth_gain[k_number_of_simultaneous_sound_environments] = { 0.0f, 0.0f };
+
+			if (g_sound_manager_globals->active_reverbs[1].reverb_gain > 0.0f || g_sound_manager_globals->active_reverbs[0].reverb_gain > 0.0f)
+			{
+				if (g_sound_manager_globals->active_reverbs[0].reverb_gain > 0.0f)
+				{
+					real gain = interpolate_linear(g_sound_manager_globals->active_reverbs[0].azimuth_image.gain_fraction, 1.0f, g_sound_manager_globals->active_reverbs[0].azimuth_image.pitch_factor);
+					azimuth_gain[0] = gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);
+				}
+
+				if (g_sound_manager_globals->active_reverbs[1].reverb_gain > 0.0f)
+				{
+					real gain = interpolate_linear(g_sound_manager_globals->active_reverbs[1].azimuth_image.gain_fraction, 1.0f, g_sound_manager_globals->active_reverbs[1].azimuth_image.pitch_factor);
+					azimuth_gain[1] = gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);
+				}
+
+				dominant_reverb_index = azimuth_gain[1] > azimuth_gain[0] ? 1 : 0;
+			}
+
+			long other_reverb_index = !dominant_reverb_index;
+			sound_environment const *reverb_settings_dominant = SOUND_ENVIRONMENT_GET(g_sound_manager_globals->active_reverbs[dominant_reverb_index].sound_environment_index);
+			sound_environment const *reverb_settings_other = SOUND_ENVIRONMENT_GET(g_sound_manager_globals->active_reverbs[other_reverb_index].sound_environment_index);
+			real dominant_weight = 1.0f;
+			real other_weight = 0.0f;
+
+			if (reverb_settings_other->priority != NONE && !((real)fabs(g_sound_manager_globals->active_reverbs[other_reverb_index].reverb_gain - 0.0f) < k_real_epsilon))
+			{
+				s_sound_azimuth_image const *dominant_image = &g_sound_manager_globals->active_reverbs[dominant_reverb_index].azimuth_image;
+				s_sound_azimuth_image const *other_image = &g_sound_manager_globals->active_reverbs[other_reverb_index].azimuth_image;
+				real dominant_angle = (real)fabs(dominant_image->end_angle - dominant_image->start_angle);
+				real other_angle = (real)fabs(other_image->end_angle - other_image->start_angle);
+
+				if (dominant_angle + other_angle != 0.0f)
+				{
+					dominant_weight = dominant_angle / (dominant_angle + other_angle);
+				}
+
+				other_weight = 1.0f - dominant_weight;
+			}
+
+			bool reverb_type_changed = false;
+			bool reverb_changed = false;
+
+			if (!g_dsound_globals->last_reverb_update_time
+				|| g_dsound_globals->current_master_reverb_type != reverb_settings_dominant->priority)
+			{
+				g_dsound_globals->current_master_reverb_type = reverb_settings_dominant->priority;
+				reverb_type_changed = true;
+			}
+
+			if (NONE == g_dsound_globals->current_master_reverb_type)
+			{
+				if (reverb_type_changed
+					|| !((real)fabs(g_dsound_globals->current_dry_gain - 1.0f) < k_real_epsilon)
+					|| !((real)fabs(g_dsound_globals->current_wet_gain - 0.0f) < k_real_epsilon))
+				{
+					g_dsound_globals->current_dry_gain = 1.0f;
+					g_dsound_globals->current_wet_gain = 0.0f;
+					AIL_set_digital_master_reverb_levels(g_dsound_globals->mono_driver, 0, 1.0f, 0.0f);
+					AIL_set_digital_master_reverb_levels(g_dsound_globals->stereo_driver, 0, 1.0f, 0.0f);
+					reverb_changed = true;
+				}
+			}
+			else
+			{
+				static real last_other_weight = -1.0f;
+				static real last_dominant_weight = -1.0f;
+				static long last_other_type = NONE;
+				static long last_dominant_type = NONE;
+
+				match_assert(THIS_FILE, 1463, g_dsound_globals->current_master_reverb_type == reverb_settings_dominant->priority);
+
+				if (reverb_settings_dominant->priority != last_dominant_type
+					|| reverb_settings_other->priority != last_other_type
+					|| dominant_weight != last_dominant_weight
+					|| other_weight != last_other_weight)
+				{
+					last_dominant_type = reverb_settings_dominant->priority;
+					last_other_type = reverb_settings_other->priority;
+					last_dominant_weight = dominant_weight;
+					last_other_weight = other_weight;
+				}
+
+				real room_intensity_db = reverb_settings_dominant->room_intensity_db.db * dominant_weight + reverb_settings_other->room_intensity_db.db * other_weight;
+				real reflections_intensity_db = reverb_settings_dominant->reflections_intensity_db.db * dominant_weight + reverb_settings_other->reflections_intensity_db.db * other_weight;
+				real dry_gain = (room_intensity_db + 100.0f) / 100.0f;
+
+				match_assert(THIS_FILE, 1499, dry_gain >= 0.0f && dry_gain <= 1.0f);
+				dry_gain = (real)PIN(dry_gain, 0.0f, 1.0f);
+
+				real wet_gain = (reflections_intensity_db + 100.0f) / 110.0f;
+
+				match_assert(THIS_FILE, 1503, wet_gain >= 0.0f && wet_gain <= 1.0f);
+				wet_gain = (real)PIN(wet_gain, 0.0f, 1.0f);
+
+				real decay_hf_ratio = reverb_settings_dominant->decay_hf_ratio * dominant_weight + reverb_settings_other->decay_hf_ratio * other_weight;
+				real reverb_damping = decay_hf_ratio / 2.0f;
+				real reverb_time = reverb_settings_dominant->decay_time * dominant_weight + reverb_settings_other->decay_time * other_weight;
+				real reverb_predelay = reverb_settings_dominant->reverb_delay * dominant_weight + reverb_settings_other->reverb_delay * other_weight;
+
+				if (reverb_type_changed
+					|| !((real)fabs(g_dsound_globals->current_dry_gain - dry_gain) < k_reverb_gain_epsilon)
+					|| !((real)fabs(g_dsound_globals->current_wet_gain - wet_gain) < k_reverb_gain_epsilon)
+					|| !((real)fabs(g_dsound_globals->current_reverb_time - reverb_time) < k_reverb_decay_time_epsilon)
+					|| !((real)fabs(g_dsound_globals->current_reverb_predelay - reverb_predelay) < k_reverb_delay_epsilon)
+					|| !((real)fabs(g_dsound_globals->current_reverb_damping - reverb_damping) < k_reverb_damping_epsilon))
+				{
+					g_dsound_globals->current_dry_gain = dry_gain;
+					g_dsound_globals->current_wet_gain = wet_gain;
+					g_dsound_globals->current_reverb_time = reverb_time;
+					g_dsound_globals->current_reverb_predelay = reverb_predelay;
+					g_dsound_globals->current_reverb_damping = reverb_damping;
+					AIL_set_room_type(g_dsound_globals->mono_driver, 0, g_dsound_globals->current_master_reverb_type);
+					AIL_set_digital_master_reverb_levels(g_dsound_globals->mono_driver, 0, dry_gain, wet_gain);
+					AIL_set_digital_master_reverb(g_dsound_globals->mono_driver, 0, reverb_time, reverb_predelay, reverb_damping);
+					AIL_set_room_type(g_dsound_globals->stereo_driver, 0, g_dsound_globals->current_master_reverb_type);
+					AIL_set_digital_master_reverb_levels(g_dsound_globals->stereo_driver, 0, dry_gain, wet_gain);
+					AIL_set_digital_master_reverb(g_dsound_globals->stereo_driver, 0, reverb_time, reverb_predelay, reverb_damping);
+					reverb_changed = true;
+				}
+			}
+
+			if (reverb_changed)
+			{
+				g_dsound_globals->last_reverb_update_time = system_milliseconds();
+			}
+			else
+			{
+				g_dsound_globals->last_reverb_update_time = system_milliseconds() - k_reverb_update_interval;
+			}
+		}
+	}
+
+	for (long source_index = 0; source_index < g_dsound_globals->platform_source_count; source_index++)
+	{
+		c_dsound_source *source = platform_source_get(source_index);
+
+		if (source->m_playing_chunk)
+		{
+			long definition_index = sound_cache_sound_get_owner_tag_index(source->m_playing_chunk);
+
+			if (definition_index != NONE)
+			{
+				sound_definition const *definition = sound_definition_get(definition_index);
+
+				match_assert(THIS_FILE, 1574, definition);
+				source->set_can_show_in_debug(!sound_class_debug_get(definition->class_index)->suppress_channel_debug);
+			}
+		}
+
+		source->verify();
+		source->update();
+	}
+}
+
+enum
+{
+	_dsound_source_volume_default_output_bit = 0,
+	_dsound_source_volume_3d_output_bit,
+	_dsound_source_volume_use_center_channel_bit,
+	_dsound_source_volume_bypass_global_effects_bit,
+	_dsound_source_volume_ambient_mix_bit,
+	_dsound_source_volume_override_speaker_output_bit,
+	_dsound_source_volume_ignore_stereo_headroom_bit,
+	k_number_of_dsound_source_volume_flags
+};
+
+struct s_platform_sound_source_volumes_local
+{
+	c_flags<long, unsigned long, k_number_of_dsound_source_volume_flags> flags;
+	real_decibel first_person_gain_db;
+	real_decibel reverb_gain_db;
+	real_decibel output_3d_gain_db;
+	real_decibel left_stereo_mix_db;
+	real_decibel right_stereo_mix_db;
+	c_static_array<real_decibel, k_number_of_positional_speakers> override_speaker_gain_db;
+};
+
+static long dsound_pitch_from_pitch_cents_local(real pitch_in_cents, long base_pitch)
+{
+	real pitch = pitch_in_cents * 4096.0f / 1200.0f + (real)base_pitch;
+
+	return (long)PIN(pitch, -32767.0f, 8191.0f);
+}
+
+void platform_sound_source_update_properties(long source_index, s_platform_sound_source_properties const *source_properties, s_platform_sound_playback_submit_parameters const *playback, long sound_index, bool gain_only)
+{
+	c_dsound_source *source = platform_source_get(source_index);
+	sound_datum const *sound = sound_get(sound_index);
+
+	match_vassert(THIS_FILE, 1973, source_properties->gain_db.db<=0.0f, "source_properties->gain_db<=k_maximum_sound_gain_db");
+
+	sound_definition const *definition = sound_definition_get(sound->definition_index);
+
+	match_vassert(THIS_FILE, 1976, !((bool)((sound_class_get(definition)->external_flags >> 4) & 1) && (bool)((sound_class_get(definition)->external_flags >> 13) & 1)), "!(sound_class_get(definition)->send_to_lfe() && sound_class_get(definition)->bypass_lfe())");
+
+	long lfe_mode;
+	if ((bool)((sound_class_get(definition)->external_flags >> 4) & 1))
+	{
+		lfe_mode = 1;
+	}
+	else if ((bool)((sound_class_get(definition)->external_flags >> 13) & 1))
+	{
+		lfe_mode = 0;
+	}
+	else
+	{
+		lfe_mode = 2;
+	}
+
+	bool force_update = !source->initialized() || !g_dsound_globals->initialized;
+	real_decibel true_gain_db = MAX(source_properties->gain_db, k_minimum_sound_gain_db);
+	bool suppress_speaker_output = source_properties->flags.test(_platform_sound_source_suppress_default_output_bit);
+	s_platform_sound_source_volumes_local source_volumes;
+
+	source_volumes.flags.set(_dsound_source_volume_use_center_channel_bit, source_properties->flags.test(_platform_sound_source_use_center_channel_bit));
+	source_volumes.flags.set(_dsound_source_volume_bypass_global_effects_bit, source_properties->flags.test(_platform_sound_source_bypass_global_effects_bit));
+	source_volumes.flags.set(_dsound_source_volume_ambient_mix_bit, source_properties->flags.test(_platform_sound_source_ambient_mix_bit));
+	source_volumes.flags.set(_dsound_source_volume_ignore_stereo_headroom_bit, source_properties->flags.test(_platform_sound_source_ignore_stereo_headroom_bit));
+
+	bool is_weapon_sound = g_dsound_weapon_sound_flag
+		&& source_properties->output_3d
+		&& source_properties->sound_class_index == 4
+		&& !TEST_BIT(*((byte const *)sound + 6), 7);
+	SET_FLAG(source->m_flags, _dsound_source_weapon_sound_bit, is_weapon_sound);
+
+	if (source_properties->flags.test(_platform_sound_source_override_speaker_output_bit))
+	{
+		source_volumes.override_speaker_gain_db = source_properties->override_speaker_gain_db;
+		source_volumes.first_person_gain_db = source_properties->reverb_gain_db;
+		source_volumes.flags.set(_dsound_source_volume_override_speaker_output_bit, true);
+	}
+	else
+	{
+		if (!suppress_speaker_output)
+		{
+			source_volumes.first_person_gain_db = source_properties->reverb_gain_db;
+			source_volumes.flags.set(_dsound_source_volume_default_output_bit, true);
+		}
+
+		if (source_properties->output_3d)
+		{
+			source_volumes.flags.set(_dsound_source_volume_3d_output_bit, true);
+		}
+	}
+
+	if (source_properties->output_3d && !source_volumes.flags.test(_dsound_source_volume_override_speaker_output_bit))
+	{
+		if (!source_properties->flags.test(_platform_sound_source_use_center_channel_bit))
+		{
+			true_gain_db.db += source_properties->output_3d_gain_db.db;
+			source->set_speaker_mode(_dsound_source_speaker_mode_all, lfe_mode);
+		}
+		else
+		{
+			source->set_speaker_mode(_dsound_source_speaker_mode_center, lfe_mode);
+		}
+		lfe_mode = 1;
+	}
+	else
+	{
+		switch (source_properties->effect_type)
+		{
+		case _sound_output_front_speakers:
+			source->set_speaker_mode(_dsound_source_speaker_mode_front, lfe_mode);
+			break;
+		case _sound_output_rear_speakers:
+			source->set_speaker_mode(_dsound_source_speaker_mode_rear, lfe_mode);
+			break;
+		case _sound_output_center_speakers:
+			source->set_speaker_mode(_dsound_source_speaker_mode_center, lfe_mode);
+			break;
+		}
+
+		if (source_volumes.flags.test(_dsound_source_volume_override_speaker_output_bit))
+		{
+			true_gain_db = source_volumes.first_person_gain_db;
+			source->set_speaker_levels(&source_volumes.override_speaker_gain_db);
+			lfe_mode = 1;
+		}
+		else if (source_volumes.flags.test(_dsound_source_volume_default_output_bit))
+		{
+			if (source_volumes.flags.test(_dsound_source_volume_ambient_mix_bit))
+			{
+				source->set_speaker_mode(_dsound_source_speaker_mode_ambient, lfe_mode);
+			}
+			else if (source_volumes.flags.test(_dsound_source_volume_use_center_channel_bit))
+			{
+				source->set_speaker_mode(_dsound_source_speaker_mode_center, lfe_mode);
+			}
+			else
+			{
+				source->set_speaker_mode(_dsound_source_speaker_mode_front, lfe_mode);
+			}
+			lfe_mode = 1;
+		}
+		else
+		{
+			if (source_volumes.flags.test(_dsound_source_volume_ambient_mix_bit))
+			{
+				source->set_speaker_mode(_dsound_source_speaker_mode_ambient, lfe_mode);
+			}
+			else if (source_volumes.flags.test(_dsound_source_volume_use_center_channel_bit))
+			{
+				source->set_speaker_mode(_dsound_source_speaker_mode_center, lfe_mode);
+			}
+			else
+			{
+				source->set_speaker_mode(_dsound_source_speaker_mode_all, lfe_mode);
+			}
+			lfe_mode = 1;
+		}
+	}
+
+	SET_FLAG(source->m_flags, 3, (*(word const *)definition & 0x400) != 0);
+	SET_FLAG(source->m_flags, 4, (*(word const *)definition & 0x800) != 0);
+
+	word sound_flags = *(word const *)((byte const *)sound + 6);
+
+	if (sound_flags & 0x20)
+	{
+		if (g_main_game_use_remastered_sound)
+		{
+			true_gain_db.db = -64.0f;
+		}
+		SET_FLAG(source->m_flags, 3, true);
+		SET_FLAG(source->m_flags, 4, false);
+	}
+	else if (sound_flags & 0x40)
+	{
+		bool allow_classic = false;
+		if (shell_can_use_remastered_audio())
+		{
+			allow_classic = true;
+		}
+		else if (sound->definition_index == ice_cream_flavor_get_sound_index())
+		{
+			allow_classic = true;
+		}
+
+		if (!g_main_game_use_remastered_sound && !allow_classic)
+		{
+			true_gain_db.db = -64.0f;
+		}
+		SET_FLAG(source->m_flags, 3, false);
+		SET_FLAG(source->m_flags, 4, true);
+	}
+
+	if (g_dsound_remaster_fading)
+	{
+		real fraction = (real)(system_milliseconds() - g_dsound_remaster_fade_start_time) * 0.001f * g_dsound_remaster_fade_speed;
+		if (fraction > 1.1f)
+		{
+			g_dsound_remaster_fading = false;
+			g_dsound_remaster_fade_start_time = 0;
+		}
+
+		real fade = PIN(fraction, 0.0f, 1.0f);
+		if (g_dsound_remaster_fade_out)
+		{
+			fade = 1.0f - fade;
+		}
+
+		true_gain_db.db = (true_gain_db.db - (-64.0f)) * fade - 64.0f;
+	}
+	else if (g_dsound_remaster_fade_out)
+	{
+		true_gain_db.db = -64.0f;
+	}
+
+	if (g_dsound_override_sound_index != NONE
+		&& sound->definition_index == g_dsound_override_sound_index
+		&& g_main_game_use_remastered_sound
+		&& g_dsound_remaster_fade_out)
+	{
+		true_gain_db.db = 0.0f;
+	}
+
+	true_gain_db.db += g_dsound_remaster_gain_offset;
+
+	real volume_scale = (dsound_should_mute_audio() ? 0.0f : 1.0f) * g_dsound_master_volume;
+	real class_volume = sound_class_is_music(definition->class_index) ? g_dsound_music_volume : g_dsound_sfx_volume;
+
+	source->m_gain_db = scale_real_decibel((e_sound_gain_scale_type)lfe_mode, true_gain_db, class_volume * volume_scale);
+	source->m_reverb_gain_db = source_properties->reverb_gain_db;
+
+	if (force_update || !gain_only)
+	{
+		long base_pitch = 0;
+
+		switch (source_properties->sample_rate)
+		{
+		case _sound_sample_rate_22k:
+			base_pitch = k_dsound_base_pitch_22k;
+			break;
+		case _sound_sample_rate_44k:
+			base_pitch = k_dsound_base_pitch_44k;
+			break;
+		case _sound_sample_rate_32k:
+			base_pitch = k_dsound_base_pitch_32k;
+			break;
+		case _sound_sample_rate_48k:
+			base_pitch = 0;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 2234);
+		}
+
+		long pitch = dsound_pitch_from_pitch_cents_local(source_properties->pitch_in_cents, base_pitch);
+
+		if (force_update || abs(pitch - source->m_pitch_offset) >= 1.5f)
+		{
+			source->set_pitch((real)pitch);
+			source->m_pitch_offset = pitch;
+		}
+	}
+
+	source->update_volume(force_update);
+	dsound_platform_source_set_playback(source_index, source_properties->listener_index, playback, source_properties->flags.test(_platform_sound_source_suppress_global_effects_bit), force_update);
+
+	if (force_update && g_dsound_globals->low_pass_enabled)
+	{
+		real low_pass_cut_off = platform_sound_get_low_pass_cut_off(sound_index);
+
+		if (low_pass_cut_off != 0.0f)
+		{
+			source->set_low_pass_filter((long)low_pass_cut_off);
+		}
+		else if (!sound_class_get(definition)->is_speech())
+		{
+			source->set_low_pass_filter(g_dsound_globals->global_environment.speaker_filter_frequency);
+		}
+	}
+
+	source->set_initialized(true);
 }
