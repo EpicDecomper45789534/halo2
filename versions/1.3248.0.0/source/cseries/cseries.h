@@ -37,5 +37,6 @@ void system_exit(int code);
 
 extern char temporary[256];
 char *csnzprintf(char *buffer, unsigned __int64 size, char const *format, ...);
+char *csnzprintf(char *buffer, unsigned __int64 size, unsigned __int64 count, char const *format, ...);
 
 #define match_vwarn(file, line, expression, string) match_display_assert(file, line, expression, string, false)
