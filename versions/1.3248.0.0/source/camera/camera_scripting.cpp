@@ -124,6 +124,7 @@ struct s_scripted_camera_globals
 
 /* ---------- prototypes */
 
+static void scripted_camera_initialize_for_constant_pan(void);
 static void scripted_camera_initialize_for_first_person_camera(void);
 s_scripted_camera_control_point *scripted_camera_get_control_point(void);
 s_scripted_camera_constant_pan *scripted_camera_get_constant_pan(void);
@@ -233,6 +234,21 @@ void scripted_camera_enable(bool enabled)
 	g_camera_script_globals->first_update = true;
 }
 
+void scripted_camera_predict_resources_at_point(short camera_point_index)
+{
+	scenario const *scenario = global_scenario_get();
+
+	if (camera_point_index >= 0 && camera_point_index < scenario->cutscene_camera_points.count)
+	{
+		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 330, scenario)->cutscene_camera_points, camera_point_index, scenario_cutscene_camera_point const);
+		real_matrix4x3 matrix;
+
+		matrix4x3_rotation_from_angles(&matrix, camera_point->orientation.yaw, camera_point->orientation.pitch, camera_point->orientation.roll);
+		matrix.position = camera_point->position;
+		render_visibility_predict_resources_for_view(&matrix);
+	}
+}
+
 void scripted_camera_set_first_person(long unit_index)
 {
 	if (unit_index != NONE)
@@ -256,6 +272,81 @@ long scripted_camera_get_first_person_camera_object(void)
 	}
 
 	return object_index;
+}
+
+void scripted_camera_set(short camera_point_index, short hs_tick_count, long relative_to_object_index);
+
+void scripted_camera_set_absolute(short camera_point_index, short hs_tick_count)
+{
+	scripted_camera_set(camera_point_index, hs_tick_count, NONE);
+}
+
+void scripted_camera_set_pan(short camera_point_index, short hs_tick_count)
+{
+	if (hs_tick_count > 0)
+	{
+		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 551, global_scenario_get())->cutscene_camera_points, camera_point_index, scenario_cutscene_camera_point const);
+		real total_time = hs_ticks_to_seconds(hs_tick_count);
+		s_scripted_camera_constant_pan *constant_pan;
+
+		scripted_camera_initialize_for_constant_pan();
+		constant_pan = scripted_camera_get_constant_pan();
+		match_assert(THIS_FILE, 556, camera_point);
+		constant_pan->target_point = camera_point->position;
+		{
+			real_matrix4x3 temp_matrix;
+			real_matrix3x3 i_hate_this;
+
+			matrix4x3_rotation_from_angles(&temp_matrix, camera_point->orientation.yaw, camera_point->orientation.pitch, camera_point->orientation.roll);
+			i_hate_this.forward = temp_matrix.forward;
+			i_hate_this.up = temp_matrix.up;
+			i_hate_this.left = temp_matrix.left;
+			matrix3x3_rotation_to_quaternion(&i_hate_this, &constant_pan->target_orientation);
+		}
+		constant_pan->start_time = game_time_get();
+		constant_pan->pan_navigator.set_parameters(total_time, 0.0f, 0.0f, 1.0f, 1.0f);
+	}
+	else
+	{
+		scripted_camera_set_absolute(camera_point_index, hs_tick_count);
+	}
+}
+
+void scripted_camera_pan(short start_camera_point_index, short end_camera_point_index, short total_hs_ticks, short ease_in_hs_ticks, real start_velocity_scale, short ease_out_hs_ticks, real end_velocity_scale)
+{
+	real total_time;
+	real ease_in_time;
+	real ease_out_time;
+	s_scripted_camera_constant_pan *constant_pan;
+
+	total_time = hs_ticks_to_seconds(total_hs_ticks);
+	ease_in_time = hs_ticks_to_seconds(ease_in_hs_ticks);
+	ease_out_time = hs_ticks_to_seconds(ease_out_hs_ticks);
+	scripted_camera_set_absolute(start_camera_point_index, 0);
+	scripted_camera_initialize_for_constant_pan();
+	constant_pan = scripted_camera_get_constant_pan();
+	if (constant_pan->pan_navigator.set_parameters(total_time, ease_in_time, ease_out_time, start_velocity_scale, end_velocity_scale))
+	{
+		scenario_cutscene_camera_point const *camera_point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 605, global_scenario_get())->cutscene_camera_points, end_camera_point_index, scenario_cutscene_camera_point const);
+		s_scripted_camera_constant_pan *end_constant_pan;
+
+		scripted_camera_initialize_for_constant_pan();
+		end_constant_pan = scripted_camera_get_constant_pan();
+		match_assert(THIS_FILE, 609, camera_point);
+		end_constant_pan->target_point = camera_point->position;
+		{
+			real_matrix4x3 temp_matrix;
+
+			matrix4x3_rotation_from_angles(&temp_matrix, camera_point->orientation.yaw, camera_point->orientation.pitch, camera_point->orientation.roll);
+			matrix3x3_rotation_to_quaternion(&temp_matrix.matrix3x3, &end_constant_pan->target_orientation);
+		}
+		end_constant_pan->start_time = game_time_get();
+	}
+	else
+	{
+		error(_error_silent, "### WARNING: invalid parameters to camera_pan, will do constant pan");
+		scripted_camera_set_pan(end_camera_point_index, total_hs_ticks);
+	}
 }
 
 void scripted_camera_get_relative_object_space(long relative_object_index, real_matrix4x3 *out_object_space)
@@ -335,6 +426,12 @@ long scripted_camera_get_deterministic_cluster_index(void)
 
 /* ---------- private code */
 
+static void scripted_camera_initialize_for_constant_pan(void)
+{
+	g_camera_script_globals->mode = _camera_script_mode_point_pan;
+	g_camera_script_globals->first_update = true;
+}
+
 static void scripted_camera_initialize_for_first_person_camera(void)
 {
 	g_camera_script_globals->mode = _camera_script_mode_first_person;
@@ -382,9 +479,4 @@ real scripted_camera_get_field_of_view(void)
 	}
 
 	return horizontal_field_of_view;
-}
-
-void scripted_camera_set_absolute(short camera_point_index, short hs_tick_count)
-{
-	scripted_camera_set(camera_point_index, hs_tick_count, NONE);
 }

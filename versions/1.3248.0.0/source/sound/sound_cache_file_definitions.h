@@ -1,6 +1,10 @@
 #pragma once
 
 #include "cseries/cseries.h"
+#include "tag_files/tag_types.h"
+
+typedef float real;
+struct real_decibel { real value; };
 
 struct s_cache_file_sound_definition
 {
@@ -39,6 +43,11 @@ struct sound_class_definition
 	long preemption_time;
 	word internal_flags;
 	word external_flags;
+	byte unknown0C[0x14];
+	real_decibel gain_lower_bound_db;
+	real_decibel gain_upper_bound_db;
+	byte unknown28[0x48];
+	tag_block duckers;
 
 	bool is_multilingual() const
 	{
@@ -57,3 +66,28 @@ struct sound_class_definition
 };
 
 sound_class_definition const *sound_class_get(sound_definition const *sound);
+
+struct s_sound_globals_definition
+{
+	tag_reference original_sound_classes_reference;
+	tag_reference sound_classes_reference;
+	byte unknown10[0x18];
+	long runtime_gestalt_sound_definition_index;
+};
+
+struct s_game_globals
+{
+	byte unknown00[0xC0];
+	tag_block sound_globals;
+};
+
+s_game_globals *scenario_get_game_globals(void);
+void *tag_get(unsigned long group_tag, long index);
+void *tag_block_get_element_with_size(tag_block const *block, long index, long element_size);
+
+inline s_sound_globals_definition *game_globals_get_sound_globals(void)
+{
+	s_game_globals *gg = scenario_get_game_globals();
+	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_globals.h", 676, gg);
+	return gg->sound_globals.count ? (s_sound_globals_definition *)tag_block_get_element_with_size(&gg->sound_globals, 0, sizeof(s_sound_globals_definition)) : NULL;
+}

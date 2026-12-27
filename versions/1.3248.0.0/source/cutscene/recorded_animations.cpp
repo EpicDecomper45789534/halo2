@@ -143,6 +143,40 @@ long recorded_animation_get_time_left_for_scripting(long unit_index)
 	return hs_ticks_left;
 }
 
+#ifdef DEBUG
+void recorded_animation_verify(recorded_animation_definition const *recording)
+{
+	char const *stream = (char const *)tag_data_get_address(&recording->animation_data);
+	char const *playback_stream = stream;
+	long size = recording->animation_data.size;
+	unit_control_data controller;
+	animation_playback_controller animation_state;
+	bool finished = false;
+	long ticks_left = recording->ticks;
+	long relative_ticks = 0;
+
+	playback_codec[recording->version - 1]->initialize_event_stream(
+		&animation_state,
+		&controller,
+		&playback_stream,
+		recording->unit_control_data_version);
+
+	while (!finished)
+	{
+		ticks_left--;
+		finished = !playback_codec[recording->version - 1]->apply_event_stream(
+			&animation_state,
+			&controller,
+			&relative_ticks,
+			&playback_stream);
+		match_assert(THIS_FILE, 451, ticks_left>=0);
+		match_assert(THIS_FILE, 452, relative_ticks>=0);
+		match_assert(THIS_FILE, 453, playback_stream-stream<size||(playback_stream-stream==size&&finished));
+		relative_ticks++;
+	}
+}
+#endif
+
 bool recorded_animation_controlling_unit(long unit_index)
 {
 	bool controlling_unit = false;

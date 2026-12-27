@@ -24,10 +24,6 @@
 #include "tag_files/tag_group_tags.h"
 #include "visibility/visibility_collection.h"
 
-#ifdef TAG_BUILD
-#include <new>
-#endif
-
 /* ---------- constants */
 
 enum
@@ -68,6 +64,7 @@ struct s_weather_particle_vertex
 
 /* ---------- prototypes */
 
+static bool point_in_polyhydron(structure_weather_polyhedron *polyhedron, real_point3d const *point);
 static unsigned long FtoDW(real value);
 
 /* ---------- globals */
@@ -148,6 +145,124 @@ bool c_animated_background_plate::destroy()
 	return true;
 }
 
+bool c_animated_background_plate::update(real elapsed_time, c_weather_system *weather_system)
+{
+	long window_index = global_window_parameters.window_index;
+
+	m_window_states[window_index].intensity = c_weather_scripting::get_weather_intensity();
+
+	bool forward_motion = TEST_FLAG(m_flags, _background_plate_forward_motion_bit);
+	bool auto_position_planes = TEST_FLAG(m_flags, _background_plate_auto_position_planes_bit);
+	bool auto_scale_planes = TEST_FLAG(m_flags, _background_plate_auto_scale_planes_bit);
+
+	real_point3d prev_camera_pos = m_window_states[window_index].camera_position;
+	m_window_states[window_index].camera_position = global_window_parameters.camera.position;
+
+	real_vector3d travel;
+	travel.i = m_window_states[window_index].camera_position.x - prev_camera_pos.x;
+	travel.j = m_window_states[window_index].camera_position.y - prev_camera_pos.y;
+	travel.k = m_window_states[window_index].camera_position.z - prev_camera_pos.z;
+
+	real distance_traveled = dot_product3d(&travel, &global_window_parameters.camera.forward);
+	real plate_z_range = m_plate_z_far - m_plate_z_near;
+
+	if (auto_position_planes)
+	{
+		m_plate_positions[0] = 0.25f;
+		m_plate_positions[1] = 0.5f;
+		m_plate_positions[2] = 0.75f;
+	}
+
+	if (forward_motion)
+	{
+		m_window_states[window_index].forward_position += distance_traveled / plate_z_range;
+		m_window_states[window_index].forward_position -= (long)m_window_states[window_index].forward_position;
+		if (m_window_states[window_index].forward_position < 0.0f)
+		{
+			m_window_states[window_index].forward_position = m_window_states[window_index].forward_position + 1.0f;
+		}
+	}
+
+	for (long i = 0; i < k_background_plate_count; i++)
+	{
+		real plate_depth;
+
+		if (forward_motion)
+		{
+			if (m_window_states[window_index].forward_position > m_plate_positions[i])
+			{
+				m_window_states[window_index].plate_positions[i] = 1.0f + m_plate_positions[i] - m_window_states[window_index].forward_position;
+			}
+			else
+			{
+				m_window_states[window_index].plate_positions[i] = m_plate_positions[i] - m_window_states[window_index].forward_position;
+			}
+
+			plate_depth = m_window_states[window_index].plate_positions[i] * plate_z_range + m_plate_z_near;
+			m_window_states[window_index].opacities[i] = (1.0f - (m_window_states[window_index].plate_positions[i] * 2.0f - 1.0f) * (m_window_states[window_index].plate_positions[i] * 2.0f - 1.0f)) * m_opacities[i];
+		}
+		else
+		{
+			m_window_states[window_index].plate_positions[i] = m_plate_positions[i];
+			plate_depth = m_window_states[window_index].plate_positions[i] * plate_z_range + m_plate_z_near;
+			m_window_states[window_index].opacities[i] = m_opacities[i];
+		}
+
+		real tangent_fov = tanf(global_window_parameters.camera.vertical_field_of_view);
+		real half_height = plate_depth * tangent_fov;
+		real_point3d prev_plate_center = m_window_states[window_index].plate_centers[i];
+		real_point3d corner_viewspace;
+		real_vector3d acceleration;
+
+		set_real_point3d(&corner_viewspace, 0.0f, 0.0f, -plate_depth);
+		matrix4x3_transform_point(&global_window_parameters.projection.view_to_world, &corner_viewspace, &m_window_states[window_index].plate_centers[i]);
+
+		weather_system->get_wind_model()->get_wind_velocity_at_point(&m_window_states[window_index].plate_centers[i], &m_window_states[window_index].wanders[i], &acceleration);
+		acceleration.k -= weather_system->get_wind_model()->get_gravity_constant();
+
+		if (m_masses[i] > k_real_epsilon)
+		{
+			acceleration.i /= m_masses[i];
+			acceleration.j /= m_masses[i];
+			acceleration.k /= m_masses[i];
+		}
+
+		m_move_speeds[i].i = m_move_speeds[i].i + acceleration.i;
+		m_move_speeds[i].j = (m_move_speeds[i].j + acceleration.j);
+		m_move_speeds[i].k = (m_move_speeds[i].k + acceleration.k);
+
+		if (magnitude3d(&m_move_speeds[i]) > m_window_states[window_index].maximum_speeds[i])
+		{
+			normalize3d(&m_move_speeds[i]);
+			scale_vector3d(&m_move_speeds[i], m_window_states[window_index].maximum_speeds[i], &m_move_speeds[i]);
+		}
+
+		if (auto_scale_planes)
+		{
+			m_window_states[window_index].texture_scales[i] = half_height * m_texture_scales[i];
+		}
+		else
+		{
+			m_window_states[window_index].texture_scales[i] = m_texture_scales[i];
+		}
+
+		real_point3d offset;
+		real_point3d prev_uv;
+		real_point3d current_uv;
+
+		point_from_line3d(&prev_plate_center, &m_move_speeds[i], elapsed_time, &offset);
+		matrix4x3_transform_point(&global_window_parameters.projection.world_to_view, &offset, &prev_uv);
+		matrix4x3_transform_point(&global_window_parameters.projection.world_to_view, &m_window_states[window_index].plate_centers[i], &current_uv);
+		prev_uv.y = -prev_uv.y;
+		current_uv.y = -current_uv.y;
+
+		m_window_states[window_index].texture_offsets[i].i += current_uv.x - prev_uv.x;
+		m_window_states[window_index].texture_offsets[i].j += current_uv.y - prev_uv.y;
+	}
+
+	return true;
+}
+
 bool c_animated_background_plate::render()
 {
 	rasterizer_fullscreen_quad_draw(NULL, begin_render, get_register, end_render, this, 2 + k_background_plate_count, true);
@@ -220,6 +335,248 @@ void c_animated_background_plate::caculate_depth_mappping(real depth0, real dept
 bool c_particle_system_lite::destroy()
 {
 	geometry_cache_block_delete(&m_block_info);
+
+	return true;
+}
+
+static bool point_in_polyhydron(structure_weather_polyhedron *polyhedron, real_point3d const *point)
+{
+	bool result = false;
+
+	if (distance_squared3d(&polyhedron->bounding_sphere_center, point) < polyhedron->bounding_sphere_radius * polyhedron->bounding_sphere_radius)
+	{
+		bool outside = false;
+
+		for (long plane_index = 0; plane_index < polyhedron->planes.count; plane_index++)
+		{
+			real_plane3d *plane = TAG_BLOCK_GET_ELEMENT(&polyhedron->planes, plane_index, real_plane3d);
+
+			if (plane3d_distance_to_point(plane, point) > k_real_epsilon)
+			{
+				outside = true;
+				break;
+			}
+		}
+
+		result = !outside;
+	}
+
+	return result;
+}
+
+bool c_particle_system_lite::update(c_weather_system *weather_system, real distance)
+{
+	real fade = 1.0f;
+	real_vector4d extents = *(real_vector4d *)&m_view_box_width;
+	real_point3d camera_position = global_window_parameters.camera.position;
+	long polyhedron_count = 0;
+	structure_weather_polyhedron *polyhedras[MAXIMUM_WEATHER_POLYHEDRA_PER_STRUCTURE];
+
+	profile_enter(weather_particle_system_update);
+
+	if (distance > 0.0f)
+	{
+		if (weather_system->get_fade_radius() > 0.0f)
+		{
+			fade = 1.0f - MIN(1.0f, (distance / weather_system->get_fade_radius()));
+		}
+		else
+		{
+			fade = 0.0f;
+		}
+	}
+
+	m_time = m_time + c_weather_renderer::m_elapsed_time_last_frame;
+
+	if (geometry_cache_block_load(&m_block_info))
+	{
+		particle_system_data *data = TAG_BLOCK_GET_ELEMENT(&m_particle_system_data, 0, particle_system_data);
+		match_assert(THIS_FILE, 1071, data);
+		long player_count = _tmpl_PIN<long>(players_user_active_count(), 1, k_number_of_users);
+		long window_particle_count = data->particles.count / player_count;
+		long window_index = global_window_parameters.window_index;
+		long first_particle = window_particle_count * window_index;
+		long target_count = (long)(c_weather_scripting::get_weather_intensity() * window_particle_count);
+		structure_bsp *structure = global_structure_bsp_get();
+		real maximum_box_dimension = MAX(MAX(m_view_box_width, m_view_box_height), m_view_box_depth);
+
+		if (structure->weather_polyhedra.count > 0)
+		{
+			for (long polyhedron_index = 0; polyhedron_index < structure->weather_polyhedra.count; polyhedron_index++)
+			{
+				structure_weather_polyhedron *polyhedron = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1088, structure)->weather_polyhedra, polyhedron_index, structure_weather_polyhedron);
+				real maximum_distance_squared = (maximum_box_dimension + polyhedron->bounding_sphere_radius) * (maximum_box_dimension + polyhedron->bounding_sphere_radius);
+
+				if (distance_squared3d(&global_window_parameters.camera.position, &polyhedron->bounding_sphere_center) < maximum_distance_squared)
+				{
+					polyhedras[polyhedron_count++] = polyhedron;
+				}
+			}
+		}
+
+		long active_count = 0;
+		for (long particle_index = first_particle; particle_index < first_particle + window_particle_count; particle_index++)
+		{
+			c_particle_lite_render *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, c_particle_lite_render);
+			c_particle_lite_data *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, c_particle_lite_data);
+
+			if (particle_state->creation_time >= 0.0f)
+			{
+				particle_state->creation_time += c_weather_renderer::m_elapsed_time_last_frame;
+
+				real_vector3d wind;
+				c_wind_model *wind_model = weather_system->get_wind_model();
+				real_vector3d acceleration;
+
+				wind_model->get_wind_velocity_at_point(&particle->position, &particle_state->wander, &wind);
+
+				if (particle_state->mass > k_real_epsilon)
+				{
+					acceleration.i = wind.i / particle_state->mass;
+					acceleration.j = wind.j / particle_state->mass;
+					acceleration.k = wind.k / particle_state->mass;
+				}
+				else
+				{
+					particle_state->mass = f_random_01() * 0.7f + 0.1f;
+					acceleration.i = wind.i / particle_state->mass;
+					acceleration.j = wind.j / particle_state->mass;
+					acceleration.k = wind.k / particle_state->mass;
+				}
+				acceleration.k -= weather_system->get_wind_model()->get_gravity_constant();
+
+				real elapsed_time = c_weather_renderer::m_elapsed_time_last_frame;
+				particle_state->velocity.i = acceleration.i * elapsed_time + particle_state->velocity.i;
+				particle_state->velocity.j = acceleration.j * elapsed_time + particle_state->velocity.j;
+				particle_state->velocity.k = acceleration.k * elapsed_time + particle_state->velocity.k;
+
+				real velocity_magnitude_squared = magnitude_squared3d(&particle_state->velocity);
+				if (velocity_magnitude_squared > SQR(m_maximum_velocity) && velocity_magnitude_squared > SQR(k_real_epsilon))
+				{
+					real reciprocal_magnitude = approximate_reciprocal_square_root(velocity_magnitude_squared);
+
+					scale_vector3d(&particle_state->velocity, reciprocal_magnitude * m_maximum_velocity, &particle_state->velocity);
+				}
+
+				particle->position.x = (particle_state->velocity.i * elapsed_time) + particle->position.x;
+				particle->position.y = particle_state->velocity.j * elapsed_time + particle->position.y;
+				particle->position.z = particle_state->velocity.k * elapsed_time + particle->position.z;
+
+				real_point3d temp1;
+				matrix4x3_transform_point(&global_window_parameters.projection.world_to_view, &particle->position, &temp1);
+
+				if (extents.i > k_real_epsilon && extents.j > k_real_epsilon && extents.k > k_real_epsilon)
+				{
+					temp1.x /= extents.i;
+					temp1.x = temp1.x - (long)temp1.x;
+
+					bool wrapped = false;
+					if (temp1.x < -0.5f)
+					{
+						temp1.x = temp1.x + 1.0f;
+						wrapped = true;
+					}
+					else if (temp1.x > 0.5f)
+					{
+						temp1.x = (temp1.x - 1.0f);
+						wrapped = true;
+					}
+					temp1.x *= extents.i;
+
+					temp1.y /= extents.j;
+					temp1.y = temp1.y - (long)temp1.y;
+					if (temp1.y < -0.5f)
+					{
+						temp1.y = temp1.y + 1.0f;
+						wrapped = true;
+					}
+					else if (temp1.y > 0.5f)
+					{
+						temp1.y = temp1.y - 1.0f;
+						wrapped = true;
+					}
+					temp1.y *= extents.j;
+
+					if (temp1.z < -extents.k)
+					{
+						wrapped = true;
+					}
+					temp1.z /= extents.k;
+					temp1.z = temp1.z - (long)temp1.z;
+					if (temp1.z > 0.0f)
+					{
+						temp1.z = temp1.z - 1.0f;
+						wrapped = true;
+					}
+					temp1.z *= extents.k;
+
+					if (!wrapped)
+					{
+						if (m_type != _weather_particle_type_rain)
+						{
+							real distance_squared = magnitude_squared3d((real_vector3d *)&temp1);
+							if (distance_squared < k_particle_fade_distance_squared)
+							{
+								unsigned long alpha = (unsigned long)(distance_squared / k_particle_fade_distance_squared * fade * 256.0f);
+								particle->color = (alpha << 24) | 0x00FFFFFF;
+							}
+						}
+					}
+					else
+					{
+						matrix4x3_transform_point(&global_window_parameters.projection.view_to_world, &temp1, &particle->position);
+					}
+				}
+
+				bool culled = false;
+				real exclusion_distance = m_exclusion_radius;
+				if (exclusion_distance > 0.0f && distance_squared3d(&particle->position, &global_window_parameters.camera.position) < SQR(exclusion_distance))
+				{
+					culled = true;
+				}
+
+				if (!culled)
+				{
+					for (long polyhedron_index = 0; polyhedron_index < polyhedron_count; polyhedron_index++)
+					{
+						if (point_in_polyhydron(polyhedras[polyhedron_index], &particle->position))
+						{
+							culled = true;
+							break;
+						}
+					}
+				}
+
+				if (active_count > target_count || culled)
+				{
+					particle_state->creation_time = -1.0f;
+				}
+				else
+				{
+					active_count++;
+				}
+			}
+			else if (active_count < target_count)
+			{
+				/* an original bug: active_count does not count the new particles, so all free ones are born at once and the surplus dies in the next frame */
+				particle->color = 0xFFFFFFFF;
+				particle_state->mass = f_random_01() * (m_maximum_mass - m_minimum_mass) + m_minimum_mass;
+				particle_state->velocity.i = f_random_01() * m_initial_velocity.i;
+				particle_state->velocity.j = f_random_01() * m_initial_velocity.j;
+				particle_state->velocity.k = f_random_01() * m_initial_velocity.k;
+				particle->size = f_random_01() * (m_maximum_size - m_minimum_size) + m_minimum_size;
+				particle_state->creation_time = 0.0f;
+				particle->position.x = f_random_minus1_to_1() * extents.k + camera_position.x;
+				particle->position.y = f_random_minus1_to_1() * extents.i + camera_position.y;
+				particle->position.z = f_random_minus1_to_1() * extents.j + camera_position.z;
+				particle_state->wander.i = f_random_minus1_to_1();
+				particle_state->wander.j = f_random_minus1_to_1();
+				particle_state->wander.k = f_random_minus1_to_1();
+			}
+		}
+	}
+
+	profile_exit(weather_particle_system_update);
 
 	return true;
 }
@@ -363,6 +720,33 @@ void c_weather_system::reset()
 	}
 
 	m_wind_model.initialize();
+}
+
+bool c_weather_system::update(real elapsed_time, bool update_particles, bool update_background_plates, real distance)
+{
+	bool success = true;
+
+	if (update_background_plates)
+	{
+		for (long plate_index = 0; plate_index < m_background_plates.count; plate_index++)
+		{
+			c_animated_background_plate *plate = TAG_BLOCK_GET_ELEMENT(&m_background_plates, plate_index, c_animated_background_plate);
+
+			success = success && plate->update(elapsed_time, this);
+		}
+	}
+
+	if (update_particles)
+	{
+		for (long system_index = 0; system_index < m_particle_systems.count; system_index++)
+		{
+			c_particle_system_lite *particle_system = TAG_BLOCK_GET_ELEMENT(&m_particle_systems, system_index, c_particle_system_lite);
+
+			success = success && particle_system->update(this, distance);
+		}
+	}
+
+	return success;
 }
 
 bool c_weather_system::render(bool render_particles, bool render_background_plates)

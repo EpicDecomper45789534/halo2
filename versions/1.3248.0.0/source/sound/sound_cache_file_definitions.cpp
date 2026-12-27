@@ -9,9 +9,6 @@
 #define UNSIGNED_SHORT_MAX 65535
 #define TAG_BLOCK_GET_ELEMENT(block, index, type) ((type *)tag_block_get_element_with_size(block, index, sizeof(type)))
 
-typedef float real;
-struct real_decibel { real value; };
-
 enum e_language
 {
 	k_language_count = 9
@@ -108,28 +105,7 @@ struct s_sound_language
 	tag_block chunks;
 };
 
-struct s_sound_globals_definition
-{
-	byte unknown00[0x28];
-	long runtime_gestalt_sound_definition_index;
-};
-
-struct s_game_globals
-{
-	byte unknown00[0xC0];
-	tag_block sound_globals;
-};
-
-s_game_globals *scenario_get_game_globals(void);
 bool sound_runtime_gestalt_initialize_merged(s_sound_cache_file_gestalt_definition *shared_gestalt, s_sound_cache_file_gestalt_definition *custom_gestalt);
-void *tag_get(unsigned long group_tag, long index);
-
-static s_sound_globals_definition *game_globals_get_sound_globals(void)
-{
-	s_game_globals *gg = scenario_get_game_globals();
-	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_globals.h", 676, gg);
-	return gg->sound_globals.count ? TAG_BLOCK_GET_ELEMENT(&gg->sound_globals, 0, s_sound_globals_definition) : NULL;
-}
 
 struct s_sound_runtime_gestalt
 {
@@ -465,7 +441,7 @@ long sound_definition_get_pitch_range_count(sound_definition const *sound)
 	return sound->pitch_range_count;
 }
 
-long sound_pitch_range_get_permutation_count(s_sound_pitch_range const *range)
+__declspec(noinline) long sound_pitch_range_get_permutation_count(s_sound_pitch_range const *range)
 {
 	match_assert(THIS_FILE, 2293, g_sound_gestalt.initialized);
 	match_assert(THIS_FILE, 2294, range);

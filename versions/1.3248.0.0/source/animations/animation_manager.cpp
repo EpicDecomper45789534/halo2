@@ -163,6 +163,21 @@ c_animation_manager::~c_animation_manager()
 {
 }
 
+bool c_animation_manager::validate_graph(long graph_index, long model_index)
+{
+	bool result = false;
+
+	if (graph_index != NONE && model_index != NONE)
+	{
+		c_model_animation_graph const *graph = c_model_animation_graph::get(graph_index);
+		s_model_definition const *model = (s_model_definition const *)tag_get(MODEL_DEFINITION_TAG, model_index);
+
+		result = graph->get_node_count() == model->runtime_nodes.count;
+	}
+
+	return result;
+}
+
 bool c_animation_manager::validate_weapon(string_id weapon_class_name, string_id weapon_type_name) const
 {
 	return find_goal(_string_id_current, weapon_class_name, weapon_type_name, _string_id_current, FLAG(_allow_default_state_bit));
@@ -191,6 +206,18 @@ void c_animation_manager::animation_get_root_velocity(c_animation_id animation_i
 	animation_get_root_orientation(animation_id, animation_time, model, &frame_orientation_b);
 	vector_from_points3d(&frame_orientation_a.translation, &frame_orientation_b.translation, velocity);
 	scale_vector3d(velocity, k_animation_frames_per_second * playback_speed, velocity);
+}
+
+real c_animation_manager::get_state_animation_time() const
+{
+	real animation_time = 0.0f;
+
+	if (m_animation_channel[k_state_channel].valid())
+	{
+		animation_time = m_animation_channel[k_state_channel].get_animation_time();
+	}
+
+	return animation_time;
 }
 
 real c_animation_manager::get_state_animation_duration() const

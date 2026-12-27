@@ -829,3 +829,69 @@ void c_visibility_collection::allocate_collection(collection_maximums *maximums,
 		m_intersections.m_traversal_intersection_storage = new visibility_volume_intersection[m_maximums.k_collection_maximum_region_volume_intersections];
 	}
 }
+
+
+
+
+bool visibility_collection_is_available(void)
+{
+	return !g_region_memory_being_borrowed;
+}
+
+__declspec(noinline) bool new_visibility_compute_volume_intersections(s_visibility_region *region_one, s_visibility_region *region_two, long region_one_visibility_cluster_index, long region_two_visibility_cluster_index, long region_one_projection_index, long region_two_projection_index, s_visibility_projections_region_volume_intersections *projections_intersection, long k_maximum_region_volume_intersections)
+{
+	visibility_cluster const *region_one_visibility_cluster = visibility_region_get_cluster(region_one, region_one->cluster_remap_table[region_one_visibility_cluster_index]);
+	visibility_cluster const *region_two_visibility_cluster = visibility_region_get_cluster(region_two, region_two->cluster_remap_table[region_two_visibility_cluster_index]);
+	bool any_volumes_intersect = false;
+
+	match_assert(THIS_FILE, 373, region_one_projection_index>=0 && region_one_projection_index<region_one->projection_count && region_one_projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+	match_assert(THIS_FILE, 374, region_two_projection_index>=0 && region_two_projection_index<region_two->projection_count && region_two_projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+
+	for (long region_two_volume_index = 0; region_two_volume_index < region_two_visibility_cluster->volume_counts[region_two_projection_index]; region_two_volume_index++)
+	{
+		visibility_volume const *region_two_volume = visibility_region_get_cluster_volume(region_two, region_two_visibility_cluster, region_two_projection_index, region_two_volume_index);
+
+		for (long region_one_volume_index = 0; region_one_volume_index < region_one_visibility_cluster->volume_counts[region_one_projection_index]; region_one_volume_index++)
+		{
+			visibility_volume const *region_one_volume = visibility_region_get_cluster_volume(region_one, region_one_visibility_cluster, 0, region_one_volume_index);
+
+			if (projections_intersection->m_intersection_count < k_maximum_region_volume_intersections)
+			{
+				match_assert(THIS_FILE, 386, projections_intersection->m_intersection_count>=0);
+
+				visibility_volume_intersection *intersection = &projections_intersection->m_traversal_intersection_storage[projections_intersection->m_intersection_count];
+
+				match_assert(THIS_FILE, 390, region_two_volume->projection_index>= 0 && region_two_volume->projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+
+				bool volumes_intersect = visibility_volumes_intersect(&region_two->projections[region_two_volume->projection_index], region_two_volume, &region_one->projections[region_one_volume->projection_index], region_one_volume, intersection, false);
+
+				if (volumes_intersect)
+				{
+					long intersection_index = projections_intersection->m_intersection_count++;
+
+					match_assert(THIS_FILE, 402, region_two_projection_index>= 0 && region_two_projection_index<MAXIMUM_PROJECTIONS_PER_VISIBILITY_REGION);
+
+					intersection->light_volume_index = region_two_visibility_cluster->first_volume_indices[region_two_projection_index] + region_two_volume_index;
+					intersection->light_projection_index = region_two_projection_index;
+
+					if (projections_intersection->m_first_intersection_indices[region_two_projection_index] == NONE)
+					{
+						projections_intersection->m_first_intersection_indices[region_two_projection_index] = intersection_index;
+					}
+
+					projections_intersection->m_intersection_counts[region_two_projection_index]++;
+
+					any_volumes_intersect = true;
+				}
+			}
+			else
+			{
+				match_vwarn(THIS_FILE, 418, false, "exceeded MAXIMUM_INTERSECTIONS_PER_VISIBILITY_REGION");
+
+				return false;
+			}
+		}
+	}
+
+	return any_volumes_intersect;
+}

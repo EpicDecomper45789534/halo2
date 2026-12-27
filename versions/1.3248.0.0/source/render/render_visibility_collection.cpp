@@ -63,3 +63,142 @@ void render_visibility_add_current_visible_clusters_to_frame_visible_clusters(vo
 		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 146, visible_clusters), cluster->cluster_index, true);
 	}
 }
+
+
+
+
+void render_visibility_predict_resources_for_pvs(long camera_cluster_index)
+{
+	if (camera_cluster_index != NONE)
+	{
+		structure_bsp *structure_bsp = global_structure_bsp_get();
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 170, structure_bsp)->clusters, camera_cluster_index, structure_cluster);
+		unsigned long *pvs = structure_bsp_get_cluster_pvs(structure_bsp, camera_cluster_index);
+		long cluster_index;
+
+		if (geometry_cache_debug_options.block_warning)
+		{
+			real_point3d center;
+
+			rectangle3d_center(&cluster->bounds, &center);
+			console_printf("pvs predict %.2f, %.2f, %.2f", center.x, center.y, center.z);
+		}
+
+		predicted_resources_precache_all(&cluster->predicted_resources);
+
+		for (cluster_index = 0; cluster_index < structure_bsp->clusters.count; cluster_index++)
+		{
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 193, pvs), cluster_index))
+			{
+				cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 183, structure_bsp)->clusters, cluster_index, structure_cluster);
+				predicted_resources_precache_all(&cluster->predicted_resources);
+			}
+		}
+	}
+}
+
+void render_visibility_predict_resources_for_cluster(long camera_cluster_index)
+{
+	if (camera_cluster_index != NONE)
+	{
+		structure_bsp *structure_bsp = global_structure_bsp_get();
+		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 209, structure_bsp)->clusters, camera_cluster_index, structure_cluster);
+		unsigned long *pvs = structure_bsp_get_cluster_pvs(structure_bsp, camera_cluster_index);
+		long cluster_index;
+
+		if (geometry_cache_debug_options.block_warning)
+		{
+			real_point3d center;
+
+			rectangle3d_center(&cluster->bounds, &center);
+			console_printf("cluster predict %.2f, %.2f, %.2f", center.x, center.y, center.z);
+		}
+
+		predicted_resources_precache_low(&cluster->predicted_resources);
+
+		for (cluster_index = 0; cluster_index < structure_bsp->clusters.count; cluster_index++)
+		{
+			unsigned long *visible_clusters = render_visibility_get_visible_clusters_bitvector_frame();
+
+			if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 223, visible_clusters), cluster_index))
+			{
+				cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 228, structure_bsp)->clusters, cluster_index, structure_cluster);
+
+				for (long cluster_portal_index = 0; cluster_portal_index < cluster->portal_indices.count; cluster_portal_index++)
+				{
+					long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 234, cluster)->portal_indices, cluster_portal_index, short);
+					cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 235, structure_bsp)->cluster_portals, portal_index, cluster_portal);
+					short other_cluster_index = portal->cluster_indices[0] == cluster_index ? portal->cluster_indices[1] : portal->cluster_indices[0];
+
+					if (BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 250, pvs), other_cluster_index) && !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 241, visible_clusters), other_cluster_index))
+					{
+						cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 243, structure_bsp)->clusters, other_cluster_index, structure_cluster);
+						predicted_resources_precache_low(&cluster->predicted_resources);
+					}
+				}
+			}
+		}
+	}
+}
+
+void render_visibility_predict_resources_for_view(real_matrix4x3 const *view)
+{
+	bool havok_update_memory_was_initialized = is_havok_update_memory_initialized();
+	long size;
+	s_visibility_region *region;
+	render_camera fake_camera;
+	s_observer_result observer;
+	render_projection fake_render_projection;
+	real_rectangle2d frustum_bounds;
+	visibility_projection projection;
+
+	if (havok_update_memory_was_initialized)
+	{
+		havok_memory_update_dispose();
+	}
+
+	size = 0;
+	region = (s_visibility_region *)visibility_collection_borrow_region_memory(&size);
+
+	observer_build_result_from_point_and_vectors(&observer, &view->position, &view->forward, &view->up);
+	render_camera_build(&fake_camera, &observer, NULL, NULL);
+
+	fake_camera.viewport_bounds.x0 = 0;
+	fake_camera.viewport_bounds.y0 = 0;
+	fake_camera.viewport_bounds.x1 = RASTERIZER_TARGET_WIDTH;
+	fake_camera.viewport_bounds.y1 = RASTERIZER_TARGET_HEIGHT;
+	fake_camera.window_bounds = fake_camera.viewport_bounds;
+	fake_camera.window_bounds.x0 += 48.0f;
+	fake_camera.window_bounds.y0 += 48.0f;
+	fake_camera.window_bounds.x1 -= 48.0f;
+	fake_camera.window_bounds.y1 -= 48.0f;
+	fake_camera.enlarge_view = false;
+	fake_camera.enlarge_center.x = fake_camera.enlarge_center.y = 0.0f;
+	fake_camera.jitter_view = false;
+	fake_camera.jitter_offset.i = fake_camera.jitter_offset.j = 0.0f;
+
+	{
+		structure_bsp *structure;
+
+		render_camera_build_viewport_frustum_bounds(&fake_camera, &frustum_bounds);
+		render_camera_build_projection(&fake_camera, &frustum_bounds, &fake_render_projection);
+		render_visibility_build_projection(&fake_camera, &fake_render_projection, observer.location.cluster_index, &projection);
+		visibility_build_region_from_projections(1, &projection, observer.location.cluster_index, false, false, region);
+
+		structure = global_structure_bsp_get();
+
+		for (long region_cluster_index = 0; region_cluster_index < region->cluster_count; region_cluster_index++)
+		{
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 319, structure)->clusters, region->clusters[region_cluster_index].cluster_index, structure_cluster);
+
+			predicted_resources_precache_all(&cluster->predicted_resources);
+		}
+	}
+
+	visibility_collection_return_region_memory();
+
+	if (havok_update_memory_was_initialized)
+	{
+		havok_memory_update_initialize();
+	}
+}

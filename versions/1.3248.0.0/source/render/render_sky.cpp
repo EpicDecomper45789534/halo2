@@ -81,3 +81,115 @@ real render_sky_get_scale(void)
 
 	return scale;
 }
+
+bool render_sky_modify_node_matrices(real_vector3d const *offset, real_matrix4x3 const *node_matrices, real_matrix4x3 *destination_matrices, long node_count)
+{
+	bool success = false;
+	bool havok_initialized = is_havok_update_memory_initialized();
+
+	if (havok_initialized)
+	{
+		havok_memory_update_dispose();
+	}
+
+	if (render_sky_visible())
+	{
+		match_assert(THIS_FILE, 158, offset && node_matrices && destination_matrices);
+
+		s_sky_definition *sky = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
+		match_assert(THIS_FILE, 161, sky);
+		real_matrix4x3 sky_scale_matrix;
+		long node_index;
+		real_matrix3x3 rotation;
+		real_vector3d forward;
+		real_euler_angles2d forward_angles;
+
+		forward_angles.pitch = 0.0f;
+		forward_angles.yaw = sky->global_sky_rotation;
+		vector3d_from_euler_angles2d(&forward, &forward_angles);
+		matrix3x3_from_forward_and_up(&rotation, &forward, global_up3d);
+
+		sky_scale_matrix = *global_identity4x3;
+		sky_scale_matrix.matrix3x3 = rotation;
+		sky_scale_matrix.scale = sky->render_model_scale;
+		sky_scale_matrix.origin.x = sky->movement_scale * render.camera.position.x;
+		sky_scale_matrix.origin.y = sky->movement_scale * render.camera.position.y;
+		sky_scale_matrix.origin.z = sky->movement_scale * render.camera.position.z;
+
+		for (node_index = 0; node_index < node_count; node_index++)
+		{
+			destination_matrices[node_index] = node_matrices[node_index];
+			point_from_line3d(&destination_matrices[node_index].origin, offset, 1.0f, &destination_matrices[node_index].origin);
+			matrix4x3_multiply(&sky_scale_matrix, &destination_matrices[node_index], &destination_matrices[node_index]);
+		}
+
+		success = true;
+	}
+
+	if (havok_initialized)
+	{
+		havok_memory_update_initialize();
+	}
+
+	return success;
+}
+
+void render_sky_submit_lens_flares(void)
+{
+	if (render_sky_visible() && render_sky_globals.node_matrices_valid)
+	{
+		s_sky_definition *sky = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
+		match_assert(THIS_FILE, 263, sky);
+		long light_index;
+
+		for (light_index = 0; light_index < sky->lights.count; light_index++)
+		{
+			s_sky_light *light = TAG_BLOCK_GET_ELEMENT(&sky->lights, light_index, s_sky_light);
+
+			if (light_index >= k_maximum_lens_flares_per_sky)
+			{
+				/* an original bug: this is never tested, so the warning comes every frame */
+				static bool warn_about_lens_flares = true;
+
+				error(_error_silent, "### WARNING sky exceeded k_maximum_lens_flares_per_sky (%d)", k_maximum_lens_flares_per_sky);
+				warn_about_lens_flares = false;
+				break;
+			}
+
+			if (light->lens_flare.index != NONE)
+			{
+				real_vector3d offset_vector;
+				object_marker marker;
+				bool valid = true;
+
+				vector3d_from_euler_angles2d(&offset_vector, &light->direction);
+
+				{
+					real_matrix3x3 rotation;
+					real_vector3d forward;
+					real_euler_angles2d forward_angles;
+
+					forward_angles.pitch = 0.0f;
+					forward_angles.yaw = sky->global_sky_rotation;
+					vector3d_from_euler_angles2d(&forward, &forward_angles);
+					matrix3x3_from_forward_and_up(&rotation, &forward, global_up3d);
+					matrix3x3_transform_vector(&rotation, &offset_vector, &offset_vector);
+				}
+
+				if (valid && render.fog.sky_fog_alpha < 1.0f)
+				{
+					rasterizer_shader_submit_reset();
+
+					point_from_line3d(&render.camera.position, &offset_vector, 1023.875f, &marker.matrix.origin);
+					negate_vector3d(&offset_vector, &marker.matrix.forward);
+					perpendicular3d(&marker.matrix.forward, &marker.matrix.up);
+					normalize3d(&marker.matrix.up);
+
+					match_assert(THIS_FILE, 357, (render.player_window_index>=0) && (render.player_window_index<MAXIMUM_PLAYER_WINDOWS));
+
+					rasterizer_lens_flare_submit(light->lens_flare.index, false, _rasterizer_occlusion_attachment_type_sky, 0, light_index, &marker.matrix.origin, &marker.matrix.forward, &global_real_argb_white->rgb, 1.0f - render.fog.sky_fog_alpha, 1.0f, 1.0f);
+				}
+			}
+		}
+	}
+}

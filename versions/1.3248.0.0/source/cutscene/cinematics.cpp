@@ -87,13 +87,8 @@ enum e_letter_box_style
 static real const k_subtitle_fade_time = 1.5f;
 
 /* only the game fits the subtitles to the size of the window */
-#ifdef TAG_BUILD
-#define SCALE_SUBTITLE(x) x
-#define SUBTITLE_SCALE 1.0f
-#else
 #define SCALE_SUBTITLE(x) (x * new_hud_screen_scale)
 #define SUBTITLE_SCALE new_hud_screen_scale
-#endif
 
 /* ---------- types */
 

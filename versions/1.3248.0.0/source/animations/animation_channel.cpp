@@ -403,6 +403,19 @@ bool c_animation_channel::get_pill_offset_data_for_frame(real frame_time, real_p
 	return result;
 }
 
+bool c_animation_channel::contains_motion_data() const
+{
+	bool result = false;
+
+	if (m_animation_id.valid())
+	{
+		c_model_animation const *animation = get_animation();
+		result = animation->contains_movement_data();
+	}
+
+	return result;
+}
+
 void c_animation_channel::get_motion_data_for_frame(long frame_index, real_vector3d *translation, real *yaw) const
 {
 	match_assert(THIS_FILE, 866, translation);
@@ -473,6 +486,26 @@ real c_animation_channel::get_secondary_key_time() const
 	}
 
 	return key_time;
+}
+
+c_static_flags<k_max_nodes_per_animation> const *c_animation_channel::prepare_node_mask_flags(render_model_definition const *render_model, long node_orientations_count) const
+{
+	match_assert(THIS_FILE, 1039, valid());
+
+	c_static_flags<k_max_nodes_per_animation> const *node_mask = NULL;
+
+	if (TEST_BIT(m_playback_flags, _animation_playback_left_arm_only_bit))
+	{
+		c_model_animation_graph const *graph = get_graph();
+		node_mask = &graph->runtime_data.left_arm_bit_vector;
+	}
+	else if (TEST_BIT(m_playback_flags, _animation_playback_right_arm_only_bit))
+	{
+		c_model_animation_graph const *graph = get_graph();
+		node_mask = &graph->runtime_data.right_arm_bit_vector;
+	}
+
+	return node_mask;
 }
 
 void c_animation_channel::apply_node_orientations(render_model_definition const *model, c_static_flags<k_max_nodes_per_animation> const *node_mask, long node_orientations_count, real_orientation *out_node_orientations, void (*profile_callback)(long, c_model_animation_graph const *, c_animation_id, unsigned long const *, real), long profile_user_data)

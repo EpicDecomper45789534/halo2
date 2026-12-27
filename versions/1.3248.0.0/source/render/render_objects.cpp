@@ -376,6 +376,90 @@ void render_debug_objects(void)
 	}
 }
 
+render_lighting *object_update_cached_render_lighting(long object_index, real level_of_detail_pixels)
+{
+	static render_lighting lighting_storage;
+
+	object_datum const *object = NULL;
+	render_lighting *lighting;
+	long render_state_index;
+
+	match_assert(THIS_FILE, 654, object_index!=NONE);
+
+	object = object_get(object_index);
+
+	if (object->object.flags.test(_object_uses_cinematic_lighting_bit))
+	{
+		lighting = objects_get_cinematic_lighting();
+	}
+	else if (object->object.structure_bsp_fake_lightprobe_block_index != NONE)
+	{
+		structure_bsp *bsp = global_structure_bsp_get();
+		s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 665, bsp)->object_fake_lightprobes, object->object.structure_bsp_fake_lightprobe_block_index, s_object_fake_lightprobe);
+
+		lighting = &fake_lightprobe->lighting;
+
+		if (render_debug_fake_lightprobes)
+		{
+			object_lights_setup_fake_lightprobe(object_index, fake_lightprobe);
+		}
+	}
+	else
+	{
+		long ultimate_parent_index = object_get_ultimate_parent(object_index);
+
+		render_state_index = object_get_cached_render_state(ultimate_parent_index);
+
+		if (render_state_index != NONE)
+		{
+			bool is_child = ultimate_parent_index != object_index;
+			object_render_state *state = object_render_state_get(render_state_index);
+
+			if (!is_child)
+			{
+				object_refresh_lighting(render_state_index, object_index, level_of_detail_pixels);
+			}
+			else
+			{
+				long object_render_state_index = object_get_cached_render_state(object_index);
+
+				if (object_render_state_index != NONE)
+				{
+					object_render_state *object_state = object_render_state_get(object_render_state_index);
+
+					object_state->render_info.lighting = state->render_info.lighting;
+					object_state->radiosity = object_state->desired_radiosity = state->radiosity;
+				}
+			}
+
+			lighting = &state->render_info.lighting;
+		}
+		else
+		{
+			object_datum const *parent_object = object_get(ultimate_parent_index);
+			object_definition const *definition = object_definition_get(parent_object->definition_index);
+			render_radiosity radiosity_storage;
+			unsigned long flags = 0;
+
+			if (parent_object->object.flags.test(_object_static_lighting_raycast_sideways_bit))
+			{
+				SET_FLAG(flags, _distant_lighting_raycast_sideways_bit, true);
+			}
+
+			if (definition->object.flags.test(_object_searches_lightmaps_on_failure_bit))
+			{
+				SET_FLAG(flags, _distant_lighting_raycast_sideways_bit, true);
+			}
+
+			lights_prepare_for_object_static(ultimate_parent_index, true, &radiosity_storage);
+			build_distant_lights(flags, definition->object.type, &radiosity_storage, &lighting_storage);
+			lighting = &lighting_storage;
+		}
+	}
+
+	return lighting;
+}
+
 render_lighting const *object_get_cached_render_lighting(long object_index)
 {
 	object_datum const *object = NULL;
@@ -620,6 +704,33 @@ void object_refresh_lighting(long render_state_index, long object_index, real le
 			render_debug_sphere(true, &object->object.bounding_sphere_center, object->object.bounding_sphere_radius, global_real_argb_white);
 		}
 	}
+}
+
+bool render_model_load(long render_model_index, byte *region_section_indices)
+{
+	render_model_definition const *render_model = NULL;
+	long region_index;
+	bool success = true;
+
+	render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
+	match_assert(THIS_FILE, 1129, render_model);
+
+	for (region_index = 0; region_index < render_model->regions.count; region_index++)
+	{
+		long section_index = region_section_indices[region_index];
+
+		if (section_index != UNSIGNED_CHAR_MAX)
+		{
+			render_model_section *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
+
+			if (!geometry_cache_block_load(&section->block_info))
+			{
+				success = false;
+			}
+		}
+	}
+
+	return success;
 }
 
 long render_model_allocate_and_fill_skinning_matrices(long render_model_index, byte *region_section_indices, byte level_of_detail, real_matrix4x3 const *node_matrices, long *skinning_matrix_count, long extra_memory_to_allocate_in_bytes)

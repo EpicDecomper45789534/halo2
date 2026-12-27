@@ -2858,3 +2858,76 @@ static real sound_environment_palette_get_max_speed(long palette_index)
 
 	return interpolation_time;
 }
+
+
+
+
+void on_stop_scripted_impulse_sound(long object_index, long sound_datum_index, e_sound_event_stop_reason reason)
+{
+	if (object_index != NONE)
+	{
+		on_stop_object_impulse_sound(object_index, sound_datum_index, reason);
+	}
+
+	for (long scripted_impulse_index = 0; scripted_impulse_index < game_sound_globals->scripted_impulses.get_count(); scripted_impulse_index++)
+	{
+		s_game_sound_impulse_datum *scripted_impulse_sound = &game_sound_globals->scripted_impulses[scripted_impulse_index];
+
+		if (scripted_impulse_sound->sound_impulse_index == sound_datum_index)
+		{
+			scripted_impulse_sound->sound_definition_index = NONE;
+			scripted_impulse_sound->sound_impulse_index = NONE;
+			break;
+		}
+	}
+}
+
+long game_sound_find_closest_portal_directed(
+	real_point3d const *position,
+	real_vector3d const *direction,
+	long cluster_index,
+	real *out_closest_distance)
+{
+	match_assert(THIS_FILE, 4662, position);
+	match_assert(THIS_FILE, 4663, direction);
+	match_assert(THIS_FILE, 4664, out_closest_distance);
+	match_assert(THIS_FILE, 4665, valid_real_normal3d(direction));
+
+	*out_closest_distance = k_real_max;
+
+	real closest_weighted_distance = k_real_max;
+	long closest_portal_index = NONE;
+	structure_bsp *structure = global_structure_bsp_get();
+	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4673, structure)->clusters, cluster_index, structure_cluster);
+
+	for (long portal_index_index = 0; portal_index_index < cluster->portal_indices.count; portal_index_index++)
+	{
+		long portal_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4411, cluster)->portal_indices, portal_index_index, short);
+		cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4678, structure)->cluster_portals, portal_index, cluster_portal);
+		real_vector3d portal_direction;
+
+		vector_from_points3d(position, &portal->centroid, &portal_direction);
+
+		real distance = normalize3d(&portal_direction);
+		real weight = dot_product3d(&portal_direction, direction);
+
+		if (weight >= 0.001f)
+		{
+			real weighted_distance = distance / weight;
+
+			/* closest_weighted_distance is never updated, so this finds the last portal in the direction */
+			if (closest_weighted_distance > weighted_distance)
+			{
+				*out_closest_distance = distance;
+				closest_portal_index = portal_index;
+			}
+		}
+	}
+
+	return closest_portal_index;
+}
+
+long game_sound_get_playing_time(long definition_index)
+{
+	return game_seconds_to_ticks_round(match_assert_return(THIS_FILE, 5051, sound_definition_get(definition_index))->maximum_play_milliseconds / 1000.0f);
+}

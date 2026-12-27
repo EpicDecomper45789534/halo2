@@ -79,6 +79,202 @@ inline real clamp(real value, real minimum, real maximum)
 
 /* Returns how far along the segment the point is, as a fraction that can be outside of 0 to 1. */
 
+inline long calculate_prt_transforms_count(s_per_model_info_new *model_info, s_model_skinning *skinning, short region_count, long transform_size)
+{
+	long total_count = 0;
+
+	for (long region_index = 0; region_index < region_count; region_index++)
+	{
+		model_info->region_transform_offsets[region_index] = total_count * transform_size;
+
+		long count = skinning->regions[region_index].matrix_count;
+
+		match_assert(THIS_FILE, 304, count <= 4 && count>=0);
+
+		if (count > k_maximum_prt_transforms_per_region)
+		{
+			count = k_maximum_prt_transforms_per_region;
+		}
+
+		model_info->region_transform_counts[region_index] = (byte)count;
+		total_count += count;
+	}
+
+	return total_count;
+}
+
+inline void s_model_skinning_matrix_to_real_matrix4x3(s_model_skinning_matrix const *skinning_matrix, real_matrix4x3 *matrix)
+{
+	matrix->forward.i = skinning_matrix->x.i;
+	matrix->left.i = skinning_matrix->x.j;
+	matrix->up.i = skinning_matrix->x.k;
+	matrix->position.x = skinning_matrix->x.l;
+	matrix->forward.j = skinning_matrix->y.i;
+	matrix->left.j = skinning_matrix->y.j;
+	matrix->up.j = skinning_matrix->y.k;
+	matrix->position.y = skinning_matrix->y.l;
+	matrix->forward.k = skinning_matrix->z.i;
+	matrix->left.k = skinning_matrix->z.j;
+	matrix->up.k = skinning_matrix->z.k;
+	matrix->position.z = skinning_matrix->z.l;
+	matrix->scale = 1.0f;
+}
+
+inline real_point3d const *get_region_node_position(byte *region_section_indices, long render_model_index, long object_index, long region_index, long node_map_index)
+{
+	real_point3d const *position = NULL;
+
+	if (render_model_index != NONE)
+	{
+		render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
+		long section_index = region_section_indices[region_index];
+		render_model_section *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
+
+		if (geometry_cache_block_load(&section->block_info))
+		{
+			render_model_section_data *section_data = TAG_BLOCK_GET_ELEMENT(&section->section_data, 0, render_model_section_data);
+			byte node_index = *TAG_BLOCK_GET_ELEMENT(&section_data->node_map, node_map_index, byte);
+			long node_count;
+			real_matrix4x3 *node_matrices = object_get_node_matrices(object_index, &node_count);
+			match_assert(THIS_FILE, 345, node_matrices);
+
+			position = &node_matrices[node_index].position;
+		}
+	}
+
+	return position;
+}
+
+bool c_prt_manager::precompute_pca_new(real_point3d const &object_position, prt_info *info, long level_of_detail, long object_index, s_model_skinning *skinning, long region_count, byte *region_section_indices, long render_model_index)
+{
+	bool result = true;
+	bool computed = false;
+
+	for (short model_index = 0; model_index < m_num_of_rendered_models; model_index++)
+	{
+		if (m_model_info_new[model_index].object_index == object_index)
+		{
+			computed = true;
+			continue;
+		}
+	}
+
+	if (!computed && m_num_of_rendered_models < k_maximum_prt_rendered_models)
+	{
+		real red_sh[k_maximum_prt_sh_coefficient_count];
+		real green_sh[k_maximum_prt_sh_coefficient_count];
+		real blue_sh[k_maximum_prt_sh_coefficient_count];
+
+		m_model_info_new[m_num_of_rendered_models].object_index = object_index;
+		m_model_info_new[m_num_of_rendered_models].level_of_detail = (short)level_of_detail;
+
+		bool use_lightmaps = rasterizer_lightmaps_available();
+
+		if (!use_lightmaps)
+		{
+			real_vector3d dir;
+
+			dir.i = 0.0f;
+			dir.j = 0.0f;
+			dir.k = -1.0f;
+			sh_eval_directional_light(info->m_sh_order, &dir, 1.0f, 1.0f, 1.0f, red_sh, green_sh, blue_sh);
+		}
+
+		real *basis_data = TAG_BLOCK_GET_ELEMENT(&info->cluster_basis, 0, real);
+		long lod_info_index = NUMBER_OF_GEOMETRY_DETAIL_LEVELS - level_of_detail - 1 < info->lod_info.count - 1 ? NUMBER_OF_GEOMETRY_DETAIL_LEVELS - level_of_detail - 1 : info->lod_info.count - 1;
+		prt_lod_info *lod_info = TAG_BLOCK_GET_ELEMENT(&info->lod_info, lod_info_index, prt_lod_info);
+		long cluster_offset = lod_info->cluster_offset;
+		real *current_basis = basis_data + cluster_offset;
+		long memory_size = 0;
+		bool uses_color = true;
+		long num_channels = uses_color ? k_prt_color_channel_count : 1;
+		long region_size = info->number_of_clusters * (info->pca_vectors_per_cluster * num_channels + k_reals_per_vertex_register);
+
+		memory_size = calculate_prt_transforms_count(&m_model_info_new[m_num_of_rendered_models], skinning, (short)region_count, region_size) * region_size * sizeof(real);
+
+		if (memory_size)
+		{
+			long memory_index = rasterizer_memory_allocate(_rasterizer_memory_pool_CPU, 1, memory_size);
+
+			if (memory_index != NONE)
+			{
+				real *transforms = (real *)rasterizer_memory_get(memory_index);
+				real red_sh_local[k_maximum_prt_sh_coefficient_count];
+				real green_sh_local[k_maximum_prt_sh_coefficient_count];
+				real blue_sh_local[k_maximum_prt_sh_coefficient_count];
+
+				m_model_info_new[m_num_of_rendered_models].memory_index = memory_index;
+
+				for (long region_index = 0; region_index < region_count; region_index++)
+				{
+					long count = 0;
+					s_model_skinning_matrix const *matrices = model_skinning_get_region_matrices(skinning, region_index, &count);
+
+					if (count)
+					{
+						real_matrix4x3 local_transform;
+
+						s_model_skinning_matrix_to_real_matrix4x3(matrices, &local_transform);
+
+						if (use_lightmaps)
+						{
+							structure_lightmap *lightmap = global_structure_lightmap_get();
+							structure_lightmap_group *group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+							real_point3d const *position = get_region_node_position(region_section_indices, render_model_index, object_index, region_index, 0);
+
+							if (position)
+							{
+								calculate_incident_lighting_new(*position, &group->lighting_environments, red_sh, green_sh, blue_sh, (byte)info->m_sh_order, &m_model_info_new[m_num_of_rendered_models].bump_direction);
+							}
+						}
+
+						real_matrix3x3 local_transform_inv;
+
+						matrix3x3_inverse(&local_transform.matrix3x3, matrix3x3_determinant(&local_transform.matrix3x3), &local_transform_inv);
+						sh_rotate(red_sh_local, k_prt_sh_order, &local_transform_inv, red_sh);
+						sh_rotate(green_sh_local, k_prt_sh_order, &local_transform_inv, green_sh);
+						sh_rotate(blue_sh_local, k_prt_sh_order, &local_transform_inv, blue_sh);
+						compute_pca_new(red_sh_local, green_sh_local, blue_sh_local, info, current_basis, transforms);
+						transforms += region_size;
+
+						if (count > 1)
+						{
+							s_model_skinning_matrix_to_real_matrix4x3(matrices + 1, &local_transform);
+							matrix3x3_inverse(&local_transform.matrix3x3, matrix3x3_determinant(&local_transform.matrix3x3), &local_transform_inv);
+
+							if (use_lightmaps)
+							{
+								structure_lightmap *lightmap = global_structure_lightmap_get();
+								structure_lightmap_group *group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+								real_point3d const *position = get_region_node_position(region_section_indices, render_model_index, object_index, region_index, 1);
+
+								if (position)
+								{
+									calculate_incident_lighting_new(*position, &group->lighting_environments, red_sh, green_sh, blue_sh, (byte)info->m_sh_order, &m_model_info_new[m_num_of_rendered_models].bump_direction);
+								}
+							}
+
+							sh_rotate(red_sh_local, k_prt_sh_order, &local_transform_inv, red_sh);
+							sh_rotate(green_sh_local, k_prt_sh_order, &local_transform_inv, green_sh);
+							sh_rotate(blue_sh_local, k_prt_sh_order, &local_transform_inv, blue_sh);
+							compute_pca_new(red_sh_local, green_sh_local, blue_sh_local, info, current_basis, transforms);
+							transforms += region_size;
+						}
+					}
+				}
+
+				m_num_of_rendered_models++;
+			}
+			else
+			{
+				result = false;
+			}
+		}
+	}
+
+	return result;
+}
+
 void c_prt_manager::compute_pca_new(real const *red, real const *green, real const *blue, prt_info *info, real const *cluster_basis, real *transforms)
 {
 	real *region_transforms = transforms;

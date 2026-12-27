@@ -50,7 +50,7 @@ short c_debug_menu_scroll::get_num_visible()
 
 void c_debug_menu_scroll::set_num_visible(short num_visible)
 {
-	match_assert(THIS_FILE, 83, num_visible >= 0);
+	match_assert(THIS_FILE, 84, num_visible >= 0);
 
 	m_num_visible = num_visible;
 }

@@ -34,3 +34,8 @@ void decorator_build_decal_bounding_volume(s_decorator_projected_decal const &de
 	transform->position = decal.position;
 	transform->scale = 1.0f;
 }
+
+s_decorator_projected_decal const &c_decorator_placement_definition::get_projected_decal(long decal_index) const
+{
+	return *TAG_BLOCK_GET_ELEMENT(&m_decals, decal_index, s_decorator_projected_decal);
+}

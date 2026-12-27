@@ -48,9 +48,6 @@
 #include "scenario/scenario.h"
 #include "simulation/simulation.h"
 #include "sound/sound_manager.h"
-#ifdef TAG_BUILD
-#include "structures/leaf_map.h"
-#endif
 #include "structures/structure_bsp_definitions.h"
 #include "structures/structure_detail_objects.h"
 #include "structures/structures.h"
@@ -82,6 +79,7 @@ static real const k_radians_to_degrees = 57.29578f;
 /* ---------- prototypes */
 
 void render_debug_camera(void);
+void render_debug_structure_decals(void);
 
 /* ---------- globals */
 
@@ -161,6 +159,51 @@ void render_debug_camera(void)
 		else
 		{
 			render_debug_string(textstring);
+		}
+	}
+}
+
+void render_debug_structure_decals(void)
+{
+	if (debug_permanent_decals)
+	{
+		structure_bsp *structure = global_structure_bsp_get();
+		long structure_decal_index;
+
+		for (structure_decal_index = 0; structure_decal_index < structure->runtime_decals.count; structure_decal_index++)
+		{
+			collision_result collision;
+			structure_runtime_decal const *decal = structure_bsp_get_runtime_decal(structure, structure_decal_index);
+			long decal_definition_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 679, global_scenario_get())->decal_palette, decal->palette_index, scenario_decal_palette_entry)->reference.index;
+			long cluster_index = scenario_cluster_index_from_leaf_index(scenario_leaf_index_from_point(&decal->position));
+			structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 616, structure)->clusters, cluster_index, structure_cluster);
+			real_vector3d direction;
+
+			{
+				real_euler_angles2d angles;
+
+				angles.yaw = decal->yaw * DECAL_YAW_SCALE;
+				angles.pitch = decal->pitch * DECAL_PITCH_SCALE;
+				vector3d_from_euler_angles2d(&direction, &angles);
+			}
+
+			if (collision_test_vector(_collision_test_environment_flags, &decal->position, &direction, NONE, NONE, &collision))
+			{
+				if (cluster->first_runtime_decal_index != NONE && structure_decal_index - cluster->first_runtime_decal_index < cluster->runtime_decal_count)
+				{
+					render_debug_sphere(true, &collision.point, DEBUG_DECAL_SPHERE_RADIUS, global_real_argb_yellow);
+				}
+				else
+				{
+					render_debug_sphere(true, &collision.point, DEBUG_DECAL_SPHERE_RADIUS, global_real_argb_orange);
+				}
+			}
+			else
+			{
+				render_debug_sphere(true, &decal->position, DEBUG_DECAL_SPHERE_RADIUS, global_real_argb_red);
+			}
+
+			render_debug_string_at_point(&decal->position, tag_name_strip_path(tag_get_name(decal_definition_index)), global_real_argb_green);
 		}
 	}
 }
