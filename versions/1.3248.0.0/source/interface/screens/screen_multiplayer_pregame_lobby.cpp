@@ -14,6 +14,7 @@
 #include "interface/screens/screen_delegate_squad_leader.h"
 #include "interface/screens/screen_error_dialog.h"
 #include "interface/screens/screen_find_game_menu.h"
+#include "interface/screens/screen_game_details.h"
 #include "interface/screens/screen_multiplayer_pregame_lobby.h"
 #include "interface/screens/screen_postgame_statistics.h"
 #include "interface/screens/screen_squad_settings.h"
@@ -216,6 +217,7 @@ enum
 
 /* These functions have no header yet; their names are ours where no other file has them. */
 void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<512> *text); /* interface/user_interface_text.cpp */
+void *shell_get_game_engine(void);
 bool user_interface_is_xbox_live_lobby(void);
 void user_interface_set_xbox_live_lobby(bool xbox_live_lobby);
 
@@ -265,13 +267,25 @@ static e_ballot_type g_last_ballot_type = _ballot_type_none;
 
 c_screen_widget *c_screen_multiplayer_pregame_lobby::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_multiplayer_pregame_lobby *__restrict screen = UI_NEW(THIS_FILE, 121)
+	c_screen_multiplayer_pregame_lobby *__restrict screen = UI_NEW(THIS_FILE, 104)
 		c_screen_multiplayer_pregame_lobby(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 122, screen != NULL);
+	match_assert(THIS_FILE, 105, screen != NULL);
 	the_lobby = screen;
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	user_interface_set_xbox_live_lobby(false);
+	return screen;
+}
+
+c_screen_widget *c_screen_multiplayer_pregame_lobby::load_for_xbox_live(c_screen_widget_setup_parameters *parameters)
+{
+	c_screen_multiplayer_pregame_lobby *__restrict screen = UI_NEW(THIS_FILE, 127)
+		c_screen_multiplayer_pregame_lobby(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
+	match_assert(THIS_FILE, 128, screen != NULL);
+	the_lobby = screen;
+	screen->set_allocated(true);
+	user_interface_advance_to_screen(screen, parameters);
+	user_interface_set_xbox_live_lobby(true);
 	return screen;
 }
 
@@ -290,7 +304,6 @@ c_screen_multiplayer_pregame_lobby::c_screen_multiplayer_pregame_lobby(
 	m_text_chat_log(controller_mask),
 	m_last_could_change_teams(false),
 	m_sign_in_screens_disposed(false),
-	m_text_chat_allowed(false),
 	m_desired_team_modes(),
 	m_quick_option_strings(),
 	m_last_countdown_timer(NONE),
@@ -310,11 +323,11 @@ c_screen_multiplayer_pregame_lobby::c_screen_multiplayer_pregame_lobby(
 {
 	match_assert(
 		THIS_FILE,
-		202,
+		171,
 		_tmpl_IN_RANGE<int>(user_interface_controller_get_signed_in_controller_count(), 1, k_number_of_controllers));
 	match_assert(
 		THIS_FILE,
-		203,
+		172,
 		_tmpl_IN_RANGE<int>(user_interface_controller_get_signed_in_non_guest_controller_count(), 1, k_number_of_controllers));
 }
 
@@ -617,7 +630,7 @@ void c_screen_multiplayer_pregame_lobby::monitor_countdown_timer_status(bool is_
 	}
 }
 
-void c_screen_multiplayer_pregame_lobby::toggle_change_teams_mode_for_controller(e_controller_index controller_index, bool active)
+__declspec(noinline) void c_screen_multiplayer_pregame_lobby::toggle_change_teams_mode_for_controller(e_controller_index controller_index, bool active)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
 	match_assert(THIS_FILE, 2427, 0<=controller_index && controller_index<k_number_of_controllers);
@@ -687,9 +700,14 @@ void c_screen_multiplayer_pregame_lobby::safeguard_sign_in_during_countdown()
 	}
 }
 
+static c_screen_widget *load_current_session_details(c_screen_widget_setup_parameters *parameters)
+{
+	return c_screen_game_details::load_internal(parameters, true, true);
+}
+
 void c_screen_multiplayer_pregame_lobby::button_clicked(s_event_record *const &event, short const &button_index)
 {
-	if (button_index == _lobby_button_text_entry && m_text_chat_allowed)
+	if (button_index == _lobby_button_text_entry)
 	{
 		wcscpy_s(m_text_chat_message, NUMBEROF(m_text_chat_message), m_text_entry.get_text()->get_string());
 
@@ -697,10 +715,6 @@ void c_screen_multiplayer_pregame_lobby::button_clicked(s_event_record *const &e
 		{
 			virtual_keyboard_invoke(event->controller, _context_text_chat_message, m_text_chat_message, NUMBEROF(m_text_chat_message));
 		}
-	}
-	else if (button_index == _lobby_button_player_list)
-	{
-		user_interface_squad_show_player_list();
 	}
 	else if (user_interface_controller_is_player_profile_valid(event->controller) && user_interface_squad_is_leader())
 	{
@@ -726,7 +740,7 @@ void c_screen_multiplayer_pregame_lobby::button_clicked(s_event_record *const &e
 				{
 					c_screen_widget_setup_parameters parameters;
 					bool in_squad_and_session = user_interface_squad_set_game_setup_changing(true);
-					match_assert(THIS_FILE, 3131, in_squad_and_session);
+					match_assert(THIS_FILE, 2904, in_squad_and_session);
 					delay_or_cancel_countdown_if_running(event->controller);
 					parameters.initialize_full(
 						FLAG(_screen_widget_setup_clear_history_bit),
@@ -756,17 +770,35 @@ void c_screen_multiplayer_pregame_lobby::button_clicked(s_event_record *const &e
 			}
 		}
 	}
+	else if (button_index == _lobby_button_player_list && user_interface_squad_is_hosted_by_server())
+	{
+		c_screen_widget_setup_parameters parameters;
+		parameters.initialize_full(
+			FLAG(_screen_widget_setup_clear_history_bit),
+			FLAG(event->controller),
+			_user_interface_channel_online_menu,
+			_console_window,
+			NULL,
+			&load_current_session_details);
+		parameters.load();
+	}
 }
 
-void c_screen_multiplayer_pregame_lobby::start_game(e_controller_index controller_index)
+__declspec(noinline) void c_screen_multiplayer_pregame_lobby::start_game(e_controller_index controller_index)
 {
+	long countdown = get_initial_countdown_timer();
+	if (shell_get_game_engine())
+	{
+		countdown = 0;
+	}
+
 	if (user_interface_squad_in_or_after_countdown())
 	{
-		user_interface_squad_start_countdown_timer(controller_index, get_initial_countdown_timer(), k_accelerated_countdown_seconds);
+		user_interface_squad_start_countdown_timer(controller_index, countdown, k_accelerated_countdown_seconds);
 	}
 	else
 	{
-		bool started = user_interface_squad_start_countdown_timer(controller_index, get_initial_countdown_timer(), k_accelerated_countdown_seconds);
+		bool started = user_interface_squad_start_countdown_timer(controller_index, countdown, k_accelerated_countdown_seconds);
 		if (!started)
 		{
 			user_interface_play_sound(_user_interface_sound_effect_error);
