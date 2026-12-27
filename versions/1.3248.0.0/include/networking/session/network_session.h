@@ -593,7 +593,7 @@ public:
 	bool leader_request_parameters_set_remote_join_data(s_network_session_remote_session_join_data const *remote_join_data);
 
 	/* what the host decides */
-	bool host_boot_machine(long peer_index, bool notify_peer);
+	bool host_boot_machine(long peer_index, bool notify_peer, long boot_reason);
 	bool host_assume_leadership();
 	bool host_delegate_host(long peer_index, bool require_random_peer);
 	bool host_set_player_current_properties(long player_index, s_player_configuration const *current_player_data);

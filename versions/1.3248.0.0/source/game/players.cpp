@@ -927,6 +927,12 @@ long players_first_active_user(void)
 	return players_next_active_user(NONE);
 }
 
+/* The name is a guess. */
+bool players_join_in_progress_allowed()
+{
+	return false;
+}
+
 long players_next_active_user(long user_index)
 {
 	long next_user_index = NONE;

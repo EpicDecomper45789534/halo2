@@ -685,6 +685,32 @@ bool c_network_session::observer_owns_channel(long channel_index) const
 	return result != NONE;
 }
 
+bool c_network_session::host_boot_machine(long peer_index, bool notify_peer, long boot_reason)
+{
+	bool success = false;
+
+	if (is_host())
+	{
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:session:membership: [%s] booting machine [#%d] locally",
+			transport_secure_identifier_to_string(&m_session_id),
+			peer_index));
+
+		if (m_local_peer_index == peer_index)
+		{
+			simulation_end(boot_reason);
+			leave_session(false);
+		}
+		else
+		{
+			session_membership_boot_peer(peer_index, notify_peer, boot_reason);
+		}
+		success = true;
+	}
+
+	return success;
+}
+
 bool c_network_session::host_assume_leadership()
 {
 	bool success = false;

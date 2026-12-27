@@ -60,6 +60,34 @@ unsigned long c_simulation_watcher::get_player_in_game_mask() const
 	return simulation_player_collection_get_in_game_mask(&m_player_collection);
 }
 
+bool c_simulation_watcher::boot_machine(s_machine_identifier const *machine_identifier, bool notify, long reason) const
+{
+	bool success = false;
+
+	long boot_peer_index = m_session->find_peer_by_machine_identifier(machine_identifier);
+	if (boot_peer_index != NONE)
+	{
+		success = m_session->host_boot_machine(boot_peer_index, notify, reason);
+	}
+
+	return success;
+}
+
+void c_simulation_watcher::boot_machines(unsigned long machine_mask, bool notify) const
+{
+	for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
+	{
+		if (TEST_BIT(m_machine_valid_mask, machine_index) && TEST_BIT(machine_mask, machine_index))
+		{
+			long boot_peer_index = m_session->find_peer_by_machine_identifier(&m_machine_identifiers[machine_index]);
+			if (boot_peer_index != NONE)
+			{
+				m_session->host_boot_machine(boot_peer_index, notify, 4);
+			}
+		}
+	}
+}
+
 bool c_simulation_watcher::in_online_networked_session() const
 {
 	bool in_online_session = false;

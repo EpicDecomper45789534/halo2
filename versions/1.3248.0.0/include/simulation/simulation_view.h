@@ -201,6 +201,7 @@ public:
 	bool handle_synchronous_actions(struct s_network_message_synchronous_actions const *message);
 	void dispatch_synchronous_actions(unsigned long valid_user_mask, player_action const *user_actions);
 	void dispatch_synchronous_update(struct simulation_update const *update);
+	void send_synchronous_updates();
 	long synchronous_client_get_acknowledged_update_number();
 	void synchronous_client_block(bool blocked);
 	bool synchronous_catchup_in_progress() const;
