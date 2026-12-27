@@ -3294,7 +3294,7 @@ base 00400000
 004970b0 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_initialize@@YAXXZ
 00497190 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_set_active_input@@YAXW4e_controller_index@@J@Z
 004971d0 fs hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?controller_currently_used_to_pilot_aircraft@@YA_NW4e_controller_index@@@Z
-004972d0 f code blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z
+004972d0 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z
 00497e20 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_update@@YAXXZ
 00498700 f hand blamlibWin32Halo2PC_Cache_Debug:files_windows.obj ??0c_file_windows_profile_timer@@QAE@W4e_file_timer_type@@@Z
 00498720 f hand blamlibWin32Halo2PC_Cache_Debug:files_windows.obj ?total_elapsed_time_in_cycles@c_file_windows_profile_timer@@QBE_JXZ
@@ -24959,7 +24959,7 @@ base 00400000
 00a42e50 fs code blamlibWin32Halo2PC_Cache_Debug:path.obj ?step_source_threshold@@YA_NPBUpathfinding_data@@PAUpath_step_source@@@Z
 00a42e80 fs hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?build_raw_path@@YAFJPAUpath_state@@PAUpath_result@@FFPAUpath_step@@PA_NPAFPAUpath_step_source@@F@Z
 00a436d0 fs hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?path_state_begin@@YA_NPAUpath_state@@@Z
-00a43960 fs ref blamlibWin32Halo2PC_Cache_Debug:path.obj ?build_path_links_for_sector@@YAFPBUpathfinding_data@@PBUpath_node@@PAUpath_link@@PAUpath_state@@@Z
+00a43960 fs code blamlibWin32Halo2PC_Cache_Debug:path.obj ?build_path_links_for_sector@@YAFPBUpathfinding_data@@PBUpath_node@@PAUpath_link@@PAUpath_state@@@Z
 00a441d0 f hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?closest_point_to_attractor@@YAXPBTreal_point3d@@00PAT1@@Z
 00a442d0 f hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?path_attractor_weight@@YAMPBUpath_state@@PBUai_point3d@@1PAM@Z
 00a443f0 f hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?path_state_estimated_distance@@YA_NPAUpath_state@@PBUai_point3d@@JPAM2PATreal_vector3d@@@Z
@@ -51659,7 +51659,7 @@ base 00400000
 00d362e4 ds ref -:- _current_stencil_mode
 00d362e8 ds ref -:- ?last_gamma_power@?FI@??rasterizer_frame_begin@@YAXPBUrasterizer_frame_begin_parameters@@@Z@4MA
 00d362f0 ds ref -:- _k_video_settings_registry_key
-00d3631c ds hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_settings.obj _g_low_video_settings
+00d3631c ds ref -:- _g_low_video_settings
 00d3634c ds ref -:- _g_default_video_settings
 00d36380 ds ref -:- _g_video_setting_table
 00d36500 ds ref -:- _g_supported_resolutions
@@ -54639,10 +54639,10 @@ base 00400000
 0185c168 ds ref -:- ?$S20@?5??disconnect@c_simulation_world@@QAEXXZ@4IA
 0185c16c ds ref -:- ?event@?GD@??update_authority_join_progress@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
 0185c178 ds ref -:- ?$S3@?GD@??update_authority_join_progress@c_simulation_world@@AAEXXZ@4IA
-0185c17c ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?event@?JK@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
-0185c188 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?event@?ID@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
-0185c194 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?event@?HN@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
-0185c1a0 ds hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?$S4@?HN@??update_authority_active@c_simulation_world@@AAEXXZ@4IA
+0185c17c ds ref -:- ?event@?JK@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
+0185c188 ds ref -:- ?event@?ID@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
+0185c194 ds ref -:- ?event@?HN@??update_authority_active@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
+0185c1a0 ds ref -:- ?$S4@?HN@??update_authority_active@c_simulation_world@@AAEXXZ@4IA
 0185c1a4 ds ref -:- ?event@?EB@??update_client_join_progress@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
 0185c1b0 ds ref -:- ?event@?DI@??update_client_join_progress@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
 0185c1bc ds ref -:- ?event@?DA@??update_client_join_progress@c_simulation_world@@AAEXXZ@4Vc_network_event@@A
@@ -55790,7 +55790,7 @@ base 00400000
 01db70fc ds ref -:- _last_texture_width
 01db70fe ds ref -:- _last_texture_height
 01db7100 ds ref -:- ?last_first_person_scale@?1??rasterizer_setup_viewproj_xform@@YAX_N0PBUrender_projection@@PAM@Z@4_NA
-01db7104 ds hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_settings.obj _g_initializing_video_settings
+01db7104 ds ref -:- _g_initializing_video_settings
 01db7108 ds ref -:- _g_resolution_modes
 01db710c ds ref -:- _g_resolution_modes_count
 01db7110 d hand -:- ?g_video_settings@@3Us_video_settings@@A

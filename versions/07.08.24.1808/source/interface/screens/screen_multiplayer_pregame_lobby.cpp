@@ -247,7 +247,7 @@ bool c_screen_multiplayer_pregame_lobby::m_next_game_is_quickmatch = false;
 bool c_screen_multiplayer_pregame_lobby::m_local_box_canceled_matchmaking = false;
 wchar_t c_screen_multiplayer_pregame_lobby::m_text_chat_message[k_pregame_lobby_text_chat_message_length];
 bool c_screen_multiplayer_pregame_lobby::m_text_chat_message_entered = false;
-static c_screen_multiplayer_pregame_lobby *the_lobby = NULL;
+c_screen_multiplayer_pregame_lobby *c_screen_multiplayer_pregame_lobby::the_lobby = NULL;
 
 static wchar_t const *player_list_button_text[k_language_count] =
 {
