@@ -1257,7 +1257,11 @@ void draw_utf32_string_partial(
 					break;
 				}
 
-				if (parse_state.result == _parsed_character && utf32_character_drawn(parse_state.character))
+				char draw = false;
+				if (parse_state.result == _parsed_character)
+					draw = utf32_character_drawn(parse_state.character);
+
+				if (draw)
 				{
 					if (font_get_host_character((wchar_t)parse_state.character.character, &metrics, font_drawing_globals.scale))
 					{
@@ -1353,6 +1357,7 @@ void draw_utf32_string_partial(
 						parse_state.key_text_state = _parsed_key_text_none;
 					}
 
+					real glyph_scale = scale;
 					if (width > 0.0f && height > 0.0f)
 					{
 						unsigned long text_color = color;
@@ -1363,20 +1368,20 @@ void draw_utf32_string_partial(
 						}
 
 						if (parse_state.character.character >= k_first_unicode_private_use_character && parse_state.character.character <= k_last_unicode_private_sequence_character)
-							scale *= 0.72f;
+							glyph_scale *= 0.72f;
 
-						draw_character(&parse_state, parse_state.font, parse_state.character, text_color, shadow_color, screen_x, screen_y, source_dx, source_dy, width, height, scale,
+						draw_character(&parse_state, parse_state.font, parse_state.character, text_color, shadow_color, screen_x, screen_y, source_dx, source_dy, width, height, glyph_scale,
 							font_drawing_globals.permutation_proc, font_drawing_globals.permutation_context);
 					}
 
 					if (!utf32_is_key_icon(parse_state.character))
 					{
-						cursor->x += character->character_width * scale + initial_offset + kerning_offset;
+						cursor->x += character->character_width * glyph_scale + initial_offset + kerning_offset;
 					}
 					else
 					{
-						parse_state.key_icon_end_x = character->character_width * scale + cursor->x + initial_offset + kerning_offset;
-						parse_state.key_icon_width = character->bitmap_width * scale;
+						parse_state.key_icon_end_x = character->character_width * glyph_scale + cursor->x + initial_offset + kerning_offset;
+						parse_state.key_icon_width = character->bitmap_width * glyph_scale;
 					}
 				}
 			}
