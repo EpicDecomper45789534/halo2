@@ -340,12 +340,12 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 
 	if (blend_into_output)
 	{
-		output = g_settings.destination_orientation_list;
+		output = &g_settings.destination_orientation_list[0];
 		g_workspace.output = &g_orientation;
 	}
 	else
 	{
-		g_workspace.output = &g_settings.destination_orientation_list[0];
+		g_workspace.output = g_settings.destination_orientation_list;
 	}
 
 	bit_vector = (byte const *)g_settings.rotation_bit_flags;
@@ -466,7 +466,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = &g_settings.destination_orientation_list[0];
+		g_workspace.output = g_settings.destination_orientation_list;
 	}
 
 	bit_vector = (byte const *)g_settings.translation_bit_flags;
@@ -584,7 +584,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = &g_settings.destination_orientation_list[0];
+		g_workspace.output = g_settings.destination_orientation_list;
 	}
 
 	bit_vector = (byte const *)g_settings.scale_bit_flags;
