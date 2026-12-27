@@ -1452,7 +1452,7 @@ void actor_move_calculate_climbing_movement(
 		if (actor_path_executing(actor_index))
 		{
 			current_step = &actor->control.path.path.steps[actor->control.path.path.step_index];
-			hint_index = *(long *)&current_step->hint_index;
+			hint_index = current_step->hint_index;
 			if (hint_index != NONE)
 			{
 				hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1906, global_pathfinding_data_get())->hints, hint_index, pathfinding_hint_data);
@@ -2694,7 +2694,7 @@ bool actor_perch_jump_build_path(long actor_index, firing_position_ref fp_ref, p
 		result->step_count = 1;
 		result->step_index = 0;
 		result->steps[0].flags = 0;
-		*(long *)&result->steps[0].hint_index = NONE;
+		result->steps[0].hint_index = NONE;
 		result->steps[0].point = firing_position->position;
 		result->steps[0].sector_index = firing_position->sector_index;
 		result->steps[0].type = _hint_type_wall_jump;
