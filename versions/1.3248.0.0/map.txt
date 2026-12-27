@@ -598,6 +598,8 @@
 # 180f0bb10 ?notify_right by vtable 1818633d8 slot 6
 # 180f14880 ?get_backend_allocation_size by neighbours
 # 180f265a0 ?dispose_from_old_structure_bsp@c_decorator_placement_definition by c_decorator_placement_definition system table 18179baa0 slot 18179bad0
+# 180f49430 ?dispose_from_map by render_dispose_from_old_map at 180f234f0
+# 180f496a0 ?initialize_for_map by render_initialize_for_new_map at 180f240b0
 # 180f4f080 ??0_signal by c_list_item_widget constructor at 180f64eb0 and c_list_widget constructor at 180f65940
 # 180f4f1c0 ??1_slot by caller 180f58c70
 # 180f4f550 ??0c_screen_widget_setup_parameters by item_selected at 180fc3410 and single_player_difficulty_selected at 180fc9470
@@ -6423,6 +6425,7 @@
 180d4e6b0    - f ?ice_cream_flavor_dispose_from_old_map@@YAXXZ
 180d4e6c0    - f ?ice_cream_flavor_initialize@@YAXXZ
 180d4e730    - f ?ice_cream_flavor_initialize_for_new_map@@YAXXZ
+180d4e8b0    - f ?unit_has_infinite_ammo_modifier@@YA_NJ@Z
 180d4ebf0    - f ?ice_cream_flavor_stock@@YAXJ@Z
 180d4f080    - f ?main_unknown_180d4f080@@YAXXZ
 180d4f220    - f ?ice_cream_player_died@@YAXXZ
@@ -16856,7 +16859,7 @@
 1811615c0    - f ?weapon_barrel_idle@@YAXJF@Z
 181161800  411 items/weapons.cpp ?weapon_barrel_recover@@YAXJF_N@Z
 1811619f0  295 items/weapons.cpp ?weapon_barrel_start_ejection_port@@YAXJF_N@Z
-181161b20    - f ?weapon_build_weapon_interface_state@@YAXJPEAUweapon_interface_state@@@Z
+181161b20 1016 items/weapons.cpp ?weapon_build_weapon_interface_state@@YAXJPEAUweapon_interface_state@@@Z
 181161f20  131 items/weapons.cpp ?weapon_can_be_dual_wielded@@YA_NJ@Z
 181161fb0    - f ?weapon_can_be_fired@@YA_NJ@Z
 1811620a0  124 items/weapons.cpp ?weapon_can_only_be_dual_wielded@@YA_NJ@Z
@@ -16877,7 +16880,8 @@
 181163820  458 items/weapons.cpp ?weapon_get_trigger_position@@YA_NJFPEATreal_point3d@@@Z
 1811639f0  483 items/weapons.cpp ?weapon_get_zoom_magnification@@YAMJF@Z
 181163be0 1223 items/weapons.cpp ?weapon_handle_potential_inventory_item@@YA_NJJJJPEAF@Z
-181164120    - f ?weapon_has_infinite_ammo@@YA_NJ@Z
+1811640b0  111 items/weapons.cpp ?weapon_has_bottomless_clip@@YA_NJ@Z
+181164120  224 items/weapons.cpp ?weapon_has_infinite_ammo@@YA_NJ@Z
 181164200  209 items/weapons.cpp ?weapon_hold_trigger_hs@@YAXJJ_N@Z
 1811642e0  304 items/weapons.cpp ?weapon_is_age_based@@YA_NJ@Z
 181164410   67 items/weapons.cpp ?weapon_is_busy@@YA_NJ@Z
