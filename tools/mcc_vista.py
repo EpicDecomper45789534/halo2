@@ -99,6 +99,10 @@ def adapt_header(name, text):
     if name == "interface/screens/screen_postgame_statistics.h":
         text = text.replace("long m_unknown7F80;", "byte unknown_end[12];")
         text += '\nstatic_assert(sizeof(c_screen_pcr) == 0x9b38);\n'
+    if name == "camera/director.h":
+        text = text.replace("short director_desired_perspective(", "e_director_perspective director_desired_perspective(")
+    if name == "interface/user_interface_widget_window.h":
+        text = text.replace("long unknownC;", "size_t unknown18;")
     if name == "sound/platform_sound.h":
         text = text.replace("c_static_flags<128> sources_by_state", "c_static_flags<256> sources_by_state")
     elif name == "sound/sound_manager.h":
@@ -246,6 +250,10 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "\tk_number_of_saved_game_file_types,")
         text = text.replace("k_last_game_variant_saved_game_file_type = _saved_game_file_type_game_variant_territories",
                             "k_last_game_variant_saved_game_file_type = _saved_game_file_type_game_variant_infection")
+    elif name == "geometry/geometry_definitions_new.h":
+        text = text.replace("long hardware_index_buffer;", "long ib;\n\tlong unknown04;")
+        text = text.replace("geometry_section_index_buffer *index_buffer;", "geometry_section_index_buffer *run_time_dx9_index_buffer;")
+        text = text.replace("geometry_section_index_buffer_delete(geometry_section_index_buffer **index_buffer)", "geometry_section_index_buffer_delete(geometry_section *thesection)")
     elif name == "rasterizer/rasterizer_vertex_buffers.h":
         # The tag block stride is 0x20 bytes. Store both pointers as pairs
         # of 32-bit words, starting at offsets 0x0C and 0x14.
@@ -266,6 +274,8 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text += '\nstatic_assert(sizeof(rasterizer_vertex_buffer) == 0x20, "rasterizer_vertex_buffer");\n'
         text = text.replace('#include "cseries/system_headers.h"', "")
     elif name == "objects/objects.h":
+        # object_get_bounding_sphere reports its center assertion on line 797.
+        text = text.replace("match_header_line_base(773);", "match_header_line_base(794);")
         # The header block references begin at 0x110 in an object datum.
         text = text.replace("object_header_block_reference original_node_orientations;",
                             "byte unknown108[4];\n\tobject_header_block_reference original_node_orientations;")
@@ -474,6 +484,9 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             '#pragma pop_macro("memcpy")')
     elif name == "animations/codecs/fullframe_codec_template.h":
         text = text.replace("static real_point3d p", "real_point3d p")
+    elif name == "animations/animation_manager.h":
+        # unit_animation_is_active calls the out-of-line copy at 0x1811b9210.
+        text = text.replace("bool state_channel_paused() const", "__declspec(noinline) bool state_channel_paused() const")
     elif name == "animations/animation_channel.h":
         # In MCC the channel has separate current and initial playback speeds.
         text = text.replace("real m_frame_time;", "real m_initial_playback_speed;\n\treal m_frame_time;")
@@ -516,6 +529,29 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                 return m[1] + str(old + 64)
             return m[0]
         text = re.sub(r'(simulation_world\.h", )(\d+)', world_line, text)
+        text = text.replace("return false;\n\t}\n\n\tbool is_connected()",
+                            "return m_world_type == _simulation_world_type_playback;\n\t}\n\n\tbool is_connected()")
+        text = text.replace("if (!is_authority())", "if (!is_authority() || is_playback())")
+        text = text.replace("void iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long view_type_mask) const;",
+                            "static void iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long view_type_mask);")
+    elif name == "simulation/simulation_update.h":
+        # The simulation queue copies 0x14B0 bytes per update. Its two
+        # embedded queues are also used by the synchronous message codec.
+        start = text.index("struct simulation_update\n{")
+        end = text.index("\n};", start)
+        text = text[:start] + """struct simulation_update
+{
+	struct s_queue
+	{
+		unsigned __int64 data[5];
+	};
+
+	long update_number;
+	byte data[0x140 - 4];
+	mutable s_queue first_queue;
+	byte remaining_data[0x1488 - 0x168];
+	mutable s_queue second_queue;""" + text[end:]
+        text += '\nstatic_assert(sizeof(struct simulation_update) == 0x14B0, "simulation_update");\n'
     elif name == "simulation/simulation_view.h":
         text = re.sub(r"(SIMULATION_VIEW_H, )(\d+)",
                       lambda m: m[1] + str(int(m[2]) + 12) if 379 <= int(m[2]) <= 619 else m[0], text)
@@ -668,7 +704,7 @@ def include_options(source, build, version):
         def remap_static_id(match):
             value = int(match[2], 16)
             index = value & 0xffffff
-            if index in (0x12A, 0x146, 0x147):
+            if index in (0x12A, 0x12D, 0x12E, 0x135, 0x136, 0x137, 0x138, 0x13C, 0x13D, 0x13E, 0x13F, 0x146, 0x147):
                 return f"{match[1]}0x{value + 4:08x}"
             if (
                 0x182 <= index <= 0x185
@@ -704,10 +740,10 @@ def include_options(source, build, version):
                 or 0x6BD <= index <= 0x6C2
                 or 0x6E7 <= index <= 0x6F0
                 or index in (
-                    0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x41F, 0x420, 0x421, 0x428, 0x524, 0x525,
+                    0x282, 0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x41F, 0x420, 0x421, 0x428, 0x524, 0x525,
                     0x528, 0x529, 0x52A, 0x52D, 0x52E, 0x530, 0x531, 0x532, 0x534, 0x535, 0x536, 0x537, 0x540, 0x541,
                     0x549, 0x54A, 0x54E, 0x54F, 0x553, 0x567, 0x57F, 0x5A6, 0x5A7, 0x5B9, 0x5BA, 0x5BC, 0x5BE,
-                    0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x67D, 0x6B0, 0x6B1, 0x6CB,
+                    0x5BF, 0x5C1, 0x5C2, 0x5C4, 0x5C6, 0x5D6, 0x5DA, 0x5DB, 0x67D, 0x69B, 0x6B0, 0x6B1, 0x6CB,
                 )
                 or index in (
                     0x2EF, 0x2F0, 0x2F1, 0x2F5, 0x2F6, 0x2F7, 0x2F8, 0x2F9, 0x2FA, 0x2FB,
@@ -778,6 +814,8 @@ def include_options(source, build, version):
                 return f"{match[1]}0x{value + 17:08x}"
             if 0x777 <= index <= 0x77A:
                 return f"{match[1]}0x{value + 19:08x}"
+            if index == 0x906:
+                return f"{match[1]}0x{value + 23:08x}"
             return match[0]
 
         header = re.sub(r"(_string_id_\w+\s*=\s*)(0x[0-9a-fA-F]+)", remap_static_id, header)
