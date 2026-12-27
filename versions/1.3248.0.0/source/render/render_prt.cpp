@@ -546,3 +546,47 @@ bool c_prt_manager::sample_prt_lighting(long object_index, long region_index, s_
 
 	return result;
 }
+
+rasterizer_vertex_buffer *c_prt_manager::get_pca_weights_vb_new(prt_info *info, long object_index, long section_index)
+{
+	long model_index = find_render_model(object_index);
+
+	if (model_index != NONE)
+	{
+		long detail_level = m_model_info_new[model_index].level_of_detail;
+		long lod_index = NUMBER_OF_GEOMETRY_DETAIL_LEVELS - detail_level - 1 < info->lod_info.count - 1 ? NUMBER_OF_GEOMETRY_DETAIL_LEVELS - detail_level - 1 : info->lod_info.count - 1;
+		prt_lod_info *lod_info = TAG_BLOCK_GET_ELEMENT(&info->lod_info, lod_index, prt_lod_info);
+		long section_pca_data_offset = 0;
+		long vertex_offset = 0;
+		bool found = false;
+
+		for (long section_info_index = 0; section_info_index < lod_info->section_info.count; section_info_index++)
+		{
+			prt_section_info *section_info = TAG_BLOCK_GET_ELEMENT(&lod_info->section_info, section_info_index, prt_section_info);
+
+			if (section_info->section_index == section_index)
+			{
+				found = true;
+				section_pca_data_offset = section_info->pca_data_offset;
+				vertex_offset = section_pca_data_offset / (k_pca_weights_per_vertex + 1);
+				break;
+			}
+		}
+
+		if (found && geometry_cache_block_load(&info->block_info))
+		{
+			rasterizer_vertex_buffer *vertex_buffer = TAG_BLOCK_GET_ELEMENT(&info->vertex_buffers, 0, rasterizer_vertex_buffer);
+			match_assert(THIS_FILE, 754, vertex_buffer);
+			bool compressed = vertex_buffer->type == _rasterizer_vertex_declaration_pca_weights_compressed;
+			long byte_offset = compressed ? vertex_offset * sizeof(s_compressed_pca_vertex) : vertex_offset * sizeof(s_pca_vertex);
+			match_assert(THIS_FILE, 839, (byte_offset % 4) == 0);
+
+			vertex_buffer->actual_vertex_offset_bytes = byte_offset;
+			vertex_buffer->default_vertex_offset_bytes = byte_offset;
+
+			return vertex_buffer;
+		}
+	}
+
+	return NULL;
+}
