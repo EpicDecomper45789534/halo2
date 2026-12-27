@@ -2,7 +2,8 @@
 """Survey original-engine function candidates without modifying the MCC map or progress.
 
 From the repository root, run python tools/mcc_inventory.py [--vista path/to/halo2.exe].
-The optional Vista comparison produces 32-bit symbol hints only. Verify them before use.
+The optional Vista comparison uses assertions, shared literals, RTTI slots and calls.
+It produces 32-bit symbol hints only. Verify them before use.
 
 All addresses in TSV files are hexadecimal VAs. Byte counts and other quantities are decimal.
   edges.tsv       caller, instruction, call/jmp/lea, target
@@ -40,7 +41,25 @@ def text_range(image):
     return start, start + min(virtual, raw), offset - start
 
 
-def references(image, ranges):
+class LiteralUsers:
+    """Index printable literals in read-only data by their referring functions."""
+
+    def __init__(self, image):
+        _, rva, virtual, raw, offset = image.section(".rdata")
+        self.values, self.users = {}, defaultdict(set)
+        pattern = re.compile(rb"[ -~\t\n\r]{8,500}\x00")
+        for match in pattern.finditer(image.data, offset, offset + min(virtual, raw)):
+            text = match[0][:-1]
+            if text.startswith((b".?A", b"??_", b"c:\\", b"C:\\", b"\\", b"?")) or not re.search(rb"[a-zA-Z]{3}", text):
+                continue
+            self.values[image.base + rva + match.start() - offset] = text
+
+    def record(self, start, target):
+        if target in self.values:
+            self.users[self.values[target]].add(start)
+
+
+def references(image, ranges, literals=None):
     """Yield direct transfers outside the current function, and RIP-relative code pointers."""
     low, high, bias = text_range(image)
     cs = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64 if image.wide else capstone.CS_MODE_32)
@@ -57,6 +76,12 @@ def references(image, ranges):
                 target = addr + size + int(match[2], 0) * (1 if match[1] == "+" else -1)
                 if low <= target < high and not start <= target < stop and target % 16 == 0:
                     yield start, addr, op, target
+                elif literals is not None:
+                    literals.record(start, target)
+            elif not image.wide and literals is not None and op in ("push", "mov"):
+                value = arg.rsplit(", ", 1)[-1]
+                if value.startswith("0x"):
+                    literals.record(start, int(value, 16))
 
 
 def code_pointers(image):
@@ -362,7 +387,36 @@ def write_edges(out, edges):
         yield start, address, kind, target
 
 
-def vista_hints(path, identified, owners, texts, graph, validate):
+def literal_hints(current, vista, symbols):
+    """Keep literals used in just one function on each side, ignoring repeats within a function."""
+    votes = Counter()
+    for text in sorted(current.keys() & vista.keys()):
+        if len(current[text]) == len(vista[text]) == 1:
+            a, b = next(iter(current[text])), next(iter(vista[text]))
+            if b in symbols and symbols[b][0]:
+                votes[a, b] += 1
+    return {(a, b): f"string{count}" for (a, b), count in votes.items()}
+
+
+def combine_hints(*sources):
+    """Any conflicting pairing excludes both its addresses from initial propagation."""
+    forward, reverse, evidence = defaultdict(set), defaultdict(set), defaultdict(set)
+    for pairs in sources:
+        for (a, b), label in pairs.items():
+            forward[a].add(b)
+            reverse[b].add(a)
+            evidence[a, b].add(label)
+    seeds, labels = {}, {}
+    for (a, b), reasons in sorted(evidence.items()):
+        if len(forward[a]) == len(reverse[b]) == 1:
+            seeds[a] = b
+            labels[a] = "+".join(sorted(reasons))
+    return seeds, labels
+
+
+def vista_hints(path, identified, owners, texts, graph, validate, current, literals):
+    from mcc_vtables import survey
+
     image = Image(path)
     if image.wide:
         raise ValueError("Expected a 32-bit Vista executable")
@@ -373,10 +427,17 @@ def vista_hints(path, identified, owners, texts, graph, validate):
     if not symbols:
         raise ValueError("No Vista symbols within .text")
     _, vista = assertion_index(assertions_32(image, starts), vista=True)
-    vista_graph = call_graph(references(image, ranges), ranges)
-    seeds, labels = assertion_hints(identified, texts, symbols, vista)
+    old_literals = LiteralUsers(image)
+    vista_graph = call_graph(references(image, ranges, old_literals), ranges)
+    assertions, reasons = assertion_hints(identified, texts, symbols, vista)
+    _, _, slots, _ = survey(current, image)
+    seeds, labels = combine_hints(
+        {(a, b): reasons[a] for a, b in assertions.items()},
+        literal_hints(literals.users, old_literals.users, symbols),
+        {(a, b): "slot" for a, b in slots.items() if b in symbols},
+    )
     matches, added = propagate(owners, symbols, seeds, graph, vista_graph)
-    print(f"Vista suggests {len(seeds)} assertion pairs and {len(added)} call graph pairs.")
+    print(f"Vista suggests {len(seeds)} seed pairs and {len(added)} call graph pairs.")
     if validate:
         check = sorted(a for a in labels if "line" in labels[a])[::5]
         sample = dict(seeds)
@@ -454,17 +515,18 @@ def run(out, vista=None, validate=False):
     if any(a != parts[0][0] or any(x[1] != y[0] for x, y in zip(parts, parts[1:]))
            for a, parts in functions.items()):
         raise ValueError("Non-contiguous unwind pieces")
+    literals = LiteralUsers(image) if vista else None
     refs = defaultdict(Counter)
     with (out / "refs.tsv").open("w", encoding="utf-8") as f:
         for _, _, kind, target in write_edges(f, code_pointers(image)):
             refs[target][kind] += 1
     with (out / "edges.tsv").open("w", encoding="utf-8") as f:
-        edges = list(write_edges(f, references(image, pdata)))
+        edges = list(write_edges(f, references(image, pdata, literals)))
         for _, _, kind, target in edges:
             refs[target][kind] += 1
         leaves = leaf_bounds(image, pdata, refs)
         leaf_ranges = {a: val[0] for a, val in leaves.items()}
-        edges.extend(write_edges(f, references(image, leaf_ranges)))
+        edges.extend(write_edges(f, references(image, leaf_ranges, literals)))
     print(f"{len(pdata)} unwind groups, {len(leaves)} probable leaves across all engines and libraries.", flush=True)
     bounds = {**pdata, **leaf_ranges}
     homes, texts = assertion_index(assertions_64(image, functions))
@@ -474,7 +536,7 @@ def run(out, vista=None, validate=False):
         print(f"Interpolated {holdout[True]}/{sum(holdout.values())} held-out file owners correctly.")
     hints = {}
     if vista:
-        hints = vista_hints(vista, identified, owners, texts, call_graph(edges, bounds), validate)
+        hints = vista_hints(vista, identified, owners, texts, call_graph(edges, bounds), validate, image, literals)
     report(out, bounds, leaves, refs, identified, owners, hints)
     if validate:
         check_map(bounds, owners, hints)
