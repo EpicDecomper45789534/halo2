@@ -1,8 +1,21 @@
-#define CSERIES_ASSERT_ACTION_LOOP
+#include "mcc/vista.h"
+
 /* ---------- headers */
 
 #include "cseries/cseries.h"
 #include "interface/screens/screen_look_sensitivity.h"
+#include "interface/signal_slot.h"
+#include "interface/user_interface.h"
+#include "interface/user_interface_channel.h"
+#include "interface/user_interface_memory.h"
+#include "interface/user_interface_text_block.h"
+#include "interface/user_interface_widget.h"
+#include "interface/user_interface_widget_list.h"
+#include "interface/user_interface_widget_list_item.h"
+#include "math/integer_math.h"
+#include "memory/data.h"
+#include "saved_games/player_profile.h"
+#include "tag_files/string_ids.h"
 
 /* ---------- constants */
 
@@ -97,7 +110,7 @@ void c_look_sensitivity_edit_list::setting_selected(s_event_record * const &even
 
 	match_assert(THIS_FILE, 87, 0<=absolute_index && absolute_index<k_number_of_look_sensitivity_settings);
 
-	unsigned char sensitivity = (unsigned char)PIN(absolute_index + 1, 1, k_number_of_look_sensitivity_settings);
+	byte sensitivity = (byte)PIN(absolute_index + 1, 1, k_number_of_look_sensitivity_settings);
 
 	if (m_mouse)
 	{

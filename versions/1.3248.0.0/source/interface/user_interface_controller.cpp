@@ -923,7 +923,7 @@ bool user_interface_controller_get_autolevel_enabled(e_controller_index controll
 
 		input_abstraction_get_controller_preferences(controller_index, &preferences);
 		enabled = controller->player_profile.controller_settings.flags.test(
-			preferences.active_input == _input_type_mouse_and_keyboard ? (e_controller_settings_flags)6 : (e_controller_settings_flags)5);
+			preferences.active_input == _input_type_mouse_and_keyboard ? _controller_settings_flag_mouse_autolevel : _controller_settings_flag_autolevel);
 	}
 
 	return enabled;

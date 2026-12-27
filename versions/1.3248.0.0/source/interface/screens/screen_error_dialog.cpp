@@ -226,8 +226,7 @@ c_screen_error_dialog::c_screen_error_dialog(
 	m_update_callback(NULL)
 {
 	m_default_button.set_raw_value(_default_error_button_none);
-	/* the compiler removes an assertion here, but it leaves its trace in the exception tables; expression and line are guesses */
-	match_assert(THIS_FILE, 163, m_default_button.in_range());
+	match_assert(STATIC_ARRAYS_H, 602, m_default_button.in_range()); /* c_enum's own */
 }
 
 void c_screen_error_dialog::initialize(c_screen_widget_setup_parameters *parameters)

@@ -85,9 +85,10 @@ enum e_controller_settings_flags
 	_controller_settings_flag_mouse_invert_look,
 	_controller_settings_flag_vibration_disabled,
 	_controller_settings_flag_flight_invert_look,
+	_controller_settings_flag_unknown4,
 	_controller_settings_flag_autolevel,
 	_controller_settings_flag_mouse_autolevel,
-	_controller_settings_flag_invert_dual_wield = 7,
+	_controller_settings_flag_invert_dual_wield,
 	_controller_settings_flag_unknown10 = 10,
 	_controller_settings_flag_unknown11,
 	_controller_settings_flag_unknown12,
@@ -206,14 +207,15 @@ struct s_controller_settings
 	byte button_preset;                           /* e_button_preset */
 	byte joystick_preset;                         /* e_joystick_preset */
 	byte look_sensitivity;
-	byte mouse_look_sensitivity;
-	byte keyboard_preset;                         /* e_keyboard_preset */
+	byte look_sensitivity_y;
+	byte unknown08;
 	byte unknown09[11];
 	real unknown14;
 	real unknown18;
 	byte unknown1C;
-	byte unknown1D;
-	byte unknown1E[2];
+	byte mouse_look_sensitivity;
+	byte keyboard_preset;                         /* e_keyboard_preset */
+	byte unknown1F;
 	s_controller_settings_control controls[k_saved_control_count];
 };
 

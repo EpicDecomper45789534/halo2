@@ -31,6 +31,17 @@ c_screen_esrb_warning::c_screen_esrb_warning(e_user_interface_channel channel, e
 {
 }
 
+void c_screen_esrb_warning::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	s_screen_layout_map layout_map = { NULL, 1, { { 0, NULL, NULL, 0 } } };
+
+	setup_from_tag(tag_index, &layout_map);
+	m_start_time = network_time_get();
+	c_user_interface_widget::initialize();
+	user_interface_dispose_all_active_ui_except_gameshell_and_game_error();
+}
+
 void c_screen_esrb_warning::update()
 {
 	m_elapsed_time = network_time_since(m_start_time);

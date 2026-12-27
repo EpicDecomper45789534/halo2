@@ -324,9 +324,9 @@ void player_profile_initialize_default(s_player_profile *out_profile)
 	out_profile->appearance.emblem_info.background_emblem_index = 0;
 	out_profile->flags.set(_profile_flag_guest, true);
 	out_profile->controller_settings.look_sensitivity = k_default_look_sensitivity;
-	out_profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
+	out_profile->controller_settings.look_sensitivity_y = k_default_look_sensitivity;
 	out_profile->controller_settings.unknown1C = 0;
-	out_profile->controller_settings.unknown1D = k_default_look_sensitivity;
+	out_profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
 	out_profile->controller_settings.flags.clear();
 	out_profile->controller_settings.unknown18 = 1.0f;
 	out_profile->controller_settings.unknown14 = 1.0f;
@@ -353,8 +353,8 @@ static void build_default_profile(s_player_profile *profile, long default_player
 	profile->appearance.emblem_info.background_emblem_index = 0;
 	profile->flags.set(_profile_flag_guest, true);
 	profile->controller_settings.look_sensitivity = k_default_look_sensitivity;
+	profile->controller_settings.look_sensitivity_y = k_default_look_sensitivity;
 	profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
-	profile->controller_settings.unknown1D = k_default_look_sensitivity;
 	profile->controller_settings.flags.clear();
 	build_default_search(&profile->search);
 

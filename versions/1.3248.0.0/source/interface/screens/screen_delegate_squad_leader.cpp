@@ -155,3 +155,18 @@ inline c_screen_widget *(*c_screen_squad_leader_player_select::get_load_function
 {
 	return &c_screen_squad_leader_player_select::load;
 }
+
+void c_screen_squad_leader_player_select::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	s_screen_layout_map layout_map =
+	{
+		NULL,
+		1,
+		{
+			{ 0, NULL, &m_player_list, 0 },
+		},
+	};
+	setup_from_tag(tag_index, &layout_map);
+	c_user_interface_widget::initialize();
+}

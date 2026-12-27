@@ -31,12 +31,6 @@ enum
 	_text_chat_metadata_notification = k_text_chat_metadata_count
 };
 
-// The six vote error strings moved together by 23 entries in MCC.
-static constexpr string_id mcc_vote_error_string_id(string_id id)
-{
-	return (string_id)(id + 23);
-}
-
 /* ---------- public code */
 
 c_user_interface_text_chat_receiver::c_user_interface_text_chat_receiver() :
@@ -172,22 +166,22 @@ void c_user_interface_text_chat_receiver::add_message(s_network_text_chat_messag
 				switch (error)
 				{
 				case _voting_error_vote_in_progress:
-					m_notification = mcc_vote_error_string_id(_string_id_vote_error_vote_in_progress);
+					m_notification = _string_id_vote_error_vote_in_progress;
 					break;
 				case _voting_error_proposer_blocked:
-					m_notification = mcc_vote_error_string_id(_string_id_vote_error_proposer_blocked);
+					m_notification = _string_id_vote_error_proposer_blocked;
 					break;
 				case _voting_error_invalid_proposal:
-					m_notification = mcc_vote_error_string_id(_string_id_vote_error_invalid_proposal);
+					m_notification = _string_id_vote_error_invalid_proposal;
 					break;
 				case _voting_error_no_ballot:
-					m_notification = mcc_vote_error_string_id(_string_id_vote_error_no_ballot);
+					m_notification = _string_id_vote_error_no_ballot;
 					break;
 				case _voting_error_player_already_voted:
-					m_notification = mcc_vote_error_string_id(_string_id_vote_error_player_already_voted);
+					m_notification = _string_id_vote_error_player_already_voted;
 					break;
 				case _voting_error_player_ineligible:
-					m_notification = mcc_vote_error_string_id(_string_id_vote_error_player_cannot_vote);
+					m_notification = _string_id_vote_error_player_cannot_vote;
 					break;
 				default:
 					match_unreachable(THIS_FILE, 361);

@@ -58,6 +58,13 @@ enum
 	_game_details_text_playlist
 };
 
+/* ---------- prototypes */
+
+extern "C"
+{
+	__declspec(dllimport) int _itow_s(int value, wchar_t *buffer, size_t size_in_words, int radix);
+}
+
 /* ---------- globals */
 
 bool c_screen_game_details::m_error_displayed;
@@ -203,6 +210,52 @@ void c_screen_game_details::post_initialize()
 	c_screen_widget::post_initialize();
 }
 
+void c_screen_game_details::update()
+{
+	s_network_squad_status_data const *game_info;
+
+	if (m_current_session)
+	{
+		s_network_squad_status_data status_data;
+
+		network_squad_session_build_status(&status_data);
+		game_info = &status_data;
+	}
+	else
+	{
+		game_info = get_status_data();
+	}
+
+	if (game_info != NULL)
+	{
+		update_players();
+		update_text();
+		update_bitmaps();
+		update_button_keys();
+		build_button_key_widgets();
+	}
+	else if (!m_error_displayed)
+	{
+		m_error_displayed = true;
+		display_error_dialog_ok(_user_interface_channel_game_error, _ui_error_live_game_unavailable, _console_window, get_controller_mask(), NULL, NULL);
+		user_interface_go_back(get_channel(), get_render_window());
+	}
+
+	c_user_interface_widget::update();
+
+	if (shell_command_line_flag_is_set(_shell_command_line_flag_unknown20))
+	{
+		if (m_game_info_valid)
+		{
+			user_interface_try_to_join_squad(&m_game_info.status_data, _controller0);
+		}
+		else
+		{
+			user_interface_try_to_join_available_squad(m_available_squad_index, _controller0);
+		}
+	}
+}
+
 c_screen_widget *(*c_screen_game_details::get_load_function())(c_screen_widget_setup_parameters *)
 {
 	return m_xbox_live ? load_for_xbox_live : load;
@@ -248,4 +301,224 @@ bool c_screen_game_details::qos_successful()
 	}
 
 	return false;
+}
+
+void c_screen_game_details::update_text()
+{
+	s_network_squad_status_data const *game_info;
+
+	if (m_current_session)
+	{
+		s_network_squad_status_data status_data;
+
+		if (!network_squad_session_build_status(&status_data))
+		{
+			match_vassert(THIS_FILE, 191, false, "squad_status_data is undefined");
+			return;
+		}
+
+		game_info = &status_data;
+	}
+	else
+	{
+		game_info = get_status_data();
+	}
+
+	c_text_widget *playlist_text = try_and_get_nth_text_widget(_game_details_text_playlist);
+	c_text_widget *ping_text = try_and_get_nth_text_widget(_game_details_text_ping);
+	c_text_widget *median_ping_text = try_and_get_nth_text_widget(_game_details_text_median_ping);
+	c_text_widget *host_name_text = try_and_get_nth_text_widget(_game_details_text_host_name);
+	c_text_widget *description_text = try_and_get_nth_text_widget(_game_details_text_description);
+
+	if (game_info != NULL)
+	{
+		string_id string = _string_id_playlist_current_game;
+
+		switch (m_playlist_index)
+		{
+		case 1:
+			string = _string_id_playlist_next_game;
+			break;
+		case 2:
+			string = _string_id_playlist_next_game2;
+			break;
+		}
+
+		playlist_text->set_string_from_string_id(string);
+		update_game_variant_data_fields(&game_info->games[0].variant, _game_details_text_first_variant_field, NONE, NONE, 6, NONE, 0, 0);
+		set_nth_text_widget_string(_game_details_text_variant_name, game_info->games[m_playlist_index].variant.name);
+	}
+	else
+	{
+		playlist_text->set_string_from_string_id(_string_id_empty_string);
+		set_nth_text_widget_string(_game_details_text_variant_name, L"");
+		set_nth_text_widget_string(_game_details_text_map_name, L"");
+	}
+
+	s_available_session const *session = get_game_info();
+
+	if (!qos_successful() && user_interface_squad_session_class_is_xbox_live())
+	{
+		string_id string = _string_id_qos_not_available;
+
+		host_name_text->set_string_from_string_id(_string_id_game_details_host_gamename);
+		description_text->set_string_from_string_id(_string_id_game_details_description);
+		ping_text->set_string_from_string_id(_string_id_qos_ping);
+		median_ping_text->set_string_from_string_id(_string_id_qos_median_ping);
+		host_name_text->append_string_from_string_id(string);
+		description_text->append_string_from_string_id(string);
+		ping_text->append_string_from_string_id(string);
+		median_ping_text->append_string_from_string_id(string);
+		set_nth_text_widget_string_from_string_id(_game_details_text_map_name, string);
+		set_nth_text_widget_string_from_string_id(_game_details_text_player_count, _string_id_empty_string);
+
+		for (long index = _game_details_text_first_variant_field; index <= _game_details_text_last_variant_field; index++)
+		{
+			c_text_widget *text = try_and_get_nth_text_widget(index);
+
+			text->set_string_from_string_id(_string_id_empty_string);
+		}
+	}
+	else if (game_info != NULL)
+	{
+		match_vassert(THIS_FILE, 314, VALID_INDEX(m_playlist_index, NUMBEROF(game_info->games)), "m_playlist_index is out of bounds");
+
+		set_nth_text_widget_string_from_string_id(_game_details_text_player_count, string_id_number(game_info->current_public_players + game_info->current_private_players));
+
+		{
+			wchar_t map_name_buffer[32];
+			bool map_name_buffer_used = false;
+			wchar_t const *map_name = user_interface_squad_status_get_map_name(game_info, m_playlist_index, map_name_buffer, NUMBEROF(map_name_buffer), &map_name_buffer_used);
+
+			set_nth_text_widget_string(_game_details_text_map_name, map_name_buffer_used ? map_name_buffer : map_name);
+		}
+
+		c_user_interface_text *text = host_name_text->get_text();
+		host_name_text->set_string_from_string_id(_string_id_game_details_host_gamename);
+		text->append_string(game_info->session_name);
+
+		text = description_text->get_text();
+		description_text->set_string_from_string_id(_string_id_game_details_description);
+		text->append_string(game_info->session_description);
+
+		c_user_interface_text *ping = ping_text->get_text();
+		ping_text->set_string_from_string_id(_string_id_qos_ping);
+		c_user_interface_text *median_ping = median_ping_text->get_text();
+		median_ping_text->set_string_from_string_id(_string_id_qos_median_ping);
+
+		if (session != NULL && session->qos_successful)
+		{
+			wchar_t number[50];
+
+			_itow_s(session->qos_result.ping_msec_minimum, number, NUMBEROF(number), 10);
+			ping->append_string(number);
+			_itow_s(session->qos_result.ping_msec_median, number, NUMBEROF(number), 10);
+			median_ping->append_string(number);
+		}
+		else
+		{
+			c_static_wchar_string<512> not_available;
+
+			get_string_by_string_id(_string_id_qos_not_available, &not_available);
+			ping->append_string(not_available);
+			median_ping->append_string(not_available);
+		}
+	}
+}
+
+void c_screen_game_details::update_button_keys()
+{
+	if (m_xbox_live)
+	{
+		s_network_squad_status_data const *game_info;
+
+		setup_button_key_text(false);
+
+		if (m_current_session)
+		{
+			s_network_squad_status_data status_data;
+
+			network_squad_session_build_status(&status_data);
+			game_info = &status_data;
+		}
+		else
+		{
+			game_info = get_status_data();
+		}
+
+		if (game_info != NULL && game_info->server_hosted)
+		{
+			c_static_wchar_string<512> text;
+
+			string_id string = user_interface_favorites_get()->is_favorite(&game_info->host_xuid) ? _string_id_y_remove_favorite : _string_id_y_add_favorite;
+
+			get_string_by_string_id(string, &text);
+			text.append(m_button_key_text.get_text()->get_string());
+			m_button_key_text.set_string(text);
+		}
+	}
+
+	build_button_key_widgets();
+}
+
+void c_screen_game_details::update_players()
+{
+	s_network_squad_status_data const *game_info;
+
+	if (m_current_session)
+	{
+		s_network_squad_status_data status_data;
+
+		if (!network_squad_session_build_status(&status_data))
+		{
+			match_vassert(THIS_FILE, 511, false, "game_info is squad_status_data");
+			return;
+		}
+
+		game_info = &status_data;
+	}
+	else
+	{
+		game_info = get_status_data();
+	}
+
+	c_static_array<c_player_widget_representation, k_network_maximum_players_per_session> players;
+
+	if ((qos_successful() && game_info != NULL) || !user_interface_squad_session_class_is_xbox_live())
+	{
+		for (long index = 0; index < game_info->player_count; index++)
+		{
+			c_player_widget_representation *player = &players[index];
+
+			player->clear();
+			player->set_player_name(game_info->player_names[index]);
+			player->set_player_appearance(&game_info->player_appearances[index]);
+			player->set_bungienet_user(_bungienet_user_unknown);
+
+			if (game_info->games[0].variant.game_engine_flags.test(_game_engine_teams_enabled_bit))
+			{
+				long team_index = game_info->player_teams[index];
+
+				if (VALID_INDEX(team_index, k_multiplayer_team_count))
+				{
+					player->set_team_index((short)team_index);
+					player->set_observer(false);
+				}
+				else if (team_index == NONE)
+				{
+					player->set_team_index((short)team_index);
+					player->set_observer(true);
+				}
+			}
+		}
+	}
+	else
+	{
+		for (long index = 0; index < game_info->player_count; index++)
+		{
+			players[index].clear();
+		}
+	}
+
+	update_player_widgets(players.get_elements(), game_info->player_count);
 }

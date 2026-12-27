@@ -78,8 +78,7 @@ void c_keyboard_settings_menu_edit_list::format_item(c_list_item_widget *item, e
 		break;
 	case _keyboard_settings_menu_item_keyboard:
 		title_id = _string_id_keyboard_settings_menu;
-		/* MCC moved keyboard_preset to s_controller_settings + 0x1e (profile + 0x30a), currently unknown1E[0] in mcc_vista.py */
-		switch (profile->controller_settings.unknown1E[0])
+		switch (profile->controller_settings.keyboard_preset)
 		{
 		case _keyboard_preset_standard:
 			value_id = _string_id_keyboard_settings_right_hold;
@@ -104,8 +103,7 @@ void c_keyboard_settings_menu_edit_list::format_item(c_list_item_widget *item, e
 	case _keyboard_settings_menu_item_look_sensitivity:
 		title_id = _string_id_look_sensitivity;
 		{
-			/* MCC moved mouse_look_sensitivity to s_controller_settings + 0x1d (profile + 0x309), currently unknown1D in mcc_vista.py */
-			short sensitivity = PIN(profile->controller_settings.unknown1D, 1, 19);
+			short sensitivity = PIN(profile->controller_settings.mouse_look_sensitivity, 1, 19);
 			switch (sensitivity)
 			{
 			case 1:
@@ -158,8 +156,7 @@ void c_keyboard_settings_menu_edit_list::format_item(c_list_item_widget *item, e
 		break;
 	case _keyboard_settings_menu_item_auto_level:
 		title_id = _string_id_auto_center;
-		/* MCC moved _controller_settings_flag_mouse_autolevel from bit 5 to bit 6 */
-		value_id = profile->controller_settings.flags.test((e_controller_settings_flags)6) ?
+		value_id = profile->controller_settings.flags.test(_controller_settings_flag_mouse_autolevel) ?
 			_string_id_enable :
 			_string_id_disable;
 		break;

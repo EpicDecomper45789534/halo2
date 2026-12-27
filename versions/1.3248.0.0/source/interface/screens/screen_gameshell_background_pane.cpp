@@ -18,6 +18,17 @@ c_screen_background_pane::c_screen_background_pane(e_user_interface_channel chan
 {
 }
 
+void c_screen_background_pane::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+	s_screen_layout_map layout_map = { NULL, 1, { { 0, NULL, NULL, 0 } } };
+
+	setup_from_tag(tag_index, &layout_map);
+	c_user_interface_widget::initialize();
+	set_current_animation_from_tag_recursive(_widget_animation_state_idle);
+	set_animations_to_not_automatically_advance_keyframes(this);
+}
+
 void c_screen_background_pane::set_animations_to_not_automatically_advance_keyframes(c_user_interface_widget *widget)
 {
 	match_assert(THIS_FILE, 66, widget != NULL);
