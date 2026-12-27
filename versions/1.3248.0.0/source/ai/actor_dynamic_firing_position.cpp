@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+#define csmemset memset
 #include "ai/actor_dynamic_firing_position.h"
 #include "ai/actors.h"
 #include "ai/ai_reference_frame.h"
@@ -49,11 +51,15 @@ struct dynamic_firing_set_iterator
 
 /* ---------- prototypes */
 
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
+
 void dynamic_firing_set_iterator_new(dynamic_firing_set_iterator *iterator);
 dynamic_firing_set_datum *dynamic_firing_set_iterator_next(dynamic_firing_set_iterator *iterator);
 
 long dynamic_firing_set_new_internal(long support_object_index, short type);
+long dynamic_firing_set_new_automatic(long support_object_index);
 bool firing_set_update(long firing_set_index);
+static long actor_find_support_object(long actor_index);
 
 /* ---------- globals */
 
@@ -77,6 +83,16 @@ void dynamic_firing_sets_initialize(void)
 	match_assert(THIS_FILE, 51, dynamic_firing_set_data);
 }
 
+void dynamic_firing_sets_initialize_for_new_map(void)
+{
+	data_make_valid(dynamic_firing_set_data);
+}
+
+void dynamic_firing_sets_dispose_from_old_map(void)
+{
+	data_make_invalid(dynamic_firing_set_data);
+}
+
 long dynamic_firing_set_new_cover_markers(long support_object_index)
 {
 	object_datum const *object = object_get(support_object_index);
@@ -98,6 +114,138 @@ long dynamic_firing_set_new_cover_markers(long support_object_index)
 				dynamic_firing_set_datum *firing_set = DATUM_GET(dynamic_firing_set_data, firing_set_index, dynamic_firing_set_datum);
 
 				firing_set->position_count = k_maximum_dynamic_firing_positions;
+			}
+		}
+	}
+
+	return firing_set_index;
+}
+
+long dynamic_firing_set_new_internal(long support_object_index, short type)
+{
+	long firing_set_index = NONE;
+	long sector_index = NONE;
+	ai_point3d position;
+
+	object_get_pathfinding_location(support_object_index, &sector_index, &position);
+
+	if (sector_index != NONE)
+	{
+		firing_set_index = datum_new(dynamic_firing_set_data);
+
+		if (firing_set_index != NONE)
+		{
+			dynamic_firing_set_datum *firing_set = DATUM_GET(dynamic_firing_set_data, firing_set_index, dynamic_firing_set_datum);
+			real_vector3d forward;
+			real_vector3d up;
+
+			firing_set->type = type;
+			firing_set->support_object_index = support_object_index;
+			firing_set->position_count = 0;
+			firing_set->num_members = 0;
+			firing_set->initialized.clear();
+
+			object_get_orientation(support_object_index, &forward, &up);
+
+			firing_set->position = position;
+			firing_set->sector_index = sector_index;
+			firing_set->up = up;
+			firing_set->forward = forward;
+			firing_set->state_valid = true;
+			firing_set->last_update_time = game_time_get();
+		}
+	}
+
+	return firing_set_index;
+}
+
+long dynamic_firing_set_new_automatic(long support_object_index)
+{
+	long firing_set_index = dynamic_firing_set_new_internal(support_object_index, _dynamic_set_automatic);
+
+	if (firing_set_index != NONE)
+	{
+		dynamic_firing_set_datum *firing_set = DATUM_GET(dynamic_firing_set_data, firing_set_index, dynamic_firing_set_datum);
+		object_datum const *support_object = object_get(support_object_index);
+		real radius = support_object->object.bounding_sphere_radius;
+		long current_sector_index = firing_set->sector_index;
+		real_vector3d dir;
+		real angular_step = (2.0f * _pi) / 8.0f;
+
+		for (short ring_index = 0; ring_index < 2; ring_index++)
+		{
+			for (short fp_index = 0; fp_index < 8; fp_index++)
+			{
+				real length = (real)(radius * 1.2 + ring_index * radius);
+				real angle_offset = ring_index * angular_step / 2.0f;
+
+				dir = *global_forward3d;
+
+				rotate_vector_about_axis(
+					&dir,
+					global_up3d,
+					sine(angular_step * fp_index + angle_offset),
+					cosine(angular_step * fp_index + angle_offset));
+
+				path_collision_result result;
+				bool collided = pathfinding_test_ray2d(
+					global_pathfinding_data_get(),
+					&firing_set->position.point,
+					current_sector_index,
+					NONE,
+					&dir,
+					length,
+					&result);
+
+				if (!collided && !result.collision)
+				{
+					collision_result collision_result;
+					real_point3d position;
+					firing_position_definition *fp = &firing_set->firing_positions[firing_set->position_count];
+
+					point_from_line3d(&firing_set->position.point, &dir, result.t, &position);
+					point_from_line3d(&position, global_up3d, 0.5f, &position);
+
+					real_point3d world_temp_position;
+
+					if (!ai_reference_frame_transform_point(firing_set->position.reference_frame, &position, &world_temp_position))
+					{
+						world_temp_position = position;
+					}
+
+					fp->sector_index = sector_index_from_point(
+						global_pathfinding_data_get(),
+						&world_temp_position,
+						global_up3d,
+						&fp->position,
+						collision_result);
+
+					point_from_line3d(&collision_result.point, global_up3d, 0.1f, &position);
+
+					long leaf_index = bsp3d_test_point((bsp3d const *)global_collision_bsp_get(), 0, &position);
+
+					if (leaf_index != NONE)
+					{
+						fp->cluster_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 224, global_structure_bsp_get())->leaves, leaf_index, structure_leaf const)->cluster_index;
+					}
+
+					if (fp->cluster_index != NONE)
+					{
+						fp->area_index = NONE;
+						SET_FLAG(fp->flags, _firing_position_ground_bit, true);
+						fp->normal.yaw = 0.0f;
+						fp->normal.pitch = 0.5f * _pi;
+						match_assert(THIS_FILE, 237, firing_set->position_count >= 0 && firing_set->position_count < _countof(firing_set->firing_position_types));
+						firing_set->firing_position_types[firing_set->position_count] = _action_corner_none;
+						firing_set->initialized.set(firing_set->position_count, true);
+						firing_set->position_count++;
+
+						if (firing_set->position_count == k_maximum_dynamic_firing_positions)
+						{
+							break;
+						}
+					}
+				}
 			}
 		}
 	}
@@ -302,6 +450,96 @@ bool firing_set_update(long firing_set_index)
 	return result;
 }
 
+void actor_dynamic_firing_positions_update(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->firing_positions.dynamic_firing_set_support_object_index != NONE)
+	{
+		if (actor->input.root_vehicle_index != NONE)
+		{
+			actor_dynamic_firing_set_support_object(actor_index, NONE);
+		}
+		else
+		{
+			bool currently_attached = actor->firing_positions.dynamic_firing_set_index != NONE;
+			bool object_accessible = support_object_accessible(
+				actor_index,
+				actor->firing_positions.dynamic_firing_set_support_object_index,
+				currently_attached,
+				false);
+
+			if (object_accessible)
+			{
+				actor->firing_positions.dynamic_firing_set_support_object_inaccessible_ticks = 0;
+
+				if (actor->firing_positions.dynamic_firing_set_index == NONE)
+				{
+					long set_index = dynamic_firing_set_find(
+						actor->firing_positions.dynamic_firing_set_support_object_index,
+						_dynamic_set_automatic);
+
+					if (set_index != NONE)
+					{
+						dynamic_firing_set_attach(actor_index, set_index);
+					}
+					else
+					{
+						set_index = dynamic_firing_set_new_automatic(actor->firing_positions.dynamic_firing_set_support_object_index);
+
+						if (set_index != NONE)
+						{
+							dynamic_firing_set_attach(actor_index, set_index);
+						}
+					}
+
+					if (set_index != NONE)
+					{
+						actor->meta.squad_adoption_timeout += game_seconds_integer_to_ticks(8);
+					}
+					else
+					{
+						object_accessible = false;
+					}
+				}
+				else
+				{
+					object_accessible = firing_set_update(actor->firing_positions.dynamic_firing_set_index);
+				}
+			}
+
+			if (!object_accessible)
+			{
+				if (actor->firing_positions.dynamic_firing_set_index != NONE)
+				{
+					dynamic_firing_set_discard(actor_index);
+				}
+
+				match_assert(THIS_FILE, 541, actor->firing_positions.dynamic_firing_set_index == NONE);
+
+				actor->firing_positions.dynamic_firing_set_support_object_inaccessible_ticks++;
+
+				if (game_ticks_to_seconds((real)actor->firing_positions.dynamic_firing_set_support_object_inaccessible_ticks) > 5.0f)
+				{
+					long new_support_object_index = actor_find_support_object(actor_index);
+
+					actor_dynamic_firing_set_support_object(actor_index, new_support_object_index);
+
+					if (new_support_object_index == NONE)
+					{
+						actor->meta.squad_adoption_timeout = 0;
+					}
+				}
+			}
+		}
+	}
+}
+
+static long actor_find_support_object(long actor_index)
+{
+	return NONE;
+}
+
 void actor_dynamic_firing_set_support_object(long actor_index, long object_index)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -316,6 +554,31 @@ void actor_dynamic_firing_set_support_object(long actor_index, long object_index
 		actor->firing_positions.dynamic_firing_set_support_object_index = object_index;
 		actor->firing_positions.dynamic_firing_set_support_object_inaccessible_ticks = 0;
 	}
+}
+
+bool support_object_accessible(long actor_index, long object_index, bool currently_attached, bool check_pathfinding)
+{
+	bool result = false;
+	actor_datum const *actor = actor_get(actor_index);
+
+	if (object_index != NONE)
+	{
+		long support_object_index = object_get_ultimate_parent(object_index);
+		object_datum const *support_object = object_get(support_object_index);
+		real speed = magnitude3d(&support_object->object.translational_velocity);
+
+		if (currently_attached || speed < 0.1f)
+		{
+			real_point3d origin = support_object->object.bounding_sphere_center;
+
+			if (distance3d(&origin, &actor->input.position.body_position) < 15.0f)
+			{
+				result = true;
+			}
+		}
+	}
+
+	return result;
 }
 
 firing_position_definition *dynamic_firing_position_ref_get_definition(firing_position_ref ref)
