@@ -17,6 +17,7 @@ enum
 
 extern "C" __declspec(dllimport) void *VirtualAlloc(void *, size_t, dword, dword);
 extern "C" __declspec(dllimport) int VirtualFree(void *, size_t, dword);
+extern "C" int memcpy_s(void *, size_t, void const *, size_t);
 extern "C" __declspec(dllimport) dword GetFileAttributesW(wchar_t const *path);
 
 extern c_normal_allocation *g_normal_allocation;
@@ -33,7 +34,18 @@ enum e_shell_application_type
 
 e_shell_application_type shell_application_type();
 
-struct s_saved_game_io_completion;
+enum e_saved_game_file_error
+{
+	_saved_game_file_error_none = 0
+};
+
+struct s_saved_game_io_completion
+{
+	bool volatile done;
+	bool volatile cancel;
+	bool success;
+	e_saved_game_file_error error;
+};
 
 template<long k_maximum_count>
 class c_static_wchar_string
@@ -53,8 +65,82 @@ private:
 	wchar_t m_string[k_maximum_count];
 };
 
+enum e_achievement_checkpoint_mode
+{
+	_achievement_checkpoint_mode_disabled = 0,
+	_achievement_checkpoint_mode_earning,
+	_achievement_checkpoint_mode_connection_lost,
+	_achievement_checkpoint_mode_not_earning
+};
+
+class achievement_live_interface
+{
+public:
+	static bool signed_in_to_live(void);
+};
+
+class achievement_manager
+{
+public:
+	static achievement_manager *get(void);
+	e_achievement_checkpoint_mode get_checkpoint_mode(void) const;
+	void checkpoint_loaded(bool valid);
+};
+
+class c_panorama_user_history
+{
+public:
+	bool set_checkpoint(void const *checkpoint, unsigned long checkpoint_size, long checkpoint_index);
+	bool checkpoint_matches(void const *checkpoint, unsigned long checkpoint_size);
+};
+
+enum e_controller_index;
+class c_screen_error_dialog;
+
+enum e_user_interface_channel
+{
+	_user_interface_channel_game_error = 1
+};
+
+enum e_window_index
+{
+	_console_window = 4
+};
+
+enum e_ui_error
+{
+	_ui_error_live_checkpoint_connection_dropped = 0x10B,
+	_ui_error_live_checkpoint_hash_mismatch
+};
+
+struct s_game_state_game_engine
+{
+	virtual void unknown00();
+	virtual void unknown08();
+	virtual void unknown10();
+	virtual void unknown18();
+	virtual void unknown20();
+	virtual void write_persistent_storage(void *buffer, unsigned long buffer_size);
+};
+
 bool saved_game_file_read_auxilary_data_nonblocking(long index, void *header, long header_size, void *data, long data_size, s_saved_game_io_completion *completion);
+bool saved_game_file_write_auxilary_data_nonblocking(long index, void const *header, long header_size, void const *data, long data_size, s_saved_game_io_completion *completion);
 bool saved_game_file_get_auxilary_file_path(long index, c_static_wchar_string<256> *path);
+c_panorama_user_history *panorama_user_history_get(void);
+void game_time_set_paused(bool paused);
+bool checkpoint_connection_dropped_retry(e_controller_index controller_index);
+bool checkpoint_connection_dropped_continue_without_achievements(e_controller_index controller_index);
+bool revert_hash_mismatch_restart_level(e_controller_index controller_index);
+bool revert_hash_mismatch_continue_without_achievements(e_controller_index controller_index);
+void display_error_dialog_ok_cancel(
+	e_user_interface_channel channel,
+	e_ui_error error,
+	e_window_index window_index,
+	short controller_index,
+	bool (*ok_callback)(e_controller_index controller_index),
+	bool (*cancel_callback)(e_controller_index controller_index),
+	bool (*dialog_callback)(c_screen_error_dialog *dialog, e_ui_error error),
+	bool (*second_cancel_callback)(e_controller_index controller_index));
 
 struct s_game_state_storage
 {
@@ -146,6 +232,68 @@ void game_state_close_file()
 	pc_game_state_globals.is_storage_memory_allocated = false;
 }
 
+void game_state_write_to_file_internal(short save_index)
+{
+	match_assert(THIS_FILE, 151, save_index>=0 && save_index<NUMBER_OF_SAVED_GAME_FILES);
+	match_assert(THIS_FILE, 152, pc_game_state_globals.buffer_allocated);
+	match_assert(THIS_FILE, 153, pc_game_state_globals.is_storage_memory_allocated);
+
+	s_game_state_storage *storage = &pc_game_state_globals.storage[save_index];
+	if (storage->size)
+	{
+		memcpy_s(storage->address, storage->size, pc_game_state_globals.buffer, pc_game_state_globals.buffer_size);
+	}
+
+	if (achievement_manager::get()->get_checkpoint_mode() == _achievement_checkpoint_mode_earning)
+	{
+		panorama_user_history_get()->set_checkpoint(pc_game_state_globals.buffer, pc_game_state_globals.buffer_size, save_index);
+	}
+}
+
+void game_state_write_to_file(short save_index)
+{
+	switch (achievement_manager::get()->get_checkpoint_mode())
+	{
+	case _achievement_checkpoint_mode_disabled:
+	case _achievement_checkpoint_mode_earning:
+		game_state_write_to_file_internal(save_index);
+		break;
+	case _achievement_checkpoint_mode_connection_lost:
+	case _achievement_checkpoint_mode_not_earning:
+		game_time_set_paused(true);
+		display_error_dialog_ok_cancel(_user_interface_channel_game_error, _ui_error_live_checkpoint_connection_dropped, _console_window, 0xFF,
+			checkpoint_connection_dropped_retry, checkpoint_connection_dropped_continue_without_achievements, NULL, NULL);
+		break;
+	}
+}
+
+bool game_state_read_from_file(short save_index)
+{
+	match_assert(THIS_FILE, 207, save_index>=0 && save_index<NUMBER_OF_SAVED_GAME_FILES);
+	match_assert(THIS_FILE, 208, pc_game_state_globals.buffer_allocated);
+	match_assert(THIS_FILE, 209, pc_game_state_globals.is_storage_memory_allocated);
+
+	s_game_state_storage *storage = &pc_game_state_globals.storage[save_index];
+	if (storage->size)
+	{
+		memcpy_s(pc_game_state_globals.buffer, pc_game_state_globals.buffer_size, storage->address, storage->size);
+	}
+
+	bool signed_in_to_live = achievement_live_interface::signed_in_to_live();
+	bool checkpoint_valid = panorama_user_history_get()->checkpoint_matches(pc_game_state_globals.buffer, pc_game_state_globals.buffer_size);
+
+	achievement_manager::get()->checkpoint_loaded(checkpoint_valid);
+
+	if (signed_in_to_live && !checkpoint_valid)
+	{
+		game_time_set_paused(true);
+		display_error_dialog_ok_cancel(_user_interface_channel_game_error, _ui_error_live_checkpoint_hash_mismatch, _console_window, 0xFF,
+			revert_hash_mismatch_restart_level, revert_hash_mismatch_continue_without_achievements, NULL, NULL);
+	}
+
+	return true;
+}
+
 bool game_state_persistent_storage_exists(long saved_game_file_index)
 {
 	c_static_wchar_string<256> path;
@@ -155,4 +303,29 @@ bool game_state_persistent_storage_exists(long saved_game_file_index)
 bool game_state_read_header_from_persistent_storage_nonblocking(long saved_game_file_index, void *header, unsigned long header_size, unsigned long buffer_size, s_saved_game_io_completion *completion)
 {
 	return saved_game_file_read_auxilary_data_nonblocking(saved_game_file_index, header, header_size, NULL, buffer_size - header_size, completion);
+}
+
+bool game_state_write_to_persistent_storage_nonblocking(long saved_game_file_index, void *buffer, unsigned long header_size, unsigned long buffer_size, s_saved_game_io_completion *completion)
+{
+	void *header_data = buffer;
+	void *remaining_data = buffer ? (byte *)buffer + header_size : NULL;
+	s_game_state_game_engine *engine = static_cast<s_game_state_game_engine *>(shell_get_game_engine());
+
+	if (engine)
+	{
+		engine->write_persistent_storage(buffer, buffer_size);
+		completion->done = true;
+		completion->success = true;
+		completion->error = _saved_game_file_error_none;
+		return true;
+	}
+
+	bool success = saved_game_file_write_auxilary_data_nonblocking(saved_game_file_index, header_data, header_size, remaining_data, buffer_size - header_size, completion);
+
+	if (achievement_manager::get()->get_checkpoint_mode() == _achievement_checkpoint_mode_earning)
+	{
+		panorama_user_history_get()->set_checkpoint(buffer, buffer_size, 0);
+	}
+
+	return success;
 }
