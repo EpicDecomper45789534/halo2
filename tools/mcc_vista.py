@@ -1288,6 +1288,7 @@ def include_options(source, build, version):
                 or 0x605 <= index <= 0x614
                 or 0x618 <= index <= 0x61C
                 or 0x677 <= index <= 0x67E
+                or 0x681 <= index <= 0x683
                 or 0x69E <= index <= 0x6A3
                 or 0x6A8 <= index <= 0x6AB
                 or 0x6BD <= index <= 0x6CA
