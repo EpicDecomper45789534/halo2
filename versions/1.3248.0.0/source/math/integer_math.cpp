@@ -341,7 +341,7 @@ inline unsigned long count_bits(t_type value)
 
 		if (sizeof(t_type) > 2)
 		{
-			count = ((count >> 16) & 0x0000FFFF) + (count & 0x0000FFFF);
+			count = ((count >> 16) & 0x0000FFFF0000FFFFULL) + (count & 0x0000FFFF0000FFFFULL);
 		}
 	}
 

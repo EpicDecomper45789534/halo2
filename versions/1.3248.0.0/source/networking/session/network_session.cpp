@@ -2473,6 +2473,18 @@ char const *c_network_session::get_type_string(long session_type)
 	return type_string;
 }
 
+char const *c_network_session::get_class_string(long session_class)
+{
+	char const *class_string = "<unknown>";
+
+	if (session_class >= 0 && session_class < k_network_session_class_count)
+	{
+		class_string = k_network_session_class_strings[session_class];
+	}
+
+	return class_string;
+}
+
 char const *c_network_session::get_state_string() const
 {
 	long current_state = current_local_state();
@@ -4684,6 +4696,12 @@ bool c_network_session::find_reservation(
 		(s_network_session_player_reservation const **)out_reservation);
 }
 
+void c_network_session::time_set(long time_offset)
+{
+	m_time_exists = true;
+	m_time_offset = time_offset;
+}
+
 void c_network_session::time_release()
 {
 	m_time_exists = false;
@@ -5407,7 +5425,7 @@ bool c_network_session::election_update_decision_connectivity(
 	return decision_updated;
 }
 
-long c_network_election_decision_manipulator::get_connected_peer_count() const
+__declspec(noinline) long c_network_election_decision_manipulator::get_connected_peer_count() const
 {
 	match_assert(THIS_FILE, 14206, !INVALID_BITS(agreeing_peer_mask, peer_count));
 	return count_bits(connected_peer_mask);
@@ -7951,11 +7969,11 @@ static bool compare_peers_as_hosts(long peer_index_a, long peer_index_b, long pe
 		real weighted_latency_delta = (real)(latency_msec_b - latency_msec_a) * g_network_configuration.bandwidth.handoff_latency_weight;
 		if (weighted_latency_delta > 0.0f)
 		{
-			host_advantage += pow(weighted_latency_delta, g_network_configuration.bandwidth.handoff_latency_exponent);
+			host_advantage += powf(weighted_latency_delta, g_network_configuration.bandwidth.handoff_latency_exponent);
 		}
 		else
 		{
-			host_advantage -= pow(-weighted_latency_delta, g_network_configuration.bandwidth.handoff_latency_exponent);
+			host_advantage -= powf(-weighted_latency_delta, g_network_configuration.bandwidth.handoff_latency_exponent);
 		}
 
 		NETWORK_EVENT(_network_event_level_message, (
