@@ -29,6 +29,8 @@ struct s_scenario_kill_trigger_volumes_state
 
 static s_scenario_kill_trigger_volumes_state *g_scenario_kill_trigger_volumes_state;
 
+#undef memset
+
 /* ---------- public code */
 
 void scenario_kill_trigger_volumes_initialize(void)
@@ -45,6 +47,15 @@ void scenario_kill_trigger_volumes_dispose(void)
 	match_assert(THIS_FILE, 42, !g_scenario_kill_trigger_volumes_state->map_initialized);
 
 	g_scenario_kill_trigger_volumes_state = NULL;
+}
+
+void scenario_kill_trigger_volumes_initialize_for_new_map(void)
+{
+	match_assert(THIS_FILE, 52, g_scenario_kill_trigger_volumes_state!=NULL);
+	match_assert(THIS_FILE, 53, !g_scenario_kill_trigger_volumes_state->map_initialized);
+
+	memset(g_scenario_kill_trigger_volumes_state->inactive_volumes_bit_vector, 0, sizeof(g_scenario_kill_trigger_volumes_state->inactive_volumes_bit_vector));
+	g_scenario_kill_trigger_volumes_state->map_initialized = true;
 }
 
 void scenario_kill_trigger_volumes_dispose_from_old_map(void)

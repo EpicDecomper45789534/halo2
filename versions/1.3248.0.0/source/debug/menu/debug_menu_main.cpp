@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/debug_memory.h"
+#include "memory/static_arrays.h"
 #include "cseries/cseries_windows.h"
 #include "debug/menu/debug_menu_main.h"
 #include "debug/menu/debug_menu_parse.h"
@@ -36,7 +38,7 @@ class c_main_menu :
 {
 public:
 	c_main_menu() :
-		c_debug_menu_scroll(NULL, 12, "Main")
+		c_debug_menu_scroll(NULL, 26, "Main")
 	{
 	}
 };
@@ -223,4 +225,45 @@ void debug_menu_initialize(void)
 
 void debug_menu_dispose(void)
 {
+}
+
+#undef memset
+
+char const *shell_get_data_directory(void);
+
+inline void *operator new(size_t size, char const *file, long line, long alignment_bits)
+{
+	return debug_malloc(size, alignment_bits, file, line, NULL, NULL, NULL);
+}
+
+inline void operator delete(void *pointer, char const *file, long line, long alignment_bits)
+{
+	debug_free(pointer, file, line);
+}
+
+void debug_menu_initialize_for_new_map(void)
+{
+	g_debug_menu_globals.m_do_render = false;
+	g_debug_menu_globals.m_main_menu = NULL;
+	g_debug_menu_globals.m_active_menu = NULL;
+
+	g_debug_menu_globals.m_main_menu = new (THIS_FILE, 137, 0) c_main_menu();
+	memset(&g_debug_menu_globals.m_current_gamepad, 0, sizeof(g_debug_menu_globals.m_current_gamepad));
+
+	c_static_string<256> path;
+	path.print("%s" DEBUG_MENU_INIT_FILENAME, shell_get_data_directory());
+	debug_menu_parse(debug_menu_get_main_menu(), path.get_string());
+	path.print("%s" DEBUG_MENU_USER_INIT_FILENAME, shell_get_data_directory());
+	debug_menu_parse(debug_menu_get_main_menu(), path.get_string());
+}
+
+void debug_menu_dispose_from_old_map(void)
+{
+	if (g_debug_menu_globals.m_main_menu)
+	{
+		c_debug_menu *menu = g_debug_menu_globals.m_main_menu;
+		menu->~c_debug_menu();
+		debug_free(menu, THIS_FILE, 156);
+		g_debug_menu_globals.m_main_menu = NULL;
+	}
 }
