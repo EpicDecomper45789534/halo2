@@ -63,11 +63,6 @@ bool stream_expansion_compare_candidates(long candidate1_index, long candidate2_
 
 extern unsigned short g_network_port_channel;
 
-static inline long observer_round(real x)
-{
-	return x >= 0.0f ? (long)(x + 0.5f) : (long)(x - 0.5f);
-}
-
 char const *g_owner_type_strings[k_network_observer_owner_count] =
 {
 	"squad one",
@@ -686,7 +681,7 @@ bool c_network_observer::channel_should_send_packet(
 			bool time_to_send_packet;
 			if (packet_rate > 0.0f)
 			{
-				slot_duration = observer_round((real)time_rate_per_second / packet_rate);
+				slot_duration = real_to_long_round((real)time_rate_per_second / packet_rate);
 				time_to_send_packet = (time_since_last_slot >= slot_duration);
 			}
 			else if (packet_rate == 0.0f)
@@ -796,7 +791,7 @@ bool c_network_observer::channel_should_send_packet(
 
 				if (desired_packet_data_size >= 0)
 				{
-					voice_packet_bytes = observer_round((real)desired_packet_data_size * voice_fraction);
+					voice_packet_bytes = real_to_long_round((real)desired_packet_data_size * voice_fraction);
 				}
 				else
 				{
@@ -1786,7 +1781,7 @@ void c_network_observer::adjust_bandwidth()
 
 		if (m_online_network_environment)
 		{
-			long current_kbps = observer_round((m_bandwidth_statistics.average_values_per_second() * 8.0f) / 1024.0f);
+			long current_kbps = real_to_long_round((m_bandwidth_statistics.average_values_per_second() * 8.0f) / 1024.0f);
 
 			if (m_bandwidth_flood_check_count >= m_configuration->bandwidth_flood_check_threshold)
 			{
@@ -2046,7 +2041,7 @@ long c_network_observer::packet_rate_get_required_bandwidth_bps(
 	long overhead_bytes = transport_get_packet_overhead(_transport_type_vdp);
 	long desired_payload_bytes = is_simulation ? m_configuration->desired_payload_bytes_simulation : m_configuration->desired_payload_bytes_out_of_game;
 	long desired_packet_size = overhead_bytes + desired_payload_bytes;
-	long required_bandwidth_bps = observer_round((real)(desired_packet_size * 8) * packet_rate);
+	long required_bandwidth_bps = real_to_long_round((real)(desired_packet_size * 8) * packet_rate);
 	return required_bandwidth_bps;
 }
 
@@ -2891,7 +2886,7 @@ void c_network_observer::stream_update()
 			}
 		}
 
-		m_stream_period_growth_maximum_count = observer_round(m_configuration->stream_growth_maximum_fraction * (real)stream_candidate_count);
+		m_stream_period_growth_maximum_count = real_to_long_round(m_configuration->stream_growth_maximum_fraction * (real)stream_candidate_count);
 		m_stream_period_growth_maximum_count = PIN(m_stream_period_growth_maximum_count, 1, m_configuration->stream_growth_maximum_count);
 
 		qsort_4byte(sorted_stream_indices, stream_candidate_count, stream_expansion_compare_candidates, stream_candidate_desires);
@@ -2988,8 +2983,8 @@ void c_network_observer::stream_initialize(
 				s_channel_observer *other_observer = &m_channel_observers[other_observer_index];
 				if (other_observer->state != _observer_state_none && other_observer->stream.active)
 				{
-					long new_bandwidth_bps = observer_round((real)other_observer->stream.current_bandwidth_bps * bandwidth_scale_factor);
-					long new_window_size = observer_round((real)other_observer->stream.current_window_size_bytes * bandwidth_scale_factor);
+					long new_bandwidth_bps = real_to_long_round((real)other_observer->stream.current_bandwidth_bps * bandwidth_scale_factor);
+					long new_window_size = real_to_long_round((real)other_observer->stream.current_window_size_bytes * bandwidth_scale_factor);
 					new_bandwidth_bps = MAX(new_bandwidth_bps, m_configuration->stream_minimum_bps);
 					new_window_size = MAX(new_window_size, m_configuration->packet_window_minimum_bytes);
 					/* an original bug: these are the flags of the new stream, which are set only below, so the other streams can get a wrong packet rate */
@@ -3562,8 +3557,8 @@ void c_network_observer::stream_throttle(
 		stream_expansion_abort_growth(observer_index);
 	}
 
-	long throttle_bps = observer_round((real)observer->stream.current_bandwidth_bps * m_configuration->stream_throttle_reduce_multiplier);
-	long throttle_window = observer_round((real)observer->stream.current_window_size_bytes * m_configuration->stream_throttle_reduce_multiplier);
+	long throttle_bps = real_to_long_round((real)observer->stream.current_bandwidth_bps * m_configuration->stream_throttle_reduce_multiplier);
+	long throttle_window = real_to_long_round((real)observer->stream.current_window_size_bytes * m_configuration->stream_throttle_reduce_multiplier);
 	throttle_bps = MAX(throttle_bps, m_configuration->stream_minimum_bps);
 	throttle_window = MAX(throttle_window, m_configuration->packet_window_minimum_bytes);
 
@@ -3736,7 +3731,7 @@ void c_network_observer::stream_backoff(
 		backoff_source_rate = observer->stream.current_packet_rate;
 	}
 
-	long desired_reduction_bps = observer_round(m_configuration->stream_bandwidth_backoff_max_fraction * (real)backoff_source_bps);
+	long desired_reduction_bps = real_to_long_round(m_configuration->stream_bandwidth_backoff_max_fraction * (real)backoff_source_bps);
 	long bandwidth_decrease_bps = MIN(desired_reduction_bps, m_configuration->stream_bandwidth_backoff_bps);
 	long backoff_new_bps = MAX(backoff_source_bps - bandwidth_decrease_bps, m_configuration->stream_minimum_bps);
 
@@ -3870,7 +3865,7 @@ bool c_network_observer::stream_expansion_initiate_growth(
 	match_assert(THIS_FILE, 5425, !observer->stream.throttled);
 	match_assert(THIS_FILE, 5426, observer->stream.throttle_cookie_count==0);
 
-	long bandwidth_increment = observer_round(m_configuration->stream_bandwidth_step_max_fraction * (real)observer->stream.current_bandwidth_bps);
+	long bandwidth_increment = real_to_long_round(m_configuration->stream_bandwidth_step_max_fraction * (real)observer->stream.current_bandwidth_bps);
 	long maximum_bandwidth_increment = MIN(bandwidth_increment, m_configuration->stream_bandwidth_step_bps);
 	long growth_bandwidth_bps = observer->stream.current_bandwidth_bps + maximum_bandwidth_increment;
 	growth_bandwidth_bps = MIN(growth_bandwidth_bps, m_configuration->stream_maximum_bps);

@@ -118,3 +118,12 @@ void physics_constants_set_gravity_halo_relative(real halo_relative_scale)
 
 	g_physics_constants->gravity = k_standard_gravity * halo_relative_scale;
 }
+
+
+// The jetpack update passes object_get_location's result. MCC currently uses
+// the same gravity for every location.
+struct location;
+real global_gravity_get(location const *position)
+{
+	return g_physics_constants->gravity;
+}
