@@ -2190,8 +2190,9 @@ void game_results_render(void)
 struct s_game_campaign_results_stat_globals
 {
 	long version;
-	long unknown4;
-	byte unknown8[0x3F78];
+	long active;
+	unsigned long start_seconds;
+	byte unknownC[0x3F74];
 };
 
 static s_game_campaign_results_stat_globals *campaign_stat_globals;
@@ -2212,6 +2213,21 @@ void game_campaign_results_stat_dispose_from_old_map(void)
 {
 	if (game_is_campaign())
 	{
-		campaign_stat_globals->unknown4 = 0;
+		campaign_stat_globals->active = 0;
 	}
 }
+
+#pragma push_macro("memset")
+#undef memset
+void game_campaign_results_stat_initialize_for_new_map(void)
+{
+	if (game_is_campaign() && campaign_stat_globals)
+	{
+		memset(campaign_stat_globals, 0, sizeof(*campaign_stat_globals));
+		campaign_stat_globals->version = 2;
+		memset(campaign_stat_entries, 0, sizeof(campaign_stat_entries));
+		campaign_stat_globals->start_seconds = system_seconds();
+		campaign_stat_globals->active = 1;
+	}
+}
+#pragma pop_macro("memset")
