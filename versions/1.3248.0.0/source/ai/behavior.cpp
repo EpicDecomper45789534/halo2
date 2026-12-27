@@ -264,7 +264,7 @@ bool vehicle_turret_valid_angle(long actor_index, long vehicle_index, long prop_
 bool behavior_vehicle_update_seat(long actor_index, vehicle_state_data *data, joint_state_datum *jdata, seat_entry_info *info, bool initial);
 bool friendly_vehicle(long actor_index, long vehicle_index);
 static short vehicle_find_impromptu_seat(long actor_index, long vehicle_index, unit_seat_source *seats, short seat_count, bool must_leave_last_seat, long *out_vehicle_index, seat_entry_info *out_info);
-short vehicle_get_driver_seat(long vehicle_index, long *vehicle_index_ref);
+__declspec(noinline) short vehicle_get_driver_seat(long vehicle_index, long *vehicle_index_ref);
 long vehicle_get_driver(long vehicle_index);
 bool vehicle_wants_to_move_at_all_costs(long actor_index);
 
@@ -8035,4 +8035,19 @@ void ai_vehicle_handle_driver_change(long vehicle_index)
 			child_object_index = object->object.next_object_index;
 		}
 	}
+}
+
+long vehicle_get_driver(long vehicle_index)
+{
+	long driver_index = NONE;
+	long driver_vehicle = NONE;
+	short driver_seat_index = NONE;
+
+	vehicle_index = vehicle_get_ultimate_parent(vehicle_index);
+	driver_seat_index = vehicle_get_driver_seat(vehicle_index, &driver_vehicle);
+	if (driver_vehicle != NONE && driver_seat_index != NONE)
+	{
+		driver_index = unit_seat_get_occupant(driver_vehicle, driver_seat_index);
+	}
+	return driver_index;
 }

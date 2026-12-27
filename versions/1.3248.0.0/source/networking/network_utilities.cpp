@@ -38,13 +38,6 @@ NETWORK_UTILITIES.CPP
 enum
 {
 	k_bandwidth_profiler_period_msec = 2000,
-#if defined(TAG_BUILD)
-	k_network_local_executable_type = _network_executable_type_tags,
-#elif defined(DEBUG)
-	k_network_local_executable_type = _network_executable_type_debug,
-#else
-	k_network_local_executable_type = _network_executable_type_profile,
-#endif
 };
 
 /* ---------- macros */
@@ -55,10 +48,11 @@ enum
 
 struct s_bandwidth_profiler_globals
 {
-	c_network_time_statistics bandwidth[k_bandwidth_usage_type_count];
+	c_static_array<c_network_time_statistics, k_bandwidth_usage_type_count> bandwidth;
 	e_bandwidth_usage_type current_type;
 	long current_bits;
 	bool pop_expected;
+	long direction;
 };
 
 struct s_bandwidth_profiler_element
@@ -77,29 +71,6 @@ int __cdecl bandwidth_qsort_compare(void const *p1, void const *p2);
 
 /* ---------- globals */
 
-static char const *k_bandwidth_usage_type_names[k_bandwidth_usage_type_count] =
-{
-	"control:motion",
-	"control:prediction",
-	"message",
-	"sim:event",
-	"sim:entity:creation",
-	"sim:entity:update",
-	"sim:entity:break_surf",
-	"sim:entity:statborg",
-	"sim:entity:game_engine",
-	"sim:entity:player",
-	"sim:entity:objects",
-	"sim:entity:obj:unit",
-	"sim:entity:obj:item",
-	"sim:entity:obj:generic",
-	"sim:entity:obj:vehicle",
-	"sim:entity:obj:projectile",
-	"sim:entity:obj:weapon",
-	"sim:entity:obj:turret",
-	"sim:entity:obj:device",
-};
-
 char const *k_network_executable_type_strings[k_network_executable_type_count] =
 {
 	"tags",
@@ -114,6 +85,105 @@ bool g_bandwidth_profiler_initialized = false;
 s_bandwidth_profiler_globals g_bandwidth_profiler_globals;
 
 /* ---------- public code */
+
+static __forceinline long network_random_name_index(unsigned long *seed, long name_count)
+{
+	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h", 170, seed);
+	random_seed_debug(seed, "random_range", NULL, THIS_FILE, 110);
+	return (name_count * (advance_random_seed(seed) >> 16)) >> 16;
+}
+
+bool network_get_random_player_name(
+	wchar_t *name,
+	long name_length)
+{
+	bool success = false;
+	s_game_globals *globals = scenario_get_game_globals();
+	if (globals != NULL && globals->multiplayer_globals.index != NONE)
+	{
+		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
+		match_assert(THIS_FILE, 100, multiplayer_globals);
+
+		if (multiplayer_globals->universal.count > 0)
+		{
+			s_multiplayer_universal_globals_definition *multiplayer_universal = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->universal, 0, s_multiplayer_universal_globals_definition);
+			match_assert(THIS_FILE, 105, multiplayer_universal);
+
+			if (multiplayer_universal->random_names.index != NONE)
+			{
+				long const k_name_count = 100;
+				long name_index = network_random_name_index(get_local_random_seed_address(), k_name_count);
+				string_id string = string_id_number(name_index);
+				c_static_wchar_string<512> random_name;
+				string_list_get_normal_string(multiplayer_universal->random_names.index, string, &random_name);
+				ustrnzcpy(name, random_name, name_length);
+				success = true;
+			}
+		}
+	}
+
+	return success;
+}
+
+bool network_get_unique_player_name(
+	wchar_t *name,
+	long name_length,
+	wchar_t const *preferred_name,
+	long existing_name_count,
+	wchar_t const **existing_names)
+{
+	long const k_find_name_attempts = 100;
+	long attempts = 0;
+	bool name_found = false;
+	long player_index;
+
+	match_assert(THIS_FILE, 138, name);
+	match_assert(THIS_FILE, 139, name_length>0);
+	match_assert(THIS_FILE, 140, existing_name_count>=0 && existing_name_count<=k_maximum_players);
+	match_assert(THIS_FILE, 141, existing_names);
+
+	ustrnzcpy(name, L"", name_length);
+
+	do
+	{
+		if (attempts == 0 && preferred_name != NULL && ustrlen(preferred_name) > 0)
+		{
+			ustrnzcpy(name, preferred_name, name_length);
+		}
+		else
+		{
+			bool random_name_available = network_get_random_player_name(name, name_length);
+			if (!random_name_available)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("utility: network_get_unique_player_name couldn't generate a random player name"));
+				break;
+			}
+		}
+
+		name_found = true;
+		for (player_index = 0; player_index < existing_name_count; player_index++)
+		{
+			match_assert(THIS_FILE, 167, existing_names[player_index]!=NULL);
+			if (ustrcmp(existing_names[player_index], name) == 0)
+			{
+				name_found = false;
+				break;
+			}
+		}
+
+		if (!name_found)
+		{
+			attempts++;
+			if (attempts >= k_find_name_attempts)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("utility: network_get_unique_player_name couldn't find a unique random player name after 100 attempts"));
+				break;
+			}
+		}
+	} while (!name_found);
+
+	return name_found;
+}
 
 long network_get_unique_player_color(
 	long desired_color,
@@ -189,6 +259,29 @@ real_rgb_color network_get_team_color(
 	return team_color;
 }
 
+void network_get_player_colors(
+	short team_index,
+	bool observer,
+	s_player_appearance const *appearance,
+	real_rgb_color change_colors[4])
+{
+	change_colors[0] = player_profile_get_rgb_color(appearance->change_color_index[_object_change_color_primary]);
+	change_colors[1] = player_profile_get_rgb_color(appearance->change_color_index[_object_change_color_secondary]);
+	change_colors[2] = player_profile_get_rgb_color(appearance->change_color_index[_object_change_color_tertiary]);
+	change_colors[3] = player_profile_get_rgb_color(appearance->change_color_index[_object_change_color_quaternary]);
+
+	if (observer)
+	{
+		change_colors[0] = *global_real_rgb_white;
+		change_colors[1] = *global_real_rgb_white;
+	}
+	else if (team_index != NONE)
+	{
+		change_colors[0] = network_get_team_color(team_index);
+		change_colors[1] = player_profile_get_rgb_color(appearance->change_color_index[_object_change_color_secondary]);
+	}
+}
+
 void network_set_machine_name_ascii(
 	char const *name)
 {
@@ -206,7 +299,7 @@ void network_set_machine_name(
 #ifdef _XBOX
 	if (!XSetNicknameW(name, 1))
 	{
-		NETWORK_EVENT(_network_event_level_error, ("utility: XSetNickname() failed inside network_set_machine_name"));
+		NETWORK_EVENT(_network_event_level_error, ("networking:utility: XSetNickname() failed inside network_set_machine_name"));
 	}
 #else
 	NETWORK_EVENT(_network_event_level_error, ("networking:utility: network_set_machine_name not supported on pc"));
@@ -229,7 +322,74 @@ bool network_get_machine_name(
 	return success;
 }
 
-/* new in 2007, the name is ours */
+void network_remote_reporting_initialize(
+	void)
+{
+	char const *title_string = shell_get_target();
+	char const *build_identifier_string = "untracked version__debug";
+	char system_identifier_string[160];
+
+	if (!shell_get_system_identifier(system_identifier_string, sizeof(system_identifier_string)))
+	{
+		csstrnzcpy(system_identifier_string, "unknown_system", sizeof(system_identifier_string));
+	}
+
+	netdebug_initialize(title_string, build_identifier_string, system_identifier_string);
+}
+
+void network_remote_reporting_dispose(
+	void)
+{
+	netdebug_dispose();
+}
+
+void network_get_build_identifiers(
+	long *executable_type,
+	long *executable_version,
+	long *compatible_version)
+{
+	match_assert(THIS_FILE, 388, executable_type);
+	match_assert(THIS_FILE, 389, executable_version);
+	match_assert(THIS_FILE, 390, compatible_version);
+
+	*executable_version = NONE;
+	*compatible_version = NONE;
+	*executable_type = _network_executable_type_release;
+}
+
+bool network_build_is_compatible(
+	long executable_type,
+	long executable_version,
+	long compatible_version)
+{
+	bool compatible = true;
+	long local_executable_type;
+	long local_executable_version;
+	long local_compatible_version;
+
+	network_get_build_identifiers(&local_executable_type, &local_executable_version, &local_compatible_version);
+
+	compatible = compatible && executable_type == local_executable_type;
+	compatible = compatible && executable_version >= local_compatible_version;
+	compatible = compatible && local_executable_version >= compatible_version;
+
+	return compatible;
+}
+
+bool network_executable_type_is_compatible(
+	long executable_type)
+{
+	bool compatible = true;
+	long local_executable_type;
+	long local_executable_version;
+	long local_compatible_version;
+
+	network_get_build_identifiers(&local_executable_type, &local_executable_version, &local_compatible_version);
+
+	compatible = compatible && executable_type == local_executable_type;
+
+	return compatible;
+}
 
 char const *network_describe_executable_type(
 	long executable_type)
@@ -244,7 +404,49 @@ char const *network_describe_executable_type(
 	return description;
 }
 
-/* ---------- private code */
+void bandwidth_profiler_record_push(
+	e_bandwidth_usage_type usage_type,
+	long direction,
+	c_bitstream *bitstream)
+{
+	match_assert(THIS_FILE, 492, bitstream);
+
+	if (!g_bandwidth_profiler_initialized)
+	{
+		for (long type_index = 0; type_index < g_bandwidth_profiler_globals.bandwidth.get_count(); type_index++)
+		{
+			g_bandwidth_profiler_globals.bandwidth[type_index].initialize(k_bandwidth_profiler_period_msec);
+		}
+		g_bandwidth_profiler_globals.direction = 0;
+		g_bandwidth_profiler_globals.pop_expected = false;
+		g_bandwidth_profiler_initialized = true;
+	}
+
+	match_assert(THIS_FILE, 506, !g_bandwidth_profiler_globals.pop_expected);
+	if (direction == g_bandwidth_profiler_globals.direction)
+	{
+		g_bandwidth_profiler_globals.current_type = usage_type;
+		g_bandwidth_profiler_globals.current_bits = bitstream->get_current_bit_position();
+		g_bandwidth_profiler_globals.pop_expected = true;
+	}
+}
+
+void bandwidth_profiler_record_pop(
+	e_bandwidth_usage_type usage_type,
+	long direction,
+	c_bitstream *bitstream)
+{
+	match_assert(THIS_FILE, 523, bitstream);
+
+	if (g_bandwidth_profiler_initialized && direction == g_bandwidth_profiler_globals.direction)
+	{
+		match_assert(THIS_FILE, 528, g_bandwidth_profiler_globals.pop_expected);
+		match_assert(THIS_FILE, 529, g_bandwidth_profiler_globals.current_type == usage_type);
+		match_assert(THIS_FILE, 530, (bitstream->get_current_bit_position() - g_bandwidth_profiler_globals.current_bits) >= 0);
+		g_bandwidth_profiler_globals.bandwidth[usage_type].add_event(bitstream->get_current_bit_position() - g_bandwidth_profiler_globals.current_bits);
+		g_bandwidth_profiler_globals.pop_expected = false;
+	}
+}
 
 int __cdecl bandwidth_qsort_compare(
 	void const *p1,
@@ -264,4 +466,9 @@ int __cdecl bandwidth_qsort_compare(
 	}
 
 	return result;
+}
+
+void bandwidth_profiler_set_outgoing(bool outgoing)
+{
+	g_bandwidth_profiler_globals.direction = outgoing ? 0 : 1;
 }

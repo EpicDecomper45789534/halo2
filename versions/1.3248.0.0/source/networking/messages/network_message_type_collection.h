@@ -53,6 +53,7 @@ public:
 	bool compare_messages(long message_type, long message_storage_size, void const *message1_storage, void const *message2_storage) const;
 
 private:
+	friend class c_network_message_queue;
 	void encode_message_header(c_bitstream *packet, long message_type, long message_storage_size) const;
 	bool decode_message_header(c_bitstream *packet, long *message_type, long *message_storage_size) const;
 

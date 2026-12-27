@@ -190,3 +190,22 @@ float c_stop_watch::total_elapsed_time_in_seconds() const
 
 	return time_in_seconds;
 }
+
+void (*g_profile_render_enter)(wchar_t const *name);
+void (*g_profile_render_exit)(void);
+
+void profile_render_enter(wchar_t const *name)
+{
+	if (g_profile_render_enter)
+	{
+		g_profile_render_enter(name);
+	}
+}
+
+void profile_render_exit(void)
+{
+	if (g_profile_render_exit)
+	{
+		g_profile_render_exit();
+	}
+}

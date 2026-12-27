@@ -225,7 +225,7 @@ c_global_material_type c_impact::get_global_material_index_b() const
 	return m_global_material_index_b;
 }
 
-void c_impact::queue_collision(real scale)
+__declspec(noinline) void c_impact::queue_collision(real scale)
 {
 	if (!m_queued_collision || scale > m_queued_collision_scale)
 	{
@@ -1181,4 +1181,34 @@ real_point3d const *c_impact::get_world_space_position() const
 bool c_impact::get_vehicle_friction_point_sound_only() const
 {
 	return m_vehicle_friction_point_sound_only;
+}
+
+__declspec(noinline) void c_impact::remove_reference(long impact_datum_index)
+{
+	match_assert(THIS_FILE, 1229, m_reference_count > 0);
+	match_assert(THIS_FILE, 1230, impact_get(impact_datum_index)==this);
+
+	if (m_reference_count == 1 && IN_RANGE(m_ticks_at_collision_state, 1, 1))
+	{
+		long rigid_body_index_a;
+		long rigid_body_index_b;
+
+		calculate_rigid_body_indexes(impact_datum_index, &rigid_body_index_a, &rigid_body_index_b);
+		queue_collision(m_best_collision_scale);
+		update_effects(impact_datum_index, rigid_body_index_a, rigid_body_index_b);
+	}
+
+	m_reference_count--;
+}
+
+void impacts_initialize()
+{
+}
+
+void impacts_dispose()
+{
+}
+
+void impacts_dispose_from_old_structure_bsp()
+{
 }

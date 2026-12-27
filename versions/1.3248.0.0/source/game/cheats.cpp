@@ -431,3 +431,11 @@ static bool cheat_drop_effect(unsigned long drop_group_tag, char const *drop_tag
 
 	return success;
 }
+
+void cheats_dispose(void)
+{
+}
+
+void cheats_dispose_from_old_map(void)
+{
+}

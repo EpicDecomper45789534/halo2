@@ -341,3 +341,7 @@ void contrail_delete_points(long contrail_index)
 		contrail->first_contrail_point_indices[instance_index] = NONE;
 	}
 }
+
+void contrails_dispose_from_old_structure_bsp(void)
+{
+}

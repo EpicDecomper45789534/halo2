@@ -89,9 +89,10 @@ class MccTest(unittest.TestCase):
             linked = dict(mcc.linked_functions(obj, {"switch": 0x180002000}, {"switch"}, 0x180000000))
             self.assertEqual(struct.unpack("<IIi", linked["switch"]), (0x2001, 0x2005, -0x200c))
 
+    @patch("mcc_systems.system_sizes", return_value={10: 3, 40: 2})
     @patch("mcc_calls.call_sizes", return_value={50: 6})
     @patch("mcc_hs.script_sizes", return_value={})
-    def test_inventory_counts_chained_code_and_mapped_leaves_once(self, scripts, calls):
+    def test_inventory_counts_chained_code_and_mapped_leaves_once(self, scripts, calls, systems):
         functions = {10: [(10, 13)], 20: [(20, 24), (26, 28)], 30: [(30, 35)]}
         findings = [(10, 10, "C:/PRJH2A2/original/source/math.cpp", 1, ""),
                     (20, 20, r"c:\prjh2a2\original\source\math.cpp", 1, ""),
@@ -103,10 +104,11 @@ class MccTest(unittest.TestCase):
             self.assertEqual(calls.call_args.args[2], {10: 13, 40: 42})
 
     @patch("mcc_hs.script_sizes", return_value={200: 30, 300: 15})
-    def test_virtual_methods_share_source_addresses(self, scripts):
+    @patch("mcc_systems.system_sizes", return_value={300: 15, 400: 4})
+    def test_virtual_methods_share_source_addresses(self, systems, scripts):
         with patch("mcc.source_sizes", return_value={100: 10}), patch("mcc_vtables.vtable_sizes") as tables:
             tables.return_value = {100: 10, 200: 30}
-            self.assertEqual(mcc.discovered_sizes(None), {100: 10, 200: 30, 300: 15})
+            self.assertEqual(mcc.discovered_sizes(None), {100: 10, 200: 30, 300: 15, 400: 4})
             tables.return_value = {100: 9}
             with self.assertRaisesRegex(ValueError, "Conflicting method size"):
                 mcc.discovered_sizes(None)

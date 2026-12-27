@@ -20,6 +20,7 @@
 #include "objects/object_types.h"
 #include "objects/objects.h"
 #include "saved_games/player_profile.h"
+#include "shell/shell.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 #include "toolbox/file_parser.h"
@@ -237,7 +238,6 @@ static s_mouse_acceleration mouse_acceleration =
 };
 
 static real mouse_speed = 1.0f;
-static bool g_mouse_acceleration_enabled = true;
 
 char const *mouse_input_strings[] =
 {
@@ -791,7 +791,6 @@ void input_abstraction_dispose(void)
 	memset(&input_abstraction_globals, 0, sizeof(input_abstraction_globals));
 }
 
-
 void input_abstraction_initialize(void)
 {
 	memset(&input_abstraction_globals, 0, sizeof(input_abstraction_globals));
@@ -1069,7 +1068,6 @@ bool s_controller_settings_control::add_button(long device, long button, long ms
 		return false;
 	}
 }
-
 
 // The two mode flags are checked separately. The second takes priority when both are set.
 void s_input_preset_options::initialize(s_controller_settings const *settings)
@@ -1463,4 +1461,343 @@ void input_abstraction_read_control_file(FILE *f, gamepad_input_preferences *pre
 
 	preferences->active_input = _input_type_mouse_and_keyboard;
 	match_free(THIS_FILE, 1368, file_data);
+}
+
+bool shell_has_external_host(void);
+bool input_host_is_using_gamepad(e_controller_index controller_index);
+
+void update_input_state(e_controller_index controller_index, gamepad_input_preferences *preferences, gamepad_state const *gamepad,
+	s_input_stick const *left_stick, s_input_stick const *right_stick, game_input_state *input)
+{
+	long current_time = system_milliseconds();
+	static long last_update_time = current_time - INPUT_INITIAL_ELAPSED_MSEC;
+	long elapsed_msec = current_time - last_update_time;
+
+	elapsed_msec = PIN(elapsed_msec, 1, INPUT_MAXIMUM_ELAPSED_MSEC);
+	last_update_time = current_time;
+
+	s_input_control const *controls = preferences->controls;
+	s_control_state *states = input_abstraction_globals.control_states[controller_index];
+	bool significant_input_received[NUMBER_OF_INPUT_TYPES];
+
+	for (long input_type = 0; input_type < NUMBER_OF_INPUT_TYPES; input_type++)
+	{
+		significant_input_received[input_type] = false;
+	}
+
+	if (shell_application_type() != _shell_application_editor && input_is_suspended())
+	{
+		unsigned __int64 dual_wield_conflicting_controls = input->dual_wield_conflicting_controls;
+
+		memset(input, 0, sizeof(*input));
+		memset((s_input_stick *)left_stick, 0, sizeof(*left_stick));
+		memset((s_input_stick *)right_stick, 0, sizeof(*right_stick));
+		input->dual_wield_conflicting_controls = dual_wield_conflicting_controls;
+
+		return;
+	}
+
+	bool &significant_gamepad = significant_input_received[_input_type_gamepad];
+	real mouse_scale = _pi / 1000.0f;
+	if (shell_has_external_host())
+		mouse_scale = 1.0f;
+
+	for (long i = 0; i < NUMBER_OF_EXTENDED_CONTROL_BUTTONS; i++)
+	{
+		real value = 0.0f;
+
+		states[i].value = 0.0f;
+
+		bool down = false;
+
+		for (long button_index = 0; button_index < controls[i].button_count; button_index++)
+		{
+			bool binary = false;
+			s_input_button_mapping const *mapping = &controls[i].buttons[button_index];
+
+			switch (mapping->device)
+			{
+			case _input_device_mouse:
+			{
+				mouse_state const *mouse = input_get_mouse_state();
+				if (!mouse || controller_index != _controller0)
+					break;
+
+				if (mapping->button >= 0 && mapping->button < NUMBER_OF_MOUSE_BUTTONS)
+				{
+					bool button_down = input_mouse_button_msec_down((short)mapping->button) > mapping->msec_held;
+
+					value = button_down ? 1.0f : 0.0f;
+					down |= button_down;
+					binary = true;
+					significant_input_received[_input_type_mouse_and_keyboard] |= button_down;
+				}
+				else
+				{
+					bool significant = false;
+					static bool g_mouse_acceleration_enabled = !shell_has_external_host();
+
+					switch (mapping->button)
+					{
+						case _mouse_delta_x_left:
+							value = 0.0f > (real)(-mouse->dx * mouse_scale) ? 0.0f : (real)(-mouse->dx * mouse_scale);
+							if (g_mouse_acceleration_enabled)
+							{
+								real counts_scale = MOUSE_ACCELERATION_PERIOD_MSEC / (real)elapsed_msec;
+
+								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)MAX(0.0f, -mouse->dx * counts_scale));
+								value = value / counts_scale;
+							}
+							significant = value > preferences->mouse_delta_threshold;
+							break;
+						case _mouse_delta_x_right:
+							value = 0.0f > (real)(mouse->dx * mouse_scale) ? 0.0f : (real)(mouse->dx * mouse_scale);
+							if (g_mouse_acceleration_enabled)
+							{
+								real counts_scale = MOUSE_ACCELERATION_PERIOD_MSEC / (real)elapsed_msec;
+
+								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)MAX(0.0f, mouse->dx * counts_scale));
+								value = value / counts_scale;
+							}
+							significant = value > preferences->mouse_delta_threshold;
+							break;
+						case _mouse_delta_y_up:
+							value = 0.0f > (real)(-mouse->dy * mouse_scale) ? 0.0f : (real)(-mouse->dy * mouse_scale);
+							if (g_mouse_acceleration_enabled)
+							{
+								real counts_scale = MOUSE_ACCELERATION_PERIOD_MSEC / (real)elapsed_msec;
+
+								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)MAX(0.0f, -mouse->dy * counts_scale));
+								value = value / counts_scale;
+							}
+							significant = value > preferences->mouse_delta_threshold;
+							break;
+						case _mouse_delta_y_down:
+							value = 0.0f > (real)(mouse->dy * mouse_scale) ? 0.0f : (real)(mouse->dy * mouse_scale);
+							if (g_mouse_acceleration_enabled)
+							{
+								real counts_scale = MOUSE_ACCELERATION_PERIOD_MSEC / (real)elapsed_msec;
+
+								value = accelerate_mouse(preferences->mouse_acceleration, mouse_speed, (long)MAX(0.0f, mouse->dy * counts_scale));
+								value = value / counts_scale;
+							}
+							significant = value > preferences->mouse_delta_threshold;
+							break;
+						case _mouse_delta_w_forward:
+							value = MAX(0.0f, (real)mouse->dw);
+							significant = value > preferences->mouse_wheel_threshold;
+							break;
+						case _mouse_delta_w_back:
+							value = MAX(0.0f, (real)-mouse->dw);
+							significant = value > preferences->mouse_wheel_threshold;
+							break;
+						default:
+							match_assert(THIS_FILE, 516, 0 && "unexpected mouse input in button mapping");
+							break;
+					}
+
+					down |= significant;
+					significant_input_received[_input_type_mouse_and_keyboard] |= significant;
+				}
+				break;
+			}
+			case _input_device_keyboard:
+				if (controller_index != _controller0)
+					break;
+
+				match_assert(THIS_FILE, 530, i != _extended_button_gamepad_yaw_left);
+				match_assert(THIS_FILE, 531, i != _extended_button_gamepad_yaw_right);
+				match_assert(THIS_FILE, 532, i != _extended_button_gamepad_pitch_forward);
+				match_assert(THIS_FILE, 533, i != _extended_button_gamepad_pitch_backward);
+
+				if (mapping->button >= 0 && mapping->button < NUMBER_OF_KEY_CODES)
+				{
+					bool key_down = input_key_msec_down((short)mapping->button) > mapping->msec_held;
+					player_datum *player = player_data_is_valid() ? (player_datum *)datum_try_and_get(player_data, player_index_from_controller_index(controller_index)) : NULL;
+
+					if (player && key_down)
+					{
+						significant_input_received[_input_type_mouse_and_keyboard] |= key_down;
+
+						// a state of the player in which only the key for the text chat counts
+						if (player->text_chat_destination == 2 && i != _button_text_chat_toggle)
+						{
+							break;
+						}
+					}
+
+					value = key_down ? 1.0f : 0.0f;
+					down |= key_down;
+					binary = true;
+					significant_input_received[_input_type_mouse_and_keyboard] |= key_down;
+				}
+				else
+				{
+					match_assert(THIS_FILE, 563, 0 && "unexpected key input in button mapping");
+				}
+				break;
+
+			case _input_device_gamepad:
+				if (!gamepad)
+				{
+					break;
+				}
+
+				if (!input_gamepad_is_connected(controller_index))
+				{
+					break;
+				}
+
+				if (mapping->button >= 0 && mapping->button < NUMBER_OF_GAMEPAD_ANALOG_BUTTONS)
+				{
+					bool button_down = gamepad->button_msec[mapping->button] > mapping->msec_held;
+
+					value = gamepad->analog_buttons[mapping->button] / 255.0f;
+					down |= button_down;
+					significant_gamepad |= button_down;
+				}
+				else if (mapping->button >= 0 && mapping->button < NUMBER_OF_GAMEPAD_BUTTONS)
+				{
+					bool button_down = gamepad->button_msec[mapping->button] > mapping->msec_held;
+
+					value = button_down ? 1.0f : 0.0f;
+					down |= button_down;
+					binary = true;
+					significant_gamepad |= button_down;
+				}
+				else
+				{
+					switch (mapping->button)
+					{
+						case _gamepad_left_stick_up:
+							value = MAX(0.0f, left_stick->y);
+							break;
+						case _gamepad_left_stick_down:
+							value = MAX(0.0f, -left_stick->y);
+							break;
+						case _gamepad_left_stick_left:
+							value = MAX(0.0f, -left_stick->x);
+							break;
+						case _gamepad_left_stick_right:
+							value = MAX(0.0f, left_stick->x);
+							break;
+						case _gamepad_right_stick_up:
+							value = MAX(0.0f, right_stick->y);
+							break;
+						case _gamepad_right_stick_down:
+							value = MAX(0.0f, -right_stick->y);
+							break;
+						case _gamepad_right_stick_left:
+							value = MAX(0.0f, -right_stick->x);
+							break;
+						case _gamepad_right_stick_right:
+							value = MAX(0.0f, right_stick->x);
+							break;
+						default:
+							match_assert(THIS_FILE, 626, 0 && "unexpected gamepad input in button mapping");
+							break;
+					}
+
+					bool significant = value > preferences->stick_threshold;
+
+					down |= significant;
+					significant_gamepad |= significant;
+				}
+				break;
+
+			default:
+				match_assert(THIS_FILE, 637, 0 && "unexpected device type in button mapping");
+				break;
+			}
+
+			if (binary)
+			{
+				switch (i)
+				{
+				case _extended_button_mouse_yaw_left:
+				case _extended_button_mouse_yaw_right:
+					value *= preferences->binary_yaw_rate;
+					value *= preferences->mouse_delta_threshold;
+					break;
+				case _extended_button_mouse_pitch_forward:
+				case _extended_button_mouse_pitch_backward:
+					value *= preferences->binary_pitch_rate;
+					value *= preferences->mouse_delta_threshold;
+					break;
+				}
+			}
+
+			states[i].value = MAX(value, states[i].value);
+		}
+
+		update_button(&states[i].frames, &states[i].msec, NULL, down, input_get_elapsed_msec());
+	}
+
+	if (gamepad)
+	{
+		significant_gamepad |= gamepad->button_msec[_gamepad_binary_button_dpad_up] > 0;
+		significant_gamepad |= gamepad->button_msec[_gamepad_binary_button_dpad_down] > 0;
+	}
+
+	if (!significant_input_received[preferences->active_input])
+	{
+		for (long input_type = 0; input_type < NUMBER_OF_INPUT_TYPES; input_type++)
+		{
+			if (significant_input_received[input_type])
+			{
+				input_abstraction_set_active_input(controller_index, input_type);
+				break;
+			}
+		}
+	}
+
+	if (shell_has_external_host())
+	{
+		input_abstraction_set_active_input(controller_index, input_host_is_using_gamepad(controller_index) ? _input_type_gamepad : _input_type_mouse_and_keyboard);
+	}
+	long unit_index = unit_index_from_controller_index(controller_index);
+
+	if (unit_index != NONE && !unit_is_in_vehicle(unit_index) && unit_is_dual_wielding(unit_index))
+	{
+		bool invert_mouse = preferences->invert_dual_wield && preferences->active_input == _input_type_mouse_and_keyboard;
+		bool invert_gamepad = preferences->gamepad_invert_dual_wield && preferences->active_input == _input_type_gamepad;
+		if (invert_mouse || invert_gamepad)
+		{
+			s_control_state temp = states[input_abstraction_get_primary_fire_button(unit_index)];
+
+			states[input_abstraction_get_primary_fire_button(unit_index)] = states[input_abstraction_get_secondary_fire_button(unit_index)];
+			states[input_abstraction_get_secondary_fire_button(unit_index)] = temp;
+		}
+	}
+
+	for (long button_index = 0; button_index < NUMBER_OF_CONTROL_BUTTONS; button_index++)
+	{
+		input->button_frames[button_index] = states[button_index].frames;
+		input->button_msec[button_index] = states[button_index].msec;
+	}
+
+	input->primary_trigger = states[input_abstraction_get_primary_fire_button(unit_index)].value;
+	input->secondary_trigger = states[input_abstraction_get_secondary_fire_button(unit_index)].value;
+
+	bool invert_mouse = preferences->mouse_invert_look;
+	bool invert_gamepad = preferences->invert_look;
+
+	if (!invert_mouse && preferences->mouse_invert_aircraft_control)
+	{
+		invert_mouse = controller_currently_used_to_pilot_aircraft(controller_index);
+	}
+
+	if (!invert_gamepad && preferences->invert_aircraft_control)
+	{
+		invert_gamepad = controller_currently_used_to_pilot_aircraft(controller_index);
+	}
+
+	input->forward_movement = states[_extended_button_move_forward].value - states[_extended_button_move_backward].value;
+	input->strafe = states[_extended_button_strafe_left].value - states[_extended_button_strafe_right].value;
+	input->mouse_yaw = states[_extended_button_mouse_yaw_left].value - states[_extended_button_mouse_yaw_right].value;
+	input->mouse_lookstick_pitch = states[_extended_button_mouse_pitch_forward].value - states[_extended_button_mouse_pitch_backward].value;
+	input->mouse_pitch = invert_mouse ? -input->mouse_lookstick_pitch : input->mouse_lookstick_pitch;
+	input->gamepad_yaw = states[_extended_button_gamepad_yaw_left].value - states[_extended_button_gamepad_yaw_right].value;
+	input->gamepad_lookstick_pitch = states[_extended_button_gamepad_pitch_forward].value - states[_extended_button_gamepad_pitch_backward].value;
+	input->gamepad_pitch = invert_gamepad ? -input->gamepad_lookstick_pitch : input->gamepad_lookstick_pitch;
 }

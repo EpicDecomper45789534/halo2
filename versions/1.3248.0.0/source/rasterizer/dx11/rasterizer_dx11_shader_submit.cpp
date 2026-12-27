@@ -179,3 +179,8 @@ void rasterizer_submit_sampler_state(
 		g_shader_submit_globals.submitted_sampler_state_count++;
 	}
 }
+
+bool rasterizer_uses_reverse_z(void)
+{
+	return g_reversed_depth;
+}

@@ -601,7 +601,7 @@ real_vector3d *game_sound_dequantize_normal3d(unsigned long quantized_normal, re
 	return out_normal;
 }
 
-__declspec(noinline) long game_looping_sound_attachment_new(long object_index, long definition_index, long attachment_index, string_id object_function_reference)
+long game_looping_sound_attachment_new(long object_index, long definition_index, long attachment_index, string_id object_function_reference)
 {
 	long sound_index = NONE;
 
@@ -1894,7 +1894,7 @@ void game_sound_update_background_sound(structure_bsp *structure, long user_inde
 					{
 						current_background_sound->distance = game_sound_distance_to_portal(
 							structure,
-							TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3035, structure)->cluster_portals, background_sound_portal_indices[palette_queue_index], cluster_portal),
+							TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3244, structure)->cluster_portals, background_sound_portal_indices[palette_queue_index], cluster_portal),
 							listener_position);
 					}
 					else
@@ -1922,11 +1922,11 @@ void game_sound_update_background_sound(structure_bsp *structure, long user_inde
 					{
 						long portal_index = background_sound_portal_indices[palette_queue_index];
 
-						match_assert(THIS_FILE, 3067, portal_index!=NONE);
+						match_assert(THIS_FILE, 3276, portal_index!=NONE);
 
 						primary_background_sound->distance = game_sound_distance_to_portal(
 							structure,
-							TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3071, structure)->cluster_portals, portal_index, cluster_portal),
+							TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3280, structure)->cluster_portals, portal_index, cluster_portal),
 							listener_position);
 
 						if (TEST_BIT(primary_palette_entry->scale_flags, _structure_background_sound_use_adjacent_cluster_as_external_scale_bit) ||
@@ -1986,13 +1986,13 @@ void game_sound_update_background_sound(structure_bsp *structure, long user_inde
 	{
 		s_planar_fog_definition *fog = planar_fog_definition_get(fog_definition_index);
 
-		match_assert(THIS_FILE, 3146, fog);
+		match_assert(THIS_FILE, 3355, fog);
 
 		for (long active_background_index = 0; active_background_index < active_background_sounds.count(); active_background_index++)
 		{
 			s_active_background_sound *active_sound = active_background_sounds.get(active_background_index);
 
-			match_assert(THIS_FILE, 3151, active_sound);
+			match_assert(THIS_FILE, 3360, active_sound);
 			active_sound->gain_db += real_gain_to_decibels(1.0f - fog->environment_damping_factor);
 		}
 
@@ -2014,7 +2014,7 @@ void game_sound_update_background_sound(structure_bsp *structure, long user_inde
 		c_static_stack<long, k_maximum_background_sound_palette_entries> old_loop_indices;
 		c_static_flags<k_maximum_background_sound_palette_entries> used_old_loop;
 
-		used_old_loop.clear();
+		used_old_loop.fill(k_maximum_background_sound_palette_entries, 0);
 
 		{
 			c_data_iterator<game_looping_sound_datum> game_looping_sound_iterator;
@@ -2044,7 +2044,7 @@ void game_sound_update_background_sound(structure_bsp *structure, long user_inde
 		{
 			s_active_background_sound *active_sound = active_background_sounds.get(active_background_index);
 
-			match_assert(THIS_FILE, 3209, active_sound->definition_index!=NONE);
+			match_assert(THIS_FILE, 3418, active_sound->definition_index!=NONE);
 
 			long loop_index = NONE;
 
@@ -2054,7 +2054,7 @@ void game_sound_update_background_sound(structure_bsp *structure, long user_inde
 
 				if (old_loop_index != NONE && game_looping_sound_get(old_loop_index)->definition_index == active_sound->definition_index)
 				{
-					match_assert(THIS_FILE, 3220, !used_old_loop.test(old_loop_index_index));
+					match_assert(THIS_FILE, 3429, !used_old_loop.test(old_loop_index_index));
 
 					loop_index = old_loop_index;
 					used_old_loop.set(old_loop_index_index, true);
@@ -2076,11 +2076,12 @@ void game_sound_update_background_sound(structure_bsp *structure, long user_inde
 			if (loop_index != NONE)
 			{
 				game_looping_sound_datum *loop_datum = game_looping_sound_get(loop_index);
-				update_background_sound(loop_datum, active_sound);
 				if (loop_datum->remastered_looping_sound_index != NONE)
 				{
-					update_background_sound(game_looping_sound_get(loop_datum->remastered_looping_sound_index), active_sound);
+					game_looping_sound_datum *remastered = game_looping_sound_get(loop_datum->remastered_looping_sound_index);
+					update_background_sound(remastered, active_sound);
 				}
+				update_background_sound(loop_datum, active_sound);
 			}
 
 			if (background_sound_meter_display && loop_index != NONE)
@@ -2111,7 +2112,7 @@ void game_sound_update_background_sound(structure_bsp *structure, long user_inde
 					interpolate_scalar(&current_gain, desired_gain, max_gain_speed);
 					interpolate_scalar(&loop_datum->scale, 0.0f, max_gain_speed);
 
-					if (realcmp(current_gain, 0.0f))
+					if ((real)fabs(current_gain - 0.0f) < k_real_epsilon)
 					{
 						unattached_looping_sound_stop(game_looping_sound_iterator.get_index());
 					}
@@ -2158,7 +2159,7 @@ static void game_sound_update_listeners(real dt)
 	structure_bsp *structure = global_structure_bsp_get();
 	long fog_definition_indices[k_number_of_users];
 
-	csmemset(fog_definition_indices, NONE, sizeof(fog_definition_indices));
+	memset(fog_definition_indices, NONE, sizeof(fog_definition_indices));
 
 	for (long user_index = 0; user_index < k_number_of_users; user_index++)
 	{
@@ -2300,7 +2301,7 @@ static void game_sound_update_listeners(real dt)
 							if (reverb_portal_indices[reverb_index_index] != NONE &&
 								(reverb_index_index == 0 || reverb_portal_indices[0] != reverb_portal_indices[reverb_index_index]))
 							{
-								cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3517, structure)->cluster_portals, reverb_portal_indices[reverb_index_index], cluster_portal);
+								cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3719, structure)->cluster_portals, reverb_portal_indices[reverb_index_index], cluster_portal);
 								real_argb_color portal_color;
 
 								render_debug_polygon_edges(TAG_BLOCK_GET_RANGE(&portal->vertices, 0, portal->vertices.count, real_point3d), (short)portal->vertices.count, global_real_argb_red);
@@ -2612,6 +2613,20 @@ s_platform_sound_playback_definition const *game_sound_get_platform_playback_def
 				break;
 			}
 
+			case _game_sound_platform_playback_scenario:
+			{
+				scenario *scenario = global_scenario_get();
+
+				if (scenario->sound_effect_collection.index != NONE)
+				{
+					long playback_index = playback_index_from_designator(playback_designator);
+					s_platform_sound_playback_collection *sound_effect_collection = (s_platform_sound_playback_collection *)tag_get(SOUND_EFFECT_COLLECTION_TAG, scenario->sound_effect_collection.index);
+
+					platform_playback = &TAG_BLOCK_GET_ELEMENT(&sound_effect_collection->playback_collection, playback_index, s_platform_sound_playback_named_definition)->playback;
+				}
+
+				break;
+			}
 			case _game_sound_platform_playback_global:
 			{
 				s_game_globals *game_globals = scenario_get_game_globals();
@@ -2621,21 +2636,6 @@ s_platform_sound_playback_definition const *game_sound_get_platform_playback_def
 				{
 					long playback_index = playback_index_from_designator(playback_designator);
 					s_platform_sound_playback_collection *sound_effect_collection = (s_platform_sound_playback_collection *)tag_get(SOUND_EFFECT_COLLECTION_TAG, sound_globals->sound_effect_collection_reference.index);
-
-					platform_playback = &TAG_BLOCK_GET_ELEMENT(&sound_effect_collection->playback_collection, playback_index, s_platform_sound_playback_named_definition)->playback;
-				}
-
-				break;
-			}
-
-			case _game_sound_platform_playback_scenario:
-			{
-				scenario *scenario = global_scenario_get();
-
-				if (scenario->sound_effect_collection.index != NONE)
-				{
-					long playback_index = playback_index_from_designator(playback_designator);
-					s_platform_sound_playback_collection *sound_effect_collection = (s_platform_sound_playback_collection *)tag_get(SOUND_EFFECT_COLLECTION_TAG, scenario->sound_effect_collection.index);
 
 					platform_playback = &TAG_BLOCK_GET_ELEMENT(&sound_effect_collection->playback_collection, playback_index, s_platform_sound_playback_named_definition)->playback;
 				}
@@ -3841,7 +3841,7 @@ void scripting_looping_sound_spam(void)
 }
 
 
-bool sound_is_first_person(long owner_object_index)
+__declspec(noinline) bool sound_is_first_person(long owner_object_index)
 {
 	if (owner_object_index != NONE)
 	{
@@ -3862,4 +3862,644 @@ bool sound_is_first_person(long owner_object_index)
 		}
 	}
 	return false;
+}
+
+template void c_static_flags<k_maximum_background_sound_palette_entries>::fill(long count, byte value);
+
+long attached_looping_sound_new(long object_index, long definition_index, long attachment_index, string_id object_function_reference)
+{
+	long sound_index = game_looping_sound_attachment_new(object_index, definition_index, attachment_index, object_function_reference);
+	if (sound_index != NONE)
+	{
+		game_looping_sound_datum *sound = game_looping_sound_get(sound_index);
+		sound->original_looping_sound_index = NONE;
+		sound->remastered_looping_sound_index = remastered_looping_sound_new(sound_index);
+	}
+	return sound_index;
+}
+
+template<>
+void c_static_flags<MAXIMUM_CLUSTERS_PER_STRUCTURE>::clear_range(long count)
+{
+	long const t_type_maximum_count = MAXIMUM_CLUSTERS_PER_STRUCTURE;
+	long const total_flag_count = BIT_VECTOR_SIZE_IN_LONGS(t_type_maximum_count);
+
+	match_assert(STATIC_ARRAYS_H, 2051, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
+
+	if (count)
+	{
+		long flag_containing_bit = BIT_VECTOR_SIZE_IN_LONGS(count) - 1;
+		match_assert(STATIC_ARRAYS_H, 2065, VALID_INDEX(flag_containing_bit, total_flag_count));
+
+		if (flag_containing_bit)
+		{
+			long byte_count = flag_containing_bit * sizeof(unsigned long);
+			byte *address = (byte *)m_flags;
+			match_assert(STATIC_ARRAYS_H, 2072, (address + byte_count) <= (byte*)&m_flags[total_flag_count]);
+			memset(address, 0, byte_count);
+		}
+
+		m_flags[flag_containing_bit] &= ~((1ULL << (count - flag_containing_bit * LONG_BITS)) - 1);
+	}
+}
+
+template void c_static_flags<MAXIMUM_CLUSTERS_PER_STRUCTURE>::clear_range(long count);
+
+void compute_combined_pas(void)
+{
+	structure_bsp *structure = global_structure_bsp_get();
+
+	g_combined_pas.clear_range(structure->clusters.count);
+
+	for (long user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		s_sound_listener const *listener = sound_manager_get_listener(user_index);
+
+		if (listener->valid && listener->cluster_index != NONE)
+		{
+			for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
+			{
+				real distance = structure_get_cluster_distance(structure, cluster_index, listener->cluster_index);
+
+				if (distance < k_maximum_cluster_distance)
+				{
+					g_combined_pas.set(cluster_index, true);
+				}
+			}
+		}
+	}
+}
+
+static char looping_sound_get_spatialization_mode(long definition_index, long owner_object_index, char default_spatialization)
+{
+	char spatialization_mode = default_spatialization;
+
+	update_spatialization_if_first_person(owner_object_index, &spatialization_mode, NULL);
+
+	return spatialization_mode;
+}
+
+void game_looping_sound_get_source(long game_looping_sound_index, s_sound_source *out_source)
+{
+	game_looping_sound_datum *looping_sound = game_looping_sound_get(game_looping_sound_index);
+	looping_sound_definition *definition = looping_sound_definition_get(looping_sound->definition_index);
+
+	out_source->flags.clear();
+	out_source->gain_db = looping_sound->get_additional_gain_db();
+	out_source->volume_type = _sound_volume_sphere;
+
+	switch (looping_sound->type)
+	{
+		case _game_looping_sound_impact:
+		{
+			out_source->spatialization_mode = _sound_spatialization_mode_absolute;
+
+			if (!looping_sound->flags.test(_game_looping_sound_unattached_stop_bit))
+			{
+				(DATUM_GET(g_impact_data, looping_sound->impact.impact_index, c_impact))->update_looping_sound(&out_source->location, &out_source->scale);
+			}
+			else
+			{
+				out_source->flags.set(_sound_source_invalid_bit, true);
+				out_source->scale = 0.0f;
+				memset(&out_source->location, 0, sizeof(out_source->location));
+				scenario_location_from_point(&out_source->location.game_location, global_origin3d);
+				out_source->location.quantized_forward = game_sound_quantize_normal3d(global_up3d);
+			}
+
+			break;
+		}
+
+		case _game_looping_sound_effect:
+		{
+			bool use_old_source = true;
+
+			out_source->spatialization_mode = _sound_spatialization_mode_absolute;
+
+			if (!looping_sound->flags.test(_game_looping_sound_unattached_stop_bit))
+			{
+				real_vector3d forward;
+
+				use_old_source = !effect_update_attached_sound(
+					looping_sound->effect.effect_index,
+					&out_source->location.position,
+					&forward,
+					&out_source->scale);
+
+				if (!use_old_source)
+				{
+					out_source->location.quantized_forward = game_sound_quantize_normal3d(&forward);
+					out_source->location.translational_velocity = *effect_get_velocity(looping_sound->effect.effect_index);
+					scenario_location_from_point(&out_source->location.game_location, &out_source->location.position);
+				}
+			}
+
+			if (use_old_source)
+			{
+				out_source->flags.set(_sound_source_invalid_bit, true);
+				out_source->scale = 0.0f;
+				memset(&out_source->location, 0, sizeof(out_source->location));
+				scenario_location_from_point(&out_source->location.game_location, global_origin3d);
+				out_source->location.quantized_forward = game_sound_quantize_normal3d(global_up3d);
+			}
+
+			break;
+		}
+
+		case _game_looping_sound_unattached:
+		{
+			if (looping_sound->get_unattached_cluster_index() != NONE)
+			{
+				out_source->location.game_location.cluster_index = (short)looping_sound->get_unattached_cluster_index();
+				out_source->location.game_location.leaf_index = NONE;
+				out_source->location.game_location.structure_bsp_index = (short)looping_sound->get_unattached_background_sound_structure_bsp_index();
+				out_source->flags.set(_sound_source_unspatialized_cluster_valid_bit, true);
+			}
+
+			/* falls through: the original has an empty loop here, probably a macro that says so */
+			do { } while (0);
+		}
+
+		default:
+		{
+			if (!looping_sound->flags.test(_game_looping_sound_not_attachment_bit))
+			{
+				if (FLAG(object_get_type(looping_sound->get_object_index())) & _object_mask_sound_scenery)
+				{
+					sound_scenery_datum *sound_scenery = sound_scenery_get(looping_sound->object.object_index);
+
+					out_source->volume_type = sound_scenery->sound_scenery.volume_type;
+					out_source->cylinder_height = sound_scenery->sound_scenery.height;
+
+					if (sound_scenery->sound_scenery.override_minimum_distance > 0.0f)
+					{
+						out_source->flags.set(_sound_source_overrides_minimum_distance_bit, true);
+						out_source->override_minimum_distance = sound_scenery->sound_scenery.override_minimum_distance;
+					}
+
+					if (sound_scenery->sound_scenery.override_maximum_distance > 0.0f)
+					{
+						out_source->flags.set(_sound_source_overrides_maximum_distance_bit, true);
+						out_source->override_maximum_distance = sound_scenery->sound_scenery.override_maximum_distance;
+					}
+
+					if (sound_scenery->sound_scenery.override_inner_cone_angle > 0.0f)
+					{
+						out_source->flags.set(_sound_source_overrides_inner_cone_angle_bit, true);
+						out_source->quantized_override_inner_cone_angle =
+							sound_source_quantize_cone_angle(sound_scenery->sound_scenery.override_inner_cone_angle);
+					}
+
+					if (sound_scenery->sound_scenery.override_outer_cone_angle > 0.0f)
+					{
+						out_source->flags.set(_sound_source_overrides_outer_cone_angle_bit, true);
+						out_source->quantized_override_outer_cone_angle =
+							sound_source_quantize_cone_angle(sound_scenery->sound_scenery.override_outer_cone_angle);
+					}
+
+					if (sound_scenery->sound_scenery.override_outer_cone_gain_db.to_real() < 0.0f)
+					{
+						out_source->flags.set(_sound_source_overrides_outer_cone_gain_bit, true);
+						out_source->override_outer_cone_gain_db = sound_scenery->sound_scenery.override_outer_cone_gain_db;
+					}
+				}
+
+				object_get_function_value(
+					looping_sound->get_object_index(),
+					looping_sound->object.object_function_reference,
+					&out_source->scale);
+			}
+			else
+			{
+				out_source->scale = looping_sound->scale;
+			}
+
+			if (looping_sound->is_attached_to_object())
+			{
+				object_marker marker;
+
+				object_get_markers_by_string_id(
+					looping_sound->get_object_index(),
+					looping_sound->get_object_attachment_marker_id(),
+					&marker,
+					1);
+
+				out_source->location.position = marker.matrix.position;
+				out_source->location.quantized_forward = game_sound_quantize_normal3d(&marker.matrix.forward);
+				object_get_velocities(looping_sound->get_object_index(), &out_source->location.translational_velocity, NULL);
+				object_get_location(looping_sound->get_object_index(), &out_source->location.game_location);
+
+				out_source->spatialization_mode = looping_sound_get_spatialization_mode(
+					looping_sound->definition_index,
+					looping_sound->get_object_index(),
+					_sound_spatialization_mode_absolute);
+
+				if (TEST_BIT(definition->flags, _looping_sound_always_spatialized_bit) &&
+					out_source->spatialization_mode == _sound_spatialization_mode_none)
+				{
+					out_source->spatialization_mode = _sound_spatialization_mode_absolute;
+					out_source->flags.set(_sound_source_dont_obstruct_bit, true);
+				}
+			}
+			else
+			{
+				out_source->spatialization_mode = _sound_spatialization_mode_none;
+			}
+
+			if (looping_sound->flags.test(_game_looping_sound_scripted_bit))
+			{
+				out_source->flags.set(_sound_source_override_sound_class_disabled_bit, true);
+			}
+
+			break;
+		}
+	}
+}
+
+long game_ticks_to_scaled_ticks(long ticks);
+
+static long generate_game_looping_sound_controller_identifier(long game_looping_sound_index, long object_index)
+{
+	return object_index == NONE ?
+		create_sound_identifier(game_looping_sound_index, _sound_identifier_game_sound) :
+		create_sound_identifier(object_index, _sound_identifier_object);
+}
+
+static bool audible_to_any_listener(real_point3d const *sound_source, real max_distance)
+{
+	bool audible = false;
+	real max_distance_squared = max_distance * max_distance;
+
+	for (long user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		s_sound_listener const *listener = sound_manager_get_listener(user_index);
+
+		if (listener->valid && distance_squared3d(sound_source, &listener->matrix.position) <= max_distance_squared)
+		{
+			audible = true;
+			break;
+		}
+	}
+
+	return audible;
+}
+
+static real game_sound_get_fixed_fadeout_time(void)
+{
+	real fadeout_time = 4.0f;
+	s_sound_globals_definition *sound_globals = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), sound_globals, 0, s_sound_globals_definition);
+
+	match_assert(THIS_FILE, 5262, sound_globals);
+
+	if (sound_globals->sound_mix_reference.index != NONE)
+	{
+		s_sound_mix_configuration_definition *sound_mix = (s_sound_mix_configuration_definition *)tag_get(SOUND_MIX_DEFINITION_TAG, sound_globals->sound_mix_reference.index);
+
+		match_assert(THIS_FILE, 5267, sound_mix);
+		fadeout_time = sound_mix->global_mix.game_music_fade_out_time;
+	}
+
+	return fadeout_time;
+}
+
+static long game_sound_get_loop_identifier(long game_loop_sound_index)
+{
+	game_looping_sound_datum *game_loop = game_looping_sound_get(game_loop_sound_index);
+	long identifier = game_loop_sound_index;
+	long palette_index = game_loop->get_unattached_background_sound_palette_index();
+
+	if (palette_index != NONE)
+	{
+		identifier = create_sound_identifier(game_loop->definition_index, _sound_identifier_background_sound);
+	}
+
+	return identifier;
+}
+
+void update_potentially_audible_looping_sound(long sound_index)
+{
+	game_looping_sound_datum *looping_sound = game_looping_sound_get(sound_index);
+	looping_sound_definition *definition = looping_sound_definition_get(looping_sound->definition_index);
+
+	match_assert(THIS_FILE, 2540, definition);
+
+	real unused_object_function_output = looping_sound->scale;
+	bool audible_last_frame = looping_sound->flags.test(_game_looping_sound_audible_last_frame_bit);
+	bool active = !looping_sound->flags.test(_game_looping_sound_not_attachment_bit) ?
+		object_get_function_value(looping_sound->get_object_index(), looping_sound->object.object_function_reference, &unused_object_function_output) :
+		!looping_sound->flags.test(_game_looping_sound_unattached_stop_bit);
+
+	long loop_identifier = game_sound_get_loop_identifier(sound_index);
+	long controller_identifier = NONE;
+
+	if ((TEST_BIT(definition->flags, _looping_sound_synchronize_bit) && looping_sound->is_attached_to_object()) ||
+		TEST_BIT(definition->flags, _looping_sound_synchronize_tracks_bit))
+	{
+		controller_identifier = generate_game_looping_sound_controller_identifier(sound_index, looping_sound->get_object_index());
+	}
+
+	if (active || (looping_sound->state != _game_looping_sound_inactive && audible_last_frame))
+	{
+		unsigned long playback_flags = 0;
+		SET_FLAG(playback_flags, _sound_playback_first_person_bit, !TEST_BIT(definition->flags, _looping_sound_always_spatialized_bit));
+		SET_FLAG(playback_flags, _sound_playback_3d_bit,
+			TEST_BIT(k_spatialized_game_looping_sound_types, looping_sound->type) &&
+			!TEST_BIT(definition->flags, _looping_sound_fake_spatialized_bit));
+
+		if (looping_sound->is_attached_to_object() && sound_is_first_person(looping_sound->get_object_index()))
+		{
+			SET_BIT(playback_flags, 7, true);
+		}
+
+		s_sound_source source;
+
+		memset(&source, 0, sizeof(source));
+		game_looping_sound_get_source(sound_index, &source);
+
+		real max_distance = source.flags.test(_sound_source_overrides_maximum_distance_bit) ?
+			source.override_maximum_distance :
+			definition->runtime_maximum_distance;
+
+		unsigned long loop_flags = 0;
+		SET_FLAG(loop_flags, _looping_sound_use_alternate_bit, looping_sound->flags.test(_game_looping_sound_alternate_bit));
+		SET_FLAG(loop_flags, _looping_sound_dont_play_details_bit, looping_sound->flags.test(_game_looping_sound_dont_play_details_bit));
+		SET_FLAG(loop_flags, _looping_sound_music_bit, looping_sound->type == _game_looping_sound_music);
+
+		if (!TEST_BIT(playback_flags, _sound_playback_3d_bit) ||
+			source.flags.test(_sound_source_invalid_bit) ||
+			audible_to_any_listener(&source.location.position, max_distance))
+		{
+			if (active)
+			{
+				e_looping_sound_refresh_state command;
+				bool never_use_start = false;
+
+				if (cinematic_in_progress() && looping_sound->is_attached_to_object())
+				{
+					e_object_type object_type = object_get_type(looping_sound->get_object_index());
+
+					if (TEST_BIT(_object_mask_vehicle, object_type))
+					{
+						never_use_start = true;
+					}
+				}
+
+				if (never_use_start || TEST_BIT(k_game_looping_sound_active_flags, looping_sound->state))
+				{
+					command = _looping_sound_refresh_loop;
+					looping_sound->state = _game_looping_sound_active;
+				}
+				else
+				{
+					command = _looping_sound_refresh_start;
+					looping_sound->state = _game_looping_sound_starting;
+				}
+
+				if (sound_refresh_looping(looping_sound->definition_index, playback_flags, loop_identifier, controller_identifier, &source, command, loop_flags, 0.0f))
+				{
+					match_assert(THIS_FILE, 2660, TEST_BIT(definition->flags, _looping_sound_fake_impulse_sound_bit));
+
+					looping_sound->flags.set(_game_looping_sound_unattached_stop_bit, true);
+					looping_sound->state = _game_looping_sound_inactive;
+				}
+				else
+				{
+					sound_effect_manager_refresh_from_loop(looping_sound->definition_index, loop_identifier, controller_identifier, playback_flags, command);
+
+					if (controller_identifier != NONE)
+					{
+						s_sound_source controller_source = source;
+
+						if (looping_sound->is_attached_to_object())
+						{
+							real_vector3d forward;
+
+							object_get_origin(looping_sound->get_object_index(), &controller_source.location.position);
+							object_get_orientation(looping_sound->get_object_index(), &forward, NULL);
+							/* the direction goes to the wrong source: nothing uses this one any more */
+							source.location.quantized_forward = game_sound_quantize_normal3d(&forward);
+							object_get_velocities(looping_sound->get_object_index(), &controller_source.location.translational_velocity, NULL);
+						}
+
+						sound_playback_controller_refresh(controller_identifier, &controller_source);
+					}
+				}
+			}
+			else
+			{
+				real fadeout_time = looping_sound->flags.test(_game_looping_sound_unattached_stop_fixed_fadeout_bit) ?
+					game_sound_get_fixed_fadeout_time() :
+					looping_sound->flags.test(_game_looping_sound_unattached_stop_immediate_fadeout_bit) ? 0.01f : 0.0f;
+
+				if (!audible_last_frame ||
+					sound_refresh_looping(looping_sound->definition_index, playback_flags, loop_identifier, controller_identifier, &source, _looping_sound_refresh_stop, loop_flags, fadeout_time))
+				{
+					looping_sound->state = _game_looping_sound_inactive;
+				}
+				else
+				{
+					looping_sound->state = _game_looping_sound_deactivating;
+					sound_effect_manager_refresh_from_loop(looping_sound->definition_index, loop_identifier, controller_identifier, playback_flags, _looping_sound_refresh_stop);
+				}
+			}
+
+			looping_sound->flags.set(_game_looping_sound_audible_last_frame_bit, true);
+		}
+		else
+		{
+			sound_effect_manager_loop_inaudible(looping_sound->definition_index, loop_identifier, controller_identifier);
+			looping_sound->flags.set(_game_looping_sound_audible_last_frame_bit, false);
+		}
+	}
+	else
+	{
+		if (looping_sound->state != _game_looping_sound_inactive)
+		{
+			looping_sound->state = _game_looping_sound_inactive;
+		}
+	}
+
+	if (looping_sound->state == _game_looping_sound_inactive &&
+		looping_sound->flags.test_range(_game_looping_sound_unattached_stop_bit, _game_looping_sound_unattached_stop_immediate_fadeout_bit))
+	{
+		sound_effect_manager_loop_stopped(looping_sound->definition_index, loop_identifier, controller_identifier);
+
+		if (looping_sound->flags.test(_game_looping_sound_not_attachment_bit))
+		{
+			if (scripted_looping_sound_get_sound_index(looping_sound->definition_index) == sound_index)
+			{
+				scripted_looping_sound_reset_internal(looping_sound->definition_index, NONE);
+			}
+
+			game_looping_sound_delete(NONE, sound_index, false);
+		}
+	}
+}
+
+static void game_sound_impulses_update(void)
+{
+	for (long scripted_impulse_index = 0; scripted_impulse_index < game_sound_globals->scripted_impulses.get_count(); scripted_impulse_index++)
+	{
+		s_game_sound_impulse_datum *scripted_impulse_sound = &game_sound_globals->scripted_impulses[scripted_impulse_index];
+
+		if (scripted_impulse_sound->fake_cinematic_lipsync)
+		{
+			bool finished = true;
+
+			if (unit_try_and_get(scripted_impulse_sound->attached_to_object_index))
+			{
+				real elapsed_seconds = game_ticks_to_seconds((real)(game_time_get() - scripted_impulse_sound->start_time));
+				real total_seconds = game_sound_deterministic_get_permutation_playing_time(
+					scripted_impulse_sound->sound_definition_index,
+					&scripted_impulse_sound->deterministic_permutation);
+
+				update_unit_impulse_sound(
+					scripted_impulse_sound->attached_to_object_index,
+					scripted_impulse_sound->sound_definition_index,
+					scripted_impulse_sound->deterministic_permutation.pitch_range_index,
+					scripted_impulse_sound->deterministic_permutation.permutation_index,
+					elapsed_seconds);
+
+				finished = elapsed_seconds > game_ticks_to_seconds((real)game_ticks_to_scaled_ticks(10)) + total_seconds;
+			}
+
+			if (finished)
+			{
+				scripted_impulse_sound->sound_definition_index = NONE;
+				scripted_impulse_sound->fake_cinematic_lipsync = false;
+				scripted_impulse_sound->attached_to_object_index = NONE;
+			}
+		}
+	}
+}
+
+static bool location_potentially_audible(location *location)
+{
+	match_assert(THIS_FILE, 4445, location->cluster_index>=NONE && location->cluster_index<global_structure_bsp_get()->clusters.count);
+
+	return location->cluster_index != NONE && g_combined_pas.test(location->cluster_index);
+}
+
+void game_sound_update(real dt)
+{
+	if (sound_is_disabled())
+	{
+		return;
+	}
+
+	sound_update();
+	compute_combined_pas();
+	game_sound_update_listeners(dt);
+	game_sound_player_effects_update(dt);
+	game_sound_impulses_update();
+
+	e_sound_class_ducker ducker = _sound_class_ducker_none;
+
+	if (cinematic_in_progress())
+	{
+		ducker = _sound_class_ducker_cutscene;
+	}
+	else if (game_sound_globals->dialog_ducker_stop_tick >= game_time_get())
+	{
+		ducker = _sound_class_ducker_scripted_dialog;
+	}
+
+	sound_manager_set_ducker(ducker);
+
+	{
+		c_data_iterator<game_looping_sound_datum> loop_iterator;
+
+		loop_iterator.begin(game_looping_sound_data);
+		while (loop_iterator.next())
+		{
+			game_looping_sound_datum *sound = loop_iterator.get_datum();
+			long sound_index = loop_iterator.get_index();
+
+			if (sound->type == _game_looping_sound_music)
+			{
+				long stop_tick = sound->get_music_stop_tick();
+
+				if (stop_tick != NONE && stop_tick <= game_time_get())
+				{
+					unattached_looping_sound_stop(sound_index);
+				}
+			}
+
+			if (!sound->is_attached_to_object())
+			{
+				update_potentially_audible_looping_sound(sound_index);
+			}
+			else if (sound->flags.test(_game_looping_sound_not_attachment_bit) &&
+				!object_try_and_get(sound->get_object_index()))
+			{
+				if (scripted_looping_sound_get_sound_index(sound->definition_index) == sound_index)
+				{
+					scripted_looping_sound_reset_internal(sound->definition_index, NONE);
+				}
+
+				game_looping_sound_delete(NONE, sound_index, true);
+			}
+			else if (object_is_connected_to_map(sound->get_object_index()))
+			{
+				location location;
+
+				object_get_location(sound->get_object_index(), &location);
+				if (location_potentially_audible(&location))
+				{
+					update_potentially_audible_looping_sound(sound_index);
+				}
+				else
+				{
+					sound->flags.set(_game_looping_sound_audible_last_frame_bit, false);
+				}
+			}
+		}
+	}
+
+	sound_update_frame();
+	sound_effects_update();
+}
+
+bool update_impulse_sound_output(
+	long unused_object_index,
+	long definition_index,
+	s_sound_attachment_data const *attachment_data,
+	s_sound_output_parameters *in_out_output_parameters)
+{
+	match_assert(THIS_FILE, 4164, attachment_data);
+
+	if (attachment_data->extra_data_flags.test(_sound_attachment_use_location_override_bit))
+	{
+		s_sound_override_playback_location const *override_location =
+			sound_definition_try_and_get_override_location(sound_definition_get(definition_index));
+
+		if (override_location)
+		{
+			if (override_location->override_flags.test(_sound_override_location_azimuth_bit))
+			{
+				in_out_output_parameters->output_flags |= FLAG(_sound_playback_3d_bit);
+			}
+
+			if (override_location->override_flags.test(_sound_override_location_positional_gain_bit))
+			{
+				in_out_output_parameters->positional_gain_db = override_location->positional_gain_db;
+			}
+
+			if (override_location->override_flags.test(_sound_override_location_first_person_gain_bit))
+			{
+				in_out_output_parameters->output_flags |= FLAG(_sound_playback_first_person_bit);
+				in_out_output_parameters->first_person_gain_db = override_location->first_person_gain_db;
+			}
+		}
+	}
+
+	if (attachment_data->extra_data_flags.test(_sound_attachment_use_stereo_mix_bit))
+	{
+		in_out_output_parameters->output_flags = FLAG(_sound_playback_first_person_bit);
+		in_out_output_parameters->first_person_gain_db = k_maximum_sound_gain_db;
+		in_out_output_parameters->positional_gain_db = k_minimum_sound_gain_db;
+		in_out_output_parameters->stereo_mix = attachment_data->stereo_mix;
+	}
+
+	return attachment_data->extra_data_flags.get_unsafe() != 0;
 }

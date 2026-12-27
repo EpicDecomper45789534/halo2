@@ -1572,7 +1572,7 @@ bool ctf_unit_can_arm_this_tick(long unit_index, long team_index)
 	return can_arm;
 }
 
-__declspec(noinline) bool ctf_verify_state(void)
+bool ctf_verify_state(void)
 {
 	bool state_valid = true;
 
@@ -1684,4 +1684,35 @@ static bool ensure_all_flags_exist(void)
 	}
 
 	return all_flags_exist;
+}
+
+bool c_ctf_engine::test_flag(long flag) const
+{
+	bool flag_value = false;
+
+	switch (flag)
+	{
+	case _game_engine_spawn_point_obeys_teams_bit:
+		flag_value = true;
+		break;
+	}
+
+	return flag_value;
+}
+
+long c_ctf_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_ctf_engine_globals;
+}
+
+void c_ctf_engine::promote_to_simulation_authority() const
+{
+	ctf_verify_state();
+}
+
+long c_ctf_engine::parse_multiplayer_string_token(wchar_t const *token, long token_length, s_game_engine_event_data const *event, wchar_t *destination, long available_characters_to_write) const
+{
+	long characters_written = 0;
+
+	return characters_written;
 }

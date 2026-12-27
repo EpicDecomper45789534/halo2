@@ -151,3 +151,92 @@ static bool player_has_ball(long player_index)
 {
 	return game_engine_get_carried_multiplayer_weapon_index(player_index, _weapon_multiplayer_type_oddball_ball) != NONE;
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+void c_oddball_engine::build_simulation_baseline(long state_data_size, void *state_data) const
+{
+	s_oddball_engine_state_data *oddball_state_data = (s_oddball_engine_state_data *)state_data;
+
+	match_assert(THIS_FILE, 807, state_data_size==sizeof(struct s_oddball_engine_state_data));
+	match_assert(THIS_FILE, 808, state_data);
+
+	memset(oddball_state_data, 0, sizeof(struct s_oddball_engine_state_data));
+	c_game_engine::build_global_baseline(&oddball_state_data->global_state);
+}
+
+#pragma pop_macro("memset")
+
+void c_oddball_engine::build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const
+{
+	s_oddball_engine_state_data *oddball_state_data = (s_oddball_engine_state_data *)state_data;
+	unsigned long actual_update_mask = 0;
+	unsigned long global_update_mask;
+
+	match_assert(THIS_FILE, 829, update_mask);
+	match_assert(THIS_FILE, 830, *update_mask!=0);
+	match_assert(THIS_FILE, 831, state_data_size==sizeof(struct s_oddball_engine_state_data));
+	match_assert(THIS_FILE, 832, state_data);
+
+	if (global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count))
+	{
+		c_game_engine::build_global_update(global_update_mask, &actual_update_mask, &oddball_state_data->global_state);
+	}
+
+	*update_mask = actual_update_mask;
+}
+
+bool c_oddball_engine::apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const
+{
+	s_oddball_engine_state_data const *oddball_state_data = (s_oddball_engine_state_data const *)state_data;
+	bool update_success = true;
+	unsigned long global_update_mask;
+	bool global_success;
+
+	match_assert(THIS_FILE, 857, update_mask!=0);
+	match_assert(THIS_FILE, 858, state_data_size==sizeof(struct s_oddball_engine_state_data));
+	match_assert(THIS_FILE, 859, state_data);
+
+	if (global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count))
+	{
+		global_success = c_game_engine::apply_global_update(global_update_mask, &oddball_state_data->global_state);
+		update_success = update_success && global_success;
+	}
+
+	return update_success;
+}
+
+long c_oddball_engine::get_type() const
+{
+	return _game_engine_type_oddball;
+}
+
+void c_oddball_engine::game_starting() const
+{
+}
+
+void c_oddball_engine::multiplayer_weapon_register(long weapon_index) const
+{
+}
+
+void c_oddball_engine::score_header_string(c_static_wchar_string<512> *text) const
+{
+	game_engine_get_universal_string(_string_id_mp_time, text);
+}
+
+bool c_oddball_engine::test_flag(long flag) const
+{
+	bool result = false;
+
+	return result;
+}
+
+long c_oddball_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_oddball_engine_globals;
+}
+
+void c_oddball_engine::promote_to_simulation_authority() const
+{
+}

@@ -520,3 +520,11 @@ void player_control_suppress_rotate_weapons(long input_user_index)
 
 	player_control->desired_weapon_set.set_identifier = NONE;
 }
+
+void player_control_dispose(void)
+{
+}
+
+void player_control_dispose_from_old_map(void)
+{
+}

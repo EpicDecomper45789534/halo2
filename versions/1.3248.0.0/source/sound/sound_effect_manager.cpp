@@ -128,6 +128,9 @@ static void sound_effect_delete(long sound_effect_index);
 s_sound_effect_track_data *sound_effect_get_track_data(void *sound_datum_track_data);
 s_sound_effect_track_data const *sound_effect_get_track_data_const(void const *sound_datum_track_data);
 
+static void sound_effect_set_track_data(long sound_effect_index, s_sound_impulse_definition *impulse_definition);
+static bool sound_playback_has_sound_effect_components(long definition_index, long playback_designator, s_sound_effect_definition const **out_sound_effect_definition);
+
 /* ---------- globals */
 
 s_data_array *g_sound_effect_data;
@@ -172,6 +175,93 @@ static e_looping_sound_refresh_state const k_game_loop_to_loop_refresh_map[k_num
 };
 
 /* ---------- public code */
+
+#undef memset
+extern "C" void *memset(void *dest, int value, size_t size);
+
+void sound_effect_manager_refresh_from_loop(long loop_definition_index, long looping_sound_index, long controller_identifier, unsigned long playback_flags, e_looping_sound_refresh_state refresh_state)
+{
+}
+
+void sound_effect_manager_loop_stopped(long loop_definition_index, long looping_sound_index, long controller_identifier)
+{
+}
+
+void sound_effect_manager_loop_inaudible(long loop_definition_index, long looping_sound_index, long controller_identifier)
+{
+}
+
+long sound_effect_manager_create_impulse(long sound_definition_index, s_sound_impulse_definition *in_out_impulse_definition)
+{
+	long new_sound_index = NONE;
+	long new_sound_effect_index = NONE;
+	long playback_designator = TEST_BIT(in_out_impulse_definition->valid_flags, _sound_impulse_playback_designator_valid_bit) ? in_out_impulse_definition->playback_designator : NONE;
+
+	{
+		s_sound_effect_definition const *sound_effect_definition = NULL;
+
+		if (sound_playback_has_sound_effect_components(sound_definition_index, playback_designator, &sound_effect_definition))
+		{
+			new_sound_effect_index = sound_effect_new(sound_effect_definition);
+		}
+	}
+
+	if (new_sound_effect_index != NONE)
+	{
+		s_platform_sound_playback_definition const *playback = game_sound_get_platform_playback_definition(sound_definition_index, playback_designator);
+
+		if (playback != NULL && playback->flags.test(_platform_sound_playback_radio_hack_bit))
+		{
+			in_out_impulse_definition->source.flags.set(_sound_source_radioize_hack_bit, true);
+		}
+
+		sound_effect_set_track_data(new_sound_effect_index, in_out_impulse_definition);
+		new_sound_index = sound_impulse_new(sound_definition_index, in_out_impulse_definition, NULL);
+
+		if (new_sound_index != NONE)
+		{
+			s_sound_effect_datum *sound_effect = sound_effect_get(new_sound_effect_index);
+
+			sound_effect->source_type = _sound_effect_source_impulse;
+			sound_effect->source_sound_identifier = new_sound_index;
+			sound_effect->playback_flags = (word)in_out_impulse_definition->sound_playback_flags;
+			sound_effect_update_components_internal(new_sound_effect_index, _sound_effect_refresh_start);
+		}
+		else
+		{
+			sound_effect_delete(new_sound_effect_index);
+		}
+	}
+	else
+	{
+		new_sound_index = sound_impulse_new(sound_definition_index, in_out_impulse_definition, NULL);
+	}
+
+	return new_sound_index;
+}
+
+long sound_effect_manager_create_manual(long playback_designator, real scale, unsigned long playback_flags)
+{
+	long sound_effect_index = NONE;
+	s_sound_effect_definition const *sound_effect_definition = NULL;
+
+	if (sound_playback_has_sound_effect_components(NONE, playback_designator, &sound_effect_definition))
+	{
+		sound_effect_index = sound_effect_new(sound_effect_definition);
+
+		if (sound_effect_index != NONE)
+		{
+			s_sound_effect_datum *sound_effect = sound_effect_get(sound_effect_index);
+
+			sound_effect->source_type = _sound_effect_source_manual;
+			sound_effect_manager_set_scale_manual(sound_effect_index, scale);
+			sound_effect->playback_flags = (word)playback_flags;
+			sound_effect_update_components_internal(sound_effect_index, _sound_effect_refresh_start);
+		}
+	}
+
+	return sound_effect_index;
+}
 
 void sound_effect_manager_set_scale_manual(long sound_effect_index, real scale)
 {
@@ -226,6 +316,14 @@ void sound_effect_manager_dispose_from_old_map(void)
 	if (g_sound_effect_data != NULL)
 	{
 		match_assert(THIS_FILE, 422, g_sound_effect_data->actual_count==0);
+	}
+}
+
+void sound_effect_manager_dispose(void)
+{
+	if (g_sound_effect_data != NULL)
+	{
+		g_sound_effect_data = NULL;
 	}
 }
 
@@ -298,6 +396,119 @@ static void sound_effect_stop_internal(long sound_effect_index)
 	SET_BIT(sound_effect->flags, _sound_effect_source_stopped_bit, true);
 	sound_effect_update_components_internal(sound_effect_index, _sound_effect_refresh_stop);
 	SET_BIT(sound_effect->flags, _sound_effect_finished_bit, true);
+}
+
+void sound_effect_update_components_internal(long sound_effect_index, e_sound_effect_refresh_state effect_refresh_state)
+{
+	s_sound_effect_datum const *sound_effect = sound_effect_get(sound_effect_index);
+
+	match_assert(THIS_FILE, 521, !TEST_BIT(sound_effect->flags, _sound_effect_finished_bit));
+
+	c_sound_playback_controller const *controller = sound_playback_controller_get(sound_effect->playback_controller_index);
+	long controller_identifier = controller->get_identifier();
+	s_sound_source effect_source;
+	s_game_looping_sound_parameters loop_parameters;
+
+	effect_source.cylinder_height = 0.0f;
+	sound_effect_get_source(sound_effect_index, &effect_source);
+
+	if (sound_effect->source_type == _sound_effect_source_looping)
+	{
+		game_looping_sound_get_parameters(sound_effect->get_identifier(sound_effect_index), &loop_parameters);
+	}
+
+	match_assert(THIS_FILE, 537, IN_RANGE(effect_refresh_state, 0, k_number_of_sound_effect_refresh_states-1));
+
+	s_sound_effect_definition const *sound_effect_definition = sound_effect->sound_effect_definition;
+
+	for (long component_index = 0; component_index < sound_effect_definition->component_sounds.count; component_index++)
+	{
+		s_sound_effect_component_definition const *component = TAG_BLOCK_GET_ELEMENT(&sound_effect_definition->component_sounds, component_index, s_sound_effect_component_definition const);
+
+		if (component->sound.index != NONE)
+		{
+			switch (component->sound.group_tag)
+			{
+			case LOOPING_SOUND_DEFINITION_TAG:
+			{
+				looping_sound_definition const *loop_definition = (looping_sound_definition const *)tag_get(LOOPING_SOUND_DEFINITION_TAG, component->sound.index);
+
+				match_assert(THIS_FILE, 552, loop_definition);
+
+				bool use_source_loop_parameters = TEST_BIT(component->flags, _sound_effect_component_transition_with_origin_looping_sound_bit) && sound_effect->source_type == _sound_effect_source_looping;
+
+				if (use_source_loop_parameters)
+				{
+					match_assert(THIS_FILE, 560, IN_RANGE(loop_parameters.loop_state, 0, k_number_of_game_looping_sound_states-1));
+				}
+				else
+				{
+					match_assert(THIS_FILE, 564, IN_RANGE(effect_refresh_state, 0, k_number_of_sound_effect_refresh_states-1));
+				}
+
+				e_looping_sound_refresh_state loop_refresh_state = use_source_loop_parameters ?
+					k_game_loop_to_loop_refresh_map[loop_parameters.loop_state] :
+					k_effect_to_loop_refresh_map[effect_refresh_state];
+				bool use_alternate = use_source_loop_parameters ?
+					loop_parameters.use_alternate :
+					TEST_BIT(component->flags, _sound_effect_component_play_as_alternate_bit) ||
+						(sound_effect->source_stopped() && sound_effect->stopping_abnormally() && TEST_BIT(component->flags, _sound_effect_component_treat_abnormal_termination_as_alternate_bit));
+				unsigned long playback_flags = sound_effect->playback_flags;
+
+				if (TEST_BIT(loop_definition->flags, _looping_sound_always_spatialized_bit))
+				{
+					SET_BIT(playback_flags, _sound_playback_first_person_bit, false);
+				}
+
+				if (TEST_BIT(loop_definition->flags, _looping_sound_fake_spatialized_bit))
+				{
+					SET_BIT(playback_flags, _sound_playback_3d_bit, false);
+				}
+
+				unsigned long loop_flags = 0;
+
+				SET_BIT(loop_flags, _looping_sound_use_alternate_bit, use_alternate);
+				SET_BIT(loop_flags, _looping_sound_play_to_completion_bit, effect_refresh_state == _sound_effect_refresh_stop);
+
+				s_sound_source effect_loop_source = effect_source;
+
+				effect_loop_source.gain_db += component->gain_db;
+				sound_refresh_looping(component->sound.index, playback_flags, sound_effect->get_identifier(sound_effect_index), controller_identifier, &effect_loop_source, loop_refresh_state, loop_flags, 0.0f);
+				break;
+			}
+
+			case SOUND_DEFINITION_TAG:
+				if ((effect_refresh_state == _sound_effect_refresh_start && !TEST_BIT(component->flags, _sound_effect_component_dont_play_at_start_bit)) ||
+					(effect_refresh_state == _sound_effect_refresh_stop && TEST_BIT(component->flags, _sound_effect_component_play_on_stop_bit)))
+				{
+					long definition_index = component->sound.index;
+					s_sound_impulse_definition component_impulse_definition;
+
+					component_impulse_definition.valid_flags = FLAG(_sound_impulse_playback_flags_valid_bit) | FLAG(_sound_impulse_source_valid_bit) | FLAG(_sound_impulse_controller_valid_bit);
+					component_impulse_definition.sound_playback_flags = sound_effect->playback_flags;
+					component_impulse_definition.source = effect_source;
+
+					if (effect_refresh_state != _sound_effect_refresh_stop)
+					{
+						component_impulse_definition.controller_identifier = controller_identifier;
+						SET_BIT(component_impulse_definition.valid_flags, _sound_impulse_tracking_valid_bit, true);
+						component_impulse_definition.sound_tracker = &g_sound_effect_component_tracker;
+						memset(component_impulse_definition.track_data, 0, sizeof(component_impulse_definition.track_data));
+						component_impulse_definition.track_data_size = MAXIMUM_SOUND_CALLBACK_DATA;
+
+						s_sound_effect_track_data *track_data = sound_effect_get_track_data(component_impulse_definition.track_data);
+
+						track_data->sound_effect_index = sound_effect_index;
+					}
+
+					component_impulse_definition.additional_gain_db = component->gain_db;
+					SET_BIT(component_impulse_definition.valid_flags, _sound_impulse_additional_gain_valid_bit, true);
+					sound_impulse_new(definition_index, &component_impulse_definition, NULL);
+				}
+				break;
+			}
+		}
+	}
 }
 
 bool sound_effect_track_component_sound(long source_identifier, long unused_definition_index, void const *track_data, s_sound_source *source)
@@ -384,6 +595,107 @@ void sound_effect_on_origin_sound_stop(long source_identifier, long sound_datum_
 	}
 }
 
+void sound_effect_on_origin_sound_scripted_stop(long source_identifier, long sound_datum_index)
+{
+	sound_effect_on_origin_sound_stop(source_identifier, sound_datum_index, _sound_stopped_scripting);
+
+	sound_datum *sound = sound_get(sound_datum_index);
+	s_sound_effect_track_data *effect_track_data = sound_effect_get_track_data(sound->track_data);
+
+	sound->tracker = effect_track_data->original_tracker;
+	memset(effect_track_data, 0, sizeof(s_sound_effect_track_data));
+}
+
+void sound_effect_get_source(long sound_effect_index, s_sound_source *source)
+{
+	s_sound_effect_datum const *sound_effect = sound_effect_get(sound_effect_index);
+
+	switch (sound_effect->source_type)
+	{
+	case _sound_effect_source_impulse:
+	{
+		sound_datum const *source_sound = sound_get(sound_effect->get_identifier(sound_effect_index));
+
+		if (source != &source_sound->source)
+		{
+			*source = source_sound->source;
+
+			if (source->flags.test(_sound_source_radioize_hack_bit))
+			{
+				source->override_minimum_distance = sound_source_get_minimum_distance(&source_sound->source, source_sound->definition_index);
+				source->flags.set(_sound_source_overrides_minimum_distance_bit, true);
+				source->override_maximum_distance = sound_source_get_maximum_distance(&source_sound->source, source_sound->definition_index);
+				source->flags.set(_sound_source_overrides_maximum_distance_bit, true);
+				source->flags.set(_sound_source_invert_rolloff_bit, true);
+			}
+		}
+		break;
+	}
+
+	case _sound_effect_source_looping:
+		game_looping_sound_get_source(sound_effect->get_identifier(sound_effect_index), source);
+		source->default_spatialization_mode = _sound_spatialization_mode_none;
+		break;
+
+	case _sound_effect_source_manual:
+		source->default_spatialization_mode = _sound_spatialization_mode_none;
+		source->spatialization_mode = _sound_spatialization_mode_none;
+		source->scale = sound_effect->scale;
+		source->gain_db = k_maximum_sound_gain_db;
+		break;
+
+	default:
+		match_vwarn(THIS_FILE, 859, false, NULL);
+		break;
+	}
+}
+
+static void sound_effect_set_track_data(long sound_effect_index, s_sound_impulse_definition *impulse_definition)
+{
+	match_assert(THIS_FILE, 869, sound_effect_index!=NONE);
+
+	s_sound_effect_datum *sound_effect = sound_effect_get(sound_effect_index);
+
+	match_assert(THIS_FILE, 873, !TEST_BIT(impulse_definition->valid_flags, _sound_impulse_tracking_valid_bit) || impulse_definition->track_data_size+sizeof(s_sound_effect_track_data)<=MAXIMUM_SOUND_CALLBACK_DATA);
+
+	impulse_definition->track_data_size = MAXIMUM_SOUND_CALLBACK_DATA;
+
+	s_sound_effect_track_data *track_data = sound_effect_get_track_data(impulse_definition->track_data);
+
+	if (TEST_BIT(impulse_definition->valid_flags, _sound_impulse_tracking_valid_bit))
+	{
+		track_data->original_tracker = impulse_definition->sound_tracker;
+	}
+	else
+	{
+		SET_BIT(sound_effect->flags, _sound_effect_stop_tracking_bit, true);
+		track_data->original_tracker = NULL;
+	}
+
+	track_data->sound_effect_index = sound_effect_index;
+
+	impulse_definition->sound_tracker = &g_sound_effect_origin_tracker;
+	SET_BIT(impulse_definition->valid_flags, _sound_impulse_tracking_valid_bit, true);
+
+	if (TEST_BIT(impulse_definition->valid_flags, _sound_impulse_controller_valid_bit))
+	{
+		long controller_identifier = impulse_definition->controller_identifier;
+
+		sound_effect->playback_controller_index = sound_playback_controller_find_add_reference(controller_identifier);
+	}
+	else
+	{
+		long controller_identifier = create_sound_identifier(sound_effect_index, _sound_identifier_output_effect);
+
+		sound_effect->playback_controller_index = sound_playback_controller_find_or_create(controller_identifier);
+		if (sound_effect->playback_controller_index != NONE)
+		{
+			impulse_definition->controller_identifier = controller_identifier;
+			SET_BIT(impulse_definition->valid_flags, _sound_impulse_controller_valid_bit, true);
+		}
+	}
+}
+
 long sound_effect_new(s_sound_effect_definition const *sound_effect_definition)
 {
 	long sound_effect_index = NONE;
@@ -417,4 +729,50 @@ static void sound_effect_delete(long sound_effect_index)
 	}
 
 	datum_delete(g_sound_effect_data, sound_effect_index);
+}
+
+s_sound_effect_track_data *sound_effect_get_track_data(void *sound_datum_track_data)
+{
+	match_assert(THIS_FILE, 956, sound_datum_track_data);
+
+	return (s_sound_effect_track_data *)offset_pointer(sound_datum_track_data, MAXIMUM_SOUND_CALLBACK_DATA - sizeof(s_sound_effect_track_data));
+}
+
+s_sound_effect_track_data const *sound_effect_get_track_data_const(void const *sound_datum_track_data)
+{
+	match_assert(THIS_FILE, 963, sound_datum_track_data);
+
+	return (s_sound_effect_track_data const *)offset_pointer(sound_datum_track_data, MAXIMUM_SOUND_CALLBACK_DATA - sizeof(s_sound_effect_track_data));
+}
+
+static bool sound_playback_has_sound_effect_components(long definition_index, long playback_designator, s_sound_effect_definition const **out_sound_effect_definition)
+{
+	bool has_components = false;
+	s_platform_sound_playback_definition const *active_playback_definition = game_sound_get_platform_playback_definition(definition_index, playback_designator);
+	s_platform_sound_playback_definition const *default_playback = game_sound_get_default_platform_playback_definition(definition_index);
+	s_platform_sound_playback_definition const *playback = NULL;
+
+	match_assert(THIS_FILE, 976, out_sound_effect_definition);
+
+	if (active_playback_definition != NULL && active_playback_definition->sound_effect.count != 0)
+	{
+		playback = active_playback_definition;
+	}
+	else if (playback_designator == NONE && default_playback != NULL && default_playback->sound_effect.count != 0)
+	{
+		playback = default_playback;
+	}
+
+	if (playback != NULL)
+	{
+		s_sound_effect_definition const *sound_effect = active_playback_definition->sound_effect.count > 0 ? TAG_BLOCK_GET_ELEMENT(&active_playback_definition->sound_effect, 0, s_sound_effect_definition const) : NULL;
+
+		if (sound_effect != NULL)
+		{
+			has_components = sound_effect->component_sounds.count > 0;
+			*out_sound_effect_definition = sound_effect;
+		}
+	}
+
+	return has_components;
 }

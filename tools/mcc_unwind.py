@@ -118,8 +118,27 @@ def destructor_label(name):
     return "~" + name[3:].split("@", 1)[0]
 
 
+def cleanup_addresses(original, compiled):
+    """Bind all cleanup funclets to their original slots, including non-tail calls."""
+    addresses = {}
+    for (_, va), (_, name) in zip(original, compiled, strict=True):
+        if not name and not va:
+            continue
+        if not va or not name or not name.startswith("?dtor$"):
+            raise ValueError(f"Unexpected cleanup entry {name}")
+        if addresses.setdefault(name, va) != va:
+            raise ValueError(f"Inconsistent cleanup address for {name}")
+    return addresses
+
+
 def verify(image, address, bound, path, owner, name, state, cleanup, expected):
-    funclet = verify_state(actions(image, bound), state_map(path, owner), state, cleanup)
+    original = actions(image, bound)
+    compiled = state_map(path, owner)
+    funclet = verify_state(original, compiled, state, cleanup)
+    cleanups = cleanup_addresses(original, compiled)
+    for symbol, va in cleanups.items():
+        if symbol in address and address[symbol] != va:
+            raise ValueError(f"Conflicting cleanup location for {symbol}")
     references = list(mcc.object_functions(path, {funclet}))
     if len(references) != 1:
         raise ValueError(f"Missing cleanup function {funclet}")
@@ -130,13 +149,13 @@ def verify(image, address, bound, path, owner, name, state, cleanup, expected):
     pos = refs[0][0]
     if not pos or code[pos-1] not in (0xe8, 0xe9) or code[pos:pos+4] != bytes(4):
         raise ValueError(f"No direct transfer to {name}")
-    wanted = {name, owner, funclet}
-    linked = dict(mcc.linked_functions(path, {**address, funclet: cleanup}, wanted, image.base, image=image))
+    wanted = {name, owner, *cleanups}
+    linked = dict(mcc.linked_functions(path, {**address, **cleanups}, wanted, image.base, image=image))
     if linked.keys() != wanted:
         raise ValueError(f"Missing object symbols {wanted - linked.keys()}")
     for sym, body in linked.items():
-        va = cleanup if sym == funclet else address[sym]
-        if sym != funclet and len(body) != expected[sym]:
+        va = cleanups[sym] if sym in cleanups else address[sym]
+        if sym not in cleanups and len(body) != expected[sym]:
             raise ValueError(f"Incorrect length for {sym}")
         if not image.data.startswith(body, image.offset(va - image.base)):
             raise ValueError(f"Bytes differ for {sym} at {va:x}")

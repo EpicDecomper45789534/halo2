@@ -1094,24 +1094,24 @@ long c_candy_monitor_manager::get_remapped_heavy_land_vehicle_from_setting_index
 	long remapped_vehicle_index = definition_index;
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2761, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2988, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
 
 	switch (setting_index)
 	{
 	case _game_variant_heavy_land_vehicle_map_default:
 		break;
 	case _game_variant_heavy_land_vehicle_scorpion:
-		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2769, runtime_data)->vehicles, _vehicle_list_scorpion, tag_reference)->index;
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2996, runtime_data)->vehicles, _vehicle_list_scorpion, tag_reference)->index;
 		*variant_name = _string_id_multiplayer;
 		break;
 	case _game_variant_heavy_land_vehicle_wraith:
-		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2774, runtime_data)->vehicles, _vehicle_list_wraith, tag_reference)->index;
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3001, runtime_data)->vehicles, _vehicle_list_wraith, tag_reference)->index;
 		*variant_name = _string_id_multiplayer;
 		break;
 	case _game_variant_heavy_land_vehicle_random:
 		do
 		{
-			remapped_vehicle_index = get_remapped_heavy_land_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random heavy land vehicle", THIS_FILE, 2781, _game_variant_heavy_land_vehicle_scorpion, _game_variant_heavy_land_vehicle_random), variant_name);
+			remapped_vehicle_index = get_remapped_heavy_land_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random heavy land vehicle", THIS_FILE, 3008, _game_variant_heavy_land_vehicle_scorpion, _game_variant_heavy_land_vehicle_random), variant_name);
 		}
 		while (remapped_vehicle_index == NONE);
 		break;
@@ -4857,4 +4857,8 @@ void build_team_row(point2d const *origin, real alpha, wchar_t const *team_name,
 	{
 		team_row->score.valid = false;
 	}
+}
+
+void game_engine_dispose(void)
+{
 }
