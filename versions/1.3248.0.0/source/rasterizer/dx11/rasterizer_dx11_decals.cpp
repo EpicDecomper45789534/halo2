@@ -16,7 +16,7 @@
 #include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/dx9/d3d9_interfaces.h"
-#include "rasterizer_dx11_context.h"
+#include "rasterizer_dx11_constants.h"
 #undef memset
 #include "render/render.h"
 #include "shell/shell.h"
@@ -334,4 +334,79 @@ void rasterizer_decals_initialize(void)
 	match_assert(THIS_FILE, 261, local_vertex_cache);
 
 	memset(local_decal_indices, NONE, sizeof(local_decal_indices));
+}
+
+enum { k_vertex_shader_input_constants = 192 };
+static long local_bitmap_group_index;
+static long local_bitmap_index;
+extern bool local_color_dirty;
+extern pixel32 local_color;
+bool rasterizer_submit_primitive(unsigned long type, short start_vertex, long primitive_count);
+
+void rasterizer_decals_draw(long cluster_index, short flags)
+{
+	bool success= true;
+
+	match_assert(THIS_FILE, 758, global_d3d_device);
+
+	if (!rasterizer_debug_options.mode && rasterizer_debug_options.decals)
+	{
+		long decal_index= decal_get_first_decal_index(cluster_index, x_local_decal_layer);
+
+		while (decal_index != NONE)
+		{
+			decal_datum *decal= decal_get(decal_index);
+			decal_datum *master_decal= decal_get(decal->master_decal_index);
+
+			if (master_decal->last_rendered_frame_index != (short)render_globals.view_index)
+			{
+				decal_definition *definition= decal_definition_get(decal->definition_index);
+				match_assert(THIS_FILE, 773, definition);
+
+				_shader_decal *shader= &definition->shader;
+
+				master_decal->last_rendered_frame_index= (short)render_globals.view_index;
+
+				if (local_bitmap_group_index != shader->map.index || local_bitmap_index != decal->bitmap_index)
+				{
+					local_bitmap_group_index= shader->map.index;
+					local_bitmap_index= decal->bitmap_index;
+
+					rasterizer_set_texture(0, _bitmap_type_2d, _bitmap_usage_multiplicative, local_bitmap_group_index, local_bitmap_index, 0.0f);
+				}
+
+				if (local_color != decal->color || local_color_dirty)
+				{
+					local_color= decal->color;
+					local_color_dirty= false;
+
+					long const k_first_register= 10;
+					long const k_register_count= 2;
+					real v_10_11[k_register_count][4];
+
+					v_10_11[0][0]= (real)((local_color >> 16) & 0xFF) / 255.0f;
+					v_10_11[0][1]= (real)((local_color >> 8) & 0xFF) / 255.0f;
+					v_10_11[0][2]= (real)(local_color & 0xFF) / 255.0f;
+					v_10_11[0][3]= (real)(local_color >> 24) / 255.0f;
+					v_10_11[1][0]= 0.0f;
+					v_10_11[1][1]= 0.0f;
+					v_10_11[1][2]= 0.0f;
+					v_10_11[1][3]= 0.0f;
+					g_vertex_shader_constants.set(k_vertex_shader_input_constants + k_first_register, v_10_11, k_register_count);
+				}
+
+				unsigned long vertex_data_offset= lruv_block_get_address(local_vertex_cache, decal->cache_index);
+				match_assert(THIS_FILE, 818, vertex_data_offset%sizeof(struct decal_vertex)==0);
+
+				rasterizer_submit_primitive(D3DPT_TRIANGLELIST, (long)vertex_data_offset/(long)sizeof(struct decal_vertex), decal->triangle_count);
+			}
+
+			decal_index= decal->next_decal_index;
+		}
+	}
+
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_decals_draw failed");
+	}
 }
