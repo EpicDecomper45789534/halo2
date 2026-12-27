@@ -18,7 +18,12 @@
 #include "cseries/cseries_errors.h"
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #include "rasterizer_dx11_targets.h"
+struct __declspec(uuid("6f15aaf2-d208-4e89-9ab4-489535d34f9c")) ID3D11Texture2D;
+#include "rasterizer_dx11_textures.h"
+#include "rasterizer_dx11_views.h"
 #include "rasterizer_dx11_window.h"
+#include "bitmaps/bitmaps.h"
+#include "rasterizer/xbox/rasterizer_xbox_bitmaps.h"
 #include "shell/shell_pc.h"
 #include "rasterizer/rasterizer_text.h"
 #include "rasterizer/rasterizer_profile.h"
@@ -1066,43 +1071,43 @@ void rasterizer_set_display_resolution(long width, long height)
 	rasterizer_globals.widescreen= rasterizer_settings_get_screen_aspect_ratio() != 0;
 }
 
-extern ID3D11ShaderResourceView *global_d3d_texture_depth_buffer;
-extern ID3D11ShaderResourceView *global_d3d_texture_render_primary_msaa;
-extern ID3D11RenderTargetView *global_d3d_surface_render_primary_msaa;
+extern ID3D11ShaderResourceView *global_d3d_tex_white;
+extern ID3D11ShaderResourceView *global_d3d_texture_render_resolved;
+extern ID3D11RenderTargetView *global_d3d_surface_render_resolved;
 extern ID3D11RenderTargetView *global_d3d_surface_render_primary;
-extern ID3D11RenderTargetView *global_d3d_surface_render_primary_depth_stencil;
+extern ID3D11DepthStencilView *global_d3d_surface_render_primary_z;
 extern ID3D11RenderTargetView *global_d3d_surface_back_buffer;
-extern ID3D11Texture2D *global_d3d_surface_render_z;
+extern ID3D11PixelShader *global_d3d_ps_white;
 extern ID3D11RenderTargetView *global_d3d_surface_render_z_as_target_z;
 
 __declspec(noinline) void rasterizer_primary_targets_dispose(void)
 {
 	if (rasterizer_texture_release_callback)
-		rasterizer_texture_release_callback(global_d3d_surface_render_primary_msaa);
+		rasterizer_texture_release_callback(global_d3d_surface_render_resolved);
 	if (rasterizer_texture_release_callback)
 		rasterizer_texture_release_callback(global_d3d_surface_render_primary);
 	if (rasterizer_texture_release_callback)
-		rasterizer_texture_release_callback(global_d3d_surface_render_primary_depth_stencil);
+		rasterizer_texture_release_callback(global_d3d_surface_render_primary_z);
 
-	if (global_d3d_surface_render_z)
+	if (global_d3d_ps_white)
 	{
-		((IUnknown *)global_d3d_surface_render_z)->Release();
-		global_d3d_surface_render_z= NULL;
+		((IUnknown *)global_d3d_ps_white)->Release();
+		global_d3d_ps_white= NULL;
 	}
-	if (global_d3d_texture_render_primary_msaa)
+	if (global_d3d_texture_render_resolved)
 	{
-		((IUnknown *)global_d3d_texture_render_primary_msaa)->Release();
-		global_d3d_texture_render_primary_msaa= NULL;
+		((IUnknown *)global_d3d_texture_render_resolved)->Release();
+		global_d3d_texture_render_resolved= NULL;
 	}
-	if (global_d3d_surface_render_primary_msaa)
+	if (global_d3d_surface_render_resolved)
 	{
-		((IUnknown *)global_d3d_surface_render_primary_msaa)->Release();
-		global_d3d_surface_render_primary_msaa= NULL;
+		((IUnknown *)global_d3d_surface_render_resolved)->Release();
+		global_d3d_surface_render_resolved= NULL;
 	}
-	if (global_d3d_texture_depth_buffer)
+	if (global_d3d_tex_white)
 	{
-		((IUnknown *)global_d3d_texture_depth_buffer)->Release();
-		global_d3d_texture_depth_buffer= NULL;
+		((IUnknown *)global_d3d_tex_white)->Release();
+		global_d3d_tex_white= NULL;
 	}
 	if (global_d3d_texture_render_primary)
 	{
@@ -1114,10 +1119,10 @@ __declspec(noinline) void rasterizer_primary_targets_dispose(void)
 		((IUnknown *)global_d3d_surface_render_primary)->Release();
 		global_d3d_surface_render_primary= NULL;
 	}
-	if (global_d3d_surface_render_primary_depth_stencil)
+	if (global_d3d_surface_render_primary_z)
 	{
-		((IUnknown *)global_d3d_surface_render_primary_depth_stencil)->Release();
-		global_d3d_surface_render_primary_depth_stencil= NULL;
+		((IUnknown *)global_d3d_surface_render_primary_z)->Release();
+		global_d3d_surface_render_primary_z= NULL;
 	}
 
 	if (rasterizer_texture_release_callback)
@@ -1129,68 +1134,68 @@ __declspec(noinline) void rasterizer_primary_targets_dispose(void)
 	}
 }
 
-extern ID3D11ShaderResourceView *global_d3d_texture_secondary_1;
-extern ID3D11ShaderResourceView *global_d3d_texture_secondary_2;
-extern ID3D11ShaderResourceView *global_d3d_texture_secondary_3;
-extern ID3D11ShaderResourceView *global_d3d_texture_secondary_4;
-extern ID3D11ShaderResourceView *global_d3d_texture_secondary_5;
-extern ID3D11ShaderResourceView *global_d3d_texture_secondary_6;
-extern ID3D11RenderTargetView *global_d3d_surface_secondary_1;
-extern ID3D11RenderTargetView *global_d3d_surface_secondary_2;
+extern ID3D11RenderTargetView *global_d3d_surface_motion_sensor;
+extern ID3D11ShaderResourceView *global_d3d_texture_motion_sensor;
+extern ID3D11RenderTargetView *global_d3d_surface_sun_glow_primary;
+extern ID3D11RenderTargetView *global_d3d_surface_sun_glow_secondary;
+extern ID3D11ShaderResourceView *global_d3d_texture_sun_glow_primary;
+extern ID3D11ShaderResourceView *global_d3d_texture_sun_glow_secondary;
+extern ID3D11RenderTargetView *global_d3d_surface_z_as_target;
+extern ID3D11ShaderResourceView *global_d3d_texture_z_as_target;
 
 __declspec(noinline) void rasterizer_secondary_targets_dispose(void)
 {
-	if (global_d3d_texture_secondary_1)
+	if (global_d3d_surface_motion_sensor)
 	{
-		debug_track_nonheap_free(global_d3d_texture_secondary_1, THIS_FILE, 4478);
-		if (global_d3d_texture_secondary_1)
+		debug_track_nonheap_free(global_d3d_surface_motion_sensor, THIS_FILE, 4478);
+		if (global_d3d_surface_motion_sensor)
 		{
-			((IUnknown *)global_d3d_texture_secondary_1)->Release();
-			global_d3d_texture_secondary_1= NULL;
+			((IUnknown *)global_d3d_surface_motion_sensor)->Release();
+			global_d3d_surface_motion_sensor= NULL;
 		}
 	}
-	if (global_d3d_texture_secondary_2)
+	if (global_d3d_texture_motion_sensor)
 	{
-		rasterizer_deallocate_texture(global_d3d_texture_secondary_2);
-		global_d3d_texture_secondary_2= NULL;
+		rasterizer_deallocate_texture(global_d3d_texture_motion_sensor);
+		global_d3d_texture_motion_sensor= NULL;
 	}
-	if (global_d3d_texture_secondary_3)
+	if (global_d3d_surface_sun_glow_primary)
 	{
-		debug_track_nonheap_free(global_d3d_texture_secondary_3, THIS_FILE, 4490);
-		if (global_d3d_texture_secondary_3)
+		debug_track_nonheap_free(global_d3d_surface_sun_glow_primary, THIS_FILE, 4490);
+		if (global_d3d_surface_sun_glow_primary)
 		{
-			((IUnknown *)global_d3d_texture_secondary_3)->Release();
-			global_d3d_texture_secondary_3= NULL;
+			((IUnknown *)global_d3d_surface_sun_glow_primary)->Release();
+			global_d3d_surface_sun_glow_primary= NULL;
 		}
 	}
-	if (global_d3d_texture_secondary_4)
+	if (global_d3d_surface_sun_glow_secondary)
 	{
-		debug_track_nonheap_free(global_d3d_texture_secondary_4, THIS_FILE, 4495);
-		if (global_d3d_texture_secondary_4)
+		debug_track_nonheap_free(global_d3d_surface_sun_glow_secondary, THIS_FILE, 4495);
+		if (global_d3d_surface_sun_glow_secondary)
 		{
-			((IUnknown *)global_d3d_texture_secondary_4)->Release();
-			global_d3d_texture_secondary_4= NULL;
+			((IUnknown *)global_d3d_surface_sun_glow_secondary)->Release();
+			global_d3d_surface_sun_glow_secondary= NULL;
 		}
 	}
-	if (global_d3d_texture_secondary_5)
+	if (global_d3d_texture_sun_glow_primary)
 	{
-		rasterizer_deallocate_texture(global_d3d_texture_secondary_5);
-		global_d3d_texture_secondary_5= NULL;
+		rasterizer_deallocate_texture(global_d3d_texture_sun_glow_primary);
+		global_d3d_texture_sun_glow_primary= NULL;
 	}
-	if (global_d3d_texture_secondary_6)
+	if (global_d3d_texture_sun_glow_secondary)
 	{
-		rasterizer_deallocate_texture(global_d3d_texture_secondary_6);
-		global_d3d_texture_secondary_6= NULL;
+		rasterizer_deallocate_texture(global_d3d_texture_sun_glow_secondary);
+		global_d3d_texture_sun_glow_secondary= NULL;
 	}
-	if (global_d3d_surface_secondary_1)
+	if (global_d3d_surface_z_as_target)
 	{
-		((IUnknown *)global_d3d_surface_secondary_1)->Release();
-		global_d3d_surface_secondary_1= NULL;
+		((IUnknown *)global_d3d_surface_z_as_target)->Release();
+		global_d3d_surface_z_as_target= NULL;
 	}
-	if (global_d3d_surface_secondary_2)
+	if (global_d3d_texture_z_as_target)
 	{
-		((IUnknown *)global_d3d_surface_secondary_2)->Release();
-		global_d3d_surface_secondary_2= NULL;
+		((IUnknown *)global_d3d_texture_z_as_target)->Release();
+		global_d3d_texture_z_as_target= NULL;
 	}
 	if (global_d3d_surface_render_z_as_target_z)
 	{
@@ -1586,16 +1591,6 @@ void rasterizer_window_set_fog(s_render_fog const *fog)
 	global_window_parameters.fog= *fog;
 	rasterizer_fog_scene_begin(&global_window_parameters.fog, &render.camera.position, &render.camera.forward);
 }
-
-struct D3D11_BOX
-{
-	UINT left;
-	UINT top;
-	UINT front;
-	UINT right;
-	UINT bottom;
-	UINT back;
-};
 
 struct s_d3d11_rtv_vtbl
 {
@@ -2090,4 +2085,1003 @@ long rasterizer_vblank_callback(void const *data)
 bool rasterizer_wait_complete(void)
 {
 	return true;
+}
+
+enum
+{
+	DXGI_FORMAT_R32G32B32A32_FLOAT = 2,
+	DXGI_FORMAT_R32G32B32_FLOAT = 6,
+	DXGI_FORMAT_R16G16B16A16_FLOAT = 10,
+	DXGI_FORMAT_R16G16B16A16_UNORM = 11,
+	DXGI_FORMAT_R32G32_FLOAT = 16,
+	DXGI_FORMAT_D32_FLOAT_S8X24_UINT = 20,
+	DXGI_FORMAT_R8G8B8A8_TYPELESS = 27,
+	DXGI_FORMAT_R8G8B8A8_UNORM = 28,
+	DXGI_FORMAT_R8G8B8A8_UNORM_SRGB = 29,
+	DXGI_FORMAT_R16G16_FLOAT = 34,
+	DXGI_FORMAT_R16G16_UNORM = 35,
+	DXGI_FORMAT_R32_TYPELESS = 39,
+	DXGI_FORMAT_R32_FLOAT = 41,
+	DXGI_FORMAT_D24_UNORM_S8_UINT = 45,
+	DXGI_FORMAT_R8G8_UNORM = 49,
+	DXGI_FORMAT_R8G8_SNORM = 51,
+	DXGI_FORMAT_R16_TYPELESS = 53,
+	DXGI_FORMAT_R16_FLOAT = 54,
+	DXGI_FORMAT_D16_UNORM = 55,
+	DXGI_FORMAT_BC1_UNORM_SRGB = 72,
+	DXGI_FORMAT_BC2_UNORM = 74,
+	DXGI_FORMAT_BC2_UNORM_SRGB = 75,
+	DXGI_FORMAT_BC3_UNORM = 77,
+	DXGI_FORMAT_BC3_UNORM_SRGB = 78,
+	DXGI_FORMAT_BC4_UNORM = 80,
+	DXGI_FORMAT_BC5_UNORM = 83,
+	DXGI_FORMAT_B5G6R5_UNORM = 85,
+	DXGI_FORMAT_B8G8R8A8_TYPELESS = 90,
+	DXGI_FORMAT_B8G8R8A8_UNORM_SRGB = 91,
+
+	D3D11_BIND_SHADER_RESOURCE = 8,
+	D3D11_BIND_RENDER_TARGET = 32,
+	D3D11_BIND_DEPTH_STENCIL = 64,
+	D3D11_RESOURCE_MISC_TEXTURECUBE = 4,
+	D3D11_SRV_DIMENSION_TEXTURECUBE = 9
+};
+
+long rasterizer_get_format_bits_per_pixel(long format)
+{
+	bool success= true;
+	long bits_per_pixel= 0;
+
+	switch (format)
+	{
+	case DXGI_FORMAT_R8G8B8A8_TYPELESS:
+	case DXGI_FORMAT_R8G8B8A8_UNORM:
+	case DXGI_FORMAT_R8G8B8A8_UNORM_SRGB:
+	case DXGI_FORMAT_R16G16_FLOAT:
+	case DXGI_FORMAT_R16G16_UNORM:
+	case DXGI_FORMAT_R32_TYPELESS:
+	case DXGI_FORMAT_R32_FLOAT:
+	case DXGI_FORMAT_D24_UNORM_S8_UINT:
+	case DXGI_FORMAT_B8G8R8A8_UNORM:
+	case DXGI_FORMAT_B8G8R8X8_UNORM:
+	case DXGI_FORMAT_B8G8R8A8_TYPELESS:
+	case DXGI_FORMAT_B8G8R8A8_UNORM_SRGB:
+		bits_per_pixel= 32;
+		break;
+	case DXGI_FORMAT_R8G8_UNORM:
+	case DXGI_FORMAT_R8G8_SNORM:
+	case DXGI_FORMAT_R16_TYPELESS:
+	case DXGI_FORMAT_R16_FLOAT:
+	case DXGI_FORMAT_D16_UNORM:
+	case DXGI_FORMAT_BC1_UNORM:
+	case DXGI_FORMAT_BC1_UNORM_SRGB:
+	case DXGI_FORMAT_BC2_UNORM:
+	case DXGI_FORMAT_BC2_UNORM_SRGB:
+	case DXGI_FORMAT_BC3_UNORM:
+	case DXGI_FORMAT_BC3_UNORM_SRGB:
+	case DXGI_FORMAT_BC5_UNORM:
+	case DXGI_FORMAT_B5G6R5_UNORM:
+		bits_per_pixel= 16;
+		break;
+	case DXGI_FORMAT_R16G16B16A16_FLOAT:
+	case DXGI_FORMAT_R16G16B16A16_UNORM:
+	case DXGI_FORMAT_R32G32_FLOAT:
+	case DXGI_FORMAT_D32_FLOAT_S8X24_UINT:
+		bits_per_pixel= 64;
+		break;
+	case DXGI_FORMAT_R32G32B32_FLOAT:
+		bits_per_pixel= 96;
+		break;
+	case DXGI_FORMAT_BC4_UNORM:
+		bits_per_pixel= 4;
+		break;
+	case DXGI_FORMAT_R8_UNORM:
+	case DXGI_FORMAT_A8_UNORM:
+		bits_per_pixel= 8;
+		break;
+	case DXGI_FORMAT_R32G32B32A32_FLOAT:
+		bits_per_pixel= 128;
+		break;
+	default:
+		match_assert(THIS_FILE, 194, false);
+		success= false;
+	}
+
+	return bits_per_pixel;
+}
+
+#define IS_POWER_OF_2(value) (!((value) & ((value) - 1)) && (value))
+
+#define RASTERIZER_DX11_CALL_STRING(call, string) \
+	{ \
+		HRESULT hr= call; \
+		success= success && SUCCEEDED(hr); \
+		if (!success) \
+		{ \
+			rasterizer_dx11_error(hr, string); \
+		} \
+	}
+
+#define RASTERIZER_DX11_CALL(call) RASTERIZER_DX11_CALL_STRING(call, #call)
+
+extern long rasterizer_current_bitmap_offset;
+char const *bitmap_format_get_short_string(long format);
+
+bool rasterizer_allocate_texture(long width, long height, long mipmap_count, long usage, long format, bool linear, void **out_hardware_format)
+{
+	ID3D11ShaderResourceView *pResourceView= NULL;
+	ID3D11Texture2D *pTexture= NULL;
+	bool success= true;
+
+	linear|= IS_POWER_OF_2(width);
+	linear|= IS_POWER_OF_2(height);
+
+	long hardware_format= rasterizer_bitmap_format_to_hardware_format((short)format, 0, linear);
+
+	match_assert(THIS_FILE, 5784, out_hardware_format);
+	match_assert(THIS_FILE, 5785, (usage >= 0) && (usage < NUMBER_OF_RASTERIZER_TEXTURE_USAGES));
+	if (rasterizer_d3d_call_begin)
+	{
+		rasterizer_d3d_call_begin(THIS_FILE, 5789);
+	}
+	D3D11_TEXTURE2D_DESC desc;
+	if (hardware_format == NONE)
+	{
+		error(_error_silent, "bitmap uses unsupported %s texture format: %s", bitmap_type_get_string(_bitmap_type_2d), bitmap_format_get_short_string(format));
+		success= false;
+	}
+	else
+	{
+		memset(&desc, 0, sizeof(desc));
+		desc.Width= width;
+		desc.Height= height;
+		desc.MipLevels= mipmap_count + 1;
+		desc.ArraySize= 1;
+		desc.Format= hardware_format;
+		desc.SampleDesc.Count= 1;
+		desc.SampleDesc.Quality= 0;
+		desc.Usage= 0;
+		desc.BindFlags= D3D11_BIND_SHADER_RESOURCE;
+		match_vassert(THIS_FILE, 5817, usage != _rasterizer_texture_usage_depth_stencil, "usage != _rasterizer_texture_usage_depth_and_stencil");
+		if (usage == _rasterizer_texture_usage_render_target)
+		{
+			desc.BindFlags|= D3D11_BIND_RENDER_TARGET;
+		}
+
+		RASTERIZER_DX11_CALL(global_d3d->CreateTexture2D(&desc, NULL, &pTexture));
+		success= success && pTexture;
+		if (!success)
+		{
+			success= true;
+			desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+			RASTERIZER_DX11_CALL(global_d3d->CreateTexture2D(&desc, NULL, &pTexture));
+			success= success && pTexture;
+		}
+		if (success)
+		{
+			if (rasterizer_current_bitmap_offset != 0 && rasterizer_current_bitmap_offset != NONE)
+			{
+				rasterizer_set_debug_object_name(pTexture, tag_get_name(rasterizer_current_bitmap_offset));
+			}
+			RASTERIZER_DX11_CALL(global_d3d->CreateShaderResourceView(pTexture, NULL, &pResourceView));
+			if (pTexture)
+			{
+				pTexture->Release();
+				pTexture= NULL;
+			}
+		}
+	}
+	if (rasterizer_d3d_call_end)
+	{
+		rasterizer_d3d_call_end();
+	}
+	if (pResourceView)
+	{
+		bitmap_data bitmap;
+
+		bitmap.width= (short)width;
+		bitmap.height= (short)height;
+		bitmap.format= (short)format;
+		bitmap.mipmap_count= (short)mipmap_count;
+		bitmap.signature= k_bitmap_signature;
+		bitmap.flags= 0;
+		bitmap.type= _bitmap_type_2d;
+		bitmap.depth= 1;
+
+		long pixel_count= bitmap_get_pixel_count(&bitmap);
+		short bits_per_pixel= (short)rasterizer_get_format_bits_per_pixel(desc.Format);
+		long size= bits_per_pixel * pixel_count / 8;
+
+		if (rasterizer_texture_alloc_callback)
+		{
+			rasterizer_texture_alloc_callback(pResourceView, size, THIS_FILE, 5862, usage != _rasterizer_texture_usage_render_target);
+		}
+		debug_track_nonheap_alloc(pResourceView, size, _debug_memory_type_normal, THIS_FILE, 5865, "DX11", usage == _rasterizer_texture_usage_render_target ? "ShaderResourceView(RenderTarget)" : "ShaderResourceView(Texture2D)", NULL);
+	}
+	*out_hardware_format= pResourceView;
+
+	return success;
+}
+
+bool rasterizer_allocate_cube_texture(long width, long mipmap_count, long usage, long format, void **out_hardware_format)
+{
+	ID3D11ShaderResourceView *pResourceView= NULL;
+	ID3D11Texture2D *pTexture= NULL;
+	bool success= true;
+	bool linear= IS_POWER_OF_2(width);
+	long hardware_format= rasterizer_bitmap_format_to_hardware_format((short)format, 0, linear);
+
+	match_assert(THIS_FILE, 5885, out_hardware_format);
+	match_assert(THIS_FILE, 5886, (usage >= 0) && (usage < NUMBER_OF_RASTERIZER_TEXTURE_USAGES));
+	if (rasterizer_d3d_call_begin)
+	{
+		rasterizer_d3d_call_begin(THIS_FILE, 5888);
+	}
+	D3D11_TEXTURE2D_DESC texture_desc;
+	if (hardware_format == NONE)
+	{
+		error(_error_silent, "bitmap uses unsupported %s texture format: %s", bitmap_type_get_string(_bitmap_type_cube_map), bitmap_format_get_short_string(format));
+		success= false;
+	}
+	else
+	{
+		memset(&texture_desc, 0, sizeof(texture_desc));
+		texture_desc.Width= width;
+		texture_desc.Height= width;
+		texture_desc.MipLevels= mipmap_count + 1;
+		texture_desc.ArraySize= 6;
+		texture_desc.Format= hardware_format;
+		texture_desc.SampleDesc.Count= 1;
+		texture_desc.SampleDesc.Quality= 0;
+		texture_desc.Usage= 0;
+		texture_desc.BindFlags= D3D11_BIND_SHADER_RESOURCE;
+		texture_desc.MiscFlags= D3D11_RESOURCE_MISC_TEXTURECUBE;
+		match_vassert(THIS_FILE, 5911, usage != _rasterizer_texture_usage_depth_stencil, "usage != _rasterizer_texture_usage_depth_and_stencil");
+		if (usage == _rasterizer_texture_usage_render_target)
+		{
+			texture_desc.BindFlags|= D3D11_BIND_RENDER_TARGET;
+		}
+
+		RASTERIZER_DX11_CALL_STRING(global_d3d->CreateTexture2D(&texture_desc, NULL, &pTexture), "global_d3d->CreateTexture2D(&desc, NULL, &pTexture)");
+		success= success && pTexture;
+		if (!success)
+		{
+			success= true;
+			texture_desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+			RASTERIZER_DX11_CALL_STRING(global_d3d->CreateTexture2D(&texture_desc, NULL, &pTexture), "global_d3d->CreateTexture2D(&desc, NULL, &pTexture)");
+			success= success && pTexture;
+		}
+		if (success)
+		{
+			D3D11_TEXTURE2D_DESC created_desc;
+			D3D11_SHADER_RESOURCE_VIEW_DESC desc;
+
+			if (rasterizer_current_bitmap_offset != 0 && rasterizer_current_bitmap_offset != NONE)
+			{
+				rasterizer_set_debug_object_name(pTexture, tag_get_name(rasterizer_current_bitmap_offset));
+			}
+			desc.ViewDimension= D3D11_SRV_DIMENSION_TEXTURECUBE;
+			pTexture->GetDesc(&created_desc);
+			desc.Format= created_desc.Format;
+			desc.Texture2D.MostDetailedMip= 0;
+			desc.Texture2D.MipLevels= created_desc.MipLevels;
+			RASTERIZER_DX11_CALL(global_d3d->CreateShaderResourceView(pTexture, &desc, &pResourceView));
+			if (pTexture)
+			{
+				pTexture->Release();
+				pTexture= NULL;
+			}
+		}
+	}
+	if (rasterizer_d3d_call_end)
+	{
+		rasterizer_d3d_call_end();
+	}
+	if (pResourceView)
+	{
+		bitmap_data bitmap;
+		bitmap.width= (short)width;
+		bitmap.height= (short)width;
+		bitmap.format= (short)format;
+		bitmap.mipmap_count= (short)mipmap_count;
+		bitmap.signature= k_bitmap_signature;
+		bitmap.flags= 0;
+		bitmap.type= _bitmap_type_cube_map;
+		bitmap.depth= 1;
+
+		long pixel_count= bitmap_get_pixel_count(&bitmap);
+		short bits_per_pixel= (short)rasterizer_get_format_bits_per_pixel(texture_desc.Format);
+		long size= bits_per_pixel * pixel_count / 8;
+
+		if (rasterizer_texture_alloc_callback)
+		{
+			rasterizer_texture_alloc_callback(pResourceView, size, THIS_FILE, 5957, 1);
+		}
+		debug_track_nonheap_alloc(pResourceView, size, _debug_memory_type_normal, THIS_FILE, 5958, "DX11", "ShaderResourceView(CubeTexture)", NULL);
+	}
+	*out_hardware_format= pResourceView;
+
+	return success;
+}
+
+bool rasterizer_allocate_volume_texture(long width, long height, long depth, long mipmap_count, long usage, long format, void **out_hardware_format)
+{
+	ID3D11ShaderResourceView *pResourceView= NULL;
+	ID3D11Texture3D *pTexture= NULL;
+	bool success= true;
+	bool linear= IS_POWER_OF_2(width);
+
+	linear|= IS_POWER_OF_2(height);
+
+	long hardware_format= rasterizer_bitmap_format_to_hardware_format((short)format, 0, linear);
+
+	match_assert(THIS_FILE, 5981, out_hardware_format);
+	match_assert(THIS_FILE, 5982, (usage >= 0) && (usage < NUMBER_OF_RASTERIZER_TEXTURE_USAGES));
+	if (rasterizer_d3d_call_begin)
+	{
+		rasterizer_d3d_call_begin(THIS_FILE, 5984);
+	}
+	D3D11_TEXTURE3D_DESC desc;
+	if (hardware_format == NONE)
+	{
+		error(_error_silent, "bitmap uses unsupported %s texture format: %s", bitmap_type_get_string(_bitmap_type_3d), bitmap_format_get_short_string(format));
+		success= false;
+	}
+	else
+	{
+		desc.Height= height;
+		memset(&desc, 0, sizeof(desc));
+		desc.Width= width;
+		desc.Height= height;
+		desc.Depth= depth;
+		desc.MipLevels= mipmap_count + 1;
+		desc.Format= hardware_format;
+		desc.Usage= 0;
+		desc.BindFlags= D3D11_BIND_SHADER_RESOURCE;
+		match_vassert(THIS_FILE, 6004, usage != _rasterizer_texture_usage_depth_stencil, "usage != _rasterizer_texture_usage_depth_and_stencil");
+		match_assert(THIS_FILE, 6005, usage != _rasterizer_texture_usage_render_target);
+
+		RASTERIZER_DX11_CALL(global_d3d->CreateTexture3D(&desc, NULL, &pTexture));
+		success= success && pTexture;
+		if (!success)
+		{
+			success= true;
+			desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+			RASTERIZER_DX11_CALL(global_d3d->CreateTexture3D(&desc, NULL, &pTexture));
+			success= success && pTexture;
+		}
+		if (success)
+		{
+			if (rasterizer_current_bitmap_offset != 0 && rasterizer_current_bitmap_offset != NONE)
+			{
+				rasterizer_set_debug_object_name(pTexture, tag_get_name(rasterizer_current_bitmap_offset));
+			}
+			RASTERIZER_DX11_CALL(global_d3d->CreateShaderResourceView(pTexture, NULL, &pResourceView));
+			if (pTexture)
+			{
+				pTexture->Release();
+				pTexture= NULL;
+			}
+		}
+	}
+	if (rasterizer_d3d_call_end)
+	{
+		rasterizer_d3d_call_end();
+	}
+	if (pResourceView)
+	{
+		bitmap_data bitmap;
+
+		bitmap.width= (short)width;
+		bitmap.height= (short)height;
+		bitmap.format= (short)format;
+		bitmap.mipmap_count= (short)mipmap_count;
+		bitmap.signature= k_bitmap_signature;
+		bitmap.flags= 0;
+		bitmap.type= _bitmap_type_3d;
+		bitmap.depth= (char)depth;
+
+		long pixel_count= bitmap_get_pixel_count(&bitmap);
+		short bits_per_pixel= (short)rasterizer_get_format_bits_per_pixel(desc.Format);
+		long size= bits_per_pixel * pixel_count / 8;
+
+		if (rasterizer_texture_alloc_callback)
+		{
+			rasterizer_texture_alloc_callback(pResourceView, size, THIS_FILE, 6048, 1);
+		}
+		debug_track_nonheap_alloc(pResourceView, size, _debug_memory_type_normal, THIS_FILE, 6049, "DX11", "ShaderResourceView(VolumeTexture)", NULL);
+	}
+	*out_hardware_format= pResourceView;
+
+	return success;
+}
+
+extern long g_sun_glow_target_width;
+extern long g_sun_glow_target_height;
+
+struct IDXGISwapChain : IUnknown
+{
+	virtual HRESULT __stdcall SetPrivateData(REFGUID, UINT, void const *) = 0;
+	virtual HRESULT __stdcall SetPrivateDataInterface(REFGUID, IUnknown const *) = 0;
+	virtual HRESULT __stdcall GetPrivateData(REFGUID, UINT *, void *) = 0;
+	virtual HRESULT __stdcall GetParent(REFIID, void **) = 0;
+	virtual HRESULT __stdcall GetDevice(REFIID, void **) = 0;
+	virtual HRESULT __stdcall Present(UINT SyncInterval, UINT Flags) = 0;
+	virtual HRESULT __stdcall GetBuffer(UINT Buffer, REFIID riid, void **ppSurface) = 0;
+};
+
+#define global_d3d_chain ((IDXGISwapChain *)g_rasterizer_display)
+#define global_d3d_surface_backbuffer global_d3d_surface_back_buffer
+
+struct ID3DBlob : IUnknown
+{
+	virtual LPVOID __stdcall GetBufferPointer(void) = 0;
+	virtual size_t __stdcall GetBufferSize(void) = 0;
+};
+
+struct D3D11_SUBRESOURCE_DATA
+{
+	void const *pSysMem;
+	UINT SysMemPitch;
+	UINT SysMemSlicePitch;
+};
+
+struct D3D_SHADER_MACRO;
+struct ID3DInclude;
+
+enum
+{
+	D3D11_USAGE_IMMUTABLE = 1,
+	D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY = 0x1000,
+	D3D11_ERROR_FILE_NOT_FOUND = 0x887C0002
+};
+
+typedef HRESULT (WINAPI *d3d_compile_proc)(void const *data, size_t size, LPCSTR source_name, D3D_SHADER_MACRO const *defines, ID3DInclude *include, LPCSTR entry_point, LPCSTR target, UINT flags1, UINT flags2, ID3DBlob **code, ID3DBlob **errors);
+
+typedef __int64 (WINAPI *FARPROC)(void);
+
+extern "C" __declspec(dllimport) HMODULE WINAPI LoadLibraryA(LPCSTR file_name);
+extern "C" __declspec(dllimport) FARPROC WINAPI GetProcAddress(HMODULE module, LPCSTR name);
+
+static HRESULT WINAPI D3DCompile_missing(void const *data, size_t size, LPCSTR source_name, D3D_SHADER_MACRO const *defines, ID3DInclude *include, LPCSTR entry_point, LPCSTR target, UINT flags1, UINT flags2, ID3DBlob **code, ID3DBlob **errors)
+{
+	return D3D11_ERROR_FILE_NOT_FOUND;
+}
+
+inline HMODULE d3d_compiler_get_module(void)
+{
+	static HMODULE module= LoadLibraryA("D3DCompiler_47.dll");
+
+	return module;
+}
+
+inline d3d_compile_proc d3d_compiler_get_compile_proc(void)
+{
+	static d3d_compile_proc proc= (d3d_compile_proc)GetProcAddress(d3d_compiler_get_module(), "D3DCompile");
+
+	return proc ? proc : D3DCompile_missing;
+}
+
+#define SAFE_RELEASE(object) \
+	if (object) \
+	{ \
+		object->Release(); \
+		object= NULL; \
+	}
+
+#define RASTERIZER_TRACK_SCREEN_SURFACE(surface, line) \
+	{ \
+		long width= rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0; \
+		long height= rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0; \
+		\
+		if (rasterizer_texture_alloc_callback) \
+		{ \
+			rasterizer_texture_alloc_callback(surface, width * height * rasterizer_get_format_bits_per_pixel(desc.Format) / 8, THIS_FILE, line, 0); \
+		} \
+	}
+
+#define SCREEN_WIDTH (rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0)
+#define SCREEN_HEIGHT (rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0)
+
+bool rasterizer_backbuffer_surface_initialize(void)
+{
+	bool success= true;
+
+	if (global_d3d_surface_backbuffer)
+	{
+		return true;
+	}
+
+	ID3D11Texture2D *pBackBuffer= NULL;
+
+	RASTERIZER_DX11_CALL_STRING(global_d3d_chain->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&pBackBuffer), "global_d3d_chain->GetBuffer(0, __uuidof(ID3D11Texture2D), (LPVOID*)&pBackBuffer)");
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() 6");
+	}
+	else if (pBackBuffer)
+	{
+		D3D11_RENDER_TARGET_VIEW_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Format= rasterizer_globals.back_buffer_format;
+		desc.ViewDimension= D3D11_RTV_DIMENSION_TEXTURE2D;
+		desc.Texture2D.MipSlice= 0;
+
+		RASTERIZER_DX11_CALL_STRING(global_d3d->CreateRenderTargetView(pBackBuffer, &desc, &global_d3d_surface_backbuffer), "global_d3d->CreateRenderTargetView(pBackBuffer, &desc, &global_d3d_surface_backbuffer)");
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() global_d3d_surface_backbuffer");
+		}
+		else
+		{
+			RASTERIZER_TRACK_SCREEN_SURFACE(global_d3d_surface_backbuffer, 3874);
+		}
+		pBackBuffer->Release();
+	}
+
+	return success;
+}
+
+bool rasterizer_primary_targets_initialize(void)
+{
+	bool success= true;
+	ID3D11Texture2D *local_d3d_texture_render_resolved= NULL;
+
+	if (rasterizer_d3d_call_begin)
+	{
+		rasterizer_d3d_call_begin(THIS_FILE, 3897);
+	}
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Width= SCREEN_WIDTH;
+		desc.Height= SCREEN_HEIGHT;
+		desc.ArraySize= 1;
+		desc.MipLevels= 1;
+		desc.Format= rasterizer_globals.back_buffer_format;
+		desc.SampleDesc.Count= 1;
+		desc.SampleDesc.Quality= 0;
+		desc.Usage= 0;
+		desc.BindFlags= D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+		RASTERIZER_DX11_CALL(global_d3d->CreateTexture2D(&desc, NULL, &local_d3d_texture_render_resolved));
+		rasterizer_set_debug_object_name(local_d3d_texture_render_resolved, "resolved");
+	}
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() 1");
+	}
+	else
+	{
+		{
+			D3D11_SHADER_RESOURCE_VIEW_DESC desc;
+			memset(&desc, 0, sizeof(desc));
+			desc.Format= rasterizer_globals.back_buffer_format;
+			desc.ViewDimension= D3D11_SRV_DIMENSION_TEXTURE2D;
+			desc.Texture2D.MostDetailedMip= 0;
+			desc.Texture2D.MipLevels= (UINT)-1;
+
+			RASTERIZER_DX11_CALL(global_d3d->CreateShaderResourceView(local_d3d_texture_render_resolved, &desc, &global_d3d_texture_render_resolved));
+		}
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() 2");
+		}
+		else
+		{
+			D3D11_RENDER_TARGET_VIEW_DESC desc;
+			memset(&desc, 0, sizeof(desc));
+			desc.Format= rasterizer_globals.back_buffer_format;
+			desc.ViewDimension= D3D11_RTV_DIMENSION_TEXTURE2D;
+			desc.Texture2D.MipSlice= 0;
+
+			RASTERIZER_DX11_CALL(global_d3d->CreateRenderTargetView(local_d3d_texture_render_resolved, &desc, &global_d3d_surface_render_resolved));
+			if (!success)
+			{
+				error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() 3");
+			}
+			else
+			{
+				RASTERIZER_TRACK_SCREEN_SURFACE(global_d3d_surface_render_resolved, 3943);
+			}
+		}
+	}
+	SAFE_RELEASE(local_d3d_texture_render_resolved);
+
+	if (success)
+	{
+		success= rasterizer_backbuffer_surface_initialize();
+	}
+
+	ID3D11Texture2D *local_d3d_texture_render_primary= NULL;
+
+	if (success)
+	{
+		{
+			D3D11_TEXTURE2D_DESC desc;
+			memset(&desc, 0, sizeof(desc));
+			desc.Width= SCREEN_WIDTH;
+			desc.Height= SCREEN_HEIGHT;
+			desc.ArraySize= 1;
+			desc.MipLevels= 1;
+			desc.Format= rasterizer_globals.back_buffer_format;
+			desc.SampleDesc.Count= 1;
+			desc.SampleDesc.Quality= 0;
+			desc.Usage= 0;
+			desc.BindFlags= D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+			RASTERIZER_DX11_CALL(global_d3d->CreateTexture2D(&desc, NULL, &local_d3d_texture_render_primary));
+			rasterizer_set_debug_object_name(local_d3d_texture_render_primary, "primary");
+		}
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() 8");
+		}
+		else
+		{
+			{
+				D3D11_SHADER_RESOURCE_VIEW_DESC desc;
+				memset(&desc, 0, sizeof(desc));
+				desc.Format= rasterizer_globals.back_buffer_format;
+				desc.ViewDimension= D3D11_SRV_DIMENSION_TEXTURE2D;
+				desc.Texture2D.MostDetailedMip= 0;
+				desc.Texture2D.MipLevels= (UINT)-1;
+
+				RASTERIZER_DX11_CALL(global_d3d->CreateShaderResourceView(local_d3d_texture_render_primary, &desc, &global_d3d_texture_render_primary));
+			}
+			if (!success)
+			{
+				error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() global_d3d_texture_render_primary");
+			}
+			else
+			{
+				D3D11_RENDER_TARGET_VIEW_DESC desc;
+				memset(&desc, 0, sizeof(desc));
+				desc.Format= rasterizer_globals.back_buffer_format;
+				desc.ViewDimension= D3D11_RTV_DIMENSION_TEXTURE2D;
+				desc.Texture2D.MipSlice= 0;
+
+				RASTERIZER_DX11_CALL(global_d3d->CreateRenderTargetView(local_d3d_texture_render_primary, &desc, &global_d3d_surface_render_primary));
+				if (!success)
+				{
+					error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() global_d3d_surface_render_primary");
+				}
+				else
+				{
+					RASTERIZER_TRACK_SCREEN_SURFACE(global_d3d_surface_render_primary, 4028);
+				}
+			}
+		}
+		SAFE_RELEASE(local_d3d_texture_render_primary);
+	}
+
+	ID3D11Texture2D *local_d3d_texture_render_primary_z= NULL;
+
+	if (success)
+	{
+		{
+			D3D11_TEXTURE2D_DESC desc;
+			memset(&desc, 0, sizeof(desc));
+			desc.Width= SCREEN_WIDTH;
+			desc.Height= SCREEN_HEIGHT;
+			desc.ArraySize= 1;
+			desc.MipLevels= 1;
+			desc.Format= rasterizer_globals.depth_stencil_format;
+			desc.SampleDesc.Count= 1;
+			desc.SampleDesc.Quality= 0;
+			desc.Usage= 0;
+			desc.BindFlags= D3D11_BIND_DEPTH_STENCIL;
+
+			RASTERIZER_DX11_CALL(global_d3d->CreateTexture2D(&desc, NULL, &local_d3d_texture_render_primary_z));
+			rasterizer_set_debug_object_name(local_d3d_texture_render_primary_z, "primary_z");
+		}
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() 11");
+		}
+		else
+		{
+			D3D11_DEPTH_STENCIL_VIEW_DESC desc;
+			memset(&desc, 0, sizeof(desc));
+			desc.Format= rasterizer_globals.depth_stencil_format;
+			desc.ViewDimension= D3D11_DSV_DIMENSION_TEXTURE2D;
+			desc.Texture2D.MipSlice= 0;
+
+			RASTERIZER_DX11_CALL(global_d3d->CreateDepthStencilView(local_d3d_texture_render_primary_z, &desc, &global_d3d_surface_render_primary_z));
+			if (!success)
+			{
+				error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() global_d3d_surface_render_primary_z");
+			}
+			else
+			{
+				RASTERIZER_TRACK_SCREEN_SURFACE(global_d3d_surface_render_primary_z, 4069);
+			}
+		}
+		SAFE_RELEASE(local_d3d_texture_render_primary_z);
+	}
+
+	global_d3d_ps_white= NULL;
+	{
+		char const *whiteSource= "float4 main() : COLOR { return float4(1.0f, 1.0f, 0.0f, 1.0f); }";
+		ID3DBlob *pBuffer= NULL;
+		ID3DBlob *pErrors= NULL;
+
+		RASTERIZER_DX11_CALL_STRING(d3d_compiler_get_compile_proc()(whiteSource, (UINT)strlen(whiteSource), NULL, NULL, NULL, "main", "ps_5_0", D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY, 0, &pBuffer, &pErrors),
+			"DELAYED_CALL(D3DCompile)(whiteSource, (UINT)strlen(whiteSource), NULL, NULL, NULL, \"main\", \"ps_5_0\", D3DCOMPILE_ENABLE_BACKWARDS_COMPATIBILITY, 0, &pBuffer, &pErrors)");
+		if (success && pBuffer)
+		{
+			RASTERIZER_DX11_CALL_STRING(global_d3d->CreatePixelShader(pBuffer->GetBufferPointer(), pBuffer->GetBufferSize(), NULL, &global_d3d_ps_white), "CreatePixelShader");
+			pBuffer->Release();
+		}
+	}
+	if (!global_d3d_ps_white)
+	{
+		success= false;
+	}
+	if (success)
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Width= 1;
+		desc.Height= 1;
+		desc.MipLevels= 1;
+		desc.ArraySize= 1;
+		desc.Format= DXGI_FORMAT_R8G8B8A8_UNORM;
+		desc.SampleDesc.Count= 1;
+		desc.SampleDesc.Quality= 0;
+		desc.Usage= D3D11_USAGE_IMMUTABLE;
+		desc.BindFlags= D3D11_BIND_SHADER_RESOURCE;
+		desc.CPUAccessFlags= 0;
+		desc.MiscFlags= 0;
+		unsigned long white= 0xFFFFFFFF;
+		D3D11_SUBRESOURCE_DATA data= { &white, sizeof(white), sizeof(white) };
+		ID3D11Texture2D *pTexture= NULL;
+
+		RASTERIZER_DX11_CALL(global_d3d->CreateTexture2D(&desc, &data, &pTexture));
+		rasterizer_set_debug_object_name(pTexture, "white");
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() 15");
+		}
+		else
+		{
+			RASTERIZER_DX11_CALL(global_d3d->CreateShaderResourceView(pTexture, NULL, &global_d3d_tex_white));
+			SAFE_RELEASE(pTexture);
+			if (!success)
+			{
+				error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() 16");
+			}
+		}
+	}
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_primary_targets_initialize() failed to capture D3D render surface(s)");
+	}
+	if (rasterizer_d3d_call_end)
+	{
+		rasterizer_d3d_call_end();
+	}
+
+	return success;
+}
+
+bool rasterizer_secondary_targets_initialize(void)
+{
+	bool success= true;
+	ID3D11Texture2D *local_d3d_texture_z_as_target= NULL;
+
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Width= SCREEN_WIDTH;
+		desc.Height= SCREEN_HEIGHT;
+		desc.ArraySize= 1;
+		desc.MipLevels= 1;
+		desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+		desc.SampleDesc.Count= 1;
+		desc.SampleDesc.Quality= 0;
+		desc.Usage= 0;
+		desc.BindFlags= D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+		RASTERIZER_DX11_CALL(global_d3d->CreateTexture2D(&desc, NULL, &local_d3d_texture_z_as_target));
+		rasterizer_set_debug_object_name(local_d3d_texture_z_as_target, "z_as_target");
+	}
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_secondary_targets_initialize() local_d3d_texture_z_as_target");
+	}
+	else
+	{
+		{
+			D3D11_SHADER_RESOURCE_VIEW_DESC desc;
+			memset(&desc, 0, sizeof(desc));
+			desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+			desc.ViewDimension= D3D11_SRV_DIMENSION_TEXTURE2D;
+			desc.Texture2D.MostDetailedMip= 0;
+			desc.Texture2D.MipLevels= (UINT)-1;
+
+			RASTERIZER_DX11_CALL(global_d3d->CreateShaderResourceView(local_d3d_texture_z_as_target, &desc, &global_d3d_texture_z_as_target));
+		}
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_secondary_targets_initialize() global_d3d_texture_z_as_target");
+		}
+		else
+		{
+			D3D11_RENDER_TARGET_VIEW_DESC desc;
+			memset(&desc, 0, sizeof(desc));
+			desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+			desc.ViewDimension= D3D11_RTV_DIMENSION_TEXTURE2D;
+			desc.Texture2D.MipSlice= 0;
+
+			RASTERIZER_DX11_CALL(global_d3d->CreateRenderTargetView(local_d3d_texture_z_as_target, &desc, &global_d3d_surface_z_as_target));
+			if (!success)
+			{
+				error(_error_silent, "### ERROR rasterizer_secondary_targets_initialize() global_d3d_surface_z_as_target");
+			}
+			else
+			{
+				RASTERIZER_TRACK_SCREEN_SURFACE(global_d3d_surface_z_as_target, 4210);
+			}
+		}
+	}
+	SAFE_RELEASE(local_d3d_texture_z_as_target);
+
+	if (rasterizer_globals.unknownE1)
+	{
+		D3D11_TEXTURE2D_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Width= SCREEN_WIDTH;
+		desc.Height= SCREEN_HEIGHT;
+		desc.ArraySize= 1;
+		desc.MipLevels= 1;
+		desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+		desc.SampleDesc.Count= 1;
+		desc.SampleDesc.Quality= 0;
+		desc.Usage= 0;
+		desc.BindFlags= D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
+
+		RASTERIZER_DX11_CALL(global_d3d->CreateTexture2D(&desc, NULL, &local_d3d_texture_z_as_target));
+		rasterizer_set_debug_object_name(local_d3d_texture_z_as_target, "render_z_as_target");
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_secondary_targets_initialize() local_d3d_texture_z_as_target");
+		}
+		else
+		{
+			D3D11_RENDER_TARGET_VIEW_DESC desc;
+			memset(&desc, 0, sizeof(desc));
+			desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+			desc.ViewDimension= D3D11_RTV_DIMENSION_TEXTURE2D;
+			desc.Texture2D.MipSlice= 0;
+
+			RASTERIZER_DX11_CALL(global_d3d->CreateRenderTargetView(local_d3d_texture_z_as_target, &desc, &global_d3d_surface_render_z_as_target_z));
+			if (!success)
+			{
+				error(_error_silent, "### ERROR rasterizer_secondary_targets_initialize() global_d3d_surface_z_as_target");
+			}
+			else
+			{
+				RASTERIZER_TRACK_SCREEN_SURFACE(global_d3d_surface_render_z_as_target_z, 4289);
+			}
+		}
+		SAFE_RELEASE(local_d3d_texture_z_as_target);
+	}
+
+	success= rasterizer_allocate_texture(g_motion_sensor_resolution, g_motion_sensor_resolution, 0, _rasterizer_texture_usage_render_target, (long)_bitmap_format_a8r8g8b8, false, (void **)&global_d3d_texture_motion_sensor);
+	match_assert(THIS_FILE, 4319, global_d3d_texture_motion_sensor);
+	{
+		ID3D11Resource *pResource= NULL;
+
+		global_d3d_texture_motion_sensor->GetResource(&pResource);
+		rasterizer_set_debug_object_name(pResource, "motion_sensor");
+
+		D3D11_RENDER_TARGET_VIEW_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+		desc.ViewDimension= D3D11_RTV_DIMENSION_TEXTURE2D;
+		desc.Texture2D.MipSlice= 0;
+
+		RASTERIZER_DX11_CALL(global_d3d->CreateRenderTargetView(pResource, &desc, &global_d3d_surface_motion_sensor));
+		SAFE_RELEASE(pResource);
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_secondary_targets_initialize() global_d3d_surface_motion_sensor");
+		}
+		else
+		{
+			long width= g_motion_sensor_resolution;
+			long height= g_motion_sensor_resolution;
+			long size= width * height * rasterizer_get_format_bits_per_pixel(desc.Format) / 8;
+
+			if (rasterizer_texture_alloc_callback)
+			{
+				rasterizer_texture_alloc_callback(global_d3d_surface_motion_sensor, size, THIS_FILE, 4342, 0);
+			}
+			debug_track_nonheap_alloc(global_d3d_surface_motion_sensor, size, _debug_memory_type_normal, THIS_FILE, 4343, "DX11", "RenderTargetView", "global_d3d_surface_motion_sensor");
+		}
+	}
+	if (!global_d3d_texture_motion_sensor || !global_d3d_surface_motion_sensor)
+	{
+		success= false;
+	}
+
+	g_sun_glow_target_height= (long)(rasterizer_globals.height * g_sun_glow_scale);
+	g_sun_glow_target_width= g_sun_glow_target_height;
+	success= success && rasterizer_allocate_texture(g_sun_glow_target_width, g_sun_glow_target_height, 0, _rasterizer_texture_usage_render_target, (long)_bitmap_format_a8r8g8b8, false, (void **)&global_d3d_texture_sun_glow_primary);
+	if (success)
+	{
+		ID3D11Resource *pResource= NULL;
+
+		global_d3d_texture_sun_glow_primary->GetResource(&pResource);
+		rasterizer_set_debug_object_name(pResource, "sun_glow_primary");
+
+		D3D11_RENDER_TARGET_VIEW_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+		desc.ViewDimension= D3D11_RTV_DIMENSION_TEXTURE2D;
+		desc.Texture2D.MipSlice= 0;
+
+		RASTERIZER_DX11_CALL(global_d3d->CreateRenderTargetView(pResource, &desc, &global_d3d_surface_sun_glow_primary));
+		SAFE_RELEASE(pResource);
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_secondary_targets_initialize() global_d3d_surface_sun_glow_primary");
+		}
+		else
+		{
+			long width= g_sun_glow_target_width;
+			long height= g_sun_glow_target_height;
+			long size= width * height * rasterizer_get_format_bits_per_pixel(desc.Format) / 8;
+
+			if (rasterizer_texture_alloc_callback)
+			{
+				rasterizer_texture_alloc_callback(global_d3d_surface_sun_glow_primary, size, THIS_FILE, 4390, 0);
+			}
+			debug_track_nonheap_alloc(global_d3d_surface_sun_glow_primary, size, _debug_memory_type_normal, THIS_FILE, 4391, "DX11", "RenderTargetView", "global_d3d_surface_sun_glow_primary");
+		}
+	}
+	success= success && rasterizer_allocate_texture(g_sun_glow_target_width, g_sun_glow_target_height, 0, _rasterizer_texture_usage_render_target, (long)_bitmap_format_a8r8g8b8, false, (void **)&global_d3d_texture_sun_glow_secondary);
+	if (success)
+	{
+		ID3D11Resource *pResource= NULL;
+
+		global_d3d_texture_sun_glow_secondary->GetResource(&pResource);
+		rasterizer_set_debug_object_name(pResource, "sun_glow_secondary");
+
+		D3D11_RENDER_TARGET_VIEW_DESC desc;
+		memset(&desc, 0, sizeof(desc));
+		desc.Format= DXGI_FORMAT_B8G8R8A8_UNORM;
+		desc.ViewDimension= D3D11_RTV_DIMENSION_TEXTURE2D;
+		desc.Texture2D.MipSlice= 0;
+
+		RASTERIZER_DX11_CALL(global_d3d->CreateRenderTargetView(pResource, &desc, &global_d3d_surface_sun_glow_secondary));
+		SAFE_RELEASE(pResource);
+		if (!success)
+		{
+			error(_error_silent, "### ERROR rasterizer_secondary_targets_initialize() global_d3d_surface_sun_glow_secondary");
+		}
+		else
+		{
+			long width= g_sun_glow_target_width;
+			long height= g_sun_glow_target_height;
+			long size= width * height * rasterizer_get_format_bits_per_pixel(desc.Format) / 8;
+
+			if (rasterizer_texture_alloc_callback)
+			{
+				rasterizer_texture_alloc_callback(global_d3d_surface_sun_glow_secondary, size, THIS_FILE, 4427, 0);
+			}
+			debug_track_nonheap_alloc(global_d3d_surface_sun_glow_secondary, size, _debug_memory_type_normal, THIS_FILE, 4428, "DX11", "RenderTargetView", "global_d3d_surface_sun_glow_secondary");
+		}
+	}
+	if (!global_d3d_texture_sun_glow_primary || !global_d3d_surface_sun_glow_primary || !global_d3d_texture_sun_glow_secondary || !global_d3d_surface_sun_glow_secondary)
+	{
+		success= false;
+	}
+	system_debug_memory_internal("after allocating sun-glow render targets", THIS_FILE, 4440);
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_secondary_targets_initialize() failed to create offscreen surface(s)");
+	}
+
+	return success;
 }
