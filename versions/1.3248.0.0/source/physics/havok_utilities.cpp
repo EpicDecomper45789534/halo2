@@ -300,3 +300,20 @@ void hkMatrix3_from_matrix3x3(hkMatrix3 *rotation, real_matrix3x3 const *matrix)
 	hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(reinterpret_cast<real *>(rotation) + 4), &matrix->left);
 	hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(reinterpret_cast<real *>(rotation) + 8), &matrix->up);
 }
+
+// MCC uses 0x30 bytes for the code header and reads its size at +0x20.
+struct s_mopp_code_layout
+{
+	byte opaque[0x20];
+	long size;
+	byte reserved[0xC];
+};
+
+hkMoppCode *mopp_code_data_get_mopp_code(tag_data *data, long offset)
+{
+	hkMoppCode *mopp_code = TAG_DATA_GET_POINTER(data, offset, sizeof(s_mopp_code_layout), hkMoppCode);
+
+	match_vassert(THIS_FILE, 1545, offset + reinterpret_cast<s_mopp_code_layout const *>(mopp_code)->size <= data->size, "offset+mopp_code->getSize()<=data->size");
+
+	return mopp_code;
+}

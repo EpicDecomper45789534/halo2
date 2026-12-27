@@ -124,3 +124,22 @@ public:
 };
 
 long havok_entity_get_havok_component_index(hkEntity const *entity);
+
+// The contact event supplies two body pointers at +0x10 and +0x18.
+class hkShape;
+class hkCdBody
+{
+public:
+	hkShape const *shape;
+	byte opaque[0x10];
+	hkCdBody const *parent;
+};
+
+struct hkContactPointAddedEvent
+{
+	byte opaque[0x10];
+	hkCdBody const *body_a;
+	hkCdBody const *body_b;
+};
+
+long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);
