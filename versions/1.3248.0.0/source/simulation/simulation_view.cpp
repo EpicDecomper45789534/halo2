@@ -38,16 +38,22 @@
 /* ---------- constants */
 
 #undef memset
+#undef memcmp
 
-enum { k_distributed_game_results_message_type = 45 };
+enum
+{
+	k_view_establishment_message_type = 41,
+	k_distributed_game_results_message_type = 45
+};
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\simulation_view.cpp"
 
 enum
 {
-	k_synchronous_client_maximum_block_milliseconds = 2000,
 	k_synchronous_catchup_maximum_gamestate_block_size = 1024
 };
+
+static long k_synchronous_client_maximum_block_milliseconds = 16000;
 
 /* ---------- types */
 
@@ -718,6 +724,241 @@ void c_simulation_view::detach_observer_channel()
 	m_channel_index = NONE;
 	m_observer_channel_index = NONE;
 	m_observer = NULL;
+}
+
+void c_simulation_view::set_view_establishment(long establishment_mode, long establishment_identifier)
+{
+	match_assert(THIS_FILE, 616, exists());
+	match_assert(THIS_FILE, 617, establishment_mode>=0 && establishment_mode<k_simulation_view_establishment_mode_count);
+	match_assert(THIS_FILE, 620, m_world!=NULL);
+	match_assert(THIS_FILE, 621, m_channel_index!=NONE);
+
+	if (is_dead(NULL))
+	{
+		match_assert(THIS_FILE, 626, establishment_mode==_simulation_view_establishment_mode_none);
+	}
+
+	bool valid_mode;
+	if (establishment_mode < _simulation_view_establishment_mode_established)
+	{
+		valid_mode = establishment_identifier == NONE;
+	}
+	else if (establishment_mode == _simulation_view_establishment_mode_established)
+	{
+		valid_mode = establishment_identifier >= 0;
+	}
+	else
+	{
+		valid_mode = establishment_identifier == m_view_establishment_identifier && establishment_mode == m_view_establishment_mode + 1;
+	}
+
+	if (!valid_mode)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:view: view %s mode logic error: not uniformly ascending while above established (%d/%d -> %d/%d)", get_view_description(), m_view_establishment_mode, m_view_establishment_identifier, establishment_mode, establishment_identifier));
+		kill_view(_simulation_view_reason_mode_error);
+	}
+	else if (m_view_establishment_mode == establishment_mode && m_view_establishment_identifier == establishment_identifier)
+	{
+		NETWORK_EVENT(_network_event_level_status, ("networking:simulation:view: view %s suppressing duplicate mode %d/%d", get_view_description(), m_view_establishment_mode, m_view_establishment_identifier));
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_status, ("networking:simulation:view: view %s mode change %d/%d -> %d/%d", get_view_description(), m_view_establishment_mode, m_view_establishment_identifier, establishment_mode, establishment_identifier));
+
+		m_view_establishment_mode = establishment_mode;
+		m_view_establishment_identifier = establishment_identifier;
+
+		s_network_message_view_establishment message;
+		memset(&message, 0, sizeof(message));
+		message.establishment_mode = m_view_establishment_mode;
+		message.establishment_identifier = m_view_establishment_identifier;
+		send_message(k_view_establishment_message_type, sizeof(message), &message, false);
+
+		update_view_activation_state();
+	}
+}
+
+bool c_simulation_view::handle_remote_establishment(long establishment_mode, long establishment_identifier)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 700, exists());
+	match_assert(THIS_FILE, 701, establishment_mode>=0 && establishment_mode<k_simulation_view_establishment_mode_count);
+
+	if (m_world != NULL && m_channel_index != NONE)
+	{
+		bool send_current_mode = false;
+		long previous_mode = m_view_establishment_mode;
+		long previous_identifier = m_view_establishment_identifier;
+		long previous_remote_mode = m_remote_establishment_mode;
+		long previous_remote_identifier = m_remote_establishment_identifier;
+
+		m_remote_establishment_mode = establishment_mode;
+		m_remote_establishment_identifier = establishment_identifier;
+
+		if (is_dead(NULL))
+		{
+			NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote %s mode %d/%d -> %d/%d but we are dead (currently %d/%d)", get_view_description(), is_client_view() ? "client" : "authority", previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+		}
+		else if (is_client_view())
+		{
+			if (m_view_establishment_mode < _simulation_view_establishment_mode_established)
+			{
+				match_assert(THIS_FILE, 739, m_view_establishment_identifier==NONE);
+
+				if (m_remote_establishment_mode < _simulation_view_establishment_mode_established && m_remote_establishment_identifier == NONE)
+				{
+					NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote client mode %d/%d -> %d/%d is non-established (authority %d/%d)", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote client mode %d/%d -> %d/%d is erroneously established (authority %d/%d), resending", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+					send_current_mode = true;
+				}
+			}
+			else if (m_view_establishment_mode == _simulation_view_establishment_mode_established)
+			{
+				match_assert(THIS_FILE, 763, m_view_establishment_identifier>=0);
+
+				if (m_remote_establishment_mode == _simulation_view_establishment_mode_established && m_remote_establishment_identifier == m_view_establishment_identifier)
+				{
+					NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote client mode %d/%d -> %d/%d acknowledging establishment (authority %d/%d)", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+				}
+				else if (previous_remote_mode == _simulation_view_establishment_mode_established && previous_remote_identifier == m_view_establishment_identifier)
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:view: view %s remote client mode %d/%d -> %d/%d abort establishment (authority %d/%d), dying", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+					kill_view(_simulation_view_reason_mode_error);
+				}
+				else if (m_remote_establishment_mode < _simulation_view_establishment_mode_connected)
+				{
+					NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote client mode %d/%d -> %d/%d disconnects client (authority %d/%d), disconnecting", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+					set_view_establishment(_simulation_view_establishment_mode_connected, NONE);
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote client mode %d/%d -> %d/%d does not establish (authority %d/%d), waiting", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+					send_current_mode = true;
+				}
+			}
+			else
+			{
+				match_assert(THIS_FILE, 816, m_view_establishment_identifier>=0);
+
+				if (m_remote_establishment_mode == _simulation_view_establishment_mode_none)
+				{
+					NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote client mode %d/%d -> %d/%d died (authority %d/%d), dying", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+					kill_view(_simulation_view_reason_remote_ended);
+				}
+				else if (m_remote_establishment_identifier == m_view_establishment_identifier && m_remote_establishment_mode > _simulation_view_establishment_mode_established && m_remote_establishment_mode <= m_view_establishment_mode && m_remote_establishment_mode == previous_remote_mode + 1)
+				{
+					NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote client mode %d/%d -> %d/%d acknowledged (authority %d/%d)", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("networking:simulation:view: view %s remote client mode %d/%d -> %d/%d establishment error (authority %d/%d), dying", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+					kill_view(_simulation_view_reason_mode_error);
+				}
+			}
+		}
+		else
+		{
+			if (establishment_mode == _simulation_view_establishment_mode_established && m_view_establishment_identifier == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote authority mode %d/%d -> %d/%d initiating establishment (currently %d/%d)", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+				set_view_establishment(establishment_mode, establishment_identifier);
+			}
+			else if (establishment_mode >= _simulation_view_establishment_mode_established && m_view_establishment_identifier == establishment_identifier)
+			{
+				NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote authority mode %d/%d -> %d/%d continuing establishment (currently %d/%d)", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+				set_view_establishment(establishment_mode, establishment_identifier);
+			}
+			else if (m_view_establishment_mode >= _simulation_view_establishment_mode_established)
+			{
+				NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote authority mode %d/%d -> %d/%d disconnects us (currently %d/%d), dying", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+				kill_view(_simulation_view_reason_remote_ended);
+			}
+			else if (previous_remote_mode == _simulation_view_establishment_mode_none && establishment_mode > _simulation_view_establishment_mode_none)
+			{
+				NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote authority mode %d/%d -> %d/%d newly created, resending local mode %d/%d", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+				send_current_mode = true;
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s remote authority mode %d/%d -> %d/%d ignored as unestablished/unrecognized (currently %d/%d)", get_view_description(), previous_remote_mode, previous_remote_identifier, m_remote_establishment_mode, m_remote_establishment_identifier, m_view_establishment_mode, m_view_establishment_identifier));
+			}
+		}
+
+		if (send_current_mode)
+		{
+			s_network_message_view_establishment message;
+			memset(&message, 0, sizeof(message));
+			message.establishment_mode = m_view_establishment_mode;
+			message.establishment_identifier = m_view_establishment_identifier;
+			send_message(k_view_establishment_message_type, sizeof(message), &message, false);
+		}
+
+		update_view_activation_state();
+		success = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:view: view %s ignoring mode %d/%d, not attached to a channel", get_view_description(), establishment_mode, establishment_identifier));
+	}
+
+	return success;
+}
+
+void c_simulation_view::synchronous_client_block(bool blocked)
+{
+	match_assert(THIS_FILE, 1639, exists());
+	match_assert(THIS_FILE, 1640, m_view_type==_simulation_view_type_synchronous_to_remote_client);
+
+	if (blocked && !m_synchronous_client_blocked)
+	{
+		m_synchronous_client_block_start_time = network_time_get();
+	}
+	m_synchronous_client_blocked = blocked;
+
+	if (m_synchronous_client_blocked && network_time_since(m_synchronous_client_block_start_time) >= k_synchronous_client_maximum_block_milliseconds)
+	{
+		NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view [%s] has blocked for [%dms] and is now dead at update/time [#%d]/[#%d]", get_view_description(), network_time_since(m_synchronous_client_block_start_time), m_world->get_next_update_number(), m_world->get_time()));
+		kill_view(_simulation_view_reason_synchronous_block);
+	}
+}
+
+void c_game_results_replicator::send_game_results_update()
+{
+	s_network_message_distributed_game_results message;
+	s_game_results_incremental current_incremental;
+
+	match_assert(THIS_FILE, 2617, game_results_get_game_recording());
+	match_assert(THIS_FILE, 2618, m_sending_updates);
+	match_assert(THIS_FILE, 2619, m_view->is_distributed());
+	match_assert(THIS_FILE, 2620, m_view->is_client_view());
+
+	game_results_get_incremental(&current_incremental);
+	if (memcmp(&current_incremental, &m_game_results_incremental, sizeof(m_game_results_incremental)) != 0)
+	{
+		if (m_game_results_incremental.finalized)
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:view: send_game_results_update: view %s attempting to send game result update when results are finalized", m_view->get_view_description()));
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: send_game_results_update: view %s sending game result incremental update %d", m_view->get_view_description(), m_update_number));
+
+			memset(&message, 0, sizeof(message));
+			message.establishment_identifier = m_view->get_view_establishment_identifier();
+			message.update_number = m_update_number;
+			game_results_calculate_incremental_update(&m_game_results_incremental, &current_incremental, &message.incremental_update);
+			m_view->send_message(k_distributed_game_results_message_type, sizeof(message), &message, false);
+
+			m_game_results_incremental = current_incremental;
+			m_update_number++;
+		}
+	}
+
+	m_update_timestamp = network_time_get();
 }
 
 void c_simulation_view::send_message(long message_type, long message_size, void const *message_payload, bool out_of_band) const
