@@ -57,8 +57,8 @@ struct game_time_globals_definition
 	real rate_scale_duration;
 	real rate_scale_initial;
 	real rate_scale_final;
-	long unknown24;
-	real unknown28;
+	long rally_point_time;
+	real last_elapsed_ticks;
 };
 
 struct s_game_time_statistics
@@ -77,11 +77,13 @@ void game_time_set(long game_time);
 
 void game_time_set_rate_scale_direct(real rate_scale);
 static void game_time_statistics_start(void);
+static void game_time_statistics_frame(real world_dt, real game_dt, real ticks_desired, long ticks_target, long ticks_limit, long ticks_available, long ticks_elapsed, real ticks_leftover, bool discontinuity);
 static void game_time_statistics_stop(void);
 
 /* ---------- globals */
 
 real debug_game_speed = 1.0f;
+real debug_game_network_catchup = 0.05f;
 bool debug_pause_game;
 bool debug_pause_game_active;
 bool debug_game_time_lock;
@@ -113,7 +115,7 @@ void game_time_initialize_for_new_map(void)
 	game_time_globals->speed = 1.0f;
 	game_time_statistics_start();
 	game_time_globals->initialized = true;
-	game_time_globals->unknown28 = 0.0f;
+	game_time_globals->last_elapsed_ticks = 0.0f;
 }
 
 void game_time_dispose_from_old_map(void)
@@ -139,6 +141,20 @@ real game_time_get_safe_in_seconds(void)
 	return 0.0f;
 }
 
+long game_time_get_rally_point(void)
+{
+	match_assert(THIS_FILE, 174, game_time_globals && game_time_globals->initialized);
+
+	return game_time_globals->rally_point_time;
+}
+
+void game_time_set_rally_point(void)
+{
+	match_assert(THIS_FILE, 182, game_time_globals && game_time_globals->initialized);
+
+	game_time_globals->rally_point_time = game_time_globals->time;
+}
+
 long game_time_get(void)
 {
 	match_assert(THIS_FILE, 193, game_time_globals && game_time_globals->initialized);
@@ -152,6 +168,226 @@ void game_time_set(long game_time)
 	match_assert(THIS_FILE, 205, game_is_networked() && !simulation_in_progress());
 	match_assert(THIS_FILE, 208, game_time>=0);
 	game_time_globals->time = game_time;
+}
+
+void game_time_update(real world_dt, real *elapsed_game_dt, long *elapsed_game_ticks)
+{
+	real game_ticks_leftover = 0.0f;
+	real game_dt = 0.0f;
+	real game_ticks_desired = 0.0f;
+	long game_ticks_target = 0;
+	long game_ticks_limit = 0;
+	long game_ticks_available = 0;
+	long game_ticks_elapsed = 0;
+	bool game_time_discontinuity = false;
+
+	if (debug_pause_game != debug_pause_game_active)
+	{
+		game_time_set_paused(debug_pause_game);
+		debug_pause_game_active = debug_pause_game;
+	}
+
+	if (debug_game_speed != game_time_get_speed())
+	{
+		game_time_set_speed(debug_game_speed);
+	}
+
+	if (game_in_progress() && game_time_globals->rate_scale_duration > 0.0f)
+	{
+		game_time_globals->rate_scale_timer += world_dt;
+
+		if (game_time_globals->rate_scale_timer < game_time_globals->rate_scale_duration)
+		{
+			real fraction = game_time_globals->rate_scale_timer / game_time_globals->rate_scale_duration;
+			real rate_scale = (1.0f - fraction) * game_time_globals->rate_scale_initial + fraction * game_time_globals->rate_scale_final;
+
+			game_time_set_rate_scale_direct(rate_scale);
+		}
+		else
+		{
+			game_time_set_rate_scale_direct(game_time_globals->rate_scale_final);
+			game_time_globals->rate_scale_duration = 0.0f;
+		}
+	}
+
+	if (game_in_progress() && !game_time_get_paused() && game_time_get_speed() > 0.0f)
+	{
+		bool match_network_time = false;
+		bool match_world_time = false;
+
+		if (cinematic_in_progress())
+		{
+			match_world_time = true;
+		}
+
+		if (game_is_networked() || game_is_playback())
+		{
+			game_ticks_limit = simulation_time_get_maximum_available(&match_network_time);
+		}
+		else
+		{
+			game_ticks_limit = main_time_get_tick_limit_factor() * game_time_globals->tick_rate;
+		}
+
+		if (match_network_time || match_world_time)
+		{
+		}
+		else
+		{
+			real speed_limit = _tmpl_PIN<real>(game_time_get_speed(), 1.0f, 5.0f);
+			real speed_limit_real_ticks = (real)main_time_get_tick_limit_factor() * speed_limit;
+			long speed_limit_ticks = speed_limit_real_ticks >= 0.0f ? (long)(speed_limit_real_ticks + 0.5f) : (long)(speed_limit_real_ticks - 0.5f);
+
+			game_ticks_limit = MIN(game_ticks_limit, speed_limit_ticks);
+		}
+
+		if (!game_is_networked())
+		{
+			game_ticks_limit = MIN(3, game_ticks_limit);
+		}
+
+		if (debug_game_time_lock || movie_recording())
+		{
+			game_dt = game_time_globals->tick_length;
+			game_ticks_desired = 1.0f;
+			game_ticks_target = 1;
+		}
+		else if (!match_network_time)
+		{
+			game_dt = game_time_get_speed() * world_dt;
+			game_ticks_desired = (real)game_time_globals->tick_rate * game_dt + game_time_globals->leftover_ticks;
+			game_ticks_target = real_to_long_chop(game_ticks_desired + k_real_epsilon);
+
+			if (campaign_cinematic_in_progress() && main_time_get_native_tick_rate() > 30)
+			{
+				if (shell_command_line_flag_is_set(_shell_command_line_flag_25))
+				{
+					game_ticks_target = MIN(game_ticks_target, 2);
+					game_ticks_desired = MIN(game_ticks_desired, 2.0f);
+				}
+
+				if (game_ticks_target > 0)
+				{
+					if ((game_time_get() + game_ticks_target) & 1)
+					{
+						game_ticks_target -= 1;
+					}
+
+					if (game_ticks_limit > 0 && ((game_time_get() + game_ticks_limit) & 1))
+					{
+						game_ticks_limit -= 1;
+					}
+				}
+			}
+			else if (shell_command_line_flag_is_set(_shell_command_line_flag_25))
+			{
+				game_ticks_target = 1;
+				game_ticks_desired = 1.0f;
+			}
+		}
+
+		bool match_network_rate = false;
+
+		if (match_network_time)
+		{
+			long const maximum_catchup_ticks = 20;
+
+			if (game_ticks_limit <= 0)
+			{
+				game_ticks_elapsed = 0;
+				game_time_discontinuity = true;
+				game_ticks_leftover = 1.0f;
+			}
+			else if (game_ticks_limit < maximum_catchup_ticks)
+			{
+				game_time_discontinuity = false;
+				match_network_rate = true;
+
+				bool in_cinematic = campaign_cinematic_in_progress() && main_time_get_native_tick_rate() > 30;
+				real rate = PIN((real)(game_ticks_limit - 1) * debug_game_network_catchup * (real)!in_cinematic + 1.0f, 0.9f, 1.05f);
+
+				game_dt = game_time_get_speed() * world_dt * rate;
+				game_ticks_desired = (real)game_time_globals->tick_rate * game_dt + game_time_globals->leftover_ticks;
+				game_ticks_target = real_to_long_chop(game_ticks_desired + k_real_epsilon);
+
+				if (in_cinematic)
+				{
+					if (shell_command_line_flag_is_set(_shell_command_line_flag_25))
+					{
+						game_ticks_target = MIN(game_ticks_target, 2);
+						game_ticks_desired = MIN(game_ticks_desired, 2.0f);
+					}
+
+					if (game_ticks_target > 0 && ((game_time_get() + game_ticks_target) & 1))
+					{
+						game_ticks_target -= 1;
+					}
+				}
+
+				game_ticks_leftover = game_ticks_desired - (real)game_ticks_target;
+				if (game_ticks_target > game_ticks_limit)
+				{
+					game_ticks_elapsed = game_ticks_limit;
+					game_ticks_leftover = 1.0f;
+				}
+				else
+				{
+					game_ticks_elapsed = game_ticks_target;
+				}
+			}
+			else
+			{
+				game_ticks_elapsed = game_ticks_limit;
+				game_time_discontinuity = true;
+			}
+		}
+		else if (game_ticks_target > game_ticks_limit)
+		{
+			game_ticks_elapsed = game_ticks_limit;
+			game_time_discontinuity = true;
+		}
+		else
+		{
+			game_ticks_elapsed = game_ticks_target;
+		}
+
+		match_assert(THIS_FILE, 517, game_ticks_elapsed>=0 && game_ticks_elapsed<=game_ticks_limit);
+
+		if (game_time_discontinuity)
+		{
+			game_ticks_elapsed = game_ticks_limit;
+			game_ticks_leftover = game_time_globals->leftover_ticks;
+			game_dt = (real)game_ticks_elapsed * game_time_globals->tick_length;
+		}
+		else if (!match_network_rate)
+		{
+			game_ticks_leftover = game_ticks_desired - (real)game_ticks_elapsed;
+
+			match_assert(THIS_FILE, 544, abs(game_ticks_elapsed - game_ticks_target)<=1);
+			match_assert(THIS_FILE, 545, game_ticks_leftover>=-1.0f && game_ticks_leftover<=2.0f);
+		}
+	}
+
+	game_time_statistics_frame(world_dt, game_dt, game_ticks_desired, game_ticks_target, game_ticks_limit, game_ticks_available, game_ticks_elapsed, game_ticks_leftover, game_time_discontinuity);
+
+	game_time_globals->leftover_ticks = game_ticks_leftover;
+
+	if (elapsed_game_dt)
+	{
+		*elapsed_game_dt = game_dt;
+	}
+
+	if (elapsed_game_ticks)
+	{
+		*elapsed_game_ticks = game_ticks_elapsed;
+	}
+
+	game_time_globals->last_elapsed_ticks = (real)game_ticks_elapsed;
+}
+
+real game_time_get_interpolation_delta(void)
+{
+	return PIN(game_time_globals->leftover_ticks, 0.0, 1.0);
 }
 
 void game_time_discard(long desired_ticks, long actual_ticks, real *elapsed_game_dt)
@@ -297,6 +533,11 @@ long game_ticks_to_scaled_ticks(long ticks)
 	return ticks * game_tick_rate_scalar();
 }
 
+long game_seconds_to_ticks_ceil(real seconds)
+{
+	return (long)ceilf(seconds * 30.0f) * game_tick_rate_scalar();
+}
+
 long game_seconds_to_ticks_round(real seconds)
 {
 	match_assert(THIS_FILE, 792, game_time_globals);
@@ -339,5 +580,48 @@ static void game_time_statistics_start(void)
 		game_time_statistics.active = true;
 		game_time_statistics.reset = true;
 		game_time_statistics.first_line = true;
+	}
+}
+
+static void game_time_statistics_frame(real world_dt, real game_dt, real ticks_desired, long ticks_target, long ticks_limit, long ticks_available, long ticks_elapsed, real ticks_leftover, bool discontinuity)
+{
+	if (game_time_statistics.active)
+	{
+		short milliseconds_elapsed;
+
+		if (game_time_statistics.reset)
+		{
+			game_time_statistics.last_milliseconds = system_milliseconds();
+			game_time_statistics.reset = false;
+		}
+
+		{
+			unsigned long milliseconds = system_milliseconds();
+
+			milliseconds_elapsed = (short)(milliseconds - game_time_statistics.last_milliseconds);
+			game_time_statistics.last_milliseconds = milliseconds;
+		}
+
+		if (game_time_statistics.file)
+		{
+			if (game_time_statistics.first_line)
+			{
+				char date_string[256];
+
+				system_get_date_and_time(date_string, sizeof(date_string), false);
+				fprintf(game_time_statistics.file, "\nSTATISTICS FOR %S %s\n", tag_name_strip_path(game_options_get()->scenario_path), date_string);
+				fprintf(game_time_statistics.file, "  time= game time, msec= milliseconds elapsed, w-dt= elapsed world dt, g-dt= elapsed game dt\n");
+				fprintf(game_time_statistics.file, "  ticks= real desired ticks, tgt= target updates, lim= limit of updates, avl= currently available updates\n");
+				fprintf(game_time_statistics.file, "  ela= actual elapsed ticks, left= leftover fractional tick, d= discontinuity\n");
+				fprintf(game_time_statistics.file, "\n");
+				fprintf(game_time_statistics.file, "  time msec  w-dt  g-dt    ticks tgt lim avl     ela   left (d)\n");
+				game_time_statistics.first_line = false;
+			}
+
+			fprintf(game_time_statistics.file, "%6d %4d %5.3f %5.3f    %5.2f %3d %3d %3d     %3d %6.3f  %s\n",
+				game_time_globals->time, milliseconds_elapsed, world_dt, game_dt, ticks_desired,
+				ticks_target, ticks_limit, ticks_available, ticks_elapsed, ticks_leftover,
+				discontinuity ? "*" : " ");
+		}
 	}
 }

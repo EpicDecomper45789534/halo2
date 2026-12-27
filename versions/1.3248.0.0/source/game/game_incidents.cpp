@@ -379,14 +379,14 @@ struct s_incident_host
 
 void *shell_get_game_engine(void);
 
-long game_time_get_unknown24(void);
+long game_time_get_rally_point(void);
 
 void game_incidents_update(void)
 {
 	if (game_is_campaign() && !cinematic_in_progress())
 	{
 		g_game_incidents_counter++;
-		long elapsed_ticks = g_game_incidents_counter - game_time_get_unknown24();
+		long elapsed_ticks = g_game_incidents_counter - game_time_get_rally_point();
 		s_incident_host *host = (s_incident_host *)shell_get_game_engine();
 		if (host && host->get_listener())
 		{

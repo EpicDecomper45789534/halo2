@@ -250,7 +250,7 @@ void h2a2_sub_180cd6d50(void);
 void ice_cream_flavor_update(void);
 void main_unknown_180dbe420(void);
 void main_unknown_180cf9af0(void);
-void main_unknown_180d5edb0(void);
+void game_time_set_rally_point(void);
 void main_unknown_180ce4e80(void);
 void main_unknown_180fe4d90(void);
 void scripted_player_effect_screen_fade_in(real a, real b, real c, short d);
@@ -1190,7 +1190,7 @@ static void main_events_process(void)
 		c_telemetry_zone rally_zone("main_save_rally_point_private");
 		if (game_in_progress())
 		{
-			main_unknown_180d5edb0();
+			game_time_set_rally_point();
 			game_state_save_core(main_globals.core_file_name.get_string());
 			main_globals.save_rally_point = false;
 		}
