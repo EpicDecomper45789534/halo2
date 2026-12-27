@@ -1299,6 +1299,7 @@
 # 180fe6d20 ?network_time_difference_msec by add_event at 18107de30
 # 180fe9950 ??0simulation_player_update by simulation_build_player_updates at 180fea730
 # 180ff5180 ?connection_lost by vtable 181899e78 slot 1
+# 180ff6700 ?network_memory_base_dispose by network_dispose at 181049390
 # 180ff82a0 ?terminator_required_bits by vtable 18189a230 slot 3
 # 180ff8ae0 ?network_life_cycle_in_game_session by setup_connection and simulation_initialize_for_saved_game
 # 181008f40 ?attempt_channel_connection by vtable 1818997d8 slot 2
@@ -1753,11 +1754,16 @@
 # 1811e2d70 ?rasterizer_vertex_buffer_offsets_available by rasterizer_vertex_buffer_new at 18122f270
 # 1811e2d80 ?rasterizer_vertex_buffer_register by Vista order between offsets_available and remove_offset
 # 1811e2d90 ?rasterizer_vertex_buffer_remove_offset by Vista order between register and unlock
+# 1811e9180 ?rasterizer_flush_palettes_for_new_bsp by rasterizer_initialize_for_new_structure_bsp at 181200ce0
 # 1811fb590 ?rasterizer_get_vblank_rate by main_time_get_native_tick_rate at 180ccb350 and main_time_get_vblank_rate at 180ccb470
 # 1811fff60 ?rasterizer_draw_string by 28 callers including ai_debug_string and render_title
+# 181200ec0 ?rasterizer_interface_draw by render_frame_pregame at 180f23750
 # 1812011e0 ?rasterizer_screen_box_end by game_engine_render_ui and game_engine_rasterize_in_game_score
 # 181206150 ?rasterizer_debug_cached_type_begin by render_debug_cache_draw at 180f1d820
 # 181206160 ?rasterizer_debug_cached_type_end by render_debug_cache_draw at 180f1d820
+# 181208030 ?rasterizer_cinematics_dispose_from_old_map by rasterizer_dispose_from_old_map at 181200b50
+# 181209df0 ?rasterizer_profile_insert_section_begin by render_water at 180f45130 and render_sky at 180f34af0
+# 181209e00 ?rasterizer_profile_insert_section_end by render_water at 180f45130 and render_sky at 180f34af0
 # 18121c4d0 ?rasterizer_widget_end by floater_render_immediate and rasterizer_light_volume_draw_sprites
 # 1812201b0 ?rasterizer_memory_flush_cache by rasterizer_transparent_geometry_nodes_begin at 181241760
 # 181241790 ?rasterizer_transparent_geometry_nodes_end by rasterizer_transparent_geometry_draw and rasterizer_transparent_geometry_draw_unsorted
@@ -11010,6 +11016,7 @@
 180f26e50   20 render/render_weather.cpp ?destroy@c_particle_system_lite@@QEAA_NXZ
 180f26e80  153 render/render_weather.cpp ?f_random_walk@@YAMMMMM@Z
 180f26f20    - f ?initialize@c_particle_system_lite@@QEAA_NXZ
+180f27610    - f ?initialize@c_weather_renderer@@SAXXZ
 180f27780   46 render/render_weather.cpp ?initialize@c_weather_scripting@@SAXXZ
 180f277b0   82 render/render_weather.cpp ?quantized_depth@c_animated_background_plate@@AEAAMMPEAM0@Z
 180f27810   59 render/render_weather.cpp ?render@c_animated_background_plate@@QEAA_NXZ
@@ -17833,6 +17840,7 @@
 1811e8a20  222 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_create_vertex_shader@@YAPEAUID3D11VertexShader@@PEBK_K@Z
 1811e8b00    - f ?rasterizer_copy_surface@@YAXPEAUID3D11RenderTargetView@@PEBUtagRECT@@01@Z
 1811e8dd0    - f ?rasterizer_copy_texture_to_target@@YAXPEAUID3D11ShaderResourceView@@PEBUtagRECT@@F1@Z
+1811e9180    3 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_flush_palettes_for_new_bsp@@YAXXZ
 1811e9190    - f ?rasterizer_frame_begin@@YAXPEBUrasterizer_frame_begin_parameters@@@Z
 1811e93c0    - f ?rasterizer_frame_end@@YAXXZ
 1811e9430  483 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_get_bloom_values@@YAXPEAM0@Z
@@ -17872,6 +17880,8 @@
 1811efc10    - f ?rasterizer_setup_windows_vertex_shader_constants@@YAX_NAEBUrender_camera@@AEBUrender_projection@@J@Z
 1811f0670    - f ?rasterizer_window_begin@@YA_NPEBUrasterizer_window_begin_parameters@@@Z
 1811f07a0    - f ?rasterizer_window_end@@YAXXZ
+1811f0f40   11 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_emblems_dispose_from_old_map@@YAXXZ
+1811f0f50  104 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_emblems_initialize_for_new_map@@YAXXZ
 1811f1050  276 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?apply_value_function@c_shader_submission_interface_new@@AEAAMJM@Z
 1811f1170    - f ?build_bitmap_constant@c_shader_submission_interface_new@@AEAA_NJJJPEATreal_vector4d@@@Z
 1811f14f0  425 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?build_constant@c_shader_submission_interface_new@@AEAA_NPEBUs_shader_postprocess_overlay_new@@JJPEATreal_vector4d@@@Z
@@ -17880,6 +17890,7 @@
 1811f1d20    - f ?evaluate_base_overlay@c_shader_submission_interface_new@@AEAAMPEBVc_function_definition@@W4string_id@@1M@Z
 1811f2040    - f ?rasterizer_debug_crap_pixel_shader@@YAX_N@Z
 1811f20b0    - f ?rasterizer_get_shader_level_of_detail@@YA_NJMJPEAJ@Z
+1811f21f0    - f ?rasterizer_shader_submit_unused1@@YAXXZ
 1811f2930  112 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_shader_signal_new_extern_info@@YAXPEBUshader_extern_info@@@Z
 1811f2c90   73 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_shader_submit_dispose@@YAXXZ
 1811f2ce0    - f ?rasterizer_shader_submit_reset@@YAXXZ
@@ -18001,13 +18012,15 @@
 1812009f0    8 rasterizer/rasterizer_text.cpp ?rasterizer_text_cache_is_initialized@@YA_NXZ
 181200a00  208 rasterizer/rasterizer_text.cpp ?rasterizer_text_flush_hardware_character@@YAXJ@Z
 181200ad0  121 rasterizer/rasterizer_text.cpp ?verify_hardware_character@@YAXJ@Z
-181200b50    - f ?rasterizer_dispose_from_old_map@@YAXXZ
-181200ba0    - f ?rasterizer_dispose_from_old_structure_bsp@@YAXXZ
-181200bc0    - f ?rasterizer_initialize_for_new_map@@YAXXZ
-181200ce0    - f ?rasterizer_initialize_for_new_structure_bsp@@YAXXZ
+181200b50   70 rasterizer/rasterizer_main.cpp ?rasterizer_dispose_from_old_map@@YAXXZ
+181200ba0    5 rasterizer/rasterizer_main.cpp ?rasterizer_dispose_from_old_structure_bsp@@YAXXZ
+181200bb0    9 rasterizer/rasterizer_main.cpp ?rasterizer_frame_update@@YAXM@Z
+181200bc0  287 rasterizer/rasterizer_main.cpp ?rasterizer_initialize_for_new_map@@YAXXZ
+181200ce0   23 rasterizer/rasterizer_main.cpp ?rasterizer_initialize_for_new_structure_bsp@@YAXXZ
 181200d00   96 rasterizer/rasterizer_main.cpp ?rasterizer_is_fullscreen@@YA_NXZ
-181200d60    - f ?rasterizer_lightmaps_available@@YA_NXZ
-181200ec0    - f ?rasterizer_interface_draw@@YAXXZ
+181200d60  133 rasterizer/rasterizer_main.cpp ?rasterizer_lightmaps_available@@YA_NXZ
+181200df0  200 rasterizer/rasterizer_main.cpp ?rasterizer_draw_frame_index@@YAXXZ
+181200ec0    3 rasterizer/rasterizer_main.cpp ?rasterizer_interface_draw@@YAXXZ
 1812010a0  314 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_screen_box_draw@@YAXPEBTrectangle2d@@PEBTreal_argb_color@@@Z
 1812011e0    3 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_screen_box_end@@YAXXZ
 1812011f0    - f ?rasterizer_text_begin@@YAXPEBUrasterizer_dynamic_screen_geometry_parameters@@@Z
@@ -18089,9 +18102,11 @@
 181207e60   81 rasterizer/rasterizer_cinematics.cpp ?rasterizer_cinematic_is_running@@YA_NXZ
 181207ec0  225 rasterizer/rasterizer_cinematics.cpp ?rasterizer_cinematic_modulate_color@@YAX_NPEBTreal_rgb_color@@MPEAT1@@Z
 181207fb0   16 rasterizer/rasterizer_cinematics.cpp ?rasterizer_cinematices_globals_get_gamma_power@@YAMXZ
-181207fc0    - f ?rasterizer_cinematics_clear@@YAXXZ
+181207fc0   90 rasterizer/rasterizer_cinematics.cpp ?rasterizer_cinematics_clear@@YAXXZ
 181208020   12 rasterizer/rasterizer_cinematics.cpp ?rasterizer_cinematics_dispose@@YAXXZ
+181208030    3 rasterizer/rasterizer_cinematics.cpp ?rasterizer_cinematics_dispose_from_old_map@@YAXXZ
 181208040  179 rasterizer/rasterizer_cinematics.cpp ?rasterizer_cinematics_initialize@@YAXXZ
+181208100   90 rasterizer/rasterizer_cinematics.cpp ?rasterizer_cinematics_initialize_for_new_map@@YAXXZ
 181208160   48 rasterizer/rasterizer_cinematics.cpp ?rasterizer_cinematics_set_gamma_power@@YAXM@Z
 181208190  209 rasterizer/rasterizer_cinematics.cpp ?rasterizer_get_cinematic_environment_map_attenuation@@YAMXZ
 181208270  115 rasterizer/rasterizer_cinematics.cpp ?rasterizer_get_cinematic_environment_map_bitmap@@YA_NPEAJ@Z
@@ -18130,31 +18145,38 @@
 181209620  168 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_begin@@YAXJ@Z
 181209700   72 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_enable@@YAX_N@Z
 181209750  169 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_end@@YAXJ@Z
+181209810  625 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_frame_begin@@YAXXZ
 181209aa0  104 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_get_description@@YAPEBDJ@Z
 181209b10  196 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_get_index_from_name@@YAJPEBD@Z
 181209be0   84 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_get_stall_color@@YAPEBTreal_rgb_color@@J@Z
 181209c40  104 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_get_stall_description@@YAPEBDJ@Z
-181209df0    - f ?rasterizer_profile_insert_section_begin@@YAXPEBDPEBTreal_argb_color@@@Z
-181209e00    - f ?rasterizer_profile_insert_section_end@@YAXXZ
-181209e10    - f ?rasterizer_profile_layers_overdraw@@YAXXZ
-181209e30    - f ?rasterizer_profile_layers_overdraw_z@@YAXXZ
+181209cb0    7 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_increment_shader_changes@@YAXXZ
+181209cc0  141 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_initialize@@YA_NXZ
+181209d50  139 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_initialize_for_new_map@@YAXXZ
+181209df0    3 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_insert_section_begin@@YAXPEBDPEBTreal_argb_color@@@Z
+181209e00    3 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_insert_section_end@@YAXXZ
+181209e10   23 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_layers_overdraw@@YAXXZ
+181209e30   23 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_layers_overdraw_z@@YAXXZ
 181209e50   47 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_lock_begin@@YAXJ@Z
 181209e80   46 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_lock_end@@YAXXZ
-181209eb0    - f ?rasterizer_profile_overdraw@@YAXXZ
-181209ed0    - f ?rasterizer_profile_overdraw_z@@YAXXZ
+181209eb0   23 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_overdraw@@YAXXZ
+181209ed0   23 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_overdraw_z@@YAXXZ
 181209f00   27 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_pushbuffer_check@@YAXXZ
 181209f40  442 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_query_gpu_time@@YAMJPEAJ@Z
 18120a100  596 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_query_pushbuffer@@YAJJ@Z
 18120a360   16 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_query_pushbuffer@@YA_NXZ
+18120a370  104 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_query_stall_exists@@YA_NJ@Z
 18120a3e0  210 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_query_stall_max@@YAMJPEAJ@Z
-18120a590    - f ?rasterizer_profile_reset_state@@YAXXZ
+18120a4c0  196 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_query_stall_total@@YAMJPEAJ@Z
+18120a590  149 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_reset_state@@YAXXZ
+18120a630   70 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_set_artist_mode@@YAXJ@Z
 18120a680   96 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_set_mode@@YAXJ@Z
 18120a6f0  121 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_shaders_exclude@@YAXPEBD@Z
-18120a770    - f ?rasterizer_profile_shaders_exclude_all@@YAXXZ
-18120a780    - f ?rasterizer_profile_shaders_exclude_all_except@@YAXPEBD@Z
+18120a770   12 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_shaders_exclude_all@@YAXXZ
+18120a780   16 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_shaders_exclude_all_except@@YAXPEBD@Z
 18120a790  123 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_shaders_include@@YAXPEBD@Z
-18120a810    - f ?rasterizer_profile_shaders_include_all@@YAXXZ
-18120a820    - f ?rasterizer_profile_shaders_include_all_except@@YAXPEBD@Z
+18120a810   10 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_shaders_include_all@@YAXXZ
+18120a820   16 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_shaders_include_all_except@@YAXPEBD@Z
 18120a840   18 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_stall_spin_begin@@YAXJ@Z
 18120a860   92 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_stall_spin_end@@YAXXZ
 18120a8d0  106 rasterizer/rasterizer_profile.cpp ?rasterizer_profile_vertex_buffer_lock_begin@@YAXPEBUrasterizer_vertex_buffer@@JJ@Z
@@ -18326,9 +18348,11 @@
 1812201c0  367 rasterizer/rasterizer_memory.cpp ?rasterizer_memory_get@@YAPEAXJ@Z
 181220790    - f ?rasterizer_occlusion_clear@@YAXJJJ@Z
 181220a00    - f ?rasterizer_occlusion_clear_at_index@@YAXJ@Z
+181220c10    - f ?rasterizer_occlusion_dispose_from_old_map@@YAXXZ
 181220c20  233 rasterizer/rasterizer_occlusion.cpp ?rasterizer_occlusion_frame_begin@@YAXXZ
 181220d10   96 rasterizer/rasterizer_occlusion.cpp ?rasterizer_occlusion_get_attachment_type@@YAJPEBX@Z
 181220d80  475 rasterizer/rasterizer_occlusion.cpp ?rasterizer_occlusion_get_persistent_occlusion_fraction@@YAMPEBX_N@Z
+1812211a0    - f ?rasterizer_occlusion_initialize_for_new_map@@YAXXZ
 1812216f0  402 rasterizer/rasterizer_occlusion.cpp ?rasterizer_occlusion_link@@YAXJJ@Z
 181221890  209 rasterizer/rasterizer_occlusion.cpp ?rasterizer_occlusion_player_window_begin@@YAXJ@Z
 181221c60  138 rasterizer/rasterizer_occlusion.cpp ?rasterizer_occlusion_set_sphere@@YA_NPEBTreal_point3d@@MPEAX@Z
@@ -18455,6 +18479,7 @@
 18123d5e0  180 rasterizer/rasterizer_stipple.cpp ?rasterizer_get_stipple_pattern@@YAPEBKM@Z
 18123d6a0  541 rasterizer/rasterizer_stipple.cpp ?rasterizer_stipple_initialize@@YAXXZ
 18123d9e0  184 rasterizer/rasterizer_vertex_shader_definitions.cpp ?create_handle@c_vertex_shader_classification@@QEAAXXZ
+18123daa0    - f ?dispose_handles@c_vertex_shader_definition@@SAXXZ
 18123db10  333 rasterizer/rasterizer_vertex_shader_definitions.cpp ?get_bytecode@c_vertex_shader_classification@@QEAAXPEAPEBXPEAJ@Z
 18123dd40    - f ?get_active_camo_amount@@YAMJ@Z
 18123e7f0  348 rasterizer/rasterizer_shaders.cpp ?rasterizer_get_shader_switch_extern@@YAJJK@Z
@@ -20931,6 +20956,7 @@
 18179cd38    - d ??_C@_0BF@FLDLBEPA@options1?5?$CG?$CG?5options2@
 18179cd50    - d ??_C@_0EO@BNCODEGJ@player_options?9?$DOuser_index?$DO?$DN0?5?$CG@
 18179ce00    - d ??_C@_0EA@MHGJCBAA@controller_index?$DO?$DN0?5?$CG?$CG?5controll@
+18179ce68    - d ??_C@_0N@HLLEEBDG@game_globals@
 18179ce80    - d ??_C@_0EJ@JJEDFLNL@game_globals?5?$CG?$CG?5?$CIgame_globals?9?$DO@
 18179ced0    - d ??_C@_0FB@EBEMIJEI@game_simulation?$DO_game_simulatio@
 18179cf90    - d ??_C@_0CJ@OHHJGBCA@game_globals?5?$CG?$CG?5game_globals?9?$DOm@
@@ -30533,6 +30559,7 @@
 1819067a0    - d ??_C@_0BL@FJELAKE@_global_d3d_context_stored@
 181906cc0    - d ??_C@_0BC@EFLMEHLA@global_d3d_device@
 181906e90    - d ??_C@_0BP@EKOPFOAF@rasterizer_bloom_globals?$CB?$DNNULL@
+181906eb0    - d ??_C@_0CF@KECHOMPB@ui?2global_bitmaps?2emblems?2foreg@
 181906ed8    - d ??_C@_0M@HCJIMHOC@time_bounds@
 181906ee8    - d ??_C@_0BC@MOIFGAPA@brightness_bounds@
 181906f00    - d ??_C@_0BC@HLOIDIAG@overbright_bounds@
@@ -30594,6 +30621,8 @@
 18190d430    - d ??_C@_0EI@JDMLABKP@font_character?9?$DObitmap_height?$DM?$DN@
 18190d478    - d ??_C@_0DG@LNIEJOKP@failed?5to?5read?5character?5pixels@
 18190d4b0    - d ??_C@_1DA@NCMLNINN@?$AAf?$AAo?$AAn?$AAt?$AA_?$AAc?$AAa?$AAc?$AAh?$AAe?$AA_?$AAc?$AAh?$AAa?$AAn@
+18190d4e0    - d ??_C@_0EG@HBFBMNHL@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18190d528    - d ??_C@_04FCIJFPNK@?$CFllu@
 18190dc78    - d ?rasterizer_text_length@@3QB_KB
 18190dc90    - d ??_C@_0FA@DJPJHCBP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190dce0    - d ??_C@_0GM@IPHNIECB@global_d3d?9?$DOCreatePixelShader?$CIr@
@@ -30676,6 +30705,14 @@
 1819119e8    - d ??_C@_0CK@ILLKEMNJ@rasterizer?5profile?5recursive?5en@
 181911a18    - d ??_C@_0DA@LFIPJAPD@mode?$DO?$DN0?5?$CG?$CG?5mode?$DMk_rasterizer_pr@
 181911a48    - d ??_C@_0BJ@MPNCMMBD@rasterizer?5profile?5error@
+181911a68    - d ??_C@_0CK@OPILLOLE@profile?5callback?5recieved?5inval@
+181911a98    - d ??_C@_0CK@LPIDJDAG@profile?5callback?5recieved?5inval@
+181911ac8    - d ??_C@_0CE@NBNPLOFC@profile?5callback?5begin?5out?9of?9s@
+181911af0    - d ??_C@_0CC@EONHICAB@profile?5callback?5end?5out?9of?9syn@
+181911b18    - d ??_C@_0CD@HJNNNLOM@profile?5callback?5pending?5underf@
+181911b40    - d ??_C@_0CK@MMCJBLJ@profile?5callback?5encountered?5in@
+181911b70    - d ??_C@_0DA@KLCDHONI@profile?5callback?5expected?5lock?5@
+181911ba0    - d ??_C@_0CB@HHAAGIGO@unknown?5perf?5event?5passed?5by?5D3@
 181911bc8    - d ??_C@_0DF@PLFKCBKG@profile?$DO?$DN0?5?$CG?$CG?5profile?$DMk_rasteri@
 181911c00    - d ??_C@_0CB@LDEAJOIB@profile?$CB?$DN_rasterizer_profile_al@
 181911c28    - d ??_C@_0L@JPHEOFF@occurrence@
@@ -31465,6 +31502,7 @@
 181ce97d4    - d ?g_max_anisotropy@@3KA
 181ce97e0    - d ?g_render_states@@3PAUs_render_state@@A
 181ce9e20    - d ?magic_number@@3FA
+181ce9e28    - d ?frame_index_color@@3Treal_argb_color@@A
 181ce9e38    - d ?rasterizer_text@@3PAPEBXA
 181ce9e50    - d ?g_topology@@3PAIA
 181ce9e6c    - d ?first_time@?1??rasterizer_submit_initialize@@YAXXZ@4_NA
@@ -32320,6 +32358,7 @@
 1838c9750    - d ?k_object_switch_externs@@3PAKA
 1838c9758    - d ?k_object_lighting_switch_externs@@3PAKA
 1838c9764    - d ?g_vertex_shader_platform@@3JA
+1838c9770    - d ?render_default_lighting@@3_NA
 1838c9771    - d ?render_default_lighting_at_console@@3_NA
 1838c9773    - d ?debug_lights@@3_NA
 1838c9774    - d ?debug_light_passes@@3_NA
@@ -34130,7 +34169,9 @@
 183e2a048    - d ?debug_pixel_shaders@@3PAPEAUID3D11PixelShader@@A
 183e2a068    - d ?rasterizer_cinematic_globals@@3PEAUs_rasterizer_cinematic_globals@@EA
 183e2a070    - d ?rasterizer_profile_globals@@3Us_rasterizer_profile_globals@@A
+183e9b1a0    - d ?g_rasterizer_profiling_set_index@@3JA
 183e9b1b0    - d ?rasterizer_profile_stall_spin_globals@@3Us_rasterizer_profile_stall_spin_globals@@A
+183e9b230    - d ?rasterizer_profile_shader_globals@@3Us_rasterizer_profile_shader_globals@@A
 183eab634    - d ?rasterizer_profile_warning_count@@3JA
 183eab640    - d ?local_d3d_vertex_buffer@@3PEAUID3D11Buffer@@EA
 183eab648    - d ?local_decal_vertices_dirty@@3_NA

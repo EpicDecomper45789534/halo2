@@ -19,6 +19,8 @@
 #include "text/unicode.h"
 #include "visibility/visibility_collection.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\rasterizer_profile.cpp"
@@ -349,7 +351,7 @@ static char const *rasterizer_profile_stall_descriptions[k_rasterizer_profile_st
 	"OCCLUSIONTEST"
 };
 
-static s_rasterizer_profile_shader_globals rasterizer_profile_shader_globals;
+extern s_rasterizer_profile_shader_globals rasterizer_profile_shader_globals;
 static s_rasterizer_profile_stall_spin_globals rasterizer_profile_stall_spin_globals;
 static s_rasterizer_profile_globals rasterizer_profile_globals;
 static long rasterizer_profile_warning_count;
@@ -867,5 +869,189 @@ void rasterizer_profile_shaders_include(char const *name)
 }
 
 void rasterizer_profile_submit_time_marker(long profile, bool begin, long marker_type)
+{
+}
+
+bool rasterizer_profile_initialize(void)
+{
+
+	memset(&rasterizer_profile_globals, 0, sizeof(rasterizer_profile_globals));
+	memset(&rasterizer_profile_stall_spin_globals, 0, sizeof(rasterizer_profile_stall_spin_globals));
+	memset(&rasterizer_profile_shader_globals, 0, sizeof(rasterizer_profile_shader_globals));
+
+	rasterizer_profile_globals.error_marker = NONE;
+	rasterizer_profile_globals.error_marker_type = NONE;
+	rasterizer_profile_globals.error_maximum_index = NONE;
+	rasterizer_profile_globals.mode = _rasterizer_profile_mode_none;
+	rasterizer_profile_globals.current_profile = NONE;
+	rasterizer_profile_globals.profile_depth = 0;
+	rasterizer_profile_globals.current_shader = NONE;
+	rasterizer_profile_globals.shaders_dirty = true;
+	rasterizer_profile_globals.artist_mode = _rasterizer_profile_artist_mode_none;
+
+	return true;
+}
+
+void rasterizer_profile_initialize_for_new_map(void)
+{
+	rasterizer_profile_initialize();
+}
+
+void rasterizer_profile_dispose(void)
+{
+}
+
+void rasterizer_profile_reset_state(void)
+{
+	rasterizer_profile_dispose();
+	rasterizer_profile_initialize();
+	rasterizer_profile_globals.disable_count = 1;
+}
+
+void rasterizer_profile_increment_shader_changes(void)
+{
+	rasterizer_profile_globals.shader_change_count++;
+}
+
+void rasterizer_profile_set_artist_mode(long artist_mode)
+{
+	if (artist_mode < 0 || artist_mode >= k_rasterizer_profile_artist_mode_count)
+	{
+		artist_mode = _rasterizer_profile_artist_mode_none;
+	}
+
+	if (rasterizer_profile_globals.artist_mode != artist_mode)
+	{
+		rasterizer_profile_globals.artist_mode = artist_mode;
+
+		switch (artist_mode)
+		{
+		case _rasterizer_profile_artist_mode_none:
+			rasterizer_profile_set_mode(_rasterizer_profile_mode_none);
+			break;
+		case _rasterizer_profile_artist_mode_gpu:
+			rasterizer_profile_set_mode(_rasterizer_profile_mode_overview);
+			break;
+		case _rasterizer_profile_artist_mode_cpu:
+			rasterizer_profile_set_mode(_rasterizer_profile_mode_overview);
+			break;
+		}
+	}
+}
+
+void rasterizer_profile_frame_begin(void)
+{
+
+	rasterizer_profile_set_artist_mode(g_rasterizer_profiling_set_index);
+
+	if (rasterizer_profile_globals.mode != _rasterizer_profile_mode_none && rasterizer_profile_globals.disable_count == 0)
+	{
+		rasterizer_profile_warning(rasterizer_profile_globals.current_profile == NONE, NONE, "rasterizer profile error");
+		rasterizer_profile_warning(!TEST_BIT(rasterizer_profile_globals.error_flags, _rasterizer_profile_error_invalid_context_bit), rasterizer_profile_globals.error_marker, "profile callback recieved invalid context");
+		rasterizer_profile_warning(!TEST_BIT(rasterizer_profile_globals.error_flags, _rasterizer_profile_error_invalid_function_bit), rasterizer_profile_globals.error_marker, "profile callback recieved invalid func-id");
+		rasterizer_profile_warning(!TEST_BIT(rasterizer_profile_globals.error_flags, _rasterizer_profile_error_begin_out_of_synch_bit), rasterizer_profile_globals.error_marker, "profile callback begin out-of-synch");
+		rasterizer_profile_warning(!TEST_BIT(rasterizer_profile_globals.error_flags, _rasterizer_profile_error_end_out_of_synch_bit), rasterizer_profile_globals.error_marker, "profile callback end out-of-synch");
+		rasterizer_profile_warning(!TEST_BIT(rasterizer_profile_globals.error_flags, _rasterizer_profile_error_pending_underflow_bit), rasterizer_profile_globals.error_marker, "profile callback pending underflow");
+		rasterizer_profile_warning(!TEST_BIT(rasterizer_profile_globals.error_flags, _rasterizer_profile_error_invalid_lock_bit), rasterizer_profile_globals.error_marker, "profile callback encountered invalid lock");
+		rasterizer_profile_warning(!TEST_BIT(rasterizer_profile_globals.error_flags, _rasterizer_profile_error_missing_lock_bit), rasterizer_profile_globals.error_marker, "profile callback expected lock but none present");
+		rasterizer_profile_warning(!TEST_BIT(rasterizer_profile_globals.error_flags, _rasterizer_profile_error_unknown_event_bit), rasterizer_profile_globals.error_marker, "unknown perf event passed by D3D");
+
+		rasterizer_profile_globals.error_flags = 0;
+		rasterizer_profile_globals.error_marker = NONE;
+		rasterizer_profile_globals.error_marker_type = NONE;
+		rasterizer_profile_globals.error_maximum_index = NONE;
+		rasterizer_profile_globals.shader_change_count = 0;
+
+		rasterizer_profile_globals.frame_index++;
+		if (rasterizer_profile_globals.frame_index >= k_rasterizer_profile_maximum_concurrent_frames)
+		{
+			rasterizer_profile_globals.frame_index = 0;
+		}
+		rasterizer_profile_globals.query_frame_index = (rasterizer_profile_globals.frame_index + 2) % k_rasterizer_profile_maximum_concurrent_frames;
+
+		memset(&rasterizer_profile_globals.stalls[rasterizer_profile_globals.frame_index], 0, sizeof(rasterizer_profile_globals.stalls[0]));
+		memset((void *)rasterizer_profile_globals.marker_total_cycles[rasterizer_profile_globals.frame_index], 0, sizeof(rasterizer_profile_globals.marker_total_cycles[0]));
+		memset((void *)rasterizer_profile_globals.marker_count[rasterizer_profile_globals.frame_index], 0, sizeof(rasterizer_profile_globals.marker_count[0]));
+		memset(rasterizer_profile_globals.pushbuffer_usage[rasterizer_profile_globals.frame_index], 0, sizeof(rasterizer_profile_globals.pushbuffer_usage[0]));
+
+		rasterizer_profile_submit_time_marker(_rasterizer_profile_all, true, _rasterizer_profile_marker_gpu_time);
+	}
+}
+
+bool rasterizer_profile_query_stall_exists(long stall_type)
+{
+	match_assert(THIS_FILE, 1224, stall_type>=0 && stall_type<k_rasterizer_profile_stall_count);
+
+	return rasterizer_profile_globals.stall_exists[stall_type];
+}
+
+real rasterizer_profile_query_stall_total(long stall_type, long *occurrence)
+{
+	s_rasterizer_profile_stalls *stall_info = &rasterizer_profile_globals.stalls[rasterizer_profile_globals.query_frame_index];
+	__int64 total_cycles = 0;
+	long stall_index;
+
+	match_assert(THIS_FILE, 1236, occurrence);
+
+	*occurrence = 0;
+	for (stall_index = 0; stall_index < stall_info->count; stall_index++)
+	{
+		if (stall_type == NONE || stall_info->stall_types[stall_index] == stall_type)
+		{
+			total_cycles += stall_info->stall_cycles[stall_index];
+			(*occurrence)++;
+		}
+	}
+
+	return total_cycles * rasterizer_profile_globals.cycles_to_milliseconds;
+}
+
+void rasterizer_profile_shaders_exclude_all(void)
+{
+	memset(rasterizer_profile_globals.profile_exclusion_bitvector, 0xff, sizeof(rasterizer_profile_globals.profile_exclusion_bitvector));
+}
+
+void rasterizer_profile_shaders_exclude_all_except(char const *name)
+{
+	rasterizer_profile_shaders_exclude_all();
+	rasterizer_profile_shaders_include(name);
+}
+
+void rasterizer_profile_shaders_include_all(void)
+{
+	memset(rasterizer_profile_globals.profile_exclusion_bitvector, 0, sizeof(rasterizer_profile_globals.profile_exclusion_bitvector));
+}
+
+void rasterizer_profile_shaders_include_all_except(char const *name)
+{
+	rasterizer_profile_shaders_exclude_all();
+	rasterizer_profile_shaders_include(name);
+}
+
+void rasterizer_profile_overdraw_z(void)
+{
+	stencilshadow_control.shader_profile_mode = stencilshadow_control.shader_profile_mode != _shader_profile_mode_overdraw_z ? _shader_profile_mode_overdraw_z : _shader_profile_mode_none;
+}
+
+void rasterizer_profile_overdraw(void)
+{
+	stencilshadow_control.shader_profile_mode = stencilshadow_control.shader_profile_mode != _shader_profile_mode_overdraw ? _shader_profile_mode_overdraw : _shader_profile_mode_none;
+}
+
+void rasterizer_profile_layers_overdraw_z(void)
+{
+	stencilshadow_control.shader_profile_mode = stencilshadow_control.shader_profile_mode != _shader_profile_mode_layers_overdraw_z ? _shader_profile_mode_layers_overdraw_z : _shader_profile_mode_none;
+}
+
+void rasterizer_profile_layers_overdraw(void)
+{
+	stencilshadow_control.shader_profile_mode = stencilshadow_control.shader_profile_mode != _shader_profile_mode_layers_overdraw ? _shader_profile_mode_layers_overdraw : _shader_profile_mode_none;
+}
+
+void rasterizer_profile_insert_section_begin(char const *name, real_argb_color const *color)
+{
+}
+
+void rasterizer_profile_insert_section_end(void)
 {
 }

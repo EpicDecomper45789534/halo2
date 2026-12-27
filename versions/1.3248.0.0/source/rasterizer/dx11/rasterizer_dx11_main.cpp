@@ -803,3 +803,27 @@ bool rasterizer_scene_end(void)
 
 	return success;
 }
+
+void rasterizer_emblems_dispose_from_old_map(void)
+{
+	rasterizer_texture_override_offset= NONE;
+}
+
+void rasterizer_emblems_initialize_for_new_map(void)
+{
+	tag_iterator iterator;
+	tag_iterator_new(&iterator, 'bitm');
+	for (long index= tag_iterator_next(&iterator); index != NONE; index= tag_iterator_next(&iterator))
+	{
+		char const *name= tag_get_name_safe(index);
+		if (name && !strcmp(name, "ui\\global_bitmaps\\emblems\\foreground"))
+		{
+			rasterizer_texture_override_offset= index;
+			break;
+		}
+	}
+}
+
+void rasterizer_flush_palettes_for_new_bsp(void)
+{
+}
