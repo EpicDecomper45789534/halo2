@@ -10,7 +10,7 @@ int strncmp(const char *, const char *, size_t);
 int _stricmp(const char *, const char *);
 
 char *strcpy(char *, const char *);
-char *strncpy(char *, const char *, size_t);
+__declspec(dllimport) char *strncpy(char *, const char *, size_t);
 char *strcat(char *, const char *);
 char *strncat(char *, const char *, size_t);
 size_t strlen(const char *);
