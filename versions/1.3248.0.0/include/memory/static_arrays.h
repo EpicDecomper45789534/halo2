@@ -317,7 +317,7 @@ public:
 	{
 		match_assert(STATIC_ARRAYS_H, 1454, valid_bit(bit));
 
-		bool result = TEST_FLAG(m_flags, bit);
+		bool result = (m_flags & (t_storage_type)FLAG(bit)) != 0;
 
 		return result;
 	}
@@ -338,11 +338,11 @@ public:
 
 		if (value)
 		{
-			m_flags |= FLAG(bit);
+			m_flags |= (t_storage_type)FLAG(bit);
 		}
 		else
 		{
-			m_flags &= ~((t_storage_type)1 << bit);
+			m_flags &= (t_storage_type)~((t_storage_type)1 << bit);
 		}
 	}
 
