@@ -469,6 +469,7 @@
 # 180de24b0 ?get_saved_film_directory by slot 47 argument 2 in 180de2310
 # 180de2af0 ?async_compare_tasks_start by work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume
 # 180de5210 ?initialize by adjacent buffer methods and saved_film.cpp caller 180d50eb0
+# 180de8580 ?bink_playback_start by its place between bink_playback_done and bink_playback_stop and its callers
 # 180de8c70 ?rumble_dispose by vibration system table 18179bcd0 slot 18179bce0
 # 180de9370 ??_Gc_main_menu by vtable 1817d5b10 slot 0
 # 180de9490 ?debug_menu_dispose by debug_menu system table 18179bfa0 slot 18179bfb0
@@ -3816,8 +3817,8 @@
 180c00790  121 ai/actor_moving_flying_vehicle_obstacle_avoidance.cpp ?actor_move_transform_avoidance_vector@@YAXPEAUvector_avoidance_data@@PEBTreal_vector3d@@PEAT2@@Z
 180c01430  359 ai/actor_moving_flying_vehicle_obstacle_avoidance.cpp ?debug_nondirectional_flying_vector_avoidance@@YAXJ@Z
 180c015a0   24 units/unit_action_system.cpp ??1c_unit_action_profile_scope@@QEAA@XZ
-180c015a0    - f ??1c_mcc_profile_section_scoped@@QEAA@XZ
 180c015a0    - f ??1c_profile_section_scoped@@QEAA@XZ
+180c015a0    - f ??1c_mcc_profile_section_scoped@@QEAA@XZ
 180c015c0 1160 ai/ai_dialogue.cpp ?ai_dialogue_debug_triggers@@YAXXZ
 180c01a50    - f ?ai_dialogue_dispose_from_old_map@@YAXXZ
 180c01a60  638 ai/ai_dialogue.cpp ?ai_dialogue_event@@YA_NFJJJFPEAUai_information_data@@@Z
@@ -9149,7 +9150,7 @@
 180de8550    5 bink/wmv_playback.cpp ?bink_playback_prepare_for_game_state_load@@YAXJ@Z
 180de8560    3 bink/wmv_playback.cpp ?bink_playback_render@@YAXXZ
 180de8570   12 bink/wmv_playback.cpp ?bink_playback_done@@YA_NXZ
-180de8580    - f ?bink_playback_start@@YAXPEBDK@Z
+180de8580    3 bink/wmv_playback.cpp ?bink_playback_start@@YAXPEBDK@Z
 180de8590   74 bink/wmv_playback.cpp ?bink_playback_stop@@YAXXZ
 180de85e0   32 bink/wmv_playback.cpp ?bink_playback_stop_due_to_input_device_change@@YAXXZ
 180de8600  254 bink/wmv_playback.cpp ?wmv_playback_terminate@@YAXXZ
@@ -41433,16 +41434,16 @@
 1835f7221    - d ?g_h2a2_movie_playing@@3_NA
 1835f7221    - d ?g_cinematic_map_flag@@3_NA
 1835f7222    - d ?g_enable_time_code@@3_NA
-1835f7223    - d ?g_h2a2_movie_1835f7223@@3_NA
 1835f7223    - d ?g_h2a2_skip_next_cinematic@@3_NA
+1835f7223    - d ?g_h2a2_movie_1835f7223@@3_NA
 1835f7224    - d ?g_letter_box_style@@3JA
 1835f7228    - d ?cinematic_globals@@3PEAUs_cinematic_globals_definition@@EA
 1835f7230    - d ?g_cinematic_log_name@@3PADA
 1835f7330    - d ?g_h2a2_movie_start@@3P6AXPEBD@ZEA
 1835f7338    - d ?g_h2a2_movie_stop@@3P6AX_N@ZEA
 1835f7340    - d ?g_h2a2_get_subtitle@@3P6APEB_WPEAM@ZEA
-1835f7348    - d ?g_h2a2_movie_1835f7348@@3_NA
 1835f7348    - d ?g_h2a2_movie_is_pre_rendered@@3_NA
+1835f7348    - d ?g_h2a2_movie_1835f7348@@3_NA
 1835f7349    - d ?g_h2a2_movie_needs_resume@@3_NA
 1835f7350    - d ?g_time_code_status_line@@3PAUs_status_line@@A
 1835f7480    - d ?g_external_subtitle@@3PA_WA
