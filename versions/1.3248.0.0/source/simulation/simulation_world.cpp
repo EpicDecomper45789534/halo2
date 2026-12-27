@@ -2425,3 +2425,82 @@ void c_simulation_world::reset_world()
 		update_queue_reset();
 	}
 }
+
+void simulation_queue_event_apply(s_simulation_queue_element const *element);
+void simulation_queue_entity_creation_apply(s_simulation_queue_element const *element);
+void simulation_queue_entity_update_apply(s_simulation_queue_element const *element);
+void simulation_queue_entity_deletion_apply(s_simulation_queue_element const *element);
+void simulation_queue_entity_promotion_apply(s_simulation_queue_element const *element);
+void simulation_queue_game_global_event_apply(s_simulation_queue_element const *element);
+void simulation_queue_game_global_bookkeeping_event_apply(s_simulation_queue_element const *element);
+void simulation_queue_player_event_apply(s_simulation_queue_element const *element);
+void simulation_queue_player_update_apply(s_simulation_queue_element const *element);
+void simulation_queue_gamestates_delete_apply(s_simulation_queue_element const *element);
+
+void c_simulation_world::apply_simulation_queue(c_simulation_queue const *simulation_queue)
+{
+	match_assert(THIS_FILE, 4420, simulation_queue);
+
+	if (simulation_queue->queued_count() > 0)
+	{
+		s_simulation_queue_element const *element = simulation_queue->get_first();
+		long count = 0;
+		long size = 0;
+		while (element)
+		{
+			switch (element->type)
+			{
+			case _simulation_queue_element_type_event:
+				simulation_queue_event_apply(element);
+				break;
+			case _simulation_queue_element_type_entity_creation:
+				simulation_queue_entity_creation_apply(element);
+				break;
+			case _simulation_queue_element_type_entity_update:
+				simulation_queue_entity_update_apply(element);
+				break;
+			case _simulation_queue_element_type_entity_deletion:
+				simulation_queue_entity_deletion_apply(element);
+				break;
+			case _simulation_queue_element_type_entity_promotion:
+				simulation_queue_entity_promotion_apply(element);
+				break;
+			case _simulation_queue_element_type_game_global_event:
+				simulation_queue_game_global_event_apply(element);
+				break;
+			case _simulation_queue_element_type_game_global_bookkeeping_event:
+				simulation_queue_game_global_bookkeeping_event_apply(element);
+				break;
+			case _simulation_queue_element_type_player_event:
+				simulation_queue_player_event_apply(element);
+				break;
+			case _simulation_queue_element_type_player_update:
+				simulation_queue_player_update_apply(element);
+				break;
+			case _simulation_queue_element_type_gamestates_delete:
+				simulation_queue_gamestates_delete_apply(element);
+				break;
+			case _simulation_queue_element_type_unknown11:
+				match_assert(THIS_FILE, 4463, 0);
+				break;
+			default:
+				match_assert(THIS_FILE, 4467, 0);
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world: apply_simulation_queue() unknown/invalid element type %d", element->type));
+				break;
+			}
+			count++;
+			size += c_simulation_queue::get_element_size(element);
+			element = simulation_queue->get_next(element);
+		}
+
+		if (count != simulation_queue->queued_count())
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world: simulation queue from simulation update count mismatch [%d != %d]", count, simulation_queue->queued_count()));
+		}
+
+		if (size != simulation_queue->queued_size_in_bytes())
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world: simulation queue from simulation update size mismatch [%d != %d]", size, simulation_queue->queued_size_in_bytes()));
+		}
+	}
+}

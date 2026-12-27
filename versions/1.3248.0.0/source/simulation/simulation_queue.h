@@ -7,7 +7,17 @@
 enum
 {
 	_simulation_queue_element_type_none = 0,
+	_simulation_queue_element_type_event = 1,
+	_simulation_queue_element_type_entity_creation = 2,
+	_simulation_queue_element_type_entity_update = 3,
+	_simulation_queue_element_type_entity_deletion = 4,
+	_simulation_queue_element_type_entity_promotion = 5,
 	_simulation_queue_element_type_game_global_event = 6,
+	_simulation_queue_element_type_game_global_bookkeeping_event = 7,
+	_simulation_queue_element_type_player_event = 8,
+	_simulation_queue_element_type_player_update = 9,
+	_simulation_queue_element_type_gamestates_delete = 10,
+	_simulation_queue_element_type_unknown11 = 11,
 	k_simulation_queue_element_type_count = 12,
 	k_simulation_queue_element_data_size_max = 1024,
 	k_simulation_queue_count_max = 4096,
@@ -53,6 +63,7 @@ public:
 	long queued_encoded_size_in_bytes_after_add(long size) const;
 
 private:
+	friend class c_simulation_world;
 	static long get_element_size(s_simulation_queue_element const *element);
 
 	bool m_initialized;

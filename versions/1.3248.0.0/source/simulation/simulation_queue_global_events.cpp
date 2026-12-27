@@ -37,14 +37,6 @@
 		} \
 	} while (0)
 
-enum
-{
-	_simulation_queue_element_type_game_global_bookkeeping_event = 7,
-	_simulation_queue_element_type_player_event = 8,
-	_simulation_queue_element_type_player_update = 9,
-	_simulation_queue_element_type_gamestates_delete = 10
-};
-
 static unsigned long pending_global_flags;
 extern bool simulation_global_flag_2;
 
