@@ -98,11 +98,11 @@ struct s_hologram_group_user_data
 /* ---------- prototypes */
 
 static void transparent_section_part_node_draw(byte *user_data);
-static void render_submit_decorators(void);
-static void render_submit_object_attachments(short collection_type, c_visibility_collection *collection);
+void render_submit_decorators(void);
+void render_submit_object_attachments(short collection_type, c_visibility_collection *collection);
 void render_submit_object_attachments_recurse(short collection_type, long object_index, unsigned long flags);
 static void active_camo_group_render_callback_function(byte *user_data);
-static void render_submit_hologram_groups(long section_flags);
+void render_submit_hologram_groups(long section_flags);
 static void hologram_group_render_callback_function(byte *user_data);
 
 /* ---------- globals */
@@ -431,5 +431,80 @@ void render_submit_liquid(
 		{
 			csnzprintf(node->name, sizeof(node->name), "liquid");
 		}
+	}
+}
+
+void render_submit_dynamic_geometry(
+	short render_primitive_list_index,
+	long shader_index,
+	real screen_pixels,
+	long level_of_detail_bias,
+	long part_type,
+	unsigned long layer_mask,
+	unsigned long additional_layers,
+	render_primitive_build_function build_func,
+	render_primitive_render_function render_func,
+	long user_data)
+{
+	if (render_primitive_list_index != NONE)
+	{
+		match_assert(THIS_FILE, 141, render_primitive_list_index>=0 && render_primitive_list_index<k_primitive_list_types_count);
+
+		c_render_primitive_list *primitive_list = c_render_primitive_list::get_primitive_list_by_type(render_primitive_list_index);
+		long level_of_detail_index;
+
+		match_assert(THIS_FILE, 146, primitive_list!=NULL);
+
+		static long debug_shader_index = shader_index;
+
+		if (render_debug_single_shader)
+		{
+			level_of_detail_bias = 0;
+			shader_index = debug_shader_index;
+		}
+		else if (render_debug_simple_shader)
+		{
+			s_game_globals_rasterizer_data const *data = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), rasterizer_data, 0, s_game_globals_rasterizer_data);
+			match_assert(THIS_FILE, 158, data);
+
+			level_of_detail_bias = 0;
+			if (data->default_shader.index != NONE)
+			{
+				shader_index = data->default_shader.index;
+			}
+		}
+
+		if (rasterizer_get_shader_level_of_detail(shader_index, screen_pixels, level_of_detail_bias, &level_of_detail_index))
+		{
+			primitive_list->add_primitive(shader_index, level_of_detail_index, part_type, layer_mask, additional_layers, build_func, render_func, user_data, 0);
+		}
+	}
+}
+
+void render_submit_create_visible_render_primitives(long render_pass)
+{
+	long section_flags = render_pass == _render_pass_all ? NONE :
+		(render_pass == _render_pass_second ? FLAG(_render_visible_section_second_pass_bit) : FLAG(_render_visible_section_first_pass_bit));
+	e_collection_type collection_type = render_section_visibility_get_collection()->get_collection_type();
+
+	c_render_primitive_list::reset_primitive_list(collection_type);
+	render_submit_object_attachments((short)collection_type, render_section_visibility_get_collection());
+	render_section_visibility_create_section_render_primitives(collection_type, section_flags, k_render_visible_section_model_group_none);
+
+	if (collection_type == _visibility_collection_type_camera)
+	{
+		if (!game_is_ui_shell())
+		{
+			effects_render(render.player_window_index);
+			c_particle_system::submit_systems(false);
+		}
+		else
+		{
+			effects_ui_render(render.player_window_index);
+		}
+
+		render_submit_active_camo_groups(section_flags, false);
+		render_submit_hologram_groups(section_flags);
+		render_submit_decorators();
 	}
 }

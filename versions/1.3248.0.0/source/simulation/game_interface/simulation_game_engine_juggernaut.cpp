@@ -129,3 +129,20 @@ bool c_simulation_juggernaut_engine_globals_definition::entity_update_decode(
 
 	return success;
 }
+
+unsigned long c_simulation_juggernaut_engine_globals_definition::initial_update_mask()
+{
+	return MASK(k_simulation_juggernaut_update_flag_count);
+}
+
+bool c_simulation_juggernaut_engine_globals_definition::entity_state_lossy_compare(
+	void *state_data_a,
+	void *state_data_b,
+	long state_data_size)
+{
+	s_juggernaut_engine_state_data *juggernaut_state_data_a = (s_juggernaut_engine_state_data *)state_data_a;
+	s_juggernaut_engine_state_data *juggernaut_state_data_b = (s_juggernaut_engine_state_data *)state_data_b;
+
+	bool result = global_state_compare(&juggernaut_state_data_a->global_state, &juggernaut_state_data_b->global_state);
+	return result;
+}

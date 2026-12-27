@@ -171,3 +171,20 @@ bool c_simulation_territories_engine_globals_definition::entity_update_decode(
 
 	return success;
 }
+
+unsigned long c_simulation_territories_engine_globals_definition::initial_update_mask()
+{
+	return MASK(k_simulation_territories_update_flag_count);
+}
+
+bool c_simulation_territories_engine_globals_definition::entity_state_lossy_compare(
+	void *state_data_a,
+	void *state_data_b,
+	long state_data_size)
+{
+	s_territories_engine_state_data *territories_state_data_a = (s_territories_engine_state_data *)state_data_a;
+	s_territories_engine_state_data *territories_state_data_b = (s_territories_engine_state_data *)state_data_b;
+
+	bool result = global_state_compare(&territories_state_data_a->global_state, &territories_state_data_b->global_state);
+	return result;
+}

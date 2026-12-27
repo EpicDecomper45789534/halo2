@@ -150,3 +150,71 @@ bool c_simulation_item_entity_definition::entity_state_lossy_compare(void *state
 
 	return result;
 }
+
+char const *c_simulation_item_entity_definition::entity_type_name()
+{
+	return "item";
+}
+
+long c_simulation_item_entity_definition::update_flag_count()
+{
+	return k_simulation_item_update_flag_count;
+}
+
+unsigned long c_simulation_item_entity_definition::initial_update_mask()
+{
+	return FLAG(_simulation_object_update_dead_bit) |
+		FLAG(_simulation_object_update_position_bit) |
+		FLAG(_simulation_object_update_forward_and_up_bit) |
+		FLAG(_simulation_object_update_scale_bit) |
+		FLAG(_simulation_object_update_translational_velocity_bit) |
+		FLAG(_simulation_object_update_angular_velocity_bit) |
+		FLAG(_simulation_item_update_at_rest_bit);
+}
+
+bool c_simulation_item_entity_definition::object_required_to_join_game(long item_index)
+{
+	return true;
+}
+
+bool c_simulation_item_entity_definition::handle_delete_object(long item_index)
+{
+	return false;
+}
+
+bool c_simulation_item_entity_definition::promote_object_to_authority(long item_index)
+{
+	return true;
+}
+
+bool c_simulation_item_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return true;
+}
+
+bool c_simulation_item_entity_definition::entity_can_be_created(s_simulation_entity const *entity, s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_item_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	object_rotate_entity_index(entity);
+}
+
+void c_simulation_item_entity_definition::update_minimum_required_bits(s_simulation_entity const *entity, s_entity_update_data const *update_data, long *minimum_required_bits)
+{
+	unsigned long update_mask = update_data->update_mask;
+	long required_bits;
+
+	object_calculate_update_requirements(entity, update_data, &required_bits);
+	required_bits += k_simulation_item_update_flag_count - k_simulation_object_update_flag_count;
+
+	if (TEST_BIT(update_mask, _simulation_item_update_at_rest_bit))
+	{
+		long at_rest_required_bits = 12;
+		required_bits = MIN(required_bits, at_rest_required_bits);
+	}
+
+	*minimum_required_bits = required_bits;
+}

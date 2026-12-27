@@ -574,3 +574,93 @@ void simulation_update_object_interpolated_orientation(long object_index, s_simu
 		}
 	}
 }
+
+bool simulation_request_player_attach(long unit_index, long player_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	player_datum *player = player_get(player_index);
+	bool success = false;
+
+	match_assert(THIS_FILE, 2226, game_is_predicted());
+	match_assert(THIS_FILE, 2227, unit->unit.player_index==NONE);
+
+	if (TEST_BIT(player->flags, _player_left_game_bit))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08x unable to attach to player 0x%08x (left game)", unit_index, player_index));
+	}
+	else if (player->unit_index != NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08x unable to attach to player 0x%08x (already controlling unit 0x%08x)", unit_index, player_index, player->unit_index));
+	}
+	else
+	{
+		if (unit->unit.simulation_actor_index != NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08x must delete actor %d in order to attach to player 0x%08x", unit_index, unit->unit.simulation_actor_index, player_index));
+
+			simulation_request_actor_delete(unit_index);
+		}
+
+		player_set_unit_index(player_index, unit_index);
+		player_spawn(player_index);
+
+		NETWORK_EVENT(_network_event_level_status, ("simulation:control: unit 0x%08x attached to player 0x%08x and marked as spawned", unit_index, player_index));
+
+		success = true;
+	}
+
+	return success;
+}
+
+void simulation_request_player_detach(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	{
+		player_datum *player = player_get(unit->unit.player_index);
+
+		match_assert(THIS_FILE, 2275, game_is_predicted());
+		match_assert(THIS_FILE, 2276, player->unit_index==unit_index);
+		match_assert(THIS_FILE, 2277, !TEST_BIT(player->flags, _player_left_game_bit));
+	}
+
+	NETWORK_EVENT(_network_event_level_status, ("simulation:control: unit 0x%08x detaching player 0x%08x", unit_index, unit->unit.player_index));
+
+	player_died(unit->unit.player_index);
+}
+
+bool simulation_request_actor_create(long unit_index, long simulation_actor_index)
+{
+	c_simulation_world *world = simulation_get_world();
+	unit_datum *unit = unit_get(unit_index);
+	bool success = false;
+
+	match_assert(THIS_FILE, 2301, game_is_predicted());
+	match_assert(THIS_FILE, 2302, unit->unit.simulation_actor_index==NONE);
+	match_assert(THIS_FILE, 2303, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+
+	if (unit->unit.player_index != NONE)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08X unable to create actor %d because it has a player 0x%08x", unit_index, simulation_actor_index, unit->unit.player_index));
+	}
+	else if (world->actor_exists(simulation_actor_index))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:control: unit 0x%08X unable to create actor %d that already exists", unit_index, simulation_actor_index));
+	}
+	else
+	{
+		long new_actor_index = world->create_actor(simulation_actor_index, unit_index);
+		unit_datum *unit = unit_get(unit_index);
+
+		match_assert(THIS_FILE, 2323, new_actor_index==simulation_actor_index);
+
+		unit->unit.simulation_actor_index = new_actor_index;
+		unit_set_actively_controlled(unit_index, true);
+
+		NETWORK_EVENT(_network_event_level_status, ("simulation:control: unit 0x%08x created new actor %d", unit_index, new_actor_index));
+
+		success = true;
+	}
+
+	return success;
+}

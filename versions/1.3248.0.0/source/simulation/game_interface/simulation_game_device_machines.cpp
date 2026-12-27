@@ -223,3 +223,104 @@ bool c_simulation_device_touch_event_definition::event_payload_decode(
 
 	return true;
 }
+
+char const *c_simulation_device_entity_definition::entity_type_name()
+{
+	return "device";
+}
+
+long c_simulation_device_entity_definition::update_flag_count()
+{
+	return k_simulation_device_update_flag_count;
+}
+
+unsigned long c_simulation_device_entity_definition::initial_update_mask()
+{
+	return MASK(_simulation_object_update_body_vitality_bit) | FLAG(_simulation_device_update_position_bit) | FLAG(_simulation_device_update_position_group_position_bit);
+}
+
+bool c_simulation_device_entity_definition::object_required_to_join_game(long device_index)
+{
+	return true;
+}
+
+bool c_simulation_device_entity_definition::handle_delete_object(long device_index)
+{
+	return false;
+}
+
+bool c_simulation_device_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return false;
+}
+
+bool c_simulation_device_entity_definition::get_object_interpolation_data(
+	long state_data_size,
+	void const *state_data,
+	s_simulation_object_interploation_data *object_interpolation_data_out)
+{
+	return false;
+}
+
+void c_simulation_device_entity_definition::set_object_interpolation_data(
+	long state_data_size,
+	void *state_data,
+	s_simulation_object_interploation_data const *object_interpolation_data)
+{
+}
+
+bool c_simulation_device_entity_definition::promote_object_to_authority(long device_index)
+{
+	return true;
+}
+
+bool c_simulation_device_entity_definition::entity_can_be_created(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_device_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	object_rotate_entity_index(entity);
+}
+
+long c_simulation_device_touch_event_definition::event_type()
+{
+	return _simulation_event_type_device_touch;
+}
+
+char const *c_simulation_device_touch_event_definition::event_type_name()
+{
+	return "device-touch";
+}
+
+long c_simulation_device_touch_event_definition::number_of_entity_references()
+{
+	return 2;
+}
+
+bool c_simulation_device_touch_event_definition::reference_delays_entity_deletion()
+{
+	return false;
+}
+
+bool c_simulation_device_touch_event_definition::event_can_be_transmitted(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data)
+{
+	return true;
+}
+
+void c_simulation_device_touch_event_definition::write_description_to_string(
+	c_replication_outgoing_event const *event,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real zero_relevance_distance,
+	long buffer_length,
+	char *buffer)
+{
+	real relevance = calculate_relevance(event, telemetry_data, zero_relevance_distance);
+
+	csnzprintf(buffer, buffer_length, "device-touch: relevance %5.3f", relevance);
+}

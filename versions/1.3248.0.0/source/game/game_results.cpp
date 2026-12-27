@@ -71,9 +71,14 @@ struct s_game_results_globals
 
 void game_results_initialize_statistic_definitions(long statistics_count, s_integer_statistic_definition *statistic_definitions);
 long game_results_statistic_get_internal(long player_absolute_index, long team_index, e_game_results_statistic statistic);
+void game_results_insert_event(s_game_results_event const *event);
 bool game_results_statistics_decode(c_bitstream *bitstream, s_integer_statistic_update *statistic_updates, long statistics_count, s_integer_statistic_definition const *statistic_definitions, long statistic_definitions_count);
 bool game_results_calculate_incremental_statistics_update(s_integer_statistic const *current_statistics, s_integer_statistic const *previous_statistics, long statistics_count, s_integer_statistic_update *statistics_update, long statistics_update_count);
 void game_results_apply_incremental_statistics_update(s_integer_statistic_update const *statistics_update, long statistics_update_count, s_integer_statistic *statistics, long statistics_count);
+bool game_results_sort_players(long player_absolute_index_a, long player_absolute_index_b, void const *compare_data);
+bool game_results_sort_teams(long team_a, long team_b, void const *compare_data);
+static bool game_results_player_exists(long player_absolute_index);
+static bool game_results_team_exists(long team_index);
 
 /* ---------- globals */
 
@@ -117,13 +122,22 @@ s_integer_statistic_definition g_game_results_statistic_definitions[k_game_resul
 	{ "unused", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
 	{ "unused", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
 	{ "unused", _integer_statistic_aggregate_operation_maximum, 0, 1023, 10 },
+	{ "vip-takedowns", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "vip-kills-as-vip", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "vip-guard-time", _integer_statistic_aggregate_operation_sum, 0, 32767, 15 },
+	{ "vip-time-as-vip", _integer_statistic_aggregate_operation_sum, 0, 32767, 15 },
+	{ "vip-lives-as-vip", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
 	{ "juggernaut-kills", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
 	{ "juggernaut-kills-as-juggernaut", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
 	{ "juggernaut-total-control-time", _integer_statistic_aggregate_operation_sum, 0, 32767, 15 },
 	{ "juggernaut-unused", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
 	{ "juggernaut-unused", _integer_statistic_aggregate_operation_maximum, 0, 32767, 15 },
 	{ "territories-taken", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "territories-lost", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 }
+	{ "territories-lost", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "infection-zombie-kills", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "infection-infections", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "infection-time-as-human", _integer_statistic_aggregate_operation_sum, 0, 32767, 15 },
+	{ "medic-kills", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 }
 };
 
 s_integer_statistic_definition g_game_results_damage_statistic_definitions[k_game_results_damage_statistic_count] =
@@ -145,39 +159,112 @@ s_integer_statistic_definition g_game_results_player_vs_player_statistic_definit
 
 s_integer_statistic_definition g_game_results_medal_statistic_definitions[k_game_results_medal_count] =
 {
-	{ "medeal-multiple-kill-2", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-multiple-kill-3", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-multiple-kill-4", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-multiple-kill-5", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-multiple-kill-6", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-multiple-kill-7-or-more", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-sniper-kill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-collision-kill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-bash-kill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-stealth-kill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-killed-vehicle", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-boarded-vehicle", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-grenade-stick", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-5-kills-in-a-row", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-10-kills-in-a-row", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-15-kills-in-a-row", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-20-kills-in-a-row", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "medeal-25-kills-in-a-row", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "ctf-flag-grab", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "ctf-flag-carrier-kill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "ctf-flag-returned", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "ctf-bomb-planted", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "ctf-bomb-carrier-kill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "ctf-bomb-defused", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "unused1", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "unused2", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "unused3", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "unused4", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "unused5", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "unused6", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "unused7", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
-	{ "unused8", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 }
+	{ "_game_results_medal_new_kill_2_opponents_within_4_seconds_of_each_other", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_3_opponents_within_4_seconds_of_each_other", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_4_opponents_within_4_seconds_of_each_other", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_5_opponents_within_4_seconds_of_each_other", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_6_opponents_within_4_seconds_of_each_other", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_7_opponents_within_4_seconds_of_each_other", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_5_enemies_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_10_enemies_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_15_enemies_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_20_enemies_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_25_enemies_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_with_headshot_using_sniper_rifle_or_particle_beam_rifle", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_hitd_kill_opponent_with_vehicle", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_hitd_kill_opponent_with_melee_attack", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_with_melee_attack_from_behind", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_by_sticking_him_with_either_plasmgrenade_or_spike_grenade", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_seize_control_of_enemy_ground_vehicle", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_destroy_opponents_vehicle_killing_driver", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opposing_flag_carrier", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_take_opponents_flag_fromir_base", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_return_your_flag_to_your_base", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opposing_bomb_carrier", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_plant_bomb", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_8_opponents_within_4_seconds_of_each_other", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_9_opponents_within_4_seconds_of_each_other", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_10_opponents_within_4_seconds_of_each_other", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_30_enemies_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_5_opponents_in_row_with_sniper_rifle_or_particle_beam_rifle_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_10_opponents_in_row_with_sniper_rifle_or_particle_beam_rifle_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_5_opponents_in_row_with_shotgun_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_10_opponents_in_row_with_shotgun_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_5_opponents_in_row_with_sword_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_10_opponents_in_row_with_sword_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_splatter_5_opponents_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_splatter_10_opponents_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_seize_control_of_enemy_aircraft", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_wipe_out_enemy_team_with_at_least_overkill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_who_is_in_act_of_sword_lunge", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_play_in_matchmade_slayer_gamed_win_by_at_least_20_kills", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_after_you_have_died", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_end_opponents_killing_spree", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_drive_vehicled_have_passenger_kill_opponent", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_capture_opposing_teams_flag", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_5_consecutive_opponents_in_single_life_from_inside_hill_before_it_moves", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_get_melee_kill_while_holding_ball", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_juggernaut", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_5_consecutive_opponents_in_single_round_as_juggernaut", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_10_consecutive_opponents_in_single_round_as_juggernaut", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_be_last_player_uninfected_at_end_of_game_awarded_at_end_of_round", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_infect_5_players_in_single_life_as_zombie", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_infect_10_players_in_single_life_as_zombie", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_5_zombies_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_10_zombies_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_win_slayer_game_with_15_kills_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_achieve_kill_after_dying_3_times_in_row", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_by_shootingm_in_head", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_35_enemies_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_40_enemies_in_row_without_dying", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_by_using_rocket_launcher", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_by_using_fuel_rod_cannon", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponetn_by_using_energy_sword", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_with_shotgun", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_with_brute_shot", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_with_turret", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_by_using_needler", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_by_using_vehicle_weapon", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_that_is_invisible_using_active_camoflauge", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_by_using_frag_grenade", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_by_using_plasmgrenade", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_who_is_reloading", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_responsible_for_your_last_death", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_who_recently_killed_your_teammate", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_save_teammate_by_killing_his_attacker", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_while_your_health_is_lowd_survive", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_with_sniper_rifle_while_not_zoomed_in", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_assist_player_in_achieving_kill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_assist_player_in_destroying_vehicle", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_capture_2_flags_in_one_game", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_capture_3_flags_in_one_game", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_holdd_survive_in_hill_for_its_entire_duration", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_holdd_survive_in_hill_for_its_entire_duration_using_vehicle", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_be_first_player_to_earn_point_from_hill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_enemy_while_holding_hill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_enemy_holding_hill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_hold_onto_ball_for_10_seconds", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_hold_onto_ball_for_20_seconds", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_hold_onto_ball_for_30_seconds", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_hold_onto_ball_for_45_seconds", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_hold_onto_ball_for_1_minute", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_kill_opponent_holding_ball", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_be_first_player_to_pick_up_ball", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_player_defused_bomb", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_player_killed_enemy_player_while_they_were_arming_bomb", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_captured_territory", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_killed_enemy_while_you_were_in_territory_zone", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_capture_3_different_territories_during_match", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_earn_final_kill", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_earn_first_kill_of_the_match", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_finish_game_with_double_digit_kills_assists_headshots", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_get_melee_kill_with_flag", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_get_triple_kill_with_oddball", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 },
+	{ "_game_results_medal_new_hold_and_survive_in_hill_for_5_sec_using_vehicle", _integer_statistic_aggregate_operation_sum, 0, 1023, 10 }
 };
+
+static_assert(sizeof(s_game_results_globals) == 0xE7F8);
 
 s_game_results_globals game_results_globals;
 
@@ -195,6 +282,33 @@ void game_results_initialize_statistic_definitions(long statistics_count, s_inte
 	}
 }
 
+void game_results_dispose_from_old_map(void)
+{
+	NETWORK_EVENT(_network_event_level_status, ("game:results: game results disposed from old map"));
+
+	if (game_engine_running())
+	{
+		c_game_results *game_results = &game_results_globals.results;
+
+		match_assert(THIS_FILE, 639, game_results->initialized);
+		match_assert(THIS_FILE, 643, !game_results_get_game_updating());
+
+		if (game_results_get_game_recording())
+		{
+			game_results_stop_recording();
+		}
+
+		if (!game_results->finalized)
+		{
+			game_results->unreliable = true;
+
+			NETWORK_EVENT(_network_event_level_warning, ("game:results: game_results_dispose_from_old_map() found game results were not finalized, finalizing them"));
+
+			game_results_finalize();
+		}
+	}
+}
+
 bool game_results_get_game_finalized(void)
 {
 	c_game_results *game_results = &game_results_globals.results;
@@ -203,7 +317,192 @@ bool game_results_get_game_finalized(void)
 	return game_results->finalized;
 }
 
+bool game_results_get_game_started(void)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	match_assert(THIS_FILE, 704, game_results->initialized);
+
+	return game_results->started;
+}
+
+void game_results_finalize(void);
+
+void game_results_stop_recording(void)
+{
+	NETWORK_EVENT(_network_event_level_message, ("game:results: game results stop recording"));
+
+	match_assert(THIS_FILE, 1333, game_results_get_game_recording());
+
+	game_results_globals.recording = false;
+}
+
+void game_results_set_recording_pause(bool paused)
+{
+	match_assert(THIS_FILE, 1342, game_results_get_game_recording());
+
+	game_results_globals.recording_paused = paused;
+
+	NETWORK_EVENT(_network_event_level_message, ("game:results: game results pause set=%d", paused));
+}
+
+bool game_results_get_game_recording(void)
+{
+	return game_results_globals.recording;
+}
+
+void game_results_start_updating(void)
+{
+	c_game_results *game_results = &game_results_globals.results;
+
+	NETWORK_EVENT(_network_event_level_message, ("game:results: game results start updating"));
+
+	match_assert(THIS_FILE, 1369, !game_results_get_game_updating());
+	match_assert(THIS_FILE, 1370, !game_results_get_game_recording());
+	match_assert(THIS_FILE, 1371, game_results->initialized);
+
+	game_results_globals.updating = true;
+}
+
+void game_results_stop_updating(void)
+{
+	NETWORK_EVENT(_network_event_level_message, ("game:results: game results stop updating"));
+
+	match_assert(THIS_FILE, 1384, game_results_get_game_updating());
+
+	game_results_globals.updating = false;
+}
+
+bool game_results_get_game_updating(void)
+{
+	return game_results_globals.updating;
+}
+
 /* this name and the next are guesses */
+
+void game_results_get_game_variant_name(wchar_t *name, long maximum_count)
+{
+	csstrnzcpy(name, game_results_globals.results.game_variant.name, maximum_count);
+}
+
+void game_results_notify_active_teams_changed(void)
+{
+	if (game_results_get_game_recording() && !game_results_get_game_finalized())
+	{
+		c_game_results *game_results = &game_results_globals.results;
+		match_assert(THIS_FILE, 1593, game_results->validate());
+
+		for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+		{
+			s_game_results_team_data *result_team_data = &game_results_globals.results.teams[team_index];
+			bool team_ever_active = game_engine_is_team_ever_active(team_index);
+			if (team_ever_active && !result_team_data->exists)
+			{
+				result_team_data->exists = true;
+			}
+		}
+
+		match_assert(THIS_FILE, 1612, game_results->validate());
+	}
+}
+
+void game_results_statistic_increment(long player_absolute_index, long team_index, e_game_results_statistic statistic, long amount)
+{
+	match_assert(THIS_FILE, 1625, statistic>=0 && statistic<k_game_results_statistic_count);
+
+	if (game_results_get_game_recording() && !game_results_globals.recording_paused)
+	{
+		long minimum = g_game_results_statistic_definitions[statistic].minimum_value;
+		long maximum = g_game_results_statistic_definitions[statistic].maximum_value;
+
+		if (player_absolute_index != NONE)
+		{
+			match_assert(THIS_FILE, 1634, game_results_player_exists(player_absolute_index));
+			match_assert(THIS_FILE, 1635, player_absolute_index>=0&&player_absolute_index<NUMBEROF(game_results_globals.results.statistics.player));
+
+			s_integer_statistic *integer_statistic = &game_results_globals.results.statistics.player[player_absolute_index].statistics[statistic];
+			integer_statistic->value = PIN(integer_statistic->value + amount, minimum, maximum);
+		}
+
+		if (team_index != NONE)
+		{
+			match_assert(THIS_FILE, 1645, game_results_team_exists(team_index));
+			match_assert(THIS_FILE, 1646, statistic>=0&&statistic<NUMBEROF(game_results_globals.results.statistics.team[team_index].statistics));
+
+			s_integer_statistic *integer_statistic = &game_results_globals.results.statistics.team[team_index].statistics[statistic];
+			integer_statistic->value = PIN(integer_statistic->value + amount, minimum, maximum);
+		}
+	}
+}
+
+void game_results_statistic_set(long player_absolute_index, long team_index, e_game_results_statistic statistic, long value)
+{
+	match_assert(THIS_FILE, 1663, statistic>=0 && statistic<k_game_results_statistic_count);
+
+	if (game_results_get_game_recording() && !game_results_globals.recording_paused)
+	{
+		long minimum = g_game_results_statistic_definitions[statistic].minimum_value;
+		long maximum = g_game_results_statistic_definitions[statistic].maximum_value;
+
+		if (player_absolute_index != NONE)
+		{
+			match_assert(THIS_FILE, 1671, game_results_player_exists(player_absolute_index));
+			match_assert(THIS_FILE, 1672, statistic>=0&&statistic<NUMBEROF(game_results_globals.results.statistics.player[player_absolute_index].statistics));
+			match_assert(THIS_FILE, 1673, player_absolute_index>=0&&player_absolute_index<NUMBEROF(game_results_globals.results.statistics.player));
+
+			s_integer_statistic *integer_statistic = &game_results_globals.results.statistics.player[player_absolute_index].statistics[statistic];
+			integer_statistic->value = PIN(value, minimum, maximum);
+		}
+
+		if (team_index != NONE)
+		{
+			match_assert(THIS_FILE, 1682, game_results_team_exists(team_index));
+			match_assert(THIS_FILE, 1683, statistic>=0&&statistic<NUMBEROF(game_results_globals.results.statistics.team[team_index].statistics));
+
+			s_integer_statistic *integer_statistic = &game_results_globals.results.statistics.team[team_index].statistics[statistic];
+			integer_statistic->value = PIN(value, minimum, maximum);
+		}
+	}
+}
+
+long game_results_statistic_get_current(long player_absolute_index, long team_index, e_game_results_statistic statistic)
+{
+	long result = NONE;
+	if (game_results_get_game_recording())
+	{
+		result = game_results_statistic_get_internal(player_absolute_index, team_index, statistic);
+	}
+
+	return result;
+}
+
+long game_results_statistic_get_internal(long player_absolute_index, long team_index, e_game_results_statistic statistic)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	long result = NONE;
+	match_assert(THIS_FILE, 1702, game_results->initialized);
+
+	match_assert(THIS_FILE, 1704, statistic>=0 && statistic<k_game_results_statistic_count);
+
+	if (player_absolute_index != NONE)
+	{
+		match_assert(THIS_FILE, 1708, game_results_player_exists(player_absolute_index));
+		match_assert(THIS_FILE, 1709, statistic>=0&&statistic<NUMBEROF(game_results->statistics.player[player_absolute_index].statistics));
+		match_assert(THIS_FILE, 1710, player_absolute_index>=0&&player_absolute_index<NUMBEROF(game_results->statistics.player));
+
+		result = game_results->statistics.player[player_absolute_index].statistics[statistic].value;
+	}
+
+	if (team_index != NONE)
+	{
+		match_assert(THIS_FILE, 1717, game_results_team_exists(team_index));
+		match_assert(THIS_FILE, 1718, statistic>=0&&statistic<NUMBEROF(game_results->statistics.team[team_index].statistics));
+		match_assert(THIS_FILE, 1719, team_index>=0&&team_index<NUMBEROF(game_results->statistics.team));
+
+		result = game_results->statistics.team[team_index].statistics[statistic].value;
+	}
+
+	return result;
+}
 
 long game_results_get_final_statistic(long player_absolute_index, long team_index, e_game_results_statistic statistic)
 {
@@ -215,6 +514,330 @@ long game_results_get_final_statistic(long player_absolute_index, long team_inde
 	}
 
 	return result;
+}
+
+long game_results_get_final_damage_statistic(long player_absolute_index, e_game_results_damage_statistic statistic, e_game_results_tracked_damage_type damage_type)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	long result = NONE;
+	match_assert(THIS_FILE, 1766, statistic>=0 && statistic<k_game_results_damage_statistic_count);
+	match_assert(THIS_FILE, 1767, damage_type>=0 && damage_type<k_game_results_tracked_damage_count);
+
+	if (game_results->initialized && game_results->finalized)
+	{
+		match_assert(THIS_FILE, 1771, game_results_player_exists(player_absolute_index));
+
+		result = game_results_globals.results.statistics.player[player_absolute_index].damage[damage_type].statistics[statistic].value;
+	}
+
+	return result;
+}
+
+long game_results_get_final_medal_statistic(long player_absolute_index, e_game_results_medal medal)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	long result = NONE;
+	if (game_results->initialized && game_results->finalized)
+	{
+		match_assert(THIS_FILE, 1830, game_results_player_exists(player_absolute_index));
+		match_assert(THIS_FILE, 1831, medal>=0);
+		match_assert(THIS_FILE, 1832, medal<NUMBEROF(game_results_globals.results.statistics.player[player_absolute_index].medals));
+
+		result = game_results_globals.results.statistics.player[player_absolute_index].medals[medal].value;
+	}
+
+	return result;
+}
+
+long game_results_get_final_player_vs_player_statistic(long subject_player_absolute_index, long reference_player_absolute_index, e_game_results_player_vs_player_statistic statistic)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	long result = NONE;
+	if (game_results->initialized && game_results->finalized)
+	{
+		match_assert(THIS_FILE, 1850, game_results_player_exists(subject_player_absolute_index));
+		match_assert(THIS_FILE, 1851, game_results_player_exists(reference_player_absolute_index));
+		match_assert(THIS_FILE, 1852, statistic>=0);
+		match_assert(THIS_FILE, 1853, statistic< NUMBEROF(game_results_globals.results.statistics.player_vs_player[subject_player_absolute_index][reference_player_absolute_index].statistics));
+
+		result = game_results_globals.results.statistics.player_vs_player[subject_player_absolute_index][reference_player_absolute_index].statistics[statistic].value;
+	}
+
+	return result;
+}
+
+e_game_engine_type game_results_get_game_type(void)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	e_game_engine_type result = _game_engine_type_none;
+	if (game_results->initialized && game_results->finalized)
+	{
+		result = (e_game_engine_type)game_results->game_variant.game_engine_index;
+	}
+
+	return result;
+}
+
+void game_results_set_final_player_score_and_standing(long player_absolute_index, long score, long standing)
+{
+	match_assert(THIS_FILE, 1880, standing>=0&&standing<k_maximum_players);
+
+	if (game_results_get_game_recording() && !game_results_get_game_finalized() && player_absolute_index != NONE)
+	{
+		match_assert(THIS_FILE, 1886, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+		if (game_results_globals.results.players[player_absolute_index].exists)
+		{
+			game_results_globals.results.players[player_absolute_index].score = (short)score;
+			game_results_globals.results.players[player_absolute_index].standing = (char)standing;
+		}
+	}
+}
+
+void game_results_set_final_team_score_and_standing(long team_index, long score, long standing)
+{
+	match_assert(THIS_FILE, 1904, standing>=0&&standing<k_maximum_teams);
+
+	if (game_results_get_game_recording() && !game_results_get_game_finalized() && team_index >= 0 && team_index < k_multiplayer_team_count)
+	{
+		if (game_results_globals.results.teams[team_index].exists)
+		{
+			game_results_globals.results.teams[team_index].score = (short)PIN(score, SHORT_MIN, SHORT_MAX);
+			game_results_globals.results.teams[team_index].standing = (char)standing;
+		}
+	}
+}
+
+long game_results_get_final_player_score(long player_absolute_index)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	long result = 0;
+	if (game_results->initialized && game_results->finalized)
+	{
+		if (player_absolute_index != NONE)
+		{
+			match_assert(THIS_FILE, 1931, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				result = game_results_globals.results.players[player_absolute_index].score;
+			}
+		}
+	}
+
+	return result;
+}
+
+long game_results_get_final_team_score(long team_index)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	long result = 0;
+	if (game_results->initialized && game_results->finalized && team_index >= 0 && team_index < k_multiplayer_team_count && game_results_globals.results.teams[team_index].exists)
+	{
+		result = game_results_globals.results.teams[team_index].score;
+	}
+
+	return result;
+}
+
+long game_results_get_final_player_standing(long player_absolute_index)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	long result = NONE;
+	if (game_results->initialized && game_results->finalized)
+	{
+		if (player_absolute_index != NONE)
+		{
+			match_assert(THIS_FILE, 1973, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				if (game_results_globals.results.game_variant.game_engine_flags.test(_game_engine_teams_enabled_bit))
+				{
+					long team_index = game_results_globals.results.players[player_absolute_index].configuration.team_index;
+					if (team_index == NONE)
+					{
+						result = NONE;
+					}
+					else if (team_index >= 0 && team_index < k_maximum_teams)
+					{
+						if (game_results_globals.results.teams[team_index].exists)
+						{
+							result = game_results_globals.results.teams[team_index].standing;
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_error, ("game:results: unable to return player [#%d] place in team game because player's team [#%d] does not exist", player_absolute_index, team_index));
+						}
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_error, ("game:results: unable to return player [#%d] place because player's team index [#%d] is invalid", player_absolute_index, team_index));
+					}
+				}
+				else
+				{
+					result = game_results_globals.results.players[player_absolute_index].standing;
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+long game_results_get_final_team_standing(long team_index)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	long result = 0;
+	if (game_results->initialized && game_results->finalized && team_index >= 0 && team_index < k_multiplayer_team_count && game_results_globals.results.teams[team_index].exists)
+	{
+		result = game_results_globals.results.teams[team_index].standing;
+	}
+
+	return result;
+}
+
+wchar_t *game_results_get_final_player_name(long player_absolute_index)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	wchar_t *result = L"";
+	if (game_results->initialized && game_results->finalized)
+	{
+		if (player_absolute_index != NONE)
+		{
+			match_assert(THIS_FILE, 2050, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				result = game_results_globals.results.players[player_absolute_index].configuration.name;
+			}
+		}
+	}
+
+	return result;
+}
+
+s_player_identifier *game_results_get_final_player_identifier(long player_absolute_index)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	s_player_identifier *result = NULL;
+	if (game_results->initialized && game_results->finalized)
+	{
+		if (player_absolute_index != NONE)
+		{
+			match_assert(THIS_FILE, 2072, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				result = &game_results_globals.results.players[player_absolute_index].identifier;
+			}
+		}
+	}
+
+	return result;
+}
+
+long game_results_get_final_player_team_index(long player_absolute_index)
+{
+	long team_index = NONE;
+	if (game_results_get_game_finalized())
+	{
+		if (player_absolute_index != NONE)
+		{
+			match_assert(THIS_FILE, 2093, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				team_index = game_results_globals.results.players[player_absolute_index].configuration.team_index;
+			}
+		}
+	}
+
+	return team_index;
+}
+
+void game_results_get_final_player_appearance(long player_absolute_index, s_player_appearance *out_player_appearance)
+{
+	match_assert(THIS_FILE, 2109, out_player_appearance);
+
+	bool found_appearance = false;
+	if (game_results_get_game_finalized() && player_absolute_index != NONE)
+	{
+		match_assert(THIS_FILE, 2116, player_absolute_index>=0 && player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+		if (game_results_globals.results.players[player_absolute_index].exists)
+		{
+			*out_player_appearance = game_results_globals.results.players[player_absolute_index].configuration.appearance;
+			found_appearance = true;
+		}
+	}
+
+	if (!found_appearance)
+	{
+		player_appearance_initialize(out_player_appearance);
+	}
+}
+
+void game_results_player_vs_player_statistic_increment(long subject_player_absolute_index, long reference_player_absolute_index, e_game_results_player_vs_player_statistic statistic, long amount)
+{
+	match_assert(THIS_FILE, 2161, statistic>=0 && statistic<k_game_results_player_vs_player_statistic_count);
+
+	if (game_results_get_game_recording() && !game_results_globals.recording_paused)
+	{
+		match_assert(THIS_FILE, 2164, game_results_player_exists(subject_player_absolute_index));
+		match_assert(THIS_FILE, 2165, game_results_player_exists(reference_player_absolute_index));
+
+		s_integer_statistic *integer_statistic = &game_results_globals.results.statistics.player_vs_player[subject_player_absolute_index][reference_player_absolute_index].statistics[statistic];
+		long minimum = g_game_results_player_vs_player_statistic_definitions[statistic].minimum_value;
+		long maximum = g_game_results_player_vs_player_statistic_definitions[statistic].maximum_value;
+		integer_statistic->value = PIN(integer_statistic->value + amount, minimum, maximum);
+	}
+}
+
+void game_results_damage_statistic_increment(long player_absolute_index, e_game_results_damage_statistic statistic, e_game_results_tracked_damage_type damage_type, long amount)
+{
+	match_assert(THIS_FILE, 2183, statistic>=0 && statistic<k_game_results_damage_statistic_count);
+	match_assert(THIS_FILE, 2184, damage_type>=0 && damage_type<k_game_results_tracked_damage_count);
+
+	if (game_results_get_game_recording() && !game_results_globals.recording_paused)
+	{
+		match_assert(THIS_FILE, 2188, game_results_player_exists(player_absolute_index));
+
+		s_integer_statistic *integer_statistic = &game_results_globals.results.statistics.player[player_absolute_index].damage[damage_type].statistics[statistic];
+		long minimum = g_game_results_damage_statistic_definitions[statistic].minimum_value;
+		long maximum = g_game_results_damage_statistic_definitions[statistic].maximum_value;
+		integer_statistic->value = PIN(integer_statistic->value + amount, minimum, maximum);
+	}
+}
+
+void game_results_medal_increment(long player_absolute_index, e_game_results_medal medal, long amount)
+{
+	match_assert(THIS_FILE, 2262, medal>=0 && medal<k_game_results_medal_count);
+
+	if (game_results_get_game_recording() && !game_results_globals.recording_paused)
+	{
+		match_assert(THIS_FILE, 2266, game_results_player_exists(player_absolute_index));
+
+		s_integer_statistic *integer_statistic = &game_results_globals.results.statistics.player[player_absolute_index].medals[medal];
+		long minimum = g_game_results_medal_statistic_definitions[medal].minimum_value;
+		long maximum = g_game_results_medal_statistic_definitions[medal].maximum_value;
+		integer_statistic->value = PIN(integer_statistic->value + amount, minimum, maximum);
+	}
+}
+
+void game_results_insert_event(s_game_results_event const *event)
+{
+	if (game_results_get_game_recording() && !game_results_globals.recording_paused)
+	{
+		long event_index = game_results_globals.next_game_event_index;
+		match_assert(THIS_FILE, 2286, event);
+		match_assert(THIS_FILE, 2287, event_index>=0&&event_index<NUMBEROF(game_results_globals.results.events.events));
+		match_assert(THIS_FILE, 2288, event->type>_game_results_event_type_none&&event->type<k_game_results_event_type_count);
+
+		game_results_globals.results.events.events[event_index] = *event;
+		game_results_globals.next_game_event_index = (event_index + 1) % NUMBEROF(game_results_globals.results.events.events);
+	}
 }
 
 bool game_results_statistics_decode(c_bitstream *bitstream, s_integer_statistic_update *statistic_updates, long statistics_count, s_integer_statistic_definition const *statistic_definitions, long statistic_definitions_count)
@@ -278,6 +901,131 @@ void game_results_apply_incremental_statistics_update(s_integer_statistic_update
 			statistics[statistics_index].value = statistics_update[statistics_index].value;
 		}
 	}
+}
+
+void game_results_get_final_sorted_players_and_teams(long *const player_absolute_indices, long *player_count, long *const team_indices, long *team_count)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	match_assert(THIS_FILE, 3302, player_count);
+	match_assert(THIS_FILE, 3303, team_count);
+
+	if (game_results->initialized && game_results->finalized)
+	{
+		long player_absolute_index = 0;
+		*player_count = 0;
+		for (player_absolute_index = 0; player_absolute_index < k_maximum_players; player_absolute_index++)
+		{
+			if (game_results_globals.results.players[player_absolute_index].exists)
+			{
+				player_absolute_indices[(*player_count)++] = player_absolute_index;
+			}
+		}
+		qsort_4byte(player_absolute_indices, *player_count, game_results_sort_players, NULL);
+
+		long team_index = 0;
+		*team_count = 0;
+		for (team_index = 0; team_index < k_maximum_teams; team_index++)
+		{
+			if (game_results_globals.results.teams[team_index].exists)
+			{
+				team_indices[(*team_count)++] = team_index;
+			}
+		}
+		qsort_4byte(team_indices, *team_count, game_results_sort_teams, NULL);
+	}
+	else
+	{
+		*player_count = 0;
+		*team_count = 0;
+	}
+}
+
+bool game_results_sort_players(long player_absolute_index_a, long player_absolute_index_b, void const *compare_data)
+{
+	long compare_result = 0;
+
+	if ((compare_result = game_results_globals.results.players[player_absolute_index_a].standing - game_results_globals.results.players[player_absolute_index_b].standing) == 0)
+	{
+		compare_result = game_results_globals.results.players[player_absolute_index_b].score - game_results_globals.results.players[player_absolute_index_a].score;
+	}
+
+	return compare_result > 0;
+}
+
+bool game_results_sort_teams(long team_a, long team_b, void const *compare_data)
+{
+	long compare_result = 0;
+
+	if ((compare_result = game_results_globals.results.teams[team_a].standing - game_results_globals.results.teams[team_b].standing) == 0)
+	{
+		compare_result = game_results_globals.results.teams[team_b].score - game_results_globals.results.teams[team_a].score;
+	}
+
+	return compare_result > 0;
+}
+
+long c_game_results::get_host_machine_index(void) const
+{
+	long host_machine_index = NONE;
+	for (unsigned long machine_index = 0; machine_index < k_maximum_machines && host_machine_index == NONE; machine_index++)
+	{
+		s_game_results_machine_data const *machine_data = &machines[machine_index];
+		if (machine_data->exists && machine_data->host)
+		{
+			host_machine_index = machine_index;
+		}
+	}
+
+	return host_machine_index;
+}
+
+bool c_game_results::validate(void) const
+{
+	bool valid = true;
+	valid = valid && initialized;
+
+	unsigned long machine_referenced_mask = 0;
+	for (long player_index = 0; player_index < NUMBEROF(players); player_index++)
+	{
+		s_game_results_player_data const *player_data = &players[player_index];
+		if (player_data->exists)
+		{
+			long machine_index = player_data->machine_index;
+			if (machine_index != NONE)
+			{
+				SET_BIT(machine_referenced_mask, machine_index, true);
+			}
+		}
+	}
+
+	{
+		long host_count = 0;
+		for (long machine_index = 0; machine_index < NUMBEROF(machines); machine_index++)
+		{
+			s_game_results_machine_data const *machine_data = &machines[machine_index];
+			valid = valid && machine_data->exists == TEST_BIT(machine_referenced_mask, machine_index);
+			if (machine_data->exists && machine_data->host)
+			{
+				host_count++;
+			}
+		}
+
+		valid = valid && host_count <= 1;
+	}
+
+	return valid;
+}
+
+static bool game_results_player_exists(long player_absolute_index)
+{
+	match_assert(THIS_FILE, 3589, player_absolute_index>=0&&player_absolute_index<NUMBEROF(game_results_globals.results.players));
+
+	return game_results_globals.results.players[player_absolute_index].exists;
+}
+
+static bool game_results_team_exists(long team_index)
+{
+	return game_results_globals.results.teams[team_index].exists;
 }
 
 #ifndef TAG_BUILD

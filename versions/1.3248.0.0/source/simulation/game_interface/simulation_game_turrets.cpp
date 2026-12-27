@@ -154,3 +154,55 @@ bool c_simulation_turret_entity_definition::entity_state_lossy_compare(void *sta
 	bool equal = object_state_compare(&turret_state_data_a->object_state, &turret_state_data_b->object_state);
 	return equal;
 }
+
+char const *c_simulation_turret_entity_definition::entity_type_name()
+{
+	return "turret";
+}
+
+long c_simulation_turret_entity_definition::update_flag_count()
+{
+	return k_simulation_turret_update_flag_count;
+}
+
+unsigned long c_simulation_turret_entity_definition::initial_update_mask()
+{
+	return FLAG(_simulation_object_update_dead_bit) |
+		FLAG(_simulation_object_update_position_bit) |
+		FLAG(_simulation_object_update_forward_and_up_bit) |
+		FLAG(_simulation_object_update_scale_bit) |
+		FLAG(_simulation_object_update_translational_velocity_bit) |
+		FLAG(_simulation_object_update_angular_velocity_bit);
+}
+
+bool c_simulation_turret_entity_definition::object_required_to_join_game(long turret_index)
+{
+	object_datum *turret = object_get(turret_index);
+	bool required = false;
+
+	if (turret->object.object_identifier.get_source() != _object_source_dynamic)
+	{
+		required = true;
+	}
+	else if (!turret->object.damage_flags.test(_object_dead_bit))
+	{
+		required = true;
+	}
+
+	return required;
+}
+
+bool c_simulation_turret_entity_definition::promote_object_to_authority(long turret_index)
+{
+	return true;
+}
+
+bool c_simulation_turret_entity_definition::ensure_object_position_update_quantization_inside_bsp()
+{
+	return false;
+}
+
+void c_simulation_turret_entity_definition::update_minimum_required_bits(s_simulation_entity const *entity, s_entity_update_data const *update_data, long *minimum_required_bits)
+{
+	object_calculate_update_requirements(entity, update_data, minimum_required_bits);
+}

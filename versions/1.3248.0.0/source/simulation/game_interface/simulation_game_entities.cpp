@@ -65,3 +65,8 @@ char const *simulation_entity_type_get_name(long entity_type)
 
 	return entity_type_name;
 }
+
+long simulation_entity_type_from_game_engine()
+{
+	return game_engine_globals_get_simulation_entity_type();
+}
