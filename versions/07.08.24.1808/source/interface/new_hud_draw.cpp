@@ -180,6 +180,10 @@ void new_hud_draw_bitmap(
 		real half_height = (real)height * (scale * 0.5f);
 		real half_width = (real)width * (scale * 0.5f);
 
+		/* Preserve the order of the x87 loads for the axis products. */
+		real_vector2d const volatile &x_basis = x_axis;
+		real_vector2d const volatile &y_basis = y_axis;
+
 		for (long i = 0; i < 4; i++)
 		{
 			bool bottom = i > 1;
@@ -188,8 +192,8 @@ void new_hud_draw_bitmap(
 			real dy = bottom ? half_height : -half_height;
 
 			s_new_hud_quad_vertex *vertex = &vertices[i];
-			vertex->position.i = position.x + half_width + x_axis.i * dx + y_axis.i * dy;
-			vertex->position.j = position.y + half_height + x_axis.j * dx + y_axis.j * dy;
+			vertex->position.i = position.x + half_width + x_basis.i * dx + y_basis.i * dy;
+			vertex->position.j = position.y + half_height + x_basis.j * dx + y_basis.j * dy;
 			vertex->z = 0.0f;
 			vertex->w = 1.0f;
 		}

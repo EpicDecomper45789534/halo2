@@ -280,7 +280,7 @@ static e_ballot_type g_last_ballot_type = _ballot_type_none;
 
 c_screen_widget *c_screen_multiplayer_pregame_lobby::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_multiplayer_pregame_lobby *screen = UI_NEW(THIS_FILE, 121)
+	c_screen_multiplayer_pregame_lobby *__restrict screen = UI_NEW(THIS_FILE, 121)
 		c_screen_multiplayer_pregame_lobby(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 	match_assert(THIS_FILE, 122, screen != NULL);
 	the_lobby = screen;
@@ -292,7 +292,7 @@ c_screen_widget *c_screen_multiplayer_pregame_lobby::load(c_screen_widget_setup_
 
 c_screen_widget *c_screen_multiplayer_pregame_lobby::load_for_xbox_live(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_multiplayer_pregame_lobby *screen = UI_NEW(THIS_FILE, 157)
+	c_screen_multiplayer_pregame_lobby *__restrict screen = UI_NEW(THIS_FILE, 157)
 		c_screen_multiplayer_pregame_lobby(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
 	match_assert(THIS_FILE, 158, screen != NULL);
 	the_lobby = screen;

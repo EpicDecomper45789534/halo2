@@ -926,7 +926,7 @@ static void *validation_tag_get(long tag_index, unsigned long group_tag, long si
 			return NULL;
 		}
 
-		return g_shared_tag_data - (g_shared_headers[_shared_resource_database_type_multiplayer].total_tags_size - g_shared_headers[_shared_resource_database_type_multiplayer].tag_data_size) + extent.offset;
+		return offset_pointer(g_shared_tag_data, extent.offset - (g_shared_headers[_shared_resource_database_type_multiplayer].total_tags_size - g_shared_headers[_shared_resource_database_type_multiplayer].tag_data_size));
 	}
 
 	extent.offset = g_local_tags_header->tag_instances[absolute_index].offset_from_base_address;
@@ -1389,7 +1389,7 @@ static bool load_shared_headers(void)
 	if (!shared_cache_file_blocking_read(
 		_shared_resource_database_type_multiplayer,
 		NONE,
-		g_shared_headers[_shared_resource_database_type_multiplayer].total_tags_size - g_shared_headers[_shared_resource_database_type_multiplayer].tag_data_size + g_shared_headers[_shared_resource_database_type_multiplayer].tags_offset,
+		g_shared_headers[_shared_resource_database_type_multiplayer].tags_offset + (g_shared_headers[_shared_resource_database_type_multiplayer].total_tags_size - g_shared_headers[_shared_resource_database_type_multiplayer].tag_data_size),
 		g_shared_headers[_shared_resource_database_type_multiplayer].tag_data_size,
 		g_shared_tag_data,
 		true))

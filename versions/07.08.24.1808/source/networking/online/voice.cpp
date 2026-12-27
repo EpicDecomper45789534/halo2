@@ -78,6 +78,12 @@ void voice_render(void)
 {
 }
 
+/* Nobody calls this in the game; the name is ours. */
+bool voice_unused0(void)
+{
+	return false;
+}
+
 void voice_update(void)
 {
 	if (g_voice_globals.initialized && g_voice_engine.initialized())

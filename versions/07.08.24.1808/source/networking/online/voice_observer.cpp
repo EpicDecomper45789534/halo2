@@ -428,28 +428,6 @@ void c_voice_observer::update_local_player_push_to_talk_masks()
 	}
 }
 
-void c_voice_observer::local_player_headset_effect(
-	long radio_effect_index)
-{
-	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, scenario_get_game_globals()->multiplayer_globals.index);
-
-	match_assert(THIS_FILE, 536, multiplayer_globals);
-
-	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
-
-	match_assert(THIS_FILE, 538, IN_RANGE(radio_effect_index, 0, k_sound_voice_radio_effect_count-1));
-	match_assert(THIS_FILE, 539, runtime_data);
-
-	if (radio_effect_index < runtime_data->multiplayer_sounds.count)
-	{
-		long sound_index = TAG_BLOCK_GET_ELEMENT(&runtime_data->multiplayer_sounds, radio_effect_index, tag_reference)->index;
-		if (sound_index != NONE)
-		{
-			unspatialized_impulse_sound_new(sound_index, 1.0f);
-		}
-	}
-}
-
 void c_voice_observer::update_local_player_push_to_talk_timers()
 {
 	long local_player_index = voice_get_local_player_index();
@@ -790,4 +768,26 @@ bool c_voice_observer::player_get_unit_body_position(
 	}
 
 	return result;
+}
+
+void c_voice_observer::local_player_headset_effect(
+	long radio_effect_index)
+{
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, scenario_get_game_globals()->multiplayer_globals.index);
+
+	match_assert(THIS_FILE, 536, multiplayer_globals);
+
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&multiplayer_globals->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+	match_assert(THIS_FILE, 538, IN_RANGE(radio_effect_index, 0, k_sound_voice_radio_effect_count-1));
+	match_assert(THIS_FILE, 539, runtime_data);
+
+	if (radio_effect_index < runtime_data->multiplayer_sounds.count)
+	{
+		long sound_index = TAG_BLOCK_GET_ELEMENT(&runtime_data->multiplayer_sounds, radio_effect_index, tag_reference)->index;
+		if (sound_index != NONE)
+		{
+			unspatialized_impulse_sound_new(sound_index, 1.0f);
+		}
+	}
 }

@@ -1535,7 +1535,6 @@ void c_screen_network_squad_browser::update(void)
 {
 	s_network_squad_status_data const *game_data = m_list.get_target_network_game();
 	c_text_widget *texts[_browser_last_text + 1];
-	wchar_t number[17];
 
 	for (long i = _browser_first_text; i <= _browser_last_text; i++)
 	{
@@ -1634,8 +1633,8 @@ void c_screen_network_squad_browser::update(void)
 			get_string_by_string_id(_string_id_preposition_on, &string);
 			text->append_string(string);
 
-			c_bitmap_widget *map_bitmap = (c_bitmap_widget *)try_and_get_nth_widget_of_type(_widget_type_bitmap, _browser_bitmap_map, false);
-			map_bitmap->set_bitmap(NULL);
+			game_type_bitmap = (c_bitmap_widget *)try_and_get_nth_widget_of_type(_widget_type_bitmap, _browser_bitmap_map, false);
+			game_type_bitmap->set_bitmap(NULL);
 
 			if (m_xbox_live)
 			{
@@ -1663,7 +1662,7 @@ void c_screen_network_squad_browser::update(void)
 					s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(game_data->games[0].map_id);
 					if (level != NULL)
 					{
-						map_bitmap->set_bitmap(bitmap_group_try_and_get_bitmap(level->bitmap.index, 0));
+						game_type_bitmap->set_bitmap(bitmap_group_try_and_get_bitmap(level->bitmap.index, 0));
 						text->append_string(multiplayer_ui_level_definition_get_name(level));
 					}
 				}
@@ -1673,7 +1672,7 @@ void c_screen_network_squad_browser::update(void)
 
 					if (levels_get_multiplayer_level_from_map_id(&game_data->games[0].custom_map_id, &level))
 					{
-						map_bitmap->set_bitmap(level.bitmap);
+						game_type_bitmap->set_bitmap(level.bitmap);
 					}
 					if (TEST_FLAG(game_data->strings_checked, _network_squad_status_string_first_map_name_bit))
 					{
@@ -1701,9 +1700,11 @@ void c_screen_network_squad_browser::update(void)
 
 					if (session != NULL && session->qos_successful)
 					{
-						_itow_s(session->qos_result.ping_msec_minimum, number, 50, 10);
+						wchar_t number[50];
+
+						_itow_s(session->qos_result.ping_msec_minimum, number, NUMBEROF(number), 10);
 						ping->append_string(number);
-						_itow_s(session->qos_result.ping_msec_median, number, 50, 10);
+						_itow_s(session->qos_result.ping_msec_median, number, NUMBEROF(number), 10);
 						median_ping->append_string(number);
 					}
 					else

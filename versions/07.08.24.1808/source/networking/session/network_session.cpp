@@ -7574,6 +7574,7 @@ long c_network_session::get_only_player_of_peer(long peer_index) const
 /* the team with the fewest players when two or more teams have some, otherwise the first empty one */
 long c_network_session::get_smallest_team(word available_team_mask) const
 {
+	long result = 0;
 	byte team_player_counts[k_multiplayer_team_count] = { 0 };
 	short used_team_count = 0;
 	short smallest_team_index = NONE;
@@ -7607,18 +7608,21 @@ long c_network_session::get_smallest_team(word available_team_mask) const
 	if (used_team_count > 1)
 	{
 		match_assert(THIS_FILE, 8496, smallest_team_index!=NONE);
-		return smallest_team_index;
+		result = smallest_team_index;
 	}
-
-	for (short team_index = 0; team_index < k_multiplayer_team_count; team_index++)
+	else
 	{
-		if (team_player_counts[team_index] == 0 && TEST_BIT(available_team_mask, team_index))
+		for (short team_index = 0; team_index < k_multiplayer_team_count; team_index++)
 		{
-			return team_index;
+			if (team_player_counts[team_index] == 0 && TEST_BIT(available_team_mask, team_index))
+			{
+				result = team_index;
+				break;
+			}
 		}
 	}
 
-	return 0;
+	return result;
 }
 
 bool c_network_session::all_players_are_present(c_network_session const *other_session)
@@ -11670,7 +11674,8 @@ bool c_network_session::get_map_file_path(
 		if (get_map(&campaign_id, &map_id, &scenario_path))
 		{
 			wchar_t const *map_name = tag_name_strip_path(scenario_path);
-			if (wcscpy_s(map_file_path, maximum_length, L"maps\\") == 0 && wcscat_s(map_file_path, maximum_length, map_name) == 0)
+			result = wcscpy_s(map_file_path, maximum_length, L"maps\\") == 0 && wcscat_s(map_file_path, maximum_length, map_name) == 0;
+			if (result)
 			{
 				wchar_t *extension = wcsrchr(map_file_path, L'.');
 				wchar_t *pathsep = wcsrchr(map_file_path, L'\\');

@@ -55,6 +55,10 @@ public:
 		m_message_count = 0;
 	}
 
+	~c_text_chat_queue(void)
+	{
+	}
+
 	bool empty(void) const;
 	bool full(void) const;
 	bool put_message(s_network_text_chat_message const *message);

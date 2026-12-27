@@ -660,7 +660,6 @@ void c_panorama_user_history::update_download(void)
 		{
 			csmemset(&m_pending_history_block, 0, sizeof(m_pending_history_block));
 			download_completed();
-			cancel_download();
 		}
 		else if (extended_error == k_xlive_result_insufficient_buffer)
 		{
@@ -668,13 +667,12 @@ void c_panorama_user_history::update_download(void)
 			XStorageDelete(0, m_server_path, NULL);
 			csmemset(&m_pending_history_block, 0, sizeof(m_pending_history_block));
 			download_completed();
-			cancel_download();
 		}
 		else
 		{
 			NETWORK_EVENT(_network_event_level_error, ("user history: async download failed result=0x%08X, extended_error=0x%08X", result, extended_error));
-			cancel_download();
 		}
+		cancel_download();
 		break;
 	}
 	}

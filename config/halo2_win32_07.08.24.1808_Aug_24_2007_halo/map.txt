@@ -247,9 +247,9 @@ base 00400000
 00409830 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$c_signal1@J@@QAE@XZ
 00409840 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$c_signal2@PAUs_event_record@@J@@QAE@XZ
 00409850 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$_slot2@PAUs_event_record@@J@@QAE@XZ
-00409870 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$c_slot2@Vc_main_menu_list@@PAUs_event_record@@J@@QAE@XZ
+00409870 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$c_slot2@Vc_campaign_options_list@@PAUs_event_record@@J@@QAE@XZ
 00409890 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$c_slot2@Vc_settings_list@@PAUs_event_record@@J@@QAE@XZ
-004098b0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$c_slot2@Vc_campaign_options_list@@PAUs_event_record@@J@@QAE@XZ
+004098b0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$c_slot2@Vc_bungie_news_list@@PAUs_event_record@@J@@QAE@XZ
 004098d0 fs hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?licensing_get@@YA_NJ@Z
 00409970 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?main_menu_automatic_button_press_enabled@@YA_NPB_N@Z
 00409990 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?item_is_enabled@c_main_menu_list@@QAE_NJ@Z
@@ -264,7 +264,7 @@ base 00400000
 00409c30 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??$connect@Vc_main_menu_list@@PAUs_event_record@@J@@YAXPAV?$c_signal2@PAUs_event_record@@J@@PAV?$c_slot2@Vc_main_menu_list@@PAUs_event_record@@J@@@Z
 00409c60 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ??1c_list_widget@@UAE@XZ
 00409cd0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ??1c_list_item_widget@@UAE@XZ
-00409d40 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$c_slot2@Vc_bungie_news_list@@PAUs_event_record@@J@@QAE@XZ
+00409d40 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1?$c_slot2@Vc_main_menu_list@@PAUs_event_record@@J@@QAE@XZ
 00409d60 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_campaign_options_list@@UAE@XZ
 00409df0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_settings_list@@UAE@XZ
 00409e80 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??1c_bungie_news_list@@UAE@XZ
@@ -341,7 +341,7 @@ base 00400000
 0040b710 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ??1c_base_pcr_screen@@UAE@XZ
 0040b720 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?pre_initialize@c_screen_pcr@@UAEXXZ
 0040b790 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?initialize@c_screen_pcr@@UAEXPAUc_screen_widget_setup_parameters@@@Z
-0040b990 f text blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?post_initialize@c_screen_pcr@@UAEXXZ
+0040b990 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?post_initialize@c_screen_pcr@@UAEXXZ
 0040bda0 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?post_render@c_screen_pcr@@UAEXPBTrectangle2d@@@Z
 0040be40 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_special_widget_at_cursor@c_screen_pcr@@UAEPAVc_user_interface_widget@@XZ
 0040be70 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?handle_mouse_event@c_screen_pcr@@UAE_NPAUs_event_record@@@Z
@@ -14103,7 +14103,7 @@ base 00400000
 007027e0 f code networkinglibWin32Halo2PC_Cache_Debug:network_memory.obj ?get_client_name@c_network_message_queue@@UBEPBDXZ
 007027f0 f code networkinglibWin32Halo2PC_Cache_Debug:network_memory.obj ?connection_lost@c_network_message_queue@@UBE_NPAJ@Z
 00702810 f hand networkinglibWin32Halo2PC_Cache_Debug:network_memory.obj ??0c_text_chat_queue@@QAE@XZ
-00702830 f place networkinglibWin32Halo2PC_Cache_Debug:network_memory.obj ??1s_channel_observer@c_network_observer@@QAE@XZ
+00702830 f hand networkinglibWin32Halo2PC_Cache_Debug:network_memory.obj ??1c_text_chat_queue@@QAE@XZ
 00702840 f hand networkinglibWin32Halo2PC_Cache_Debug:network_memory.obj ??0c_network_text_chat_manager@@QAE@XZ
 00702880 f code networkinglibWin32Halo2PC_Cache_Debug:network_memory.obj ??1c_network_text_chat_manager@@QAE@XZ
 00702890 f code networkinglibWin32Halo2PC_Cache_Debug:network_memory.obj ??0c_replication_scheduler@@QAE@XZ
@@ -14606,7 +14606,7 @@ base 00400000
 007181d0 f hand blamlibWin32Halo2PC_Cache_Debug:voice.obj ?voice_initialize@@YAX_N@Z
 00718220 f hand blamlibWin32Halo2PC_Cache_Debug:voice.obj ?voice_dispose@@YAXXZ
 00718270 f hand blamlibWin32Halo2PC_Cache_Debug:voice.obj ?voice_render@@YAXXZ
-00718280 f hand blamlibWin32Halo2PC_Cache_Debug:voice.obj ?voice_build_status_string@@YA_NPADJ_N@Z
+00718280 f code blamlibWin32Halo2PC_Cache_Debug:voice.obj ?voice_unused0@@YA_NXZ
 00718290 f hand blamlibWin32Halo2PC_Cache_Debug:voice.obj ?voice_set_repeater_use@@YAXW4e_voice_repeater_usage@@@Z
 007182b0 f hand blamlibWin32Halo2PC_Cache_Debug:voice.obj ?voice_set_voice_repeater_peer_index@@YAXJ@Z
 007182d0 f hand blamlibWin32Halo2PC_Cache_Debug:voice.obj ?voice_set_outgoing_channel_count@@YAXJJ@Z
@@ -18225,7 +18225,7 @@ base 00400000
 0080bb98 f code blamlibWin32Halo2PC_Cache_Debug:user_interface.obj ??$_assert_return@Vc_user_interface_channel@@@@YAPAVc_user_interface_channel@@PAV0@PBD1J@Z
 0080bbd5 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface.obj ??$game_globals_get_block_element@Us_game_globals_interface_tag_references@@@@YAPAUs_game_globals_interface_tag_references@@PAUs_game_globals@@JJ@Z
 0080bc35 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface.obj ?is_equal@?$c_static_string@$0IA@@@QBE_NPBD@Z
-0080bc4a f none blamlibWin32Halo2PC_Cache_Debug:user_interface.obj halo07_sub_0080bc4a
+0080bc4a f hand blamlibWin32Halo2PC_Cache_Debug:screen_mp_alpha_legal_warning.obj ??1?$c_slot2@Vc_legalese_acceptance_list@@PAUs_event_record@@J@@QAE@XZ
 0080bc58 f hand blamlibWin32Halo2PC_Cache_Debug:screen_multiplayer_start_menu.obj ??1c_multiplayer_pause_game_list_item@@UAE@XZ
 0080bc5d f hand blamlibWin32Halo2PC_Cache_Debug:user_interface.obj ?user_interface_initialize@@YAXXZ
 0080bdf2 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface.obj ?user_interface_dispose@@YAXXZ
@@ -18333,7 +18333,7 @@ base 00400000
 0080e8ec f hand blamlibWin32Halo2PC_Cache_Debug:screen_error_dialog.obj ?initialize@c_screen_error_dialog@@UAEXPAUc_screen_widget_setup_parameters@@@Z
 0080e8f4 f hand blamlibWin32Halo2PC_Cache_Debug:screen_error_dialog.obj ?handle_event@c_screen_error_dialog@@UAE_NPAUs_event_record@@@Z
 0080e913 f hand blamlibWin32Halo2PC_Cache_Debug:screen_error_dialog.obj ??1?$c_signal2@PAUs_event_record@@F@@QAE@XZ
-0080e918 f hand blamlibWin32Halo2PC_Cache_Debug:screen_handicap_setting.obj ??1?$c_slot2@Vc_handicap_setting_edit_list@@PAUs_event_record@@J@@QAE@XZ
+0080e918 f hand blamlibWin32Halo2PC_Cache_Debug:screen_error_dialog.obj ??1?$_slot2@PAUs_event_record@@F@@QAE@XZ
 0080e926 f hand blamlibWin32Halo2PC_Cache_Debug:screen_error_dialog.obj ?ok@c_screen_error_dialog_ok@@QAEXABQAUs_event_record@@ABF@Z
 0080e954 f code blamlibWin32Halo2PC_Cache_Debug:screen_error_dialog.obj ?handle_event@c_screen_error_dialog_ok@@UAE_NPAUs_event_record@@@Z
 0080ea20 f hand blamlibWin32Halo2PC_Cache_Debug:screen_error_dialog.obj ?item_selected@c_error_dialog_ok_cancel_list@@QAEXABQAUs_event_record@@ABJ@Z
@@ -20177,7 +20177,7 @@ base 00400000
 008447c0 f code blamlibWin32Halo2PC_Cache_Debug:screen_mp_alpha_legal_warning.obj ?get_list_item_array@c_legalese_acceptance_list@@UAEPAVc_list_item_widget@@XZ
 008447c7 f code blamlibWin32Halo2PC_Cache_Debug:screen_mp_alpha_legal_warning.obj ?get_list_item_array_count@c_legalese_acceptance_list@@UAEJXZ
 008447cb f code blamlibWin32Halo2PC_Cache_Debug:screen_mp_alpha_legal_warning.obj ??_Gc_legalese_acceptance_list@@UAEPAXI@Z
-008447e7 f hand blamlibWin32Halo2PC_Cache_Debug:screen_mp_alpha_legal_warning.obj ??1?$c_slot2@Vc_legalese_acceptance_list@@PAUs_event_record@@J@@QAE@XZ
+008447e7 f hand blamlibWin32Halo2PC_Cache_Debug:screen_handicap_setting.obj ??1?$c_slot2@Vc_handicap_setting_edit_list@@PAUs_event_record@@J@@QAE@XZ
 008447f5 f hand blamlibWin32Halo2PC_Cache_Debug:screen_multiplayer_start_menu.obj ??1?$c_slot2@Vc_multiplayer_change_team_list@@PAUs_event_record@@J@@QAE@XZ
 00844803 f hand blamlibWin32Halo2PC_Cache_Debug:screen_multiplayer_start_menu.obj ??1?$c_slot2@Vc_multiplayer_pause_game_list@@PAUs_event_record@@J@@QAE@XZ
 00844811 f hand blamlibWin32Halo2PC_Cache_Debug:screen_multiplayer_start_menu.obj ??1?$c_slot2@Vc_pause_settings_list@@PAUs_event_record@@J@@QAE@XZ
@@ -20279,7 +20279,7 @@ base 00400000
 0084626c f hand blamlibWin32Halo2PC_Cache_Debug:screen_press_start_introduction.obj ?post_render@c_screen_press_start_introduction@@UAEXPBTrectangle2d@@@Z
 00846309 f hand blamlibWin32Halo2PC_Cache_Debug:screen_press_start_introduction.obj ?handle_automation_event@c_screen_press_start_introduction@@AAE_NPAUs_event_record@@@Z
 00846413 f hand blamlibWin32Halo2PC_Cache_Debug:screen_press_start_introduction.obj ??$connect@Vc_screen_press_start_introduction@@PAUs_event_record@@F@@YAXPAV?$c_signal2@PAUs_event_record@@F@@PAV?$c_slot2@Vc_screen_press_start_introduction@@PAUs_event_record@@F@@@Z
-0084642d f hand blamlibWin32Halo2PC_Cache_Debug:screen_press_start_introduction.obj ??1?$_slot2@PAUs_event_record@@F@@QAE@XZ
+0084642d f hand blamlibWin32Halo2PC_Cache_Debug:screen_press_start_introduction.obj ??1?$c_slot2@Vc_screen_press_start_introduction@@PAUs_event_record@@F@@QAE@XZ
 0084643b f code blamlibWin32Halo2PC_Cache_Debug:screen_press_start_introduction.obj ?initialize@c_screen_press_start_introduction@@UAEXPAUc_screen_widget_setup_parameters@@@Z
 00846577 f hand blamlibWin32Halo2PC_Cache_Debug:screen_press_start_introduction.obj ?update@c_screen_press_start_introduction@@UAEXXZ
 00846830 f code blamlibWin32Halo2PC_Cache_Debug:screen_press_start_introduction.obj ?handle_event@c_screen_press_start_introduction@@UAE_NPAUs_event_record@@@Z
@@ -43833,6 +43833,7 @@ base 00400000
 00c04878 d hand -:- ??_C@_0EJ@PJKCAHMD@online?3voice?3?5XUserMuteListQuery@
 00c048c4 d hand -:- ??_C@_0CL@PKFCCIIF@?$CKplayer_xuid?$DN?$DNm_talker_xuids?$FLpla@
 00c048f0 ds ref -:- _k_voice_default_proximity_inner_range
+00c048f8 ds ref -:- _k_voice_wounded_time_seconds
 00c048fc ds ref -:- _k_voice_death_gurgle_window_seconds
 00c04900 d hand -:- ??_C@_0CI@EBANCPFA@?4?4?2networking?2online?2voice_obser@
 00c04928 d hand -:- ??_C@_0BA@JJMCDIIE@session_players?$AA@
@@ -53241,9 +53242,9 @@ base 00400000
 0182f198 ds ref -:- ?event@?9??download_completed@c_panorama_user_history@@AAEXXZ@4Vc_network_event@@A
 0182f1a4 ds ref -:- ?event@?2??download_completed@c_panorama_user_history@@AAEXXZ@4Vc_network_event@@A
 0182f1b0 ds ref -:- ?$S8@?2??download_completed@c_panorama_user_history@@AAEXXZ@4IA
-0182f1b4 ds hand networkinglibWin32Halo2PC_Cache_Debug:panorama_user_history.obj ?event@?CP@??update_download@c_panorama_user_history@@AAEXXZ@4Vc_network_event@@A
-0182f1c0 ds hand networkinglibWin32Halo2PC_Cache_Debug:panorama_user_history.obj ?event@?CJ@??update_download@c_panorama_user_history@@AAEXXZ@4Vc_network_event@@A
-0182f1cc ds hand networkinglibWin32Halo2PC_Cache_Debug:panorama_user_history.obj ?$S10@?CJ@??update_download@c_panorama_user_history@@AAEXXZ@4IA
+0182f1b4 ds ref -:- ?event@?CP@??update_download@c_panorama_user_history@@AAEXXZ@4Vc_network_event@@A
+0182f1c0 ds ref -:- ?event@?CJ@??update_download@c_panorama_user_history@@AAEXXZ@4Vc_network_event@@A
+0182f1cc ds ref -:- ?$S10@?CJ@??update_download@c_panorama_user_history@@AAEXXZ@4IA
 0182f1d0 ds ref -:- ?event@?BB@??upload_completed@c_panorama_user_history@@AAEXXZ@4Vc_network_event@@A
 0182f1dc ds ref -:- ?$S13@?BB@??upload_completed@c_panorama_user_history@@AAEXXZ@4IA
 0182f1e0 ds ref -:- ?event@?CD@??begin_download@c_panorama_user_history@@AAEXXZ@4Vc_network_event@@A
@@ -55636,7 +55637,7 @@ base 00400000
 01cee178 d hand -:- ?g_user_interface_automation_globals@@3Us_automation_settings@@A
 01cee61c ds ref -:- ?x_updates_since_start@?1??update@c_network_squad_list@@UAEXXZ@4JA
 01cee620 ds ref -:- ?x_updates_since_sort@?1??update@c_network_squad_list@@UAEXXZ@4JA
-01cee628 ds hand blamlibWin32Halo2PC_Cache_Debug:screen_network_squad_browser.obj ?x_number@?BL@??update@c_screen_network_squad_browser@@UAEXXZ@4PAGA
+01cee628 ds ref -:- ?x_number@?BL@??update@c_screen_network_squad_browser@@UAEXXZ@4PAGA
 01ceea28 ds ref -:- ?event@?8??initialize@c_user_interface_guide_state_manager@@QAEXXZ@4Vc_network_event@@A
 01ceea34 ds ref -:- ?$S1@?8??initialize@c_user_interface_guide_state_manager@@QAEXXZ@4IA
 01ceea38 ds ref -:- ?event@?CM@??update@c_user_interface_guide_state_manager@@QAEXXZ@4Vc_network_event@@A
@@ -55677,7 +55678,7 @@ base 00400000
 01cf15b0 d hand -:- ?m_input_hidden@c_text_entry_widget_in_game@@0_NA
 01cf15b1 d hand -:- ?m_without_unit@c_text_entry_widget_in_game@@0_NA
 01cf15b4 d hand -:- ?g_text_entry_widget_count@@3JA
-01cf15b8 ds hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget_text_entry.obj _g_next_completed_player_index
+01cf15b8 ds ref -:- _g_next_completed_player_index
 01cf15c0 d hand -:- _g_text_entry_draw_buffer
 01cf1dc0 d hand -:- _g_tab_count
 01cf1dc4 d hand -:- ?g_force_campaign_maps_unlocked@@3_NA

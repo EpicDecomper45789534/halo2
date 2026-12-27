@@ -1230,12 +1230,8 @@ bool c_advanced_keyboard_settings_edit_list::button_can_be_bound(long button, lo
 		{
 			bool can_share = controls_can_share_button(control, other_control);
 
-			if (!can_share)
-			{
-				result = false;
-			}
-
-			if (other_group == k_control_group_exclusive && !can_share)
+			/* the second half can never be true; its mask only keeps the test that the game has */
+			if (!can_share || (other_group == k_control_group_exclusive && !((long)can_share & 0xFFFF)))
 			{
 				result = false;
 			}
