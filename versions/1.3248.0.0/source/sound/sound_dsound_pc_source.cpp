@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "cache/sound_cache.h"
 #include "sound/sound_definitions.h"
+#include "sound/miles_sound_system.h"
 #include "sound_dsound_pc_source.h"
 #include "sound/sound_dsound_xbox.h"
 #include "sound/sound_manager_internals.h"
@@ -148,5 +149,231 @@ void c_dsound_source::dispose()
 	{
 		AIL_release_sample_handle(m_sample);
 		m_sample = NULL;
+	}
+}
+
+long c_dsound_source::get_channel_type()
+{
+	return m_channel_type;
+}
+
+void c_dsound_source::debug_sound_cache(c_sound_cache_debugger *debugger)
+{
+	if (m_playing_chunk)
+	{
+		debugger->add_reference(m_playing_chunk);
+	}
+
+	if (m_queued_chunk)
+	{
+		debugger->add_reference(m_queued_chunk);
+	}
+}
+
+long sound_cache_get_uncompressed_sample_size(s_sound_permutation_chunk *chunk);
+
+void c_dsound_source::load_chunk(s_sound_permutation_chunk *chunk, long n, bool start)
+{
+	match_assert(THIS_FILE, 1001, m_loaded_chunk[n]==NULL);
+
+	if (chunk)
+	{
+		match_assert(THIS_FILE, 1005, sound_cache_sound_loaded(chunk));
+
+		void *samples = sound_cache_sound_hardware_lock(chunk);
+
+		m_loaded_chunk[n] = chunk;
+
+		if (m_start_offset)
+		{
+			long offset = m_start_offset;
+			long size = sound_cache_get_uncompressed_sample_size(chunk);
+
+			offset = MIN(offset, size);
+			samples = offset_pointer(samples, offset);
+			m_start_offset = 0;
+			AIL_load_sample_buffer(m_sample, NONE, samples, size - offset);
+		}
+		else
+		{
+			AIL_load_sample_buffer(m_sample, NONE, samples, sound_cache_get_uncompressed_sample_size(chunk));
+		}
+	}
+	else
+	{
+		byte empty = 0;
+		AIL_load_sample_buffer(m_sample, NONE, &empty, 0);
+	}
+
+	if (start && AIL_sample_status(m_sample) != _miles_sample_status_playing)
+	{
+		AIL_start_sample(m_sample);
+	}
+}
+
+void c_dsound_source::set_low_pass_filter(long frequency)
+{
+	s_sound_preferences const *preferences;
+
+	read_sound_preferences(&preferences);
+
+	if (!m_low_pass_filter_set && preferences->low_pass_enable)
+	{
+		real mix = 1.0f;
+		real dry = 0.0f;
+		real low_pass_frequency = (real)frequency;
+
+		AIL_set_sample_processor(m_sample, _miles_sample_stage_low_pass, m_low_pass_filter);
+
+		if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_low_pass, "Lowpass Cutoff", NONE, NULL, &low_pass_frequency, NULL))
+		{
+			match_vassert(THIS_FILE, 260, false, "cannot AIL_sample_stage_property");
+			return;
+		}
+		else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_low_pass, "Wet Level", NONE, NULL, &mix, NULL))
+		{
+			match_vassert(THIS_FILE, 266, false, "cannot AIL_sample_stage_property");
+			return;
+		}
+		else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_low_pass, "Dry Level", NONE, NULL, &dry, NULL))
+		{
+			match_vassert(THIS_FILE, 272, false, "cannot AIL_sample_stage_property");
+			return;
+		}
+		else
+		{
+			m_low_pass_filter_set = true;
+		}
+	}
+}
+
+void c_dsound_source::set_parametric_eq(real center_frequency, real gain, long q_coefficient)
+{
+	real mix = 1.0f;
+	real dry = 0.0f;
+
+	match_assert(THIS_FILE, 468, center_frequency >= 30.0f && center_frequency <= 8000.0f);
+
+	if (IN_RANGE(center_frequency, 30.0f, 8000.0f))
+	{
+		real miles_compat_q_coefficient = 1.0f / FLAG(q_coefficient);
+
+		gain = PIN(gain, -18.0, 18.0);
+		if (!m_filters_set[0])
+		{
+			AIL_set_sample_processor(m_sample, _miles_sample_stage_parametric_eq, m_parametric_eq_filter);
+		}
+
+		if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_parametric_eq, "ParmEQ Center", NONE, NULL, &center_frequency, NULL))
+		{
+			match_vassert(THIS_FILE, 485, false, "cannot AIL_sample_stage_property");
+			return;
+		}
+		else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_parametric_eq, "ParmEQ Q", NONE, NULL, &miles_compat_q_coefficient, NULL))
+		{
+			match_vassert(THIS_FILE, 490, false, "cannot AIL_sample_stage_property");
+			return;
+		}
+		else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_parametric_eq, "ParmEQ Gain", NONE, NULL, &gain, NULL))
+		{
+			match_vassert(THIS_FILE, 495, false, "cannot AIL_sample_stage_property");
+			return;
+		}
+		else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_parametric_eq, "Wet Level", NONE, NULL, &mix, NULL))
+		{
+			match_vassert(THIS_FILE, 500, false, "cannot AIL_sample_stage_property");
+			return;
+		}
+		else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_parametric_eq, "Dry Level", NONE, NULL, &dry, NULL))
+		{
+			match_vassert(THIS_FILE, 505, false, "cannot AIL_sample_stage_property");
+			return;
+		}
+		else
+		{
+			m_filters_set[0] = true;
+		}
+	}
+}
+
+void c_dsound_source::set_gain_block(real const *rail_gain, real const *midpoint_gain, real const *base_gain)
+{
+	real mix = 0.319f;
+	real dry = 0.681f;
+
+	if (!m_filters_set[2])
+	{
+		AIL_set_sample_processor(m_sample, _miles_sample_stage_gain_block, m_gain_block_filter);
+	}
+
+	if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_gain_block, "Rail Gain", NONE, NULL, rail_gain, NULL))
+	{
+		match_vassert(THIS_FILE, 523, false, "cannot AIL_sample_stage_property");
+		return;
+	}
+	else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_gain_block, "Midpoint Gain", NONE, NULL, midpoint_gain, NULL))
+	{
+		match_vassert(THIS_FILE, 528, false, "cannot AIL_sample_stage_property");
+		return;
+	}
+	else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_gain_block, "Base Gain", NONE, NULL, base_gain, NULL))
+	{
+		match_vassert(THIS_FILE, 533, false, "cannot AIL_sample_stage_property");
+		return;
+	}
+	else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_gain_block, "Wet Level", NONE, NULL, &mix, NULL))
+	{
+		match_vassert(THIS_FILE, 538, false, "cannot AIL_sample_stage_property");
+		return;
+	}
+	else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_gain_block, "Dry Level", NONE, NULL, &dry, NULL))
+	{
+		match_vassert(THIS_FILE, 543, false, "cannot AIL_sample_stage_property");
+		return;
+	}
+	else
+	{
+		m_filters_set[2] = true;
+	}
+}
+
+void c_dsound_source::set_band_pass_filter(real filter_frequency_center, real filter_frequency_width, real mix)
+{
+	real dry = 1.0f - mix;
+	real wet = mix;
+
+	match_assert(THIS_FILE, 560, filter_frequency_center >= 20.0f && filter_frequency_center <= 22050.0f);
+	match_assert(THIS_FILE, 561, filter_frequency_width >= 20.0f && filter_frequency_width <= 22050.0f);
+
+	filter_frequency_center = PIN(filter_frequency_center, 20.0f, 22050.0f);
+	filter_frequency_width = PIN(filter_frequency_width, 20.0f, 22050.0f);
+	if (!m_filters_set[1])
+	{
+		AIL_set_sample_processor(m_sample, _miles_sample_stage_band_pass, m_band_pass_filter);
+	}
+
+	if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_band_pass, "Wet Level", NONE, NULL, &wet, NULL))
+	{
+		match_vassert(THIS_FILE, 571, false, "cannot AIL_sample_stage_property");
+		return;
+	}
+	else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_band_pass, "Dry Level", NONE, NULL, &dry, NULL))
+	{
+		match_vassert(THIS_FILE, 576, false, "cannot AIL_sample_stage_property");
+		return;
+	}
+	else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_band_pass, "Bandpass Center", NONE, NULL, &filter_frequency_center, NULL))
+	{
+		match_vassert(THIS_FILE, 581, false, "cannot AIL_sample_stage_property");
+		return;
+	}
+	else if (!AIL_sample_stage_property(m_sample, _miles_sample_stage_band_pass, "Bandpass Width", NONE, NULL, &filter_frequency_width, NULL))
+	{
+		match_vassert(THIS_FILE, 586, false, "cannot AIL_sample_stage_property");
+		return;
+	}
+	else
+	{
+		m_filters_set[1] = true;
 	}
 }

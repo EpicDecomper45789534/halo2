@@ -93,7 +93,7 @@ public:
 	void set_speaker_mode(long speaker_mode);
 	void set_parametric_eq(real center_frequency, real gain, long q_coefficient);
 	void set_gain_block(real const *rail_gain, real const *midpoint_gain, real const *base_gain);
-	void set_band_pass_filter(real filter_frequency_center, real filter_frequency_width);
+	void set_band_pass_filter(real filter_frequency_center, real filter_frequency_width, real mix);
 
 	void set_initialized(bool initialized)
 	{
@@ -200,7 +200,6 @@ public:
 	HPROVIDER m_band_pass_filter;
 	HPROVIDER m_gain_block_filter;
 	HPROVIDER m_low_pass_filter;
-	byte unknown70[0x10];
 	bool m_low_pass_filter_set;
 	bool m_playing_chunk_locked;
 	bool m_queued_chunk_locked;
