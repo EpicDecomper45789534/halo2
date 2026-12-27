@@ -60,17 +60,26 @@
 
 /* ---------- prototypes */
 
+__forceinline real _real_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line);
+__forceinline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result);
+
+static bool actor_combat_enable_special_fire_situation(long actor_index, short special_fire_situation);
 bool actor_combat_allow_special_fire_situation(long actor_index, short special_fire_situation);
 void actor_get_weapon_vector(long actor_index, real_vector3d *weapon_vector);
+bool character_firing_pattern_calculate(long actor_index, real accuracy, character_firing_pattern *firing_pattern);
+static void actor_start_burst(long actor_index, character_weapon_properties *weapon_properties, character_firing_pattern *firing_pattern);
+static void actor_start_pause(long actor_index, character_weapon_properties *weapon_properties, character_firing_pattern *firing_pattern);
+static bool actor_start_first_burst_delay(long actor_index, character_weapon_properties *weapon_properties, character_firing_pattern *firing_pattern);
 static bool actor_combat_retarget_grenade(long actor_index, ai_point3d const *desired_grenade_target);
 static bool actor_combat_reaim_grenade(long actor_index, real_point3d const *grenade_origin);
 long actor_get_grenade_definition(short grenade_type);
 static bool actor_combat_build_grenade_trajectory(short grenade_type, real_point3d const *grenade_origin, real velocity_ideal, real velocity_max, real_point3d const *desired_impact_point, real *optional_ballistic_fraction_min, bool lob, real_vector3d *aim_vector, real *aim_speed, real *arc_time, real_vector3d *arc_initial_velocity, real *arc_acceleration);
 bool actor_target_get_target_point(long actor_index, long pref_index, real_point3d *world_position_ref, ai_point3d *target_position_ref);
+long game_ticks_to_scaled_ticks(long ticks);
 
 /* ---------- code */
 
-__declspec(noinline) void actor_get_gun_position(
+void actor_get_gun_position(
 	long actor_index,
 	bool primary_trigger,
 	real_point3d *gun_position)
@@ -1161,4 +1170,1129 @@ void actor_combat_find_nearby_target(
 	}
 
 	*target_point = new_target;
+}
+
+void actor_combat_update(
+	long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	long weapon_index = actor_get_weapon(actor_index);
+	long secondary_weapon_index = actor_get_secondary_weapon(actor_index);
+	character_weapon_properties *weapon_properties = NULL;
+	weapon_definition *weapon_definition = NULL;
+	character_grenade_properties *grenade_properties = actor_grenade_properties_get(actor_index);
+	unit_datum *unit = NULL;
+	short new_state = NONE;
+	bool clear_to_fire = false;
+	bool hold_burst_start = false;
+	bool ranged_weapon = false;
+	bool targeting_disallowed = false;
+	bool new_target = false;
+	weapon_datum *weapon = NULL;
+	bool world_target_point_valid = false;
+	character_firing_pattern firing_pattern;
+	real_point3d gun_position;
+	real_point3d world_target_point;
+
+	if (actor->meta.unit_index != NONE)
+	{
+		unit = unit_get(actor->meta.unit_index);
+	}
+
+	actor->control.weapon_flags = 0;
+
+	if (actor->control.moving)
+	{
+		actor->control.moved_since_last_burst = true;
+		actor->control.blocked_projectiles_count = 0;
+	}
+
+	actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
+	short firing_decision = NONE;
+
+	if (weapon_index != NONE)
+	{
+		weapon = weapon_get(weapon_index);
+		weapon_definition = actor_get_weapon_definition(actor_index);
+		weapon_properties = character_weapon_properties_get(actor_index, weapon->definition_index);
+
+		if (weapon != NULL && weapon->weapon.flags.test(_weapon_overheated_bit))
+		{
+			SET_BIT(actor->control.weapon_flags, _actor_weapon_overheated_bit, true);
+		}
+	}
+
+	if (actor->orders.combat.shoot_at_target)
+	{
+		actor_unit_control_lower_weapon(actor_index, false);
+	}
+	else if (actor->orders.combat.lower_weapon)
+	{
+		actor_unit_control_lower_weapon(actor_index, true);
+	}
+	else if (actor->orders.combat.raise_weapon)
+	{
+		actor_unit_control_lower_weapon(actor_index, false);
+	}
+	else
+	{
+		bool lower = actor->state.combat_status < _actor_combat_status_certain;
+		actor_unit_control_lower_weapon(actor_index, lower);
+	}
+
+	ranged_weapon = actor_has_ranged_weapon(actor_index);
+
+	if (actor->control.fire_state_timer > 0)
+	{
+		actor->control.fire_state_timer = actor->control.fire_state_timer - 1;
+	}
+	if (actor->control.burst_disable_timer > 0)
+	{
+		actor->control.burst_disable_timer = actor->control.burst_disable_timer - 1;
+	}
+	if (actor->control.trigger_delay_timer > 0)
+	{
+		actor->control.trigger_delay_timer = actor->control.trigger_delay_timer - 1;
+	}
+	if (actor->control.special_fire_delay > 0)
+	{
+		actor->control.special_fire_delay = actor->control.special_fire_delay - 1;
+	}
+	if (actor->control.current_fire_target_type > _actor_fire_target_none)
+	{
+		actor->control.current_fire_target_timer++;
+	}
+	if (actor->control.suppress_shooting_ticks > 0)
+	{
+		actor->control.suppress_shooting_ticks = actor->control.suppress_shooting_ticks - 1;
+	}
+
+	if (unit != NULL && unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+	{
+		object_datum *vehicle = (object_datum *)object_get_and_verify_type(unit->object.parent_object_index, _object_mask_vehicle);
+		struct vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+		match_assert(THIS_FILE, 205, vehicle_definition);
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 207, vehicle_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+		if (seat->flags.test(_unit_seat_ai_firing_disabled_at_full_acceleration_bit) && unit_acceleration_prevent_action(actor->meta.unit_index))
+		{
+			actor->control.current_fire_target_type = _actor_fire_target_none;
+			targeting_disallowed = true;
+			actor_say(_dialogue_vehicle_slow_down, actor_index, NONE, NONE, NULL);
+		}
+	}
+
+	if (!targeting_disallowed && actor->control.fire_state != _actor_fire_state_bursting)
+	{
+		short desired_fire_target_type = _actor_fire_target_none;
+
+		if (actor->orders.combat.shoot_at_target)
+		{
+			if (actor->orders.combat.use_manual_target_point)
+			{
+				desired_fire_target_type = _actor_fire_target_manual_point;
+			}
+			else if (actor->target.target_prop_index != NONE)
+			{
+				desired_fire_target_type = _actor_fire_target_prop;
+			}
+		}
+
+		if (desired_fire_target_type != actor->control.current_fire_target_type)
+		{
+			new_target = true;
+		}
+		else if (desired_fire_target_type == _actor_fire_target_prop)
+		{
+			new_target = actor->target.target_prop_index != actor->control.current_fire_target_prop_index;
+		}
+		else if (desired_fire_target_type == _actor_fire_target_manual_point)
+		{
+			new_target = ai_distance_squared3d(&actor->control.current_fire_target_manual_point, &actor->orders.combat.target_point) > 0.25f;
+		}
+
+		if (new_target)
+		{
+			actor->control.current_fire_target_timer = 0;
+		}
+
+		actor->control.current_fire_target_type = desired_fire_target_type;
+
+		if (desired_fire_target_type == _actor_fire_target_prop)
+		{
+			actor->control.current_fire_target_prop_index = actor->target.target_prop_index;
+			match_assert(THIS_FILE, 268, actor->control.current_fire_target_prop_index != NONE);
+		}
+		else if (desired_fire_target_type == _actor_fire_target_manual_point)
+		{
+			actor->control.current_fire_target_manual_point = actor->orders.combat.target_point;
+		}
+	}
+
+	actor->control.aiming_at_fire_target = false;
+	actor_get_gun_position(actor_index, true, &gun_position);
+
+	if (actor->control.grenade_request_ticks > 0)
+	{
+		bool grenade_success = false;
+
+		if (behavior_try_to_throw_grenade(actor_index))
+		{
+			if (grenade_properties != NULL &&
+				unit_get_grenade_count(actor->meta.unit_index, grenade_properties->grenade_type) == 0)
+			{
+				unit_add_grenade_type_to_inventory(actor->meta.unit_index, grenade_properties->grenade_type, 1);
+			}
+
+			if (actor_unit_control_throw_grenade(actor_index))
+			{
+				actor_say(_dialogue_throwing_grenade, actor_index, NONE, NONE, NULL);
+				clump_notify_grenade_throw(actor_index, actor->meta.clump_index);
+				actor->control.grenade_request_ticks = 0;
+				clear_to_fire = false;
+				grenade_success = true;
+			}
+		}
+
+		if (!grenade_success)
+		{
+			actor->control.grenade_request_ticks--;
+
+			if (ai_debug.naimad_spew && actor->control.grenade_request_ticks == 0)
+			{
+				error(_error_silent, "AI WARNING: Ran out of time for grenade throw!");
+			}
+		}
+	}
+	else if (actor->control.suppress_shooting_ticks > 0)
+	{
+		clear_to_fire = false;
+	}
+	else if (!actor_has_ranged_weapon(actor_index))
+	{
+		clear_to_fire = false;
+	}
+	else if (actor->control.weapon_lowered || !unit_animation_weapon_raised(actor->meta.unit_index))
+	{
+		clear_to_fire = false;
+	}
+	else if (actor->input.root_vehicle_index != NONE && actor->control.crouching)
+	{
+		clear_to_fire = false;
+	}
+	else if (unit != NULL && unit->object.object_identifier.get_type() == _object_type_biped && biped_is_stunned(actor->meta.unit_index))
+	{
+		clear_to_fire = false;
+	}
+	else if (actor->control.fire_state == _actor_fire_state_wild)
+	{
+		clear_to_fire = true;
+	}
+	else if (actor->state.suppress_combat)
+	{
+		clear_to_fire = false;
+	}
+	else if (weapon_properties == NULL)
+	{
+		clear_to_fire = false;
+	}
+	else if (unit != NULL && !actor->input.passenger && TEST_BIT(weapon_properties->flags, _character_weapon_crouch_to_shoot_bit) && unit->unit.crouch < 1.0f)
+	{
+		clear_to_fire = false;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 364, weapon_index != NONE);
+
+		if (weapon_properties->special_fire_mode > _actor_special_fire_mode_none)
+		{
+			real random_chance = weapon_properties->special_fire_chance;
+			real delay_time = weapon_properties->special_fire_delay;
+			bool allow_special_firing = true;
+
+			if (actor->control.fire_state == _actor_fire_state_bursting ||
+				actor->control.fire_state == _actor_fire_state_wild)
+			{
+				allow_special_firing = false;
+			}
+			else if (actor->control.special_fire_delay > 0 ||
+				actor->control.special_fire_deny_attempts > 0)
+			{
+				allow_special_firing = false;
+			}
+
+			if (allow_special_firing)
+			{
+				delay_time *= game_difficulty_get_team_value(_game_difficulty_special_fire_delay_scale, actor->meta.team_index);
+
+				switch (weapon_properties->special_fire_mode)
+				{
+				case _actor_special_fire_mode_overcharge:
+					random_chance *= game_difficulty_get_team_value(_game_difficulty_overcharge_chance_scale, actor->meta.team_index);
+					if (weapon_definition->weapon.barrels.count <= 0)
+					{
+						allow_special_firing = false;
+					}
+					break;
+
+				case _actor_special_fire_mode_secondary:
+					allow_special_firing = weapon_definition->weapon.barrels.count > 1;
+					break;
+				}
+			}
+
+			if (allow_special_firing)
+			{
+				allow_special_firing = actor_combat_enable_special_fire_situation(actor_index, weapon_properties->special_fire_situation);
+			}
+
+			if (allow_special_firing)
+			{
+				real random_delay_time = _real_random_range(get_random_seed_address(), "ai-fire-special-time", THIS_FILE, 0x19e, 0.0f, 1.5f) + weapon_properties->special_fire_delay;
+				real random_value = _real_random(get_random_seed_address(), "ai-fire-special", THIS_FILE, 0x19f);
+
+				actor->control.special_fire_delay = (short)game_seconds_to_ticks_round(random_delay_time);
+				allow_special_firing = random_value < weapon_properties->special_fire_chance;
+			}
+
+			if (allow_special_firing)
+			{
+				allow_special_firing = actor_combat_allow_special_fire_situation(actor_index, weapon_properties->special_fire_situation);
+			}
+
+			if (allow_special_firing)
+			{
+				if (weapon_properties->special_fire_situation == _actor_special_fire_situation_strafing)
+				{
+					actor->control.special_fire_deny_attempts = 3;
+				}
+
+				switch (weapon_properties->special_fire_mode)
+				{
+				case _actor_special_fire_mode_overcharge:
+					actor->control.overcharging_weapon = true;
+					break;
+
+				case _actor_special_fire_mode_secondary:
+					actor->control.next_burst_secondary = true;
+					break;
+				}
+			}
+		}
+
+		if (actor->control.current_fire_target_type > _actor_fire_target_none)
+		{
+			long line_of_sight_interval = game_seconds_to_ticks_round(0.33f);
+
+			if (actor->control.current_fire_target_type == _actor_fire_target_prop)
+			{
+				prop_ref_datum *target_prop = PROP_REF_GET(actor->control.current_fire_target_prop_index);
+				prop_state *state = prop_state_get(target_prop);
+				prop_view *view = prop_view_get(target_prop);
+
+				actor->control.current_fire_target_range = target_prop->distance;
+				actor_target_get_target_point(actor_index, actor->control.current_fire_target_prop_index, &world_target_point, &actor->control.current_fire_target_position);
+				world_target_point_valid = true;
+
+				if (view != NULL)
+				{
+					actor->control.current_fire_target_line_of_sight = view->line_of_sight;
+				}
+				else if (actor->control.current_fire_target_timer % line_of_sight_interval == 0)
+				{
+					actor->control.current_fire_target_line_of_sight = ai_test_line_of_sight(
+						&actor->input.position.head_position,
+						actor->input.position.body_location.cluster_index,
+						&world_target_point,
+						NONE,
+						_ai_line_of_sight_normal,
+						false,
+						NONE,
+						actor->input.root_vehicle_index != NONE,
+						true,
+						NULL);
+				}
+
+				actor->control.current_fire_target_underwater = state->underwater;
+				actor->control.current_fire_target_outside_active_area = true;
+
+				if (state->body_location.cluster_index != NONE)
+				{
+					actor->control.current_fire_target_outside_active_area = !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 494, game_get_cluster_activation()), state->body_location.cluster_index);
+				}
+			}
+			else
+			{
+				match_assert(THIS_FILE, 499, actor->control.current_fire_target_type == _actor_fire_target_manual_point);
+
+				actor->control.current_fire_target_position = actor->control.current_fire_target_manual_point;
+				actor->control.current_fire_target_range = ai_distance3d(&actor->control.current_fire_target_manual_point, &actor->input.position.head_position);
+				actor->control.current_fire_target_underwater = false;
+				actor->control.current_fire_target_outside_active_area = false;
+				ai_point_get_position(&actor->control.current_fire_target_position, &world_target_point);
+				world_target_point_valid = true;
+
+				if (actor->control.current_fire_target_timer % line_of_sight_interval == 0)
+				{
+					actor->control.current_fire_target_line_of_sight = ai_test_line_of_sight(
+						&actor->input.position.head_position,
+						actor->input.position.body_location.cluster_index,
+						&world_target_point,
+						NONE,
+						_ai_line_of_sight_normal,
+						false,
+						NONE,
+						actor->input.root_vehicle_index != NONE,
+						true,
+						NULL);
+				}
+			}
+
+			actor->control.current_fire_target_superballistic = false;
+			actor->control.current_fire_target_bombardment = actor->orders.combat.bombard_target && weapon_properties->weapon_bombardment_range > 0.0f;
+
+			if (!actor_weapon_aim(
+				actor_index,
+				weapon_index,
+				0,
+				&gun_position,
+				&world_target_point,
+				actor->control.current_fire_target_superballistic,
+				&actor->control.current_fire_target_aim_vector,
+				NULL,
+				&actor->control.current_fire_target_distance,
+				NULL,
+				NULL))
+			{
+				actor->control.current_fire_target_type = _actor_fire_target_none;
+			}
+		}
+
+		if (actor->control.current_fire_target_type == _actor_fire_target_none)
+		{
+			clear_to_fire = false;
+			firing_decision = _firing_decision_no_target;
+		}
+		else if (actor->control.current_fire_target_outside_active_area)
+		{
+			clear_to_fire = false;
+			firing_decision = _firing_decision_outside_active_region;
+		}
+		else if (!actor->orders.combat.override_firing_restrictions && actor->control.burst_disable_timer > 0)
+		{
+			clear_to_fire = false;
+			firing_decision = _firing_decision_disabled;
+		}
+		else if (actor_move_animation_busy(actor_index))
+		{
+			clear_to_fire = false;
+			firing_decision = _firing_decision_animation_busy;
+		}
+		else if (!actor->orders.combat.override_firing_restrictions && actor->input.in_midair && !actor->state.flying)
+		{
+			clear_to_fire = false;
+			firing_decision = _firing_decision_in_midair;
+		}
+		else if (actor->control.current_fire_target_underwater || actor->input.underwater)
+		{
+			clear_to_fire = false;
+			firing_decision = _firing_decision_underwater;
+		}
+		else if (!actor->control.aiming_succeeded || (!actor->orders.combat.use_manual_target_point && (!aiming_at_target(actor_index) || !looking_at_target(actor_index))))
+		{
+			clear_to_fire = false;
+			firing_decision = _firing_decision_wrong_target;
+		}
+		else if (actor->control.fire_state == _actor_fire_state_bursting)
+		{
+			clear_to_fire = true;
+		}
+		else
+		{
+			actor->control.current_fire_target_visible =
+				actor->control.current_fire_target_line_of_sight == _ai_line_of_sight_clear ||
+				actor->control.current_fire_target_line_of_sight == _ai_line_of_sight_occluded;
+
+			if (!actor->orders.combat.disregard_visibility && !actor->control.current_fire_target_visible && !actor->control.current_fire_target_bombardment)
+			{
+				clear_to_fire = false;
+				firing_decision = _firing_decision_not_visible;
+			}
+			else if (!actor->orders.combat.override_firing_restrictions && ranged_weapon && weapon_properties != NULL && actor->control.current_fire_target_range >= weapon_properties->maximum_firing_range)
+			{
+				clear_to_fire = false;
+				firing_decision = _firing_decision_outside_range;
+			}
+			else if (!actor->orders.combat.override_firing_restrictions && ranged_weapon && weapon_properties != NULL && actor->control.current_fire_target_range <= weapon_properties->minimum_firing_range)
+			{
+				clear_to_fire = false;
+				firing_decision = _firing_decision_outside_range;
+			}
+			else
+			{
+				clear_to_fire = true;
+				actor->control.aiming_at_fire_target = true;
+				actor_debug->fire_alignment_time = game_time_get();
+
+				real acceptable_firing_deviation;
+				if (actor->control.current_fire_target_range < 1.5f)
+				{
+					acceptable_firing_deviation = 0.70710677f + (0.97f - 0.70710677f) * actor->control.current_fire_target_range / 1.5f;
+				}
+				else
+				{
+					acceptable_firing_deviation = 0.97f;
+				}
+
+				real_vector3d weapon_vector;
+				actor_get_weapon_vector(actor_index, &weapon_vector);
+
+				real current_firing_deviation = dot_product3d(&actor->control.current_fire_target_aim_vector, &weapon_vector);
+				if (current_firing_deviation < acceptable_firing_deviation)
+				{
+					hold_burst_start = true;
+				}
+
+				actor_debug->fire_alignment_weapon_vector = weapon_vector;
+				actor_debug->fire_alignment_aim_vector = actor->control.current_fire_target_aim_vector;
+				actor_debug->fire_alignment_threshold = acceptable_firing_deviation;
+				actor_debug->fire_alignment_dot_product = current_firing_deviation;
+				actor_debug->fire_alignment_aligned = current_firing_deviation >= acceptable_firing_deviation;
+				actor_debug->fire_alignment_ignored = false;
+			}
+		}
+	}
+
+	if (clear_to_fire &&
+		actor->control.current_fire_target_type > _actor_fire_target_none &&
+		world_target_point_valid &&
+		weapon_definition->weapon.barrels.count > 0)
+	{
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.barrels, 0, weapon_barrel_definition);
+
+		if (barrel_definition->projectile.index != NONE)
+		{
+			struct projectile_definition *projectile_definition = projectile_definition_get(barrel_definition->projectile.index);
+
+			if (projectile_definition->projectile.danger_radius > 0.0f &&
+				behavior_check_collateral_damage(actor_index, 0.0f, projectile_definition->projectile.danger_radius + 1.0f, &world_target_point, NULL))
+			{
+				clear_to_fire = false;
+				firing_decision = _firing_decision_blocked;
+			}
+		}
+	}
+
+	if (!clear_to_fire)
+	{
+		actor->control.fire_state = _actor_fire_state_none;
+	}
+
+	if (actor->control.fire_state != _actor_fire_state_none)
+	{
+		match_assert(THIS_FILE, 747, firing_decision == NONE);
+
+		switch (actor->control.fire_state)
+		{
+		case _actor_fire_state_wild:
+			firing_decision = _firing_decision_firing_wildly;
+			break;
+
+		case _actor_fire_state_holding:
+			firing_decision = actor->control.fire_state_timer == 0 ? _firing_decision_first_burst_align : _firing_decision_first_burst_delay;
+			break;
+
+		case _actor_fire_state_bursting:
+			firing_decision = _firing_decision_bursting;
+			break;
+
+		case _actor_fire_state_pausing:
+			firing_decision = actor->control.fire_state_timer == 0 ? _firing_decision_burst_pause_align : _firing_decision_burst_pause;
+			break;
+
+		default:
+			match_vassert(THIS_FILE, 754, false, "halt()");
+			break;
+		}
+	}
+
+	switch (actor->control.fire_state)
+	{
+	case _actor_fire_state_none:
+		if (clear_to_fire)
+		{
+			new_state = _actor_fire_state_holding;
+		}
+		break;
+
+	case _actor_fire_state_holding:
+		if (!hold_burst_start && actor->control.fire_state_timer == 0)
+		{
+			new_state = _actor_fire_state_bursting;
+		}
+		break;
+
+	case _actor_fire_state_bursting:
+		if (actor->control.fire_state_timer == 0)
+		{
+			new_state = _actor_fire_state_pausing;
+		}
+		break;
+
+	case _actor_fire_state_pausing:
+		if (!hold_burst_start && actor->control.fire_state_timer == 0)
+		{
+			new_state = _actor_fire_state_bursting;
+		}
+		break;
+
+	case _actor_fire_state_wild:
+		if (actor->control.fire_state_timer == 0)
+		{
+			new_state = _actor_fire_state_none;
+		}
+		break;
+
+	default:
+		match_vassert(THIS_FILE, 805, false, "halt()");
+	}
+
+	if (weapon_properties != NULL)
+	{
+		character_accuracy_parameters *accuracy_params;
+		short difficulty = game_difficulty_level_get();
+
+		switch (difficulty)
+		{
+		case _campaign_difficulty_level_impossible:
+			accuracy_params = &weapon_properties->legendary_accuracy;
+			break;
+
+		case _campaign_difficulty_level_hard:
+			accuracy_params = &weapon_properties->heroic_accuracy;
+			break;
+
+		default:
+			accuracy_params = &weapon_properties->normal_accuracy;
+			break;
+		}
+
+		if (new_target ||
+			actor->control.fire_state == _actor_fire_state_holding ||
+			actor->control.fire_state == _actor_fire_state_wild ||
+			actor->control.fire_state == _actor_fire_state_none)
+		{
+			actor->control.accuracy = accuracy_params->starting_accuracy;
+		}
+		else
+		{
+			real accuracy_delta = accuracy_params->ending_accuracy - accuracy_params->starting_accuracy;
+			match_assert(THIS_FILE, 839, accuracy_params->accuracy_time>0.0f);
+			accuracy_delta /= game_seconds_to_ticks_real(accuracy_params->accuracy_time);
+			actor->control.accuracy += accuracy_delta;
+		}
+
+		actor->control.accuracy = PIN(actor->control.accuracy, 0.0f, accuracy_params->ending_accuracy);
+
+		if (!character_firing_pattern_calculate(actor_index, actor->control.accuracy, &firing_pattern))
+		{
+			if (actor->control.fire_state == _actor_fire_state_none)
+			{
+				new_state = NONE;
+			}
+			else
+			{
+				new_state = _actor_fire_state_none;
+			}
+		}
+	}
+
+	if (new_state != NONE)
+	{
+		match_assert(THIS_FILE, 859, new_state!=actor->control.fire_state);
+
+		switch (new_state)
+		{
+		case _actor_fire_state_holding:
+			{
+				bool delay = actor_start_first_burst_delay(actor_index, weapon_properties, &firing_pattern);
+				if (!delay && !hold_burst_start)
+				{
+					new_state = _actor_fire_state_bursting;
+					actor_start_burst(actor_index, weapon_properties, &firing_pattern);
+				}
+			}
+			break;
+
+		case _actor_fire_state_bursting:
+			match_assert(THIS_FILE, 881, !hold_burst_start);
+			actor_start_burst(actor_index, weapon_properties, &firing_pattern);
+			break;
+
+		case _actor_fire_state_pausing:
+			actor_start_pause(actor_index, weapon_properties, &firing_pattern);
+			break;
+		}
+
+		actor->control.fire_state = new_state;
+	}
+
+	if (weapon_properties != NULL)
+	{
+		bool shoot_primary = false;
+		bool shoot_secondary = false;
+
+		actor->control.burst_aim_by_vector = false;
+
+		if (actor->control.fire_state == _actor_fire_state_wild)
+		{
+			shoot_primary = true;
+			actor->control.last_burst_start_time = NONE;
+		}
+		else if (actor->control.fire_state == _actor_fire_state_bursting)
+		{
+			long line_of_fire_ignore_unit_index = NONE;
+			real_vector3d fire_vector;
+
+			match_assert(THIS_FILE, 911, weapon_index != NONE);
+
+			ai_point_get_position(&actor->control.burst_initial_position, &actor->control.burst_origin);
+			actor_debug->burst_tracked_position = actor->control.burst_origin;
+			actor_debug->burst_lead_vector = *global_zero_vector3d;
+
+			if (actor->control.current_fire_target_type == _actor_fire_target_prop)
+			{
+				prop_ref_datum *target_prop = PROP_REF_GET(actor->control.current_fire_target_prop_index);
+				prop_state *state = prop_state_get(target_prop);
+
+				actor_debug->burst_last_known_position = state->center_of_mass;
+				line_of_fire_ignore_unit_index = state->parent_object_index;
+
+				{
+					real target_track_fraction = firing_pattern.target_track_fraction;
+					target_track_fraction += game_difficulty_get_value(_game_difficulty_target_tracking_bonus);
+					target_track_fraction = MIN(1.0f, target_track_fraction);
+
+					if (target_track_fraction > 0.0f && !actor->control.current_fire_target_bombardment)
+					{
+						real_point3d world_burst_initial_position;
+						real_point3d current_target_position;
+						real_vector3d target_motion;
+
+						ai_point_get_position(&actor->control.burst_initial_position, &world_burst_initial_position);
+						actor_target_get_target_point(actor_index, actor->control.current_fire_target_prop_index, &current_target_position, NULL);
+						vector_from_points3d(&world_burst_initial_position, &current_target_position, &target_motion);
+						point_from_line3d(&actor->control.burst_origin, &target_motion, firing_pattern.target_track_fraction, &actor->control.burst_origin);
+					}
+				}
+				actor_debug->burst_tracked_position = actor->control.burst_origin;
+
+				{
+					real target_lead_fraction = firing_pattern.target_lead_fraction;
+					target_lead_fraction = MIN(1.0f, target_lead_fraction);
+
+					if (target_lead_fraction > 0.0f)
+					{
+						real lead_time = weapon_estimate_time_to_target(
+							weapon_index,
+							actor->control.fire_burst_secondary ? 1 : 0,
+							actor->control.current_fire_target_distance);
+						real_vector3d lead_vector;
+
+						scale_vector3d(&state->velocity, lead_time, &lead_vector);
+						actor_debug->burst_lead_vector = lead_vector;
+						point_from_line3d(&actor->control.burst_origin, &lead_vector, firing_pattern.target_lead_fraction, &actor->control.burst_origin);
+					}
+				}
+			}
+			else
+			{
+				match_assert(THIS_FILE, 996, actor->control.current_fire_target_type == _actor_fire_target_manual_point);
+				actor_debug->burst_last_known_position = actor->control.burst_origin;
+			}
+
+			add_vectors3d(&actor->control.burst_adjustment, &actor->control.burst_relative_position, &actor->control.burst_relative_position);
+			point_from_line3d(&actor->control.burst_origin, &actor->control.burst_relative_position, 1.0f, &actor->control.burst_target);
+
+			if (actor->control.fire_burst_secondary)
+			{
+				actor_get_gun_position(actor_index, false, &gun_position);
+			}
+
+			{
+				bool aim_linear;
+				bool aiming_success;
+				real calculated_velocity;
+
+				{
+					real target_distance_sq = distance_squared3d(&gun_position, &actor->control.burst_target);
+
+					if (target_distance_sq < SQR(weapon_properties->minimum_firing_range))
+					{
+						real_vector3d gun_to_target;
+						vector_from_points3d(&gun_position, &actor->control.burst_target, &gun_to_target);
+
+						if (normalize3d(&gun_to_target) > 0.0f)
+						{
+							point_from_line3d(
+								&actor->control.burst_target,
+								&gun_to_target,
+								weapon_properties->minimum_firing_range - sqrtf(target_distance_sq),
+								&actor->control.burst_target);
+						}
+					}
+				}
+
+				aiming_success = actor_weapon_aim(
+					actor_index,
+					weapon_index,
+					actor->control.fire_burst_secondary ? 1 : 0,
+					&gun_position,
+					&actor->control.burst_target,
+					actor->control.current_fire_target_superballistic,
+					&actor->control.burst_aim_vector,
+					NULL,
+					NULL,
+					&calculated_velocity,
+					&aim_linear);
+
+				match_assert(THIS_FILE, 1054, aiming_success);
+				match_assert_valid_real_normal3d(THIS_FILE, 1055, &actor->control.burst_aim_vector);
+
+				actor->control.burst_aim_by_vector = !aim_linear;
+				if (actor->control.burst_aim_by_vector)
+				{
+					actor->control.burst_aim_by_vector_velocity = calculated_velocity;
+				}
+			}
+
+			vector_from_points3d(&gun_position, &actor->control.burst_target, &fire_vector);
+			long blocking_prop_index;
+
+			if (ai_test_line_of_fire(actor_index, line_of_fire_ignore_unit_index, &gun_position, &fire_vector, &blocking_prop_index))
+			{
+				actor->control.blocked_timer = 0;
+
+				if (actor->control.fire_burst_secondary)
+				{
+					shoot_secondary = true;
+				}
+				else
+				{
+					shoot_primary = true;
+				}
+			}
+			else
+			{
+				if (actor->control.blocked_timer < game_seconds_integer_to_ticks(60))
+				{
+					actor->control.blocked_timer = actor->control.blocked_timer + 1;
+				}
+				actor->control.fire_state_timer = actor->control.fire_state_timer + 1;
+				firing_decision = _firing_decision_blocked;
+			}
+		}
+
+		{
+			bool primary_trigger = false;
+			bool secondary_trigger = false;
+			real analog_trigger = 0.0f;
+
+			if (shoot_primary)
+			{
+				real rate_of_fire = firing_pattern.rate_of_fire;
+
+				if (ice_cream_flavor_available(_ice_cream_flavor_angry) && game_team_is_enemy(_campaign_team_player, actor->meta.team_index))
+				{
+					rate_of_fire *= 2.0f;
+				}
+
+				if (actor->control.overcharging_weapon)
+				{
+					actor->control.overcharging_weapon = false;
+				}
+				else if (rate_of_fire < _real_epsilon)
+				{
+					primary_trigger = true;
+					analog_trigger = 1.0f;
+				}
+				else if (actor->control.trigger_delay_timer == 0)
+				{
+					primary_trigger = true;
+					analog_trigger = 1.0f;
+					actor_debug->shooting_rof = rate_of_fire;
+					short ticks_between_shots = (short)game_seconds_to_ticks_round(1.0f / rate_of_fire);
+					short min_ticks = (short)game_ticks_to_scaled_ticks(2);
+					actor->control.trigger_delay_timer = MAX(min_ticks, ticks_between_shots);
+				}
+			}
+			else if (shoot_secondary)
+			{
+				if (actor->control.overcharging_weapon)
+				{
+					actor->control.overcharging_weapon = false;
+				}
+				else
+				{
+					secondary_trigger = true;
+				}
+			}
+			else if (actor->control.overcharging_weapon)
+			{
+				primary_trigger = true;
+				analog_trigger = 1.0f;
+			}
+
+			SET_BIT(actor->output.control_flags, _unit_control_primary_weapon_primary_trigger_bit, primary_trigger);
+			actor->output.analog_primary_trigger = analog_trigger;
+			SET_BIT(actor->output.control_flags, _unit_control_primary_weapon_secondary_trigger_bit, secondary_trigger);
+
+			if (secondary_weapon_index != NONE)
+			{
+				SET_BIT(actor->output.control_flags, _unit_control_secondary_weapon_primary_trigger_bit, primary_trigger);
+				actor->output.analog_secondary_trigger = analog_trigger;
+				SET_BIT(actor->output.control_flags, _unit_control_secondary_weapon_secondary_trigger_bit, secondary_trigger);
+			}
+		}
+	}
+
+	actor_debug->firing_decision = firing_decision;
+}
+
+static bool actor_combat_enable_special_fire_situation(
+	long actor_index,
+	short special_fire_situation)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool enable_special_firing = false;
+
+	switch (special_fire_situation)
+	{
+	case _actor_special_fire_situation_enemy_visible:
+		enable_special_firing = actor->control.current_fire_target_type == _actor_fire_target_prop &&
+			target_get_prop_class(actor) >= _prop_class_visible_enemy;
+		break;
+
+	case _actor_special_fire_situation_enemy_out_of_sight:
+		enable_special_firing = actor->control.current_fire_target_type == _actor_fire_target_none &&
+			target_get_prop_class(actor) >= _prop_class_uninspected_orphan &&
+			game_ticks_to_seconds((real)actor->target.since_any_target_visible_timer) >= 2.5f;
+		break;
+
+	case _actor_special_fire_situation_strafing:
+		enable_special_firing = actor->control.current_fire_target_type == _actor_fire_target_prop &&
+			target_get_prop_class(actor) >= _prop_class_visible_enemy &&
+			actor->input.gunner;
+		break;
+	}
+
+	return enable_special_firing;
+}
+
+static void actor_start_burst(
+	long actor_index,
+	character_weapon_properties *weapon_properties,
+	character_firing_pattern *firing_pattern)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool bombard = false;
+
+	if (actor->control.next_burst_secondary &&
+		!actor_combat_allow_special_fire_situation(actor_index, weapon_properties->special_fire_situation))
+	{
+		actor->control.next_burst_secondary = false;
+	}
+
+	actor->control.fire_burst_secondary = actor->control.next_burst_secondary;
+	actor->control.next_burst_secondary = false;
+
+	real burst_duration = _real_random_range(get_random_seed_address(), "ai-burst-time", THIS_FILE, 0x681, firing_pattern->burst_duration_lower_bound, firing_pattern->burst_duration_upper_bound);
+	actor->control.fire_state_timer = (short)game_seconds_to_ticks_round(burst_duration);
+	long min_burst_ticks = game_ticks_to_scaled_ticks(1);
+	actor->control.fire_state_timer = (short)(actor->control.fire_state_timer > min_burst_ticks ? actor->control.fire_state_timer : min_burst_ticks);
+	actor->control.last_burst_start_time = game_time_get();
+	actor->control.moved_since_last_burst = actor->control.moving;
+	actor->control.burst_error = firing_pattern->projectile_error_angle;
+	actor->control.burst_damage_modifier = 0.0f;
+
+	if (firing_pattern->weapon_damage_modifier > 0.0f)
+	{
+		actor->control.burst_damage_modifier = firing_pattern->weapon_damage_modifier;
+	}
+
+	if (actor->control.fire_burst_secondary || actor->control.overcharging_weapon)
+	{
+		if (weapon_properties->special_damage_modifier > 0.0f)
+		{
+			actor->control.burst_damage_modifier *= weapon_properties->special_damage_modifier;
+		}
+		actor->control.burst_error += weapon_properties->special_projectile_error;
+	}
+
+	if (weapon_properties->weapon_bombardment_range > 0.0f &&
+		actor->control.current_fire_target_type == _actor_fire_target_prop)
+	{
+		prop_ref_datum *target_prop = PROP_REF_GET(actor->control.current_fire_target_prop_index);
+		bombard = !(target_prop->status >= _prop_status_acknowledged && target_prop->visibility != 0);
+	}
+
+	{
+		real_point3d origin;
+		real_vector3d offset;
+		real_vector3d adjustment;
+
+		ai_point_get_position(&actor->control.current_fire_target_position, &origin);
+
+		if (bombard)
+		{
+			actor_combat_find_nearby_target(&origin, weapon_properties->weapon_bombardment_range);
+		}
+
+		{
+			real_vector3d x;
+			real_vector3d y;
+			real_vector3d z;
+
+			vector_from_points3d(&actor->input.position.head_position, &origin, &z);
+			set_real_vector3d(&y, 0.0f, 0.0f, 1.0f);
+			cross_product3d(&z, &y, &x);
+			normalize3d(&x);
+
+			real distance = magnitude3d(&z);
+			actor->control.burst_distance = distance;
+
+			if (_random_boolean(get_random_seed_address(), "ai-burst-reverse", THIS_FILE, 0x6de))
+			{
+				negate_vector3d(&x, &x);
+			}
+
+			{
+				real cosine_offset_angle;
+				real sine_offset_angle;
+				real cosine_return_angle;
+				real sine_return_angle;
+
+				real pattern_origin_angle = firing_pattern->burst_origin_angle;
+				real pattern_return_angle = firing_pattern->burst_return_angle;
+				real pattern_origin_radius = firing_pattern->burst_origin_radius;
+				real pattern_return_length_lower_bound = firing_pattern->burst_return_length_lower_bound;
+				real pattern_return_length_upper_bound = firing_pattern->burst_return_length_upper_bound;
+				real pattern_maximum_angular_velocity = firing_pattern->burst_maximum_angular_velocity;
+
+				real offset_angle = _real_random_range(get_random_seed_address(), "ai-burst-offset-angle", THIS_FILE, 0x6f4, -pattern_origin_angle, pattern_origin_angle);
+				real return_angle = offset_angle + _real_random_range(get_random_seed_address(), "ai-burst-return-angle", THIS_FILE, 0x6f7, -pattern_return_angle, pattern_return_angle);
+				real return_radius = _real_random_range(get_random_seed_address(), "ai-burst-return-radius", THIS_FILE, 0x6fa, pattern_return_length_lower_bound, pattern_return_length_upper_bound);
+
+				if (pattern_origin_radius > 0.0f && distance > 0.0f)
+				{
+					real angle = arctangent(pattern_origin_radius, distance);
+					if (angle > firing_pattern->burst_maximum_error_angle)
+					{
+						pattern_origin_radius = tangent(firing_pattern->burst_maximum_error_angle) * distance;
+					}
+				}
+
+				if (return_radius > 0.0f && distance > 0.0f)
+				{
+					real angle = arctangent(return_radius, distance);
+					if (angle > 2.0f * firing_pattern->burst_maximum_error_angle)
+					{
+						return_radius = tangent(2.0f * firing_pattern->burst_maximum_error_angle) * distance;
+					}
+				}
+
+				if (actor->control.fire_state_timer > 0 && pattern_maximum_angular_velocity > 0.0f)
+				{
+					real maximum_burst_angle = game_ticks_to_seconds((real)actor->control.fire_state_timer) * pattern_maximum_angular_velocity;
+					maximum_burst_angle = MIN(maximum_burst_angle, 0.25f * _pi);
+
+					real maximum_burst_size = tangent(maximum_burst_angle) * actor->control.current_fire_target_range;
+					if (pattern_origin_radius > maximum_burst_size)
+					{
+						real burst_length_adjustment;
+
+						if (pattern_origin_radius < maximum_burst_size * 1.5f)
+						{
+							burst_length_adjustment = pattern_origin_radius / maximum_burst_size;
+							actor->control.fire_state_timer = (short)real_to_long_round((real)actor->control.fire_state_timer * burst_length_adjustment);
+						}
+						else
+						{
+							burst_length_adjustment = 1.5f;
+							actor->control.fire_state_timer = (short)real_to_long_round((real)actor->control.fire_state_timer * burst_length_adjustment);
+							maximum_burst_size *= burst_length_adjustment;
+							return_radius *= maximum_burst_size / pattern_origin_radius;
+							pattern_origin_radius = maximum_burst_size;
+						}
+					}
+				}
+
+				cosine_offset_angle = cosine(offset_angle);
+				sine_offset_angle = sine(offset_angle);
+				cosine_return_angle = cosine(return_angle);
+				sine_return_angle = sine(return_angle);
+
+				offset.i = (x.i * cosine_offset_angle + y.i * sine_offset_angle) * pattern_origin_radius;
+				offset.j = (x.j * cosine_offset_angle + y.j * sine_offset_angle) * pattern_origin_radius;
+				offset.k = (x.k * cosine_offset_angle + y.k * sine_offset_angle) * pattern_origin_radius;
+
+				adjustment.i = -return_radius * (x.i * cosine_return_angle + y.i * sine_return_angle);
+				adjustment.j = -return_radius * (x.j * cosine_return_angle + y.j * sine_return_angle);
+				adjustment.k = -return_radius * (x.k * cosine_return_angle + y.k * sine_return_angle);
+			}
+		}
+
+		if (actor->control.fire_state_timer > 0)
+		{
+			scale_vector3d(&adjustment, 1.0f / (real)actor->control.fire_state_timer, &adjustment);
+		}
+
+		actor->control.burst_initial_position = actor->control.current_fire_target_position;
+		actor->control.burst_relative_position = offset;
+		actor->control.burst_adjustment = adjustment;
+		point_from_line3d(&origin, &actor->control.burst_relative_position, 1.0f, &actor->control.burst_target);
+	}
+}
+
+static void actor_start_pause(
+	long actor_index,
+	character_weapon_properties *weapon_properties,
+	character_firing_pattern *firing_pattern)
+{
+	actor_datum *actor = actor_get(actor_index);
+	real burst_separation = _real_random_range(get_random_seed_address(), "ai-burst-separation", THIS_FILE, 0x75b, firing_pattern->burst_separation_lower_bound, firing_pattern->burst_separation_upper_bound);
+
+	burst_separation *= game_difficulty_get_team_value(_game_difficulty_burst_separation_delay_scale, actor->meta.team_index);
+	actor->control.fire_state_timer = (short)game_seconds_to_ticks_round(burst_separation);
+}
+
+static bool actor_start_first_burst_delay(
+	long actor_index,
+	character_weapon_properties *weapon_properties,
+	character_firing_pattern *firing_pattern)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool fire_immediately = actor->orders.combat.override_firing_restrictions;
+
+	if (actor->control.current_fire_target_type == _actor_fire_target_prop)
+	{
+		prop_ref_datum *target_prop = PROP_REF_GET(actor->control.current_fire_target_prop_index);
+		if (target_prop->status >= _prop_status_orphan)
+		{
+			fire_immediately = true;
+		}
+	}
+
+	if (fire_immediately || weapon_properties == NULL)
+	{
+		actor->control.fire_state_timer = 0;
+	}
+	else if (weapon_properties != NULL)
+	{
+		real first_burst_delay = _real_random_range(get_random_seed_address(), "ai-first-burst-delay", THIS_FILE, 0x77d, weapon_properties->first_burst_delay_lower_bound, weapon_properties->first_burst_delay_upper_bound);
+		first_burst_delay *= game_difficulty_get_value(_game_difficulty_new_target_delay_scale);
+		actor->control.fire_state_timer = (short)game_seconds_to_ticks_round(first_burst_delay);
+	}
+
+	return !fire_immediately;
 }

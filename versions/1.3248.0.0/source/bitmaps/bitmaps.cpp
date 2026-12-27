@@ -46,6 +46,8 @@ long rasterizer_bitmap_get_pixel_offset(bitmap_data const *bitmap, long mipmap_i
 static bool bitmap_format_type_valid_width(short format, short type, short width);
 static bool bitmap_format_type_valid_height(short format, short type, short height);
 bool bitmap_format_type_valid_depth(short format, short type, short depth);
+static unsigned long bitmap_format_to_a8r8g8b8_internal(short format, void const *pixel_data);
+void bitmap_compressed_format_to_a8r8g8b8(short format, void const *block_address, unsigned long *pixel, long x, long y);
 static unsigned long bitmap_get_pixel_internal(void const *base_address, long pixels_size, byte *mipmap_address, short x, short y, short mipmap_width, short mipmap_height, short format, word flags);
 
 /* ---------- globals */
@@ -812,6 +814,143 @@ void bitmap_delete(bitmap_data *bitmap)
 
 			match_free(THIS_FILE, 575, bitmap);
 		}
+	}
+}
+
+void bitmap_changed(bitmap_data *bitmap)
+{
+	match_assert(THIS_FILE, 554, bitmap);
+
+	rasterizer_bitmap_changed(bitmap);
+}
+
+static unsigned long bitmap_format_to_a8r8g8b8_internal(short format, void const *pixel_data)
+{
+	byte scratch8;
+	word scratch16;
+	unsigned long result;
+
+	match_assert(THIS_FILE, 733, pixel_data);
+
+	switch (format)
+	{
+	case _bitmap_format_r5g6b5:
+		result = PIXEL16_565_TO_PIXEL32(*(word const *)pixel_data);
+		break;
+	case _bitmap_format_a1r5g5b5:
+		result = PIXEL16_1555_TO_PIXEL32(*(word const *)pixel_data);
+		break;
+	case _bitmap_format_a4r4g4b4:
+		result = PIXEL16_4444_TO_PIXEL32(*(word const *)pixel_data);
+		break;
+	case _bitmap_format_x8r8g8b8:
+		result = *(unsigned long const *)pixel_data;
+		break;
+	case _bitmap_format_a8r8g8b8:
+		result = *(unsigned long const *)pixel_data;
+		break;
+	case _bitmap_format_a8:
+		result = PIXEL32_FROM_ARGB(*(byte const *)pixel_data, 0, 0, 0);
+		break;
+	case _bitmap_format_y8:
+		scratch8 = *(byte const *)pixel_data;
+		result = PIXEL32_FROM_ARGB(0xff, scratch8, scratch8, scratch8);
+		break;
+	case _bitmap_format_ay8:
+		scratch8 = *(byte const *)pixel_data;
+		result = PIXEL32_FROM_ARGB(scratch8, scratch8, scratch8, scratch8);
+		break;
+	case _bitmap_format_a8y8:
+		scratch16 = *(word const *)pixel_data;
+		scratch8 = scratch16 & 0xff;
+		result = PIXEL32_FROM_ARGB(PIXEL16_A8Y8_ALPHA(scratch16), scratch8, scratch8, scratch8);
+		break;
+	case _bitmap_format_p8_bump:
+		result = global_vector_palette[*(byte const *)pixel_data];
+		break;
+	case _bitmap_format_p8:
+		result = *(byte const *)pixel_data;
+		break;
+	case _bitmap_format_argbfp32:
+	{
+		real_argb_color color = *(real_argb_color const *)pixel_data;
+
+		color.alpha = PIN(color.alpha * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		color.red = PIN(color.red * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		color.green = PIN(color.green * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		color.blue = PIN(color.blue * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		result = real_argb_color_to_pixel32(&color);
+		break;
+	}
+	case _bitmap_format_rgbfp32:
+	{
+		real_rgb_color color = *(real_rgb_color const *)pixel_data;
+
+		color.red = PIN(color.red * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		color.green = PIN(color.green * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		color.blue = PIN(color.blue * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		result = real_rgb_color_to_pixel32(&color);
+		break;
+	}
+	case _bitmap_format_rgbfp16:
+	{
+		rgb_color color = *(rgb_color const *)pixel_data;
+		real_argb_color fp_color;
+
+		fp_color.alpha = 1.0f;
+		fp_color.red = PIN(half_to_real(color.red) * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		fp_color.green = PIN(half_to_real(color.green) * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		fp_color.blue = PIN(half_to_real(color.blue) * FLOATING_POINT_PIXEL_SCALE, 0.0f, 1.0f);
+		result = real_argb_color_to_pixel32(&fp_color);
+		break;
+	}
+	case _bitmap_format_v8u8:
+	{
+		word pixel = *(word const *)pixel_data;
+
+		result = PIXEL32_FROM_ARGB(0xff, pixel & 0xff, (pixel >> 8) & 0xff, 0);
+		break;
+	}
+	case _bitmap_format_g8b8:
+	{
+		word pixel = *(word const *)pixel_data;
+
+		result = PIXEL32_FROM_ARGB(0xff, 0, (pixel >> 8) & 0xff, pixel & 0xff);
+		break;
+	}
+	default:
+		result = 0;
+		match_vassert(THIS_FILE, 832, false, "### ERROR unsupported bitmap format");
+	}
+
+	return result;
+}
+
+unsigned long bitmap_format_to_a8r8g8b8(short format, void const *mipmap_address, long pixel_index)
+{
+	match_assert(THIS_FILE, 845, mipmap_address);
+
+	short bpp = bitmap_format_get_bits_per_pixel((long)format);
+	match_assert(THIS_FILE, 848, bpp >= CHAR_BITS);
+
+	return bitmap_format_to_a8r8g8b8_internal(format, (byte const *)mipmap_address + pixel_index * (bpp / CHAR_BITS));
+}
+
+void bitmap_compressed_format_to_a8r8g8b8(short format, void const *block_address, unsigned long *pixel, long x, long y)
+{
+	switch (format)
+	{
+	case _bitmap_format_dxt1:
+		HaloS3TC::DecodeBlockRGB__single_pixel((HaloS3TC::S3TCBlockRGB const *)block_address, (HaloS3TC::S3TC_COLOR *)pixel, (short)x, (short)y);
+		break;
+	case _bitmap_format_dxt3:
+		HaloS3TC::DecodeBlockAlpha4__single_pixel((HaloS3TC::S3TCBlockAlpha4 const *)block_address, (HaloS3TC::S3TC_COLOR *)pixel, (short)x, (short)y);
+		break;
+	case _bitmap_format_dxt5:
+		HaloS3TC::DecodeBlockAlpha3__single_pixel((HaloS3TC::S3TCBlockAlpha3 const *)block_address, (HaloS3TC::S3TC_COLOR *)pixel, (short)x, (short)y);
+		break;
+	default:
+		match_vassert(THIS_FILE, 867, false, "### ERROR unsupported bitmap format");
 	}
 }
 
