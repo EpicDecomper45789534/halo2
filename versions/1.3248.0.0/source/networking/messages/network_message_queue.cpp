@@ -18,6 +18,8 @@
 /* ---------- constants */
 
 #undef memcpy
+#undef memset
+#undef memcmp
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\messages\\network_message_queue.cpp"
 
 enum
@@ -766,6 +768,234 @@ void c_network_message_queue::notify_packet_retired(long outgoing_packet_sequenc
 }
 
 
+void c_network_message_queue::send_message(long message_type, long raw_message_size, void const *raw_message_payload)
+{
+	// Keep encoded_message_storage out of the /GS byte-buffer slot group so it matches stack order.
+	union
+	{
+		unsigned long crc;
+		byte data[k_network_message_maximum_size + 2];
+	} encoded_message_storage;
+	c_bitstream encoded_message(encoded_message_storage.data + sizeof(unsigned long), k_network_message_maximum_size);
+	long fragment_count = 0;
+	bool message_sent = false;
+	bool cleartext = message_type == _network_message_text_chat;
+	long encoded_message_length_bits;
+	long message_length_bits;
+	long message_length_bytes;
+
+	match_assert(THIS_FILE, 693, message_type>=0 && message_type<k_network_message_type_count);
+	match_assert(THIS_FILE, 694, raw_message_size>0);
+	match_assert(THIS_FILE, 695, raw_message_payload!=NULL);
+
+	if (message_type == _network_message_test)
+	{
+		network_test_messages_note_test_event("enqueued", (s_network_message_test const *)raw_message_payload);
+	}
+
+	encoded_message.begin_writing(
+		1,
+		network_globals.bitstream_debug_mode,
+		network_globals.enable_bitstream_structure_capture);
+
+	m_message_types->encode_message(&encoded_message, message_type, raw_message_size, raw_message_payload);
+
+	encoded_message_length_bits = encoded_message.get_space_used_in_bits();
+	message_length_bits = encoded_message_length_bits + SIZEOF_BITS(unsigned long);
+	message_length_bytes = (message_length_bits + CHAR_BITS - 1) / CHAR_BITS;
+
+	encoded_message.finish_writing(NULL);
+
+	crc_new(&encoded_message_storage.crc);
+	crc_checksum_buffer(&encoded_message_storage.crc, encoded_message_storage.data, message_length_bytes);
+
+#ifdef DEBUG
+	{
+		char failure_message[1024];
+		csstrnzcpy(failure_message, "", sizeof(failure_message));
+		if (encoded_message_length_bits > 0)
+		{
+			if (encoded_message.begin_consistency_check())
+			{
+				static byte decoded_message_storage[k_network_message_maximum_size];
+				long decoded_message_type;
+				long decoded_message_size;
+
+				memset(decoded_message_storage, 0, sizeof(decoded_message_storage));
+				if (m_message_types->decode_message(&encoded_message, &decoded_message_type, &decoded_message_size, decoded_message_storage))
+				{
+					if (!encoded_message.error_occurred())
+					{
+						encoded_message.finish_consistency_check();
+						if (decoded_message_type == message_type && decoded_message_size == raw_message_size)
+						{
+							if (m_message_types->compare_messages(message_type, raw_message_size, raw_message_payload, decoded_message_storage))
+							{
+								// ok
+							}
+							else
+							{
+								csstrnzcpy(failure_message, "decoded to different byte pattern", sizeof(failure_message));
+							}
+						}
+						else
+						{
+							csnzprintf(
+								failure_message,
+								sizeof(failure_message),
+								"decoded to type %s size %d",
+								m_message_types->get_message_type_name(decoded_message_type),
+								decoded_message_size);
+						}
+					}
+					else
+					{
+						csstrnzcpy(failure_message, "decode caused bitstream error", sizeof(failure_message));
+					}
+
+					m_message_types->dispose_message(message_type, raw_message_size, decoded_message_storage);
+				}
+				else
+				{
+					csstrnzcpy(failure_message, "decode failed", sizeof(failure_message));
+				}
+			}
+		}
+		else
+		{
+			csstrnzcpy(failure_message, "failed to encode to any data", sizeof(failure_message));
+		}
+
+		if (failure_message[0] != '\0')
+		{
+			NETWORK_EVENT(_network_event_level_critical, (
+				"networking:messages:queue: SANITY CHECK: '%s' outgoing message type %s size %d %s",
+				get_name(),
+				m_message_types->get_message_type_name(message_type),
+				raw_message_size,
+				failure_message));
+			match_vassert(THIS_FILE, 785, false, "unable to encode message");
+
+			m_connection_lost = true;
+		}
+	}
+#endif
+
+	while (!message_sent && !connection_lost(NULL))
+	{
+		if (!m_outgoing_window.full())
+		{
+			long bits_remaining = message_length_bits - fragment_count * k_network_message_queue_maximum_fragment_size_bits;
+			bool fragment_completes_message;
+			long fragment_size_bits;
+			long fragment_size_bytes;
+			void *outgoing_payload;
+
+			match_assert(THIS_FILE, 803, bits_remaining>0);
+
+			if (bits_remaining <= k_network_message_queue_maximum_fragment_size_bits)
+			{
+				fragment_completes_message = true;
+				fragment_size_bits = bits_remaining;
+				fragment_size_bytes = (fragment_size_bits + CHAR_BITS - 1) / CHAR_BITS;
+				match_assert(THIS_FILE, 811, fragment_size_bytes>0 && fragment_size_bytes<=k_network_message_queue_maximum_fragment_size_bytes);
+			}
+			else
+			{
+				fragment_completes_message = false;
+				fragment_size_bits = k_network_message_queue_maximum_fragment_size_bits;
+				fragment_size_bytes = k_network_message_queue_maximum_fragment_size_bytes;
+			}
+
+			outgoing_payload = network_heap_allocate_block(THIS_FILE, 822, _network_memory_block_message_outgoing, fragment_size_bytes);
+			if (outgoing_payload != NULL)
+			{
+				void const *fragment_data = encoded_message_storage.data + fragment_count * k_network_message_queue_maximum_fragment_size_bytes;
+				long sequence_number = m_outgoing_window.newest_sequence_number() + 1;
+				s_outgoing_fragment_record *fragment;
+
+				m_outgoing_window.open(sequence_number);
+				fragment = get_outgoing_fragment(sequence_number);
+				match_assert(THIS_FILE, 834, fragment!=NULL);
+
+				memcpy(outgoing_payload, fragment_data, fragment_size_bytes);
+				memset(fragment, 0, sizeof(*fragment));
+
+				fragment->flags = FLAG(_outgoing_fragment_requires_transmission_bit);
+				SET_FLAG(fragment->flags, _outgoing_fragment_completes_message_bit, fragment_completes_message);
+				SET_FLAG(fragment->flags, _outgoing_fragment_cleartext_bit, cleartext);
+				fragment->fragment_size_bits = (unsigned short)fragment_size_bits;
+				fragment->fragment_size_bytes = (unsigned char)fragment_size_bytes;
+				fragment->packet_sequence_number = NONE;
+				fragment->payload = outgoing_payload;
+
+				fragment->message_description.message_type = (short)message_type;
+				fragment->message_description.message_number = (unsigned short)m_outgoing_message_count;
+				fragment->message_description.message_encoded_size_bits = (unsigned short)message_length_bits;
+				fragment->message_description.message_raw_size_bytes = (unsigned short)raw_message_size;
+				fragment->message_description.timestamp = network_time_get();
+
+				NETWORK_EVENT(_network_event_level_verbose, (
+					"networking:messages:queue: '%s' queued outgoing fragment #%d, %d bits, %d bytes",
+					get_name(),
+					sequence_number,
+					fragment_size_bits,
+					fragment_size_bytes));
+
+				m_outgoing_payload_bytes += fragment_size_bytes;
+				fragment_count++;
+
+				if (fragment_completes_message)
+				{
+					message_sent = true;
+				}
+			}
+			else
+			{
+				static c_network_event event;
+				if (event.query(_network_event_level_error))
+				{
+					char heapbuf[1024];
+					event.generate(
+						"networking:messages:queue: [%s] OUT OF MEMORY sending %s (raw-%d-byte/enc-%d-bit) [%s]",
+						m_channel_name,
+						m_message_types->get_message_type_name(message_type),
+						raw_message_size,
+						message_length_bits,
+						network_heap_describe(heapbuf, sizeof(heapbuf)));
+				}
+
+				m_connection_lost = true;
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_message, (
+				"networking:messages:queue: '%s' overflowed its outgoing message window (%d) sending %s (raw-%d-byte/enc-%d-bit/frag-%d)",
+				m_channel_name,
+				m_outgoing_window.current_size(),
+				m_message_types->get_message_type_name(message_type),
+				raw_message_size,
+				message_length_bits,
+				fragment_count));
+
+			m_connection_lost = true;
+		}
+	}
+
+	m_outgoing_message_count++;
+
+	NETWORK_EVENT(_network_event_level_verbose, (
+		"networking:messages:queue:send: '%s' sent message %s/raw-%d-byte/enc-%d-bit/frag-%d",
+		get_name(),
+		m_message_types->get_message_type_name(message_type),
+		raw_message_size,
+		message_length_bits,
+		fragment_count));
+
+	match_assert(THIS_FILE, 900, message_sent || m_connection_lost);
+}
+
 bool c_network_message_queue::retrieve_message(
 	long *message_type,
 	long *raw_message_size,
@@ -934,4 +1164,140 @@ bool c_network_message_queue::retrieve_message(
 	}
 
 	return message_available;
+}
+
+bool c_network_message_queue::handle_fragment(
+	long fragment_sequence_number,
+	bool fragment_completes_message,
+	long fragment_size_bits,
+	long fragment_size_bytes,
+	void const *fragment_payload)
+{
+	bool fragment_handled = false;
+
+	match_assert(THIS_FILE, 1299, fragment_size_bits>0 && fragment_size_bits<=k_network_message_queue_maximum_fragment_size_bits);
+	match_assert(THIS_FILE, 1300, fragment_size_bytes>0 && fragment_size_bytes<=k_network_message_queue_maximum_fragment_size_bytes);
+	match_assert(THIS_FILE, 1301, fragment_size_bytes==(fragment_size_bits + CHAR_BITS-1)/CHAR_BITS);
+
+	if (fragment_sequence_number <= m_incoming_window.trailing_edge())
+	{
+		NETWORK_EVENT(_network_event_level_verbose, (
+			"networking:messages:queue: '%s' discarding old and irrelavent fragment (current window #%d-#%d -> decoded #%d)",
+			get_name(),
+			m_incoming_window.newest_sequence_number(),
+			m_incoming_window.trailing_edge(),
+			fragment_sequence_number));
+
+		fragment_handled = true;
+	}
+	else
+	{
+		while (m_incoming_window.newest_sequence_number() < fragment_sequence_number &&
+			!m_incoming_window.full())
+		{
+			long new_sequence_number = m_incoming_window.newest_sequence_number() + 1;
+			s_incoming_fragment_record *fragment_record;
+
+			m_incoming_window.open(new_sequence_number);
+			fragment_record = get_incoming_fragment(new_sequence_number);
+			match_assert(THIS_FILE, 1325, fragment_record);
+
+			memset(fragment_record, 0, sizeof(*fragment_record));
+		}
+
+		{
+			s_incoming_fragment_record *fragment_record = get_incoming_fragment(fragment_sequence_number);
+			if (fragment_record == NULL)
+			{
+				NETWORK_EVENT(_network_event_level_message, (
+					"networking:messages:queue: '%s' discarding incoming fragment #%d, window is full (%d)",
+					get_name(),
+					fragment_sequence_number,
+					m_incoming_window.current_size()));
+			}
+			else
+			{
+				if (TEST_BIT(fragment_record->flags, _incoming_fragment_received_bit))
+				{
+					NETWORK_EVENT(_network_event_level_verbose, (
+						"networking:messages:queue: '%s' received duplicate fragment #%d",
+						get_name(),
+						fragment_sequence_number));
+
+					fragment_handled = true;
+
+					match_assert(THIS_FILE, 1345, fragment_record->payload!=NULL);
+					network_heap_verify_block(THIS_FILE, 1346, _network_memory_block_message_incoming, fragment_record->payload);
+
+#ifdef DEBUG
+					if (fragment_size_bits != fragment_record->fragment_size_bits ||
+						fragment_size_bytes != fragment_record->fragment_size_bytes)
+					{
+						NETWORK_EVENT(_network_event_level_error, (
+							"networking:messages:queue: [%s] received copy of fragment [#%d] with different size [%d/%d!=%d/%d bits/bytes]",
+							get_name(),
+							fragment_sequence_number,
+							fragment_size_bits,
+							fragment_size_bytes,
+							fragment_record->fragment_size_bits,
+							fragment_record->fragment_size_bytes));
+					}
+					else if (memcmp(fragment_payload, fragment_record->payload, fragment_size_bytes) != 0)
+					{
+						NETWORK_EVENT(_network_event_level_error, (
+							"networking:messages:queue: [%s] received copy of fragment [#%d] with different payload [%d/%d bits/bytes, 0x%08X/0x%08X]",
+							get_name(),
+							fragment_sequence_number,
+							fragment_size_bits,
+							fragment_size_bytes,
+							*(unsigned long const *)fragment_payload,
+							*(unsigned long const *)fragment_record->payload));
+					}
+#endif
+				}
+				else
+				{
+					void *payload = network_heap_allocate_block(THIS_FILE, 1367, _network_memory_block_message_incoming, fragment_size_bytes);
+					if (payload != NULL)
+					{
+						SET_FLAG(fragment_record->flags, _incoming_fragment_received_bit, true);
+						SET_FLAG(fragment_record->flags, _incoming_fragment_completes_message_bit, fragment_completes_message);
+						fragment_record->fragment_size_bits = (unsigned short)fragment_size_bits;
+						fragment_record->fragment_size_bytes = (unsigned char)fragment_size_bytes;
+						fragment_record->payload = payload;
+						memcpy(fragment_record->payload, fragment_payload, fragment_size_bytes);
+
+						NETWORK_EVENT(_network_event_level_verbose, (
+							"networking:messages:queue: '%s' stored incoming fragment #%d, %d bits, %d bytes",
+							get_name(),
+							fragment_sequence_number,
+							fragment_size_bits,
+							fragment_size_bytes));
+
+						m_incoming_payload_bytes += fragment_size_bytes;
+						fragment_handled = true;
+					}
+					else
+					{
+						static c_network_event event;
+						if (event.query(_network_event_level_error))
+						{
+							char heapbuf[1024];
+							event.generate(
+								"networking:messages:queue: [%s] OUT OF MEMORY receiving fragment [#%d] [size %d/%d bits/bytes] [current usage out/in %d/%d bytes] [heap %s]",
+								get_name(),
+								fragment_sequence_number,
+								fragment_size_bits,
+								fragment_size_bytes,
+								m_outgoing_payload_bytes,
+								m_incoming_payload_bytes,
+								network_heap_describe(heapbuf, sizeof(heapbuf)));
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return fragment_handled;
 }
