@@ -1551,3 +1551,530 @@ actor_datum *actor_nearby_actors_iterator_next(
 	}
 	return result;
 }
+
+long actor_new(
+	long character_definition_index);
+string_id actor_select_character_variant(
+	long character_definition_index);
+void actor_customize_unit(
+	long character_definition_index,
+	long unit_index,
+	long primary_weapon_index,
+	long secondary_weapon_index,
+	short grenade_type);
+void actor_attach_unit(
+	long actor_index,
+	long unit_index);
+void actor_delete(
+	long actor_index,
+	bool died);
+void actor_input_update(
+	long actor_index);
+
+
+__declspec(noinline) long actor_create_internal(
+	long unit_index,
+	long swarm_index,
+	long character_definition_index,
+	long squad_index,
+	bool initially_braindead)
+{
+	long actor_index = NONE;
+	squad_datum *squad = NULL;
+	if (squad_index != NONE)
+	{
+		squad = DATUM_GET_ABSOLUTE(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), squad_datum);
+	}
+	if ((unit_index != NONE || swarm_index != NONE) && character_definition_index != NONE)
+	{
+		actor_index = actor_new(character_definition_index);
+		if (actor_index != NONE)
+		{
+			actor_datum *actor = actor_get(actor_index);
+			unit_datum *unit = NULL;
+			squad_definition *sdef = NULL;
+			if (unit_index != NONE)
+			{
+				actor_attach_unit(actor_index, unit_index);
+			}
+			else if (swarm_index != NONE)
+			{
+				actor_attach_swarm(actor_index, swarm_index);
+			}
+			if (squad_index == NONE)
+			{
+				squadless_attach_actor(actor_index);
+			}
+			else
+			{
+				if (DATUM_INDEX_TO_IDENTIFIER(squad_index) == 0)
+				{
+					squad_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index) | (squad->identifier << 16);
+				}
+				squad_attach_actor(actor_index, (short)squad_index, false);
+			}
+			unit = unit_index != NONE ? unit_get(unit_index) : NULL;
+			if (squad_index != NONE)
+			{
+				sdef = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), struct squad_definition);
+			}
+			if (sdef && sdef->team_index != _campaign_team_default)
+			{
+				actor_set_team(actor_index, sdef->team_index);
+			}
+			else if (unit && unit->unit.team_index != _game_team_none && unit->unit.team_index != _campaign_team_default)
+			{
+				actor_set_team(actor_index, unit->unit.team_index);
+			}
+			else
+			{
+				actor_set_team(actor_index, g_actor_type_default_team[actor->meta.type]);
+			}
+			if (squad && squad->team_index == _campaign_team_default && actor->meta.team_index != _campaign_team_default)
+			{
+				squad->team_index = (char)actor->meta.team_index;
+			}
+			if (initially_braindead)
+			{
+				actor->state.mode = _actor_mode_braindead;
+			}
+			else
+			{
+				actor->state.mode = _actor_mode_alert;
+			}
+			actor_input_update(actor_index);
+			if (actor->input.position.body_location.cluster_index == NONE)
+			{
+				if (actor->meta.squad_index != NONE)
+				{
+					struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index), struct squad_definition);
+					error(_error_silent, "AI WARNING: Actor spawned outside the BSP in squad %s!", squad_definition->name);
+				}
+				else
+				{
+					error(_error_silent, "AI WARNING: Squadless actor spawned outside the BSP!");
+				}
+				if (actor->meta.swarm_index != NONE)
+				{
+					actor_detach_swarm(actor_index);
+				}
+				actor_delete(actor_index, false);
+				actor_index = NONE;
+			}
+		}
+	}
+	return actor_index;
+}
+
+__declspec(noinline) long actor_place(
+	long character_definition_index,
+	long squad_index,
+	actor_starting_location_definition *starting_location,
+	bool allow_major_upgrade)
+{
+	long actor_index = NONE;
+	long unit_index = NONE;
+	long swarm_index = NONE;
+	struct character_definition *character_definition = character_definition_get(character_definition_index);
+	character_general_properties *general_properties = character_definition_general_properties_get(character_definition_index);
+	struct squad_definition *squad_definition = squad_index == NONE ? NULL : TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_squads, DATUM_INDEX_TO_ABSOLUTE_INDEX(squad_index), struct squad_definition);
+	if (allow_major_upgrade && squad_definition && squad_index != NONE)
+	{
+		bool upgrade = true;
+		while (upgrade && character_definition->major_character_reference.index != NONE)
+		{
+			bool random_major = false;
+			real random_upgrade_chance = 0.0f;
+			upgrade = false;
+			major_upgrade_chance(character_definition_index, squad_definition->major_upgrade, &upgrade, &random_major, &random_upgrade_chance);
+			if (random_major)
+			{
+				upgrade = squad_consider_major_upgrade((short)squad_index, random_upgrade_chance);
+			}
+			if (upgrade)
+			{
+				character_definition_index = character_definition->major_character_reference.index;
+				character_definition = character_definition_get(character_definition_index);
+				general_properties = character_definition_general_properties_get(character_definition_index);
+			}
+		}
+	}
+	if (general_properties)
+	{
+		bool initially_braindead = false;
+		match_assert(THIS_FILE, 911, starting_location);
+		if (squad_definition)
+		{
+			initially_braindead = TEST_BIT(squad_definition->flags, _squad_braindead_bit);
+		}
+		if (TEST_BIT(general_properties->flags, _character_general_swarm_bit))
+		{
+			swarm_index = swarm_place(character_definition_index, starting_location);
+		}
+		else
+		{
+			object_placement_data placement_data;
+			object_placement_data_new(&placement_data, character_definition->unit_reference.index, NONE, NULL);
+			ai_point_get_position(&starting_location->position, &placement_data.position);
+			if (starting_location->variant_name == _string_id_empty_string)
+			{
+				placement_data.variant_name = actor_select_character_variant(character_definition_index);
+			}
+			else
+			{
+				placement_data.variant_name = starting_location->variant_name;
+			}
+			vectors3d_from_euler_angles2d(&placement_data.forward, &placement_data.up, &starting_location->facing_angles);
+			unit_index = object_new(&placement_data);
+			if (unit_index != NONE)
+			{
+				scenario *scenario = global_scenario_get();
+				long weapon_palette_index = NONE;
+				long weapon_index = NONE;
+				long secondary_weapon_palette_index = NONE;
+				long secondary_weapon_index = NONE;
+				short grenade_type = NONE;
+				if (starting_location->weapon_palette_index != NONE)
+				{
+					weapon_palette_index = starting_location->weapon_palette_index;
+				}
+				else if (squad_definition && squad_definition->weapon_palette_index != NONE)
+				{
+					weapon_palette_index = squad_definition->weapon_palette_index;
+				}
+				if (weapon_palette_index >= 0 && weapon_palette_index < scenario->weapon_palette.count)
+				{
+					scenario_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(&scenario->weapon_palette, weapon_palette_index, scenario_object_palette_entry);
+					weapon_index = palette_entry->reference.index;
+				}
+				if (starting_location->secondary_weapon_palette_index != NONE)
+				{
+					secondary_weapon_palette_index = starting_location->secondary_weapon_palette_index;
+				}
+				else if (squad_definition && squad_definition->secondary_weapon_palette_index != NONE)
+				{
+					secondary_weapon_palette_index = squad_definition->secondary_weapon_palette_index;
+				}
+				if (secondary_weapon_palette_index >= 0 && secondary_weapon_palette_index < scenario->weapon_palette.count)
+				{
+					scenario_object_palette_entry *palette_entry = TAG_BLOCK_GET_ELEMENT(&scenario->weapon_palette, secondary_weapon_palette_index, scenario_object_palette_entry);
+					secondary_weapon_index = palette_entry->reference.index;
+				}
+				if (starting_location->grenade_type - 1 != NONE)
+				{
+					grenade_type = starting_location->grenade_type - 1;
+				}
+				else if (squad_definition && squad_definition->grenade_type - 1 != NONE)
+				{
+					grenade_type = squad_definition->grenade_type - 1;
+				}
+				actor_customize_unit(character_definition_index, unit_index, weapon_index, secondary_weapon_index, grenade_type);
+			}
+			else if (squad_definition)
+			{
+				error(_error_silent, "AI WARNING: cannot create unit for actor %s %s", tag_name_strip_path(tag_get_name(character_definition_index)), squad_definition->name);
+			}
+			else
+			{
+				error(_error_silent, "AI WARNING: cannot create unit for actor %s", tag_name_strip_path(tag_get_name(character_definition_index)));
+			}
+		}
+		if (unit_index != NONE)
+		{
+			actor_index = actor_create(unit_index, character_definition_index, squad_index, initially_braindead);
+		}
+		else if (swarm_index != NONE)
+		{
+			actor_index = swarm_actor_create(swarm_index, character_definition_index, squad_index, initially_braindead);
+		}
+		if (actor_index != NONE)
+		{
+			actor_datum *actor = actor_get(actor_index);
+			if (TEST_BIT(starting_location->flags, _actor_starting_location_initially_asleep_bit))
+			{
+				actor->state.combat_status = _actor_combat_status_asleep;
+			}
+			if (starting_location->initial_movement_distance > 0.0f)
+			{
+				real_point3d position;
+				real_vector3d direction;
+				ai_point_get_position(&starting_location->position, &position);
+				vector3d_from_euler_angles2d(&direction, &starting_location->facing_angles);
+				actor_set_persistent_movement_override(actor_index, &position, &direction, starting_location->initial_movement_distance, NONE);
+			}
+			if (actor->meta.unit_index != NONE)
+			{
+				switch (starting_location->initial_movement_mode)
+				{
+				case _actor_starting_movement_climb:
+					{
+						real_vector3d forward;
+						object_get_orientation(actor->meta.unit_index, &forward, NULL);
+						forward.k = 0.0f;
+						if (normalize3d(&forward) > 0.0f)
+						{
+							unit_action_request request;
+							request.type = _unit_action_climb_attach;
+							object_get_origin(actor->meta.unit_index, &request.climb_attach.position);
+							scale_vector2d((real_vector2d const *)&forward, -1.0f, &request.climb_attach.alignment);
+							request.climb_attach.immediate = true;
+							unit_action_submit(actor->meta.unit_index, &request);
+						}
+					}
+					break;
+				case _actor_starting_movement_flying:
+					{
+						character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+						if (movement_properties && TEST_BIT(movement_properties->flags, _character_movement_has_flying_mode_bit))
+						{
+							unit_action_request request;
+							request.type = _unit_action_takeoff;
+							request.takeoff.immediate = true;
+							unit_action_submit(actor->meta.unit_index, &request);
+						}
+					}
+					break;
+				}
+			}
+			if (actor->meta.unit_index != NONE)
+			{
+				long weapon_index = unit_get_current_primary_weapon(actor->meta.unit_index);
+				if (weapon_index != NONE)
+				{
+					weapon_datum *weapon = weapon_get(weapon_index);
+					struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+					if (weapon_definition->weapon.deployed_vehicle.index != NONE)
+					{
+						actor->state.carrying_turret = true;
+					}
+				}
+			}
+			if (actor->meta.unit_index != NONE && TEST_BIT(starting_location->flags, _actor_starting_location_initially_hidden_bit))
+			{
+				object_set_hidden(actor->meta.unit_index, true);
+			}
+			simulation_action_actor_create(unit_index);
+		}
+		else
+		{
+			if (squad_definition)
+			{
+				error(_error_silent, "AI WARNING: cannot create actor %s %s", tag_name_strip_path(tag_get_name(character_definition_index)), squad_definition->name);
+			}
+			else
+			{
+				error(_error_silent, "AI WARNING: cannot create actor %s", tag_name_strip_path(tag_get_name(character_definition_index)));
+			}
+		}
+		if (actor_index == NONE)
+		{
+			if (unit_index != NONE)
+			{
+				object_delete(unit_index);
+				unit_index = NONE;
+			}
+			else if (swarm_index != NONE)
+			{
+				swarm_delete(swarm_index);
+			}
+		}
+	}
+	else
+	{
+		error(_error_category_ai, _error_silent, "AI WARNING: character %s has no general properties (in .character tag)", tag_get_name(character_definition_index));
+	}
+	return actor_index;
+}
+
+void actor_handle_weapon_trade(
+	long actor_index,
+	long player_index,
+	long old_weapon_index,
+	long new_weapon_index)
+{
+	weapon_datum *old_weapon = NULL;
+	weapon_datum *new_weapon = NULL;
+	player_datum *player = player_get(player_index);
+	weapon_definition *old_weapon_definition = NULL;
+	weapon_definition *new_weapon_definition = NULL;
+	real new_scariness = 0.0f;
+	real old_scariness = 0.0f;
+	if (old_weapon_index != NONE)
+	{
+		old_weapon = weapon_get(old_weapon_index);
+		old_weapon_definition = weapon_definition_get(old_weapon->definition_index);
+		match_assert(THIS_FILE, 1705, old_weapon_definition);
+		old_scariness = old_weapon_definition->weapon.scariness;
+	}
+	if (new_weapon_index != NONE)
+	{
+		new_weapon = weapon_get(new_weapon_index);
+		new_weapon_definition = weapon_definition_get(new_weapon->definition_index);
+		match_assert(THIS_FILE, 1712, new_weapon_definition);
+		new_scariness = new_weapon_definition->weapon.scariness;
+	}
+	if (new_scariness > old_scariness)
+	{
+		actor_say(_dialogue_weapon_trade_better, actor_index, player->unit_index, NONE, NULL);
+	}
+	else if (new_scariness < old_scariness)
+	{
+		actor_say(_dialogue_weapon_trade_worse, actor_index, player->unit_index, NONE, NULL);
+	}
+	else
+	{
+		actor_say(_dialogue_weapon_trade_equal, actor_index, player->unit_index, NONE, NULL);
+	}
+}
+
+bool actor_has_ranged_weapon(
+	long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	long weapon_index = actor_get_weapon(actor_index);
+	bool result = false;
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 2013, weapon_definition);
+		result = !weapon_definition->weapon.flags.test(_weapon_melee_only_bit);
+	}
+	if (result && actor->meta.unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(actor->meta.unit_index);
+		if (unit->object.inhibited_flags.test(_object_ranged_attack_inhibited_bit))
+		{
+			result = false;
+		}
+	}
+	return result;
+}
+
+void actor_handle_damage(
+	long actor_index,
+	short damage_category,
+	long aggressor_unit_index,
+	real damage_fraction,
+	real_vector3d const *damage_velocity)
+{
+	if (aggressor_unit_index != NONE)
+	{
+		long aggressor_prop_index = prop_ref_get_by_object_index(actor_index, aggressor_unit_index, true);
+		if (aggressor_prop_index != NONE)
+		{
+			prop_ref_datum *pref = prop_ref_get(aggressor_prop_index);
+			if (pref->tracking_index == NONE && track_prop_ref(pref))
+			{
+				track_prop_ref(actor_index, aggressor_prop_index, 3);
+			}
+			force_prop_position_refresh(actor_index, aggressor_prop_index);
+			prop_view *view = prop_view_get(pref);
+			prop_datum *cprop = prop_get(pref->prop_index);
+			if (view)
+			{
+				if (cprop->player)
+				{
+					view->damage_inflicted_on_me += 0.2f * damage_fraction;
+				}
+				else
+				{
+					view->damage_inflicted_on_me += damage_fraction;
+				}
+				view->ticks_since_damage = 0;
+				view->currently_damaging_me = true;
+			}
+			cprop->damage_inflicted += MIN(damage_fraction, 1.0f);
+			if (pref->status < _prop_status_acknowledged)
+			{
+				aggressor_prop_index = NONE;
+			}
+			if (cprop->player && !cprop->enemy)
+			{
+				actor_datum *actor = actor_get(actor_index);
+				if (actor->input.root_vehicle_index != NONE)
+				{
+					unit_datum *player_unit = unit_get(aggressor_unit_index);
+					long player_index = player_unit->unit.player_index;
+					if (player_index != NONE)
+					{
+						short player_state_index = ai_player_index_get(player_index);
+						if (player_state_index == actor->memory.player_index_interested || player_state_index == NONE)
+						{
+							actor->memory.player_index_interested = player_state_index;
+							actor->memory.player_interested_ticks += game_seconds_to_ticks_round(0.6f);
+						}
+					}
+				}
+			}
+		}
+		actor_stimulus_damage(actor_index, damage_category, aggressor_prop_index, damage_fraction, damage_velocity);
+	}
+	{
+		actor_datum *actor = actor_get(actor_index);
+		if (damage_fraction > 0.0f)
+		{
+			long time = game_time_get();
+			if (actor->memory.last_damage_vocalization_time == NONE || time - actor->memory.last_damage_vocalization_time > game_seconds_integer_to_ticks(1))
+			{
+				actor_say(_dialogue_damage, actor_index, aggressor_unit_index, damage_category, NULL);
+				actor->memory.last_damage_vocalization_time = time;
+			}
+			actor->memory.flurry_damage += damage_fraction;
+			if (actor->meta.unit_index != NONE)
+			{
+				dialogue_emotion(actor_index, _emotion_state_pain, (short)game_seconds_integer_to_ticks(2));
+			}
+		}
+	}
+	if (damage_category == _damage_category_needle)
+	{
+		actor_datum *actor = actor_get(actor_index);
+		if (actor->meta.unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(actor->meta.unit_index);
+			long child_object_index = unit->object.first_child_object_index;
+			projectile_definition *overall_projectile_definition = NULL;
+			short projectile_count = 0;
+			short projectile_threshold = 50;
+			while (child_object_index != NONE)
+			{
+				object_datum *child = object_get(child_object_index);
+				if (child->object.object_identifier.get_type() == _object_type_projectile)
+				{
+					object_datum *projectile = child;
+					struct projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+					match_assert(THIS_FILE, 2364, projectile_definition);
+					if (projectile_definition->projectile.flags.test(_projectile_super_combining_explosion_bit))
+					{
+						if (!overall_projectile_definition)
+						{
+							overall_projectile_definition = projectile_definition;
+							projectile_threshold = projectile_definition->projectile.super_detonation_projectile_count;
+						}
+						projectile_count++;
+					}
+				}
+				child_object_index = child->object.next_object_index;
+			}
+			if (projectile_count >= projectile_threshold)
+			{
+				behavior_stimulus_register(actor_index, _blind_panic_behavior, 1, _desire_important, _root_behavior, NONE, _child_entry_pre);
+			}
+		}
+	}
+}
+
+void actor_handle_projectile_attach(
+	long actor_index,
+	long projectile_index)
+{
+	projectile_datum *projectile = projectile_get(projectile_index);
+	match_assert(THIS_FILE, 2426, projectile);
+	struct projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+	match_assert(THIS_FILE, 2428, projectile_definition);
+	if (projectile_definition->projectile.danger_radius > 0.0f)
+	{
+		prop_perceive(actor_index, projectile_index, _perception_modality_bump, NONE, NONE, NONE);
+	}
+}

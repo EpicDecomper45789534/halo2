@@ -561,3 +561,531 @@ void debug_hints_movement(long actor_index)
 		}
 	}
 }
+
+
+
+
+bool ai_hint_test_jump(real_point3d *point0, real_point3d *point1, real_point3d *point2, real_point3d *point3, short jump_height)
+{
+	bool result = true;
+	real_vector3d aim_vector;
+	real jump_velocity = ai_hint_get_jump_velocity(jump_height);
+	if (point0->z > point2->z || (point1 && point3 && point1->z > point3->z))
+	{
+		real max_jump_down_height = ai_hint_get_max_jump_down_height(jump_height);
+		real height = point0->z - point2->z;
+		if (point1 && point3)
+		{
+			height = MAX(height, point1->z - point3->z);
+		}
+		result = max_jump_down_height == 0.0f || height < max_jump_down_height;
+	}
+	if (result)
+	{
+		result = projectile_aim_ballistic(jump_velocity, 1.0f, point0, point2, NULL, NULL, NULL, true, &aim_vector, NULL, NULL, NULL, NULL, NULL);
+		if (result && point1 && point3)
+		{
+			result = projectile_aim_ballistic(jump_velocity, 1.0f, point1, point3, NULL, NULL, NULL, true, &aim_vector, NULL, NULL, NULL, NULL, NULL);
+		}
+	}
+	return result;
+}
+
+real ai_hint_get_jump_velocity(short height_index)
+{
+	real result = 0.0f;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	if (height_index >= 0 && height_index < k_jump_height_count && game_globals && game_globals->ai_globals.count > 0)
+	{
+		s_ai_globals_definition *sglobals = TAG_BLOCK_GET_ELEMENT(&game_globals->ai_globals, 0, s_ai_globals_definition);
+		result = sglobals->jump_speeds[height_index];
+	}
+	return result;
+}
+
+real ai_hint_get_max_jump_down_height(short height_index)
+{
+	real result = 0.0f;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	if (height_index >= 0 && height_index < k_jump_height_count && game_globals && game_globals->ai_globals.count > 0)
+	{
+		s_ai_globals_definition *sglobals = TAG_BLOCK_GET_ELEMENT(&game_globals->ai_globals, 0, s_ai_globals_definition);
+		result = sglobals->jump_down_heights[height_index];
+	}
+	return result;
+}
+
+bool ai_hint_get_hoist_height(short height_index, real *min, real *max)
+{
+	bool result = false;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	match_assert(THIS_FILE, 2318, min);
+	match_assert(THIS_FILE, 2319, max);
+	if (height_index >= 0 && height_index < k_climb_hint_hoist_count && game_globals && game_globals->ai_globals.count > 0)
+	{
+		s_ai_globals_definition *sglobals = TAG_BLOCK_GET_ELEMENT(&game_globals->ai_globals, 0, s_ai_globals_definition);
+		*min = sglobals->climb_ranges[height_index][0];
+		*max = sglobals->climb_ranges[height_index][1];
+		result = true;
+	}
+	return result;
+}
+
+bool ai_hint_hoist_range_valid(real_point3d const *source, real_point3d const *target, special_movement const *movement)
+{
+	real max;
+	bool result = false;
+	real min;
+	long hoist_flags = (movement->hint_type_flags & (FLAG(_movement_hint_hoist_crouch_bit) | FLAG(_movement_hint_hoist_stand_bit))) >> _movement_hint_hoist_step_bit;
+	for (short height_index = 0; height_index < k_climb_hint_hoist_count; height_index++)
+	{
+		if (TEST_BIT(hoist_flags, height_index) && ai_hint_get_hoist_height(height_index, &min, &max))
+		{
+			real deltaz = target->z - source->z;
+			result = deltaz >= min && deltaz <= max;
+			if (result)
+			{
+				break;
+			}
+		}
+	}
+	return result;
+}
+
+bool ai_hint_get_vault_height(short height_index, real *min, real *max)
+{
+	bool result = false;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	match_assert(THIS_FILE, 2367, min);
+	match_assert(THIS_FILE, 2368, max);
+	if (height_index >= 0 && height_index < k_vault_height_count && game_globals && game_globals->ai_globals.count > 0)
+	{
+		s_ai_globals_definition *sglobals = TAG_BLOCK_GET_ELEMENT(&game_globals->ai_globals, 0, s_ai_globals_definition);
+		*min = sglobals->vault_ranges[height_index][0];
+		*max = sglobals->vault_ranges[height_index][1];
+		result = true;
+	}
+	return result;
+}
+
+bool ai_hint_vault_range_valid(real_point3d const *source, real_point3d const *target, special_movement const *movement)
+{
+	bool result = false;
+	long vault_flags = movement->hint_type_flags & (FLAG(_movement_hint_vault_step_bit) | FLAG(_movement_hint_vault_crouch_bit));
+	for (short height_index = 0; height_index < k_vault_height_count; height_index++)
+	{
+		real min;
+		real max;
+		if (TEST_BIT(vault_flags, height_index) && ai_hint_get_vault_height(height_index, &min, &max))
+		{
+			real deltaz = target->z - source->z;
+			result = deltaz >= min && deltaz <= max;
+			if (result)
+			{
+				break;
+			}
+		}
+	}
+	return result;
+}
+
+bool user_hint_get_maneuver_point(long actor_index, path_state *state, pathfinding_data const *pf_data, long hint_index, ai_point3d const *origin, long sector_index, ai_point3d *entry_point_reference, long *entry_sector_reference, ai_point3d *exit_point_reference, long *exit_sector_reference)
+{
+	bool result = false;
+	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2423, pf_data)->hints, hint_index, pathfinding_hint_data);
+	match_assert(THIS_FILE, 2430, entry_sector_reference && entry_point_reference);
+	match_assert(THIS_FILE, 2432, hint);
+	switch (hint->type)
+	{
+	case _hint_type_jump:
+	case _hint_type_wall_jump:
+		{
+			bool success = false;
+			if (origin && hint->jump.point_index0 != static_cast<unsigned short>(NONE) && hint->jump.point_index1 != static_cast<unsigned short>(NONE) && hint->jump.point_index2 != static_cast<unsigned short>(NONE) && hint->jump.point_index3 != static_cast<unsigned short>(NONE))
+			{
+				real_vector3d rail0;
+				real_point3d *point0 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2451, pf_data)->sector_vertices, hint->jump.point_index0, sector_vertex)->point;
+				real_point3d *point1 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2452, pf_data)->sector_vertices, hint->jump.point_index1, sector_vertex)->point;
+				real_point3d *point2 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2453, pf_data)->sector_vertices, hint->jump.point_index2, sector_vertex)->point;
+				real_point3d *point3 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2454, pf_data)->sector_vertices, hint->jump.point_index3, sector_vertex)->point;
+				real_vector3d rail1;
+				real rail_length0;
+				real rail_length1;
+				vector_from_points3d(point0, point1, &rail0);
+				rail_length0 = normalize3d(&rail0);
+				if (rail_length0 > 0.0f)
+				{
+					vector_from_points3d(point2, point3, &rail1);
+					rail_length1 = normalize3d(&rail1);
+					if (rail_length1 > 0.0f)
+					{
+						real d0 = dot_product3d(&rail0, (real_vector3d const *)point0);
+						real t = (dot_product3d((real_vector3d const *)&origin->point, &rail0) - d0) / rail_length0;
+						if (rail_length0 > 2.0f * state->input.pathfinding_radius)
+						{
+							real ratio = state->input.pathfinding_radius / rail_length0;
+							t = PIN(t, ratio, 1.0f - ratio);
+						}
+						else
+						{
+							t = 0.5f;
+						}
+						point_from_line3d(point0, &rail0, t * rail_length0, &entry_point_reference->point);
+						point_from_line3d(point2, &rail1, t * rail_length1, &exit_point_reference->point);
+						entry_point_reference->reference_frame = origin->reference_frame;
+						exit_point_reference->reference_frame = hint->jump.reference_frame1;
+						*entry_sector_reference = sector_index;
+						*exit_sector_reference = hint->jump.destination_sector_index;
+						success = true;
+					}
+				}
+				if (!success)
+				{
+					entry_point_reference->point = *point0;
+					entry_point_reference->reference_frame = origin->reference_frame;
+					*entry_sector_reference = sector_index;
+					exit_point_reference->point = *point2;
+					exit_point_reference->reference_frame = hint->jump.reference_frame1;
+					*exit_sector_reference = hint->jump.destination_sector_index;
+				}
+				result = true;
+			}
+		}
+		break;
+	case _hint_type_hoist:
+		{
+			bool success = false;
+			real_point3d *anchor = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2510, pf_data)->sector_vertices, hint->hoist.point_index1, sector_vertex)->point;
+			real_vector3d alignment = *(real_vector3d *)&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2511, pf_data)->sector_vertices, hint->hoist.normal_index, sector_vertex)->point;
+			scale_vector3d(&alignment, -1.0f, &alignment);
+			if (actor_index != NONE && ai_hint_find_root_entry_point(actor_index, _string_id_hoist, _string_id_enter, anchor, &alignment, NULL, entry_point_reference, NULL, entry_sector_reference))
+			{
+				exit_point_reference->point = *anchor;
+				exit_point_reference->reference_frame = origin->reference_frame;
+				*exit_sector_reference = hint->hoist.sector_index;
+				success = true;
+			}
+			if (!success)
+			{
+				*entry_point_reference = *origin;
+				*entry_sector_reference = sector_index;
+				exit_point_reference->point = *anchor;
+				exit_point_reference->reference_frame = origin->reference_frame;
+				*exit_sector_reference = hint->hoist.sector_index;
+			}
+			result = true;
+		}
+		break;
+	case _hint_type_climb:
+		{
+			match_assert(THIS_FILE, 2556, hint->climb.mode == _climb_hint_mode_in);
+			real_vector3d *normal = (real_vector3d *)&TAG_BLOCK_GET_ELEMENT(&_assert_return(state->pathfinding_data, "state->pathfinding_data", THIS_FILE, 2558)->sector_vertices, hint->climb.normal_index, sector_vertex)->point;
+			real_point3d *point = &TAG_BLOCK_GET_ELEMENT(&_assert_return(state->pathfinding_data, "state->pathfinding_data", THIS_FILE, 2559)->sector_vertices, hint->climb.point_index, sector_vertex)->point;
+			match_assert(THIS_FILE, 2561, point);
+			path_collision_result collision_result;
+			exit_point_reference->point = *point;
+			exit_point_reference->reference_frame = origin->reference_frame;
+			*exit_sector_reference = sector_index;
+			if (ai_hint_find_root_entry_point(actor_index, _string_id_climb, _string_id_attach, point, normal, NULL, entry_point_reference, NULL, entry_sector_reference))
+			{
+			}
+			else
+			{
+				pathfinding_test_ray2d(state->pathfinding_data, point, sector_index, NONE, normal, 0.2f, &collision_result);
+				entry_point_reference->point = collision_result.point;
+				entry_point_reference->reference_frame = origin->reference_frame;
+				*entry_sector_reference = collision_result.sector_index;
+			}
+			result = true;
+		}
+		break;
+	default:
+		break;
+	}
+	return result;
+}
+
+bool ai_hint_find_hoist_marker(long actor_index, long object_index, real radius, object_marker *marker_ref, real_point3d *point_ref)
+{
+	bool result = false;
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+	match_assert(THIS_FILE, 2827, marker_ref);
+	if (movement_properties)
+	{
+		short num_markers = 0;
+		real best_distance_sq = k_real_max;
+		short best_marker_index = NONE;
+		object_marker markers[k_max_object_hint_markers];
+		num_markers = ai_hint_get_hoist_markers(object_index, markers, NUMBEROF(markers), movement_properties->movement_hint_flags);
+		for (short marker_index = 0; marker_index < num_markers; marker_index++)
+		{
+			if (ai_hint_marker_valid(&markers[marker_index]))
+			{
+				real_vector3d height_vector;
+				scale_vector3d(&markers[marker_index].matrix.up, markers[marker_index].radius, &height_vector);
+				real temp_distance_sq = point_to_line_distance_squared3d(&actor->input.position.body_position, &markers[marker_index].matrix.position, &height_vector);
+				if (temp_distance_sq < best_distance_sq)
+				{
+					best_distance_sq = temp_distance_sq;
+					best_marker_index = marker_index;
+				}
+			}
+		}
+		if (best_marker_index != NONE)
+		{
+			*marker_ref = markers[best_marker_index];
+			if (point_ref)
+			{
+				if (!ai_hint_find_closest_point(marker_ref, &actor->input.position.body_position, radius, point_ref))
+				{
+					*point_ref = marker_ref->matrix.position;
+				}
+			}
+			result = true;
+		}
+	}
+	return result;
+}
+
+void user_hint_render_polygon(user_hint_polygon *polygon)
+{
+	real_point3d center = *global_origin3d;
+	real_point3d prev_point;
+	if (polygon->points.count < 2)
+	{
+		return;
+	}
+	for (short i = 0; i < polygon->points.count; i++)
+	{
+		user_hint_point *hint_point = TAG_BLOCK_GET_ELEMENT(&polygon->points, i, user_hint_point);
+		real_point3d world_point;
+		user_hint_render_point(hint_point);
+		ai_point_get_position(&hint_point->point, &world_point);
+		if (i > 0)
+		{
+			render_debug_line(true, &world_point, &prev_point, global_real_argb_blue);
+		}
+		prev_point = world_point;
+		add_vectors3d((real_vector3d const *)&center, (real_vector3d const *)&world_point, (real_vector3d *)&center);
+	}
+	{
+		real_point3d first_point;
+		ai_point_get_position(&TAG_BLOCK_GET_ELEMENT(&polygon->points, 0, user_hint_point)->point, &first_point);
+		render_debug_line(true, &first_point, &prev_point, global_real_argb_blue);
+	}
+	scale_vector3d((real_vector3d const *)&center, 1.0f / (real)polygon->points.count, (real_vector3d *)&center);
+	render_debug_string_at_point(&center, "polygon", global_real_argb_blue);
+}
+
+void render_well_hint(user_hint_well *well)
+{
+	match_assert(THIS_FILE, 3262, well);
+	for (short point_index = 1; point_index < well->points.count; point_index++)
+	{
+		user_hint_well_point *point_data1 = TAG_BLOCK_GET_ELEMENT(&well->points, point_index, user_hint_well_point);
+		user_hint_well_point *point_data0 = TAG_BLOCK_GET_ELEMENT(&well->points, point_index - 1, user_hint_well_point);
+		real_point3d point0;
+		real_point3d point1;
+		ai_point_get_position(&point_data0->position, &point0);
+		ai_point_get_position(&point_data1->position, &point1);
+		render_arrow(&point0, &point1, global_real_argb_blue);
+		if (point_data1->type == _user_hint_well_point_climb)
+		{
+			real_point3d guide_point = point0;
+			guide_point.z = point1.z;
+			render_debug_line(true, &point0, &guide_point, global_real_argb_blue);
+		}
+#ifdef TAG_BUILD
+		if (point_data1->type >= 0 && point_data1->type < k_user_hint_well_point_type_count)
+		{
+			render_debug_string_at_point(&point1, user_hint_well_point_type_enum_strings[point_data1->type], global_real_argb_blue);
+		}
+#endif
+	}
+}
+
+void render_well_hints(pathfinding_data *pf_data)
+{
+	if (pf_data->user_hints.count > 0)
+	{
+		user_hint_data *user = TAG_BLOCK_GET_ELEMENT(&pf_data->user_hints, 0, user_hint_data);
+		for (short well_index = 0; well_index < user->well_hints.count; well_index++)
+		{
+			user_hint_well *well = TAG_BLOCK_GET_ELEMENT(&user->well_hints, well_index, user_hint_well);
+			render_well_hint(well);
+		}
+	}
+}
+
+void render_flight_hints(void)
+{
+	pathfinding_data *pf_data = global_pathfinding_data_get();
+	if (pf_data && pf_data->user_hints.count > 0)
+	{
+		user_hint_data *user = TAG_BLOCK_GET_ELEMENT(&pf_data->user_hints, 0, user_hint_data);
+		for (short flight_hint_index = 0; flight_hint_index < user->flight_hints.count; flight_hint_index++)
+		{
+			user_flight_hint *flight_hint = TAG_BLOCK_GET_ELEMENT(&user->flight_hints, flight_hint_index, user_flight_hint);
+			render_flight_hint(flight_hint);
+		}
+	}
+}
+
+void render_jump_hint(pathfinding_data *pf_data, long hint_index)
+{
+	real_point3d destination_point0;
+	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3389, pf_data)->hints, hint_index, pathfinding_hint_data);
+	match_assert(THIS_FILE, 3393, hint);
+	if (hint->jump.point_index0 != static_cast<unsigned short>(NONE) && hint->jump.point_index1 != static_cast<unsigned short>(NONE) && hint->jump.point_index2 != static_cast<unsigned short>(NONE) && hint->jump.point_index3 != static_cast<unsigned short>(NONE))
+	{
+		real_point3d point0;
+		real_point3d point1;
+		real_point3d point2;
+		real_point3d point3;
+		ai_point3d ai_point0;
+		ai_point3d ai_point1;
+		ai_point3d ai_point2;
+		ai_point3d ai_point3;
+		ai_point0.point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3403, pf_data)->sector_vertices, hint->jump.point_index0, sector_vertex)->point;
+		ai_point1.point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3404, pf_data)->sector_vertices, hint->jump.point_index1, sector_vertex)->point;
+		ai_point2.point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3405, pf_data)->sector_vertices, hint->jump.point_index2, sector_vertex)->point;
+		ai_point3.point = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3406, pf_data)->sector_vertices, hint->jump.point_index3, sector_vertex)->point;
+		ai_point0.reference_frame = hint->jump.reference_frame0;
+		ai_point1.reference_frame = hint->jump.reference_frame0;
+		ai_point2.reference_frame = hint->jump.reference_frame1;
+		ai_point3.reference_frame = hint->jump.reference_frame1;
+		ai_point_get_position(&ai_point0, &point0);
+		ai_point_get_position(&ai_point1, &point1);
+		ai_point_get_position(&ai_point2, &point2);
+		ai_point_get_position(&ai_point3, &point3);
+		render_debug_sphere(true, &point0, 0.06f, global_real_argb_blue);
+		render_debug_sphere(true, &point1, 0.06f, global_real_argb_blue);
+		render_debug_sphere(true, &point2, 0.06f, global_real_argb_blue);
+		render_debug_sphere(true, &point3, 0.06f, global_real_argb_blue);
+		render_debug_line(true, &point0, &point1, global_real_argb_blue);
+		render_debug_line(true, &point2, &point3, global_real_argb_blue);
+		render_arrow(&point0, &point2, global_real_argb_yellow);
+		render_arrow(&point1, &point3, global_real_argb_yellow);
+		add_vectors3d((real_vector3d const *)&point0, (real_vector3d const *)&point1, (real_vector3d *)&destination_point0);
+		add_vectors3d((real_vector3d const *)&destination_point0, (real_vector3d const *)&point2, (real_vector3d *)&destination_point0);
+		add_vectors3d((real_vector3d const *)&destination_point0, (real_vector3d const *)&point3, (real_vector3d *)&destination_point0);
+		scale_vector3d((real_vector3d const *)&destination_point0, 0.25f, (real_vector3d *)&destination_point0);
+		ai_debug_drawstack_setup(&destination_point0);
+		for (short height_index = 0; height_index < k_jump_height_count; height_index++)
+		{
+			if (TEST_BIT(hint->jump.flags, height_index))
+			{
+				render_debug_string_at_point(ai_debug_drawstack(), g_jump_height_names[height_index], global_real_argb_blue);
+				break;
+			}
+		}
+		render_debug_string_at_point(ai_debug_drawstack(), "jump", global_real_argb_blue);
+	}
+}
+
+void render_climb_hint(pathfinding_data *pf_data, long hint_index)
+{
+	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3452, pf_data)->hints, hint_index, pathfinding_hint_data);
+	hint_climb_data *climb = &hint->climb;
+	if (climb->point_index != static_cast<unsigned short>(NONE))
+	{
+		real_point3d *point = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3457, pf_data)->sector_vertices, climb->point_index, sector_vertex)->point;
+		render_debug_sphere(true, point, 0.06f, global_real_argb_blue);
+		switch (climb->mode)
+		{
+		case _climb_hint_mode_in:
+			render_debug_string_at_point(point, "climb (in)", global_real_argb_blue);
+			break;
+		case _climb_hint_mode_default:
+			render_debug_string_at_point(point, "climb (defaul)", global_real_argb_blue);
+			break;
+		case _climb_hint_mode_out:
+			render_debug_string_at_point(point, "climb (out)", global_real_argb_blue);
+			break;
+		case _climb_hint_mode_perch:
+			render_debug_string_at_point(point, "climb (perch)", global_real_argb_blue);
+			break;
+		default:
+			break;
+		}
+	}
+}
+
+void render_hoist_hint(pathfinding_data *pf_data, long hint_index)
+{
+	pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3482, pf_data)->hints, hint_index, pathfinding_hint_data);
+	hint_hoist_data *hoist = &hint->hoist;
+	if (hoist->point_index0 != static_cast<unsigned short>(NONE) && hoist->point_index1 != static_cast<unsigned short>(NONE))
+	{
+		real_point3d *point0 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3489, pf_data)->sector_vertices, hoist->point_index0, sector_vertex)->point;
+		real_point3d *point1 = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3490, pf_data)->sector_vertices, hoist->point_index1, sector_vertex)->point;
+		real_point3d midpoint;
+		add_vectors3d((real_vector3d const *)point0, (real_vector3d const *)point1, (real_vector3d *)&midpoint);
+		scale_vector3d((real_vector3d const *)&midpoint, 0.5f, (real_vector3d *)&midpoint);
+		render_arrow(point0, point1, global_real_argb_blue);
+		ai_debug_drawstack_setup(&midpoint);
+		for (short height_index = 0; height_index < k_climb_hint_hoist_count; height_index++)
+		{
+			if (TEST_BIT(hoist->flags, height_index))
+			{
+				render_debug_string_at_point(ai_debug_drawstack(), g_hoist_height_names[height_index], global_real_argb_blue);
+			}
+		}
+		render_debug_string_at_point(ai_debug_drawstack(), "hoist", global_real_argb_blue);
+	}
+}
+
+void ai_render_hints(void)
+{
+	pathfinding_data *pf_data = global_pathfinding_data_get();
+	if (pf_data)
+	{
+		for (long hint_index = 0; hint_index < pf_data->hints.count; hint_index++)
+		{
+			pathfinding_hint_data *hint = TAG_BLOCK_GET_ELEMENT(&pf_data->hints, hint_index, pathfinding_hint_data);
+			switch (hint->type)
+			{
+			case _hint_type_jump:
+			case _hint_type_wall_jump:
+				render_jump_hint(pf_data, hint_index);
+				break;
+			case _hint_type_climb:
+				render_climb_hint(pf_data, hint_index);
+				break;
+			case _hint_type_hoist:
+				render_hoist_hint(pf_data, hint_index);
+				break;
+			default:
+				break;
+			}
+		}
+		for (long link_index = 0; link_index < pf_data->sector_links.count; link_index++)
+		{
+			sector_link *link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
+			if (TEST_BIT(link->flags, _sector_link_leanable_wall))
+			{
+				real_point3d *p0 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index, sector_vertex)->point;
+				real_point3d *p1 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index2, sector_vertex)->point;
+				render_debug_line(true, p0, p1, global_real_argb_green);
+				real_vector3d link_vector;
+				vector_from_points3d(p0, p1, &link_vector);
+				real length = normalize3d(&link_vector);
+				if (length > 0.0f)
+				{
+					real_point3d center;
+					if (TEST_BIT(link->flags, _sector_link_leanable_start_corner))
+					{
+						point_from_line3d(p0, &link_vector, 0.05f, &center);
+						render_debug_sphere(true, &center, 0.05f, global_real_argb_green);
+					}
+					if (TEST_BIT(link->flags, _sector_link_leanable_end_corner))
+					{
+						point_from_line3d(p0, &link_vector, length - 0.05f, &center);
+						render_debug_sphere(true, &center, 0.05f, global_real_argb_green);
+					}
+				}
+			}
+		}
+	}
+}

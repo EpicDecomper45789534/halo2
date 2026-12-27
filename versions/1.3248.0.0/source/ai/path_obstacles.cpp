@@ -59,6 +59,7 @@ static real const k_hint_broadly_facing_dot = 0.86602539f;
 
 static bool circle_intersect_ray(real_point2d const *center, real radius, real_point2d const *point, real_vector2d const *direction, real *distance);
 static void circle_tangents(real_vector2d const *direction, real distance, real radius, real_vector2d *right_direction, real_vector2d *left_direction, real *tangent_distance);
+static void obstacles_disc_neighborhood(obstacles const *obstacles, real radius, short seed_disc_index, c_static_flags<MAXIMUM_DISC_COUNT> *disc_flags);
 
 /* ---------- globals */
 
@@ -227,6 +228,91 @@ static void circle_tangents(
 	rotate_vector2d(direction, -s, c, right_direction);
 	rotate_vector2d(direction, s, c, left_direction);
 	*tangent_distance = distance * c;
+}
+
+void obstacles_recompute(
+	obstacles *obstacles,
+	real radius)
+{
+	obstacles->obstacle_count = 0;
+
+	{
+		short disc_index;
+
+		for (disc_index = 0; disc_index < obstacles->disc_count; disc_index++)
+		{
+			struct disc *disc = &obstacles->discs[disc_index];
+
+			disc->obstacle_index = NONE;
+		}
+	}
+
+	{
+		short seed_disc_index;
+
+		for (seed_disc_index = 0; seed_disc_index < obstacles->disc_count; seed_disc_index++)
+		{
+			if (obstacles->discs[seed_disc_index].obstacle_index == NONE)
+			{
+				short obstacle_index = obstacles->obstacle_count++;
+				c_static_flags<MAXIMUM_DISC_COUNT> obstacle_flags;
+				short disc_index;
+
+				obstacles_disc_neighborhood(obstacles, radius, seed_disc_index, &obstacle_flags);
+
+				for (disc_index = 0; disc_index < obstacles->disc_count; disc_index++)
+				{
+					if (obstacle_flags.test(disc_index))
+					{
+						obstacles->discs[disc_index].obstacle_index = obstacle_index;
+					}
+				}
+			}
+		}
+	}
+}
+
+static void obstacles_disc_neighborhood(
+	obstacles const *obstacles,
+	real radius,
+	short seed_disc_index,
+	c_static_flags<MAXIMUM_DISC_COUNT> *disc_flags)
+{
+	match_assert(THIS_FILE, 961, obstacles->disc_count>=0 && obstacles->disc_count<=MAXIMUM_DISC_COUNT);
+
+	csmemset(disc_flags, 0, BIT_VECTOR_SIZE_IN_LONGS(obstacles->disc_count) * sizeof(unsigned long));
+
+	if (seed_disc_index != NONE)
+	{
+		short stack[MAXIMUM_DISC_COUNT];
+		short stack_top = 0;
+
+		match_assert(THIS_FILE, 970, seed_disc_index>=0 && seed_disc_index<obstacles->disc_count);
+		disc_flags->set(seed_disc_index, true);
+		match_assert(THIS_FILE, 974, stack_top<MAXIMUM_DISC_COUNT);
+		stack[stack_top++] = seed_disc_index;
+
+		while (stack_top > 0)
+		{
+			short disc_index;
+			disc const *seed_disc = obstacles_get_disc(obstacles, stack[--stack_top]);
+
+			for (disc_index = 0; disc_index < obstacles->disc_count && stack_top < MAXIMUM_DISC_COUNT; disc_index++)
+			{
+				if (!disc_flags->test(disc_index))
+				{
+					struct disc const *disc = obstacles_get_disc(obstacles, disc_index);
+
+					if (point_in_circle(&seed_disc->center, &disc->center, (seed_disc->radius + radius) + (disc->radius + radius)))
+					{
+						disc_flags->set(disc_index, true);
+						match_assert(THIS_FILE, 995, stack_top >= 0 && stack_top < _countof(stack));
+						stack[stack_top++] = disc_index;
+					}
+				}
+			}
+		}
+	}
 }
 
 void render_debug_obstacles(

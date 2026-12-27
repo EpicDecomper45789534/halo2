@@ -2189,3 +2189,40 @@ void debug_render_vehicle_interest(void)
 		}
 	}
 }
+
+
+
+
+bool actor_is_majorly_scary(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	character_general_properties *general_properties = character_definition_general_properties_get(actor->meta.character_definition_index);
+	bool result = false;
+
+	if (general_properties != NULL)
+	{
+		s_game_globals *game_globals = scenario_get_game_globals();
+
+		if (game_globals->ai_globals.count > 0)
+		{
+			s_ai_globals_definition *sglobals = TAG_BLOCK_GET_ELEMENT(&game_globals->ai_globals, 0, s_ai_globals_definition);
+			result = general_properties->scariness >= sglobals->scary_target_threshold;
+		}
+	}
+
+	return result;
+}
+
+bool actor_prop_is_majorly_scary(long pref_index)
+{
+	prop_ref_datum *pref = PROP_REF_GET(pref_index);
+	prop_datum *prop = PROP_GET(pref->prop_index);
+	bool result = false;
+
+	if (prop->actor_index != NONE)
+	{
+		result = actor_is_majorly_scary(prop->actor_index);
+	}
+
+	return result;
+}

@@ -78,6 +78,7 @@ void path_step_update(long actor_index);
 bool actor_test_destination_internal(long actor_index, real destination_tolerance);
 static void reset_destination_orders(actor_destination_orders *orders);
 bool actor_move_to_firing_position_internal(long actor_index, short type, firing_position_ref fp_ref, path_state *cached_path_state, bool keep_moving);
+bool handle_jump_perch_attach(long actor_index, real_vector3d *desired_facing_vector, short *desired_facing_direction);
 real actor_get_max_jump_speed(long actor_index, bool *infinite_jump);
 static void path_result_reset(long actor_index, bool reset_error_stage);
 void path_finish(long actor_index, bool allow_attach);
@@ -284,7 +285,33 @@ bool actor_move_freeze(long actor_index, short ticks)
 	return true;
 }
 
-bool actor_move_halt(long actor_index)
+void actor_moving_fix_throttle(long object_index, real_vector3d *desired_facing_vector, real_vector3d *throttle)
+{
+	real_vector3d left_vector;
+	real_vector3d up_vector;
+	real_vector3d object_forward;
+	real_vector3d object_left;
+	real_vector3d object_up;
+	real_vector3d world_throttle;
+	real_vector3d new_throttle;
+
+	real_vector3d_build_axes_from_forward(desired_facing_vector, &left_vector, &up_vector);
+	object_get_orientation(object_index, &object_forward, NULL);
+	real_vector3d_build_axes_from_forward(&object_forward, &object_left, &object_up);
+
+	/* the parentheses are needed for the match */
+	point_from_line3d((real_point3d const *)global_zero_vector3d, &object_forward, throttle->i, (real_point3d *)&world_throttle);
+	point_from_line3d((real_point3d const *)&world_throttle, &object_left, (throttle->j), (real_point3d *)&world_throttle);
+	point_from_line3d((real_point3d const *)&world_throttle, &object_up, (throttle->k), (real_point3d *)&world_throttle);
+
+	new_throttle.i = dot_product3d(desired_facing_vector, &world_throttle);
+	new_throttle.j = dot_product3d(&left_vector, &world_throttle);
+	new_throttle.k = dot_product3d(&up_vector, &world_throttle);
+
+	*throttle = new_throttle;
+}
+
+__declspec(noinline) bool actor_move_halt(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	bool success;
@@ -306,7 +333,7 @@ bool actor_move_halt(long actor_index)
 	return success;
 }
 
-bool actor_move_to_point(
+__declspec(noinline) bool actor_move_to_point(
 	long actor_index,
 	real_point3d *destination,
 	long sector_index,
@@ -320,7 +347,7 @@ bool actor_move_to_point(
 	return actor_move_to_point(actor_index, &ai_destination, sector_index, ignore_target_object_index, keep_moving);
 }
 
-bool actor_move_to_point(
+__declspec(noinline) bool actor_move_to_point(
 	long actor_index,
 	ai_point3d *destination,
 	long sector_index,
@@ -548,6 +575,64 @@ bool actor_move_to_prop(
 	return result;
 }
 
+bool actor_moving_attempt_wall_open_attach(
+	long actor_index,
+	short corner_type,
+	ai_point3d *marker_point,
+	real_vector3d *marker_alignment,
+	bool aiming_at_target)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (!unit_is_busy(actor->meta.unit_index))
+	{
+		bool allow = true;
+		real_point3d world_marker_point;
+
+		ai_point_get_position(marker_point, &world_marker_point);
+		if (distance_squared3d(&world_marker_point, &actor->input.position.body_position) > 0.5f)
+		{
+			allow = false;
+		}
+
+		if (allow && aiming_at_target)
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			prop_state *state = prop_state_get(pref);
+			real_vector3d vector_to_target;
+
+			vector_from_points3d(&actor->input.position.body_position, &state->body_position, &vector_to_target);
+			vector_to_target.k = 0.0f;
+			if (normalize3d(&vector_to_target) > 0.0f)
+			{
+				real dot = dot_product3d(&vector_to_target, marker_alignment);
+				if (dot < 0.707106769f)
+				{
+					allow = false;
+				}
+			}
+			else
+			{
+				allow = false;
+			}
+		}
+
+		if (allow)
+		{
+			unit_action_request request;
+
+			request.type = _unit_action_wall_lean_open;
+			request.wall_lean.point = world_marker_point;
+			request.wall_lean.alignment = *marker_alignment;
+			request.wall_lean.corner_type = corner_type;
+			result = unit_action_submit(actor->meta.unit_index, &request);
+		}
+	}
+
+	return result;
+}
+
 bool actor_move_animation_busy(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -676,6 +761,47 @@ bool actor_impulse_available(long actor_index, long animation)
 	}
 
 	return success;
+}
+
+bool handle_jump_perch_attach(long actor_index, real_vector3d *desired_facing_vector, short *desired_facing_direction)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (!unit_is_busy(actor->meta.unit_index) && game_time_get() < actor->control.perch_attach_time)
+	{
+		real_point3d position;
+		real_vector3d direction;
+
+		result = true;
+		ai_point_get_position(&actor->control.perch_attach_point, &position);
+		vector_from_points3d(&actor->input.position.body_position, &position, &direction);
+		if (normalize3d(&direction) > 0.0f)
+		{
+			*desired_facing_vector = direction;
+			*desired_facing_direction = _actor_facing_forward;
+			actor->control.free_facing_vector = false;
+		}
+
+		if (distance3d(&actor->input.position.body_position, &position) < 0.5f)
+		{
+			unit_action_request request;
+
+			request.type = _unit_action_perch;
+			request.perch.perch_type = _perch_action_perch_center;
+			request.perch.point = position;
+			if (!ai_reference_frame_transform_vector(actor->control.perch_attach_point.reference_frame, &actor->control.perch_attach_normal, &request.perch.alignment))
+			{
+				request.perch.alignment = actor->control.perch_attach_normal;
+			}
+			if (unit_action_submit(actor->meta.unit_index, &request))
+			{
+				actor->control.perch_attach_time = NONE;
+			}
+		}
+	}
+
+	return result;
 }
 
 bool actor_test_movement_type(long actor_index, long movement_type)
@@ -1455,7 +1581,7 @@ bool actor_perch_jump_build_path(long actor_index, firing_position_ref fp_ref, p
 	return success;
 }
 
-bool actor_perch_jump_available(long actor_index, firing_position_ref fp_ref)
+__declspec(noinline) bool actor_perch_jump_available(long actor_index, firing_position_ref fp_ref)
 {
 	actor_datum *actor = actor_get(actor_index);
 	firing_position_definition *firing_position = firing_position_ref_get_definition(fp_ref);
@@ -1631,131 +1757,6 @@ bool actor_moving_vehicle_test_destination(
 		if (next_step_valid)
 		{
 			*next_step_direction_ref = next_step_direction;
-		}
-	}
-
-	return result;
-}
-
-void actor_moving_fix_throttle(long object_index, real_vector3d *desired_facing_vector, real_vector3d *throttle)
-{
-	real_vector3d left_vector;
-	real_vector3d up_vector;
-	real_vector3d object_forward;
-	real_vector3d object_left;
-	real_vector3d object_up;
-	real_vector3d world_throttle;
-	real_vector3d new_throttle;
-
-	real_vector3d_build_axes_from_forward(desired_facing_vector, &left_vector, &up_vector);
-	object_get_orientation(object_index, &object_forward, NULL);
-	real_vector3d_build_axes_from_forward(&object_forward, &object_left, &object_up);
-
-	/* the parentheses are needed for the match */
-	point_from_line3d((real_point3d const *)global_zero_vector3d, &object_forward, throttle->i, (real_point3d *)&world_throttle);
-	point_from_line3d((real_point3d const *)&world_throttle, &object_left, (throttle->j), (real_point3d *)&world_throttle);
-	point_from_line3d((real_point3d const *)&world_throttle, &object_up, (throttle->k), (real_point3d *)&world_throttle);
-
-	new_throttle.i = dot_product3d(desired_facing_vector, &world_throttle);
-	new_throttle.j = dot_product3d(&left_vector, &world_throttle);
-	new_throttle.k = dot_product3d(&up_vector, &world_throttle);
-
-	*throttle = new_throttle;
-}
-
-bool actor_moving_attempt_wall_open_attach(
-	long actor_index,
-	short corner_type,
-	ai_point3d *marker_point,
-	real_vector3d *marker_alignment,
-	bool aiming_at_target)
-{
-	actor_datum *actor = actor_get(actor_index);
-	bool result = false;
-
-	if (!unit_is_busy(actor->meta.unit_index))
-	{
-		bool allow = true;
-		real_point3d world_marker_point;
-
-		ai_point_get_position(marker_point, &world_marker_point);
-		if (distance_squared3d(&world_marker_point, &actor->input.position.body_position) > 0.5f)
-		{
-			allow = false;
-		}
-
-		if (allow && aiming_at_target)
-		{
-			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
-			prop_state *state = prop_state_get(pref);
-			real_vector3d vector_to_target;
-
-			vector_from_points3d(&actor->input.position.body_position, &state->body_position, &vector_to_target);
-			vector_to_target.k = 0.0f;
-			if (normalize3d(&vector_to_target) > 0.0f)
-			{
-				real dot = dot_product3d(&vector_to_target, marker_alignment);
-				if (dot < 0.707106769f)
-				{
-					allow = false;
-				}
-			}
-			else
-			{
-				allow = false;
-			}
-		}
-
-		if (allow)
-		{
-			unit_action_request request;
-
-			request.type = _unit_action_wall_lean_open;
-			request.wall_lean.point = world_marker_point;
-			request.wall_lean.alignment = *marker_alignment;
-			request.wall_lean.corner_type = corner_type;
-			result = unit_action_submit(actor->meta.unit_index, &request);
-		}
-	}
-
-	return result;
-}
-
-bool handle_jump_perch_attach(long actor_index, real_vector3d *desired_facing_vector, short *desired_facing_direction)
-{
-	actor_datum *actor = actor_get(actor_index);
-	bool result = false;
-
-	if (!unit_is_busy(actor->meta.unit_index) && game_time_get() < actor->control.perch_attach_time)
-	{
-		real_point3d position;
-		real_vector3d direction;
-
-		result = true;
-		ai_point_get_position(&actor->control.perch_attach_point, &position);
-		vector_from_points3d(&actor->input.position.body_position, &position, &direction);
-		if (normalize3d(&direction) > 0.0f)
-		{
-			*desired_facing_vector = direction;
-			*desired_facing_direction = _actor_facing_forward;
-			actor->control.free_facing_vector = false;
-		}
-
-		if (distance3d(&actor->input.position.body_position, &position) < 0.5f)
-		{
-			unit_action_request request;
-
-			request.type = _unit_action_perch;
-			request.perch.perch_type = _perch_action_perch_center;
-			request.perch.point = position;
-			if (!ai_reference_frame_transform_vector(actor->control.perch_attach_point.reference_frame, &actor->control.perch_attach_normal, &request.perch.alignment))
-			{
-				request.perch.alignment = actor->control.perch_attach_normal;
-			}
-			if (unit_action_submit(actor->meta.unit_index, &request))
-			{
-				actor->control.perch_attach_time = NONE;
-			}
 		}
 	}
 

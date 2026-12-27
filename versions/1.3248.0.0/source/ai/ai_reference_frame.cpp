@@ -35,6 +35,85 @@ ai_reference_frame *g_ai_reference_frame_data;
 
 /* ---------- public code */
 
+bool environment_object_refresh_reference_frame(pathfinding_data *data, long object_index)
+{
+	bool result = false;
+	short object_ref_index = environment_object_get_object_ref_index(object_index);
+	if (object_ref_index >= 0 && object_ref_index < data->object_refs.count)
+	{
+		environment_object_reference *object_ref = TAG_BLOCK_GET_ELEMENT(&data->object_refs, object_ref_index, environment_object_reference);
+		if (TEST_FLAG(object_ref->flags, _pathfinding_object_mobile_bit))
+		{
+			for (short node_index = 0; node_index < object_ref->nodes.count; node_index++)
+			{
+				environment_object_node_reference *node_ref = TAG_BLOCK_GET_ELEMENT(&object_ref->nodes, node_index, environment_object_node_reference);
+				/* an original bug: the array has only k_maximum_reference_frames_per_map entries, so this lets bad indices through */
+				match_assert(THIS_FILE, 54, node_ref->reference_frame_index < k_maximum_environment_objects_per_scenario);
+				ai_reference_frame *frame = &g_ai_reference_frame_data[node_ref->reference_frame_index];
+				frame->object_index = object_index;
+				frame->node_index = node_index;
+				frame->projection_axis = node_ref->projection_axis;
+				frame->projection_sign = node_ref->projection_sign;
+			}
+		}
+	}
+	return result;
+}
+
+void ai_refresh_reference_frames()
+{
+	long runtime_environment_object_indices[k_maximum_environment_objects_per_scenario];
+	scenario *scenario = global_scenario_get();
+	long object_count = find_runtime_environment_objects(scenario, runtime_environment_object_indices, NUMBEROF(runtime_environment_object_indices));
+	::pathfinding_data *pathfinding_data = global_pathfinding_data_get();
+
+	for (short frame_index = 0; frame_index < k_maximum_reference_frames_per_map; frame_index++)
+	{
+		ai_reference_frame *frame = &g_ai_reference_frame_data[frame_index];
+		frame->object_index = NONE;
+	}
+
+	if (pathfinding_data != NULL)
+	{
+		for (short pathfinding_object_index = 0; pathfinding_object_index < object_count; pathfinding_object_index++)
+		{
+			long object_index = runtime_environment_object_indices[pathfinding_object_index];
+			if (object_index != NONE)
+			{
+				environment_object_refresh_reference_frame(pathfinding_data, object_index);
+			}
+		}
+	}
+}
+
+short ai_reference_frame_get(long object_index, dword bsp_reference)
+{
+	short result = NONE;
+	pathfinding_data *data = global_pathfinding_data_get();
+	if (data != NULL)
+	{
+		short object_ref_index = environment_object_get_object_ref_index(object_index);
+		if (object_ref_index >= 0 && object_ref_index < data->object_refs.count)
+		{
+			environment_object_reference *object_ref = TAG_BLOCK_GET_ELEMENT(&data->object_refs, object_ref_index, environment_object_reference);
+			if (TEST_FLAG(object_ref->flags, _pathfinding_object_mobile_bit) && bsp_reference != (dword)NONE)
+			{
+				collision_model_instance instance;
+				if (collision_model_instance_new(&instance, object_index))
+				{
+					short node_index = (short)collision_model_get_bsp_node_index(&instance, bsp_reference);
+					if (node_index >= 0 && node_index < object_ref->nodes.count)
+					{
+						environment_object_node_reference *node_ref = TAG_BLOCK_GET_ELEMENT(&object_ref->nodes, node_index, environment_object_node_reference);
+						result = node_ref->reference_frame_index;
+					}
+				}
+			}
+		}
+	}
+	return result;
+}
+
 void ai_reference_frame_handle_deleted_object(long object_index)
 {
 	object_datum *object = (object_datum *)object_get_and_verify_type(object_index, _object_mask_all);
@@ -81,6 +160,37 @@ collision_bsp const *ai_reference_frame_get_collision_bsp(short ai_reference_fra
 		bsp = global_collision_bsp_get();
 	}
 	return bsp;
+}
+
+bool ai_point3d_new(real_point3d *world_position, long object_index, dword bsp_reference, ai_point3d *out)
+{
+	if (object_index == NONE)
+	{
+		out->point = *world_position;
+		out->reference_frame = NONE;
+	}
+	else
+	{
+		short reference_frame = ai_reference_frame_get(object_index, bsp_reference);
+		if (reference_frame == NONE)
+		{
+			out->point = *world_position;
+			out->reference_frame = NONE;
+		}
+		else
+		{
+			if (ai_reference_frame_inverse_transform_point(reference_frame, world_position, &out->point))
+			{
+				out->reference_frame = reference_frame;
+			}
+			else
+			{
+				out->point = *world_position;
+				out->reference_frame = NONE;
+			}
+		}
+	}
+	return true;
 }
 
 bool ai_reference_frame_transform_point(short ai_reference_frame_index, real_point3d const *point_in, real_point3d *point_out)
@@ -338,6 +448,43 @@ bool ai_point_from_world_position(short reference_frame, real_point3d const *wor
 	{
 		point_out->reference_frame = reference_frame;
 		result = true;
+	}
+	return result;
+}
+
+short sector_find_reference_frame(long sector_index)
+{
+	short result = NONE;
+	pathfinding_data *data = global_pathfinding_data_get();
+	if (data != NULL && sector_index >= 0 && sector_index < data->sectors.count)
+	{
+		::sector *sector = TAG_BLOCK_GET_ELEMENT(&data->sectors, sector_index, ::sector);
+		if (TEST_FLAG(sector->flags, _sector_mobile))
+		{
+			for (short object_ref_index = 0; object_ref_index < data->object_refs.count; object_ref_index++)
+			{
+				environment_object_reference *object_ref = TAG_BLOCK_GET_ELEMENT(&data->object_refs, object_ref_index, environment_object_reference);
+				if (TEST_FLAG(object_ref->flags, _pathfinding_object_mobile_bit)
+					&& sector_index >= object_ref->first_sector_index
+					&& sector_index <= object_ref->last_sector_index)
+				{
+					for (short bsp2d_ref_index = 0; bsp2d_ref_index < object_ref->bsps.count; bsp2d_ref_index++)
+					{
+						environment_object_bsp_reference *bsp2d_ref = TAG_BLOCK_GET_ELEMENT(&object_ref->bsps, bsp2d_ref_index, environment_object_bsp_reference);
+						if (sector_index >= bsp2d_ref->first_sector_index && sector_index <= bsp2d_ref->last_sector_index)
+						{
+							if (bsp2d_ref->node_index >= 0 && bsp2d_ref->node_index < object_ref->nodes.count)
+							{
+								environment_object_node_reference *node_ref = TAG_BLOCK_GET_ELEMENT(&object_ref->nodes, bsp2d_ref->node_index, environment_object_node_reference);
+								result = node_ref->reference_frame_index;
+							}
+							break;
+						}
+					}
+					break;
+				}
+			}
+		}
 	}
 	return result;
 }

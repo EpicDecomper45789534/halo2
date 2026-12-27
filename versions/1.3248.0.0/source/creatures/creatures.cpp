@@ -75,6 +75,7 @@ struct s_creature_animation_control
 
 /* ---------- prototypes */
 
+void creature_update_turning(long creature_index);
 #ifdef DEBUG
 void creature_verify_vectors(long creature_index, char const *description);
 #else
@@ -83,6 +84,11 @@ void creature_verify_vectors(long creature_index, char const *description);
 bool creature_vectors_are_valid(long creature_index);
 
 /* ---------- code */
+
+bool creature_move_update_airborne(long creature_index)
+{
+	return true;
+}
 
 bool creature_move_update_jumping(long creature_index)
 {
@@ -105,6 +111,95 @@ bool creature_move_update_jumping(long creature_index)
 	return jumped;
 }
 
+void creature_move(long creature_index)
+{
+	creature_datum *creature = creature_get(creature_index);
+
+	if (creature->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, creature->object.havok_component_index, c_havok_component);
+		creature_definition *creature_definition = creature_definition_get(creature->definition_index);
+		long ultimate_parent_index = object_get_ultimate_parent(creature_index);
+		object_datum *ultimate_parent_object = object_get(ultimate_parent_index);
+		s_character_physics_move_input_datum physics_input;
+		real_point3d position;
+		bool jumped;
+
+		if (!ultimate_parent_object->object.physics_flags.test(_object_at_rest_bit) && scenario_kill_trigger_volume_test_object(creature_index))
+		{
+			creature->object.damage_flags.set(_object_die_act_of_god_bit, true);
+		}
+
+		object_get_origin(creature_index, &position);
+		creature_move_update_airborne(creature_index);
+		jumped = creature_move_update_jumping(creature_index);
+
+		if (havok_component->is_active() || jumped || !creature->object.physics_flags.test(_object_connected_to_physics_bit))
+		{
+			s_character_physics_move_output_datum physics_output;
+
+			character_physics_move_input_datum_initialize(
+				&physics_input,
+				&creature->creature.physics,
+				&creature_definition->creature.physics,
+				creature->object.havok_component_index,
+				creature->object.physics_flags.test(_object_in_local_physics_bit) || creature->object.physics_flags.test(_object_was_in_local_physics_bit) ? creature->object.local_physics_space_object_index : NONE,
+				creature->object.physics_flags.test(_object_at_rest_bit),
+				creature->creature.flags.test(_creature_airborne_bit),
+				false,
+				false,
+				jumped,
+				&position,
+				&creature->object.forward,
+				&creature->creature.control_data.throttle);
+
+			if (creature_definition->creature.physics.flags.test(s_character_physics_definition::_flying_bit))
+			{
+				character_physics_move_input_datum_initialize_flying(&physics_input, &creature->creature.physics);
+			}
+			else
+			{
+				character_physics_move_input_datum_initialize_ground(&physics_input, &creature->creature.physics);
+			}
+
+			creature->creature.physics.move(&physics_output, &physics_input);
+
+			if (TEST_BIT(physics_output.flags, s_character_physics_move_output_datum::_no_contact_with_ground_bit))
+			{
+				creature->creature.airborne_ticks = MIN(creature->creature.airborne_ticks + 1, UNSIGNED_CHAR_MAX - 1);
+				creature->creature.ground_ticks = 0;
+			}
+			else
+			{
+				creature->creature.airborne_ticks = 0;
+				creature->creature.ground_ticks = MIN(creature->creature.ground_ticks + 1, UNSIGNED_CHAR_MAX - 1);
+			}
+
+			creature->creature.flags.set(_creature_slipping_bit, TEST_BIT(physics_output.flags, s_character_physics_move_output_datum::_no_contact_with_ground_bit));
+			creature->creature.flags.set(_creature_no_contact_with_ground_bit, TEST_BIT(physics_output.flags, s_character_physics_move_output_datum::_no_contact_with_ground_bit));
+
+			if (creature->creature.flags.test(_creature_airborne_bit))
+			{
+				real landing_time = k_creature_landing_time * (creature_definition->creature.physics.flags.test(s_character_physics_definition::_climb_any_surface_bit) ? k_creature_climbing_time_scale : 1.0f);
+
+				if (game_ticks_to_seconds(creature->creature.ground_ticks) > landing_time)
+				{
+					creature->creature.flags.set(_creature_airborne_bit, false);
+				}
+			}
+			else
+			{
+				real airborne_time = k_creature_airborne_time * (creature_definition->creature.physics.flags.test(s_character_physics_definition::_climb_any_surface_bit) ? k_creature_climbing_time_scale : 1.0f);
+
+				if (jumped || game_ticks_to_seconds(creature->creature.airborne_ticks) > airborne_time)
+				{
+					creature->creature.flags.set(_creature_airborne_bit, true);
+				}
+			}
+		}
+	}
+}
+
 void creature_get_head_position(long creature_index, real_point3d *head_position)
 {
 	object_marker head_marker;
@@ -119,6 +214,11 @@ void creature_get_head_position(long creature_index, real_point3d *head_position
 
 		*head_position = creature->object.bounding_sphere_center;
 	}
+}
+
+void creature_get_facing_vector(long creature_index, real_vector3d *facing_vector)
+{
+	object_get_orientation(creature_index, facing_vector, NULL);
 }
 
 bool creature_is_busy(long creature_index)
@@ -163,6 +263,146 @@ void creature_effected_by_shape_phantom_this_tick(long creature_index)
 	creature_datum *creature = creature_get(creature_index);
 
 	creature->creature.flags.set(_creature_effected_by_phantom_this_tick_bit, true);
+}
+
+void creature_update_turning(long creature_index)
+{
+	creature_datum *creature = creature_get(creature_index);
+	creature_definition const *creature_definition = creature_definition_get(creature->definition_index);
+
+	creature_verify_vectors(creature_index, "pre-turning");
+
+	if (creature_definition->creature.physics.flags.test(s_character_physics_definition::_flying_bit))
+	{
+		character_physics_flying_update_turning(creature_index, &creature_definition->creature.physics.flying, &creature->creature.control_data.forward, &creature->creature.control_data.throttle, 0.9f, &creature->creature.bank);
+	}
+	else
+	{
+		real angular_velocity_limit = creature_definition->creature.turning_velocity_maximum;
+		real angular_acceleration_limit = creature_definition->creature.turning_acceleration_maximum;
+		real_vector3d new_facing_vector;
+		real_vector3d new_turning_velocity;
+
+		if (creature->creature.control_data.turning_speed == _creature_turning_speed_casual)
+		{
+			angular_velocity_limit *= creature_definition->creature.casual_turning_modifier;
+			angular_acceleration_limit *= creature_definition->creature.casual_turning_modifier;
+		}
+
+		if (angular_velocity_limit == 0.0f && angular_acceleration_limit == 0.0f)
+		{
+			new_facing_vector = creature->creature.control_data.forward;
+			new_turning_velocity = *global_zero_vector3d;
+		}
+		else
+		{
+			creature_get_facing_vector(creature_index, &new_facing_vector);
+			new_turning_velocity = creature->creature.turning_velocity;
+			angular_accelerate_to_position(&new_facing_vector, &creature->creature.control_data.forward, game_tick_length(), &new_turning_velocity, angular_velocity_limit, angular_acceleration_limit);
+		}
+
+		{
+			real_vector3d forward;
+			real_vector3d old_forward;
+			real_vector3d old_left;
+			real_vector3d up;
+			real_vector3d new_up;
+			real_vector3d left;
+			real_vector3d pitch_turning_velocity = *global_zero_vector3d;
+
+			object_get_orientation(creature_index, NULL, &up);
+			real_vector3d_build_axes_from_vectors(&new_facing_vector, &creature->creature.control_data.up, &forward, &left, &new_up);
+			real_vector3d_build_axes_from_vectors(&new_facing_vector, &up, &old_forward, &old_left, &up);
+
+			if (angle_between_vectors3d(&new_up, &up) > game_tick_length() * angular_velocity_limit)
+			{
+				angular_accelerate_to_position(&up, &new_up, game_tick_length(), &pitch_turning_velocity, angular_velocity_limit, 2.0f * angular_acceleration_limit);
+				real_vector3d_build_axes_from_vectors(&new_facing_vector, &up, &old_forward, &old_left, &up);
+			}
+			else
+			{
+				up = new_up;
+			}
+
+			{
+				real_point3d position = creature->object.relative_position;
+
+				object_type_fix_transform(creature_index, &position, &forward, &up);
+				match_assert_valid_real_vector3d_axes2(THIS_FILE, 1069, &forward, &up);
+
+				real up_delta = dot_product3d(&up, &creature->object.up);
+				real forward_delta = dot_product3d(&forward, &creature->object.forward);
+
+				if (up_delta < 0.9999f || forward_delta < 0.9999f)
+				{
+					creature->object.up = up;
+					creature->object.forward = forward;
+					object_set_requires_motion(creature_index);
+				}
+			}
+
+			creature->creature.turning_velocity = new_turning_velocity;
+		}
+
+		creature_verify_vectors(creature_index, "post-turning");
+	}
+}
+
+void creature_render_debug(long creature_index)
+{
+	creature_datum *creature = creature_get(creature_index);
+	creature_definition const *creature_definition = creature_definition_get(creature->definition_index);
+
+	if (debug_objects_ground_plane
+		&& creature->object.parent_object_index == NONE
+		&& !creature->creature.flags.test(_creature_airborne_bit)
+		&& creature->creature.physics.get_mode() == c_character_physics_component::_mode_ground)
+	{
+		real_point3d position;
+
+		match_assert(THIS_FILE, 1395, creature_definition);
+		object_get_origin(creature_index, &position);
+		point_from_line3d(&position, creature->creature.physics.get_mode_ground()->get_ground_plane(), -creature_definition->creature.physics.collision_radius, &position);
+
+		render_debug_circle(true, &position, creature->creature.physics.get_mode_ground()->get_ground_plane(), 0.3f, global_real_argb_darkgreen);
+		render_debug_circle(true, &position, creature->creature.physics.get_mode_ground()->get_ground_plane(), 0.325f, global_real_argb_darkgreen);
+	}
+
+	if (debug_objects_movement_mode)
+	{
+		real_point3d origin;
+		char const *movement_mode = NULL;
+
+		object_get_origin(creature_index, &origin);
+		origin.z += 0.25f;
+
+		switch (creature->creature.physics.get_mode())
+		{
+		case c_character_physics_component::_mode_ground:
+			movement_mode = "ground";
+			break;
+		case c_character_physics_component::_mode_flying:
+			movement_mode = "flying";
+			break;
+		case c_character_physics_component::_mode_dead:
+			movement_mode = "dead";
+			break;
+		case c_character_physics_component::_mode_posture:
+			movement_mode = "posture";
+			break;
+		case c_character_physics_component::_mode_climbing:
+			movement_mode = "climbing";
+			break;
+		case c_character_physics_component::_mode_melee:
+			movement_mode = "melee";
+			break;
+		default:
+			match_unreachable(THIS_FILE, 1434);
+			break;
+		}
+
+		render_debug_string_at_point(&origin, movement_mode, global_real_argb_blue);
+	}
 }
 
 #ifdef DEBUG

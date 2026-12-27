@@ -94,6 +94,7 @@ struct ai_recording_reference_definition
 /* ---------- prototypes */
 
 static long command_script_new(long script_index, long thread_index);
+static long joint_command_script_new(long script_index);
 long cs_queue_command_script(long actor_index, short script_index, long thread_index);
 void cs_remove_joint_command_script(long joint_cs_index);
 void cs_remove_command_script(long actor_index, long cs_index);
@@ -101,7 +102,9 @@ short cs_advance_script(long actor_index, long cs_index);
 static void cs_command_reset(cs_command *command);
 static short cs_helper(long actor_index, short (*function)(long, long, obey_individual_simple_control *, long), long cs_index);
 static short cs_engine_command_reset(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index);
+short cs_engine_command_start(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index);
 short cs_engine_command_end(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index);
+bool cs_movement_perform(long actor_index, long cs_index);
 
 /* ---------- globals */
 
@@ -308,6 +311,88 @@ long cs_queue_command_script(long actor_index, short script_index, long thread_i
 long cs_queue_command_script(long actor_index, short script_index)
 {
 	return cs_queue_command_script(actor_index, script_index, NONE);
+}
+
+bool cs_attach_joint_command_script(short script_index, short scene_index, long *actor_indices, short actor_count)
+{
+	bool result = true;
+	long joint_cs_index = joint_command_script_new(script_index);
+	if (joint_cs_index != NONE)
+	{
+		bool first_member = true;
+		joint_command_script_datum *joint_cs = DATUM_GET(joint_command_script_data, joint_cs_index, joint_command_script_datum);
+		ai_scene *scene = NULL;
+		if (scene_index != NONE)
+		{
+			scene = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 428, global_scenario_get())->ai_mission_dialogue_scenes, scene_index, ai_scene);
+		}
+		joint_cs->member_count = (actor_count > MAXIMUM_JOINT_CS_MEMBERS) ? (short)MAXIMUM_JOINT_CS_MEMBERS : actor_count;
+		joint_cs->scene_index = scene_index;
+		joint_cs->unknown8A = false;
+
+		for (short member_index = 0; member_index < joint_cs->member_count; member_index++)
+		{
+			long cs_index = cs_stack_command_script(actor_indices[member_index], script_index, joint_cs->thread_index);
+			if (cs_index != NONE)
+			{
+				command_script_datum *cs = DATUM_GET(command_script_data, cs_index, command_script_datum);
+				cs->joint_cs_index = joint_cs_index;
+				if (scene)
+				{
+					cs->suppress_global_dialogue = !TEST_BIT(scene->flags, _ai_scene_enable_combat_dialogue_bit);
+				}
+				if (first_member)
+				{
+					first_member = false;
+					joint_cs->active_member = member_index;
+				}
+				else
+				{
+					cs->waiting_for_joint = true;
+				}
+				joint_cs->members[member_index].actor_index = actor_indices[member_index];
+				joint_cs->members[member_index].cs_index = cs_index;
+				joint_cs->members[member_index].role_index = member_index;
+			}
+			else
+			{
+				actor_indices[member_index] = NONE;
+			}
+		}
+
+		/* an original bug: active_member and the members start as 0, not NONE, so this is true even if no actor got the script */
+		result = joint_cs->active_member != NONE;
+	}
+	else
+	{
+		result = false;
+	}
+
+	if (!result && joint_cs_index != NONE)
+	{
+		cs_remove_joint_command_script(joint_cs_index);
+	}
+
+	return result;
+}
+
+static long joint_command_script_new(long script_index)
+{
+	long joint_cs_index = datum_new(joint_command_script_data);
+	if (joint_cs_index != NONE)
+	{
+		joint_command_script_datum *joint_cs = DATUM_GET(joint_command_script_data, joint_cs_index, joint_command_script_datum);
+		joint_cs->member_count = 0;
+		joint_cs->script_index = script_index;
+		joint_cs->thread_index = hs_runtime_command_script_begin((short)script_index);
+		if (joint_cs->thread_index == NONE)
+		{
+			datum_delete(joint_command_script_data, joint_cs_index);
+			joint_cs_index = NONE;
+		}
+	}
+
+	return joint_cs_index;
 }
 
 bool cs_transfer(long cs_index, short transfer_mode, long from_actor_index, long to_actor_index)
@@ -611,6 +696,319 @@ static short cs_engine_command_reset(long actor_index, long object_index, obey_i
 	csmemset(control, 0, sizeof(obey_individual_simple_control));
 	control->status = _cs_executing;
 	return _cs_executing;
+}
+
+short cs_engine_command_start(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	bool success = false;
+	command_script_datum *cs_data = DATUM_GET(command_script_data, cs_index, command_script_datum);
+	cs_command *parameters = &cs_data->command;
+	bool handled = false;
+
+	if (actor->meta.swarm_index != NONE)
+	{
+		switch (parameters->atom_type)
+		{
+		case _ai_atom_go_to:
+		case _ai_atom_move_direction:
+			handled = true;
+			break;
+		}
+	}
+	else
+	{
+		handled = true;
+	}
+
+	if (handled)
+	{
+		switch (parameters->atom_type)
+		{
+		case _ai_atom_go_to:
+		case _ai_atom_go_by:
+		case _ai_atom_go_to_and_face:
+		case _ai_atom_move_direction:
+		case _ai_atom_vehicle:
+		case _ai_atom_jump:
+		case _ai_atom_targeted_jump:
+		case _ai_atom_recording:
+		case _ai_atom_behavior:
+		case _ai_atom_fly_to:
+		case _ai_atom_fly_by:
+		case _ai_atom_fly_to_and_face:
+		case _ai_atom_formation:
+		case _ai_atom_start_to:
+		case _ai_atom_deploy_turret:
+			cs_approach_reset(cs_index);
+			break;
+		}
+
+		switch (parameters->atom_type)
+		{
+		case _ai_atom_pause:
+			control->pause_timer = (short)parameters->parameter1;
+			success = true;
+			break;
+		case _ai_atom_fly_to_and_face:
+			if (!valid_point_ref(parameters->ref_index2))
+			{
+				success = false;
+				break;
+			}
+			// fall through
+		case _ai_atom_fly_to:
+		case _ai_atom_fly_by:
+			if (valid_point_ref(parameters->ref_index))
+			{
+				success = cs_movement_perform(actor_index, cs_index);
+				if (success)
+				{
+					cs_data->movement_started = true;
+				}
+				else if (cs_data->failsafe_pathfinding)
+				{
+					success = true;
+					cs_data->movement_started = false;
+				}
+			}
+			else
+			{
+				success = false;
+				error(_error_category_ai, _error_silent, "AI WARNING: Invalid secondary point-reference in command script");
+			}
+			break;
+		case _ai_atom_go_to_and_face:
+			control->pause_timer = 0;
+			// fall through
+		case _ai_atom_go_by:
+			if (!valid_point_ref(parameters->ref_index2))
+			{
+				success = false;
+				error(_error_category_ai, _error_silent, "AI WARNING: Invalid secondary point-reference in command script");
+				break;
+			}
+			// fall through
+		case _ai_atom_go_to:
+		case _ai_atom_start_to:
+			if (valid_point_ref(parameters->ref_index))
+			{
+				if (actor->meta.unit_index != NONE)
+				{
+					success = cs_movement_perform(actor_index, cs_index);
+					if (success)
+					{
+						cs_data->movement_started = true;
+					}
+					else if (cs_data->failsafe_pathfinding)
+					{
+						success = true;
+						cs_data->movement_started = false;
+					}
+				}
+				else
+				{
+					cs_point *point = cs_point_get(parameters->ref_index);
+					control->destination = point->position;
+					SET_BIT(control->simple_control_flags, _obey_simple_destination_bit, true);
+					success = true;
+				}
+			}
+			else
+			{
+				success = false;
+				error(_error_category_ai, _error_silent, "AI WARNING: Invalid primary point reference in command script");
+			}
+			break;
+		case _ai_atom_move_direction:
+			object_get_origin(object_index, &control->directmovement.start_position);
+			{
+				real angle = parameters->parameter2 * k_degrees_to_radians;
+				vector3d_from_angle(&control->directmovement.vector, angle);
+			}
+			success = true;
+			if (success)
+			{
+				if (parameters->atom_modifier >= _ai_atom_move_direction_modifier_forward && parameters->atom_modifier <= _ai_atom_move_direction_modifier_backward)
+				{
+					/* the modifiers are not in the order of the facings: a script that moves left makes the actor face backward */
+					control->directmovement.facing = parameters->atom_modifier;
+				}
+				else
+				{
+					control->directmovement.facing = NONE;
+				}
+				if (actor->meta.unit_index == object_index)
+				{
+					actor_path_clear(actor_index);
+				}
+				SET_BIT(control->simple_control_flags, _obey_simple_directmovement_bit, true);
+				SET_BIT(control->simple_control_flags, _obey_simple_directmovement_update_continuously_bit, false);
+			}
+			break;
+		case _ai_atom_jump:
+			if (object_index != actor->meta.unit_index || actor->input.root_vehicle_index == NONE)
+			{
+				SET_BIT(control->simple_control_flags, _obey_simple_jump_bit, true);
+				SET_BIT(control->simple_control_flags, _obey_simple_jump_jumped_bit, false);
+				SET_BIT(control->simple_control_flags, _obey_simple_jump_targeted_bit, false);
+				{
+					bool moving_forward;
+					if (object_index == actor->meta.unit_index)
+					{
+						moving_forward = actor->control.moving && actor->control.moving_facing_direction == _actor_facing_forward;
+					}
+					else
+					{
+						object_datum *object = (object_datum *)object_get_and_verify_type(object_index, NONE);
+						moving_forward = object->object.parent_object_index == NONE && dot_product3d(&object->object.translational_velocity, &object->object.forward) > 2.0f;
+					}
+					control->jump.delay_ticks = (short)(moving_forward ? 0 : game_seconds_to_ticks_round(0.33f));
+				}
+				control->pause_timer = (short)game_seconds_to_ticks_round(2.0f);
+				control->jump.target_horizontal_vel = cosine(k_degrees_to_radians * parameters->parameter1) * parameters->parameter2;
+				control->jump.target_vertical_vel = sine(k_degrees_to_radians * parameters->parameter1) * parameters->parameter2;
+				success = true;
+			}
+			break;
+		case _ai_atom_targeted_jump:
+			if (object_index != actor->meta.unit_index || actor->input.root_vehicle_index == NONE)
+			{
+				SET_BIT(control->simple_control_flags, _obey_simple_jump_bit, true);
+				SET_BIT(control->simple_control_flags, _obey_simple_jump_jumped_bit, false);
+				SET_BIT(control->simple_control_flags, _obey_simple_jump_targeted_bit, true);
+				control->jump.delay_ticks = 0;
+				control->jump.target_horizontal_vel = parameters->parameter1;
+				control->jump.target_vertical_vel = parameters->parameter2;
+				control->pause_timer = (short)game_seconds_to_ticks_round(2.0f);
+				success = true;
+			}
+			break;
+		case _ai_atom_action:
+			cs_data->action_pending = false;
+			switch (parameters->atom_modifier)
+			{
+			case _ai_atom_action_berserk:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = _string_id_berserk;
+				break;
+			case _ai_atom_action_surprise_front:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = _string_id_surprise_front;
+				break;
+			case _ai_atom_action_surprise_back:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = _string_id_surprise_back;
+				break;
+			case _ai_atom_action_evade_left:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = _string_id_evade_left;
+				break;
+			case _ai_atom_action_evade_right:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = _string_id_evade_right;
+				break;
+			case _ai_atom_action_dive_forward:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = _string_id_dive_front;
+				break;
+			case _ai_atom_action_dive_back:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = _string_id_dive_back;
+				break;
+			case _ai_atom_action_dive_left:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = _string_id_dive_left;
+				break;
+			case _ai_atom_action_dive_right:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = _string_id_dive_right;
+				break;
+			case _ai_atom_action_shakefist:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = NONE;
+				break;
+			case _ai_atom_action_taunt:
+				cs_data->action_pending = true;
+				cs_data->action_animation_impulse = NONE;
+				break;
+			}
+			success = cs_data->action_pending;
+			break;
+		case _ai_atom_grenade:
+			{
+				character_grenade_properties *grenade_properties = actor_grenade_properties_get(actor_index);
+				if (grenade_properties && valid_point_ref(parameters->ref_index))
+				{
+					cs_point *point = cs_point_get(parameters->ref_index);
+					unit_add_grenade_type_to_inventory(actor->meta.unit_index, grenade_properties->grenade_type, 1);
+					cs_data->grenade_throw_started = false;
+					cs_data->grenade_target = point->position;
+					cs_data->grenade_throw_trajectory_type = _ai_atom_grenade_modifier_toss;
+					if (parameters->atom_modifier >= 0 && parameters->atom_modifier < NUMBER_OF_AI_ATOM_GRENADE_MODIFIERS)
+					{
+						cs_data->grenade_throw_trajectory_type = parameters->atom_modifier;
+					}
+					control->pause_timer = (short)game_seconds_to_ticks_round(2.0f);
+					success = true;
+				}
+			}
+			break;
+		case _ai_atom_recording:
+			if (parameters->ref_index >= 0 && parameters->ref_index < global_scenario_get()->ai_recording_references.count)
+			{
+				short recorded_animation_index;
+				ai_recording_reference_definition *recording_reference = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->ai_recording_references, parameters->ref_index, ai_recording_reference_definition);
+				recorded_animation_index = scenario_get_animation_by_name(global_scenario_get(), recording_reference->recording_name);
+				if (recorded_animation_index != NONE)
+				{
+					success = recorded_animation_play(object_index, recorded_animation_index);
+				}
+			}
+			break;
+		case _ai_atom_wait:
+			success = true;
+			break;
+		case _ai_atom_die:
+			{
+				object_datum *object = (object_datum *)object_get_and_verify_type(object_index, NONE);
+				if (parameters->atom_modifier == _ai_atom_die_modifier_silent)
+				{
+					object->object.damage_flags.set(_object_die_act_of_god_silent_bit, true);
+				}
+				else
+				{
+					object->object.damage_flags.set(_object_die_act_of_god_bit, true);
+				}
+				object_wake(object_index);
+				success = true;
+			}
+			break;
+		case _ai_atom_vehicle:
+		case _ai_atom_behavior:
+		case _ai_atom_formation:
+		case _ai_atom_deploy_turret:
+			success = true;
+			break;
+		case _ai_atom_approach:
+			actor_find_pathfinding_location(actor_index);
+			cs_data->approach_within_range = false;
+			cs_data->approach_anchor = actor->input.pathfinding_point;
+			cs_data->approach_pending = true;
+			actor_path_clear(actor_index);
+			success = true;
+			break;
+		}
+	}
+
+	if (success)
+	{
+		return _cs_executing;
+	}
+	else
+	{
+		return _cs_failed;
+	}
 }
 
 short cs_engine_command_end(long actor_index, long object_index, obey_individual_simple_control *control, long cs_index)
@@ -964,4 +1362,38 @@ bool cs_get_crouch_modifier(long actor_index, real *speed)
 	return result;
 }
 
-bool valid_point_ref(long index);
+cs_script_data *cs_scenario_get_script_data(struct scenario *scenario)
+{
+	cs_script_data *result = TAG_BLOCK_GET_ELEMENT(&scenario->cs_script_data, 0, cs_script_data);
+	return result;
+}
+
+__declspec(noinline) cs_point_set *cs_get_point_set(long index)
+{
+	cs_point_set *result = TAG_BLOCK_GET_ELEMENT(&cs_scenario_get_script_data(global_scenario_get())->point_sets, index, cs_point_set);
+	return result;
+}
+
+__declspec(noinline) bool valid_point_ref(long index)
+{
+	bool result = false;
+	if (index != NONE)
+	{
+		struct scenario *scenario = global_scenario_get();
+		if (scenario->cs_script_data.count > 0)
+		{
+			cs_script_data *script_data = cs_scenario_get_script_data(scenario);
+			long set_index = CS_POINT_REF_SET_INDEX(index);
+			if (set_index >= 0 && set_index < script_data->point_sets.count)
+			{
+				cs_point_set *point_set = cs_get_point_set(set_index);
+				long point_index = CS_POINT_REF_POINT_INDEX(index);
+				if (point_index >= 0 && point_index < match_assert_return(THIS_FILE, 2861, point_set)->point_data.count)
+				{
+					result = true;
+				}
+			}
+		}
+	}
+	return result;
+}
