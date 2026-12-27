@@ -205,3 +205,10 @@ bool allow_backout_cancel_callback(e_controller_index controller_index)
 {
 	return true;
 }
+
+bool launch_dashboard_no_free_saved_game_slots(e_controller_index controller_index)
+{
+	main_exit_game();
+
+	return true;
+}

@@ -102,6 +102,7 @@ USER_INTERFACE.CPP
 enum
 {
 	k_maximum_deferred_screen_disposals = 35,
+	k_player_profile_progress_size = 0x40CC00,
 	k_user_interface_render_fancy_timeout_milliseconds = 200
 };
 
@@ -1877,4 +1878,192 @@ bool user_interface_should_render_at_origin()
 {
 	return !user_interface_should_render_fancy() &&
 		user_interface_milliseconds() - g_user_interface_globals.last_fancy_render_milliseconds >= k_user_interface_render_fancy_timeout_milliseconds;
+}
+
+struct s_game_variant_data;
+void user_interface_storage_save_game_variant(
+	e_controller_index controller_index,
+	long variant_index,
+	s_game_variant *variant,
+	c_user_interface_storage_work_pool *work_pool,
+	s_game_variant_data const *game_variant_data);
+
+bool user_interface_go_back_to_screen(e_user_interface_channel channel_type, e_window_index window_index, e_screen_id screen_id)
+{
+	bool went_back = false;
+
+	match_assert(THIS_FILE, 1220, 0<=window_index && window_index<k_number_of_render_windows);
+
+	switch (channel_type)
+	{
+	case _user_interface_channel_hardware_error:
+	case _user_interface_channel_game_error:
+		console_printf("cannot back out of error dialogs");
+		break;
+	case _user_interface_channel_gameshell_dialog:
+		g_user_interface_globals.dialog_channel[window_index].go_backward();
+		break;
+	case _user_interface_channel_online_menu:
+		{
+			short count = g_user_interface_globals.dialog_history_channel[window_index].go_backward_to_screen(screen_id);
+			went_back = count > 0;
+			g_user_interface_globals.dialog_history_channel[window_index].go_backward();
+		}
+		break;
+	case _user_interface_channel_gameshell_screen:
+		{
+			short count = g_user_interface_globals.gameshell_channel[window_index].go_backward_to_screen(screen_id);
+			went_back = count > 0;
+		}
+		break;
+	case _user_interface_channel_virtual_keyboard:
+		g_user_interface_globals.virtual_keyboard_channel.go_backward();
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1263);
+	}
+
+	if (went_back)
+	{
+		user_interface_play_sound(_user_interface_sound_effect_retreating);
+	}
+
+	return went_back;
+}
+
+void user_interface_end_variant_editing()
+{
+	if (g_user_interface_globals.edit_variant_index != NONE)
+	{
+		if (!saved_game_is_default_from_saved_game_file_index(g_user_interface_globals.edit_variant_index))
+		{
+			user_interface_storage_save_game_variant(
+				k_no_controller,
+				g_user_interface_globals.edit_variant_index,
+				&g_user_interface_globals.edit_variant,
+				NULL,
+				NULL);
+		}
+
+		g_user_interface_globals.edit_variant_index = NONE;
+	}
+
+	memset(&g_user_interface_globals.edit_variant, 0, sizeof(g_user_interface_globals.edit_variant));
+}
+
+long user_interface_get_player_profile_progress_block_size()
+{
+	return saved_game_files_compute_storage_block_count_direct(k_player_profile_progress_size);
+}
+
+c_user_interface_widget *user_interface_globals_get_focused_widget(e_user_interface_focus focus, e_user_interface_channel channel_index, e_window_index window_index)
+{
+	c_user_interface_channel *channel = NULL;
+
+	match_assert(THIS_FILE, 3194, 0<=channel_index && channel_index<k_number_of_user_interface_channels);
+	match_assert(THIS_FILE, 3195, 0<=window_index && window_index<k_number_of_render_windows);
+
+	switch (channel_index)
+	{
+	case _user_interface_channel_hardware_error:
+		channel = window_index == _console_window ? &g_user_interface_globals.hardware_error_dialog_channel : NULL;
+		break;
+	case _user_interface_channel_game_error:
+		channel = &g_user_interface_globals.game_error_channel[window_index];
+		break;
+	case _user_interface_channel_gameshell_dialog:
+		channel = &g_user_interface_globals.dialog_channel[window_index];
+		break;
+	case _user_interface_channel_online_menu:
+		channel = &g_user_interface_globals.dialog_history_channel[window_index];
+		break;
+	case _user_interface_channel_gameshell_screen:
+		channel = &g_user_interface_globals.gameshell_channel[window_index];
+		break;
+	case _user_interface_channel_gameshell_background:
+		channel = &g_user_interface_globals.gameshell_background_channel;
+		break;
+	case _user_interface_channel_virtual_keyboard:
+		channel = window_index == _console_window ? &g_user_interface_globals.virtual_keyboard_channel : NULL;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 3206);
+	}
+
+	match_assert(THIS_FILE, 3208, channel!=NULL);
+
+	return channel->get_focused_widget(focus);
+}
+
+void user_interface_globals_set_focused_widget(e_user_interface_focus focus, e_user_interface_channel channel_index, e_window_index window_index, c_user_interface_widget *widget)
+{
+	c_user_interface_channel *channel = NULL;
+
+	match_assert(THIS_FILE, 3220, 0<=channel_index && channel_index<k_number_of_user_interface_channels);
+	match_assert(THIS_FILE, 3221, 0<=window_index && window_index<k_number_of_render_windows);
+
+	switch (channel_index)
+	{
+	case _user_interface_channel_hardware_error:
+		channel = window_index == _console_window ? &g_user_interface_globals.hardware_error_dialog_channel : NULL;
+		break;
+	case _user_interface_channel_game_error:
+		channel = &g_user_interface_globals.game_error_channel[window_index];
+		break;
+	case _user_interface_channel_gameshell_dialog:
+		channel = &g_user_interface_globals.dialog_channel[window_index];
+		break;
+	case _user_interface_channel_online_menu:
+		channel = &g_user_interface_globals.dialog_history_channel[window_index];
+		break;
+	case _user_interface_channel_gameshell_screen:
+		channel = &g_user_interface_globals.gameshell_channel[window_index];
+		break;
+	case _user_interface_channel_gameshell_background:
+		channel = &g_user_interface_globals.gameshell_background_channel;
+		break;
+	case _user_interface_channel_virtual_keyboard:
+		channel = window_index == _console_window ? &g_user_interface_globals.virtual_keyboard_channel : NULL;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 3232);
+	}
+
+	match_assert(THIS_FILE, 3234, channel!=NULL);
+
+	channel->set_focused_widget(focus, widget);
+}
+
+bool user_interface_active_on_channel_in_window(e_user_interface_channel channel_type, e_window_index window_index)
+{
+	bool active;
+
+	switch (channel_type)
+	{
+	case _user_interface_channel_hardware_error:
+		active = window_index == _console_window && g_user_interface_globals.hardware_error_dialog_channel.active();
+		break;
+	case _user_interface_channel_game_error:
+		active = g_user_interface_globals.game_error_channel[window_index].active();
+		break;
+	case _user_interface_channel_gameshell_dialog:
+		active = g_user_interface_globals.dialog_channel[window_index].active();
+		break;
+	case _user_interface_channel_online_menu:
+		active = g_user_interface_globals.dialog_history_channel[window_index].active();
+		break;
+	case _user_interface_channel_gameshell_screen:
+		active = g_user_interface_globals.gameshell_channel[window_index].active();
+		break;
+	case _user_interface_channel_gameshell_background:
+		active = window_index == _console_window && g_user_interface_globals.gameshell_background_channel.active();
+		break;
+	case _user_interface_channel_virtual_keyboard:
+		active = window_index == _console_window && g_user_interface_globals.virtual_keyboard_channel.active();
+		break;
+	default:
+		match_unreachable(THIS_FILE, 3438);
+	}
+
+	return active;
 }

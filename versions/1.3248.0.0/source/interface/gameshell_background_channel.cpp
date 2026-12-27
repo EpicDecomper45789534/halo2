@@ -171,3 +171,12 @@ void c_gameshell_background_channel::recover_from_tag_load()
 {
 	initialize_for_new_map();
 }
+
+#undef memset
+
+void c_gameshell_background_channel::dispose_from_old_map()
+{
+	c_user_interface_channel::dispose_from_old_map();
+	memset(m_keyframes, 0, sizeof(m_keyframes));
+	m_current_state = _gameshell_background_state_none;
+}

@@ -355,6 +355,7 @@
 # 180dc7330 ?get_support_havok_component_matrix by character_physics_update_input_datum_initialize_ground at 180dc33b0
 # 180dc7340 ?get_support_object_index by obstacles_get_discs_in_sphere and aim_assist_object_get_translational_velocity
 # 180dc7350 ?get_support_rigid_body_index by aim_assist_object_get_translational_velocity at 180e175a0
+# 180dcaac0 ?file_activity_debug_render by render_debug_clients at 180f15430
 # 180dcdaa0 ?game_sound_deterministic_dispose_from_old_map by game_sound_deterministic system table 18179bbe0 dispose_from_old_map slot
 # 180dd50c0 ?recorded_animations_clear_debug_storage by after_load_procs[9] at 181ccada8 and recorded_animations.cpp line 164
 # 180dd5120 ?recorded_animations_dispose by recorded_animations system table 18179bf50 slot 18179bf60
@@ -366,6 +367,11 @@
 # 180ddd7b0 ?get_constraint_type by build_constraints at 180d896f1 and object_find_constraint_connected_regions at 1811ca702
 # 180ddd7c0 ?get_constraint_type_index by build_constraints at 180d896e5 and object_find_constraint_connected_regions at 1811ca6f5
 # 180de1bb0 ?crc_new by neighbours
+# 180de1ee0 ??0c_report_directory by callers in cseries/cseries_errors.cpp and cseries/async.cpp
+# 180de1ef0 ??0c_host_directory by saved_film.cpp caller 180d50520
+# 180de2310 ?get_saved_film_path by saved_film.cpp caller 180d50520
+# 180de2490 ?get_user_directory by slot 47 argument 1 in 180de22a0
+# 180de24b0 ?get_saved_film_directory by slot 47 argument 2 in 180de2310
 # 180de2af0 ?async_compare_tasks_start by work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume
 # 180de5210 ?initialize by adjacent buffer methods and saved_film.cpp caller 180d50eb0
 # 180de8c70 ?rumble_dispose by vibration system table 18179bcd0 slot 18179bce0
@@ -1762,6 +1768,7 @@
 # 181154ca0 ?object_placement_dispose by object_placement system table 18179bff0 slot 18179c000
 # 181154cb0 ?object_placement_dispose_from_old_map by object_placement system table 18179bff0 slot 18179c010
 # 181154cc0 ?object_placement_dispose_from_old_structure_bsp by object_placement system table 18179bff0 slot 18179c020
+# 1811868d0 ?projectile_targeting_data_new by simulation projectile create_object at 1811235c0 and weapon_barrel_create_projectiles at 18115ef40
 # 181193610 ?unit_action_vehicle_ejection_interrupt by unit_action_definitions[32] slot 3 at 181ce8808
 # 1811a00f0 ?biped_get_physics_pill by ai_generate_line_of_fire_pill at 180ba7e60 and blocked at 180ca9a10
 # 1811c3ca0 ?damage_effect_new_on_object by weapon_ready at 181166500 and weapon_detonate at 181162ee0
@@ -1772,6 +1779,9 @@
 # 1811e2d70 ?rasterizer_vertex_buffer_offsets_available by rasterizer_vertex_buffer_new at 18122f270
 # 1811e2d80 ?rasterizer_vertex_buffer_register by Vista order between offsets_available and remove_offset
 # 1811e2d90 ?rasterizer_vertex_buffer_remove_offset by Vista order between register and unlock
+# 1811e5a30 ?texture_cache_close_pregame by main_game_internal_pregame_unload at 1800c3de0 and main_game_unload at 1800bfa10
+# 1811e5a40 ?texture_cache_debug_render by render_debug_clients at 180f15430
+# 1811e5ad0 ?texture_cache_is_blocking by only Vista bool returning true between texture_cache_free and texture_cache_malloc
 # 1811e9180 ?rasterizer_flush_palettes_for_new_bsp by rasterizer_initialize_for_new_structure_bsp at 181200ce0
 # 1811f3430 ?signal_extern_shader_has_changed by reset and signal_light_has_changed neighbors and inlined store to g_shader_submit_interface+8 at 1811f29a0
 # 1811fb590 ?rasterizer_get_vblank_rate by main_time_get_native_tick_rate at 180ccb350 and main_time_get_vblank_rate at 180ccb470
@@ -11422,7 +11432,7 @@
 180f4f810  101 interface/screens/screen_mp_alpha_legal_warning.cpp ??1c_legalese_acceptance_list@@UEAA@XZ
 180f4f880  101 interface/screens/screen_multiplayer_start_menu.cpp ??1c_multiplayer_pause_game_list@@UEAA@XZ
 180f4f8f0   46 interface/screens/screen_multiplayer_start_menu.cpp ??1c_multiplayer_pause_game_list_item@@UEAA@XZ
-180f4f9c0    - f ?active@c_user_interface_channel@@QEAA_NXZ
+180f4f9c0   20 interface/user_interface.cpp ?active@c_user_interface_channel@@QEAA_NXZ
 180f4f9e0  216 interface/user_interface.cpp ?background_emblem_index_to_string_id@@YA?AW4string_id@@E@Z
 180f4fac0    - f ?button_key_type_get_string@@YAXW4e_button_key@@PEAV?$c_static_wchar_string@$0CAA@@@@Z
 180f4feb0  150 interface/user_interface.cpp ?color_index_to_string_id@@YA?AW4string_id@@V?$c_enum@W4e_player_color_index@@D$0?0$0BC@@@@Z
@@ -11446,7 +11456,7 @@
 180f50bf0    7 interface/user_interface.cpp ?set_debug_frame_element_bounds@@YAX_N@Z
 180f50c00    - f ?unhandled_event@@YAXPEAUs_event_record@@@Z
 180f510c0    - f ?user_interface_active_on_channel_in_any_window@@YA_NW4e_user_interface_channel@@@Z
-180f51290    - f ?user_interface_active_on_channel_in_window@@YA_NW4e_user_interface_channel@@W4e_window_index@@@Z
+180f51290  392 interface/user_interface.cpp ?user_interface_active_on_channel_in_window@@YA_NW4e_user_interface_channel@@W4e_window_index@@@Z
 180f51420  632 interface/user_interface.cpp ?user_interface_advance_to_screen@@YAXPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f51860  180 interface/user_interface.cpp ?user_interface_change_favorite@@YA_NPEB_K@Z
 180f51920  131 interface/user_interface.cpp ?user_interface_begin_player_profile_editing@@YAXW4e_controller_index@@JPEAUs_player_profile@@@Z
@@ -11473,7 +11483,7 @@
 180f538e0   55 interface/user_interface.cpp ?user_interface_dispose_screen_on_channel@@YAXW4e_user_interface_channel@@W4e_window_index@@W4e_screen_id@@@Z
 180f53920   12 interface/user_interface.cpp ?user_interface_dispose_virtual_keyboard@@YAXXZ
 180f53930  288 interface/user_interface.cpp ?user_interface_end_player_profile_editing_nonblocking@@YAXXZ
-180f53a50    - f ?user_interface_end_variant_editing@@YAXXZ
+180f53a50   92 interface/user_interface.cpp ?user_interface_end_variant_editing@@YAXXZ
 180f53ab0    - f ?user_interface_enter_game_shell@@YAXW4e_main_menu_entry_point@@@Z
 180f53db0    - f ?user_interface_get_channel@@YAPEAVc_user_interface_channel@@W4e_user_interface_channel@@W4e_window_index@@@Z
 180f53ee0   47 interface/user_interface.cpp ?user_interface_get_current_driving_screen@@YA?AW4e_screen_id@@XZ
@@ -11495,7 +11505,7 @@
 180f55c10    5 interface/user_interface.cpp ?user_interface_favorites_get@@YAPEAVc_panorama_favorites@@XZ
 180f55c20    5 interface/user_interface.cpp ?user_interface_friends_get@@YAPEAVc_panorama_friends@@XZ
 180f55c30    5 interface/user_interface.cpp ?user_interface_controller_get_user_history@@YAPEAVc_panorama_user_history@@XZ
-180f55c50    - f ?user_interface_get_player_profile_progress_block_size@@YAJXZ
+180f55c50   10 interface/user_interface.cpp ?user_interface_get_player_profile_progress_block_size@@YAJXZ
 180f55c60    7 interface/user_interface.cpp ?user_interface_get_player_profile_storage_block_size@@YAJXZ
 180f55c70    9 interface/user_interface.cpp ?user_interface_get_projection_plane_distance@@YAMXZ
 180f55d20   84 interface/user_interface.cpp ?user_interface_get_target_player@@YAXPEAUs_target_online_player@@@Z
@@ -11505,12 +11515,12 @@
 180f55fa0    - f ?user_interface_get_total_minimal_storage_block_size@@YAJXZ
 180f55fe0   10 interface/user_interface.cpp ?user_interface_get_variant_storage_block_size@@YAJXZ
 180f56010   35 interface/user_interface.cpp ?user_interface_globals_get_gameshell_background_animation@@YAPEAUs_animation_keyframe_reference@@FPEAJPEAF1@Z
-180f56040    - f ?user_interface_globals_get_focused_widget@@YAPEAVc_user_interface_widget@@W4e_user_interface_focus@@W4e_user_interface_channel@@W4e_window_index@@@Z
+180f56040  472 interface/user_interface.cpp ?user_interface_globals_get_focused_widget@@YAPEAVc_user_interface_widget@@W4e_user_interface_focus@@W4e_user_interface_channel@@W4e_window_index@@@Z
 180f56220    7 interface/user_interface.cpp ?user_interface_set_xbox_live_lobby@@YAX_N@Z
-180f56230    - f ?user_interface_globals_set_focused_widget@@YAXW4e_user_interface_focus@@W4e_user_interface_channel@@W4e_window_index@@PEAVc_user_interface_widget@@@Z
+180f56230  492 interface/user_interface.cpp ?user_interface_globals_set_focused_widget@@YAXW4e_user_interface_focus@@W4e_user_interface_channel@@W4e_window_index@@PEAVc_user_interface_widget@@@Z
 180f56440  308 interface/user_interface.cpp ?user_interface_go_back@@YAXW4e_user_interface_channel@@W4e_window_index@@@Z
 180f56580  328 interface/user_interface.cpp ?user_interface_go_back_multiple@@YAXW4e_user_interface_channel@@W4e_window_index@@F@Z
-180f566d0    - f ?user_interface_go_back_to_screen@@YA_NW4e_user_interface_channel@@W4e_window_index@@W4e_screen_id@@@Z
+180f566d0  440 interface/user_interface.cpp ?user_interface_go_back_to_screen@@YA_NW4e_user_interface_channel@@W4e_window_index@@W4e_screen_id@@@Z
 180f56a00  237 interface/user_interface.cpp ?user_interface_handle_player_profile_file_error@@YAXFW4e_saved_game_file_error@@@Z
 180f56af0  148 interface/user_interface.cpp ?user_interface_handle_variant_file_error@@YAXFW4e_saved_game_file_error@@@Z
 180f56b90    - f ?user_interface_initialize@@YAXXZ
@@ -11923,7 +11933,7 @@
 180f6ce80   27 interface/user_interface_dialog_callbacks.cpp ?favorites_upload_finished@@YA_NXZ
 180f6cef0   26 interface/user_interface_dialog_callbacks.cpp ?get_load_function@c_screen_single_player_level_select@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
 180f6cf30   16 interface/user_interface_dialog_callbacks.cpp ?launch_dashboard_need_profile_space@@YA_NW4e_controller_index@@@Z
-180f6cf70    - f ?launch_dashboard_no_free_saved_game_slots@@YA_NW4e_controller_index@@@Z
+180f6cf70   16 interface/user_interface_dialog_callbacks.cpp ?launch_dashboard_no_free_saved_game_slots@@YA_NW4e_controller_index@@@Z
 180f6d040  126 interface/user_interface_dialog_callbacks.cpp ?load_for_coop@c_screen_single_player_level_select@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f6d180  126 interface/user_interface_dialog_callbacks.cpp ?load_for_single_player@c_screen_single_player_level_select@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180f6d200   16 interface/user_interface_dialog_callbacks.cpp ?network_connection_lost_return_to_main_menu@@YA_NW4e_controller_index@@@Z
@@ -12178,6 +12188,7 @@
 180f7d4c0    - f ?user_interface_storage_block_input_on_completion@@YAXW4e_controller_index@@W4string_id@@PEAUs_saved_game_io_completion@@@Z
 180f7d610  100 interface/user_interface_storage.cpp ?user_interface_storage_free_internal@@YAXPEAUs_user_interface_storage_context@@@Z
 180f7d680   11 interface/user_interface_storage.cpp ?user_interface_storage_io_in_progress@@YA_NXZ
+180f7d690    - f ?user_interface_storage_save_game_variant@@YAXW4e_controller_index@@JPEAUs_game_variant@@PEAVc_user_interface_storage_work_pool@@PEBUs_game_variant_data@@@Z
 180f7d840  225 interface/user_interface_storage.cpp ?user_interface_storage_save_player_profile@@YAXW4e_controller_index@@JPEAUs_player_profile@@PEAVc_user_interface_storage_work_pool@@@Z
 180f7db20   98 interface/user_interface_storage.cpp ?wait_until_done@c_user_interface_storage_work_pool@@AEAAXPEAUs_user_interface_storage_context@@@Z
 180f7db90    - f ?damaged_media_clear_error@@YAXXZ
@@ -12585,7 +12596,7 @@
 180fac1b0   12 interface/user_interface_widget_group.cpp ?user_interface_widget_definition_get@@YAPEBUs_user_interface_screen_widget_definition@@J@Z
 180fac1d0   13 interface/user_interface_widget_group.cpp ?user_interface_widget_definition_loaded@@YAJPEBD@Z
 180fac1e0   78 interface/gameshell_background_channel.cpp ??0c_gameshell_background_channel@@QEAA@XZ
-180fac230    - f ?dispose_from_old_map@c_gameshell_background_channel@@UEAAXXZ
+180fac230   55 interface/gameshell_background_channel.cpp ?dispose_from_old_map@c_gameshell_background_channel@@UEAAXXZ
 180fac270  301 interface/gameshell_background_channel.cpp ?get_gameshell_background_animation_keyframes@c_gameshell_background_channel@@QEAAPEAUs_animation_keyframe_reference@@FPEAJPEAF1@Z
 180fac3d0   37 interface/gameshell_background_channel.cpp ?initialize_for_new_map@c_gameshell_background_channel@@UEAAXXZ
 180fac400    - f ?load_appropriate_screen@c_gameshell_background_channel@@QEAAXXZ
