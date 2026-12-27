@@ -58,6 +58,14 @@ The code follows the source nearly line by line, so small things show:
 - `/FIxmmintrin.h` in front of a file makes its static functions take one parameter less in registers. It is set per file, by measurement.
 - `new[]` calls `operator new` unless the file sees a declaration of `operator new[]`, which `<new>` has.
 
+**What to know about halo07 in particular.** It came without a map, so `map.txt` is a reconstruction, and a match proves the code, not the names.
+
+- Some tiny functions have the same code as several others. Their names come from the neighbours or from the exception records and can be mixed up among each other.
+- About forty functions that nothing in the game calls have names of ours. The source says so there.
+- About 640 functions are marked as code of libraries (C runtime, xlive, Rockall, Havok) and are not counted. 82 of them have no name.
+- Where only the registers differed, some code has a form that a person would hardly write: a `volatile` or `__restrict`, a local variable without use, a jump into a branch, a header only for its number of declarations. It behaves as the
+  original does, but it is no evidence of how the original was written.
+
 ## What a match does not say
 
 - **Names.** Where the program has none, the name is ours, and a comment says so where it matters: functions that nothing calls, members of structures, some files.

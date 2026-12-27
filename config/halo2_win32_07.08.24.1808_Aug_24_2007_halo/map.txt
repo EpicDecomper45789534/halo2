@@ -53470,8 +53470,8 @@ base 00400000
 0183eba8 ds ref -:- ?$S58@?GP@??preflight_parameters_update@c_network_session@@QBE_NPBUs_network_message_parameters_update@@PAUs_network_session_parameters@@@Z@4IA
 0183ebb0 ds ref -:- ?descriptions@?1??get_peer_description@c_network_session@@QBEPBDJ@Z@4PAY0CD@DA
 0183ebf8 ds ref -:- ?description_index@?1??get_peer_description@c_network_session@@QBEPBDJ@Z@4JA
-0183ebfc ds hand networkinglibWin32Halo2PC_Cache_Debug:network_session.obj ?event@?DI@??player_is_muted@c_network_session@@QBE_NJ@Z@4Vc_network_event@@A
-0183ec08 ds hand networkinglibWin32Halo2PC_Cache_Debug:network_session.obj ?$S83@?DI@??player_is_muted@c_network_session@@QBE_NJ@Z@4IA
+0183ebfc ds ref -:- ?event@?DI@??player_is_muted@c_network_session@@QBE_NJ@Z@4Vc_network_event@@A
+0183ec08 ds ref -:- ?$S83@?DI@??player_is_muted@c_network_session@@QBE_NJ@Z@4IA
 0183ec0c ds ref -:- ?event@?DA@??build_peer_properties_update@c_network_session@@ABEXPBUs_network_session_peer_properties@@0PAUs_network_message_membership_update_peer_properties@@@Z@4Vc_network_event@@A
 0183ec18 ds ref -:- ?event@?CJ@??build_peer_properties_update@c_network_session@@ABEXPBUs_network_session_peer_properties@@0PAUs_network_message_membership_update_peer_properties@@@Z@4Vc_network_event@@A
 0183ec24 ds ref -:- ?event@?CC@??build_peer_properties_update@c_network_session@@ABEXPBUs_network_session_peer_properties@@0PAUs_network_message_membership_update_peer_properties@@@Z@4Vc_network_event@@A

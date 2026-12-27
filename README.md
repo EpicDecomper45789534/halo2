@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-16%20of%2017-brightgreen?style=for-the-badge" alt="Programs matched"></a>
+  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-17%20of%2017-brightgreen?style=for-the-badge" alt="Programs matched"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" alt="License: AGPL-3.0"></a>
 </p>
 
@@ -19,12 +19,6 @@
 ## Progress
 
 <!-- progress: written by `ninja readme`, do not edit -->
-### In progress
-
-| Version | Program | Code matched | Functions |
-|---|---|---|--:|
-| **halo07** | `halo2.exe`, Aug 24 2007 | `███████████████████░` **99.9%** | 26,862 / 26,863 |
-
 ### Complete
 
 | Build | | Versions | Functions |
@@ -35,7 +29,7 @@
 | **Sep 27 2004** [`02.09.27.09809`](versions/02.09.27.09809/source) | Windows | `blam04` `guerilla04` `sapien04` `tool04` | 105,920 |
 | **Sep 27 2004** [`02.09.27.09809`](versions/02.09.27.09809/source) | Xbox | `sep27` | 19,368 |
 | **Mar 20 2007** [`02.09.27.09809_TU1.5`](versions/02.09.27.09809_TU1.5/source) | Xbox | `tu15_debug` | 26,662 identified |
-| **Aug 24 2007** [`07.08.24.1808`](versions/07.08.24.1808/source) | Windows | `guerilla07` `sapien07` `tool07` | 101,979 |
+| **Aug 24 2007** [`07.08.24.1808`](versions/07.08.24.1808/source) | Windows | `guerilla07` `halo07` `sapien07` `tool07` | 128,842 |
 <!-- /progress -->
 
 [What each version is](docs/project.md#the-versions). Code in the 2003 and 2004 Windows programs that had to be reconstructed is marked and listed
@@ -61,7 +55,7 @@ The [reconstructed map](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.t
 
 Pick a file in `versions/<build>/source`, open this folder in [objdiff](https://github.com/encounter/objdiff) 3.x or run
 `python tools/match.py <file>`, and check with `ninja progress` that everything else still matches.
-The comparison covers individual functions. Work continues on the Vista programs, linking and better names where ours are guesses. Questions are welcome on
+The comparison covers individual functions. What is left: linking the programs, and better names where ours are guesses. Questions are welcome on
 [Discord](https://discord.gg/opence).
 
 **Guides:** [Matching](docs/matching.md) · [Setup](docs/setup.md) · [About the project](docs/project.md) ·
