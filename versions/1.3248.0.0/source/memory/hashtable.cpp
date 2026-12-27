@@ -1,5 +1,5 @@
 #include "memory/hashtable.h"
-#include "cseries/allocation.h"
+#include "saved_games/game_state_allocation.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\hashtable.cpp"
 #define ULONG_MAX 0xffffffffUL
@@ -74,7 +74,7 @@ s_hash_table *hash_table_new(char const *name, size_t user_data_size, long numbe
 	new_hash_table->maximum_elements = maximum_elements;
 	new_hash_table->hash_function = hash_function;
 	new_hash_table->compare_function = compare_function;
-	if (allocation != g_no_allocation)
+	if (allocation != g_gamestate_allocation)
 	{
 		new_hash_table->allocation = allocation;
 	}

@@ -707,6 +707,18 @@ void quaternion_transform_point(real_quaternion const *q, real_point3d const *p,
 	result->z = two_w_squared_minus_one * p->z + two_v_dot_p * q->v.k + two_w * v_cross_r_k;
 }
 
+real compute_angle_between_quaternions(real_quaternion const *q0, real_quaternion const *q1)
+{
+	match_assert(THIS_FILE, 1151, q0);
+	match_assert(THIS_FILE, 1152, q1);
+
+	real angle = quaternions_dot(q0, q1);
+	angle = PIN(angle, -1.0f, 1.0f);
+	angle = (real)fabs(angle);
+	angle = acosf(angle) * 2.0f;
+	return angle;
+}
+
 void orientations_interpolate(real_orientation const *a, real_orientation const *b, real t, real_orientation *result)
 {
 	quaternions_interpolate_and_normalize(&a->rotation, &b->rotation, t, &result->rotation);
@@ -1884,6 +1896,129 @@ bool line_from_planes3d(real_plane3d const *plane0, real_plane3d const *plane1, 
 	return false;
 }
 
+void accelerate_to_velocity(real *position_reference, real *velocity_reference, real velocity_desired, real dt, real acceleration_maximum, real position_lower_bound, real position_upper_bound, bool circular_position)
+{
+	if (circular_position)
+	{
+		real position = *position_reference;
+		real velocity = *velocity_reference;
+		real velocity_delta;
+		real maximum_velocity_delta = acceleration_maximum * dt;
+		velocity_delta = velocity_desired - velocity;
+
+		if ((real)fabs(velocity_delta) > maximum_velocity_delta)
+		{
+			velocity_delta = SGN(velocity_delta) * maximum_velocity_delta;
+		}
+
+		velocity += velocity_delta;
+		position += (0.5f * velocity_delta + velocity) * dt;
+
+		if (position < position_lower_bound || position > position_upper_bound)
+		{
+			/* An original bug: the lower bound is subtracted again instead of added. */
+			position = fmodf(position - position_lower_bound, position_upper_bound - position_lower_bound) - position_lower_bound;
+		}
+
+		*position_reference = position;
+		*velocity_reference = velocity;
+	}
+	else
+	{
+		accelerate_to_position(position_reference, velocity_reference, velocity_desired < 0.0f ? position_lower_bound : position_upper_bound, dt, acceleration_maximum, (real)fabs(velocity_desired), position_lower_bound, position_upper_bound, false);
+	}
+}
+
+bool accelerate_to_position(real *position_reference, real *velocity_reference, real position_desired, real dt, real acceleration_maximum, real velocity_maximum, real position_lower_bound, real position_upper_bound, bool circular_position)
+{
+	real position = *position_reference;
+	real velocity = *velocity_reference;
+	real velocity_maximum_squared = SQR(velocity_maximum);
+	real position_delta_desired = position_desired - position;
+	bool done = false;
+
+	match_assert(THIS_FILE, 3128, dt>0.0f);
+
+	if (circular_position)
+	{
+		real position_midpoint = (position_upper_bound - position_lower_bound) * 0.5f;
+
+		if (position_delta_desired > position_midpoint)
+		{
+			position_delta_desired -= 2.0f * position_midpoint;
+		}
+		else if (position_delta_desired < -position_midpoint)
+		{
+			position_delta_desired += 2.0f * position_midpoint;
+		}
+	}
+
+	if ((real)fabs(position_delta_desired - velocity * dt) <= MIN(dt * dt * acceleration_maximum, velocity_maximum * dt))
+	{
+		velocity = 0.0f;
+		position = position_desired;
+
+		if (position < position_lower_bound)
+		{
+			position = position_lower_bound;
+		}
+		else if (position > position_upper_bound)
+		{
+			position = position_upper_bound;
+		}
+
+		done = true;
+	}
+	else
+	{
+		real velocity_desired = 2.0f * acceleration_maximum * (real)fabs(position_delta_desired);
+		real acceleration;
+
+		velocity_desired = velocity_desired >= velocity_maximum_squared ? velocity_maximum : square_root(velocity_desired);
+
+		if (position_delta_desired < 0.0f)
+		{
+			velocity_desired = -velocity_desired;
+		}
+
+		acceleration = (velocity_desired - velocity) / dt;
+
+		if ((real)fabs(acceleration) > acceleration_maximum)
+		{
+			acceleration = SGN(acceleration) * acceleration_maximum;
+		}
+
+		velocity += acceleration * dt;
+		position += (0.5f * acceleration * dt + velocity) * dt;
+
+		if (circular_position)
+		{
+			if (position < position_lower_bound)
+			{
+				position += position_upper_bound - position_lower_bound;
+			}
+			else if (position > position_upper_bound)
+			{
+				position -= position_upper_bound - position_lower_bound;
+			}
+		}
+
+		if (position < position_lower_bound)
+		{
+			position = position_lower_bound;
+		}
+		else if (position > position_upper_bound)
+		{
+			position = position_upper_bound;
+		}
+	}
+
+	*velocity_reference = velocity;
+	*position_reference = position;
+
+	return done;
+}
+
 unsigned char quantize_real_to_byte_lower_bound(real min, real max, real value)
 {
 	unsigned char test;
@@ -1954,6 +2089,7 @@ byte_rectangle3d *quantize_real_to_byte_rectangle3d(real_rectangle3d const *pare
 
 	return result;
 }
+
 
 
 bool real_rectangle2d_compute_intersection(real_rectangle2d const *a, real_rectangle2d const *b, real_rectangle2d *result)

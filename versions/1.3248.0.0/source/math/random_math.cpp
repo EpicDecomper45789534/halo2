@@ -3,6 +3,7 @@
 
 #include "cseries/cseries.h"
 #include "math/random_math.h"
+#include "saved_games/game_state.h"
 
 /* ---------- declarations */
 
@@ -30,7 +31,6 @@ enum
 
 extern "C" __declspec(dllimport) int rand(void);
 extern "C" char *strstr(char const *string, char const *substring);
-void *game_state_malloc(char const *name, char const *type, long unaligned_size);
 unsigned long system_milliseconds(void);
 unsigned long system_seconds(void);
 bool game_in_editor(void);

@@ -1,5 +1,8 @@
 #include "cseries/cseries.h"
+#include "cseries/allocation.h"
 #include "cseries/cseries_errors.h"
+#include "memory/crc.h"
+#include "memory/static_arrays.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\cseries\\cseries.cpp"
 
@@ -67,8 +70,6 @@ void editor_save_progress(void);
 char const *shell_get_version(void);
 void call_fatal_error_callbacks(void);
 void handle_fatal_error(unsigned long code, char const *information);
-void crc_new(unsigned long *crc);
-void crc_checksum_buffer(unsigned long *crc, void const *buffer, size_t size);
 int cvsnzprintf(wchar_t *buffer, size_t size, wchar_t const *format, char *arglist);
 int cvsnzprintf(wchar_t *buffer, size_t buffer_size, size_t size, wchar_t const *format, char *arglist);
 
@@ -230,6 +231,11 @@ int csstricmp_template(t_character const *s1, t_character const *s2)
 int csstricmp(char const *s1, char const *s2)
 {
 	return csstricmp_template(s1, s2);
+}
+
+int csstricmp(csstr_character const *s1, csstr_character const *s2)
+{
+	return csstricmp_template((char const *)s1, (char const *)s2);
 }
 
 int csstricmp(wchar_t const *s1, wchar_t const *s2)
@@ -837,3 +843,401 @@ int ascii_strnicmp(char const *s1, char const *s2, size_t count)
 
 	return 0;
 }
+
+long ascii_strstr(char const *look_inside, char const *look_for)
+{
+	match_assert(THIS_FILE, 637, look_for && look_inside);
+
+	long result = NONE;
+	long length = (long)strlen_debug(look_for);
+	if (!length)
+	{
+		result = 0;
+	}
+	else
+	{
+		int first = ascii_tolower(look_for[0]);
+		for (long i = 0; ; i++)
+		{
+			int c = ascii_tolower(look_inside[i]);
+			if (!c)
+			{
+				break;
+			}
+			if (first == c && !ascii_strnicmp(look_inside + i, look_for, length))
+			{
+				result = i;
+				break;
+			}
+		}
+	}
+
+	return result;
+}
+
+extern "C" __declspec(dllimport) unsigned long LocaleNameToLCID(wchar_t const *, unsigned long);
+extern "C" __declspec(dllimport) wchar_t *wcsncpy(wchar_t *, wchar_t const *, size_t);
+
+// Locale names and the distinction between voice and text are inferred from the language masks.
+enum e_language : int
+{
+	_language_english = 0,
+	_language_japanese,
+	_language_german,
+	_language_french,
+	_language_spanish,
+	_language_italian,
+	_language_korean,
+	_language_traditional_chinese,
+	_language_portuguese,
+	_language_spanish_spain,
+	_language_portuguese_brazil,
+	_language_simplified_chinese,
+	k_language_count
+};
+
+enum
+{
+	LOCALE_NAME_MAX_LENGTH = 85,
+	LANG_CHINESE = 4,
+	LANG_GERMAN = 7,
+	LANG_SPANISH = 10,
+	LANG_FRENCH = 12,
+	LANG_ITALIAN = 16,
+	LANG_JAPANESE = 17,
+	LANG_KOREAN = 18,
+	LANG_PORTUGUESE = 22,
+	SUBLANG_SPANISH = 1,
+	SUBLANG_SPANISH_MEXICAN = 2,
+	SUBLANG_SPANISH_MODERN = 3,
+	SUBLANG_CHINESE_TRADITIONAL = 1,
+	SUBLANG_CHINESE_SIMPLIFIED = 2,
+	SUBLANG_CHINESE_HONGKONG = 3,
+	SUBLANG_CHINESE_SINGAPORE = 4,
+	SUBLANG_PORTUGUESE_BRAZILIAN = 1
+};
+
+wchar_t g_voice_locale[LOCALE_NAME_MAX_LENGTH];
+wchar_t g_text_locale[LOCALE_NAME_MAX_LENGTH];
+bool g_current_language_valid;
+bool g_text_language_valid;
+e_language g_current_language = (e_language)NONE;
+e_language g_text_language = (e_language)NONE;
+e_language g_language_override = (e_language)NONE;
+
+wchar_t const *system_get_voice_locale(void)
+{
+	return g_voice_locale;
+}
+
+wchar_t const *system_get_text_locale(void)
+{
+	return g_text_locale;
+}
+
+void system_set_locales(wchar_t const *voice, wchar_t const *text)
+{
+	wcsncpy(g_voice_locale, voice, LOCALE_NAME_MAX_LENGTH);
+	wcsncpy(g_text_locale, text, LOCALE_NAME_MAX_LENGTH);
+	g_text_language_valid = false;
+	g_current_language_valid = false;
+}
+
+e_language get_current_language(void)
+{
+	if (g_current_language_valid)
+	{
+		return g_current_language;
+	}
+
+	if (wcslen(g_voice_locale) < 1)
+	{
+		g_current_language = _language_english;
+	}
+	else
+	{
+		unsigned long locale = LocaleNameToLCID(g_voice_locale, 0);
+		unsigned short language = (unsigned short)locale & 0x3ff;
+		unsigned short sublanguage = (unsigned short)locale >> 10;
+
+		g_current_language = _language_english;
+		if (language == LANG_SPANISH)
+		{
+			if (sublanguage == SUBLANG_SPANISH_MEXICAN)
+			{
+				g_current_language = _language_spanish;
+			}
+		}
+		else if (language == LANG_FRENCH)
+		{
+			g_current_language = _language_french;
+		}
+		else if (language == LANG_ITALIAN)
+		{
+			g_current_language = _language_italian;
+		}
+		else if (language == LANG_GERMAN)
+		{
+			g_current_language = _language_german;
+		}
+		else if (language == LANG_KOREAN)
+		{
+			g_current_language = _language_korean;
+		}
+		else if (language == LANG_JAPANESE)
+		{
+			g_current_language = _language_japanese;
+		}
+		else if (language == LANG_CHINESE)
+		{
+			if (sublanguage == SUBLANG_CHINESE_SINGAPORE || sublanguage == SUBLANG_CHINESE_TRADITIONAL)
+			{
+				g_current_language = _language_traditional_chinese;
+			}
+		}
+	}
+
+	g_current_language_valid = true;
+	return g_current_language;
+}
+
+e_language get_text_language(void)
+{
+	if (g_text_language_valid)
+	{
+		return g_text_language;
+	}
+
+	if (wcslen(g_text_locale) < 1)
+	{
+		g_text_language = _language_english;
+	}
+	else
+	{
+		unsigned long locale = LocaleNameToLCID(g_text_locale, 0);
+		unsigned short language = (unsigned short)locale & 0x3ff;
+		unsigned short sublanguage = (unsigned short)locale >> 10;
+
+		g_text_language = _language_english;
+		if (language == LANG_SPANISH)
+		{
+			if (sublanguage == SUBLANG_SPANISH_MEXICAN)
+			{
+				g_text_language = _language_spanish;
+			}
+			else if (sublanguage == SUBLANG_SPANISH || sublanguage == SUBLANG_SPANISH_MODERN)
+			{
+				g_text_language = _language_spanish_spain;
+			}
+		}
+		else if (language == LANG_FRENCH)
+		{
+			g_text_language = _language_french;
+		}
+		else if (language == LANG_ITALIAN)
+		{
+			g_text_language = _language_italian;
+		}
+		else if (language == LANG_GERMAN)
+		{
+			g_text_language = _language_german;
+		}
+		else if (language == LANG_KOREAN)
+		{
+			g_text_language = _language_korean;
+		}
+		else if (language == LANG_JAPANESE)
+		{
+			g_text_language = _language_japanese;
+		}
+		else if (language == LANG_CHINESE)
+		{
+			if (sublanguage == SUBLANG_CHINESE_SINGAPORE ||
+				sublanguage == SUBLANG_CHINESE_TRADITIONAL ||
+				sublanguage == SUBLANG_CHINESE_HONGKONG)
+			{
+				g_text_language = _language_traditional_chinese;
+			}
+			else
+			{
+				g_text_language = _language_simplified_chinese;
+			}
+		}
+		else if (language == LANG_PORTUGUESE)
+		{
+			g_text_language = sublanguage == SUBLANG_PORTUGUESE_BRAZILIAN ? _language_portuguese_brazil : _language_english;
+		}
+	}
+
+	g_text_language_valid = true;
+	return g_text_language;
+}
+
+e_language get_current_text_language(void)
+{
+	if (g_text_language_valid)
+	{
+		return g_text_language;
+	}
+
+	return get_text_language();
+}
+
+e_language get_active_language(void)
+{
+	if (g_language_override == NONE)
+	{
+		return get_current_language();
+	}
+
+	return g_language_override;
+}
+
+void set_language_override(e_language language)
+{
+	g_language_override = language;
+}
+
+char const *get_language_locale(void)
+{
+	static char const *language_locales[] =
+	{
+		"english-US",
+		"japanese-Japan",
+		"german-Gemany", // Spelling in the original table.
+		"french-France",
+		"spanish-Mexico",
+		"italian-Italy",
+		"korean-korea",
+		"chinese-Hong Kong",
+		"portuguese-Brazil"
+	};
+
+	return language_locales[get_current_language()];
+}
+
+char const *get_language_suffix(e_language language)
+{
+	static struct
+	{
+		e_language language;
+		char const *suffix;
+	} language_table[] =
+	{
+		{ _language_english, "" },
+		{ _language_japanese, "jpn" },
+		{ _language_german, "de" },
+		{ _language_french, "fr" },
+		{ _language_spanish, "sp" },
+		{ _language_italian, "it" },
+		{ _language_korean, "kor" },
+		{ _language_traditional_chinese, "cht" },
+		{ _language_portuguese, "pt" },
+		{ _language_spanish_spain, "es" },
+		{ _language_portuguese_brazil, "pt_br" },
+		{ _language_simplified_chinese, "chs" }
+	};
+	char const *result = "";
+
+	for (long i = 0; i < NUMBEROF(language_table); i++)
+	{
+		if (language_table[i].language == language)
+		{
+			result = language_table[i].suffix;
+			break;
+		}
+	}
+
+	return result;
+}
+
+char const *get_current_language_suffix(void)
+{
+	e_language current_language = get_current_language();
+	char const *result = get_language_suffix(current_language);
+
+	return result;
+}
+
+wchar_t const *get_language_display_name(e_language language)
+{
+	wchar_t const *result = L"";
+	static struct
+	{
+		e_language language;
+		wchar_t const *name;
+	} language_table[] =
+	{
+		{ _language_english, L"english" },
+		{ _language_japanese, L"japanese" },
+		{ _language_german, L"german" },
+		{ _language_french, L"french" },
+		{ _language_spanish, L"spanish" },
+		{ _language_italian, L"italian" },
+		{ _language_korean, L"korean" },
+		{ _language_traditional_chinese, L"chinese" },
+		{ _language_portuguese, L"portuguese" },
+		{ _language_spanish_spain, L"es-es" },
+		{ _language_portuguese_brazil, L"pt-br" },
+		{ _language_simplified_chinese, L"chs" }
+	};
+
+	for (long i = 0; i < NUMBEROF(language_table); i++)
+	{
+		if (language_table[i].language == language)
+		{
+			result = language_table[i].name;
+		}
+	}
+
+	return result;
+}
+
+void *system_malloc_tracked(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name);
+void system_free_tracked(void *pointer, char const *file, long line);
+void *debug_malloc(size_t size, long alignment_bits, char const *file, long line, char const *type, char const *subtype, char const *name);
+void debug_free(void *pointer, char const *file, long line);
+
+void *c_system_allocation::allocate(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name)
+{
+	return system_malloc_tracked(size, file, line, type, subtype, name);
+}
+
+void c_system_allocation::deallocate(void *pointer, char const *file, long line)
+{
+
+	system_free_tracked(pointer, file, line);
+}
+
+void *c_normal_allocation::allocate(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name)
+{
+	return debug_malloc(size, 0, file, line, type, subtype, name);
+}
+
+void c_normal_allocation::deallocate(void *pointer, char const *file, long line)
+{
+	debug_free(pointer, file, line);
+}
+
+void *c_no_allocation::allocate(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name)
+{
+	match_vassert(THIS_FILE, 1734, false, "no allocation allocator called");
+
+	return NULL;
+}
+
+void c_no_allocation::deallocate(void *pointer, char const *file, long line)
+{
+}
+
+// The linker supplies the bounds of the read-only data section.
+extern char const g_read_only_data_start[];
+extern char const g_read_only_data_end[];
+
+bool is_string_literal(char const *string)
+{
+	return string >= g_read_only_data_start && string <= g_read_only_data_end;
+}
+
+c_flags<e_language, word, k_language_count> g_voice_languages(0xFF);
+c_flags<e_language, word, k_language_count> g_text_languages(0xEFF);

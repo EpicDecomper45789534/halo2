@@ -32,6 +32,7 @@ enum
 /* ---------- forward declarations */
 
 struct s_transport_secure_address;
+struct s_uuid;
 
 /* ---------- types */
 
@@ -96,6 +97,7 @@ public:
 	void write_logarithmic_quantized_real(char const *debug_string, real value, real min_value, real max_value, long size_in_bits);
 	void write_unit_vector(char const *debug_string, real_vector3d const *value);
 	void write_vector(char const *debug_string, real_vector3d const *value, real min_magnitude, real max_magnitude, long magnitude_size_in_bits);
+	void write_uuid(char const *debug_string, s_uuid const *uuid);
 	void write_axes(char const *debug_string, real_vector3d const *forward, real_vector3d const *up);
 	unsigned __int64 read_integer64(char const *debug_string, long size_in_bits);
 	unsigned long read_integer(char const *debug_string, long size_in_bits);

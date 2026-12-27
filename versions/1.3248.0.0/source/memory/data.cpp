@@ -1,5 +1,5 @@
 #include "memory/data.h"
-#include "cseries/allocation.h"
+#include "saved_games/game_state_allocation.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\data.cpp"
 
@@ -190,7 +190,7 @@ static void data_initialize_disconnected(s_data_array *data, char const *name, l
 	data->data_ofs = 0;
 	data->valid = false;
 	data->in_use_bit_vector_ofs = (byte *)in_use_bit_vector - (byte *)data;
-	if (allocation != g_no_allocation)
+	if (allocation != g_gamestate_allocation)
 	{
 		data->allocation = allocation;
 	}
@@ -553,6 +553,7 @@ long datum_new_in_range(s_data_array *data, long minimum_index, long count_indic
 	return index;
 }
 
+// Inferred name. MCC separates clearing a datum from assigning its identifier.
 static void datum_initialize_data(s_data_array *data, s_datum_header *header)
 {
 	match_assert(THIS_FILE, 874, !IsBadReadPtr(data, sizeof(*data)));

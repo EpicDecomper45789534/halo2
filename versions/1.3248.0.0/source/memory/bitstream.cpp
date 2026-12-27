@@ -1,4 +1,5 @@
 #include "memory/bitstream.h"
+#include "math/unit_vector_quantization.h"
 #include "cseries/cseries_errors.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\bitstream.cpp"
@@ -86,11 +87,26 @@ private:
 	char m_string[k_maximum_count];
 };
 
-static long const k_unit_vector_quantization_bit_count = 19;
+#define strcmp strcmp_debug
 
-long quantize_unit_vector3d(real_vector3d const *unit_vector);
-void dequantize_unit_vector3d(long unit_vector_quantization, real_vector3d *unit_vector);
-bool compare_quantized_unit_vectors3d(real_vector3d const *value1, real_vector3d const *value2);
+#define SWAP2(q) (((q) >> 8) | (((q) << 8) & 0xFF00))
+#define SWAP4(q) (((q) >> 24) | (((q) >> 8) & 0xFF00) | (((q) << 8) & 0xFF0000) | ((q) << 24))
+#define SWAP8(q) (((q) >> 56) \
+	| (((q) >> 40) & 0xFF00) \
+	| (((q) >> 24) & 0xFF0000) \
+	| (((q) >> 8) & 0xFF000000) \
+	| (((q) << 8) & 0xFF00000000) \
+	| (((q) << 24) & 0xFF0000000000) \
+	| (((q) << 40) & 0xFF000000000000) \
+	| ((q) << 56))
+
+struct s_uuid
+{
+	unsigned long data1;
+	unsigned short data2;
+	unsigned short data3;
+	unsigned __int64 data4;
+};
 
 long c_bitstream::get_space_used_in_bits() const
 {
@@ -166,6 +182,96 @@ void c_bitstream::set_data(byte *data, long data_length)
 	m_data_size_bytes = data_length;
 
 	reset(_bitstream_state_none);
+}
+
+void c_bitstream::push_position()
+{
+	match_assert(THIS_FILE, 212, reading() || writing());
+	long depth = m_position_stack_depth;
+	if (depth >= k_bitstream_maximum_position_stack_size)
+	{
+		match_vassert(THIS_FILE, 215, false, "m_position_stack_depth<k_bitstream_maximum_position_stack_size");
+		depth = m_position_stack_depth;
+	}
+
+	m_position_stack[depth].bit_position = m_current_bit_position;
+
+	if (m_structure_descriptions_enabled)
+	{
+		m_position_stack[m_position_stack_depth].structure_description_position = m_structure_description_position;
+		m_position_stack[m_position_stack_depth].structure_stack_depth = m_structure_stack_depth;
+	}
+
+	m_position_stack_depth++;
+}
+
+void c_bitstream::pop_position(bool reset_to_pushed_state)
+{
+	long stored_bit_position;
+	long stored_structure_description_position;
+	long stored_structure_stack_position;
+
+	match_assert(THIS_FILE, 243, reading() || writing());
+	long depth = m_position_stack_depth;
+	if (depth <= 0)
+	{
+		match_vassert(THIS_FILE, 246, false, "m_position_stack_depth>0");
+		depth = m_position_stack_depth;
+	}
+
+	m_position_stack_depth = --depth;
+	stored_bit_position = m_position_stack[depth].bit_position;
+
+	if (m_structure_descriptions_enabled)
+	{
+		stored_structure_description_position = m_position_stack[depth].structure_description_position;
+		stored_structure_stack_position = m_position_stack[depth].structure_stack_depth;
+	}
+
+	if (reset_to_pushed_state)
+	{
+		if (writing())
+		{
+			if (m_structure_descriptions_enabled)
+			{
+				match_assert(THIS_FILE, 269, stored_structure_description_position<=m_structure_description_count);
+				m_structure_description_count = stored_structure_description_position;
+			}
+
+			if (stored_bit_position < m_current_bit_position)
+			{
+				byte mask;
+				long bytes_to_clear;
+
+				m_number_of_position_resets++;
+				m_number_of_bits_rewound = m_current_bit_position - stored_bit_position;
+
+				/* writing only sets bits, so everything after the stored position has to be zero again */
+				if (stored_bit_position / CHAR_BITS < m_data_size_bytes)
+				{
+					mask = (1 << (stored_bit_position % CHAR_BITS)) - 1;
+					m_data[stored_bit_position / CHAR_BITS] &= mask;
+				}
+
+				bytes_to_clear = MAX(0, m_data_size_bytes - (stored_bit_position / CHAR_BITS + 1));
+				if (bytes_to_clear > 0)
+				{
+					csmemset(&m_data[stored_bit_position / CHAR_BITS + 1], 0, bytes_to_clear);
+				}
+			}
+		}
+
+		m_current_bit_position = stored_bit_position;
+
+		if (m_structure_descriptions_enabled)
+		{
+			match_assert(THIS_FILE, 306, stored_structure_description_position<=m_structure_description_position);
+			m_structure_description_position = stored_structure_description_position;
+
+			match_assert(THIS_FILE, 309, stored_structure_stack_position<=m_structure_stack_depth);
+			m_structure_stack_depth = stored_structure_stack_position;
+		}
+	}
 }
 
 void c_bitstream::write_identifier(char const *debug_string)
@@ -1415,6 +1521,74 @@ void c_bitstream::reset(long state)
 	}
 }
 
+void c_bitstream::write_bits_internal(byte const *data, long size_in_bits)
+{
+	long bit_position = m_current_bit_position;
+	long space_remaining = m_data_size_bytes * CHAR_BITS - bit_position;
+	long bits_to_write = MIN(space_remaining, size_in_bits);
+
+	if (!writing())
+	{
+		match_vassert(THIS_FILE, 2509, false, "writing()");
+		bit_position = m_current_bit_position;
+	}
+
+	if (bits_to_write > 0)
+	{
+		if (bit_position % CHAR_BITS == 0)
+		{
+			long partial_bits;
+
+			csmemcpy(m_data + (bit_position >> 3), data, (bits_to_write + 7) >> 3);
+
+			partial_bits = (m_current_bit_position + bits_to_write) & 7;
+			if (partial_bits)
+			{
+				m_data[(m_current_bit_position + bits_to_write) >> 3] &= 0xff >> (CHAR_BITS - partial_bits);
+			}
+		}
+		else
+		{
+			long offset = bit_position % LONG_BITS;
+			long last_bit = bit_position + bits_to_write - 1;
+			dword *end = (dword *)m_data + ((last_bit >> LONG_BITS_BITS) + 1);
+			dword const *src = (dword const *)data;
+			dword *dst = (dword *)m_data + (bit_position >> LONG_BITS_BITS);
+			long partial_bits;
+
+			dword first_word = *dst;
+			if (first_word & (0xffffffff << offset))
+			{
+				match_vassert(THIS_FILE, 2535, false, "(*dst&0xffffffff<<offset)==0");
+				first_word = *dst;
+			}
+
+			*dst = first_word | (*src << offset);
+			dst++;
+
+			while (dst < end)
+			{
+				*dst = *src >> (LONG_BITS - offset);
+				src++;
+				*dst |= *src << offset;
+				dst++;
+			}
+
+			partial_bits = (m_current_bit_position + bits_to_write) & (LONG_BITS - 1);
+			if (partial_bits)
+			{
+				dword mask = 0xffffffff;
+
+				mask >>= LONG_BITS - partial_bits;
+				((dword *)m_data)[(m_current_bit_position + bits_to_write) >> LONG_BITS_BITS] &= mask;
+			}
+		}
+	}
+
+	m_current_bit_position += size_in_bits;
+	handle_value_alignment();
+}
+
 void c_bitstream::write_bool_internal(bool value)
 {
 	write_bit_internal(value);
@@ -1526,6 +1700,114 @@ void c_bitstream::append(c_bitstream const *stream)
 
 	m_number_of_bits_rewound += stream->m_number_of_bits_rewound;
 	m_number_of_position_resets += stream->m_number_of_position_resets;
+}
+
+void c_bitstream::push_structure_internal(char const *block_name, long instance, unsigned long attributes, e_bitstream_value_type value_type)
+{
+	match_assert(THIS_FILE, 2775, block_name);
+	match_assert(THIS_FILE, 2776, m_structure_descriptions_enabled);
+
+	if (writing())
+	{
+		long depth = m_structure_stack_depth;
+		if (depth >= k_bitstream_maximum_structure_stack_size)
+		{
+			match_vassert(THIS_FILE, 2780, false, "m_structure_stack_depth<k_bitstream_maximum_structure_stack_size");
+			depth = m_structure_stack_depth;
+		}
+
+		m_structure_stack[depth].description_index = m_structure_description_count;
+		m_structure_stack[m_structure_stack_depth].bit_position = m_current_bit_position;
+
+		if (m_structure_description_count < k_bitstream_maximum_structure_count)
+		{
+			static bool warned;
+
+			m_structure_descriptions[m_structure_description_count].block_name = block_name;
+			m_structure_descriptions[m_structure_description_count].instance = instance;
+			m_structure_descriptions[m_structure_description_count].attributes = attributes;
+			m_structure_descriptions[m_structure_description_count].value_type = value_type;
+			m_structure_descriptions[m_structure_description_count].depth = m_structure_stack_depth;
+			m_structure_description_count++;
+
+			if (m_structure_description_count == k_bitstream_maximum_structure_count && !warned)
+			{
+				error(_error_delayed, "### BITSTREAM WARNING: structure description limit reached (it should be increased)");
+				warned = true;
+			}
+		}
+
+		m_structure_description_position = m_structure_description_count;
+		m_structure_stack_depth++;
+	}
+	else if (reading() && m_structure_descriptions_available)
+	{
+		char error_buffer[1024];
+		bool error_detected = error_occurred();
+
+		if (!error_detected)
+		{
+			if (m_structure_description_position == m_structure_description_count &&
+				m_structure_description_count < k_bitstream_maximum_structure_count)
+			{
+				csnzprintf(error_buffer, sizeof(error_buffer),
+					"structure mismatch: pushing '%s' but no more structure in stream exists", block_name);
+				error_detected = true;
+			}
+
+			if (m_structure_description_position < m_structure_description_count)
+			{
+				if (m_structure_descriptions[m_structure_description_position].block_name != block_name &&
+					strcmp(m_structure_descriptions[m_structure_description_position].block_name, block_name) != 0)
+				{
+					csnzprintf(error_buffer, sizeof(error_buffer),
+						"structure mismatch: pushing '%s' but expected '%s'",
+						block_name, m_structure_descriptions[m_structure_description_position].block_name);
+					error_detected = true;
+				}
+
+				if (m_structure_descriptions[m_structure_description_position].value_type != value_type)
+				{
+					csnzprintf(error_buffer, sizeof(error_buffer),
+						"reading '%s' %s: value type mismatch (actually '%s' %s)",
+						block_name, value_type_to_string(value_type),
+						m_structure_descriptions[m_structure_description_position].block_name,
+						value_type_to_string((e_bitstream_value_type)m_structure_descriptions[m_structure_description_position].value_type));
+					error_detected = true;
+				}
+			}
+		}
+
+		if (error_detected)
+		{
+			if (error_occurred())
+			{
+				/* only the first error is reported */
+			}
+			else
+			{
+				generate_read_error("read-back error: %s", error_buffer);
+			}
+
+			m_structure_error_detected = true;
+		}
+
+		long depth = m_structure_stack_depth;
+		if (depth >= k_bitstream_maximum_structure_stack_size)
+		{
+			match_vassert(THIS_FILE, 2871, false, "m_structure_stack_depth<k_bitstream_maximum_structure_stack_size");
+			depth = m_structure_stack_depth;
+		}
+
+		m_structure_stack[depth].description_index = m_structure_description_position;
+		m_structure_stack[m_structure_stack_depth].bit_position = m_current_bit_position;
+		m_structure_stack_depth++;
+
+		if (m_structure_description_position < m_structure_description_count)
+		{
+			m_structure_description_position++;
+		}
+	}
 }
 
 void c_bitstream::dump_structure()
@@ -1890,4 +2172,24 @@ void c_bitstream::read_string_utf8(char const *debug_string, char *char_string, 
 	{
 		csmemset(&char_string[character_index], 0, (max_string_size - character_index) * sizeof(*char_string));
 	}
+}
+
+void c_bitstream::write_uuid(char const *debug_string, s_uuid const *uuid)
+{
+	match_assert(THIS_FILE, 1346, writing());
+	match_assert(THIS_FILE, 1347, uuid);
+
+	push_structure(debug_string, NONE, 0);
+
+	unsigned long data1 = SWAP4(uuid->data1);
+	unsigned short data2 = SWAP2(uuid->data2);
+	unsigned short data3 = SWAP2(uuid->data3);
+	unsigned __int64 data4 = uuid->data4;
+
+	write_integer("data1", data1, 32);
+	write_integer("data2", data2, 16);
+	write_integer("data3", data3, 16);
+	write_integer64("data4", SWAP8(data4), 64);
+
+	pop_structure(debug_string, NONE);
 }
