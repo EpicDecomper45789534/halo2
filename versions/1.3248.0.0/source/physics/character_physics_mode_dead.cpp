@@ -21,6 +21,8 @@
 
 /* ---------- constants */
 
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\character_physics_mode_dead.cpp"
+
 /* ---------- globals */
 
 static real const k_minimum_low_velocity_to_reset_time = 0.2f;
@@ -135,4 +137,11 @@ void c_character_physics_mode_dead_datum::notify_off_ground()
 real_vector3d const *c_character_physics_mode_dead_datum::get_resting_surface_normal() const
 {
 	return m_contact_with_ground_ticks ? &m_resting_surface_normal : global_up3d;
+}
+
+long c_character_physics_mode_dead_datum::get_dead_size() const
+{
+	match_assert(THIS_FILE, 645, IN_RANGE(m_dead_size, s_character_physics_definition::_dead_size_first, s_character_physics_definition::_dead_size_last));
+
+	return m_dead_size;
 }

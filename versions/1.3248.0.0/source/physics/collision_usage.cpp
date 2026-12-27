@@ -425,3 +425,14 @@ bool collision_log_query_users(long function_index, char const ***out_names, rea
 
 	return result;
 }
+
+bool collision_log_is_enabled(void)
+{
+	return global_collision_log_enable;
+}
+
+void collision_log_enable(bool enable)
+{
+	global_collision_log_switch_pending = true;
+	global_collision_log_switch_pending_value = enable;
+}

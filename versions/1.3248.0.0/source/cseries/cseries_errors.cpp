@@ -3,28 +3,49 @@
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "math/color_math.h"
+#include "memory/static_arrays.h"
+#include "tag_files/files.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\cseries\\cseries_errors.cpp"
 #define REPORT_FILE_EXTENSION ".txt"
 
-struct s_file_reference;
+#define IN_RANGE(value, begin, end) (((value) < (begin) ? (begin) : MIN(value, end)) == (value))
+#define LONG_MAX 0x7fffffffL
+
+char const *shell_get_version(void);
+
+struct s_error_report_output_buffers;
+class c_file_output_buffer;
+void write_to_error_file_cache_internal(s_error_report_output_buffers *output_buffers, e_error_category category, char const *string, char const *date, bool flush);
+void write_error_file_cache_entry(s_error_report_output_buffers *output_buffers, e_error_category category, char const *string, char const *date, bool flush);
+void write_raw_to_error_file(c_file_output_buffer *file_buffer, e_error_category category, char const *string, char const *date, bool flush);
+
 struct s_mutex_handle
 {
 	void *handle;
 };
 
+class c_mutex_lock
+{
+public:
+	c_mutex_lock(s_mutex_handle mutex);
+	~c_mutex_lock();
+private:
+	s_mutex_handle m_mutex;
+};
+
 typedef unsigned char utf8;
 
 void console_warning(char const *format, ...);
-bool file_write(s_file_reference *file, unsigned long count, void const *buffer);
 void stack_walk_dispose(void);
 void mutex_dispose(s_mutex_handle mutex);
 extern s_mutex_handle const k_invalid_mutex_handle;
 void utf8_string_to_wchar_string(utf8 const *src, wchar_t *dst, long count);
 char *csstrnzcat(char *, char const *, size_t);
-void error_va(e_error_category category, e_error_priority priority, char const *format, char *arguments);
-void error_va(e_error_category category, e_error_priority priority, wchar_t const *format, char *arguments);
+void error_va(e_error_category category, e_error_priority priority, char const *format, va_list arguments);
+void error_va(e_error_category category, e_error_priority priority, wchar_t const *format, va_list arguments);
 void flush_error_file_cache(void);
+void write_to_error_file_cache(e_error_category category, char const *string, char const *date, bool flush);
 s_file_reference *acquire_report_file_reference(e_error_category category);
 void release_report_file_reference(e_error_category category, bool close_reference);
 
@@ -103,11 +124,15 @@ struct s_error_file_cache_entry
 struct s_error_file_cache
 {
 	unsigned long last_flush_time;
-	unsigned long cached_categories;
-	long entry_count;
-	s_error_file_cache_entry entries[k_maximum_error_file_cache_entries];
+	c_flags<e_error_category, unsigned long, k_error_category_count> cached_categories;
+	c_static_stack<s_error_file_cache_entry, k_maximum_error_file_cache_entries> entry_stack;
 	char entry_string_cache[k_error_file_cache_string_buffer_size];
 	long entry_string_cache_size;
+};
+
+struct s_error_report_output_buffers
+{
+	c_static_array<c_file_output_buffer, k_error_category_count> buffers;
 };
 
 static_assert(sizeof(s_error_global_data) == 0x19C0, "error globals");
@@ -115,11 +140,23 @@ static_assert(sizeof(s_error_file_cache) == 0xE018, "error file cache");
 
 s_error_global_data error_globals;
 s_error_file_cache g_error_file_cache;
+extern s_error_report_output_buffers g_error_report_buffers;
+
+struct s_error_report_globals
+{
+	c_static_array<s_file_reference, k_error_category_count> files;
+	c_static_array<bool, k_error_category_count> file_opened_at_least_once;
+	c_static_array<bool, k_error_category_count> first_line_written;
+	c_static_array<bool, k_error_category_count> file_open;
+};
+
+s_error_report_globals g_error_report_globals;
 
 static s_error_category_constants const k_category_constants[k_error_category_count] =
 {
 	{ _error_category_generic, "generic", { 1.0f, 1.0f, 1.0f }, "" },
 	{ _error_category_internal_full, "generic", { 1.0f, 1.0f, 1.0f }, "" },
+
 	{ _error_category_internal_subfolder, "generic", { 1.0f, 1.0f, 1.0f }, "debug" REPORT_FILE_EXTENSION },
 	{ _error_category_animation, "animation", { 1.0f, 1.0f, 0.0f }, "animation_debug" REPORT_FILE_EXTENSION },
 	{ _error_category_ai, "ai", { 1.0f, 0.63f, 0.48f }, "ai_debug" REPORT_FILE_EXTENSION },
@@ -226,7 +263,9 @@ void errors_dispose(void)
 {
 	flush_error_file_cache();
 	stack_walk_dispose();
+
 	error_globals.initialized = false;
+
 	mutex_dispose(error_globals.mutex);
 	error_globals.mutex = k_invalid_mutex_handle;
 }
@@ -402,6 +441,28 @@ void errors_idle(void)
 	}
 }
 
+void write_to_error_file(e_error_category category, e_error_priority priority, char const *string, bool date)
+{
+	bool flush = priority > NONE;
+
+	char const *date_string = NULL;
+	char date_buffer[256];
+
+	match_assert(THIS_FILE, 1246, _error_category_internal_full != category);
+	match_assert(THIS_FILE, 1247, _error_category_internal_subfolder != category);
+
+	if (date)
+	{
+		system_get_date_and_time(date_buffer, sizeof(date_buffer), false);
+		date_string = date_buffer;
+		write_to_error_file_cache(category, string, date_buffer, flush);
+	}
+	else
+	{
+		write_to_error_file_cache(category, string, "", flush);
+	}
+}
+
 void errors_allow_streaming(void)
 {
 	error_globals.streaming_restricted = false;
@@ -440,4 +501,383 @@ void write_raw_to_error_file(c_file_output_buffer *file_buffer, e_error_category
 			release_report_file_reference(category, flush);
 		}
 	}
+}
+
+template<long k_maximum_count>
+class c_static_string
+{
+public:
+	c_static_string()
+	{
+		m_string[0] = '\0';
+	}
+
+	char const *print(char const *format, ...);
+
+	char const *get_string() const
+	{
+		return m_string;
+	}
+
+private:
+	char m_string[k_maximum_count];
+};
+
+char const *k_report_directory = "reports\\";
+char const *k_debug_output_filename = "debug.txt";
+char const *k_full_debug_output_filename = "debug_full.txt";
+
+// The two directory buffers and the method names are inferred from the path helpers.
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
+
+extern "C" int memcmp(void const *, void const *, size_t);
+
+template<long k_maximum_count>
+char const *c_static_string<k_maximum_count>::print(char const *format, ...)
+{
+	match_assert(STATIC_ARRAYS_H, 845, format);
+
+	va_list arglist;
+	va_start(arglist, format);
+	cvsnzprintf(m_string, k_maximum_count, k_maximum_count, format, arglist);
+	va_end(arglist);
+
+	return m_string;
+}
+
+template char const *c_static_string<256>::print(char const *format, ...);
+
+static __forceinline void append_path_separator(char *path)
+{
+	if (*path)
+	{
+		size_t suffix_length = csstrnlen("\\", 256);
+		long length = (long)csstrnlen(path, 255);
+		if (memcmp("\\", path + length - suffix_length, suffix_length))
+		{
+			csstrnzcat(path, "\\", 256);
+		}
+	}
+}
+
+char const *build_report_path(c_static_string<256> &path, char const *name, bool report_directory)
+{
+	char *buffer = (char *)path.get_string();
+	if (report_directory || error_globals.subfolder[0])
+	{
+		c_report_directory directory;
+		path.print("%s", directory.get_path(k_report_directory));
+	}
+	else
+	{
+		c_report_directory directory;
+		path.print("%s", directory.get_path());
+	}
+
+	if (error_globals.subfolder[0])
+	{
+		csstrnzcat(buffer, error_globals.subfolder, 256);
+		csstrnzcat(buffer, "\\", 256);
+	}
+	else
+	{
+		append_path_separator(buffer);
+	}
+
+	csstrnzcat(buffer, name, 256);
+	return buffer;
+}
+
+static __forceinline s_file_reference *create_report_file_reference_from_path_impl(s_file_reference *reference, char const *path)
+{
+	s_file_reference *result = file_reference_create_from_path(reference, path, false);
+	match_assert(THIS_FILE, 364, result != NULL);
+
+	if (result)
+	{
+		file_create_parent_directories_if_not_present(result);
+	}
+	return result;
+}
+
+s_file_reference *create_report_file_reference(s_file_reference *reference, char const *name)
+{
+	c_static_string<256> path;
+	char *buffer = (char *)path.get_string();
+	c_report_directory directory;
+	path.print("%s", directory.get_path(k_report_directory));
+	append_path_separator(buffer);
+
+	if (error_globals.subfolder[0])
+	{
+		csstrnzcat(buffer, error_globals.subfolder, 256);
+		csstrnzcat(buffer, "\\", 256);
+	}
+
+	csstrnzcat(buffer, name, 256);
+	return create_report_file_reference_from_path_impl(reference, buffer);
+}
+
+s_file_reference *acquire_report_file_reference(e_error_category category)
+{
+	s_file_reference *file = &g_error_report_globals.files[category];
+	unsigned long error_code;
+	bool trim_file = !g_error_report_globals.file_opened_at_least_once[category];
+
+	if (!g_error_report_globals.file_open[category])
+	{
+		if (category == _error_category_generic)
+		{
+			c_report_directory directory;
+			file_reference_create_from_path(file, directory.get_path(k_debug_output_filename), false);
+		}
+		else if (category == _error_category_internal_full)
+		{
+			c_static_string<256> path;
+			build_report_path(path, k_full_debug_output_filename, true);
+			create_report_file_reference_from_path_impl(file, path.get_string());
+		}
+		else
+		{
+			create_report_file_reference(file, k_category_constants[category].path);
+		}
+
+		if (!file_exists(file))
+		{
+			file_create_parent_directories_if_not_present(file);
+		}
+
+		if (category != _error_category_internal_full && trim_file)
+		{
+			file_create(file);
+		}
+		else if (!file_exists(file))
+		{
+			file_create(file);
+		}
+
+		if (trim_file)
+		{
+			file_trim(file, k_maximum_error_report_size);
+		}
+
+		if (file_open(file, FLAG(_permission_write_bit) | FLAG(_permission_write_append_bit) | FLAG(_permission_write_allow_read_bit), &error_code))
+		{
+			g_error_report_globals.file_open[category] = true;
+			g_error_report_globals.file_opened_at_least_once[category] = true;
+		}
+	}
+
+	return file;
+}
+
+void release_report_file_reference(e_error_category category, bool close_reference)
+{
+	if ((close_reference || error_globals.streaming_restricted) && g_error_report_globals.file_open[category])
+	{
+		s_file_reference *file = &g_error_report_globals.files[category];
+
+		file_close(file);
+		g_error_report_globals.file_open[category] = false;
+	}
+}
+
+long upload_error_file_start(long maximum_file_count, s_file_reference *out_file_list)
+{
+	long file_count = 0;
+
+	if (maximum_file_count > 0)
+	{
+		c_static_string<256> path;
+		s_file_reference *file = &out_file_list[file_count++];
+		build_report_path(path, k_full_debug_output_filename, true);
+		create_report_file_reference_from_path_impl(file, path.get_string());
+	}
+
+	for (e_error_category category = _error_category_animation; category < k_error_category_count; category = (e_error_category)(category + 1))
+	{
+		if (file_count >= maximum_file_count)
+		{
+			break;
+		}
+
+		create_report_file_reference(&out_file_list[file_count++], k_category_constants[category].path);
+	}
+
+	return file_count;
+}
+
+void upload_error_file_complete(void)
+{
+}
+
+static void error_files_close(void)
+{
+	flush_error_file_cache();
+	write_to_error_file_cache_internal(NULL, _error_category_generic, "", "", true);
+
+	write_to_error_file_cache_internal(NULL, _error_category_internal_full, "", "", true);
+
+	for (e_error_category category = _error_category_animation; category < k_error_category_count; category = (e_error_category)(category + 1))
+	{
+		write_to_error_file_cache_internal(NULL, category, "", "", true);
+
+	}
+}
+
+void errors_close_and_restrict_streaming(void)
+{
+	error_files_close();
+	error_globals.streaming_restricted = true;
+}
+
+void write_to_error_file_cache(e_error_category category, char const *string, char const *date, bool flush)
+{
+	match_assert(THIS_FILE, 1268, string);
+
+	long string_size = strlen_debug(string) + 1;
+	long date_size = date ? strlen_debug(date) + 1 : 0;
+
+	match_vassert(THIS_FILE, 1275, g_error_file_cache.entry_string_cache_size < LONG_MAX - string_size && g_error_file_cache.entry_string_cache_size + string_size < LONG_MAX - date_size, "arithmetic overflow error");
+
+	if (flush ||
+		!error_globals.cache_file_output ||
+		g_error_file_cache.entry_stack.full() ||
+		g_error_file_cache.entry_string_cache_size + string_size + date_size > sizeof(g_error_file_cache.entry_string_cache))
+	{
+		flush_error_file_cache();
+	}
+
+	match_assert(THIS_FILE, 1285, !g_error_file_cache.entry_stack.full());
+
+	if (!flush &&
+		error_globals.cache_file_output &&
+		g_error_file_cache.entry_string_cache_size + string_size + date_size <= sizeof(g_error_file_cache.entry_string_cache))
+	{
+		long string_offset = g_error_file_cache.entry_string_cache_size;
+		s_error_file_cache_entry *cache_entry;
+		char *string_buffer;
+
+		g_error_file_cache.entry_stack.push();
+		cache_entry = g_error_file_cache.entry_stack.get_top();
+		cache_entry->category = category;
+		g_error_file_cache.cached_categories.set(category, true);
+
+		string_buffer = &g_error_file_cache.entry_string_cache[string_offset];
+		csstrnzcpy(string_buffer, string, string_size);
+		cache_entry->string = string_buffer;
+		string_offset += string_size;
+
+		if (date_size > 0)
+		{
+			char *date_buffer = &g_error_file_cache.entry_string_cache[string_offset];
+
+			csstrnzcpy(date_buffer, date, date_size);
+			cache_entry->date = date_buffer;
+			string_offset += date_size;
+		}
+
+		g_error_file_cache.entry_string_cache_size += string_size + date_size;
+		g_error_file_cache.last_flush_time = system_milliseconds();
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1318, g_error_file_cache.entry_stack.empty());
+
+		write_error_file_cache_entry(NULL, category, string, date, flush);
+	}
+}
+
+void write_error_file_cache_entry(s_error_report_output_buffers *output_buffers, e_error_category category, char const *string, char const *date, bool flush)
+{
+	if (category == _error_category_generic || !error_globals.output_to_generic_file_disabled[category])
+	{
+		write_to_error_file_cache_internal(output_buffers, _error_category_generic, string, date, flush);
+		write_to_error_file_cache_internal(output_buffers, _error_category_internal_full, string, date, flush);
+	}
+
+	if (category != _error_category_generic)
+	{
+		write_to_error_file_cache_internal(output_buffers, category, string, date, flush);
+	}
+	else if (error_globals.subfolder[0])
+	{
+		write_to_error_file_cache_internal(output_buffers, _error_category_internal_subfolder, string, date, flush);
+	}
+}
+
+void write_to_error_file_cache_internal(s_error_report_output_buffers *output_buffers, e_error_category category, char const *string, char const *date, bool flush)
+{
+	c_mutex_lock mutex_lock(error_globals.mutex);
+	c_file_output_buffer *file_buffer = output_buffers ? &output_buffers->buffers[category] : NULL;
+	bool needs_header = !g_error_report_globals.first_line_written[category];
+
+	if (needs_header)
+	{
+		g_error_report_globals.first_line_written[category] = true;
+
+		write_raw_to_error_file(file_buffer, category, "\r\n\r\n", NULL, flush);
+		write_raw_to_error_file(file_buffer, category, "============================================================================================\r\n", NULL, flush);
+		write_raw_to_error_file(file_buffer, category, shell_get_version(), date, flush);
+		write_raw_to_error_file(file_buffer, category, "\r\n", NULL, flush);
+		write_raw_to_error_file(file_buffer, category, "============================================================================================\r\n", NULL, flush);
+		write_raw_to_error_file(file_buffer, category, "\r\n\r\n", NULL, flush);
+
+	}
+
+	write_raw_to_error_file(file_buffer, category, string, date, flush);
+}
+
+void __cdecl flush_error_file_cache(void)
+{
+	c_mutex_lock mutex_lock(error_globals.mutex);
+	unsigned long category_flags = 0;
+
+	for (long category = 0; category < k_error_category_count; category++)
+	{
+		if ((g_error_file_cache.cached_categories.test((e_error_category)category) ||
+			IN_RANGE(category, _error_category_generic, _error_category_internal_subfolder)) &&
+			(category != _error_category_internal_subfolder || error_globals.subfolder[0]))
+		{
+			g_error_report_buffers.buffers[category].initialize_from_reference(acquire_report_file_reference((e_error_category)category));
+			category_flags |= FLAG(category);
+		}
+	}
+
+	for (long entry_index = 0, cache_entry_count = g_error_file_cache.entry_stack.count(); entry_index < cache_entry_count; entry_index++)
+	{
+		s_error_file_cache_entry *entry = g_error_file_cache.entry_stack.get(entry_index);
+
+		write_error_file_cache_entry(&g_error_report_buffers, entry->category, entry->string, entry->date, false);
+	}
+
+	for (long category = 0; category < k_error_category_count; category++)
+	{
+		if (category_flags & FLAG(category))
+		{
+			g_error_report_buffers.buffers[category].release_reference();
+			release_report_file_reference((e_error_category)category, !error_globals.cache_file_output);
+		}
+	}
+
+	g_error_file_cache.last_flush_time = system_milliseconds();
+	g_error_file_cache.entry_stack.clear();
+	g_error_file_cache.entry_string_cache_size = 0;
+	g_error_file_cache.cached_categories.clear();
+}
+
+
+s_file_reference *create_report_file_reference_from_path(s_file_reference *reference, char const *path)
+{
+	return create_report_file_reference_from_path_impl(reference, path);
 }

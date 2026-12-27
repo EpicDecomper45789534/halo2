@@ -45,6 +45,8 @@ static real const g_minimum_time_between_collision_effects = 0.2f;
 
 /* ---------- macros */
 
+#define IS_IMPACT_IMPULSE_STATE(state) ((state) == c_impact::_state_collision)
+#define IS_IMPACT_LOOPING_STATE(state) IN_RANGE(state, c_impact::_first_looping_state, c_impact::_last_looping_state)
 #define impact_array_get(impact_array_index) (DATUM_GET(g_impact_array_data, impact_array_index, s_impact_array_datum))
 
 /* ---------- types */
@@ -71,6 +73,8 @@ extern s_data_array *g_havok_component_data;
 s_impact_globls g_impact_globals;
 s_data_array *g_impact_array_data;
 s_data_array *g_impact_data;
+
+bool impacts_score_compare(long impact_index_a, long impact_index_b, void *ignored);
 
 /* ---------- code */
 
@@ -278,4 +282,171 @@ bool c_impact::is_managing_effect() const
 bool c_impact::recently_played_impulse_effect() const
 {
 	return m_last_collision_effect_game_time != NONE && game_time_get() - m_last_collision_effect_game_time <= game_seconds_to_ticks_round(g_minimum_time_between_collision_effects);
+}
+
+void impacts_quicksort()
+{
+	c_data_iterator<c_impact> iterator;
+	long sorted_indexes_count = 0;
+
+	iterator.begin(g_impact_data);
+	while (iterator.next())
+	{
+		match_assert(THIS_FILE, 788, IN_RANGE(sorted_indexes_count, 0, c_impact::k_maximum_impact_count-1));
+
+		g_impact_globals.sorted_indexes[sorted_indexes_count++] = iterator.get_index();
+	}
+
+	if (sorted_indexes_count > 1)
+	{
+		qsort_4byte(g_impact_globals.sorted_indexes, sorted_indexes_count, (sort_4byte_compare_function)impacts_score_compare, NULL);
+	}
+
+	match_assert(THIS_FILE, 798, sorted_indexes_count==g_impact_data->actual_count);
+
+	{
+		for (long sorted_indexes_index = 0; sorted_indexes_index < sorted_indexes_count; sorted_indexes_index++)
+		{
+			c_impact *impact = impact_get(g_impact_globals.sorted_indexes[sorted_indexes_index]);
+			impact->m_score_sorted_order = (char)sorted_indexes_index;
+		}
+	}
+
+	g_impact_globals.highest_score_index = sorted_indexes_count > 0 ? sorted_indexes_count - 1 : NONE;
+
+	match_assert(THIS_FILE, 809, g_impact_globals.highest_score_index==NONE || (IN_RANGE(g_impact_globals.highest_score_index, 0, c_impact::k_maximum_impact_count-1)&&IN_RANGE(g_impact_globals.highest_score_index, 0, sorted_indexes_count-1)));
+
+	{
+		real last_score = k_real_min;
+		for (long sorted_indexes_index = 0; sorted_indexes_index < sorted_indexes_count; sorted_indexes_index++)
+		{
+			c_impact *impact = impact_get(g_impact_globals.sorted_indexes[sorted_indexes_index]);
+
+			match_assert(THIS_FILE, 819, impact->get_score() >= last_score);
+
+			last_score = impact->get_score();
+		}
+	}
+}
+
+bool impacts_score_compare(long impact_index_a, long impact_index_b, void *ignored)
+{
+	c_impact *impact_a = impact_get(impact_index_a);
+	c_impact *impact_b = impact_get(impact_index_b);
+
+	return impact_a->get_score() > impact_b->get_score();
+}
+
+long impacts_get_highest_score_datum_index()
+{
+	long highest_score_impact_datum_index = NONE;
+
+	if (g_impact_globals.highest_score_index != NONE)
+	{
+		match_assert(THIS_FILE, 844, IN_RANGE(g_impact_globals.highest_score_index, 0, c_impact::k_maximum_impact_count-1));
+
+		long impact_datum_index = g_impact_globals.sorted_indexes[g_impact_globals.highest_score_index];
+		while (g_impact_globals.highest_score_index >= 0)
+		{
+			if (g_impact_globals.sorted_indexes[g_impact_globals.highest_score_index] != NONE)
+			{
+				highest_score_impact_datum_index = g_impact_globals.sorted_indexes[g_impact_globals.highest_score_index];
+				break;
+			}
+			g_impact_globals.highest_score_index--;
+		}
+
+		/* an original bug: this overwrites the result of the search with the value from before it: NONE, if the impact with the highest score
+		   was deleted, and then no room is made for a new impact */
+		highest_score_impact_datum_index = impact_datum_index;
+	}
+
+	return highest_score_impact_datum_index;
+}
+
+void impacts_pop_highest_score_datum_index()
+{
+	match_assert(THIS_FILE, 869, g_impact_globals.highest_score_index==NONE || IN_RANGE(g_impact_globals.highest_score_index, 0, c_impact::k_maximum_impact_count-1));
+
+	g_impact_globals.highest_score_index = g_impact_globals.highest_score_index > 0 ? g_impact_globals.highest_score_index - 1 : NONE;
+}
+
+void impacts_render_debug()
+{
+	c_data_iterator<c_impact> iterator;
+	iterator.begin(g_impact_data);
+	while (iterator.next())
+	{
+		c_impact *impact = iterator.get_datum();
+		if (impact->get_reference_count() > 0)
+		{
+			impact->render_debug(iterator.get_index());
+		}
+	}
+}
+
+bool c_impact::includes_point(s_contact_description const *contact_description, bool spatial_check)
+{
+	real distance_squared;
+
+	match_assert(THIS_FILE, 1057, contact_description != NULL);
+
+	bool const included = included_in_impact_type(m_havok_component_index_a, m_havok_component_index_b, contact_description->havok_component_index_a, contact_description->havok_component_index_b, m_global_material_index_a, m_global_material_index_b, contact_description->global_material_a, contact_description->global_material_b, m_vehicle_friction_point_index, contact_description->vehicle_friction_point_index, m_vehicle_friction_point_sound_only, contact_description->vehicle_friction_point_sound_only, m_constraint_reference.constraint_type, contact_description->constraint_reference.constraint_type) &&
+		(!spatial_check || included_in_impact_space(&m_world_space_position, &m_normal, &contact_description->world_space_position, &contact_description->normal, &distance_squared)) &&
+		passes_the_biped_test(contact_description->havok_component_index_a, contact_description->havok_component_index_b, &contact_description->world_space_position, &contact_description->normal);
+	return included;
+}
+
+long c_impact::get_reference_count() const
+{
+	match_assert(THIS_FILE, 1211, m_reference_count >= 0);
+	return m_reference_count;
+}
+
+void c_impact::add_reference(long impact_datum_index)
+{
+	match_assert(THIS_FILE, 1219, m_reference_count >= 0);
+	m_reference_count++;
+}
+
+c_impact::e_states c_impact::get_state() const
+{
+	match_assert(THIS_FILE, 1263, IN_RANGE(m_state, 0, k_state_count-1));
+	return (e_states)m_state;
+}
+
+bool c_impact::can_impulse_state_interupt_looping_state(long looping_state, real looping_scale, long impulse_state, real impulse_scale)
+{
+	bool can_interupt = false;
+
+	match_assert(THIS_FILE, 2466, IS_IMPACT_IMPULSE_STATE(impulse_state));
+	match_assert(THIS_FILE, 2467, IS_IMPACT_LOOPING_STATE(looping_state));
+
+	if (looping_state == _state_rolling && (looping_scale < 0.5f || impulse_scale > 0.25f))
+	{
+		can_interupt = true;
+	}
+
+	return can_interupt;
+}
+
+void c_impact::update_vehicle_impact(long impact_datum_index, s_contact_description const *contact_description, real_vector3d const *effect_direction, real grinding_magnitude, bool breaking)
+{
+	match_assert(THIS_FILE, 2630, m_vehicle_friction_point_index!=NONE);
+	match_assert(THIS_FILE, 2631, impact_get(impact_datum_index)==this);
+	match_assert(THIS_FILE, 2632, contact_description!=NULL);
+	match_assert(THIS_FILE, 2633, m_vehicle_friction_point_index==contact_description->vehicle_friction_point_index);
+	match_assert(THIS_FILE, 2634, effect_direction!=NULL);
+
+	m_normal = contact_description->normal;
+	m_world_space_position = contact_description->world_space_position;
+	m_collision_magnitude = 0.0f;
+	m_grinding_magnitude = grinding_magnitude;
+	m_effect_direction = *effect_direction;
+	m_vehicle_friction_point_breaking = breaking;
+}
+
+real c_impact::get_score() const
+{
+	return m_score;
 }

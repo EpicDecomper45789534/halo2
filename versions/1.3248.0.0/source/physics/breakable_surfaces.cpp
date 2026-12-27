@@ -38,6 +38,12 @@ enum
 	MAXIMUM_STRUCTURE_BSPS_PER_SCENARIO = 16
 };
 
+enum
+{
+	k_maximum_distributed_networking_breakable_surface_groups = 8,
+	k_maximum_distributed_networking_breakable_surfaces_per_group = 32
+};
+
 /* ---------- types */
 
 struct s_breakable_surface_globals
@@ -48,6 +54,10 @@ struct s_breakable_surface_globals
 };
 
 void breakable_surface_effect(long instanced_geometry_instance_index, long breakable_surface_index, s_damage_data const *damage_data, long seed_surface_index);
+long breakable_surface_list_index_get(long instanced_geometry_instance_index, long breakable_surface_index);
+static long breakable_surface_list_index_to_group_index(long list_index);
+
+long breakable_surface_group_entity_indices[k_maximum_distributed_networking_breakable_surface_groups];
 s_breakable_surface_globals *breakable_surface_globals;
 
 /* ---------- public code */
@@ -107,3 +117,53 @@ void distributed_client_breakable_surface_damage_effect(long instanced_geometry_
 }
 
 /* ---------- private code */
+
+long breakable_surface_group_get_entity_index(long group_index)
+{
+	long entity_index = NONE;
+
+	if (group_index >= 0 && group_index < k_maximum_distributed_networking_breakable_surface_groups)
+	{
+		entity_index = breakable_surface_group_entity_indices[group_index];
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: attempting to get an entity index with a bad group index 0x%08X", group_index));
+	}
+
+	return entity_index;
+}
+
+long breakable_surface_group_get_index(long instanced_geometry_instance_index, long breakable_surface_index)
+{
+	byte list_index = NONE;
+	long group_index = NONE;
+
+	match_assert(THIS_FILE, 567, breakable_surface_index==NONE || (breakable_surface_index>=0 && breakable_surface_index<(instanced_geometry_instance_index==NONE ? k_maximum_breakable_surfaces_per_structure_bsp : k_maximum_breakable_surfaces_per_instanced_geometry_instance)));
+
+	list_index = breakable_surface_list_index_get(instanced_geometry_instance_index, breakable_surface_index);
+	if (list_index != NONE)
+	{
+		group_index = breakable_surface_list_index_to_group_index(list_index);
+
+		match_assert(THIS_FILE, 597, group_index < k_maximum_distributed_networking_breakable_surface_groups);
+	}
+
+	return group_index;
+}
+
+long breakable_surface_offset_get(long instanced_geometry_instance_index, long breakable_surface_index)
+{
+	byte list_index = NONE;
+
+	match_assert(THIS_FILE, 616, breakable_surface_index==NONE || (breakable_surface_index>=0 && breakable_surface_index<(instanced_geometry_instance_index==NONE ? k_maximum_breakable_surfaces_per_structure_bsp : k_maximum_breakable_surfaces_per_instanced_geometry_instance)));
+
+	list_index = breakable_surface_list_index_get(instanced_geometry_instance_index, breakable_surface_index);
+
+	return list_index % k_maximum_distributed_networking_breakable_surfaces_per_group;
+}
+
+static long breakable_surface_list_index_to_group_index(long list_index)
+{
+	return list_index / k_maximum_distributed_networking_breakable_surfaces_per_group;
+}
