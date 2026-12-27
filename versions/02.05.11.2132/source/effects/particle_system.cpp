@@ -201,7 +201,7 @@ void c_particle_system::submit_systems(long scene_type)
 					{
 						c_particle_system const *data = system;
 
-						rasterizer_submit_transparent_geometry(particle_system_render_transparent, &data, sizeof(data), &system->m_world_orientation.position);
+						rasterizer_submit_transparent_geometry(particle_system_render_transparent, &data, sizeof(data), &system->m_world_orientation.position, NULL);
 					}
 				}
 				else

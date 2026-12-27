@@ -128,7 +128,7 @@ real_argb_color const *render_debug_unique_color(long index, real_argb_color *co
 {
 	match_assert(THIS_FILE, 146, color);
 
-	*color = global_render_debug_colors[index % (long)NUMBEROF(global_render_debug_colors)];
+	*color = global_render_debug_colors[abs(index) % (long)NUMBEROF(global_render_debug_colors)];
 
 	return color;
 }

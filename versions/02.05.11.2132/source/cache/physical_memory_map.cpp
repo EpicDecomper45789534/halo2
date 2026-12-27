@@ -15,7 +15,7 @@ enum
 	k_physical_memory_base_address = 0x80061000,
 	k_physical_memory_allocation_mask = 0x7fffffff,
 	k_physical_memory_cached_address_bit = 0x80000000,
-	k_physical_memory_total_size = 0x340d000,
+	k_physical_memory_total_size = 0x38ef000,
 	k_maximum_physical_allocations = 32
 };
 

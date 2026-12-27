@@ -353,6 +353,10 @@ static bool choose_turning_point(real_point2d const *start_point, real_point2d c
 	real_vector2d counterclockwise_to_obstructed;
 	real clockwise_angle;
 	real counterclockwise_angle;
+	real cw1;
+	real cw2;
+	real ccw1;
+	real ccw2;
 
 	normalize2d(vector_from_points2d(clockwise_turning_point, start_point, &clockwise_to_start));
 	normalize2d(vector_from_points2d(clockwise_turning_point, unobstructed_path_point, &clockwise_to_unobstructed));
@@ -361,10 +365,24 @@ static bool choose_turning_point(real_point2d const *start_point, real_point2d c
 	normalize2d(vector_from_points2d(counterclockwise_turning_point, unobstructed_path_point, &counterclockwise_to_unobstructed));
 	normalize2d(vector_from_points2d(counterclockwise_turning_point, obstructed_path_point, &counterclockwise_to_obstructed));
 
-	clockwise_angle = signed_angle_between_vectors2d(&clockwise_to_start, &clockwise_to_unobstructed) + signed_angle_between_vectors2d(&clockwise_to_unobstructed, &clockwise_to_obstructed);
-	counterclockwise_angle = -(signed_angle_between_vectors2d(&counterclockwise_to_start, &counterclockwise_to_unobstructed) + signed_angle_between_vectors2d(&counterclockwise_to_unobstructed, &counterclockwise_to_obstructed));
+	cw1 = signed_angle_between_vectors2d(&clockwise_to_start, &clockwise_to_unobstructed);
+	cw2 = signed_angle_between_vectors2d(&clockwise_to_unobstructed, &clockwise_to_obstructed);
+	ccw1 = signed_angle_between_vectors2d(&counterclockwise_to_start, &counterclockwise_to_unobstructed);
+	ccw2 = signed_angle_between_vectors2d(&counterclockwise_to_unobstructed, &counterclockwise_to_obstructed);
 
-	if (clockwise_angle > counterclockwise_angle)
+	if (ccw2 > 0.0f)
+	{
+		ccw2 -= k_2pi;
+	}
+	if (cw2 < 0.0f)
+	{
+		cw2 += k_2pi;
+	}
+
+	clockwise_angle = cw1 + cw2;
+	counterclockwise_angle = -(ccw1 + ccw2);
+
+	if (clockwise_angle < counterclockwise_angle)
 	{
 		*result = *clockwise_turning_point;
 		return true;

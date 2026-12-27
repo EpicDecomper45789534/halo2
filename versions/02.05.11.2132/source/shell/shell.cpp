@@ -18,7 +18,7 @@
 /* ---------- constants */
 
 #if defined(_XBOX)
-#define BUILD_TIME "23:54:15"
+#define BUILD_TIME "00:11:07"
 #elif defined(GUERILLA_BUILD)
 #define BUILD_APPLICATION "guerilla"
 #define BUILD_TIME "23:53:46"

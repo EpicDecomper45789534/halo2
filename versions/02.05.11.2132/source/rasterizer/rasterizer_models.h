@@ -79,10 +79,9 @@ struct s_rasterizer_model
 	bool unused_pad0;
 	byte model_alpha;
 	byte shadow_alpha;
-	unsigned long unused_pad1;
+	byte unused_pad1[4];
 	byte function_value_count;
 	byte change_color_count;
-	byte unused_pad2[3];
 	s_rasterizer_model_function_value function_values[k_maximum_rasterizer_model_function_values];
 	pixel32 change_colors[k_maximum_rasterizer_model_change_colors];
 	byte region_section_indices[MAXIMUM_REGIONS_PER_MODEL];

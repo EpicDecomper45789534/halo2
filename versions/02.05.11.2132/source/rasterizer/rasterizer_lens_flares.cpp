@@ -206,7 +206,7 @@ void rasterizer_lens_flare_submit(rasterizer_lens_flare_submit_parameters const 
 				(parameters->compressed_light_color>>24)>0)
 			{
 				long lens_flare_index = local_lens_flare_count++;
-				rasterizer_lens_flare_submit_parameters *lens_flare_parameters = lens_flare_parameters_get((short)lens_flare_index);
+				rasterizer_lens_flare_submit_parameters *lens_flare_parameters = &local_lens_flare_parameters[lens_flare_index];
 
 				csmemcpy(lens_flare_parameters, parameters, sizeof(*lens_flare_parameters));
 				if (parameters->light_identifier==NONE)
@@ -250,6 +250,7 @@ void rasterizer_lens_flare_submit(rasterizer_lens_flare_submit_parameters const 
 void rasterizer_lens_flares_submit_occlusion_tests(void)
 {
 	rasterizer_profile_begin(_rasterizer_profile_lens_flare_submit);
+	rasterizer_profile_insert_section_begin("lensflare occlusion", NULL);
 
 	if (rasterizer_debug_options.lens_flares && !rasterizer_screenshot_in_progress() && global_window_parameters.rasterizer_target==_rasterizer_target_render_primary && local_lens_flare_count>0)
 	{
@@ -272,10 +273,18 @@ void rasterizer_lens_flares_submit_occlusion_tests(void)
 				switch (definition->occlusion_offset_direction)
 				{
 				case _lens_flare_occlusion_offset_direction_toward_viewer:
-					point_from_line3d(&lens_flare_parameters->position, &global_window_parameters.camera.forward, -definition->occlusion_radius, &point);
+					{
+						real offset = -definition->occlusion_radius;
+
+						point_from_line3d(&lens_flare_parameters->position, &global_window_parameters.camera.forward, offset, &point);
+					}
 					break;
 				case _lens_flare_occlusion_offset_direction_marker_forward:
-					point_from_line3d(&lens_flare_parameters->position, &direction, k_sqrt2*definition->occlusion_radius, &point);
+					{
+						real offset = k_sqrt2*definition->occlusion_radius;
+
+						point_from_line3d(&lens_flare_parameters->position, &direction, offset, &point);
+					}
 					break;
 				case _lens_flare_occlusion_offset_direction_none:
 					point = lens_flare_parameters->position;
@@ -290,12 +299,14 @@ void rasterizer_lens_flares_submit_occlusion_tests(void)
 		rasterizer_widget_end();
 	}
 
+	rasterizer_profile_insert_section_end();
 	rasterizer_profile_end(_rasterizer_profile_lens_flare_submit);
 }
 
 void rasterizer_lens_flares_draw(void)
 {
 	rasterizer_profile_begin(_rasterizer_profile_lens_flare);
+	rasterizer_profile_insert_section_begin("lensflares draw", NULL);
 
 	if (rasterizer_debug_options.lens_flares && global_window_parameters.rasterizer_target==_rasterizer_target_render_primary && local_lens_flare_count>0)
 	{
@@ -495,5 +506,6 @@ void rasterizer_lens_flares_draw(void)
 		}
 	}
 
+	rasterizer_profile_insert_section_end();
 	rasterizer_profile_end(_rasterizer_profile_lens_flare);
 }
