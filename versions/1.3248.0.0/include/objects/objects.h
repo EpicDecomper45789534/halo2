@@ -583,7 +583,7 @@ long object_override_get_shader(long object_index);
 void object_set_body_vitality(long object_index, real vitality, short stun_ticks);
 void object_set_shield_stun(long object_index, long stun_ticks);
 void object_set_infinite_shield_stun(long object_index);
-void object_set_shield_vitality(long object_index, real vitality, short stun_ticks);
+void object_set_shield_vitality(long object_index, real vitality, short stun_ticks, bool over_charging);
 void object_set_region_state(long object_index, long object_region_count, byte const *object_region_state);
 void object_resurrect(long object_index);
 long object_list_children_by_definition(long parent_object_index, long object_definition_index);

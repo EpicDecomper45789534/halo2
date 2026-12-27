@@ -41,8 +41,10 @@ struct s_simulation_object_creation_data
 	char multiplayer_spawn_monitor_index;
 	byte unknown9[0x3];
 	s_emblem_info emblem_info;
-	byte unknown10[4];
+	long creator_team_index;
 };
+
+static_assert(sizeof(s_simulation_object_creation_data) == 0x14, "s_simulation_object_creation_data");
 
 struct s_simulation_object_state_data
 {
@@ -56,8 +58,10 @@ struct s_simulation_object_state_data
 	bool body_stun_ticks_is_zero;
 	real shield_vitality;
 	bool shield_stun_ticks_is_zero;
+	bool shield_charging;
+	bool shield_is_over_charging;
 	bool dead;
-	short owner_team_index;
+	char owner_team_index;
 	byte region_count;
 	byte region_state[MAXIMUM_REGIONS_PER_MODEL];
 	byte constraint_count;
@@ -66,12 +70,15 @@ struct s_simulation_object_state_data
 	s_simulation_object_interploation_data interpolation_data;
 };
 
+static_assert(sizeof(s_simulation_object_state_data) == 0x90, "s_simulation_object_state_data");
+
 class c_simulation_object_entity_definition :
 	public c_simulation_entity_definition
 {
 public:
 	virtual bool entity_replication_required_for_view_activation(s_simulation_entity const *entity);
 	virtual bool entity_attached_to_object();
+	virtual bool check_gameworld_attachment(long gamestate_index);
 	virtual void build_creation_data(long gamestate_index, long creation_data_size, void *creation_data);
 	virtual bool build_updated_state_data(s_simulation_entity const *entity, unsigned long *update_mask, long update_state_data_size, void *update_state_data);
 	virtual bool create_game_entity(long gamestate_index, long creation_data_size, void const *creation_data, unsigned long initial_update_mask, long initial_state_data_size, void const *initial_state_data);
