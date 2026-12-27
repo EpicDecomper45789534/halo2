@@ -152,6 +152,15 @@ s_new_hud_internal_globals *new_hud_globals = NULL;
 
 /* ---------- code */
 
+void hud_get_string(string_id id, c_static_wchar_string<512> *out_string)
+{
+	out_string->clear();
+	if (hud_globals != NULL && hud_globals->hud_strings.index != NONE)
+	{
+		string_list_get_normal_string(hud_globals->hud_strings.index, id, out_string);
+	}
+}
+
 s_new_hud_persistent_user_state *new_hud_get_persistent_user_state(long user_index)
 {
 	match_assert(THIS_FILE, 304, user_index>=0 && user_index<k_number_of_users);

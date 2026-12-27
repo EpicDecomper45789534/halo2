@@ -232,6 +232,108 @@ void simulation_action_weapon_state_update(long weapon_index)
 	}
 }
 
+void simulation_action_pickup_ammo(long unit_index, long item_definition_index, long weapon_definition_index, long ammo_count)
+{
+	if (unit_index != NONE && item_definition_index != NONE && weapon_definition_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		if (unit->unit.player_index != NONE)
+		{
+			struct item_definition *item_definition = item_definition_get(item_definition_index);
+
+			match_assert(THIS_FILE, 1555, item_definition);
+
+			long reference_object_index = unit_index;
+			s_simulation_unit_pickup_event_data event_data = { 0 };
+
+			if (FLAG(item_definition->object.type) & _object_mask_weapon)
+			{
+				event_data.definition_index = item_definition_index;
+			}
+			else
+			{
+				event_data.definition_index = weapon_definition_index;
+			}
+			event_data.pickup_type = _simulation_unit_pickup_type_ammo;
+			event_data.count = (short)ammo_count;
+
+			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
+		}
+	}
+}
+
+void simulation_action_pickup_equipment(long unit_index, long equipment_index)
+{
+	if (unit_index != NONE && equipment_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		if (unit->unit.player_index != NONE)
+		{
+			long reference_object_index = unit_index;
+			s_simulation_unit_pickup_event_data event_data = { 0 };
+
+			event_data.definition_index = equipment_index;
+			event_data.pickup_type = _simulation_unit_pickup_type_grenade;
+
+			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
+		}
+	}
+}
+
+void simulation_action_pickup_powerup(long unit_index, long equipment_index)
+{
+	if (unit_index != NONE && equipment_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		if (unit->unit.player_index != NONE)
+		{
+			long reference_object_index = unit_index;
+			s_simulation_unit_pickup_event_data event_data = { 0 };
+
+			event_data.definition_index = equipment_index;
+			event_data.pickup_type = _simulation_unit_pickup_type_powerup;
+
+			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
+		}
+	}
+}
+
+void simulation_action_pickup_weapon(long unit_index, long weapon_definition_index)
+{
+	if (unit_index != NONE && weapon_definition_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		if (unit->unit.player_index != NONE)
+		{
+			long reference_object_index = unit_index;
+			s_simulation_unit_pickup_event_data event_data = { 0 };
+
+			event_data.definition_index = weapon_definition_index;
+			event_data.pickup_type = _simulation_unit_pickup_type_weapon;
+
+			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
+		}
+	}
+}
+
+void simulation_action_teleporter_blocked(long unit_index)
+{
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		if (unit->unit.player_index != NONE)
+		{
+			long reference_object_index = unit_index;
+			s_simulation_unit_pickup_event_data event_data = { 0 };
+
+			event_data.definition_index = NONE;
+			event_data.pickup_type = _simulation_unit_pickup_type_teleporter_blocked;
+
+			simulation_event_generate_exclusive(_simulation_event_type_unit_pickup, 1, &reference_object_index, unit->unit.player_index, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_pickup].cancel_timer_milliseconds);
+		}
+	}
+}
+
 void simulation_action_apply_predicted_object(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity)
 {
 	long update_result = simulation_evaluate_position_update(object_index, _position_update_context_predicted, position, forward, up, translational_velocity, angular_velocity);

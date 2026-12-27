@@ -240,17 +240,24 @@ struct s_player_training_globals
 
 /* ---------- prototypes */
 
+void player_training_profile_data_set_completion_count_all(s_player_training_profile_data *data, bool completed);
 void player_training_profile_data_set_completion_count(s_player_training_profile_data *data, long training_index, long value);
 long player_training_profile_data_get_completion_count(s_player_training_profile_data const *data, long training_index);
+void player_training_load_profiles(void);
+void player_training_save_changes_to_profiles(e_training_data_save save_type);
 
 static bool training_is_completed(long user_index, long training_index);
-bool training_is_triggerable(long user_index, long training_index);
-bool training_is_satisfied(long user_index, long training_index);
+static bool training_is_triggerable(long user_index, long training_index);
+static long training_get_completion_count(long user_index, long training_index);
+static bool training_is_satisfied(long user_index, long training_index);
 static bool training_can_be_satisfied_when_not_triggered(long user_index, long training_index);
+string_id get_training_text(long training_index);
 s_player_training_entry_data *get_player_training_entry_data(long training_index);
 bool increment_training_completion(long training_index, s_player_training_user *user_data, s_player_training_entry_data const *training_data, s_player_training_state *training_state);
 char *player_training_get_debug_string(long training_index);
 bool unit_in_driving_seat(long unit_index, long desired_vehicle_type, bool any_valid_vehicle_type);
+bool player_training_draw_box(rectangle2d const *bounds);
+void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long first_corner);
 
 /* ---------- globals */
 
@@ -261,6 +268,21 @@ bool player_training_disable = true;
 long const c_recent_actions::k_recent_action_count;
 
 /* ---------- code */
+
+void player_training_profile_data_set_completion_count_all(s_player_training_profile_data *data, bool completed);
+
+void player_training_profile_data_set_completion_count(s_player_training_profile_data *data, long training_index, long value)
+{
+	match_assert(THIS_FILE, 328, data);
+	match_assert(THIS_FILE, 329, training_index>=0 && training_index<k_player_training_count);
+	match_assert(THIS_FILE, 330, value>=0 && value<4);
+
+	bool low_bit = TEST_BIT(value, 0);
+	bool high_bit = TEST_BIT(value, 1);
+
+	SET_BIT(data->training_blob_bitvector_low, training_index, low_bit);
+	SET_BIT(data->training_blob_bitvector_high, training_index, high_bit);
+}
 
 long player_training_profile_data_get_completion_count(s_player_training_profile_data const *data, long training_index)
 {
@@ -279,6 +301,16 @@ void player_training_initialize(void)
 {
 	player_training_globals = (s_player_training_globals *)game_state_malloc("player training globals", "globals", sizeof(s_player_training_globals));
 }
+
+void player_training_dispose(void);
+
+void player_training_initialize_for_new_map(void);
+
+void player_training_dispose_from_old_map(void);
+
+void player_training_notify_players_created(void);
+
+void player_training_handle_saved_game(long game_state_proc_flags);
 
 void player_training_examine_action(long player_index, player_action const *action)
 {
@@ -512,6 +544,12 @@ void player_training_update_player(long player_index)
 	}
 }
 
+void player_training_render_screen(long user_index);
+
+void player_training_load_profiles(void);
+
+void player_training_save_changes_to_profiles(e_training_data_save save_type);
+
 void player_training_unit_submitted_action(long player_index, long unit_index, long action_index, bool action_result)
 {
 	player_datum *player = player_get(player_index);
@@ -610,6 +648,12 @@ void player_training_activate_stealth(void)
 	}
 }
 
+void player_training_show_scripted_training_text(bool show);
+
+void player_training_set_scripted_training_text(string_id string_id_text);
+
+void player_training_enable_scripted(bool enable);
+
 static bool training_is_completed(long user_index, long training_index)
 {
 	bool complete = false;
@@ -624,6 +668,793 @@ static bool training_is_completed(long user_index, long training_index)
 	}
 
 	return complete;
+}
+
+static bool training_is_triggerable(long user_index, long training_index)
+{
+	bool triggerable = false;
+
+	s_player_training_user *user_data = &player_training_globals->users[user_index];
+	long player_index = player_index_from_user_index(user_index);
+	s_player_training_entry_data *training_data = get_player_training_entry_data(training_index);
+
+	if (player_index != NONE
+		&& training_data
+		&& (!TEST_BIT(training_data->flags, _player_training_not_in_multiplayer_bit) || !game_is_multiplayer()))
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(player->unit_index);
+
+			switch (training_index)
+			{
+			case _player_training_vehicle_look_stick:
+				if (!cinematic_in_progress()
+					&& unit->unit.parent_seat_index != NONE
+					&& unit->object.parent_object_index != NONE
+					&& unit_in_driving_seat(player->unit_index, NONE, true))
+				{
+					triggerable = true;
+
+					if (user_data->current_active_training_index != _player_training_vehicle_look_stick)
+					{
+						user_data->runtime_data.look_stick.initialized = false;
+					}
+				}
+				break;
+
+			case _player_training_vehicle_move_stick:
+				if (!cinematic_in_progress()
+					&& unit->unit.parent_seat_index != NONE
+					&& unit->object.parent_object_index != NONE
+					&& unit_in_driving_seat(player->unit_index, NONE, true))
+				{
+					triggerable = true;
+
+					if (user_data->current_active_training_index != _player_training_vehicle_move_stick)
+					{
+						user_data->runtime_data.move_stick.initialized = false;
+					}
+				}
+				break;
+
+			case _player_training_look_stick:
+				if (!cinematic_in_progress() && unit->object.parent_object_index == NONE)
+				{
+					triggerable = true;
+
+					if (user_data->current_active_training_index != _player_training_look_stick)
+					{
+						user_data->runtime_data.look_stick.initialized = false;
+					}
+				}
+				break;
+
+			case _player_training_move_stick:
+				if (!cinematic_in_progress() && unit->object.parent_object_index == NONE)
+				{
+					triggerable = true;
+
+					if (user_data->current_active_training_index != _player_training_move_stick)
+					{
+						user_data->runtime_data.move_stick.initialized = false;
+					}
+				}
+				break;
+
+			case _player_training_unzoom:
+				if (training_get_completion_count(user_index, _player_training_zoom) == 0
+					&& unit_get_zoom_level(player->unit_index) != NONE)
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_look_stick_long:
+				if (!cinematic_in_progress()
+					&& training_is_completed(user_index, _player_training_look_stick)
+					&& unit->object.parent_object_index == NONE)
+				{
+					triggerable = true;
+
+					if (user_data->current_active_training_index != _player_training_look_stick_long)
+					{
+						user_data->runtime_data.look_stick.initialized = false;
+					}
+				}
+				break;
+
+			case _player_training_exit_stationary_vehicle_passenger:
+				if (!cinematic_in_progress()
+					&& unit->object.parent_object_index != NONE
+					&& unit->unit.parent_seat_index != NONE)
+				{
+					unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
+					unit_definition *parent_unit_def = unit_definition_get(parent_unit->definition_index);
+					::unit_seat *unit_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1263, parent_unit_def)->unit.seats, unit->unit.parent_seat_index, ::unit_seat);
+
+					if (!unit_seat->flags.test(_unit_seat_driver_bit)
+						&& !unit_seat->flags.test(_unit_seat_gunner_bit)
+						&& !unit_seat->flags.test(_unit_seat_boarding_bit))
+					{
+						bool has_driver = false;
+						unit_passenger_iterator passenger_iterator;
+
+						unit_passenger_iterator_new(unit->object.parent_object_index, &passenger_iterator);
+						while (unit_passenger_iterator_next(&passenger_iterator))
+						{
+							if (passenger_iterator.passenger_seat_index != NONE && passenger_iterator.passenger_unit_index != player->unit_index)
+							{
+								::unit_seat *other_unit_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1280, parent_unit_def)->unit.seats, passenger_iterator.passenger_seat_index, ::unit_seat);
+
+								if (other_unit_seat->flags.test(_unit_seat_driver_bit))
+								{
+									has_driver = true;
+									break;
+								}
+							}
+						}
+
+						if (!has_driver)
+						{
+							triggerable = true;
+						}
+					}
+				}
+				break;
+
+			case _player_training_primary_trigger:
+				if (unit_get_current_primary_weapon(player->unit_index) != NONE
+					&& !motion_sensor_enemies_nearby(user_index))
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_melee_attack:
+				if (unit_get_current_primary_weapon(player->unit_index) != NONE
+					&& !motion_sensor_enemies_nearby(user_index)
+					&& training_is_completed(user_index, _player_training_primary_trigger))
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_flashlight:
+				triggerable = TEST_BIT(user_data->scripted_training, _scripted_training_flashlight_bit);
+				break;
+
+			case _player_training_crouch:
+				triggerable = TEST_BIT(user_data->scripted_training, _scripted_training_crouch_bit);
+				break;
+
+			case _player_training_stealth:
+				triggerable = TEST_BIT(user_data->scripted_training, _scripted_training_stealth_bit);
+				break;
+
+			case _player_training_grenades:
+				if (user_data->recent_grenade_pickup_timer > 0 && unit->unit.parent_seat_index == NONE)
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_team_chat:
+				if (game_is_multiplayer()
+					&& player->unit_index != NONE
+					&& game_engine_has_teams()
+					&& game_engine_get_current_talker(user_index) != NONE
+					&& voice_device_is_connected())
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_zoom:
+				if (!motion_sensor_enemies_nearby(user_index)
+					&& unit_get_current_primary_weapon(player->unit_index) != NONE
+					&& unit_get_current_secondary_weapon(player->unit_index) == NONE
+					&& weapon_is_zoomable(unit_get_current_primary_weapon(player->unit_index))
+					&& weapon_rotate_zoom_level(unit_get_current_primary_weapon(player->unit_index), 0) != NONE)
+				{
+					triggerable = true;
+
+					if (user_data->current_active_training_index != _player_training_zoom)
+					{
+						user_data->runtime_data.zoom.initialized = false;
+					}
+				}
+				break;
+
+			case _player_training_board_vehicle:
+				if (motion_sensor_slow_moving_boardable_enemy_vehicles_nearby(user_index) && unit->unit.parent_seat_index == NONE)
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_reload_when_safe:
+				if (!motion_sensor_enemies_nearby(user_index)
+					&& unit_get_current_primary_weapon(player->unit_index) != NONE)
+				{
+					weapon_interface_state weapon_state;
+
+					weapon_build_weapon_interface_state(unit_get_current_primary_weapon(player->unit_index), &weapon_state);
+
+					if (weapon_state.magazine_count > 0
+						&& weapon_state.magazines[0].rounds_loaded_maximum != 0
+						&& 2 * weapon_state.magazines[0].rounds_loaded <= weapon_state.magazines[0].rounds_loaded_maximum
+						&& weapon_state.magazines[0].rounds_inventory_maximum != 0
+						&& weapon_state.magazines[0].rounds_inventory > 0)
+					{
+						triggerable = true;
+					}
+				}
+				break;
+
+			case _player_training_fire_both_weapons:
+				if (unit_get_current_secondary_weapon(player->unit_index) != NONE
+					&& weapon_can_be_fired(unit_get_current_secondary_weapon(player->unit_index)))
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_ghost_guns:
+				if (unit_in_driving_seat(player->unit_index, _player_training_vehicle_type_ghost, false))
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_banshee_trick:
+				if (unit_in_driving_seat(player->unit_index, _player_training_vehicle_type_banshee, false))
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_banshee_bomb:
+				if (unit_in_driving_seat(player->unit_index, _player_training_vehicle_type_banshee, false))
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_warthog_slide:
+				if (unit_in_driving_seat(player->unit_index, _player_training_vehicle_type_warthog, false))
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_ghost_boost:
+				if (unit_in_driving_seat(player->unit_index, _player_training_vehicle_type_ghost, false))
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_banshee_boost:
+				if (unit_in_driving_seat(player->unit_index, _player_training_vehicle_type_banshee, false))
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_low_shields_take_cover:
+			{
+				unit_datum *player_unit = unit_get(player->unit_index);
+				real shield_threshold = 0.25f;
+
+				if (player_unit->object.shield_vitality < shield_threshold
+					|| (user_data->current_active_training_index == _player_training_low_shields_take_cover
+						&& training_is_completed(user_index, _player_training_shields_recharging_take_cover)))
+				{
+					triggerable = true;
+				}
+				break;
+			}
+
+			case _player_training_shields_recharging_take_cover:
+			{
+				unit_datum *player_unit = unit_get(player->unit_index);
+
+				if (player_unit->object.damage_flags.test(_object_shield_charging_bit)
+					&& (player_unit->object.shield_vitality < 0.25f || user_data->current_active_training_index == _player_training_shields_recharging_take_cover))
+				{
+					triggerable = true;
+				}
+				break;
+			}
+
+			case _player_training_activate_device_hold:
+				if (user_data->hold_watcher.m_current_interaction_type == _player_interaction_touch_device
+					&& user_data->hold_watcher.m_primary_hold_fails >= k_hold_fails_before_training)
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_enter_vehicle_hold:
+				if (user_data->hold_watcher.m_current_interaction_type == _player_interaction_enter_vehicle
+					&& user_data->hold_watcher.m_primary_hold_fails >= k_hold_fails_before_training)
+				{
+					vehicle_datum *vehicle = vehicle_try_and_get(user_data->hold_watcher.m_current_interaction_object_index);
+
+					if (vehicle)
+					{
+						::vehicle_definition *vehicle_definition = vehicle_definition_get(vehicle->definition_index);
+
+						if (vehicle_definition->vehicle.training_type != _player_training_vehicle_type_none)
+						{
+							triggerable = true;
+						}
+					}
+				}
+				break;
+
+			case _player_training_weapon_swap_hold:
+				if (user_data->hold_watcher.m_current_interaction_type == _player_interaction_pick_up_weapon
+					&& (TEST_BIT(user_data->hold_watcher.m_current_interaction_flags, _player_pick_up_weapon_primary_add_bit) || TEST_BIT(user_data->hold_watcher.m_current_interaction_flags, _player_pick_up_weapon_primary_swap_bit))
+					&& user_data->hold_watcher.m_primary_hold_fails >= k_hold_fails_before_training)
+				{
+					triggerable = true;
+				}
+				break;
+
+			case _player_training_dual_wield_hold:
+				if (user_data->hold_watcher.m_current_interaction_type == _player_interaction_pick_up_weapon
+					&& (TEST_BIT(user_data->hold_watcher.m_current_interaction_flags, _player_pick_up_weapon_secondary_add_bit) || TEST_BIT(user_data->hold_watcher.m_current_interaction_flags, _player_pick_up_weapon_secondary_swap_bit))
+					&& user_data->recently_switched_weapons_count >= k_hold_fails_before_training)
+				{
+					triggerable = true;
+				}
+				break;
+			}
+		}
+	}
+
+	return triggerable;
+}
+
+static long training_get_completion_count(long user_index, long training_index)
+{
+	long completion_count = 0;
+
+	match_assert(THIS_FILE, 1139, user_index!=NONE);
+
+	if (user_index != NONE)
+	{
+		s_player_training_user *user_data = &player_training_globals->users[user_index];
+
+		completion_count = player_training_profile_data_get_completion_count(&user_data->user_profile_data, training_index);
+	}
+
+	return completion_count;
+}
+
+static bool training_is_satisfied(long user_index, long training_index)
+{
+	bool satisfied = false;
+	s_player_training_user *user_data = &player_training_globals->users[user_index];
+	long player_index = player_index_from_user_index(user_index);
+
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(player->unit_index);
+
+			switch (training_index)
+			{
+			case _player_training_vehicle_look_stick:
+				if (user_data->current_active_training_index == _player_training_vehicle_look_stick)
+				{
+					if (!user_data->runtime_data.look_stick.initialized)
+					{
+						user_data->runtime_data.look_stick.initial_yaw = user_data->current_action.desired_facing_angles.yaw;
+						user_data->runtime_data.look_stick.initial_pitch = user_data->current_action.desired_facing_angles.pitch;
+						user_data->runtime_data.look_stick.initialized = true;
+					}
+					else
+					{
+						real current_yaw = user_data->current_action.desired_facing_angles.yaw;
+						real current_pitch = user_data->current_action.desired_facing_angles.pitch;
+						real delta_yaw = current_yaw - user_data->runtime_data.look_stick.initial_yaw;
+						real delta_pitch = current_pitch - user_data->runtime_data.look_stick.initial_pitch;
+						real k_enough = k_degrees_to_radians * 10.0f;
+
+						if (delta_yaw > _pi)
+						{
+							delta_yaw -= 2.0f * _pi;
+						}
+
+						if (delta_yaw < -_pi)
+						{
+							delta_yaw += 2.0f * _pi;
+						}
+
+						if (fabs(delta_yaw) > k_enough || fabs(delta_pitch) > k_enough)
+						{
+							satisfied = true;
+						}
+					}
+				}
+				break;
+
+			case _player_training_vehicle_move_stick:
+				if (user_data->current_active_training_index == _player_training_vehicle_move_stick)
+				{
+					if (!user_data->runtime_data.move_stick.initialized)
+					{
+						object_get_origin(player->unit_index, &user_data->runtime_data.move_stick.initial_origin);
+						user_data->runtime_data.move_stick.initialized = true;
+					}
+					else
+					{
+						real k_enough = 0.25f;
+						real_point3d current_location;
+
+						object_get_origin(player->unit_index, &current_location);
+
+						if (distance_squared3d(&current_location, &user_data->runtime_data.move_stick.initial_origin) > k_enough)
+						{
+							satisfied = true;
+						}
+					}
+				}
+				break;
+
+			case _player_training_look_stick:
+				if (user_data->current_active_training_index == _player_training_look_stick)
+				{
+					if (!user_data->runtime_data.look_stick.initialized)
+					{
+						user_data->runtime_data.look_stick.initial_yaw = user_data->current_action.desired_facing_angles.yaw;
+						user_data->runtime_data.look_stick.initial_pitch = user_data->current_action.desired_facing_angles.pitch;
+						user_data->runtime_data.look_stick.initialized = true;
+					}
+					else
+					{
+						real current_yaw = user_data->current_action.desired_facing_angles.yaw;
+						real current_pitch = user_data->current_action.desired_facing_angles.pitch;
+						real delta_yaw = current_yaw - user_data->runtime_data.look_stick.initial_yaw;
+						real delta_pitch = current_pitch - user_data->runtime_data.look_stick.initial_pitch;
+						real k_enough = k_degrees_to_radians * 10.0f;
+
+						if (delta_yaw > _pi)
+						{
+							delta_yaw -= 2.0f * _pi;
+						}
+
+						if (delta_yaw < -_pi)
+						{
+							delta_yaw += 2.0f * _pi;
+						}
+
+						if (fabs(delta_yaw) > k_enough || fabs(delta_pitch) > k_enough)
+						{
+							satisfied = true;
+						}
+					}
+				}
+				break;
+
+			case _player_training_move_stick:
+				if (user_data->current_active_training_index == _player_training_move_stick)
+				{
+					if (!user_data->runtime_data.move_stick.initialized)
+					{
+						user_data->runtime_data.move_stick.initial_origin = unit_get(player->unit_index)->object.relative_position;
+						user_data->runtime_data.move_stick.initialized = true;
+					}
+					else
+					{
+						real k_enough = 0.25f;
+						real_point3d current_location = unit_get(player->unit_index)->object.relative_position;
+
+						if (distance_squared3d(&current_location, &user_data->runtime_data.move_stick.initial_origin) > k_enough)
+						{
+							satisfied = true;
+						}
+					}
+				}
+				break;
+
+			case _player_training_unzoom:
+				if (unit_get_zoom_level(player->unit_index) == NONE)
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_look_stick_long:
+				if (user_data->current_active_training_index == _player_training_look_stick_long)
+				{
+					if (!user_data->runtime_data.look_stick.initialized)
+					{
+						user_data->runtime_data.look_stick.enough_right = false;
+						user_data->runtime_data.look_stick.enough_left = false;
+						user_data->runtime_data.look_stick.initial_yaw = user_data->current_action.desired_facing_angles.yaw;
+						user_data->runtime_data.look_stick.initialized = true;
+					}
+					else
+					{
+						real current_yaw = user_data->current_action.desired_facing_angles.yaw;
+						real delta_yaw = current_yaw - user_data->runtime_data.look_stick.initial_yaw;
+						real k_enough = k_degrees_to_radians * 20.0f;
+
+						if (delta_yaw > _pi)
+						{
+							delta_yaw -= 2.0f * _pi;
+						}
+
+						if (delta_yaw < -_pi)
+						{
+							delta_yaw += 2.0f * _pi;
+						}
+
+						if (delta_yaw < -k_enough)
+						{
+							user_data->runtime_data.look_stick.enough_right = true;
+						}
+
+						if (delta_yaw > k_enough)
+						{
+							user_data->runtime_data.look_stick.enough_left = true;
+						}
+
+						if (user_data->runtime_data.look_stick.enough_left && user_data->runtime_data.look_stick.enough_right)
+						{
+							satisfied = true;
+						}
+					}
+				}
+				break;
+
+			case _player_training_exit_stationary_vehicle_passenger:
+				if (user_data->recent_actions.did_player_recently_perform_action(_unit_action_vehicle_exit, game_tick_rate()))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_primary_trigger:
+				if (user_data->recent_weapon_kill_timer > 0)
+				{
+					satisfied = true;
+					user_data->recent_weapon_kill_timer = 0;
+				}
+				break;
+
+			case _player_training_melee_attack:
+				if (user_data->recent_melee_kill_timer > 0)
+				{
+					satisfied = true;
+					user_data->recent_melee_kill_timer = 0;
+				}
+				break;
+
+			case _player_training_flashlight:
+				if (TEST_BIT_64(user_data->current_action.control_flags, _unit_control_vision_mode_bit))
+				{
+					satisfied = true;
+					SET_BIT(user_data->scripted_training, _scripted_training_flashlight_bit, false);
+				}
+				break;
+
+			case _player_training_crouch:
+				if (TEST_BIT_64(user_data->current_action.control_flags, _unit_control_crouch_modifier_bit))
+				{
+					satisfied = true;
+					SET_BIT(user_data->scripted_training, _scripted_training_crouch_bit, false);
+				}
+				break;
+
+			case _player_training_stealth:
+				if (TEST_BIT_64(user_data->current_action.control_flags, _unit_control_vision_mode_bit))
+				{
+					satisfied = true;
+					SET_BIT(user_data->scripted_training, _scripted_training_stealth_bit, false);
+				}
+				break;
+
+			case _player_training_grenades:
+				if (user_data->recent_grenade_kill_timer > 0)
+				{
+					satisfied = true;
+					user_data->recent_grenade_kill_timer = 0;
+				}
+				break;
+
+			case _player_training_rear_melee:
+				break;
+
+			case _player_training_team_chat:
+				if (game_is_multiplayer()
+					&& player->unit_index != NONE
+					&& game_engine_has_teams()
+					&& player->controller_index != k_no_controller)
+				{
+					gamepad_state const *state = input_get_gamepad_state(player->controller_index);
+
+					if (state)
+					{
+						bool talking = state->button_frames[_gamepad_analog_button_black] > 0 || state->button_frames[_gamepad_binary_button_dpad_up] > 0;
+
+						if (talking)
+						{
+							satisfied = true;
+						}
+					}
+				}
+				break;
+
+			case _player_training_zoom:
+				if (user_data->current_active_training_index == _player_training_zoom)
+				{
+					if (!user_data->runtime_data.zoom.initialized)
+					{
+						user_data->runtime_data.zoom.initialized = true;
+						user_data->runtime_data.zoom.zoom_ticks = 0;
+					}
+					else
+					{
+						if (unit_get_zoom_level(player->unit_index) != NONE)
+						{
+							user_data->runtime_data.zoom.zoom_ticks++;
+						}
+						else
+						{
+							user_data->runtime_data.zoom.zoom_ticks = 0;
+						}
+
+						if (user_data->runtime_data.zoom.zoom_ticks > game_tick_rate() / 2)
+						{
+							satisfied = true;
+						}
+					}
+				}
+				break;
+
+			case _player_training_board_vehicle:
+				if (user_data->recent_actions.did_player_recently_perform_action(_unit_action_vehicle_board, game_tick_rate()))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_reload_when_safe:
+				if (unit_get_current_primary_weapon(player->unit_index) != NONE)
+				{
+					weapon_interface_state weapon_state;
+
+					weapon_build_weapon_interface_state(unit_get_current_primary_weapon(player->unit_index), &weapon_state);
+
+					if (weapon_state.magazine_count > 0
+						&& weapon_state.magazines[0].rounds_loaded_maximum != 0
+						&& weapon_state.magazines[0].rounds_loaded < weapon_state.magazines[0].rounds_loaded_maximum
+						&& TEST_BIT_64(unit->unit.control_flags, _unit_control_reload_bit))
+					{
+						satisfied = true;
+					}
+				}
+				break;
+
+			case _player_training_fire_both_weapons:
+				if (TEST_BIT_64(user_data->current_action.control_flags, _unit_control_secondary_weapon_primary_trigger_bit))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_ghost_guns:
+				if (TEST_BIT_64(user_data->current_action.control_flags, _unit_control_primary_weapon_primary_trigger_bit))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_banshee_trick:
+				if (unit_in_driving_seat(player->unit_index, _player_training_vehicle_type_banshee, false)
+					&& vehicle_is_running_trick(unit->object.parent_object_index))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_banshee_bomb:
+				if (TEST_BIT_64(user_data->current_action.control_flags, _unit_control_tertiary_weapon_bit))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_warthog_slide:
+				if (TEST_BIT_64(user_data->current_action.control_flags, _unit_control_e_brake_bit))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_ghost_boost:
+				if (TEST_BIT_64(user_data->current_action.control_flags, _unit_control_boost_bit))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_banshee_boost:
+				if (TEST_BIT_64(user_data->current_action.control_flags, _unit_control_boost_bit))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_low_shields_take_cover:
+			{
+				unit_datum *player_unit = unit_get(player->unit_index);
+
+				if (player_unit->object.shield_vitality >= 0.9999f)
+				{
+					satisfied = true;
+				}
+				break;
+			}
+
+			case _player_training_shields_recharging_take_cover:
+			{
+				unit_datum *player_unit = unit_get(player->unit_index);
+
+				if (player_unit->object.shield_vitality >= 0.9999f)
+				{
+					satisfied = true;
+				}
+				break;
+			}
+
+			case _player_training_activate_device_hold:
+				if (user_data->recently_touched_device_timer > 0)
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_enter_vehicle_hold:
+				if (user_data->recent_actions.did_player_recently_perform_action(_unit_action_vehicle_enter, game_tick_rate()))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_weapon_swap_hold:
+				if (user_data->hold_watcher.m_current_interaction_type == _player_interaction_pick_up_weapon
+					&& (TEST_BIT(user_data->hold_watcher.m_current_interaction_flags, _player_pick_up_weapon_primary_add_bit) || TEST_BIT(user_data->hold_watcher.m_current_interaction_flags, _player_pick_up_weapon_primary_swap_bit))
+					&& user_data->hold_watcher.m_primary_hold_fails >= k_hold_fails_before_training
+					&& TEST_BIT(user_data->current_action.action_flags, _player_action_primary_held_bit))
+				{
+					satisfied = true;
+				}
+				break;
+
+			case _player_training_dual_wield_hold:
+				if (user_data->hold_watcher.m_current_interaction_type == _player_interaction_pick_up_weapon
+					&& (TEST_BIT(user_data->hold_watcher.m_current_interaction_flags, _player_pick_up_weapon_secondary_add_bit) || TEST_BIT(user_data->hold_watcher.m_current_interaction_flags, _player_pick_up_weapon_secondary_swap_bit))
+					&& TEST_BIT(user_data->current_action.action_flags, _player_action_secondary_held_bit))
+				{
+					satisfied = true;
+				}
+				break;
+			}
+		}
+	}
+
+	return satisfied;
 }
 
 inline bool c_recent_actions::did_player_recently_perform_action(long action_index, long max_time_ago)
@@ -661,6 +1492,8 @@ static bool training_can_be_satisfied_when_not_triggered(long user_index, long t
 
 	return can_be_satisfied_when_not_triggered;
 }
+
+string_id get_training_text(long training_index);
 
 void c_hold_watcher::check_action(long user_index, player_action const *action)
 {
@@ -700,6 +1533,7 @@ s_player_training_entry_data *get_player_training_entry_data(long training_index
 }
 
 /* the name is a guess; in the game user_interface_text.cpp calls it for the icons of the buttons */
+s_player_training_entry_data *player_training_get_current_entry_data(void);
 
 bool increment_training_completion(long training_index, s_player_training_user *user_data, s_player_training_entry_data const *training_data, s_player_training_state *training_state)
 {
@@ -869,3 +1703,7 @@ void player_training_notify_grenade_pickup(long player_index)
 		user_data->recent_grenade_pickup_timer = game_tick_rate();
 	}
 }
+
+bool player_training_draw_box(rectangle2d const *bounds);
+
+void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long first_corner);

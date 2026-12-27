@@ -30,6 +30,67 @@ c_group_widget::c_group_widget(e_widget_type widget_type, short controller_mask)
 {
 }
 
+void c_group_widget::setup_from_skin(point2d const *bottom_left, s_list_item_skin_definition const *skin)
+{
+	match_assert(THIS_FILE, 28, bottom_left!=NULL);
+	match_assert(THIS_FILE, 29, skin!=NULL);
+
+	long i;
+
+	for (i = 0; i < skin->bitmap_blocks.count; i++)
+	{
+		c_bitmap_widget *bitmap = add_bitmap_block_from_tag_block_reference(TAG_BLOCK_GET_ELEMENT(&skin->bitmap_blocks, i, s_bitmap_block_reference));
+		if (bitmap != NULL)
+		{
+			rectangle2d bounds;
+			bitmap->get_unprojected_bounds(&bounds);
+			offset_rectangle2d(&bounds, 0, ABS(bounds.y1 - bounds.y0));
+			bitmap->set_bounds(offset_rectangle2d(&bounds, bottom_left->x, bottom_left->y));
+			bitmap->set_tag_block_index(i);
+		}
+	}
+
+	for (i = 0; i < skin->hud_blocks.count; i++)
+	{
+		c_hud_widget *hud = add_hud_block_from_tag_block_reference(TAG_BLOCK_GET_ELEMENT(&skin->hud_blocks, i, s_hud_block_reference));
+		if (hud != NULL)
+		{
+			rectangle2d bounds;
+			hud->get_unprojected_bounds(&bounds);
+			offset_rectangle2d(&bounds, 0, ABS(bounds.y1 - bounds.y0));
+			hud->set_bounds(offset_rectangle2d(&bounds, bottom_left->x, bottom_left->y));
+			hud->set_tag_block_index(i);
+		}
+	}
+
+	for (i = 0; i < skin->player_blocks.count; i++)
+	{
+		s_player_block_reference *player_block = TAG_BLOCK_GET_ELEMENT(&skin->player_blocks, i, s_player_block_reference);
+		for (long j = 0; j < player_block->maximum_player_count; j++)
+		{
+			c_player_widget *player = add_player_block_from_tag_block_reference(bottom_left, j, player_block);
+			if (player != NULL)
+			{
+				rectangle2d bounds;
+				player->get_unprojected_bounds(&bounds);
+				offset_rectangle2d(&bounds, 0, ABS(bounds.y1 - bounds.y0));
+				player->set_tag_block_index(i);
+			}
+		}
+	}
+
+	for (i = 0; i < skin->text_blocks.count; i++)
+	{
+		c_text_widget *text = add_text_block_from_tag_block_reference(i, TAG_BLOCK_GET_ELEMENT(&skin->text_blocks, i, s_text_block_reference));
+		if (text != NULL)
+		{
+			rectangle2d bounds;
+			text->get_unprojected_bounds(&bounds);
+			text->set_bounds(offset_rectangle2d(&bounds, bottom_left->x, bottom_left->y));
+		}
+	}
+}
+
 c_bitmap_widget *c_group_widget::add_bitmap_block_from_tag_block_reference(s_bitmap_block_reference *reference)
 {
 	match_assert(THIS_FILE, 111, reference!=NULL);

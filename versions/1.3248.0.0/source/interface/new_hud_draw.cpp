@@ -60,6 +60,17 @@ struct s_new_hud_quad_vertex
 	unsigned long color;
 };
 
+/* ---------- prototypes */
+
+static void new_hud_get_bitmap_widget_bitmap_data(
+	long user_index,
+	s_new_hud_temporary_user_state *state,
+	s_hud_bitmap_widget_definition const *definition,
+	long *out_bitmap_index,
+	long *out_width,
+	long *out_height,
+	real_rectangle2d *out_texture_bounds);
+
 /* ---------- globals */
 
 shader_extern_info g_shader_extern_info;
@@ -88,16 +99,6 @@ bool new_hud_use_elite_hud(long user_index)
 
 	return result;
 }
-
-void new_hud_get_bitmap_widget_bitmap_data(
-	long user_index,
-	s_new_hud_temporary_user_state *state,
-	s_hud_bitmap_widget_definition const *definition,
-	long *out_bitmap_index,
-	long *out_width,
-	long *out_height,
-	real_rectangle2d *out_texture_bounds);
-
 
 real new_hud_get_function_value(long user_index, string_id name)
 {
@@ -189,6 +190,71 @@ bool new_hud_is_bitmap_widget_cached(
 	}
 
 	return result;
+}
+
+static void new_hud_get_bitmap_widget_bitmap_data(
+	long user_index,
+	s_new_hud_temporary_user_state *state,
+	s_hud_bitmap_widget_definition const *definition,
+	long *out_bitmap_index,
+	long *out_width,
+	long *out_height,
+	real_rectangle2d *out_texture_bounds)
+{
+	*out_bitmap_index = NONE;
+
+	if (definition->shader.index != NONE && definition->bitmap.index != NONE)
+	{
+		bitmap_group *bitmap_group = bitmap_group_get(definition->bitmap.index);
+
+		if (definition->fullscreen_sequence_index >= 0 && definition->fullscreen_sequence_index < match_assert_return(THIS_FILE, 544, bitmap_group)->sequences.count)
+		{
+			bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&bitmap_group->sequences, definition->fullscreen_sequence_index, bitmap_group_sequence);
+
+			if (match_assert_return(THIS_FILE, 547, sequence)->sprites.count > 0)
+			{
+				long sprite_index = 0;
+
+				if (sequence->sprites.count > 1 && new_hud_use_elite_hud(user_index))
+				{
+					sprite_index = 1;
+				}
+
+				bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, sprite_index, bitmap_group_sprite);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, sprite->bitmap_index, bitmap_data);
+
+				*out_width = match_assert_return(THIS_FILE, 561, bitmap)->width;
+				*out_height = bitmap->height;
+				*out_bitmap_index = sprite->bitmap_index;
+				*out_texture_bounds = sprite->bounds;
+			}
+			else if (sequence->bitmap_count > 0)
+			{
+				long bitmap_offset = 0;
+
+				if (sequence->bitmap_count > 1 && new_hud_use_elite_hud(user_index))
+				{
+					bitmap_offset = 1;
+				}
+
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, sequence->first_bitmap_index + bitmap_offset, bitmap_data);
+
+				*out_width = match_assert_return(THIS_FILE, 579, bitmap)->width;
+				*out_height = bitmap->height;
+				*out_bitmap_index = sequence->first_bitmap_index + bitmap_offset;
+				set_real_rectangle2d(out_texture_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
+			}
+		}
+		else if (definition->fullscreen_sequence_index == 0 && match_assert_return(THIS_FILE, 587, bitmap_group)->sequences.count == 0 && bitmap_group->bitmaps.count > 0)
+		{
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, 0, bitmap_data);
+
+			*out_width = match_assert_return(THIS_FILE, 591, bitmap)->width;
+			*out_height = bitmap->height;
+			*out_bitmap_index = 0;
+			set_real_rectangle2d(out_texture_bounds, 0.0f, 1.0f, 0.0f, 1.0f);
+		}
+	}
 }
 
 bool new_hud_is_screen_effect_widget_cached(

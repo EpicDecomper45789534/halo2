@@ -92,6 +92,15 @@ void c_screen_pause_game::restart_level(s_event_record *const &event)
 	transition_out();
 }
 
+void c_screen_pause_game::controller_settings(s_event_record *const &event)
+{
+	transition_out();
+
+	c_screen_widget_setup_parameters parameters;
+	parameters.initialize(FLAG(event->controller), get_channel(), get_render_window(), c_screen_pause_settings::load);
+	parameters.load();
+}
+
 void c_screen_pause_game::save_and_quit(s_event_record *const &event)
 {
 	e_ui_error error = _ui_error_confirm_save_and_exit_campaign;

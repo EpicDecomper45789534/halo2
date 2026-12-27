@@ -959,6 +959,88 @@ void c_screen_virtual_keyboard::set_variant_saved_game_file_type(e_saved_game_fi
 	m_variant_saved_game_file_type = variant_type;
 }
 
+void c_screen_virtual_keyboard::done()
+{
+	bool should_transition_out = true;
+
+	if (m_context != _context_text_chat_message)
+	{
+		wchar_t tmp[k_escaped_buffer_length];
+
+		match_assert(THIS_FILE, 1520, m_buffer_length < NUMBEROF(tmp));
+		wchar_string_escape(tmp, NUMBEROF(tmp), m_buffer, m_buffer_length);
+		wcscpy_s(m_buffer, m_buffer_length, tmp);
+	}
+
+	switch (m_context)
+	{
+	case _context_new_player_profile_name:
+		should_transition_out = done_context_new_player_profile_name();
+		break;
+	case _context_new_player_profile_name_from_start_screen:
+		should_transition_out = done_context_new_player_profile_name_from_start_screen();
+		break;
+	case _context_new_player_profile_name_from_controller_sign_in:
+		should_transition_out = done_context_new_player_profile_name_from_controller_sign_in();
+		break;
+	case _context_new_player_profile_name_from_solo_campaign_start:
+		should_transition_out = done_context_new_player_profile_name_from_solo_campaign_start();
+		break;
+	case _context_edit_player_profile_name:
+		should_transition_out = done_context_edit_player_profile_name();
+		break;
+	case _context_new_variant_name:
+	case _context_rename_default_variant_name:
+		should_transition_out = done_context_new_variant_name();
+		break;
+	case _context_edit_variant_name:
+		should_transition_out = done_context_edit_variant_name();
+		break;
+	case _context_new_playlist_name:
+		should_transition_out = done_context_new_playlist_name();
+		break;
+	case _context_edit_playlist_name:
+		should_transition_out = done_context_edit_playlist_name();
+		break;
+	case _context_new_saved_film_name:
+		should_transition_out = done_context_new_saved_film_name();
+		break;
+	case _context_edit_saved_film_name:
+		should_transition_out = done_context_edit_saved_film_name();
+		break;
+	case _context_name_network_squad:
+		should_transition_out = done_context_name_network_squad();
+		break;
+	case _context_dot_command:
+		should_transition_out = done_context_dot_command();
+		break;
+	case _context_text_chat_message:
+		should_transition_out = done_context_text_chat_message();
+		break;
+	case _context_text_message:
+		should_transition_out = done_context_text_message();
+		break;
+	case _context_search_description:
+		should_transition_out = done_context_search_description();
+		break;
+	case _context_none:
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1550);
+	}
+
+	if (should_transition_out)
+	{
+		transition_out();
+	}
+}
+
+bool c_screen_virtual_keyboard::done_context_text_chat_message()
+{
+	c_screen_multiplayer_pregame_lobby::set_text_chat_message_entered();
+	return true;
+}
+
 bool c_screen_virtual_keyboard::done_context_new_player_profile_name()
 {
 	c_screen_widget_setup_parameters parameters;
@@ -1151,6 +1233,29 @@ bool c_screen_virtual_keyboard::done_context_edit_variant_name()
 	return result;
 }
 
+bool c_screen_virtual_keyboard::done_context_new_playlist_name()
+{
+	return true;
+}
+
+bool c_screen_virtual_keyboard::done_context_edit_playlist_name()
+{
+	bool result = true;
+	return result;
+}
+
+bool c_screen_virtual_keyboard::done_context_new_saved_film_name()
+{
+	bool result = true;
+	return result;
+}
+
+bool c_screen_virtual_keyboard::done_context_edit_saved_film_name()
+{
+	bool result = true;
+	return result;
+}
+
 bool c_screen_virtual_keyboard::done_context_name_network_squad()
 {
 	bool result = true;
@@ -1158,7 +1263,30 @@ bool c_screen_virtual_keyboard::done_context_name_network_squad()
 	return result;
 }
 
+bool c_screen_virtual_keyboard::done_context_dot_command()
+{
+	bool result = true;
+	return result;
+}
+
+bool c_screen_virtual_keyboard::done_context_search_description()
+{
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+
+	if (profile != NULL)
+	{
+		wcscpy_s(profile->search.description, NUMBEROF(profile->search.description), m_buffer);
+	}
+
+	return true;
+}
+
 /* nothing is left of it */
+
+bool c_screen_virtual_keyboard::done_context_text_message()
+{
+	return m_text_verification_task_index == NONE;
+}
 
 bool c_screen_virtual_keyboard::insert_character(wchar_t character)
 {

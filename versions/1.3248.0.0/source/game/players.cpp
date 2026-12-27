@@ -202,11 +202,14 @@ void players_verify(void);
 #else
 #define players_verify() ((void)0)
 #endif
+void players_coop_update_respawn(void);
 void player_validate_configuration(long player_index, s_player_configuration *configuration_data);
 void player_reset(long player_index, bool initial_creation, game_player_options const *options);
+static void player_teleport_on_bsp_switch(long player_index, long source_unit_index, real_point3d const *position, real_point3d const *vehicle_position);
 bool player_teleport_internal(long player_index, long source_unit_index, real_point3d const *position, bool play_coop_spawn_effect);
 void player_leave_game_internal(long player_index);
 static void player_powerup_on(long player_index, short powerup_type);
+static void player_powerup_additional(long player_index, short powerup_type);
 void players_death_status_update(void);
 long players_build_weapon_from_persistent_campaign_data(s_persistent_campaign_weapon const *campaign_weapon, long unit_index, bool *invalid_weapon_found);
 
@@ -241,6 +244,163 @@ void players_dispose(void)
 	{
 		players_globals = NULL;
 	}
+}
+
+void player_positions_initialize_for_new_structure_bsp(void)
+{
+	if (players_globals->bsp_switch_trigger_volume_index != NONE)
+	{
+		scenario const *scenario = global_scenario_get();
+		scenario_bsp_switch_trigger_volume *trigger = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 444, scenario)->bsp_switch_trigger_volumes, players_globals->bsp_switch_trigger_volume_index, scenario_bsp_switch_trigger_volume);
+		player_datum const *switching_player = player_get(players_globals->bsp_switch_player_index);
+
+		match_assert(THIS_FILE, 447, trigger);
+
+		if (trigger->cutscene_flag_indices[1] != NONE)
+		{
+			real_vector3d offset;
+			real_point3d const *destination = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 455, scenario)->cutscene_flags, trigger->cutscene_flag_indices[1], scenario_cutscene_flag)->position;
+			real_point3d const *source;
+
+			if (trigger->cutscene_flag_indices[0] != NONE)
+			{
+				source = &TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 460, scenario)->cutscene_flags, trigger->cutscene_flag_indices[0], scenario_cutscene_flag)->position;
+			}
+			else
+			{
+				scenario_trigger_volume *trigger_volume = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 464, scenario)->trigger_volumes, trigger->trigger_volume_index, scenario_trigger_volume);
+
+				match_assert(THIS_FILE, 467, trigger_volume && trigger_volume->object_name_index==NONE);
+				source = &trigger_volume->position;
+			}
+
+			vector_from_points3d(source, destination, &offset);
+			object_marker_begin();
+
+			{
+				c_data_iterator<player_datum> player_iterator;
+				player_iterator.begin(player_data);
+				while (player_iterator.next())
+				{
+					player_datum *player = player_iterator.get_datum();
+
+					if (player->unit_index != NONE)
+					{
+						long object_index = object_get_ultimate_parent(player->unit_index);
+
+						if (object_mark(object_index))
+						{
+							real_point3d origin;
+
+							object_get_origin(object_index, &origin);
+							point_from_line3d(&origin, &offset, 1.0f, &origin);
+							object_set_position(object_index, &origin, NULL, NULL, NULL);
+						}
+					}
+				}
+			}
+
+			object_marker_end();
+		}
+
+		if (players_globals->players_in_game_count > 1)
+		{
+			bool use_good_point = false;
+			bool use_good_vehicle_point = false;
+			real_point3d safe_point;
+			real_point3d vehicle_garage_point;
+
+			if (trigger->cutscene_flag_indices[2] != NONE)
+			{
+				scenario_cutscene_flag *cutscene_flag = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 514, scenario)->cutscene_flags, trigger->cutscene_flag_indices[2], scenario_cutscene_flag);
+				real offset = 0.0f;
+				real_point3d test_point = cutscene_flag->position;
+
+				/* an original bug: neither offset nor point changes, so a flag inside of a wall makes this loop endless */
+				while (offset < 0.3f)
+				{
+					if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &test_point, NONE, NONE))
+					{
+						use_good_point = true;
+						safe_point = test_point;
+						break;
+					}
+				}
+			}
+
+			if (trigger->cutscene_flag_indices[3] != NONE)
+			{
+				scenario_cutscene_flag *cutscene_flag = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 533, scenario)->cutscene_flags, trigger->cutscene_flag_indices[3], scenario_cutscene_flag);
+				match_assert(THIS_FILE, 534, cutscene_flag);
+				real offset = 0.0f;
+				real_point3d test_point = cutscene_flag->position;
+
+				/* an original bug: neither offset nor point changes, so a flag inside of a wall makes this loop endless */
+				while (offset < 0.3f)
+				{
+					if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &test_point, NONE, NONE))
+					{
+						use_good_vehicle_point = true;
+						vehicle_garage_point = test_point;
+						vehicle_garage_point.z += 1.0f;
+						break;
+					}
+				}
+			}
+
+			{
+				real_point3d biped_position;
+				real height;
+				real width;
+
+				biped_get_physics_pill(switching_player->unit_index, &biped_position, &height, &width);
+
+				if (use_good_point)
+				{
+					safe_point.z += width;
+				}
+				else if (!collision_test_point(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_instanced_geometry_bit) | FLAG(_collision_test_front_facing_surfaces_bit), &biped_position, NONE, NONE))
+				{
+					safe_point = biped_position;
+					use_good_point = true;
+				}
+			}
+
+			if (use_good_point)
+			{
+				c_data_iterator<player_datum> player_iterator;
+				player_iterator.begin(player_data);
+				while (player_iterator.next())
+				{
+					long player_index = player_iterator.get_index();
+
+					if (player_index != players_globals->bsp_switch_player_index)
+					{
+						ai_handle_player_bsp_teleport(player_index, global_structure_bsp_index_get());
+						player_teleport_on_bsp_switch(player_index, switching_player->unit_index, &safe_point, use_good_vehicle_point ? &vehicle_garage_point : NULL);
+					}
+				}
+			}
+			else
+			{
+				error(_error_silent, "### WARNING couldn't find a safe point in the bsp to teleport to");
+			}
+		}
+
+		players_globals->bsp_switch_trigger_volume_index = NONE;
+	}
+
+	{
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+			player->cluster_index = NONE;
+		}
+	}
+
+	players_death_status_update();
 }
 
 long player_new(long player_array_index, game_player_options const *options)
@@ -507,6 +667,26 @@ void player_delete(long player_index)
 	players_verify();
 }
 
+bool players_get_local_machine(s_machine_identifier *local_machine_identifier)
+{
+	match_assert(THIS_FILE, 1461, local_machine_identifier);
+
+	if (players_globals->local_machine_exists)
+	{
+		*local_machine_identifier = players_globals->local_machine_identifier;
+	}
+
+	return players_globals->local_machine_exists;
+}
+
+s_machine_identifier const *players_get_machine_identifier(long machine_index)
+{
+	match_assert(THIS_FILE, 1558, machine_index>=0 && machine_index<k_maximum_machines);
+	match_assert(THIS_FILE, 1559, TEST_BIT(players_globals->machine_valid_mask, machine_index));
+
+	return &players_globals->machine_identifiers[machine_index];
+}
+
 void player_set_unit_index(long player_index, long unit_index);
 
 void player_build_aiming_vector_from_facing(long player_index, real_euler_angles2d const *desired_facing_angles, real_vector3d *aiming_vector)
@@ -518,6 +698,64 @@ void player_build_aiming_vector_from_facing(long player_index, real_euler_angles
 	{
 		unit_adjust_first_person_camera(player->unit_index, aiming_vector);
 	}
+}
+
+bool player_compute_emblem_function_value(long player_index, string_id function_name, real *function_value)
+{
+	real result = 0.0f;
+	bool success = false;
+
+	if (player_index != NONE)
+	{
+		player_datum const *player = player_get(player_index);
+		s_player_appearance const *player_appearance = &player->configuration.appearance;
+
+		success = player_appearance_compute_emblem_function_value(player_appearance, function_name, &result);
+	}
+
+	*function_value = result;
+
+	return success;
+}
+
+bool player_appearance_compute_emblem_function_value(s_player_appearance const *player_appearance, string_id function_name, real *function_value)
+{
+	match_assert(THIS_FILE, 1770, player_appearance);
+
+	real result = 0.0f;
+	bool success = false;
+
+	switch (function_name)
+	{
+	case _string_id_emblem_foreground_index:
+		result = (real)player_appearance->emblem_info.foreground_emblem_index / k_number_of_foreground_emblems;
+		break;
+	case _string_id_emblem_background_index:
+		result = (real)player_appearance->emblem_info.background_emblem_index / k_number_of_background_emblems;
+		break;
+	case _string_id_emblem_toggle_foreground:
+		result = player_appearance->emblem_info.flags.test(_emblem_info_flag_alternate_foreground_channel_off) ? 0.0f : 1.0f;
+		break;
+	case _string_id_emblem_foreground_map_scale_x:
+		result = player_appearance->emblem_info.flags.test(_emblem_info_flag_flip_foreground) ? 1.0f : -1.0f;
+		break;
+	case _string_id_emblem_background_map_scale_x:
+		result = player_appearance->emblem_info.flags.test(_emblem_info_flag_flip_background) ? 1.0f : -1.0f;
+		break;
+	case _string_id_emblem_active:
+		result = 1.0f;
+		break;
+	}
+
+	success = true;
+	*function_value = result;
+
+	return success;
+}
+
+short players_get_respawn_failure(void)
+{
+	return players_globals->respawn_failure_reason;
 }
 
 bool player_interaction_valid(s_player_interaction const *interaction)
@@ -542,6 +780,129 @@ bool player_action_context_valid(s_player_action_context const *action_context)
 	valid = valid && player_interaction_valid(&action_context->interaction);
 
 	return valid;
+}
+
+void players_coop_update_respawn(void)
+{
+	players_globals->respawn_failure_reason = _player_respawn_failure_none;
+
+	if (players_globals->coop_respawn_timer > 0 && !cinematic_in_progress())
+	{
+		players_globals->coop_respawn_timer--;
+	}
+
+	if (players_globals->coop_respawn_desired)
+	{
+		long dangerous_object_index = NONE;
+
+		if (game_in_editor())
+		{
+			players_globals->respawn_failure_reason = _player_respawn_failure_editor;
+		}
+		else if (cinematic_in_progress())
+		{
+			players_globals->respawn_failure_reason = _player_respawn_failure_cinematic;
+		}
+		else if (players_globals->coop_respawn_forced)
+		{
+			/* respawn no matter what */
+		}
+		else if (players_globals->coop_respawn_timer > 0)
+		{
+			players_globals->respawn_failure_reason = _player_respawn_failure_waiting;
+		}
+		else if (game_is_lost())
+		{
+			players_globals->respawn_failure_reason = _player_respawn_failure_game_lost;
+		}
+		else if (any_unit_is_dangerous(&dangerous_object_index))
+		{
+			players_globals->respawn_failure_reason = _player_respawn_failure_combat;
+		}
+		else if (ai_enemies_attacking_player())
+		{
+			players_globals->respawn_failure_reason = _player_respawn_failure_enemies;
+		}
+
+		if (players_globals->respawn_failure_reason == _player_respawn_failure_none)
+		{
+			c_data_iterator<player_datum> player_iterator;
+			long safe_unit_index = NONE;
+			real_point3d safe_position;
+
+			player_iterator.begin(player_data);
+			while (player_iterator.next())
+			{
+				player_datum *player = player_iterator.get_datum();
+
+				if (player->unit_index != NONE)
+				{
+					long parent_unit_index = object_get_ultimate_parent(player->unit_index);
+					bool is_airborne = false;
+
+					if (parent_unit_index == player->unit_index)
+					{
+						biped_datum *biped = biped_try_and_get(player->unit_index);
+
+						if (biped)
+						{
+							is_airborne = biped_in_airborne_state(player->unit_index);
+						}
+					}
+					else
+					{
+						vehicle_datum *vehicle = vehicle_try_and_get(parent_unit_index);
+
+						if (vehicle)
+						{
+							is_airborne = vehicle->vehicle.airborne_ticks > 0;
+						}
+					}
+
+					if (!is_airborne)
+					{
+						unit_datum *unit = unit_get(player->unit_index);
+
+						safe_unit_index = player->unit_index;
+						safe_position = unit->object.bounding_sphere_center;
+					}
+					else
+					{
+						players_globals->respawn_failure_reason = _player_respawn_failure_moving;
+					}
+				}
+			}
+
+			if (safe_unit_index != NONE)
+			{
+				bool failed_to_spawn = false;
+
+				player_iterator.begin(player_data);
+				while (player_iterator.next())
+				{
+					player_datum *player = player_iterator.get_datum();
+
+					if (!TEST_BIT(player->flags, _player_left_game_bit)
+						&& TEST_BIT(player->flags, _player_active_in_game_bit)
+						&& player->unit_index == NONE)
+					{
+						bool player_spawned = player_spawn(player_iterator.get_index());
+
+						player_spawned = player_spawned && player_teleport(player_iterator.get_index(), safe_unit_index, &safe_position);
+						if (!player_spawned)
+						{
+							failed_to_spawn = true;
+						}
+					}
+				}
+
+				if (!failed_to_spawn)
+				{
+					players_globals->coop_respawn_desired = false;
+				}
+			}
+		}
+	}
 }
 
 bool players_user_is_active(long user_index)
@@ -726,6 +1087,51 @@ void player_input_mostly_inhibit(bool inhibit)
 	players_globals->input_mostly_inhibited = inhibit;
 }
 
+static void player_teleport_on_bsp_switch(long player_index, long source_unit_index, real_point3d const *position, real_point3d const *vehicle_position)
+{
+	player_datum *player = player_get(player_index);
+
+	if (player->unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(player->unit_index);
+		bool success = false;
+
+		if (unit->object.parent_object_index != NONE &&
+			object_get_ultimate_parent(unit->object.parent_object_index) != object_get_ultimate_parent(source_unit_index))
+		{
+			long ultimate_parent_index = object_get_ultimate_parent(player->unit_index);
+
+			if (vehicle_position &&
+				TEST_FLAG(_object_mask_vehicle, object_get_type(ultimate_parent_index)) &&
+				vehicle_can_be_teleported(ultimate_parent_index) &&
+				player_teleport_internal(player_index, NONE, vehicle_position, true))
+			{
+				success = true;
+			}
+			else
+			{
+				unit_action_submit(player->unit_index, _unit_action_vehicle_exit_immediate);
+			}
+		}
+
+		if (!success && unit->object.parent_object_index == NONE)
+		{
+			success = player_teleport_internal(player_index, source_unit_index, position, true);
+		}
+		else
+		{
+			success = true;
+		}
+
+		if (!success)
+		{
+			players_globals->coop_respawn_desired = true;
+			players_globals->coop_respawn_forced = true;
+			players_globals->coop_respawn_timer = 0;
+		}
+	}
+}
+
 bool player_teleport(long player_index, long source_unit_index, real_point3d const *position)
 {
 	player_datum *player = player_get(player_index);
@@ -828,6 +1234,8 @@ long find_best_starting_location_index(long player_index, long unit_definition_i
 
 	return best_starting_location_index;
 }
+
+bool player_spawn(long player_index);
 
 void player_build_axes_from_desired_facing(
 	real_vector3d const *desired_facing_vector,
@@ -1069,6 +1477,42 @@ bool player_try_to_drop_weapon(long player_index, unsigned long action_flags, bo
 	return handled;
 }
 
+bool player_handle_powerup(long player_index, short powerup_type, short duration_in_ticks)
+{
+	player_datum *player = player_get(player_index);
+	bool handled = false;
+
+	match_assert(THIS_FILE, 6289, powerup_type>=0 && powerup_type<k_player_powerup_count);
+
+	if (powerup_type == _player_powerup_active_camouflage)
+	{
+		long unit_index = player->unit_index;
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->unit.flags.test(_unit_active_camouflaged_bit))
+		{
+			return false;
+		}
+	}
+
+	if (player->powerup_durations[powerup_type] == 0)
+	{
+		player_powerup_on(player_index, powerup_type);
+	}
+	else if (game_is_multiplayer())
+	{
+	}
+	else
+	{
+		player_powerup_additional(player_index, powerup_type);
+	}
+
+	player->powerup_durations[powerup_type] += duration_in_ticks;
+	handled = true;
+
+	return handled;
+}
+
 void player_handle_powerup_minor(long player_index, short powerup_type, short minor_duration)
 {
 	player_datum *player = player_get(player_index);
@@ -1121,6 +1565,18 @@ static void player_powerup_on(long player_index, short powerup_type)
 	{
 	case _player_powerup_active_camouflage:
 		unit_active_camouflage_enable(player->unit_index, 1.0f, false);
+		break;
+	}
+}
+
+static void player_powerup_additional(long player_index, short powerup_type)
+{
+	player_datum *player = player_get(player_index);
+
+	switch (powerup_type)
+	{
+	case _player_powerup_active_camouflage:
+		unit_active_camouflage_enable(player->unit_index, 1.0f, true);
 		break;
 	}
 }

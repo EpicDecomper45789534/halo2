@@ -76,6 +76,38 @@ static hud_nav_point_player_datum *nav_point_data;
 hud_nav_point_player_datum *get_nav_point_datum(
 	long user_index);
 
+short find_nav_point(
+	char const *name,
+	real_argb_color *color)
+{
+	short nav_index = NONE;
+
+	if (hud_globals)
+	{
+		for (short index = 0; index < hud_globals->waypoint.arrows.count; index++)
+		{
+			hud_waypoint_arrow *arrow = TAG_BLOCK_GET_ELEMENT(&hud_globals->waypoint.arrows, index, hud_waypoint_arrow);
+
+			if (!csstricmp(name, arrow->name))
+			{
+				nav_index = index;
+				if (color)
+				{
+					pixel32_to_real_argb_color(arrow->color, color);
+				}
+				break;
+			}
+		}
+	}
+
+	if (nav_index == NONE)
+	{
+		error(_error_silent, "could not find nav point");
+	}
+
+	return nav_index;
+}
+
 void hud_activate_nav_point(
 	short nav_index,
 	long player_index,

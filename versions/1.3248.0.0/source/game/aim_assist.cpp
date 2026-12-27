@@ -94,11 +94,23 @@ struct s_aim_assist_target
 
 /* ---------- prototypes */
 
+bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, aim_assist_parameters *parameters);
 long find_aim_assist_targets(aim_assist_parameters const *parameters, short cluster_index, real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets);
 long find_aim_assist_targets_recursive(aim_assist_parameters const *parameters, long object_index, real_point3d const *position, real_vector3d const *direction, real distance, real angle_sine, real angle_cosine, long ignore_object_index, short ignore_team_index, long target_count, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets);
+bool aim_assist_object_can_be_considered(long object_index);
+bool aim_assist_object_should_be_aimed_at(long object_index, long ignore_object_index, short ignore_team_index, bool *friendly_target);
+static bool aim_assist_teamless_vehicle_should_be_aimed_at(long vehicle_index, long ignore_object_index, short ignore_team_index, bool *friendly_target);
+bool aim_assist_teamless_vehicle_has_passenger(long vehicle_index, short ignore_team_index, bool *has_friendly_passenger);
+long aim_assist_compute_targets_from_object(aim_assist_parameters const *parameters, long object_index, bool friendly_object, real_point3d const *position, real_vector3d const *direction, long target_count, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets);
+bool aim_assist_build_target(long object_index, bool friendly_object, long model_target_index, s_model_target const *model_target, real_matrix4x3 const *primary_model_target_matrix, real_matrix4x3 const *secondary_model_target_matrix, real_point3d const *position, real_vector3d const *direction, s_aim_assist_target *target);
 bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, real relevance_scale, s_aim_assist_target *target);
+static bool biped_compute_autoaim_target(long biped_index, real_point3d const *position, real_vector3d const *direction, real_point3d *target);
 void pill_compute_autoaim_target(real_point3d const *base, real_vector3d const *height, real width, real_point3d const *position, real_vector3d const *direction, real_point3d *target);
+static void sphere_compute_autoaim_target(real_point3d const *center, real radius, real_point3d const *position, real_vector3d const *direction, real_point3d *target);
 int __cdecl compare_targets(void const *vt0, void const *vt1);
+bool aim_assist_clear_line_of_sight(real_point3d const *p0, real_point3d const *p1, real radius, long ignore_object_index, long target_object_index);
+bool aim_assist_from_targeting(real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, s_aim_assist_targeting_result const *targeting, s_aim_assist_target *target);
+static bool aim_assist_retrieve_targeting_info(s_aim_assist_targeting_result const *targeting, long *object_index, long *model_target_index, s_model_target const **model_target, real_matrix4x3 *primary_model_target_matrix, real_matrix4x3 *secondary_model_target_matrix, bool *secondary_target_matrix_valid);
 
 /* ---------- globals */
 
@@ -161,6 +173,84 @@ bool aim_assist_targeting_valid(s_aim_assist_targeting_result const *targeting)
 	return valid;
 }
 
+bool unit_get_aim_assist_parameters(long unit_index, short zoom_level, aim_assist_parameters *parameters)
+{
+	bool success = false;
+
+	if (unit_index != NONE)
+	{
+		long weapon_index = unit_get_current_primary_weapon(unit_index);
+
+		if (weapon_index != NONE)
+		{
+			weapon_datum *weapon = weapon_get(weapon_index);
+			struct weapon_definition const *weapon_definition = (struct weapon_definition const *)tag_get(WEAPON_DEFINITION_TAG, weapon->definition_index);
+
+			if (zoom_level != NONE || !match_assert_return(THIS_FILE, 578, weapon_definition)->weapon.flags.test(_weapon_aim_assists_only_when_zoomed_bit))
+			{
+				real magnification = weapon_get_zoom_magnification(weapon_index, zoom_level);
+				real oomagnification = 1.0f / magnification;
+				long secondary_weapon_index;
+
+				parameters->autoaim_angle = oomagnification * weapon_definition->weapon.aim_assist_parameters.autoaim_angle;
+				parameters->autoaim_distance = magnification * weapon_definition->weapon.aim_assist_parameters.autoaim_distance;
+				parameters->magnetism_angle = oomagnification * weapon_definition->weapon.aim_assist_parameters.magnetism_angle;
+				parameters->magnetism_distance = magnification * weapon_definition->weapon.aim_assist_parameters.magnetism_distance;
+				parameters->deviation_angle = oomagnification * MAX(weapon_definition->weapon.aim_assist_parameters.deviation_angle, weapon_definition->weapon.aim_assist_parameters.autoaim_angle);
+				parameters->flags = 0;
+				parameters->lock_on_distance = 0.0f;
+
+				if (weapon_is_looking_for_tracking_target(weapon_index))
+				{
+					if (weapon_definition->weapon.weapon_tracking_type == _weapon_tracking_type_human)
+					{
+						SET_BIT(parameters->flags, _aim_assist_parameters_prefers_human_tracking_bit, true);
+						parameters->lock_on_distance = parameters->autoaim_distance;
+					}
+				}
+				else if (weapon_is_tracking(weapon_index))
+				{
+					if (weapon_definition->weapon.weapon_tracking_type == _weapon_tracking_type_human)
+					{
+						SET_BIT(parameters->flags, _aim_assist_parameters_human_tracking_bit, true);
+						parameters->lock_on_distance = parameters->autoaim_distance;
+					}
+					else if (weapon_definition->weapon.weapon_tracking_type == _weapon_tracking_type_plasma)
+					{
+						SET_BIT(parameters->flags, _aim_assist_parameters_plasma_tracking_bit, true);
+						parameters->lock_on_distance = parameters->autoaim_distance;
+					}
+				}
+
+				secondary_weapon_index = unit_get_current_secondary_weapon(unit_index);
+
+				if (secondary_weapon_index != NONE)
+				{
+					weapon_datum *secondary_weapon = weapon_get(secondary_weapon_index);
+					struct weapon_definition *secondary_definition = (struct weapon_definition *)tag_get(WEAPON_DEFINITION_TAG, secondary_weapon->definition_index);
+					real secondary_magnification = weapon_get_zoom_magnification(secondary_weapon_index, zoom_level);
+					real secondary_oomagnification = 1.0f / secondary_magnification;
+
+					parameters->secondary_autoaim_angle = secondary_definition->weapon.aim_assist_parameters.autoaim_angle;
+					parameters->secondary_autoaim_distance = secondary_definition->weapon.aim_assist_parameters.autoaim_distance;
+					parameters->magnetism_angle = MAX(parameters->magnetism_angle, secondary_oomagnification * secondary_definition->weapon.aim_assist_parameters.magnetism_angle);
+					parameters->magnetism_distance = MAX(parameters->magnetism_distance, secondary_magnification * secondary_definition->weapon.aim_assist_parameters.magnetism_distance);
+					parameters->deviation_angle = MAX(parameters->deviation_angle, secondary_oomagnification * MAX(secondary_definition->weapon.aim_assist_parameters.deviation_angle, secondary_definition->weapon.aim_assist_parameters.autoaim_angle));
+				}
+				else
+				{
+					parameters->secondary_autoaim_angle = 0.0f;
+					parameters->secondary_autoaim_distance = 0.0f;
+				}
+
+				success = true;
+			}
+		}
+	}
+
+	return success;
+}
+
 long find_aim_assist_targets(aim_assist_parameters const *parameters, short cluster_index, real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets)
 {
 	long target_count = 0;
@@ -213,6 +303,259 @@ long find_aim_assist_targets(aim_assist_parameters const *parameters, short clus
 	match_assert(THIS_FILE, 743, target_count<=k_maximum_target_count);
 
 	return target_count;
+}
+
+bool aim_assist_object_should_be_aimed_at(long object_index, long ignore_object_index, short ignore_team_index, bool *friendly_target)
+{
+	bool should_aim = true;
+
+	*friendly_target = false;
+	should_aim = should_aim && object_index != ignore_object_index;
+
+	if (should_aim && TEST_MASK(FLAG(object_get_type(object_index)), _object_mask_unit))
+	{
+		unit_datum *unit = unit_get(object_index);
+		unit_definition *unit_definition = (::unit_definition *)tag_get(UNIT_DEFINITION_TAG, unit->definition_index);
+
+		match_assert(THIS_FILE, 854, unit_definition);
+
+		short team_index = unit->unit.team_index;
+
+		should_aim = should_aim && !unit->object.damage_flags.test(_object_dead_bit);
+		should_aim = should_aim && !unit_definition->unit.flags.test(_unit_ignored_by_autoaiming_bit);
+
+		if (should_aim)
+		{
+			if (TEST_MASK(FLAG(unit->object.object_identifier.get_type()), _object_mask_vehicle) && team_index == NONE)
+			{
+				should_aim = aim_assist_teamless_vehicle_should_be_aimed_at(object_index, ignore_object_index, ignore_team_index, friendly_target);
+			}
+			else
+			{
+				*friendly_target = !game_team_is_enemy(ignore_team_index, team_index);
+			}
+		}
+	}
+
+	return should_aim;
+}
+
+static bool aim_assist_teamless_vehicle_should_be_aimed_at(long vehicle_index, long ignore_object_index, short ignore_team_index, bool *friendly_target)
+{
+	bool should_be_aimed_at = false;
+	unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
+	vehicle_definition *vehicle_definition = (::vehicle_definition *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
+
+	match_assert(THIS_FILE, 899, vehicle_definition);
+
+	*friendly_target = false;
+
+	if (vehicle_definition->vehicle.flags.test(_vehicle_autoaim_when_teamless_bit))
+	{
+		should_be_aimed_at = true;
+	}
+	else if (vehicle->object.parent_object_index != NONE &&
+		vehicle->object.flags.test(_object_created_with_parent_bit) &&
+		TEST_MASK(FLAG(object_get_type(vehicle->object.parent_object_index)), _object_mask_unit))
+	{
+		should_be_aimed_at = aim_assist_object_should_be_aimed_at(vehicle->object.parent_object_index, ignore_object_index, ignore_team_index, friendly_target);
+	}
+	else if (aim_assist_teamless_vehicle_has_passenger(vehicle_index, ignore_team_index, friendly_target))
+	{
+		should_be_aimed_at = true;
+	}
+	else
+	{
+		long child_object_index = vehicle->object.first_child_object_index;
+
+		while (child_object_index != NONE)
+		{
+			object_datum *child_object = object_get(child_object_index);
+
+			if (child_object->object.flags.test(_object_created_with_parent_bit) &&
+				TEST_MASK(FLAG(child_object->object.object_identifier.get_type()), _object_mask_unit) &&
+				aim_assist_teamless_vehicle_has_passenger(child_object_index, ignore_team_index, friendly_target))
+			{
+				should_be_aimed_at = true;
+				break;
+			}
+
+			child_object_index = child_object->object.next_object_index;
+		}
+	}
+
+	return should_be_aimed_at;
+}
+
+bool aim_assist_teamless_vehicle_has_passenger(long vehicle_index, short ignore_team_index, bool *has_friendly_passenger)
+{
+	unit_datum *vehicle = (unit_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
+	struct vehicle_definition const *vehicle_definition = (struct vehicle_definition const *)tag_get(VEHICLE_DEFINITION_TAG, vehicle->definition_index);
+	unit_passenger_iterator passenger_iterator;
+	bool has_passenger = false;
+
+	*has_friendly_passenger = false;
+
+	unit_passenger_iterator_new(vehicle_index, &passenger_iterator);
+	while (unit_passenger_iterator_next(&passenger_iterator) != NULL)
+	{
+		unit_datum *passenger = unit_get(passenger_iterator.passenger_unit_index);
+
+		if (passenger_iterator.passenger_seat_index != NONE)
+		{
+			if (!game_team_is_enemy(ignore_team_index, passenger->unit.team_index) && passenger_iterator.passenger_seat_index != NONE)
+			{
+				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 969, vehicle_definition)->unit.seats, passenger_iterator.passenger_seat_index, unit_seat);
+
+				if (!seat->flags.test(_unit_seat_boarding_bit))
+				{
+					has_passenger = true;
+					*has_friendly_passenger = true;
+					break;
+				}
+			}
+			else
+			{
+				has_passenger = true;
+			}
+		}
+	}
+
+	return has_passenger;
+}
+
+long aim_assist_compute_targets_from_object(aim_assist_parameters const *parameters, long object_index, bool friendly_object, real_point3d const *position, real_vector3d const *direction, long target_count, c_static_array<s_aim_assist_target, k_maximum_target_count> &targets)
+{
+	object_datum *object = object_get(object_index);
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+	match_assert(THIS_FILE, 1000, object_definition);
+
+	real object_relevance_scale = 1.0f;
+
+	if (TEST_MASK(FLAG(object->object.object_identifier.get_type()), _object_mask_unit))
+	{
+		unit_datum *unit = unit_get(object_index);
+		unit_definition *unit_definition = (::unit_definition *)tag_get(UNIT_DEFINITION_TAG, unit->definition_index);
+
+		if (unit_definition->unit.flags.test(_unit_is_inconsequential_target_bit))
+		{
+			object_relevance_scale *= match_assert_return(THIS_FILE, 1012, game_globals_get_player_control(scenario_get_game_globals()))->magnetism_inconsequential_target_scale;
+		}
+	}
+
+	if (target_count < k_maximum_target_count)
+	{
+		s_aim_assist_target *target = &targets[target_count];
+
+		if (aim_assist_build_target(object_index, friendly_object, NONE, NULL, NULL, NULL, position, direction, target) &&
+			aim_assist_evaluate_target(parameters, object_relevance_scale, target))
+		{
+			target_count++;
+		}
+	}
+
+	if (object_definition->object.model.index != NONE)
+	{
+		s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+		for (long model_target_index = 0; model_target_index < model_definition->targets.count; model_target_index++)
+		{
+			s_model_target *model_target = TAG_BLOCK_GET_ELEMENT(&model_definition->targets, model_target_index, s_model_target);
+			object_marker model_target_markers[2];
+			long model_target_marker_count = object_get_markers_by_string_id(object_index, model_target->marker_name, model_target_markers, NUMBEROF(model_target_markers));
+
+			if (model_target_marker_count != 0)
+			{
+				object_marker const *primary_marker = &model_target_markers[0];
+				object_marker const *secondary_marker = model_target_marker_count == NUMBEROF(model_target_markers) ? &model_target_markers[1] : NULL;
+
+				if (target_count < k_maximum_target_count)
+				{
+					s_aim_assist_target *target = &targets[target_count];
+
+					if (aim_assist_build_target(object_index, friendly_object, model_target_index, model_target, &primary_marker->matrix, secondary_marker != NULL ? &secondary_marker->matrix : NULL, position, direction, target) &&
+						aim_assist_evaluate_target(parameters, object_relevance_scale * model_target->targeting_relevance, target))
+					{
+						target_count++;
+					}
+				}
+			}
+		}
+	}
+
+	return target_count;
+}
+
+bool aim_assist_build_target(long object_index, bool friendly_object, long model_target_index, s_model_target const *model_target, real_matrix4x3 const *primary_model_target_matrix, real_matrix4x3 const *secondary_model_target_matrix, real_point3d const *position, real_vector3d const *direction, s_aim_assist_target *target)
+{
+	object_datum *object = object_get(object_index);
+	bool target_valid = false;
+
+	target->object_index = object_index;
+	target->model_target_index = model_target_index;
+	target->lock_on_distance = 0.0f;
+	target->lock_on_flags = 0;
+
+	if (model_target_index == NONE)
+	{
+		match_assert(THIS_FILE, 969, model_target_index==NONE);
+		match_assert(THIS_FILE, 1085, model_target==NULL);
+		match_assert(THIS_FILE, 1086, primary_model_target_matrix==NULL);
+
+		if (TEST_MASK(FLAG(object->object.object_identifier.get_type()), _object_mask_biped) &&
+			biped_compute_autoaim_target(object_index, position, direction, &target->position))
+		{
+			biped_definition *biped_definition = (::biped_definition *)tag_get(BIPED_DEFINITION_TAG, object->definition_index);
+
+			SET_BIT(target->lock_on_flags, _target_lock_on_human_bit, TEST_BIT(biped_definition->biped.lock_on_flags, _biped_lock_on_human_bit));
+			SET_BIT(target->lock_on_flags, _target_lock_on_plasma_bit, TEST_BIT(biped_definition->biped.lock_on_flags, _biped_lock_on_plasma_bit) || TEST_BIT(biped_definition->biped.lock_on_flags, _biped_lock_on_plasma_always_bit));
+			target->lock_on_distance = biped_definition->biped.lock_on_distance;
+			target->radius = object->object.bounding_sphere_radius;
+			target->cone_angle = 0.0f;
+			target_valid = true;
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 999, model_target_index!=NONE);
+		match_assert(THIS_FILE, 1115, model_target!=NULL);
+		match_assert(THIS_FILE, 1116, primary_model_target_matrix!=NULL);
+
+		if (secondary_model_target_matrix != NULL)
+		{
+			real_vector3d height;
+
+			vector_from_points3d(&primary_model_target_matrix->position, &secondary_model_target_matrix->position, &height);
+			pill_compute_autoaim_target(&primary_model_target_matrix->position, &height, model_target->size, position, direction, &target->position);
+		}
+		else
+		{
+			sphere_compute_autoaim_target(&primary_model_target_matrix->position, model_target->size, position, direction, &target->position);
+		}
+
+		SET_BIT(target->lock_on_flags, _target_lock_on_human_bit, TEST_BIT(model_target->lock_on_data.flags, _model_target_lock_on_human_bit));
+		SET_BIT(target->lock_on_flags, _target_lock_on_plasma_bit, TEST_BIT(model_target->lock_on_data.flags, _model_target_lock_on_plasma_bit) || TEST_BIT(model_target->lock_on_data.flags, _model_target_lock_on_plasma_always_bit));
+		target->lock_on_distance = model_target->lock_on_data.lock_on_distance;
+		target->radius = model_target->size;
+		target->cone_angle = model_target->cone_angle;
+		target->cone_axis = primary_model_target_matrix->forward;
+		target_valid = true;
+	}
+
+	if (target_valid)
+	{
+		vector_from_points3d(position, &target->position, &target->vector);
+		target->direction = target->vector;
+		target->distance = normalize3d(&target->direction);
+		target->friendly_target = friendly_object;
+
+		real dot = dot_product3d(&target->direction, direction);
+
+		target->angle = arccosine(PIN(dot, -1.0f, 1.0f));
+	}
+
+	return target_valid;
 }
 
 bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, real relevance_scale, s_aim_assist_target *target)
@@ -298,6 +641,24 @@ bool aim_assist_evaluate_target(aim_assist_parameters const *parameters, real re
 	return valid_target;
 }
 
+static bool biped_compute_autoaim_target(long biped_index, real_point3d const *position, real_vector3d const *direction, real_point3d *target)
+{
+	real_point3d base;
+	real_vector3d height;
+	real width;
+	bool valid = false;
+
+	biped_get_autoaim_pill(biped_index, &base, &height, &width);
+
+	if (width > _real_epsilon)
+	{
+		pill_compute_autoaim_target(&base, &height, width, position, direction, target);
+		valid = true;
+	}
+
+	return valid;
+}
+
 void pill_compute_autoaim_target(real_point3d const *base, real_vector3d const *height, real width, real_point3d const *position, real_vector3d const *direction, real_point3d *target)
 {
 	{
@@ -331,6 +692,21 @@ void pill_compute_autoaim_target(real_point3d const *base, real_vector3d const *
 		vector_from_points3d(position, target, &x);
 		point_from_line3d((real_point3d const *)&x, direction, -dot_product3d(&x, direction), (real_point3d *)&r);
 		limit3d(&r, width);
+		point_from_line3d(target, &r, -1.0f, target);
+	}
+}
+
+static void sphere_compute_autoaim_target(real_point3d const *center, real radius, real_point3d const *position, real_vector3d const *direction, real_point3d *target)
+{
+	*target = *center;
+
+	{
+		real_vector3d x;
+		real_vector3d r;
+
+		vector_from_points3d(position, target, &x);
+		point_from_line3d((real_point3d const *)&x, direction, -dot_product3d(&x, direction), (real_point3d *)&r);
+		limit3d(&r, radius);
 		point_from_line3d(target, &r, -1.0f, target);
 	}
 }
@@ -432,4 +808,122 @@ int __cdecl compare_targets(void const *vt0, void const *vt1)
 	}
 
 	return DATUM_INDEX_TO_ABSOLUTE_INDEX(target0->object_index) - DATUM_INDEX_TO_ABSOLUTE_INDEX(target1->object_index);
+}
+
+bool aim_assist_from_targeting(real_point3d const *position, real_vector3d const *direction, long ignore_object_index, short ignore_team_index, s_aim_assist_targeting_result const *targeting, s_aim_assist_target *target)
+{
+	bool target_valid = false;
+	long object_index;
+	long model_target_index;
+	s_model_target const *model_target;
+	real_matrix4x3 primary_model_target_matrix;
+	real_matrix4x3 secondary_model_target_matrix;
+	bool secondary_model_target_valid;
+
+	match_assert(THIS_FILE, 1522, position);
+	match_assert(THIS_FILE, 1523, direction);
+	match_assert(THIS_FILE, 1524, targeting);
+	match_assert(THIS_FILE, 1525, target);
+
+	if ((targeting->primary_autoaim_level > 0.0f || targeting->secondary_autoaim_level > 0.0f) &&
+		aim_assist_retrieve_targeting_info(targeting, &object_index, &model_target_index, &model_target, &primary_model_target_matrix, &secondary_model_target_matrix, &secondary_model_target_valid))
+	{
+		bool friendly_target = false;
+
+		match_assert(THIS_FILE, 1533, object_index!=NONE);
+
+		if (aim_assist_object_should_be_aimed_at(object_index, ignore_object_index, ignore_team_index, &friendly_target) &&
+			aim_assist_object_can_be_considered(object_index) &&
+			aim_assist_build_target(object_index, friendly_target, model_target_index,
+				model_target_index != NONE ? model_target : NULL,
+				model_target_index != NONE ? &primary_model_target_matrix : NULL,
+				model_target_index != NONE && secondary_model_target_valid ? &secondary_model_target_matrix : NULL,
+				position, direction, target))
+		{
+			if (!friendly_target)
+			{
+				target->primary_autoaim_level = targeting->primary_autoaim_level;
+				target->secondary_autoaim_level = targeting->secondary_autoaim_level;
+				target->magnetism_level = 0.0f;
+			}
+			else
+			{
+				target->primary_autoaim_level = 0.0f;
+				target->secondary_autoaim_level = 0.0f;
+				target->magnetism_level = 0.0f;
+			}
+
+			if (aim_assist_clear_line_of_sight(position, &target->position, target->radius, ignore_object_index, target->object_index))
+			{
+				target_valid = true;
+			}
+		}
+	}
+
+	return target_valid;
+}
+
+static bool aim_assist_retrieve_targeting_info(s_aim_assist_targeting_result const *targeting, long *object_index, long *model_target_index, s_model_target const **model_target, real_matrix4x3 *primary_model_target_matrix, real_matrix4x3 *secondary_model_target_matrix, bool *secondary_target_matrix_valid)
+{
+	bool target_valid = false;
+
+	match_assert(THIS_FILE, 1473, targeting);
+	match_assert(THIS_FILE, 1474, object_index);
+	match_assert(THIS_FILE, 1475, model_target_index);
+	match_assert(THIS_FILE, 1476, model_target);
+	match_assert(THIS_FILE, 1477, primary_model_target_matrix);
+	match_assert(THIS_FILE, 1478, secondary_model_target_matrix);
+	match_assert(THIS_FILE, 1479, secondary_target_matrix_valid);
+
+	if (targeting->object_index != NONE &&
+		object_try_and_get_unsafe_and_verify_type(targeting->object_index, _object_mask_all) &&
+		!TEST_BIT(targeting->flags, _aim_assist_targeting_result_cached_bit))
+	{
+		*object_index = targeting->object_index;
+		*model_target_index = targeting->model_target_index;
+
+		if (*model_target_index == NONE)
+		{
+			target_valid = true;
+		}
+		else
+		{
+			object_datum *object = object_get(*object_index);
+			object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+			match_assert(THIS_FILE, 1615, object_definition);
+
+			if (object_definition->object.model.index != NONE)
+			{
+				s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+				if (*model_target_index >= 0 && *model_target_index < model_definition->targets.count)
+				{
+					object_marker model_target_markers[2];
+					long model_target_marker_count;
+
+					*model_target = TAG_BLOCK_GET_ELEMENT(&model_definition->targets, *model_target_index, s_model_target const);
+					model_target_marker_count = object_get_markers_by_string_id(*object_index, (*model_target)->marker_name, model_target_markers, NUMBEROF(model_target_markers));
+
+					if (model_target_marker_count != 0)
+					{
+						*primary_model_target_matrix = model_target_markers[0].matrix;
+						target_valid = true;
+
+						if (model_target_marker_count == NUMBEROF(model_target_markers))
+						{
+							*secondary_model_target_matrix = model_target_markers[1].matrix;
+							*secondary_target_matrix_valid = true;
+						}
+						else
+						{
+							*secondary_target_matrix_valid = false;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return target_valid;
 }

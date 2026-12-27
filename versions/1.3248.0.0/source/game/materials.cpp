@@ -92,3 +92,46 @@ s_global_material_definition *global_get_material(c_global_material_type type)
 {
 	return type.get_material(scenario_get_game_globals());
 }
+
+c_global_material_type object_get_default_material(long object_index)
+{
+	c_global_material_type result = k_global_material_type_invalid;
+	object_datum const *object = (object_datum const *)object_get_and_verify_type(object_index, NONE);
+
+	if (object_try_and_get_and_verify_type(object_index, _object_mask_biped))
+	{
+		struct biped_definition const *biped_definition = (struct biped_definition const *)tag_get(BIPED_DEFINITION_TAG, object->definition_index);
+
+		match_assert(THIS_FILE, 146, biped_definition);
+
+		if (object->object.damage_flags.test(_object_dead_bit))
+		{
+			result = biped_definition->biped.physics.dead_collision_global_material_type;
+		}
+		else
+		{
+			result = biped_definition->biped.physics.collision_global_material_type;
+		}
+	}
+
+	if (result == k_global_material_type_invalid)
+	{
+		struct object_definition const *object_definition = (struct object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+		match_assert(THIS_FILE, 162, object_definition);
+
+		if (object_definition->object.model.index != NONE)
+		{
+			s_model_definition const *model_definition = (s_model_definition const *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+			if (model_definition->damage_info.count != 0)
+			{
+				s_model_damage_info const *damage_info = TAG_BLOCK_GET_ELEMENT(&model_definition->damage_info, 0, s_model_damage_info const);
+
+				result = damage_info->runtime_global_indirect_material_type;
+			}
+		}
+	}
+
+	return result;
+}

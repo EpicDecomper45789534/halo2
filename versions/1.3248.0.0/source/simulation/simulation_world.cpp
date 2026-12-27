@@ -222,9 +222,33 @@ void c_simulation_world::time_set_immediate_update(bool immediate_update)
 	}
 }
 
+void c_simulation_world::get_machine_identifier(s_machine_identifier *identifier) const
+{
+	match_assert(THIS_FILE, 955, identifier);
+	match_assert(THIS_FILE, 956, m_local_machine_identifier_valid);
+
+	*identifier = m_local_machine_identifier;
+}
+
+void c_simulation_world::set_machine_identifier(s_machine_identifier const *identifier)
+{
+	match_assert(THIS_FILE, 966, identifier);
+
+	m_local_machine_identifier = *identifier;
+	m_local_machine_identifier_valid = true;
+}
+
 long c_simulation_world::get_machine_index() const
 {
 	return m_local_machine_index;
+}
+
+void c_simulation_world::set_machine_index(long machine_index)
+{
+	match_assert(THIS_FILE, 984, m_local_machine_identifier_valid);
+	match_assert(THIS_FILE, 985, machine_index>=0 && machine_index<k_network_maximum_machines_per_session);
+
+	m_local_machine_index = machine_index;
 }
 
 void c_simulation_world::remove_all_views()
@@ -287,8 +311,8 @@ unsigned long c_simulation_world::get_player_active_mask() const
 	long player_index;
 	unsigned long active_mask = 0;
 
-	match_assert(THIS_FILE, 1245, exists());
-	match_assert(THIS_FILE, 1246, is_authority());
+	match_assert(THIS_FILE, 1415, exists());
+	match_assert(THIS_FILE, 1416, is_authority());
 
 	for (player_index = 0; player_index < k_maximum_players; player_index++)
 	{
@@ -913,11 +937,11 @@ void c_simulation_world::verify_player_activation() const
 			c_simulation_player const *player = &m_players[player_index];
 			if (player->exists() && player->active())
 			{
-				match_assert(THIS_FILE, 2356, TEST_BIT(player_acknowledged_mask, player_index));
+				match_assert(THIS_FILE, 2546, TEST_BIT(player_acknowledged_mask, player_index));
 
 				s_player_identifier player_identifier;
 				player->get_identifier(&player_identifier);
-				match_assert(THIS_FILE, 2360, m_watcher->get_player_is_in_game(player_index, &player_identifier));
+				match_assert(THIS_FILE, 2550, m_watcher->get_player_is_in_game(player_index, &player_identifier));
 			}
 		}
 	}
@@ -967,7 +991,7 @@ bool c_simulation_world::view_has_acknowledged_active_players(c_simulation_view 
 	unsigned long view_acknowledged_player_mask = view->get_acknowledged_player_mask();
 	unsigned long player_active_mask = get_player_active_mask();
 
-	match_assert(THIS_FILE, 2438, view);
+	match_assert(THIS_FILE, 2628, view);
 
 	bool acknowledged_all_players = (view_acknowledged_player_mask & player_active_mask) == player_active_mask;
 
@@ -1128,7 +1152,7 @@ c_simulation_view *c_simulation_world::get_authority_view()
 {
 	c_simulation_view *view = NULL;
 
-	match_assert(THIS_FILE, 3226, exists());
+	match_assert(THIS_FILE, 3434, exists());
 
 	s_simulation_world_view_iterator iterator;
 	iterator_begin(&iterator, k_simulation_view_mask_authority);
@@ -1144,7 +1168,7 @@ c_simulation_view *c_simulation_world::get_client_view_by_machine_index(long rem
 {
 	c_simulation_view *view = NULL;
 
-	match_assert(THIS_FILE, 3250, exists());
+	match_assert(THIS_FILE, 3458, exists());
 
 	s_simulation_world_view_iterator iterator;
 	c_simulation_view *test_view;
@@ -1287,8 +1311,8 @@ void c_simulation_world::change_state_active()
 
 void c_simulation_world::change_state_disconnected()
 {
-	match_assert(THIS_FILE, 3788, exists());
-	match_assert(THIS_FILE, 3789, m_world_state!=_simulation_world_state_dead);
+	match_assert(THIS_FILE, 4085, exists());
+	match_assert(THIS_FILE, 4086, m_world_state!=_simulation_world_state_dead);
 
 	if (m_world_state != _simulation_world_state_disconnected)
 	{
@@ -1299,7 +1323,7 @@ void c_simulation_world::change_state_disconnected()
 
 void c_simulation_world::change_state_dead()
 {
-	match_assert(THIS_FILE, 3804, exists());
+	match_assert(THIS_FILE, 4101, exists());
 
 	if (!is_dead())
 	{

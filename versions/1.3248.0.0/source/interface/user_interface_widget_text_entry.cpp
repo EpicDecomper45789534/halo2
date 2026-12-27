@@ -207,6 +207,13 @@ c_text_entry_widget::~c_text_entry_widget()
 
 /* The tab key: completes the name behind the last @ or slash, every further time with the next player that fits. */
 
+bool text_entry_scenario_is_multiplayer(void)
+{
+	scenario *scenario = global_scenario_try_and_get();
+
+	return scenario != NULL && scenario->type == _scenario_type_multiplayer;
+}
+
 c_text_entry_widget::c_text_entry_widget(short button_index, short controller_mask) :
 	c_button_widget(button_index, controller_mask),
 	m_entry_text(),

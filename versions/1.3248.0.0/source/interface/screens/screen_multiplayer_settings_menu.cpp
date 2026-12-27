@@ -88,3 +88,81 @@ void c_multiplayer_setting_edit_list::setting_selected(s_event_record *const &ev
 		}
 	}
 }
+
+void c_screen_multiplayer_setting_menu::update()
+{
+	c_user_interface_widget::update();
+
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	if (profile != NULL)
+	{
+		c_player_widget_representation representation;
+		representation.set_player_appearance(&profile->appearance);
+		representation.set_player_name(profile->name);
+		update_player_widgets(&representation, 1);
+	}
+	else
+	{
+		update_player_widgets(NULL, 0);
+	}
+
+	{
+		c_model_widget *masterchief_widget = try_and_get_nth_model_widget(0);
+		if (profile != NULL)
+		{
+			masterchief_widget->set_appearance(&profile->appearance, _player_character_type_masterchief);
+		}
+		else
+		{
+			masterchief_widget->set_visible(false);
+		}
+	}
+
+	{
+		c_model_widget *dervish_widget = try_and_get_nth_model_widget(1);
+		if (profile != NULL)
+		{
+			dervish_widget->set_appearance(&profile->appearance, _player_character_type_dervish);
+		}
+		else
+		{
+			dervish_widget->set_visible(false);
+		}
+	}
+
+	/* the button keys of the screen below cannot be used while this one is on top of it */
+	if (!is_topmost_channel())
+	{
+		c_screen_widget *parent_screen = get_parent_screen();
+		if (parent_screen != NULL)
+		{
+			c_user_interface_widget *second_button_key = parent_screen->get_special_widgets()[_special_widget_first_button_key + 1];
+			c_user_interface_widget *first_button_key = parent_screen->get_special_widgets()[_special_widget_first_button_key];
+
+			if (second_button_key != NULL || first_button_key != NULL)
+			{
+				second_button_key->set_current_animated_alpha(k_disabled_button_key_alpha);
+				parent_screen->set_button_key_widget_disabled(1, true);
+				first_button_key->set_current_animated_alpha(k_disabled_button_key_alpha);
+				parent_screen->set_button_key_widget_disabled(0, true);
+			}
+		}
+	}
+	else
+	{
+		c_screen_widget *parent_screen = get_parent_screen();
+		if (parent_screen != NULL)
+		{
+			c_user_interface_widget *second_button_key = parent_screen->get_special_widgets()[_special_widget_first_button_key + 1];
+			c_user_interface_widget *first_button_key = parent_screen->get_special_widgets()[_special_widget_first_button_key];
+
+			if (second_button_key != NULL || first_button_key != NULL)
+			{
+				second_button_key->set_current_animated_alpha(1.0f);
+				parent_screen->set_button_key_widget_disabled(1, false);
+				first_button_key->set_current_animated_alpha(1.0f);
+				parent_screen->set_button_key_widget_disabled(0, false);
+			}
+		}
+	}
+}

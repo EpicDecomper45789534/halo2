@@ -165,6 +165,64 @@ c_text_widget *c_screen_keyboard_settings_menu::get_text_widget_for_row(long row
 	}
 }
 
+long keyboard_settings_find_button(long n, char control, gamepad_input_preferences const *preferences, bool first_if_missing)
+{
+	long result = NONE;
+
+	if (control == NONE)
+	{
+		return NONE;
+	}
+
+	long first = NONE;
+
+	for (long index = 0; index < preferences->controls[control].button_count; index++)
+	{
+		if (preferences->controls[control].buttons[index].device == _input_device_mouse ||
+			preferences->controls[control].buttons[index].device == _input_device_keyboard)
+		{
+			if (n == 0)
+			{
+				result = index;
+				break;
+			}
+
+			if (first_if_missing && first == NONE)
+			{
+				first = index;
+				result = index;
+			}
+
+			n--;
+		}
+	}
+
+	return result;
+}
+
+void keyboard_settings_find_controls(long button, long device, gamepad_input_preferences const *preferences, long *controls, long maximum_control_count)
+{
+	for (long index = 0; index < maximum_control_count; index++)
+	{
+		controls[index] = NONE;
+	}
+
+	long count = 0;
+
+	for (long control = 0; control < NUMBER_OF_EXTENDED_CONTROL_BUTTONS && count < maximum_control_count; control++)
+	{
+		for (long index = 0; index < preferences->controls[control].button_count; index++)
+		{
+			if (preferences->controls[control].buttons[index].device == device && preferences->controls[control].buttons[index].button == button)
+			{
+				controls[count++] = control;
+				break;
+			}
+		}
+	}
+
+}
+
 bool control_is_primary_fire(long control)
 {
 	bool result = false;
@@ -172,6 +230,42 @@ bool control_is_primary_fire(long control)
 	if (control == _button_fire || control == _button_dual_wield_secondary_fire)
 	{
 		result = true;
+	}
+
+	return result;
+}
+
+long c_screen_keyboard_settings_menu::get_control_for_mouse_row(long row)
+{
+	long controls[10];
+	long button = NONE;
+
+	switch (row)
+	{
+	case 0:
+		button = 12;
+		break;
+	case 1:
+		button = 1;
+		break;
+	case 2:
+		button = 2;
+		break;
+	case 3:
+		button = 0;
+		break;
+	}
+
+	keyboard_settings_find_controls(button, _input_device_mouse, &m_preferences, controls, NUMBEROF(controls));
+
+	long result = controls[0];
+
+	for (long index = 0; index < 10 && controls[index] != NONE; index++)
+	{
+		if (control_is_primary_fire(controls[index]))
+		{
+			result = controls[index];
+		}
 	}
 
 	return result;

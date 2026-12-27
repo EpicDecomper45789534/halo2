@@ -125,4 +125,13 @@ wchar_t const *c_user_interface_text_chat_receiver::update_text_widget(c_text_wi
 	return m_visible_text;
 }
 
+void c_user_interface_text_chat_receiver::add_notification(wchar_t const *text)
+{
+	s_network_text_chat_message message;
+
+	message.metadata = _text_chat_metadata_notification;
+	wcscpy_s(message.text, NUMBEROF(message.text), text);
+	add_message(&message);
+}
+
 /* whether the text entry belongs to a dead player of a multiplayer game */

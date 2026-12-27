@@ -126,6 +126,24 @@ void simulation_game_reconstruct_simulated_control(
 	unit_control_verify(control);
 }
 
+void simulation_game_calculate_control_relevance(
+	long unit_index,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	real *relevance,
+	long *transmission_period)
+{
+	s_simulation_control_relevance const *simulation_control_relevance = &g_network_configuration.simulation.control_relevance;
+	real_point3d unit_position;
+
+	match_assert(THIS_FILE, 464, relevance);
+	match_assert(THIS_FILE, 465, transmission_period);
+
+	object_get_origin(unit_index, &unit_position);
+
+	*relevance = simulation_calculate_position_relevance(&unit_position, simulation_control_relevance->zero_relevance_distance, telemetry_data);
+	*transmission_period = simulation_calculate_transmission_period(*relevance, simulation_control_relevance->max_relevance, simulation_control_relevance->min_relevance, simulation_control_relevance->min_period, simulation_control_relevance->max_period);
+}
+
 void simulation_game_reconstruct_predicted_aim_assist(
 	s_player_predicted_aim_assist const *predicted_aim_assist,
 	s_aim_assist_targeting_result *aim_assist_targeting);

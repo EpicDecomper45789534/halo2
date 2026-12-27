@@ -150,7 +150,7 @@ c_user_interface_storage_work_pool::~c_user_interface_storage_work_pool()
 		{
 			wait_until_done(m_tracked_contexts[context_index]);
 			dispose_context(&m_tracked_contexts[context_index]);
-			match_assert(THIS_FILE, 271, m_tracked_contexts[context_index]==NULL);
+			match_assert(THIS_FILE, 282, m_tracked_contexts[context_index]==NULL);
 		}
 	}
 }
@@ -192,7 +192,7 @@ bool c_user_interface_storage_work_pool::check_if_done(s_user_interface_storage_
 
 void c_user_interface_storage_work_pool::wait_until_done(s_user_interface_storage_context *context)
 {
-	match_assert(THIS_FILE, 337, context);
+	match_assert(THIS_FILE, 348, context);
 
 	async_yield_until_done(&context->done, true);
 }

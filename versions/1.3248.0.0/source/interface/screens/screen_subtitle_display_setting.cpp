@@ -33,6 +33,32 @@ c_subtitle_display_setting_list::c_subtitle_display_setting_list(short controlle
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_subtitle_display_setting_list::initialize()
+{
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	c_list_widget::initialize();
+
+	if (profile != NULL)
+	{
+		short index = 0;
+
+		switch (profile->subtitle_setting)
+		{
+		case _subtitle_setting_automatic:
+			index = 0;
+			break;
+		case _subtitle_setting_enabled:
+			index = 1;
+			break;
+		case _subtitle_setting_disabled:
+			index = 2;
+			break;
+		}
+
+		restore_focused_list_item_by_absolute_index(index);
+	}
+}
+
 void c_subtitle_display_setting_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
 {
 	match_assert(THIS_FILE, 76, item!=NULL);

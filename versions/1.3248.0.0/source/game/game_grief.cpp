@@ -38,12 +38,65 @@ struct s_game_grief_globals
 /* ---------- prototypes */
 
 s_game_grief_user *game_grief_get_user_from_player_index(long player_index);
+static s_game_grief_user *game_grief_get_user_from_profile_index(long profile_index);
 
 /* ---------- globals */
 
 s_game_grief_globals game_grief_globals;
 
 /* ---------- public code */
+
+void game_grief_update(void)
+{
+	unsigned long current_time = system_milliseconds();
+
+	for (long user_index = players_first_active_user(); user_index != NONE; user_index = players_next_active_user(user_index))
+	{
+		long player_index = player_index_from_user_index(user_index);
+		player_datum *player = DATUM_GET(player_data, player_index, player_datum);
+		s_game_grief_user *user_data = game_grief_get_user_from_player_index(player_index);
+
+		if (user_data)
+		{
+			real betrayal_count = global_preferences_get_betrayal_count();
+			if (betrayal_count > 0.0f)
+			{
+				unsigned long time_since_betrayal = current_time - user_data->last_betrayal_time;
+				if (time_since_betrayal > g_network_configuration.griefer_config.betrayal_decrement_time)
+				{
+					console_printf("betrayal count decremented!");
+					betrayal_count -= 1.0f;
+					betrayal_count = MAX(betrayal_count, 0.0f);
+					user_data->last_betrayal_time = current_time;
+					global_preferences_set_betrayal_count(betrayal_count);
+
+					if (betrayal_count < g_network_configuration.griefer_config.betrayal_cutoff)
+					{
+						user_interface_controller_set_griefer(player->controller_index, false);
+						user_interface_controller_update_network_properties(player->controller_index);
+					}
+				}
+			}
+
+			long eviction_count = global_preferences_get_eviction_count();
+			if (eviction_count > 0)
+			{
+				unsigned long time_since_ejection = current_time - user_data->last_ejection_time;
+				if (time_since_ejection > g_network_configuration.griefer_config.eject_decrement_time)
+				{
+					console_printf("ejection count decremented!");
+					eviction_count--;
+					eviction_count = MAX(eviction_count, 0);
+					user_data->last_ejection_time = current_time;
+					global_preferences_set_eviction_count(eviction_count);
+				}
+			}
+
+			user_data->last_update_time = current_time;
+			break;
+		}
+	}
+}
 
 void game_grief_record_betrayal(long betraying_player_index)
 {
@@ -122,4 +175,33 @@ bool game_grief_can_eject(long player_index)
 	}
 
 	return ejection_enabled;
+}
+
+/* ---------- private code */
+
+s_game_grief_user *game_grief_get_user_from_player_index(long player_index)
+{
+	s_game_grief_user *user = NULL;
+
+	if (player_index != NONE)
+	{
+		player_datum *player = DATUM_GET(player_data, player_index, player_datum);
+		if (player->controller_index != NONE)
+		{
+			s_player_profile profile;
+			long profile_index;
+
+			user_interface_controller_get_player_profile(player->controller_index, &profile, &profile_index);
+			user = game_grief_get_user_from_profile_index(profile_index);
+		}
+	}
+
+	return user;
+}
+
+static s_game_grief_user *game_grief_get_user_from_profile_index(long profile_index)
+{
+	s_game_grief_user *user = &game_grief_globals.users[0];
+
+	return user;
 }
