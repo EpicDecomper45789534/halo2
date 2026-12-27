@@ -45,7 +45,7 @@ public:
 	void send_pending_messages_to_address(transport_address const *outgoing_address);
 
 private:
-	bool read_packet_header(c_bitstream *packet);
+	static bool read_packet_header(c_bitstream *packet);
 	void write_packet_header();
 
 	bool m_initialized;

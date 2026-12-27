@@ -1129,3 +1129,36 @@ bool actor_firing_blocked(
 	return actor->control.blocked_timer > game_seconds_integer_to_ticks(1) ||
 		actor->control.blocked_projectiles_count > 6;
 }
+
+
+
+
+void actor_combat_find_nearby_target(
+	real_point3d *target_point,
+	real miss_distance)
+{
+	real_point3d cast_from_point;
+	point_from_line3d(target_point, global_up3d, 1.5f, &cast_from_point);
+
+	real_vector3d offset_vector;
+	vector3d_from_angle(&offset_vector, _real_random_range(get_random_seed_address(), "ai-nearby-target", THIS_FILE, 0x642, -_pi, _pi));
+
+	real_point3d new_target;
+	point_from_line3d(&cast_from_point, &offset_vector, miss_distance, &new_target);
+
+	{
+		collision_result collision;
+		if (collision_test_line(k_perception_early_out_collision_flags, target_point, &cast_from_point, NONE, NONE, &collision))
+		{
+			cast_from_point = *target_point;
+		}
+
+		if (collision_test_line(k_perception_collision_flags, &cast_from_point, &new_target, NONE, NONE, &collision))
+		{
+			real move_dist = MAX(0.0f, miss_distance * collision.t - 0.1f);
+			point_from_line3d(&cast_from_point, &offset_vector, move_dist, &new_target);
+		}
+	}
+
+	*target_point = new_target;
+}

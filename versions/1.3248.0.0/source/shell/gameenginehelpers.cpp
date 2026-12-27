@@ -1,4 +1,5 @@
 #include "cseries/cseries.h"
+#include "shell/halo_guid.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\shell\\gameenginehelpers.cpp"
 
@@ -9,7 +10,7 @@ enum e_campaign_id
 	_campaign_id_default = 1
 };
 
-enum e_mcc_map_id
+enum e_mcc_map_id : int
 {
 	_map_id_custom = -3,
 	_map_id_special = -2,
@@ -35,57 +36,19 @@ struct c_string_builder
 	}
 };
 
-struct s_halo_guid
+s_halo_guid::s_halo_guid(e_mcc_map_id map_id)
 {
-	unsigned long data1;
-	unsigned short data2;
-	unsigned short data3;
-	byte data4[8];
-
-	explicit s_halo_guid(e_mcc_map_id map_id)
-	{
-		csmemset(data4, 0, sizeof(data4));
-		data1 = map_id;
-		data2 = 0;
-		data3 = 0x8888;
-	}
-
-	unsigned __int64 tail() const
-	{
-		unsigned __int64 value = 0;
-		value = (value << 8) | data4[0];
-		value = (value << 8) | data4[1];
-		value = (value << 8) | data4[2];
-		value = (value << 8) | data4[3];
-		value = (value << 8) | data4[4];
-		value = (value << 8) | data4[5];
-		value = (value << 8) | data4[6];
-		value = (value << 8) | data4[7];
-		return value;
-	}
-
-	bool is_valid() const;
-
-	bool is_custom_map() const
-	{
-		if (data3 == 0x8888 && !tail())
-		{
-			return false;
-		}
-		return is_valid();
-	}
-};
+	csmemset(data4, 0, sizeof(data4));
+	data1 = map_id;
+	data2 = 0;
+	data3 = 0x8888;
+}
 
 struct s_map_and_insertion_point
 {
 	short map_id;
 	short insertion_point;
 };
-
-static_assert(sizeof(s_halo_guid) == 16, "s_halo_guid");
-extern s_halo_guid const k_empty_campaign_id;
-extern s_halo_guid const k_empty_map_id;
-extern s_halo_guid g_default_campaign_id;
 
 void get_builtin_map_and_insertion_point(s_halo_guid const *map, s_map_and_insertion_point *pair);
 

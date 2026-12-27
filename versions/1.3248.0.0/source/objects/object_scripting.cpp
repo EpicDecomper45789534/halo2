@@ -417,3 +417,14 @@ void object_scripting_set_deleted_when_deactivated(long object_index)
 		object->object.flags.set(_object_deleted_when_deactivated_bit, true);
 	}
 }
+
+
+
+
+void object_scripting_dispose_from_old_map(void)
+{
+	match_assert(THIS_FILE, 89, g_object_scripting_state!=NULL);
+	match_assert(THIS_FILE, 90, g_object_scripting_state->map_initialized);
+
+	g_object_scripting_state->map_initialized = false;
+}

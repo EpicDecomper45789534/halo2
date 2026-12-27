@@ -71,3 +71,50 @@ void c_particle::spawn_sound(long sound_definition_index, c_particle_collision_e
 	scenario_location_from_point(&location.game_location, &location.position);
 	unattached_impulse_sound_new(sound_definition_index, &location, calculate_effect_scale());
 }
+
+
+
+
+void c_particle::initialize_for_game()
+{
+	match_vassert(THIS_FILE, 57, g_memory_pool == NULL, "c_particle::initialize_for_map()- called before dispose called");
+	g_memory_pool = data_new("particles", k_max_particles, sizeof(c_particle), 0, THIS_FILE, 59, g_gamestate_allocation);
+	match_vassert(THIS_FILE, 61, g_memory_pool != NULL, "c_particle::initialize_for_map()- failed to allocate memory pool");
+}
+
+void c_particle::play_effect(long particle_definition_index, unsigned long effect_type, long effect_index, c_particle_collision_event const *collision_event) const
+{
+	if (effect_index != NONE)
+	{
+		switch (effect_type)
+		{
+		case EFFECT_DEFINITION_TAG:
+			spawn_effect(effect_index, collision_event);
+			break;
+		case SOUND_DEFINITION_TAG:
+			spawn_sound(effect_index, collision_event);
+			break;
+		case MATERIAL_EFFECTS_DEFINITION_TAG:
+			spawn_material_effect(particle_definition_index, effect_index, collision_event);
+			break;
+		}
+	}
+}
+
+void c_particle::spawn_material_effect(long particle_definition_index, long material_effects_definition_index, c_particle_collision_event const *collision_event) const
+{
+	location location;
+
+	scenario_location_from_point(&location, &m_position);
+	if (collision_event)
+	{
+		c_particle_definition_interface const *definition = c_particle_definition_interface::get(particle_definition_index);
+
+		match_assert(THIS_FILE, 189, definition);
+
+		e_sweetener_size sweetener_size = definition->get_has_sweetener() ? _small_sweetener : _no_sweetener;
+		c_global_material_type type = collision_event->get_material_type();
+
+		material_effect_new(material_effects_definition_index, NONE, _material_effect_collision_small, sweetener_size, type, collision_event->get_collision_point(), collision_event->get_collision_forward(), collision_event->get_collision_normal(), &location, calculate_effect_scale());
+	}
+}

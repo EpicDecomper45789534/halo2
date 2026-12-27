@@ -20,9 +20,9 @@ extern "C" char *fgets(char *, int, FILE *);
 #define SEEK_END 2
 extern "C" {
 int sprintf_s(char *, size_t, const char *, ...);
-int fseek(FILE *, long, int);
-long ftell(FILE *);
-size_t fread(void *, size_t, size_t, FILE *);
+__declspec(dllimport) int fseek(FILE *, long, int);
+__declspec(dllimport) long ftell(FILE *);
+__declspec(dllimport) size_t fread(void *, size_t, size_t, FILE *);
 size_t fwrite(const void *, size_t, size_t, FILE *);
 }
 extern "C" int wprintf(wchar_t const *, ...);

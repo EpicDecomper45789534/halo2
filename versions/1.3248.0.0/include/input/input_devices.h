@@ -175,7 +175,13 @@ private:
 struct s_host_input_state
 {
 	long active_input;
-	byte unknown4[0x11C];
+	bool keys[256];
+	real mouse_dx;
+	real mouse_dy;
+	byte unknown10C[8];
+	real mouse_dw;
+	dword unknown118;
+	dword mouse_buttons;
 	dword buttons;
 	byte left_trigger;
 	byte right_trigger;

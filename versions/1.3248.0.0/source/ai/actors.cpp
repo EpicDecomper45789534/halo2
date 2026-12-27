@@ -1562,7 +1562,7 @@ void actor_customize_unit(
 	long primary_weapon_index,
 	long secondary_weapon_index,
 	short grenade_type);
-void actor_attach_unit(
+static __forceinline void actor_attach_unit(
 	long actor_index,
 	long unit_index);
 void actor_delete(
@@ -2077,4 +2077,30 @@ void actor_handle_projectile_attach(
 	{
 		prop_perceive(actor_index, projectile_index, _perception_modality_bump, NONE, NONE, NONE);
 	}
+}
+
+static __forceinline void actor_attach_unit(
+	long actor_index,
+	long unit_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	unit_datum *unit = unit_get(unit_index);
+	match_assert(THIS_FILE, 1166, !actor->meta.swarm);
+	if (unit->unit.actor_index == actor_index)
+	{
+		return;
+	}
+	if (unit->unit.actor_index != NONE)
+	{
+		actor_delete(unit->unit.actor_index, false);
+	}
+	if (actor->meta.unit_index != NONE)
+	{
+		actor_detach_from_unit(actor_index);
+	}
+	match_assert(THIS_FILE, 1185, actor->meta.unit_index == NONE);
+	match_assert(THIS_FILE, 1186, unit->unit.actor_index == NONE);
+	actor->meta.unit_index = unit_index;
+	unit->unit.actor_index = actor_index;
+	unit_set_actively_controlled(unit_index, true);
 }

@@ -191,7 +191,47 @@ void font_cache_debug_render(void)
 #endif
 }
 
-void font_cache_idle_status_lines(void);
+void font_cache_idle_status_lines(void)
+{
+	long total_character_count = 0;
+	long locked_character_count = 0;
+	long locked_pixel_data = 0;
+	long pixel_data_size = 0;
+
+	{
+		c_data_iterator<s_character_datum> character_iterator;
+
+		character_iterator.begin(font_cache_globals.character_data);
+		while (character_iterator.next())
+		{
+			total_character_count++;
+			if (character_data_locked((e_character_data_index)character_iterator.get_index()))
+			{
+				locked_character_count++;
+			}
+
+			if (character_iterator.get_datum()->pixels_index != NONE)
+			{
+				long pixels_index = character_iterator.get_datum()->pixels_index;
+
+				match_assert(THIS_FILE, 240, character_iterator.get_datum()->character_data_ready);
+
+				long character_data_align_up_size = character_iterator.get_datum()->character.packed_size;
+				long packed_size = align_up(character_data_align_up_size, k_font_pixel_cache_page_size_bits);
+
+				pixel_data_size += packed_size;
+				if (font_pixel_cache_locked_block_proc(pixels_index) || lruv_block_get_age(font_cache_globals.pixel_cache, pixels_index) <= 1)
+				{
+					locked_pixel_data += packed_size;
+				}
+			}
+		}
+	}
+
+	font_cache_globals.status_lines[_font_cache_status_line_characters].text.print("locked %d/%d {%d}", locked_character_count, k_font_cache_maximum_character_count, total_character_count);
+	font_cache_globals.status_lines[_font_cache_status_line_pixels].text.print("pixel data %d (lock %d)/%d", pixel_data_size, locked_pixel_data, k_font_pixel_cache_size);
+	font_cache_globals.status_lines[_font_cache_status_line_predicted].text.print("predicted characters %d", font_cache_globals.predicted_data->actual_count);
+}
 
 void font_cache_idle(void)
 {

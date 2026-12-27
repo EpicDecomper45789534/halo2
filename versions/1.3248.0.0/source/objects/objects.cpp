@@ -3308,3 +3308,105 @@ bool objects_is_warthog_chaingun_light_enabled(void)
 {
 	return !object_globals->warthog_chaingun_light_disabled;
 }
+
+long object_get_ultimate_parent(long object_index);
+void object_name_list_free(void);
+
+
+
+
+
+void object_get_velocities(long object_index, real_vector3d *translational_velocity, real_vector3d *angular_velocity)
+{
+	long ulitmate_parent_index = object_get_ultimate_parent(object_index);
+	object_datum *object = object_get(ulitmate_parent_index);
+	bool velocities_set = false;
+
+	if (object->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+		long rigid_body_index = havok_component->get_object_postion_controlling_rigid_body_index();
+
+		if (rigid_body_index != NONE)
+		{
+			bool at_rest = object->object.physics_flags.test(_object_at_rest_bit);
+
+			if (translational_velocity)
+			{
+				if (at_rest)
+				{
+					*translational_velocity = *global_zero_vector3d;
+				}
+				else
+				{
+					havok_component->get_rigid_body_linear_velocity(rigid_body_index, translational_velocity);
+				}
+			}
+
+			if (angular_velocity)
+			{
+				if (at_rest)
+				{
+					*angular_velocity = *global_zero_vector3d;
+				}
+				else
+				{
+					havok_component->get_rigid_body_angular_velocity(rigid_body_index, angular_velocity);
+				}
+			}
+
+			velocities_set = true;
+		}
+	}
+
+	if (!velocities_set)
+	{
+		if (translational_velocity)
+		{
+			*translational_velocity = object->object.translational_velocity;
+		}
+
+		if (angular_velocity)
+		{
+			*angular_velocity = object->object.angular_velocity;
+		}
+
+		velocities_set = true;
+	}
+
+	match_assert(THIS_FILE, 3796, velocities_set);
+}
+
+bool object_force_inside_bsp(long object_index, real_point3d const *known_good_point, long ignore_object_index)
+{
+	unsigned long const flags =
+		FLAG(_collision_test_structure_bit) |
+		FLAG(_collision_test_instanced_geometry_bit) |
+		FLAG(_collision_test_front_facing_surfaces_bit) |
+		FLAG(_collision_test_try_to_keep_location_valid_bit);
+	object_datum *object = object_get(object_index);
+	collision_result collision;
+	bool success = false;
+
+	match_assert(THIS_FILE, 5880, object->object.parent_object_index==NONE);
+
+	collision_log_begin_user(THIS_FILE, 5882, _collision_user_objects);
+
+	if (collision_test_line(flags, known_good_point, &object->object.relative_position, object_index, ignore_object_index, &collision) ||
+		object->object.location.cluster_index == NONE)
+	{
+		if (collision.location.cluster_index != NONE)
+		{
+			object_set_position(object_index, &collision.point, NULL, NULL, &collision.location);
+			success = true;
+		}
+	}
+	else
+	{
+		success = true;
+	}
+
+	collision_log_end_user(THIS_FILE, 5903);
+
+	return success;
+}

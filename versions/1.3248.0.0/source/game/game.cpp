@@ -833,3 +833,12 @@ void game_notify_ragdoll_destroyed(void)
 	game_globals->game_ragdoll_count--;
 	match_assert(THIS_FILE, 2867, IN_RANGE(game_globals->game_ragdoll_count, 0, k_game_maximum_ragdolls));
 }
+
+
+
+
+void game_notify_ragdoll_created(void)
+{
+	game_globals->game_ragdoll_count++;
+	match_assert(THIS_FILE, 2859, IN_RANGE(game_globals->game_ragdoll_count, 0, k_game_maximum_ragdolls));
+}

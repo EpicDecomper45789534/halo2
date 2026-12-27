@@ -2,6 +2,7 @@
 #include "cseries/cseries.h"
 #include "math/real_math.h"
 #include "memory/data.h"
+#include "game/materials.h"
 
 #include "memory/static_arrays.h"
 #include "models/render_model_definitions.h"
@@ -62,6 +63,11 @@ public:
 	long get_contact_havok_component_index() const;
 	long get_contact_surfce_index() const;
 
+	c_global_material_type get_global_material_type_b() const
+	{
+		return m_global_material_type_b;
+	}
+
 	long get_rigid_body_index_a() const
 	{
 		return m_rigid_body_index_a;
@@ -80,7 +86,8 @@ public:
 private:
 	long m_impact_datum_index;
 	long m_surface_index;
-	byte unknown08[4];
+	byte unknown08[2];
+	c_global_material_type m_global_material_type_b;
 	long m_contact_havok_component_index;
 	long m_contact_point_object_index;
 	real_point3d m_position;
@@ -97,6 +104,7 @@ static_assert(sizeof(c_havok_contact_point) == 0x4C);
 
 struct s_physics_model_constraint_reference;
 
+class hkRigidBody;
 class hkShape;
 class c_havok_component
 {
@@ -117,6 +125,8 @@ public:
 
 	bool rigid_body_calculate_fixed_position_along_z(long rigid_body_index, e_havok_group havok_group, hkShape const *shape, real dz, long iterations_count, long *ending_iteration_index);
 	long calculate_rigid_body_index_from_node_index(long node_index);
+	void set_rigid_body_simulation_island_flag(long rigid_body_index, long flag, bool value);
+	void rigid_body_apply_acceleration(long rigid_body_index, real_vector3d const *acceleration);
 	void rigid_body_apply_acceleration_at_point(long rigid_body_index, real_point3d const *point, real_vector3d const *acceleration);
 	real rigid_body_calculate_radius(long rigid_body_index);
 	void scale_constraint_limits(long constraint_index, real scale);
@@ -140,8 +150,8 @@ public:
 	void get_rigid_body_linear_velocity_at_point(long rigid_body_index, real_vector3d *linear_velocity, real_point3d const *world_point);
 	__declspec(noinline) e_rigid_body_size get_maximum_rigid_body_size() const;
 	void get_rigid_body_center_of_mass(long rigid_body_index, real_point3d *center_of_mass);
-	bool get_rigid_body_is_fixed(long rigid_body_index);
-	bool get_rigid_body_is_keyframed(long rigid_body_index);
+	__declspec(noinline) bool get_rigid_body_is_fixed(long rigid_body_index);
+	__declspec(noinline) bool get_rigid_body_is_keyframed(long rigid_body_index);
 	void connect_to_havok_world();
 	bool is_active();
 	bool is_active(long rigid_body_index);
@@ -149,6 +159,11 @@ public:
 	enum { k_maximum_havok_component_count = 512 };
 	friend void havok_object_rebuild(long object_index, long flags);
 	void align_rigid_bodies_to_object_tranform(long havok_component_index);
+	bool has_phantom_transform() const
+	{
+		return TEST_BIT(m_flags, _has_phantom_transform_bit);
+	}
+
 	bool const has_infinite_inertia_tensor() const
 	{
 		return TEST_BIT(m_flags, _has_infinite_inertia_tensor_bit);
@@ -232,7 +247,7 @@ public:
 	void move_aabb_phantom(real_matrix4x3 const *matrix, real_rectangle3d const *aabb);
 	void clear_rigid_bodies();
 	void get_rigid_body_linear_velocity(long rigid_body_index, real_vector3d *linear_velocity);
-	void get_rigid_body_angular_velocity(long rigid_body_index, real_vector3d *angular_velocity);
+	__declspec(noinline) void get_rigid_body_angular_velocity(long rigid_body_index, real_vector3d *angular_velocity);
 	void get_rigid_body_world_center_of_mass(long rigid_body_index, real_point3d *center_of_mass);
 	void set_rigid_body_transform(long rigid_body_index, real_matrix4x3 const *matrix);
 	void set_rigid_body_linear_velocity(long rigid_body_index, real_vector3d const *linear_velocity);
@@ -325,9 +340,25 @@ private:
 		k_havok_component_flags_count
 	};
 
+	hkRigidBody *get_rigid_body(long rigid_body_index);
+
 	class c_rigid_body
 	{
 	public:
+		bool is_fixed() const;
+		bool is_keyframed() const;
+
+		hkRigidBody *get_rigid_body()
+		{
+			match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_component.h", 925, m_rigid_body!=NULL);
+			return m_rigid_body;
+		}
+
+		e_conveyor_belt_state get_conveyor_belt_state() const
+		{
+			return (e_conveyor_belt_state)m_conveyor_belt_state;
+		}
+
 		long get_physics_model_rigid_body_index_count() const
 		{
 			return m_rigid_body_index_count;
@@ -363,7 +394,9 @@ private:
 		real_point3d m_pre_simulation_position;
 		real_vector3d m_pre_simulation_linear_velocity;
 		real_vector3d m_pre_simulation_angular_velocity;
-		byte unknown24[0x49 - 0x24];
+		byte unknown24[0x40 - 0x24];
+		hkRigidBody *m_rigid_body;
+		char m_conveyor_belt_state;
 		byte m_flags;
 		byte unknown4a[0x50 - 0x4A];
 		char *m_rigid_body_indexes;

@@ -18,9 +18,6 @@
 #include <windows.h>
 
 extern "C" __declspec(dllimport) HMODULE WINAPI GetModuleHandleA(char const *);
-extern "C" HRESULT WINAPI DirectInput8Create(HINSTANCE, DWORD, REFIID, void **, IUnknown *);
-extern "C" GUID const IID_IDirectInput8;
-enum { DISCL_EXCLUSIVE = 1, DISCL_NONEXCLUSIVE = 2, DISCL_FOREGROUND = 4 };
 enum : long { E_FAIL = (long)0x80004005 };
 
 #undef memset
@@ -127,6 +124,11 @@ byte key_code_to_virtual_code(short key_code);
 long input_get_elapsed_msec(void)
 {
 	return input_globals.elapsed_msec;
+}
+
+bool input_host_is_using_gamepad(e_controller_index controller_index)
+{
+	return g_host_input_states[controller_index].active_input == 0;
 }
 
 bool input_gamepad_is_connected(long gamepad_index)
@@ -562,13 +564,13 @@ void input_set_cursor_state(long state)
 	input_refresh_cursor();
 }
 
-extern bool g_disable_virtual_key_remap;
+extern bool g_host_input_available[k_number_of_controllers];
 
 template<typename t_code>
 static short lookup_key_code(t_code virtual_code)
 {
 	short key_code = virtual_code;
-	if (!g_disable_virtual_key_remap && virtual_code_table[virtual_code].key != NONE)
+	if (!g_host_input_available[0] && virtual_code_table[virtual_code].key != NONE)
 		key_code = virtual_code_table[virtual_code].key;
 	return key_code;
 }
@@ -581,8 +583,8 @@ short virtual_code_to_key_code(byte virtual_code)
 extern dinput_device_enumerator *dinput_enumerator;
 extern input_device *all_input_devices[k_number_of_controllers + k_maximum_dinput_devices];
 
-__declspec(noinline) void input_update_gamepad_connections(void);
-__declspec(noinline) void input_choose_current_device(void);
+void input_update_gamepad_connections(void);
+void input_choose_current_device(void);
 
 static void input_poll_devices(void)
 {
@@ -999,7 +1001,7 @@ void input_add_key(unsigned int message, size_t wParam, __int64 lParam, unsigned
 	}
 }
 
-// The host localizes keyboard labels through vtable slot 53.
+// Inferred host interface for input polling, keyboard labels and controller connection checks.
 struct s_input_host
 {
 #define INPUT_HOST_SLOT(n) virtual void unknown_##n() = 0
@@ -1012,7 +1014,8 @@ struct s_input_host
 	INPUT_HOST_SLOT(24); INPUT_HOST_SLOT(25); INPUT_HOST_SLOT(26); INPUT_HOST_SLOT(27);
 	INPUT_HOST_SLOT(28); INPUT_HOST_SLOT(29); INPUT_HOST_SLOT(30); INPUT_HOST_SLOT(31);
 	INPUT_HOST_SLOT(32); INPUT_HOST_SLOT(33); INPUT_HOST_SLOT(34); INPUT_HOST_SLOT(35);
-	INPUT_HOST_SLOT(36); INPUT_HOST_SLOT(37); INPUT_HOST_SLOT(38); INPUT_HOST_SLOT(39);
+	virtual bool poll_input(long gamepad_index, s_host_input_state *state) = 0;
+	INPUT_HOST_SLOT(37); INPUT_HOST_SLOT(38); INPUT_HOST_SLOT(39);
 	INPUT_HOST_SLOT(40); INPUT_HOST_SLOT(41); INPUT_HOST_SLOT(42); INPUT_HOST_SLOT(43);
 	INPUT_HOST_SLOT(44); INPUT_HOST_SLOT(45); INPUT_HOST_SLOT(46); INPUT_HOST_SLOT(47);
 	INPUT_HOST_SLOT(48); INPUT_HOST_SLOT(49); INPUT_HOST_SLOT(50); INPUT_HOST_SLOT(51);
@@ -1582,6 +1585,190 @@ void input_update_rumblers(void)
 			if (all_input_devices[gamepad_index])
 			{
 				all_input_devices[gamepad_index]->set_vibration(&input_vibrations[gamepad_index]);
+			}
+		}
+	}
+}
+
+extern "C" __declspec(dllimport) short GetAsyncKeyState(int);
+#define VK_SCROLL 0x91
+
+void input_update_keys(long elapsed_msec)
+{
+	input_globals.buffered_key_read_index = 0;
+	input_globals.buffered_key_write_index = 0;
+
+	if (shell_has_external_host())
+	{
+		for (short key_index = 0; key_index < NUMBER_OF_VIRTUAL_CODES; ++key_index)
+		{
+			byte code = (byte)key_index;
+			update_button(&input_globals.key_frames[code], &input_globals.key_msec[code],
+				&input_globals.key_consumed[code], g_host_input_states[0].keys[code], elapsed_msec);
+		}
+	}
+	else
+	{
+		for (long virtual_code = 0; virtual_code < NUMBER_OF_VIRTUAL_CODES; virtual_code++)
+		{
+			if (virtual_code == VK_SCROLL || virtual_code == 255)
+			{
+				continue;
+			}
+
+			short key_state = GetAsyncKeyState(virtual_code);
+			bool down = (key_state & 0x8000) != 0;
+			update_button(&input_globals.key_frames[virtual_code], &input_globals.key_msec[virtual_code],
+				&input_globals.key_consumed[virtual_code], down, elapsed_msec);
+		}
+	}
+}
+
+static void input_translate_mouse(DIMOUSESTATE2 const *input, mouse_state *mouse, long elapsed_msec)
+{
+	mouse->dx = input->lX;
+	mouse->dy = input->lY;
+
+	if (input_globals.mouse_wheel_granularity)
+	{
+		mouse->dw = input->lZ / input_globals.mouse_wheel_granularity;
+	}
+	else
+	{
+		mouse->dw = input->lZ;
+	}
+
+	short const button_table[NUMBER_OF_MOUSE_BUTTONS] = {0, 2, 1, 3, 4, 5, 6, 7};
+	short button_index;
+
+	for (button_index = 0; button_index < NUMBER_OF_MOUSE_BUTTONS; button_index++)
+	{
+		bool down = (input->rgbButtons[button_table[button_index]] & 0x80) != 0;
+
+		update_button(&mouse->button_frames[button_index], &mouse->button_msec[button_index], NULL, down, elapsed_msec);
+	}
+}
+dword g_host_mouse_button_masks[NUMBER_OF_MOUSE_BUTTONS] = { 1, 4, 2, 8, 16, 32, 64, 128 };
+
+static void input_translate_host_mouse(s_host_input_state const *input, mouse_state *mouse, long elapsed_msec)
+{
+	mouse->dx = input->mouse_dx;
+	mouse->dy = input->mouse_dy;
+	mouse->dw = input->mouse_dw;
+
+	for (short button_index = 0; button_index < NUMBER_OF_MOUSE_BUTTONS; ++button_index)
+	{
+		bool down = (input->mouse_buttons & g_host_mouse_button_masks[button_index]) != 0;
+		update_button(&mouse->button_frames[button_index], &mouse->button_msec[button_index], NULL, down, elapsed_msec);
+	}
+}
+
+bool game_in_editor(void);
+void input_update_gamepads(long elapsed_msec);
+
+void input_update(void)
+{
+	bool update_mouse_and_keys = game_in_editor() || shell_has_external_host() ||
+		(g_input_window == GetFocus() && g_input_window == GetForegroundWindow() && !main_time_is_throttled());
+	bool active = input_globals.active;
+	memset(g_host_input_available, 0, sizeof(g_host_input_available));
+	if (game_in_editor() && !active)
+	{
+		active = true;
+		update_mouse_and_keys = false;
+	}
+
+	if (input_globals.initialized && active)
+	{
+		if (input_globals.enumerate_devices)
+		{
+			input_globals.enumerate_devices = false;
+			input_enumerate_devices();
+		}
+
+		unsigned long time = system_milliseconds();
+		long elapsed_msec = PIN((long)(time - input_globals.last_update_time), 0, 100);
+		input_globals.elapsed_msec = elapsed_msec;
+		input_globals.suppressed = false;
+		input_globals.last_update_time = time;
+
+		if (shell_has_external_host())
+		{
+			for (short i = 0; i < k_number_of_controllers; ++i)
+			{
+				g_host_input_available[i] = g_input_host->poll_input(i, &g_host_input_states[i]);
+				input_globals.gamepads[i].connected = g_host_input_available[i] && g_host_input_states[i].active_input == 0;
+			}
+		}
+
+		input_poll_devices();
+		input_choose_current_device();
+		input_update_gamepad_connections();
+		input_set_mouse_cooperative_level(false);
+
+		if (update_mouse_and_keys)
+		{
+			input_update_keys(elapsed_msec);
+			if (input_globals.mouse_device || g_host_input_available[0])
+			{
+				if (shell_has_external_host())
+				{
+					input_translate_host_mouse(&g_host_input_states[0], &input_globals.mouse, elapsed_msec);
+				}
+				else
+				{
+					DIMOUSESTATE2 mouse;
+					HRESULT result = input_globals.mouse_device->GetDeviceState(sizeof(mouse), &mouse);
+
+					switch (result)
+					{
+					case DI_OK:
+						input_translate_mouse(&mouse, &input_globals.mouse, elapsed_msec);
+						break;
+					case DIERR_INPUTLOST:
+					case DIERR_NOTACQUIRED:
+						input_globals.mouse_device->Acquire();
+						break;
+					default:
+						input_error(result, "GetDeviceState (mouse)");
+						break;
+					}
+
+					if (FAILED(result))
+					{
+						memset(&input_globals.mouse, 0, sizeof(input_globals.mouse));
+					}
+				}
+			}
+		}
+		else
+		{
+			memset(&input_globals.mouse, 0, sizeof(input_globals.mouse));
+		}
+
+		input_update_gamepads(elapsed_msec);
+		input_update_rumblers();
+	}
+	else
+	{
+		for (long key_code = 0; key_code < NUMBER_OF_KEYS; key_code++)
+		{
+			input_globals.key_consumed[key_code] = true;
+		}
+
+		if (input_globals.initialized)
+		{
+			input_poll_devices();
+			input_choose_current_device();
+			input_update_gamepad_connections();
+		}
+
+		for (long device_index = 0; device_index < NUMBEROF(all_input_devices); device_index++)
+		{
+			if (all_input_devices[device_index])
+			{
+				input_device_vibration vibration_stop = {};
+				all_input_devices[device_index]->set_vibration(&vibration_stop);
 			}
 		}
 	}

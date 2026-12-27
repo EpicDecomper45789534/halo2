@@ -111,8 +111,6 @@ void tag_block_restore_definitions(tag_block *block);
 #endif
 void *geometry_section_get_resource_pointer(geometry_block_info const *block_info, geometry_block_resource const *resource, long block_data_size, byte const *block_data);
 
-void geometry_section_index_buffer_delete(geometry_section *section);
-
 /* ---------- public code */
 
 #ifdef TAG_BUILD
@@ -269,11 +267,11 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 				void const *indices = tag_block_get_address(&section->indices);
 
 				geometry_section_index_buffer_new(section);
-				rasterizer_index_buffer_new(section->indices.count, indices, &section->index_buffer->hardware_index_buffer);
+				rasterizer_index_buffer_new(section->indices.count, indices, &section->run_time_dx9_index_buffer->ib);
 			}
 			else
 			{
-				section->index_buffer = NULL;
+				section->run_time_dx9_index_buffer = NULL;
 			}
 		}
 	}
@@ -521,10 +519,10 @@ void geometry_section_release_block(geometry_block_info const *block_info, long 
 	{
 		geometry_section *section = (geometry_section *)section_address;
 
-		if (block_info->section_data_size >= sizeof(geometry_section) && section->index_buffer)
+		if (block_info->section_data_size >= sizeof(geometry_section) && section->run_time_dx9_index_buffer)
 		{
-			rasterizer_index_buffer_delete(section->index_buffer->hardware_index_buffer);
-			section->index_buffer->hardware_index_buffer = NONE;
+			rasterizer_index_buffer_delete(section->run_time_dx9_index_buffer->ib);
+			section->run_time_dx9_index_buffer->ib = NONE;
 			geometry_section_index_buffer_delete(section);
 		}
 	}

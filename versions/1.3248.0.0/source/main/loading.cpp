@@ -64,7 +64,8 @@ struct s_loading_globals
 char const *get_next_scenario_path(void);
 
 /* in interface/user_interface_networking.cpp */
-bool user_interface_game_settings_get_map(e_campaign_id *campaign_id, e_map_id *map_id, s_map_id const **custom_map_id);
+struct s_halo_guid;
+bool user_interface_game_settings_get_map(s_halo_guid *campaign_id, s_halo_guid *map_id, s_map_id const **custom_map_id);
 void main_loading_progress_new(char const *description, void *user_data);
 void main_loading_progress_update(char const *description, char const *optional_description, long progress, void *user_data);
 void main_loading_progress_done(char const *description, void *user_data);

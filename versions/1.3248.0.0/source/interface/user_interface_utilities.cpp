@@ -642,3 +642,10 @@ bool user_interface_precache_uppercase_alphabet_characters(e_font_id font)
 
 	return result;
 }
+
+bool user_interface_precache_keyboard_symbol_characters(e_font_id font)
+{
+	bool result = precache_wchar_string_for_font(L"`-=[]\\;',./~!@#$%^&*()_+{}|:\"<>?", font);
+
+	return result;
+}

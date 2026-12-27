@@ -3,6 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/debug_memory.h"
 #include "cache/cache_files.h"
 #include "geometry/geometry_definitions_new.h"
 #include "math/color_math.h"
@@ -516,4 +517,122 @@ real geometry_material_get_lightmap_foliage_scale(geometry_material const *mater
 	}
 
 	return foliage_scale;
+}
+
+enum { k_ib_long_none = NONE };
+
+inline void *operator new(size_t size, char const *file, long line) noexcept
+{
+	return debug_malloc(size, 0, file, line, NULL, NULL, NULL);
+}
+
+inline void *operator new[](size_t size, char const *file, long line) noexcept
+{
+	return debug_malloc(size, 0, file, line, NULL, NULL, NULL);
+}
+
+inline void operator delete(void *pointer, char const *file, long line) noexcept
+{
+	debug_free(pointer, file, line);
+}
+
+inline void operator delete[](void *pointer, char const *file, long line) noexcept
+{
+	debug_free(pointer, file, line);
+}
+
+void geometry_section_index_buffer_new(geometry_section *thesection)
+{
+	word const *indices;
+	long index;
+
+	match_assert(THIS_FILE, 2303, thesection->run_time_dx9_index_buffer == nullptr);
+
+	thesection->run_time_dx9_index_buffer = new (THIS_FILE, 2305) geometry_section_index_buffer;
+	thesection->run_time_dx9_index_buffer->ib = k_ib_long_none;
+	thesection->run_time_dx9_index_buffer->unknown04 = 0;
+	thesection->run_time_dx9_index_buffer->part_ranges = NULL;
+	thesection->run_time_dx9_index_buffer->subpart_ranges = NULL;
+
+	if (thesection->parts.count > 0)
+	{
+		thesection->run_time_dx9_index_buffer->part_ranges = new (THIS_FILE, 2311) geometry_index_range[thesection->parts.count];
+	}
+	if (thesection->subparts.count > 0)
+	{
+		thesection->run_time_dx9_index_buffer->subpart_ranges = new (THIS_FILE, 2313) geometry_index_range[thesection->subparts.count];
+	}
+
+	indices = (word const *)tag_block_get_address(&thesection->indices);
+
+	for (index = 0; index < thesection->parts.count; index++)
+	{
+		geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&thesection->parts, index, geometry_part);
+		geometry_index_range *range = &thesection->run_time_dx9_index_buffer->part_ranges[index];
+		long end_index;
+		long strip_index;
+
+		range->first_vertex_index = indices[part->indices_start_index];
+		range->last_vertex_index = range->first_vertex_index;
+		end_index = part->indices_start_index + part->indices_length;
+		for (strip_index = part->indices_start_index + 1; strip_index < end_index; strip_index++)
+		{
+			if (range->last_vertex_index < indices[strip_index])
+			{
+				range->last_vertex_index = indices[strip_index];
+			}
+			if (range->first_vertex_index > indices[strip_index])
+			{
+				range->first_vertex_index = indices[strip_index];
+			}
+		}
+	}
+
+	for (index = 0; index < thesection->subparts.count; index++)
+	{
+		geometry_subpart const *subpart = TAG_BLOCK_GET_ELEMENT(&thesection->subparts, index, geometry_subpart);
+		geometry_index_range *range = &thesection->run_time_dx9_index_buffer->subpart_ranges[index];
+		long end_index;
+		long strip_index;
+
+		range->first_vertex_index = indices[subpart->indices_start_index];
+		range->last_vertex_index = range->first_vertex_index;
+		end_index = subpart->indices_start_index + subpart->indices_length;
+		for (strip_index = subpart->indices_start_index + 1; strip_index < end_index; strip_index++)
+		{
+			if (range->last_vertex_index < indices[strip_index])
+			{
+				range->last_vertex_index = indices[strip_index];
+			}
+			if (range->first_vertex_index > indices[strip_index])
+			{
+				range->first_vertex_index = indices[strip_index];
+			}
+		}
+	}
+}
+
+static __forceinline void geometry_index_ranges_delete(geometry_index_range *ranges, long line)
+{
+	if (ranges)
+	{
+		void *offset_pointer = (byte *)ranges - sizeof(long);
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\cseries\\cseries.h", 2127, offset_pointer);
+		debug_free(ranges, THIS_FILE, line);
+	}
+}
+
+void geometry_section_index_buffer_delete(geometry_section *thesection)
+{
+	if (thesection->run_time_dx9_index_buffer)
+	{
+		match_assert(THIS_FILE, 2358, thesection->run_time_dx9_index_buffer->ib == k_ib_long_none);
+		geometry_index_ranges_delete(thesection->run_time_dx9_index_buffer->part_ranges, 2360);
+		geometry_index_ranges_delete(thesection->run_time_dx9_index_buffer->subpart_ranges, 2361);
+		if (thesection->run_time_dx9_index_buffer)
+		{
+			debug_free(thesection->run_time_dx9_index_buffer, THIS_FILE, 2362);
+		}
+		thesection->run_time_dx9_index_buffer = NULL;
+	}
 }

@@ -2972,12 +2972,12 @@ bool game_sound_uses_low_frequency_filter(void)
 	return game_sound_globals && game_sound_globals->global_environment_parameters.speaker_filter_frequency == 1000;
 }
 
-bool shell_uses_original_audio(void);
+bool shell_interface_engine_is_using_legacy(void);
 bool shell_can_use_remastered_audio(void);
 
 static bool remastered_loops_enabled(void)
 {
-	return !shell_uses_original_audio() || shell_can_use_remastered_audio();
+	return !shell_interface_engine_is_using_legacy() || shell_can_use_remastered_audio();
 }
 
 game_looping_sound_datum *remastered_looping_sound_get(long sound_index)

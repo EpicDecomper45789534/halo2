@@ -810,7 +810,7 @@ void c_screen_widget::set_tab_widgets(c_user_interface_widget *left_widget, c_us
 	m_special_widgets[_special_widget_tab_right] = right_widget;
 }
 
-__declspec(noinline) void c_screen_widget::clear_special_widgets()
+void c_screen_widget::clear_special_widgets()
 {
 	for (long i = 0; i < k_maximum_special_widgets; i++)
 	{
@@ -1224,4 +1224,135 @@ c_bitmap_widget *c_screen_widget::add_bitmap_block_from_tag_block_reference(s_bi
 	}
 
 	return bitmap_widget;
+}
+
+c_screen_widget::~c_screen_widget()
+{
+	clear_special_widgets();
+}
+
+string_id c_screen_widget::get_local_string_id(long string_list_index, long string_index)
+{
+	string_id result = _string_id_empty_string;
+	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
+	if (definition != NULL)
+	{
+		result = get_local_string_id_from_screen_definition(definition, string_list_index, string_index);
+	}
+	return result;
+}
+
+real_rgb_color c_screen_widget::get_text_color()
+{
+	real_rgb_color color;
+	s_user_interface_screen_widget_definition const *definition = get_screen_definition();
+	if (definition != NULL)
+	{
+		color = definition->text_color.rgb;
+	}
+	else
+	{
+		color.red = color.green = color.blue = 1.0f;
+	}
+	return color;
+}
+
+real c_screen_widget::get_transitional_overlay_alpha_from_current_animation()
+{
+	real alpha;
+	if (get_current_animation_transitioning_in())
+	{
+		unsigned long start_time = m_current_animation.start_time;
+		unsigned long current_time = user_interface_milliseconds();
+		unsigned long time_elapsed = current_time - start_time;
+		unsigned long period = m_current_animation.period_milliseconds;
+		if (time_elapsed != 0)
+		{
+			alpha = (real)time_elapsed / (real)period;
+		}
+		else
+		{
+			alpha = 0.0f;
+		}
+	}
+	else if (get_current_animation_transitioning_out())
+	{
+		unsigned long start_time = m_current_animation.start_time;
+		unsigned long current_time = user_interface_milliseconds();
+		unsigned long time_elapsed = current_time - start_time;
+		unsigned long period = m_current_animation.period_milliseconds;
+		if (time_elapsed != 0 && period > 0)
+		{
+			alpha = 1.0f - (real)time_elapsed / (real)period;
+		}
+		else
+		{
+			alpha = 1.0f;
+		}
+	}
+	else
+	{
+		alpha = 1.0f;
+	}
+
+	alpha = PIN(alpha, 0.0f, 1.0f);
+	return alpha;
+}
+
+bool c_screen_widget::screen_has_overlays() const
+{
+	e_window_index window = get_render_window();
+	e_user_interface_channel channel = get_channel();
+	bool result = false;
+	for (long test_channel = channel - 1; test_channel >= 0; test_channel--)
+	{
+		if (user_interface_active_on_channel_in_window((e_user_interface_channel)test_channel, window))
+		{
+			result = true;
+			break;
+		}
+	}
+	return result;
+}
+
+bool c_screen_widget::screen_overlays_other_interface() const
+{
+	e_window_index window = get_render_window();
+	e_user_interface_channel channel = get_channel();
+	bool result = false;
+	if (!should_disable_overlays())
+	{
+		switch (channel)
+		{
+		case _user_interface_channel_hardware_error:
+			result = user_interface_active_on_channel_in_window(_user_interface_channel_game_error, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_online_menu, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
+			break;
+		case _user_interface_channel_game_error:
+			result = user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_online_menu, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
+			break;
+		case _user_interface_channel_online_menu:
+			result = user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_dialog, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
+			break;
+		case _user_interface_channel_gameshell_dialog:
+			result = user_interface_active_on_channel_in_window(_user_interface_channel_virtual_keyboard, window)
+				|| user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
+			break;
+		case _user_interface_channel_virtual_keyboard:
+			result = user_interface_active_on_channel_in_window(_user_interface_channel_gameshell_screen, window);
+			break;
+		default:
+			result = false;
+			break;
+		}
+	}
+	return result;
 }

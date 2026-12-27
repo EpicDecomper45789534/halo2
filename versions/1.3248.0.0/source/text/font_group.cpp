@@ -98,7 +98,7 @@ struct font_load_task
 /* ---------- prototypes */
 
 void font_load(e_font_index font, char const *filename, bool blocking);
-__declspec(noinline) void font_header_validate(s_font_header *header);
+void font_header_validate(s_font_header *header);
 e_async_completion font_load_callback(s_async_task *in_task);
 s_font_header const *font_get_header_internal(e_font_index internal_index);
 word decode_pixel(word pen_color, byte quantized_pixel);

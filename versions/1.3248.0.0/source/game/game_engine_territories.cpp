@@ -189,3 +189,321 @@ void territory_opaque_render_proc(long shader_index, short part_index, long leve
 	get_territory_color(player_index_from_user_index(render.user_index), territory_index, &color);
 	game_engine_render_ring(shader_index, part_index, level_of_detail, layer_index, pass_index, territory_index, geometry, points, ring_point_count, &origin, radius, perimeter, &color, TERRITORY_RING_HEIGHT);
 }
+
+void set_territory_controller(long territory_index, long player_index, bool silent);
+
+
+bool c_territories_engine::initialize_for_new_round() const
+{
+	long territory_index;
+
+	for (territory_index = 0; territory_index < territories_globals->territory_count; territory_index++)
+	{
+		if (territories_globals->netpoint_indices[territory_index] != NONE)
+		{
+			set_territory_controller(territory_index, NONE, true);
+		}
+	}
+
+	return true;
+}
+
+void c_territories_engine::player_changed_teams(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		long territory_index;
+
+		for (territory_index = 0; territory_index < territories_globals->territory_count; territory_index++)
+		{
+			if (territories_globals->netpoint_indices[territory_index] != NONE && territories_globals->controller_player_indices[territory_index] == player_index)
+			{
+				set_territory_controller(territory_index, NONE, true);
+			}
+		}
+	}
+}
+
+void c_territories_engine::build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers) const
+{
+	long territory_index;
+
+	for (territory_index = 0; territory_index < territories_globals->territory_count; territory_index++)
+	{
+		if (territories_globals->netpoint_indices[territory_index] != NONE &&
+			(territories_globals->controller_player_indices[territory_index] == player_index ||
+			territories_globals->controller_player_indices[territory_index] != NONE &&
+			datum_try_and_get(player_data, territories_globals->controller_player_indices[territory_index]) &&
+			player_get(territories_globals->controller_player_indices[territory_index])->configuration.team_index == player_get(player_index)->configuration.team_index))
+		{
+			real_point3d position;
+
+			scenario_netpoint_get_position_and_facing(territories_globals->netpoint_indices[territory_index], &position, NULL);
+			build_dynamic_spawn_zone(&position, _dynamic_spawn_zone_controlled_territory, influencers);
+		}
+	}
+}
+
+void c_territories_engine::render_nav_points(long user_index) const
+{
+	long territory_index;
+	long player_index = player_index_from_user_index(user_index);
+
+	for (territory_index = 0; territory_index < territories_globals->territory_count; territory_index++)
+	{
+		if (territories_globals->netpoint_indices[territory_index] != NONE)
+		{
+			s_waypoint_arrow_draw_data territory_arrow_data;
+			real_point3d territory_position;
+			real_rgb_color territory_color;
+
+			get_territory_color(player_index, territory_index, &territory_color);
+			scenario_netpoint_get_position_and_facing(territories_globals->netpoint_indices[territory_index], &territory_position, NULL);
+
+			territory_arrow_data.force_full_alpha = false;
+			territory_arrow_data.draw_border = false;
+			territory_arrow_data.arrow_index = 1;
+			territory_arrow_data.position = territory_position;
+			territory_arrow_data.height_offset = 0.4f;
+			territory_arrow_data.distance_height_offset_cap = 0.1f;
+			territory_arrow_data.screen_y_offset = 0.0f;
+			territory_arrow_data.object_index = NONE;
+			if (territories_globals->controller_player_indices[territory_index] == NONE || !datum_try_and_get(player_data, territories_globals->controller_player_indices[territory_index]))
+			{
+				territory_arrow_data.height_offset = 0.0f;
+			}
+			territory_arrow_data.alpha = 1.0f;
+			territory_arrow_data.theta = 1.0f;
+			territory_arrow_data.icon_count = 1;
+			territory_arrow_data.icons[0].waypoint_index = _waypoint_icon_territory;
+			territory_arrow_data.icons[0].primary_color = territory_color;
+			territory_arrow_data.icons[0].secondary_color = territory_color;
+			territory_arrow_data.icons[0].theta = 1.0f;
+			territory_arrow_data.icons[0].player_index = NONE;
+			territory_arrow_data.primary_color = territory_color;
+			territory_arrow_data.secondary_color = territory_color;
+			draw_waypoint_group(&territory_arrow_data);
+		}
+	}
+
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->unit_index != NONE)
+		{
+			c_player_in_game_iterator iterator;
+
+			iterator.begin();
+			while (iterator.next())
+			{
+				player_datum *other_player = iterator.get_datum();
+				s_waypoint_arrow_draw_data arrow_data;
+
+				if (iterator.get_index() != player_index &&
+					!game_engine_team_is_enemy(other_player->configuration.team_index, player->configuration.team_index) &&
+					game_engine_build_player_nav_point(iterator.get_index(), &arrow_data))
+				{
+					draw_waypoint_group(&arrow_data);
+				}
+			}
+		}
+	}
+}
+
+void territories_update_player_territory_indices(void)
+{
+	c_player_in_game_iterator iterator;
+
+	iterator.begin();
+	while (iterator.next())
+	{
+		long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.get_index());
+
+		if (iterator.get_datum()->unit_index != NONE)
+		{
+			bool inside_territory = false;
+			real_point3d player_position;
+			long territory_index;
+
+			object_get_origin(iterator.get_datum()->unit_index, &player_position);
+			for (territory_index = 0; territory_index < territories_globals->territory_count; territory_index++)
+			{
+				if (territories_globals->netpoint_indices[territory_index] != NONE)
+				{
+					real_point3d territory_position;
+
+					scenario_netpoint_get_position_and_facing(territories_globals->netpoint_indices[territory_index], &territory_position, NULL);
+					if (game_engine_point_within_disc(&player_position, &territory_position, territories_globals->territory_radii[territory_index], territories_globals->territory_bottoms[territory_index], territories_globals->territory_tops[territory_index]))
+					{
+						inside_territory = true;
+						if (territories_globals->players[absolute_player_index].territory_index != territory_index)
+						{
+							territories_globals->players[absolute_player_index].territory_index = (char)territory_index;
+							if (territories_globals->players[absolute_player_index].last_territory_index != territory_index)
+							{
+								territories_globals->players[absolute_player_index].contest_ticks = 0;
+								territories_globals->players[absolute_player_index].capture_ticks = 0;
+								territories_globals->players[absolute_player_index].progress = 0;
+							}
+							territories_globals->players[absolute_player_index].last_territory_index = NONE;
+							simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_first_player_bit + absolute_player_index));
+						}
+					}
+				}
+			}
+
+			if (!inside_territory)
+			{
+				if (territories_globals->players[absolute_player_index].territory_index != NONE)
+				{
+					territories_globals->players[absolute_player_index].last_territory_index = territories_globals->players[absolute_player_index].territory_index;
+					territories_globals->players[absolute_player_index].territory_index = NONE;
+					simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_first_player_bit + absolute_player_index));
+				}
+
+				if (territories_globals->players[absolute_player_index].contest_ticks > 0)
+				{
+					territories_globals->players[absolute_player_index].contest_ticks = MAX(territories_globals->players[absolute_player_index].contest_ticks - k_territory_progress_decay, 0);
+					territories_globals->players[absolute_player_index].capture_ticks = 0;
+					long progress = k_territory_progress_maximum * territories_globals->players[absolute_player_index].contest_ticks / territories_globals->contest_ticks;
+
+					territories_globals->players[absolute_player_index].progress = (byte)progress;
+					simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_first_player_bit + absolute_player_index));
+				}
+				else if (territories_globals->players[absolute_player_index].capture_ticks > 0)
+				{
+					territories_globals->players[absolute_player_index].capture_ticks = MAX(territories_globals->players[absolute_player_index].capture_ticks - k_territory_progress_decay, 0);
+					territories_globals->players[absolute_player_index].contest_ticks = 0;
+					long progress = k_territory_progress_maximum * territories_globals->players[absolute_player_index].capture_ticks / territories_globals->capture_ticks;
+
+					territories_globals->players[absolute_player_index].progress = (byte)progress;
+					simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_first_player_bit + absolute_player_index));
+				}
+			}
+		}
+		else
+		{
+			territories_globals->players[absolute_player_index].last_territory_index = NONE;
+			if (territories_globals->players[absolute_player_index].territory_index != NONE)
+			{
+				territories_globals->players[absolute_player_index].territory_index = NONE;
+				territories_globals->players[absolute_player_index].contest_ticks = 0;
+				territories_globals->players[absolute_player_index].capture_ticks = 0;
+				territories_globals->players[absolute_player_index].progress = 0;
+				simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_first_player_bit + absolute_player_index));
+			}
+		}
+	}
+}
+
+void territories_update_player_territory_timers(void)
+{
+	c_player_in_game_iterator iterator;
+	unsigned long captured_territories = 0;
+
+	iterator.begin();
+	while (iterator.next())
+	{
+		long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.get_index());
+		long territory_index = territories_globals->players[absolute_player_index].territory_index;
+
+		if (territory_index != NONE && iterator.get_datum()->unit_index != NONE)
+		{
+			long controller_player_index = territories_globals->controller_player_indices[territory_index];
+
+			if (controller_player_index != NONE)
+			{
+				long controller_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(controller_player_index);
+
+				if (controller_absolute_index == absolute_player_index ||
+					!game_engine_team_is_enemy(player_get(controller_player_index)->configuration.team_index, iterator.get_datum()->configuration.team_index))
+				{
+				}
+				else
+				{
+					if (territories_globals->players[controller_absolute_index].territory_index == territory_index)
+					{
+						territories_globals->players[absolute_player_index].contest_ticks = 0;
+						territories_globals->players[absolute_player_index].capture_ticks = 0;
+						territories_globals->players[absolute_player_index].progress = 0;
+						simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_first_player_bit + absolute_player_index));
+					}
+					else
+					{
+						territories_globals->players[absolute_player_index].capture_ticks = 0;
+						territories_globals->players[absolute_player_index].contest_ticks++;
+						if (territories_globals->players[absolute_player_index].contest_ticks < territories_globals->contest_ticks)
+						{
+							long progress = k_territory_progress_maximum * territories_globals->players[absolute_player_index].contest_ticks / territories_globals->contest_ticks;
+
+							territories_globals->players[absolute_player_index].progress = (byte)progress;
+							simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_first_player_bit + absolute_player_index));
+						}
+						else
+						{
+							set_territory_controller(territory_index, NONE, false);
+							SET_BIT(captured_territories, territory_index, true);
+						}
+					}
+				}
+			}
+			else
+			{
+				territories_globals->players[absolute_player_index].contest_ticks = 0;
+				territories_globals->players[absolute_player_index].capture_ticks++;
+				if (territories_globals->players[absolute_player_index].capture_ticks < territories_globals->capture_ticks)
+				{
+					long progress = k_territory_progress_maximum * territories_globals->players[absolute_player_index].capture_ticks / territories_globals->capture_ticks;
+
+					territories_globals->players[absolute_player_index].progress = (byte)progress;
+					simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_first_player_bit + absolute_player_index));
+				}
+				else
+				{
+					set_territory_controller(territory_index, iterator.get_index(), false);
+					SET_BIT(captured_territories, territory_index, true);
+				}
+			}
+		}
+	}
+
+	iterator.begin();
+	while (iterator.next())
+	{
+		long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.get_index());
+		long territory_index = territories_globals->players[absolute_player_index].territory_index;
+
+		if (territory_index != NONE && iterator.get_datum()->unit_index != NONE && TEST_BIT(captured_territories, territory_index))
+		{
+			territories_globals->players[absolute_player_index].capture_ticks = 0;
+			territories_globals->players[absolute_player_index].contest_ticks = 0;
+			territories_globals->players[absolute_player_index].progress = 0;
+			simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_first_player_bit + absolute_player_index));
+		}
+	}
+}
+
+void territories_update_flag_color(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	long territory_index = weapon->weapon.multiplayer_weapon_identifier;
+
+	if (territory_index >= 0 && territory_index < territories_globals->territory_count && territories_globals->controller_player_indices[territory_index] != NONE)
+	{
+		player_datum *controller = (player_datum *)datum_try_and_get(player_data, territories_globals->controller_player_indices[territory_index]);
+
+		if (controller)
+		{
+			unsigned long change_color_flags = 0;
+			real_rgb_color change_colors[k_object_change_color_count];
+
+			SET_BIT(change_color_flags, _object_change_color_primary, true);
+			SET_BIT(change_color_flags, _object_change_color_secondary, true);
+			SET_BIT(change_color_flags, _object_change_color_tertiary, true);
+			SET_BIT(change_color_flags, _object_change_color_quaternary, true);
+			game_engine_get_change_colors(&controller->configuration.appearance, controller->configuration.team_index, change_colors);
+			object_set_initial_change_colors(weapon_index, change_color_flags, change_colors);
+		}
+	}
+}

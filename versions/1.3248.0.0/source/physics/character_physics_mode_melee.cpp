@@ -83,3 +83,8 @@ void c_character_physics_mode_melee_datum::move(s_character_physics_move_output_
 void c_character_physics_mode_melee_datum::snap_facing(real_vector3d *forward, real_vector3d *up, s_character_physics_update_input_datum const *physics_input)
 {
 }
+
+bool c_character_physics_mode_melee_datum::has_target() const
+{
+	return m_has_target;
+}

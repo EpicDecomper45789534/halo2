@@ -82,6 +82,8 @@
 
 #include <stddef.h>
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\units\\units.cpp"
@@ -144,7 +146,7 @@ enum
 /* ---------- macros */
 
 /* the control flags from the trigger of the primary weapon up */
-#define k_unit_control_weapon_flags ((FLAG_64(k_unit_control_flags_count) - 1) & ~(FLAG_64(_unit_control_primary_weapon_primary_trigger_bit) - 1))
+#define k_unit_control_weapon_flags ((FLAG_64(_unit_control_secondary_weapon_empty_click_bit + 1) - 1) & ~(FLAG_64(_unit_control_primary_weapon_primary_trigger_bit) - 1))
 
 #undef TEST_FLAG
 #define TEST_FLAG(flags, bit) ((flags).test(bit))
@@ -236,7 +238,6 @@ static profile_section profile_section_unit_detach_from_parent = { "unit_detach_
 /* ---------- code */
 
 #ifdef DEBUG
-__declspec(noinline) bool valid_real_vector3d_axes2(real_vector3d const *f, real_vector3d const *u);
 
 void unit_verify_vectors(long unit_index, char const *debugstring)
 {
@@ -811,7 +812,7 @@ static void unit_take_item(long unit_index, long item_index)
 	item_hide_inventory(item_index);
 }
 
-void unit_inventory_cycle_weapon_set_identifier(long unit_index)
+__declspec(noinline) void unit_inventory_cycle_weapon_set_identifier(long unit_index)
 {
 	if (!game_is_predicted())
 	{
@@ -3601,7 +3602,7 @@ short unit_find_nearby_seat(long unit_index, long parent_unit_index, long *found
 	return return_seat_type;
 }
 
-__declspec(noinline) void unit_delete_all_weapons_internal(long unit_index)
+void unit_delete_all_weapons_internal(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 
@@ -3877,6 +3878,389 @@ void unit_damage_aftermath_compute(long unit_index, long being_damaged_flags, s_
 	}
 }
 
+void unit_get_camera_position(long unit_index, real_point3d *camera_position);
+
+
+void unit_persistent_control(long unit_index, long persistent_control_timer, unsigned __int64 persistent_control_flags)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 2477, VALID_BITS(persistent_control_flags, k_unit_control_flags_count));
+
+	unit->unit.persistent_control_timer = persistent_control_timer;
+	unit->unit.persistent_control_flags = persistent_control_flags;
+}
+
+void unit_start_flaming_to_death(long unit_index, long attacker_object_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	unit_action_submit(unit_index, _unit_action_primary_weapon_drop);
+	unit->unit.flags.set(_unit_ignore_hard_pings_bit, true);
+	unit->object.damage_flags.set(_object_cannot_take_damage_bit, true);
+	unit->object.damage_flags.set(_object_dead_bit, false);
+	object_update_collision_culling(unit_index);
+
+	if (unit->unit.flaming_death_delay == 0)
+	{
+		real delay_seconds = _real_random_range(get_random_seed_address(), "flaming-death-time", THIS_FILE, 9873, 2.0f, 5.0f);
+		short delay = (short)game_seconds_to_ticks_round(delay_seconds);
+
+		unit->unit.flaming_death_delay = PIN(delay, 1, UNSIGNED_CHAR_MAX);
+		unit->unit.flaming_death_attacker_object_index = attacker_object_index;
+		unit_start_running_blindly(unit_index);
+	}
+}
+
+void unit_running_blind(long unit_index, real_vector3d *run_vector)
+{
+	unit_datum *unit = unit_get(unit_index);
+	bool actor_controlled = false;
+
+#ifndef TAG_BUILD
+	if (unit->unit.actor_index != NONE && actor_get_running_blind_vector(unit->unit.actor_index, run_vector))
+	{
+		actor_controlled = true;
+	}
+	else
+	{
+		*run_vector = *global_forward3d;
+	}
+#endif
+
+	match_assert_valid_real_normal3d(THIS_FILE, 9993, run_vector);
+
+	{
+		real positive_angle_allowed = 1.0f;
+		real negative_angle_allowed = 1.0f;
+		real angular_acceleration_this_tick;
+
+		if (actor_controlled)
+		{
+			real positive_angle_bounds_dist = MAXIMUM_RUN_BLINDLY_ANGLE - unit->unit.run_blindly_angle;
+			real negative_angle_bounds_dist = MAXIMUM_RUN_BLINDLY_ANGLE + unit->unit.run_blindly_angle;
+
+			positive_angle_allowed = MIN(positive_angle_allowed, positive_angle_bounds_dist / (MAXIMUM_RUN_BLINDLY_ANGLE * RUN_BLINDLY_BOUNDS_FRACTION));
+			negative_angle_allowed = MIN(negative_angle_allowed, negative_angle_bounds_dist / (MAXIMUM_RUN_BLINDLY_ANGLE * RUN_BLINDLY_BOUNDS_FRACTION));
+		}
+
+		{
+			real positive_velocity_bounds_dist = MAXIMUM_RUN_BLINDLY_ANGULAR_VELOCITY - unit->unit.run_blindly_angular_velocity;
+			real negative_velocity_bounds_dist = MAXIMUM_RUN_BLINDLY_ANGULAR_VELOCITY + unit->unit.run_blindly_angular_velocity;
+
+			positive_angle_allowed = MIN(positive_angle_allowed, positive_velocity_bounds_dist / (MAXIMUM_RUN_BLINDLY_ANGULAR_VELOCITY * RUN_BLINDLY_BOUNDS_FRACTION));
+			negative_angle_allowed = MIN(negative_angle_allowed, negative_velocity_bounds_dist / (MAXIMUM_RUN_BLINDLY_ANGULAR_VELOCITY * RUN_BLINDLY_BOUNDS_FRACTION));
+		}
+
+		if (positive_angle_allowed < negative_angle_allowed)
+		{
+			if (positive_angle_allowed < -1.0f)
+			{
+				angular_acceleration_this_tick = -MAXIMUM_RUN_BLINDLY_ANGULAR_ACCELERATION;
+			}
+			else
+			{
+				real max_allowed = MAXIMUM_RUN_BLINDLY_ANGULAR_ACCELERATION * MIN(1.0f, positive_angle_allowed);
+
+				angular_acceleration_this_tick = _real_random_range(get_random_seed_address(), "run-blindly-angle", THIS_FILE, 10030, -MAXIMUM_RUN_BLINDLY_ANGULAR_ACCELERATION, max_allowed);
+			}
+		}
+		else
+		{
+			if (negative_angle_allowed < -1.0f)
+			{
+				angular_acceleration_this_tick = MAXIMUM_RUN_BLINDLY_ANGULAR_ACCELERATION;
+			}
+			else
+			{
+				real min_allowed = -MAXIMUM_RUN_BLINDLY_ANGULAR_ACCELERATION * MIN(1.0f, negative_angle_allowed);
+
+				angular_acceleration_this_tick = _real_random_range(get_random_seed_address(), "run-blindly-angle", THIS_FILE, 10043, min_allowed, MAXIMUM_RUN_BLINDLY_ANGULAR_ACCELERATION);
+			}
+		}
+
+		unit->unit.run_blindly_angular_velocity += angular_acceleration_this_tick;
+		unit->unit.run_blindly_angle += game_tick_length() * unit->unit.run_blindly_angular_velocity;
+
+		if (unit->unit.run_blindly_angle < -_pi)
+		{
+			unit->unit.run_blindly_angle += 2.0f * _pi;
+		}
+		else if (unit->unit.run_blindly_angle > _pi)
+		{
+			unit->unit.run_blindly_angle -= 2.0f * _pi;
+		}
+
+		rotate_vector_about_axis(run_vector, global_up3d, sine(unit->unit.run_blindly_angle), cosine(unit->unit.run_blindly_angle));
+	}
+
+	match_assert_valid_real_normal3d(THIS_FILE, 10062, run_vector);
+}
+
+long unit_compute_ping_type(long unit_index, bool died, bool died_flying, bool died_airborne, bool ignore_hard_pings, bool force_hard_pings, real shield_damage, real body_damage)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	long ping_type = _unit_ping_none;
+
+	if (died)
+	{
+		if (died_flying)
+		{
+			ping_type = _unit_ping_death_flying;
+		}
+		else if (died_airborne)
+		{
+			ping_type = _unit_ping_death_airborne;
+		}
+		else if (match_assert_return(THIS_FILE, 4669, unit_definition)->unit.hard_death_threshold > 0.0f &&
+			unit->object.current_body_damage + body_damage > match_assert_return(THIS_FILE, 4675, unit_definition)->unit.hard_death_threshold)
+		{
+			ping_type = _unit_ping_death_hard;
+		}
+		else
+		{
+			ping_type = _unit_ping_death_soft;
+		}
+	}
+	else if (unit->object.damage_flags.test(_object_dead_bit))
+	{
+		/* the dead do not flinch */
+	}
+	else
+	{
+		unit_check_ping_thresholds(unit_index, shield_damage, body_damage, &ping_type);
+
+		if (force_hard_pings)
+		{
+			ping_type = _unit_ping_hard;
+		}
+		else if (ignore_hard_pings)
+		{
+			ping_type = MIN(ping_type, _unit_ping_soft);
+		}
+
+		if (unit->unit.flags.test(_unit_ignore_hard_pings_bit) ||
+			ice_cream_flavor_available(_ice_cream_flavor_ghost) ||
+			unit->unit.player_index != NONE)
+		{
+			ping_type = MIN(ping_type, _unit_ping_soft);
+		}
+	}
+
+	return ping_type;
+}
+
+void unit_debug_ninja_rope(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	real const length = 25.0f;
+	real_point3d point;
+	real_vector3d vector;
+	collision_result collision;
+
+	unit_get_camera_position(unit_index, &point);
+	scale_vector3d(&unit->unit.aiming_vector, length, &vector);
+
+	collision_log_begin_user(THIS_FILE, 6640, _collision_user_debugging);
+
+	if (collision_test_vector(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_back_facing_surfaces_bit), &point, &vector, object_get_ultimate_parent(unit_index), NONE, &collision) &&
+		collision.plane.n.k > 0.95f)
+	{
+		collision.point.z += 0.25f;
+		object_set_position(object_get_ultimate_parent(unit_index), &collision.point, NULL, NULL, NULL);
+	}
+
+	collision_log_end_user(THIS_FILE, 6649);
+}
+
+bool unit_calculate_is_in_illegal_position(long unit_index)
+{
+	long ulitimate_parent_object_index = object_get_ultimate_parent(unit_index);
+	object_header_datum *object_header = DATUM_GET(object_header_data, ulitimate_parent_object_index, object_header_datum);
+	object_datum *object = object_get(ulitimate_parent_object_index);
+	bool illegal_position = false;
+
+	if (object_header->cluster_index != NONE &&
+		TEST_BIT(object_header->flags, _object_header_active_bit) &&
+		TEST_BIT(object_header->flags, _object_header_connected_to_map_bit) &&
+		object->object.physics_flags.test(_object_connected_to_physics_bit) &&
+		object->object.havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = havok_component_get(object->object.havok_component_index);
+		long rigid_body_index = havok_component->get_object_postion_controlling_rigid_body_index();
+
+		if (rigid_body_index != NONE &&
+			!havok_component->get_rigid_body_is_fixed(rigid_body_index) &&
+			!havok_component->get_rigid_body_is_keyframed(rigid_body_index))
+		{
+			real_point3d center_of_mass;
+
+			havok_component->get_rigid_body_center_of_mass(rigid_body_index, &center_of_mass);
+			if (collision_test_point(
+				FLAG(_collision_test_structure_bit) |
+				FLAG(_collision_test_instanced_geometry_bit) |
+				FLAG(_collision_test_front_facing_surfaces_bit) |
+				FLAG(_collision_test_ignore_invisible_surfaces_bit) |
+				FLAG(_collision_test_allow_early_out_bit),
+				&center_of_mass, ulitimate_parent_object_index, unit_index))
+			{
+				illegal_position = true;
+			}
+		}
+	}
+
+	return illegal_position;
+}
+
+bool unit_seat_is_driver(long vehicle_index, short seat_index)
+{
+	unit_datum *vehicle = unit_get(vehicle_index);
+	unit_definition *vehicle_definition = unit_definition_get(vehicle->definition_index);
+	match_assert(THIS_FILE, 6886, vehicle_definition);
+	bool driver = false;
+
+	if (seat_index >= 0 && seat_index < vehicle_definition->unit.seats.count)
+	{
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6816, vehicle_definition)->unit.seats, seat_index, unit_seat);
+
+		driver = seat->flags.test(_unit_seat_driver_bit);
+	}
+
+	return driver;
+}
+
+bool unit_seat_is_gunner(long vehicle_index, short seat_index)
+{
+	unit_datum *vehicle = unit_get(vehicle_index);
+	unit_definition *vehicle_definition = unit_definition_get(vehicle->definition_index);
+	bool gunner = false;
+
+	if (seat_index >= 0 && seat_index < match_assert_return(THIS_FILE, 6908, vehicle_definition)->unit.seats.count)
+	{
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6835, vehicle_definition)->unit.seats, seat_index, unit_seat);
+
+		gunner = seat->flags.test(_unit_seat_gunner_bit);
+	}
+
+	return gunner;
+}
+
+void unit_start_running_blindly(long unit_index)
+{
+#ifndef TAG_BUILD
+	unit_datum *unit = unit_get(unit_index);
+
+	if (!unit->unit.flags.test(_unit_running_blindly_bit))
+	{
+		real_vector3d initial_run_vector;
+		real angle_deviation;
+
+		unit->unit.flags.set(_unit_running_blindly_bit, true);
+
+		if (unit->unit.actor_index != NONE && actor_get_running_blind_vector(unit->unit.actor_index, &initial_run_vector))
+		{
+			unit->unit.run_blindly_angle = 0.0f;
+			angle_deviation = 25.0f * k_degrees_to_radians;
+		}
+		else
+		{
+			real_euler_angles2d angles;
+
+			euler_angles2d_from_vector3d(&angles, &unit->object.forward);
+
+			if (angles.yaw > _pi)
+			{
+				angles.yaw -= 2.0f * _pi;
+			}
+
+			unit->unit.run_blindly_angle = angles.yaw;
+			angle_deviation = 100.0f * k_degrees_to_radians;
+		}
+
+		unit->unit.run_blindly_angle += _real_random_range(get_random_seed_address(), "run-blindly-angle", THIS_FILE, 9917, -angle_deviation, angle_deviation);
+	}
+#endif
+}
+
+bool unit_can_use_seat_entry_marker(long unit_index, long parent_unit_index, short seat_index, real_point3d const *entry_marker_position, real_vector3d const *entry_marker_forward)
+{
+	bool entry_point_valid = false;
+	unit_datum const *unit = unit_get(unit_index);
+	unit_datum const *parent_unit = unit_get(parent_unit_index);
+	unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+	match_assert(THIS_FILE, 4288, parent_unit_definition);
+	unit_seat const *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4290, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+	real_vector3d unit_to_entry;
+	real entry_distance;
+	real_point3d unit_camera_position;
+
+	unit_get_camera_position(unit_index, &unit_camera_position);
+	vector_from_points3d(&unit_camera_position, entry_marker_position, &unit_to_entry);
+	entry_distance = normalize3d(&unit_to_entry);
+
+	match_assert(THIS_FILE, 4299, parent_seat);
+
+	if (entry_distance < parent_seat->entry_radius)
+	{
+		real facing_angle = angle_between_normals3d(&unit->unit.aiming_vector, &unit_to_entry);
+		real entry_angle = _pi - angle_between_normals3d(entry_marker_forward, &unit_to_entry);
+
+		if (facing_angle <= parent_seat->entry_marker_facing_angle && entry_angle <= parent_seat->entry_marker_cone_angle)
+		{
+			real_vector3d unit_velocity;
+			real_vector3d parent_unit_velocity;
+			real_vector3d relative_velocity;
+			real speed;
+
+			object_get_velocities(unit_index, &unit_velocity, NULL);
+			object_get_velocities(parent_unit_index, &parent_unit_velocity, NULL);
+			subtract_vectors3d(&unit_velocity, &parent_unit_velocity, &relative_velocity);
+			speed = magnitude3d(&relative_velocity);
+
+			if (speed <= parent_seat->entry_maximum_relative_velocity)
+			{
+				entry_point_valid = true;
+			}
+		}
+	}
+
+	return entry_point_valid;
+}
+
+void unit_drop_grenades(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	for (long grenade_type = 0; grenade_type < k_unit_grenade_types_count; grenade_type++)
+	{
+		s_game_globals_grenade *grenade = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), grenades, grenade_type, s_game_globals_grenade);
+
+		if (grenade)
+		{
+			while (unit->unit.grenade_counts[grenade_type] > 0)
+			{
+				if (!game_is_predicted())
+				{
+					object_placement_data placement_data;
+					long item_index;
+
+					object_placement_data_new(&placement_data, grenade->item.index, unit_index, NULL);
+					item_index = object_new(&placement_data);
+
+					if (item_index != NONE)
+					{
+						unit_take_item(unit_index, item_index);
+						unit_drop_item(unit_index, item_index, _unit_drop_type_default);
+					}
+				}
+
+				unit->unit.grenade_counts[grenade_type] -= 1;
+			}
+		}
+	}
+}
+
 void unit_reset_seat_acceleration_data(long unit_index)
 {
 	unit_datum *unit;
@@ -3892,5 +4276,1288 @@ void unit_reset_seat_acceleration_data(long unit_index)
 		unit->unit.seat_last_position.x = origin.position.x;
 		unit->unit.seat_last_position.y = origin.position.y;
 		unit->unit.seat_last_position.z = origin.position.z;
+	}
+}
+
+void unit_control_verify(unit_control_data const *control_data)
+{
+	match_assert(THIS_FILE, 2447, control_data);
+	match_assert(THIS_FILE, 2448, control_data->throttle.i>=-1.0f && control_data->throttle.i<=+1.0f);
+	match_assert(THIS_FILE, 2449, control_data->throttle.j>=-1.0f && control_data->throttle.j<=+1.0f);
+	match_assert(THIS_FILE, 2450, control_data->throttle.k>=-1.0f && control_data->throttle.k<=+1.0f);
+	match_assert(THIS_FILE, 2451, control_data->aiming_speed>=0 && control_data->aiming_speed<k_unit_aiming_speeds_count);
+	match_assert(THIS_FILE, 2452, VALID_BITS(control_data->control_flags, k_unit_control_flags_count));
+	match_assert_valid_real_normal3d(THIS_FILE, 2453, &control_data->facing_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 2454, &control_data->aiming_vector);
+	match_assert_valid_real_normal3d(THIS_FILE, 2455, &control_data->looking_vector);
+	match_assert_valid_real_point3d(THIS_FILE, 2456, &control_data->gaze_position);
+	match_assert(THIS_FILE, 2457, control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]==NONE || (control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]>=0 && control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]<k_maximum_weapons_per_unit));
+	match_assert(THIS_FILE, 2458, control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]==NONE || (control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]>=0 && control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]<k_maximum_weapons_per_unit));
+	match_assert(THIS_FILE, 2459, control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]==NONE || (control_data->weapon_set.weapon_indices[_unit_weapon_set_primary]!=control_data->weapon_set.weapon_indices[_unit_weapon_set_secondary]));
+	match_assert(THIS_FILE, 2460, control_data->grenade_index==NONE || (control_data->grenade_index>=0 && control_data->grenade_index<k_unit_grenade_types_count));
+	match_assert(THIS_FILE, 2461, control_data->zoom_level==NONE || (control_data->zoom_level>=0));
+	match_assert_valid_real(THIS_FILE, 2462, control_data->primary_trigger);
+	match_assert_valid_real(THIS_FILE, 2463, control_data->secondary_trigger);
+	match_assert(THIS_FILE, 2464, aim_assist_targeting_valid((const s_aim_assist_targeting_result *) control_data->aim_assist_data));
+}
+
+unit_seat *unit_get_current_seat(long unit_index)
+{
+	unit_seat *result = NULL;
+	unit_datum const *unit = unit_get(unit_index);
+
+	if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+	{
+		object_datum const *parent_object = object_get(unit->object.parent_object_index);
+
+		if (TEST_MASK(FLAG(parent_object->object.object_identifier.get_type()), _object_mask_unit))
+		{
+			unit_datum const *parent_unit = (unit_datum const *)parent_object;
+			unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+			match_assert(THIS_FILE, 4266, parent_unit_definition);
+
+			result = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4268, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		}
+	}
+
+	return result;
+}
+
+void unit_get_body_position(long unit_index, real_point3d *body_position)
+{
+	object_marker body_marker;
+
+	object_get_markers_by_string_id(unit_index, _string_id_body, &body_marker, 1);
+	*body_position = body_marker.matrix.position;
+}
+
+void unit_get_facing_vector(long unit_index, real_vector3d *facing_vector)
+{
+	object_get_orientation(unit_index, facing_vector, NULL);
+}
+
+short unit_inventory_next_grenade(long unit_index, short current_index, short delta)
+{
+	unit_datum *unit = unit_get(unit_index);
+	short next_index = NONE;
+	short index;
+
+	if (current_index == NONE)
+	{
+		current_index = 0;
+	}
+
+	match_assert(THIS_FILE, 6341, current_index>=0 && current_index<k_unit_grenade_types_count);
+
+	index = current_index;
+	do
+	{
+		if (unit->unit.grenade_counts[index] > 0)
+		{
+			next_index = index;
+			if (index != current_index || delta == 0)
+			{
+				break;
+			}
+		}
+
+		if (delta < 0)
+		{
+			index = index == 0 ? k_unit_grenade_types_count - 1 : index - 1;
+		}
+		else
+		{
+			index = index == k_unit_grenade_types_count - 1 ? 0 : index + 1;
+		}
+	} while (index != current_index);
+
+	return next_index;
+}
+
+void unit_verify_inventory(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	long inventory_index;
+	long weapon_set_index;
+	unsigned long current_weapon_flags = 0;
+
+	match_assert(THIS_FILE, 10383, unit->unit.current_weapon_set.set_identifier==unit->unit.desired_weapon_set.set_identifier);
+
+	for (weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
+	{
+		if (unit->unit.current_weapon_set.weapon_indices[weapon_set_index] != NONE)
+		{
+			long weapon_inventory_index = unit->unit.current_weapon_set.weapon_indices[weapon_set_index];
+
+			SET_BIT(current_weapon_flags, weapon_inventory_index, true);
+			match_assert(THIS_FILE, 10392, weapon_inventory_index>=0 && weapon_inventory_index<k_maximum_weapons_per_unit);
+			match_assert(THIS_FILE, 10393, unit->unit.weapon_object_indices[weapon_inventory_index]!=NONE);
+		}
+
+		if (unit->unit.desired_weapon_set.weapon_indices[weapon_set_index] != NONE)
+		{
+			match_assert(THIS_FILE, 10398, unit->unit.desired_weapon_set.weapon_indices[weapon_set_index]>=0 && unit->unit.desired_weapon_set.weapon_indices[weapon_set_index]<k_maximum_weapons_per_unit);
+		}
+	}
+
+	for (inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
+	{
+		if (unit->unit.weapon_object_indices[inventory_index] != NONE)
+		{
+			weapon_datum *weapon = weapon_get(unit->unit.weapon_object_indices[inventory_index]);
+
+			match_assert(THIS_FILE, 10410, TEST_FLAG(weapon->item.flags, _item_in_unit_inventory_bit));
+			match_assert(THIS_FILE, 10411, TEST_FLAG(weapon->item.flags, _item_hidden_in_unit_inventory_bit)==!TEST_BIT(current_weapon_flags, inventory_index));
+			match_assert(THIS_FILE, 10412, weapon->item.inventory_unit_index==unit_index);
+		}
+	}
+}
+
+bool unit_clip_vector_to_aiming_screen_bounds(long unit_index, real_vector3d *vector, bool use_looking_screen)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 6148, unit)->unit.animation_storage);
+	bool clipped = false;
+	real_rectangle2d const *bounds;
+	bool needs_clipping;
+
+	match_assert_valid_real_normal3d(THIS_FILE, 6153, vector);
+
+	if (use_looking_screen)
+	{
+		needs_clipping = unit_animation->flags.test(_unit_animation_looking_with_euler_screen_bit);
+		bounds = &unit_animation->looking_screen_bounds;
+	}
+	else
+	{
+		needs_clipping = unit_animation->flags.test(_unit_animation_aiming_with_euler_screen_bit);
+		bounds = &unit_animation->aiming_screen_bounds;
+	}
+
+	if (needs_clipping)
+	{
+		real_vector3d relative_forward;
+		real_vector3d relative_up;
+		real_euler_angles2d relative_aiming_angles;
+		real_matrix4x3 matrix;
+
+		object_get_orientation(unit_index, &relative_forward, &relative_up);
+
+		if (use_looking_screen)
+		{
+			real_vector3d relative_left;
+
+			relative_forward = unit->unit.aiming_vector;
+			match_assert_valid_real_normal3d(THIS_FILE, 6184, &relative_forward);
+
+			cross_product3d(&relative_up, &relative_forward, &relative_left);
+			cross_product3d(&relative_forward, &relative_left, &relative_up);
+			if (normalize3d(&relative_up) == 0.0f)
+			{
+				perpendicular3d(&relative_forward, &relative_up);
+				normalize3d(&relative_up);
+			}
+		}
+
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 6200, &relative_forward, &relative_up);
+
+		{
+			real_vector3d relative_vector;
+
+			matrix4x3_from_point_and_vectors(&matrix, global_origin3d, &relative_forward, &relative_up);
+			match_assert_valid_real_matrix4x3(THIS_FILE, 6207, &matrix);
+
+			matrix4x3_inverse_transform_normal(&matrix, vector, &relative_vector);
+			match_assert_valid_real_vector3d(THIS_FILE, 6209, &relative_vector);
+			euler_angles2d_from_vector3d(&relative_aiming_angles, &relative_vector);
+		}
+
+		match_assert_valid_real(THIS_FILE, 6212, relative_aiming_angles.pitch);
+		match_assert_valid_real(THIS_FILE, 6213, relative_aiming_angles.yaw);
+
+		if (relative_aiming_angles.yaw < bounds->x0)
+		{
+			relative_aiming_angles.yaw = bounds->x0;
+			clipped = true;
+		}
+		else if (relative_aiming_angles.yaw > bounds->x1)
+		{
+			relative_aiming_angles.yaw = bounds->x1;
+			clipped = true;
+		}
+
+		if (relative_aiming_angles.pitch < bounds->y0)
+		{
+			relative_aiming_angles.pitch = bounds->y0;
+			clipped = true;
+		}
+		else if (relative_aiming_angles.pitch > bounds->y1)
+		{
+			relative_aiming_angles.pitch = bounds->y1;
+			clipped = true;
+		}
+
+		if (clipped)
+		{
+			real_vector3d relative_vector;
+
+			match_assert_valid_real(THIS_FILE, 6244, relative_aiming_angles.pitch);
+			match_assert_valid_real(THIS_FILE, 6245, relative_aiming_angles.yaw);
+
+			vector3d_from_euler_angles2d(&relative_vector, &relative_aiming_angles);
+			match_assert_valid_real_vector3d(THIS_FILE, 6248, &relative_vector);
+			matrix4x3_transform_normal(&matrix, &relative_vector, vector);
+			match_assert_valid_real_vector3d(THIS_FILE, 6250, vector);
+		}
+	}
+
+	return clipped;
+}
+
+bool unit_seat_allows_noncombatants(long vehicle_index, short seat_index)
+{
+	unit_datum *vehicle = unit_get(vehicle_index);
+	unit_definition *vehicle_definition = unit_definition_get(vehicle->definition_index);
+	bool allows_noncombatants = false;
+
+	if (seat_index >= 0 && seat_index < match_assert_return(THIS_FILE, 6927, vehicle_definition)->unit.seats.count)
+	{
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6929, vehicle_definition)->unit.seats, seat_index, unit_seat);
+
+		allows_noncombatants = seat->flags.test(_unit_seat_allow_noncombatants_bit);
+	}
+
+	return allows_noncombatants;
+}
+
+bool unit_seat_is_being_boarded(long unit_index, short destination_seat_index)
+{
+	bool result = false;
+	unit_datum const *unit = unit_get(unit_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	c_multi_unit_passenger_iterator passenger_iterator;
+
+	passenger_iterator.begin(unit_index);
+	while (passenger_iterator.next() && !result)
+	{
+		if (passenger_iterator.m_passenger_parent_unit_index == unit_index && passenger_iterator.m_passenger_seat_index != NONE)
+		{
+			match_assert(THIS_FILE, 4345, unit_definition);
+			unit_seat const *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 4346, unit_definition)->unit.seats, passenger_iterator.m_passenger_seat_index, unit_seat);
+
+			if (seat->flags.test(_unit_seat_boarding_bit))
+			{
+				if (seat->boarding_seat == destination_seat_index)
+				{
+					result = true;
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+static void unit_add_initial_weapons(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	match_assert(THIS_FILE, 7088, unit_definition);
+
+	for (long index = 0; index < unit_definition->unit.initial_weapons.count; index++)
+	{
+		unit_initial_weapon *initial_weapon = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7092, unit_definition)->unit.initial_weapons, index, unit_initial_weapon);
+
+		if (initial_weapon->reference.index != NONE)
+		{
+			object_placement_data placement_data;
+			long weapon_index;
+
+			object_placement_data_new(&placement_data, initial_weapon->reference.index, unit_index, NULL);
+			weapon_index = object_new(&placement_data);
+			if (weapon_index != NONE)
+			{
+				weapon_datum *weapon = weapon_get(weapon_index);
+
+				if (game_is_multiplayer() && unit_has_weapon_definition_index(unit_index, weapon->definition_index))
+				{
+					object_delete(weapon_index);
+				}
+				else if (unit_add_weapon_to_inventory(unit_index, weapon_index, _unit_add_weapon_silently))
+				{
+				}
+				else
+				{
+					object_delete(weapon_index);
+				}
+			}
+		}
+	}
+}
+
+void unit_create_children(long unit_index)
+{
+	unit_add_initial_weapons(unit_index);
+	unit_action_submit(unit_index, _unit_action_primary_weapon_switch);
+	unit_update_driver_and_gunner(unit_index);
+}
+
+void unit_euler_axis_buildplan(
+	real current_location,
+	real current_velocity,
+	real velocity_limit,
+	real acceleration_limit,
+	euler_axis_plan *plan)
+{
+#ifdef DEBUG
+	plan->accel_a = REAL_MAX;
+	plan->accel_t = REAL_MAX;
+	plan->coast_t = REAL_MAX;
+	plan->decel_a = REAL_MAX;
+	plan->decel_t = REAL_MAX;
+#endif
+	plan->initial_p = current_location;
+	plan->initial_v = current_velocity;
+	plan->stopped = (real)fabs(plan->initial_p) < 0.001f && (real)fabs(plan->initial_v) < 0.001f;
+
+	if (plan->stopped)
+	{
+		plan->accel_a = 0.0f;
+		plan->accel_t = 0.0f;
+		plan->coast_t = 0.0f;
+		plan->decel_a = 0.0f;
+		plan->decel_t = 0.0f;
+	}
+	else
+	{
+		real stop_t = (real)fabs(plan->initial_v) / acceleration_limit;
+		bool stop_by_accelerating = plan->initial_v > 0.0f;
+
+		if ((stop_t / 2.0f) * plan->initial_v / 2.0f + plan->initial_p < 0.0f)
+		{
+			/* a place for a breakpoint */
+			if ((real)fabs(current_location - 0.0) < 0.001f && (real)fabs(current_velocity + 0.063256) < _real_epsilon)
+			{
+			}
+
+			unit_euler_axis_buildplan(-current_location, -current_velocity, velocity_limit, acceleration_limit, plan);
+			plan->initial_p *= -1.0f;
+			plan->initial_v *= -1.0f;
+			plan->accel_a *= -1.0f;
+			plan->decel_a *= -1.0f;
+		}
+		else
+		{
+			real estimated_p = (plan->initial_v / 2.0f) * stop_t + plan->initial_p;
+
+			if (estimated_p < 0.0f)
+			{
+				match_assert(THIS_FILE, 2816, plan->initial_p > -1e-03f);
+				match_assert(THIS_FILE, 2817, plan->initial_v < 0);
+
+				plan->accel_a = 0.0f;
+				plan->accel_t = 0.0f;
+				plan->decel_a = plan->initial_v * plan->initial_v / (2.0f * plan->initial_p);
+				plan->decel_t = -plan->initial_v / plan->decel_a;
+				plan->coast_t = 0.0f;
+			}
+			else
+			{
+				real t;
+				real allowed_t;
+				real actual_t;
+
+				if (stop_by_accelerating)
+				{
+					t = square_root(estimated_p / acceleration_limit);
+				}
+				else
+				{
+					real a = -acceleration_limit;
+					real b = 2.0f * plan->initial_v;
+					real c = estimated_p;
+					real disc = b * b - 4.0f * a * c;
+					real t0;
+					real t1;
+
+					match_assert(THIS_FILE, 2868, disc >= 0);
+
+					t0 = (-b - square_root(disc)) / (2.0f * a);
+					t1 = (-b + square_root(disc)) / (2.0f * a);
+
+					if (t0 >= 0.0f && (t1 < 0.0f || t0 < t1))
+					{
+						t = t0;
+					}
+					else
+					{
+						t = MAX(0.0f, t1);
+					}
+				}
+
+				match_assert(THIS_FILE, 2883, t >= 0);
+
+				if (velocity_limit > 0.0f)
+				{
+					if (stop_by_accelerating)
+					{
+						allowed_t = velocity_limit / acceleration_limit;
+					}
+					else
+					{
+						allowed_t = (velocity_limit + plan->initial_v) / acceleration_limit;
+					}
+
+					allowed_t = MAX(0.0f, allowed_t);
+					actual_t = MIN(t, allowed_t);
+				}
+				else
+				{
+					allowed_t = actual_t = t;
+				}
+
+				plan->accel_a = -acceleration_limit;
+				plan->decel_a = acceleration_limit;
+
+				if (stop_by_accelerating)
+				{
+					plan->accel_t = actual_t + stop_t;
+					plan->decel_t = actual_t;
+				}
+				else
+				{
+					plan->accel_t = actual_t;
+					plan->decel_t = actual_t + stop_t;
+				}
+
+				if (actual_t < t)
+				{
+					real coasting_vel = plan->accel_a * plan->accel_t + plan->initial_v;
+					real extra_d = coasting_vel * 2.0f * (t - actual_t) - (t - actual_t) * acceleration_limit * (t - actual_t);
+
+					match_assert(THIS_FILE, 2968, coasting_vel < 0);
+					plan->coast_t = extra_d / coasting_vel;
+					match_assert(THIS_FILE, 2970, plan->coast_t >= 0);
+					match_assert(THIS_FILE, 2971, plan->coast_t + actual_t >= t);
+				}
+				else
+				{
+					plan->coast_t = 0.0f;
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 2980, REAL_MAX != plan->accel_a);
+		match_assert(THIS_FILE, 2981, REAL_MAX != plan->accel_t);
+		match_assert(THIS_FILE, 2982, REAL_MAX != plan->coast_t);
+		match_assert(THIS_FILE, 2983, REAL_MAX != plan->decel_a);
+		match_assert(THIS_FILE, 2984, REAL_MAX != plan->decel_t);
+	}
+}
+
+void unit_euler_axis_couple(
+	euler_axis_plan *plan1,
+	euler_axis_plan *plan2,
+	real velocity_limit,
+	real acceleration_limit)
+{
+	euler_axis_plan *adjust_plan = NULL;
+	real t_extension;
+
+	if (!plan1->stopped && !plan2->stopped)
+	{
+		real complete_t1 = plan1->accel_t + plan1->coast_t + plan1->decel_t;
+		real complete_t2 = plan2->accel_t + plan2->coast_t + plan2->decel_t;
+
+		if (plan1->accel_t > 0.0f && complete_t1 < complete_t2)
+		{
+			adjust_plan = plan1;
+			t_extension = complete_t2 - complete_t1;
+		}
+		else if (plan2->accel_t > 0.0f && complete_t2 < complete_t1)
+		{
+			adjust_plan = plan2;
+			t_extension = complete_t1 - complete_t2;
+		}
+	}
+
+	if (adjust_plan)
+	{
+		real a;
+		real b;
+		real c;
+		real disc;
+		real t_chop;
+
+		match_assert(THIS_FILE, 3061, t_extension > 0);
+
+		a = acceleration_limit;
+		b = (adjust_plan->coast_t + t_extension) * acceleration_limit;
+		c = -t_extension * (real)fabs(adjust_plan->accel_a * adjust_plan->accel_t + adjust_plan->initial_v);
+		disc = b * b - 4.0f * a * c;
+		match_assert(THIS_FILE, 3083, disc >= 0);
+
+		t_chop = (-b + square_root(disc)) / (2.0f * a);
+		t_chop = MIN(t_chop, MIN(adjust_plan->accel_t, adjust_plan->decel_t));
+		if (t_chop > 0.0f)
+		{
+			real new_coasting_vel = (adjust_plan->accel_t - t_chop) * adjust_plan->accel_a + adjust_plan->initial_v;
+
+			if ((real)fabs(new_coasting_vel) < _real_epsilon)
+			{
+				adjust_plan->stopped = true;
+				adjust_plan->accel_t = 0.0f;
+				adjust_plan->decel_t = 0.0f;
+				adjust_plan->coast_t = 0.0f;
+			}
+			else
+			{
+				real dist_before = 2.0f * new_coasting_vel * t_chop + adjust_plan->accel_a * t_chop * t_chop;
+				real new_coast_time = dist_before / new_coasting_vel;
+
+				adjust_plan->accel_t -= t_chop;
+				adjust_plan->decel_t -= t_chop;
+				adjust_plan->coast_t = new_coast_time;
+				match_assert(THIS_FILE, 3115, (adjust_plan->accel_t >= 0) && (adjust_plan->decel_t >= 0));
+			}
+		}
+	}
+}
+
+void unit_control_clear(unit_control_data *data)
+{
+	memset(data, 0, sizeof(unit_control_data));
+	data->animation_seat = _string_id_combat;
+	data->aiming_speed = _unit_aiming_speed_alert;
+	data->weapon_set.set_identifier = NONE;
+	data->weapon_set.weapon_indices[_unit_weapon_set_primary] = NONE;
+	data->weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+	data->grenade_index = NONE;
+	data->zoom_level = NONE;
+	data->facing_vector = *global_forward3d;
+	data->aiming_vector = *global_forward3d;
+	data->looking_vector = *global_forward3d;
+	aim_assist_targeting_clear((s_aim_assist_targeting_result *)data->aim_assist_data);
+	unit_control_verify(data);
+}
+
+static short unit_first_free_weapon_index(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	short first_free_weapon_index = NONE;
+
+	for (long inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
+	{
+		long weapon_index = unit->unit.weapon_object_indices[inventory_index];
+
+		if (weapon_index == NONE)
+		{
+			first_free_weapon_index = (short)inventory_index;
+			break;
+		}
+	}
+
+	return first_free_weapon_index;
+}
+
+bool unit_put_away_weapon(long unit_index, short weapon_set_index, bool immediate)
+{
+	unit_datum *unit = unit_get(unit_index);
+	bool success = false;
+
+	match_assert(THIS_FILE, 7716, weapon_set_index>=0 && weapon_set_index<k_unit_weapon_set_count);
+
+	if (unit->unit.current_weapon_set.weapon_indices[weapon_set_index] != NONE
+		&& unit->unit.desired_weapon_set.weapon_indices[weapon_set_index] != NONE)
+	{
+		unit_action_request request;
+
+		unit->unit.desired_weapon_set.weapon_indices[weapon_set_index] = NONE;
+
+		memset(&request, 0, sizeof(request));
+		request.type = weapon_set_index == _unit_weapon_set_primary ? _unit_action_primary_weapon_switch : _unit_action_secondary_weapon_switch;
+		request.weapon_switch.force_immediate_switch = immediate;
+		if (unit_action_submit(unit_index, &request))
+		{
+			if (weapon_set_index != _unit_weapon_set_primary)
+			{
+				unit_inventory_cycle_weapon_set_identifier(unit_index);
+			}
+			if (unit->unit.player_index != NONE)
+			{
+				player_handle_weapon_put_away(unit->unit.player_index, weapon_set_index);
+			}
+			success = true;
+		}
+	}
+
+	return success;
+}
+
+void unit_seat_try_opening(long unit_index, long seat_index, bool immediate, bool start_only)
+{
+	if (unit_index != NONE && seat_index != NONE)
+	{
+		unit_datum *parent_unit = unit_get(unit_index);
+		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+		match_assert(THIS_FILE, 11126, parent_unit_definition);
+		unit_seat *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 11128, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+
+		if (seat_definition->flags.test(_unit_seat_occupant_causes_open_close_bit))
+		{
+			unit_action_request request;
+
+			memset(&request, 0, sizeof(request));
+			request.type = _unit_action_open;
+			request.vehicle_open_or_close.immediate = immediate;
+			request.vehicle_open_or_close.startup_only = start_only;
+			unit_action_submit(unit_index, &request);
+		}
+	}
+}
+
+void unit_seat_try_closing(long unit_index, long seat_index, bool immediate, bool start_only)
+{
+	if (unit_index != NONE && seat_index != NONE)
+	{
+		unit_datum *parent_unit = unit_get(unit_index);
+		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+		match_assert(THIS_FILE, 11156, parent_unit_definition);
+		unit_seat *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 11158, parent_unit_definition)->unit.seats, seat_index, unit_seat);
+
+		if (seat_definition->flags.test(_unit_seat_occupant_causes_open_close_bit))
+		{
+			unit_action_request request;
+
+			memset(&request, 0, sizeof(request));
+			request.type = _unit_action_close;
+			request.vehicle_open_or_close.immediate = immediate;
+			request.vehicle_open_or_close.startup_only = start_only;
+			unit_action_submit(unit_index, &request);
+		}
+	}
+}
+
+void unit_build_unit_interface_state(long unit_index, unit_interface_state *state)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	memset(state, 0, sizeof(unit_interface_state));
+
+	if (unit_get_current_primary_weapon(unit_index) != NONE)
+	{
+		if (unit_get_current_secondary_weapon(unit_index) != NONE)
+		{
+			state->is_dual_wielding = true;
+		}
+		else
+		{
+			state->is_single_wielding = true;
+		}
+	}
+
+	if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+	{
+		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
+		unit_definition *parent_definition = unit_definition_get(parent_unit->definition_index);
+		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5923, parent_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+		state->grenades_disabled = !parent_seat->flags.test(_unit_seat_allows_weapons_bit);
+	}
+}
+
+bool unit_can_pickup_weapon(long unit_index, long weapon_index, unit_weapon_pickup_result *result)
+{
+	bool can_pickup = false;
+
+	if (unit_can_use_weapon(unit_index, weapon_index))
+	{
+		unit_datum *unit = unit_get(unit_index);
+		weapon_datum *new_weapon = weapon_get(weapon_index);
+		weapon_definition const *new_weapon_definition = weapon_definition_get(new_weapon->definition_index);
+		match_assert(THIS_FILE, 7937, new_weapon_definition);
+		long current_weapon_indices[k_unit_weapon_set_count];
+		bool pick_up_dual_wield[k_unit_weapon_set_count];
+		long same_definition_inventory_index = NONE;
+		bool new_weapon_has_no_ammo = false;
+		bool unit_has_any_ammo_for_weapon = false;
+		long ammo_for_weapon_total = 0;
+		bool dual_wieldable = false;
+		bool only_dual_wieldable = false;
+		long weapon_set_index;
+
+		{
+			bool any_magazine_depleted = false;
+			bool any_magazine_has_ammo = false;
+			long magazine_index;
+
+			for (magazine_index = 0; magazine_index < new_weapon_definition->weapon.magazines.count; magazine_index++)
+			{
+				weapon_magazine_definition *new_weapon_magazine = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7957, new_weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+
+				if (new_weapon_magazine->rounds_total_maximum > 0)
+				{
+					if (new_weapon->weapon.magazines[magazine_index].rounds_loaded == 0
+						&& new_weapon->weapon.magazines[magazine_index].rounds_inventory == 0)
+					{
+						any_magazine_depleted = true;
+					}
+					else
+					{
+						any_magazine_has_ammo = true;
+					}
+				}
+			}
+
+			if (any_magazine_depleted && !any_magazine_has_ammo)
+			{
+				new_weapon_has_no_ammo = true;
+			}
+		}
+
+		dual_wieldable = weapon_can_be_dual_wielded(weapon_index);
+		only_dual_wieldable = weapon_can_only_be_dual_wielded(weapon_index);
+
+		for (long inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
+		{
+			if (unit->unit.weapon_object_indices[inventory_index] != NONE)
+			{
+				weapon_datum *inventory_weapon = weapon_get(unit->unit.weapon_object_indices[inventory_index]);
+
+				if (new_weapon->definition_index == inventory_weapon->definition_index
+					|| new_weapon_definition->weapon.aged_weapon.index == inventory_weapon->definition_index)
+				{
+					if (same_definition_inventory_index == NONE)
+					{
+						same_definition_inventory_index = inventory_index;
+					}
+
+					for (long magazine_index = 0; magazine_index < new_weapon_definition->weapon.magazines.count; magazine_index++)
+					{
+						long weapon_rounds_total = weapon_get_rounds_inventory(unit->unit.weapon_object_indices[inventory_index], magazine_index, true);
+
+						if (weapon_rounds_total > 0)
+						{
+							unit_has_any_ammo_for_weapon = true;
+							ammo_for_weapon_total += weapon_rounds_total;
+						}
+					}
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 8018, result);
+		memset(result, 0, sizeof(*result));
+
+		for (weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
+		{
+			result->can_pick_up[weapon_set_index] = true;
+			result->can_swap_for_current[weapon_set_index] = true;
+
+			current_weapon_indices[weapon_set_index] = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_set.weapon_indices[weapon_set_index]);
+			if (current_weapon_indices[weapon_set_index] != NONE)
+			{
+				if (weapon_must_be_readied(current_weapon_indices[weapon_set_index])
+					|| weapon_overcharged(current_weapon_indices[weapon_set_index]))
+				{
+					result->can_pick_up[weapon_set_index] = false;
+				}
+			}
+			else
+			{
+				result->can_swap_for_current[weapon_set_index] = false;
+			}
+		}
+
+		memset(pick_up_dual_wield, 0, sizeof(pick_up_dual_wield));
+		if (dual_wieldable)
+		{
+			if (current_weapon_indices[_unit_weapon_set_primary] == NONE
+				|| !weapon_can_be_dual_wielded(current_weapon_indices[_unit_weapon_set_primary]))
+			{
+				result->can_pick_up[_unit_weapon_set_secondary] = false;
+				result->can_swap_for_current[_unit_weapon_set_secondary] = false;
+			}
+			if (only_dual_wieldable)
+			{
+				result->can_pick_up[_unit_weapon_set_primary] = false;
+				result->can_swap_for_current[_unit_weapon_set_primary] = false;
+			}
+
+			pick_up_dual_wield[_unit_weapon_set_primary] = current_weapon_indices[_unit_weapon_set_secondary] != NONE;
+			pick_up_dual_wield[_unit_weapon_set_secondary] = current_weapon_indices[_unit_weapon_set_primary] != NONE;
+		}
+		else
+		{
+			result->can_pick_up[_unit_weapon_set_secondary] = false;
+			result->can_swap_for_current[_unit_weapon_set_secondary] = false;
+		}
+
+		if (same_definition_inventory_index != NONE)
+		{
+			for (weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
+			{
+				if (!pick_up_dual_wield[weapon_set_index])
+				{
+					result->can_pick_up[weapon_set_index] = false;
+				}
+
+				if (result->can_swap_for_current[weapon_set_index])
+				{
+					weapon_datum *current_weapon = weapon_get(current_weapon_indices[weapon_set_index]);
+
+					if ((new_weapon->definition_index == current_weapon->definition_index
+							|| new_weapon_definition->weapon.aged_weapon.index == current_weapon->definition_index)
+						&& new_weapon->weapon.age < current_weapon->weapon.age)
+					{
+						/* the same weapon in a better condition */
+					}
+					else if (new_weapon->definition_index != current_weapon->definition_index
+						&& new_weapon_definition->weapon.aged_weapon.index != current_weapon->definition_index
+						&& pick_up_dual_wield[weapon_set_index])
+					{
+						/* goes with the weapon in the other hand */
+					}
+					else
+					{
+						result->can_swap_for_current[weapon_set_index] = false;
+						result->can_pick_up[weapon_set_index] = false;
+					}
+				}
+			}
+		}
+
+		if (new_weapon_has_no_ammo)
+		{
+			for (weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
+			{
+				if (!unit_has_any_ammo_for_weapon)
+				{
+					pick_up_dual_wield[weapon_set_index] = false;
+				}
+				else if (pick_up_dual_wield[weapon_set_index] && current_weapon_indices[weapon_set_index] != NONE)
+				{
+					weapon_datum *swap_weapon = weapon_get(current_weapon_indices[weapon_set_index]);
+					weapon_definition const *swap_weapon_definition = weapon_definition_get(swap_weapon->definition_index);
+
+					if (swap_weapon->definition_index == new_weapon->definition_index)
+					{
+						long swap_weapon_ammo_total = 0;
+
+						for (long magazine_index = 0; magazine_index < swap_weapon_definition->weapon.magazines.count; magazine_index++)
+						{
+							swap_weapon_ammo_total += weapon_get_rounds_inventory(current_weapon_indices[weapon_set_index], magazine_index, true);
+						}
+
+						if (swap_weapon_ammo_total == ammo_for_weapon_total)
+						{
+							pick_up_dual_wield[weapon_set_index] = false;
+						}
+					}
+				}
+
+				if (!pick_up_dual_wield[weapon_set_index])
+				{
+					result->can_pick_up[weapon_set_index] = false;
+					result->can_swap_for_current[weapon_set_index] = false;
+				}
+			}
+		}
+
+		if (unit->unit.actor_index != NONE)
+		{
+			bool age_based_weapon = weapon_is_age_based(weapon_index);
+
+			if ((age_based_weapon && new_weapon->weapon.age == 1.0f) || new_weapon_has_no_ammo)
+			{
+				result->can_pick_up[_unit_weapon_set_primary] = false;
+				result->can_pick_up[_unit_weapon_set_secondary] = false;
+				result->can_swap_for_current[_unit_weapon_set_primary] = false;
+				result->can_swap_for_current[_unit_weapon_set_secondary] = false;
+			}
+		}
+
+		if (unit->unit.player_index != NONE)
+		{
+			player_approve_pickup_weapon(unit->unit.player_index, weapon_index, result);
+		}
+
+		for (weapon_set_index = 0; weapon_set_index < k_unit_weapon_set_count; weapon_set_index++)
+		{
+			if (result->can_pick_up[weapon_set_index] || result->can_swap_for_current[weapon_set_index])
+			{
+				can_pickup = true;
+				break;
+			}
+		}
+
+		if (can_pickup && unit->unit.player_index != NONE)
+		{
+			can_pickup = game_engine_allow_weapon_pickup(unit->unit.player_index, weapon_index);
+		}
+	}
+
+	return can_pickup;
+}
+
+void unit_delete_all_weapons(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = NONE;
+	if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] != NONE)
+	{
+		unit_action_request request;
+
+		memset(&request, 0, sizeof(request));
+		request.type = _unit_action_primary_weapon_switch;
+		request.weapon_switch.force_immediate_switch = true;
+		unit_action_submit(unit_index, &request);
+	}
+
+	unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+	if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary] != NONE)
+	{
+		unit_action_request request;
+
+		memset(&request, 0, sizeof(request));
+		request.type = _unit_action_secondary_weapon_switch;
+		request.weapon_switch.force_immediate_switch = true;
+		unit_action_submit(unit_index, &request);
+	}
+
+	unit_delete_all_weapons_internal(unit_index);
+}
+
+bool unit_add_weapon_to_inventory(long unit_index, long weapon_index, short mode)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	unit_datum *unit = unit_get(unit_index);
+	bool success = false;
+
+	if (!weapon->object.flags.test(_object_in_limbo_bit)
+		&& !weapon->item.flags.test(_item_in_unit_inventory_bit)
+		&& unit_can_use_weapon(unit_index, weapon_index))
+	{
+		bool can_pick_up = true;
+		short inventory_index;
+
+		if (mode == _unit_add_weapon_as_only_weapon)
+		{
+			unit_delete_all_weapons(unit_index);
+		}
+		else if (mode == _unit_add_weapon_as_primary_weapon || mode == _unit_add_weapon_swap_for_primary_weapon)
+		{
+			long secondary_weapon_index = unit_get_current_secondary_weapon(unit_index);
+
+			if (secondary_weapon_index != NONE
+				&& (!weapon_can_be_dual_wielded(weapon_index) || !weapon_can_be_dual_wielded(secondary_weapon_index)))
+			{
+				unit_weapon_pickup_result pickup_result;
+				bool put_away_weapon = false;
+
+				if (unit_can_pickup_weapon(unit_index, secondary_weapon_index, &pickup_result)
+					&& pickup_result.can_pick_up[_unit_weapon_set_secondary])
+				{
+					put_away_weapon = unit_put_away_weapon(unit_index, _unit_weapon_set_secondary, true);
+				}
+				if (!put_away_weapon)
+				{
+					unit_action_submit(unit_index, _unit_action_secondary_weapon_drop);
+				}
+
+				match_assert(THIS_FILE, 7519, unit_get_current_secondary_weapon(unit_index)==NONE);
+			}
+
+			if (can_pick_up && mode == _unit_add_weapon_swap_for_primary_weapon)
+			{
+				long backpack_weapon_index = unit_get_current_backpack_weapon(unit_index);
+
+				if (backpack_weapon_index != NONE)
+				{
+					unit_action_request request;
+
+					memset(&request, 0, sizeof(request));
+					request.type = _unit_action_primary_weapon_drop;
+					request.weapon_drop.dont_ready_next_weapon = true;
+					can_pick_up = unit_action_submit(unit_index, &request);
+				}
+				else if (secondary_weapon_index != NONE)
+				{
+					can_pick_up = unit_put_away_weapon(unit_index, _unit_weapon_set_primary, true);
+				}
+				else
+				{
+					can_pick_up = unit_action_submit(unit_index, _unit_action_primary_weapon_drop);
+				}
+			}
+		}
+		else if (mode == _unit_add_weapon_as_secondary_weapon
+			|| mode == _unit_add_weapon_swap_for_secondary_weapon
+			|| mode == _unit_add_weapon_as_secondary_weapon_silently)
+		{
+			long primary_weapon_index = unit_get_current_primary_weapon(unit_index);
+
+			can_pick_up = primary_weapon_index != NONE
+				&& weapon_can_be_dual_wielded(primary_weapon_index)
+				&& weapon_can_be_dual_wielded(weapon_index);
+			if (can_pick_up && mode == _unit_add_weapon_swap_for_secondary_weapon)
+			{
+				unit_action_request request;
+
+				memset(&request, 0, sizeof(request));
+				request.type = _unit_action_secondary_weapon_drop;
+				request.weapon_drop.dont_ready_next_weapon = true;
+				can_pick_up = unit_action_submit(unit_index, &request);
+			}
+		}
+
+		if (can_pick_up)
+		{
+			unit_weapon_pickup_result pickup_result;
+			short pickup_weapon_set_index = _unit_weapon_set_primary;
+
+			if (mode == _unit_add_weapon_as_secondary_weapon
+				|| mode == _unit_add_weapon_swap_for_secondary_weapon
+				|| mode == _unit_add_weapon_as_secondary_weapon_silently)
+			{
+				pickup_weapon_set_index = _unit_weapon_set_secondary;
+			}
+			else
+			{
+				pickup_weapon_set_index = _unit_weapon_set_primary;
+			}
+
+			can_pick_up = can_pick_up && unit_can_pickup_weapon(unit_index, weapon_index, &pickup_result);
+			can_pick_up = can_pick_up && pickup_result.can_pick_up[pickup_weapon_set_index];
+		}
+
+		if (can_pick_up)
+		{
+			inventory_index = unit_first_free_weapon_index(unit_index);
+			can_pick_up = can_pick_up && inventory_index != NONE;
+		}
+
+		if (can_pick_up)
+		{
+			short desired_weapon_set_index = NONE;
+
+			if (weapon->object.parent_object_index != NONE)
+			{
+				object_detach(weapon_index);
+			}
+			unit_inventory_set_weapon_index(unit_index, inventory_index, weapon_index, (e_unit_drop_type)NONE);
+
+			switch (mode)
+			{
+			case _unit_add_weapon_normally:
+			case _unit_add_weapon_silently:
+				unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_primary] =
+					(char)unit_weapon_next_index(unit_index, NONE, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary], 0);
+				if (mode == _unit_add_weapon_silently
+					&& unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_primary] == inventory_index)
+				{
+					unit_action_request request;
+
+					memset(&request, 0, sizeof(request));
+					request.type = _unit_action_primary_weapon_switch;
+					request.weapon_switch.force_immediate_switch = true;
+					request.weapon_switch.switch_silently = true;
+					unit_action_submit(unit_index, &request);
+				}
+				break;
+
+			case _unit_add_weapon_as_only_weapon:
+			case _unit_add_weapon_as_primary_weapon:
+			case _unit_add_weapon_swap_for_primary_weapon:
+				desired_weapon_set_index = _unit_weapon_set_primary;
+				unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = (char)inventory_index;
+				unit_action_submit(unit_index, _unit_action_primary_weapon_switch);
+				break;
+
+			case _unit_add_weapon_as_secondary_weapon:
+			case _unit_add_weapon_swap_for_secondary_weapon:
+				desired_weapon_set_index = _unit_weapon_set_secondary;
+				unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = (char)inventory_index;
+				unit_action_submit(unit_index, _unit_action_secondary_weapon_switch);
+				break;
+
+			case _unit_add_weapon_as_secondary_weapon_silently:
+				unit_action_request request;
+
+				unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = (char)inventory_index;
+				memset(&request, 0, sizeof(request));
+				request.type = _unit_action_secondary_weapon_switch;
+				request.weapon_switch.force_immediate_switch = true;
+				request.weapon_switch.switch_silently = true;
+				unit_action_submit(unit_index, &request);
+				break;
+
+			default:
+				match_unreachable(THIS_FILE, 7684);
+			}
+
+			if (unit->unit.player_index != NONE)
+			{
+				player_handle_weapon_added(unit->unit.player_index, inventory_index);
+			}
+#ifndef TAG_BUILD
+			if (mode != _unit_add_weapon_silently && mode != _unit_add_weapon_as_secondary_weapon_silently)
+			{
+				simulation_action_pickup_weapon(unit_index, weapon->definition_index);
+			}
+#endif
+			success = true;
+		}
+	}
+
+	return success;
+}
+
+void unit_force_drop_weapon(long unit_index, long weapon_index, bool desire_new_weapon)
+{
+	unit_datum *unit = unit_get(unit_index);
+	long inventory_index = NONE;
+
+	match_assert(THIS_FILE, 8647, weapon_get(weapon_index)->item.inventory_unit_index==unit_index);
+
+	for (long test_inventory_index = 0; test_inventory_index < k_maximum_weapons_per_unit; test_inventory_index++)
+	{
+		if (unit->unit.weapon_object_indices[test_inventory_index] == weapon_index)
+		{
+			inventory_index = test_inventory_index;
+			break;
+		}
+	}
+
+	match_assert(THIS_FILE, 8663, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
+
+	if (inventory_index == unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary])
+	{
+		unit_action_request request;
+
+		memset(&request, 0, sizeof(request));
+		request.type = _unit_action_primary_weapon_drop;
+		request.weapon_drop.dont_ready_next_weapon = !desire_new_weapon;
+		unit_action_submit(unit_index, &request);
+	}
+	else if (inventory_index == unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary])
+	{
+		unit_action_request request;
+
+		memset(&request, 0, sizeof(request));
+		request.type = _unit_action_secondary_weapon_drop;
+		request.weapon_drop.dont_ready_next_weapon = !desire_new_weapon;
+		unit_action_submit(unit_index, &request);
+	}
+	else
+	{
+		unit_inventory_drop_weapon(unit_index, (short)inventory_index, _unit_drop_type_default, desire_new_weapon);
+	}
+
+	match_assert(THIS_FILE, 8696, unit->unit.weapon_object_indices[inventory_index]==NONE);
+
+	unit_verify_inventory(unit_index);
+}
+
+void unit_set_weapon_type(long unit_index, long inventory_index, long weapon_definition_index, short multiplayer_weapon_identifier, s_unit_weapon_set const *desired_weapon_set)
+{
+	unit_datum *unit = unit_get(unit_index);
+	long current_definition_index = NONE;
+	short original_multiplayer_weapon_identifier = NONE;
+	long previous_weapon_count = 0;
+	long weapon_index;
+
+	match_assert(THIS_FILE, 10547, game_is_distributed());
+	match_assert(THIS_FILE, 10548, game_is_predicted());
+
+	unit_verify_inventory(unit_index);
+
+	match_assert(THIS_FILE, 10554, inventory_index>=0 && inventory_index<k_maximum_weapons_per_unit);
+
+	weapon_index = unit->unit.weapon_object_indices[inventory_index];
+
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+
+		current_definition_index = weapon->definition_index;
+		original_multiplayer_weapon_identifier = weapon->weapon.multiplayer_weapon_identifier;
+	}
+
+	for (long weapon_num = 0; weapon_num < k_maximum_weapons_per_unit; weapon_num++)
+	{
+		if (unit->unit.weapon_object_indices[weapon_num] != NONE)
+		{
+			previous_weapon_count++;
+		}
+	}
+
+	if (current_definition_index != weapon_definition_index || original_multiplayer_weapon_identifier != multiplayer_weapon_identifier)
+	{
+		if (weapon_index != NONE)
+		{
+			unit_force_drop_weapon(unit_index, weapon_index, false);
+			match_assert(THIS_FILE, 10586, unit->unit.weapon_object_indices[inventory_index]==NONE);
+			weapon_index = NONE;
+		}
+
+		if (weapon_definition_index != NONE)
+		{
+			object_placement_data placement_data;
+
+			object_placement_data_new(&placement_data, weapon_definition_index, unit_index, NULL);
+			weapon_index = object_new(&placement_data);
+
+			if (weapon_index != NONE)
+			{
+				weapon_datum *weapon = weapon_get(weapon_index);
+
+				match_assert(THIS_FILE, 10604, !TEST_FLAG(weapon->object.flags, _object_in_limbo_bit));
+				match_assert(THIS_FILE, 10605, weapon->object.parent_object_index==NONE);
+
+				if (multiplayer_weapon_identifier != NONE)
+				{
+					game_engine_multiplayer_weapon_register(weapon_index, multiplayer_weapon_identifier);
+				}
+
+				unit_inventory_set_weapon_index(unit_index, inventory_index, weapon_index, (e_unit_drop_type)NONE);
+
+#ifndef TAG_BUILD
+				NETWORK_EVENT(_network_event_level_status, ("simulation:weapons: gamestate 0x%08X unit 0x%08X pickup %s/%d",
+					unit->object.simulation_entity_index,
+					unit_index,
+					tag_name_strip_path(tag_get_name(weapon_get(weapon_index)->definition_index)),
+					inventory_index));
+#endif
+
+				if (unit->unit.player_index != NONE)
+				{
+					player_handle_weapon_added(unit->unit.player_index, inventory_index);
+				}
+
+				unit_verify_inventory(unit_index);
+			}
+			else
+			{
+				error(_error_silent, "### unit_set_weapon unable to create weapon (out of objects)");
+			}
+		}
+
+		unit_set_desired_weapon_set(unit_index, desired_weapon_set);
+		unit_verify_inventory(unit_index);
+
+		if (previous_weapon_count == 0 &&
+			weapon_index != NONE &&
+			unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_primary] == inventory_index)
+		{
+			unit_action_request request;
+
+			memset(&request, 0, sizeof(request));
+			request.type = _unit_action_primary_weapon_switch;
+			request.weapon_switch.force_immediate_switch = true;
+			request.weapon_switch.switch_silently = true;
+			unit_action_submit(unit_index, &request);
+		}
 	}
 }

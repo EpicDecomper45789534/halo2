@@ -2,6 +2,7 @@
 #include <string.h>
 #include "cseries/cseries.h"
 #include "saved_games/game_variant.h"
+#include "shell/halo_guid.h"
 #include "interface/user_interface_multiplayer_game_settings_group.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\shell\\shell_halo_interface_data_access.cpp"
@@ -325,6 +326,47 @@ long c_halo2_game_variant::enumerate_values(s_variant_setting const *setting, s_
 	return count;
 }
 
+// Slots 2 and 3 of the data access object construct this variant with a GUID.
+// Its vtable at 0x181647cf8 shares slot 9 with the game variant.
+class c_halo2_map_variant
+{
+public:
+	explicit c_halo2_map_variant(s_halo_guid const &map_id) : m_map_id(map_id)
+	{
+	}
+
+	virtual void dispose();
+	virtual wchar_t const *get_name() const;
+	virtual void set_name(wchar_t const *name);
+	virtual wchar_t const *get_description() const;
+	virtual void set_description(wchar_t const *description);
+	virtual bool get_metadata(s_variant_metadata *metadata) const;
+	virtual bool set_metadata(s_variant_metadata const *metadata);
+	virtual void copy_to_buffer(void *buffer) const;
+	virtual bool get_data(void **data, long *size);
+	virtual bool get_serialized_data(void **data, long *size);
+	virtual bool unknown10() const;
+	virtual bool unknown11() const;
+	virtual void unknown12();
+	virtual s_halo_guid const &get_map_id() const;
+	virtual bool unknown14() const;
+
+private:
+	s_halo_guid m_map_id;
+};
+
+static_assert(sizeof(c_halo2_map_variant) == 0x18, "c_halo2_map_variant");
+
+void c_halo2_map_variant::dispose()
+{
+	delete this;
+}
+
+s_halo_guid const &c_halo2_map_variant::get_map_id() const
+{
+	return m_map_id;
+}
+
 // The two factories at 0x1800cd290 and 0x1800cd370 both install the variant
 // vtable above. Their own slots are in the interface at 0x181647f38.
 class c_halo2_data_access
@@ -332,8 +374,8 @@ class c_halo2_data_access
 public:
 	virtual void unknown0();
 	virtual void unknown1();
-	virtual void unknown2();
-	virtual void unknown3();
+	virtual c_halo2_map_variant *create_map_variant(s_halo_guid const &map_id);
+	virtual c_halo2_map_variant *create_empty_map_variant(void const *data);
 	virtual c_halo2_game_variant *read_game_variant(void const *buffer, long size);
 	virtual c_halo2_game_variant *create_game_variant(s_halo_variant_data const *data);
 	virtual void unknown6();
@@ -344,6 +386,9 @@ public:
 	virtual void unknown11();
 	virtual void unknown12();
 	virtual long get_engine_type(long game_type) const;
+	virtual void unknown14();
+	virtual void unknown15();
+	virtual void unknown16();
 };
 
 c_halo2_game_variant *c_halo2_data_access::create_game_variant(s_halo_variant_data const *data)
@@ -383,4 +428,20 @@ long c_halo2_data_access::get_engine_type(long game_type) const
 	case 28: return k_number_of_game_engine_types;
 	default: return NONE;
 	}
+}
+
+c_halo2_map_variant *c_halo2_data_access::create_map_variant(s_halo_guid const &map_id)
+{
+	return new c_halo2_map_variant(map_id);
+}
+
+// The extra unused parameter is inferred from the compiler's stack home for new.
+c_halo2_map_variant *c_halo2_data_access::create_empty_map_variant(void const *data)
+{
+	return new c_halo2_map_variant(k_empty_map_id);
+}
+
+c_halo2_data_access *shell_create_data_access(void)
+{
+	return new c_halo2_data_access;
 }

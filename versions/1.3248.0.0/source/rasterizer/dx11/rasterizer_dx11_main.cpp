@@ -7,12 +7,14 @@
 #include "rasterizer/xbox/rasterizer_xbox_porn_dof.h"
 #include "shell/shell.h"
 #include <windows.h>
-#include "rasterizer_dx11_context.h"
+#include "rasterizer_dx11_constants.h"
 #include "cache/cache_files.h"
 #include "tag_files/tag_files.h"
 #include "rasterizer/dx9/d3d9_interfaces.h"
 #include "shaders/shader_definitions.h"
 #include "cache/texture_cache.h"
+#include "bitmaps/bitmap_group.h"
+#include "game/game_globals.h"
 #include "cseries/cseries_errors.h"
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #undef memset
@@ -387,4 +389,293 @@ ID3D11VertexShader *rasterizer_create_vertex_shader(unsigned long const *tokens,
 void rasterizer_deallocate_palette(void *hardware_format)
 {
 	debug_free(hardware_format, THIS_FILE, 6185);
+}
+
+static short last_texture_width;
+static short last_texture_height;
+
+void rasterizer_set_texture(short stage, e_bitmap_type type, e_bitmap_usage usage, long bitmap_group_index, short bitmap_index, real lod_bias)
+{
+	bool success= true;
+	bool texture_found= false;
+
+	match_assert(THIS_FILE, 3690, stage>=0 && stage<k_max_texture_stages);
+	match_assert(THIS_FILE, 3691, type>=0 && type<k_bitmap_type_count);
+	match_assert(THIS_FILE, 3692, usage>=0 && usage<k_bitmap_usage_count);
+	if ((rasterizer_debug_options.bump_mapping || usage != _bitmap_usage_vector) && bitmap_group_index != NONE)
+	{
+		bitmap_group const *group= bitmap_group_get(bitmap_group_index);
+
+		if (group->bitmaps.count > 0)
+		{
+			bitmap_data *bitmap= bitmap_group_try_and_get_bitmap(bitmap_group_index, (short)(bitmap_index % group->bitmaps.count));
+
+			if (bitmap)
+			{
+				if (bitmap->type == type)
+				{
+					rasterizer_set_texture_bitmap_data(stage, bitmap, lod_bias);
+					texture_found= true;
+				}
+				else
+				{
+					error(_error_silent, "### ERROR incompatible bitmap type in shader got %s expected %s", bitmap_type_get_string(bitmap->type), bitmap_type_get_string(type));
+				}
+			}
+		}
+	}
+	if (!texture_found)
+	{
+		long default_bitmap_group_index= global_rasterizer_data->default_textures[type].index;
+
+		if (default_bitmap_group_index != NONE)
+		{
+			bitmap_data *bitmap= bitmap_group_try_and_get_bitmap(default_bitmap_group_index, (short)usage);
+
+			if (bitmap)
+			{
+				rasterizer_set_texture_bitmap_data(stage, bitmap, lod_bias);
+				texture_found= true;
+			}
+		}
+		if (!texture_found)
+		{
+			match_vwarn(THIS_FILE, 3743, false, "### no texture in rasterizer_set_texture");
+			error(_error_silent, "### ERROR default texture not found (stage=%d, type=%d, usage=%d)", stage, type, usage);
+		}
+	}
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_set_texture failed");
+	}
+}
+
+bool rasterizer_set_texture_direct_non_blocking(short stage, long bitmap_group_index, short bitmap_index)
+{
+	bool success= true;
+	bool texture_found= false;
+	bool would_block= false;
+
+	match_assert(THIS_FILE, 3635, stage>=0 && stage<k_max_texture_stages);
+	if (bitmap_group_index != NONE)
+	{
+		bitmap_group const *group= bitmap_group_get(bitmap_group_index);
+
+		if (group->bitmaps.count > 0)
+		{
+			bitmap_data *bitmap= bitmap_group_try_and_get_bitmap(bitmap_group_index, (short)(bitmap_index % group->bitmaps.count));
+
+			if (bitmap)
+			{
+				texture_found= true;
+				if (texture_cache_bitmap_precache(bitmap, 0.0f))
+				{
+					rasterizer_set_texture_bitmap_data(stage, bitmap, 0.0f);
+				}
+				else
+				{
+					would_block= true;
+				}
+			}
+		}
+	}
+	if (!texture_found)
+	{
+		match_vwarn(THIS_FILE, 3667, false, "### no texture in rasterizer_set_texture_direct_non_blocking");
+		error(_error_silent, "### ERROR direct texture not found (stage=%d)", stage);
+	}
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_set_texture_direct failed");
+	}
+
+	return would_block;
+}
+
+bool rasterizer_set_texture_non_blocking(short stage, e_bitmap_type type, e_bitmap_usage usage, long bitmap_group_index, short bitmap_index)
+{
+	bool success= true;
+	bool texture_found= false;
+	bool would_block= false;
+
+	match_assert(THIS_FILE, 3768, stage>=0 && stage<k_max_texture_stages);
+	match_assert(THIS_FILE, 3769, type>=0 && type<k_bitmap_type_count);
+	match_assert(THIS_FILE, 3770, usage>=0 && usage<k_bitmap_usage_count);
+	if ((rasterizer_debug_options.bump_mapping || usage != _bitmap_usage_vector) && bitmap_group_index != NONE)
+	{
+		bitmap_group const *group= bitmap_group_get(bitmap_group_index);
+
+		if (group->bitmaps.count > 0)
+		{
+			bitmap_data *bitmap= bitmap_group_try_and_get_bitmap(bitmap_group_index, (short)(bitmap_index % group->bitmaps.count));
+
+			if (texture_cache_bitmap_precache(bitmap, 0.0f))
+			{
+				if (bitmap->type == type)
+				{
+					if (bitmap)
+					{
+						rasterizer_set_texture_bitmap_data(stage, bitmap, 0.0f);
+						texture_found= true;
+						last_texture_width= bitmap->width;
+						last_texture_height= bitmap->height;
+					}
+				}
+				else
+				{
+					error(_error_silent, "### ERROR incompatible bitmap type in shader got %s expected %s", bitmap_type_get_string(bitmap->type), bitmap_type_get_string(type));
+				}
+			}
+			else
+			{
+				would_block= true;
+				texture_found= true;
+			}
+		}
+	}
+	if (!texture_found)
+	{
+		long default_bitmap_group_index= global_rasterizer_data->default_textures[type].index;
+
+		if (default_bitmap_group_index != NONE)
+		{
+			bitmap_data *bitmap= bitmap_group_try_and_get_bitmap(default_bitmap_group_index, (short)usage);
+
+			if (bitmap)
+			{
+				rasterizer_set_texture_bitmap_data(stage, bitmap, 0.0f);
+				texture_found= true;
+				last_texture_width= bitmap->width;
+				last_texture_height= bitmap->height;
+			}
+		}
+		if (!texture_found)
+		{
+			match_vwarn(THIS_FILE, 3836, false, "### no texture in rasterizer_set_texture_non_blocking");
+			error(_error_silent, "### ERROR default texture not found (stage=%d, type=%d, usage=%d)", stage, type, usage);
+		}
+	}
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_set_texture_non_blocking failed");
+	}
+
+	return would_block;
+}
+
+void *shell_get_game_engine(void);
+struct s_rasterizer_game_engine
+{
+	struct s_vtable
+	{
+		void *unknown[0x248 / sizeof(void *)];
+		void *(*get_texture)(s_rasterizer_game_engine *, void *);
+	} *vtable;
+};
+
+extern void *rasterizer_texture_override;
+extern long rasterizer_texture_override_offset;
+
+bool rasterizer_set_texture_direct(short stage, long bitmap_group_index, short bitmap_index, real lod_bias)
+{
+	bool success= true;
+	bool texture_found= false;
+
+	match_assert(THIS_FILE, 3542, stage>=0 && stage<k_max_texture_stages);
+	if (bitmap_group_index == NONE)
+	{
+		bitmap_index= 0;
+		bitmap_group_index= global_rasterizer_data->default_textures[_bitmap_type_2d].index;
+	}
+	if (bitmap_group_index != NONE)
+	{
+		bitmap_group const *group= bitmap_group_get(bitmap_group_index);
+
+		if (bitmap_index < 0 || bitmap_index >= group->bitmaps.count)
+		{
+			bitmap_index= 0;
+			bitmap_group_index= global_rasterizer_data->default_textures[_bitmap_type_2d].index;
+			group= bitmap_group_get(bitmap_group_index);
+		}
+		if (group && group->bitmaps.count > 0)
+		{
+			bitmap_data *bitmap= bitmap_group_try_and_get_bitmap(bitmap_group_index, bitmap_index);
+
+			if (bitmap)
+			{
+				void *hardware_format;
+				if (rasterizer_texture_override && bitmap->cache_pixels_offset[0] == rasterizer_texture_override_offset && bitmap_index != 0)
+				{
+					s_rasterizer_game_engine *engine= (s_rasterizer_game_engine *)shell_get_game_engine();
+					hardware_format= engine->vtable->get_texture(engine, rasterizer_texture_override);
+					rasterizer_texture_override= NULL;
+				}
+				else
+				{
+					hardware_format= texture_cache_bitmap_load(bitmap, lod_bias);
+				}
+
+				if ((unsigned long)(size_t)hardware_format == 0xDEADBABE)
+					hardware_format= NULL;
+
+				bitmap->frame_indices.last_used= rasterizer_globals.frame_index;
+				rasterizer_submit_texture(stage, (ID3D11ShaderResourceView *)hardware_format);
+				match_assert(THIS_FILE, 3597, stage>=0 && stage<k_max_texture_stages);
+				rasterizer_globals.texture_widths[stage]= bitmap->width;
+				rasterizer_globals.texture_heights[stage]= bitmap->height;
+				texture_found= true;
+			}
+		}
+	}
+	if (!texture_found)
+	{
+		error(_error_silent, "### ERROR direct texture not found (stage=%d)", stage);
+	}
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_set_texture_direct failed");
+	}
+
+	return texture_found;
+}
+
+#define RASTERIZER_DX11_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11.h"
+
+enum { D3D11_BIND_CONSTANT_BUFFER = 4 };
+
+template<unsigned int size>
+void c_shader_constants<size>::initialize(void)
+{
+	if (buffer)
+	{
+		buffer->Release();
+		buffer = NULL;
+	}
+
+	memset(registers, 0, sizeof(registers));
+	D3D11_BUFFER_DESC desc;
+	desc.ByteWidth = sizeof(registers);
+	desc.Usage = D3D11_USAGE_DYNAMIC;
+	desc.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	desc.MiscFlags = 0;
+	desc.StructureByteStride = 0;
+
+	if (rasterizer_d3d_call_begin)
+		rasterizer_d3d_call_begin(RASTERIZER_DX11_H, 200);
+	HRESULT result = global_d3d->CreateBuffer(&desc, NULL, &buffer);
+	if (result < 0)
+		rasterizer_dx11_error(result, "global_d3d->CreateBuffer(&desc, NULL, &buffer)");
+	if (rasterizer_d3d_call_end)
+		rasterizer_d3d_call_end();
+}
+
+void rasterizer_initialize_shader_constants(void)
+{
+	g_vertex_shader_constants.initialize();
+	g_pixel_shader_constants.initialize();
+	g_vertex_shader_constants.update();
+	rasterizer_get_context()->VSSetConstantBuffers(0, 1, g_vertex_shader_constants.get_buffer_address());
+	g_pixel_shader_constants.update();
+	rasterizer_get_context()->PSSetConstantBuffers(0, 1, g_pixel_shader_constants.get_buffer_address());
 }

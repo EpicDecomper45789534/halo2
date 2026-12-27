@@ -7,6 +7,7 @@ USER_INTERFACE_AUTOMATION.CPP
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "shell/halo_guid.h"
 #include "cseries/cseries_errors.h"
 #include "game/multiplayer_game_hopper.h"
 #include "game/multiplayer_game_hopper_file.h"
@@ -44,14 +45,6 @@ struct s_automation_controller_settings
 	short desired_team_index;
 	wchar_t player_profile_name[k_saved_game_file_display_name_length];
 	char gamertag[XONLINE_GAMERTAG_SIZE];
-};
-
-struct s_halo_guid
-{
-	unsigned long data1;
-	unsigned short data2;
-	unsigned short data3;
-	byte data4[8];
 };
 
 struct s_automation_settings
@@ -188,4 +181,14 @@ void user_interface_set_automation_desired_network_game_length_seconds(long seco
 short user_interface_get_automation_desired_local_user_count(void)
 {
 	return g_user_interface_automation_globals.desired_local_user_count;
+}
+
+short user_interface_get_automation_mode(void)
+{
+	return (short)g_user_interface_automation_globals.mode;
+}
+
+bool user_interface_automation_is_active(void)
+{
+	return g_user_interface_automation_globals.mode != _automation_mode_none;
 }

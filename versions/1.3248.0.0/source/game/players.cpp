@@ -2041,3 +2041,64 @@ bool player_appearance_valid(s_player_appearance const *player_appearance)
 
 	return valid;
 }
+
+
+
+
+bool player_action_valid(player_action const *action)
+{
+	bool valid = true;
+
+	valid = valid && action;
+	valid = valid && VALID_BITS(action->control_flags, k_unit_control_flags_count);
+	valid = valid && valid_real(action->desired_facing_angles.pitch);
+	valid = valid && valid_real(action->desired_facing_angles.yaw);
+	valid = valid && valid_real(action->primary_trigger);
+	valid = valid && valid_real(action->secondary_trigger);
+	valid = valid && action->primary_trigger >= 0.0f && action->primary_trigger <= 1.0f;
+	valid = valid && valid_real_vector2d(&action->throttle);
+	valid = valid && action->throttle.i >= -1.0f && action->throttle.i <= 1.0f;
+	valid = valid && action->throttle.j >= -1.0f && action->throttle.j <= 1.0f;
+	valid = valid
+		&& (action->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] == NONE
+			|| (action->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] >= 0
+				&& action->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] < k_maximum_weapons_per_unit));
+	valid = valid
+		&& (action->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] == NONE
+			|| (action->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] >= 0
+				&& action->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] < k_maximum_weapons_per_unit));
+	valid = valid
+		&& (action->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] == NONE
+			|| action->desired_weapon_set.weapon_indices[_unit_weapon_set_primary] != action->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary]);
+	valid = valid
+		&& (action->desired_grenade_index == NONE
+			|| (action->desired_grenade_index >= 0 && action->desired_grenade_index < k_unit_grenade_types_count));
+	valid = valid
+		&& (action->desired_zoom_level == NONE
+			|| (action->desired_zoom_level >= 0 && action->desired_zoom_level < k_maximum_weapon_zoom_levels));
+	valid = valid && VALID_BITS(action->action_flags, k_player_action_flag_count);
+	valid = valid && aim_assist_targeting_valid(&action->aim_assist_data);
+	valid = valid && player_action_context_valid(&action->action_context);
+
+	return valid;
+}
+
+void player_handle_weapon_added(long player_index, short weapon_inventory_index)
+{
+	player_datum const *player = player_get(player_index);
+
+	if (player->user_index != NONE)
+	{
+		player_control_handle_weapon_added(player->user_index, weapon_inventory_index);
+	}
+}
+
+void player_handle_weapon_put_away(long player_index, short weapon_set_index)
+{
+	player_datum const *player = player_get(player_index);
+
+	if (player->user_index != NONE)
+	{
+		player_control_handle_weapon_put_away(player->user_index, weapon_set_index);
+	}
+}

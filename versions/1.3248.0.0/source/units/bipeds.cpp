@@ -154,7 +154,7 @@ void profile_enter(wchar_t const *name);
 void profile_exit(void);
 real global_gravity_get(location const *position);
 __forceinline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound);
-__declspec(noinline) real normalize2d(real_vector2d *v);
+real normalize2d(real_vector2d *v);
 
 
 // Keep the original call boundaries in this partial translation unit.
@@ -198,7 +198,7 @@ void biped_update_airborne(long biped_index, unit_animation_control_data *animat
 void biped_start_landing(long biped_index, real landing_velocity);
 static void biped_get_sentinel_animation_node_position_and_velocity(long biped_index, real_point3d *position, real_vector3d *velocity);
 
-__declspec(noinline) void biped_update_constraint_limits(long biped_index);
+void biped_update_constraint_limits(long biped_index);
 
 bool biped_fix_position(long biped_index, long line_of_site_object_index, real_point3d const *new_position, real_point3d *final_position, real minimum_xy_radius, real max_radius_fudge_factor, bool fix_below_new_position, bool use_radius_as_multiplier);
 
@@ -806,7 +806,7 @@ void biped_bring_ragdoll_inside_world(long biped_index)
 	}
 }
 
-static bool biped_bring_ragdoll_inside_world(long biped_index, real_point3d const *safe_position, real safe_radius)
+bool biped_bring_ragdoll_inside_world(long biped_index, real_point3d const *safe_position, real safe_radius)
 {
 	c_runtime_node_to_havok_component_rigid_body_index_mapping mapping(biped_index);
 	biped_datum *biped = biped_get(biped_index);
@@ -4351,4 +4351,302 @@ static void biped_try_to_make_footsteps(long biped_index)
 		biped_make_footstep(biped_index, _material_effect_biped_shuffle, _contact_point_both_feet, scale);
 		biped->biped.footstep_scale = 0;
 	}
+}
+
+static void biped_build_2d_camera_frame(real_vector3d const *forward_vector, real_vector3d const *up_vector, real_vector2d *forward_axis, real_vector2d *side_axis)
+{
+	*forward_axis = *(real_vector2d *)forward_vector;
+
+	if (normalize2d(forward_axis) == 0.0f)
+	{
+		*forward_axis = *(real_vector2d *)up_vector;
+
+		if (forward_vector->k > 0.0f)
+		{
+			negate_vector2d(forward_axis, forward_axis);
+		}
+
+		if (normalize2d(forward_axis) == 0.0f)
+		{
+			*forward_axis = *global_forward2d;
+		}
+	}
+
+	perpendicular2d(forward_axis, side_axis);
+}
+
+void biped_update_camera(long biped_index)
+{
+	biped_datum *biped = biped_get(biped_index);
+
+	if (biped->unit.player_index == NONE)
+	{
+	}
+	else if (unit_animation_is_running_action_overlay(biped_index))
+	{
+	}
+	else
+	{
+		real_matrix4x3 *root_matrix = object_get_node_matrix(biped_index, 0);
+		object_marker head_marker;
+		real_vector3d aiming_vector;
+		real_vector3d offset_vector;
+		real_vector3d relative_offset;
+		real_vector2d forward_axis;
+		real_vector2d side_axis;
+
+		if (object_get_markers_by_string_id(biped_index, _string_id_fp_body_cam, &head_marker, 1) == 0)
+		{
+			object_get_markers_by_string_id(biped_index, _string_id_head, &head_marker, 1);
+		}
+
+		vector_from_points3d(&root_matrix->origin, &head_marker.matrix.origin, &offset_vector);
+
+		aiming_vector = biped->unit.aiming_vector;
+		unit_clip_vector_to_aiming_screen_bounds(biped_index, &aiming_vector, false);
+
+		biped_build_2d_camera_frame(&aiming_vector, &biped->object.up, &forward_axis, &side_axis);
+
+		real_vector3d const &offset = offset_vector;
+		relative_offset.i = offset.i * forward_axis.i + offset.j * forward_axis.j;
+		relative_offset.j = offset.i * side_axis.i + offset.j * side_axis.j;
+		relative_offset.k = offset.k;
+
+		if (biped->biped.first_person_camera_offset_valid)
+		{
+			interpolate_scalar(&biped->biped.first_person_camera_offset.i, relative_offset.i, 0.01f);
+			interpolate_scalar(&biped->biped.first_person_camera_offset.j, relative_offset.j, 0.01f);
+			interpolate_scalar(&biped->biped.first_person_camera_offset.k, relative_offset.k, 0.01f);
+		}
+		else
+		{
+			biped->biped.first_person_camera_offset = relative_offset;
+			biped->biped.first_person_camera_offset_valid = true;
+		}
+	}
+}
+
+static bool biped_should_relax_grounded_biped(long biped_index)
+{
+	return true;
+}
+
+bool biped_update_relaxation(long biped_index)
+{
+	biped_datum *biped = biped_get(biped_index);
+	match_assert(THIS_FILE, 3520, biped);
+	bool awake = false;
+
+	match_assert(THIS_FILE, 3523, biped->biped.physics.get_mode()==c_character_physics_component::_mode_dead);
+
+	switch (biped->biped.relaxation_state)
+	{
+	case _biped_relaxation_state_none:
+		if ((biped->biped.physics.get_mode_dead()->on_relaxable_surface() &&
+			(!biped_in_airborne_state(biped_index) || biped->object.physics_flags.test(_object_at_rest_bit))) ||
+			biped->biped.physics.get_mode_dead()->can_relax())
+		{
+			biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+			match_assert(THIS_FILE, 3532, biped_definition);
+			s_model_definition *model = model_definition_get(biped_definition->object.model.index);
+			match_assert(THIS_FILE, 3534, model);
+
+			if (model->physics_model.index != NONE && !biped->biped.flags.test(_biped_created_dead_bit))
+			{
+				awake = true;
+
+				if (!debug_objects_disable_relaxation &&
+					(!biped->biped.flags.test(_biped_relaxation_failed_bit) || biped_should_relax_grounded_biped(biped_index)))
+				{
+					if (!biped_definition->biped.flags.test(_biped_always_ragdoll_when_dead_bit))
+					{
+						bool head_shot = biped->unit.flags.test(_unit_ragdoll_bit) && !biped->biped.flags.test(_biped_waiting_for_relaxation_bit) ? true : false;
+
+						if (game_can_create_additonal_ragdoll(head_shot ? _ragdoll_source_head_shot : _ragdoll_source_default))
+						{
+							e_unit_animation_key_frame_status primary_key_frame_status = unit_animation_get_primary_key_frame_status(biped_index);
+							e_unit_animation_key_frame_status secondary_key_frame_status = unit_animation_get_secondary_key_frame_status(biped_index);
+
+							if (biped->unit.flags.test(_unit_ragdoll_bit) ||
+								(primary_key_frame_status != _unit_animation_key_frame_status_future && secondary_key_frame_status != _unit_animation_key_frame_status_future))
+							{
+								biped->biped.relaxation_state = _biped_relaxation_state_in_progress;
+								object_set_at_rest(biped_index, false);
+								if (debug_objects_freeze_ragdolls)
+								{
+									biped->object.physics_flags.set(_object_at_rest_bit, true);
+								}
+
+								if (biped_start_relaxation(biped_index, biped->biped.flags.test(_biped_waiting_for_relaxation_bit)))
+								{
+									game_notify_ragdoll_created();
+
+									if (biped->object.havok_component_index != NONE)
+									{
+										c_havok_component *havok_component = havok_component_get(biped->object.havok_component_index);
+										long death_acceleration_node_index;
+										real_vector3d death_node_acceleration;
+										bool applied_acceleration = false;
+
+										if (havok_component->is_physics_model_havok_component() &&
+											biped->biped.physics.get_mode_dead()->get_death_node_acceleration(&death_acceleration_node_index, &death_node_acceleration))
+										{
+											long best_parent_rigid_body_index = havok_object_compute_rigid_body_index_of_node(biped_index, death_acceleration_node_index);
+
+											if (best_parent_rigid_body_index != NONE)
+											{
+												::biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+												real const k_minimum_acceleration_in_damage_direction = 1.5f;
+												real const k_maximum_acceleration_in_damage_direction = 3.25f;
+												real const k_minimum_acceleration_in_up_direction = 0.75f;
+												real const k_maximum_acceleration_in_up_direction = 1.5f;
+												real const k_opposite_side_scale = 0.65f;
+												real const k_death_rigid_body_scale = 2.0f;
+												real const k_maximum_damage_acceleration_scale = 0.7f;
+												real damage_direction_acceleration = _real_random_range(get_random_seed_address(), "in damage direction disribute the magnitude of head shot acceleration to ragdolls", THIS_FILE, 3594, k_minimum_acceleration_in_damage_direction, k_maximum_acceleration_in_damage_direction);
+												real up_direction_acceleration = _real_random_range(get_random_seed_address(), "in up direction disribute the magnitude of head shot acceleration to ragdolls", THIS_FILE, 3595, k_minimum_acceleration_in_up_direction, k_maximum_acceleration_in_up_direction);
+												real accumulated_mass = 0.0f;
+												real_point3d center_of_mass = *global_origin3d;
+												real_point3d damage_center_of_mass;
+												real_vector3d center_of_mass_to_damage_direction;
+												real biped_axis_length;
+
+												havok_component->get_rigid_body_center_of_mass(best_parent_rigid_body_index, &damage_center_of_mass);
+
+												for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
+												{
+													long rigid_body_mass = (long)havok_component->get_rigid_body_mass(rigid_body_index);
+													real_point3d rigid_body_center_of_mass;
+
+													havok_component->get_rigid_body_center_of_mass(rigid_body_index, &rigid_body_center_of_mass);
+													point_from_line3d(&center_of_mass, (real_vector3d *)&rigid_body_center_of_mass, (real)rigid_body_mass, &center_of_mass);
+													accumulated_mass += (real)rigid_body_mass;
+												}
+												scale_vector3d((real_vector3d *)&center_of_mass, 1.0f / accumulated_mass, (real_vector3d *)&center_of_mass);
+
+												vector_from_points3d(&center_of_mass, &damage_center_of_mass, &center_of_mass_to_damage_direction);
+												biped_axis_length = normalize3d(&center_of_mass_to_damage_direction);
+												if (biped_axis_length > _valid_real_epsilon)
+												{
+													real_vector3d accleration_off_axis;
+
+													scale_vector3d(&center_of_mass_to_damage_direction, dot_product3d(&center_of_mass_to_damage_direction, &death_node_acceleration), &accleration_off_axis);
+													subtract_vectors3d(&death_node_acceleration, &accleration_off_axis, &death_node_acceleration);
+													if (normalize3d(&death_node_acceleration) != 0.0f)
+													{
+														real maximum_distance;
+
+														scale_vector3d(&death_node_acceleration, damage_direction_acceleration * MIN(biped_definition->biped.head_shot_death_acceleration_scale, k_maximum_damage_acceleration_scale), &death_node_acceleration);
+
+														maximum_distance = 0.0f;
+														for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
+														{
+															real_point3d rigid_body_center_of_mass;
+															real_vector3d rigid_body_center_of_mass_to_center_of_mass;
+															real distance;
+
+															havok_component->get_rigid_body_center_of_mass(rigid_body_index, &rigid_body_center_of_mass);
+															vector_from_points3d(&center_of_mass, &rigid_body_center_of_mass, &rigid_body_center_of_mass_to_center_of_mass);
+															real_vector3d const &axis = center_of_mass_to_damage_direction;
+															distance = rigid_body_center_of_mass_to_center_of_mass.i * axis.i + rigid_body_center_of_mass_to_center_of_mass.j * axis.j + rigid_body_center_of_mass_to_center_of_mass.k * axis.k;
+															maximum_distance = MAX(maximum_distance, distance);
+														}
+
+														for (long rigid_body_index = 0; rigid_body_index < havok_component->get_rigid_body_count(); rigid_body_index++)
+														{
+															real_point3d rigid_body_center_of_mass;
+															real_vector3d rigid_body_center_of_mass_to_center_of_mass;
+															real_vector3d acceleration;
+															real distance;
+															real scale;
+
+															havok_component->get_rigid_body_center_of_mass(rigid_body_index, &rigid_body_center_of_mass);
+															vector_from_points3d(&center_of_mass, &rigid_body_center_of_mass, &rigid_body_center_of_mass_to_center_of_mass);
+															real_vector3d const &axis = center_of_mass_to_damage_direction;
+															distance = rigid_body_center_of_mass_to_center_of_mass.i * axis.i + rigid_body_center_of_mass_to_center_of_mass.j * axis.j + rigid_body_center_of_mass_to_center_of_mass.k * axis.k;
+															scale = (distance < 0.0f ? k_opposite_side_scale : 1.0f) * distance / maximum_distance;
+															if (rigid_body_index == best_parent_rigid_body_index)
+															{
+																scale = scale * k_death_rigid_body_scale;
+															}
+															scale_vector3d(&death_node_acceleration, scale, &acceleration);
+															acceleration.k = acceleration.k + up_direction_acceleration;
+															havok_component->rigid_body_apply_acceleration(rigid_body_index, &acceleration);
+														}
+
+														applied_acceleration = true;
+													}
+												}
+											}
+										}
+
+										if (!applied_acceleration && havok_component->get_rigid_body_count() > 0)
+										{
+											real const k_downward_acceleration = 2.0f;
+											real_vector3d acceleration;
+
+											scale_vector3d(global_down3d, k_downward_acceleration, &acceleration);
+											havok_component->rigid_body_apply_acceleration(havok_component->get_object_postion_controlling_rigid_body_index(), &acceleration);
+										}
+									}
+
+									biped->biped.flags.set(_biped_relaxation_failed_bit, false);
+								}
+								else
+								{
+									biped->biped.relaxation_state = _biped_relaxation_state_none;
+									biped->biped.flags.set(_biped_relaxation_failed_bit, true);
+									error(_error_category_objects, _error_silent, "WARNING: character %s has improperly set up ragdoll for relaxation.  use old boring physics instead", tag_get_name(biped->definition_index));
+								}
+							}
+						}
+						else
+						{
+							biped->biped.flags.set(_biped_waiting_for_relaxation_bit, true);
+						}
+					}
+				}
+				else
+				{
+					biped->biped.flags.set(_biped_relaxation_failed_bit, true);
+				}
+			}
+		}
+		break;
+
+	case _biped_relaxation_state_in_progress:
+		if (!debug_objects_freeze_ragdolls && biped->object.physics_flags.test(_object_at_rest_bit))
+		{
+			object_freeze_node_orientations(biped_index, true);
+			biped->biped.relaxation_state = _biped_relaxation_state_finished;
+			object_set_velocities(biped_index, global_zero_vector3d, global_zero_vector3d);
+			havok_object_rebuild(biped_index);
+			game_notify_ragdoll_destroyed();
+		}
+		else
+		{
+			long const ticks_between_tests = game_seconds_to_ticks_round(0.3f);
+
+			if ((DATUM_INDEX_TO_ABSOLUTE_INDEX(biped_index) + game_time_get()) % ticks_between_tests == 0)
+			{
+				biped_bring_ragdoll_inside_world(biped_index);
+			}
+			biped_update_constraint_limits(biped_index);
+		}
+		awake = true;
+		break;
+
+	case _biped_relaxation_state_finished:
+		if (!biped->object.physics_flags.test(_object_at_rest_bit))
+		{
+			biped_exit_relaxation(biped_index, true);
+		}
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 3741);
+		break;
+	}
+
+	return awake;
 }

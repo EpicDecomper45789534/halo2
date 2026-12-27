@@ -37,6 +37,8 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\game_interface\\simulation_game_objects.cpp"
 
 enum
@@ -229,4 +231,41 @@ long c_simulation_object_entity_definition::object_creation_required_bits()
 	long required_bits = 97;
 	required_bits += simulation_definition_index_bits();
 	return required_bits;
+}
+
+bool c_simulation_object_entity_definition::object_creation_compare(s_simulation_object_creation_data *object_creation_data_a, s_simulation_object_creation_data *object_creation_data_b)
+{
+	return true;
+}
+
+bool c_simulation_object_entity_definition::object_state_compare(s_simulation_object_state_data *object_state_data_a, s_simulation_object_state_data *object_state_data_b)
+{
+	bool result = true;
+
+	result = result && simulation_compare_quantized_positions(&object_state_data_a->position, &object_state_data_b->position, 16);
+	object_state_data_a->position = object_state_data_b->position = *global_origin3d;
+
+	result = result && c_bitstream::compare_axes(&object_state_data_a->forward, &object_state_data_a->up, &object_state_data_b->forward, &object_state_data_b->up);
+	object_state_data_a->forward = object_state_data_b->forward = *global_zero_vector3d;
+	object_state_data_a->up = object_state_data_b->up = *global_zero_vector3d;
+
+	result = result && c_bitstream::compare_quantized_reals(object_state_data_a->scale, object_state_data_b->scale, 0.0f, k_object_scale_maximum, 7, false, false);
+	object_state_data_a->scale = object_state_data_b->scale = 0.0f;
+
+	result = result && c_bitstream::compare_vectors(&object_state_data_a->translational_velocity, &object_state_data_b->translational_velocity, k_object_translational_velocity_magnitude_minimum, k_object_translational_velocity_magnitude_maximum, 10);
+	object_state_data_a->translational_velocity = object_state_data_b->translational_velocity = *global_zero_vector3d;
+
+	result = result && c_bitstream::compare_vectors(&object_state_data_a->angular_velocity, &object_state_data_b->angular_velocity, k_object_angular_velocity_magnitude_minimum, k_object_angular_velocity_magnitude_maximum, 8);
+	object_state_data_a->angular_velocity = object_state_data_b->angular_velocity = *global_zero_vector3d;
+
+	result = result && c_bitstream::compare_quantized_reals(object_state_data_a->body_vitality, object_state_data_b->body_vitality, k_object_body_vitality_minimum, k_object_body_vitality_maximum, 8, true, false);
+	object_state_data_a->body_vitality = object_state_data_b->body_vitality = 0.0f;
+
+	result = result && c_bitstream::compare_quantized_reals(object_state_data_a->shield_vitality, object_state_data_b->shield_vitality, k_object_shield_vitality_minimum, k_object_shield_vitality_maximum, 8, true, false);
+	object_state_data_a->shield_vitality = object_state_data_b->shield_vitality = 0.0f;
+
+	memset(&object_state_data_a->interpolation_data, 0, sizeof(object_state_data_a->interpolation_data));
+	memset(&object_state_data_b->interpolation_data, 0, sizeof(object_state_data_b->interpolation_data));
+
+	return result;
 }

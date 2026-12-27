@@ -198,3 +198,140 @@ long c_model_widget::get_intro_animation_delay_milliseconds()
 		m_tag_block->intro_animation_delay_milliseconds :
 		c_user_interface_widget::get_intro_animation_delay_milliseconds();
 }
+
+void c_model_widget::render(rectangle2d const *window_bounds)
+{
+	if (user_interface_get_current_rendered_window() == _console_window)
+	{
+		scenario *current_scenario = global_scenario_get();
+		long object_count = 0;
+		long light_count = 0;
+		long object_indices[k_maximum_model_scene_objects];
+		long light_indices[k_maximum_model_scene_lights];
+		long index;
+
+		for (index = 0; index < m_tag_block->objects.count; index++)
+		{
+			s_ui_model_scene_name_reference *object_reference = TAG_BLOCK_GET_ELEMENT(&m_tag_block->objects, index, s_ui_model_scene_name_reference);
+			if (object_reference->name[0] != '\0')
+			{
+				short name_index = scenario_object_name_index_from_string(current_scenario, object_reference->name);
+				if (name_index != NONE)
+				{
+					long object_index = object_index_from_name_index(name_index);
+					if (object_index != NONE)
+					{
+						object_indices[object_count++] = object_index;
+						object_cinematic_lod(object_index, true);
+					}
+				}
+			}
+		}
+
+		for (index = 0; index < m_tag_block->lights.count; index++)
+		{
+			s_ui_model_scene_name_reference *light_reference = TAG_BLOCK_GET_ELEMENT(&m_tag_block->lights, index, s_ui_model_scene_name_reference);
+			if (light_reference->name[0] != '\0')
+			{
+				short name_index = scenario_object_name_index_from_string(current_scenario, light_reference->name);
+				if (name_index != NONE)
+				{
+					long light_index = light_index_from_name_index(name_index);
+					if (light_index != NONE)
+					{
+						light_indices[light_count++] = light_index;
+					}
+				}
+			}
+		}
+
+		if (object_count > 0)
+		{
+			long viewport_width = window_bounds->x1 - window_bounds->x0;
+			long window_height = window_bounds->y1 - window_bounds->y0;
+			long view_min_x = (long)(m_tag_block->bounds.x0 * rasterizer_globals.aspect_scale + (viewport_width >> 1));
+			long render_y0 = (long)((window_height >> 1) - m_tag_block->bounds.y0 * rasterizer_globals.aspect_scale);
+			long screen_x1 = (long)(m_tag_block->bounds.x1 * rasterizer_globals.aspect_scale + (viewport_width >> 1));
+			long bottom = (long)((window_height >> 1) - m_tag_block->bounds.y1 * rasterizer_globals.aspect_scale);
+			real adjusted_fov = PIN(m_tag_block->fov_degrees, 1.0f, 359.0f);
+			real field_of_view_radians = adjusted_fov * (_pi * 0.5f) / 180.0f;
+			bool render_debug_bounds = get_debug_frame_element_bounds() &&
+				can_determine_channel() &&
+				get_channel() != _user_interface_channel_gameshell_background;
+			short render_dx;
+			short render_offset_y;
+
+			user_interface_splitscreen_title_safe_calculate_render_offsets(window_bounds, &render_dx, &render_offset_y);
+
+			real_point3d current_animated_pos;
+			get_current_animated_position(&current_animated_pos);
+
+			real_point3d camera_position;
+			camera_position.x = m_tag_block->camera_position.x + -current_animated_pos.x * m_tag_block->camera_offset_scale.i;
+			camera_position.y = m_tag_block->camera_position.y + -current_animated_pos.z * m_tag_block->camera_offset_scale.j;
+			camera_position.z = m_tag_block->camera_position.z + -current_animated_pos.y * m_tag_block->camera_offset_scale.k;
+
+			real_vector3d cam_fwd;
+			cam_fwd.i = 0.0f;
+			cam_fwd.j = 1.0f;
+			cam_fwd.k = 0.0f;
+
+			real_vector3d camera_up;
+			camera_up.i = 0.0f;
+			camera_up.j = 0.0f;
+			camera_up.k = 1.0f;
+
+			normalize3d(&cam_fwd);
+			normalize3d(&camera_up);
+
+			c_visibility_collection *cur_collection = visibility_collection_get_global_camera_collection();
+			render_visible_geometry_visibility_frame_begin(cur_collection);
+			cur_collection->postprocess_filter_overwrite_index_lists(
+				NULL, 0,
+				light_indices, light_count,
+				object_indices, object_count,
+				NULL, 0,
+				false);
+			render_visible_geometry_create_sections_from_visibility(true);
+			render_section_visibility_compute();
+			render_ui_view(
+				(short)(render_dx + view_min_x),
+				(short)(render_offset_y + render_y0),
+				(short)(render_dx + screen_x1),
+				(short)(render_offset_y + bottom),
+				&cam_fwd,
+				&camera_up,
+				&camera_position,
+				field_of_view_radians);
+
+			if (render_debug_bounds)
+			{
+				c_small_user_interface_text text;
+				real depth = get_rendered_depth();
+				real alpha = get_render_alpha();
+				wchar_t buffer[16];
+
+				usnzprintf(buffer, NUMBEROF(buffer), L"%d", m_tag_block_index);
+				text.initialize(
+					buffer,
+					NUMBEROF(buffer),
+					_terminal_font,
+					global_real_rgb_red,
+					0,
+					_text_style_plain,
+					_text_justification_left,
+					k_no_controller);
+
+				rectangle2d widget_bounds;
+				widget_bounds.x0 = m_bounds.x0;
+				widget_bounds.x1 = m_bounds.x1;
+				widget_bounds.y0 = m_bounds.y0;
+				widget_bounds.y1 = m_bounds.y1;
+
+				text.render(&widget_bounds, &widget_bounds, depth, alpha, window_bounds);
+				offset_rectangle2d(&widget_bounds, render_dx, render_offset_y);
+				frame_rectangle2d(&widget_bounds, depth, global_real_argb_red, window_bounds);
+			}
+		}
+	}
+}

@@ -904,3 +904,539 @@ void render_debug_decal_recent_instances(void)
 		}
 	}
 }
+
+void decal_update(long decal_index);
+long find_instances_in_sphere(
+	long center_cluster_index,
+	real_point3d const *center,
+	real radius,
+	long exclusion_instance_index,
+	long maximum_count,
+	structure_instanced_geometry_instance const **instances);
+bool decal_new_from_collision(
+	collision_bsp const *bsp,
+	real_matrix4x3 const *transform,
+	long definition_index,
+	collision_result const *collision,
+	real_vector3d const *velocity,
+	real radius_modifier,
+	bool permanent,
+	short forced_sequence_index,
+	decal_editor_geometry *editor_geometry);
+
+
+void decals_initialize(void)
+{
+	global_decal_data = data_new("decals", MAXIMUM_DECALS_PER_MAP, sizeof(decal_datum), 0, THIS_FILE, 762, g_gamestate_allocation);
+	match_assert(THIS_FILE, 763, global_decal_data);
+
+	decal_globals = (s_decal_globals *)game_state_malloc("decal globals", NULL, sizeof(s_decal_globals));
+	match_malloc_assert(THIS_FILE, 765, decal_globals);
+
+	rasterizer_decals_initialize();
+	global_decal_geometry.decal_vertex_count = 0;
+	global_decal_geometry.decal_surface_count = 0;
+}
+
+void decal_check(long decal_index, bool layer_check)
+{
+	decal_datum const *decal = decal_get(decal_index);
+
+	if (decal->prev_decal_index != NONE)
+	{
+		short cluster_index = decal_get(decal->prev_decal_index)->base_cluster_index;
+		short layer = decal_get(decal->prev_decal_index)->layer;
+
+		match_assert(THIS_FILE, 273, cluster_index==decal->base_cluster_index);
+		match_assert(THIS_FILE, 274, !layer_check || layer==decal->layer);
+	}
+
+	if (decal->next_decal_index != NONE)
+	{
+		short cluster_index = decal_get(decal->next_decal_index)->base_cluster_index;
+		short layer = decal_get(decal->next_decal_index)->layer;
+
+		match_assert(THIS_FILE, 282, cluster_index==decal->base_cluster_index);
+		match_assert(THIS_FILE, 283, !layer_check || layer==decal->layer);
+	}
+}
+
+void decal_reinsert(long decal_index, short cluster_index, short layer)
+{
+	long first_decal_index = decal_get_first_decal_index(cluster_index, layer);
+	decal_datum *decal = decal_get(decal_index);
+
+	decal->prev_decal_index = NONE;
+	decal->next_decal_index = first_decal_index;
+	decal->base_cluster_index = cluster_index;
+	decal->layer = (char)layer;
+	decal->last_rendered_frame_index = NONE;
+
+	if (first_decal_index != NONE)
+	{
+		decal_get(first_decal_index)->prev_decal_index = decal_index;
+	}
+
+	decal_set_first_decal_index(cluster_index, layer, decal_index);
+}
+
+void decals_dispose_from_old_structure_bsp(void)
+{
+	match_assert(THIS_FILE, 932, global_decal_data);
+
+	structure_decals_dispose_from_old_structure_bsp();
+
+	if (global_decal_data->valid)
+	{
+		short cluster_index;
+
+		match_assert(THIS_FILE, 940, decal_globals);
+
+		for (cluster_index = 0; cluster_index < MAXIMUM_CLUSTERS_PER_STRUCTURE; cluster_index++)
+		{
+			short layer;
+
+			for (layer = 0; layer < k_decal_layer_count; layer++)
+			{
+				long first_decal_index = decal_get_first_decal_index(cluster_index, layer);
+				long decal_index = first_decal_index;
+				long loop_count = 0;
+
+				while (decal_index != NONE)
+				{
+					decal_datum *decal = decal_get(decal_index);
+					long next_decal_index = decal->next_decal_index;
+
+#ifdef DEBUG
+					if (loop_count++ > MAXIMUM_DECALS_PER_MAP)
+					{
+						error(_error_silent, "### ERROR decals: infinite loop -- tell Bernie!!");
+						break;
+					}
+#endif
+
+					match_assert(THIS_FILE, 967, decal->base_cluster_index==cluster_index);
+					decal->base_cluster_index = NONE;
+
+					if (decal->next_decal_index == NONE)
+					{
+						decal->next_decal_index = decal_globals->first_disconnected_decal_index;
+
+						if (decal_globals->first_disconnected_decal_index != NONE)
+						{
+							decal_get(decal_globals->first_disconnected_decal_index)->prev_decal_index = decal_index;
+						}
+
+						decal_globals->first_disconnected_decal_index = first_decal_index;
+						decal_set_first_decal_index(cluster_index, layer, NONE);
+					}
+
+					decal_index = next_decal_index;
+				}
+			}
+		}
+	}
+}
+
+void decals_reset(void)
+{
+	c_data_iterator<decal_datum> decal_iterator;
+
+	decals_unlock(false);
+	rasterizer_decal_vertices_begin_update();
+
+	decal_iterator.begin(global_decal_data);
+	while (decal_iterator.next())
+	{
+		long decal_index = decal_iterator.get_index();
+		decal_datum *decal = decal_iterator.get_datum();
+
+		if (decal->master_decal_index == decal_index && !TEST_BIT(decal->flags, _decal_permanent_bit))
+		{
+			rasterizer_decal_vertices_delete(decal->cache_index);
+		}
+	}
+
+	rasterizer_decal_vertices_end_update();
+}
+
+
+bool decal_update_master(long decal_index)
+{
+	static bool locked_count_warning_issued = false;
+	decal_datum *decal = decal_get(decal_index);
+	decal_definition const *definition;
+	real elapsted_time = (real)(game_time_get() - decal->creation_time) * game_tick_length();
+	bool deleted = false;
+
+	match_assert(THIS_FILE, 438, decal->definition_index!=NONE);
+	definition = decal_definition_get(decal->definition_index);
+	DECAL_COLOR_SET_ALPHA(decal->color, UNSIGNED_CHAR_MAX);
+
+	if (!TEST_BIT(decal->flags, _decal_permanent_bit))
+	{
+		if (decal->lifetime == 0.0f || elapsted_time < decal->lifetime)
+		{
+			if (decal->lifetime > 0.0f && decal->decay_time > 0.0f && decal->lifetime - elapsted_time < decal->decay_time)
+			{
+				real f = (decal->lifetime - elapsted_time) / decal->decay_time;
+
+				match_assert(THIS_FILE, 454, f>=0.0f && f<=1.0f);
+				DECAL_COLOR_SET_ALPHA(decal->color, (long)PIN(f * 256.0f, 0.0f, 255.0f));
+			}
+		}
+		else
+		{
+			if (TEST_BIT(decal->flags, _decal_locked_bit))
+			{
+				long slave_decal_index;
+
+				SET_BIT(decal->flags, _decal_locked_bit, false);
+				decal_globals->locked_count--;
+
+				slave_decal_index = decal->next_slave_decal_index;
+				while (slave_decal_index != NONE)
+				{
+					decal_datum *slave_decal = decal_get(slave_decal_index);
+
+					if (TEST_BIT(slave_decal->flags, _decal_locked_bit))
+					{
+						SET_BIT(slave_decal->flags, _decal_locked_bit, false);
+						decal_globals->locked_count--;
+					}
+
+					slave_decal_index = slave_decal->next_slave_decal_index;
+				}
+
+#ifdef DEBUG
+				if (decal_globals->locked_count < 0 && !locked_count_warning_issued)
+				{
+					error(_error_silent, "### ERROR decals: locked count is invalid (#%d) -- tell Bernie!!", decal_globals->locked_count);
+					locked_count_warning_issued = true;
+				}
+#endif
+			}
+
+			rasterizer_decal_vertices_delete(decal->cache_index);
+			deleted = true;
+		}
+	}
+
+	return deleted;
+}
+
+void decals_delete_permanent_from_cluster(short cluster_index)
+{
+	match_assert(THIS_FILE, 1132, cluster_index>=0 && cluster_index<MAXIMUM_CLUSTERS_PER_STRUCTURE);
+
+	if (global_decal_data->valid)
+	{
+		short layer;
+
+		match_assert(THIS_FILE, 1138, decal_globals);
+
+		for (layer = 0; layer < k_decal_layer_count; layer++)
+		{
+			long decal_index;
+
+			if (cluster_index == NONE)
+			{
+				if (layer == 0)
+				{
+					decal_index = decal_globals->first_disconnected_decal_index;
+				}
+				else
+				{
+					decal_index = NONE;
+				}
+			}
+			else
+			{
+				decal_index = decal_get_first_decal_index(cluster_index, layer);
+			}
+
+			while (decal_index != NONE)
+			{
+				decal_datum *decal = decal_get(decal_index);
+				long next_decal_index = decal->next_decal_index;
+
+				match_assert(THIS_FILE, 1165, decal->base_cluster_index==cluster_index);
+
+				if (TEST_BIT(decal->flags, _decal_permanent_bit) && decal->master_decal_index == decal_index)
+				{
+					long slave_decal_index;
+
+					SET_BIT(decal->flags, _decal_permanent_bit, false);
+					decal_globals->permanent_count--;
+					match_assert(THIS_FILE, 1173, !TEST_BIT(decal->flags, _decal_locked_bit));
+
+					slave_decal_index = decal->next_slave_decal_index;
+					while (slave_decal_index != NONE)
+					{
+						decal_datum *slave_decal = decal_get(slave_decal_index);
+
+						if (TEST_BIT(slave_decal->flags, _decal_permanent_bit))
+						{
+							SET_BIT(slave_decal->flags, _decal_permanent_bit, false);
+							decal_globals->permanent_count--;
+						}
+
+						slave_decal_index = slave_decal->next_slave_decal_index;
+					}
+
+					rasterizer_decal_vertices_delete(decal->cache_index);
+				}
+
+				decal_index = next_decal_index;
+			}
+		}
+
+		match_assert(THIS_FILE, 1200, decal_globals->permanent_count>=0);
+	}
+}
+
+void decal_new(long definition_index, real_point3d const *origin, real_vector3d const *velocity, real radius_modifier, bool permanent, short forced_sequence_index, decal_editor_geometry *editor_geometry, collision_result const *collision)
+{
+	if (decals_enabled)
+	{
+		decal_definition const *definition = decal_definition_get(definition_index);
+
+		match_assert(THIS_FILE, 1939, definition);
+
+		unsigned long const collision_test_flags = k_decal_collision_test_flags;
+		unsigned long const instanced_geometry_collision_test_flags = k_decal_instance_collision_test_flags;
+		unsigned long const structure_test_flags = k_decal_collision_test_flags;
+		real_vector3d velocity_normalized;
+		real_point3d origin_adjusted;
+		unsigned long local_random_seed = get_local_random_seed();
+		bool hit_structure = false;
+		long collision_instance_index = NONE;
+		long collision_cluster_index = NONE;
+		real_point3d hit_point;
+
+		if (permanent)
+		{
+			match_assert(THIS_FILE, 1964, origin);
+			set_local_random_seed(*(unsigned long *)&origin->x ^ *(unsigned long *)&origin->y ^ *(unsigned long *)&origin->z ^ DECAL_LOCAL_RANDOM_SEED_SALT);
+		}
+
+		velocity_normalized = *velocity;
+		normalize3d(&velocity_normalized);
+		point_from_line3d(origin, &velocity_normalized, -0.01f, &origin_adjusted);
+
+		collision_log_begin_user(THIS_FILE, 1980, _collision_user_decals);
+
+		{
+			collision_result temp_collision;
+
+			if ((collision && collision->type != _collision_result_object) ||
+				collision_test_vector(collision_test_flags, &origin_adjusted, velocity, NONE, NONE, &temp_collision))
+			{
+				if (!collision || collision->type == _collision_result_object)
+				{
+					collision = &temp_collision;
+				}
+
+				collision_cluster_index = collision->location.cluster_index;
+
+				if (rasterizer_debug_options.decal_flush_on_create)
+				{
+					rasterizer_decals_flush();
+				}
+
+				if (collision->type == _collision_result_structure)
+				{
+					hit_structure = true;
+					hit_point = collision->point;
+					global_decal_source = _decal_source_structure;
+					global_decal_origin = hit_point;
+					decal_new_from_collision(
+						global_collision_bsp_get(),
+						NULL,
+						definition_index,
+						collision,
+						velocity,
+						radius_modifier,
+						permanent,
+						forced_sequence_index,
+						editor_geometry);
+
+					if (rasterizer_debug_options.decal_flush_on_create)
+					{
+						error(_error_log, "DECAL CREATED ON STRUCTURE");
+					}
+				}
+				else if (collision->type == _collision_result_instanced_geometry)
+				{
+					structure_instanced_geometry_instance const *instance = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, collision->instanced_geometry_instance_index, structure_instanced_geometry_instance);
+					structure_instanced_geometry_definition const *instance_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
+					real_vector3d local_velocity;
+
+					if (collision != &temp_collision)
+					{
+						temp_collision = *collision;
+					}
+
+					collision_instance_index = collision->instanced_geometry_instance_index;
+					hit_point = collision->point;
+					matrix4x3_inverse_transform_point(&instance->world_transform, &temp_collision.point, &temp_collision.point);
+					matrix4x3_inverse_transform_plane(&instance->world_transform, &temp_collision.plane, &temp_collision.plane);
+					matrix4x3_inverse_transform_vector(&instance->world_transform, velocity, &local_velocity);
+					global_decal_source = _decal_source_instance;
+					global_decal_origin = hit_point;
+
+					if (decal_new_from_collision(
+						&instance_definition->bsp,
+						&instance->world_transform,
+						definition_index,
+						&temp_collision,
+						&local_velocity,
+						radius_modifier,
+						permanent,
+						forced_sequence_index,
+						editor_geometry))
+					{
+						if (editor_geometry)
+						{
+							matrix4x3_transform_points(&instance->world_transform, NUMBEROF(editor_geometry->positions), editor_geometry->positions, editor_geometry->positions);
+						}
+
+						if (rasterizer_debug_options.decal_flush_on_create)
+						{
+							error(_error_log, "DECAL CREATED ON INSTANCE %d", collision->instanced_geometry_instance_index);
+						}
+					}
+				}
+			}
+		}
+
+		if (2.0f * definition->radius_upper_bounds > 0.2f && !permanent && (hit_structure || collision_instance_index != NONE))
+		{
+			real const radius_scale = 0.25f;
+			real search_radius = definition->radius_upper_bounds * radius_modifier * radius_scale;
+			structure_instanced_geometry_instance const *instances[k_maximum_instance_geometry_instances_per_structure_bsp];
+			long found_instance_count = find_instances_in_sphere(collision_cluster_index, &hit_point, search_radius, collision_instance_index, NUMBEROF(instances), instances);
+			long loop_index;
+			bool first_nearby_instance = true;
+			char spewstr[512] = "";
+
+			for (loop_index = 0; loop_index < found_instance_count; loop_index++)
+			{
+				structure_instanced_geometry_instance const *instance = instances[loop_index];
+				structure_instanced_geometry_definition const *instance_definition = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
+				real_point3d local_origin;
+				real_vector3d local_velocity;
+				collision_result local_collision;
+
+				vector_from_points3d(&hit_point, &instance->world_bounding_sphere_center, &local_velocity);
+
+				if (normalize3d(&local_velocity) >= 0.0001f)
+				{
+					point_from_line3d(&hit_point, &local_velocity, 0.01f, &local_origin);
+					scale_vector3d(&local_velocity, search_radius * 2.0f, &local_velocity);
+
+					if (collision_test_vector(instanced_geometry_collision_test_flags, &local_origin, &local_velocity, NONE, NONE, &local_collision) &&
+						local_collision.type == _collision_result_instanced_geometry &&
+						instance == TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->instanced_geometry_instances, local_collision.instanced_geometry_instance_index, structure_instanced_geometry_instance))
+					{
+						matrix4x3_inverse_transform_point(&instance->world_transform, &local_collision.point, &local_collision.point);
+						matrix4x3_inverse_transform_plane(&instance->world_transform, &local_collision.plane, &local_collision.plane);
+						matrix4x3_inverse_transform_vector(&instance->world_transform, &local_velocity, &local_velocity);
+						global_decal_source = _decal_source_nearby_instance;
+
+						if (decal_new_from_collision(
+							&instance_definition->bsp,
+							&instance->world_transform,
+							definition_index,
+							&local_collision,
+							&local_velocity,
+							radius_modifier,
+							permanent,
+							forced_sequence_index,
+							NULL))
+						{
+							if (rasterizer_debug_options.decal_flush_on_create)
+							{
+								long nearby_instance_index = instance - (structure_instanced_geometry_instance const *)tag_block_get_address(&global_structure_bsp_get()->instanced_geometry_instances);
+								char nstr[32];
+
+								if (!first_nearby_instance)
+								{
+									csstrnzcat(spewstr, ", ", sizeof(spewstr));
+								}
+								else
+								{
+									first_nearby_instance = false;
+								}
+
+								csnzprintf(nstr, sizeof(nstr), "%d", nearby_instance_index);
+								csstrnzcat(spewstr, nstr, sizeof(spewstr));
+							}
+						}
+					}
+				}
+
+				if (rasterizer_debug_options.decal_flush_on_create && spewstr[0])
+				{
+					error(_error_log, "DECALS CREATED ON NEARBY INSTANCES ... %s", spewstr);
+				}
+			}
+
+			if (!hit_structure)
+			{
+				real_vector3d const k_directions[] =
+				{
+					{ 1.0f, 0.0f, 0.0f },
+					{ -1.0f, 0.0f, 0.0f },
+					{ 0.0f, 1.0f, 0.0f },
+					{ 0.0f, -1.0f, 0.0f },
+					{ 0.0f, 0.0f, 1.0f },
+					{ 0.0f, 0.0f, -1.0f }
+				};
+				long direction_index;
+
+				for (direction_index = 0; direction_index < NUMBEROF(k_directions); direction_index++)
+				{
+					real_point3d local_origin;
+					real_vector3d local_velocity;
+					collision_result local_collision;
+
+					point_from_line3d(&hit_point, &k_directions[direction_index], 0.01f, &local_origin);
+					scale_vector3d(&k_directions[direction_index], search_radius * 2.0f, &local_velocity);
+
+					if (collision_test_vector(structure_test_flags, &local_origin, &local_velocity, NONE, NONE, &local_collision) &&
+						local_collision.type == _collision_result_structure)
+					{
+						global_decal_source = _decal_source_nearby_structure;
+
+						if (decal_new_from_collision(
+							global_collision_bsp_get(),
+							NULL,
+							definition_index,
+							&local_collision,
+							&local_velocity,
+							radius_modifier,
+							permanent,
+							forced_sequence_index,
+							NULL))
+						{
+							if (rasterizer_debug_options.decal_flush_on_create)
+							{
+								error(_error_log, "DECAL CREATED ON NEARBY STRUCTURE dir=[%.1f, %.1f, %.1f]", local_velocity.i, local_velocity.j, local_velocity.k);
+							}
+
+							break;
+						}
+					}
+				}
+			}
+		}
+
+		collision_log_end_user(THIS_FILE, 2289);
+
+		if (permanent)
+		{
+			set_local_random_seed(local_random_seed);
+		}
+	}
+}
