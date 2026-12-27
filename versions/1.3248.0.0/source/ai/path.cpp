@@ -56,6 +56,13 @@ struct path_link
 	bool use_distance_metric;
 };
 
+/* ---------- prototypes */
+
+static bool path_heap_verify(path_state *state, short ignore_node_index, short ignore_heap_location);
+void path_heap_bubble_up(path_state *state, short heap_location);
+void path_heap_bubble_down(path_state *state, short heap_location);
+void path_heap_insert(path_state *state, short node_index, short quantized_cost_estimate);
+
 /* ---------- globals */
 
 static profile_section ai_path_approach_point_from_origin_section = { "ai_path_approach_point_from_origin", NONE, true };
@@ -123,6 +130,140 @@ void path_state_destination(
 	state->destination.target_radius = destination_accept_radius;
 }
 
+static bool path_heap_verify(
+	path_state *state,
+	short ignore_node_index,
+	short ignore_heap_location)
+{
+	bool valid = true;
+	return valid;
+}
+
+void path_heap_bubble_up(
+	path_state *state,
+	short heap_location)
+{
+	match_assert(THIS_FILE, 1719, (heap_location >= 1) && (heap_location <= PATH_NODE_LIST_SIZE));
+	short node_index = state->heap[heap_location].node_index;
+	short node_cost = state->heap[heap_location].quantized_cost_estimate;
+	match_assert(THIS_FILE, 1724, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
+	match_assert(THIS_FILE, 1725, state->node_list[node_index].quantized_cost_estimate == node_cost);
+
+	while (heap_location > 1)
+	{
+		match_assert(THIS_FILE, 1729, path_heap_verify(state, node_index, heap_location));
+		short parent_location = heap_location >> 1;
+		short parent_node_index = state->heap[parent_location].node_index;
+		short parent_cost_estimate = state->heap[parent_location].quantized_cost_estimate;
+		match_assert(THIS_FILE, 1740, (parent_node_index >= 0) && (parent_node_index < PATH_NODE_LIST_SIZE));
+		match_assert(THIS_FILE, 1741, state->node_list[parent_node_index].heap_location == parent_location);
+		match_assert(THIS_FILE, 1742, state->node_list[parent_node_index].quantized_cost_estimate == parent_cost_estimate);
+		if (node_cost >= parent_cost_estimate)
+		{
+			break;
+		}
+		state->heap[heap_location].node_index = parent_node_index;
+		state->heap[heap_location].quantized_cost_estimate = parent_cost_estimate;
+		state->node_list[parent_node_index].heap_location = heap_location;
+		heap_location = parent_location;
+	}
+
+	state->heap[heap_location].node_index = node_index;
+	state->heap[heap_location].quantized_cost_estimate = node_cost;
+	state->node_list[node_index].heap_location = heap_location;
+	match_assert(THIS_FILE, 1760, path_heap_verify(state, NONE, NONE));
+}
+
+void path_heap_bubble_down(
+	path_state *state,
+	short heap_location)
+{
+	match_assert(THIS_FILE, 1777, (heap_location >= 1) && (heap_location <= PATH_NODE_LIST_SIZE));
+	short node_index = state->heap[heap_location].node_index;
+	short node_cost = state->heap[heap_location].quantized_cost_estimate;
+	match_assert(THIS_FILE, 1782, (node_index >= 0) && (node_index < PATH_NODE_LIST_SIZE));
+	match_assert(THIS_FILE, 1783, state->node_list[node_index].quantized_cost_estimate == node_cost);
+
+	while (true)
+	{
+		short child;
+		short best_heap_location = heap_location;
+		short best_node_index = node_index;
+		short best_cost = node_cost;
+
+		match_assert(THIS_FILE, 1788, path_heap_verify(state, node_index, heap_location));
+		for (child = 0; child < 2; child++)
+		{
+			short child_heap_location = (short)(heap_location * 2 + child);
+			if (child_heap_location < state->heap_count)
+			{
+				short child_node_index = state->heap[child_heap_location].node_index;
+				short child_cost = state->heap[child_heap_location].quantized_cost_estimate;
+				match_assert(THIS_FILE, 1803, (child_node_index >= 0) && (child_node_index < PATH_NODE_LIST_SIZE));
+				match_assert(THIS_FILE, 1804, state->node_list[child_node_index].heap_location == child_heap_location);
+				match_assert(THIS_FILE, 1805, state->node_list[child_node_index].quantized_cost_estimate == child_cost);
+				if (child_cost < best_cost)
+				{
+					best_heap_location = child_heap_location;
+					best_node_index = child_node_index;
+					best_cost = child_cost;
+				}
+			}
+			else
+			{
+				break;
+			}
+		}
+
+		if (best_heap_location == heap_location)
+		{
+			break;
+		}
+		state->heap[heap_location].node_index = best_node_index;
+		state->heap[heap_location].quantized_cost_estimate = best_cost;
+		state->node_list[best_node_index].heap_location = heap_location;
+		heap_location = best_heap_location;
+	}
+
+	state->heap[heap_location].node_index = node_index;
+	state->heap[heap_location].quantized_cost_estimate = node_cost;
+	state->node_list[node_index].heap_location = heap_location;
+	match_assert(THIS_FILE, 1838, path_heap_verify(state, NONE, NONE));
+}
+
+void path_heap_insert(
+	path_state *state,
+	short node_index,
+	short quantized_cost_estimate)
+{
+	match_assert(THIS_FILE, 1883, path_heap_verify(state, node_index, NONE));
+	match_assert(THIS_FILE, 1889, state->heap_count >= 1);
+	if (state->heap_count < PATH_NODE_LIST_SIZE)
+	{
+		short new_heap_location = state->heap_count;
+		state->heap_count++;
+		state->heap[new_heap_location].node_index = node_index;
+		state->heap[new_heap_location].quantized_cost_estimate = quantized_cost_estimate;
+		path_heap_bubble_up(state, new_heap_location);
+	}
+	else
+	{
+		error(_error_silent, "path_heap_insert: overflowed static size heap");
+	}
+	match_assert(THIS_FILE, 1897, path_heap_verify(state, NONE, NONE));
+}
+
+#ifdef DEBUG
+path_node *path_get_node(
+	path_state *state,
+	short node_index)
+{
+	match_assert(THIS_FILE, 2226, node_index != NONE);
+	match_assert(THIS_FILE, 2227, (node_index >= 0) && (node_index < state->node_count));
+	return &state->node_list[node_index];
+}
+#endif
+
 short path_node_from_hash_table(
 	path_state *state,
 	long sector_index)
@@ -139,4 +280,64 @@ short path_node_from_hash_table(
 		}
 	} while (state->node_list[node_index].sector_index != sector_index);
 	return node_index;
+}
+
+void closest_point_to_attractor(
+	real_point3d const *p0,
+	real_point3d const *p1,
+	real_point3d const *attractor_point,
+	real_point3d *result)
+{
+	real_vector3d p0p1;
+	real_vector3d p0q;
+	real mag_squared;
+	real t;
+
+	vector_from_points3d(p0, p1, &p0p1);
+	mag_squared = magnitude_squared3d(&p0p1);
+	if (mag_squared > 0.0f)
+	{
+		/* an original bug: the vector points the wrong way, so an attractor beside the segment gives p1, not the closest point */
+		vector_from_points3d(attractor_point, p0, &p0q);
+		t = dot_product3d(&p0p1, &p0q) / mag_squared;
+		if (t < 0.0f || t > 1.0f)
+		{
+			*result = *p1;
+		}
+		else
+		{
+			point_from_line3d(p0, &p0p1, t, result);
+		}
+	}
+	else
+	{
+		*result = *p0;
+	}
+}
+
+real path_attractor_weight(
+	path_state const *state,
+	ai_point3d const *p0,
+	ai_point3d const *p1,
+	real *distance_reference)
+{
+	real distance_squared;
+	real attractor_weight = 0.0f;
+	real distance = k_real_max;
+	real_point3d local_p1;
+	real_point3d local_attractor;
+	real_point3d closest_point;
+
+	ai_reference_frame_inverse_transform_point(p0->reference_frame, &p1->point, &local_p1);
+	ai_reference_frame_inverse_transform_point(p0->reference_frame, &state->input.attractor_point, &local_attractor);
+	closest_point_to_attractor(&p0->point, &local_p1, &local_attractor, &closest_point);
+	distance_squared = distance_squared3d(&local_attractor, &closest_point);
+	if (distance_squared < SQR(state->input.attractor_radius))
+	{
+		distance = square_root(distance_squared);
+		attractor_weight = (1.0f - distance / state->input.attractor_radius) * state->input.attractor_weight;
+	}
+	match_assert(THIS_FILE, 2323, distance_reference);
+	*distance_reference = distance;
+	return attractor_weight;
 }

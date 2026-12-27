@@ -71,3 +71,15 @@ void c_character_physics_mode_melee_datum::set_initial_aiming_vector(real_vector
 {
 	m_initial_aiming_vector = *initial_aiming_vector;
 }
+
+void c_character_physics_mode_melee_datum::dispose()
+{
+}
+
+void c_character_physics_mode_melee_datum::move(s_character_physics_move_output_datum *physics_output, s_character_physics_move_input_datum const *character_physics_move_input_datum)
+{
+}
+
+void c_character_physics_mode_melee_datum::snap_facing(real_vector3d *forward, real_vector3d *up, s_character_physics_update_input_datum const *physics_input)
+{
+}

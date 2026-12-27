@@ -1,0 +1,131 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "cache/cache_files.h"
+#include "game/aim_assist.h"
+#include "game/player_control.h"
+#include "game/players.h"
+#include "interface/motion_sensor.h"
+#include "items/weapon_definitions.h"
+#include "items/weapons.h"
+#include "math/real_math.h"
+#include "memory/data.h"
+#include "networking/network_configuration.h"
+#include "networking/replication/replication_encoding.h"
+#include "objects/objects.h"
+#include "simulation/game_interface/simulation_game_action.h"
+#include "simulation/game_interface/simulation_game_damage.h"
+#include "simulation/game_interface/simulation_game_device_machines.h"
+#include "simulation/game_interface/simulation_game_engine_ctf.h"
+#include "simulation/game_interface/simulation_game_engine_globals.h"
+#include "simulation/game_interface/simulation_game_engine_juggernaut.h"
+#include "simulation/game_interface/simulation_game_engine_king.h"
+#include "simulation/game_interface/simulation_game_engine_oddball.h"
+#include "simulation/game_interface/simulation_game_engine_player.h"
+#include "simulation/game_interface/simulation_game_engine_slayer.h"
+#include "simulation/game_interface/simulation_game_engine_territories.h"
+#include "simulation/game_interface/simulation_game_entities.h"
+#include "simulation/game_interface/simulation_game_events.h"
+#include "simulation/game_interface/simulation_game_generics.h"
+#include "simulation/game_interface/simulation_game_interface.h"
+#include "simulation/game_interface/simulation_game_internal.h"
+#include "simulation/game_interface/simulation_game_items.h"
+#include "simulation/game_interface/simulation_game_objects.h"
+#include "simulation/game_interface/simulation_game_projectiles.h"
+#include "simulation/game_interface/simulation_game_statborg.h"
+#include "simulation/game_interface/simulation_game_turrets.h"
+#include "simulation/game_interface/simulation_game_units.h"
+#include "simulation/game_interface/simulation_game_vehicles.h"
+#include "simulation/game_interface/simulation_game_weapons.h"
+#include "simulation/simulation.h"
+#include "simulation/simulation_entity_definition.h"
+#include "simulation/simulation_event_definition.h"
+#include "simulation/simulation_type_collection.h"
+#include "simulation/simulation_world.h"
+#include "tag_files/tag_group_tags.h"
+#include "tag_files/tag_groups.h"
+#include "units/unit_control.h"
+#include "units/units.h"
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\game_interface\\simulation_game_interface.cpp"
+
+/* ---------- public code */
+
+void simulation_game_reconstruct_simulated_action(
+	s_player_motion const *motion,
+	player_action *action)
+{
+	match_assert(THIS_FILE, 242, motion);
+	match_assert(THIS_FILE, 243, action);
+	match_assert(THIS_FILE, 245, player_motion_valid(motion));
+
+	player_action_clear(action);
+
+	action->desired_facing_angles = motion->desired_facing_angles;
+	action->throttle = motion->throttle;
+
+	SET_BIT(action->control_flags, _unit_control_crouch_modifier_bit, TEST_BIT(motion->motion_flags, _player_motion_crouch_bit));
+	SET_BIT(action->control_flags, _unit_control_jump_bit, TEST_BIT(motion->motion_flags, _player_motion_jump_bit));
+	SET_BIT(action->control_flags, _unit_control_boost_bit, TEST_BIT(motion->motion_flags, _player_motion_boost_bit));
+	SET_BIT(action->control_flags, _unit_control_e_brake_bit, TEST_BIT(motion->motion_flags, _player_motion_e_brake_bit));
+
+	action->desired_weapon_set = motion->weapon_set;
+	action->desired_zoom_level = motion->zoom_level;
+
+	SET_BIT(action->control_flags, _unit_control_primary_weapon_predicted_primary_trigger_bit, motion->predicted_weapon_fire[_unit_weapon_set_primary][_weapon_trigger_primary]);
+	SET_BIT(action->control_flags, _unit_control_primary_weapon_predicted_secondary_trigger_bit, motion->predicted_weapon_fire[_unit_weapon_set_primary][_weapon_trigger_secondary]);
+	SET_BIT(action->control_flags, _unit_control_secondary_weapon_predicted_primary_trigger_bit, motion->predicted_weapon_fire[_unit_weapon_set_secondary][_weapon_trigger_primary]);
+	SET_BIT(action->control_flags, _unit_control_secondary_weapon_predicted_secondary_trigger_bit, motion->predicted_weapon_fire[_unit_weapon_set_secondary][_weapon_trigger_secondary]);
+
+	simulation_game_reconstruct_predicted_aim_assist(&motion->predicted_aim_assist, &action->aim_assist_data);
+
+	SET_BIT_64(action->control_flags, _unit_control_primary_weapon_empty_click_bit, motion->weapon_fire_empty[_unit_weapon_set_primary]);
+	SET_BIT_64(action->control_flags, _unit_control_secondary_weapon_empty_click_bit, motion->weapon_fire_empty[_unit_weapon_set_secondary]);
+
+	action->player_velocity_exceeds_motion_sensor_threshold = motion->player_velocity_exceeds_motion_sensor_threshold;
+
+	match_assert(THIS_FILE, 275, player_action_valid(action));
+}
+
+void simulation_game_reconstruct_simulated_control(
+	s_player_motion const *motion,
+	unit_control_data *control)
+{
+	match_assert(THIS_FILE, 285, motion);
+	match_assert(THIS_FILE, 286, control);
+	match_assert(THIS_FILE, 288, player_motion_valid(motion));
+
+	unit_control_clear(control);
+
+	vector3d_from_euler_angles2d(&control->aiming_vector, &motion->desired_facing_angles);
+	control->facing_vector = control->aiming_vector;
+	control->looking_vector = control->aiming_vector;
+
+	*(real_vector2d *)&control->throttle = motion->throttle;
+	control->throttle.k = 0.0f;
+
+	SET_BIT(control->control_flags, _unit_control_crouch_modifier_bit, TEST_BIT(motion->motion_flags, _player_motion_crouch_bit));
+	SET_BIT(control->control_flags, _unit_control_jump_bit, TEST_BIT(motion->motion_flags, _player_motion_jump_bit));
+	SET_BIT(control->control_flags, _unit_control_boost_bit, TEST_BIT(motion->motion_flags, _player_motion_boost_bit));
+	SET_BIT(control->control_flags, _unit_control_e_brake_bit, TEST_BIT(motion->motion_flags, _player_motion_e_brake_bit));
+
+	control->weapon_set = motion->weapon_set;
+	control->zoom_level = motion->zoom_level;
+
+	SET_BIT(control->control_flags, _unit_control_primary_weapon_predicted_primary_trigger_bit, motion->predicted_weapon_fire[_unit_weapon_set_primary][_weapon_trigger_primary]);
+	SET_BIT(control->control_flags, _unit_control_primary_weapon_predicted_secondary_trigger_bit, motion->predicted_weapon_fire[_unit_weapon_set_primary][_weapon_trigger_secondary]);
+	SET_BIT(control->control_flags, _unit_control_secondary_weapon_predicted_primary_trigger_bit, motion->predicted_weapon_fire[_unit_weapon_set_secondary][_weapon_trigger_primary]);
+	SET_BIT(control->control_flags, _unit_control_secondary_weapon_predicted_secondary_trigger_bit, motion->predicted_weapon_fire[_unit_weapon_set_secondary][_weapon_trigger_secondary]);
+
+	simulation_game_reconstruct_predicted_aim_assist(&motion->predicted_aim_assist, (s_aim_assist_targeting_result *)control->aim_assist_data);
+
+	unit_control_verify(control);
+}
+
+void simulation_game_reconstruct_predicted_aim_assist(
+	s_player_predicted_aim_assist const *predicted_aim_assist,
+	s_aim_assist_targeting_result *aim_assist_targeting);

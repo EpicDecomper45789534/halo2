@@ -1,3 +1,4 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 #include "memory/hashtable.h"
 #include "saved_games/game_state_allocation.h"
 

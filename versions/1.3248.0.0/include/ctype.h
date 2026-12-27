@@ -2,7 +2,7 @@
 extern "C" {
 int isalpha(int);
 int isalnum(int);
-int isdigit(int);
+__declspec(dllimport) int isdigit(int);
 int isspace(int);
 int isupper(int);
 int islower(int);

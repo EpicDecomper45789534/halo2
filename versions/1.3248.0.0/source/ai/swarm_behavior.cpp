@@ -201,3 +201,67 @@ void behavior_support_attack_control(long actor_index, behavior_state *data);
 short behavior_swarm_root_get_desire(long actor_index);
 
 short behavior_swarm_root_decide(long actor_index, short layer, behavior_state *new_state_data);
+
+
+
+
+void behavior_swarm_scatter_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	actor->orders.swarm.action = _swarm_action_scatter;
+	actor->orders.swarm.target_type = _swarm_target_prop;
+	actor->orders.swarm.target_index = actor->target.target_prop_index;
+}
+
+void behavior_swarm_attack_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	actor->orders.swarm.action = _swarm_action_attack_target;
+	actor->orders.swarm.target_type = _swarm_target_prop;
+	actor->orders.swarm.target_index = actor->target.target_prop_index;
+}
+
+__declspec(noinline) bool support_attackers(long actor_index, real radius)
+{
+	bool result = false;
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	if (actor->target.target_prop_index != NONE && actor->meta.clump_index != NONE)
+	{
+		prop_ref_datum *target = DATUM_GET(prop_ref_data, actor->target.target_prop_index, prop_ref_datum);
+		clump_actor_iterator iterator;
+		actor_datum *ally;
+
+		clump_actor_iterator_new(&iterator, actor->meta.clump_index);
+
+		while ((ally = clump_actor_iterator_next(&iterator)) != NULL)
+		{
+			if (ally != actor && !ally->meta.swarm && ally->target.target_prop_index != NONE)
+			{
+				prop_ref_datum *ally_target = DATUM_GET(prop_ref_data, ally->target.target_prop_index, prop_ref_datum);
+
+				if (ally_target->prop_index == target->prop_index
+					&& actor_executing(iterator.index, _engage_behavior)
+					&& ally_target->distance < radius)
+				{
+					result = true;
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+void behavior_support_attack_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+
+	match_assert(THIS_FILE, 267, actor->target.target_prop_index != NONE);
+
+	actor->orders.swarm.target_type = _swarm_target_prop;
+	actor->orders.swarm.target_index = actor->target.target_prop_index;
+	actor->orders.swarm.action = _swarm_action_hound;
+}

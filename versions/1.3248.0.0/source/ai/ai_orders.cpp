@@ -81,90 +81,21 @@ struct order_completion_condition_definition
 	dword flags;
 };
 
-#ifdef TAG_BUILD
-struct orders_area_reference_definition_v1
-{
-	long flags;
-	short zone_index;
-	short area_index;
-};
-
-struct area_reference_definition
-{
-	short area_index;
-	word pad;
-	long deprecated;
-	byte pad08[0x2C];
-};
-
-struct order_completion_definition
-{
-	short combination_rule;
-	short next_order_index;
-	byte pad04[0x30];
-	tag_block conditions;                         /* order_completion_condition_definition */
-};
-
-struct orders_definition_v1
-{
-	char name[32];
-	short style;
-	dword flags;
-	short force_combat_status;
-	byte pad2a[0xA];
-	char script_name[32];
-	short enter_script_index;
-	short follow_squad_index;
-	real follow_radius;
-	tag_block old_area_set;                       /* area_reference_definition */
-	tag_block area_set;                           /* orders_area_reference_definition */
-	byte pad74[0x24];
-	tag_block completions;                        /* order_completion_definition */
-	byte pada4[0x30];
-	tag_block order_endings;                      /* order_ending_definition */
-};
-
-struct orders_definition_v2
-{
-	char name[32];
-	short style;
-	dword flags;
-	short force_combat_status;
-	byte pad2a[0xA];
-	char script_name[32];
-	short enter_script_index;
-	short follow_squad_index;
-	real follow_radius;
-	tag_block area_set;                           /* orders_area_reference_definition */
-	tag_block special_movement;                   /* special_movement_definition */
-	byte pad74[0xC];
-	tag_block order_endings;                      /* order_ending_definition */
-};
-#endif
-
 /* ---------- prototypes */
 
-#ifndef TAG_BUILD
+bool players_in_trigger_volume(short trigger_volume_index, bool all);
 void verify_script_index(short index, char const *name);
-#endif
 
-/* ---------- tag definitions */
+/* ---------- globals */
 
-#ifdef TAG_BUILD
+c_static_flags<k_maximum_triggers> *g_trigger_activations;
 
-extern tag_block_definition style_palette_block;
-extern tag_block_definition scenario_trigger_volume_block;
-extern tag_block_definition squad_groups_block;
-extern tag_block_definition squads_block;
-extern tag_block_definition areas_block;
-extern tag_block_definition zone_block;
-extern tag_block_definition special_movement_block;
-extern tag_block_definition order_completion_block;
-extern tag_block_definition order_ending_block;
+/* ---------- code */
 
-static char *format_order_completion_condition(long tag_index, tag_block *block, long element_index, char *string, long size);
-
-#endif
+void orders_initialize(void)
+{
+	g_trigger_activations = (c_static_flags<k_maximum_triggers> *)game_state_malloc("orders activations", NULL, sizeof(c_static_flags<k_maximum_triggers>));
+}
 
 short order_dialogue_type_convert(short type)
 {
@@ -182,49 +113,31 @@ short order_dialogue_type_convert(short type)
 	return result;
 }
 
-#ifdef TAG_BUILD
-
-bool orders_verify_script_references(orders_definition *orders, bool suppress_errors)
+bool players_in_trigger_volume(short trigger_volume_index, bool all)
 {
-	bool valid = true;
+	c_data_iterator<player_datum> player_iterator;
+	bool result = false;
 
-	orders->enter_script_index = NONE;
-	if (strlen(orders->script_name) > 0)
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
 	{
-		orders->enter_script_index = hs_find_script_by_name(orders->script_name);
-		if (orders->enter_script_index == NONE && !suppress_errors)
+		player_datum *player = player_iterator.get_datum();
+		bool inside = scenario_trigger_volume_test_object(trigger_volume_index, player->unit_index);
+
+		if (all)
 		{
-			error(_error_category_design, _error_silent, "AI ERROR: Entry script %s not found for orders %s", orders->script_name, orders->name);
-			valid = false;
+			/* an original bug: result starts as false, so with all set this is never true */
+			result &= inside;
+		}
+		else if (inside)
+		{
+			result = inside;
+			break;
 		}
 	}
 
-	return valid;
+	return result;
 }
-
-bool trigger_verify_script_references(trigger_definition *trigger, bool suppress_errors)
-{
-	bool valid = true;
-
-	for (long i = 0; i < trigger->conditions.count; i++)
-	{
-		order_completion_condition_definition *condition = TAG_BLOCK_GET_ELEMENT(&trigger->conditions, i, order_completion_condition_definition);
-
-		if (condition->rule_type == _condition_script_ref_true || condition->rule_type == _condition_script_ref_false)
-		{
-			condition->exit_condition_script_index = hs_find_script_by_name(condition->exit_condition_script);
-			if (condition->exit_condition_script_index == NONE && !suppress_errors)
-			{
-				error(_error_category_design, _error_silent, "AI ERROR: Condition script '%s' not found for trigger %s", condition->exit_condition_script, trigger->name);
-				valid = false;
-			}
-		}
-	}
-
-	return valid;
-}
-
-#else
 
 bool orders_verify_script_references(orders_definition *orders, bool suppress_errors)
 {
@@ -260,5 +173,3 @@ bool trigger_verify_script_references(trigger_definition *trigger, bool suppress
 
 	return valid;
 }
-
-#endif

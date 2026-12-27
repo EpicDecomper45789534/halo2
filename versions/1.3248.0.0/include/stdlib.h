@@ -3,8 +3,8 @@
 extern "C" {
 int abs(int);
 long labs(long);
-double atof(const char *);
-int atoi(const char *);
+__declspec(dllimport) double atof(const char *);
+__declspec(dllimport) int atoi(const char *);
 long atol(const char *);
 int rand();
 void srand(unsigned);
@@ -13,3 +13,5 @@ void *realloc(void *, size_t);
 void free(void *);
 void qsort(void *, size_t, size_t, int (__cdecl *)(const void *, const void *));
 }
+extern "C" int atexit(void (__cdecl *)());
+extern "C" int mbstowcs_s(size_t *, wchar_t *, size_t, char const *, size_t);

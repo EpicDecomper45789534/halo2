@@ -25,6 +25,18 @@ public:
 		return m_elements[index];
 	}
 
+	t_type *get_element(long index)
+	{
+		match_assert(WRAPPED_ARRAYS_H, 66, valid_index(index));
+		return &m_elements[index];
+	}
+
+	void clear()
+	{
+		m_elements = NULL;
+		m_element_count = 0;
+	}
+
 	long count(void) const
 	{
 		return m_element_count;

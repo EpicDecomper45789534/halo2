@@ -56,6 +56,13 @@ c_game_engine *slayer_engine = &internal_slayer_engine;
 
 /* ---------- public code */
 
+void c_slayer_engine::player_added(long player_index) const
+{
+	player_datum *player = player_get(player_index);
+
+	player->multiplayer.target_player_index = NONE;
+}
+
 void c_slayer_engine::player_activated(long player_index) const
 {
 	if (!game_is_predicted())
@@ -107,5 +114,96 @@ void update_speed_for_score(long dead_player_index, long killing_player_index)
 
 		dead_player->multiplayer.speed_multiplier = MIN(dead_player->multiplayer.speed_multiplier, max_multiplier);
 		simulation_action_game_engine_player_update((short)dead_player_absolute_index, FLAG(_simulation_game_engine_player_update_speed_multiplier_bit));
+	}
+}
+
+void c_slayer_engine::player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const
+{
+	if (!game_is_predicted())
+	{
+		player_datum *dead_player = player_get(dead_player_index);
+
+		if (killing_player_index != NONE && !TEST_BIT(dead_player->flags, _player_left_game_bit))
+		{
+			if (!friendly_fire)
+			{
+				update_speed_for_score(dead_player_index, killing_player_index);
+				game_engine_adjust_player_score(killing_player_index, 1);
+			}
+			else if (dead_player_index != killing_player_index || TEST_BIT(current_game_variant()->game_engine_variant.slayer.flags, _slayer_variant_suicide_point_loss_bit))
+			{
+				game_engine_adjust_player_score(killing_player_index, -1);
+			}
+		}
+
+		if (TEST_BIT(current_game_variant()->game_engine_variant.slayer.flags, _slayer_variant_death_point_loss_bit))
+		{
+			game_engine_adjust_player_score(dead_player_index, -1);
+		}
+
+		if (TEST_BIT(current_game_variant()->game_engine_variant.slayer.flags, _slayer_variant_bonus_points_bit))
+		{
+			long score_bonus = 0;
+
+			if (kill_announcement != NONE)
+			{
+				switch (kill_announcement)
+				{
+				case _kill_announcement_assassination:
+				case _kill_announcement_splatter:
+				case _kill_announcement_stick:
+				case _kill_announcement_double_kill:
+				case _kill_announcement_triple_kill:
+				case _kill_announcement_killtacular:
+				case _kill_announcement_kill_frenzy:
+				case _kill_announcement_killtrocity:
+				case _kill_announcement_killimanjaro:
+				case _kill_announcement_killing_spree:
+				case _kill_announcement_running_riot:
+				case _kill_announcement_rampage:
+				case _kill_announcement_berserker:
+				case _kill_announcement_overkill:
+				case _kill_announcement_headshot:
+					score_bonus++;
+					break;
+				}
+			}
+
+			if (killing_player_index != NONE && killing_player_index != dead_player_index && !friendly_fire)
+			{
+				player_datum *killing_player = player_get(killing_player_index);
+				long scoring_type = _game_engine_scoring_type_in_round;
+				long dead_player_rank = game_engine_scoring_get_player_compound_rank(dead_player_index, scoring_type, game_engine_has_teams() ? killing_player->configuration.team_index : NONE);
+
+				if (dead_player_rank / 2 == 0)
+				{
+					score_bonus++;
+				}
+			}
+
+			game_engine_adjust_player_score(killing_player_index, score_bonus);
+		}
+	}
+}
+
+void c_slayer_engine::player_changed_indices(long player_old_index, long player_new_index) const
+{
+	c_data_iterator<player_datum> iterator;
+
+	iterator.begin(player_data);
+	while (iterator.next())
+	{
+		long player_index = iterator.get_index();
+		player_datum *player = player_get(player_index);
+
+		if (player->multiplayer.target_player_index == player_old_index)
+		{
+			if (game_is_distributed())
+			{
+				error(_error_silent, "### WARNING kill in order currently not supported for distributed networking");
+			}
+
+			player->multiplayer.target_player_index = player_new_index;
+		}
 	}
 }

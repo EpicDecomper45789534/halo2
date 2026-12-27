@@ -40,6 +40,9 @@
 
 /* ---------- prototypes */
 
+bool test_actor_audibility(long actor_index, long actor_source_index, unsigned long *pas, real_point3d *source_position, location *source_location, ai_sound_data *sound);
+void clump_handle_sound(long clump_index, long actor_source_index, long object_source_index, bool test_audibility, unsigned long *pas, ai_sound_data *sound);
+void actor_handle_sound(long actor_index, long actor_source_index, long object_source_index, long prop_ref_source_index, ai_sound_data *sound);
 bool actor_handle_speech(long actor_index, long source_actor_index, ai_information_data *comm);
 
 /* ---------- globals */
@@ -102,7 +105,176 @@ bool squad_group_say(short dialogue_index, long group_index)
 	return result;
 }
 
+bool test_actor_audibility(long actor_index, long actor_source_index, unsigned long *pas, real_point3d *source_position, location *source_location, ai_sound_data *sound)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (actor_index != actor_source_index &&
+		actor->meta.active &&
+		actor->input.position.body_location.cluster_index != NONE &&
+		actor->meta.structure_bsp_index == global_structure_bsp_index_get() &&
+		(pas == NULL || BIT_VECTOR_TEST_FLAG(pas, actor->input.position.body_location.cluster_index)))
+	{
+		actor_position_data sense_position;
+
+		if (actor_perception_find_sense_position(actor_index, source_position, &sense_position))
+		{
+			result = actor_audibility_at_point(actor_index, &sense_position, source_position, source_location, sound->volume, 1.0f, 0) >= _actor_perception_partial;
+		}
+	}
+
+	return result;
+}
+
 void handle_sound(long actor_source_index, long object_source_index, short recipients, bool test_audibility, ai_sound_data *sound);
+
+void clump_handle_sound(long clump_index, long actor_source_index, long object_source_index, bool test_audibility, unsigned long *pas, ai_sound_data *sound)
+{
+	location *source_location;
+	long prop_index;
+	real_point3d source_position;
+	clump_datum *clump = clump_get(clump_index);
+	object_datum *object = object_get(object_source_index);
+	bool notify_actors = true;
+	actor_datum *actor;
+
+	if (sound->type == _sound_type_speech)
+	{
+		ai_information_data *comm = &sound->comm;
+		switch (comm->information_type)
+		{
+		case _ai_information_allegiance:
+			game_allegiance_incident(comm->allegiance.team1_index, comm->allegiance.team2_index, comm->allegiance.type);
+			notify_actors = false;
+			break;
+		}
+	}
+
+	if (notify_actors)
+	{
+		object_get_origin(object_source_index, &source_position);
+
+		source_location = &object->object.location;
+		if (object->object.parent_object_index != NONE)
+		{
+			long parent_object_index = object_get_ultimate_parent(object_source_index);
+			object_datum *parent_object = object_get(parent_object_index);
+			source_location = &parent_object->object.location;
+		}
+
+		prop_index = clump_get_clump_prop(clump_index, object_source_index);
+		if (prop_index != NONE)
+		{
+			prop_datum *prop = PROP_GET(prop_index);
+			if (!prop->ignore)
+			{
+				for (long pref_index = prop->first_prop_ref_index; pref_index != NONE; )
+				{
+					prop_ref_datum *pref = PROP_REF_GET(pref_index);
+					if (actor_get(pref->actor_index)->meta.active &&
+						(!test_audibility || test_actor_audibility(pref->actor_index, actor_source_index, pas, &source_position, source_location, sound)))
+					{
+						actor_handle_sound(pref->actor_index, actor_source_index, object_source_index, pref_index, sound);
+					}
+
+					pref_index = pref->clump_next_prop_ref_index;
+				}
+			}
+		}
+		else
+		{
+			clump_actor_iterator iterator;
+
+			clump_actor_iterator_new(&iterator, clump);
+			while ((actor = clump_actor_iterator_next(&iterator)) != NULL)
+			{
+				if (actor->meta.active &&
+					(!test_audibility || test_actor_audibility(iterator.index, actor_source_index, pas, &source_position, source_location, sound)))
+				{
+					actor_handle_sound(iterator.index, actor_source_index, object_source_index, NONE, sound);
+				}
+			}
+		}
+	}
+}
+
+void actor_handle_sound(long actor_index, long actor_source_index, long object_source_index, long prop_ref_source_index, ai_sound_data *sound)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref = NULL;
+
+	if (prop_ref_source_index != NONE)
+	{
+		pref = PROP_REF_GET(prop_ref_source_index);
+	}
+
+	bool deaf = false;
+	if (actor->meta.squad_index != NONE)
+	{
+		squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index), squad_datum);
+		deaf = TEST_BIT(squad->flags, _squad_runtime_deaf_bit);
+	}
+
+	if (ai_behavior_modification_allowed() && AI_DEBUG_ENABLED(deaf))
+	{
+		deaf = true;
+	}
+	else if (!actor->meta.active)
+	{
+		deaf = true;
+	}
+
+	if (deaf)
+	{
+		return;
+	}
+
+	if (actor->meta.structure_bsp_index != global_structure_bsp_index_get())
+	{
+		return;
+	}
+
+	switch (sound->type)
+	{
+	case _sound_type_speech:
+		actor_handle_speech(actor_index, actor_source_index, &sound->comm);
+		break;
+	case _sound_type_shooting:
+		if (pref != NULL)
+		{
+			prop_state *state = prop_state_get(pref);
+			prop_view *view = prop_view_get(pref);
+
+			pref->perception = _actor_perception_unmistakable;
+			state->shooting = true;
+			state->needs_update = true;
+			if (view != NULL)
+			{
+				view->audibility = _actor_perception_unmistakable;
+			}
+			if (pref->stimulus == NONE || pref->stimulus <= _prop_stimulus_shooting)
+			{
+				pref->stimulus = _prop_stimulus_shooting;
+				pref->stimulus_decay_ticks = (short)game_seconds_to_ticks_round(1.0f);
+			}
+		}
+		actor_stimulus_heard_shooting(actor_index, prop_ref_source_index, actor_source_index);
+		break;
+	case _sound_type_weapon_impact:
+		actor_stimulus_weapon_impact(actor_index, object_source_index, &sound->spatial.position, sound->spatial.count);
+		break;
+	case _sound_type_weapon_detonation:
+		actor_stimulus_weapon_detonation(actor_index, object_source_index, &sound->spatial.position, sound->spatial.count);
+		break;
+	case _sound_type_environmental_noise:
+		actor_stimulus_environmental_noise(actor_index, object_source_index, &sound->spatial.position, sound->spatial.count);
+		break;
+	default:
+		match_assert(THIS_FILE, 534, false);
+		break;
+	}
+}
 
 bool actor_handle_speech(long actor_index, long source_actor_index, ai_information_data *comm)
 {
@@ -143,6 +315,36 @@ bool actor_handle_speech(long actor_index, long source_actor_index, ai_informati
 	}
 
 	return result;
+}
+
+void actor_handle_bump(long actor_index, long source_unit_index)
+{
+	long pref_index = prop_ref_get_by_object_index(actor_index, source_unit_index, false);
+
+	if (pref_index != NONE)
+	{
+		prop_ref_datum *pref = PROP_REF_GET(pref_index);
+		prop_state *state = prop_state_get(pref);
+
+		if (pref->stimulus == NONE || pref->stimulus <= _prop_stimulus_bump)
+		{
+			pref->stimulus = _prop_stimulus_bump;
+			pref->stimulus_decay_ticks = (short)game_seconds_to_ticks_round(1.0f);
+		}
+
+		prop_perceive(actor_index, source_unit_index, _perception_modality_bump, pref_index, NONE, NONE);
+
+		prop_view *view = prop_view_get(pref);
+		if (view != NULL)
+		{
+			view->ineffability = _actor_perception_unmistakable;
+		}
+
+		actor_stimulus_bumped(actor_index, pref_index);
+		pref->perception = _actor_perception_unmistakable;
+		pref->visibility = _actor_perception_unmistakable;
+		state->needs_update = true;
+	}
 }
 
 void actor_handle_magic_sight(long actor_index, long pref_index)

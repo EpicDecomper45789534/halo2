@@ -3,6 +3,9 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memset
+
+enum { _mcc_rasterizer_target_render_secondary = 18 };
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
@@ -350,8 +353,8 @@ rasterizer_screen_effect_parameters_OLD const *rasterizer_screen_effect_get_cine
 
 static void rasterizer_cinematic_modulate_color(bool modulate, real_rgb_color const *color, real intensity, real_rgb_color *result)
 {
-	match_assert(THIS_FILE, 688, color);
-	match_assert(THIS_FILE, 689, result);
+	match_assert(THIS_FILE, 355, color);
+	match_assert(THIS_FILE, 356, result);
 
 	if (modulate)
 	{
@@ -522,4 +525,146 @@ real rasterizer_get_cinematic_layer(long layer_index)
 	}
 
 	return layer;
+}
+
+void rasterizer_cinematics_dispose(void)
+{
+	rasterizer_cinematic_globals = NULL;
+}
+
+real rasterizer_get_default_near_clip_distance(void)
+{
+	return rasterizer_clip_defaults.z_near;
+}
+
+real rasterizer_get_default_far_clip_distance(void)
+{
+	return rasterizer_clip_defaults.z_far;
+}
+
+bool rasterizer_get_cinematic_environment_map_bitmap(long *out_environment_map_bitmap_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 808, out_environment_map_bitmap_index);
+
+	if (rasterizer_cinematic_globals && rasterizer_cinematic_globals->environment_map_bitmap_enabled)
+	{
+		*out_environment_map_bitmap_index = rasterizer_cinematic_globals->environment_map_bitmap_index;
+		result = true;
+	}
+
+	return result;
+}
+
+bool rasterizer_get_cinematic_environment_map_tint(real_rgb_color *out_perpendicular_tint, real *out_perpendicular_brightness, real_rgb_color *out_parallel_tint, real *out_parallel_brightness)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 866, out_perpendicular_tint);
+	match_assert(THIS_FILE, 867, out_perpendicular_brightness);
+	match_assert(THIS_FILE, 868, out_parallel_tint);
+	match_assert(THIS_FILE, 869, out_parallel_brightness);
+
+	if (rasterizer_cinematic_globals && rasterizer_cinematic_globals->environment_map_tint_enabled)
+	{
+		*out_perpendicular_tint = rasterizer_cinematic_globals->environment_map_perpendicular_tint;
+		*out_perpendicular_brightness = rasterizer_cinematic_globals->environment_map_perpendicular_brightness;
+		*out_parallel_tint = rasterizer_cinematic_globals->environment_map_parallel_tint;
+		*out_parallel_brightness = rasterizer_cinematic_globals->environment_map_parallel_brightness;
+		result = true;
+	}
+
+	return result;
+}
+
+void rasterizer_cinematics_initialize(void)
+{
+	rasterizer_cinematic_globals = (s_rasterizer_cinematic_globals *)game_state_malloc("rasterizer cinematics", NULL, sizeof(s_rasterizer_cinematic_globals));
+	match_malloc_assert(THIS_FILE, 114, rasterizer_cinematic_globals);
+	rasterizer_cinematics_clear();
+}
+
+void rasterizer_screen_effect_start(bool clear)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		if (clear || !rasterizer_cinematic_globals->initialized)
+		{
+			memset(&rasterizer_cinematic_globals->parameters, 0, sizeof(rasterizer_cinematic_globals->parameters));
+			rasterizer_cinematic_globals->initialized = true;
+		}
+		rasterizer_cinematic_globals->has_control = true;
+	}
+}
+
+void rasterizer_screen_effect_stop(void)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		memset(rasterizer_cinematic_globals, 0, sizeof(s_rasterizer_cinematic_globals));
+#ifdef _XBOX
+		if (rasterizer_target_is_usable(_mcc_rasterizer_target_render_secondary))
+		{
+			rasterizer_target_deallocate_from_texture_cache(_mcc_rasterizer_target_render_secondary);
+		}
+#endif
+	}
+}
+
+void rasterizer_screen_effect_set_crossfade(real crossfade_time)
+{
+	rasterizer_screen_effect_set_crossfade2(crossfade_time, 1.0f);
+}
+
+void rasterizer_screen_effect_set_crossfade2(real crossfade_time, real crossfade_exponent)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->crossfade_exponent = crossfade_exponent;
+		rasterizer_cinematic_globals->crossfade_time[0] = rasterizer_time_get();
+		rasterizer_cinematic_globals->crossfade_time[1] = rasterizer_cinematic_globals->crossfade_time[0] + crossfade_time;
+
+		if (rasterizer_target_is_usable(_mcc_rasterizer_target_render_secondary))
+		{
+			rasterizer_crossfade_capture();
+			rasterizer_screen_effect_crossfade_capture_complete();
+		}
+		else
+		{
+			rasterizer_screen_effect_stop();
+		}
+	}
+}
+
+void rasterizer_cinematics_clear(void)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		memset(rasterizer_cinematic_globals, 0, sizeof(s_rasterizer_cinematic_globals));
+		rasterizer_cinematic_globals->script_values[0] = 1.0f;
+		rasterizer_cinematic_globals->script_values[1] = 1.0f;
+		rasterizer_cinematic_globals->script_values[2] = 1.0f;
+		rasterizer_cinematic_globals->script_values[3] = 1.0f;
+		rasterizer_cinematic_globals->gamma_power = 1.0f;
+	}
+}
+
+void rasterizer_set_cinematic_environment_map_bitmap(long bitmap_index)
+{
+	if (rasterizer_cinematic_globals && bitmap_index != NONE)
+	{
+		bitmap_group *bitmap_group = bitmap_group_get(bitmap_index);
+		match_assert(THIS_FILE, 775, bitmap_group);
+
+		if (bitmap_group->type == _bitmap_type_cube_map && bitmap_group->bitmaps.count > 0)
+		{
+			rasterizer_cinematic_globals->environment_map_bitmap_enabled = true;
+			rasterizer_cinematic_globals->environment_map_bitmap_index = bitmap_index;
+		}
+		else
+		{
+			error(_error_silent, "### ERROR cinematic environment map '%s' isn't a cubemap", tag_name_strip_path(tag_get_name(bitmap_index)));
+		}
+	}
 }

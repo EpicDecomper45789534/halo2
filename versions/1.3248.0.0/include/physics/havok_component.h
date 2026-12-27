@@ -1,0 +1,126 @@
+#pragma once
+#include "cseries/cseries.h"
+#include "math/real_math.h"
+#include "memory/data.h"
+
+#include "memory/static_arrays.h"
+#include "models/render_model_definitions.h"
+enum string_id;
+enum { k_maximum_rigid_bodies_per_havok_component = 64 };
+struct s_havok_component_rigid_body_state
+{
+	c_static_flags<k_maximum_rigid_bodies_per_havok_component> m_valid_bitvector;
+	real_matrix4x3 initial_rigid_body_transforms[k_maximum_rigid_bodies_per_havok_component];
+	real_vector3d initial_rigid_body_linear_velocities[k_maximum_rigid_bodies_per_havok_component];
+	real_vector3d initial_rigid_body_angular_velocities[k_maximum_rigid_bodies_per_havok_component];
+};
+
+enum e_rigid_body_size
+{
+    _rigid_body_size_default,
+    _rigid_body_size_tiny,
+    _rigid_body_size_small,
+    _rigid_body_size_medium,
+    _rigid_body_size_large,
+    _rigid_body_size_huge,
+    _rigid_body_size_extra_huge,
+    k_rigid_body_size_count
+};
+
+extern s_data_array *g_havok_component_data;
+#define havok_component_get(index) DATUM_GET(g_havok_component_data, index, c_havok_component)
+enum e_havok_group;
+struct location;
+long havok_component_new(long object_index);
+void havok_component_construct_rigid_bodies(long havok_component_index);
+void havok_component_delete(long havok_component_index);
+void havok_components_initialize();
+void havok_components_dispose();
+void havok_components_initialize_global_allocations();
+void havok_components_dispose_global_allocations();
+void havok_components_initialize_for_new_map();
+void havok_components_dispose_from_old_map();
+void havok_components_disconnect_from_havok_world();
+class c_havok_component
+{
+public:
+	long get_rigid_body_count() const;
+	short const get_object_postion_controlling_rigid_body_index() const;
+	void get_rigid_body_transform(long rigid_body_index, real_matrix4x3 *matrix);
+	void get_rigid_body_linear_velocity_at_point(long rigid_body_index, real_vector3d *linear_velocity, real_point3d const *world_point);
+	e_rigid_body_size get_maximum_rigid_body_size() const;
+	void get_rigid_body_center_of_mass(long rigid_body_index, real_point3d *center_of_mass);
+	bool get_rigid_body_is_fixed(long rigid_body_index);
+	bool get_rigid_body_is_keyframed(long rigid_body_index);
+	void connect_to_havok_world();
+	bool is_active();
+	bool is_active(long rigid_body_index);
+	bool rigid_body_calculate_fixed_position(long rigid_body_index, e_havok_group havok_group, real_point3d const *new_position, real_vector3d const *center_of_mass_offset, real_point3d *final_position, location *location, real minimum_xy_radius, real max_search_radius, bool fix_below_new_position, real_point3d const *position_to_raycast_from, long object_to_ignore_in_ray_cast_index);
+	bool const has_infinite_inertia_tensor() const;
+	bool const is_sentinal() const;
+	long get_physics_model_rigid_body_index_count(long rigid_body_index) const;
+	long get_physics_model_rigid_body_index(long rigid_body_index, long physics_model_rigid_body_index) const;
+	long get_contact_point_count() const;
+	void pre_simulation_update();
+	void render_debug(bool render_physics_model, bool render_contact_points, bool render_constraints, bool render_vehicle_physics, bool render_mass);
+	void notify_matrices_clean();
+	void move_aabb_phantom(real_matrix4x3 const *matrix, real_rectangle3d const *aabb);
+	void clear_rigid_bodies();
+	void get_rigid_body_linear_velocity(long rigid_body_index, real_vector3d *linear_velocity);
+	void get_rigid_body_angular_velocity(long rigid_body_index, real_vector3d *angular_velocity);
+	void get_rigid_body_world_center_of_mass(long rigid_body_index, real_point3d *center_of_mass);
+	void set_rigid_body_transform(long rigid_body_index, real_matrix4x3 const *matrix);
+	void set_rigid_body_linear_velocity(long rigid_body_index, real_vector3d const *linear_velocity);
+	void set_rigid_body_angular_velocity(long rigid_body_index, real_vector3d const *angular_velocity);
+	void rigid_body_apply_hard_keyframe(long rigid_body_index, real_matrix4x3 const *matrix);
+	void disconnect_from_havok_world();
+	bool is_connected_to_world();
+	void save_rigid_body_state(s_havok_component_rigid_body_state *state);
+	void restore_rigid_body_state(s_havok_component_rigid_body_state const *state);
+	void force_activate();
+	bool has_dynamic_rigid_bodies();
+	bool has_dynamic_object_position_controlling_rigid_body();
+	void update_phantom_physics_version();
+	void update_phantoms(real power);
+	bool compute_function_value(string_id function, real *value, bool *active);
+	void body_slam_object_node_matrices(c_static_flags<MAXIMUM_NODES_PER_MODEL> *simulation_controlled_nodes_bit_vector, real z_offset);
+	void calculate_object_transform(real_matrix4x3 *object_transform);
+	void calculate_object_transform(real_matrix4x3 *object_transform, real_matrix4x3 const *object_space_rigid_body_transform);
+	bool calculate_object_bounding_sphere(real_point3d *bounding_sphere_center, real *bounding_sphere_radius);
+
+	long const get_object_index() const
+	{
+		return m_object_index;
+	}
+
+	bool const is_physics_model_havok_component() const
+	{
+		return TEST_BIT(m_flags, _is_physics_model_havok_component_bit);
+	}
+
+	void expire_next_update_last_clipping_velocity();
+	bool is_last_velocity_clipping_active() const;
+	real get_last_velocity_clipped_change_in_speed() const;
+	void get_rigid_body_position(long rigid_body_index, real_point3d *position);
+
+private:
+	enum
+	{
+		_is_physics_model_havok_component_bit = 11
+	};
+
+	// Only the prefix accessed by the reconstructed methods is declared here.
+	short identifier;
+	unsigned long m_flags;
+	long m_object_index;
+	long m_last_back_step_tick;
+	long m_last_velocity_clipped_tick;
+	real m_last_velocity_clipped_change_in_speed;
+};
+
+class c_havok_contact_point
+{
+public:
+	real get_distance() const;
+	real_point3d const *get_position() const;
+};

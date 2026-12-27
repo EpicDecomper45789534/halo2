@@ -20,6 +20,8 @@ NETWORK_STORAGE_ITEM.CPP
 #include "tag_files/files.h"
 #include "text/unicode.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\logic\\storage\\network_storage_item.cpp"
@@ -147,7 +149,7 @@ bool c_network_storage_item_interface::get_temp_buffer(s_network_storage_file_he
 	return result;
 }
 
-void c_network_storage_item_interface::dispose_temp_buffer()
+__declspec(noinline) void c_network_storage_item_interface::dispose_temp_buffer()
 {
 	match_assert(THIS_FILE, 252, valid());
 	match_assert(THIS_FILE, 253, m_type == _network_storage_item_temp_buffer);
@@ -456,4 +458,66 @@ void test_network_storage_simulate(
 	{
 		error(_error_silent, "Unknown file type '%s'.  Valid types are hopper, motd and network.", file_type_string.get_string());
 	}
+}
+
+void c_network_storage_item_interface::initialize(
+	e_network_storage_item_type type,
+	s_network_storage_item_definition *definition,
+	s_network_storage_file_header *buffer,
+	unsigned long buffer_size)
+{
+	match_assert(THIS_FILE, 114, m_type == _network_storage_item_invalid_type);
+	match_assert(THIS_FILE, 115, type != _network_storage_item_invalid_type);
+	match_assert(THIS_FILE, 116, definition != NULL);
+	match_assert(THIS_FILE, 117, definition->online_filename != NULL);
+
+	if (type == _network_storage_item_package_file)
+	{
+		match_assert(THIS_FILE, 122, definition->local_directory != NULL);
+		match_assert(THIS_FILE, 123, buffer == NULL);
+		match_assert(THIS_FILE, 124, buffer_size == 0);
+	}
+	else
+	{
+		match_assert(THIS_FILE, 128, definition->local_directory == NULL);
+		match_assert(THIS_FILE, 129, type==_network_storage_item_temp_buffer || buffer != NULL);
+		match_assert(THIS_FILE, 130, type==_network_storage_item_temp_buffer || buffer_size > sizeof(s_network_storage_file_header));
+	}
+
+	m_definition = definition;
+	m_state_flags = 0;
+	m_type = (short)type;
+	m_current_action = 0;
+	m_last_action = 0;
+	m_last_result = 0;
+	m_controller_index = k_no_controller;
+	m_queue_id = NONE;
+	m_buffer = buffer;
+	m_buffer_size = buffer_size;
+	m_temp_buffer_size = 0;
+	m_temp_buffer_download_size = 0;
+	m_temp_buffer_extra_size = 0;
+	memset(&m_source_xuid, 0, sizeof(m_source_xuid));
+}
+
+void c_network_storage_item_interface::dispose()
+{
+	match_assert(THIS_FILE, 152, valid());
+
+	abort_online_task();
+
+	m_definition = NULL;
+	m_state_flags = 0;
+	m_type = _network_storage_item_invalid_type;
+	m_current_action = 0;
+	m_last_action = 0;
+	m_last_result = 0;
+	m_controller_index = k_no_controller;
+	m_queue_id = NONE;
+	m_buffer = NULL;
+	m_buffer_size = 0;
+	m_temp_buffer_size = 0;
+	m_temp_buffer_download_size = 0;
+	m_temp_buffer_extra_size = 0;
+	memset(&m_source_xuid, 0, sizeof(m_source_xuid));
 }

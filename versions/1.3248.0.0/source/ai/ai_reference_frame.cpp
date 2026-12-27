@@ -386,6 +386,40 @@ real ai_distance_squared3d(ai_point3d const *p0, real_point3d const *p1)
 	return result;
 }
 
+void ai_vector_from_points3d(ai_point3d const *p0, ai_point3d const *p1, real_vector3d *result)
+{
+	if (p0->reference_frame == p1->reference_frame)
+	{
+		vector_from_points3d(&p0->point, &p1->point, result);
+		if (p0->reference_frame != NONE)
+		{
+			ai_reference_frame_transform_vector(p0->reference_frame, result, result);
+		}
+	}
+	else
+	{
+		real_point3d wp0;
+		real_point3d wp1;
+		ai_point_get_position(p0, &wp0);
+		ai_point_get_position(p1, &wp1);
+		vector_from_points3d(&wp0, &wp1, result);
+	}
+}
+
+void ai_vector_from_points3d(real_point3d const *p0, ai_point3d const *p1, real_vector3d *result)
+{
+	if (p1->reference_frame == NONE)
+	{
+		vector_from_points3d(p0, &p1->point, result);
+	}
+	else
+	{
+		real_point3d wp1;
+		ai_point_get_position(p1, &wp1);
+		vector_from_points3d(p0, &wp1, result);
+	}
+}
+
 bool ai_reference_frame_verify(short frame_index)
 {
 	bool result = true;
@@ -415,9 +449,3 @@ bool ai_reference_frame_verify(short frame_index)
 	}
 	return result;
 }
-
-#ifdef TAG_BUILD
-
-/* numbers the frames again, and gives all points of the scenario the new numbers of their frames */
-
-#endif // TAG_BUILD

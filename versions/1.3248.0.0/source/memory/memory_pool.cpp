@@ -1,5 +1,6 @@
 #define CSERIES_ASSERT_ACTION_LOOP
 #include "memory/memory_pool.h"
+#include "cseries/cseries_errors.h"
 #include "saved_games/game_state_allocation.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\memory_pool.cpp"
@@ -764,4 +765,133 @@ static s_memory_pool_block *memory_pool_block_get(s_memory_pool *pool, long *ref
 	}
 
 	return block;
+}
+
+#define LONG_MAX 0x7fffffffL
+
+typedef struct _iobuf FILE;
+extern "C" __declspec(dllimport) int fopen_s(FILE **stream, char const *path, char const *mode);
+extern "C" __declspec(dllimport) int fclose(FILE *stream);
+extern "C" int fprintf(FILE *stream, char const *format, ...);
+extern "C" char const *strrchr(char const *string, int character);
+
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
+
+void memory_pool_dump_to_file(s_memory_pool *pool, char const *dump_prefix)
+{
+	c_report_directory directory;
+	char filename[256];
+	FILE *dump_file;
+
+	if (!pool->debug)
+	{
+		error(_error_silent, "memory pool %s was not a debug pool, cannot dump to file", pool->name);
+		return;
+	}
+
+	match_assert(THIS_FILE, 621, pool);
+	match_assert(THIS_FILE, 622, dump_prefix);
+
+	csnzprintf(filename, sizeof(filename), "%s%s_memory_dump.txt", directory.get_path(), dump_prefix);
+
+	if (fopen_s(&dump_file, filename, "w") == 0)
+	{
+		s_memory_pool_block *last_block = NULL;
+		long block_count = 0;
+		long total_size = 0;
+		long min_size = LONG_MAX;
+		long max_size = 0;
+		long average;
+
+		fprintf(dump_file, "MEMORY POOL DUMP FOR '%s'\n", dump_prefix);
+		fprintf(dump_file, "=========================\n");
+		fprintf(dump_file, "\n\n");
+		fprintf(dump_file, "pool '%s' size %d free %d\n", pool->name, pool->size, pool->free_size);
+		fprintf(dump_file, "\n");
+
+		/* list the blocks from the oldest to the newest */
+		while (true)
+		{
+			s_memory_pool_block *oldest_block = NULL;
+
+			for (s_memory_pool_block *block = memory_pool_get_first(pool); block; block = memory_pool_block_get_next(pool, block))
+			{
+				s_memory_pool_block_header *header = memory_pool_block_get_header(pool, block);
+				s_memory_pool_block_header *last_header = memory_pool_block_get_header(pool, last_block);
+
+				match_assert(THIS_FILE, 652, last_block==NULL || header);
+
+				if (!last_block || header->timestamp > last_header->timestamp || (header->timestamp == last_header->timestamp && block > last_block))
+				{
+					match_assert(THIS_FILE, 659, oldest_block==NULL || header);
+
+					if (!oldest_block || header->timestamp < memory_pool_block_get_header(pool, oldest_block)->timestamp)
+					{
+						oldest_block = block;
+					}
+				}
+			}
+
+			if (oldest_block)
+			{
+				long size = oldest_block->size - memory_pool_block_sizeof(pool);
+				char const *file_name = "NULL";
+				s_memory_pool_block_header *oldest_header = memory_pool_block_get_header(pool, oldest_block);
+
+				match_assert(THIS_FILE, 677, oldest_header);
+
+				if (oldest_header->file)
+				{
+					char const *separator = strrchr(oldest_header->file, '\\');
+
+					file_name = separator ? separator + 1 : oldest_header->file;
+				}
+
+				fprintf(dump_file, "block@0x%p size: %7d time: %10d from: %s(%d)\n", &oldest_block[1], size, oldest_header->timestamp, file_name, oldest_header->line);
+
+				block_count++;
+				total_size += size;
+				min_size = MIN(min_size, size);
+				max_size = MAX(max_size, size);
+
+				last_block = oldest_block;
+			}
+			else
+			{
+				break;
+			}
+		}
+
+		{
+			long test_block_count = 0;
+			s_memory_pool_block *block;
+
+			for (block = memory_pool_get_first(pool); block; block = memory_pool_block_get_next(pool, block))
+			{
+				test_block_count++;
+			}
+
+			match_assert(THIS_FILE, 714, block_count==test_block_count);
+		}
+
+		average = block_count == 0 ? 0 : total_size / block_count;
+
+		fprintf(dump_file, "\n");
+		fprintf(dump_file, "%d blocks %d bytes (min/avg/max %d/%d/%d)\n", block_count, total_size, min_size, average, max_size);
+		fclose(dump_file);
+	}
+	else
+	{
+		error(_error_silent, "memory_pool_dump_to_file: couldn't open %s", filename);
+	}
 }

@@ -90,10 +90,6 @@ struct ai_vehicle_candidate
 
 /* ---------- prototypes */
 
-#ifdef TAG_BUILD
-void squads_build_hierarchy(void);
-#endif
-
 long cs_find_player_unit(long actor_index);
 
 void ai_scripting_kill_internal(long ai_index, bool silent);
@@ -402,6 +398,17 @@ void ai_scripting_cannot_die(long ai_index, bool cannot_die)
 	}
 }
 
+void ai_scripting_overcomes_oversteer(long ai_index, bool overcomes_oversteer)
+{
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		actor->control.overcomes_oversteer = overcomes_oversteer;
+	}
+}
+
 bool ai_scripting_vitality_pinned(long ai_index)
 {
 	bool result = true;
@@ -452,9 +459,6 @@ void ai_scripting_place2(long ai_index, short count)
 
 	if (ai_index != NONE)
 	{
-#ifdef TAG_BUILD
-		squads_build_hierarchy();
-#endif
 		if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_squad)
 		{
 			if (count > 0)
@@ -488,9 +492,6 @@ void ai_scripting_place_in_vehicle(long ai_index, long parent_ai_index)
 	{
 		if (parent_ai_index != NONE && AI_INDEX_GET_TYPE(parent_ai_index) == _ai_index_squad)
 		{
-#ifdef TAG_BUILD
-			squads_build_hierarchy();
-#endif
 			long parent_squad_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(parent_ai_index);
 			ai_index_squad_iterator iterator;
 			ai_index_squad_iterator_new(ai_index, &iterator);
@@ -554,6 +555,76 @@ void ai_scripting_kill_silent(long ai_index)
 #endif
 
 	ai_scripting_kill_internal(ai_index, true);
+}
+
+void ai_scripting_erase(long ai_index)
+{
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		char aibuf[256];
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_erase %s",
+			hs_runtime_get_executing_thread_name(),
+			aibuf);
+	}
+#endif
+
+	if (ai_index != NONE)
+	{
+		ai_index_actor_iterator iterator;
+		ai_index_actor_iterator_new(ai_index, &iterator);
+		actor_datum *actor;
+		while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+		{
+			if (iterator.actor_index == global_updating_actor_index)
+			{
+				actor->meta.erase_next_tick = true;
+			}
+			else
+			{
+				actor_erase(iterator.actor_index, false);
+			}
+		}
+
+		{
+			ai_index_squad_iterator squad_iterator;
+			ai_index_squad_iterator_new(ai_index, &squad_iterator);
+			squad_datum *squad;
+			while ((squad = ai_index_squad_iterator_next(&squad_iterator)) != NULL)
+			{
+				long new_vehicle_list = NONE;
+				long next_vehicle_index = squad->first_vehicle_index;
+				while (next_vehicle_index != NONE)
+				{
+					long current_vehicle_index = next_vehicle_index;
+					vehicle_datum *vehicle = (vehicle_datum *)object_try_and_get_and_verify_type(current_vehicle_index, _object_mask_vehicle);
+					if (vehicle != NULL)
+					{
+						match_assert(THIS_FILE, 1045, DATUM_INDEX_TO_ABSOLUTE_INDEX(vehicle->vehicle.squad_index) == squad_iterator.squad_index);
+						next_vehicle_index = vehicle->vehicle.next_vehicle_index;
+						if (!object_is_or_contains_player(current_vehicle_index))
+						{
+							vehicle->vehicle.squad_index = NONE;
+							object_delete(current_vehicle_index);
+						}
+						else
+						{
+							vehicle->vehicle.next_vehicle_index = new_vehicle_list;
+							new_vehicle_list = current_vehicle_index;
+						}
+					}
+					else
+					{
+						error(_error_category_ai, _error_silent, "AI ERROR: Tried to delete the same vehicle twice %i", current_vehicle_index);
+						match_vwarn(THIS_FILE, 1064, false, NULL);
+						break;
+					}
+				}
+				squad->first_vehicle_index = new_vehicle_list;
+			}
+		}
+	}
 }
 
 void ai_scripting_disposable(long ai_index, bool disposable)
@@ -654,6 +725,51 @@ void ai_scripting_set_deaf(long ai_index, bool deaf)
 	}
 }
 
+void ai_scripting_set_blind(long ai_index, bool blind)
+{
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		char aibuf[256];
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_set_blind %s %s",
+			hs_runtime_get_executing_thread_name(),
+			aibuf,
+			blind ? "on" : "off");
+	}
+#endif
+
+	if (ai_index != NONE)
+	{
+		switch (AI_INDEX_GET_TYPE(ai_index))
+		{
+		case _ai_index_squad:
+		case _ai_index_squad_group:
+			{
+				ai_index_squad_iterator iterator;
+				ai_index_squad_iterator_new(ai_index, &iterator);
+				squad_datum *squad;
+				while ((squad = ai_index_squad_iterator_next(&iterator)) != NULL)
+				{
+					squad_set_blind(iterator.squad_index, blind);
+				}
+			}
+			break;
+		case _ai_index_actor:
+		case _ai_index_starting_location:
+			{
+				long actor_index = ai_index_get_actor(ai_index);
+				if (actor_index != NONE)
+				{
+					actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+					actor->state.blind = blind;
+				}
+			}
+			break;
+		}
+	}
+}
+
 void ai_scripting_set_active_camo(long ai_index, bool camo)
 {
 	ai_index_actor_iterator iterator;
@@ -662,6 +778,17 @@ void ai_scripting_set_active_camo(long ai_index, bool camo)
 	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
 	{
 		actor_set_active_camo(iterator.actor_index, camo);
+	}
+}
+
+void ai_scripting_suppress_combat(long ai_index, bool suppress)
+{
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		actor->state.suppress_combat = suppress;
 	}
 }
 
@@ -791,6 +918,60 @@ void ai_scripting_migrate(long source_index, long target_index)
 	{
 		error(_error_silent, "AI WARNING: Migration target is not a squad");
 	}
+}
+
+void ai_scripting_migrate_internal(long source_ai_index, long target_squad_index, bool generate_stimulus, bool advancing_stimulus)
+{
+	short migration_count = 0;
+
+	{
+		ai_index_actor_iterator iterator;
+		ai_index_actor_iterator_new(source_ai_index, &iterator);
+		while (ai_index_actor_iterator_next(&iterator) != NULL)
+		{
+			actor_change_squad(iterator.actor_index, (short)target_squad_index);
+			migration_count++;
+		}
+	}
+
+	{
+		long squadless_actor_index = ai_globals->first_squadless_actor_index;
+		while (squadless_actor_index != NONE)
+		{
+			actor_datum *actor = DATUM_GET(actor_data, squadless_actor_index, actor_datum);
+			if (actor->meta.target_squad_index != NONE && squad_member_of_ai_index(actor->meta.target_squad_index, source_ai_index))
+			{
+				actor->meta.target_squad_index = target_squad_index;
+			}
+			squadless_actor_index = actor->meta.next_actor_index;
+		}
+	}
+
+	{
+		ai_index_squad_iterator iterator;
+		ai_index_squad_iterator_new(source_ai_index, &iterator);
+		squad_datum *squad;
+		while ((squad = ai_index_squad_iterator_next(&iterator)) != NULL)
+		{
+			long next_vehicle_index = NONE;
+			long vehicle_index = squad->first_vehicle_index;
+			while (vehicle_index != NONE)
+			{
+				vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(vehicle_index, _object_mask_vehicle);
+				match_assert(THIS_FILE, 1607, DATUM_INDEX_TO_ABSOLUTE_INDEX(vehicle->vehicle.squad_index) == iterator.squad_index);
+				next_vehicle_index = vehicle->vehicle.next_vehicle_index;
+				squad_vehicle_change_squad(vehicle_index, target_squad_index);
+				vehicle_index = next_vehicle_index;
+			}
+		}
+	}
+
+	if (migration_count > 0 && target_squad_index != NONE)
+	{
+		ai_handle_squad_placement(target_squad_index);
+	}
+
+	squads_update_dirty_status();
 }
 
 void ai_scripting_migrate_by_unit(long object_list_index, long ai_index)
@@ -996,6 +1177,41 @@ void ai_vehicle_enter2(long ai_index, long unit_index)
 	ai_vehicle_enter(ai_index, unit_index, NONE);
 }
 
+void ai_scripting_exit_vehicle(long ai_index, long hs_unit_seat_designator)
+{
+	char aibuf[256];
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_exit_vehicle %s",
+			hs_runtime_get_executing_thread_name(),
+			aibuf);
+	}
+#endif
+
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		bool match = hs_unit_seat_designator == NONE;
+		if (!match && actor->input.root_vehicle_index != NONE)
+		{
+			match = hs_unit_in_seat(actor->meta.unit_index, hs_unit_seat_designator);
+		}
+		if (match && actor->input.root_vehicle_index != NONE && actor->meta.unit_index != NONE)
+		{
+			unit_action_submit(actor->meta.unit_index, _unit_action_vehicle_exit);
+		}
+	}
+}
+
+void ai_scripting_exit_vehicle2(long ai_index)
+{
+	ai_scripting_exit_vehicle(ai_index, NONE);
+}
+
 void ai_scripting_braindead(long ai_index, bool braindead)
 {
 #ifdef DEBUG
@@ -1112,6 +1328,49 @@ void ai_scripting_prefer_target(long object_list_index, bool prefer)
 			unit->unit.flags.set(_unit_preferred_target_bit, prefer);
 		}
 		object_index = object_list_get_next(object_list_index, &object_list_reference_index);
+	}
+}
+
+void ai_scripting_renew(long ai_index)
+{
+	char aibuf[256];
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_renew %s",
+			hs_runtime_get_executing_thread_name(),
+			aibuf);
+	}
+#endif
+
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->meta.unit_index != NONE)
+		{
+			character_grenade_properties *grenade_properties = actor_grenade_properties_get(iterator.actor_index);
+			object_datum *unit = (object_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_unit);
+			unit->object.body_vitality = unit->object.maximum_body_vitality > 0.0f ? 1.0f : 0.0f;
+			unit->object.shield_vitality = unit->object.maximum_shield_vitality > 0.0f ? 1.0f : 0.0f;
+			if (grenade_properties != NULL)
+			{
+				short grenade_count = _random_range(
+					get_random_seed_address(),
+					"ai-grenade-count",
+					THIS_FILE,
+					2642,
+					grenade_properties->grenades_lower_bound,
+					grenade_properties->grenades_upper_bound + 1);
+				short current_grenade_count = unit_get_grenade_count(actor->meta.unit_index, unit_get_current_grenade_type(actor->meta.unit_index));
+				if (current_grenade_count < grenade_count)
+				{
+					unit_add_grenade_type_to_inventory(actor->meta.unit_index, grenade_properties->grenade_type, grenade_count - current_grenade_count);
+				}
+			}
+		}
 	}
 }
 
@@ -1243,6 +1502,12 @@ short ai_spawn_count(long ai_index)
 	return result;
 }
 
+void ai_scripting_verify_tags(void)
+{
+	ai_verify_tags();
+	console_printf("AI tags verified");
+}
+
 void ai_vehicle_flip(long vehicle_index)
 {
 	unit_action_request request;
@@ -1277,6 +1542,82 @@ long ai_vehicle_get(long ai_index)
 	else
 	{
 		error(_error_silent, "AI WARNING: Unable to retrieve vehicle for squads or squad-groups (only individual actors)");
+	}
+
+	return result;
+}
+
+bool ai_vehicle_reserve_seat(long vehicle_index, string_id hs_unit_seat_designator, bool reserve)
+{
+	bool success = false;
+	if (vehicle_index != NONE)
+	{
+		unit_seat_source seat_array[64];
+		short num_seats = unit_get_all_seats(vehicle_index, seat_array, NUMBEROF(seat_array));
+		for (short seat_index = 0; seat_index < num_seats; seat_index++)
+		{
+			unit_seat_source *source = &seat_array[seat_index];
+			if (source->seat->label == hs_unit_seat_designator && object_get_type(source->unit_index) == _object_type_vehicle)
+			{
+				vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(source->unit_index, _object_mask_vehicle);
+				reserve
+					? (vehicle->vehicle.disallowed_seats |= FLAG(source->seat_index))
+					: (vehicle->vehicle.disallowed_seats &= ~FLAG(source->seat_index));
+				success = true;
+				break;
+			}
+		}
+	}
+
+	return success;
+}
+
+bool ai_vehicle_reserve(long vehicle_index, bool reserve)
+{
+	bool success = false;
+	if (vehicle_index != NONE)
+	{
+		unit_seat_source seat_array[64];
+		short num_seats = unit_get_all_seats(vehicle_index, seat_array, NUMBEROF(seat_array));
+		long previous_vehicle_index = NONE;
+		for (short seat_index = 0; seat_index < num_seats; seat_index++)
+		{
+			unit_seat_source *source = &seat_array[seat_index];
+			if (previous_vehicle_index != source->unit_index)
+			{
+				if (object_get_type(source->unit_index) == _object_type_vehicle)
+				{
+					vehicle_datum *vehicle = (vehicle_datum *)object_get_and_verify_type(source->unit_index, _object_mask_vehicle);
+					if (reserve)
+					{
+						vehicle->vehicle.disallowed_seats = 0xFFFFFFFF;
+					}
+					else
+					{
+						vehicle->vehicle.disallowed_seats = 0;
+					}
+				}
+				previous_vehicle_index = source->unit_index;
+			}
+		}
+		success = true;
+	}
+
+	return success;
+}
+
+short ai_scripting_combat_status(long ai_index)
+{
+	short result = 0;
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->state.combat_status > result)
+		{
+			result = actor->state.combat_status;
+		}
 	}
 
 	return result;
@@ -1393,6 +1734,39 @@ bool ai_scripting_flock_delete(string_id flock_name)
 	return result;
 }
 
+void ai_queue_cs(long ai_index, short script_index)
+{
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		cs_queue_command_script(iterator.actor_index, script_index);
+	}
+}
+
+void ai_stack_cs(long ai_index, short script_index)
+{
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		cs_stack_command_script(iterator.actor_index, script_index);
+	}
+}
+
+void ai_attach_cs(long ai_index, short script_index)
+{
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		cs_attach_command_script(iterator.actor_index, script_index);
+	}
+}
+
 bool ai_scene_start1(string_id scene_name, long cs_index, long ai_index0)
 {
 	bool result = false;
@@ -1425,6 +1799,115 @@ void ai_scripting_render_paths_all(void)
 	ai_debug.render_paths_avoidance_obstacles = true;
 	ai_debug.render_paths_error_thresholds = true;
 #endif
+}
+
+bool ai_index_player_nearby(long ai_index, real radius)
+{
+	real distance_sq = radius * radius;
+	bool result = false;
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+			if (player->unit_index != NONE)
+			{
+				object_datum *unit = (object_datum *)object_get_and_verify_type(player->unit_index, _object_mask_unit);
+				if (distance_squared3d(&actor->input.position.body_position, &unit->object.bounding_sphere_center) < distance_sq)
+				{
+					result = true;
+					break;
+				}
+			}
+		}
+		if (result)
+		{
+			break;
+		}
+	}
+
+	return result;
+}
+
+bool cs_command_script_running(long ai_index, long script_index)
+{
+	bool result = false;
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->commands.active_list != NONE)
+		{
+			command_script_datum *cs = DATUM_GET(command_script_data, actor->commands.active_list, command_script_datum);
+			if (cs->script_index == script_index)
+			{
+				result = true;
+				break;
+			}
+		}
+	}
+
+	return result;
+}
+
+bool cs_command_script_queued(long ai_index, long script_index)
+{
+	bool result = false;
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		long cs_index = actor->commands.first_command_script_index;
+		while (cs_index != NONE)
+		{
+			command_script_datum *cs = DATUM_GET(command_script_data, cs_index, command_script_datum);
+			if (cs->script_index == script_index)
+			{
+				result = true;
+				break;
+			}
+			cs_index = cs->next_cs;
+		}
+		if (result)
+		{
+			break;
+		}
+	}
+
+	return result;
+}
+
+short cs_number_queued(long ai_index)
+{
+	short result = 0;
+	if (AI_INDEX_GET_TYPE(ai_index) == _ai_index_actor || AI_INDEX_GET_TYPE(ai_index) == _ai_index_starting_location)
+	{
+		long actor_index = ai_index_get_actor(ai_index);
+		if (actor_index != NONE)
+		{
+			actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+			long cs_index = actor->commands.first_command_script_index;
+			while (cs_index != NONE)
+			{
+				command_script_datum *cs = DATUM_GET(command_script_data, cs_index, command_script_datum);
+				result++;
+				cs_index = cs->next_cs;
+			}
+		}
+	}
+	else
+	{
+		error(_error_silent, "AI WARNING: Can't call cs_number_queued on a squad or squad_group");
+	}
+
+	return result;
 }
 
 void cs_fly_to(long point_ref)
@@ -1605,6 +2088,52 @@ void cs_approach_stop(void)
 	{
 		cs_approach_reset(cs_globals.cs_index);
 	}
+}
+
+__declspec(noinline) long cs_find_player_unit(long actor_index)
+{
+	real closest_distance = k_real_max;
+	long unit_index = NONE;
+
+	actor_prop_ref_iterator iterator;
+	actor_prop_ref_iterator_new(&iterator, actor_index);
+	prop_ref_datum *pref;
+	while ((pref = actor_prop_ref_iterator_next(&iterator)) != NULL)
+	{
+		if (pref->status >= _prop_status_acknowledged && prop_get(pref->prop_index)->player)
+		{
+			if (pref->distance < closest_distance)
+			{
+				unit_index = pref->object_index;
+				closest_distance = pref->distance;
+			}
+		}
+	}
+
+	if (unit_index == NONE)
+	{
+		actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+		real closest_distance_squared = k_real_max;
+		c_data_iterator<player_datum> player_iterator;
+		player_iterator.begin(player_data);
+		while (player_iterator.next())
+		{
+			player_datum *player = player_iterator.get_datum();
+			if (player->unit_index != NONE)
+			{
+				real_point3d head_position;
+				unit_get_head_position(player->unit_index, &head_position);
+				real dist_sq = distance_squared3d(&head_position, &actor->input.position.head_position);
+				if (dist_sq < closest_distance_squared)
+				{
+					unit_index = player->unit_index;
+					closest_distance_squared = dist_sq;
+				}
+			}
+		}
+	}
+
+	return unit_index;
 }
 
 void cs_face(bool face, long point_ref)
@@ -1879,6 +2408,11 @@ void cs_play_sound(long sound_definition_index)
 	cs_play_sound3(sound_definition_index, 1.0f, 1.0f);
 }
 
+void cs_play_sound2(long sound_definition_index, real blocking_fraction)
+{
+	cs_play_sound3(sound_definition_index, blocking_fraction, 1.0f);
+}
+
 void cs_play_sound3(long sound_definition_index, real blocking_fraction, real scale)
 {
 	match_assert(THIS_FILE, 4481, cs_globals.actor_index != NONE);
@@ -1906,6 +2440,58 @@ void cs_die(short type)
 		cs = DATUM_GET(command_script_data, cs_globals.cs_index, command_script_datum);
 		cs->command.atom_type = _ai_atom_die;
 		cs->command.atom_modifier = type;
+	}
+}
+
+void cs_teleport(long point1, long point2)
+{
+	if (cs_globals.actor_index != NONE && valid_point_ref(point1))
+	{
+		cs_point *point = cs_point_get(point1);
+		actor_datum *actor = DATUM_GET(actor_data, cs_globals.actor_index, actor_datum);
+		real_point3d world_point0;
+		long unit_index = actor->meta.unit_index;
+		ai_point_get_position(&point->position, &world_point0);
+
+		real_vector3d forward_vector;
+		unit_get_facing_vector(unit_index, &forward_vector);
+		real_vector3d up_vector;
+
+		if (valid_point_ref(point2))
+		{
+			cs_point *facing_point = cs_point_get(point2);
+			real_point3d world_point1;
+			ai_point_get_position(&facing_point->position, &world_point1);
+			vector_from_points3d(&world_point0, &world_point1, &forward_vector);
+
+			if (actor->state.flying)
+			{
+				if (normalize3d(&forward_vector) == 0.0f)
+				{
+					unit_get_facing_vector(unit_index, &forward_vector);
+				}
+				generate_up_vector3d(&forward_vector, &up_vector);
+			}
+			else
+			{
+				forward_vector.k = 0.0f;
+				if (normalize2d((real_vector2d *)&forward_vector) == 0.0f)
+				{
+					unit_get_facing_vector(unit_index, &forward_vector);
+					forward_vector.k = 0.0f;
+					if (normalize2d((real_vector2d *)&forward_vector) == 0.0f)
+					{
+						forward_vector = *global_forward3d;
+					}
+				}
+				up_vector = *global_up3d;
+			}
+
+			long ultimate_parent_index = object_get_ultimate_parent(unit_index);
+			object_set_position(ultimate_parent_index, &world_point0, &forward_vector, &up_vector, NULL);
+			object_reset(ultimate_parent_index);
+			actor_move_halt(cs_globals.actor_index);
+		}
 	}
 }
 

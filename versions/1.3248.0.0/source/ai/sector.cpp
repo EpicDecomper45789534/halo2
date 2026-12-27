@@ -2,10 +2,6 @@
 
 /* ---------- headers */
 
-#ifdef TAG_BUILD
-#include <stdio.h>
-#endif
-
 #include "cseries/cseries.h"
 #include "ai/ai.h"
 #include "ai/ai_debug.h"
@@ -19,9 +15,7 @@
 #include "ai/sector_geometry.h"
 #include "ai/sector_optimization.h"
 #include "ai/sector_surface_bsp.h"
-#ifndef TAG_BUILD
 #include "cache/cache_files.h"
-#endif
 #include "cseries/cseries_errors.h"
 #include "cseries/debug_memory.h"
 #include "cseries/progress.h"
@@ -64,7 +58,6 @@ enum
 
 /* ---------- types */
 
-#ifndef TAG_BUILD
 struct bsp2d_ref
 {
 	long bsp2d_node_index;
@@ -76,133 +69,6 @@ struct sector_bsp2d_node
 	long front_child;
 	long back_child;
 };
-#endif
-
-#ifdef TAG_BUILD
-
-struct sector_link_v1
-{
-	long index;
-	long index2;
-	short flags;
-	short hint_index;
-	long links[2];
-	long sectors[2];
-};
-
-struct sector_link_v2
-{
-	word index;
-	word index2;
-	short flags;
-	short hint_index;
-	word links[2];
-	word sectors[2];
-};
-
-struct sector_link_v3
-{
-	word index;
-	word index2;
-	short flags;
-	short hint_index;
-	long links[2];
-	word sectors[2];
-};
-
-struct sector_v1
-{
-	short flags;
-	short hint_index;
-	long source_object_index;
-	long first_link_index;
-};
-
-struct sector_v2
-{
-	short flags;
-	short hint_index;
-	word first_link_index;
-	word pad;
-};
-
-struct long_surface_flags
-{
-	unsigned long flags;
-};
-
-struct environment_object_bsp_reference_v1
-{
-	dword bsp_reference;
-	long first_sector_index;
-	long last_sector_index;
-	short node_index;
-	short pad;
-	byte unused[0x2C];
-	tag_block bsp2d_refs;                          /* bsp2d_ref */
-};
-
-struct environment_object_node_reference_v1
-{
-	byte unused[0xC];
-	short reference_frame_index;
-	short pad;
-};
-
-struct environment_object_reference_v1
-{
-	short flags;
-	short pad;
-	long first_sector_index;
-	long last_sector_index;
-	byte unused0[0x30];
-	tag_block bsps;                                /* environment_object_bsp_reference_v1 */
-	tag_block nodes;                               /* environment_object_node_reference_v1 */
-	byte unused1[0x30];
-};
-
-#endif // TAG_BUILD
-
-/* ---------- prototypes */
-
-#ifdef TAG_BUILD
-bool translate_links_v1_v2(unsigned long version, tag_field const *old_fields, long old_count, long old_element_size, void *old_elements, tag_field const *new_fields, long new_count, long new_element_size, void *new_elements);
-void ai_scenario_attach_structure_bsp(scenario *scenario, short structure_bsp_index, structure_bsp *structure_bsp);
-bool scenario_block_writeable(long scenario_index, tag_block_definition const *definition, bool *block_in_resource);
-void test_link(pathfinding_data *pf_data, long link_index);
-#endif
-
-#ifdef TAG_BUILD
-
-/* ---------- globals */
-
-extern bool g_suppress_pathfinding_generation;
-
-long global_num_sectors;
-long global_num_links;
-long global_num_vertices;
-long global_num_hints;
-dynamic_array g_sector_array;
-dynamic_array g_link_array;
-dynamic_array g_vertex_array;
-dynamic_array g_hint_array;
-pathfinding_data *global_pathfinding_data;
-collision_bsp *global_sector_bsp;
-
-/* steps of the generation of pathfinding data that a programmer can turn off */
-static bool pathfinding_generation_optimize_result = true;
-static bool pathfinding_generation_optimize = true;
-static bool pathfinding_generation_reject_opposite_sectors = true;
-
-/* ---------- tag definitions */
-
-extern tag_block_definition scenario_scenery_block;
-extern tag_block_definition scenario_machine_block;
-extern tag_block_definition zone_block;
-extern tag_block_definition pathfinding_hints_block;
-extern tag_block_definition user_hint_block;
-
-#endif // TAG_BUILD
 
 /* ---------- code */
 
@@ -243,12 +109,56 @@ void get_sector_normal(struct sector *sect, real_vector3d *normal)
 	get_sector_flags_normal(match_assert_return(THIS_FILE, 3219, sect)->flags, normal);
 }
 
-#ifdef TAG_BUILD
-void get_sector_normal(sector_constructor *sector, real_vector3d *normal)
+void sector_render_debug(long sector_index, pathfinding_data const *pf_data)
 {
-	get_sector_flags_normal(sector->flags, normal);
+	sector_render_debug(sector_index, pf_data, NULL);
 }
-#endif
+
+void sector_render_debug(long sector_index, pathfinding_data const *pf_data, real_argb_color const *color)
+{
+	sector *sect = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3548, pf_data)->sectors, sector_index, sector);
+	long link_index = match_assert_return(THIS_FILE, 3550, sect)->first_link_index;
+	short reference_frame = NONE;
+	sector_link *link;
+
+	reference_frame = sector_find_reference_frame(sector_index);
+	while (link_index != (word)NONE)
+	{
+		link = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3562, pf_data)->sector_links, link_index, sector_link);
+		bool rev = match_assert_return(THIS_FILE, 3563, link)->sectors[1] == sector_index;
+		real_point3d pt1;
+		real_point3d v1;
+
+		match_assert(THIS_FILE, 3567, link->index != static_cast<unsigned short>(NONE));
+		pt1 = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3569, pf_data)->sector_vertices, link->index, sector_vertex)->point;
+		v1 = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3570, pf_data)->sector_vertices, link->index2, sector_vertex)->point;
+		if (reference_frame != NONE)
+		{
+			ai_reference_frame_transform_point(reference_frame, &pt1, &pt1);
+			ai_reference_frame_transform_point(reference_frame, &v1, &v1);
+		}
+		if (color == NULL)
+		{
+			if (TEST_BIT(link->flags, _sector_link_bsp2d_creation_error))
+			{
+				render_debug_line(true, &pt1, &v1, global_real_argb_red);
+			}
+			else
+			{
+				render_debug_line(true, &pt1, &v1, global_real_argb_blue);
+			}
+		}
+		else
+		{
+			render_debug_line(true, &pt1, &v1, color);
+		}
+		link_index = link->links[rev];
+		if (link_index == match_assert_return(THIS_FILE, 3550, sect)->first_link_index)
+		{
+			link_index = (word)NONE;
+		}
+	}
+}
 
 // path.h's sector_index_null compares against untyped NONE; matching the original
 // unsigned short codegen requires casting NONE to t_type (static_cast<t_type>(NONE))

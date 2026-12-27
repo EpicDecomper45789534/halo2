@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#include <string.h>
 
 /* ---------- headers */
 
@@ -22,6 +23,8 @@
 #include "text/font_group.h"
 
 #include <stdlib.h>
+
+#undef memset
 
 /* ---------- constants */
 
@@ -79,7 +82,7 @@ struct collision_overall_usage
 /* ---------- prototypes */
 
 static short collision_log_get_current_period(void);
-static void collision_log_store_period(short collision_period);
+void collision_log_store_period(short collision_period);
 int __cdecl collision_log_compare_users(void const *p1, void const *p2);
 static short collision_log_get_current_user(short collision_function);
 
@@ -202,7 +205,7 @@ static short collision_log_get_current_period(void)
 	return collision_period;
 }
 
-static void collision_log_store_period(short collision_period)
+void collision_log_store_period(short collision_period)
 {
 	if (global_collision_log_enable)
 	{
@@ -255,7 +258,7 @@ static void collision_log_store_period(short collision_period)
 			}
 		}
 
-		csmemset(&collision_usage_current, 0, sizeof(collision_usage_current));
+		memset(&collision_usage_current, 0, sizeof(collision_usage_current));
 	}
 }
 
@@ -424,4 +427,46 @@ bool collision_log_query_users(long function_index, char const ***out_names, rea
 	}
 
 	return result;
+}
+
+bool collision_log_is_enabled(void)
+{
+	return global_collision_log_enable;
+}
+
+void collision_log_enable(bool enable)
+{
+	global_collision_log_switch_pending = true;
+	global_collision_log_switch_pending_value = enable;
+}
+
+short collision_log_function_from_bsp(collision_bsp const *bsp)
+{
+	short collision_function;
+
+	if (bsp == global_collision_bsp)
+	{
+		collision_function = _collision_function_vector_intersect_bsp_structure;
+	}
+	else if (address_from_pointer(bsp) >= address_from_pointer(tag_block_get_address(&global_structure_bsp->instanced_geometry_definitions)) &&
+		address_from_pointer(bsp) < address_from_pointer(tag_block_get_address(&global_structure_bsp->instanced_geometry_definitions)) + global_structure_bsp->instanced_geometry_definitions.count * sizeof(structure_instanced_geometry_definition))
+	{
+		collision_function = _collision_function_vector_intersect_bsp_instance;
+	}
+	else
+	{
+		collision_function = _collision_function_vector_intersect_bsp_object;
+	}
+
+	return collision_function;
+}
+
+void collision_log_initialize(void)
+{
+	memset(collision_usage_this_frame_buffer, 0, sizeof(collision_usage_this_frame_buffer));
+	memset(collision_usage_last_frame_buffer, 0, sizeof(collision_usage_last_frame_buffer));
+
+	match_assert(THIS_FILE, 184, global_current_collision_user_depth==0);
+
+	global_current_collision_users[global_current_collision_user_depth++] = _collision_user_unknown;
 }

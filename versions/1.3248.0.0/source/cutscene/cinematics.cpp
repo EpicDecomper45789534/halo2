@@ -1,0 +1,193 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "ai/ai.h"
+#include "bitmaps/bitmap_group.h"
+#include "bitmaps/bitmaps.h"
+#include "cache/cache_file_dynamic.h"
+#include "cache/cache_files.h"
+#include "cache/predicted_resources.h"
+#include "camera/camera_scripting.h"
+#include "cseries/cseries_errors.h"
+#include "cutscene/cinematics.h"
+#include "cutscene/recorded_animations.h"
+#include "editor/editor_stubs.h"
+#include "game/game.h"
+#include "game/game_globals.h"
+#include "game/game_time.h"
+#include "game/players.h"
+#include "hs/hs.h"
+#include "input/controllers.h"
+#include "interface/hud.h"
+#include "interface/hud_definitions.h"
+#include "interface/new_hud.h"
+#include "interface/user_interface.h"
+#include "interface/user_interface_controller.h"
+#include "items/projectiles.h"
+#include "items/weapon_definitions.h"
+#include "main/console.h"
+#include "main/loading.h"
+#include "math/color_math.h"
+#include "math/integer_math.h"
+#include "math/real_math.h"
+#include "memory/data.h"
+#include "memory/static_arrays.h"
+#include "models/render_models.h"
+#include "objects/object_types.h"
+#include "objects/objects.h"
+#include "rasterizer/rasterizer.h"
+#include "rasterizer/rasterizer_cinematics.h"
+#include "rasterizer/rasterizer_dynamic_screen_geometry.h"
+#include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_profile.h"
+#include "rasterizer/rasterizer_settings.h"
+#include "rasterizer/rasterizer_text.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
+#include "render/render.h"
+#include "render/render_light_suppression.h"
+#include "render/render_lights.h"
+#include "saved_games/game_state.h"
+#include "scenario/scenario.h"
+#include "shaders/shader_definitions.h"
+#include "sound/game_sound.h"
+#include "tag_files/string_ids.h"
+#include "tag_files/tag_group_tags.h"
+#include "tag_files/tag_groups.h"
+#include "text/draw_string.h"
+#include "text/font_group.h"
+#include "text/text_group.h"
+#include "toolbox/stop_watch.h"
+#include "units/biped_definitions.h"
+#include "units/unit_definitions.h"
+#include "units/units.h"
+
+#include <stddef.h>
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\cutscene\\cinematics.cpp"
+
+enum
+{
+	k_maximum_active_cinematic_titles = 4,
+	k_time_code_status_line_count = 1,
+	k_quad_vertex_count = 4
+};
+
+enum e_letter_box_style
+{
+	_letter_box_16x9 = 0,
+	_letter_box_academy,
+	_letter_box_anamorphic_scope,
+	k_number_of_letter_box_styles
+};
+
+static real const k_subtitle_fade_time = 1.5f;
+
+/* only the game fits the subtitles to the size of the window */
+#ifdef TAG_BUILD
+#define SCALE_SUBTITLE(x) x
+#define SUBTITLE_SCALE 1.0f
+#else
+#define SCALE_SUBTITLE(x) (x * new_hud_screen_scale)
+#define SUBTITLE_SCALE new_hud_screen_scale
+#endif
+
+/* ---------- types */
+
+struct s_cinematic_title_datum
+{
+	short title_index;
+	short title_timer;
+};
+
+struct s_subtitle
+{
+	string_id string;
+	real current_duration;
+};
+
+struct s_cinematic_globals_definition
+{
+	real letter_box_amount;
+	bool letter_box;
+	bool cinematic_in_progress;
+	bool cinematic_skip_in_progress;
+	bool cinematic_suppress_bsp_object_creation;
+	s_cinematic_title_datum active_titles[k_maximum_active_cinematic_titles];
+	s_subtitle subtitle;
+	short letter_box_type;
+	bool cinematic_is_outro;
+};
+
+/* ---------- globals */
+
+bool g_enable_time_code;
+s_cinematic_globals_definition *cinematic_globals;
+long g_letter_box_style;
+s_status_line g_time_code_status_line[k_time_code_status_line_count];
+c_stop_watch_template<c_game_time_stop_watch_traits> g_time_code_stopwatch(0, true);
+
+/* ---------- code */
+
+/* the tools of 2007 play no cinematics and show no subtitles */
+
+void cinematic_move_attached_objects(long object_index, string_id from_marker_label, string_id to_marker_label, string_id child_marker_label)
+{
+	if (object_index != NONE)
+	{
+		object_marker from_marker;
+
+		if (object_get_markers_by_string_id(object_index, from_marker_label, &from_marker, 1) == 1)
+		{
+			object_datum const *object = object_get(object_index);
+			long child_object_index = object->object.first_child_object_index;
+
+			object_marker_begin();
+
+			while (child_object_index != NONE)
+			{
+				object_datum const *child_object = object_get(child_object_index);
+				long next_child_object_index = child_object->object.next_object_index;
+
+				if (object_mark(child_object_index) && child_object->object.parent_node_index == from_marker.node_index)
+				{
+					object_detach(child_object_index);
+					object_attach_to_marker(object_index, to_marker_label, child_object_index, child_marker_label);
+				}
+
+				child_object_index = next_child_object_index;
+			}
+
+			object_marker_end();
+		}
+	}
+}
+
+/* the name is ours */
+
+void scripted_time_code_start(bool start)
+{
+	if (start)
+	{
+		g_time_code_stopwatch.start();
+	}
+	else
+	{
+		g_time_code_stopwatch.hold();
+	}
+}
+
+void scripted_time_code_reset(void)
+{
+	if (g_time_code_stopwatch.paused())
+	{
+		g_time_code_stopwatch.stop();
+	}
+	else
+	{
+		g_time_code_stopwatch.reset();
+	}
+}

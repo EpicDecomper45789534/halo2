@@ -13,6 +13,8 @@
 #include "networking/online/online_task.h"
 #include "networking/online/online_task_xbox.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\logic\\storage\\network_storage_queue.cpp"
@@ -446,4 +448,25 @@ void network_storage_handle_task_result(long task, e_online_storage_request_resu
 	}
 
 	network_storage_queue_dispose_member(member_index, result_code);
+}
+
+void network_storage_dispose()
+{
+	network_storage_queue_stop_all_tasks();
+	network_storage_queue_clear();
+}
+
+void network_storage_initialize()
+{
+	network_storage_queue_clear();
+}
+
+void network_storage_queue_clear()
+{
+	memset(g_network_storage_queue, NONE, sizeof(g_network_storage_queue));
+
+	for (long id = 0; id < k_max_queue_member_count; id++)
+	{
+		clear_queue_member(id);
+	}
 }

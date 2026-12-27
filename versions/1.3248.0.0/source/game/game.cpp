@@ -1,0 +1,507 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "memory/crc.h"
+#include <signal.h> /* only for the number of its declarations: it decides the registers in some functions */
+#include "achievements/achievement_manager.h"
+#include "ai/ai.h"
+#include "bink/bink_playback.h"
+#include "cache/animation_cache.h"
+#include "cache/predicted_resources.h"
+#include "cseries/cseries_errors.h"
+#include "cseries/debug_memory.h"
+#include "cseries/profile.h"
+#include "cseries/runtime_state.h"
+#include "cutscene/cinematics.h"
+#include "cutscene/recorded_animations.h"
+#include "data_mining/data_mining.h"
+#include "debug/menu/debug_menu_main.h"
+#include "decorators/decorators.h"
+#include "camera/director.h"
+#include "camera/observer.h"
+#include "editor/editor_stubs.h"
+#include "effects/beam.h"
+#include "effects/contrails.h"
+#include "effects/decals.h"
+#include "effects/effects.h"
+#include "effects/player_effects.h"
+#include "game/campaign.h"
+#include "game/cheats.h"
+#include "game/game.h"
+#include "game/game_allegiance.h"
+#include "game/game_engine.h"
+#include "game/game_engine_util.h"
+#include "game/game_grief.h"
+#include "game/game_options.h"
+#include "game/game_results.h"
+#include "game/game_save.h"
+#include "game/game_time.h"
+#include "game/player_control.h"
+#include "game/player_rumble.h"
+#include "game/player_training.h"
+#include "game/players.h"
+#include "hs/hs.h"
+#include "hs/hs_runtime.h"
+#include "input/controllers.h"
+#include "input/input_abstraction.h"
+#include "input/input_xbox.h"
+#include "interface/first_person_weapons.h"
+#include "interface/hud.h"
+#include "interface/interface.h"
+#include "interface/user_interface.h"
+#include "interface/user_interface_controller.h"
+#include "main/console.h"
+#include "main/levels.h"
+#include "main/main.h"
+#include "main/main_game.h"
+#include "main/main_time.h"
+#include "math/color_math.h"
+#include "math/integer_math.h"
+#include "math/random_math.h"
+#include "math/real_math.h"
+#include "networking/logic/network_life_cycle.h"
+#include "networking/network_game_definitions.h"
+#include "networking/network_globals.h"
+#include "networking/network_utilities.h"
+#include "networking/tools/remote_command.h"
+#include "networking/tools/telnet_console.h"
+#include "networking/tools/xbox_connection_manager.h"
+#include "networking/transport/transport.h"
+#include "networking/transport/transport_security.h"
+#include "objects/lights.h"
+#include "objects/object_early_movers.h"
+#include "objects/object_placement.h"
+#include "objects/object_scripting.h"
+#include "objects/objects.h"
+#include "objects/widgets/widgets.h"
+#include "physics/breakable_surfaces.h"
+#include "physics/collision_debug.h"
+#include "physics/collision_usage.h"
+#include "physics/havok.h"
+#include "physics/impacts.h"
+#include "physics/physics_constants.h"
+#include "physics/point_physics.h"
+#include "rasterizer/rasterizer_main.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
+#include "render/render.h"
+#include "render/render_debug.h"
+#include "render/render_visibility.h"
+#include "saved_games/game_state.h"
+#include "saved_games/saved_game_files.h"
+#include "scenario/scenario.h"
+#include "scenario/scenario_fog.h"
+#include "scenario/scenario_interpolators.h"
+#include "scenario/scenario_kill_trigger_volumes.h"
+#include "simulation/simulation.h"
+#include "simulation/simulation_update.h"
+#include "sound/game_sound.h"
+#include "sound/game_sound_deterministic.h"
+#include "sound/game_sound_player_effects.h"
+#include "sound/sound_classes.h"
+#include "sound/sound_manager.h"
+#include "structures/structure_bsp_definitions.h"
+#include "structures/structure_precomputed_lighting.h"
+#include "structures/structures.h"
+#include "tag_files/files.h"
+#include "tag_files/tag_groups.h"
+#include "text/unicode.h"
+#include "visibility/visibility_collection.h"
+#include "visibility/visibility_portal_activation.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "cseries/system_headers.h"
+#include "architect/h2alang/h2alang.h"
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game.cpp"
+
+#ifdef _XBOX
+#define LAUNCH_FILE_PATH "d:\\launch.txt"
+#else
+#define LAUNCH_FILE_PATH "launch.txt"
+#endif
+
+enum
+{
+	k_maximum_structure_bsps = 16,
+	k_game_tick_rate_maximum = 300,
+	k_game_maximum_ragdolls = 3,
+	k_initial_random_seed = 0x78A8
+};
+
+enum e_game_launch_option_bit
+{
+	_game_launch_force_map_bit = 0,
+	_game_launch_one_time_only_bit,
+	k_number_of_game_launch_bits
+};
+
+enum e_game_pvs_activation
+{
+	_game_pvs_activation_none = 0,
+	_game_pvs_activation_object,
+	_game_pvs_activation_cluster
+};
+
+/* ---------- types */
+
+struct game_globals_storage
+{
+	bool initializing;
+	bool map_active;
+	short active_structure_bsp_index;
+	game_options options;
+	bool game_in_progress;
+	bool game_lost;
+	long game_loss_timer;
+	bool game_finished;
+	bool game_finished_sound_disabled;
+	long game_finished_timer;
+	long game_ragdoll_count;
+	byte unknown1134[4];
+	unsigned long cluster_pvs[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+	unsigned long cluster_pvs_local[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+	unsigned long cluster_activation[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+	bool pvs_use_scripted_camera;
+	short pvs_activation_type;
+	union
+	{
+		long object_index;
+		short cluster_index;
+	} pvs_activation;
+};
+
+struct s_game_system
+{
+	char const *name;
+	void (*initialize_proc)(void);
+	void (*dispose_proc)(void);
+	void (*initialize_for_new_map_proc)(void);
+	void (*dispose_from_old_map_proc)(void);
+	void (*initialize_for_new_structure_bsp_proc)(void);
+	void (*dispose_from_old_structure_bsp_proc)(void);
+	void (*prepare_to_switch_structure_bsp_proc)(short structure_bsp_index);
+	void (*change_pvs_proc)(unsigned long const *old_pvs, unsigned long const *new_pvs, long cluster_count);
+	void (*activation_proc)(unsigned long const *old_activation, unsigned long const *new_activation, long cluster_count);
+};
+
+/* ---------- prototypes */
+
+int __cdecl sort_controllers_ascending(void const *p1, void const *p2);
+
+/* ---------- globals */
+
+char const *global_campaign_difficulty_level_names[] =
+{
+	"easy",
+	"normal",
+	"heroic",
+	"legendary"
+};
+
+char const *k_game_simulation_names[] =
+{
+	"none",
+	"local",
+	"sync-client",
+	"sync-server",
+	"dist-client",
+	"dist-server"
+};
+
+char const *k_game_playback_names[] =
+{
+	"none"
+};
+
+bool global_playtest_mode;
+
+static profile_section profile_game_update = { "game_update", NONE, true };
+
+static long g_cluster_activation_reason[MAXIMUM_CLUSTERS_PER_STRUCTURE];
+static game_globals_storage *game_globals;
+
+static s_game_system const g_game_systems[] =
+{
+	{ "transport", transport_initialize, transport_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "network_remote_reporting", network_remote_reporting_initialize, network_remote_reporting_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "runtime_state", runtime_state_initialize, runtime_state_dispose, runtime_state_initialize_for_new_map, runtime_state_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "random_math", random_math_initialize, random_math_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "network", network_initialize, network_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "xbox_connection", xbox_connection_initialize, xbox_connection_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "remote_command", remote_command_initialize, remote_command_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "telnet_console", telnet_console_initialize, telnet_console_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "console", console_initialize, console_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "saved_game_files", saved_game_files_initialize, saved_game_files_dispose, saved_game_files_initialize_for_new_map, saved_game_files_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "input_abstraction", input_abstraction_initialize, input_abstraction_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "bink_playback", bink_playback_initialize, bink_playback_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "collision_log", collision_log_initialize, collision_log_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "levels", levels_initialize, levels_dispose, levels_initialize_for_new_map, levels_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "visibility_collection", visibility_collection_initialize, visibility_collection_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "game_grief", game_grief_initialize, game_grief_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "fog", scenario_fog_initialize, scenario_fog_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "game_state", game_state_initialize, game_state_dispose, game_state_initialize_for_new_map, game_state_dispose_from_old_map, game_state_initialize_for_new_structure_bsp, game_state_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "game_time", game_time_initialize, game_time_dispose, game_time_initialize_for_new_map, game_time_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "game_allegiance", game_allegiance_initialize, game_allegiance_dispose, game_allegiance_initialize_for_new_map, game_allegiance_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "players", players_initialize, players_dispose, players_initialize_for_new_map, players_dispose_from_old_map, players_initialize_for_new_structure_bsp, players_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "player_control", player_control_initialize, player_control_dispose, player_control_initialize_for_new_map, player_control_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "player_training", player_training_initialize, player_training_dispose, player_training_initialize_for_new_map, player_training_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "game_engine", game_engine_initialize, game_engine_dispose, game_engine_initialize_for_new_map, game_engine_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "simulation", simulation_initialize, simulation_dispose, simulation_initialize_for_new_map, simulation_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "scenario", scenario_initialize, scenario_dispose, scenario_initialize_for_new_map, scenario_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "physics_constants", physics_constants_initialize, physics_constants_dispose, physics_constants_initialize_for_new_map, physics_constants_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "collision_debug", collision_debug_initialize, collision_debug_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "objects", objects_initialize, objects_dispose, objects_initialize_for_new_map, objects_dispose_from_old_map, objects_initialize_for_new_structure_bsp, objects_dispose_from_old_structure_bsp, NULL, NULL, objects_activation },
+	{ "object_early_movers", object_early_movers_initialize, object_early_movers_dispose, object_early_movers_initialize_for_new_map, object_early_movers_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "object_scripting", object_scripting_initialize, object_scripting_dispose, object_scripting_initialize_for_new_map, object_scripting_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "scenario_kill_trigger_volumes", scenario_kill_trigger_volumes_initialize, scenario_kill_trigger_volumes_dispose, scenario_kill_trigger_volumes_initialize_for_new_map, scenario_kill_trigger_volumes_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "rasterizer", rasterizer_initialize_subsystem, rasterizer_dispose, rasterizer_initialize_for_new_map, rasterizer_dispose_from_old_map, rasterizer_initialize_for_new_structure_bsp, rasterizer_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "render", render_initialize, render_dispose, render_initialize_for_new_map, render_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "structures", structures_initialize, structures_dispose, structures_initialize_for_new_map, structures_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "breakable_surfaces", breakable_surfaces_initialize, breakable_surfaces_dispose, breakable_surfaces_initialize_for_new_map, breakable_surfaces_dispose_from_old_map, breakable_surfaces_initialize_for_new_structure_bsp, breakable_surfaces_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "director", director_initialize, director_dispose, director_initialize_for_new_map, director_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "observer", observer_initialize, observer_dispose, observer_initialize_for_new_map, observer_dispose_from_old_map, observer_initialize_for_new_structure_bsp, observer_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "decals", decals_initialize, decals_dispose, decals_initialize_for_new_map, decals_dispose_from_old_map, decals_initialize_for_new_structure_bsp, decals_dispose_from_old_structure_bsp, NULL, decals_change_pvs, NULL },
+	{ "c_beam", c_beam::initialize, c_beam::dispose, c_beam::initialize_for_new_map, c_beam::dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "contrails", contrails_initialize, contrails_dispose, contrails_initialize_for_new_map, contrails_dispose_from_old_map, contrails_initialize_for_new_structure_bsp, contrails_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "effects", effects_initialize, effects_dispose, effects_initialize_for_new_map, effects_dispose_from_old_map, effects_initialize_for_new_structure_bsp, effects_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "c_decorator_placement_definition", c_decorator_placement_definition::initialize, c_decorator_placement_definition::dispose, c_decorator_placement_definition::initialize_for_new_map, c_decorator_placement_definition::dispose_from_old_map, c_decorator_placement_definition::initialize_for_new_structure_bsp, c_decorator_placement_definition::dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "point_physics", point_physics_initialize, point_physics_dispose, point_physics_initialize_for_new_map, point_physics_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "sound_classes", sound_classes_initialize, sound_classes_dispose, sound_classes_initialize_for_new_map, sound_classes_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "sound", sound_initialize, sound_dispose, sound_initialize_for_new_map, sound_dispose_from_old_map, sound_initialize_for_new_structure_bsp, sound_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "game_sound_deterministic", game_sound_deterministic_initialize, game_sound_deterministic_dispose, game_sound_deterministic_initialize_for_new_map, game_sound_deterministic_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "game_sound", game_sound_initialize, game_sound_dispose, game_sound_initialize_for_new_map, game_sound_dispose_from_old_map, game_sound_initialize_for_new_structure_bsp, game_sound_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "game_sound_player_effects", game_sound_player_effects_initialize, game_sound_player_effects_dispose, game_sound_player_effects_initialize_for_new_map, game_sound_player_effects_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "vibration", rumble_initialize, rumble_dispose, rumble_initialize_for_new_map, rumble_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "player_effect", player_effect_initialize, player_effect_dispose, player_effect_initialize_for_new_map, player_effect_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "user_interface", user_interface_initialize, user_interface_dispose, user_interface_initialize_for_new_map, user_interface_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "interface", interface_initialize, interface_dispose, interface_initialize_for_new_map, interface_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "cheats", cheats_initialize, cheats_dispose, cheats_initialize_for_new_map, cheats_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "cinematic", cinematic_initialize, cinematic_dispose, cinematic_initialize_for_new_map, cinematic_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "hs", hs_initialize, hs_dispose, hs_initialize_for_new_map, hs_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "recorded_animations", recorded_animations_initialize, recorded_animations_dispose, recorded_animations_initialize_for_new_map, recorded_animations_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "debug_menu", debug_menu_initialize, debug_menu_dispose, debug_menu_initialize_for_new_map, debug_menu_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "object_placement", object_placement_initialize, object_placement_dispose, object_placement_initialize_for_new_map, object_placement_dispose_from_old_map, object_placement_initialize_for_new_structure_bsp, object_placement_dispose_from_old_structure_bsp, object_placement_prepare_to_switch_structure_bsp, NULL, NULL },
+	{ "ai", ai_initialize, ai_dispose, ai_initialize_for_new_map, ai_dispose_from_old_map, ai_initialize_for_new_structure_bsp, ai_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "havok", havok_initialize, havok_dispose, havok_initialize_for_new_map, havok_dispose_from_old_map, havok_initialize_for_new_structure_bsp, havok_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "player_positions", player_positions_initialize, player_positions_dispose, player_positions_initialize_for_new_map, player_positions_dispose_from_old_map, player_positions_initialize_for_new_structure_bsp, player_positions_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "precomputed_lighting", precomputed_lighting_initialize, precomputed_lighting_dispose, precomputed_lighting_initialize_for_new_map, precomputed_lighting_dispose_from_old_map, precomputed_lighting_initialize_for_new_structure_bsp, precomputed_lighting_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "predicted_resources", predicted_resources_initialize, predicted_resources_dispose, predicted_resources_initialize_for_new_map, predicted_resources_dispose_from_old_map, predicted_resources_initialize_for_new_structure_bsp, predicted_resources_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "portal_activation", portal_activation_initialize, portal_activation_dispose, portal_activation_initialize_for_new_map, portal_activation_dispose_from_old_map, portal_activation_initialize_for_new_structure_bsp, portal_activation_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "scenario_interpolators", scenario_interpolators_initialize, scenario_interpolators_dispose, scenario_interpolators_initialize_for_new_map, scenario_interpolators_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "data_mine", data_mine_initialize, data_mine_dispose, data_mine_initialize_for_new_map, data_mine_dispose_from_old_map, data_mine_initialize_for_new_structure_bsp, data_mine_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+	{ "game_save", game_save_initialize, game_save_dispose, game_save_initialize_for_new_map, game_save_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "achievement_manager", achievement_manager::initialize, achievement_manager::dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "editor", editor_initialize, editor_dispose, editor_initialize_for_new_map, editor_dispose_from_old_map, editor_initialize_for_new_structure_bsp, editor_dispose_from_old_structure_bsp, NULL, NULL, NULL },
+};
+
+static real const k_game_loss_time = 5.0f;
+static real const k_game_finished_time = 7.0f;
+static real const k_game_finished_disable_sound_time = 2.0f;
+
+/* ---------- code */
+
+void game_create_ai(void)
+{
+	random_seed_allow_use();
+	ai_place(game_globals->options.game_mode);
+	random_seed_disallow_use();
+}
+
+void game_create_objects(void)
+{
+	match_assert(THIS_FILE, 850, game_options_verify(&game_globals->options));
+	match_assert(THIS_FILE, 851, game_globals->map_active);
+
+	random_seed_allow_use();
+	object_placement_create_global_objects(game_globals->options.game_mode, false);
+	lights_place(game_globals->options.game_mode);
+	random_seed_disallow_use();
+}
+
+void game_create_missing_objects(void)
+{
+	match_assert(THIS_FILE, 870, game_options_verify(&game_globals->options));
+	match_assert(THIS_FILE, 871, game_globals->map_active);
+
+	random_seed_allow_use();
+	object_placement_create_global_objects(game_globals->options.game_mode, true);
+	random_seed_disallow_use();
+}
+
+bool game_options_verify(game_options const *options);
+
+int __cdecl sort_controllers_ascending(void const *p1, void const *p2)
+{
+	int ret;
+	short a = *(short const *)p1;
+	short b = *(short const *)p2;
+
+	if (a == NONE && b != NONE)
+	{
+		ret = 1;
+	}
+	else if (a != NONE && b == NONE)
+	{
+		ret = -1;
+	}
+	else if (a > b)
+	{
+		ret = 1;
+	}
+	else if (a < b)
+	{
+		ret = -1;
+	}
+	else
+	{
+		ret = 0;
+	}
+
+	return ret;
+}
+
+bool game_in_progress(void);
+
+game_options const *game_options_get(void)
+{
+	match_assert(THIS_FILE, 1898, game_globals && (game_globals->initializing || game_globals->map_active));
+
+	return &game_globals->options;
+}
+
+long game_mode_get(void)
+{
+	return game_options_get()->game_mode;
+}
+
+bool game_is_ui_shell(void)
+{
+	return game_options_get()->game_mode == _game_mode_ui_shell;
+}
+
+bool game_is_multiplayer(void)
+{
+	return game_options_get()->game_mode == _game_mode_multiplayer;
+}
+
+bool game_is_campaign(void)
+{
+	return game_options_get()->game_mode == _game_mode_campaign;
+}
+
+long game_simulation_get(void)
+{
+	return game_options_get()->game_simulation;
+}
+
+bool game_is_synchronous_networking(void)
+{
+	bool synchronous_networking = false;
+
+	switch (game_simulation_get())
+	{
+	case _game_simulation_synchronous_client:
+	case _game_simulation_synchronous_server:
+		synchronous_networking = true;
+		break;
+	}
+
+	return synchronous_networking;
+}
+
+bool game_is_networked(void)
+{
+	bool networked = false;
+
+	switch (game_simulation_get())
+	{
+	case _game_simulation_synchronous_client:
+	case _game_simulation_synchronous_server:
+	case _game_simulation_distributed_client:
+	case _game_simulation_distributed_server:
+		networked = true;
+		break;
+	}
+
+	return networked;
+}
+
+bool game_is_in_progress_on_live(void)
+{
+	bool is_matchmade = false;
+	bool life_cycle_game_active = network_life_cycle_get_state() == _life_cycle_state_in_game;
+	short logged_on_to_live_count = user_interface_controller_get_signed_in_live_account_count();
+
+	is_matchmade = game_in_progress() && simulation_in_progress() && life_cycle_game_active && logged_on_to_live_count > 0;
+
+	return is_matchmade;
+}
+
+bool game_is_server(void)
+{
+	bool server = true;
+
+	switch (game_simulation_get())
+	{
+	case _game_simulation_synchronous_client:
+	case _game_simulation_distributed_client:
+		server = false;
+		break;
+	}
+
+	return server;
+}
+
+bool game_is_authoritative(void)
+{
+	return !game_is_predicted();
+}
+
+bool game_is_predicted(void)
+{
+	bool predicted = false;
+
+	switch (game_simulation_get())
+	{
+	case _game_simulation_distributed_client:
+		predicted = true;
+		break;
+	}
+
+	return predicted;
+}
+
+bool game_is_distributed(void)
+{
+	bool distributed = false;
+
+	switch (game_simulation_get())
+	{
+	case _game_simulation_distributed_client:
+	case _game_simulation_distributed_server:
+		distributed = true;
+		break;
+	}
+
+	return distributed;
+}
+
+bool game_is_dedicated(void)
+{
+	return game_options_get()->dedicated;
+}
+
+long game_tick_rate_get(void)
+{
+	return game_options_get()->game_tick_rate;
+}
+
+bool game_is_available(void)
+{
+	return game_globals && game_globals->map_active && game_globals->active_structure_bsp_index != NONE;
+}

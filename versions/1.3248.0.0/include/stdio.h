@@ -10,7 +10,6 @@ int _vsnprintf(char *, size_t, const char *, va_list);
 }
 typedef struct _iobuf FILE;
 extern "C" int fprintf(FILE *, const char *, ...);
-#define _TRUNCATE ((size_t)-1)
 extern "C" int _snprintf_s(char *, size_t, size_t, const char *, ...);
 extern "C" int fopen_s(FILE **, const char *, const char *);
 extern "C" int fclose(FILE *);
@@ -26,3 +25,8 @@ long ftell(FILE *);
 size_t fread(void *, size_t, size_t, FILE *);
 size_t fwrite(const void *, size_t, size_t, FILE *);
 }
+extern "C" int wprintf(wchar_t const *, ...);
+extern "C" wchar_t *fgetws(wchar_t *, int, FILE *);
+extern "C" int fwscanf(FILE *, const wchar_t *, ...);
+extern "C" int fscanf(FILE *, const char *, ...);
+extern "C" int vfprintf(FILE *, const char *, va_list);

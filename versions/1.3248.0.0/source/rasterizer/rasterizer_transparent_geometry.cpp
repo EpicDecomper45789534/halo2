@@ -115,3 +115,32 @@ bool transparent_plane_hash_table_compare_function(void const *key_a, void const
 
 	return transparent_plane_key_a->instanced_geometry == transparent_plane_key_b->instanced_geometry && transparent_plane_key_a->section_index == transparent_plane_key_b->section_index && transparent_plane_key_a->part_index == transparent_plane_key_b->part_index;
 }
+
+void rasterizer_transparent_geometry_nodes_clear(void)
+{
+	rasterizer_transparent_globals.node_count = 0;
+	rasterizer_transparent_globals.marker_node_count = 0;
+}
+
+void rasterizer_transparent_geometry_begin(void)
+{
+	match_assert(THIS_FILE, 135, !rasterizer_transparent_globals.scene_in_progress);
+
+	rasterizer_transparent_globals.node_count = 0;
+	rasterizer_transparent_globals.marker_node_count = 0;
+	rasterizer_transparent_globals.scene_in_progress = true;
+	rasterizer_transparent_globals.report_overflow = true;
+	global_rasterizer_state.transparent_node_names_enabled = rasterizer_debug_options.karma_events_detailed;
+}
+
+void rasterizer_transparent_geometry_end(void)
+{
+	match_assert(THIS_FILE, 185, rasterizer_transparent_globals.scene_in_progress);
+
+	rasterizer_transparent_globals.scene_in_progress = false;
+}
+
+void rasterizer_transparent_geometry_clear_marker(void)
+{
+	rasterizer_transparent_globals.node_count = rasterizer_transparent_globals.marker_node_count;
+}

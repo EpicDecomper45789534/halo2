@@ -86,3 +86,40 @@ short behavior_bugger_group_uncover_get_desire(long actor_index)
 bool behavior_bugger_group_uncover_activate(long actor_index, behavior_state *data);
 
 short behavior_bugger_group_uncover_next(long actor_index, behavior_state *data, behavior_state *next_data);
+
+bool behavior_bugger_group_uncover_activate(long actor_index, behavior_state *data)
+{
+	actor_datum const *actor = DATUM_GET(actor_data, actor_index, actor_datum const);
+	bool result = false;
+
+	if (actor->meta.clump_index != NONE)
+	{
+		clump_actor_iterator iterator;
+		actor_datum *other;
+
+		data->generic.ticks = 0;
+
+		clump_actor_iterator_new(&iterator, actor->meta.clump_index);
+		while ((other = clump_actor_iterator_next(&iterator)) != NULL)
+		{
+			if (other != actor)
+			{
+				short layer_index = actor_executing_layer(iterator.index, _bugger_group_uncover_behavior);
+
+				if (layer_index >= 0 && layer_index <= other->state.leaf_layer)
+				{
+					behavior_state *other_state = &other->state.behavior_states[layer_index];
+
+					if (other_state->generic.ticks > data->generic.ticks)
+					{
+						data->generic.ticks = other_state->generic.ticks;
+					}
+				}
+			}
+		}
+
+		result = true;
+	}
+
+	return result;
+}

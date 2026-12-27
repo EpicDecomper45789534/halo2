@@ -5,7 +5,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from mcc import relocate
+from mcc import relocate, tls_range
 from mcc_find import Search, recover
 
 
@@ -34,6 +34,28 @@ class DiscoveryTest(unittest.TestCase):
             self.assertEqual(linked, struct.pack("<" + fmt.upper(), result))
             refs = [(0, kind, "field", None)]
             self.assertEqual(recover(code, refs, linked, base, base, {}), {"field": target})
+
+    def test_tls_secrel_uses_directory_instead_of_merged_section(self):
+        base = 0x180000000
+        image = SimpleNamespace(base=base, data=bytearray(512), directories=0, offset=lambda rva: rva)
+        self.assertIsNone(tls_range(image))
+        struct.pack_into("<II", image.data, 72, 96, 40)
+        struct.pack_into("<QQ", image.data, 96, base + 160, base + 300)
+        tls = tls_range(image)
+        self.assertEqual(tls, (base + 160, base + 300))
+        raw = struct.pack("<i", -2)
+        code = bytearray(raw)
+        relocate(code, 0, 11, base + 208, base, base, tls=tls)
+        self.assertEqual(code, struct.pack("<I", 46))
+        refs = [(0, 11, "epoch", None)]
+        self.assertEqual(recover(raw, refs, code, base, base, {}, tls=tls), {"epoch": base + 208})
+        self.assertIsNone(recover(raw, refs, code, base, base, {}))
+        self.assertIsNone(recover(raw, refs, struct.pack("<I", 138), base, base, {}, tls=tls))
+        with self.assertRaisesRegex(ValueError, "outside TLS"):
+            relocate(code, 0, 11, base + 300, base, base, tls=tls)
+        struct.pack_into("<II", image.data, 72, 96, 12)
+        with self.assertRaisesRegex(ValueError, "directory"):
+            tls_range(image)
 
     def test_find_exact_boundaries_and_duplicates(self):
         body = bytes.fromhex("33 c0 c3")

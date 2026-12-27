@@ -229,3 +229,105 @@ void rasterizer_blur(short blur)
 {
 	rasterizer_set_bloom_quality(blur);
 }
+
+void rasterizer_test_screen_supablur_set(real parameter0, real parameter1, real parameter2, real parameter3, real parameter4)
+{
+	rasterizer_debug_options.test_screen_supablur_parameter0 = parameter0;
+	rasterizer_debug_options.test_screen_supablur_parameter1 = parameter1;
+	rasterizer_debug_options.test_screen_supablur_parameter2 = parameter2;
+	rasterizer_debug_options.test_screen_supablur_parameter3 = parameter3;
+	rasterizer_debug_options.test_screen_supablur_parameter4 = parameter4;
+}
+
+void rasterizer_f5(real f0, real f1, real f2, real f3, real f4)
+{
+	rasterizer_debug_options.f0 = f0;
+	rasterizer_debug_options.f1 = f1;
+	rasterizer_debug_options.f2 = f2;
+	rasterizer_debug_options.f3 = f3;
+	rasterizer_debug_options.f4 = f4;
+}
+
+void rasterizer_solid_model_color(real red, real green, real blue, real alpha)
+{
+	rasterizer_debug_options.solid_model_color.red = PIN(red, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_model_color.green = PIN(green, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_model_color.blue = PIN(blue, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_model_color.alpha = PIN(alpha, 0.0f, 1.0f);
+}
+
+void rasterizer_solid_structure_instanced_geometry_color(real red, real green, real blue, real alpha)
+{
+	rasterizer_debug_options.solid_structure_instanced_geometry_color.red = PIN(red, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_structure_instanced_geometry_color.green = PIN(green, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_structure_instanced_geometry_color.blue = PIN(blue, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_structure_instanced_geometry_color.alpha = PIN(alpha, 0.0f, 1.0f);
+}
+
+void rasterizer_solid_sky_color(real red, real green, real blue, real alpha)
+{
+	rasterizer_debug_options.solid_sky_color.red = PIN(red, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_sky_color.green = PIN(green, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_sky_color.blue = PIN(blue, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_sky_color.alpha = PIN(alpha, 0.0f, 1.0f);
+}
+
+void rasterizer_solid_decorator_model_color(real red, real green, real blue, real alpha)
+{
+	rasterizer_debug_options.solid_decorator_model_color.red = PIN(red, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_decorator_model_color.green = PIN(green, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_decorator_model_color.blue = PIN(blue, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_decorator_model_color.alpha = PIN(alpha, 0.0f, 1.0f);
+}
+
+void rasterizer_solid_decorator_decal_color(real red, real green, real blue, real alpha)
+{
+	rasterizer_debug_options.solid_decorator_decal_color.red = PIN(red, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_decorator_decal_color.green = PIN(green, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_decorator_decal_color.blue = PIN(blue, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_decorator_decal_color.alpha = PIN(alpha, 0.0f, 1.0f);
+}
+
+void rasterizer_solid_decorator_sprite_color(real red, real green, real blue, real alpha)
+{
+	rasterizer_debug_options.solid_decorator_sprite_color.red = PIN(red, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_decorator_sprite_color.green = PIN(green, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_decorator_sprite_color.blue = PIN(blue, 0.0f, 1.0f);
+	rasterizer_debug_options.solid_decorator_sprite_color.alpha = PIN(alpha, 0.0f, 1.0f);
+}
+
+void rasterizer_debug_string_get(char *buffer, long buffer_size)
+{
+	csstrnzcpy(buffer, rasterizer_debug_string_globals.string, buffer_size);
+}
+
+void rasterizer_debug_display_bitmap(char const *name)
+{
+	tag_iterator iterator;
+	long tag_index = NONE;
+
+	rasterizer_debug_options.debug_bitmap = NULL;
+	tag_iterator_new(&iterator, BITMAP_GROUP_TAG);
+
+	while ((tag_index = tag_iterator_next(&iterator)) != NONE)
+	{
+		bitmap_group *bitmap_group = (::bitmap_group *)tag_get(BITMAP_GROUP_TAG, tag_index);
+		char const *tag_name = tag_get_name(tag_index);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 290, bitmap_group)->bitmaps, 0, bitmap_data);
+
+		if (strstr(tag_name, name))
+		{
+			console_printf("%s", tag_name);
+			rasterizer_debug_options.debug_bitmap = bitmap;
+			break;
+		}
+	}
+}
+
+void rasterizer_debug_vector(real_point3d const *point, real_vector3d const *vector, real scale, real_argb_color const *color)
+{
+	real_point3d q;
+
+	point_from_line3d(point, vector, scale, &q);
+	rasterizer_debug_line(point, &q, color, color);
+}

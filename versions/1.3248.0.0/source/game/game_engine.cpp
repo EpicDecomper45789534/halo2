@@ -3,9 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#ifndef TAG_BUILD
 #include "ai/ai_mission_dialogue.h"
-#endif
 #include "cache/cache_files.h"
 #include "cache/geometry_cache.h"
 #include "camera/observer.h"
@@ -41,9 +39,7 @@
 #include "interface/new_hud.h"
 #include "interface/new_hud_draw.h"
 #include "interface/new_hud_waypoints.h"
-#ifndef TAG_BUILD
 #include "interface/user_interface.h"
-#endif
 #include "interface/user_interface_automation.h"
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_text.h"
@@ -53,23 +49,17 @@
 #include "items/weapon_definitions.h"
 #include "items/weapons.h"
 #include "main/console.h"
-#ifndef TAG_BUILD
 #include "main/level_definitions.h"
-#endif
 #include "math/color_math.h"
 #include "math/integer_math.h"
 #include "math/random_math.h"
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "memory/static_arrays.h"
-#ifndef TAG_BUILD
 #include "networking/logic/network_session_interface.h"
-#endif
 #include "networking/network_event.h"
 #include "networking/network_utilities.h"
-#ifndef TAG_BUILD
 #include "networking/online/online_strings.h"
-#endif
 #include "networking/online/voice_xbox.h"
 #include "objects/damage.h"
 #include "objects/damage_effect_definitions.h"
@@ -93,10 +83,8 @@
 #include "simulation/game_interface/simulation_game_object_constants.h"
 #include "simulation/simulation.h"
 #include "sound/game_sound.h"
-#ifndef TAG_BUILD
 #include "sound/sound_cache_file_definitions.h"
 #include "sound/sound_definitions.h"
-#endif
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
@@ -186,7 +174,6 @@ struct s_local_game_engine_globals
 
 struct s_score_data
 {
-#ifndef TAG_BUILD
 	static long const k_title_string_size = 80;
 	static long const k_name_string_size = 20;
 	static long const k_header_string_size = 20;
@@ -230,7 +217,6 @@ struct s_score_data
 		bool local_player;
 	};
 
-#endif
 	long title_separation;
 	long block_separation;
 	long row_height;
@@ -243,7 +229,6 @@ struct s_score_data
 	bool show_score;
 	bool show_team_rounds;
 	bool show_player_rounds;
-#ifndef TAG_BUILD
 	s_block<k_title_string_size> title;
 	s_block<k_header_string_size> header_place;
 	s_block<k_header_string_size> header_name;
@@ -254,7 +239,6 @@ struct s_score_data
 	long team_row_count;
 	s_player_row player_rows[k_maximum_players];
 	long player_row_count;
-#endif
 };
 
 /* ---------- prototypes */
@@ -305,7 +289,7 @@ void game_engine_inherit_respawn_timer(long dead_player_index, long current_resp
 bool game_engine_player_is_out_to_force_even_teams(long player_index);
 void game_engine_reset_player_respawn_timers(void);
 void game_engine_reset_stats_for_round_switch(void);
-s_multiplayer_weapon_tracker *game_engine_multiplayer_weapon_get_internal(long weapon_index);
+static s_multiplayer_weapon_tracker *game_engine_multiplayer_weapon_get_internal(long weapon_index);
 void game_engine_multiplayer_weapon_drop_internal(long weapon_index, long unit_index);
 #ifdef DEBUG
 void game_engine_multiplayer_weapons_verify(void);
@@ -327,7 +311,6 @@ long in_game_score_get_header_name_width(s_score_data *score_data);
 long in_game_score_get_team_name_width(s_score_data *score_data);
 long in_game_score_get_player_name_width(s_score_data *score_data);
 void game_engine_rasterize_in_game_score(long player_index, real alpha);
-#ifndef TAG_BUILD
 void in_game_score_render_outline(s_score_data const *score_data, s_score_data::s_player_row const *player_row);
 void build_in_game_score_data(long player_index, s_score_data *score_data, real alpha);
 void game_engine_generate_title_string(long player_index, long string_length, wchar_t *string);
@@ -335,7 +318,6 @@ void build_rectangle_from_origin_and_offset(point2d const *origin, long x, long 
 void build_team_row(point2d const *origin, real alpha, wchar_t const *team_name, long place, long rounds, long score, real_rgb_color const *team_color, bool inactive, s_score_data::s_team_row *team_row, s_score_data *score_data);
 void build_player_row(point2d const *origin, real alpha, long player_index, wchar_t const *player_name, long place, long rounds, long score, bool left_game, bool dead, bool no_team, real_rgb_color const *player_color, bool dimmed, s_score_data::s_player_row *player_row, s_score_data *score_data);
 real alpha_to_row_alpha(real alpha, long row_index, long row_count);
-#endif
 void seconds_to_unicode_time_string(long seconds, c_static_wchar_string<512> *buffer);
 void game_engine_predict_resources(void);
 bool game_engine_nearby_player_running_towards_object(long object_index);
@@ -602,8 +584,8 @@ static void game_engine_recompute_active_teams(void)
 	long current_active_teams = 0;
 	long ever_active_teams = 0;
 
-	match_assert(THIS_FILE, 1072, game_is_authoritative());
-	match_assert(THIS_FILE, 1073, game_engine_has_teams());
+	match_assert(THIS_FILE, 1143, game_is_authoritative());
+	match_assert(THIS_FILE, 1144, game_engine_has_teams());
 
 	c_data_iterator<player_datum> player_iterator;
 	player_iterator.begin(player_data);
@@ -669,14 +651,12 @@ void game_engine_game_ending(void)
 	if (current_game_engine())
 	{
 		current_game_engine()->game_ending();
-#ifndef TAG_BUILD
 		simulation_action_game_engine_globals_delete();
 		simulation_action_game_statborg_delete();
 		for (long player_absolute_index = 0; player_absolute_index < k_maximum_players; player_absolute_index++)
 		{
 			simulation_action_game_engine_player_delete((short)player_absolute_index);
 		}
-#endif
 	}
 }
 
@@ -690,7 +670,25 @@ long game_engine_get_player_assists(long player_index);
 
 long game_engine_get_team_score(long team_index);
 
-void game_engine_get_timer(long *timer_type, long *timer_seconds);
+void game_engine_get_timer(long *timer_type, long *timer_seconds)
+{
+	match_assert(THIS_FILE, 1463, timer_type);
+	match_assert(THIS_FILE, 1464, timer_seconds);
+
+	if (current_game_variant()->round_time_limit != 0)
+	{
+		*timer_type = _game_engine_timer_remaining;
+		*timer_seconds = MAX(game_engine_globals->round_timer_in_seconds, 0);
+	}
+	else
+	{
+		*timer_type = _game_engine_timer_elapsed;
+		*timer_seconds = MAX(game_engine_globals->round_timer_in_seconds, 0);
+	}
+
+	match_assert(THIS_FILE, 1477, *timer_type>=0&&*timer_type<k_game_engine_timer_count);
+	match_assert(THIS_FILE, 1478, *timer_seconds>=0);
+}
 
 real game_engine_get_player_value(long player_index, long value_type);
 
@@ -837,7 +835,22 @@ void game_engine_get_place_string(long place, c_static_wchar_string<512> *string
 	game_engine_get_universal_string(place_string_id, string);
 }
 
-void game_engine_get_score_string(long score, c_static_wchar_string<512> *string);
+void game_engine_get_score_string(long score, c_static_wchar_string<512> *string)
+{
+	match_assert(THIS_FILE, 2020, string != NULL);
+
+	switch (current_game_variant()->game_engine_index)
+	{
+	case _game_engine_type_oddball:
+	case _game_engine_type_king:
+	case _game_engine_type_territories:
+		seconds_to_unicode_time_string(score, string);
+		break;
+	default:
+		string->print(L"%d", score);
+		break;
+	}
+}
 
 void get_postgame_hilite_colors(real_argb_color *normal, real_argb_color *column_hilite, real_argb_color *winner)
 {
@@ -880,11 +893,7 @@ void game_engine_render(void)
 {
 	long player_index = player_index_from_user_index(render.user_index);
 
-#ifdef TAG_BUILD
-	if (player_index != NONE && current_game_engine())
-#else
 	if (player_index != NONE && current_game_engine() && !hud_rendering_disabled())
-#endif
 	{
 		current_game_engine()->render(player_index);
 		game_results_render();
@@ -945,7 +954,7 @@ void game_engine_garbage_collect_for_round_switch(void)
 				player_datum *player = player_iterator.get_datum();
 
 				object_delete_immediately(player->unit_index);
-				match_assert(THIS_FILE, 2536, player->unit_index==NONE);
+				match_assert(THIS_FILE, 2748, player->unit_index==NONE);
 			}
 		}
 
@@ -1032,6 +1041,197 @@ long game_engine_get_type(void)
 }
 
 long match_game_type(long game_engine_type, long game_type_count, short const *game_type);
+
+long c_candy_monitor_manager::get_remapped_light_land_vehicle_from_setting_index(long definition_index, char setting_index, string_id *variant_name)
+{
+	long remapped_vehicle_index = definition_index;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2706, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+	switch (setting_index)
+	{
+	case _game_variant_light_land_vehicle_map_default:
+		break;
+	case _game_variant_light_land_vehicle_warthog:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2714, runtime_data)->vehicles, _vehicle_list_warthog, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_light_land_vehicle_gauss_warthog:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2719, runtime_data)->vehicles, _vehicle_list_warthog, tag_reference)->index;
+		*variant_name = _string_id_gauss;
+		break;
+	case _game_variant_light_land_vehicle_ghost:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2724, runtime_data)->vehicles, _vehicle_list_ghost, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_light_land_vehicle_unused4:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2729, runtime_data)->vehicles, _vehicle_list_unused6, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_light_land_vehicle_spectre:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2734, runtime_data)->vehicles, _vehicle_list_spectre, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_light_land_vehicle_random:
+		do
+		{
+			remapped_vehicle_index = get_remapped_light_land_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random land vehicle", THIS_FILE, 2741, _game_variant_light_land_vehicle_warthog, _game_variant_light_land_vehicle_random), variant_name);
+		}
+		while (remapped_vehicle_index == NONE);
+		break;
+	case _game_variant_light_land_vehicle_none:
+		remapped_vehicle_index = NONE;
+		break;
+	}
+
+	return remapped_vehicle_index;
+}
+
+long c_candy_monitor_manager::get_remapped_heavy_land_vehicle_from_setting_index(long definition_index, char setting_index, string_id *variant_name)
+{
+	long remapped_vehicle_index = definition_index;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2761, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+	switch (setting_index)
+	{
+	case _game_variant_heavy_land_vehicle_map_default:
+		break;
+	case _game_variant_heavy_land_vehicle_scorpion:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2769, runtime_data)->vehicles, _vehicle_list_scorpion, tag_reference)->index;
+		*variant_name = _string_id_multiplayer;
+		break;
+	case _game_variant_heavy_land_vehicle_wraith:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2774, runtime_data)->vehicles, _vehicle_list_wraith, tag_reference)->index;
+		*variant_name = _string_id_multiplayer;
+		break;
+	case _game_variant_heavy_land_vehicle_random:
+		do
+		{
+			remapped_vehicle_index = get_remapped_heavy_land_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random heavy land vehicle", THIS_FILE, 2781, _game_variant_heavy_land_vehicle_scorpion, _game_variant_heavy_land_vehicle_random), variant_name);
+		}
+		while (remapped_vehicle_index == NONE);
+		break;
+	case _game_variant_heavy_land_vehicle_none:
+		remapped_vehicle_index = NONE;
+		break;
+	}
+
+	return remapped_vehicle_index;
+}
+
+long c_candy_monitor_manager::get_remapped_flying_vehicle_from_setting_index(long definition_index, char setting_index, string_id *variant_name)
+{
+	long remapped_vehicle_index = definition_index;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2801, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+	switch (setting_index)
+	{
+	case _game_variant_flying_vehicle_map_default:
+		break;
+	case _game_variant_flying_vehicle_on:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2810, runtime_data)->vehicles, _vehicle_list_banshee, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_flying_vehicle_unused2:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2815, runtime_data)->vehicles, _vehicle_list_banshee, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_flying_vehicle_random:
+		do
+		{
+			remapped_vehicle_index = get_remapped_flying_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random flying vehicle", THIS_FILE, 2822, _game_variant_flying_vehicle_on, _game_variant_flying_vehicle_random), variant_name);
+		}
+		while (remapped_vehicle_index == NONE);
+		break;
+	case _game_variant_flying_vehicle_none:
+		remapped_vehicle_index = NONE;
+		break;
+	}
+
+	return remapped_vehicle_index;
+}
+
+long c_candy_monitor_manager::get_remapped_turret_vehicle_from_setting_index(long definition_index, char setting_index, string_id *variant_name)
+{
+	long remapped_vehicle_index = definition_index;
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2842, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+
+	switch (setting_index)
+	{
+	case _game_variant_turret_vehicle_map_default:
+		break;
+	case _game_variant_turret_vehicle_machine_gun:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2850, runtime_data)->vehicles, _vehicle_list_machine_gun_turret, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_turret_vehicle_unused2:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2855, runtime_data)->vehicles, _vehicle_list_unused9, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_turret_vehicle_unused3:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2860, runtime_data)->vehicles, _vehicle_list_unused8, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_turret_vehicle_needler_turret:
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2865, runtime_data)->vehicles, _vehicle_list_needler_turret, tag_reference)->index;
+		*variant_name = _string_id_empty_string;
+		break;
+	case _game_variant_turret_vehicle_random:
+		do
+		{
+			remapped_vehicle_index = get_remapped_turret_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random turret vehicle", THIS_FILE, 2872, _game_variant_turret_vehicle_machine_gun, _game_variant_turret_vehicle_random), variant_name);
+		}
+		while (remapped_vehicle_index == NONE);
+		break;
+	case _game_variant_turret_vehicle_none:
+		remapped_vehicle_index = NONE;
+		break;
+	}
+
+	return remapped_vehicle_index;
+}
+
+long c_candy_monitor_manager::remap_vehicle_definition_by_classification(long definition_index, char classification, string_id *variant_name)
+{
+	long remapped_definition_index = definition_index;
+
+	switch (classification)
+	{
+	case _netgame_equipment_classification_primary_light_land_vehicle:
+		remapped_definition_index = get_remapped_light_land_vehicle_from_setting_index(definition_index, current_game_variant()->primary_light_land_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_secondary_light_land_vehicle:
+		remapped_definition_index = get_remapped_light_land_vehicle_from_setting_index(definition_index, current_game_variant()->secondary_light_land_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_primary_heavy_land_vehicle:
+		remapped_definition_index = get_remapped_heavy_land_vehicle_from_setting_index(definition_index, current_game_variant()->primary_heavy_land_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_primary_flying_vehicle:
+		remapped_definition_index = get_remapped_flying_vehicle_from_setting_index(definition_index, current_game_variant()->primary_flying_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_secondary_heavy_land_vehicle:
+		remapped_definition_index = get_remapped_heavy_land_vehicle_from_setting_index(definition_index, current_game_variant()->secondary_heavy_land_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_primary_turret_vehicle:
+		remapped_definition_index = get_remapped_turret_vehicle_from_setting_index(definition_index, current_game_variant()->primary_turret_vehicle, variant_name);
+		break;
+	case _netgame_equipment_classification_secondary_turret_vehicle:
+		remapped_definition_index = get_remapped_turret_vehicle_from_setting_index(definition_index, current_game_variant()->secondary_turret_vehicle, variant_name);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 3149);
+		break;
+	}
+
+	return remapped_definition_index;
+}
 
 void c_candy_monitor_manager::initialize_for_new_round()
 {
@@ -1188,27 +1388,112 @@ bool game_engine_team_is_enemy(short our_team, short other_team)
 	return enemy;
 }
 
-#ifdef TAG_BUILD
-void game_engine_handle_tag_changes(void);
-#endif
-
 void game_engine_multiplayer_weapon_register(long weapon_index, short multiplayer_weapon_identifier);
 
-void game_engine_multiplayer_weapon_deregister(long weapon_index);
+void game_engine_multiplayer_weapon_deregister(long weapon_index)
+{
+	if (current_game_engine())
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		s_multiplayer_weapon_tracker *tracker = game_engine_multiplayer_weapon_get_internal(weapon_index);
+		long tracker_index;
+
+		match_assert(THIS_FILE, 6121, tracker);
+		if (tracker->owner_unit_index != NONE)
+		{
+			game_engine_multiplayer_weapon_drop_internal(weapon_index, weapon->item.inventory_unit_index);
+		}
+		match_vassert(THIS_FILE, 6128, !weapon->weapon.flags.test(_weapon_multiplayer_inventory_flag), "!TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_inventory_flag)");
+		match_assert(THIS_FILE, 6129, tracker->owner_unit_index==NONE);
+		match_assert(THIS_FILE, 6130, tracker->owner_player_index==NONE);
+
+		current_game_engine()->multiplayer_weapon_deregister(weapon_index);
+		weapon->weapon.flags.set(_weapon_multiplayer_tracking_bit, false);
+		weapon->weapon.multiplayer_weapon_identifier = NONE;
+		simulation_action_object_update(weapon_index, FLAG(_simulation_weapon_update_multiplayer_weapon_identifier_bit));
+
+		tracker_index = tracker - &game_engine_globals->multiplayer_weapons[0];
+		match_assert(THIS_FILE, 6146, tracker_index>=0 && tracker_index<game_engine_globals->multiplayer_weapon_count && tracker_index<NUMBEROF(game_engine_globals->multiplayer_weapons));
+		if (tracker_index < game_engine_globals->multiplayer_weapon_count - 1)
+		{
+			game_engine_globals->multiplayer_weapons[tracker_index] = game_engine_globals->multiplayer_weapons[game_engine_globals->multiplayer_weapon_count - 1];
+		}
+		game_engine_globals->multiplayer_weapon_count--;
+	}
+}
 
 void game_engine_multiplayer_weapon_picked_up(long weapon_index, long unit_index);
 
-void game_engine_multiplayer_weapon_dropped(long weapon_index, long unit_index);
+void game_engine_multiplayer_weapon_dropped(long weapon_index, long unit_index)
+{
+	if (current_game_engine())
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
 
-void game_engine_multiplayer_weapon_handle_player_change(long weapon_index);
+		match_vassert(THIS_FILE, 7246, !weapon->item.flags.test(_item_in_unit_inventory_bit), "!TEST_FLAG(weapon->item.flags, _item_in_unit_inventory_bit)");
+		match_assert(THIS_FILE, 7247, weapon->item.inventory_unit_index==NONE);
+		game_engine_multiplayer_weapon_drop_internal(weapon_index, unit_index);
+	}
+}
+
+void game_engine_multiplayer_weapon_handle_player_change(long weapon_index)
+{
+	if (current_game_engine())
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		s_multiplayer_weapon_tracker *tracker = game_engine_multiplayer_weapon_get_internal(weapon_index);
+
+		match_assert(THIS_FILE, 7266, tracker->owner_unit_index==weapon->item.inventory_unit_index);
+		if (tracker->owner_unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(tracker->owner_unit_index);
+
+			tracker->owner_player_index = unit->unit.player_index;
+		}
+	}
+}
 
 void game_engine_multiplayer_weapon_reset(long weapon_index, real_point3d const *position);
 
-s_multiplayer_weapon_tracker *game_engine_multiplayer_weapon_get_internal(long weapon_index);
+static s_multiplayer_weapon_tracker *game_engine_multiplayer_weapon_get_internal(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	s_multiplayer_weapon_tracker *tracker = NULL;
+
+	match_assert(THIS_FILE, 6279, current_game_engine());
+	match_vassert(THIS_FILE, 6282, weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit), "TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_tracking_bit)");
+	match_assert(THIS_FILE, 6283, weapon->weapon.multiplayer_weapon_identifier>=0 && weapon->weapon.multiplayer_weapon_identifier<k_multiplayer_maximum_weapon_identifiers);
+	for (long tracker_index = 0; tracker_index < game_engine_globals->multiplayer_weapon_count; tracker_index++)
+	{
+		if (game_engine_globals->multiplayer_weapons[tracker_index].weapon_index == weapon_index)
+		{
+			match_assert(THIS_FILE, 6290, tracker==NULL);
+			tracker = &game_engine_globals->multiplayer_weapons[tracker_index];
+			match_assert(THIS_FILE, 6294, tracker->multiplayer_weapon_identifier==weapon->weapon.multiplayer_weapon_identifier);
+		}
+	}
+	match_assert(THIS_FILE, 6299, tracker!=NULL);
+
+	return tracker;
+}
 
 s_multiplayer_weapon_tracker const *game_engine_multiplayer_weapon_get(short multiplayer_weapon_identifier);
 
-void game_engine_multiplayer_weapon_drop_internal(long weapon_index, long unit_index);
+void game_engine_multiplayer_weapon_drop_internal(long weapon_index, long unit_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	s_multiplayer_weapon_tracker *tracker = game_engine_multiplayer_weapon_get_internal(weapon_index);
+
+	match_assert(THIS_FILE, 7380, current_game_engine());
+	match_vassert(THIS_FILE, 7387, weapon->weapon.flags.test(_weapon_multiplayer_inventory_flag), "TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_inventory_flag)");
+	match_assert(THIS_FILE, 7388, tracker->owner_unit_index!=NONE);
+	match_assert(THIS_FILE, 7389, tracker->owner_unit_index==unit_index);
+
+	weapon->weapon.flags.set(_weapon_multiplayer_inventory_flag, false);
+	tracker->owner_unit_index = NONE;
+	tracker->owner_player_index = NONE;
+	current_game_engine()->multiplayer_weapon_dropped(weapon_index, unit_index);
+}
 
 void game_engine_multiplayer_weapons_delete_all(void);
 
@@ -1222,7 +1507,20 @@ bool game_engine_scoring_allowed(void);
 
 long game_engine_get_game_object_list(void);
 
-void game_engine_handle_deleted_object(long object_index);
+void game_engine_handle_deleted_object(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	if (TEST_FLAG(_object_mask_weapon, object->object.object_identifier.get_type()))
+	{
+		weapon_datum *weapon = (weapon_datum *)object;
+
+		if (weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit))
+		{
+			game_engine_multiplayer_weapon_deregister(object_index);
+		}
+	}
+}
 
 void game_engine_unit_entered_vehicle(long unit_index, long vehicle_index);
 
@@ -1303,9 +1601,7 @@ bool game_engine_hud_get_state_message(long player_index, wchar_t *buffer, long 
 bool game_engine_get_change_colors(s_player_appearance *appearance, short team_index, real_rgb_color *colors)
 {
 	long team_index_override = NONE;
-#ifndef TAG_BUILD
 	bool custom_colors_used = team_index == NONE;
-#endif
 	bool game_engine_active = false;
 
 	/* the trailing false is needed for the match */
@@ -1317,10 +1613,8 @@ bool game_engine_get_change_colors(s_player_appearance *appearance, short team_i
 		}
 		game_engine_active = true;
 	}
-#ifndef TAG_BUILD
 
 	network_get_player_colors((short)team_index_override, custom_colors_used, appearance, colors);
-#endif
 
 	return game_engine_active;
 }
@@ -1329,11 +1623,7 @@ bool game_engine_get_hud_interface_state(long user_index, game_engine_interface_
 
 void game_engine_get_team_color(long team_index, real_rgb_color *color)
 {
-#ifdef TAG_BUILD
-	*color = *global_real_rgb_white;
-#else
 	*color = network_get_team_color((short)team_index);
-#endif
 }
 
 void game_engine_set_desired_state(long state_index);
@@ -1354,7 +1644,6 @@ bool game_engine_test_trait(long player_index, long trait)
 	return result;
 }
 
-#ifndef TAG_BUILD
 template<long k_string_length>
 void in_game_score_build_block(s_score_data::s_block<k_string_length> *block, wchar_t const *string, long string_length, rectangle2d const *bounds, real_argb_color const *background_color, real_argb_color const *text_color, bool centered);
 
@@ -1369,7 +1658,6 @@ void in_game_score_render_block_netstats(s_score_data::s_block<k_string_length> 
 
 template<long k_string_length>
 void in_game_score_render_block_text(s_score_data::s_block<k_string_length> *block);
-#endif
 
 /* the name is a guess */
 void in_game_score_initialize_widths(s_score_data *score_data, real scale);
@@ -1381,7 +1669,6 @@ long in_game_score_get_team_name_width(s_score_data *score_data);
 long in_game_score_get_player_name_width(s_score_data *score_data);
 
 void game_engine_rasterize_in_game_score(long player_index, real alpha);
-#ifndef TAG_BUILD
 
 void in_game_score_render_outline(s_score_data const *score_data, s_score_data::s_player_row const *player_row);
 
@@ -1396,7 +1683,6 @@ void build_team_row(point2d const *origin, real alpha, wchar_t const *team_name,
 void build_player_row(point2d const *origin, real alpha, long player_index, wchar_t const *player_name, long place, long rounds, long score, bool left_game, bool dead, bool no_team, real_rgb_color const *player_color, bool dimmed, s_score_data::s_player_row *player_row, s_score_data *score_data);
 
 real alpha_to_row_alpha(real alpha, long row_index, long row_count);
-#endif
 
 bool game_engine_hud_should_render_messages(long player_index);
 
@@ -1549,8 +1835,8 @@ void game_engine_get_universal_string(string_id string, c_static_wchar_string<51
 	if (globals && globals->multiplayer_globals.index != NONE)
 	{
 		s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, globals->multiplayer_globals.index);
-		s_multiplayer_universal_globals_definition *universal_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9244, multiplayer_globals)->universal, 0, s_multiplayer_universal_globals_definition);
-		match_assert(THIS_FILE, 9246, universal_data);
+		s_multiplayer_universal_globals_definition *universal_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 10541, multiplayer_globals)->universal, 0, s_multiplayer_universal_globals_definition);
+		match_assert(THIS_FILE, 10543, universal_data);
 
 		if (universal_data->multiplayer_text.index != NONE)
 		{
@@ -1563,7 +1849,12 @@ void game_engine_update_player_target(long player_index);
 
 void game_engine_render_debug(void);
 
-void game_engine_globals_set_simulation_entity(long entity_index);
+void game_engine_globals_set_simulation_entity(long entity_index)
+{
+	match_assert(THIS_FILE, 10631, current_game_engine());
+
+	game_engine_globals->simulation_entity_index = entity_index;
+}
 
 long game_engine_globals_get_simulation_entity(void)
 {
@@ -1577,7 +1868,12 @@ long game_engine_globals_get_simulation_entity(void)
 	return entity_index;
 }
 
-void game_engine_globals_set_statborg_simulation_entity(long entity_index);
+void game_engine_globals_set_statborg_simulation_entity(long entity_index)
+{
+	match_assert(THIS_FILE, 10653, current_game_engine());
+
+	game_engine_globals->statborg_simulation_entity_index = entity_index;
+}
 
 long game_engine_globals_get_statborg_simulation_entity(void)
 {
@@ -1591,7 +1887,13 @@ long game_engine_globals_get_statborg_simulation_entity(void)
 	return entity_index;
 }
 
-void game_engine_globals_set_player_entity(short absolute_player_index, long entity_index);
+void game_engine_globals_set_player_entity(short absolute_player_index, long entity_index)
+{
+	match_assert(THIS_FILE, 10676, current_game_engine());
+	match_assert(THIS_FILE, 10677, absolute_player_index>=0 && absolute_player_index<k_maximum_multiplayer_players);
+
+	game_engine_globals->player_simulation_entity_indices[absolute_player_index] = entity_index;
+}
 
 long game_engine_globals_get_player_entity(short absolute_player_index);
 
@@ -1665,11 +1967,7 @@ real game_engine_bomb_get_arming_theta(long weapon_index)
 
 	if (current_game_variant()->game_engine_index == _game_engine_type_assault)
 	{
-#ifdef TAG_BUILD
-		return result;
-#else
 		return ctf_bomb_get_arming_theta(weapon_index);
-#endif
 	}
 
 	return result;
@@ -1715,3 +2013,1444 @@ bool game_engine_restricts_object_creation_from_effects(void);
 /* The weapons, grenades and one vehicle of the multiplayer get other values than the tags have (the changes of the later title updates of the Xbox).
 The name of the function is a guess. */
 void game_engine_fix_multiplayer_tags(void);
+
+void game_engine_end_round_with_winner(long winner_index, bool end_game);
+void game_engine_recompute_team_score(long team_index, long player_adjustment);
+short game_engine_get_next_shot_id(void);
+bool game_engine_player_is_out_to_force_even_teams(long player_index);
+bool game_engine_player_is_out_of_lives(long player_index);
+long game_engine_compare_scores(long score_a, long score_b);
+
+
+void game_engine_player_added(long player_index)
+{
+	if (current_game_engine())
+	{
+		long const k_player_added_message_grace_period = 1;
+		long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+		if (game_is_authoritative() && game_engine_has_teams())
+		{
+			game_engine_recompute_active_teams();
+		}
+
+		current_game_engine()->player_added(player_index);
+		game_engine_get_statborg()->player_added(player_index);
+
+		if (game_ticks_to_seconds((real)game_time_get()) > k_player_added_message_grace_period)
+		{
+			s_game_engine_event_data event_data;
+
+			game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_player_joined, &event_data);
+			game_engine_set_event_cause_player_and_team(player_index, &event_data);
+			game_engine_handle_event(&event_data);
+		}
+
+		if (game_is_authoritative())
+		{
+			player_datum *player = player_get(player_index);
+			player->multiplayer.remaining_lives = current_game_variant()->lives_per_round == 0 ? NONE : current_game_variant()->lives_per_round;
+			simulation_action_game_engine_player_update((short)player_absolute_index, FLAG(_simulation_game_engine_player_update_lives_remaining_bit));
+		}
+
+		{
+			player_datum *player = player_get(player_index);
+			if (player->user_index != NONE)
+			{
+				game_engine_globals->fade_to_black_amount[player->user_index] = 1.0f;
+				SET_FLAG(game_engine_globals->fade_to_black_cache_latch, player->user_index, true);
+			}
+		}
+
+		game_results_notify_player_indices_changed();
+		game_results_statistic_set(player_absolute_index, NONE, _game_results_statistic_games_played, 1);
+	}
+}
+
+void game_engine_player_left(long player_index)
+{
+	if (current_game_engine())
+	{
+		if (game_is_authoritative() && game_engine_has_teams())
+		{
+			game_engine_recompute_active_teams();
+		}
+
+		current_game_engine()->player_left(player_index);
+		game_engine_get_statborg()->player_left(player_index);
+
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_player_quit, &event_data);
+		game_engine_set_event_cause_player_and_team(player_index, &event_data);
+		game_engine_handle_event(&event_data);
+
+		game_results_notify_player_indices_changed();
+		simulation_action_game_engine_player_update((short)player_index, FLAG(_simulation_game_engine_player_update_active_in_game_bit));
+	}
+}
+
+void game_engine_player_rejoined(long player_index)
+{
+	if (current_game_engine())
+	{
+		long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+		if (game_is_authoritative() && game_engine_has_teams())
+		{
+			game_engine_recompute_active_teams();
+		}
+
+		current_game_engine()->player_rejoined(player_index);
+		game_engine_get_statborg()->player_rejoined(player_index);
+
+		{
+			s_game_engine_event_data event_data;
+
+			game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_player_rejoined, &event_data);
+			game_engine_set_event_cause_player_and_team(player_index, &event_data);
+			game_engine_send_event(&event_data);
+		}
+
+		game_results_notify_player_indices_changed();
+		game_results_statistic_set(player_absolute_index, NONE, _game_results_statistic_games_played, 1);
+	}
+}
+
+void game_engine_player_indices_swapped(long player_absolute_index_a, long player_absolute_index_b)
+{
+	if (current_game_engine())
+	{
+		game_engine_get_statborg()->player_indices_swapped(player_absolute_index_a, player_absolute_index_b);
+	}
+}
+
+void game_engine_player_prepare_to_change_team(long player_index, short team_index)
+{
+	if (current_game_engine() && game_engine_has_teams() && !game_is_predicted())
+	{
+		player_datum *player = player_get(player_index);
+		if (team_index != player->configuration.team_index && player->unit_index != NONE)
+		{
+			random_seed_allow_use();
+			object_kill_instantly(player->unit_index, false, true, true, NULL);
+			random_seed_disallow_use();
+
+			if (player->unit_index != NONE)
+			{
+				error(_error_silent, "### ERROR killed player 0x%08X but failed to detach from unit 0x%08X %s", player_index, player->unit_index, object_describe(player->unit_index));
+				player_set_unit_index(player_index, NONE);
+				player->respawn_timer = 2 * game_tick_rate();
+			}
+		}
+	}
+}
+
+void game_engine_player_changed_teams(long player_index, short old_team_index, short new_team_index)
+{
+	if (current_game_engine() && game_engine_has_teams())
+	{
+		game_engine_get_statborg()->player_changed_teams(player_index, old_team_index, new_team_index);
+		current_game_engine()->player_changed_teams(player_index);
+
+		if (game_is_authoritative())
+		{
+			game_engine_recompute_active_teams();
+		}
+
+		if (game_time_get() > 1)
+		{
+			s_game_engine_event_data event_data;
+
+			game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_player_switched_team, &event_data);
+			game_engine_set_event_cause_player_and_team(player_index, &event_data);
+			event_data.effect_team_index = new_team_index;
+			game_engine_send_event(&event_data);
+		}
+		else
+		{
+			error(_error_silent, "Changed to team %d without sending event", new_team_index);
+		}
+	}
+}
+
+void game_engine_user_has_new_unit_index(long user_index)
+{
+	long player_index = player_index_from_user_index(user_index);
+
+	game_engine_globals->fade_to_black_amount[user_index] = 1.0f;
+	SET_FLAG(game_engine_globals->fade_to_black_cache_latch, user_index, true);
+
+	if (player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+		player->respawn_timer_seconds = current_game_variant()->respawn_time;
+	}
+}
+
+long game_engine_get_player_score(long player_index)
+{
+	long result = 0;
+
+	c_game_statborg *statborg = game_engine_get_statborg();
+
+	if (statborg)
+	{
+		result = statborg->get_player_stat(player_index, _statborg_entry_round_score);
+	}
+
+	return result;
+}
+
+long game_engine_get_player_kills(long player_index)
+{
+	long result = 0;
+
+	c_game_statborg *statborg = game_engine_get_statborg();
+
+	if (statborg)
+	{
+		result = statborg->get_player_stat(player_index, _statborg_entry_kills);
+	}
+
+	return result;
+}
+
+long game_engine_get_player_deaths(long player_index)
+{
+	long result = 0;
+
+	c_game_statborg *statborg = game_engine_get_statborg();
+
+	if (statborg)
+	{
+		result = statborg->get_player_stat(player_index, _statborg_entry_deaths);
+	}
+
+	return result;
+}
+
+long game_engine_get_player_assists(long player_index)
+{
+	long result = 0;
+
+	c_game_statborg *statborg = game_engine_get_statborg();
+
+	if (statborg)
+	{
+		result = statborg->get_player_stat(player_index, _statborg_entry_assists);
+	}
+
+	return result;
+}
+
+long game_engine_get_team_score(long team_index)
+{
+	long score = NONE;
+
+	if (game_engine_get_statborg() && game_engine_has_teams() && game_engine_is_team_ever_active(team_index))
+	{
+		score = match_assert_return(THIS_FILE, 1453, game_engine_get_statborg())->get_team_stat(team_index, _statborg_entry_round_score);
+	}
+
+	return score;
+}
+
+bool game_engine_player_is_playing(long player_index)
+{
+	player_datum *player = player_get(player_index);
+	bool player_is_playing = false;
+
+	if (TEST_FLAG(player->flags, _player_active_in_game_bit) && !TEST_FLAG(player->flags, _player_left_game_bit))
+	{
+		if (player->configuration.team_index == NONE)
+		{
+		}
+		else if (player->unit_index != NONE)
+		{
+			player_is_playing = true;
+		}
+		else if (!TEST_FLAG(player->flags, _player_sitting_out_bit) && !game_engine_player_is_out_of_lives(player_index))
+		{
+			player_is_playing = true;
+		}
+	}
+
+	return player_is_playing;
+}
+
+bool team_has_players(long team_index)
+{
+	c_player_in_game_iterator player_iterator;
+	bool result = false;
+
+	player_iterator.begin();
+	while (player_iterator.next())
+	{
+		if (game_engine_player_is_playing(player_iterator.get_index()))
+		{
+			player_datum *player = player_iterator.get_datum();
+
+			match_assert(THIS_FILE, 1666, player->configuration.team_index!=NONE);
+
+			if (player->configuration.team_index == team_index)
+			{
+				result = true;
+				break;
+			}
+		}
+	}
+
+	return result;
+}
+
+bool game_engine_hud_should_render(long player_index)
+{
+	player_datum *player = player_get(player_index);
+	bool should_render = true;
+
+	if (current_game_engine() && game_engine_get_scoreboard_alpha(player->user_index) >= 1.0f)
+	{
+		should_render = false;
+	}
+
+	return should_render;
+}
+
+void game_engine_spawn_monitor_detach(long monitor_index, long object_index)
+{
+	game_engine_globals->candy_monitor_manager.detach_object(monitor_index, object_index);
+}
+
+void game_engine_update_player_always_invis(long player_index)
+{
+	if (game_engine_running() && game_engine_test_trait(player_index, _game_trait_invisible))
+	{
+		player_datum *player = player_get(player_index);
+		if (player->unit_index != NONE)
+		{
+			player_handle_powerup_minor(player_index, _player_powerup_active_camouflage, game_seconds_to_ticks_round(0.5f));
+		}
+	}
+}
+
+bool game_engine_in_round(void)
+{
+	bool in_round = false;
+
+	if (current_game_engine() && game_engine_globals->current_state == _game_engine_state_in_round && (game_is_predicted() || game_engine_globals->desired_state == _game_engine_state_in_round))
+	{
+		in_round = true;
+	}
+
+	return in_round;
+}
+
+bool game_engine_adjust_player_score(long player_index, long score_adjustment)
+{
+	match_assert(THIS_FILE, 4402, game_is_authoritative());
+
+	bool success = false;
+	if (game_engine_in_round())
+	{
+		if (player_index != NONE)
+		{
+			c_game_statborg *statborg = game_engine_get_statborg();
+			long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+			player_datum *player = player_get(player_index);
+
+			statborg->adjust_player_stat(absolute_player_index, _statborg_entry_round_score, (short)score_adjustment, NONE, false);
+			success = true;
+
+			if (game_engine_has_teams() && player->configuration.team_index != NONE)
+			{
+				game_engine_recompute_team_score(player->configuration.team_index, score_adjustment);
+			}
+			else if (!game_engine_has_teams() && score_adjustment > 0 && current_game_variant()->score_to_win_round &&
+				statborg->get_player_stat(player_index, _statborg_entry_round_score) >= current_game_variant()->score_to_win_round)
+			{
+				game_engine_end_round_with_winner(player_index, false);
+			}
+
+			game_engine_scoring_update_leaders_make_dirty();
+		}
+		else
+		{
+			error(_error_category_multiplayer, _error_silent, "game_engine_adjust_score: no player index?!");
+		}
+	}
+
+	return success;
+}
+
+void game_engine_adjust_player_results_statistic(long player_index, bool pass_to_team, long statistic, long score_adjustment)
+{
+	player_datum *player = player_get(player_index);
+	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+	game_results_statistic_increment(absolute_player_index, pass_to_team ? player->configuration.team_index : NONE, (e_game_results_statistic)statistic, score_adjustment);
+}
+
+void game_engine_end_round_internal(bool suppress_round_end_message)
+{
+	game_engine_set_desired_state(_game_engine_state_post_round);
+
+	if (!game_is_predicted() && !game_is_finished() && !suppress_round_end_message)
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_round_over, &event_data);
+		game_engine_send_event(&event_data);
+	}
+}
+
+void game_engine_update_player_speeds(void)
+{
+	c_player_with_unit_iterator player_iterator;
+
+	player_iterator.begin();
+	while (player_iterator.next())
+	{
+		long player_index = player_iterator.get_index();
+		player_datum *player = player_iterator.get_datum();
+		real current_speed = player->multiplayer.speed_multiplier;
+		real desired_speed = 1.0f;
+
+		if (current_game_engine())
+		{
+			desired_speed = current_game_engine()->get_desired_player_speed(player_index);
+		}
+
+		if (current_speed != desired_speed)
+		{
+#ifndef TAG_BUILD
+			long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+#endif
+			real new_speed = 1.0f;
+
+			if (current_speed > desired_speed)
+			{
+				new_speed = desired_speed;
+			}
+			else
+			{
+				real speed_change = 0.15f / game_tick_rate();
+				new_speed = PIN(current_speed + speed_change, 0.0f, desired_speed);
+			}
+
+			player->multiplayer.speed_multiplier = new_speed;
+			simulation_action_game_engine_player_update((short)absolute_player_index, FLAG(_simulation_game_engine_player_update_speed_multiplier_bit));
+		}
+	}
+}
+
+void game_engine_update_score_and_standing(void)
+{
+	if (game_engine_has_teams())
+	{
+		bool teams_are_tied = game_engine_are_teams_tied();
+		word handled_teams = 0;
+
+		for (long absolute_player_index = 0; absolute_player_index < k_maximum_players; absolute_player_index++)
+		{
+			player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, absolute_player_index);
+			if (player && player->configuration.team_index != NONE)
+			{
+				long player_index = BUILD_DATUM_INDEX(player->identifier, absolute_player_index);
+				c_game_statborg *gs = game_engine_get_statborg();
+				match_assert(THIS_FILE, 5167, gs);
+				long player_score = 0;
+				if (gs)
+				{
+					player_score = gs->get_player_stat(player_index, _statborg_entry_total_score);
+				}
+				long player_standing = game_engine_get_player_place(player_index);
+
+				game_results_set_final_player_score_and_standing(absolute_player_index, player_score, player_standing);
+				if (!TEST_FLAG(player->flags, _player_left_game_bit))
+				{
+					long player_team_index = player->configuration.team_index;
+					if (player_team_index != NONE)
+					{
+						match_assert(THIS_FILE, 5181, game_engine_is_team_active(player_team_index));
+						game_results_statistic_set(absolute_player_index, player->configuration.team_index, _game_results_statistic_games_completed, 1);
+						if (!teams_are_tied && game_engine_get_team_place(player_team_index) == 0)
+						{
+							game_results_statistic_set(absolute_player_index, player->configuration.team_index, _game_results_statistic_games_won, 1);
+						}
+					}
+				}
+
+				if (player->configuration.team_index != NONE && !TEST_FLAG(handled_teams, player->configuration.team_index))
+				{
+					long team_score = game_engine_get_statborg()->get_team_stat(player->configuration.team_index, _statborg_entry_total_score);
+					long team_standing = game_engine_get_team_place(player->configuration.team_index);
+
+					game_results_set_final_team_score_and_standing(player->configuration.team_index, team_score, team_standing);
+					SET_FLAG(handled_teams, player->configuration.team_index, true);
+				}
+			}
+		}
+	}
+	else
+	{
+		bool players_are_tied = game_engine_are_players_tied();
+
+		for (long absolute_player_index = 0; absolute_player_index < k_maximum_players; absolute_player_index++)
+		{
+			player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, absolute_player_index);
+			if (player && player->configuration.team_index != NONE)
+			{
+				long player_index = BUILD_DATUM_INDEX(player->identifier, absolute_player_index);
+				long player_score = game_engine_get_statborg()->get_player_stat(player_index, _statborg_entry_total_score);
+				long player_standing = game_engine_get_player_place(player_index);
+
+				game_results_set_final_player_score_and_standing(absolute_player_index, player_score, player_standing);
+				if (!TEST_FLAG(player->flags, _player_left_game_bit))
+				{
+					game_results_statistic_set(absolute_player_index, NONE, _game_results_statistic_games_completed, 1);
+					if (!players_are_tied && game_engine_get_player_place(player_index) == 0)
+					{
+						game_results_statistic_set(absolute_player_index, NONE, _game_results_statistic_games_won, 1);
+					}
+				}
+			}
+		}
+	}
+}
+
+void game_engine_player_damaged_player(long attacking_player_index, long damaged_player_index, bool friendly_fire)
+{
+	if (!datum_try_and_get(player_data, attacking_player_index))
+	{
+		attacking_player_index = NONE;
+	}
+	if (!datum_try_and_get(player_data, damaged_player_index))
+	{
+		damaged_player_index = NONE;
+	}
+
+	if (damaged_player_index != NONE)
+	{
+		game_engine_set_player_waypoint_action(damaged_player_index, _player_waypoint_action_taking_damage);
+	}
+
+	if (current_game_engine() && damaged_player_index != NONE)
+	{
+		current_game_engine()->player_damaged_player(attacking_player_index, damaged_player_index, friendly_fire);
+	}
+}
+
+void game_engine_player_fired_weapon(long firing_player_index)
+{
+	game_engine_set_player_waypoint_action(firing_player_index, _player_waypoint_action_firing);
+}
+
+short game_engine_notify_shot_fired(long player_index, byte damage_reporting_info)
+{
+	short shot_id = NONE;
+
+	if (current_game_engine() && player_index != NONE)
+	{
+		long maximum_age = game_tick_rate() * 60;
+		player_datum *player = player_get(player_index);
+		long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+		long replaced_shot_index = 0;
+		long oldest_shot_age = 0;
+		long current_time = game_time_get();
+		long shot_index;
+
+		for (shot_index = 0; shot_index < k_shot_entries_per_player; shot_index++)
+		{
+			long age = current_time - player->shot_info[shot_index].game_time;
+
+			if (player->shot_info[shot_index].shot_id == NONE)
+			{
+				replaced_shot_index = shot_index;
+				break;
+			}
+			else if (age > maximum_age)
+			{
+				replaced_shot_index = shot_index;
+				break;
+			}
+			else if (age > oldest_shot_age)
+			{
+				replaced_shot_index = shot_index;
+				oldest_shot_age = age;
+			}
+		}
+
+		shot_id = game_engine_get_next_shot_id();
+		player->shot_info[replaced_shot_index].shot_id = shot_id;
+		player->shot_info[replaced_shot_index].damage_reporting_info = damage_reporting_info;
+		player->shot_info[replaced_shot_index].game_time = current_time;
+
+		e_game_results_tracked_damage_type damage_type = game_results_tracked_damage_type_from_damage_reporting_info(damage_reporting_info);
+		game_results_damage_statistic_increment(player_absolute_index, _game_results_damage_statistic_shots_fired, damage_type, 1);
+	}
+
+	return shot_id;
+}
+
+void game_engine_notify_shot_hit_player(long shooting_player_index, long shot_player_index, short shot_id)
+{
+	player_datum *shooting_player = (player_datum *)datum_try_and_get(player_data, shooting_player_index);
+	player_datum *shot_player = player_get(shot_player_index);
+
+	if (shot_id != NONE && shooting_player && current_game_engine() && game_engine_team_is_enemy(shot_player->configuration.team_index, shooting_player->configuration.team_index))
+	{
+		for (long index = 0; index < k_shot_entries_per_player; index++)
+		{
+			if (shooting_player->shot_info[index].shot_id == shot_id)
+			{
+				e_game_results_tracked_damage_type damage_type = game_results_tracked_damage_type_from_damage_reporting_info(shooting_player->shot_info[index].damage_reporting_info);
+				long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(shooting_player_index);
+
+				game_results_damage_statistic_increment(absolute_player_index, _game_results_damage_statistic_shots_hit, damage_type, 1);
+				shooting_player->shot_info[index].shot_id = NONE;
+			}
+		}
+	}
+}
+
+bool game_engine_player_is_out(long player_index)
+{
+	player_datum *player = player_get(player_index);
+	bool player_is_out = false;
+
+	match_assert(THIS_FILE, 6660, !game_is_predicted());
+
+	if (current_game_variant()->maximum_living_players > 0 && player->unit_index == NONE)
+	{
+		c_player_in_game_iterator player_iterator;
+		long living_player_count = 0;
+
+		player_is_out = true;
+		player_iterator.begin();
+		while (player_iterator.next())
+		{
+			player_datum *other_player = player_iterator.get_datum();
+
+			if ((!game_engine_has_teams() || player->configuration.team_index == other_player->configuration.team_index) &&
+				other_player->unit_index != NONE &&
+				other_player != player)
+			{
+				living_player_count++;
+			}
+		}
+
+		if (current_game_variant()->maximum_living_players > living_player_count)
+		{
+			long open_spawn_count = current_game_variant()->maximum_living_players - living_player_count;
+			long waiting_player_count = 0;
+
+			player_iterator.begin();
+			while (player_iterator.next())
+			{
+				player_datum *other_player = player_iterator.get_datum();
+
+				if ((!game_engine_has_teams() || player->configuration.team_index == other_player->configuration.team_index) &&
+					other_player->unit_index == NONE &&
+					other_player != player)
+				{
+					if (game_engine_player_is_out_of_lives(player_iterator.get_index()) ||
+						other_player->multiplayer.time_of_death > player->multiplayer.time_of_death ||
+						other_player->multiplayer.time_of_death == player->multiplayer.time_of_death && DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) < DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()))
+					{
+					}
+					else
+					{
+						waiting_player_count++;
+					}
+				}
+			}
+
+			if (waiting_player_count < open_spawn_count)
+			{
+				player_is_out = false;
+			}
+		}
+		else if (current_game_variant()->maximum_living_players < living_player_count)
+		{
+			error(_error_silent, "too many spawned players!");
+		}
+	}
+
+	return player_is_out;
+}
+
+bool game_engine_team_is_out_of_lives(long team_index)
+{
+	bool out_of_lives = false;
+
+	if (game_engine_has_teams() && current_game_variant()->lives_per_round > 0)
+	{
+		c_player_in_game_iterator player_iterator;
+
+		out_of_lives = true;
+		player_iterator.begin();
+		while (player_iterator.next())
+		{
+			if (player_iterator.get_datum()->configuration.team_index == team_index)
+			{
+				if (player_iterator.get_datum()->unit_index == NONE)
+				{
+					if (player_iterator.get_datum()->multiplayer.remaining_lives != 0)
+					{
+						out_of_lives = false;
+						break;
+					}
+				}
+				else
+				{
+					out_of_lives = false;
+					break;
+				}
+			}
+		}
+	}
+
+	return out_of_lives;
+}
+
+void game_engine_reset_player_respawn_timers(void)
+{
+	c_player_in_game_iterator player_iterator;
+
+	player_iterator.begin();
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+		long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index());
+		s_player_waypoint_data *waypoint = &game_engine_globals->player_waypoint_data[absolute_player_index];
+
+		player->respawn_timer = 0;
+		waypoint->last_living_location_valid = false;
+		simulation_action_game_engine_player_update((short)absolute_player_index, FLAG(_simulation_game_engine_player_update_respawn_timer_and_dead_location_bit));
+	}
+}
+
+void game_engine_reset_stats_for_round_switch(void)
+{
+	c_game_statborg *statborg = game_engine_get_statborg();
+	if (statborg)
+	{
+		game_engine_get_statborg()->stats_reset_for_round_switch();
+	}
+
+	game_engine_scoring_update_leaders_make_dirty();
+}
+
+bool game_engine_should_spawn_player(long player_index)
+{
+	bool should_spawn_player = true;
+
+	match_assert(THIS_FILE, 6955, game_is_authoritative());
+
+	if (current_game_engine())
+	{
+		player_datum *player = player_get(player_index);
+
+		if (!game_engine_player_is_playing(player_index))
+		{
+			should_spawn_player = false;
+		}
+		else if (!game_engine_in_round())
+		{
+			should_spawn_player = false;
+		}
+		else
+		{
+			if (player->respawn_timer > 0)
+			{
+				if (player->respawn_timer == game_seconds_integer_to_ticks(3) ||
+					player->respawn_timer == game_seconds_integer_to_ticks(2) ||
+					player->respawn_timer == game_seconds_integer_to_ticks(1))
+				{
+					s_game_engine_event_data event_data;
+
+					game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_respawn_tick, &event_data);
+					event_data.cause_player_index = player_index;
+					event_data.audience_player_index = player_index;
+					game_engine_send_event(&event_data);
+				}
+				else if (player->respawn_timer == 1)
+				{
+					s_game_engine_event_data event_data;
+
+					game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_respawn_final_tick, &event_data);
+					event_data.cause_player_index = player_index;
+					event_data.audience_player_index = player_index;
+					game_engine_send_event(&event_data);
+				}
+
+				player->respawn_timer--;
+				player->respawn_timer_seconds = player->respawn_timer / game_tick_rate();
+				player->respawn_timer_seconds = PIN(player->respawn_timer_seconds, 0, 1023);
+				simulation_action_game_engine_player_update((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), FLAG(_simulation_game_engine_player_update_respawn_timer_bit));
+			}
+
+			should_spawn_player = player->respawn_timer == 0;
+		}
+
+		if (should_spawn_player && game_engine_round_time_get() > 3 && game_engine_round_time_get() % 32 != DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) % 32)
+		{
+			should_spawn_player = false;
+		}
+	}
+
+	return should_spawn_player;
+}
+
+void game_engine_multiplayer_weapon_picked_up(long weapon_index, long unit_index)
+{
+	if (current_game_engine())
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		unit_datum *unit = unit_get(unit_index);
+		s_multiplayer_weapon_tracker *tracker = game_engine_multiplayer_weapon_get_internal(weapon_index);
+
+		match_vassert(THIS_FILE, 7215, weapon->item.flags.test(_item_in_unit_inventory_bit), "TEST_FLAG(weapon->item.flags, _item_in_unit_inventory_bit)");
+		match_assert(THIS_FILE, 7216, weapon->item.inventory_unit_index==unit_index);
+		match_vassert(THIS_FILE, 7219, !weapon->weapon.flags.test(_weapon_multiplayer_inventory_flag), "!TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_inventory_flag)");
+		match_assert(THIS_FILE, 7220, tracker->owner_unit_index==NONE);
+		match_assert(THIS_FILE, 7221, tracker->owner_player_index==NONE);
+
+		tracker->owner_unit_index = unit_index;
+		tracker->owner_player_index = unit->unit.player_index;
+		weapon->weapon.flags.set(_weapon_multiplayer_inventory_flag, true);
+		current_game_engine()->multiplayer_weapon_picked_up(weapon_index, unit_index);
+	}
+}
+
+void game_engine_multiplayer_weapon_reset(long weapon_index, real_point3d const *position)
+{
+	if (current_game_engine())
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+
+		match_vassert(THIS_FILE, 7286, weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit), "TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_tracking_bit)");
+		match_assert(THIS_FILE, 7287, weapon->weapon.multiplayer_weapon_identifier>=0 && weapon->weapon.multiplayer_weapon_identifier<k_multiplayer_maximum_weapon_identifiers);
+		if (weapon->weapon.flags.test(_weapon_multiplayer_inventory_flag))
+		{
+			match_assert(THIS_FILE, 7293, weapon->item.inventory_unit_index!=NONE);
+			unit_force_drop_weapon(weapon->item.inventory_unit_index, weapon_index, true);
+		}
+		match_vassert(THIS_FILE, 7298, !weapon->weapon.flags.test(_weapon_multiplayer_inventory_flag), "!TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_inventory_flag)");
+		match_assert(THIS_FILE, 7299, weapon->item.inventory_unit_index==NONE);
+		match_assert(THIS_FILE, 7300, weapon->object.parent_object_index==NONE);
+
+		object_set_position(weapon_index, position, global_forward3d, global_up3d, NULL);
+		object_reset(weapon_index);
+		render_object_invalidate_render_state(weapon_index);
+		weapon->item.last_relevant_time = NONE;
+		weapon->item.ignore_object_index = NONE;
+	}
+}
+
+s_multiplayer_weapon_tracker const *game_engine_multiplayer_weapon_get(short multiplayer_weapon_identifier)
+{
+	s_multiplayer_weapon_tracker *tracker = NULL;
+
+	if (current_game_engine())
+	{
+		for (long tracker_index = 0; tracker_index < game_engine_globals->multiplayer_weapon_count; tracker_index++)
+		{
+			if (game_engine_globals->multiplayer_weapons[tracker_index].multiplayer_weapon_identifier == multiplayer_weapon_identifier)
+			{
+				tracker = &game_engine_globals->multiplayer_weapons[tracker_index];
+				match_assert(THIS_FILE, 7364, tracker->weapon_index!=NONE);
+				break;
+			}
+		}
+	}
+
+	return tracker;
+}
+
+void game_engine_multiplayer_weapons_delete_all(void)
+{
+	long weapon_indices[k_maximum_multiplayer_weapons];
+	long weapon_count = 0;
+
+	for (long tracker_index = 0; tracker_index < game_engine_globals->multiplayer_weapon_count; tracker_index++)
+	{
+		match_assert(THIS_FILE, 7415, weapon_count<NUMBEROF(weapon_indices));
+		weapon_indices[weapon_count++] = game_engine_globals->multiplayer_weapons[tracker_index].weapon_index;
+	}
+
+	for (long weapon_num = 0; weapon_num < weapon_count; weapon_num++)
+	{
+		game_engine_multiplayer_weapon_deregister(weapon_indices[weapon_num]);
+		object_delete(weapon_indices[weapon_num]);
+	}
+}
+
+bool game_engine_scoring_allowed(void)
+{
+	bool can_score = false;
+
+	if (!game_is_predicted())
+	{
+		if (game_engine_globals->current_state == _game_engine_state_in_round && game_engine_globals->desired_state == _game_engine_state_in_round)
+		{
+			can_score = true;
+		}
+	}
+	else
+	{
+		error(_error_category_multiplayer, _error_silent, "game_engine_scoring_allowed called on a client! not allowed!!");
+	}
+
+	return can_score;
+}
+
+long game_engine_get_game_object_list(void)
+{
+	long object_list_index = object_list_new();
+
+	if (object_list_index != NONE && current_game_engine())
+	{
+		for (long tracker_index = 0; tracker_index < game_engine_globals->multiplayer_weapon_count; tracker_index++)
+		{
+			match_assert(THIS_FILE, 7587, game_engine_globals->multiplayer_weapons[tracker_index].weapon_index!=NONE);
+			object_list_add(object_list_index, game_engine_globals->multiplayer_weapons[tracker_index].weapon_index);
+		}
+	}
+
+	return object_list_index;
+}
+
+void game_engine_update_player_sitting_out(void)
+{
+	if (game_is_authoritative())
+	{
+		c_player_in_game_iterator player_iterator;
+
+		player_iterator.begin();
+		while (player_iterator.next())
+		{
+			long player_index = player_iterator.get_index();
+			player_datum *player = player_iterator.get_datum();
+			bool out = false;
+
+			if (game_engine_player_is_out(player_index) || game_engine_player_is_out_to_force_even_teams(player_index))
+			{
+				out = true;
+			}
+
+			if (out != TEST_FLAG(player->flags, _player_sitting_out_bit))
+			{
+				SET_FLAG(player->flags, _player_sitting_out_bit, out);
+				simulation_action_game_engine_player_update((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), FLAG(_simulation_game_engine_player_update_sitting_out_bit));
+			}
+		}
+	}
+}
+
+void game_engine_get_winning_status(long player_index, bool *winning, bool *tied)
+{
+	player_datum *player = player_get(player_index);
+	bool player_is_winning = true;
+	bool player_is_tied = false;
+
+	if (game_engine_has_teams())
+	{
+		long player_team_score = game_engine_get_team_score(player->configuration.team_index);
+
+		for (long team_index = 0; team_index < k_multiplayer_team_count; team_index++)
+		{
+			if (team_index != player->configuration.team_index && game_engine_is_team_ever_active(team_index))
+			{
+				long other_team_score = game_engine_get_team_score(team_index);
+				long comparison = game_engine_compare_scores(player_team_score, other_team_score);
+
+				if (comparison == 0)
+				{
+					player_is_tied = true;
+				}
+				if (comparison > 0)
+				{
+					player_is_winning = false;
+					break;
+				}
+			}
+		}
+	}
+	else
+	{
+		long current_player_score = game_engine_get_player_score(player_index);
+		c_player_in_game_iterator player_iterator;
+
+		player_iterator.begin();
+		while (player_iterator.next())
+		{
+			if (player_iterator.get_index() != player_index)
+			{
+				long other_player_score = game_engine_get_player_score(player_iterator.get_index());
+				long comparison = game_engine_compare_scores(current_player_score, other_player_score);
+
+				if (comparison == 0)
+				{
+					player_is_tied = true;
+				}
+				if (comparison > 0)
+				{
+					player_is_winning = false;
+					break;
+				}
+			}
+		}
+	}
+
+	if (player_is_winning)
+	{
+		*winning = player_is_winning;
+		*tied = player_is_tied;
+	}
+	else
+	{
+		*winning = false;
+		*tied = false;
+	}
+}
+
+bool game_engine_player_is_nearby(real_point3d const *point, real distance)
+{
+	c_player_with_unit_iterator player_iterator;
+	real squared_distance = distance * distance;
+	bool player_nearby = false;
+
+	player_iterator.begin();
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+		unit_datum *unit = unit_get(player->unit_index);
+
+		if (distance_squared3d(&unit->object.bounding_sphere_center, point) < squared_distance)
+		{
+			player_nearby = true;
+			break;
+		}
+	}
+
+	return player_nearby;
+}
+
+void game_engine_set_desired_state(long state_index)
+{
+	if (game_is_authoritative())
+	{
+		match_assert(THIS_FILE, 8686, state_index>=0 && state_index<k_game_engine_state_count);
+
+		game_engine_globals->desired_state = state_index;
+	}
+	else
+	{
+		match_vassert(THIS_FILE, 8692, false, "client tried to call game_engine_set_desired_state");
+	}
+}
+
+bool game_engine_hud_should_render_messages(long player_index)
+{
+	bool result = true;
+
+	if (game_engine_running() && player_index != NONE)
+	{
+		player_datum *player = player_get(player_index);
+
+		if (player->user_index != NONE && game_engine_get_scoreboard_alpha(player->user_index) >= 1.0f)
+		{
+			result = false;
+		}
+	}
+
+	return result;
+}
+
+bool game_engine_nearby_player_running_towards_object(long object_index)
+{
+	bool nearby_player_running_towards_object = false;
+	c_player_with_unit_iterator player_iterator;
+	real_point3d object_position;
+
+	object_get_origin(object_index, &object_position);
+
+	player_iterator.begin();
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+		unit_datum *unit = unit_get(player->unit_index);
+		real_point3d unit_position;
+		real_vector3d unit_velocity = unit->object.translational_velocity;
+		real_vector3d unit_to_object;
+
+		object_get_origin(player->unit_index, &unit_position);
+		vector_from_points3d(&unit_position, &object_position, &unit_to_object);
+		unit_velocity.k = 0.0f;
+		unit_to_object.k = 0.0f;
+
+		if (magnitude_squared3d(&unit_to_object) < 100.0f && magnitude_squared3d(&unit_velocity) > 2.25f)
+		{
+			real angle = angle_between_vectors3d(&unit_velocity, &unit_to_object);
+			if (angle < k_degrees_to_radians * 15.0f)
+			{
+				nearby_player_running_towards_object = true;
+				break;
+			}
+		}
+	}
+
+	return nearby_player_running_towards_object;
+}
+
+bool game_engine_is_team_active(long team_index)
+{
+	bool is_team_active = false;
+
+	if (game_engine_has_teams() && team_index >= 0 && team_index < k_multiplayer_team_count)
+	{
+		is_team_active = TEST_FLAG(game_engine_globals->active_teams, team_index);
+
+#ifdef DEBUG
+		if (game_is_authoritative())
+		{
+			c_player_in_game_iterator player_iterator;
+			bool team_is_really_active = false;
+
+			player_iterator.begin();
+			while (player_iterator.next())
+			{
+				if (player_iterator.get_datum()->configuration.team_index == team_index)
+				{
+					team_is_really_active = true;
+					break;
+				}
+			}
+
+			match_assert(THIS_FILE, 10250, is_team_active==team_is_really_active);
+		}
+#endif
+	}
+
+	return is_team_active;
+}
+
+long game_engine_compare_players(long player_index_a, long player_index_b, bool full_compare)
+{
+	c_game_statborg *statborg = game_engine_get_statborg();
+	player_datum *player_a = player_get(player_index_a);
+	player_datum *player_b = player_get(player_index_b);
+	long compare_result = 0;
+
+	if (!game_engine_has_teams())
+	{
+		compare_result = !TEST_FLAG(player_b->flags, _player_left_game_bit) - !TEST_FLAG(player_a->flags, _player_left_game_bit);
+	}
+
+	if (compare_result == 0 &&
+		(compare_result = TEST_FLAG(player_b->flags, _player_active_in_game_bit) - TEST_FLAG(player_a->flags, _player_active_in_game_bit)) == 0 &&
+		(compare_result = !game_engine_player_is_out_of_lives(player_index_b) - !game_engine_player_is_out_of_lives(player_index_a)) == 0 &&
+		(compare_result = (player_b->configuration.team_index != NONE) - (player_a->configuration.team_index != NONE)) == 0 &&
+		player_a->configuration.team_index != NONE)
+	{
+		compare_result = game_engine_has_teams() ? game_engine_compare_teams(player_a->configuration.team_index, player_b->configuration.team_index, full_compare) : 0;
+		if (compare_result == 0)
+		{
+			match_assert(THIS_FILE, 10390, statborg);
+
+			if (!game_is_finished())
+			{
+				if ((compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_round_score) - statborg->get_player_stat(player_index_a, _statborg_entry_round_score)) == 0)
+				{
+					compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_rounds_won) - statborg->get_player_stat(player_index_a, _statborg_entry_rounds_won);
+				}
+			}
+			else
+			{
+				if ((compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_rounds_won) - statborg->get_player_stat(player_index_a, _statborg_entry_rounds_won)) == 0)
+				{
+					compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_total_score) - statborg->get_player_stat(player_index_a, _statborg_entry_total_score);
+				}
+			}
+
+			if (full_compare && compare_result == 0)
+			{
+				if ((compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_kills) - statborg->get_player_stat(player_index_a, _statborg_entry_kills)) == 0 &&
+					(compare_result = statborg->get_player_stat(player_index_a, _statborg_entry_deaths) - statborg->get_player_stat(player_index_b, _statborg_entry_deaths)) == 0)
+				{
+					compare_result = statborg->get_player_stat(player_index_b, _statborg_entry_assists) - statborg->get_player_stat(player_index_a, _statborg_entry_assists);
+				}
+			}
+		}
+	}
+
+	return compare_result;
+}
+
+long game_engine_compare_teams(long team_index_a, long team_index_b, bool full_compare)
+{
+	long compare_result = 0;
+
+	if ((compare_result = (game_engine_is_team_active(team_index_b) != false) - (game_engine_is_team_active(team_index_a) != false)) == 0)
+	{
+		c_game_statborg *statborg = game_engine_get_statborg();
+
+		match_assert(THIS_FILE, 10458, statborg);
+
+		if (!game_is_finished())
+		{
+			if ((compare_result = statborg->get_team_stat(team_index_b, _statborg_entry_round_score) - statborg->get_team_stat(team_index_a, _statborg_entry_round_score)) == 0)
+			{
+				compare_result = statborg->get_team_stat(team_index_b, _statborg_entry_rounds_won) - statborg->get_team_stat(team_index_a, _statborg_entry_rounds_won);
+			}
+		}
+		else
+		{
+			if ((compare_result = statborg->get_team_stat(team_index_b, _statborg_entry_rounds_won) - statborg->get_team_stat(team_index_a, _statborg_entry_rounds_won)) == 0)
+			{
+				compare_result = statborg->get_team_stat(team_index_b, _statborg_entry_total_score) - statborg->get_team_stat(team_index_a, _statborg_entry_total_score);
+			}
+		}
+
+		if (compare_result == 0 && full_compare)
+		{
+			if ((compare_result = statborg->get_team_stat(team_index_b, _statborg_entry_kills) - statborg->get_team_stat(team_index_a, _statborg_entry_kills)) == 0 &&
+				(compare_result = statborg->get_team_stat(team_index_a, _statborg_entry_deaths) - statborg->get_team_stat(team_index_b, _statborg_entry_deaths)) == 0)
+			{
+				compare_result = statborg->get_team_stat(team_index_b, _statborg_entry_assists) - statborg->get_team_stat(team_index_a, _statborg_entry_assists);
+			}
+		}
+	}
+
+	return compare_result;
+}
+
+long game_engine_globals_get_player_entity(short absolute_player_index)
+{
+	long entity_index = NONE;
+
+	match_assert(THIS_FILE, 10689, absolute_player_index>=0 && absolute_player_index<k_maximum_multiplayer_players);
+
+	if (current_game_engine())
+	{
+		entity_index = game_engine_globals->player_simulation_entity_indices[absolute_player_index];
+	}
+
+	return entity_index;
+}
+
+c_game_statborg *game_engine_get_statborg(void)
+{
+	c_game_statborg *result = NULL;
+
+	if (current_game_engine())
+	{
+		result = &game_engine_globals->stats;
+	}
+
+	return result;
+}
+
+void game_engine_globals_build_statborg_baseline(long state_data_size, void *state_data)
+{
+	match_assert(THIS_FILE, 10800, current_game_engine());
+
+	game_engine_get_statborg()->build_statborg_baseline(state_data_size, state_data);
+}
+
+void game_engine_globals_build_statborg_update(unsigned long *update_mask, long state_data_size, void *state_data)
+{
+	match_assert(THIS_FILE, 10811, current_game_engine());
+
+	c_game_statborg *statborg = game_engine_get_statborg();
+
+	match_assert(THIS_FILE, 10813, statborg);
+
+	statborg->build_statborg_update(update_mask, state_data_size, state_data);
+}
+
+bool game_engine_globals_apply_statborg_update(unsigned long update_mask, long state_data_size, void const *state_data)
+{
+	match_assert(THIS_FILE, 10827, current_game_engine());
+
+	bool update_success = game_engine_get_statborg()->apply_statborg_update(update_mask, state_data_size, state_data);
+
+	return update_success;
+}
+
+void game_engine_set_player_waypoint_action(long player_index, char action)
+{
+	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	s_player_waypoint_data *waypoint = &game_engine_globals->player_waypoint_data[absolute_player_index];
+
+	if (!game_is_predicted())
+	{
+#ifndef TAG_BUILD
+		long old_action = waypoint->current_waypoint_action;
+
+#endif
+		if (action == _player_waypoint_action_none)
+		{
+			waypoint->current_waypoint_action = action;
+			waypoint->current_waypoint_action_timer = 0;
+			waypoint->next_waypoint_action = _player_waypoint_action_none;
+		}
+		else if (waypoint->current_waypoint_action == _player_waypoint_action_none)
+		{
+			waypoint->current_waypoint_action = action;
+			waypoint->current_waypoint_action_timer = (char)game_seconds_to_ticks_round(k_waypoint_action_seconds);
+		}
+		else
+		{
+			if (action != waypoint->current_waypoint_action)
+			{
+				if (action != waypoint->next_waypoint_action)
+				{
+					if (waypoint->next_waypoint_action == _player_waypoint_action_none)
+					{
+						waypoint->next_waypoint_action = action;
+					}
+					else if (waypoint->current_waypoint_action != _player_waypoint_action_taking_damage)
+					{
+						waypoint->current_waypoint_action = waypoint->next_waypoint_action;
+						waypoint->current_waypoint_action_timer = (char)game_seconds_to_ticks_round(k_waypoint_action_seconds);
+						waypoint->next_waypoint_action = action;
+					}
+					else
+					{
+						waypoint->next_waypoint_action = action;
+					}
+				}
+			}
+			else if (action == _player_waypoint_action_taking_damage || waypoint->next_waypoint_action != _player_waypoint_action_taking_damage)
+			{
+				waypoint->current_waypoint_action_timer = (char)game_seconds_to_ticks_round(k_waypoint_action_seconds);
+			}
+		}
+
+#ifndef TAG_BUILD
+		if (old_action != waypoint->current_waypoint_action)
+		{
+			simulation_action_game_engine_player_update(absolute_player_index, FLAG(_simulation_game_engine_player_update_waypoint_action_bit));
+		}
+#endif
+	}
+}
+
+void update_player_waypoint_data(long player_index)
+{
+	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	s_player_waypoint_data *waypoint = &game_engine_globals->player_waypoint_data[absolute_player_index];
+
+	if (!game_is_predicted())
+	{
+#ifndef TAG_BUILD
+		long old_action = waypoint->current_waypoint_action;
+
+#endif
+		if (waypoint->current_waypoint_action_timer)
+		{
+			waypoint->current_waypoint_action_timer--;
+			if (!waypoint->current_waypoint_action_timer)
+			{
+				if (waypoint->next_waypoint_action)
+				{
+					waypoint->current_waypoint_action = waypoint->next_waypoint_action;
+					waypoint->current_waypoint_action_timer = (char)game_seconds_to_ticks_round(k_waypoint_action_seconds);
+					waypoint->next_waypoint_action = _player_waypoint_action_none;
+				}
+				else
+				{
+					waypoint->current_waypoint_action = _player_waypoint_action_none;
+					waypoint->current_waypoint_action_timer = 0;
+				}
+			}
+		}
+
+#ifdef TAG_BUILD
+		if (waypoint->current_waypoint_action)
+#else
+		if (old_action != waypoint->current_waypoint_action)
+#endif
+		{
+			simulation_action_game_engine_player_update(absolute_player_index, FLAG(_simulation_game_engine_player_update_waypoint_action_bit));
+		}
+	}
+
+	if (waypoint->total_time_to_respawn_in_ticks)
+	{
+		waypoint->current_time_to_respawn_in_ticks = MAX(waypoint->current_time_to_respawn_in_ticks - 1, 0);
+		if (!waypoint->current_time_to_respawn_in_ticks)
+		{
+			waypoint->last_living_location_valid = false;
+			waypoint->total_time_to_respawn_in_ticks = 0;
+			waypoint->current_time_to_respawn_in_ticks = 0;
+		}
+	}
+}
+
+void game_engine_respond_to_betrayal(long dead_player_index, long killing_player_index)
+{
+	player_datum *dead_player = player_get(dead_player_index);
+#ifndef TAG_BUILD
+	long absolute_dead_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
+#endif
+
+	if (dead_player->multiplayer.last_betrayer_player_index == NONE)
+	{
+		dead_player->multiplayer.last_betrayer_player_index = killing_player_index;
+		simulation_action_game_engine_player_update(absolute_dead_player_index, FLAG(_simulation_game_engine_player_update_last_betrayer_bit));
+	}
+}
+
+bool game_engine_player_is_dead_and_betrayed_by_griefer(long player_index, long *griefer_player_index)
+{
+	bool found_griefer = false;
+	bool dead_and_betrayed_by_griefer = false;
+	player_datum *player = player_get(player_index);
+
+	if (player->unit_index == NONE && player->multiplayer.last_betrayer_player_index != NONE)
+	{
+		player_datum *betraying_player = (player_datum *)datum_try_and_get(player_data, player->multiplayer.last_betrayer_player_index);
+
+		if (betraying_player && betraying_player->configuration.is_griefer && betraying_player->user_index == NONE && !TEST_FLAG(betraying_player->flags, _player_left_game_bit))
+		{
+			long grief_ticks = game_tick_rate() * 10;
+
+			found_griefer = true;
+			if (!TEST_FLAG(player->flags, _player_betrayed_by_griefer_bit))
+			{
+				SET_FLAG(player->flags, _player_betrayed_by_griefer_bit, true);
+				player->time_of_betrayal = game_time_get();
+			}
+
+			if (game_time_get() - player->time_of_betrayal < grief_ticks)
+			{
+				*griefer_player_index = player->multiplayer.last_betrayer_player_index;
+				dead_and_betrayed_by_griefer = true;
+			}
+		}
+	}
+
+	if (!found_griefer)
+	{
+		SET_FLAG(player->flags, _player_betrayed_by_griefer_bit, false);
+		player->time_of_betrayal = 0;
+	}
+
+	return dead_and_betrayed_by_griefer;
+}
+
+bool game_engine_restricts_object_creation_from_effects(void)
+{
+	bool result = false;
+
+	if (current_game_engine())
+	{
+		result = game_engine_globals->performance_flags.test(_game_engine_restrict_object_creation_from_effects_bit);
+	}
+
+	return result;
+}

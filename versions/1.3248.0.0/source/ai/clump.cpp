@@ -72,7 +72,10 @@ struct temp_prop
 
 /* ---------- prototypes */
 
+void clump_remove_dead_references(long clump_index);
 void clump_deactivate(long clump_index);
+real score_clump(actor_datum *actor, clump_datum *clump);
+void cull_dead_clumps(void);
 long new_clump(real_point3d *origin, short team_index);
 void clump_delete(long clump_index);
 int __cdecl clump_qsort_compare_temp_props(void const *p1, void const *p2);
@@ -82,9 +85,17 @@ void clump_new_prop_init(clump_datum *clump, prop_datum *prop, short type, short
 long clump_new_prop(clump_datum *clump, long object_index);
 long clump_new_prop(clump_datum *clump, temp_prop *tprop);
 long clump_new_prop_internal(clump_datum *original_clump, short importance);
+static short clump_cull_props(long clump_index, short min_importance);
 long clump_new_prop(clump_datum *clump, prop_datum *original);
 static void clump_new_prop_absorb(prop_datum *new_prop, prop_datum *old_prop);
+long clump_new_prop_ref(long prop_index);
+void clump_add_prop(clump_datum *clump, long prop_index);
+void clump_add_prop_ref(long prop_index, long pref_index);
+void actor_add_prop_ref(long actor_index, long prop_ref_index);
+void clump_delete_prop(clump_datum *clump, long prop_index);
 static bool clump_prop_acknowledged_by_someone(long prop_index);
+long clump_get_prop_datum(long clump_index, long object_index);
+void actor_remove_unacknowledged_prop_refs(long actor_index);
 void clump_reset_combat_state(long clump_index);
 short clump_state_idle_next_state(long clump_index, real *member_state_array, real *cumulative_state_array);
 short clump_state_postcombat_next_state(long clump_index, real *member_state_array, real *cumulative_state_array);
@@ -93,6 +104,7 @@ bool clump_state_searching_override(long clump_index, real *member_state_array, 
 short clump_state_attacking_next_state(long clump_index, real *member_state_array, real *cumulative_state_array);
 bool clump_state_attacking_override(long clump_index, real *member_state_array, real *cumulative_state_array);
 bool clump_dialogue_team_prop_immediate(long clump_index, long prop_index, long actor_index);
+static bool clump_prop_immediate(long clump_index, long prop_index, long actor_index);
 
 /* ---------- globals */
 
@@ -150,6 +162,25 @@ void clumps_initialize(void)
 	match_assert(THIS_FILE, 97, clump_data);
 }
 
+void clump_remove_dead_references(long clump_index)
+{
+	prop_datum *prop;
+	object_datum *object;
+	clump_datum *clump = clump_get(clump_index);
+	clump_prop_iterator cpit;
+
+	clump_prop_iterator_new(&cpit, clump_index);
+	while ((prop = clump_prop_iterator_next(&cpit)) != NULL)
+	{
+		match_assert(THIS_FILE, 223, prop->object_index);
+		object = object_try_and_get(prop->object_index);
+		if (object == NULL)
+		{
+			clump_delete_prop(clump, cpit.index);
+		}
+	}
+}
+
 void clump_activate(long clump_index)
 {
 	clump_datum *clump = clump_get(clump_index);
@@ -166,10 +197,137 @@ void clump_deactivate(long clump_index)
 	clump->last_active_time = game_time_get() - 1;
 }
 
+real score_clump(actor_datum *actor, clump_datum *clump)
+{
+	real dist = distance3d(&actor->input.position.body_position, &clump->position);
+	short result;
+
+	if (dist > 6.0)
+	{
+		return 0.0f;
+	}
+	if (dist < 2.5)
+	{
+		return 1.0f;
+	}
+	result = (short)(clump->num_members * 10.0 / dist);
+	return (real)(result > 1.0 ? 1.0 : result);
+}
+
 void clump_mark_relevance(long clump_index)
 {
 	clump_datum *clump = clump_get(clump_index);
 	clump->last_relevance_time = game_time_get();
+}
+
+void cull_dead_clumps(void)
+{
+	clump_datum *clump;
+	struct clump_iterator clump_iterator;
+
+	clump_iterator_new(&clump_iterator);
+	while ((clump = clump_iterator_next(&clump_iterator)) != NULL)
+	{
+		clump->contains_disposable |= AI_DEBUG_ENABLED(debug_all_disposable);
+		if (clump->contains_disposable
+			&& (clump->last_relevance_time == NONE
+				|| clump->last_relevance_time + game_seconds_to_ticks_round(k_irrelevant_disposal_time) < game_time_get()))
+		{
+			actor_datum *actor;
+			bool debug_force_dispose = false;
+			if (AI_DEBUG_ENABLED(debug_all_disposable) && clump->last_relevance_time != NONE)
+			{
+				debug_force_dispose = true;
+			}
+			clump->contains_disposable = false;
+			{
+				clump_actor_iterator actor_iterator;
+
+				clump_actor_iterator_new(&actor_iterator, clump);
+				while ((actor = clump_actor_iterator_next(&actor_iterator)) != NULL)
+				{
+					if (actor->meta.disposable || debug_force_dispose)
+					{
+						bool dispose = true;
+						if (!actor->meta.active)
+						{
+						}
+						else
+						{
+							bool player_visible = false;
+							c_data_iterator<player_datum> iterator;
+							iterator.begin(player_data);
+							while (iterator.next())
+							{
+								real_point3d player_position;
+								player_datum const *player = iterator.get_datum();
+								if (player->unit_index != NONE)
+								{
+									object_get_origin(player->unit_index, &player_position);
+									if (distance_squared3d(&actor->input.position.body_position, &player_position) < k_irrelevant_disposal_distance * k_irrelevant_disposal_distance)
+									{
+										player_visible = true;
+										break;
+									}
+								}
+							}
+							if (!player_visible && actor->meta.unit_index != NONE)
+							{
+								player_visible = object_visible_to_any_player(actor->meta.unit_index);
+							}
+							dispose = !player_visible;
+						}
+						if (dispose)
+						{
+							long vehicle_index = NONE;
+							if (actor->input.root_vehicle_index != NONE && actor->input.root_vehicle_index != actor->meta.unit_index)
+							{
+								vehicle_index = actor->input.root_vehicle_index;
+							}
+							if (AI_DEBUG_ENABLED(print_disposal))
+							{
+								char aibuf[256];
+								ai_describe_actor(actor_iterator.index, actor->meta.unit_index, true, aibuf, sizeof(aibuf));
+								error(_error_category_ai, _error_silent, "ai: disposing %s", aibuf);
+							}
+							actor_erase(actor_iterator.index, true);
+							if (vehicle_index != NONE && object_try_and_get(vehicle_index) != NULL)
+							{
+								bool empty = true;
+								c_multi_unit_passenger_iterator passenger_iterator;
+								passenger_iterator.begin(vehicle_index);
+								while (passenger_iterator.next())
+								{
+									unit_datum *passenger = unit_get(passenger_iterator.m_passenger_unit_index);
+									if (passenger->object.object_identifier.get_type() == _object_type_biped)
+									{
+										empty = false;
+										break;
+									}
+								}
+								if (empty)
+								{
+									if (AI_DEBUG_ENABLED(print_disposal))
+									{
+										error(_error_category_ai, _error_silent, "ai: disposing now empty vehicle %s", object_describe(vehicle_index));
+									}
+									object_delete(vehicle_index);
+								}
+							}
+						}
+						else
+						{
+							clump->contains_disposable = true;
+						}
+					}
+				}
+			}
+		}
+		if (clump->num_members == 0)
+		{
+			clump_delete(clump_iterator.index);
+		}
+	}
 }
 
 long new_clump(real_point3d *origin, short team_index)
@@ -233,6 +391,89 @@ long new_clump(real_point3d *origin, short team_index)
 		}
 	}
 	return new_clump_index;
+}
+
+__declspec(noinline) void clump_delete(long clump_index)
+{
+	clump_datum *clump = clump_get(clump_index);
+	prop_datum *prop;
+	clump_prop_iterator prop_iterator;
+
+	clump_prop_iterator_new(&prop_iterator, clump_index);
+	while ((prop = clump_prop_iterator_next(&prop_iterator)) != NULL)
+	{
+		clump_delete_prop(clump, prop_iterator.index);
+	}
+	{
+		clump_actor_iterator iterator;
+
+		clump_actor_iterator_new(&iterator, clump_index);
+		while (clump_actor_iterator_next(&iterator) != NULL)
+		{
+			clump_remove_actor(clump_index, iterator.index);
+		}
+	}
+	datum_delete(clump_data, clump_index);
+}
+
+void clump_add_actor(long clump_index, long actor_index)
+{
+	prop_datum *prop;
+	prop_ref_datum *prop_ref;
+	actor_prop_ref_iterator iterator;
+	clump_prop_iterator cp_iterator;
+	actor_datum *actor = actor_get(actor_index);
+	clump_datum *clump = clump_get(clump_index);
+
+	clump->num_members++;
+	actor_remove_unacknowledged_prop_refs(actor_index);
+	actor->meta.clump_index = clump_index;
+	actor->meta.clump_next_actor_index = clump->first_actor_index;
+	clump->first_actor_index = actor_index;
+	if (actor->meta.active && !clump->active)
+	{
+		clump_activate(clump_index);
+	}
+	if (actor->meta.disposable)
+	{
+		clump->contains_disposable = true;
+	}
+	object_marker_begin();
+	actor_prop_ref_iterator_new(&iterator, actor_index);
+	while ((prop_ref = actor_prop_ref_iterator_next(&iterator)) != NULL)
+	{
+		long prop_index;
+		object_mark(prop_ref->object_index);
+		prop_index = clump_get_prop_datum(clump_index, prop_ref->object_index);
+		if (prop_index != NONE)
+		{
+			clump_add_prop_ref(prop_index, iterator.index);
+		}
+		else
+		{
+			error(_error_silent, "WARNING: Was unable to absorb prop for clump_add_actor()");
+			actor_remove_prop_ref(prop_ref);
+			if (prop_ref->tracking_index != NONE)
+			{
+				datum_delete(tracking_data, prop_ref->tracking_index);
+			}
+			datum_delete(prop_ref_data, iterator.index);
+		}
+	}
+	clump_prop_iterator_new(&cp_iterator, clump_index);
+	while ((prop = clump_prop_iterator_next(&cp_iterator)) != NULL)
+	{
+		if (object_mark(prop->object_index))
+		{
+			long pref_index = clump_new_prop_ref(cp_iterator.index);
+			if (pref_index != NONE)
+			{
+				clump_add_prop_ref(cp_iterator.index, pref_index);
+				actor_add_prop_ref(actor_index, pref_index);
+			}
+		}
+	}
+	object_marker_end();
 }
 
 void clump_remove_actor(long clump_index, long actor_index)
@@ -504,6 +745,112 @@ long clump_new_prop(clump_datum *clump, temp_prop *tprop)
 	return prop_index;
 }
 
+long clump_new_prop_internal(clump_datum *original_clump, short importance)
+{
+	long result = NONE;
+
+	if (importance >= original_clump->importance_threshold)
+	{
+		result = datum_new(prop_data);
+		if (result == NONE)
+		{
+			bool finished = false;
+			long current_time = game_time_get();
+			short num_removed = 0;
+
+#ifdef DEBUG
+			error(_error_silent, "Reallocating clump props...");
+#endif
+			while (!finished)
+			{
+				real best_grade = 0.0f;
+				long best_clump_index = NONE;
+				clump_iterator iterator;
+				clump_datum *clump;
+
+				clump_iterator_new(&iterator);
+				while ((clump = clump_iterator_next(&iterator)) != NULL)
+				{
+					if (clump->importance_threshold < _clump_importance_no_props_allowed
+						&& (clump != original_clump || importance > clump->importance_threshold + 1))
+					{
+						real grade = 0.0f;
+						if (!clump->active)
+						{
+							real time_ratio;
+							grade += 8.0f;
+							time_ratio = (real)(game_ticks_to_seconds((real)(current_time - clump->last_active_time)) / 300.0f);
+							grade += 10.1f * CLAMP(time_ratio, 0.0f, 1.0f);
+						}
+						else
+						{
+							real time_ratio = (real)(_clump_state_attacking - clump->behavior_state) / 3.0f;
+							grade += 2.0f * CLAMP(time_ratio, 0.0f, 1.0f);
+						}
+						grade += 5.0f * (_clump_importance_no_props_allowed - clump->importance_threshold - 1);
+						if (grade > best_grade)
+						{
+							best_grade = grade;
+							best_clump_index = iterator.index;
+						}
+					}
+				}
+
+				if (best_clump_index != NONE)
+				{
+					clump_datum *clump_to_cull = clump_get(best_clump_index);
+					clump_to_cull->importance_threshold = clump_to_cull->importance_threshold + 1;
+					num_removed = clump_cull_props(best_clump_index, clump_to_cull->importance_threshold);
+					if (num_removed > 0)
+					{
+						finished = true;
+					}
+#ifdef DEBUG
+					error(_error_silent, "... reclaimed %i clump props", num_removed);
+#endif
+				}
+				else
+				{
+					finished = true;
+				}
+			}
+
+			if (num_removed > 0)
+			{
+				result = datum_new(prop_data);
+				match_assert(THIS_FILE, 1713, result != NONE);
+			}
+		}
+
+#ifdef DEBUG
+		if (result == NONE)
+		{
+			error(_error_silent, "AI WARNING: FAILED to allocate clump prop (tell damian!)...");
+		}
+#endif
+	}
+	return result;
+}
+
+static short clump_cull_props(long clump_index, short min_importance)
+{
+	clump_datum *clump = clump_get(clump_index);
+	short num_removed = 0;
+	prop_datum *prop;
+	clump_prop_iterator iterator;
+
+	clump_prop_iterator_new(&iterator, clump_index);
+	while ((prop = clump_prop_iterator_next(&iterator)) != NULL)
+	{
+		if (prop->importance < min_importance)
+		{
+			clump_delete_prop(clump, iterator.index);
+			num_removed++;
+		}
+	}
+	return num_removed;
+}
+
 long clump_new_prop(clump_datum *clump, prop_datum *original)
 {
 	long prop_index = NONE;
@@ -539,7 +886,227 @@ static void clump_new_prop_absorb(prop_datum *new_prop, prop_datum *old_prop)
 	new_prop->last_fight_vocalize_time = old_prop->last_fight_vocalize_time;
 }
 
-void clump_remove_prop_ref(prop_ref_datum *prop_ref);
+long clump_new_prop_ref(long prop_index)
+{
+	prop_datum *prop = PROP_GET(prop_index);
+	long pref_index = datum_new(prop_ref_data);
+
+	if (pref_index != NONE)
+	{
+		prop_ref_datum *pref = PROP_REF_GET(pref_index);
+		pref->awareness = 0.0f;
+		pref->refresh_weight = 0;
+		pref->tracking_index = NONE;
+		pref->stimulus = NONE;
+		pref->object_index = prop->object_index;
+		pref->type = prop->type;
+		pref->status = prop->status;
+		pref->prop_index = NONE;
+		pref->actor_index = NONE;
+		pref->distance = k_real_max;
+		pref->visibility = 0;
+		pref->actor_next_prop_ref_index = NONE;
+		pref->actor_prev_prop_ref_index = NONE;
+		pref->clump_next_prop_ref_index = NONE;
+		pref->clump_prev_prop_ref_index = NONE;
+	}
+	return pref_index;
+}
+
+void clump_add_prop(clump_datum *clump, long prop_index)
+{
+	prop_datum *prop = PROP_GET(prop_index);
+	actor_datum *actor;
+	clump_actor_iterator iterator;
+
+	prop->next_prop_index = clump->first_prop_index;
+	clump->first_prop_index = prop_index;
+
+	clump_actor_iterator_new(&iterator, clump);
+	while ((actor = clump_actor_iterator_next(&iterator)) != NULL)
+	{
+		long new_prop_ref_index = clump_new_prop_ref(prop_index);
+		if (new_prop_ref_index != NONE)
+		{
+			clump_add_prop_ref(prop_index, new_prop_ref_index);
+			actor_add_prop_ref(iterator.index, new_prop_ref_index);
+		}
+	}
+}
+
+void clump_add_prop_ref(long prop_index, long pref_index)
+{
+	prop_datum *prop = PROP_GET(prop_index);
+	prop_ref_datum *pref = PROP_REF_GET(pref_index);
+	long first_index = prop->first_prop_ref_index;
+
+	if (first_index != NONE)
+	{
+		prop_ref_datum *first_pref = PROP_REF_GET(first_index);
+		first_pref->clump_prev_prop_ref_index = pref_index;
+	}
+	pref->clump_next_prop_ref_index = first_index;
+	prop->first_prop_ref_index = pref_index;
+	pref->prop_index = prop_index;
+	match_assert(THIS_FILE, 1885, pref->prop_index != NONE);
+	if (!prop_types_compatible(prop->type, pref->type))
+	{
+		error(_error_silent, "AI WARNING: tried to match prop type %d and pref type %d", prop->type, pref->type);
+		match_vassert(THIS_FILE, 1891, false, "AI: Tell Damian about this!");
+	}
+}
+
+void actor_add_prop_ref(long actor_index, long prop_ref_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *prop_ref = PROP_REF_GET(prop_ref_index);
+	real_point3d object_position;
+
+	if (actor->meta.first_prop_ref_index != NONE)
+	{
+		prop_ref_datum *first = PROP_REF_GET(actor->meta.first_prop_ref_index);
+		first->actor_prev_prop_ref_index = prop_ref_index;
+	}
+	prop_ref->actor_next_prop_ref_index = actor->meta.first_prop_ref_index;
+	actor->meta.first_prop_ref_index = prop_ref_index;
+	prop_ref->actor_index = actor_index;
+	object_get_origin(prop_ref->object_index, &object_position);
+	prop_ref->distance = distance3d(&object_position, &actor->input.position.body_position);
+}
+
+void clump_delete_prop(clump_datum *clump, long prop_index)
+{
+	bool found = false;
+	prop_datum *prop = PROP_GET(prop_index);
+	long index = prop->first_prop_ref_index;
+	long *pref;
+	long next_index;
+
+	while (index != NONE)
+	{
+		prop_ref_datum *prop_ref = PROP_REF_GET(index);
+		next_index = prop_ref->clump_next_prop_ref_index;
+		actor_remove_prop_ref(prop_ref);
+		clump_remove_prop_ref(prop_ref);
+		if (prop_ref->tracking_index != NONE)
+		{
+			datum_delete(tracking_data, prop_ref->tracking_index);
+		}
+		datum_delete(prop_ref_data, index);
+		index = next_index;
+	}
+
+	pref = &clump->first_prop_index;
+	while (*pref != NONE)
+	{
+		prop_datum *tprop = PROP_GET(*pref);
+		if (DATUM_INDEX_TO_ABSOLUTE_INDEX(*pref) == DATUM_INDEX_TO_ABSOLUTE_INDEX(prop_index))
+		{
+			*pref = tprop->next_prop_index;
+			found = true;
+			break;
+		}
+		pref = &tprop->next_prop_index;
+	}
+	match_assert(THIS_FILE, 1967, found);
+	datum_delete(prop_data, prop_index);
+}
+
+void actor_remove_prop_ref(prop_ref_datum *prop_ref)
+{
+	actor_datum *actor = actor_get(prop_ref->actor_index);
+	long pref_index = NONE;
+
+	if (prop_ref->actor_prev_prop_ref_index == NONE)
+	{
+		prop_ref_datum *first = PROP_REF_GET(actor->meta.first_prop_ref_index);
+		match_assert(THIS_FILE, 1985, first == prop_ref);
+		pref_index = actor->meta.first_prop_ref_index;
+		actor->meta.first_prop_ref_index = prop_ref->actor_next_prop_ref_index;
+	}
+	else
+	{
+		prop_ref_datum *prev = PROP_REF_GET(prop_ref->actor_prev_prop_ref_index);
+		pref_index = prev->actor_next_prop_ref_index;
+		prev->actor_next_prop_ref_index = prop_ref->actor_next_prop_ref_index;
+	}
+	if (prop_ref->actor_next_prop_ref_index != NONE)
+	{
+		prop_ref_datum *next = PROP_REF_GET(prop_ref->actor_next_prop_ref_index);
+		next->actor_prev_prop_ref_index = prop_ref->actor_prev_prop_ref_index;
+	}
+	match_assert(THIS_FILE, 2004, pref_index != NONE);
+	actor_flush_prop(prop_ref->actor_index, pref_index);
+	prop_ref->actor_index = NONE;
+	prop_ref->actor_prev_prop_ref_index = NONE;
+	prop_ref->actor_next_prop_ref_index = NONE;
+}
+
+void clump_remove_prop_ref(prop_ref_datum *prop_ref)
+{
+	prop_datum *prop = PROP_GET(prop_ref->prop_index);
+
+	if (prop_ref->clump_prev_prop_ref_index == NONE)
+	{
+		prop_ref_datum *first = PROP_REF_GET(prop->first_prop_ref_index);
+		match_assert(THIS_FILE, 2022, first == prop_ref);
+		prop->first_prop_ref_index = prop_ref->clump_next_prop_ref_index;
+	}
+	else
+	{
+		prop_ref_datum *prev = PROP_REF_GET(prop_ref->clump_prev_prop_ref_index);
+		prev->clump_next_prop_ref_index = prop_ref->clump_next_prop_ref_index;
+	}
+	if (prop_ref->clump_next_prop_ref_index != NONE)
+	{
+		prop_ref_datum *next = PROP_REF_GET(prop_ref->clump_next_prop_ref_index);
+		next->clump_prev_prop_ref_index = prop_ref->clump_prev_prop_ref_index;
+	}
+	prop_ref->prop_index = NONE;
+	prop_ref->clump_prev_prop_ref_index = NONE;
+	prop_ref->clump_next_prop_ref_index = NONE;
+}
+
+long clump_create_new_prop_ref(long actor_index, long object_index, short importance)
+{
+	actor_datum *actor_ptr = actor_get(actor_index);
+	long pref_index = NONE;
+
+	if (actor_ptr->meta.clump_index != NONE)
+	{
+		long prop_index;
+		prop_ref_datum *pref;
+		clump_prop_ref_iterator iterator;
+		clump_datum *clump = clump_get(actor_ptr->meta.clump_index);
+
+		prop_index = clump_get_prop_datum(actor_ptr->meta.clump_index, object_index);
+		if (prop_index == NONE)
+		{
+			prop_index = clump_new_prop(clump, object_index);
+			if (prop_index != NONE)
+			{
+				prop_datum *prop = PROP_GET(prop_index);
+				prop->importance = importance;
+				clump_add_prop(clump, prop_index);
+			}
+			else
+			{
+				return NONE;
+			}
+		}
+		match_assert(THIS_FILE, 2065, prop_index != NONE);
+		clump_prop_ref_iterator_new(&iterator, prop_index);
+		while ((pref = clump_prop_ref_iterator_next(&iterator)) != NULL)
+		{
+			if (pref->actor_index == actor_index)
+			{
+				pref_index = iterator.index;
+				break;
+			}
+		}
+	}
+	return pref_index;
+}
 
 static bool clump_prop_acknowledged_by_someone(long prop_index)
 {
@@ -564,6 +1131,193 @@ static bool clump_prop_acknowledged_by_someone(long prop_index)
 				break;
 			}
 		}
+	}
+	return result;
+}
+
+void clump_handle_deleted_object(long deleted_object_index)
+{
+	bool object_is_swarm = false;
+	bool object_is_unit = false;
+	clump_iterator clump_iterator;
+	long replacement_index = NONE;
+	object_datum *object = object_get(deleted_object_index);
+	short object_type = (short)object->object.object_identifier.get_type();
+	clump_datum *clump;
+
+	if (object_type == _object_type_creature)
+	{
+		creature_datum *creature = (creature_datum *)object;
+		swarm_creature_state *swarm_state = creature->creature.ai_state_type == _ai_creature_state_swarm
+			? (swarm_creature_state *)OBJECT_HEADER_BLOCK_GET(deleted_object_index, creature, &creature->creature.ai_state_storage)
+			: NULL;
+		if (swarm_state != NULL)
+		{
+			long swarm_index = swarm_state->swarm_index;
+			object_is_swarm = true;
+			if (swarm_index != NONE)
+			{
+				swarm_creature_iterator swarm_iterator;
+				swarm_creature_iterator_new(swarm_index, &swarm_iterator);
+				while (swarm_creature_iterator_next(&swarm_iterator) != NULL)
+				{
+					if (swarm_iterator.creature_index != deleted_object_index)
+					{
+						replacement_index = swarm_iterator.creature_index;
+						break;
+					}
+				}
+			}
+		}
+	}
+	else if (FLAG(object_type) & _object_mask_unit)
+	{
+		object_is_unit = true;
+	}
+
+	{
+		clump_iterator_new(&clump_iterator);
+		while ((clump = clump_iterator_next(&clump_iterator)) != NULL)
+		{
+			bool found = false;
+			prop_datum *prop;
+			clump_prop_iterator prop_iterator;
+
+			clump_prop_iterator_new(&prop_iterator, clump_iterator.index);
+			while ((prop = clump_prop_iterator_next(&prop_iterator)) != NULL)
+			{
+				bool destroy = false;
+				if (prop->object_index == deleted_object_index)
+				{
+					found = true;
+					if (replacement_index != NONE)
+					{
+						match_assert(THIS_FILE, 2201, replacement_index != deleted_object_index);
+						prop->object_index = replacement_index;
+						destroy = false;
+					}
+					else
+					{
+						clump_delete_prop(clump, prop_iterator.index);
+						destroy = true;
+					}
+				}
+				else if (prop->state.vehicle_index == deleted_object_index)
+				{
+					prop->state.vehicle_index = NONE;
+					prop->state.dangerous_vehicle_driver = false;
+					prop->state.vehicle_gunner = false;
+				}
+				if (!destroy && object_is_swarm && prop->swarm)
+				{
+					prop_ref_datum *pref;
+					clump_prop_ref_iterator pref_iterator;
+
+					clump_prop_ref_iterator_new(&pref_iterator, prop_iterator.index);
+					while ((pref = clump_prop_ref_iterator_next(&pref_iterator)) != NULL)
+					{
+						if (pref->object_index == deleted_object_index)
+						{
+							match_assert(THIS_FILE, 2230, replacement_index != NONE);
+							pref->object_index = replacement_index;
+							found = true;
+						}
+					}
+				}
+				if (found && !object_is_unit)
+				{
+					break;
+				}
+			}
+		}
+	}
+
+	if (object->object.object_identifier.get_type() == _object_type_vehicle)
+	{
+		tracking_datum *track;
+		tracking_datum_iterator iterator;
+
+		tracking_datum_iterator_new(&iterator);
+		while ((track = tracking_datum_iterator_next(&iterator)) != NULL)
+		{
+			if (track->state.vehicle_index == deleted_object_index)
+			{
+				track->state.vehicle_index = NONE;
+			}
+		}
+	}
+}
+
+long clump_get_prop_datum(long clump_index, long object_index)
+{
+	long object_actor_index;
+	clump_prop_iterator iterator;
+	long result;
+	object_datum *object;
+	prop_datum *prop;
+
+	result = NONE;
+	object = object_get(object_index);
+	object_actor_index = NONE;
+	if (object->object.object_identifier.get_type() == _object_type_creature)
+	{
+		creature_datum *creature = (creature_datum *)object;
+		swarm_creature_state *creature_state = creature->creature.ai_state_type == _ai_creature_state_swarm
+			? (swarm_creature_state *)OBJECT_HEADER_BLOCK_GET(object_index, creature, &creature->creature.ai_state_storage)
+			: NULL;
+		if (creature_state != NULL)
+		{
+			object_actor_index = creature_state->actor_index;
+		}
+	}
+
+	clump_prop_iterator_new(&iterator, clump_index);
+	while ((prop = clump_prop_iterator_next(&iterator)) != NULL)
+	{
+		if (prop->object_index == object_index
+			|| (prop->swarm && object_actor_index != NONE && object_actor_index == prop->actor_index))
+		{
+			result = iterator.index;
+			break;
+		}
+	}
+	return result;
+}
+
+void actor_remove_unacknowledged_prop_refs(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	prop_ref_datum *pref;
+	actor_prop_ref_iterator pref_iterator;
+
+	match_assert(THIS_FILE, 2308, actor->meta.clump_index == NONE);
+	actor_prop_ref_iterator_new(&pref_iterator, actor_index);
+	while ((pref = actor_prop_ref_iterator_next(&pref_iterator)) != NULL)
+	{
+		if (pref->status <= _prop_status_unacknowledged)
+		{
+			match_assert(THIS_FILE, 2316, pref->tracking_index==NONE);
+			actor_remove_prop_ref(pref);
+			datum_delete(prop_ref_data, pref_iterator.index);
+		}
+	}
+}
+
+long clump_get_clump_prop(long clump_index, long object_index)
+{
+	clump_datum *clump = clump_get(clump_index);
+	long result = NONE;
+	long prop_index = clump->first_prop_index;
+
+	while (prop_index != NONE)
+	{
+		prop_datum *prop = PROP_GET(prop_index);
+		if (prop->object_index == object_index)
+		{
+			result = prop_index;
+			break;
+		}
+		prop_index = prop->next_prop_index;
 	}
 	return result;
 }
@@ -681,6 +1435,116 @@ bool clump_prop_found_allow_vocalization(long actor_index, long clump_index, lon
 	return result;
 }
 
+bool clump_dialogue_team_prop_immediate(long clump_index, long prop_index, long actor_index)
+{
+	bool immediate = clump_prop_immediate(clump_index, prop_index, actor_index);
+
+	if (!immediate)
+	{
+		clump_iterator iterator;
+		clump_datum *clump = clump_get(clump_index);
+		short dialogue_team_index = dialogue_team_get(clump->team_index);
+		prop_datum *prop;
+
+		prop = PROP_GET(prop_index);
+		clump_iterator_new(&iterator);
+		while ((clump = clump_iterator_next(&iterator)) != NULL)
+		{
+			if (clump_index != iterator.index && dialogue_team_index == dialogue_team_get(clump->team_index))
+			{
+				long other_prop_index = clump_get_clump_prop(iterator.index, prop->object_index);
+				if (other_prop_index != NONE && clump_prop_immediate(iterator.index, other_prop_index, NONE))
+				{
+					immediate = true;
+					break;
+				}
+			}
+		}
+	}
+	return immediate;
+}
+
+static bool clump_prop_immediate(long clump_index, long prop_index, long actor_index)
+{
+	bool result = false;
+	prop_ref_datum *pref;
+	clump_prop_ref_iterator iterator;
+
+	clump_prop_ref_iterator_new(&iterator, prop_index);
+	while ((pref = clump_prop_ref_iterator_next(&iterator)) != NULL)
+	{
+		if (pref->status >= _prop_status_acknowledged
+			&& pref->status <= _prop_status_becoming_orphaned
+			&& pref->actor_index != actor_index)
+		{
+			result = true;
+			break;
+		}
+	}
+	return result;
+}
+
+bool clump_prop_search_allow_vocalization(long actor_index, long clump_index, long prop_index)
+{
+	bool result = false;
+	prop_datum *prop = PROP_GET(prop_index);
+
+	if (!prop->vocalized_pursuit_failure)
+	{
+		if (object_get(prop->object_index)->object.damage_flags.test(_object_dead_bit))
+		{
+			result = false;
+		}
+		else if (clump_index != NONE)
+		{
+			clump_datum *clump = clump_get(clump_index);
+			if (!game_team_is_enemy(clump->team_index, _campaign_team_player))
+			{
+				result = true;
+				{
+					long current_time = game_time_get();
+					c_data_iterator<player_datum> player_iterator;
+
+					player_iterator.begin(player_data);
+					while (player_iterator.next())
+					{
+						ai_player_state *player_state = ai_player_state_get(player_iterator.get_index());
+						if (player_state != NULL && current_time - player_state->last_shooting_time < game_seconds_integer_to_ticks(1))
+						{
+							result = false;
+						}
+					}
+				}
+
+				if (result)
+				{
+					actor_datum *actor;
+					clump_actor_iterator iterator;
+
+					clump_actor_iterator_new(&iterator, clump_index);
+					while ((actor = clump_actor_iterator_next(&iterator)) != NULL)
+					{
+						if (actor->target.target_prop_index != NONE)
+						{
+							prop_ref_datum *pref = PROP_REF_GET(actor->target.target_prop_index);
+							if (pref->status >= _prop_status_acknowledged && pref->status <= _prop_status_becoming_orphaned)
+							{
+								result = false;
+								break;
+							}
+						}
+					}
+				}
+			}
+			else
+			{
+				result = !clump_dialogue_team_prop_immediate(clump_index, prop_index, actor_index);
+			}
+		}
+	}
+	return result;
+}
+
 short clump_calculate_postombat_result(long clump_index)
 {
 	short clump_dialogue_team;
@@ -728,10 +1592,38 @@ void clump_actor_iterator_new(clump_actor_iterator *iterator, clump_datum *clump
 	iterator->next_index = clump->first_actor_index;
 }
 
+actor_datum *clump_actor_iterator_next(clump_actor_iterator *iterator)
+{
+	actor_datum *result = NULL;
+
+	if (iterator->next_index != NONE)
+	{
+		result = actor_get(iterator->next_index);
+		match_assert(THIS_FILE, 2837, result);
+		iterator->index = iterator->next_index;
+		iterator->next_index = result->meta.clump_next_actor_index;
+	}
+	return result;
+}
+
 void clump_prop_iterator_new(clump_prop_iterator *iterator, long clump_index)
 {
 	clump_datum *clump = clump_get(clump_index);
 	iterator->next_index = clump->first_prop_index;
+}
+
+prop_datum *clump_prop_iterator_next(clump_prop_iterator *iterator)
+{
+	prop_datum *result = NULL;
+
+	if (iterator->next_index != NONE)
+	{
+		result = PROP_GET(iterator->next_index);
+		match_assert(THIS_FILE, 2859, result);
+		iterator->index = iterator->next_index;
+		iterator->next_index = result->next_prop_index;
+	}
+	return result;
 }
 
 void clump_iterator_new(clump_iterator *iterator)
@@ -793,4 +1685,20 @@ prop_ref_datum *clump_prop_ref_iterator_next(clump_prop_ref_iterator *iterator)
 		iterator->next_index = result->clump_next_prop_ref_index;
 	}
 	return result;
+}
+
+short clump_num_props(long clump_index)
+{
+	clump_datum *clump = clump_get(clump_index);
+	short res = 0;
+	long next_index = clump->first_prop_index;
+
+	while (next_index != NONE)
+	{
+		prop_datum *prop;
+		res++;
+		prop = PROP_GET(next_index);
+		next_index = prop->next_prop_index;
+	}
+	return res;
 }

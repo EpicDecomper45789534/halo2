@@ -3,9 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
-#ifndef TAG_BUILD
 #include <stdio.h> /* only for the number of its declarations: it decides the registers in some functions */
-#endif
 #include "ai/actor_moving.h"
 #include "ai/actor_perception.h"
 #include "ai/actor_types.h"
@@ -390,7 +388,12 @@ short g_vocalization_log[k_max_vocalizations];
 
 /* ---------- code */
 
-void ai_dialogue_initialize(void);
+void ai_dialogue_initialize(void)
+{
+	g_team_dialogue_state = (team_dialogue_state *)game_state_malloc("vocalization timers", NULL, sizeof(team_dialogue_state) * k_dialogue_team_count);
+	vocalization_record_data = data_new("vocalization records", k_max_vocalization_records, sizeof(s_vocalization_record), 0, THIS_FILE, 543, (c_allocation_base *)g_gamestate_allocation);
+	match_assert(THIS_FILE, 544, vocalization_record_data);
+}
 
 void ai_dialogue_initialize_for_new_map(void);
 
@@ -422,7 +425,15 @@ void ai_dialogue_started(long unit_index, short priority, short vocalization_ind
 
 void ai_dialogue_notify(long unit_index, short priority, short vocalization_index, long record_index, ai_information_packet *ai_information);
 
-void dialogue_emotion(long actor_index, short emotion, short duration);
+void dialogue_emotion(long actor_index, short emotion, short duration)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	if (emotion >= 0 && emotion < k_emotion_state_count)
+	{
+		unit_set_emotional_state(actor->meta.unit_index, emotion, 1.0f, 0.5f);
+		actor->control.emotion_ticks = duration;
+	}
+}
 
 void ai_dialogue_finished(long unit_index, short priority, short vocalization_index, long record_index, ai_information_packet *ai_information)
 {
@@ -1085,7 +1096,31 @@ char const *dialogue_priority_get_name(short priority);
 
 short dialogue_priority_get_by_name(char const *speech_priority_name);
 
-void ai_dialogue_render_player_weights(void);
+void ai_dialogue_render_player_weights(void)
+{
+	actor_iterator iterator;
+	actor_iterator_new(&iterator, true);
+	actor_datum *actor;
+	while ((actor = actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->meta.unit_index != NONE)
+		{
+			real_argb_color const *color;
+			if (dialogue_team_get(actor->meta.team_index) == _dialogue_team_player_enemy)
+			{
+				color = global_real_argb_red;
+			}
+			else
+			{
+				color = global_real_argb_green;
+			}
+			real weight = dialogue_player_weighting(actor->meta.unit_index);
+			char buffer[50];
+			csnzprintf(buffer, sizeof(buffer), "%.2f", weight);
+			render_debug_string_at_point(&actor->input.position.head_position, buffer, color);
+		}
+	}
+}
 
 void ai_dialogue_log_reset(void)
 {
@@ -1104,3 +1139,179 @@ void ai_dialogue_log_reset(void)
 }
 
 void ai_dialogue_log_dump(char const *filename);
+
+short dialogue_choose_option(dialogue_option *options, short num_options)
+{
+	short result = NONE;
+
+	if (num_options == 1)
+	{
+		result = 0;
+	}
+	else
+	{
+		real best_weight = 0.0f;
+		real weight_total = 0.0f;
+
+		for (short option_index = 0; option_index < num_options; option_index++)
+		{
+			if (options[option_index].weight > best_weight)
+			{
+				best_weight = options[option_index].weight;
+			}
+		}
+
+		for (short option_index = 0; option_index < num_options; option_index++)
+		{
+			if (options[option_index].weight >= 0.8f * best_weight)
+			{
+				weight_total += options[option_index].weight;
+			}
+			else
+			{
+				options[option_index].weight = 0.0f;
+			}
+		}
+
+		real random_selection = _real_random_range(get_random_seed_address(), "choose-random-vocalization", THIS_FILE, 3572, 0.0f, weight_total);
+		weight_total = 0.0f;
+
+		for (short option_index = 0; option_index < num_options; option_index++)
+		{
+			if (options[option_index].weight > 0.0f)
+			{
+				weight_total += options[option_index].weight;
+				if (random_selection <= weight_total)
+				{
+					result = option_index;
+					break;
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+void ai_dialogue_handle_ai_reset(void)
+{
+	c_data_iterator<s_vocalization_record> iterator;
+	iterator.begin(vocalization_record_data);
+	while (iterator.next())
+	{
+		s_vocalization_record *record = iterator.get_datum();
+		if (record->speaker_unit_index != NONE)
+		{
+			unit_datum *unit = (unit_datum *)object_get_and_verify_type(record->speaker_unit_index, _object_mask_unit);
+			s_unit_speech *speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(record->speaker_unit_index, unit, &unit->unit.speech_storage);
+			if (speech->current.vocalization_record_index == iterator.get_index())
+			{
+				speech->current.vocalization_record_index = NONE;
+			}
+		}
+	}
+}
+
+long dialogue_find_speaker(ai_dialogue_definitions *dialogue_globals, vocalization_pattern *pattern, long subject_unit_index, long cause_object_index, long reply_record_index, long ai_index, bool friendly, bool leader, bool peer, long *sound_definition_index, short *chosen_vocalization_index, real *vocalization_factor, real *player_factor)
+{
+	long result = NONE;
+
+	if (subject_unit_index == NONE)
+	{
+		if (ai_index != NONE)
+		{
+			if (friendly)
+			{
+				result = dialogue_find_speaker_ai_index(dialogue_globals, pattern, ai_index, reply_record_index, sound_definition_index, chosen_vocalization_index, vocalization_factor, player_factor);
+			}
+			else
+			{
+				result = dialogue_find_speaker_enemy_ai_index(dialogue_globals, pattern, ai_index, reply_record_index, sound_definition_index, chosen_vocalization_index, vocalization_factor, player_factor);
+			}
+		}
+	}
+	else
+	{
+		long best_unit_index = NONE;
+		real best_weighting = 0.0f;
+		real best_vocalization_factor = 0.0f;
+		real best_player_factor = 0.0f;
+		short best_vocalization = NONE;
+		long best_sound_definition_index = NONE;
+		unit_datum *subject_unit = (unit_datum *)object_get_and_verify_type(subject_unit_index, _object_mask_unit);
+		actor_datum *subject_actor = NULL;
+		if (subject_unit->unit.actor_index != NONE)
+		{
+			subject_actor = DATUM_GET(actor_data, subject_unit->unit.actor_index, actor_datum);
+		}
+
+		match_assert(THIS_FILE, 3078, sound_definition_index);
+		match_assert(THIS_FILE, 3079, chosen_vocalization_index);
+		match_assert(THIS_FILE, 3080, vocalization_factor);
+		match_assert(THIS_FILE, 3081, player_factor);
+
+		real_point3d origin;
+		object_get_origin(subject_unit_index, &origin);
+		actor_nearby_actors_iterator iterator;
+		actor_nearby_actors_iterator_new(&iterator, &origin, k_max_dialogue_respond_distance, subject_unit->unit.team_index, !friendly);
+
+		actor_datum *other_actor;
+		while ((other_actor = actor_nearby_actors_iterator_next(&iterator)) != NULL)
+		{
+			real temp_vocalization_factor;
+			short temp_chosen_vocalization;
+			long temp_sound_definition_index;
+
+			if (other_actor->meta.unit_index == subject_unit_index || other_actor->meta.unit_index == cause_object_index)
+			{
+				/* neither participant can reply */
+			}
+			else if (other_actor->meta.unit_index != NONE)
+			{
+				bool allowed = true;
+				if (!subject_actor)
+				{
+					allowed = true;
+				}
+				else if (leader)
+				{
+					allowed = actor_is_leader(subject_unit->unit.actor_index, iterator.actor_index);
+				}
+				else if (peer)
+				{
+					allowed = subject_actor->meta.type == other_actor->meta.type;
+				}
+
+				if (allowed)
+				{
+					temp_chosen_vocalization = dialogue_unit_can_vocalize(dialogue_globals, pattern, other_actor->meta.unit_index, subject_unit_index, cause_object_index, reply_record_index, &temp_sound_definition_index, &temp_vocalization_factor);
+					if (temp_chosen_vocalization != NONE && temp_vocalization_factor > 0.0f)
+					{
+						real temp_player_factor = dialogue_player_weighting(other_actor->meta.unit_index);
+						real temp_weighting = temp_player_factor * temp_vocalization_factor;
+						real dist_sq = distance_squared3d(&other_actor->input.position.body_position, &origin);
+						dist_sq = PIN(dist_sq, 0.0f, k_max_dialogue_respond_distance * k_max_dialogue_respond_distance);
+						temp_weighting *= ((1.0f - (dist_sq / (k_max_dialogue_respond_distance * k_max_dialogue_respond_distance))) * 0.5f + 1.0f);
+						if (temp_weighting > best_weighting)
+						{
+							best_weighting = temp_weighting;
+							best_vocalization_factor = temp_vocalization_factor;
+							best_player_factor = temp_player_factor;
+							best_unit_index = other_actor->meta.unit_index;
+							best_vocalization = temp_chosen_vocalization;
+							best_sound_definition_index = temp_sound_definition_index;
+						}
+					}
+				}
+			}
+		}
+
+		*sound_definition_index = best_sound_definition_index;
+		*chosen_vocalization_index = best_vocalization;
+		*vocalization_factor = best_vocalization_factor;
+		*player_factor = best_player_factor;
+		result = best_unit_index;
+	}
+
+	return result;
+}

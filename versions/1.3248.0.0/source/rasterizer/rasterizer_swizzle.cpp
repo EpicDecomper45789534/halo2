@@ -23,6 +23,9 @@
 
 /* ---------- prototypes */
 
+short bitmap_format_get_bits_per_pixel(long format);
+bool bitmap_format_is_compressed(long format);
+
 bool rasterizer_xbox_bitmap_valid(bitmap_data const *bitmap);
 bool rasterizer_xbox_bitmap_swizzle(bitmap_data const *bitmap);
 void bitmap_swizzle_vector3d(short dim_x, short dim_y, short dim_z, short x, short y, short z, long *const result);
@@ -161,7 +164,7 @@ short rasterizer_xbox_bitmap_size_get_max_mipmap_count(
 		{
 			max_mipmap_count= 0;
 		}
-		else if (bitmap_format_is_compressed(bitmap_format))
+		else if (bitmap_format_is_compressed((long)bitmap_format))
 		{
 			max_mipmap_count= floor_log2(MAX(width/4, MAX(height/4, depth)));
 		}
@@ -238,4 +241,225 @@ void compute_swizzle_masks(
 		i<<= 1;
 	}
 	while (k);
+}
+
+void rasterizer_xbox_bitmap_swizzle2d_byte(
+	void *dst,
+	void const *src,
+	short width,
+	short height)
+{
+	unsigned long offset= 0;
+	unsigned long sx= 0;
+	unsigned long sy= 0;
+	short x;
+	short y;
+
+	match_assert(THIS_FILE, 151, dst);
+	match_assert(THIS_FILE, 152, src);
+
+	compute_swizzle_masks(width, height, 1);
+	for (y= 0; y<height; y++)
+	{
+		for (x= 0; x<width; x++)
+		{
+			((byte *)dst)[sx | sy]= ((byte const *)src)[offset++];
+			sx= (sx-ax)&ax;
+		}
+		sy= (sy-ay)&ay;
+	}
+}
+
+void rasterizer_xbox_bitmap_swizzle2d_word(
+	void *dst,
+	void const *src,
+	short width,
+	short height)
+{
+	unsigned long offset= 0;
+	unsigned long sx= 0;
+	unsigned long sy= 0;
+	short x;
+	short y;
+
+	match_assert(THIS_FILE, 180, dst);
+	match_assert(THIS_FILE, 181, src);
+
+	compute_swizzle_masks(width, height, 1);
+	for (y= 0; y<height; y++)
+	{
+		for (x= 0; x<width; x++)
+		{
+			((word *)dst)[sx | sy]= ((word const *)src)[offset++];
+			sx= (sx-ax)&ax;
+		}
+		sy= (sy-ay)&ay;
+	}
+}
+
+void rasterizer_xbox_bitmap_swizzle2d_long(
+	void *dst,
+	void const *src,
+	short width,
+	short height)
+{
+	unsigned long offset= 0;
+	unsigned long sx= 0;
+	unsigned long sy= 0;
+	short x;
+	short y;
+
+	match_assert(THIS_FILE, 209, dst);
+	match_assert(THIS_FILE, 210, src);
+
+	compute_swizzle_masks(width, height, 1);
+	for (y= 0; y<height; y++)
+	{
+		for (x= 0; x<width; x++)
+		{
+			((unsigned long *)dst)[sx | sy]= ((unsigned long const *)src)[offset++];
+			sx= (sx-ax)&ax;
+		}
+		sy= (sy-ay)&ay;
+	}
+}
+
+void rasterizer_xbox_bitmap_swizzle3d_byte(
+	void *dst,
+	void const *src,
+	short width,
+	short height,
+	short depth)
+{
+	unsigned long offset= 0;
+	unsigned long sx= 0;
+	unsigned long sy= 0;
+	unsigned long sz= 0;
+	short x;
+	short y;
+	short z;
+
+	match_assert(THIS_FILE, 239, dst);
+	match_assert(THIS_FILE, 240, src);
+
+	compute_swizzle_masks(width, height, depth);
+	for (z= 0; z<depth; z++)
+	{
+		for (y= 0; y<height; y++)
+		{
+			for (x= 0; x<width; x++)
+			{
+				((byte *)dst)[sx | sy | sz]= ((byte const *)src)[offset++];
+				sx= (sx-ax)&ax;
+			}
+			sy= (sy-ay)&ay;
+		}
+		sz= (sz-az)&az;
+	}
+}
+
+void rasterizer_xbox_bitmap_swizzle3d_word(
+	void *dst,
+	void const *src,
+	short width,
+	short height,
+	short depth)
+{
+	unsigned long offset= 0;
+	unsigned long sx= 0;
+	unsigned long sy= 0;
+	unsigned long sz= 0;
+	short x;
+	short y;
+	short z;
+
+	match_assert(THIS_FILE, 274, dst);
+	match_assert(THIS_FILE, 275, src);
+
+	compute_swizzle_masks(width, height, depth);
+	for (z= 0; z<depth; z++)
+	{
+		for (y= 0; y<height; y++)
+		{
+			for (x= 0; x<width; x++)
+			{
+				((word *)dst)[sx | sy | sz]= ((word const *)src)[offset++];
+				sx= (sx-ax)&ax;
+			}
+			sy= (sy-ay)&ay;
+		}
+		sz= (sz-az)&az;
+	}
+}
+
+void rasterizer_xbox_bitmap_swizzle3d_long(
+	void *dst,
+	void const *src,
+	short width,
+	short height,
+	short depth)
+{
+	unsigned long offset= 0;
+	unsigned long sx= 0;
+	unsigned long sy= 0;
+	unsigned long sz= 0;
+	short x;
+	short y;
+	short z;
+
+	match_assert(THIS_FILE, 309, dst);
+	match_assert(THIS_FILE, 310, src);
+
+	compute_swizzle_masks(width, height, depth);
+	for (z= 0; z<depth; z++)
+	{
+		for (y= 0; y<height; y++)
+		{
+			for (x= 0; x<width; x++)
+			{
+				((unsigned long *)dst)[sx | sy | sz]= ((unsigned long const *)src)[offset++];
+				sx= (sx-ax)&ax;
+			}
+			sy= (sy-ay)&ay;
+		}
+		sz= (sz-az)&az;
+	}
+}
+
+bool rasterizer_xbox_bitmap_valid(
+	bitmap_data const *bitmap)
+{
+	bool valid= true;
+
+	match_assert(THIS_FILE, 340, bitmap);
+
+	if (!TEST_BIT(bitmap->flags, _bitmap_compressed_bit) && !TEST_BIT(bitmap->flags, _bitmap_linear_bit))
+	{
+		if (TEST_BIT(bitmap->flags, _bitmap_has_power_of_two_dimensions_bit))
+		{
+			short bytes_per_pixel= bitmap_format_get_bits_per_pixel((long)bitmap->format)/CHAR_BITS;
+
+			valid= bytes_per_pixel==1 || bytes_per_pixel==2 || bytes_per_pixel==4;
+		}
+		else
+		{
+			valid= false;
+		}
+	}
+
+	if (TEST_BIT(bitmap->flags, _bitmap_compressed_bit) && (bitmap->width<4 || bitmap->height<4))
+	{
+		valid= false;
+	}
+
+	return valid;
+}
+
+long rasterizer_xbox_bitmap_get_pixel_data_size(
+	bitmap_data const *bitmap)
+{
+	if (TEST_BIT(bitmap->flags, _bitmap_explicit_pixel_data_size_bit))
+		return bitmap->explicit_pixel_data_size;
+
+	return rasterizer_xbox_bitmap_size_get_pixel_data_size(bitmap->width, bitmap->height, bitmap->depth, bitmap->type, bitmap->format, TEST_BIT(bitmap->flags, _bitmap_linear_bit), bitmap->mipmap_count);
 }

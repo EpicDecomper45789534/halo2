@@ -296,7 +296,6 @@ s_stencilshadow_control_info stencilshadow_control =
 	true, /* env_malice */
 	false, /* pop_fix */
 	0.1f, /* pop_fix_factor */
-	{ 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 66, 0, 0, 128, 62, 0, 0, 128, 62, 0, 0, 128, 62, 0, 0, 0, 61, 0, 0, 128, 62, 0, 0, 128, 62, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, /* unknown90 */
 	0, /* radiosity_hack */
 	true, /* radiosity_hack_shadow */
 	0, /* shader_profile_mode */
@@ -377,3 +376,67 @@ real screenshot_mipmap_lod_bias(void)
 	return 0.0f;
 }
 #endif
+
+void rasterizer_get_frame_bounds(rectangle2d *frame_bounds)
+{
+	match_assert(THIS_FILE, 305, frame_bounds);
+	*frame_bounds = rasterizer_globals.frame_bounds;
+}
+
+void rasterizer_get_z_planes(real *z_near, real *z_far)
+{
+	match_assert(THIS_FILE, 314, z_near && z_far);
+	*z_near = rasterizer_globals.clip_planes.z_near;
+	*z_far = rasterizer_globals.clip_planes.z_far;
+}
+
+real rasterizer_time_get_cyclic(real phase, real period)
+{
+	real cycle = global_frame_parameters.time;
+
+	if (period > 0.0f)
+	{
+		double periods = (phase + global_frame_parameters.time) / period;
+		cycle = fmod(periods, 1.0);
+	}
+	match_assert(THIS_FILE, 432, cycle>=0.0f && cycle<=1.0f);
+	return cycle;
+}
+
+long rasterizer_get_target_width(void)
+{
+	return rasterizer_globals.width;
+}
+
+long rasterizer_get_target_height(void)
+{
+	return rasterizer_globals.height;
+}
+
+void *rasterizer_get_default_bitmap_hardware_format(bitmap_data const *bitmap)
+{
+	void *hardware_format;
+
+	match_assert(THIS_FILE, 364, bitmap);
+	switch (bitmap->type)
+	{
+	default:
+		match_unreachable(THIS_FILE, 369);
+		do { } while (0); // falls through
+	case _bitmap_type_2d:
+		hardware_format = rasterizer_globals.default_2d_bitmap_hardware_format;
+		break;
+	case _bitmap_type_3d:
+		hardware_format = rasterizer_globals.default_3d_bitmap_hardware_format;
+		break;
+	case _bitmap_type_cube_map:
+		hardware_format = rasterizer_globals.default_cm_bitmap_hardware_format;
+		break;
+	}
+	return hardware_format;
+}
+
+double rasterizer_time_get(void)
+{
+	return global_frame_parameters.time;
+}

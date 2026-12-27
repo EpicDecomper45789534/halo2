@@ -74,12 +74,13 @@
 
 /* ---------- prototypes */
 
-static bool actor_test_destination_internal(long actor_index, real destination_tolerance);
+void path_step_update(long actor_index);
+bool actor_test_destination_internal(long actor_index, real destination_tolerance);
 static void reset_destination_orders(actor_destination_orders *orders);
 bool actor_move_to_firing_position_internal(long actor_index, short type, firing_position_ref fp_ref, path_state *cached_path_state, bool keep_moving);
 real actor_get_max_jump_speed(long actor_index, bool *infinite_jump);
 static void path_result_reset(long actor_index, bool reset_error_stage);
-static void path_finish(long actor_index, bool allow_attach);
+void path_finish(long actor_index, bool allow_attach);
 static void path_fail(long actor_index);
 
 /* ---------- globals */
@@ -98,7 +99,120 @@ static real const k_hoist_dot_threshold = 0.8660254f;
 
 /* ---------- code */
 
-static bool actor_test_destination_internal(long actor_index, real destination_tolerance)
+bool actor_advance_path(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	actor_path_control_data *path_control = &actor->control.path;
+	path_result *path = &path_control->path;
+	bool result = false;
+
+	if (path_control->status == _path_status_executing && path->valid)
+	{
+		if (path->step_index < path->step_count - 1)
+		{
+			path->step_index = path->step_index + 1;
+			path_step_update(actor_index);
+			result = true;
+		}
+		else
+		{
+			if (actor->control.path.path.steps_finish_path)
+			{
+				path_finish(actor_index, true);
+			}
+			else
+			{
+				path_control->status = _path_status_pending;
+			}
+			actor->control.moving = false;
+		}
+	}
+
+	return result;
+}
+
+void path_step_update(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	path_result *path = &actor->control.path.path;
+	real_point3d position;
+
+	actor->control.movement_complete = false;
+	actor->control.moving = true;
+
+	if (actor->state.flying)
+	{
+		if (actor->input.root_vehicle_index != NONE)
+		{
+			ai_get_center_of_mass(actor->input.root_vehicle_index, &position);
+		}
+		else
+		{
+			ai_get_center_of_mass(actor->meta.unit_index, &position);
+		}
+	}
+	else
+	{
+		position = actor->input.position.body_position;
+	}
+
+	match_assert(THIS_FILE, 123, (path->step_index >= 0) && (path->step_index < path->step_count));
+	ai_vector_from_points3d(&position, &path->steps[path->step_index].point, &actor->control.moving_towards_vector);
+}
+
+void actor_destination_update(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->meta.pathfinding_timeslice && !actor->control.path.refreshed_this_tick)
+	{
+		if (actor_path_executing(actor_index) || actor_path_failed(actor_index))
+		{
+			actor_path_refresh(actor_index, false, NULL);
+		}
+	}
+
+	actor_test_destination(actor_index);
+
+	if (actor_path_executing(actor_index))
+	{
+		path_step_update(actor_index);
+	}
+	else
+	{
+		actor->control.moving = false;
+		actor->control.movement_complete = false;
+		actor->control.path.path.valid = false;
+	}
+}
+
+bool actor_test_destination(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool finished_path = false;
+
+	if (!actor_path_executing(actor_index))
+	{
+	}
+	else if (actor->control.path.path.step_index >= actor->control.path.path.step_count)
+	{
+		finished_path = true;
+	}
+	else
+	{
+		real destination_tolerance = actor_destination_tolerance(actor_index);
+		finished_path = actor_test_destination_internal(actor_index, destination_tolerance);
+	}
+
+	if (finished_path)
+	{
+		path_finish(actor_index, true);
+	}
+
+	return finished_path;
+}
+
+bool actor_test_destination_internal(long actor_index, real destination_tolerance)
 {
 	actor_datum *actor = actor_get(actor_index);
 	real dist_squared = ai_distance_squared3d(&actor->control.path.destination.point, &actor->input.position.body_position);
@@ -140,6 +254,56 @@ static bool actor_test_destination_internal(long actor_index, real destination_t
 	}
 
 	return finished_path;
+}
+
+bool actor_set_persistent_movement_override(
+	long actor_index,
+	real_point3d *position,
+	real_vector3d *direction,
+	real distance,
+	short ticks)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	plane3d_from_point_and_normal(&actor->control.persistent_movement_plane, position, direction);
+	actor->control.persistent_movement_distance = distance;
+	actor->control.persistent_movement_ticks = ticks;
+	actor->control.persistent_movement_override_valid = true;
+	actor->control.stuck = false;
+	return true;
+}
+
+bool actor_move_freeze(long actor_index, short ticks)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->control.freeze_ticks < ticks)
+	{
+		actor->control.freeze_ticks = ticks;
+	}
+	return true;
+}
+
+bool actor_move_halt(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool success;
+
+	if (actor->input.vehicle_driver_type == _actor_vehicle_driver_directional_flying && actor->control.moving)
+	{
+		success = actor_move_to_point(actor_index, &actor->input.position.body_position, NONE, NONE, true);
+	}
+	else
+	{
+		actor_set_current_firing_position(actor_index, FP_REF_NONE);
+		if (actor->control.path.destination_orders.destination_type != _destination_halt)
+		{
+			actor->control.path.destination_orders.destination_type = _destination_halt;
+		}
+		success = actor_path_refresh(actor_index, true, NULL);
+	}
+
+	return success;
 }
 
 bool actor_move_to_point(
@@ -216,12 +380,76 @@ static void reset_destination_orders(actor_destination_orders *orders)
 	orders->arrive_at_cover = false;
 }
 
+bool actor_fly_to_point(
+	long actor_index,
+	ai_point3d *destination,
+	long ignore_target_object_index,
+	bool keep_moving)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = true;
+
+	match_assert(THIS_FILE, 980, destination);
+	actor_set_current_firing_position(actor_index, FP_REF_NONE);
+
+	if (actor->control.path.destination_orders.destination_type != _destination_raw_airborne_location ||
+		ai_distance_squared3d(destination, &actor->control.path.destination_orders.raw.point) > (0.1f * 0.1f))
+	{
+		actor_path_clear(actor_index);
+		reset_destination_orders(&actor->control.path.destination_orders);
+		actor->control.path.destination_orders.destination_type = _destination_raw_airborne_location;
+		actor->control.path.destination_orders.keep_moving = keep_moving;
+		actor->control.path.destination_orders.raw.point = *destination;
+		actor->control.path.destination_orders.raw.sector_index = NONE;
+		actor->control.path.destination_orders.ignore_target_object_index = ignore_target_object_index;
+		actor->control.flying_turn.movement_mode = _movement_mode_none;
+		result = actor_path_refresh(actor_index, true, NULL);
+	}
+	else if (actor->meta.pathfinding_timeslice && !actor->control.path.refreshed_this_tick)
+	{
+		result = actor_path_refresh(actor_index, false, NULL);
+	}
+
+	return result;
+}
+
 bool actor_move_to_firing_position_internal(
 	long actor_index,
 	short type,
 	firing_position_ref fp_ref,
 	path_state *cached_path_state,
-	bool keep_moving);
+	bool keep_moving)
+{
+	bool result = true;
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->control.path.destination_orders.destination_type != type ||
+		*(long *)&actor->control.path.destination_orders.firing_position.firing_position_index != *(long *)&fp_ref)
+	{
+		actor_path_clear(actor_index);
+		if (cached_path_state != NULL)
+		{
+			actor->control.path.path.error_info = cached_path_state->error_info;
+		}
+		reset_destination_orders(&actor->control.path.destination_orders);
+		actor->control.path.destination_orders.destination_type = type;
+		actor->control.path.destination_orders.firing_position.firing_position_index = fp_ref;
+		actor->control.path.destination_orders.firing_position.hit_waypoint = false;
+		actor->firing_positions.moved_away_from_firing_position = false;
+		actor->control.path.destination_orders.keep_moving = keep_moving;
+		result = actor_path_refresh(actor_index, true, cached_path_state);
+	}
+	else if (actor->meta.pathfinding_timeslice && !actor->control.path.refreshed_this_tick)
+	{
+		if (actor->control.path.path.error_info.error_stage > 0)
+		{
+			cached_path_state = NULL;
+		}
+		result = actor_path_refresh(actor_index, false, cached_path_state);
+	}
+
+	return result;
+}
 
 bool actor_move_to_perch(
 	long actor_index,
@@ -249,11 +477,205 @@ bool actor_move_to_firing_position(
 	return actor_move_to_firing_position_internal(actor_index, _destination_firing_position, fp_ref, cached_path_state, keep_moving);
 }
 
+bool actor_move_to_prop(
+	long actor_index,
+	long prop_ref_index,
+	real distance,
+	bool keep_moving)
+{
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+	bool rebuild = false;
+
+	actor_set_current_firing_position(actor_index, FP_REF_NONE);
+	actor->control.path.destination_orders.keep_moving = keep_moving;
+
+	if (actor->control.path.destination_orders.destination_type != _destination_prop ||
+		actor->control.path.destination_orders.prop.prop_index != prop_ref_index ||
+		actor->control.path.destination_orders.path_destination_tolerance != distance)
+	{
+		rebuild = true;
+	}
+	else
+	{
+		real accept_radius = 0.0f;
+		prop_state *state = prop_state_get(prop_ref_index);
+		prop_find_pathfinding_location(prop_ref_index);
+		if (actor->state.flying)
+		{
+			accept_radius = ai_distance3d(&actor->control.path.destination.point, &state->center_of_mass);
+		}
+		else
+		{
+			actor->control.path.destination.point = state->pathfinding_point;
+			if (actor->control.path.path.endpoint.point.reference_frame != state->pathfinding_point.reference_frame ||
+				actor->control.path.path.endpoint.sector_index != state->pathfinding_sector_index)
+			{
+				rebuild = true;
+			}
+			else
+			{
+				accept_radius = ai_distance3d(&actor->control.path.path.endpoint.point, &state->pathfinding_point);
+			}
+		}
+
+		if (accept_radius > distance)
+		{
+			rebuild = true;
+		}
+	}
+
+	if (rebuild)
+	{
+		prop_ref_datum *prop_ref = prop_ref_get(prop_ref_index);
+		prop_state *state = prop_state_get(prop_ref);
+
+		actor_path_clear(actor_index);
+		reset_destination_orders(&actor->control.path.destination_orders);
+		actor->control.path.destination_orders.destination_type = _destination_prop;
+		actor->control.path.destination_orders.prop.prop_index = prop_ref_index;
+		actor->control.path.destination_orders.path_destination_tolerance = distance;
+		actor->control.path.destination_orders.ignore_target_object_index =
+			(state->vehicle_index == NONE) ? prop_ref->object_index : state->vehicle_index;
+		if (actor->state.flying)
+		{
+			actor->control.flying_turn.movement_mode = _movement_mode_none;
+		}
+	}
+	result = actor_path_refresh(actor_index, rebuild, NULL);
+	actor_perception_unreachable(actor_index, prop_ref_index, !result);
+
+	return result;
+}
+
 bool actor_move_animation_busy(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	bool busy = actor->meta.unit_index != NONE && unit_is_busy(actor->meta.unit_index);
 	return busy;
+}
+
+bool actor_move_try_evasion_vector(
+	long actor_index,
+	real_vector2d *evasion_vector,
+	real evade_distance,
+	real maximum_ledge_height,
+	bool *evasion_is_ledge_reference,
+	path_collision_result *result)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool found_evasion = false;
+	bool evasion_is_ledge = false;
+
+	match_assert(THIS_FILE, 1417, evasion_vector && result);
+
+	if (actor->state.flying)
+	{
+	}
+	else
+	{
+		pathfinding_data *pf_data = global_pathfinding_data_get();
+		real_point2d evasion_point;
+		real_vector3d evasion_vector3d;
+
+		point_from_line2d((real_point2d *)&actor->input.position.body_position, evasion_vector, evade_distance, &evasion_point);
+		actor_find_pathfinding_location(actor_index);
+		evasion_vector3d.i = evasion_vector->i;
+		evasion_vector3d.j = evasion_vector->j;
+		evasion_vector3d.k = 0.0f;
+
+		if (pf_data != NULL)
+		{
+			real_vector3d local_evasion_vector;
+			bool collision;
+			ai_reference_frame_inverse_transform_vector(actor->input.pathfinding_point.reference_frame, &evasion_vector3d, &local_evasion_vector);
+			collision = pathfinding_test_ray2d(pf_data, &actor->input.pathfinding_point.point, actor->input.pathfinding_sector_index, NONE, &local_evasion_vector, evade_distance, result);
+			if (!collision && result->sector_index != NONE)
+			{
+				found_evasion = true;
+			}
+		}
+
+		if (!found_evasion && maximum_ledge_height > 0.0f)
+		{
+			real_point3d actor_midpoint;
+			collision_bsp_test_vector_result result;
+			real_vector3d collision_vector;
+			collision_bsp *collision_bsp = global_collision_bsp_get();
+
+			midpoint3d(&actor->input.position.body_position, &actor->input.position.head_position, &actor_midpoint);
+			scale_vector2d(evasion_vector, evade_distance, (real_vector2d *)&collision_vector);
+			collision_vector.k = 0.0f;
+			if (!collision_bsp_test_vector(k_movement_collision_flags, collision_bsp, 0, NULL, &actor_midpoint, &collision_vector, k_real_max, &result))
+			{
+				found_evasion = true;
+				evasion_is_ledge = true;
+				if (maximum_ledge_height < k_real_max)
+				{
+					real_point3d down_ray_start;
+					real_vector3d down_ray_vector;
+					point_from_line3d(&actor_midpoint, &collision_vector, 1.0f, &down_ray_start);
+					scale_vector3d(global_down3d, maximum_ledge_height, &down_ray_vector);
+					if (!collision_bsp_test_vector(k_movement_collision_flags, collision_bsp, 0, NULL, &down_ray_start, &down_ray_vector, k_real_max, &result))
+					{
+						found_evasion = false;
+					}
+				}
+			}
+		}
+	}
+
+	if (evasion_is_ledge_reference != NULL)
+	{
+		*evasion_is_ledge_reference = evasion_is_ledge;
+	}
+
+	return found_evasion;
+}
+
+bool actor_aim_jump(
+	long actor_index,
+	long unit_index,
+	bool leap,
+	real jump_magnitude,
+	real_vector3d *jump_velocity)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	match_assert(THIS_FILE, 1642, !actor->meta.swarm);
+
+	if (actor->input.root_vehicle_index != NONE)
+	{
+	}
+	else if (actor->control.jumping_targeted)
+	{
+		if (global_behavior_list[actor->state.behavior_states[actor->state.leaf_layer].behavior_index]->index == _melee_leaping_charge_behavior)
+		{
+			leap = true;
+		}
+		set_real_vector3d(
+			jump_velocity,
+			actor->control.jump_target_horizontal_vel * actor->control.jump_alignment_vector.i,
+			actor->control.jump_target_horizontal_vel * actor->control.jump_alignment_vector.j,
+			actor->control.jump_target_vertical_vel);
+	}
+	actor->control.jumping_targeted = false;
+
+	return true;
+}
+
+bool actor_impulse_available(long actor_index, long animation)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool success = false;
+
+	if (actor->input.root_vehicle_index == NONE)
+	{
+		bool combat_only = false;
+		success = unit_action_validate_animation(actor->meta.unit_index, (string_id)animation, &combat_only);
+	}
+
+	return success;
 }
 
 bool actor_test_movement_type(long actor_index, long movement_type)
@@ -265,6 +687,58 @@ bool actor_test_movement_type(long actor_index, long movement_type)
 	{
 		result = unit_animation_test_seat_and_state(actor->meta.unit_index, (string_id)movement_type, _string_id_idle);
 	}
+	return result;
+}
+
+long actor_get_movement_type(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	long result = _string_id_patrol;
+
+	if (actor->orders.move.override_movement_type != NONE)
+	{
+		result = actor->orders.move.override_movement_type;
+	}
+	else
+	{
+		result = _string_id_combat;
+		if (actor->orders.move.flaming)
+		{
+			result = _string_id_flaming;
+		}
+		else if (actor->orders.move.panicked)
+		{
+			result = _string_id_flee;
+		}
+		else if (actor->state.berserk && (actor->output.movement_type == _string_id_berserk || actor_test_movement_type(actor_index, _string_id_berserk)))
+		{
+			result = _string_id_berserk;
+		}
+		else
+		{
+			switch (actor->state.mode)
+			{
+			case _actor_mode_asleep:
+				result = _string_id_asleep;
+				break;
+			case _actor_mode_alert:
+				result = _string_id_patrol;
+				break;
+			case _actor_mode_combat:
+				result = _string_id_combat;
+				break;
+			case _actor_mode_retreat:
+				result = _string_id_flee;
+				break;
+			}
+		}
+	}
+
+	if (result == _string_id_flee && !actor->control.moving && actor->meta.team_index != _campaign_team_player && game_team_is_enemy(actor->meta.team_index, _campaign_team_player))
+	{
+		result = _string_id_combat;
+	}
+
 	return result;
 }
 
@@ -291,6 +765,24 @@ bool actor_test_jump(long actor_index, real_point3d *target_point)
 {
 	actor_datum *actor = actor_get(actor_index);
 	return actor_test_jump(actor_index, &actor->input.position.body_position, target_point);
+}
+
+bool actor_path_has_path(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	return actor->control.path.path.valid;
+}
+
+bool actor_path_executing(long actor_index)
+{
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+
+	if (actor->control.path.path.valid && actor->control.path.status == _path_status_executing)
+	{
+		result = true;
+	}
+	return result;
 }
 
 static void path_result_reset(long actor_index, bool reset_error_stage)
@@ -322,6 +814,12 @@ bool actor_path_finished(long actor_index)
 	return actor->control.path.status == _path_status_finished;
 }
 
+bool actor_path_failed(long actor_index)
+{
+	actor_datum *actor = actor_get(actor_index);
+	return actor->control.path.status == _path_status_failed;
+}
+
 static void path_fail(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -331,7 +829,7 @@ static void path_fail(long actor_index)
 	actor->control.path.failure_count += 1;
 }
 
-static void path_finish(long actor_index, bool allow_attach)
+void path_finish(long actor_index, bool allow_attach)
 {
 	actor_datum *actor = actor_get(actor_index);
 	actor_destination_orders *destination_orders = &actor->control.path.destination_orders;
@@ -428,6 +926,30 @@ static void path_finish(long actor_index, bool allow_attach)
 			break;
 		}
 	}
+}
+
+real actor_path_distance_remaining(long actor_index)
+{
+	real distance = 0.0f;
+
+	if (actor_path_executing(actor_index))
+	{
+		actor_datum *actor = actor_get(actor_index);
+		real_point3d previous_point;
+		distance = 0.0f;
+		previous_point = actor->input.position.body_position;
+
+		for (unsigned long step_index = actor->control.path.path.step_index; step_index < (unsigned long)actor->control.path.path.step_count; step_index++)
+		{
+			real_point3d step_point;
+			match_assert(THIS_FILE, 3907, step_index < _countof( actor->control.path.path.steps ));
+			ai_point_get_position(&actor->control.path.path.steps[step_index].point, &step_point);
+			distance += distance3d(&step_point, &previous_point);
+			previous_point = step_point;
+		}
+	}
+
+	return distance;
 }
 
 bool actor_path_refresh(long actor_index, bool new_destination, path_state *cached_path_state)
@@ -894,6 +1416,14 @@ bool actor_special_movement_new(long actor_index, special_movement *special_move
 	return result;
 }
 
+void ignored_obstacle_register(long actor_index, long object_index, short hint_type)
+{
+	actor_datum *actor = actor_get(actor_index);
+
+	actor->memory.ignored_obstacle_object_index = object_index;
+	actor->memory.ignored_obstacle_ticks = (short)game_seconds_integer_to_ticks(5);
+}
+
 bool actor_perch_jump_build_path(long actor_index, firing_position_ref fp_ref, path_result *result)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -989,4 +1519,245 @@ bool actor_perch_jump_available(long actor_index, firing_position_ref fp_ref)
 	}
 
 	return available;
+}
+
+bool actor_moving_vehicle_test_destination(
+	long actor_index,
+	long unit_index,
+	real_point3d *position,
+	real distance,
+	bool *last_step_ref,
+	bool *next_step_valid_ref,
+	real_vector3d *next_step_direction_ref)
+{
+	unit_datum *unit;
+	bool result = false;
+	actor_datum *actor = actor_get(actor_index);
+	path_result *path = &actor->control.path.path;
+	path_result *path_copy = path;
+	unit = unit_get(unit_index);
+	real prev_to_next_distance;
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	bool last_step = (path->step_index + 1 >= path->step_count);
+	bool next_step_valid = false;
+	real_vector3d next_step_direction;
+
+	match_assert(THIS_FILE, 4675, last_step_ref);
+	match_assert(THIS_FILE, 4676, next_step_valid_ref);
+	match_assert(THIS_FILE, 4677, next_step_direction_ref);
+
+	if (actor->orders.move.override_movement_direction)
+	{
+		next_step_valid = false;
+		last_step = true;
+	}
+	else if (!last_step)
+	{
+		ai_vector_from_points3d(&path->steps[path->step_index].point, &path->steps[path->step_index + 1].point, &next_step_direction);
+		if (normalize3d(&next_step_direction) > 0.0001f)
+		{
+			next_step_valid = true;
+		}
+	}
+	else
+	{
+		if (actor->control.path.destination_orders.desired_facing_valid || actor->control.path.destination_orders.desired_facing_go_by)
+		{
+			next_step_direction = actor->control.path.destination_orders.desired_facing;
+			if (normalize3d(&next_step_direction) != 0.0f)
+			{
+				next_step_valid = true;
+			}
+		}
+
+		if (distance < actor_destination_tolerance(actor_index))
+		{
+			result = true;
+		}
+	}
+
+	if (!result && next_step_valid)
+	{
+		if (!last_step || actor->control.path.destination_orders.desired_facing_go_by)
+		{
+			real_vector3d *decision_vector = NULL;
+			real_vector3d prev_to_next;
+
+			if (!last_step)
+			{
+				ai_point3d const *prev_point;
+				if (path->step_index > 0)
+				{
+					prev_point = &path->steps[path->step_index - 1].point;
+				}
+				else
+				{
+					prev_point = &path->start_point;
+				}
+
+				ai_vector_from_points3d(prev_point, &path->steps[path->step_index].point, &prev_to_next);
+				prev_to_next_distance = normalize3d(&prev_to_next);
+				if (prev_to_next_distance > 0.0f)
+				{
+					decision_vector = &prev_to_next;
+				}
+			}
+			else
+			{
+				match_assert(THIS_FILE, 4720, next_step_valid);
+				decision_vector = &next_step_direction;
+			}
+
+			if (decision_vector != NULL)
+			{
+				real d_next_point = dot_product3d((real_vector3d const *)&path->steps[path->step_index].point.point, decision_vector);
+				real d_position = dot_product3d((real_vector3d const *)position, decision_vector);
+				if (d_next_point - d_position < 1.2f * unit_definition->object.bounding_radius)
+				{
+					result = true;
+				}
+			}
+		}
+	}
+
+	*last_step_ref = last_step;
+	if (last_step && !actor->control.path.destination_orders.desired_facing_valid)
+	{
+		*next_step_valid_ref = false;
+	}
+	else
+	{
+		*next_step_valid_ref = next_step_valid;
+		if (next_step_valid)
+		{
+			*next_step_direction_ref = next_step_direction;
+		}
+	}
+
+	return result;
+}
+
+void actor_moving_fix_throttle(long object_index, real_vector3d *desired_facing_vector, real_vector3d *throttle)
+{
+	real_vector3d left_vector;
+	real_vector3d up_vector;
+	real_vector3d object_forward;
+	real_vector3d object_left;
+	real_vector3d object_up;
+	real_vector3d world_throttle;
+	real_vector3d new_throttle;
+
+	real_vector3d_build_axes_from_forward(desired_facing_vector, &left_vector, &up_vector);
+	object_get_orientation(object_index, &object_forward, NULL);
+	real_vector3d_build_axes_from_forward(&object_forward, &object_left, &object_up);
+
+	/* the parentheses are needed for the match */
+	point_from_line3d((real_point3d const *)global_zero_vector3d, &object_forward, throttle->i, (real_point3d *)&world_throttle);
+	point_from_line3d((real_point3d const *)&world_throttle, &object_left, (throttle->j), (real_point3d *)&world_throttle);
+	point_from_line3d((real_point3d const *)&world_throttle, &object_up, (throttle->k), (real_point3d *)&world_throttle);
+
+	new_throttle.i = dot_product3d(desired_facing_vector, &world_throttle);
+	new_throttle.j = dot_product3d(&left_vector, &world_throttle);
+	new_throttle.k = dot_product3d(&up_vector, &world_throttle);
+
+	*throttle = new_throttle;
+}
+
+bool actor_moving_attempt_wall_open_attach(
+	long actor_index,
+	short corner_type,
+	ai_point3d *marker_point,
+	real_vector3d *marker_alignment,
+	bool aiming_at_target)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (!unit_is_busy(actor->meta.unit_index))
+	{
+		bool allow = true;
+		real_point3d world_marker_point;
+
+		ai_point_get_position(marker_point, &world_marker_point);
+		if (distance_squared3d(&world_marker_point, &actor->input.position.body_position) > 0.5f)
+		{
+			allow = false;
+		}
+
+		if (allow && aiming_at_target)
+		{
+			prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+			prop_state *state = prop_state_get(pref);
+			real_vector3d vector_to_target;
+
+			vector_from_points3d(&actor->input.position.body_position, &state->body_position, &vector_to_target);
+			vector_to_target.k = 0.0f;
+			if (normalize3d(&vector_to_target) > 0.0f)
+			{
+				real dot = dot_product3d(&vector_to_target, marker_alignment);
+				if (dot < 0.707106769f)
+				{
+					allow = false;
+				}
+			}
+			else
+			{
+				allow = false;
+			}
+		}
+
+		if (allow)
+		{
+			unit_action_request request;
+
+			request.type = _unit_action_wall_lean_open;
+			request.wall_lean.point = world_marker_point;
+			request.wall_lean.alignment = *marker_alignment;
+			request.wall_lean.corner_type = corner_type;
+			result = unit_action_submit(actor->meta.unit_index, &request);
+		}
+	}
+
+	return result;
+}
+
+bool handle_jump_perch_attach(long actor_index, real_vector3d *desired_facing_vector, short *desired_facing_direction)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool result = false;
+
+	if (!unit_is_busy(actor->meta.unit_index) && game_time_get() < actor->control.perch_attach_time)
+	{
+		real_point3d position;
+		real_vector3d direction;
+
+		result = true;
+		ai_point_get_position(&actor->control.perch_attach_point, &position);
+		vector_from_points3d(&actor->input.position.body_position, &position, &direction);
+		if (normalize3d(&direction) > 0.0f)
+		{
+			*desired_facing_vector = direction;
+			*desired_facing_direction = _actor_facing_forward;
+			actor->control.free_facing_vector = false;
+		}
+
+		if (distance3d(&actor->input.position.body_position, &position) < 0.5f)
+		{
+			unit_action_request request;
+
+			request.type = _unit_action_perch;
+			request.perch.perch_type = _perch_action_perch_center;
+			request.perch.point = position;
+			if (!ai_reference_frame_transform_vector(actor->control.perch_attach_point.reference_frame, &actor->control.perch_attach_normal, &request.perch.alignment))
+			{
+				request.perch.alignment = actor->control.perch_attach_normal;
+			}
+			if (unit_action_submit(actor->meta.unit_index, &request))
+			{
+				actor->control.perch_attach_time = NONE;
+			}
+		}
+	}
+
+	return result;
 }
