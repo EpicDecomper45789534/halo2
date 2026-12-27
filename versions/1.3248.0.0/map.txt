@@ -1818,6 +1818,8 @@
 # 181130e40 ?get_status by handler_matchmaking get_status and exit
 # 1811322f0 ?network_locator_property_decode_custom_map_hash by decode_search_result at 1810d4e60
 # 181132300 ?network_locator_property_encode_custom_map_hash by add_criteria at 1810d3880
+# 181153ce0 ?object_bsp_index_key_compare_lower_bound by test_object_bsp_placement: std::lower_bound over the transition volumes
+# 181153cf0 ?object_bsp_index_key_compare_upper_bound by test_object_bsp_placement: std::upper_bound over the transition volumes
 # 181154ca0 ?object_placement_dispose by object_placement system table 18179bff0 slot 18179c000
 # 181154cb0 ?object_placement_dispose_from_old_map by object_placement system table 18179bff0 slot 18179c010
 # 181154cc0 ?object_placement_dispose_from_old_structure_bsp by object_placement system table 18179bff0 slot 18179c020
@@ -18682,13 +18684,17 @@
 181153860   47 objects/object_types.cpp ?object_types_dispose_from_old_map@@YAXXZ
 181153890  238 objects/object_types.cpp ?object_types_get_maximum_datum_size@@YAFXZ
 181153ac0   47 objects/object_types.cpp ?object_types_initialize_for_new_map@@YAXXZ
+181153af0  130 objects/object_placement.cpp ?fill@?$c_static_flags@$0BEDI@@@QEAAXJE@Z
 181153b80  111 objects/object_placement.cpp ?find_scenario_object@@YAPEAUs_scenario_object@@W4e_object_type@@J@Z
 181153bf0  236 objects/object_placement.cpp ?get_runtime_object_placement_policy@@YA?AW4e_object_bsp_placement_policy@@PEBUs_scenario_object@@@Z
+181153ce0    6 objects/object_placement.cpp ?object_bsp_index_key_compare_lower_bound@@YA_NAEBUs_scenario_bsp_switch_transition_volume@@J@Z
+181153cf0    6 objects/object_placement.cpp ?object_bsp_index_key_compare_upper_bound@@YA_NJAEBUs_scenario_bsp_switch_transition_volume@@@Z
 181153d00  169 objects/object_placement.cpp ?object_definition_has_persistent_state@@YA_NW4e_object_type@@J@Z
+181153db0  450 objects/object_placement.cpp ?object_exists_in_new_structure_bsp@@YA_NJPEBUs_scenario_object@@FF@Z
 181153f80   21 objects/object_placement.cpp ?object_placement_bsp_index_key_from_bsp_indices@@YAJJJ@Z
 181153fa0    - f ?object_placement_create_bsp_objects@@YAXXZ
 181154770  503 objects/object_placement.cpp ?object_placement_create_global_objects@@YAXJ_N@Z
-181154970    - f ?object_placement_data_new_from_scenario_object@@YA_NW4e_object_type@@JPEBUs_scenario_object@@PEAUtag_block@@_NPEAUobject_placement_data@@@Z
+181154970  816 objects/object_placement.cpp ?object_placement_data_new_from_scenario_object@@YA_NW4e_object_type@@JPEBUs_scenario_object@@PEAUtag_block@@_NPEAUobject_placement_data@@@Z
 181154ca0    3 objects/object_placement.cpp ?object_placement_dispose@@YAXXZ
 181154cb0    3 objects/object_placement.cpp ?object_placement_dispose_from_old_map@@YAXXZ
 181154cc0    3 objects/object_placement.cpp ?object_placement_dispose_from_old_structure_bsp@@YAXXZ
@@ -18696,17 +18702,20 @@
 181154d40   16 objects/object_placement.cpp ?object_placement_initialize_for_new_map@@YAXXZ
 181154d50  125 objects/object_placement.cpp ?object_placement_initialize_for_new_structure_bsp@@YAXXZ
 181154dd0  313 objects/object_placement.cpp ?object_placement_inside_structure_bsp@@YA_NW4e_object_type@@PEBUs_scenario_object@@@Z
-181154f10    - f ?object_placement_prepare_to_switch_structure_bsp@@YAXF@Z
+181154f10  771 objects/object_placement.cpp ?object_placement_prepare_to_switch_structure_bsp@@YAXF@Z
 181155220  191 objects/object_placement.cpp ?object_placement_reset_from_teleport@@YAXJ@Z
 1811552f0  211 objects/object_placement.cpp ?scenario_get_object_type_scenario_datums@@YAPEAUtag_block@@PEAUscenario@@W4e_object_type@@PEAJ@Z
 1811553d0  245 objects/object_placement.cpp ?scenario_get_object_type_scenario_palette@@YAPEAUtag_block@@PEAUscenario@@W4e_object_type@@@Z
-1811554d0    - f ?scenario_object_can_be_placed_in_active_bsp@@YA_NW4e_object_type@@PEBUs_scenario_object@@K@Z
+1811554d0  219 objects/object_placement.cpp ?scenario_object_can_be_placed_in_active_bsp@@YA_NW4e_object_type@@PEBUs_scenario_object@@K@Z
 1811555b0   43 objects/object_placement.cpp ?scenario_object_get_object_definition@@YAPEAUobject_definition@@PEAUscenario@@PEBUs_scenario_object@@@Z
 1811555e0  233 objects/object_placement.cpp ?scenario_object_get_palette_entry@@YAPEAUscenario_object_palette_entry@@PEAUscenario@@PEBUs_scenario_object@@@Z
 1811556d0   97 objects/object_placement.cpp ?scenario_object_get_scale@@YAMPEBUs_scenario_object@@@Z
 181155740  158 objects/object_placement.cpp ?scenario_object_has_persistent_state@@YA_NPEBUs_scenario_object@@@Z
 1811557e0  115 objects/object_placement.cpp ?scenario_object_is_placed_globally@@YA_NPEBUs_scenario_object@@@Z
 181155860   96 objects/object_placement.cpp ?scenario_object_managed_by_script@@YA_NPEBUs_scenario_object@@@Z
+1811558c0  298 objects/object_placement.cpp ?set@?$c_static_flags@$0BEDI@@@QEAAXJ_N@Z
+181155a00  175 objects/object_placement.cpp ?test@?$c_static_flags@$0BEDI@@@QEBA_NJ@Z
+181155ab0  431 objects/object_placement.cpp ?test_object_bsp_placement@@YA_NJFF@Z
 181155c60  560 objects/object_placement.cpp ?valid_object_creation_position@@YA_NJPEBTreal_point3d@@PEBTreal_vector3d@@1M@Z
 181155e90   19 objects/lights.cpp ?cluster_get_first_light@@YAJPEAJJ@Z
 181155eb0   15 objects/lights.cpp ?cluster_get_next_light@@YAJPEAJ@Z
@@ -35043,7 +35052,13 @@
 1818f8788    - d ??_C@_0BJ@JJKFALHE@object_placement_globals@
 1818f87b0    - d ??_C@_0FB@DEJPHFCF@global_structure_bsp_index?$DN?$DNobj@
 1818f8808    - d ??_C@_0BH@MAPMFIGJ@placing?5objects?5on?5bsp@
+1818f8820    - d ??_C@_0IP@NIGOFBCG@old_structure_bsp_index?$DN?$DNNONE?5?$HM@
+1818f88b0    - d ??_C@_0IP@OMIMIGFJ@new_structure_bsp_index?$DN?$DNNONE?5?$HM@
 1818f8940    - d ??_C@_0FA@DJNFFCPF@?$CBobject?9?$DOobject?4object_identifi@
+1818f8990    - d ??_C@_0CE@GGAKOOHC@identifier?9?$DOget_type?$CI?$CJ?$DN?$DNobject_@
+1818f89b8    - d ??_C@_0CB@JIBHKDDF@identifier?9?$DOis_scenario_object?$CI@
+1818f89e0    - d ??_C@_0GK@GCJEDKNO@?$CBscenario_object?5?$HM?$HM?5object?9?$DOobj@
+1818f8a50    - d ??_C@_0CE@KPGAIJHJ@invalid?5object?5bsp?5placement?5po@
 1818f8b78    - d ??_C@_0CB@EPAJBILC@placement_tag_block_offset?$CB?$DNNON@
 1818f8ba0    - d ??_C@_0GO@NBDFLGHM@placement_tag_block_offset?$DO?$DN0?5?$CG@
 1818f8c10    - d ??_C@_0BP@JOKOKLDK@palette_tag_block_offset?$CB?$DNNONE@
@@ -36673,8 +36688,8 @@
 181ccae30    - d ?global_campaign_team_names@@3PAPEBDA
 181ccaeb0    - d ?debug_collision_object_payload_collision@@3_NA
 181ccaec0    - d ?g_havok_memory_globals@@3Us_havok_memory_globals@@A
-181ccaf00    - d ?g_havok_memory@@3Us_havok_memory_layout@@A
 181ccaf00    - d ?g_havok_memory@@3Vc_havok_memory@@A
+181ccaf00    - d ?g_havok_memory@@3Us_havok_memory_layout@@A
 181ccef50    - d ?global_collision_function_names@@3PAPEBDA
 181ccefb0    - d ?global_collision_user_names@@3PAPEBDA
 181ccf090    - d ?warn_about_unknown_user@?DF@??collision_log_get_current_user@@YAFF@Z@4_NA
@@ -40849,6 +40864,6 @@
 183f360fc    - d ?transparent_geometry_node_count@@3JA
 183f36100    - d ?transparent_geometry_nodes_overflowed@@3_NA
 183f36250    - d _tls_index
-183f36880    - d ?g_visibility_query_memory@@3PEAVhkArrayMemory@@EA
 183f36880    - d ?s_instance@hkMemory@@1PEAV1@EA
+183f36880    - d ?g_visibility_query_memory@@3PEAVhkArrayMemory@@EA
 183f3dbd0    - d ?g_temporary_string@@3V?$c_static_string@$0BAA@@@A
