@@ -1435,3 +1435,191 @@ void game_results_insert_score_event(long player_index, e_game_results_event_sco
 		}
 	}
 }
+
+#undef memcpy
+
+void game_results_start_recording(void)
+{
+	if (game_is_playback())
+	{
+		return;
+	}
+
+	c_game_results *game_results = &game_results_globals.results;
+
+	NETWORK_EVENT(_network_event_level_message, ("game:results: game results start recording"));
+
+	match_assert(THIS_FILE, 1311, !game_results_get_game_updating());
+	match_assert(THIS_FILE, 1312, !game_results_get_game_recording());
+	match_assert(THIS_FILE, 1313, game_results->initialized);
+
+	game_results_globals.recording = true;
+	game_results_globals.recording_paused = false;
+	game_results_notify_player_indices_changed();
+	game_results_notify_active_teams_changed();
+}
+
+void game_results_apply_incremental_update(s_game_results_incremental *current_state, s_game_results_incremental_update const *incremental_update)
+{
+	current_state->started = incremental_update->started;
+	if (current_state->started)
+	{
+		current_state->start_time = incremental_update->start_time;
+	}
+	current_state->finalized = incremental_update->finalized;
+	if (current_state->finalized)
+	{
+		current_state->finish_time = incremental_update->finish_time;
+	}
+
+	for (long absolute_player_index = 0; absolute_player_index < k_maximum_players; absolute_player_index++)
+	{
+		s_game_results_player_data_update const *player_data_update = &incremental_update->players[absolute_player_index];
+		s_game_results_player_data *current_player_data = &current_state->players[absolute_player_index];
+
+		if (player_data_update->valid)
+		{
+			current_player_data->exists = player_data_update->data.exists;
+			current_player_data->standing = player_data_update->data.standing;
+			current_player_data->ticks_played = player_data_update->data.ticks_played;
+			if (player_data_update->data_valid)
+			{
+				*current_player_data = player_data_update->data;
+			}
+		}
+	}
+
+	for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+	{
+		s_game_results_team_data_update const *team_data_update = &incremental_update->teams[team_index];
+		s_game_results_team_data *current_team_data = &current_state->teams[team_index];
+
+		if (team_data_update->valid)
+		{
+			current_team_data->exists = team_data_update->data.exists;
+			current_team_data->standing = team_data_update->data.standing;
+			current_team_data->score = team_data_update->data.score;
+			if (team_data_update->data_valid)
+			{
+				*current_team_data = team_data_update->data;
+			}
+		}
+	}
+
+	for (long absolute_player_index = 0; absolute_player_index < k_maximum_players; absolute_player_index++)
+	{
+		s_game_results_player_statistics_update const *player_statistics_update = &incremental_update->statistics.players[absolute_player_index];
+
+		if (player_statistics_update->statistics_valid)
+		{
+			game_results_apply_incremental_statistics_update(player_statistics_update->statistics, NUMBEROF(player_statistics_update->statistics), current_state->statistics.player[absolute_player_index].statistics, NUMBEROF(current_state->statistics.player[absolute_player_index].statistics));
+		}
+
+		if (player_statistics_update->medals_valid)
+		{
+			game_results_apply_incremental_statistics_update(player_statistics_update->medals, NUMBEROF(player_statistics_update->medals), current_state->statistics.player[absolute_player_index].medals, NUMBEROF(current_state->statistics.player[absolute_player_index].medals));
+		}
+
+		for (long damage_index = 0; damage_index < k_game_results_tracked_damage_count; damage_index++)
+		{
+			if (player_statistics_update->damage[damage_index].valid)
+			{
+				game_results_apply_incremental_statistics_update(player_statistics_update->damage[damage_index].statistics, NUMBEROF(player_statistics_update->damage[damage_index].statistics), current_state->statistics.player[absolute_player_index].damage[damage_index].statistics, NUMBEROF(current_state->statistics.player[absolute_player_index].damage[damage_index].statistics));
+			}
+		}
+	}
+
+	long player_vs_player_index = 0;
+	for (long a_absolute_player_index = 0; a_absolute_player_index < k_maximum_players; a_absolute_player_index++)
+	{
+		for (long b_absolute_player_index = 0; b_absolute_player_index < k_maximum_players; b_absolute_player_index++)
+		{
+			s_game_results_player_vs_player_statistics_update const *player_vs_player_statistics_update = &incremental_update->statistics.player_vs_player[a_absolute_player_index][b_absolute_player_index];
+
+			if (player_vs_player_statistics_update->valid)
+			{
+				for (long statistics_index = 0; statistics_index < k_game_results_player_vs_player_statistic_count; statistics_index++)
+				{
+					game_results_apply_incremental_statistics_update(player_vs_player_statistics_update->statistics, NUMBEROF(player_vs_player_statistics_update->statistics), current_state->statistics.player_vs_player[a_absolute_player_index][b_absolute_player_index].statistics, NUMBEROF(current_state->statistics.player_vs_player[a_absolute_player_index][b_absolute_player_index].statistics));
+				}
+			}
+			player_vs_player_index++;
+		}
+	}
+
+	for (long team_index = 0; team_index < k_maximum_teams; team_index++)
+	{
+		s_game_results_team_statistics_update const *team_statistics_update = &incremental_update->statistics.teams[team_index];
+
+		if (team_statistics_update->valid)
+		{
+			game_results_apply_incremental_statistics_update(team_statistics_update->statistics, NUMBEROF(team_statistics_update->statistics), current_state->statistics.team[team_index].statistics, NUMBEROF(current_state->statistics.team[team_index].statistics));
+		}
+	}
+
+	for (long machine_index = 0; machine_index < k_maximum_players; machine_index++)
+	{
+		s_game_results_machine_data_update const *machine_data_update = &incremental_update->machines[machine_index];
+		s_game_results_machine_data *current_machine_data = &current_state->machines[machine_index];
+
+		if (machine_data_update->valid)
+		{
+			*current_machine_data = machine_data_update->data;
+		}
+	}
+}
+
+void game_results_set_incremental(s_game_results_incremental const *incremental_state)
+{
+	c_game_results *game_results = &game_results_globals.results;
+	match_assert(THIS_FILE, 2425, game_results_get_game_updating());
+
+	if (!game_results->finalized)
+	{
+		game_results->started = incremental_state->started;
+		game_results->start_time = incremental_state->start_time;
+		game_results->finished = incremental_state->finished;
+		game_results->finish_time = incremental_state->finish_time;
+		memcpy(game_results->players, incremental_state->players, sizeof(game_results->players));
+		game_results->statistics = incremental_state->statistics;
+		memcpy(game_results->teams, incremental_state->teams, sizeof(game_results->teams));
+		memcpy(game_results->machines, incremental_state->machines, sizeof(game_results->machines));
+
+		if (incremental_state->finalized)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("game:results: game_results_set_incremental(): called with the finalized results, finalizing game results"));
+
+#ifndef TAG_BUILD
+			game_results_finalize();
+#endif
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_message, ("game:results: game_results_set_incremental(): called to set incremental when results are already finalized, ignoring incremental"));
+	}
+}
+
+void game_results_get_incremental(s_game_results_incremental *incremental_state)
+{
+	c_game_results *game_results = &game_results_globals.results;
+
+	memset(incremental_state, 0, sizeof(*incremental_state));
+	incremental_state->started = game_results_globals.results.started;
+	if (incremental_state->started)
+	{
+		incremental_state->start_time = game_results->start_time;
+	}
+
+	incremental_state->finished = game_results->finished;
+	if (incremental_state->finished)
+	{
+		incremental_state->finish_time = game_results->finish_time;
+	}
+
+	incremental_state->finalized = game_results->finalized;
+	memcpy(incremental_state->players, game_results->players, sizeof(incremental_state->players));
+	incremental_state->statistics = game_results->statistics;
+	memcpy(incremental_state->teams, game_results->teams, sizeof(incremental_state->teams));
+	memcpy(incremental_state->machines, game_results->machines, sizeof(incremental_state->machines));
+}
