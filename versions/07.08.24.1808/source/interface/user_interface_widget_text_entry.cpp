@@ -616,11 +616,11 @@ bool c_text_entry_widget::complete_player_name(long tab_count)
 				wcslen(beginning) > 0 &&
 				wcslen(net_player->name) > wcslen(beginning))
 			{
-				long new_length = length + wcslen(net_player->name) + 1;
-				wchar_t *new_string = new wchar_t[new_length];
+				length += wcslen(net_player->name) + 1;
+				wchar_t *new_string = new wchar_t[length];
 
-				wcscpy_s(new_string, new_length, get_text()->get_string());
-				wcscat_s(new_string, new_length, net_player->name + wcslen(beginning));
+				wcscpy_s(new_string, length, get_text()->get_string());
+				wcscat_s(new_string, length, net_player->name + wcslen(beginning));
 				get_text()->set_string(new_string);
 				long new_caret_index = wcslen(new_string);
 				m_caret_index = PIN(new_caret_index, 0, k_maximum_text_entry_length);
