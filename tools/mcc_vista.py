@@ -312,9 +312,11 @@ def adapt_header(name, text):
                 "simulation/game_interface/simulation_game_engine_player.h"):
         text = text.replace("virtual bool entity_can_be_created(",
                             "virtual bool check_gameworld_attachment(long gamestate_index);\n\tvirtual bool entity_can_be_created(")
+    if name.startswith("simulation/") and name.endswith(".h"):
+        text = re.sub(r"(virtual (?:bool|void) event_payload_(?:decode|encode)\([^;]+?c_bitstream \*packet)\)", r"\1, bool unknown)", text)
     if name == "simulation/simulation_event_definition.h":
         text = text.replace("virtual bool apply_game_event(",
-                            "virtual void unknown_slot_11();\n\tvirtual bool apply_game_event(")
+                            "virtual void prepare_event_payload(long payload_size, void *payload);\n\tvirtual bool apply_game_event(")
     if name == "interface/screens/screen_postgame_statistics.h":
         text = text.replace("long m_unknown7F80;", "byte unknown_end[12];")
         text += '\nstatic_assert(sizeof(c_screen_pcr) == 0x9b38);\n'
@@ -414,10 +416,10 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
     elif name == "rasterizer/rasterizer_globals.h":
         text = text.replace("void rasterizer_get_screen_bounds(",
                             "void rasterizer_get_resolution(rectangle2d *resolution);\nvoid rasterizer_get_screen_bounds(")
-        # The 40.0f clip scale is at 0xA0. The window fog members moved by 0x74.
+        # The 40.0f clip scale is at 0xA0. The window stores a second camera before the projection.
         text = text.replace("\tbyte unknown90[0x5A]; /* 0x90 */\n", "")
         text = text.replace("\trender_projection projection;\n\ts_render_fog fog;",
-                            "\tbyte unknown_before_projection[0x74];\n\trender_projection projection;\n\ts_render_fog fog;")
+                            "\trender_camera saved_camera;\n\trender_projection projection;\n\ts_render_fog fog;")
         # Two semaphore handles follow initialized. The target dimensions begin at +0x18.
         text = '#include "cseries/threads.h"\n' + text
         start = text.index("\tbool use_d3d9_ex;")
@@ -690,10 +692,10 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         datum = re.sub(r"\tword latched_action_flags;[^\n]*\n", "", datum)
         datum = datum.replace("word flags;", "short spawn_count;\n\tword latched_action_flags;\n\tword flags;")
         datum = datum[:datum.index("\tbyte illegal_position_timer;")] + datum[datum.index("\ts_player_configuration configuration;"):]
-        datum = datum.replace("long aim_assist_object_index;", "long unknown154;\n\tlong aim_assist_object_index;")
+        datum = datum.replace("long aim_assist_object_index;", "long ticks_without_unit;\n\tlong aim_assist_object_index;")
         datum = datum.replace("\tshort vehicle_ban_timer;\n", "")
         datum = datum.replace("long cached_target_untargeted_ticks;", "short vehicle_ban_timer;\n\tlong cached_target_untargeted_ticks;")
-        datum = datum.replace("multiplayer_player_info multiplayer;", "long unknown17C;\n\tbyte unknown180[16];\n\tmultiplayer_player_info multiplayer;")
+        datum = datum.replace("multiplayer_player_info multiplayer;", "long travel_vehicle_index;\n\tlong last_travel_tick;\n\treal_point3d last_travel_position;\n\tmultiplayer_player_info multiplayer;")
         datum = datum.replace("byte unknown1BC[0x8];", "byte unknown1B0[0x14];")
         datum = datum.replace("long text_chat_destination;", "byte illegal_position_timer;\n\tchar sword_exploit_timer;\n\tshort melee_suppression_timer;\n\tlong text_chat_destination;")
         text = text[:start] + datum + text[end:]
@@ -1137,6 +1139,8 @@ inline int least_significant_bit(int value)
     elif name == "tag_files/tag_group_access.h":
         access = Path("versions/1.3248.0.0/source/tag_files/tag_group_access.h")
         text = access.read_text().replace('#include "tag_files/tag_groups.h"\n', '')
+    elif name == "render/render_visibility_collection.h":
+        text = text.replace("long forced_object_index);", "long forced_object_index, long user_index);")
     elif name == "math/real_math.h":
         # After the 2D vector routines the MCC header lines advance by one.
         text = re.sub(r"(match_header_line_base\(|REAL_MATH_H, )(\d{4})",
