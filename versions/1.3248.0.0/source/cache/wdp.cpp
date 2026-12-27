@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cache/cache_file_compress_windows.h"
 #include "cache/wdp.h"
 
 /* ---------- constants */
@@ -47,14 +48,13 @@ static_assert(sizeof(bitmap_data) == 0xA8, "bitmap_data");
 /* ---------- prototypes */
 
 extern "C" void *memcpy(void *dst, void const *src, unsigned __int64 size);
-extern "C" long uncompress_block(void const *src, unsigned long src_len, void *dst, unsigned long dst_len);
 
 void debug_free(void *pointer, char const *source_file, long source_line);
 long bitmap_get_pixel_data_size(bitmap_data const *bitmap);
 char const *cache_file_tag_get_name(long tag_index);
 long rasterizer_xbox_bitmap_get_pixel_data_size(bitmap_data const *bitmap);
-bool rasterizer_dx11_allocate_bitmap_pixels(bitmap_data *bitmap, long size);
-void rasterizer_dx11_free_bitmap_pixels(bitmap_data *bitmap);
+bool rasterizer_bitmap_allocate_pixels(bitmap_data *bitmap, long size);
+void rasterizer_bitmap_free_pixels(bitmap_data *bitmap);
 
 /* ---------- helpers */
 
@@ -91,42 +91,37 @@ long wdp_decompress_bitmap(bitmap_data *bitmap, bool allocate_pixels)
 	void *compressed_pixels = bitmap->base_address;
 
 	bitmap->pixels_size[_texture_size_standard] = pixel_data_size;
-	if (!rasterizer_dx11_allocate_bitmap_pixels(bitmap, pixel_data_size))
+	if (!rasterizer_bitmap_allocate_pixels(bitmap, bitmap->pixels_size[_texture_size_standard]))
 	{
 		hr = E_OUTOFMEMORY;
 	}
 	else
 	{
+		/* the number of blocks, their sizes, the blocks; a negative size is that of a block without compression */
 		long block_count = *(long *)compressed_pixels;
-		long out_ofs = 0;
+		long const *block_sizes = (long *)compressed_pixels + 1;
 		long total_size = bitmap->pixels_size[_texture_size_standard];
-		long in_ofs = (block_count + 1) * (long)sizeof(long);
+		long in_ofs = (block_count + 1) * sizeof(long);
+		long out_ofs = 0;
 
-		if (block_count > 0)
+		for (long block_index = 0; block_index < block_count; block_index++)
 		{
-			long *block_sizes = (long *)compressed_pixels + 1;
+			byte const *in_ptr = (byte const *)compressed_pixels + in_ofs;
+			byte *out_ptr = (byte *)bitmap->base_address + out_ofs;
 
-			for (long block_index = 0; block_index < block_count; block_index++, block_sizes++)
+			if (block_sizes[block_index] > 0)
 			{
-				byte *out_ptr = (byte *)bitmap->base_address + out_ofs;
-				byte *in_ptr = (byte *)compressed_pixels + in_ofs;
+				long out_size = block_index == block_count - 1 ? total_size - out_ofs : k_wdp_compression_block_size;
 
-				if (*block_sizes > 0)
-				{
-					long out_size = (block_index == block_count - 1) ?
-						(total_size - out_ofs) :
-						k_wdp_compression_block_size;
-
-					uncompress_block(in_ptr, *block_sizes, out_ptr, out_size);
-					out_ofs += out_size;
-					in_ofs += *block_sizes;
-				}
-				else
-				{
-					memcpy(out_ptr, in_ptr, -*block_sizes);
-					out_ofs -= *block_sizes;
-					in_ofs -= *block_sizes;
-				}
+				cache_file_decompress_block(in_ptr, block_sizes[block_index], out_ptr, out_size);
+				out_ofs += out_size;
+				in_ofs += block_sizes[block_index];
+			}
+			else
+			{
+				memcpy(out_ptr, in_ptr, -block_sizes[block_index]);
+				out_ofs -= block_sizes[block_index];
+				in_ofs -= block_sizes[block_index];
 			}
 		}
 
@@ -144,7 +139,7 @@ long wdp_decompress_bitmap(bitmap_data *bitmap, bool allocate_pixels)
 	}
 	else
 	{
-		rasterizer_dx11_free_bitmap_pixels(bitmap);
+		rasterizer_bitmap_free_pixels(bitmap);
 		bitmap->base_address = compressed_pixels;
 		bitmap->pixels_size[_texture_size_standard] = compressed_size;
 	}
