@@ -107,6 +107,8 @@ void havok_shapes_dispose();
 void havok_shapes_initialize_for_new_map();
 void havok_shapes_dispose_from_old_map();
 
+bool object_is_in_mopp_objects_list(long object_index);
+
 inline unsigned int shape_key_from_values(long index_value, long sub_index_value, long identifier_value);
 inline void values_from_shape_key(long *index_value, long *sub_index_value, long *identifier_value, unsigned int key)
 {
