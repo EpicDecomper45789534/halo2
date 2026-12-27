@@ -59,7 +59,7 @@ enum
 /* ---------- prototypes */
 
 bool instanced_geometry_test_point(long instanced_geometry_instance_index, unsigned long flags, real_point3d const *point);
-__declspec(noinline) bool test_instanced_geometry(long instanced_geometry_instance_index, structure_instanced_geometry_instance const *instanced_geometry_instance, structure_instanced_geometry_definition const *instanced_geometry_definition, unsigned long flags);
+bool test_instanced_geometry(long instanced_geometry_instance_index, structure_instanced_geometry_instance const *instanced_geometry_instance, structure_instanced_geometry_definition const *instanced_geometry_definition, unsigned long flags);
 bool object_test_point(long object_index, unsigned long flags, real_point3d const *point, long first_ignore_object_index, long second_ignore_object_index);
 bool test_object(long object_index, object_header_datum const *object_header, object_datum const *object, unsigned long flags, long first_ignore_object_index, long second_ignore_object_index);
 bool object_test_point_internal(long object_index, bool early_rejection_success, unsigned long flags, real_point3d const *point, long first_ignore_object_index, long second_ignore_object_index);
@@ -91,7 +91,7 @@ void initialize_collision_result(
 	collision->object_index = NONE;
 }
 
-__declspec(noinline) void build_collision_result_from_bsp_result(
+void build_collision_result_from_bsp_result(
 	collision_result *collision,
 	collision_bsp_test_vector_result const *result,
 	real_matrix4x3 const *transform)
@@ -727,7 +727,7 @@ word collision_compute_object_cull_flags(long object_index)
 	return cull_flags;
 }
 
-__declspec(noinline) word collision_compute_cull_flags(unsigned long flags)
+word collision_compute_cull_flags(unsigned long flags)
 {
 	word cull_flags = 0;
 
@@ -742,7 +742,7 @@ __declspec(noinline) word collision_compute_cull_flags(unsigned long flags)
 	return cull_flags;
 }
 
-__declspec(noinline) bool test_instanced_geometry(long instanced_geometry_instance_index, structure_instanced_geometry_instance const *instanced_geometry_instance, structure_instanced_geometry_definition const *instanced_geometry_definition, unsigned long flags)
+bool test_instanced_geometry(long instanced_geometry_instance_index, structure_instanced_geometry_instance const *instanced_geometry_instance, structure_instanced_geometry_definition const *instanced_geometry_definition, unsigned long flags)
 {
 	bool hit = true;
 

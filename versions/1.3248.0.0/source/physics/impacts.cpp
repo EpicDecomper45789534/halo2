@@ -683,7 +683,7 @@ real_vector3d const *c_impact::get_normal() const
 	return &m_normal;
 }
 
-__declspec(noinline) bool c_impact::included_in_impact_space(real_point3d const *position_a, real_vector3d const *normal_a, real_point3d const *position_b, real_vector3d const *normal_b, real *distance_squared)
+bool c_impact::included_in_impact_space(real_point3d const *position_a, real_vector3d const *normal_a, real_point3d const *position_b, real_vector3d const *normal_b, real *distance_squared)
 {
 	match_assert(THIS_FILE, 1152, position_a != NULL);
 	match_assert(THIS_FILE, 1153, normal_a != NULL);

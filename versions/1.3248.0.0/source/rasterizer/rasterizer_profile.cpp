@@ -216,7 +216,7 @@ static real get_texture_cache_locked_size(void);
 static real get_geometry_cache_locked_size(void);
 static real get_cpu_render_total(void);
 static real get_cpu_game_total(void);
-static __declspec(noinline) long rasterizer_profile_get_index_from_name(char const *profile_name);
+static long rasterizer_profile_get_index_from_name(char const *profile_name);
 static void rasterizer_profile_warning(bool condition, long marker, char const *message);
 static bool rasterizer_profile_enabled(void);
 static void rasterizer_profile_record_stall(long stall_type, __int64 cycles);
@@ -701,7 +701,7 @@ char const *rasterizer_profile_get_description(long profile)
 	return description;
 }
 
-static __declspec(noinline) long rasterizer_profile_get_index_from_name(char const *profile_name)
+static long rasterizer_profile_get_index_from_name(char const *profile_name)
 {
 	long result = NONE;
 	long profile_index;

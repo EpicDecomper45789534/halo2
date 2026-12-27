@@ -102,7 +102,7 @@ void game_engine_populate_spawn_influencer_proxy_collection(long player_index, s
 	}
 }
 
-__declspec(noinline) void build_dynamic_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection)
+void build_dynamic_spawn_zones(long player_index, s_spawn_influencer_proxy_collection *collection)
 {
 	build_object_spawn_zones(player_index, collection);
 	build_player_spawn_zones(player_index, collection);

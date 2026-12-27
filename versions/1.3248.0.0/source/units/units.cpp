@@ -264,7 +264,7 @@ void unit_verify_vectors(long unit_index, char const *debugstring)
 }
 #endif
 
-__declspec(noinline) bool unit_vectors_are_valid(long unit_index)
+bool unit_vectors_are_valid(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	bool valid = true;
@@ -1127,7 +1127,7 @@ bool unit_is_in_vehicle(long unit_index)
 
 bool unit_can_use_weapon_in_seat(long unit_index, long desired_seat, long weapon_index);
 
-__declspec(noinline) short unit_weapon_next_index(long unit_index, long desired_seat, short current_index, short delta)
+short unit_weapon_next_index(long unit_index, long desired_seat, short current_index, short delta)
 {
 	unit_datum *unit = unit_get(unit_index);
 	short selected_weapon_index = NONE;

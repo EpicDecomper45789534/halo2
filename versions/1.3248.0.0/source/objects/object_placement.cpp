@@ -169,7 +169,7 @@ void object_placement_create_bsp_objects(void);
 
 tag_block *scenario_get_object_type_scenario_palette(scenario *scenario, e_object_type object_type);
 
-__declspec(noinline) scenario_object_palette_entry *scenario_object_get_palette_entry(scenario *scenario, s_scenario_object const *scenario_object)
+scenario_object_palette_entry *scenario_object_get_palette_entry(scenario *scenario, s_scenario_object const *scenario_object)
 {
 	match_assert(THIS_FILE, 1136, scenario_object);
 
@@ -212,7 +212,7 @@ object_definition *scenario_object_get_object_definition(scenario *scenario, s_s
 	return object_definition;
 }
 
-__declspec(noinline) bool scenario_object_managed_by_script(s_scenario_object const *scenario_object)
+bool scenario_object_managed_by_script(s_scenario_object const *scenario_object)
 {
 	match_assert(THIS_FILE, 1243, scenario_object);
 

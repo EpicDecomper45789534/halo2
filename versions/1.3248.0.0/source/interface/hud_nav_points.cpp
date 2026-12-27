@@ -76,7 +76,7 @@ static hud_nav_point_player_datum *nav_point_data;
 hud_nav_point_player_datum *get_nav_point_datum(
 	long user_index);
 
-__declspec(noinline) void hud_activate_nav_point(
+void hud_activate_nav_point(
 	short nav_index,
 	long player_index,
 	short type,
@@ -150,7 +150,7 @@ void hud_activate_nav_point_with_object(
 	return;
 }
 
-__declspec(noinline) void hud_deactivate_nav_point(
+void hud_deactivate_nav_point(
 	long player_index,
 	short type,
 	long reference_index)

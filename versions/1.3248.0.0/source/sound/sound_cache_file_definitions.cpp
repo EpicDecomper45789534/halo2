@@ -465,7 +465,7 @@ long sound_definition_get_pitch_range_count(sound_definition const *sound)
 	return sound->pitch_range_count;
 }
 
-__declspec(noinline) long sound_pitch_range_get_permutation_count(s_sound_pitch_range const *range)
+long sound_pitch_range_get_permutation_count(s_sound_pitch_range const *range)
 {
 	match_assert(THIS_FILE, 2293, g_sound_gestalt.initialized);
 	match_assert(THIS_FILE, 2294, range);

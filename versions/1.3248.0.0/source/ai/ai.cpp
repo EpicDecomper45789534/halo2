@@ -550,7 +550,7 @@ bool ai_test_line_of_fire(long actor_index, long ignore_unit_index, real_point3d
 	return clear_line_of_fire;
 }
 
-__declspec(noinline) short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills)
+short ai_find_line_of_fire_friend_pills(long actor_index, short max_pill_count, line_of_fire_pill *pills)
 {
 	actor_datum *actor = actor_get(actor_index);
 	short pill_count = 0;

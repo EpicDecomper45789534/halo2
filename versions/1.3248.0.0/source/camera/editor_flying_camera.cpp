@@ -90,7 +90,7 @@ static s_persisted_camera_data persisted_cameras[NUMBER_OF_EDITOR_CAMERA_MODES] 
 
 /* ---------- code */
 
-__declspec(noinline) void editor_camera_get_focus(real_point3d *position, real_euler_angles2d *angles)
+void editor_camera_get_focus(real_point3d *position, real_euler_angles2d *angles)
 {
 	match_assert(THIS_FILE, 154, position);
 	match_assert(THIS_FILE, 155, angles);
@@ -118,7 +118,7 @@ void editor_camera_move_to_point(real_point3d const *point)
 	point_from_line3d(point, &forward, -2.5f, &editor_camera->position);
 }
 
-__declspec(noinline) void editor_camera_set_position(real_point3d const *point, real_euler_angles2d const *angles)
+void editor_camera_set_position(real_point3d const *point, real_euler_angles2d const *angles)
 {
 	match_assert(THIS_FILE, 182, point);
 	match_assert(THIS_FILE, 183, angles);
@@ -194,7 +194,7 @@ void editor_camera_set_mode(short mode)
 	console_printf(mode_str[mode != _editor_camera_flying]);
 }
 
-__declspec(noinline) void editor_camera_set_scripted(bool scripted)
+void editor_camera_set_scripted(bool scripted)
 {
 	static char const *str[2] =
 	{

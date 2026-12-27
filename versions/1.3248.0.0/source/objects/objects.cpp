@@ -471,7 +471,7 @@ void objects_activation(unsigned long const *old_cluster_activation, unsigned lo
 	}
 }
 
-__declspec(noinline) void object_activate(long object_index)
+void object_activate(long object_index)
 {
 	object_header_datum *object_header = object_header_get(object_index);
 
@@ -553,7 +553,7 @@ void object_set_position(long object_index, real_point3d const *position, real_v
 	object_set_position_direct(object_index, position, forward, up, location, false);
 }
 
-__declspec(noinline) void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update)
+void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update)
 {
 	real_point3d fixed_position_storage;
 	real_point3d *fixed_position = NULL;
@@ -808,7 +808,7 @@ void object_delete_immediately(long object_index)
 	object_delete_recursive(object_index, true);
 }
 
-__declspec(noinline) void object_pre_delete_recursive(long object_index, bool top_level_of_deletion)
+void object_pre_delete_recursive(long object_index, bool top_level_of_deletion)
 {
 	object_datum *object = object_get(object_index);
 
@@ -941,7 +941,7 @@ short object_get_next_cluster(object_cluster_iterator *iterator, long object_ind
 
 void object_update_collision_culling(long object_index);
 
-__declspec(noinline) real_matrix4x3 *object_get_node_matrix(long object_index, short node_index)
+real_matrix4x3 *object_get_node_matrix(long object_index, short node_index)
 {
 	long node_count;
 	real_matrix4x3 *node_matrices = object_get_node_matrices(object_index, &node_count);
@@ -1086,7 +1086,7 @@ void object_stop_having_parent(long object_index)
 	}
 }
 
-__declspec(noinline) void object_detach(long object_index)
+void object_detach(long object_index)
 {
 	object_datum *child_object = object_get(object_index);
 	object_datum const *parent_object = object_get(child_object->object.parent_object_index);
@@ -1670,7 +1670,7 @@ void object_set_requires_motion(long object_index)
 	recursive_wake_children_awoken_by_movement(object_index);
 }
 
-__declspec(noinline) bool object_visible_to_any_player(long object_index)
+bool object_visible_to_any_player(long object_index)
 {
 	bool inside_pvs = false;
 	bool visible = false;
@@ -2126,7 +2126,7 @@ void object_marker_end(void)
 	object_marker_globals.object_marker_initialized = false;
 }
 
-__declspec(noinline) bool object_mark(long object_index)
+bool object_mark(long object_index)
 {
 	long object_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
 	bool marked = false;
@@ -2292,7 +2292,7 @@ bool garbage_collection_can_run(void)
 	return !object_globals->garbage_collection_cannot_run;
 }
 
-__declspec(noinline) void objects_garbage_collection(void)
+void objects_garbage_collection(void)
 {
 	long mode = NONE;
 
@@ -2668,7 +2668,7 @@ void object_override_set_shader(long object_index, long shader_index)
 	}
 }
 
-__declspec(noinline) s_object_override *object_override_get(long override_index)
+s_object_override *object_override_get(long override_index)
 {
 	match_assert(THIS_FILE, 10871, override_index>=0 && override_index<k_maximum_object_override_count);
 
@@ -2785,7 +2785,7 @@ long object_list_children_by_definition(long parent_object_index, long object_de
 	return object_list_index;
 }
 
-__declspec(noinline) void resursive_add_child_objects_to_list(long object_index, long object_definition_index, long object_list_index)
+void resursive_add_child_objects_to_list(long object_index, long object_definition_index, long object_list_index)
 {
 	object_datum *object;
 

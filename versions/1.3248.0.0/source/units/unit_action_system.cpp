@@ -1496,12 +1496,12 @@ bool unit_action_posture_exit_submit(long unit_index, unit_action_request const 
 	return result;
 }
 
-__declspec(noinline) void unit_action_posture_exit_end(long unit_index)
+void unit_action_posture_exit_end(long unit_index)
 {
 	unit_action_posture_exit_end(unit_index, _string_id_combat, _string_id_idle);
 }
 
-__declspec(noinline) void unit_action_posture_exit_end(long unit_index, string_id mode_name, string_id state_name)
+void unit_action_posture_exit_end(long unit_index, string_id mode_name, string_id state_name)
 {
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);

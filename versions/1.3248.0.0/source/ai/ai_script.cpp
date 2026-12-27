@@ -2090,7 +2090,7 @@ void cs_approach_stop(void)
 	}
 }
 
-__declspec(noinline) long cs_find_player_unit(long actor_index)
+long cs_find_player_unit(long actor_index)
 {
 	real closest_distance = k_real_max;
 	long unit_index = NONE;
