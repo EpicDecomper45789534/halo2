@@ -32,6 +32,14 @@
 
 /* ---------- constants */
 
+
+#undef MASK
+#define MASK(count) ((long)(FLAG_64(count) - 1))
+
+#undef memcpy
+#undef memset
+#undef memcmp
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\simulation_watcher.cpp"
 
 /* ---------- public code */
@@ -502,4 +510,964 @@ bool c_simulation_watcher::maintain_simulation_client(long session_host_peer_ind
 long c_simulation_watcher::get_peer_index(long observer_channel_index)
 {
 	return NONE;
+}
+
+void c_simulation_watcher::initialize_watcher(c_simulation_world *world)
+{
+	match_assert(THIS_FILE, 31, world);
+	match_assert(THIS_FILE, 32, m_world==NULL);
+
+	m_world = world;
+	m_session = NULL;
+	m_observer = NULL;
+	reset_tracking_arrays();
+}
+
+void c_simulation_watcher::reset_tracking_arrays()
+{
+	m_machine_last_local_membership_update_number = NONE;
+	m_machine_last_membership_update_number = NONE;
+	m_player_last_local_membership_update_number = NONE;
+	m_machine_valid_mask = 0;
+	m_local_machine_index = NONE;
+	memset(m_machine_identifiers, 0, sizeof(m_machine_identifiers));
+	m_machine_update_pending = false;
+	simulation_player_collection_clear(&m_player_collection);
+	m_player_collection_machine_valid_mask = 0;
+	memset(m_player_collection_machine_identifiers, 0, sizeof(m_player_collection_machine_identifiers));
+
+	NETWORK_EVENT(_network_event_level_message, ("simulation:watcher: tracking arrays reset"));
+
+	m_changes_pending_acknowledgement = true;
+}
+
+void c_simulation_watcher::setup_connection()
+{
+	match_assert(THIS_FILE, 95, m_session==NULL);
+
+	if ((game_is_campaign() || game_is_multiplayer()) && !game_is_playback())
+	{
+		c_network_session *session = NULL;
+		if (network_initialized() && network_life_cycle_in_game_session(&session) && session->get_session_membership_unsafe(NULL, NULL) != NULL)
+		{
+			m_session = session;
+		}
+	}
+
+	if (m_session != NULL)
+	{
+		c_network_observer *observer = NULL;
+		long local_peer_index;
+		long host_peer_index;
+
+		match_assert(THIS_FILE, 118, m_world!=NULL);
+
+		s_network_session_membership const *membership = m_session->get_session_membership_unsafe(&local_peer_index, &host_peer_index);
+		match_assert(THIS_FILE, 123, membership!=NULL);
+
+		network_life_cycle_get_observer(&observer);
+		match_assert(THIS_FILE, 127, observer!=NULL);
+
+		m_observer = observer;
+		m_observer->register_owner(_network_observer_owner_simulation, this);
+
+		{
+			unsigned long machine_valid_mask = MASK(membership->peer_count);
+			s_machine_identifier machine_identifiers[k_maximum_machines];
+			long peer_index;
+
+			memset(machine_identifiers, 0, sizeof(machine_identifiers));
+			for (peer_index = 0; peer_index < membership->peer_count; peer_index++)
+			{
+				match_assert(THIS_FILE, 140, sizeof(struct s_machine_identifier)==sizeof(struct s_transport_unique_identifier));
+				transport_secure_address_extract_identifier(&membership->peers[peer_index].secure_address, (s_transport_unique_identifier *)&machine_identifiers[peer_index]);
+			}
+
+			match_assert(THIS_FILE, 145, host_peer_index>=0 && host_peer_index<membership->peer_count);
+
+			m_machine_last_local_membership_update_number = m_session->get_local_session_membership_update_number();
+			m_machine_last_membership_update_number = membership->update_number;
+			m_machine_valid_mask = machine_valid_mask;
+			m_local_machine_index = local_peer_index;
+			memcpy(m_machine_identifiers, machine_identifiers, sizeof(m_machine_identifiers));
+		}
+
+		m_world->set_machine_identifier(&m_machine_identifiers[m_local_machine_index]);
+		m_world->set_machine_index(m_local_machine_index);
+
+		NETWORK_EVENT(_network_event_level_message, ("simulation:watcher: setup_connection initial machines 0x%08X (local #%d)", m_machine_valid_mask, m_local_machine_index));
+
+		m_machine_update_pending = true;
+		m_changes_pending_acknowledgement = true;
+	}
+	else
+	{
+		game_options const *options = game_options_get();
+		m_machine_valid_mask = options->machines.machine_valid_mask;
+		memcpy(m_machine_identifiers, options->machines.machine_identifiers, sizeof(m_machine_identifiers));
+		m_machine_update_pending = false;
+		m_local_machine_index = NONE;
+		if (options->machines.local_machine_exists)
+		{
+			for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
+			{
+				if (TEST_BIT(m_machine_valid_mask, machine_index) && memcmp(&m_machine_identifiers[machine_index], &options->machines.local_machine_identifier, sizeof(s_machine_identifier)) == 0)
+				{
+					match_assert(THIS_FILE, 196, m_local_machine_index==NONE);
+					m_local_machine_index = machine_index;
+				}
+			}
+		}
+		if (m_local_machine_index != NONE)
+		{
+			m_world->set_machine_identifier(&m_machine_identifiers[m_local_machine_index]);
+			m_world->set_machine_index(m_local_machine_index);
+		}
+	}
+}
+
+void c_simulation_watcher::handle_new_gamestate(unsigned long game_state_proc_flags)
+{
+	if (!TEST_BIT(game_state_proc_flags, _flush_networking_bit))
+	{
+		long local_machine_index = NONE;
+		s_machine_identifier local_machine_identifier;
+		unsigned long gamestate_machine_valid_mask;
+		s_machine_identifier gamestate_machine_identifiers[k_maximum_machines];
+
+		players_get_machines(&gamestate_machine_valid_mask, gamestate_machine_identifiers);
+		m_world->get_machine_identifier(&local_machine_identifier);
+		// the original stops one machine short: it looks at 16 of the 17
+		for (long test_machine_index = 0; test_machine_index < k_maximum_players; test_machine_index++)
+		{
+			if (TEST_BIT(gamestate_machine_valid_mask, test_machine_index) && memcmp(&gamestate_machine_identifiers[test_machine_index], &local_machine_identifier, sizeof(s_machine_identifier)) == 0)
+			{
+				match_assert(THIS_FILE, 387, local_machine_index==NONE);
+				local_machine_index = test_machine_index;
+			}
+		}
+
+		if (local_machine_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:watcher: handle_new_gamestate: simulation world machine not found in gamestate"));
+			players_set_local_machine(NULL);
+		}
+		else
+		{
+			match_assert(THIS_FILE, 405, local_machine_index>=0 && local_machine_index<k_maximum_machines);
+			match_assert(THIS_FILE, 406, TEST_BIT(gamestate_machine_valid_mask, local_machine_index));
+			players_set_local_machine(&gamestate_machine_identifiers[local_machine_index]);
+		}
+
+		m_machine_update_pending = true;
+	}
+	else
+	{
+		s_machine_identifier gamestate_machine_identifier;
+		bool gamestate_machine_exists = players_get_local_machine(&gamestate_machine_identifier);
+
+		m_machine_valid_mask = FLAG(0);
+		m_local_machine_index = 0;
+		memset(m_machine_identifiers, 0, sizeof(m_machine_identifiers));
+		if (gamestate_machine_exists)
+		{
+			m_machine_identifiers[m_local_machine_index] = gamestate_machine_identifier;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:watcher: handle_new_gamestate: no active machine, unable to determine local machine index"));
+		}
+
+		m_world->set_machine_identifier(&m_machine_identifiers[m_local_machine_index]);
+		m_world->set_machine_index(m_local_machine_index);
+		players_set_machines(m_machine_valid_mask, m_machine_identifiers);
+		players_set_local_machine(&m_machine_identifiers[m_local_machine_index]);
+		m_machine_update_pending = false;
+	}
+
+	handle_player_creation();
+}
+
+void c_simulation_watcher::handle_player_creation()
+{
+	simulation_player_collection_clear(&m_player_collection);
+	simulation_player_collection_build(&m_player_collection);
+	simulation_player_collection_verify(&m_player_collection);
+	players_get_machines(&m_player_collection_machine_valid_mask, m_player_collection_machine_identifiers);
+
+	NETWORK_EVENT(_network_event_level_message, ("simulation:watcher: handle_player_creation (players 0x%04X/0x%04X machines 0x%04X)", m_player_collection.player_valid_mask, simulation_player_collection_get_in_game_mask(&m_player_collection), m_player_collection_machine_valid_mask));
+
+	m_player_last_local_membership_update_number = NONE;
+	m_changes_pending_acknowledgement = true;
+	if (m_world->is_authority())
+	{
+		m_world->deactivate_all_players();
+	}
+}
+
+void c_simulation_watcher::handle_player_leave_game(long player_index)
+{
+	match_assert(THIS_FILE, 494, m_world);
+
+	if (m_world->is_authority() && m_world->player_exists(player_index, NULL))
+	{
+		m_world->mark_player_pending_deletion(player_index);
+	}
+}
+
+void c_simulation_watcher::generate_machine_update(bool *machine_update_valid, simulation_machine_update *machine_update)
+{
+	match_assert(THIS_FILE, 572, machine_update_valid);
+	match_assert(THIS_FILE, 573, machine_update);
+	match_assert(THIS_FILE, 574, m_world);
+	match_assert(THIS_FILE, 575, m_world->runs_simulation());
+
+	*machine_update_valid = false;
+	if (m_machine_update_pending)
+	{
+		machine_update->machine_valid_mask = m_machine_valid_mask;
+		memcpy(machine_update->machine_identifiers, m_machine_identifiers, sizeof(machine_update->machine_identifiers));
+		apply_machines_to_players();
+		*machine_update_valid = true;
+		m_machine_update_pending = false;
+	}
+}
+
+void c_simulation_watcher::generate_player_updates(long *player_update_count, long maximum_player_update_count, simulation_player_update *player_updates)
+{
+	match_assert(THIS_FILE, 614, player_update_count);
+	match_assert(THIS_FILE, 615, maximum_player_update_count>0);
+	match_assert(THIS_FILE, 616, player_updates);
+	match_assert(THIS_FILE, 618, m_world);
+	match_assert(THIS_FILE, 619, m_world->runs_simulation());
+
+	long previous_update_count = *player_update_count;
+	match_assert(THIS_FILE, 622, previous_update_count>=0 && previous_update_count<=maximum_player_update_count);
+	match_assert(THIS_FILE, 626, m_player_collection_machine_valid_mask==m_machine_valid_mask);
+	match_assert(THIS_FILE, 627, memcmp(m_player_collection_machine_identifiers, m_machine_identifiers, sizeof(m_player_collection_machine_identifiers))==0);
+
+	simulation_player_collection_verify(&m_player_collection);
+
+	if (m_session != NULL && m_session->established() && m_session->session_mode() == _network_session_mode_in_game)
+	{
+		long host_peer_index;
+		s_network_session_membership const *membership = m_session->get_session_membership(NULL, &host_peer_index);
+		match_assert(THIS_FILE, 641, host_peer_index>=0 && host_peer_index<membership->peer_count);
+
+		if (m_player_last_local_membership_update_number != m_session->get_local_session_membership_update_number())
+		{
+			s_player_collection previous_collection = m_player_collection;
+			s_machine_identifier peer_machine_identifiers[k_network_maximum_machines_per_session];
+			unsigned long unable_to_create_player_mask = 0;
+
+			for (long peer_index = 0; peer_index < membership->peer_count; peer_index++)
+			{
+				transport_secure_address_extract_identifier(&membership->peers[peer_index].secure_address, (s_transport_unique_identifier *)&peer_machine_identifiers[peer_index]);
+			}
+
+			for (long player_index = 0; player_index < k_maximum_players; player_index++)
+			{
+				s_player_collection_player const *collection_player = &m_player_collection.players[player_index];
+				if (TEST_BIT(m_player_collection.player_valid_mask, player_index) && !collection_player->left_game &&
+					player_update_must_leave_game(player_index, collection_player, membership->peer_count, peer_machine_identifiers, membership->player_valid_flags, membership->players))
+				{
+					simulation_player_update *player_update = player_update_allocate(player_update_count, maximum_player_update_count, player_updates);
+					simulation_player_update_generate_left_game(player_update, &m_player_collection, player_index, &collection_player->identifier);
+					handle_player_leave_game(player_index);
+				}
+			}
+
+			for (long network_player_index = 0; network_player_index < k_network_maximum_players_per_session; network_player_index++)
+			{
+				if (TEST_BIT(membership->player_valid_flags, network_player_index))
+				{
+					s_network_session_player const *network_player = &membership->players[network_player_index];
+					s_player_collection_player const *collection_player = &m_player_collection.players[network_player_index];
+
+					if (!TEST_BIT(m_player_collection.player_valid_mask, network_player_index) || collection_player->left_game)
+					{
+						bool create_player = true;
+
+						match_assert(THIS_FILE, 712, network_player->peer_index>=0 && network_player->peer_index<membership->peer_count);
+						s_machine_identifier const *machine_identifier = &peer_machine_identifiers[network_player->peer_index];
+
+						if (network_player->controller_index == NONE)
+						{
+							create_player = false;
+						}
+						else
+						{
+							for (long test_player_index = 0; test_player_index < k_maximum_players; test_player_index++)
+							{
+								if (TEST_BIT(m_player_collection.player_valid_mask, test_player_index))
+								{
+									s_player_collection_player const *test_player = &m_player_collection.players[test_player_index];
+									if (!test_player->left_game &&
+										memcmp(&test_player->machine_identifier, machine_identifier, sizeof(test_player->machine_identifier)) == 0 &&
+										(test_player->user_index == network_player->peer_user_index || test_player->controller_index == network_player->controller_index))
+									{
+										create_player = false;
+										break;
+									}
+								}
+							}
+						}
+
+						if (create_player)
+						{
+							bool remove_existing_player;
+							long swap_player_index;
+
+							player_update_find_swap_location(&m_player_collection, network_player_index, &network_player->player_identifier, &swap_player_index, &remove_existing_player);
+							if (swap_player_index != NONE && swap_player_index != network_player_index)
+							{
+								simulation_player_update *player_update = player_update_allocate(player_update_count, maximum_player_update_count, player_updates);
+								simulation_player_update_generate_swap(player_update, &m_player_collection, network_player_index, swap_player_index);
+							}
+
+							if (remove_existing_player)
+							{
+								simulation_player_update *player_update = player_update_allocate(player_update_count, maximum_player_update_count, player_updates);
+								simulation_player_update_generate_remove(player_update, &m_player_collection, network_player_index);
+							}
+
+							{
+								simulation_player_update *player_update = player_update_allocate(player_update_count, maximum_player_update_count, player_updates);
+								simulation_player_update_generate_add(player_update, &m_player_collection, network_player_index, &network_player->player_identifier, machine_identifier, network_player->peer_user_index, network_player->controller_index, &network_player->current_player_data);
+							}
+						}
+						else
+						{
+							SET_BIT(unable_to_create_player_mask, network_player_index, true);
+						}
+					}
+					else
+					{
+						match_assert(THIS_FILE, 776, TEST_BIT(m_player_collection.player_valid_mask, network_player_index));
+						match_assert(THIS_FILE, 777, !collection_player->left_game);
+						match_assert(THIS_FILE, 795, memcmp(&collection_player->identifier, &network_player->player_identifier, sizeof(collection_player->identifier))==0);
+						match_assert(THIS_FILE, 796, memcmp(&collection_player->machine_identifier, &peer_machine_identifiers[network_player->peer_index], sizeof(collection_player->machine_identifier))==0);
+						match_assert(THIS_FILE, 797, collection_player->user_index==network_player->peer_user_index);
+
+						if (memcmp(&network_player->current_player_data, &collection_player->configuration_data, sizeof(network_player->current_player_data)) != 0)
+						{
+							simulation_player_update *player_update = player_update_allocate(player_update_count, maximum_player_update_count, player_updates);
+							simulation_player_update_generate_configuration(player_update, &m_player_collection, network_player_index, &network_player->player_identifier, &network_player->current_player_data);
+						}
+					}
+				}
+			}
+
+			simulation_player_collection_verify(&m_player_collection);
+
+			{
+				e_network_event_level event_level = (*player_update_count > previous_update_count) ? _network_event_level_message : _network_event_level_status;
+				NETWORK_EVENT(event_level, ("simulation:watcher: generate_player_updates (local membership #%d -> #%d (players 0x%04X), %d updates, players 0x%04X/0x%04X -> 0x%04X/0x%04X [unable-to-create 0x%04X])",
+					m_player_last_local_membership_update_number, m_session->get_local_session_membership_update_number(), membership->player_valid_flags, *player_update_count - previous_update_count,
+					previous_collection.player_valid_mask, simulation_player_collection_get_in_game_mask(&previous_collection),
+					m_player_collection.player_valid_mask, simulation_player_collection_get_in_game_mask(&m_player_collection), unable_to_create_player_mask));
+			}
+
+			m_player_last_local_membership_update_number = m_session->get_local_session_membership_update_number();
+			m_changes_pending_acknowledgement = *player_update_count > previous_update_count;
+		}
+	}
+
+	match_assert(THIS_FILE, 834, *player_update_count<=maximum_player_update_count);
+}
+
+bool c_simulation_watcher::get_pending_acknowledgement(bool force_acknowledgement, unsigned long *machine_valid_mask, s_machine_identifier *machine_identifiers, unsigned long *player_valid_mask, unsigned long *player_in_game_mask, s_player_identifier *player_identifiers)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 851, m_world);
+	match_assert(THIS_FILE, 852, !m_world->is_authority());
+	match_assert(THIS_FILE, 854, machine_valid_mask);
+	match_assert(THIS_FILE, 855, machine_identifiers);
+	match_assert(THIS_FILE, 856, player_valid_mask);
+	match_assert(THIS_FILE, 857, player_in_game_mask);
+	match_assert(THIS_FILE, 858, player_identifiers);
+
+	if (force_acknowledgement || m_changes_pending_acknowledgement)
+	{
+		*machine_valid_mask = m_machine_valid_mask;
+		memcpy(machine_identifiers, m_machine_identifiers, sizeof(m_machine_identifiers));
+		*player_valid_mask = m_player_collection.player_valid_mask;
+		*player_in_game_mask = simulation_player_collection_get_in_game_mask(&m_player_collection);
+		memset(player_identifiers, 0, sizeof(s_player_identifier) * k_maximum_players);
+		for (long player_index = 0; player_index < k_maximum_players; player_index++)
+		{
+			if (TEST_BIT(m_player_collection.player_valid_mask, player_index))
+			{
+				player_identifiers[player_index] = m_player_collection.players[player_index].identifier;
+			}
+		}
+		m_changes_pending_acknowledgement = false;
+		result = true;
+	}
+
+	return result;
+}
+
+char const *c_simulation_watcher::get_acknowledgement_status(long buffer_length, char *buffer) const
+{
+	bool membership_valid = false;
+	long session_update_number = NONE;
+	unsigned long valid_network_player_mask = 0;
+	long peer_count = 0;
+
+	match_assert(THIS_FILE, 899, buffer);
+
+	if (m_session != NULL && m_session->established() && m_session->session_mode() == _network_session_mode_in_game)
+	{
+		s_network_session_membership const *membership = m_session->get_session_membership(NULL, NULL);
+		session_update_number = membership->update_number;
+		valid_network_player_mask = membership->player_valid_flags;
+		peer_count = membership->peer_count;
+		membership_valid = true;
+	}
+
+	csnzprintf(buffer, buffer_length, "players #%d/0x%04X/0x%04X(m0x%04X) machines #%d/0x%04X session #%d/p0x%04X/m0x%04X",
+		m_player_last_local_membership_update_number,
+		m_player_collection.player_valid_mask,
+		simulation_player_collection_get_in_game_mask(&m_player_collection),
+		m_player_collection_machine_valid_mask,
+		m_machine_last_local_membership_update_number,
+		m_machine_valid_mask,
+		session_update_number,
+		valid_network_player_mask,
+		MASK(peer_count));
+
+	return buffer;
+}
+
+long c_simulation_watcher::get_machine_index_by_identifier(s_machine_identifier const *remote_machine_identifier) const
+{
+	long machine_index = NONE;
+
+	match_assert(THIS_FILE, 928, remote_machine_identifier);
+
+	for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
+	{
+		if (TEST_BIT(m_machine_valid_mask, test_machine_index) && memcmp(&m_machine_identifiers[test_machine_index], remote_machine_identifier, sizeof(s_machine_identifier)) == 0)
+		{
+			match_assert(THIS_FILE, 935, machine_index==NONE);
+			machine_index = test_machine_index;
+		}
+	}
+
+	return machine_index;
+}
+
+unsigned long c_simulation_watcher::get_machine_valid_mask() const
+{
+	return m_machine_valid_mask;
+}
+
+bool c_simulation_watcher::get_player_is_in_game(long player_index, s_player_identifier const *player_identifier) const
+{
+	bool player_in_game = false;
+
+	match_assert(THIS_FILE, 1034, player_index>=0 && player_index<k_maximum_players);
+	match_assert(THIS_FILE, 1035, player_identifier);
+
+	if (TEST_BIT(m_player_collection.player_valid_mask, player_index))
+	{
+		s_player_collection_player const *player = &m_player_collection.players[player_index];
+		if (memcmp(player_identifier, &player->identifier, sizeof(s_player_identifier)) == 0 && !player->left_game)
+		{
+			player_in_game = true;
+		}
+	}
+
+	return player_in_game;
+}
+
+bool c_simulation_watcher::get_machine_is_host(s_machine_identifier const *machine_identifier) const
+{
+	bool is_host = false;
+
+	match_assert(THIS_FILE, 1057, machine_identifier);
+
+	if (m_session != NULL && m_session->established() && get_machine_index_by_identifier(machine_identifier) != NONE)
+	{
+		long host_peer_index;
+		s_network_session_membership const *membership = m_session->get_session_membership(NULL, &host_peer_index);
+		s_machine_identifier host_machine_identifier;
+
+		match_assert(THIS_FILE, 1069, membership);
+		match_assert(THIS_FILE, 1070, host_peer_index>=0 && host_peer_index<membership->peer_count);
+
+		transport_secure_address_extract_identifier(&membership->peers[host_peer_index].secure_address, (s_transport_unique_identifier *)&host_machine_identifier);
+		if (memcmp(machine_identifier, &host_machine_identifier, sizeof(s_machine_identifier)) == 0)
+		{
+			is_host = true;
+		}
+	}
+
+	return is_host;
+}
+
+bool c_simulation_watcher::player_update_must_leave_game(long player_index, s_player_collection_player const *player, long network_machine_count, s_machine_identifier const *network_machine_identifiers, unsigned long valid_network_player_mask, s_network_session_player const *network_players) const
+{
+	bool player_must_leave_game = true;
+
+	match_assert(THIS_FILE, 1139, player_index>=0 && player_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 1140, player);
+	match_assert(THIS_FILE, 1141, !player->left_game);
+	match_assert(THIS_FILE, 1142, network_machine_identifiers);
+	match_assert(THIS_FILE, 1143, network_players);
+
+	if (TEST_BIT(valid_network_player_mask, player_index))
+	{
+		s_network_session_player const *network_player = &network_players[player_index];
+		match_assert(THIS_FILE, 1150, network_player->peer_index>=0 && network_player->peer_index<network_machine_count);
+
+		if (memcmp(&player->identifier, &network_player->player_identifier, sizeof(player->identifier)) != 0)
+		{
+			// the player in this slot has changed
+		}
+		else if (memcmp(&player->machine_identifier, &network_machine_identifiers[network_player->peer_index], sizeof(player->machine_identifier)) != 0)
+		{
+			// the player has moved to another machine
+		}
+		else if (player->user_index != network_player->peer_user_index || player->controller_index != network_player->controller_index)
+		{
+			// the player has moved to another user or controller
+		}
+		else
+		{
+			player_must_leave_game = false;
+		}
+	}
+
+	return player_must_leave_game;
+}
+
+void c_simulation_watcher::player_update_find_swap_location(s_player_collection const *players, long add_player_index, s_player_identifier const *add_player_identifier, long *swap_player_index, bool *remove_existing_player) const
+{
+	long swap_player_left_game_time;
+	long matching_player_absolute_index = NONE;
+
+	match_assert(THIS_FILE, 1186, players);
+	match_assert(THIS_FILE, 1187, add_player_index>=0 && add_player_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 1188, add_player_identifier);
+	match_assert(THIS_FILE, 1189, swap_player_index);
+	match_assert(THIS_FILE, 1190, remove_existing_player);
+
+	*remove_existing_player = TEST_BIT(players->player_valid_mask, add_player_index);
+	*swap_player_index = NONE;
+
+	for (long test_player_index = 0; test_player_index < k_maximum_players; test_player_index++)
+	{
+		if (TEST_BIT(players->player_valid_mask, test_player_index))
+		{
+			s_player_collection_player const *test_player = &players->players[test_player_index];
+			if (test_player->left_game && memcmp(&test_player->identifier, add_player_identifier, sizeof(test_player->identifier)) == 0)
+			{
+				match_assert(THIS_FILE, 1213, matching_player_absolute_index==NONE);
+				matching_player_absolute_index = test_player_index;
+			}
+		}
+	}
+
+	if (matching_player_absolute_index == add_player_index)
+	{
+		s_player_collection_player const *add_player = &players->players[add_player_index];
+		match_assert(THIS_FILE, 1227, TEST_BIT(players->player_valid_mask, add_player_index));
+		match_assert(THIS_FILE, 1228, add_player->left_game);
+		match_assert(THIS_FILE, 1229, memcmp(&add_player->identifier, add_player_identifier, sizeof(add_player->identifier))==0);
+		*remove_existing_player = false;
+	}
+	else if (matching_player_absolute_index != NONE)
+	{
+		match_assert(THIS_FILE, 1238, !TEST_BIT(players->player_valid_mask, add_player_index) || players->players[add_player_index].left_game);
+		match_assert(THIS_FILE, 1239, TEST_BIT(players->player_valid_mask, matching_player_absolute_index));
+		match_assert(THIS_FILE, 1240, players->players[matching_player_absolute_index].left_game);
+		*swap_player_index = matching_player_absolute_index;
+		*remove_existing_player = false;
+	}
+	else if (TEST_BIT(players->player_valid_mask, add_player_index) && players->players[add_player_index].left_game)
+	{
+		swap_player_left_game_time = LONG_MAX;
+		long test_player_index;
+
+		for (test_player_index = 0; test_player_index < k_maximum_players; test_player_index++)
+		{
+			if (!TEST_BIT(players->player_valid_mask, test_player_index))
+			{
+				*swap_player_index = test_player_index;
+				*remove_existing_player = false;
+				break;
+			}
+
+			s_player_collection_player const *test_player = &players->players[test_player_index];
+			if (test_player->left_game && test_player->left_game_time < swap_player_left_game_time)
+			{
+				*swap_player_index = test_player_index;
+				swap_player_left_game_time = test_player->left_game_time;
+				match_assert(THIS_FILE, 1278, swap_player_left_game_time>=0);
+			}
+		}
+
+		match_assert(THIS_FILE, 1285, *swap_player_index!=NONE);
+	}
+}
+
+bool c_simulation_watcher::update_machines(s_transport_secure_address const *session_host_address, long session_local_update_number, long session_update_number, long session_peer_index, long session_peer_count, s_network_session_peer const *session_peers)
+{
+	bool success = true;
+	bool updated = false;
+
+	match_assert(THIS_FILE, 1666, session_host_address);
+	match_assert(THIS_FILE, 1667, session_local_update_number!=NONE);
+
+#ifdef DEBUG
+	if (m_machine_last_local_membership_update_number != NONE && m_machine_last_local_membership_update_number == session_local_update_number)
+	{
+		match_assert(THIS_FILE, 1681, m_machine_last_membership_update_number==session_update_number);
+
+		s_machine_identifier peer_identifiers[k_network_maximum_machines_per_session];
+		long peer_index;
+
+		memset(peer_identifiers, 0, sizeof(peer_identifiers));
+		for (peer_index = 0; peer_index < session_peer_count; peer_index++)
+		{
+			match_assert(THIS_FILE, 1695, sizeof(s_transport_unique_identifier)==sizeof(s_machine_identifier));
+			transport_secure_address_extract_identifier(&session_peers[peer_index].secure_address, (s_transport_unique_identifier *)&peer_identifiers[peer_index]);
+		}
+
+		match_assert(THIS_FILE, 1691, MASK(session_peer_count)==(long)m_machine_valid_mask);
+		match_assert(THIS_FILE, 1692, session_peer_index==m_local_machine_index);
+		match_assert(THIS_FILE, 1693, memcmp(peer_identifiers, m_machine_identifiers, sizeof(peer_identifiers))==0);
+	}
+#endif
+
+	if (m_machine_last_local_membership_update_number != session_local_update_number)
+	{
+		s_machine_identifier previous_machine_identifiers[k_maximum_machines];
+		unsigned long previous_machine_valid_mask = m_machine_valid_mask;
+		memcpy(previous_machine_identifiers, m_machine_identifiers, sizeof(previous_machine_identifiers));
+
+		unsigned long machine_valid_mask = MASK(session_peer_count);
+		s_machine_identifier machine_identifiers[k_maximum_machines];
+		memset(machine_identifiers, 0, sizeof(machine_identifiers));
+		for (long peer_index = 0; peer_index < session_peer_count; peer_index++)
+		{
+			match_assert(THIS_FILE, 1727, sizeof(s_transport_unique_identifier)==sizeof(s_machine_identifier));
+			transport_secure_address_extract_identifier(&session_peers[peer_index].secure_address, (s_transport_unique_identifier *)&machine_identifiers[peer_index]);
+		}
+
+		if (success)
+		{
+			long matching_machine_index = NONE;
+
+			match_assert(THIS_FILE, 1730, m_world!=NULL);
+
+			long current_machine_index = m_world->get_machine_index();
+			s_machine_identifier world_machine_identifier;
+			m_world->get_machine_identifier(&world_machine_identifier);
+
+			match_assert(THIS_FILE, 1735, current_machine_index>=0 && current_machine_index<k_maximum_machines);
+			match_assert(THIS_FILE, 1736, TEST_BIT(previous_machine_valid_mask, current_machine_index));
+			match_assert(THIS_FILE, 1737, memcmp(&previous_machine_identifiers[current_machine_index], &world_machine_identifier, sizeof(world_machine_identifier))==0);
+
+			for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
+			{
+				if (TEST_BIT(machine_valid_mask, test_machine_index) && memcmp(&machine_identifiers[test_machine_index], &world_machine_identifier, sizeof(world_machine_identifier)) == 0)
+				{
+					matching_machine_index = test_machine_index;
+					break;
+				}
+			}
+
+			if (matching_machine_index == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:watcher:update-machines: local world machine has been removed from session"));
+				success = false;
+			}
+			else if (matching_machine_index != current_machine_index)
+			{
+				NETWORK_EVENT(_network_event_level_verbose, ("simulation:watcher:update-machines: local machine index #%d -> #%d", current_machine_index, matching_machine_index));
+				m_world->set_machine_index(matching_machine_index);
+			}
+		}
+
+		if (success)
+		{
+			s_simulation_world_view_iterator iterator;
+			c_simulation_view *view;
+
+			m_world->iterator_begin(&iterator, ULONG_MAX);
+			while (m_world->iterator_next(&iterator, &view))
+			{
+				long matching_machine_index = NONE;
+
+				match_assert(THIS_FILE, 1781, view!=NULL);
+
+				s_machine_identifier view_machine_identifier;
+				view->get_machine_identifier(&view_machine_identifier);
+				long current_machine_index = view->get_machine_index();
+
+				match_assert(THIS_FILE, 1786, current_machine_index>=0 && current_machine_index<k_maximum_machines);
+				match_assert(THIS_FILE, 1787, TEST_BIT(previous_machine_valid_mask, current_machine_index));
+				match_assert(THIS_FILE, 1788, memcmp(&previous_machine_identifiers[current_machine_index], &view_machine_identifier, sizeof(view_machine_identifier))==0);
+
+				for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
+				{
+					if (TEST_BIT(machine_valid_mask, test_machine_index) && memcmp(&machine_identifiers[test_machine_index], &view_machine_identifier, sizeof(view_machine_identifier)) == 0)
+					{
+						matching_machine_index = test_machine_index;
+						break;
+					}
+				}
+
+				if (matching_machine_index == NONE)
+				{
+					NETWORK_EVENT(_network_event_level_verbose, ("simulation:watcher:update-machines: remote view (type %d) machine removed #%d, deleting view", view->view_type(), current_machine_index));
+					simulation_remove_view_from_world(view);
+				}
+				else if (matching_machine_index != current_machine_index)
+				{
+					NETWORK_EVENT(_network_event_level_verbose, ("simulation:watcher:update-machines: remote view (type %d) machine update #%d -> #%d", view->view_type(), current_machine_index, matching_machine_index));
+					view->set_machine_index(matching_machine_index);
+				}
+			}
+		}
+
+		if (success && m_world->is_authority())
+		{
+			for (long player_index = 0; player_index < k_maximum_players; player_index++)
+			{
+				if (m_world->player_is_active(player_index))
+				{
+					long player_machine_index = NONE;
+					s_machine_identifier player_machine_identifier;
+
+					m_world->get_player_machine(player_index, &player_machine_identifier);
+					for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
+					{
+						if (TEST_BIT(machine_valid_mask, test_machine_index) && memcmp(&machine_identifiers[test_machine_index], &player_machine_identifier, sizeof(player_machine_identifier)) == 0)
+						{
+							player_machine_index = test_machine_index;
+							break;
+						}
+					}
+
+					NETWORK_EVENT(_network_event_level_verbose, ("simulation:watcher:update-machines: authority active player #%d machine index #%d", player_index, player_machine_index));
+
+					if (player_machine_index == NONE)
+					{
+						NETWORK_EVENT(_network_event_level_message, ("simulation:watcher:update-machines: authority active player #%d machine removed, marking for deletion", player_index));
+						m_world->mark_player_pending_deletion(player_index);
+					}
+				}
+			}
+		}
+
+		if (success)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("simulation:watcher: update_machines (local membership #%d -> #%d (peers %d), machines/local 0x%04X/%d -> 0x%04X/%d)", m_machine_last_local_membership_update_number, session_local_update_number, session_peer_count, m_machine_valid_mask, m_local_machine_index, machine_valid_mask, m_world->get_machine_index()));
+
+			m_machine_last_local_membership_update_number = session_local_update_number;
+			m_machine_last_membership_update_number = session_update_number;
+			m_machine_valid_mask = machine_valid_mask;
+			m_local_machine_index = m_world->get_machine_index();
+			memcpy(m_machine_identifiers, machine_identifiers, sizeof(m_machine_identifiers));
+			m_machine_update_pending = true;
+			m_changes_pending_acknowledgement = true;
+		}
+
+		updated = true;
+	}
+
+#ifdef DEBUG
+	if (success)
+	{
+		s_simulation_world_view_iterator iterator;
+		c_simulation_view *view;
+		long world_machine_index = m_world->get_machine_index();
+		s_machine_identifier world_machine_identifier;
+		m_world->get_machine_identifier(&world_machine_identifier);
+
+		match_assert(THIS_FILE, 1913, world_machine_index>=0 && world_machine_index<k_network_maximum_machines_per_session);
+		match_assert(THIS_FILE, 1914, TEST_BIT(m_machine_valid_mask, world_machine_index));
+		match_assert(THIS_FILE, 1915, world_machine_index==m_local_machine_index);
+		match_assert(THIS_FILE, 1916, memcmp(&m_machine_identifiers[world_machine_index], &world_machine_identifier, sizeof(world_machine_identifier))==0);
+
+		m_world->iterator_begin(&iterator, ULONG_MAX);
+		while (m_world->iterator_next(&iterator, &view))
+		{
+			match_assert(THIS_FILE, 1925, view!=NULL);
+
+			long view_machine_index = view->get_machine_index();
+			s_machine_identifier view_machine_identifier;
+			view->get_machine_identifier(&view_machine_identifier);
+
+			match_assert(THIS_FILE, 1930, view_machine_index>=0 && view_machine_index<k_network_maximum_machines_per_session);
+			match_assert(THIS_FILE, 1931, TEST_BIT(m_machine_valid_mask, view_machine_index));
+			match_assert(THIS_FILE, 1932, memcmp(&m_machine_identifiers[view_machine_index], &view_machine_identifier, sizeof(view_machine_identifier))==0);
+			match_assert(THIS_FILE, 1935, view_machine_index!=world_machine_index);
+			match_assert(THIS_FILE, 1936, memcmp(&world_machine_identifier, &view_machine_identifier, sizeof(view_machine_identifier))!=0);
+		}
+
+		for (long test_peer_index = 0; test_peer_index < session_peer_count; test_peer_index++)
+		{
+			s_machine_identifier peer_identifier;
+
+			match_assert(THIS_FILE, 1956, sizeof(s_transport_unique_identifier)==sizeof(s_machine_identifier));
+			transport_secure_address_extract_identifier(&session_peers[test_peer_index].secure_address, (s_transport_unique_identifier *)&peer_identifier);
+			match_assert(THIS_FILE, 1950, TEST_BIT(m_machine_valid_mask, test_peer_index));
+			match_assert(THIS_FILE, 1951, memcmp(&m_machine_identifiers[test_peer_index], &peer_identifier, sizeof(peer_identifier))==0);
+		}
+	}
+#endif
+
+	return success;
+}
+
+void c_simulation_watcher::apply_machines_to_players()
+{
+	for (long player_index = 0; player_index < k_maximum_players; player_index++)
+	{
+		s_player_collection_player const *player = &m_player_collection.players[player_index];
+		if (TEST_BIT(m_player_collection.player_valid_mask, player_index) && !player->left_game)
+		{
+			bool machine_exists = false;
+#ifdef DEBUG
+			long player_machine_index = NONE;
+
+			for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
+			{
+				if (TEST_BIT(m_player_collection_machine_valid_mask, test_machine_index) && memcmp(&m_player_collection_machine_identifiers[test_machine_index], &player->machine_identifier, sizeof(s_machine_identifier)) == 0)
+				{
+					player_machine_index = test_machine_index;
+					break;
+				}
+			}
+			match_assert(THIS_FILE, 1993, player_machine_index!=NONE);
+#endif
+
+			for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
+			{
+				if (TEST_BIT(m_machine_valid_mask, test_machine_index) && memcmp(&m_machine_identifiers[test_machine_index], &player->machine_identifier, sizeof(s_machine_identifier)) == 0)
+				{
+					machine_exists = true;
+					break;
+				}
+			}
+
+			if (machine_exists)
+			{
+				// the player's machine is still in the session
+			}
+			else
+			{
+				simulation_player_update player_update;
+				simulation_player_update_generate_left_game(&player_update, &m_player_collection, player_index, &player->identifier);
+				handle_player_leave_game(player_index);
+			}
+		}
+	}
+
+	m_player_collection_machine_valid_mask = m_machine_valid_mask;
+	memcpy(m_player_collection_machine_identifiers, m_machine_identifiers, sizeof(m_player_collection_machine_identifiers));
+	simulation_player_collection_verify(&m_player_collection);
+	m_player_last_local_membership_update_number = NONE;
+}
+
+bool c_simulation_watcher::maintain_simulation_authority(c_network_session *session, long local_peer_index, long peer_count, s_network_session_peer const *peers)
+{
+	s_simulation_world_view_iterator iterator;
+	c_simulation_view *view;
+	bool success = true;
+	unsigned long existing_view_mask;
+
+	match_assert(THIS_FILE, 2151, session);
+	match_assert(THIS_FILE, 2152, session->established());
+	match_assert(THIS_FILE, 2153, session->is_host());
+	match_assert(THIS_FILE, 2154, peer_count>0);
+	match_assert(THIS_FILE, 2155, peers);
+
+	match_assert(THIS_FILE, 2157, m_world!=NULL);
+	match_assert(THIS_FILE, 2158, m_world->get_machine_index()==local_peer_index);
+
+	match_assert(THIS_FILE, 2160, m_session);
+	match_assert(THIS_FILE, 2161, m_session->established());
+
+	existing_view_mask = 0;
+	m_world->iterator_begin(&iterator, ULONG_MAX);
+	while (m_world->iterator_next(&iterator, &view))
+	{
+		long death_reason;
+#ifdef DEBUG
+		long view_machine_index = view->get_machine_index();
+		s_machine_identifier view_machine_identifier;
+
+		view->get_machine_identifier(&view_machine_identifier);
+
+		match_assert(THIS_FILE, 2179, view_machine_index>=0 && view_machine_index<peer_count);
+		match_assert(THIS_FILE, 2180, view_machine_index!=m_local_machine_index);
+
+		match_assert(THIS_FILE, 2182, TEST_BIT(m_machine_valid_mask, view_machine_index));
+		match_assert(THIS_FILE, 2183, memcmp(&m_machine_identifiers[view_machine_index], &view_machine_identifier, sizeof(view_machine_identifier))==0);
+#endif
+
+		if (view->is_dead(&death_reason))
+		{
+			NETWORK_EVENT(_network_event_level_message, ("simulation:watcher:update-machines: machine #%d view %s has died (%s)", view->get_machine_index(), view->get_view_description(), c_simulation_view::get_death_reason_string(death_reason)));
+			simulation_remove_view_from_world(view);
+		}
+		else
+		{
+			SET_BIT(existing_view_mask, view->get_machine_index(), true);
+		}
+	}
+
+	if (m_world->get_state() != _simulation_world_state_dead)
+	{
+		s_network_session_membership const *membership = m_session->get_session_membership(&local_peer_index, NULL);
+		long peer_index;
+
+		match_assert(THIS_FILE, 2208, membership);
+
+		for (peer_index = 0; peer_index < membership->peer_count; peer_index++)
+		{
+			if (peer_index != local_peer_index)
+			{
+#ifdef DEBUG
+				s_machine_identifier peer_identifier;
+
+				match_assert(THIS_FILE, 2220, sizeof(s_transport_unique_identifier)==sizeof(s_machine_identifier));
+				transport_secure_address_extract_identifier(&membership->peers[peer_index].secure_address, (s_transport_unique_identifier *)&peer_identifier);
+
+				match_assert(THIS_FILE, 2221, TEST_BIT(m_machine_valid_mask, peer_index));
+				match_assert(THIS_FILE, 2222, memcmp(&peer_identifier, &m_machine_identifiers[peer_index], sizeof(peer_identifier))==0);
+#endif
+
+				if (!TEST_BIT(existing_view_mask, peer_index))
+				{
+					long observer_channel_index = m_session->get_peer_observer_channel(peer_index);
+					setup_view(peer_index, &membership->peers[peer_index], observer_channel_index);
+				}
+
+				{
+					long observer_channel_index = m_session->get_peer_observer_channel(peer_index);
+					c_simulation_view *view = m_world->get_view_by_observer(observer_channel_index);
+					if (view != NULL)
+					{
+						char view_namebuffer[16];
+						wchar_string_to_ascii_string(membership->peers[peer_index].properties.peer_name, view_namebuffer, NUMBEROF(view_namebuffer));
+						view->set_machine_name(view_namebuffer);
+					}
+				}
+			}
+		}
+	}
+	else
+	{
+		success = false;
+	}
+
+	return success;
 }

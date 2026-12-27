@@ -35,3 +35,27 @@ void c_simulation_event_handler::destroy()
 	m_type_collection = NULL;
 	m_initialized = false;
 }
+
+void c_simulation_event_handler::initialize(c_simulation_world *world, c_replication_event_manager *event_manager, c_simulation_type_collection *type_collection, c_simulation_entity_database *entity_database)
+{
+	match_assert(THIS_FILE, 33, !m_initialized);
+	match_assert(THIS_FILE, 34, world);
+	match_assert(THIS_FILE, 35, event_manager);
+	match_assert(THIS_FILE, 36, type_collection);
+	match_assert(THIS_FILE, 37, entity_database);
+
+	m_world = world;
+	m_event_manager = event_manager;
+	m_type_collection = type_collection;
+	m_entity_database = entity_database;
+	m_event_manager->register_client(this);
+	m_initialized = true;
+}
+
+char const *c_simulation_event_handler::get_event_type_name(long event_type) const
+{
+	match_assert(THIS_FILE, 84, m_initialized);
+	match_assert(THIS_FILE, 85, m_type_collection);
+
+	return m_type_collection->get_event_type_name(event_type);
+}

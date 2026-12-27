@@ -37,6 +37,8 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\simulation\\simulation_view.cpp"
 
 enum
@@ -298,4 +300,132 @@ char const *c_simulation_view::get_type_string(long view_type)
 		break;
 	}
 	return type_string;
+}
+
+bool c_simulation_view::handle_player_acknowledge(unsigned long player_valid_mask, unsigned long player_in_game_mask, s_player_identifier const *player_identifiers)
+{
+	bool handled = false;
+
+	match_assert(THIS_FILE, 1014, player_identifiers);
+	match_assert(THIS_FILE, 1015, exists());
+	match_assert(THIS_FILE, 1016, m_world!=NULL);
+	match_assert(THIS_FILE, 1017, is_client_view());
+
+	if (established())
+	{
+		long player_index;
+		unsigned long previous_acknowledged_mask = m_simulation_player_acknowledged_mask;
+		unsigned long acknowledged_mask = 0;
+		for (player_index = 0; player_index < k_maximum_players; player_index++)
+		{
+			if (TEST_BIT(player_valid_mask, player_index) && TEST_BIT(player_in_game_mask, player_index) && m_world->player_is_in_game(player_index, &player_identifiers[player_index]))
+			{
+				SET_BIT(acknowledged_mask, player_index, true);
+			}
+		}
+
+		if (client_in_game())
+		{
+			unsigned long player_active_mask = m_world->get_player_active_mask();
+			if (TEST_MASK(player_active_mask, ~acknowledged_mask))
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:view: view [%s] player-acknowledge exists/ingame [0x%04X]/[0x%04X]: ack [0x%04X] -> [0x%04X] unacknowledges active players (host exists/ingame/active [0x%04X]/[0x%04X]/[0x%04X]), view must die", get_view_description(), player_valid_mask, player_in_game_mask, previous_acknowledged_mask, acknowledged_mask, m_world->get_player_exists_mask(), m_world->get_player_in_game_mask(), m_world->get_player_active_mask()));
+				kill_view(_simulation_view_reason_player_activation_error);
+			}
+		}
+
+		m_simulation_player_acknowledged_mask = acknowledged_mask;
+		m_world->verify_player_activation();
+
+		NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: view %s player-acknowledge exists/ingame 0x%04X/0x%04X: ack %s/0x%04X -> %s/0x%04X (host exists/ingame/active 0x%04X/0x%04X/0x%04X)",
+			get_view_description(),
+			player_valid_mask,
+			player_in_game_mask,
+			client_in_game() ? "ingame" : "joining",
+			previous_acknowledged_mask,
+			!established() ? "dying" : (m_world->view_has_acknowledged_active_players(this) ? "ready" : "pending"),
+			acknowledged_mask,
+			m_world->get_player_exists_mask(),
+			m_world->get_player_in_game_mask(),
+			m_world->get_player_active_mask()));
+
+		handled = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:view: view %s ignoring player-acknowledge 0x%04X/0x%04X, not established (mode %d/%d remote %d/%d)", get_view_description(), player_valid_mask, player_in_game_mask, m_view_establishment_mode, m_view_establishment_identifier, m_remote_establishment_mode, m_remote_establishment_identifier));
+	}
+
+	return handled;
+}
+
+void c_simulation_view::get_statistics(s_simulation_view_statistics *statistics)
+{
+	memset(statistics, 0, sizeof(*statistics));
+	if (is_distributed())
+	{
+		match_assert(THIS_FILE, 2384, m_distributed_view);
+		m_distributed_view->m_entity_view.get_statistics(&statistics->entity);
+		m_distributed_view->m_event_view.get_statistics(&statistics->event);
+	}
+}
+
+void c_game_results_replicator::handle_view_establishment(bool simulation_established)
+{
+	match_assert(THIS_FILE, 2423, m_view);
+	match_assert(THIS_FILE, 2424, m_view->is_distributed());
+
+	if (simulation_established)
+	{
+		match_assert(THIS_FILE, 2429, !m_sending_updates);
+		match_assert(THIS_FILE, 2430, !m_receiving_updates);
+
+		if (m_view->is_client_view())
+		{
+			start_sending_updates();
+		}
+		else
+		{
+			start_receiving_updates();
+		}
+	}
+	else
+	{
+		if (m_sending_updates)
+		{
+			stop_sending_updates();
+		}
+
+		if (m_receiving_updates)
+		{
+			stop_receiving_updates();
+		}
+
+		match_assert(THIS_FILE, 2455, !m_sending_updates);
+		match_assert(THIS_FILE, 2456, !m_receiving_updates);
+	}
+}
+
+void c_game_results_replicator::start_receiving_updates()
+{
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: starting to receive game result updates"));
+
+	match_assert(THIS_FILE, 2545, !m_receiving_updates);
+
+	memset(&m_game_results_incremental, 0, sizeof(m_game_results_incremental));
+	m_update_number = 0;
+	game_results_start_updating();
+	m_receiving_updates = true;
+}
+
+void c_game_results_replicator::start_sending_updates()
+{
+	NETWORK_EVENT(_network_event_level_status, ("networking:simulation:view: starting to send game result updates"));
+
+	match_assert(THIS_FILE, 2515, !m_sending_updates);
+
+	memset(&m_game_results_incremental, 0, sizeof(m_game_results_incremental));
+	m_update_timestamp = NONE;
+	m_update_number = 0;
+	m_sending_updates = true;
 }

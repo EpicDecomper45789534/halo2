@@ -75,3 +75,56 @@ bool c_simulation_actor::generate_control(
 
 	return control_valid;
 }
+
+void c_simulation_actor::initialize(
+	c_simulation_world *world,
+	long simulation_actor_index,
+	long unit_index)
+{
+	match_assert(THIS_FILE, 31, world);
+	match_assert(THIS_FILE, 32, simulation_actor_index>=0 && simulation_actor_index<k_network_maximum_actors_per_simulation);
+	match_assert(THIS_FILE, 33, unit_index!=NONE);
+	match_assert(THIS_FILE, 34, !exists());
+
+	m_simulation_actor_index = simulation_actor_index;
+	m_unit_index = unit_index;
+	m_world = world;
+
+	if (m_world->is_authority())
+	{
+		unit_datum *unit = (unit_datum *)object_get_and_verify_type(unit_index, _object_mask_unit);
+		match_assert(THIS_FILE, 46, unit->unit.actor_index!=NONE);
+	}
+
+	m_current_control_time = NONE;
+	unit_control_clear(&m_current_control);
+}
+
+void c_simulation_actor::handle_authority_control(unit_control_data const *control)
+{
+	match_assert(THIS_FILE, 73, exists());
+	match_assert(THIS_FILE, 74, control);
+	match_assert(THIS_FILE, 75, m_world);
+	match_assert(THIS_FILE, 76, m_world->is_authority());
+
+	m_current_control_time = game_time_get();
+	m_current_control = *control;
+}
+
+bool c_simulation_actor::build_motion_data(
+	unit_control_data const *control,
+	s_player_motion *motion) const
+{
+	match_assert(THIS_FILE, 155, control);
+	match_assert(THIS_FILE, 156, motion);
+	unit_control_verify(control);
+	match_assert(THIS_FILE, 159, exists());
+	match_assert(THIS_FILE, 160, m_world);
+	match_assert(THIS_FILE, 161, m_world->is_authority());
+	match_assert(THIS_FILE, 162, m_unit_index!=NONE);
+
+	simulation_game_build_motion_data_from_control(control, m_unit_index, motion);
+	match_assert(THIS_FILE, 166, player_motion_valid(motion));
+
+	return true;
+}

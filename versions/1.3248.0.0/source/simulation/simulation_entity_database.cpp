@@ -61,3 +61,25 @@ void c_simulation_entity_database::rotate_entity_index(long *entity_index) const
 		*entity_index = m_entity_manager->rotate_entity_index(*entity_index);
 	}
 }
+
+void c_simulation_entity_database::initialize(c_simulation_world *world, c_replication_entity_manager *entity_manager, c_simulation_type_collection *type_collection)
+{
+	match_assert(THIS_FILE, 35, !m_initialized);
+	match_assert(THIS_FILE, 36, world);
+	match_assert(THIS_FILE, 37, world->exists());
+	match_assert(THIS_FILE, 38, entity_manager);
+	match_assert(THIS_FILE, 39, type_collection);
+
+	m_resetting = false;
+	m_world = world;
+	m_entity_manager = entity_manager;
+	m_type_collection = type_collection;
+	entity_manager->attach_client(this);
+	reset();
+	m_initialized = true;
+}
+
+
+void c_simulation_entity_database::debug_render()
+{
+}
