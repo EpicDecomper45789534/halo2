@@ -997,3 +997,58 @@ static unsigned long FtoDW(real value)
 {
 	return *(unsigned long *)&value;
 }
+
+void c_weather_scripting::update(real elapsed_time)
+{
+	load_game_states();
+
+	if (m_current_action != _weather_scripting_action_none)
+	{
+		switch (m_current_action)
+		{
+			case _weather_scripting_action_start:
+			{
+				m_current_intensity += m_intensity_incr * elapsed_time;
+				if (m_current_intensity >= m_target_intensity)
+				{
+					m_current_intensity = m_target_intensity;
+					m_current_action = _weather_scripting_action_none;
+				}
+				m_current_state = _weather_state_on;
+				break;
+			}
+			case _weather_scripting_action_stop:
+			{
+				m_current_intensity += m_intensity_incr * elapsed_time;
+				if (m_current_intensity <= 0.0f)
+				{
+					m_current_intensity = 0.0f;
+					m_current_action = _weather_scripting_action_none;
+					m_current_state = _weather_state_off;
+				}
+				break;
+			}
+			case _weather_scripting_action_change_intensity:
+			{
+				m_current_intensity += m_intensity_incr * elapsed_time;
+				if (m_intensity_incr > 0.0f && m_current_intensity >= m_target_intensity)
+				{
+					m_current_intensity = m_target_intensity;
+					m_current_action = _weather_scripting_action_none;
+				}
+				else if (m_intensity_incr < 0.0f && m_current_intensity <= m_target_intensity)
+				{
+					m_current_intensity = m_target_intensity;
+					m_current_action = _weather_scripting_action_none;
+					if (m_target_intensity == 0.0f)
+					{
+						m_current_state = _weather_state_off;
+					}
+				}
+				break;
+			}
+		}
+	}
+
+	write_game_states();
+}
