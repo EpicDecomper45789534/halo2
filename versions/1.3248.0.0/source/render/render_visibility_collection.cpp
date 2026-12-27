@@ -48,7 +48,73 @@ static bool render_visibility_get_projection_depth_regions(real *separation, vis
 
 s_render_visibility_collection_globals render_visibility_collection_globals;
 
+bool cache_file_suppresses_weather_callback(void);
+extern void (*g_render_visibility_camera_callback)(long);
+extern bool (*g_h2a2_is_classic)(void);
+
 /* ---------- public code */
+
+void render_visibility_camera_collection_compute(render_camera const *camera, long camera_cluster_index, render_projection const *projection, long forced_object_index, long callback_index)
+{
+	bool depth_of_field_on = false;
+	real depth_of_field_region_separation_distance = 0.0f;
+	bool use_full_pvs = false;
+
+	use_full_pvs = debug_pvs_render_all;
+
+	{
+		long const k_number_projections = 1;
+		long flags = 0;
+		c_visibility_collection *camera_collection;
+		visibility_projection visibility_projection;
+
+		render_visibility_build_projection(camera, projection, camera_cluster_index, &visibility_projection);
+		depth_of_field_on = render_visibility_get_projection_depth_regions(&depth_of_field_region_separation_distance, &visibility_projection);
+		match_assert(THIS_FILE, 74, !_isnan(depth_of_field_region_separation_distance));
+		flags |= use_full_pvs ? FLAG(_visibility_collection_use_pvs_visibility_bit) : 0;
+		render_objects_cache_first_person_models();
+
+		camera_collection = c_visibility_collection::compute(
+			_visibility_collection_type_camera,
+			flags,
+			&visibility_projection,
+			k_number_projections,
+			&visibility_projection.basis_to_world.position,
+			1024.0f,
+			NULL,
+			depth_of_field_on,
+			depth_of_field_region_separation_distance,
+			render.camera_cluster_index);
+
+		if (forced_object_index != NONE)
+		{
+			bool found = false;
+			c_index_collection *objects = camera_collection->get_objects();
+
+			for (long item_index = 0; item_index < objects->get_count() && !found; item_index++)
+			{
+				found = objects->get_item(item_index) == forced_object_index;
+			}
+
+			if (!found)
+			{
+				objects->add_to_collection(forced_object_index, 0, NULL, NONE);
+			}
+		}
+
+		if (g_render_visibility_camera_callback && !cache_file_suppresses_weather_callback())
+		{
+			g_render_visibility_camera_callback(callback_index);
+		}
+
+		if (!g_h2a2_is_classic || g_h2a2_is_classic())
+		{
+			render_visible_geometry_create_sections_from_visibility(true);
+			render_section_visibility_compute();
+		}
+	}
+
+}
 
 unsigned long *render_visibility_get_visible_clusters_bitvector_frame(void)
 {
@@ -223,3 +289,21 @@ void render_visibility_predict_resources_for_view(real_matrix4x3 const *view)
 }
 
 /* ---------- private code */
+
+static bool render_visibility_get_projection_depth_regions(real *separation, visibility_projection const *projection)
+{
+	match_assert(THIS_FILE, 326, separation);
+	match_assert(THIS_FILE, 327, projection);
+
+	rasterizer_screen_effect_parameters_OLD const *parameters = NULL;
+
+	parameters = rasterizer_screen_effect_get_cinematic_parameters(parameters);
+	bool depth_of_field_on = parameters && parameters->depth_of_field_enabled;
+
+	if (depth_of_field_on)
+	{
+		*separation = parameters->depth_of_field_separation_distance - projection->near_distance;
+	}
+
+	return depth_of_field_on;
+}

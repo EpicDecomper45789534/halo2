@@ -16,6 +16,8 @@
 #include "structures/structures.h"
 #include "tag_files/tag_groups.h"
 
+__declspec(noinline) real distance3d(real_point3d const *a, real_point3d const *b);
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_debug_structure.cpp"
@@ -369,6 +371,7 @@ static void render_debug_structure_draw_cluster_bbox(long cluster_index, s_rende
 			{
 				real_point3d centroid;
 				real_vector3d radioid;
+				real_vector3d offset;
 				real radius;
 				real distance;
 
@@ -379,7 +382,7 @@ static void render_debug_structure_draw_cluster_bbox(long cluster_index, s_rende
 				radioid.j = (cluster->bounds.y0 - cluster->bounds.y1) * 0.5f;
 				radioid.k = (cluster->bounds.z0 - cluster->bounds.z1) * 0.5f;
 				radius = magnitude3d(&radioid);
-				distance = MAX(0.0f, distance3d(&render.camera.position, &centroid) - radius);
+				distance = MAX(0.0f, magnitude3d(vector_from_points3d(&render.camera.position, &centroid, &offset)) - radius);
 				opacity = CLAMP((distance - render_debug_structure_globals.line_distance_range[1]) / (render_debug_structure_globals.line_distance_range[0] - render_debug_structure_globals.line_distance_range[1]), 0.0f, 1.0f);
 				opacity = CLAMP((render_debug_structure_globals.line_opacity_range[1] - render_debug_structure_globals.line_opacity_range[0]) * opacity + render_debug_structure_globals.line_opacity_range[0], 0.0f, 1.0f);
 			}

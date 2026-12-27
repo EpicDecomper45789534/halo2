@@ -31,6 +31,11 @@
 
 /* ---------- constants */
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_first_person.cpp"
 
 /* ---------- globals */
@@ -118,6 +123,75 @@ void c_first_person_model_renderer::create_dynamic_light_render_primitives(long 
 			}
 		}
 	}
+}
+
+#undef render_scene_geometry_profile
+#define render_scene_geometry_profile(collection, layer) \
+	do \
+	{ \
+		profile_enter(L"rsgp" L## #layer); \
+		render_scene_geometry(collection, layer, NONE); \
+		profile_exit(); \
+	} while (false)
+
+bool c_first_person_model_renderer::render_lit_sections(long render_pass)
+{
+	real shadow_extrusion = 1024.0f;
+
+	for (long collection_index = 0; collection_index < m_num_of_dynamic_lights; collection_index++)
+	{
+		if (m_lit_collections[collection_index].section_count > 0)
+		{
+			profile_enter(L"render_dynamic_light");
+
+			long light_index = m_lit_collections[collection_index].light_index;
+			light_datum *light = DATUM_GET(light_data, light_index, light_datum);
+			light_definition *light_definition = (struct light_definition *)tag_get(LIGHT_DEFINITION_TAG, light->definition_index);
+			long light_object_index = NONE;
+			long ultimate_parent_object_index = NONE;
+			light_geometry geometry;
+			bool geometry_initialized = false;
+
+			light_build_render_geometry(light_index, &geometry, true, &geometry_initialized);
+			match_assert(THIS_FILE, 249, geometry_initialized);
+
+			if (light->object_attachment_index != NONE)
+			{
+				light_object_index = light->attached_object_index;
+				ultimate_parent_object_index = object_get_ultimate_parent(light_object_index);
+			}
+
+			create_dynamic_light_render_primitives(collection_index, render_pass);
+
+			rasterizer_light_begin(light_index, &light->state, light_definition, &geometry, shadow_extrusion, false, 1.0f);
+			global_render_light_flags_enable();
+			global_render_light_set_flag(_global_render_light_is_spherical_bit, light_type_is_spherical(geometry.geometry_type));
+			global_render_light_set_flag(_global_render_light_has_specular_bit,
+				global_rasterizer_state.light.specular_color.red > 0.0f
+				|| global_rasterizer_state.light.specular_color.green > 0.0f
+				|| global_rasterizer_state.light.specular_color.blue > 0.0f);
+			global_render_light_set_flag(_global_render_light_casts_shadows_bit, false);
+			global_render_light_set_flag(_global_render_light_is_self_shadowing_bit, false);
+			global_render_light_set_flag(_global_render_light_shadow_3_tap_bit, false);
+			global_render_light_set_flag(_global_render_light_is_lightmap_bit, false);
+
+			render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_shadow_buffer_apply);
+			render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_lightaccum_albedo);
+			render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_lightaccum_diffuse);
+
+			if (render_light_requires_secondary_layer())
+			{
+				render_scene_geometry_profile(_visibility_collection_type_light, _render_layer_lightaccum_specular);
+			}
+
+			rasterizer_light_end();
+			global_render_light_flags_disable();
+			profile_exit();
+
+		}
+	}
+
+	return true;
 }
 
 bool c_first_person_model_renderer::render_transparency()
