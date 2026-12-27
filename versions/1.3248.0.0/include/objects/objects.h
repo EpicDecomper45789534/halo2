@@ -597,7 +597,7 @@ bool object_custom_animations_prevent_lipsync_head_movement(void);
 bool object_custom_animations_hold_on_last_frame(void);
 void objects_information_get(objects_information *information);
 long object_count(long object_type_flags, unsigned char object_header_flags);
-real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index, long render_model_index, byte const *region_mesh_indices, real_matrix4x3 const *input_node_matrices);
+real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index, long render_model_index, byte const *region_mesh_indices, real_matrix4x3 const *input_node_matrices, real_matrix4x3 *render_time_node_matrices);
 long object_index_from_name_index(short name_index);
 real_matrix4x3 *object_get_node_matrix(long object_index, short node_index);
 void object_get_node_matrix_render(long object_index, short node_index, real_matrix4x3 *matrix);

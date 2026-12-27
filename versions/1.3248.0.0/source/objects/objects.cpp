@@ -377,7 +377,7 @@ static void object_name_list_allocate(void);
 static void object_name_list_free(void);
 static void object_name_list_clear(void);
 static void object_name_list_new(long object_index, short name_index);
-long object_header_new(short size);
+static long object_header_new(short size);
 static void object_header_delete(long object_index);
 static bool object_update(long object_index);
 void object_move(long object_index);
@@ -390,13 +390,24 @@ static real compute_time_minutes(void);
 static real compute_time_seconds(void);
 static real compute_holiday(void);
 static real compute_morse_code(void);
-void object_create_attachments(long object_index);
+static void object_create_attachments(long object_index);
 static void object_delete_attachments(long object_index);
 static void objects_setup_structure_bsp_fake_lightprobes(void);
 static void internal_object_compute_animated_node_orientations(long object_index, render_model_definition const *render_model, c_animation_manager *animation_manager, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_mask, long node_orientations_count, real_orientation *node_orientations);
 static bool object_compute_emblem_function_value(long object_index, string_id function, real *value);
 
 /* ---------- classes */
+
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
 
 class c_mcc_profile_scope
 {
@@ -428,6 +439,7 @@ bool debug_objects_sound_spheres = true;
 
 long debug_last_out_of_memory_dump_game_time;
 void (*g_object_new_callback)(long object_index);
+void (*g_object_change_colors_callback)(long object_index, real red, real green, real blue);
 
 bool debug_object_dump_log;
 bool debug_object_garbage_collection;
@@ -435,7 +447,7 @@ bool debug_object_garbage_collection;
 static s_object_override_globals object_override_globals;
 static s_object_dump_globals object_dump_globals;
 static object_render_debug_data g_object_render_debug_data[k_maximum_objects_per_map];
-static real_matrix4x3 g_render_time_node_matrices[MAXIMUM_NODES_PER_MODEL];
+
 static real_orientation g_node_orientations_scratch[MAXIMUM_NODES_PER_MODEL];
 
 cluster_partition noncollideable_object_cluster_partition;
@@ -3695,6 +3707,118 @@ void object_postprocess_node_matrices(long object_index)
 	}
 }
 
+void object_set_initial_change_colors(long object_index, unsigned long change_color_override_mask, real_rgb_color const *change_color_overrides)
+{
+	object_datum *object = object_get(object_index);
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	real_rgb_color *change_colors;
+	long change_color_count;
+	long number_of_change_colors;
+	long change_color_index;
+
+	match_assert(THIS_FILE, 7768, VALID_BITS(change_color_override_mask, NUMBER_OF_OBJECT_CHANGE_COLORS));
+	match_assert(THIS_FILE, 7769, change_color_overrides || change_color_override_mask==0);
+
+	change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.change_colors, sizeof(real_rgb_color), &change_color_count);
+
+	match_assert(THIS_FILE, 7772, change_color_count%2 == 0);
+
+	number_of_change_colors = change_color_count / 2;
+
+	for (change_color_index = 0; change_color_index < number_of_change_colors; change_color_index++)
+	{
+		object_change_color_definition const *change_color = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7777, object_definition)->object.change_colors, change_color_index, object_change_color_definition);
+
+		if (TEST_BIT(change_color_override_mask, change_color_index))
+		{
+			change_colors[change_color_index] = change_color_overrides[change_color_index];
+		}
+		else
+		{
+			change_colors[change_color_index] = *global_real_rgb_white;
+
+			if (change_color->initial_permutations.count > 0)
+			{
+				long last_allowable_permutation_index = NONE;
+				unsigned long allowable_permutation_mask = 0;
+				string_id variant_name = _string_id_empty_string;
+				real weight_sum = 0.0f;
+				long initial_permutation_index;
+
+				/* The same object always gets the same colors. */
+				real random_value = object->object.relative_position.x * 315.89313f +
+					object->object.relative_position.y * 587.12946f +
+					object->object.relative_position.z * 744.12415f +
+					(real)change_color_index * 431.12894f;
+				real random_value2 = (real)change_color_index * 0.71211f + object->object.relative_position.y;
+
+				random_value = fmodf((real)fabs(random_value), 1.0f);
+				random_value2 = fmodf((real)fabs(random_value2), 1.0f);
+
+				if (object->object.model_variant_index != NONE && object_definition->object.model.index != NONE)
+				{
+					s_model_definition const *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+					s_model_variant const *model_variant = TAG_BLOCK_GET_ELEMENT(&model_definition->variants, object->object.model_variant_index, s_model_variant);
+
+					variant_name = model_variant->name;
+				}
+
+				for (initial_permutation_index = 0; initial_permutation_index < change_color->initial_permutations.count; initial_permutation_index++)
+				{
+					object_change_color_initial_permutation const *initial_permutation = TAG_BLOCK_GET_ELEMENT(&change_color->initial_permutations, initial_permutation_index, object_change_color_initial_permutation);
+
+					if (initial_permutation->variant_name == _string_id_empty_string || initial_permutation->variant_name == variant_name)
+					{
+						SET_BIT(allowable_permutation_mask, initial_permutation_index, true);
+						last_allowable_permutation_index = initial_permutation_index;
+						weight_sum += initial_permutation->weight;
+					}
+				}
+
+				if (allowable_permutation_mask != 0 && weight_sum > 0.0f)
+				{
+					real cumulative_weight = 0.0f;
+					bool found_permutation = false;
+
+					random_value *= weight_sum;
+
+					for (initial_permutation_index = 0; initial_permutation_index < change_color->initial_permutations.count; initial_permutation_index++)
+					{
+						object_change_color_initial_permutation const *initial_permutation = TAG_BLOCK_GET_ELEMENT(&change_color->initial_permutations, initial_permutation_index, object_change_color_initial_permutation);
+
+						if (TEST_BIT(allowable_permutation_mask, initial_permutation_index))
+						{
+							cumulative_weight += initial_permutation->weight;
+
+							if (initial_permutation_index == last_allowable_permutation_index || cumulative_weight >= random_value)
+							{
+								rgb_colors_interpolate(&change_colors[change_color_index], FLAG(_rgb_colors_interpolate_in_hsv_space_bit), &initial_permutation->color_lower_bound, &initial_permutation->color_upper_bound, random_value2);
+								found_permutation = true;
+								break;
+							}
+						}
+					}
+
+					match_assert(THIS_FILE, 7859, found_permutation);
+				}
+			}
+		}
+
+		change_colors[change_color_index].red = PIN(change_colors[change_color_index].red, 0.0f, 1.0f);
+		change_colors[change_color_index].green = PIN(change_colors[change_color_index].green, 0.0f, 1.0f);
+		change_colors[change_color_index].blue = PIN(change_colors[change_color_index].blue, 0.0f, 1.0f);
+
+		change_colors[number_of_change_colors + change_color_index] = change_colors[change_color_index];
+	}
+
+	if (g_object_change_colors_callback && number_of_change_colors > 0 && g_shell_menu_option_b && !cache_file_suppresses_weather_callback())
+	{
+		g_object_change_colors_callback(object_index, change_colors[0].red * 255.0f, change_colors[0].green * 255.0f, change_colors[0].blue * 255.0f);
+	}
+
+	render_object_update_change_colors(object_index, true);
+}
+
 static void object_remove_from_list(long *first_object_reference, long object_index)
 {
 	while (*first_object_reference != NONE)
@@ -3712,6 +3836,22 @@ static void object_remove_from_list(long *first_object_reference, long object_in
 
 		match_assert(THIS_FILE, 7932, *first_object_reference!=NONE);
 	}
+}
+
+static void object_create_attachments(long object_index)
+{
+	if (object_get_type(object_index) != _object_type_projectile)
+	{
+		widgets_new(object_index);
+	}
+	else
+	{
+		object_datum *object = object_get(object_index);
+
+		object->object.first_widget_index = NONE;
+	}
+
+	attachments_new(object_index);
 }
 
 real attachment_get_primary_scale(long object_index, long attachment_index)
@@ -4616,6 +4756,122 @@ long recursive_object_adder(long object_index, bool (*add_object_function)(long,
 
 exit:
 	return object_count;
+}
+
+void objects_dump_memory(void)
+{
+	static long x_object_dump_count = 0;
+	dump_datum dumps[k_maximum_objects_per_map];
+	dump_datum dumps_by_type[NUMBER_OF_OBJECT_TYPES];
+	short dump_count = 0;
+	short overflowed_count = 0;
+
+	memset(dumps, 0, sizeof(dumps));
+	memset(dumps_by_type, 0, sizeof(dumps_by_type));
+
+	for (e_object_type object_type = _object_type_biped; object_type < NUMBER_OF_OBJECT_TYPES; ++object_type)
+	{
+		dumps_by_type[object_type].object_type = object_type;
+		dumps_by_type[object_type].definition_index = NONE;
+	}
+
+	{
+		c_object_iterator<object_datum> iterator;
+
+		iterator.begin(_object_mask_all, 0);
+
+		while (iterator.next())
+		{
+			object_datum *object = iterator.get_datum();
+			short dump_index = NONE;
+
+			for (short index = 0; index < dump_count; index++)
+			{
+				if (dumps[index].definition_index == object->definition_index)
+				{
+					dump_index = index;
+					break;
+				}
+			}
+
+			if (dump_index == NONE)
+			{
+				if (dump_count < k_maximum_objects_per_map)
+				{
+					dump_index = dump_count++;
+					dumps[dump_index].object_type = (e_object_type)NONE;
+					dumps[dump_index].definition_index = object->definition_index;
+				}
+				else
+				{
+					overflowed_count += 1;
+				}
+			}
+
+			{
+				object_header_datum *header = object_header_get(iterator.get_index());
+
+				if (dump_index != NONE)
+				{
+					object_add_to_dump(iterator.get_index(), &dumps[dump_index]);
+				}
+
+				match_assert(THIS_FILE, 10212, (header->type >= 0) && (header->type < NUMBER_OF_OBJECT_TYPES));
+				object_add_to_dump(iterator.get_index(), &dumps_by_type[header->type]);
+			}
+		}
+	}
+
+	qsort(dumps, dump_count, sizeof(dump_datum), sort_dumps);
+	qsort(dumps_by_type, NUMBER_OF_OBJECT_TYPES, sizeof(dump_datum), sort_dumps);
+
+	{
+		char filename[256];
+		FILE *stream;
+		c_report_directory report_directory;
+
+		csnzprintf(filename, sizeof(filename), "%s%s_object_memory%d.txt", report_directory.get_path(), tag_name_strip_path(tag_get_name(global_scenario_index)), x_object_dump_count++);
+		fopen_s(&stream, filename, "a+b");
+
+		if (stream)
+		{
+			objects_information information;
+
+			objects_information_get(&information);
+
+			fprintf(stream, "#%d objects (#%d active) using %3.2f%% of available memory\n\n",
+				information.object_count,
+				information.active_object_count,
+				100.0f * information.used_memory);
+
+			fprintf(stream, "OBJECTS BY TYPE\n");
+			fprintf(stream, "number (active) [garbage/   dead/outside/at-rest] maxsize totsize\n");
+
+			for (short type_index = 0; type_index < NUMBER_OF_OBJECT_TYPES; type_index++)
+			{
+				object_dump_write(stream, &dumps_by_type[type_index]);
+			}
+
+			fprintf(stream, "\n");
+			fprintf(stream, "OBJECTS BY DEFINITION\n");
+			fprintf(stream, "number (active) [garbage/   dead/outside/at-rest] maxsize totsize\n");
+
+			for (short dump_index = 0; dump_index < dump_count; dump_index++)
+			{
+				object_dump_write(stream, &dumps[dump_index]);
+			}
+
+			fprintf(stream, "\n");
+
+			if (overflowed_count > 0)
+			{
+				fprintf(stream, "WARNING: overflowed k_maximum_objects_per_map (%d), this dump does not include %d objects that would not fit!\n", k_maximum_objects_per_map, overflowed_count);
+			}
+
+			fprintf(stream, "\n");
+			fclose(stream);
+		}
+	}
 }
 
 int __cdecl sort_dumps(void const *vd1, void const *vd2)
@@ -6486,6 +6742,29 @@ void object_update_collision_culling(long object_index)
 
 		cluster_partition_update_payload(&collideable_object_cluster_partition, object_index, object->object.first_cluster_reference_index, sizeof(payload), &payload);
 	}
+}
+
+static long object_header_new(short size)
+{
+	long object_index = datum_new(object_header_data);
+
+	if (object_index != NONE)
+	{
+		object_header_datum *object_header = object_header_get(object_index);
+
+		if (memory_pool_block_allocate(object_memory_pool, &object_header->datum_ofs, size))
+		{
+			object_header->data_size = size;
+			memset(object_header_get_datum(object_header), 0, size);
+		}
+		else
+		{
+			datum_delete(object_header_data, object_index);
+			object_index = NONE;
+		}
+	}
+
+	return object_index;
 }
 
 static void object_header_delete(long object_index)
