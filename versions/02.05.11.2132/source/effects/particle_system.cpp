@@ -122,6 +122,7 @@ long c_particle_system::create(c_particle_system_definition const *definition, l
 			system->m_next_sibling_index = NONE;
 			system->m_previous_sibling_index = NONE;
 			system->m_location_index = NONE;
+			system->m_sort_bias = definition->get_sort_bias();
 
 			system->m_particles_ptr = c_particle::allocate(emitter_def->get_max_particle_count());
 #ifdef TAG_BUILD
@@ -169,6 +170,7 @@ void c_particle_system::initialize(c_particle_system_definition const *definitio
 	SET_FLAG(m_flags, _system_looping_bit, definition->get_looping());
 	SET_FLAG(m_flags, _system_update_particles_bit, true);
 	SET_FLAG(m_flags, _system_glow_bit, definition->get_glow());
+	SET_FLAG(m_flags, _system_cinematics_bit, definition->get_cinematics());
 	m_coordinate_system = definition->get_coordinate_system();
 	m_age = -definition->get_start_offset();
 	m_emitter_offset = definition->get_emitter_offset();
@@ -313,7 +315,7 @@ bool c_particle_system::update(real_matrix4x3 const *world_orientation, real del
 	m_age += delta_time * m_inverse_duration;
 	if (m_age >= 1.0f)
 	{
-		if (TEST_FLAG(m_flags, _system_looping_bit))
+		if (get_looping() && !get_cinematics())
 		{
 			m_duration = emitter_def->calc_lifespan(this);
 			m_inverse_duration = 1.0f / MAX(m_duration, 1.0f);

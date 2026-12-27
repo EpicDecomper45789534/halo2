@@ -231,10 +231,10 @@ stencilshadow_control_info stencilshadow_control =
 	0.4f, /* lightmap_shadow_darkening */
 	3.0f, /* lightmap_shadow_extrusion */
 	true, /* lightmap_shadow_carmack_optimization */
-	true, /* lightmap_force_non_bumped */
-	false, /* unknown1e */
-	true, /* unknown1f */
 	true, /* scissor_enable */
+	false, /* unknown1e */
+	true, /* lightmap_force_non_bumped */
+	true, /* unknown20 */
 	true, /* shadow */
 	false, /* shadow_view */
 	0, /* shadow_debug_cluster */

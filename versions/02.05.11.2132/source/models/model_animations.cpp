@@ -374,7 +374,7 @@ static short animation_keyframe_search(short const *keyframe_frame_indices, shor
 
 void animation_get_keyframe_rotation(animation const *animation, real real_frame_index, short adjusted_node_index, short node_index, real_quaternion *result)
 {
-	animation_compression_table_of_contents *compressed_data_header = (animation_compression_table_of_contents *)tag_data_get_pointer(&animation->data, animation->compressed_data_offset, 0);
+	animation_compression_table_of_contents *compressed_data_header = TAG_DATA_GET_POINTER(&animation->data, animation->compressed_data_offset, 0, animation_compression_table_of_contents);
 	compressed_quaternion_6byte *default_rotations = (compressed_quaternion_6byte *)((byte *)compressed_data_header + compressed_data_header->rotation_first_frame_data_offset);
 	unsigned long node_count_and_index = ((unsigned long *)(compressed_data_header + 1))[adjusted_node_index];
 	short first_keyframe_index = (short)(node_count_and_index >> 12);
@@ -459,7 +459,7 @@ void animation_get_keyframe_rotation(animation const *animation, real real_frame
 /* The keyframes hold offsets from the default translation of the node, except in overlays. */
 void animation_get_keyframe_translation(render_model_definition const *model, short model_node_index, animation const *animation, real real_frame_index, short adjusted_node_index, short node_index, real_point3d *result)
 {
-	animation_compression_table_of_contents *compressed_data_header = (animation_compression_table_of_contents *)tag_data_get_pointer(&animation->data, animation->compressed_data_offset, 0);
+	animation_compression_table_of_contents *compressed_data_header = TAG_DATA_GET_POINTER(&animation->data, animation->compressed_data_offset, 0, animation_compression_table_of_contents);
 	unsigned long node_count_and_index = ((unsigned long *)((byte *)compressed_data_header + compressed_data_header->translation_keyframe_node_info_offset))[adjusted_node_index];
 	short first_keyframe_index = (short)(node_count_and_index >> 12);
 	short keyframe_count = (short)(node_count_and_index & 0xfff);
@@ -556,7 +556,7 @@ void animation_get_keyframe_translation(render_model_definition const *model, sh
 
 void animation_get_keyframe_scale(animation const *animation, real real_frame_index, short adjusted_node_index, short node_index, real *result)
 {
-	animation_compression_table_of_contents *compressed_data_header = (animation_compression_table_of_contents *)tag_data_get_pointer(&animation->data, animation->compressed_data_offset, 0);
+	animation_compression_table_of_contents *compressed_data_header = TAG_DATA_GET_POINTER(&animation->data, animation->compressed_data_offset, 0, animation_compression_table_of_contents);
 	real *default_scale = (real *)((byte *)compressed_data_header + compressed_data_header->scale_first_frame_data_offset);
 	unsigned long node_count_and_index = ((unsigned long *)((byte *)compressed_data_header + compressed_data_header->scale_keyframe_node_info_offset))[adjusted_node_index];
 	short first_keyframe_index = (short)(node_count_and_index >> 12);

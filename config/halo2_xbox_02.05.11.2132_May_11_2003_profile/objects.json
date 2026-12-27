@@ -10,6 +10,7 @@
             "versions/02.05.11.2132/source/ai/actor_moving_flying_vehicle_obstacle_avoidance.cpp": "blamlibXboxCache_Profile/actor_moving_flying_vehicle_obstacle_avoidance.obj",
             "versions/02.05.11.2132/source/ai/actor_moving_vehicle_directional_ground.cpp": "blamlibXboxCache_Profile/actor_moving_vehicle_directional_ground.obj",
             "versions/02.05.11.2132/source/ai/actor_perception.cpp": "blamlibXboxCache_Profile/actor_perception.obj",
+            "versions/02.05.11.2132/source/ai/actor_type_grunt.cpp": "blamlibXboxCache_Profile/actor_type_grunt.obj",
             "versions/02.05.11.2132/source/ai/actors.cpp": "blamlibXboxCache_Profile/actors.obj",
             "versions/02.05.11.2132/source/ai/ai.cpp": "blamlibXboxCache_Profile/ai.obj",
             "versions/02.05.11.2132/source/ai/ai_communication.cpp": "blamlibXboxCache_Profile/ai_communication.obj",

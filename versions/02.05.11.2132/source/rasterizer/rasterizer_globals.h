@@ -49,10 +49,10 @@ struct stencilshadow_control_info
 	real lightmap_shadow_darkening;
 	real lightmap_shadow_extrusion;
 	bool lightmap_shadow_carmack_optimization;
-	bool lightmap_force_non_bumped;
-	bool unknown1e;
-	bool unknown1f;
 	bool scissor_enable;
+	bool unknown1e;
+	bool lightmap_force_non_bumped;
+	bool unknown20;
 	bool shadow;
 	bool shadow_view;
 	long shadow_debug_cluster;

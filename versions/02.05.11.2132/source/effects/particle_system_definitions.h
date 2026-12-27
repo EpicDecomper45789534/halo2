@@ -22,6 +22,7 @@ public:
 	{
 		_particle_system_looping_bit = 0,
 		_particle_system_glow_bit,
+		_particle_system_cinematics_bit,
 		k_particle_system_flag_count
 	};
 
@@ -98,6 +99,16 @@ public:
 		return TEST_FLAG(m_flags, _particle_system_glow_bit);
 	}
 
+	bool get_cinematics(void) const
+	{
+		return TEST_FLAG(m_flags, _particle_system_cinematics_bit);
+	}
+
+	long get_sort_bias(void) const
+	{
+		return m_sort_bias;
+	}
+
 	char const *get_name(void) const
 	{
 		return m_name;
@@ -115,7 +126,7 @@ private:
 	tag_reference m_emitter;
 	tag_reference m_particle;
 	unsigned long m_flags;
-	unsigned long m_unused_pad;
+	long m_sort_bias;
 };
 
 /* ---------- globals */

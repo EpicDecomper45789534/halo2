@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/profile.h"
 #include "math/function_definitions.h"
 #include "math/periodic_functions.h"
 #include "math/real_math.h"
@@ -123,12 +124,17 @@ static unsigned char const g_true_color_indices[c_function_definition::k_functio
 
 #endif
 
+static profile_section function_evaluate_section = { "function_evaluate", NONE, true };
+static profile_section function_evaluate_color_section = { "function_evaluate_color", NONE, true };
+
 /* ---------- public code */
 
 real c_function_definition::evaluate(real input, real range) const
 {
 	real result = 0.0f;
 	real const *values = (real const *)m_data.address;
+
+	profile_enter(function_evaluate_section);
 
 	switch (m_function_type)
 	{
@@ -231,6 +237,8 @@ real c_function_definition::evaluate(real input, real range) const
 	break;
 	}
 
+	profile_exit(function_evaluate_section);
+
 	return PIN(result, 0.0f, 1.0f);
 }
 
@@ -252,6 +260,8 @@ real c_function_definition::map_to_output_range(real normalized_output) const
 unsigned long c_function_definition::evaluate_color(real input) const
 {
 	unsigned long result = 0xFFFFFFFF;
+
+	profile_enter(function_evaluate_color_section);
 
 	match_vassert(THIS_FILE, 237, m_color_graph_type < k_function_color_graph_type_count,
 		"c_function_definition::evaluate_color - invalid field type");
@@ -350,6 +360,8 @@ unsigned long c_function_definition::evaluate_color(real input) const
 	{
 		result = m_colors[0];
 	}
+
+	profile_exit(function_evaluate_color_section);
 
 	return result;
 }

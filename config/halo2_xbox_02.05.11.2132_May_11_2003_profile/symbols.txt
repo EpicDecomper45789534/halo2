@@ -873,3 +873,47 @@ _local_framebuffer_blend_function = 0x008BA394 rasterizer_xbox_decals.obj size:0
 # sector_geometry.obj
 _profile_section_ai_path_test_ray2d_sector = 0x003108F0 sector_geometry.obj size:0x5F8
 _profile_section_ai_path_test_ray2d = 0x00310EE8 sector_geometry.obj size:0x5F8
+
+# Wave 9 verified symbols
+_function_evaluate_section = 0x0030EF70 function_definitions.obj size:0x5F8
+_function_evaluate_color_section = 0x0030F568 function_definitions.obj size:0x5F8
+__real@4008000000000000 = 0x002AD550 function_definitions.obj size:0x8
+??_7c_gamertag_list@@6B@ = 0x002B17D0 screen_gamertag_select.obj size:0x44
+??_7?$c_slot2@Vc_gamertag_list@@PAUs_event_record@@J@@6B@ = 0x002B3CAC screen_gamertag_select.obj size:0x4
+??_7c_screen_press_start_introduction@@6B@ = 0x00295AA8 screen_press_start_introduction.obj size:0x44
+??_7c_player_profile_list@@6B@ = 0x002955C0 screen_single_player_profile_select.obj size:0x44
+??_7c_network_squad_list_item@@6B@ = 0x002B3CB0 screen_network_squad_browser.obj size:0x44
+??_7c_network_squad_list@@6B@ = 0x002B3D08 screen_network_squad_browser.obj size:0x44
+__real@3ca3d70a = 0x0027CFA0 game_engine_slayer.obj size:0x4
+__real@38e90453 = 0x002B124C game_engine_slayer.obj size:0x4
+__real@373a69dc = 0x002B1248 game_engine_slayer.obj size:0x4
+_particle_creation_functions = 0x00279094 particle_systems.obj size:0xC
+_seconds_per_tick = 0x002790A4 particle_systems.obj size:0x4
+?global_physics_collision_depth@@3MA = 0x0030324C physics.obj size:0x4
+?depths_of_hell@@3Ureal_plane3d@@A = 0x00303250 physics.obj size:0x10
+?debug_physics_disable_penetration_freeze@@3_NA = 0x009C64A0 physics.obj size:0x1
+__real@3b69a5c8 = 0x0027D384 physics.obj size:0x4
+__real@45ea6000 = 0x0027D388 physics.obj size:0x4
+__real@3a91a2b4 = 0x0027376C physics.obj size:0x4
+__real@3b33abb1 = 0x0027D394 physics.obj size:0x4
+__real@34a5b36e = 0x0027D390 physics.obj size:0x4
+__real@364c6ce0 = 0x0027D38C physics.obj size:0x4
+__real@3f333333 = 0x00273764 particles.obj size:0x4
+?debug_objects_devices@@3_NA = 0x009AFC54 devices.obj size:0x1
+?analog_button_table@@3QBEB = 0x0026CBC0 input_xbox.obj size:0x8
+?binary_button_table@@3QBEB = 0x0026CBC8 input_xbox.obj size:0x8
+?virtual_to_key_table@@3QBFB = 0x0026CBD0 input_xbox.obj size:0x200
+?ascii_to_key_table@@3QBFB = 0x0026CDD0 input_xbox.obj size:0x100
+?profile_section_visibility_build_visible_strips@?1??render_structure_build_visible_geometry@@YIXJ@Z@4Uprofile_section@@A = 0x002F0A48 render_structure.obj size:0x5F8
+?profile_section_visibility_build_lit_strips@?1??render_structure_build_lit_geometry@@YIXXZ@4Uprofile_section@@A = 0x002F1040 render_structure.obj size:0x5F8
+?profile_section_update@?1??update@c_particle_system@@QAE_NPBUreal_matrix4x3@@M@Z@4Uprofile_section@@A = 0x0030E978 particle_system.obj size:0x5F8
+?render_debug_particles@@3_NA = 0x009CEDD1 particle_system.obj size:0x1
+?render_submit_unordered_enabled@@3_NA = 0x008BA948 render_submit.obj size:0x1
+?global_lighting_model@@3JA = 0x008BA94C render_submit.obj size:0x4
+
+# actor_perception.obj
+?profile_section_ai_prop_perceive@?1??actor_perception_perceive_prop@@YI_NJJJJJ@Z@4Uprofile_section@@A = 0x003192F8 actor_perception.obj size:0x5F8
+
+# actor_type_grunt.obj
+_k_behavior_return_none = 0x0031D89C actor_type_grunt.obj size:0x4
+_k_behavior_return_continue = 0x0031D8A0 actor_type_grunt.obj size:0x4

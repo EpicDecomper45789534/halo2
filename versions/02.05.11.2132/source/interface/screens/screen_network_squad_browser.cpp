@@ -61,7 +61,7 @@ c_network_squad_list::c_network_squad_list(short controller_mask) :
 	for (long i = 0; i < MAXIMUM_NETWORK_ADVERTISED_GAMES; i++)
 	{
 		long datum_index = datum_new(m_list_data);
-		s_network_squad_list_item *list_item = (s_network_squad_list_item *)datum_get(m_list_data, datum_index);
+		s_network_squad_list_item *list_item = DATUM_GET(m_list_data, datum_index, s_network_squad_list_item);
 
 		csmemset(&list_item->game, 0, sizeof(list_item->game));
 	}
@@ -160,7 +160,7 @@ void c_network_squad_list::try_to_join_network_squad(s_event_record *const &even
 
 	match_assert(THIS_FILE, 211, screen!=NULL);
 	match_assert(THIS_FILE, 212, screen->get_id()==_screen_network_squad_browser);
-	screen->initiate_join((s_network_squad_list_item *)datum_get(m_list_data, datum_index));
+	screen->initiate_join(DATUM_GET(m_list_data, datum_index, s_network_squad_list_item));
 }
 
 c_screen_widget *c_screen_network_squad_browser::load(s_screen_widget_setup_parameters *parameters)

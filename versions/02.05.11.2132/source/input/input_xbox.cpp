@@ -498,7 +498,9 @@ extern short const ascii_to_key_table[NUMBER_OF_ASCII_CODES] =
 };
 
 XINPUT_FEEDBACK gFeedback[k_number_of_controllers];
+#ifdef DEBUG
 static point2d raw_sticks[k_number_of_controllers][NUMBER_OF_GAMEPAD_STICKS];
+#endif
 static s_input_globals input_globals;
 
 bool g_display_rumble_status_lines;
@@ -536,7 +538,9 @@ bool input_initialize(void)
 		error(_error_silent, "XInputDebugInitKeyboardQueue failed (#%d) during input_initialize()", result);
 	}
 
+#ifdef DEBUG
 	HATInit();
+#endif
 	SET_FLAG(input_globals.memory_unit_flags, _memory_unit_hard_drive, true);
 	input_update_gamepads();
 	input_update();
@@ -546,7 +550,9 @@ bool input_initialize(void)
 
 void input_dispose(void)
 {
+#ifdef DEBUG
 	HATCleanup();
+#endif
 
 	if (input_globals.keyboard_handle)
 	{
@@ -577,10 +583,12 @@ void input_update(void)
 	input_globals.suppressed = false;
 	input_update_gamepads();
 	input_update_keyboard();
+#ifdef DEBUG
 	HATRun(&input_globals.gamepad_states[0]);
 	HATRun(&input_globals.gamepad_states[1]);
 	HATRun(&input_globals.gamepad_states[2]);
 	HATRun(&input_globals.gamepad_states[3]);
+#endif
 	input_update_gamepads_rumble();
 }
 
@@ -624,7 +632,7 @@ byte input_key_ticks_down(short key_code)
 	return down;
 }
 
-bool input_get_key(key_stroke *key)
+bool input_peek_key(key_stroke *key)
 {
 	bool success = false;
 
@@ -633,8 +641,21 @@ bool input_get_key(key_stroke *key)
 		match_assert(THIS_FILE, 337, input_globals.buffered_key_read_index>=0 && input_globals.buffered_key_read_index<MAXIMUM_BUFFERED_KEYSTROKES);
 
 		*key = input_globals.buffered_keys[input_globals.buffered_key_read_index];
-		input_globals.buffered_key_read_index++;
 		success = true;
+	}
+
+	return success;
+}
+
+bool input_get_key(key_stroke *key)
+{
+	bool success = input_peek_key(key);
+
+	if (success)
+	{
+		match_assert(THIS_FILE, 337, input_globals.buffered_key_read_index>=0 && input_globals.buffered_key_read_index<MAXIMUM_BUFFERED_KEYSTROKES);
+
+		input_globals.buffered_key_read_index++;
 	}
 
 	return success;
@@ -752,156 +773,159 @@ void input_vertical_blank_interrupt(void)
 static void input_update_gamepads(void)
 {
 	unsigned long device_change_flags = 0;
-	DWORD connected_mus, disconnected_mus;
-	DWORD connected_gamepads, disconnected_gamepads;
 
-	if (XGetDeviceChanges(XDEVICE_TYPE_GAMEPAD, &connected_gamepads, &disconnected_gamepads))
 	{
-		for (short gamepad_index = 0; gamepad_index < k_number_of_controllers; gamepad_index++)
+		DWORD connected_mus, disconnected_mus;
+		DWORD connected_gamepads, disconnected_gamepads;
+
+		if (XGetDeviceChanges(XDEVICE_TYPE_GAMEPAD, &connected_gamepads, &disconnected_gamepads))
 		{
-			if (disconnected_gamepads & FLAG(gamepad_index))
+			for (short gamepad_index = 0; gamepad_index < k_number_of_controllers; gamepad_index++)
 			{
-				match_assert(THIS_FILE, 507, input_globals.gamepad_handles[gamepad_index]);
-				XInputClose(input_globals.gamepad_handles[gamepad_index]);
-				input_globals.gamepad_handles[gamepad_index] = NULL;
-			}
-
-			if (connected_gamepads & FLAG(gamepad_index))
-			{
-				match_assert(THIS_FILE, 514, input_globals.gamepad_handles[gamepad_index]==NULL);
-				input_globals.gamepad_handles[gamepad_index] = XInputOpen(XDEVICE_TYPE_GAMEPAD, gamepad_index, XDEVICE_NO_SLOT, NULL);
-
-				if (!input_globals.gamepad_handles[gamepad_index])
+				if (disconnected_gamepads & FLAG(gamepad_index))
 				{
-					error(_error_silent, "XInputOpen (gamepad) failed (#%d) during input_update()", GetLastError());
+					match_assert(THIS_FILE, 507, input_globals.gamepad_handles[gamepad_index]);
+					XInputClose(input_globals.gamepad_handles[gamepad_index]);
+					input_globals.gamepad_handles[gamepad_index] = NULL;
+				}
+
+				if (connected_gamepads & FLAG(gamepad_index))
+				{
+					match_assert(THIS_FILE, 514, input_globals.gamepad_handles[gamepad_index]==NULL);
+					input_globals.gamepad_handles[gamepad_index] = XInputOpen(XDEVICE_TYPE_GAMEPAD, gamepad_index, XDEVICE_NO_SLOT, NULL);
+
+					if (!input_globals.gamepad_handles[gamepad_index])
+					{
+						error(_error_silent, "XInputOpen (gamepad) failed (#%d) during input_update()", GetLastError());
+					}
 				}
 			}
+
+			if (disconnected_gamepads & XDEVICE_PORT0_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_controller0_removed_bit);
+			}
+
+			if (disconnected_gamepads & XDEVICE_PORT1_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_controller1_removed_bit);
+			}
+
+			if (disconnected_gamepads & XDEVICE_PORT2_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_controller2_removed_bit);
+			}
+
+			if (disconnected_gamepads & XDEVICE_PORT3_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_controller3_removed_bit);
+			}
+
+			if (connected_gamepads & XDEVICE_PORT0_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_controller0_inserted_bit);
+			}
+
+			if (connected_gamepads & XDEVICE_PORT1_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_controller1_inserted_bit);
+			}
+
+			if (connected_gamepads & XDEVICE_PORT2_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_controller2_inserted_bit);
+			}
+
+			if (connected_gamepads & XDEVICE_PORT3_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_controller3_inserted_bit);
+			}
 		}
 
-		if (disconnected_gamepads & XDEVICE_PORT0_MASK)
+		if (XGetDeviceChanges(XDEVICE_TYPE_MEMORY_UNIT, &connected_mus, &disconnected_mus))
 		{
-			device_change_flags |= FLAG(_device_change_controller0_removed_bit);
-		}
+			if (disconnected_mus & XDEVICE_PORT0_TOP_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mutop0_removed_bit);
+			}
 
-		if (disconnected_gamepads & XDEVICE_PORT1_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_controller1_removed_bit);
-		}
+			if (disconnected_mus & XDEVICE_PORT0_BOTTOM_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mubottom0_removed_bit);
+			}
 
-		if (disconnected_gamepads & XDEVICE_PORT2_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_controller2_removed_bit);
-		}
+			if (disconnected_mus & XDEVICE_PORT1_TOP_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mutop1_removed_bit);
+			}
 
-		if (disconnected_gamepads & XDEVICE_PORT3_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_controller3_removed_bit);
-		}
+			if (disconnected_mus & XDEVICE_PORT1_BOTTOM_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mubottom1_removed_bit);
+			}
 
-		if (connected_gamepads & XDEVICE_PORT0_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_controller0_inserted_bit);
-		}
+			if (disconnected_mus & XDEVICE_PORT2_TOP_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mutop2_removed_bit);
+			}
 
-		if (connected_gamepads & XDEVICE_PORT1_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_controller1_inserted_bit);
-		}
+			if (disconnected_mus & XDEVICE_PORT2_BOTTOM_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mubottom2_removed_bit);
+			}
 
-		if (connected_gamepads & XDEVICE_PORT2_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_controller2_inserted_bit);
-		}
+			if (disconnected_mus & XDEVICE_PORT3_TOP_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mutop3_removed_bit);
+			}
 
-		if (connected_gamepads & XDEVICE_PORT3_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_controller3_inserted_bit);
-		}
-	}
+			if (disconnected_mus & XDEVICE_PORT3_BOTTOM_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mubottom3_removed_bit);
+			}
 
-	if (XGetDeviceChanges(XDEVICE_TYPE_MEMORY_UNIT, &connected_mus, &disconnected_mus))
-	{
-		if (disconnected_mus & XDEVICE_PORT0_TOP_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mutop0_removed_bit);
-		}
+			if (connected_mus & XDEVICE_PORT0_TOP_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mutop0_inserted_bit);
+			}
 
-		if (disconnected_mus & XDEVICE_PORT0_BOTTOM_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mubottom0_removed_bit);
-		}
+			if (connected_mus & XDEVICE_PORT0_BOTTOM_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mubottom0_inserted_bit);
+			}
 
-		if (disconnected_mus & XDEVICE_PORT1_TOP_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mutop1_removed_bit);
-		}
+			if (connected_mus & XDEVICE_PORT1_TOP_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mutop1_inserted_bit);
+			}
 
-		if (disconnected_mus & XDEVICE_PORT1_BOTTOM_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mubottom1_removed_bit);
-		}
+			if (connected_mus & XDEVICE_PORT1_BOTTOM_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mubottom1_inserted_bit);
+			}
 
-		if (disconnected_mus & XDEVICE_PORT2_TOP_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mutop2_removed_bit);
-		}
+			if (connected_mus & XDEVICE_PORT2_TOP_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mutop2_inserted_bit);
+			}
 
-		if (disconnected_mus & XDEVICE_PORT2_BOTTOM_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mubottom2_removed_bit);
-		}
+			if (connected_mus & XDEVICE_PORT2_BOTTOM_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mubottom2_inserted_bit);
+			}
 
-		if (disconnected_mus & XDEVICE_PORT3_TOP_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mutop3_removed_bit);
-		}
+			if (connected_mus & XDEVICE_PORT3_TOP_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mutop3_inserted_bit);
+			}
 
-		if (disconnected_mus & XDEVICE_PORT3_BOTTOM_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mubottom3_removed_bit);
-		}
+			if (connected_mus & XDEVICE_PORT3_BOTTOM_MASK)
+			{
+				device_change_flags |= FLAG(_device_change_mubottom3_inserted_bit);
+			}
 
-		if (connected_mus & XDEVICE_PORT0_TOP_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mutop0_inserted_bit);
+			saved_game_files_notify_memory_units_changed();
 		}
-
-		if (connected_mus & XDEVICE_PORT0_BOTTOM_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mubottom0_inserted_bit);
-		}
-
-		if (connected_mus & XDEVICE_PORT1_TOP_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mutop1_inserted_bit);
-		}
-
-		if (connected_mus & XDEVICE_PORT1_BOTTOM_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mubottom1_inserted_bit);
-		}
-
-		if (connected_mus & XDEVICE_PORT2_TOP_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mutop2_inserted_bit);
-		}
-
-		if (connected_mus & XDEVICE_PORT2_BOTTOM_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mubottom2_inserted_bit);
-		}
-
-		if (connected_mus & XDEVICE_PORT3_TOP_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mutop3_inserted_bit);
-		}
-
-		if (connected_mus & XDEVICE_PORT3_BOTTOM_MASK)
-		{
-			device_change_flags |= FLAG(_device_change_mubottom3_inserted_bit);
-		}
-
-		saved_game_files_notify_memory_units_changed();
 	}
 
 	input_abstraction_update_device_changes(device_change_flags);
@@ -963,10 +987,12 @@ static void input_update_gamepads(void)
 						update_ticks(&gamepad->button_frames[FIRST_GAMEPAD_BINARY_BUTTON + button_index], (state.Gamepad.wButtons & binary_button_table[button_index]) > 0);
 					}
 
+#ifdef DEBUG
 					raw_sticks[gamepad_index][_gamepad_stick_left].x = state.Gamepad.sThumbLX;
 					raw_sticks[gamepad_index][_gamepad_stick_left].y = state.Gamepad.sThumbLY;
 					raw_sticks[gamepad_index][_gamepad_stick_right].x = state.Gamepad.sThumbRX;
 					raw_sticks[gamepad_index][_gamepad_stick_right].y = state.Gamepad.sThumbRY;
+#endif
 					gamepad->sticks[_gamepad_stick_left].x = fix_dead_zone(state.Gamepad.sThumbLX, GAMEPAD_STICK_DEAD_ZONE);
 					gamepad->sticks[_gamepad_stick_left].y = fix_dead_zone(state.Gamepad.sThumbLY, GAMEPAD_STICK_DEAD_ZONE);
 					gamepad->sticks[_gamepad_stick_right].x = fix_dead_zone(state.Gamepad.sThumbRX, GAMEPAD_STICK_DEAD_ZONE);
@@ -1096,7 +1122,8 @@ static void input_update_keyboard(void)
 
 			csmemset(&key, 0, sizeof(key));
 
-			if (keystroke.Flags & XINPUT_DEBUG_KEYSTROKE_FLAG_REPEAT)
+			key.repeating = (keystroke.Flags & XINPUT_DEBUG_KEYSTROKE_FLAG_REPEAT) != 0;
+			if (key.repeating)
 			{
 				switch (keystroke.VirtualKey)
 				{
@@ -1212,11 +1239,14 @@ static void input_xbox_unmount_memory_unit(e_memory_unit memory_unit)
 
 void input_get_raw_data_string(char *buffer, short size)
 {
+#ifdef DEBUG
 	short gamepad_index;
+#endif
 
 	match_assert(THIS_FILE, 925, buffer);
 	match_assert(THIS_FILE, 926, size>0);
 
+#ifdef DEBUG
 	if (buffer && size > 0)
 	{
 		short length = _snprintf(buffer, size, "|n|n|n|ngamepad|tleft stick|tright stick|t|n");
@@ -1234,4 +1264,7 @@ void input_get_raw_data_string(char *buffer, short size)
 			}
 		}
 	}
+#else
+	buffer[0] = '\0';
+#endif
 }
