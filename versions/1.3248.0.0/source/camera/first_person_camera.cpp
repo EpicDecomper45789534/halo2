@@ -32,6 +32,9 @@
 
 /* ---------- prototypes */
 
+bool mcc_camera_use_centered_crosshair(long user_index);
+bool mcc_camera_get_field_of_view(long user_index, real *field_of_view);
+
 void first_person_camera_for_unit_and_vector(long unit_index, real_vector3d const *forward, s_observer_command *result);
 
 /* ---------- code */
@@ -138,4 +141,46 @@ void first_person_camera_for_unit_and_vector(long unit_index, real_vector3d cons
 	}
 
 	observer_validate_camera_command(result);
+}
+
+void first_person_camera_update(void *camera_data, s_camera_control const *controls, s_observer_command *result)
+{
+	s_first_person_camera *camera = (s_first_person_camera *)camera_data;
+	long unit_index = player_get_unit_index_from_user_index(controls->user_index);
+
+	match_assert(THIS_FILE, 194, camera);
+	match_assert(THIS_FILE, 195, result);
+
+	{
+		real_vector3d aiming_vector;
+
+		player_control_get_aiming_vector(controls->user_index, &aiming_vector);
+		first_person_camera_for_unit_and_vector(unit_index, &aiming_vector, result);
+	}
+
+	{
+		real_point2d offsets = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control)->crosshair_location;
+
+		set_real_point2d(&result->view_offset, offsets.x, offsets.y);
+	}
+
+	if (mcc_camera_use_centered_crosshair(controls->user_index))
+	{
+		set_real_point2d(&result->view_offset, 0.0f, 0.0f);
+	}
+
+	result->horizontal_field_of_view = player_control_get_field_of_view(controls->user_index) * g_camera_field_of_view_scale;
+	result->horizontal_field_of_view = PIN(result->horizontal_field_of_view, k_horizontal_field_of_view_min, k_horizontal_field_of_view_max);
+
+	if (mcc_camera_get_field_of_view(controls->user_index, &result->field_of_view_override))
+	{
+		SET_FLAG(result->flags, _observer_command_field_of_view_override_bit, true);
+	}
+
+	if (camera->last_field_of_view != result->horizontal_field_of_view)
+	{
+		result->field_of_view_timer = DEFAULT_HORIZONTAL_FIELD_OF_VIEW_CHANGE_TIME;
+		result->field_of_view_flags = FLAG(_observer_time_valid_bit);
+		camera->last_field_of_view = result->horizontal_field_of_view;
+	}
 }

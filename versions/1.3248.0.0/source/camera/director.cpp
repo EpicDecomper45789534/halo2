@@ -138,7 +138,14 @@ struct s_director_globals
 	s_director directors[k_number_of_users];
 };
 
+enum
+{
+	_third_person_weapon = 4
+};
+
 /* ---------- prototypes */
+
+bool weapon_uses_third_person_camera(long weapon_index);
 
 s_director *director_get(long user_index);
 static void director_restore_camera(void);
@@ -520,6 +527,61 @@ e_director_perspective director_get_perspective(long user_index)
 	else if (director->camera_proc == scripted_camera_update || (director->camera_proc == editor_camera_update && editor_camera_get_scripted()))
 	{
 		perspective = _director_perspective_scripted;
+	}
+
+	return perspective;
+}
+
+e_director_perspective director_desired_perspective(long unit_index, short *seat_state)
+{
+	e_director_perspective perspective = _director_perspective_first_person;
+	unit_datum *unit = unit_try_and_get(unit_index);
+
+	*seat_state = _not_in_seat;
+	if (unit)
+	{
+		if (unit->object.parent_object_index != NONE)
+		{
+			object_datum *parent_object = object_get(unit->object.parent_object_index);
+			string_id animation_state = unit_animation_get_state(unit_index);
+			bool third_person_on_enter = false;
+
+			if (TEST_FLAG(_object_mask_unit, parent_object->object.object_identifier.get_type()))
+			{
+				unit_datum *parent_unit = (unit_datum *)parent_object;
+				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&_assert_return(unit_definition_get(parent_unit->definition_index), "((struct unit_definition *)tag_get((UNIT_DEFINITION_TAG), ((parent_unit->definition_index))))", THIS_FILE, 924)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+				third_person_on_enter = seat->flags.test(_unit_seat_third_person_on_enter_bit);
+				if (seat->flags.test(_unit_seat_third_person_camera_bit))
+				{
+					perspective = _director_perspective_third_person;
+				}
+			}
+
+			if (third_person_on_enter && unit_is_in_entering_state(unit_index))
+			{
+				*seat_state = _entering_seat;
+			}
+			else if (third_person_on_enter && animation_state == _string_id_exit)
+			{
+				*seat_state = _exiting_seat;
+			}
+			else
+			{
+				*seat_state = _seat_idle;
+			}
+		}
+
+		long weapon_index = unit_get_current_primary_weapon(unit_index);
+		if (weapon_index != NONE && weapon_uses_third_person_camera(weapon_index))
+		{
+			*seat_state = _third_person_weapon;
+		}
+	}
+
+	if (*seat_state == _entering_seat || *seat_state == _exiting_seat || *seat_state == _third_person_weapon)
+	{
+		perspective = _director_perspective_third_person;
 	}
 
 	return perspective;

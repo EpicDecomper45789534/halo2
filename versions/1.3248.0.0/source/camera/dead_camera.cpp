@@ -34,6 +34,50 @@ static long player_get_next_player_with_a_unit(long player_index, long old_playe
 
 /* ---------- code */
 
+void dead_camera_new_fast_switch(s_dead_camera *camera, long user_index)
+{
+	dead_camera_new(camera, user_index, NONE);
+	camera->switch_timer = fast_switch_timer;
+}
+
+void dead_camera_new(s_dead_camera *camera, long user_index, long unit_index)
+{
+	s_observer_result const *observer = observer_get_camera(user_index);
+
+	match_assert(THIS_FILE, 53, camera);
+
+	camera->position = observer->position;
+	camera->field_of_view = observer_suggested_field_of_view();
+	camera->distance = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 57, 2.0f, 6.0f);
+	camera->orientation.yaw = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 58, 0.0f, 2.0f * _pi);
+	camera->orientation.pitch = -(_real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 59, 0.15f * _pi, 0.35f * _pi));
+	camera->timer = dead_timer;
+	camera->switch_timer = unit_index != NONE ? k_real_max : (game_is_multiplayer() ? multiplayer_switch_timer : singleplayer_switch_timer);
+	camera->player_index = player_index_from_user_index(user_index);
+	camera->current_player_index = camera->player_index;
+	camera->unit_index = NONE;
+	camera->falling_ticks = 0;
+	camera->user_index = (char)user_index;
+
+	if (camera->player_index != NONE)
+	{
+		player_datum const *player = player_get(camera->player_index);
+
+		if (player->unit_index != NONE)
+		{
+			camera->unit_index = player->unit_index;
+		}
+		else if (player->dead_unit_index != NONE)
+		{
+			camera->unit_index = player->dead_unit_index;
+		}
+		else
+		{
+			dead_camera_advance(camera);
+		}
+	}
+}
+
 long find_an_object(void)
 {
 	long object_index = NONE;
