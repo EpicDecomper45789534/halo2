@@ -33,8 +33,8 @@ c_search_options_list::c_search_options_list(short controller_mask) :
 	m_item_selected_slot(this, &c_search_options_list::item_selected),
 	m_profile(NULL)
 {
-	m_list_data = user_interface_data_new_tracked("search options list", k_number_of_search_options_list_items, sizeof(s_list_item_datum), THIS_FILE, 47);
-	match_assert(THIS_FILE, 48, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("search options list", k_number_of_search_options_list_items, sizeof(s_list_item_datum), THIS_FILE, 42);
+	match_assert(THIS_FILE, 43, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long i = 0; i < m_list_data->maximum_count; i++)

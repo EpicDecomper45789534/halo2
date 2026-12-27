@@ -96,3 +96,34 @@ bool c_screen_player_profile_edit::handle_event(s_event_record *event)
 	}
 	return handled;
 }
+
+void c_player_profile_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 57, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text_widget = item->try_and_get_nth_text_widget(0);
+	string_id string;
+
+	if (text_widget != NULL)
+	{
+		switch (index)
+		{
+		case _player_profile_edit_menu_item_multiplayer_settings:
+			string = _string_id_appearance_settings;
+			break;
+		case _player_profile_edit_menu_item_controller_settings:
+			string = _string_id_controller_settings;
+			break;
+		case _player_profile_edit_menu_item_keyboard_settings:
+			string = _string_id_keyboard_menu_settings;
+			break;
+		default:
+			string = _string_id_invalid;
+			break;
+		}
+
+		text_widget->set_string_from_string_id(string);
+	}
+}

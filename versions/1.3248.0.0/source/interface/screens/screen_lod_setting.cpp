@@ -57,3 +57,31 @@ void c_lod_edit_list::initialize()
 		advance_list(1);
 	}
 }
+
+void c_lod_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 73, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text_widget = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
+	if (text_widget != NULL)
+	{
+		text_widget->set_string_from_string_id(get_string_id_from_level_of_detail(absolute_index));
+	}
+}
+
+string_id c_lod_edit_list::get_string_id_from_level_of_detail(long level_of_detail)
+{
+	switch (level_of_detail)
+	{
+	case _lod_setting_high:
+		return _string_id_lod_setting_high;
+	case _lod_setting_medium:
+		return _string_id_lod_setting_medium;
+	case _lod_setting_low:
+		return _string_id_lod_setting_low;
+	}
+
+	return _string_id_empty_string;
+}

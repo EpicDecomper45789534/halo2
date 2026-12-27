@@ -166,3 +166,60 @@ void c_screen_multiplayer_setting_menu::update()
 		}
 	}
 }
+
+void c_multiplayer_setting_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 51, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *setting_title = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false));
+	c_text_widget *value = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 1, false));
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	string_id text_id;
+
+	if (setting_title != NULL && value != NULL && profile != NULL)
+	{
+		switch (index)
+		{
+		case _multiplayer_setting_model:
+			setting_title->set_string_from_string_id(_string_id_player_model);
+			value->set_string_from_string_id(user_interface_get_player_model_string(profile->appearance.player_character_type));
+			break;
+		case _multiplayer_setting_primary_color:
+			setting_title->set_string_from_string_id(_string_id_change_color0_name);
+			text_id = color_index_to_string_id(profile->appearance.change_color_index[_object_change_color_primary]);
+			value->set_string_from_string_id(text_id);
+			break;
+		case _multiplayer_setting_secondary_color:
+			setting_title->set_string_from_string_id(_string_id_change_color1_name);
+			text_id = color_index_to_string_id(profile->appearance.change_color_index[_object_change_color_secondary]);
+			value->set_string_from_string_id(text_id);
+			break;
+		case _multiplayer_setting_tertiary_color:
+			setting_title->set_string_from_string_id(_string_id_change_color2_name);
+			text_id = color_index_to_string_id(profile->appearance.change_color_index[_object_change_color_tertiary]);
+			value->set_string_from_string_id(text_id);
+			break;
+		case _multiplayer_setting_quaternary_color:
+			setting_title->set_string_from_string_id(_string_id_change_color3_name);
+			text_id = color_index_to_string_id(profile->appearance.change_color_index[_object_change_color_quaternary]);
+			value->set_string_from_string_id(text_id);
+			break;
+		case _multiplayer_setting_foreground_emblem:
+			setting_title->set_string_from_string_id(_string_id_emblem_foreground);
+			text_id = foreground_emblem_index_to_string_id(profile->appearance.emblem_info.foreground_emblem_index);
+			value->set_string_from_string_id(text_id);
+			break;
+		case _multiplayer_setting_background_emblem:
+			setting_title->set_string_from_string_id(_string_id_emblem_background);
+			text_id = background_emblem_index_to_string_id(profile->appearance.emblem_info.background_emblem_index);
+			value->set_string_from_string_id(text_id);
+			break;
+		default:
+			setting_title->set_string_from_string_id(_string_id_invalid);
+			value->set_string_from_string_id(_string_id_invalid);
+			break;
+		}
+	}
+}

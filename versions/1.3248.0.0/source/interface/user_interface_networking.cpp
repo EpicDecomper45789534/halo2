@@ -894,3 +894,45 @@ static long get_another_squad_member()
 
 	return another_member_index;
 }
+
+void user_interface_simulation_describe_status(string_id *status_string, real *progress)
+{
+	match_assert(THIS_FILE, 1236, status_string!=NULL);
+	match_assert(THIS_FILE, 1237, progress!=NULL);
+
+	e_simulation_status status = simulation_get_status();
+
+	switch (status)
+	{
+	case _simulation_state_loading_map:
+		*status_string = _string_id_network_loading_map;
+		break;
+	case _simulation_state_local_connection:
+	case _simulation_state_running:
+		*status_string = _string_id_network_running;
+		break;
+	case _simulation_state_peer_connecting:
+	case _simulation_state_peer_session_joining:
+		*status_string = _string_id_network_connecting;
+		break;
+	case _simulation_state_host_waiting_for_peers:
+	case _simulation_state_peer_simulation_joining:
+		*status_string = _string_id_network_joining;
+		break;
+	case _simulation_state_host_handoff:
+	case _simulation_state_host_reestablish:
+	case _simulation_state_peer_electing_new_host:
+		*status_string = _string_id_network_reestablishing;
+		break;
+	case _simulation_state_host_leaving:
+	case _simulation_state_peer_join_abort:
+	case _simulation_state_peer_leaving:
+		*status_string = _string_id_network_leaving;
+		break;
+	default:
+		*status_string = _string_id_network_unknown;
+		break;
+	}
+
+	*progress = 0.0f;
+}

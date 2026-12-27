@@ -39,3 +39,18 @@ c_variant_editing_options_list::c_variant_editing_options_list(short controller_
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
+
+void c_variant_editing_options_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	s_format_text_item_table const k_table[] =
+	{
+		{ _variant_editing_option_match, _string_id_match_options },
+		{ _variant_editing_option_players, _string_id_player_options },
+		{ _variant_editing_option_team, _string_id_team_options },
+		{ _variant_editing_option_game, _string_id_gametype_settings },
+		{ _variant_editing_option_vehicles, _string_id_vehicle_options },
+		{ _variant_editing_option_equipment, _string_id_equipment_options }
+	};
+
+	format_text_item(item, skin, 0, k_table, NUMBEROF(k_table));
+}

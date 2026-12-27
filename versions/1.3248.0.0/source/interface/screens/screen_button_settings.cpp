@@ -112,3 +112,35 @@ bool c_screen_button_settings_menu::handle_event(s_event_record *event)
 
 	return handled;
 }
+
+void c_button_settings_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 46, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text_widget = (c_text_widget *)item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false);
+	string_id string;
+	if (text_widget != NULL)
+	{
+		switch (index)
+		{
+		case _button_setting_default:
+			string = _string_id_default;
+			break;
+		case _button_setting_south_paw:
+			string = _string_id_south_paw;
+			break;
+		case _button_setting_boxer:
+			string = _string_id_boxer;
+			break;
+		case _button_setting_green_thumb:
+			string = _string_id_green_thumb;
+			break;
+		default:
+			string = _string_id_invalid;
+			break;
+		}
+		text_widget->set_string_from_string_id(string);
+	}
+}
