@@ -22,8 +22,10 @@ enum e_effect_flags
 	_effect_loop_bit,
 	_effect_stopped_bit,
 	_effect_invisible_bit,
+	/* The new engine draws it. */
+	_effect_h2a2_handled_bit,
 	_effect_delete_on_stop_bit,
-	_effect_nonviolent_bit = 6,
+	_effect_nonviolent_bit,
 	/* Lives on until the particle systems are gone. */
 	_effect_deleted_bit,
 	_effect_potentially_first_person_bit,
