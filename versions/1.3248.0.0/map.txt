@@ -1542,6 +1542,8 @@
 # 1810ba680 ?notify_packet_retired by vtable of c_replication_event_manager_view slot 9
 # 1810bae10 ?terminator_required_bits by vtable of c_replication_event_manager_view slot 3
 # 1810c7130 ?space_required_bits by queue vtable
+# 1810c7d10 ?notify_packet_acknowledged by vtable of c_replication_control_view slot 8
+# 1810c7d20 ?notify_packet_retired by vtable of c_replication_control_view slot 9
 # 1810c9a10 ?aborted by network_life_cycle_matchmaking_aborted
 # 1810c9a20 ?get_status by network_life_cycle_get_matchmaking_status
 # 1810c9a30 ?failed by network_life_cycle_matchmaking_failed
@@ -1563,6 +1565,9 @@
 # 1810f88d0 ?network_storage_initialize by network_initialize
 # 1810f8920 ?network_storage_queue_clear by position between network_storage_initialize and network_storage_queue_dispose_member
 # 1810fbbd0 ?object_creation_compare by entity_creation_lossy_compare at 181124bc0 and entity_creation_lossy_compare at 18111e4d0
+# 181101860 ?player_motion_minimum_required_bits by build_outgoing_requests
+# 181101e10 ?player_prediction_minimum_required_bits by build_outgoing_requests
+# 181102440 ?predicted_aim_assist_minimum_required_bits by place between predicted_aim_assist_encode and prediction_vector_compare, value 25
 # 1811073a0 ?event_type by vtable 1818e5f70 slot 0
 # 1811073b0 ?event_type_name by vtable 1818e5f70 slot 1
 # 1811073c0 ?payload_size by vtable 1818e5f70 slot 2
@@ -18009,15 +18014,21 @@
 1810c6760 2503 networking/messages/network_message_queue.cpp ?send_message@c_network_message_queue@@QEAAXJJPEBX@Z
 1810c7130    6 networking/messages/network_message_queue.cpp ?space_required_bits@c_network_message_queue@@UEAAJJJ@Z
 1810c7140 2026 networking/messages/network_message_queue.cpp ?write_to_packet@c_network_message_queue@@UEAA_NJPEAVc_bitstream@@0JJ@Z
+1810c7930  541 networking/replication/replication_control_view.cpp ?build_outgoing_requests@c_replication_control_view@@UEAAJPEBXJPEAUs_replication_outgoing_request@@@Z
 1810c7b50  125 networking/replication/replication_control_view.cpp ?destroy@c_replication_control_view@@QEAAXXZ
 1810c7bd0   21 networking/replication/replication_control_view.cpp ?has_data_to_transmit@c_replication_control_view@@UEAA_NXZ
-1810c7bf0    - f ?initialize@c_replication_control_view@@QEAAXPEAVc_replication_telemetry_provider@@@Z
-1810c87c0    - f ?retrieve_motion@c_replication_control_view@@QEAA_NJPEAUs_player_motion@@@Z
-1810c8900    - f ?retrieve_prediction@c_replication_control_view@@QEAA_NJPEAUs_player_prediction@@@Z
-1810c8a50    - f ?send_motion@c_replication_control_view@@QEAAXJPEBUs_player_motion@@@Z
-1810c8b70    - f ?send_prediction@c_replication_control_view@@QEAAXJPEBUs_player_prediction@@@Z
+1810c7bf0  283 networking/replication/replication_control_view.cpp ?initialize@c_replication_control_view@@QEAAXPEAVc_replication_telemetry_provider@@@Z
+1810c7d10    3 networking/replication/replication_control_view.cpp ?notify_packet_acknowledged@c_replication_control_view@@UEAAXJ@Z
+1810c7d20    3 networking/replication/replication_control_view.cpp ?notify_packet_retired@c_replication_control_view@@UEAAXJ_N@Z
+1810c7d30  744 networking/replication/replication_control_view.cpp ?process_incoming_request@c_replication_control_view@@UEAAXPEAUs_replication_incoming_request@@@Z
+1810c8020 1940 networking/replication/replication_control_view.cpp ?read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z
+1810c87c0  311 networking/replication/replication_control_view.cpp ?retrieve_motion@c_replication_control_view@@QEAA_NJPEAUs_player_motion@@@Z
+1810c8900  327 networking/replication/replication_control_view.cpp ?retrieve_prediction@c_replication_control_view@@QEAA_NJPEAUs_player_prediction@@@Z
+1810c8a50  281 networking/replication/replication_control_view.cpp ?send_motion@c_replication_control_view@@QEAAXJPEBUs_player_motion@@@Z
+1810c8b70  308 networking/replication/replication_control_view.cpp ?send_prediction@c_replication_control_view@@QEAAXJPEBUs_player_prediction@@@Z
 1810c8cb0   92 networking/replication/replication_control_view.cpp ?write_request_description_to_string@c_replication_control_view@@UEAAXPEBUs_replication_outgoing_request@@PEBXJPEAD@Z
 1810c8d10  169 networking/replication/replication_control_view.cpp ?write_terminator_to_packet@c_replication_control_view@@UEAAXJPEAVc_bitstream@@@Z
+1810c8dc0  584 networking/replication/replication_control_view.cpp ?write_to_packet@c_replication_control_view@@UEAAXPEAXJJPEBXJPEAVc_bitstream@@J@Z
 1810c9010  501 simulation/simulation_view_telemetry.cpp ?calculate_control_relevance@c_simulation_view_telemetry_provider@@EEAAXJPEBXPEAMPEAJ@Z
 1810c9210   17 simulation/simulation_view_telemetry.cpp ?entity_is_active@c_simulation_view_telemetry_provider@@QEBA_NJ@Z
 1810c9230   17 simulation/simulation_view_telemetry.cpp ?entity_is_marked_for_deletion@c_simulation_view_telemetry_provider@@QEBA_NJ@Z
@@ -18518,14 +18529,17 @@
 181100d10  647 networking/replication/replication_encoding.cpp ?player_motion_compare@@YA_NPEBUs_player_motion@@PEAU1@@Z
 181100fa0 1051 networking/replication/replication_encoding.cpp ?player_motion_decode@@YA_NPEAVc_bitstream@@PEAUs_player_motion@@@Z
 1811013c0 1177 networking/replication/replication_encoding.cpp ?player_motion_encode@@YAXPEAVc_bitstream@@PEBUs_player_motion@@@Z
+181101860    6 networking/replication/replication_encoding.cpp ?player_motion_minimum_required_bits@@YAJXZ
 181101870  267 networking/replication/replication_encoding.cpp ?player_motion_valid@@YA_NPEBUs_player_motion@@@Z
 181101980  249 networking/replication/replication_encoding.cpp ?player_prediction_compare@@YA_NPEBUs_player_prediction@@0@Z
 181101a80  364 networking/replication/replication_encoding.cpp ?player_prediction_decode@@YA_NPEAVc_bitstream@@PEAUs_player_prediction@@_N@Z
 181101bf0  538 networking/replication/replication_encoding.cpp ?player_prediction_encode@@YAXPEAVc_bitstream@@PEBUs_player_prediction@@_N@Z
+181101e10    6 networking/replication/replication_encoding.cpp ?player_prediction_minimum_required_bits@@YAJXZ
 181101e20  469 networking/replication/replication_encoding.cpp ?player_prediction_valid@@YA_NPEBUs_player_prediction@@@Z
 181102000  268 networking/replication/replication_encoding.cpp ?predicted_aim_assist_compare@@YA_NPEBUs_player_predicted_aim_assist@@PEAU1@@Z
 181102110  376 networking/replication/replication_encoding.cpp ?predicted_aim_assist_decode@@YA_NPEAVc_bitstream@@PEAUs_player_predicted_aim_assist@@@Z
 181102290  430 networking/replication/replication_encoding.cpp ?predicted_aim_assist_encode@@YAXPEAVc_bitstream@@PEBUs_player_predicted_aim_assist@@@Z
+181102440    6 networking/replication/replication_encoding.cpp ?predicted_aim_assist_minimum_required_bits@@YAJXZ
 181102450  201 networking/replication/replication_encoding.cpp ?prediction_vector_compare@@YA_NPEBM0@Z
 181102520  600 simulation/simulation_actors.cpp ?build_motion_data@c_simulation_actor@@QEBA_NPEBUunit_control_data@@PEAUs_player_motion@@@Z
 181102780   93 simulation/simulation_actors.cpp ?destroy@c_simulation_actor@@QEAAXXZ
@@ -35560,9 +35574,31 @@
 1818d5420    - d ??_C@_0FA@DIJDHCHP@networking?3messages?3queue?3?5?8?$CFs?8@
 1818d5470    - d ??_C@_0IM@DJLJGGLN@networking?3messages?3queue?3?5?$FL?$CFs?$FN@
 1818d5530    - d ??_C@_0FL@CPFNECPO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1818d5590    - d ??_C@_0BD@BGKHNCGD@telemetry_provider@
+1818d55b0    - d ??_C@_0EE@LNIEACMD@control_index?$DO?$DN0?5?$CG?$CG?5control_ind@
 1818d55f8    - d ??_C@_0L@LIHEGDJP@prediction@
+1818d5608    - d ??_C@_0CE@MJOPBLKG@player_prediction_valid?$CIpredict@
+1818d5630    - d ??_C@_0DG@FIINLNA@player_prediction_valid?$CI?$CGm_pred@
 1818d5668    - d ??_C@_0DC@FIOLLCLK@player?5control?3?5control_index?$DN?$CF@
+1818d56a0    - d ??_C@_0GJ@LNLNFGML@TEST_BIT?$CIm_motion_available_sen@
 1818d5710    - d ??_C@_0P@KIEECJNJ@control?9exists@
+1818d5720    - d ??_C@_0O@DEOMEGGB@control?9index@
+1818d5730    - d ??_C@_0O@GCLGAKEC@motion?9exists@
+1818d5740    - d ??_C@_0BC@KFLKDAMF@prediction?9exists@
+1818d5758    - d ??_C@_0DK@IMOIFPOD@replication?3control?3read_from_p@
+1818d57a0    - d ??_C@_0FI@OCNPGDDG@networking?3replication?3control?3@
+1818d5800    - d ??_C@_0FF@GNDELICF@networking?3replication?3control?3@
+1818d5860    - d ??_C@_0FM@GAMPOPMO@networking?3replication?3control?3@
+1818d58c0    - d ??_C@_0FJ@CDOMHNCF@networking?3replication?3control?3@
+1818d5920    - d ??_C@_0HG@DODKOLPC@networking?3replication?3control?3@
+1818d59a0    - d ??_C@_0FJ@EECPCNPC@networking?3replication?3control?3@
+1818d5a00    - d ??_C@_0BI@DJLLJFJG@request?9?$DOblock_count?$DN?$DN2@
+1818d5a20    - d ??_C@_0FA@LICCGADC@request?9?$DOblocks?$FL0?$FN?4block_type?$DN?$DN@
+1818d5a70    - d ??_C@_0DH@HKINCIBC@request?9?$DOblocks?$FL0?$FN?4block_size?$DN?$DN@
+1818d5ab0    - d ??_C@_0EN@BJKNIMBE@player_motion_valid?$CI?$CIconst?5s_pl@
+1818d5b00    - d ??_C@_0FE@KPILMMJH@request?9?$DOblocks?$FL1?$FN?4block_type?$DN?$DN@
+1818d5b58    - d ??_C@_0DL@JNJGJAAK@request?9?$DOblocks?$FL1?$FN?4block_size?$DN?$DN@
+1818d5ba0    - d ??_C@_0FF@KPDKDEMH@player_prediction_valid?$CI?$CIconst?5@
 1818d5c00    - d ??_C@_0FA@LFBDKJEO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818d5c50    - d ??_C@_0DF@POKGCMAD@m_telemetry_data?4number_of_play@
 1818d5cd8    - d ??_C@_0BA@GFONFANN@m_manager?$CB?$DNNULL@
@@ -39201,8 +39237,8 @@
 181ccae30    - d ?global_campaign_team_names@@3PAPEBDA
 181ccaeb0    - d ?debug_collision_object_payload_collision@@3_NA
 181ccaec0    - d ?g_havok_memory_globals@@3Us_havok_memory_globals@@A
-181ccaf00    - d ?g_havok_memory@@3Us_havok_memory_layout@@A
 181ccaf00    - d ?g_havok_memory@@3Vc_havok_memory@@A
+181ccaf00    - d ?g_havok_memory@@3Us_havok_memory_layout@@A
 181ccef50    - d ?global_collision_function_names@@3PAPEBDA
 181ccefb0    - d ?global_collision_user_names@@3PAPEBDA
 181ccf090    - d ?warn_about_unknown_user@?DF@??collision_log_get_current_user@@YAFF@Z@4_NA
@@ -42865,6 +42901,20 @@
 183b5e40c    - d ?$TSS5@?HJ@??handle_fragment@c_network_message_queue@@AEAA_NJ_NJJPEBX@Z@4HA
 183b5e410    - d ?event@?HO@??handle_fragment@c_network_message_queue@@AEAA_NJ_NJJPEBX@Z@4Vc_network_event@@A
 183b5e41c    - d ?$TSS6@?HO@??handle_fragment@c_network_message_queue@@AEAA_NJ_NJJPEBX@Z@4HA
+183b5e420    - d ?event@?BM@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4Vc_network_event@@A
+183b5e42c    - d ?$TSS0@?BM@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4HA
+183b5e430    - d ?event@?DL@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4Vc_network_event@@A
+183b5e43c    - d ?$TSS1@?DL@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4HA
+183b5e440    - d ?event@?EA@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4Vc_network_event@@A
+183b5e44c    - d ?$TSS2@?EA@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4HA
+183b5e450    - d ?event@?FN@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4Vc_network_event@@A
+183b5e45c    - d ?$TSS3@?FN@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4HA
+183b5e460    - d ?event@?GC@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4Vc_network_event@@A
+183b5e46c    - d ?$TSS4@?GC@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4HA
+183b5e470    - d ?event@?GJ@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4Vc_network_event@@A
+183b5e47c    - d ?$TSS5@?GJ@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4HA
+183b5e480    - d ?event@?HK@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4Vc_network_event@@A
+183b5e48c    - d ?$TSS6@?HK@??read_from_packet@c_replication_control_view@@UEAAJJPEAVc_bitstream@@JPEAUs_replication_incoming_request@@PEAJ@Z@4HA
 183b5e490    - d ?event@?CC@??enter@c_life_cycle_state_handler_matchmaking@@UEAAXPEAVc_life_cycle_state_handler@@JPEAX@Z@4Vc_network_event@@A
 183b5e49c    - d ?$TSS0@?CC@??enter@c_life_cycle_state_handler_matchmaking@@UEAAXPEAVc_life_cycle_state_handler@@JPEAX@Z@4HA
 183b5e4a0    - d ?event@?CI@??enter@c_life_cycle_state_handler_matchmaking@@UEAAXPEAVc_life_cycle_state_handler@@JPEAX@Z@4Vc_network_event@@A
@@ -44032,6 +44082,6 @@
 183f360fc    - d ?transparent_geometry_node_count@@3JA
 183f36100    - d ?transparent_geometry_nodes_overflowed@@3_NA
 183f36250    - d _tls_index
-183f36880    - d ?g_visibility_query_memory@@3PEAVhkArrayMemory@@EA
 183f36880    - d ?s_instance@hkMemory@@1PEAV1@EA
+183f36880    - d ?g_visibility_query_memory@@3PEAVhkArrayMemory@@EA
 183f3dbd0    - d ?g_temporary_string@@3V?$c_static_string@$0BAA@@@A

@@ -40,6 +40,13 @@ static real const k_object_angular_velocity_magnitude_minimum = 0.03f;
 
 /* ---------- public code */
 
+long player_motion_minimum_required_bits()
+{
+	long minimum_required_bits = 50;
+
+	return minimum_required_bits;
+}
+
 void player_motion_encode(c_bitstream *packet, s_player_motion const *motion)
 {
 	match_assert(THIS_FILE, 45, packet);
@@ -157,6 +164,13 @@ bool player_motion_valid(s_player_motion const *motion)
 	return valid;
 }
 
+long predicted_aim_assist_minimum_required_bits()
+{
+	long minimum_required_bits = 25;
+
+	return minimum_required_bits;
+}
+
 void predicted_aim_assist_encode(c_bitstream *packet, s_player_predicted_aim_assist const *aim_assist)
 {
 	match_assert(THIS_FILE, 229, packet);
@@ -228,6 +242,11 @@ bool predicted_aim_assist_compare(s_player_predicted_aim_assist const *aim_assis
 	}
 
 	return aim_assists_equal;
+}
+
+long player_prediction_minimum_required_bits()
+{
+	return 113;
 }
 
 void player_prediction_encode(c_bitstream *packet, s_player_prediction const *prediction, bool use_entity_index)
