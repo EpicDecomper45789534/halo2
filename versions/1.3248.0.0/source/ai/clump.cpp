@@ -2146,18 +2146,20 @@ void clump_notify_sighted_new_prop(long clump_index, long prop_index, bool scary
 	if (prop->enemy && !prop->sighted)
 	{
 		*first_sighted_enemy = !clump->enemy_sighted_vocalized;
-		if (prop->player || scary)
+		if (!prop->player && !scary)
 		{
-			*allow_vocalization = true;
-		}
-		else if (clump->last_new_enemy_sighted_time == NONE
-			|| game_ticks_to_seconds((real)(current_time - clump->last_new_enemy_sighted_time)) > 5.0f)
-		{
-			*allow_vocalization = clump->behavior_state < _clump_state_attacking;
+			if (clump->last_new_enemy_sighted_time != NONE && !(game_ticks_to_seconds((real)(current_time - clump->last_new_enemy_sighted_time)) > 5.0f))
+			{
+				*allow_vocalization = false;
+			}
+			else
+			{
+				*allow_vocalization = clump->behavior_state < _clump_state_attacking;
+			}
 		}
 		else
 		{
-			*allow_vocalization = false;
+			*allow_vocalization = true;
 		}
 		clump->enemy_sighted_vocalized = true;
 		clump->last_new_enemy_sighted_time = current_time;
