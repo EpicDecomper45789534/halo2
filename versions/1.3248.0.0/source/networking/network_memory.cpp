@@ -878,7 +878,8 @@ long network_memory_allocate_simulation_view(
 		{
 			long distributed_view_datum_index = datum_new_at_index(network_shared_memory_globals.simulation_distributed_view_data_array, view_datum_index);
 			match_assert(THIS_FILE, 1018, distributed_view_datum_index==view_datum_index);
-			distributed_view = new (DATUM_GET(network_shared_memory_globals.simulation_distributed_view_data_array, distributed_view_datum_index, c_simulation_distributed_view)) c_simulation_distributed_view();
+			distributed_view = DATUM_GET(network_shared_memory_globals.simulation_distributed_view_data_array, distributed_view_datum_index, c_simulation_distributed_view);
+			new (distributed_view) c_simulation_distributed_view();
 		}
 	}
 	else
