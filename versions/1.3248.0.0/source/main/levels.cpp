@@ -89,7 +89,17 @@ struct s_campaign_level_id
 	unsigned long data1;
 	unsigned short data2;
 	unsigned short data3;
-	unsigned char data4[8];
+	// Preserve the 4-byte alignment of the GUID and compare its last eight bytes in order.
+	struct s_guid_tail
+	{
+		unsigned long first;
+		unsigned long second;
+
+		unsigned char operator[](size_t index) const
+		{
+			return reinterpret_cast<unsigned char const *>(this)[index];
+		}
+	} data4;
 
 	s_campaign_level_id(void);
 	bool is_null(void) const;
@@ -728,7 +738,7 @@ s_campaign_level_id levels_get_map_id_from_path(wchar_t const *path)
 			{
 				s_campaign_level_id hardcoded;
 				hardcoded.data1 = entry.mcc_map_id;
-				*(unsigned __int64 *)hardcoded.data4 = 0;
+				memset(&hardcoded.data4, 0, sizeof(hardcoded.data4));
 				hardcoded.data2 = 0;
 				hardcoded.data3 = 0x8888;
 				result = hardcoded;
@@ -1081,7 +1091,7 @@ s_campaign_level_id::s_campaign_level_id(void)
 	data1 = 0;
 	data2 = 0;
 	data3 = 0;
-	memset(data4, 0, sizeof(data4));
+	memset(&data4, 0, sizeof(data4));
 }
 
 __declspec(noinline) bool s_campaign_level_id::is_null(void) const
@@ -1136,4 +1146,38 @@ static int compare_mcc_map_id(s_campaign_level_id const *a, s_campaign_level_id 
 __declspec(noinline) bool s_campaign_level_id::operator==(s_campaign_level_id const &other) const
 {
 	return compare_mcc_map_id(this, &other) == 0;
+}
+
+bool levels_get_campaign_id_for_scenario(char const *scenario, s_campaign_level_id *out_campaign_id)
+{
+	match_assert(THIS_FILE, 638, out_campaign_id);
+
+	s_campaign_level_id campaign_id;
+	if (g_level_globals.initialized)
+	{
+		c_critical_section_scope lock(g_level_globals_lock);
+		c_data_iterator<s_campaign_datum> iterator;
+		iterator.begin(g_level_globals.campaigns);
+		while (iterator.next() && campaign_id.is_null())
+		{
+			s_campaign_datum *campaign = iterator.get_datum();
+			for (long i = 0; i < NUMBEROF(campaign->mcc_map_ids); i++)
+			{
+				if (!campaign->mcc_map_ids[i].is_valid_wrap())
+				{
+					break;
+				}
+
+				s_level_datum level;
+				if (try_and_get_level_datum(g_level_globals.campaign_levels, &campaign->mcc_map_ids[i], &level) && strstr(level.scenario_file, scenario))
+				{
+					campaign_id = campaign->campaign_id;
+					break;
+				}
+			}
+		}
+	}
+
+	*out_campaign_id = campaign_id;
+	return campaign_id.is_valid_wrap();
 }
