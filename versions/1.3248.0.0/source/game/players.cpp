@@ -16,6 +16,7 @@
 #include "ai/ai.h"
 #include "cache/cache_files.h"
 #include "camera/observer.h"
+#include "camera/director.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/profile.h"
@@ -223,7 +224,6 @@ players_global_data *players_globals;
 long override_player_character_type = NONE;
 
 static profile_section profile_section_players_update_before_game = { "players_update_before_game", NONE, true };
-static profile_section profile_section_players_update_after_game = { "players_update_after_game", NONE, true };
 
 static profile_section profile_section_player_predict_spawn = { "player_predict_spawn", NONE, true };
 
@@ -2124,6 +2124,14 @@ void player_positions_dispose_from_old_structure_bsp(void)
 
 static s_cached_unit_data g_cached_unit_data[k_maximum_players];
 
+static __forceinline s_cached_unit_data *player_cached_unit_for_index(long player_index)
+{
+	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	match_assert(THIS_FILE, 272, absolute_player_index>=0 && absolute_player_index<k_maximum_players);
+
+	return &g_cached_unit_data[absolute_player_index];
+}
+
 __declspec(noinline) s_cached_unit_data *player_get_cached_unit_data(long player_index)
 {
 	if (player_index == NONE)
@@ -2131,11 +2139,7 @@ __declspec(noinline) s_cached_unit_data *player_get_cached_unit_data(long player
 		return NULL;
 	}
 
-	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
-
-	match_assert(THIS_FILE, 272, absolute_player_index>=0 && absolute_player_index<k_maximum_players);
-
-	return &g_cached_unit_data[absolute_player_index];
+	return player_cached_unit_for_index(player_index);
 }
 
 long player_find_cached_unit_for_weapon(long weapon_index)
@@ -2561,7 +2565,7 @@ void player_interaction_clear(s_player_interaction *interaction)
 	interaction->object_index = NONE;
 }
 
-__declspec(noinline) void player_action_context_clear(s_player_action_context *action_context)
+void player_action_context_clear(s_player_action_context *action_context)
 {
 	match_assert(THIS_FILE, 1995, action_context);
 
@@ -3020,8 +3024,9 @@ bool player_try_to_swap_weapons(long player_index, unsigned long action_flags, b
 
 struct s_game_options_player
 {
-	byte data[0xD4];
-	s_game_options_player();
+	unsigned char data[0xd4];
+
+	s_game_options_player(void);
 };
 
 void ice_cream_player_died(void);
@@ -3081,7 +3086,7 @@ void player_configuration_initialize(s_player_configuration *plyr_data)
 #endif
 }
 
-__declspec(noinline) void player_died(long player_index)
+void player_died(long player_index)
 {
 	c_player_profile_scope profile_scope_player_died(L"player_died");
 #ifndef TAG_BUILD
@@ -3371,11 +3376,11 @@ void player_reset(long player_index, bool initial_creation, game_player_options 
 	player->sprint_decay_timer = 0;
 	player->sprint_timer = 0;
 	player->recently_spawned_timer = 0;
-	player->unknown154 = 0;
+	player->ticks_without_unit = 0;
 	player->cached_target_object_index = NONE;
 	player->cached_target_model_target_index = NONE;
 	player->cached_target_untargeted_ticks = 0;
-	player->unknown17C = NONE;
+	player->travel_vehicle_index = NONE;
 	player->multiplayer.speed_multiplier = 1.0f;
 	player->multiplayer.teleporter_index = NONE;
 	player->multiplayer.player_display_index = NONE;
@@ -5484,4 +5489,411 @@ bool player_teleport_internal(long player_index, long source_unit_index, real_po
 	}
 
 	return success;
+}
+
+struct s_achievement_event_tennis_ball : s_achievement_event
+{
+	long value;
+};
+
+void mcc_update_player_achievements(long player_index);
+void game_results_record_distance_driven(long player_absolute_index, real distance);
+void game_results_record_distance_walked(long player_absolute_index, real distance);
+void game_incident_vehicle_travel(long player_index, long vehicle_index, long seconds, real distance);
+
+static void player_update_cached_unit_data(long player_index)
+{
+	player_datum *player = player_get(player_index);
+	s_cached_unit_data *cached = player_index == NONE ? NULL : player_cached_unit_for_index(player_index);
+
+	if (player->unit_index != NONE && player->dead_unit_index == NONE && cached)
+	{
+		unit_datum *unit = unit_get(player->unit_index);
+		cached->unit_index = player->unit_index;
+		director_camera_deterministic(player->unit_index, &cached->camera_position, &cached->camera_forward);
+
+		long weapon_index = unit_get_active_primary_weapon(player->unit_index, NULL);
+		if (weapon_index != NONE)
+		{
+			real_point3d origin;
+			object_get_origin(weapon_index, &origin);
+			vector_from_points3d(&cached->camera_position, &origin, &cached->weapon_offset);
+		}
+
+		memcpy(cached->weapon_object_indices, unit->unit.weapon_object_indices, sizeof(cached->weapon_object_indices));
+		cached->weapon_index = NONE;
+		cached->unknown40 = 0;
+		cached->valid = true;
+	}
+}
+
+static void player_powerup_off(long player_index, short powerup_type)
+{
+	player_datum *player = player_get(player_index);
+
+	switch (powerup_type)
+	{
+	case _player_powerup_active_camouflage:
+		unit_active_camouflage_disable(player->unit_index, 1.0f);
+		break;
+	}
+}
+
+static void player_update_powerups(long player_index)
+{
+	player_datum *player = player_get(player_index);
+
+	for (short powerup_type = 0; powerup_type < k_player_powerup_count; powerup_type++)
+	{
+		if (player->powerup_durations[powerup_type] > 0)
+		{
+			player->powerup_durations[powerup_type] -= 1;
+
+			if (player->powerup_durations[powerup_type] == 0)
+			{
+				player_powerup_off(player_index, powerup_type);
+			}
+		}
+	}
+}
+
+static void player_examine_nearby_objects(long player_index)
+{
+	player_datum *player = player_get(player_index);
+
+	if (player->unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(player->unit_index);
+
+		if (unit->object.parent_object_index == NONE)
+		{
+			unsigned long accept_type_mask = _object_mask_item | _object_mask_machine | _object_mask_crate;
+			long object_indices[16];
+			long object_count = objects_in_sphere(
+				0,
+				accept_type_mask,
+				&unit->object.location,
+				&unit->object.bounding_sphere_center,
+				unit->object.bounding_sphere_radius + k_examine_nearby_object_bonus,
+				object_indices,
+				NUMBEROF(object_indices));
+
+			for (long index = 0; index < object_count; index++)
+			{
+				object_datum *object = object_get(object_indices[index]);
+
+				switch (object->object.object_identifier.get_type())
+				{
+				case _object_type_weapon:
+				case _object_type_equipment:
+					player_examine_nearby_item(player_index, object_indices[index]);
+					break;
+				}
+
+				if (object->object.object_identifier.get_type() == _object_type_crate || object->object.object_identifier.get_type() == _object_type_machine)
+				{
+					long child_object_index = object->object.first_child_object_index;
+
+					while (child_object_index != NONE && object_count < NUMBEROF(object_indices))
+					{
+						object_datum *child_object = object_get(child_object_index);
+
+						object_indices[object_count] = child_object_index;
+						object_count++;
+						child_object_index = child_object->object.next_object_index;
+					}
+				}
+			}
+		}
+	}
+}
+
+void players_update_after_game(struct simulation_update const *update)
+{
+	c_data_iterator<player_datum> player_iterator;
+
+	profile_enter(L"players_update_after_game");
+
+	player_iterator.begin(player_data);
+	while (player_iterator.next())
+	{
+		player_datum *player = player_iterator.get_datum();
+
+		if (player->unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(player->unit_index);
+
+			match_assert(THIS_FILE, 2512, unit->unit.player_index==player_iterator.get_index());
+		}
+
+		if (TEST_BIT(player->flags, _player_play_coop_spawn_effect_bit))
+		{
+			long effect_definition_index = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information)->coop_respawn_effect.index;
+
+			if (player->unit_index && effect_definition_index != NONE)
+			{
+				effect_new_from_object(effect_definition_index, NULL, player->unit_index, 0.0f, 0.0f, NULL, NULL);
+			}
+			SET_BIT(player->flags, _player_play_coop_spawn_effect_bit, false);
+		}
+
+		if (player->unit_index != NONE && !game_is_predicted())
+		{
+			bool const should_calculate = (game_time_get() + player_iterator.get_absolute_index()) % 16 == 0 || player->illegal_position_timer;
+
+			player->illegal_position_timer = should_calculate && unit_calculate_is_in_illegal_position(player->unit_index)
+				? MIN(player->illegal_position_timer + 1, 254)
+				: 0;
+			if (player->illegal_position_timer > game_seconds_to_ticks_round(k_maximum_time_player_unit_in_illegal_position))
+			{
+				error(_error_silent, "player %d went outside of the world.  Now he is dead.", player_iterator.get_absolute_index());
+				unit_kill(player->unit_index);
+			}
+		}
+		else
+		{
+			player->illegal_position_timer = 0;
+		}
+
+		if (TEST_BIT(player->flags, _player_blocking_teleporter_bit) && player->unit_index != NONE)
+		{
+			player->telefrag_timer++;
+			if (game_ticks_to_seconds((real)player->telefrag_timer) >= k_player_telefrag_time)
+			{
+				if (!unit_get(player->unit_index)->object.damage_flags.test(_object_die_act_of_god_bit))
+				{
+					if (!game_is_predicted())
+					{
+						{
+							s_game_engine_event_data event_data;
+
+							game_engine_initialize_event(_game_engine_event_type_general, _game_engine_general_event_teleporter_telefrag, &event_data);
+							event_data.effect_player_index = player_iterator.get_index();
+							game_engine_send_event(&event_data);
+						}
+
+						{
+							s_game_globals_falling_damage *falling_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->falling_damage, 0, s_game_globals_falling_damage);
+							s_damage_data damage_data;
+
+							damage_data_new(&damage_data, falling_damage->maximum_distance_damage.index);
+							damage_data.damage_reporting_info = damage_reporting_info_build(_damage_reporting_type_teleporter, _damage_reporting_modifier_none);
+							SET_BIT(damage_data.flags, _damage_kill_instantly_bit, true);
+							damage_compute_damage_owner_from_object_index(player->unit_index, &damage_data.damage_owner);
+							object_cause_damage_simple(&damage_data, player->unit_index);
+						}
+					}
+					player_telefrag_effect_stop(player_iterator.get_index());
+				}
+			}
+			else
+			{
+				player_telefrag_effect_start(player->user_index, game_ticks_to_seconds((real)player->telefrag_timer) / k_player_telefrag_time);
+			}
+
+			if (!game_is_predicted())
+			{
+				SET_BIT(player->flags, _player_blocking_teleporter_bit, false);
+			}
+		}
+		else if (player->telefrag_timer > 0)
+		{
+			player->telefrag_timer--;
+			if (player->telefrag_timer == 0)
+			{
+				simulation_action_game_engine_player_update(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), FLAG(_simulation_game_engine_player_update_blocking_teleporter_bit));
+				player_telefrag_effect_stop(player_iterator.get_index());
+			}
+		}
+
+		if (player->sword_exploit_timer > 0)
+		{
+			player->sword_exploit_timer--;
+		}
+
+		if (player->melee_suppression_timer != 0)
+		{
+			player->melee_suppression_timer--;
+		}
+
+		if (player->unit_index == NONE)
+		{
+			player->ticks_without_unit++;
+		}
+		else
+		{
+			player->ticks_without_unit = 0;
+		}
+
+		if (!game_is_predicted() && player->vehicle_ban_timer > 0)
+		{
+			player->vehicle_ban_timer--;
+			if (player->vehicle_ban_timer == 0)
+			{
+				SET_BIT(player->flags, _player_vehicle_entrance_ban_bit, false);
+				simulation_action_game_engine_player_update(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), FLAG(_simulation_game_engine_player_update_vehicle_entrance_ban_bit));
+			}
+		}
+
+		if (player->unit_index != NONE)
+		{
+			player_update_powerups(player_iterator.get_index());
+		}
+
+		if (player->unit_index != NONE)
+		{
+			bool inside_map = true;
+
+			{
+				long ultimate_parent_object_index = object_get_ultimate_parent(player->unit_index);
+				object_datum *ultimate_parent_object = object_get(ultimate_parent_object_index);
+
+				if (ultimate_parent_object->object.flags.test(_object_outside_of_map_bit))
+				{
+					inside_map = false;
+				}
+			}
+
+			if (inside_map)
+			{
+				scenario *scenario = global_scenario_get();
+				short trigger_volume_index;
+
+				for (trigger_volume_index = 0; trigger_volume_index < scenario->bsp_switch_trigger_volumes.count; trigger_volume_index++)
+				{
+					scenario_bsp_switch_trigger_volume *trigger_volume = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2717, scenario)->bsp_switch_trigger_volumes, trigger_volume_index, scenario_bsp_switch_trigger_volume);
+
+					if (trigger_volume->source_bsp_index == global_structure_bsp_index
+						&& scenario_trigger_volume_test_object(trigger_volume->trigger_volume_index, player->unit_index))
+					{
+						if (players_globals->bsp_switch_player_index != NONE && players_globals->bsp_switch_player_index != player_iterator.get_index())
+						{
+							error(_error_silent, "!!!WARNING!!! teleported player triggering a bsp switch!!!");
+						}
+						players_globals->bsp_switch_trigger_volume_index = trigger_volume_index;
+						players_globals->bsp_switch_check_recursive_ticks = 0;
+						players_globals->bsp_switch_player_index = player_iterator.get_index();
+						main_switch_structure_bsp(trigger_volume->destination_bsp_index);
+					}
+				}
+			}
+		}
+
+		if (player->unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(player->unit_index);
+			if (game_options_get()->map_id == 405)
+			{
+				real_rectangle3d bounds;
+				bounds.x0 = -9.7918844f;
+				bounds.y0 = 99.557297f;
+				bounds.z0 = 59.462975f;
+				bounds.x1 = -7.1306067f;
+				bounds.y1 = 101.28946f;
+				bounds.z1 = 60.269955f;
+
+				if (point_in_rectangle3d(&unit->object.bounding_sphere_center, &bounds))
+				{
+					long objects[16];
+					long count = objects_in_sphere(0, 0, &unit->object.location, &unit->object.bounding_sphere_center, 3.0f, objects, NUMBEROF(objects));
+
+					for (long index = 0; index < count; index++)
+					{
+						object_datum *object = object_get(objects[index]);
+						if (object->object.name_index != NONE)
+						{
+							scenario_object_name *name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2717, global_scenario_get())->object_names, object->object.name_index, scenario_object_name);
+							if (strcmp("tennis_ball", name->name) == 0)
+							{
+								s_achievement_event_tennis_ball event;
+								event.type = (e_achievement_event_type)20;
+								event.value = 0;
+								achievement_manager::get()->handle_event(&event, player_iterator.get_index());
+								break;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		player_examine_nearby_objects(player_iterator.get_index());
+		if (player_iterator.get_datum()->user_index != NONE)
+		{
+			player_training_update_player(player_iterator.get_index());
+		}
+
+		mcc_update_player_achievements(player_iterator.get_index());
+
+		if (player->unit_index != NONE)
+		{
+			long interval = game_seconds_integer_to_ticks(3);
+			long time = game_time_get();
+			unit_datum *unit = unit_try_and_get(player->unit_index);
+			long vehicle_index = unit->object.parent_object_index;
+			long player_index = unit->unit.player_index;
+			vehicle_datum *vehicle = vehicle_try_and_get(vehicle_index);
+
+			if (vehicle)
+			{
+				if (unit_seat_is_driver(vehicle_index, unit->unit.parent_seat_index))
+				{
+					if (player->travel_vehicle_index != vehicle_index)
+					{
+						player->travel_vehicle_index = vehicle_index;
+						player->last_travel_tick = time;
+						player->last_travel_position = vehicle->object.relative_position;
+					}
+
+					if (player->last_travel_tick + interval < time)
+					{
+						real distance = distance3d(&player->last_travel_position, &vehicle->object.relative_position);
+						game_incident_vehicle_travel(player_index, vehicle_index, 3, distance);
+						game_results_record_distance_driven(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), distance);
+						player->last_travel_tick = time;
+						player->last_travel_position = vehicle->object.relative_position;
+					}
+				}
+			}
+			else
+			{
+				if (player->travel_vehicle_index != NONE || player->last_travel_tick == 0)
+				{
+					if (player->travel_vehicle_index != NONE)
+					{
+						real distance = distance3d(&player->last_travel_position, &unit->object.relative_position);
+						long seconds = (long)game_ticks_to_seconds((real)(time - player->last_travel_tick));
+						game_incident_vehicle_travel(player_index, player->travel_vehicle_index, seconds, distance);
+						game_results_record_distance_driven(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), distance);
+						game_incident_vehicle_travel(player_index, player->travel_vehicle_index, NONE, -1.0f);
+					}
+
+					player->travel_vehicle_index = NONE;
+					player->last_travel_tick = time;
+					player->last_travel_position = unit->object.relative_position;
+				}
+
+				if (player->last_travel_tick + interval < time)
+				{
+					real distance = distance3d(&player->last_travel_position, &unit->object.relative_position);
+					game_results_record_distance_walked(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_iterator.get_index()), distance);
+					player->last_travel_tick = time;
+					player->last_travel_position = unit->object.relative_position;
+				}
+			}
+		}
+
+		player_update_cached_unit_data(player_iterator.get_index());
+	}
+
+	if (players_globals->bsp_switch_player_index != NONE)
+	{
+		if (++players_globals->bsp_switch_check_recursive_ticks > 12)
+		{
+			players_globals->bsp_switch_player_index = NONE;
+			players_globals->bsp_switch_check_recursive_ticks = 0;
+		}
+	}
+
+	profile_exit();
 }

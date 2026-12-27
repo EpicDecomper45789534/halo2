@@ -20,7 +20,7 @@
 
 long vehicle_get_driver(long vehicle_index);
 extern bool debug_achievements;
-void player_award_achievement(long player_index, long achievement_index);
+bool player_award_achievement(long player_index, long achievement_index);
 
 inline void *operator new(size_t size, char const *file, long line) noexcept
 {
