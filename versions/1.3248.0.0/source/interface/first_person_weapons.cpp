@@ -370,7 +370,7 @@ short weapon_get_deterministic_first_person_animation_duration_ticks(long weapon
 	return result_ticks;
 }
 
-__declspec(noinline) string_id first_person_weapon_state_from_message(short message_type)
+string_id first_person_weapon_state_from_message(short message_type)
 {
 	string_id new_state = _string_id_invalid;
 
@@ -826,8 +826,7 @@ void first_person_weapon_set_weapon(long user_index, long weapon_slot, long weap
 	}
 }
 
-// switch_weapons ends with a tail call to this helper.
-__declspec(noinline) void first_person_weapon_predict(long user_index, long weapon_slot)
+void first_person_weapon_predict(long user_index, long weapon_slot)
 {
 	first_person_weapon *fp_weapon = first_person_weapon_get(user_index);
 	first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(fp_weapon, weapon_slot);
@@ -895,7 +894,7 @@ c_model_animation const *weapon_get_deterministic_first_person_animation(long we
 }
 
 // start_interpolation calls this helper separately.
-__declspec(noinline) s_weapon_orientations *first_person_get_weapon_orientations(long user_index, long weapon_slot)
+s_weapon_orientations *first_person_get_weapon_orientations(long user_index, long weapon_slot)
 {
 	match_assert(THIS_FILE, 288, user_index>=0 && user_index<k_number_of_users);
 	match_assert(THIS_FILE, 289, weapon_slot>=0 && weapon_slot<k_first_person_max_weapons);
@@ -916,7 +915,7 @@ string_id first_person_weapon_get_weapon_class_name(long user_index)
 }
 
 // set_state calls this helper separately.
-__declspec(noinline) void first_person_weapon_start_interpolation(long user_index, long weapon_slot, real interpolation_time)
+void first_person_weapon_start_interpolation(long user_index, long weapon_slot, real interpolation_time)
 {
 	struct first_person_weapon *first_person_weapon = first_person_weapon_get(user_index);
 	first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(first_person_weapon, weapon_slot);
@@ -1722,4 +1721,998 @@ void first_person_weapon_switch_weapons(long user_index, long weapon_slot)
 	}
 
 	first_person_weapon_predict(user_index, weapon_slot);
+}
+
+void first_person_primary_animation_event_callback(long user_index, real frame_time, s_animation_key_event const *key_event)
+{
+	handle_first_person_animation_event_callback(user_index, frame_time, key_event, k_first_person_primary_weapon);
+}
+
+
+void first_person_secondary_animation_event_callback(long user_index, real frame_time, s_animation_key_event const *key_event)
+{
+	handle_first_person_animation_event_callback(user_index, frame_time, key_event, k_first_person_secondary_weapon);
+}
+
+
+void first_person_weapon_build_node_matrices(long user_index, long weapon_slot, bool reset_interpolation);
+
+static void first_person_weapon_update_interpolated(long user_index)
+{
+	struct first_person_weapon *fp_weapon = first_person_weapon_get(user_index);
+	if (fp_weapon->unit_index != NONE)
+	{
+		for (long weapon_slot = 0; weapon_slot < k_first_person_max_weapons; weapon_slot++)
+		{
+			first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(fp_weapon, weapon_slot);
+			if (weapon_data->weapon_index != NONE && TEST_BIT(weapon_data->flags, _weapon_visible_bit))
+			{
+				first_person_weapon_build_node_matrices(user_index, weapon_slot, true);
+			}
+		}
+	}
+}
+
+void first_person_weapons_update_interpolated(void)
+{
+	for (long user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		long player_index = player_index_from_user_index(user_index);
+		if (player_index != NONE && first_person_weapon_get(user_index)->unit_index != NONE)
+		{
+			first_person_weapon_update_interpolated(user_index);
+		}
+	}
+}
+
+// The MCC angle wrap uses the constant values of pi and two pi.
+static real first_person_angular_difference(real angle1, real angle2)
+{
+	real delta = angle2 - angle1;
+	if (delta >= k_pi)
+	{
+		delta -= k_2pi;
+	}
+	if (delta <= -k_pi)
+	{
+		delta += k_2pi;
+	}
+	return delta;
+}
+
+// Both random_math.h helpers are inlined into the weapon update in MCC.
+static __forceinline real first_person_random(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line)
+{
+	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h", 182, seed);
+	random_seed_debug(seed, "real_random", purpose, source_file, source_line);
+	return ((real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX));
+}
+
+static __forceinline real first_person_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound)
+{
+	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h", 196, seed);
+	random_seed_debug(seed, "real_random_range", purpose, source_file, source_line);
+	return lower_bound + (upper_bound - lower_bound) * ((real)(advance_random_seed(seed) >> 16) * (1.0f / UNSIGNED_SHORT_MAX));
+}
+
+long game_tick_rate_scalar(void);
+
+void first_person_weapon_update(long user_index)
+{
+	struct first_person_weapon *first_person_weapon = first_person_weapon_get(user_index);
+	if (first_person_weapon->unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(first_person_weapon->unit_index);
+		string_id weapon_class_name = first_person_weapon_get_weapon_class_name(user_index);
+
+		real maximum_position_acceleration = 72.0f;
+		real maximum_position_velocity = 15.0f;
+		real maximum_turning_acceleration = 27.0f;
+		real maximum_turning_velocity = 6.0f;
+
+		first_person_weapon_data *primary_weapon_data = first_person_weapon_get_weapon_data(first_person_weapon, k_first_person_primary_weapon);
+		if (primary_weapon_data != NULL && primary_weapon_data->weapon_index != NONE)
+		{
+			weapon_datum *primary_weapon = weapon_get(primary_weapon_data->weapon_index);
+			struct weapon_definition *weapon_definition = weapon_definition_get(primary_weapon->definition_index);
+
+			match_assert(THIS_FILE, 1830, weapon_definition);
+
+			if (weapon_definition->weapon.first_person_movement_max_acceleration != 0.0f)
+			{
+				maximum_position_acceleration = weapon_definition->weapon.first_person_movement_max_acceleration;
+			}
+			if (weapon_definition->weapon.first_person_movement_max_velocity != 0.0f)
+			{
+				maximum_position_velocity = weapon_definition->weapon.first_person_movement_max_velocity;
+			}
+			if (weapon_definition->weapon.first_person_turning_max_acceleration != 0.0f)
+			{
+				maximum_turning_acceleration = weapon_definition->weapon.first_person_turning_max_acceleration;
+			}
+			if (weapon_definition->weapon.first_person_turning_max_velocity != 0.0f)
+			{
+				maximum_turning_velocity = weapon_definition->weapon.first_person_turning_max_velocity;
+			}
+		}
+
+		accelerate_to_position(
+			&first_person_weapon->position.i,
+			&first_person_weapon->position_velocity.i,
+			unit->unit.throttle.i,
+			game_tick_length(),
+			maximum_position_acceleration,
+			maximum_position_velocity,
+			-1.0f,
+			1.0f,
+			false);
+		accelerate_to_position(
+			&first_person_weapon->position.j,
+			&first_person_weapon->position_velocity.j,
+			unit->unit.throttle.j,
+			game_tick_length(),
+			maximum_position_acceleration,
+			maximum_position_velocity,
+			-1.0f,
+			1.0f,
+			false);
+
+		{
+			real_vector2d turning;
+			turning.i = _tmpl_PIN<real>(first_person_weapon->facing_angles_delta.yaw / game_tick_length(), -1.0f, 1.0f);
+			turning.j = _tmpl_PIN<real>(-first_person_weapon->facing_angles_delta.pitch / game_tick_length(), -1.0f, 1.0f);
+
+			accelerate_to_position(
+				&first_person_weapon->turning.i,
+				&first_person_weapon->turning_velocity.i,
+				turning.i,
+				game_tick_length(),
+				maximum_turning_acceleration,
+				maximum_turning_velocity,
+				-1.0f,
+				1.0f,
+				false);
+			accelerate_to_position(
+				&first_person_weapon->turning.j,
+				&first_person_weapon->turning_velocity.j,
+				turning.j,
+				game_tick_length(),
+				maximum_turning_acceleration,
+				maximum_turning_velocity,
+				-1.0f,
+				1.0f,
+				false);
+		}
+
+		{
+			real_euler_angles2d const *player_facing = player_control_get_facing_angles(user_index);
+			match_assert(THIS_FILE, 1875, player_facing);
+
+			if (TEST_BIT(first_person_weapon->flags, _first_person_facing_valid_bit))
+			{
+				first_person_weapon->facing_angles_delta.yaw = first_person_angular_difference(first_person_weapon->facing_angles.yaw, player_facing->yaw);
+				first_person_weapon->facing_angles_delta.pitch = first_person_angular_difference(first_person_weapon->facing_angles.pitch, player_facing->pitch);
+			}
+			else
+			{
+				first_person_weapon->facing_angles_delta = *global_zero_angles2d;
+			}
+			first_person_weapon->facing_angles = *player_facing;
+			SET_BIT(first_person_weapon->flags, _first_person_facing_valid_bit, true);
+		}
+
+		for (long weapon_slot = 0; weapon_slot < k_first_person_max_weapons; weapon_slot++)
+		{
+			first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(first_person_weapon, weapon_slot);
+
+			if (weapon_data->ticks_until_automatic_firing_may_stop > 0)
+			{
+				weapon_data->ticks_until_automatic_firing_may_stop = weapon_data->ticks_until_automatic_firing_may_stop - 1;
+			}
+
+			{
+				bool visible = false;
+				if (first_person_weapon->unit_index != NONE && weapon_data->weapon_index != NONE)
+				{
+					visible = director_get_perspective(user_index) == _director_perspective_first_person;
+					visible = visible && weapon_data->animation_manager.valid();
+					if (debug_first_person_models)
+					{
+						visible = true;
+					}
+				}
+				first_person_weapon_set_visibility(user_index, weapon_slot, visible);
+			}
+
+			if (weapon_data->weapon_index != NONE)
+			{
+				weapon_datum *weapon = weapon_get(weapon_data->weapon_index);
+				{
+					c_animation_channel const *state_channel = weapon_data->animation_manager.get_animation_channel();
+					s_weapon_orientations *weapon_orientations = first_person_get_weapon_orientations(user_index, weapon_slot);
+
+					if (weapon_data->animation_manager.update_state_animation(
+							weapon_slot == k_first_person_primary_weapon ? first_person_primary_animation_event_callback : first_person_secondary_animation_event_callback,
+							user_index,
+							weapon_data->node_orientations_count,
+							weapon_orientations->original_node_orientations,
+							weapon_orientations->node_orientations))
+					{
+						unsigned long flags = state_channel->state_flags();
+						if (TEST_BIT(flags, _animation_state_reached_last_frame_bit) ||
+							TEST_BIT(flags, _animation_state_change_requested_bit))
+						{
+							first_person_weapon_next_state(user_index, weapon_slot);
+						}
+					}
+				}
+
+				{
+					real throttle_magnitude = magnitude3d(&unit->unit.throttle);
+					bool moving = throttle_magnitude > 0.1f;
+					bool sprinting = moving && unit_is_sprinting(first_person_weapon->unit_index);
+					if (unit_is_flying_through_air(first_person_weapon->unit_index))
+					{
+						moving = false;
+						sprinting = false;
+					}
+
+					if (sprinting)
+					{
+						c_animation_id animation_id = weapon_data->animation_manager.find_parallel_impulse(_string_id_sprint);
+						if (!animation_id.valid())
+						{
+							sprinting = false;
+						}
+					}
+
+					if (weapon_data->moving_channel.valid())
+					{
+						if (moving && !sprinting)
+						{
+							real animation_speed = PIN(throttle_magnitude, 0.5f, 1.0f);
+							weapon_data->moving_channel.set_playback_speed(animation_speed);
+						}
+						else if (moving || sprinting)
+						{
+							weapon_data->moving_channel.set_playback_speed(1.0f);
+						}
+
+						weapon_data->animation_manager.update_animation_channel(&weapon_data->moving_channel, NULL, 0);
+
+						bool stop_animation = false;
+						if (!moving && !sprinting)
+						{
+							stop_animation = true;
+						}
+						else
+						{
+							string_id impulse_name = weapon_data->moving_channel.get_impulse_name();
+							if (sprinting && impulse_name != _string_id_sprint)
+							{
+								stop_animation = true;
+							}
+							else if (!sprinting && impulse_name == _string_id_sprint)
+							{
+								stop_animation = true;
+							}
+						}
+
+						if (stop_animation)
+						{
+							weapon_data->moving_channel.reset();
+							if (!moving && !sprinting && weapon_data->animation_manager.get_state_name() == _string_id_idle)
+							{
+								first_person_weapon_start_interpolation(user_index, weapon_slot, g_first_person_weapon_interpolation_time);
+							}
+						}
+					}
+
+					if ((moving || sprinting) && !weapon_data->moving_channel.valid())
+					{
+						if (sprinting)
+						{
+							weapon_data->animation_manager.setup_animation_channel_by_parallel_impulse(
+								&weapon_data->moving_channel,
+								weapon_class_name,
+								_string_id_current,
+								_string_id_sprint,
+								k_animation_playback_default_flags);
+							first_person_weapon_start_interpolation(user_index, weapon_slot, g_first_person_weapon_short_interpolation_time);
+						}
+						else if (moving)
+						{
+							weapon_data->animation_manager.setup_animation_channel_by_parallel_impulse(
+								&weapon_data->moving_channel,
+								weapon_class_name,
+								_string_id_current,
+								_string_id_moving,
+								k_animation_playback_default_flags | FLAG(_animation_playback_delay_start_bit));
+							first_person_weapon_start_interpolation(user_index, weapon_slot, g_first_person_weapon_short_interpolation_time / game_tick_rate_scalar());
+						}
+					}
+				}
+
+				if (weapon_data->jitter_channel.valid())
+				{
+					if (weapon_data->animation_manager.get_state_name() == _string_id_overcharged)
+					{
+						weapon_data->animation_manager.setup_animation_channel_by_parallel_impulse(
+							&weapon_data->jitter_channel,
+							weapon_class_name,
+							_string_id_current,
+							_string_id_overcharged_jitter,
+							k_animation_playback_default_flags | FLAG(_animation_playback_delay_start_bit));
+						real animation_time = weapon_data->jitter_channel.get_animation_time();
+						animation_time += 2.0f * game_tick_length() * (1.0f + weapon->weapon.overcharged);
+						animation_time = fmodf(animation_time, weapon_data->jitter_channel.get_animation_duration());
+						weapon_data->jitter_channel.set_animation_time(animation_time);
+					}
+					else
+					{
+						weapon_data->jitter_channel.reset();
+					}
+				}
+
+				{
+					real const maximum_acceleration = 9.0f;
+					real const maximum_velocity = 6.0f;
+					accelerate_to_position(
+						&weapon_data->firing_push_back,
+						&weapon_data->firing_push_back_velocity,
+						0.0f,
+						game_tick_length(),
+						maximum_acceleration,
+						maximum_velocity,
+						0.0f,
+						1.0f,
+						false);
+				}
+				if (weapon_data->firing_push_back == 1.0f)
+				{
+					weapon_data->firing_push_back_velocity = 0.0f;
+				}
+
+				weapon_data->animation_manager.update_interpolators();
+
+				if (player_control_get_target_autoaim_level(user_index) == 0.0f &&
+					player_control_get_zoom_level(user_index) == NONE &&
+					weapon_data->firing_push_back == 0.0f &&
+					first_person_weapon->position.i == 0.0f &&
+					first_person_weapon->position.j == 0.0f &&
+					first_person_weapon->turning.i == 0.0f &&
+					first_person_weapon->turning.j == 0.0f)
+				{
+					if (weapon_data->animation_manager.get_state_name() == _string_id_idle)
+					{
+						s_game_globals_player_information *player_information = TAG_BLOCK_GET_ELEMENT(
+							&scenario_get_game_globals()->player_information,
+							0,
+							s_game_globals_player_information);
+
+						if (weapon_data->ticks_until_pose == 0)
+						{
+							real pose_time = first_person_random_range(
+								get_local_random_seed_address(),
+								NULL,
+								THIS_FILE,
+								2117,
+								player_information->first_person_idle_time_lower_bound,
+								player_information->first_person_idle_time_upper_bound);
+							weapon_data->ticks_until_pose = (short)game_seconds_to_ticks_round(pose_time);
+						}
+
+						weapon_data->ticks_idle = weapon_data->ticks_idle + 1;
+						if (weapon_data->ticks_idle > weapon_data->ticks_until_pose)
+						{
+							weapon_data->ticks_until_pose = 0;
+							if (first_person_random(get_local_random_seed_address(), NULL, THIS_FILE, 2127) >= player_information->first_person_idle_skip_fraction)
+							{
+								first_person_weapon_set_state(user_index, weapon_slot, _string_id_posing, true);
+							}
+						}
+					}
+					else
+					{
+						weapon_data->ticks_idle = 0;
+					}
+				}
+				else
+				{
+					weapon_data->ticks_idle = 0;
+					if (weapon_data->animation_manager.get_state_name() == _string_id_posing)
+					{
+						first_person_weapon_set_state(user_index, weapon_slot, _string_id_idle, true);
+					}
+				}
+
+				if (TEST_BIT(weapon_data->flags, _weapon_visible_bit))
+				{
+					first_person_weapon_build_node_matrices(user_index, weapon_slot, false);
+				}
+			}
+
+			weapon_data->ticks_until_predict = weapon_data->ticks_until_predict - 1;
+			if (weapon_data->ticks_until_predict <= 0 && !cinematic_in_progress())
+			{
+				first_person_weapon_predict(user_index, weapon_slot);
+			}
+		}
+
+		if (!TEST_BIT(first_person_weapon->weapon[k_first_person_primary_weapon].flags, _weapon_visible_bit) &&
+			!TEST_BIT(first_person_weapon->weapon[k_first_person_secondary_weapon].flags, _weapon_visible_bit))
+		{
+			SET_BIT(first_person_weapon->flags, _first_person_facing_valid_bit, false);
+		}
+
+		if (first_person_weapon->overlay_interpolator.enabled())
+		{
+			first_person_weapon->overlay_interpolator.update();
+		}
+	}
+}
+
+
+void halo_frame_interpolator_reset_first_person_weapon_nodes(long user_index, long weapon_slot);
+void halo_frame_interpolator_store_first_person_weapon_nodes(long user_index, long animation_graph_index, long weapon_slot, real_matrix4x3 const *matrices, long matrix_count);
+void halo_frame_interpolator_set_position(long user_index, long position_index, real_matrix4x3 const *matrix);
+e_controller_index user_interface_controller_get_controller_for_user(long user_index);
+void *shell_get_game_engine(void);
+
+struct s_weapon_offset
+{
+	real x;
+	real y;
+	real z;
+
+	s_weapon_offset() : x(0), y(0), z(0)
+	{
+	}
+};
+
+struct s_weapon_offset_engine
+{
+	struct s_vtable
+	{
+		void *unknown[0x258 / sizeof(void *)];
+		bool (*get_weapon_offset)(s_weapon_offset_engine *, e_controller_index, long, char const *, s_weapon_offset *, bool);
+	};
+	s_vtable *vtable;
+};
+
+void first_person_weapon_build_node_matrices(long user_index, long weapon_slot, bool reset_interpolation)
+{
+	struct first_person_weapon *first_person_weapon = first_person_weapon_get(user_index);
+	first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(first_person_weapon, weapon_slot);
+	long weapon_index = weapon_data->weapon_index;
+
+	if (weapon_index != NONE)
+	{
+		s_game_globals_player_representation *player_representation = TAG_BLOCK_GET_ELEMENT(
+			&scenario_get_game_globals()->player_representation,
+			first_person_weapon->player_character_type,
+			s_game_globals_player_representation);
+		weapon_datum *weapon = weapon_get(weapon_index);
+		struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+		match_assert(THIS_FILE, 2227, weapon_definition);
+
+		weapon_first_person_interface_definition const *first_person_weapon_interface = weapon_definition_get_first_person_interface(weapon_definition, first_person_weapon->player_character_type);
+		long weapon_definition_index = weapon->definition_index;
+		match_assert(THIS_FILE, 2231, first_person_weapon_interface);
+		render_model_definition *weapon_model = render_model_definition_get(first_person_weapon_interface->model.index);
+		match_assert(THIS_FILE, 2233, player_representation);
+		render_model_definition *hands_model = render_model_definition_get(player_representation->first_person_hands.index);
+		c_animation_manager *animation_manager = &weapon_data->animation_manager;
+		c_animation_channel temp_channel;
+
+		if (weapon_data->weapon_node_remapping_table_count != weapon_model->nodes.count ||
+			weapon_data->hands_node_remapping_table_count != hands_model->nodes.count)
+		{
+			first_person_weapon_switch_weapons(user_index, weapon_slot);
+		}
+
+		match_assert(THIS_FILE, 2246, TEST_BIT(weapon_data->flags, _weapon_node_table_valid_bit));
+		match_assert(THIS_FILE, 2247, weapon_data->weapon_node_remapping_table_count==weapon_model->nodes.count);
+		match_assert(THIS_FILE, 2249, TEST_BIT(weapon_data->flags, _arm_node_table_valid_bit));
+		match_assert(THIS_FILE, 2250, weapon_data->hands_node_remapping_table_count==hands_model->nodes.count);
+
+		weapon_data->node_orientations_count = weapon_data->animation_manager.get_node_count();
+		s_weapon_orientations *weapon_orientations = first_person_get_weapon_orientations(user_index, weapon_slot);
+
+		for (long orientation_index = 0; orientation_index < weapon_data->node_orientations_count; orientation_index++)
+		{
+			weapon_orientations->node_orientations[orientation_index] = *global_identity_orientation;
+		}
+
+		for (short model_node_index = 0; model_node_index < weapon_model->nodes.count; model_node_index++)
+		{
+			render_model_node *node = TAG_BLOCK_GET_ELEMENT(
+				&weapon_model->nodes,
+				model_node_index,
+				render_model_node);
+			short animation_graph_node_index = (short)weapon_data->weapon_node_remapping_table[model_node_index];
+			if (animation_graph_node_index != NONE)
+			{
+				match_assert(
+					THIS_FILE,
+					2272,
+					animation_graph_node_index>=0 && animation_graph_node_index<weapon_data->node_orientations_count);
+				weapon_orientations->node_orientations[animation_graph_node_index].rotation = node->default_rotation;
+				weapon_orientations->node_orientations[animation_graph_node_index].translation = node->default_translation;
+				weapon_orientations->node_orientations[animation_graph_node_index].scale = 1.0f;
+			}
+		}
+
+		for (short model_node_index = 0; model_node_index < hands_model->nodes.count; model_node_index++)
+		{
+			render_model_node *node = TAG_BLOCK_GET_ELEMENT(
+				&hands_model->nodes,
+				model_node_index,
+				render_model_node);
+			short animation_graph_node_index = (short)weapon_data->hands_node_remapping_table[model_node_index];
+			if (animation_graph_node_index != NONE)
+			{
+				match_assert(
+					THIS_FILE,
+					2291,
+					animation_graph_node_index>=0 && animation_graph_node_index<weapon_data->node_orientations_count);
+				weapon_orientations->node_orientations[animation_graph_node_index].rotation = node->default_rotation;
+				weapon_orientations->node_orientations[animation_graph_node_index].translation = node->default_translation;
+				weapon_orientations->node_orientations[animation_graph_node_index].scale = 1.0f;
+			}
+		}
+
+		if (weapon_data->animation_manager.valid())
+		{
+			bool enable_overlays = true;
+
+			if (!debug_first_person_hide_base)
+			{
+				animation_manager->get_node_orientations(
+					NULL,
+					1.0f,
+					NULL,
+					weapon_data->node_orientations_count,
+					weapon_orientations->node_orientations,
+					NULL,
+					0);
+			}
+
+			object_apply_function_overlay_node_orientations(
+				weapon_index,
+				weapon_model,
+				animation_manager,
+				NULL,
+				weapon_data->node_orientations_count,
+				weapon_orientations->node_orientations);
+
+			c_model_animation const *state_anim = animation_manager->get_current_state_animation();
+			if (state_anim != NULL && TEST_BIT(state_anim->playback_flags, _disable_weapon_aiming_screen_bit))
+			{
+				enable_overlays = false;
+			}
+
+			first_person_weapon->overlay_interpolator.set_status(enable_overlays, enable_overlays ? 0.4f : 0.2f);
+
+			if (first_person_weapon->overlay_interpolator.enabled())
+			{
+				real overlay_application_rate = first_person_weapon->overlay_interpolator.get_ratio();
+				if (overlay_application_rate > 0.0001f)
+				{
+					if (!debug_first_person_hide_movement && weapon_data->moving_channel.valid())
+					{
+						weapon_data->moving_channel.apply_weighted_node_orientations(
+							NULL,
+							overlay_application_rate,
+							NULL,
+							weapon_data->node_orientations_count,
+							weapon_orientations->node_orientations,
+							NULL,
+							0);
+					}
+
+					if (!debug_first_person_hide_jitter && weapon_data->jitter_channel.valid())
+					{
+						weapon_data->jitter_channel.apply_weighted_node_orientations(
+							NULL,
+							(0.5f + weapon->weapon.overcharged) * overlay_application_rate,
+							NULL,
+							weapon_data->node_orientations_count,
+							weapon_orientations->node_orientations,
+							NULL,
+							0);
+					}
+
+					bool pitch_and_turn_applied = false;
+					if (!debug_first_person_hide_pitch_turn &&
+						weapon_data->pitch_and_turn_id.valid() &&
+						animation_manager->setup_animation_channel_by_index(
+							&temp_channel,
+							weapon_data->pitch_and_turn_id,
+							0))
+					{
+						real yaw = first_person_weapon->turning.i;
+						real pitch = first_person_weapon->facing_angles.pitch;
+						temp_channel.apply_weighted_blend_screen_node_orientations(
+							yaw,
+							pitch,
+							overlay_application_rate,
+							NULL,
+							weapon_data->node_orientations_count,
+							weapon_orientations->node_orientations,
+							NULL,
+							0);
+						pitch_and_turn_applied = true;
+					}
+
+					if (!debug_first_person_hide_overlay &&
+						weapon_data->overlays_id.valid() &&
+						animation_manager->setup_animation_channel_by_index(
+							&temp_channel,
+							weapon_data->overlays_id,
+							0))
+					{
+						c_model_animation const *overlay_animation = temp_channel.get_animation();
+						if (overlay_animation->get_frame_count() >= k_first_person_overlays_frame_count)
+						{
+							if (first_person_weapon->position.i > 0.0f)
+							{
+								temp_channel.set_frame_time(_first_person_overlay_move_forward);
+								temp_channel.apply_weighted_node_orientations(
+									NULL,
+									overlay_application_rate * first_person_weapon->position.i,
+									NULL,
+									weapon_data->node_orientations_count,
+									weapon_orientations->node_orientations,
+									NULL,
+									0);
+							}
+							else if (first_person_weapon->position.i < 0.0f)
+							{
+								temp_channel.set_frame_time(_first_person_overlay_move_backward);
+								temp_channel.apply_weighted_node_orientations(
+									NULL,
+									-first_person_weapon->position.i * overlay_application_rate,
+									NULL,
+									weapon_data->node_orientations_count,
+									weapon_orientations->node_orientations,
+									NULL,
+									0);
+							}
+
+							if (first_person_weapon->position.j > 0.0f)
+							{
+								temp_channel.set_frame_time(_first_person_overlay_move_left);
+								temp_channel.apply_weighted_node_orientations(
+									NULL,
+									overlay_application_rate * first_person_weapon->position.j,
+									NULL,
+									weapon_data->node_orientations_count,
+									weapon_orientations->node_orientations,
+									NULL,
+									0);
+							}
+							else if (first_person_weapon->position.j < 0.0f)
+							{
+								temp_channel.set_frame_time(_first_person_overlay_move_right);
+								temp_channel.apply_weighted_node_orientations(
+									NULL,
+									-first_person_weapon->position.j * overlay_application_rate,
+									NULL,
+									weapon_data->node_orientations_count,
+									weapon_orientations->node_orientations,
+									NULL,
+									0);
+							}
+
+							if (!pitch_and_turn_applied)
+							{
+								if (first_person_weapon->turning.i > 0.0f)
+								{
+									temp_channel.set_frame_time(_first_person_overlay_turn_left);
+									temp_channel.apply_weighted_node_orientations(
+										NULL,
+										overlay_application_rate * first_person_weapon->turning.i,
+										NULL,
+										weapon_data->node_orientations_count,
+										weapon_orientations->node_orientations,
+										NULL,
+										0);
+								}
+								else if (first_person_weapon->turning.i < 0.0f)
+								{
+									temp_channel.set_frame_time(_first_person_overlay_turn_right);
+									temp_channel.apply_weighted_node_orientations(
+										NULL,
+										-first_person_weapon->turning.i * overlay_application_rate,
+										NULL,
+										weapon_data->node_orientations_count,
+										weapon_orientations->node_orientations,
+										NULL,
+										0);
+								}
+
+								if (first_person_weapon->turning.j > 0.0f)
+								{
+									temp_channel.set_frame_time(_first_person_overlay_turn_down);
+									temp_channel.apply_weighted_node_orientations(
+										NULL,
+										overlay_application_rate * first_person_weapon->turning.j,
+										NULL,
+										weapon_data->node_orientations_count,
+										weapon_orientations->node_orientations,
+										NULL,
+										0);
+								}
+								else if (first_person_weapon->turning.j < 0.0f)
+								{
+									temp_channel.set_frame_time(_first_person_overlay_turn_up);
+									temp_channel.apply_weighted_node_orientations(
+										NULL,
+										-first_person_weapon->turning.j * overlay_application_rate,
+										NULL,
+										weapon_data->node_orientations_count,
+										weapon_orientations->node_orientations,
+										NULL,
+										0);
+								}
+							}
+
+							if (weapon_data->firing_push_back > 0.0f)
+							{
+								temp_channel.set_frame_time(_first_person_overlay_firing_push_back);
+								temp_channel.apply_weighted_node_orientations(
+									NULL,
+									overlay_application_rate * weapon_data->firing_push_back,
+									NULL,
+									weapon_data->node_orientations_count,
+									weapon_orientations->node_orientations,
+									NULL,
+									0);
+							}
+						}
+						else
+						{
+							error(
+								_error_silent,
+								"### first-person overlays animation has %d frames (needs to be %d)",
+								overlay_animation->get_frame_count(),
+								k_first_person_overlays_frame_count);
+							weapon_data->overlays_id.clear();
+						}
+					}
+				}
+			}
+
+			if (!debug_first_person_hide_ammo &&
+				weapon_data->ammunition_id.valid() &&
+				animation_manager->setup_animation_channel_by_index(
+					&temp_channel,
+					weapon_data->ammunition_id,
+					0))
+			{
+				c_model_animation const *animation = temp_channel.get_animation();
+				short rounds_loaded;
+
+				if (weapon_definition->weapon.weapon_type == _weapon_type_needler &&
+					(animation_manager->get_state_name() == _string_id_reload_empty ||
+						animation_manager->get_state_name() == _string_id_reload_full))
+				{
+					rounds_loaded = weapon->weapon.magazines[0].rounds_loaded;
+					short max_frame = weapon->weapon.magazines[0].original_time;
+					short current_frame = max_frame - weapon->weapon.magazines[0].state_timer;
+					if (current_frame >= k_needler_reload_start_ticks)
+					{
+						weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(
+							&weapon_definition->weapon.magazines,
+							0,
+							weapon_magazine_definition);
+						real delta = (real)(current_frame - k_needler_reload_start_ticks);
+						real portion;
+						if (delta / 5.0f > 1.0f)
+						{
+							portion = 1.0f;
+						}
+						else
+						{
+							portion = delta / 5.0f;
+						}
+						short rounds_total = (short)weapon_get_rounds_total(weapon_index, 0, false);
+						short rounds_when_reloaded = MIN(rounds_total, magazine_definition->rounds_loaded_maximum);
+						real round_delta = (real)(rounds_when_reloaded - rounds_loaded);
+						rounds_loaded += (short)(round_delta * portion);
+					}
+					temp_channel.set_frame_time((real)rounds_loaded);
+					temp_channel.apply_node_orientations(
+						NULL,
+						NULL,
+						weapon_data->node_orientations_count,
+						weapon_orientations->node_orientations,
+						NULL,
+						0);
+				}
+				else
+				{
+					long rounds_to_show = _tmpl_PIN<long>(weapon->weapon.magazines[0].rounds_loaded, 0, animation->get_frame_count() - 1);
+					temp_channel.set_frame_time((real)rounds_to_show);
+					temp_channel.apply_node_orientations(
+						NULL,
+						NULL,
+						weapon_data->node_orientations_count,
+						weapon_orientations->node_orientations,
+						NULL,
+						0);
+				}
+			}
+
+			if (TEST_BIT(first_person_weapon->flags, _first_person_node_orientations_valid_bit) &&
+				animation_manager->animation_interpolator()->enabled())
+			{
+				match_assert(
+					THIS_FILE,
+					2510,
+					weapon_data->node_orientations_count==animation_manager->get_node_count());
+				animation_manager->interpolate_node_orientations(
+					(short)weapon_data->node_orientations_count,
+					NULL,
+					weapon_orientations->original_node_orientations,
+					weapon_orientations->node_orientations);
+			}
+		}
+
+		SET_BIT(first_person_weapon->flags, _first_person_node_orientations_valid_bit, true);
+
+		e_controller_index controller = user_interface_controller_get_controller_for_user(user_index);
+		real_point3d weapon_offset = weapon_definition->weapon.first_person_weapon_offset;
+		s_weapon_offset custom_offset = {};
+		s_weapon_offset_engine *engine = (s_weapon_offset_engine *)shell_get_game_engine();
+		if (engine && controller >= 0 && controller < k_number_of_users)
+		{
+			long player_index = player_index_from_controller_index(controller);
+			if (player_index != NONE)
+			{
+				player_datum *player = player_get(player_index);
+				bool dual_wielding = player->unit_index != NONE && unit_is_dual_wielding(player->unit_index);
+				if (engine->vtable->get_weapon_offset(engine, controller, weapon_definition_index, tag_get_name_safe(weapon_definition_index), &custom_offset, dual_wielding))
+				{
+					custom_offset.x /= 1000.0f;
+					custom_offset.y /= 1000.0f;
+					custom_offset.z /= 1000.0f;
+					weapon_offset.x += custom_offset.x;
+					weapon_offset.y += (weapon_slot == k_first_person_primary_weapon ? -1 : 1) * custom_offset.y;
+					weapon_offset.z += custom_offset.z;
+				}
+			}
+		}
+
+		real_matrix4x3 root_matrix;
+		matrix4x3_translation(&root_matrix, &weapon_offset);
+		weapon_data->node_matrices_count = weapon_data->node_orientations_count;
+
+		if (weapon_data->weapon_root_node_index != NONE && weapon_data->opposite_hand_node_index != NONE)
+		{
+			animation_manager->node_matrices_from_orientations_with_reparenting(
+				weapon_data->node_matrices,
+				weapon_orientations->node_orientations,
+				&root_matrix,
+				weapon_data->weapon_root_node_index,
+				weapon_data->opposite_hand_node_index);
+		}
+		else
+		{
+			animation_manager->node_matrices_from_orientations(
+				weapon_data->node_matrices,
+				weapon_orientations->node_orientations,
+				&root_matrix);
+		}
+
+		if (reset_interpolation)
+		{
+			halo_frame_interpolator_reset_first_person_weapon_nodes(user_index, weapon_slot);
+		}
+		match_assert(THIS_FILE, 2568, animation_manager->get_graph_tag_index() == first_person_weapon_interface->animations.index);
+		halo_frame_interpolator_store_first_person_weapon_nodes(user_index, first_person_weapon_interface->animations.index, weapon_slot, weapon_data->node_matrices, weapon_data->node_matrices_count);
+
+		if (weapon_slot == k_first_person_primary_weapon)
+		{
+			if (first_person_weapon->camera_control_node != NONE)
+			{
+				first_person_weapon->camera_control_offset_matrix = weapon_data->node_matrices[first_person_weapon->camera_control_node];
+				first_person_weapon->camera_control_offset_matrix.position.x -= weapon_offset.x;
+				first_person_weapon->camera_control_offset_matrix.position.y -= weapon_offset.y;
+				first_person_weapon->camera_control_offset_matrix.position.z -= weapon_offset.z;
+				SET_BIT(first_person_weapon->flags, _first_person_camera_matrix_ready_bit, true);
+				halo_frame_interpolator_set_position(user_index, 1, &first_person_weapon->camera_control_offset_matrix);
+			}
+			else
+			{
+				SET_BIT(first_person_weapon->flags, _first_person_camera_matrix_ready_bit, false);
+			}
+		}
+	}
+}
+
+real linear_ramp_pinned(real x, real x0, real y0, real x1, real y1);
+bool mcc_camera_get_field_of_view(long user_index, real *field_of_view);
+extern real g_first_person_weapon_min_fov_offset;
+extern real g_first_person_weapon_max_fov_offset;
+
+bool first_person_weapon_build_fov_offset(real_vector3d const *forward, real_vector3d const *up, real_matrix4x3 *offset)
+{
+	real field_of_view;
+	if (!mcc_camera_get_field_of_view(0, &field_of_view))
+	{
+		return false;
+	}
+	real distance = linear_ramp_pinned(field_of_view, 80.0f * k_degrees_to_radians, g_first_person_weapon_min_fov_offset, 120.0f * k_degrees_to_radians, g_first_person_weapon_max_fov_offset);
+	matrix4x3_identity(offset);
+	real_vector3d right_flat;
+	cross_product3d(forward, up, &right_flat);
+	match_display_assert(THIS_FILE, 621, (real)fabs(1.f - magnitude3d(&right_flat)) < _real_epsilon, "abs(1.f - magnitude3d(&right_flat)) < _real_epsilon", true);
+	real_vector3d forward_flat;
+	cross_product3d(global_up3d, &right_flat, &forward_flat);
+	normalize3d_with_default(&forward_flat, global_forward3d);
+	scale_vector3d(&forward_flat, distance, (real_vector3d *)&offset->position);
+	return true;
+}
+
+void s3d_film_record_data(bool write, void *data, long size, long type);
+
+void first_person_weapon_handle_message(long unit_index, long weapon_index, e_unit_messages unit_message, long weapon_slot)
+{
+	string_id new_state = first_person_weapon_state_from_message((short)unit_message);
+
+	bool handled = false;
+	for (long user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		struct first_person_weapon *fp_weapon = first_person_weapon_get(user_index);
+		s3d_film_record_data(true, &unit_index, sizeof(unit_index), 0x74);
+		if (fp_weapon->unit_index != unit_index)
+		{
+			continue;
+		}
+
+		struct first_person_weapon *first_person_weapon = first_person_weapon_get(user_index);
+		first_person_weapon_data *weapon_data = first_person_weapon_get_weapon_data(first_person_weapon, weapon_slot);
+		handled = true;
+
+		switch (unit_message)
+		{
+		case _unit_message_ready_primary:
+		case _unit_message_ready_secondary:
+		case _unit_message_unready_primary:
+		case _unit_message_unready_secondary:
+			for (long slot = 0; slot < k_first_person_max_weapons; slot++)
+			{
+				first_person_weapon_switch_weapons(user_index, slot);
+			}
+			break;
+
+		case _unit_message_weapon_primary_fire:
+			weapon_data->ticks_until_automatic_firing_may_stop = k_first_person_automatic_firing_ticks;
+			weapon_data->firing_push_back_velocity += 0.05f;
+			break;
+		}
+
+		bool reset_sounds = (weapon_data->current_sound_index != NONE && weapon_data->current_sound_state != new_state);
+
+		switch (unit_message)
+		{
+		case _unit_message_weapon_reload_continuous_while_empty:
+		case _unit_message_weapon_reload_continuous_while_full:
+		case _unit_message_weapon_reload_continuous_exit:
+			reset_sounds = false;
+			break;
+		}
+
+		if (new_state != _string_id_invalid)
+		{
+			first_person_weapon_set_state(user_index, weapon_slot, new_state, reset_sounds);
+		}
+	}
+	if (!handled && game_is_multiplayer() && weapon_index != NONE)
+	{
+		weapon_setup_first_person_emulation(weapon_index, new_state);
+	}
 }
