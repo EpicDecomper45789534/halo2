@@ -207,3 +207,20 @@ c_screen_widget *(*c_screen_game_details::get_load_function())(c_screen_widget_s
 {
 	return m_xbox_live ? load_for_xbox_live : load;
 }
+
+void c_game_details_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 48, item!=NULL);
+
+	c_text_widget *text_widget = item->try_and_get_nth_text_widget(0);
+
+	if (text_widget != NULL)
+	{
+		switch ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(item->get_data_index()))
+		{
+		case _game_details_item_join:
+			text_widget->set_string_from_string_id(_string_id_settings_audio);
+			break;
+		}
+	}
+}

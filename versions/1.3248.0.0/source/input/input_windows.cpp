@@ -5,11 +5,13 @@
 #include "input/input.h"
 #include "input/input_abstraction.h"
 #include "interface/user_interface_guide.h"
+#include "input/input_windows.h"
 #include "input/input_xbox.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\input\\input_windows.cpp"
 
 #include <stdlib.h>
+#include <windows.h>
 
 #undef memset
 extern "C" void *memset(void *, int, size_t);
@@ -20,7 +22,6 @@ extern "C" void *memset(void *, int, size_t);
 bool shell_has_external_host(void);
 
 #define VK_MENU 0x12
-#define VK_CONTROL 0x11
 #define VK_LWIN 0x5B
 
 extern "C" __declspec(dllimport) unsigned int MapVirtualKeyA(unsigned int, unsigned int);
@@ -556,18 +557,18 @@ void input_set_cursor_state(long state)
 
 extern bool g_disable_virtual_key_remap;
 
+template<typename t_code>
+static short lookup_key_code(t_code virtual_code)
+{
+	short key_code = virtual_code;
+	if (!g_disable_virtual_key_remap && virtual_code_table[virtual_code].key != NONE)
+		key_code = virtual_code_table[virtual_code].key;
+	return key_code;
+}
+
 short virtual_code_to_key_code(byte virtual_code)
 {
-	word key_code = virtual_code;
-
-	if (g_disable_virtual_key_remap)
-		return key_code;
-
-	short remapped_key = virtual_code_table[key_code].key;
-	if (remapped_key != NONE)
-		key_code = remapped_key;
-
-	return key_code;
+	return lookup_key_code((word)virtual_code);
 }
 
 struct input_device_state
@@ -698,7 +699,7 @@ void input_enumerate_devices(void)
 }
 
 extern void *g_external_gamepad;
-enum { ERROR_SUCCESS = 0, ERROR_DEVICE_NOT_CONNECTED = 1167 };
+enum { ERROR_DEVICE_NOT_CONNECTED = 1167 };
 
 void input_update_gamepad_connections(void)
 {
@@ -745,9 +746,9 @@ struct IDirectInputDevice8
 	virtual unsigned long Release() = 0;
 	virtual void unused_3() = 0;
 	virtual void unused_4() = 0;
-	virtual void unused_5() = 0;
+	virtual long GetProperty(size_t property, struct DIPROPHEADER *header) = 0;
 	virtual void unused_6() = 0;
-	virtual void unused_7() = 0;
+	virtual long Acquire() = 0;
 	virtual long Unacquire() = 0;
 	virtual void unused_9() = 0;
 	virtual void unused_10() = 0;
@@ -830,7 +831,7 @@ void input_dispose_mouse(void)
 	}
 }
 
-bool input_initialize_mouse(void)
+__declspec(noinline) bool input_initialize_mouse(void)
 {
 	long result;
 
@@ -923,4 +924,585 @@ void input_dispose(void)
 	}
 
 	xinput_device::unload();
+}
+
+#include "interface/user_interface_utilities.h"
+#include "tag_files/string_ids.h"
+
+#define WM_KEYDOWN 0x0100
+#define WM_SYSKEYDOWN 0x0104
+#define WM_CHAR 0x0102
+#define WM_SYSCHAR 0x0106
+#define VK_LSHIFT 0xA0
+#define VK_RSHIFT 0xA1
+#define VK_LCONTROL 0xA2
+#define VK_RCONTROL 0xA3
+#define VK_LMENU 0xA4
+#define VK_RMENU 0xA5
+
+extern "C" __declspec(dllimport) short GetKeyState(int key);
+extern "C" __declspec(dllimport) int GetKeyboardState(byte *state);
+extern "C" __declspec(dllimport) int SetKeyboardState(byte *state);
+
+void input_add_key(unsigned int message, size_t wParam, __int64 lParam, unsigned long flags)
+{
+	if (input_globals.active)
+	{
+		bool extended_character = false;
+		byte virtual_code = NONE;
+		key_stroke key;
+
+		key.modifier_flags = 0;
+		key.ascii_code = NONE;
+		key.key_code = NONE;
+
+		if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN)
+		{
+			match_assert(THIS_FILE, 1051, wParam>=0 && wParam<NUMBER_OF_VIRTUAL_CODES);
+
+			virtual_code = (byte)wParam;
+			key.ascii_code = NONE;
+			key.character = NONE;
+
+			if (get_current_language() == _language_german && GetKeyState(VK_CONTROL) && GetKeyState(VK_LMENU))
+			{
+				/* only what is left of a breakpoint on the right alt key of the German keyboard */
+				long a = 10;
+
+				a++;
+			}
+
+			if (virtual_code == VK_SHIFT)
+			{
+				if (GetKeyState(VK_RSHIFT))
+				{
+					virtual_code = VK_RSHIFT;
+				}
+				else if (GetKeyState(VK_LSHIFT))
+				{
+					virtual_code = VK_LSHIFT;
+				}
+			}
+
+			if (virtual_code == VK_CONTROL)
+			{
+				if (GetKeyState(VK_LCONTROL))
+				{
+					virtual_code = VK_LCONTROL;
+				}
+				else if (GetKeyState(VK_RCONTROL))
+				{
+					virtual_code = VK_RCONTROL;
+				}
+			}
+
+			if (virtual_code == VK_MENU)
+			{
+				if (GetKeyState(VK_RMENU))
+				{
+					virtual_code = VK_RMENU;
+				}
+				else if (GetKeyState(VK_LMENU))
+				{
+					virtual_code = VK_LMENU;
+				}
+			}
+
+			key.key_code = lookup_key_code(virtual_code);
+		}
+		else if (message == WM_CHAR || message == WM_SYSCHAR)
+		{
+			virtual_code = VkKeyScanW((wchar_t)wParam) & 0xff;
+			extended_character = (wParam & 0xff00) != 0;
+
+			if (extended_character || wParam >= ' ')
+			{
+				key.ascii_code = extended_character ? NONE : wParam;
+				key.character = (wchar_t)wParam;
+				key.key_code = lookup_key_code(virtual_code);
+			}
+		}
+
+		key.repeating = TEST_BIT(lParam, 30);
+
+		if (key.key_code != NONE || extended_character)
+		{
+			if (flags && key.key_code != NONE)
+			{
+				input_globals.key_consumed[virtual_code] = true;
+				return;
+			}
+
+			SET_FLAG(key.modifier_flags, _key_modifier_shift_bit, GetKeyState(VK_SHIFT) & 0x8000);
+			SET_FLAG(key.modifier_flags, _key_modifier_control_bit, GetKeyState(VK_CONTROL) & 0x8000);
+			SET_FLAG(key.modifier_flags, _key_modifier_alt_bit, GetKeyState(VK_MENU) & 0x8000);
+
+			if (input_globals.buffered_key_write_index < MAXIMUM_BUFFERED_KEYSTROKES)
+			{
+				input_globals.buffered_keys[input_globals.buffered_key_write_index] = key;
+				input_globals.buffered_key_write_index++;
+			}
+
+			if (!input_globals.key_frames[virtual_code])
+			{
+				input_globals.key_frames[virtual_code] = 1;
+				input_globals.key_msec[virtual_code] = 1;
+			}
+		}
+	}
+
+	{
+		byte pKeybState[NUMBER_OF_VIRTUAL_CODES];
+
+		GetKeyboardState(pKeybState);
+		pKeybState[VK_RSHIFT] = 0;
+		pKeybState[VK_LSHIFT] = 0;
+		pKeybState[VK_LCONTROL] = 0;
+		pKeybState[VK_RCONTROL] = 0;
+		pKeybState[VK_RMENU] = 0;
+		pKeybState[VK_LMENU] = 0;
+		SetKeyboardState(pKeybState);
+	}
+}
+
+// The host localizes keyboard labels through vtable slot 53.
+struct s_input_host
+{
+#define INPUT_HOST_SLOT(n) virtual void unknown_##n() = 0
+	INPUT_HOST_SLOT(0); INPUT_HOST_SLOT(1); INPUT_HOST_SLOT(2); INPUT_HOST_SLOT(3);
+	INPUT_HOST_SLOT(4); INPUT_HOST_SLOT(5); INPUT_HOST_SLOT(6); INPUT_HOST_SLOT(7);
+	INPUT_HOST_SLOT(8); INPUT_HOST_SLOT(9); INPUT_HOST_SLOT(10); INPUT_HOST_SLOT(11);
+	INPUT_HOST_SLOT(12); INPUT_HOST_SLOT(13); INPUT_HOST_SLOT(14); INPUT_HOST_SLOT(15);
+	INPUT_HOST_SLOT(16); INPUT_HOST_SLOT(17); INPUT_HOST_SLOT(18); INPUT_HOST_SLOT(19);
+	INPUT_HOST_SLOT(20); INPUT_HOST_SLOT(21); INPUT_HOST_SLOT(22); INPUT_HOST_SLOT(23);
+	INPUT_HOST_SLOT(24); INPUT_HOST_SLOT(25); INPUT_HOST_SLOT(26); INPUT_HOST_SLOT(27);
+	INPUT_HOST_SLOT(28); INPUT_HOST_SLOT(29); INPUT_HOST_SLOT(30); INPUT_HOST_SLOT(31);
+	INPUT_HOST_SLOT(32); INPUT_HOST_SLOT(33); INPUT_HOST_SLOT(34); INPUT_HOST_SLOT(35);
+	INPUT_HOST_SLOT(36); INPUT_HOST_SLOT(37); INPUT_HOST_SLOT(38); INPUT_HOST_SLOT(39);
+	INPUT_HOST_SLOT(40); INPUT_HOST_SLOT(41); INPUT_HOST_SLOT(42); INPUT_HOST_SLOT(43);
+	INPUT_HOST_SLOT(44); INPUT_HOST_SLOT(45); INPUT_HOST_SLOT(46); INPUT_HOST_SLOT(47);
+	INPUT_HOST_SLOT(48); INPUT_HOST_SLOT(49); INPUT_HOST_SLOT(50); INPUT_HOST_SLOT(51);
+	INPUT_HOST_SLOT(52);
+#undef INPUT_HOST_SLOT
+	virtual utf8 const *get_localized_string(char const *) = 0;
+};
+
+extern s_input_host *g_input_host;
+
+void input_get_key_name(short key_code, c_static_wchar_string<512> *name)
+{
+	c_static_wchar_string<512> key_string;
+	byte virtual_key = key_code_to_virtual_code(key_code);
+	s_virtual_code const *entry = &virtual_code_table[virtual_key];
+
+	switch (key_code)
+	{
+	case _key_left_bracket:
+		if (get_current_language() == _language_german)
+		{
+			user_interface_global_string_get(_string_id_key_beta, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_backslash:
+		if (get_current_language() == _language_japanese)
+		{
+			user_interface_global_string_get(_string_id_key_yen, &key_string);
+			name->set(key_string);
+		}
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_asterisk, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_right_bracket:
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_acute, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_forwardslash:
+		if (get_current_language() == _language_italian)
+		{
+			user_interface_global_string_get(_string_id_key_grave_u, &key_string);
+			name->set(key_string);
+		}
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_colon, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_quote:
+		if (get_current_language() == _language_italian)
+		{
+			user_interface_global_string_get(_string_id_key_grave_a, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_colon:
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_dollar, &key_string);
+			name->set(key_string);
+		}
+		if (get_current_language() == _language_italian)
+		{
+			user_interface_global_string_get(_string_id_key_grave_e, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case 0xdf:
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_exclamation, &key_string);
+			name->set(key_string);
+		}
+		break;
+	case _key_backquote:
+		if (get_current_language() == _language_italian)
+		{
+			user_interface_global_string_get(_string_id_key_grave_o, &key_string);
+			name->set(key_string);
+			break;
+		}
+		if (get_current_language() == _language_french)
+		{
+			user_interface_global_string_get(_string_id_key_grave_u, &key_string);
+			name->set(key_string);
+			break;
+		}
+		[[fallthrough]];
+	default:
+		if (virtual_key != 0xff && entry->valid)
+		{
+			if (entry->name != NONE)
+			{
+				user_interface_global_string_get(entry->name, &key_string);
+				name->set(key_string);
+				return;
+			}
+			if (entry->character != 0)
+			{
+				wchar_t character_string[2] = { entry->character, 0 };
+				name->set(character_string);
+				return;
+			}
+		}
+		user_interface_global_string_get((string_id)NONE, &key_string);
+		name->set(key_string);
+		break;
+	case 0xC0:
+		if (shell_has_external_host())
+		{
+			wchar_t tilde[128];
+			utf8_string_to_wchar_string(g_input_host->get_localized_string("Tilde"), tilde, NUMBEROF(tilde));
+			name->set(tilde);
+		}
+		break;
+	}
+}
+
+enum
+{
+	WM_LBUTTONDOWN = 0x0201,
+	WM_LBUTTONUP = 0x0202,
+	WM_MBUTTONDOWN = 0x0207,
+	WM_MBUTTONUP = 0x0208
+};
+
+void input_mouse_button_message(unsigned int message)
+{
+	switch (message)
+	{
+	case WM_LBUTTONDOWN:
+		input_globals.mouse.button_frames[_mouse_button_left] = 1;
+		input_globals.mouse.button_msec[_mouse_button_left] = 1;
+		break;
+	case WM_MBUTTONDOWN:
+		input_globals.mouse.button_frames[_mouse_button_middle] = 1;
+		input_globals.mouse.button_msec[_mouse_button_middle] = 1;
+		break;
+	case WM_MBUTTONUP:
+		input_globals.mouse.button_frames[_mouse_button_middle] = 0;
+		input_globals.mouse.button_msec[_mouse_button_middle] = 0;
+		break;
+	case WM_LBUTTONUP:
+		input_globals.mouse.button_frames[_mouse_button_left] = 0;
+		input_globals.mouse.button_msec[_mouse_button_left] = 0;
+		break;
+	}
+}
+
+void input_acquire_mouse(void)
+{
+	if (!input_globals.mouse_device)
+	{
+		input_initialize_mouse();
+	}
+}
+
+struct DIPROPHEADER
+{
+	dword dwSize;
+	dword dwHeaderSize;
+	dword dwObj;
+	dword dwHow;
+};
+
+struct DIPROPDWORD
+{
+	DIPROPHEADER diph;
+	dword dwData;
+};
+
+enum { DIMOFS_Z = 8, DIPH_BYOFFSET = 1, DIPROP_GRANULARITY = 3 };
+unsigned long system_milliseconds(void);
+
+void input_activate(void)
+{
+	input_globals.last_update_time = system_milliseconds();
+	input_globals.elapsed_msec = 0;
+	input_globals.active = true;
+
+	if (input_globals.mouse_device)
+	{
+		long result = input_globals.mouse_device->Acquire();
+
+		if (result >= 0)
+		{
+			DIPROPDWORD header;
+
+			header.diph.dwSize = sizeof(header);
+			header.diph.dwHeaderSize = sizeof(header.diph);
+			header.diph.dwObj = DIMOFS_Z;
+			header.diph.dwHow = DIPH_BYOFFSET;
+
+			if (input_globals.mouse_device->GetProperty(DIPROP_GRANULARITY, &header.diph) >= 0)
+			{
+				input_globals.mouse_wheel_granularity = header.dwData;
+			}
+		}
+		else
+		{
+			input_error(result, "Acquire (mouse)");
+		}
+	}
+
+	for (long device_index = 0; device_index < NUMBEROF(all_input_devices); device_index++)
+	{
+		if (all_input_devices[device_index])
+		{
+			all_input_devices[device_index]->acquire();
+		}
+	}
+}
+
+#include "rasterizer/rasterizer_globals.h"
+
+extern "C" __declspec(dllimport) int GetCursorPos(POINT *point);
+extern "C" __declspec(dllimport) int ScreenToClient(void *window, POINT *point);
+extern "C" __declspec(dllimport) int GetWindowRect(void *window, RECT *rect);
+extern "C" __declspec(dllimport) int GetClientRect(void *window, RECT *rect);
+
+void input_get_cursor_position(point2d *point)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 2254, point!=NULL);
+
+	if (!input_cursor_is_locked() && g_input_window == GetFocus() && g_input_window == GetForegroundWindow() && !main_time_is_throttled())
+	{
+		POINT coords = { 0 };
+
+		if (GetCursorPos(&coords))
+		{
+			if (ScreenToClient(g_input_window, &coords))
+			{
+				if (rasterizer_globals.display_mode == _rasterizer_display_mode_borderless)
+				{
+					RECT WindowRect;
+					RECT ClientRect;
+
+					GetWindowRect(g_input_window, &WindowRect);
+					GetClientRect(g_input_window, &ClientRect);
+
+					long border_width = (WindowRect.right - WindowRect.left) - (ClientRect.right - ClientRect.left);
+					long border_height = (WindowRect.bottom - WindowRect.top) - (ClientRect.bottom - ClientRect.top);
+
+					coords.x += (short)border_width;
+					coords.y += (short)border_height;
+				}
+
+				point->x = (short)PIN(coords.x, 0, rasterizer_globals.width);
+				point->y = (short)PIN(coords.y, 0, rasterizer_globals.height);
+				input_globals.cursor_position = *point;
+				success = true;
+			}
+			else
+			{
+				long last_error = GetLastError();
+
+				error(_error_silent, "INPUT: ScreenToClient failed (0x%x) to convert screen coordinates to window coordinates", last_error);
+			}
+		}
+		else
+		{
+			long last_error = GetLastError();
+
+			error(_error_silent, "INPUT: GetCursorPos failed (0x%x) to get the current screen coordinates of the cursor", last_error);
+		}
+	}
+
+	if (!success)
+	{
+		*point = input_globals.cursor_position;
+	}
+}
+
+enum : long
+{
+	DIERR_INVALIDPARAM = (long)0x80070057,
+	DIERR_NOINTERFACE = (long)0x80004002,
+	DIERR_GENERIC = (long)0x80004005,
+	DIERR_OUTOFMEMORY = (long)0x8007000e,
+	DIERR_UNSUPPORTED = (long)0x80004001,
+	DIERR_OLDDIRECTINPUTVERSION = (long)0x8007047e,
+	DIERR_BETADIRECTINPUTVERSION = (long)0x80070481,
+	DIERR_BADDRIVERVER = (long)0x80070077,
+	DIERR_DEVICENOTREG = (long)0x80040154,
+	DIERR_OBJECTNOTFOUND = (long)0x80070002,
+	DIERR_NOTINITIALIZED = (long)0x80070015,
+	DIERR_ALREADYINITIALIZED = (long)0x800704df,
+	DIERR_NOAGGREGATION = (long)0x80040110,
+	DIERR_OTHERAPPHASPRIO = (long)0x80070005,
+	DIERR_INPUTLOST = (long)0x8007001e,
+	DIERR_ACQUIRED = (long)0x800700aa,
+	DIERR_NOTACQUIRED = (long)0x8007000c,
+	DIERR_INSUFFICIENTPRIVS = (long)0x80040200,
+	DIERR_DEVICEFULL,
+	DIERR_MOREDATA,
+	DIERR_NOTDOWNLOADED,
+	DIERR_HASEFFECTS,
+	DIERR_NOTEXCLUSIVEACQUIRED,
+	DIERR_INCOMPLETEEFFECT,
+	DIERR_NOTBUFFERED,
+	DIERR_EFFECTPLAYING,
+	DIERR_UNPLUGGED,
+	DIERR_REPORTFULL,
+	DIERR_MAPFILEFAIL
+};
+
+void input_error(HRESULT result, char const *format, ...)
+{
+	static HRESULT last_result = DIERR_GENERIC;
+
+	char const *name = "<unknown error>";
+
+	if (result != last_result)
+	{
+		char errbuf[4096];
+		va_list arglist;
+
+		last_result = result;
+
+		va_start(arglist, format);
+		cvsnzprintf(errbuf, sizeof(errbuf), format, arglist);
+		va_end(arglist);
+
+		switch (result)
+		{
+		case DIERR_OLDDIRECTINPUTVERSION:
+			name = "DIERR_OLDDIRECTINPUTVERSION";
+			break;
+		case DIERR_BETADIRECTINPUTVERSION:
+			name = "DIERR_BETADIRECTINPUTVERSION";
+			break;
+		case DIERR_BADDRIVERVER:
+			name = "DIERR_BADDRIVERVER";
+			break;
+		case DIERR_DEVICENOTREG:
+			name = "DIERR_DEVICENOTREG";
+			break;
+		case DIERR_OBJECTNOTFOUND:
+			name = "DIERR_OBJECTNOTFOUND";
+			break;
+		case DIERR_INVALIDPARAM:
+			name = "DIERR_INVALIDPARAM";
+			break;
+		case DIERR_NOINTERFACE:
+			name = "DIERR_NOINTERFACE";
+			break;
+		case DIERR_GENERIC:
+			name = "DIERR_GENERIC";
+			break;
+		case DIERR_OUTOFMEMORY:
+			name = "DIERR_OUTOFMEMORY";
+			break;
+		case DIERR_UNSUPPORTED:
+			name = "DIERR_UNSUPPORTED";
+			break;
+		case DIERR_NOTINITIALIZED:
+			name = "DIERR_NOTINITIALIZED";
+			break;
+		case DIERR_ALREADYINITIALIZED:
+			name = "DIERR_ALREADYINITIALIZED";
+			break;
+		case DIERR_NOAGGREGATION:
+			name = "DIERR_NOAGGREGATION";
+			break;
+		case DIERR_OTHERAPPHASPRIO:
+			name = "DIERR_OTHERAPPHASPRIO";
+			break;
+		case DIERR_INPUTLOST:
+			name = "DIERR_INPUTLOST";
+			break;
+		case DIERR_ACQUIRED:
+			name = "DIERR_ACQUIRED";
+			break;
+		case DIERR_NOTACQUIRED:
+			name = "DIERR_NOTACQUIRED";
+			break;
+		case DIERR_INSUFFICIENTPRIVS:
+			name = "DIERR_INSUFFICIENTPRIVS";
+			break;
+		case DIERR_DEVICEFULL:
+			name = "DIERR_DEVICEFULL";
+			break;
+		case DIERR_MOREDATA:
+			name = "DIERR_MOREDATA";
+			break;
+		case DIERR_NOTDOWNLOADED:
+			name = "DIERR_NOTDOWNLOADED";
+			break;
+		case DIERR_HASEFFECTS:
+			name = "DIERR_HASEFFECTS";
+			break;
+		case DIERR_NOTEXCLUSIVEACQUIRED:
+			name = "DIERR_NOTEXCLUSIVEACQUIRED";
+			break;
+		case DIERR_INCOMPLETEEFFECT:
+			name = "DIERR_INCOMPLETEEFFECT";
+			break;
+		case DIERR_NOTBUFFERED:
+			name = "DIERR_NOTBUFFERED";
+			break;
+		case DIERR_EFFECTPLAYING:
+			name = "DIERR_EFFECTPLAYING";
+			break;
+		case DIERR_UNPLUGGED:
+			name = "DIERR_UNPLUGGED";
+			break;
+		case DIERR_REPORTFULL:
+			name = "DIERR_REPORTFULL";
+			break;
+		case DIERR_MAPFILEFAIL:
+			name = "DIERR_MAPFILEFAIL";
+			break;
+		}
+
+		error(_error_silent, "DirectInput: '%s' returned (%s#%d)", errbuf, name, result);
+	}
 }

@@ -55,7 +55,52 @@ void steering_control(
 	real angle_bonus,
 	real_vector2d *current_facing_vector,
 	real_vector3d *desired_facing_vector,
-	real_vector3d *output_facing_vector);
+	real_vector3d *output_facing_vector)
+{
+	actor_datum *actor = actor_get(actor_index);
+	unit_datum *unit = unit_get(unit_index);
+	character_vehicle_properties *vehicle_properties = character_vehicle_properties_get(actor_index, unit->definition_index);
+
+	match_assert(THIS_FILE, 55, vehicle_properties);
+
+	real yaw_angle = signed_angle_between_vectors2d(current_facing_vector, (real_vector2d const *)desired_facing_vector);
+	yaw_angle += angle_bonus;
+
+	if (!actor->control.overcomes_oversteer && vehicle_properties->ai_oversteer_scale > 0.0f)
+	{
+		yaw_angle *= vehicle_properties->ai_oversteer_scale;
+	}
+
+	real steering_maximum_angle;
+	if (vehicle_properties->ai_max_steering_trigger_angle > 0.0f)
+	{
+		steering_maximum_angle = k_rad * vehicle_properties->ai_max_steering_trigger_angle;
+	}
+	else
+	{
+		steering_maximum_angle = k_half_pi;
+	}
+	yaw_angle = PIN(yaw_angle, -steering_maximum_angle, steering_maximum_angle);
+
+	real delta_angle = yaw_angle - actor->control.hovering_turn.last_yaw_angle;
+	real max_delta = 2.0f * _pi;
+	if (vehicle_properties->ai_max_angle_delta > 0.0f)
+	{
+		max_delta = k_rad * vehicle_properties->ai_max_angle_delta;
+	}
+	delta_angle = PIN(delta_angle, -max_delta, max_delta);
+
+	yaw_angle = actor->control.hovering_turn.last_yaw_angle + delta_angle;
+
+	real_vector3d facing_vector;
+	facing_vector.i = current_facing_vector->i;
+	facing_vector.j = current_facing_vector->j;
+	facing_vector.k = 0.0f;
+	rotate_vector_about_axis(&facing_vector, global_up3d, sine(yaw_angle), cosine(yaw_angle));
+
+	actor->control.hovering_turn.current_yaw_angle = yaw_angle;
+	*output_facing_vector = facing_vector;
+}
 
 void stationary_steering_control(
 	long actor_index,

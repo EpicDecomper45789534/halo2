@@ -24,6 +24,192 @@
 
 /* ---------- public code */
 
+void c_particle_emitter_definition::initialize_particle(
+	c_particle_state_list const *particle_states,
+	c_particle *particle,
+	c_particle_system const *system) const
+{
+	real lifespan = m_particle_lifespan.evaluate(particle_states);
+
+	particle->m_inverse_lifespan = 1.0f / MAX(lifespan, MINIMUM_PARTICLE_LIFESPAN);
+	particle->m_angular_velocity = m_particle_angular_velocity.evaluate(particle_states) * (1.0f / 360.0f);
+
+	switch (m_emission_shape)
+	{
+	case _emission_shape_sprayer:
+		{
+			real xy_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 78, 0.0f, 2.0f * _pi);
+			real cone_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 79, 0.0f, m_emission_angle.evaluate(particle_states) * k_degrees_to_radians);
+			real sin_cone_angle = sine(cone_angle);
+
+			particle->m_position.x = 0.0f;
+			particle->m_position.y = 0.0f;
+			particle->m_position.z = 0.0f;
+			particle->m_velocity.i = cosine(cone_angle);
+			particle->m_velocity.j = sine(xy_angle) * sin_cone_angle;
+			particle->m_velocity.k = cosine(xy_angle) * sin_cone_angle;
+		}
+		break;
+	case _emission_shape_disc:
+		{
+			real xy_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 96, 0.0f, 2.0f * _pi);
+			real radius = m_emission_radius.evaluate(particle_states);
+
+			particle->m_velocity.i = 0.0f;
+			particle->m_velocity.j = sine(xy_angle);
+			particle->m_velocity.k = cosine(xy_angle);
+			particle->m_position.x = 0.0f;
+			particle->m_position.y = particle->m_velocity.j * radius;
+			particle->m_position.z = particle->m_velocity.k * radius;
+		}
+		break;
+	case _emission_shape_globe:
+		{
+			real radius = m_emission_radius.evaluate(particle_states);
+
+			_random_direction3d(get_local_random_seed_address(), NULL, THIS_FILE, 113, &particle->m_velocity);
+			particle->m_position.x = particle->m_velocity.i * radius;
+			particle->m_position.y = particle->m_velocity.j * radius;
+			particle->m_position.z = particle->m_velocity.k * radius;
+		}
+		break;
+	case _emission_shape_implode:
+		{
+			real_vector3d dir;
+			real radius;
+
+			_random_direction3d(get_local_random_seed_address(), NULL, THIS_FILE, 123, &dir);
+			radius = m_emission_radius.evaluate(particle_states);
+			particle->m_position.x = dir.i * radius;
+			particle->m_position.y = dir.j * radius;
+			particle->m_position.z = dir.k * radius;
+			particle->m_velocity.i = -dir.i;
+			particle->m_velocity.j = -dir.j;
+			particle->m_velocity.k = -dir.k;
+		}
+		break;
+	case _emission_shape_tube:
+		{
+			real xy_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 142, 0.0f, 2.0f * _pi);
+			real cone_angle = m_emission_angle.evaluate(particle_states) * k_degrees_to_radians;
+			real radius = m_emission_radius.evaluate(particle_states);
+			real sine_xy_angle = sine(xy_angle);
+			real cosine_xy_angle = cosine(xy_angle);
+			real sin_cone_angle = sine(cone_angle);
+
+			particle->m_position.x = 0.0f;
+			particle->m_position.y = sine_xy_angle * radius;
+			particle->m_position.z = cosine_xy_angle * radius;
+			particle->m_velocity.i = cosine(cone_angle);
+			particle->m_velocity.j = sine_xy_angle * sin_cone_angle;
+			particle->m_velocity.k = cosine_xy_angle * sin_cone_angle;
+		}
+		break;
+	case _emission_shape_halo:
+		{
+			real xy_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 163, 0.0f, 2.0f * _pi);
+			real cone_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 164, 0.0f, m_emission_angle.evaluate(particle_states) * k_degrees_to_radians);
+			real sin_cone_angle = sine(cone_angle);
+			real_vector3d dir;
+			real radius = m_emission_radius.evaluate(particle_states);
+
+			particle->m_velocity.i = cosine(cone_angle);
+			particle->m_velocity.j = sine(xy_angle) * sin_cone_angle;
+			particle->m_velocity.k = cosine(xy_angle) * sin_cone_angle;
+			_random_direction3d(get_local_random_seed_address(), NULL, THIS_FILE, 175, &dir);
+			particle->m_position.x = dir.i * radius;
+			particle->m_position.y = dir.j * radius;
+			particle->m_position.z = dir.k * radius;
+		}
+		break;
+	case _emission_shape_rectangle_contour:
+		{
+			long effect_index = system->get_effect_index();
+			real_point2d const *plane = effect_index != NONE ? effect_get_impact_size(system->get_effect_index()) : global_origin2d;
+			real cone_angle = m_emission_angle.evaluate(particle_states) * k_degrees_to_radians;
+			bool vertical = (real)(_random(get_local_random_seed_address(), NULL, THIS_FILE, 189) & 1) == 0.0f;
+
+			particle->m_position.x = 0.0f;
+			particle->m_velocity.i = cosine(cone_angle);
+
+			if (vertical)
+			{
+				real y_sign = (_random(get_local_random_seed_address(), NULL, THIS_FILE, 196) & 1) ? -1.0f : 1.0f;
+
+				particle->m_position.y = y_sign * plane->x;
+				particle->m_position.z = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 198, -plane->y, plane->y);
+				particle->m_velocity.j = sine(cone_angle) * y_sign;
+				particle->m_velocity.k = 0.0f;
+			}
+			else
+			{
+				real z_sign = (_random(get_local_random_seed_address(), NULL, THIS_FILE, 205) & 1) ? -1.0f : 1.0f;
+
+				particle->m_position.y = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 206, -plane->x, plane->x);
+				particle->m_position.z = z_sign * plane->y;
+				particle->m_velocity.j = 0.0f;
+				particle->m_velocity.k = sine(cone_angle) * z_sign;
+			}
+		}
+		break;
+	case _emission_shape_rectangle_area:
+		{
+			long effect_index = system->get_effect_index();
+			real_point2d const *plane = effect_index != NONE ? effect_get_impact_size(system->get_effect_index()) : global_origin2d;
+			real xy_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 219, 0.0f, 2.0f * _pi);
+			real cone_angle = m_emission_angle.evaluate(particle_states) * k_degrees_to_radians;
+			real sine_xy_angle = sine(xy_angle);
+			real cosine_xy_angle = cosine(xy_angle);
+			real sin_cone_angle = sine(cone_angle);
+
+			particle->m_position.x = 0.0f;
+			particle->m_position.y = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 227, -plane->x, plane->x);
+			particle->m_position.z = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 228, -plane->y, plane->y);
+			particle->m_velocity.i = cosine(cone_angle);
+			particle->m_velocity.j = sine_xy_angle * sin_cone_angle;
+			particle->m_velocity.k = cosine_xy_angle * sin_cone_angle;
+		}
+		break;
+	case _emission_shape_debris:
+		{
+			real xy_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 239, 0.0f, 2.0f * _pi);
+			real radius = m_emission_radius.evaluate(particle_states);
+			real sine_xy_angle = sine(xy_angle);
+			real cosine_xy_angle = cosine(xy_angle);
+
+			radius = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 244, 0.0f, radius);
+			particle->m_position.x = 0.0f;
+			particle->m_position.y = sine_xy_angle * radius;
+			particle->m_position.z = cosine_xy_angle * radius;
+			particle->m_velocity.i = 0.0f;
+			particle->m_velocity.j = 0.0f;
+			particle->m_velocity.k = 1.0f;
+		}
+		break;
+	case _emission_shape_line:
+		{
+			real xy_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 260, 0.0f, 2.0f * _pi);
+			real cone_angle = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 261, 0.0f, m_emission_angle.evaluate(particle_states) * k_degrees_to_radians);
+			real sin_cone_angle = sine(cone_angle);
+			real radius = m_emission_radius.evaluate(particle_states);
+
+			particle->m_position.x = 0.0f;
+			particle->m_position.y = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 267, -radius, radius);
+			particle->m_position.z = 0.0f;
+			particle->m_velocity.i = cosine(cone_angle);
+			particle->m_velocity.j = sine(xy_angle) * sin_cone_angle;
+			particle->m_velocity.k = cosine(xy_angle) * sin_cone_angle;
+		}
+		break;
+	default:
+		match_unreachable(THIS_FILE, 278);
+		break;
+	}
+
+	approximate_normalize3d(&particle->m_velocity);
+	scale_vector3d(&particle->m_velocity, m_particle_velocity.evaluate(particle_states), &particle->m_velocity);
+}
+
 void c_particle_emitter_definition::initialize_particle_simple(
 	c_particle_state_list *particle_states,
 	c_particle *particle,

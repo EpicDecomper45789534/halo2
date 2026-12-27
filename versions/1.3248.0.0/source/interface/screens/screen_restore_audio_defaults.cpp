@@ -41,3 +41,32 @@ c_restore_audio_defaults_setting_edit_list::c_restore_audio_defaults_setting_edi
 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
+
+void c_restore_audio_defaults_setting_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 42, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false));
+
+	if (text != NULL)
+	{
+		string_id text_id;
+
+		switch (index)
+		{
+		case _restore_audio_defaults_use_default:
+			text_id = _string_id_use_default_audio_settings;
+			break;
+		case _restore_audio_defaults_use_current:
+			text_id = _string_id_use_current_audio_settings;
+			break;
+		default:
+			text_id = _string_id_invalid;
+			break;
+		}
+
+		text->set_string_from_string_id(text_id);
+	}
+}

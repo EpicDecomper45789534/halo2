@@ -97,9 +97,25 @@ static_assert(sizeof(c_havok_contact_point) == 0x4C);
 
 struct s_physics_model_constraint_reference;
 
+class hkShape;
 class c_havok_component
 {
 public:
+	enum e_conveyor_belt_state
+	{
+		_conveyor_belt_state_none = 0,
+		_conveyor_belt_state_stopped,
+		_conveyor_belt_state_moving,
+		k_conveyor_belt_state_count
+	};
+
+	e_conveyor_belt_state get_rigid_body_conveyor_belt_state(long rigid_body_index);
+	bool const automatic_conveyor_motion_disabled() const
+	{
+		return TEST_BIT(m_flags, _automatic_conveyor_motion_disabled_bit);
+	}
+
+	bool rigid_body_calculate_fixed_position_along_z(long rigid_body_index, e_havok_group havok_group, hkShape const *shape, real dz, long iterations_count, long *ending_iteration_index);
 	long calculate_rigid_body_index_from_node_index(long node_index);
 	void rigid_body_apply_acceleration_at_point(long rigid_body_index, real_point3d const *point, real_vector3d const *acceleration);
 	real rigid_body_calculate_radius(long rigid_body_index);

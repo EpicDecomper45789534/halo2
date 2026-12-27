@@ -57,3 +57,30 @@ void c_about_dialog_edit_list::format_item(c_list_item_widget *item, e_list_item
 {
 	match_assert(THIS_FILE, 39, item!=NULL);
 }
+
+void c_screen_about_dialog_menu::update()
+{
+	wchar_t const *product_id = shell_get_product_id();
+	unsigned long version = shell_get_title_version();
+	c_text_widget *text_widget = try_and_get_nth_text_widget(_about_dialog_text_versions);
+	c_static_wchar_string<512> version_string;
+
+	if (version == NONE)
+	{
+		get_string_by_string_id(_string_id_settings_invalid_version, &version_string);
+	}
+	else
+	{
+		version_string.print(L"%u.%u.%u.%u", shell_title_version_get_major(version), shell_title_version_get_minor(version), shell_title_version_get_build(version), shell_title_version_get_qfe(version));
+	}
+
+	c_user_interface_text *text = text_widget->get_text();
+	c_static_wchar_string<512> format;
+	get_string_by_string_id(_string_id_settings_about_format, &format);
+
+	c_static_wchar_string<512> about_string;
+	about_string.print(format.get_string(), product_id, version_string.get_string());
+	text->set_string(about_string.get_string());
+
+	c_screen_with_menu::update();
+}

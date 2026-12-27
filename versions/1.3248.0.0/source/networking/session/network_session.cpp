@@ -1950,6 +1950,24 @@ bool c_network_session::desire_channel_heartbeat(long observer_index) const
 	return desire_heartbeat;
 }
 
+bool c_network_session::attempt_channel_connection(long observer_index) const
+{
+	bool attempt_connection = false;
+	if (is_host())
+	{
+		attempt_connection = true;
+	}
+	else
+	{
+		long peer_index = get_peer_from_observer_channel(observer_index);
+		if (peer_index != NONE && peer_index == m_session_host_peer_index)
+		{
+			attempt_connection = true;
+		}
+	}
+	return attempt_connection;
+}
+
 bool c_network_session::attempt_channel_reconnection(long observer_index, bool ever_connected) const
 {
 	long peer_index = get_peer_from_observer_channel(observer_index);

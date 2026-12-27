@@ -123,3 +123,14 @@ void c_campaign_options_list::dispose()
 		async_yield_until_done(&m_io_completion.done, true);
 	}
 }
+
+void c_campaign_options_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	s_format_text_item_table table[NUMBER_OF_CAMPAIGN_OPTIONS] =
+	{
+		{ _item_resume_solo_campaign, _string_id_resume_solo_campaign },
+		{ _item_restart_solo_campaign, _string_id_restart_solo_campaign },
+		{ _item_start_solo_campaign, _string_id_solo }
+	};
+	format_text_item(item, skin, 0, table, NUMBER_OF_CAMPAIGN_OPTIONS);
+}

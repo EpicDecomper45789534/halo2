@@ -24,6 +24,27 @@ long c_decorator_placement_definition::m_number_of_visible_cells;
 
 /* ---------- public code */
 
+void c_decorator_placement_definition::process_visibility(render_camera const *camera) const
+{
+	real_rectangle3d extents;
+	real_rectangle3d clipped_aabb;
+	real_plane3d const *planes;
+	c_visibility_collection *camera_collection = visibility_collection_get_global_camera_collection();
+	s_visibility_region const *region = camera_collection->get_region();
+
+	extents = region->projections[0].volume.world_bounds;
+
+	clip_aabb_to_cell(&clipped_aabb, &extents, &camera->position, k_decorator_block_fade_distance);
+
+	planes = region->projections[0].volume.world_planes;
+
+	m_number_of_visible_cells = 0;
+	if (m_decorator_cell_collections.count > 0)
+	{
+		process_visibility_helper(0, planes, &clipped_aabb, &m_grid_origin, (m_cell_count_per_dimension * k_decorator_block_size) / 2.0f);
+	}
+}
+
 void c_decorator_placement_definition::query_intersect_cells(real_rectangle3d const &bounds) const
 {
 	real_plane3d planes[6];
@@ -45,6 +66,89 @@ void c_decorator_placement_definition::query_intersect_cells(real_rectangle3d co
 	if (m_decorator_cell_collections.count > 0)
 	{
 		process_visibility_helper(0, planes, &bounds, &m_grid_origin, (m_cell_count_per_dimension * k_decorator_block_size) / 2.0f);
+	}
+}
+
+void c_decorator_placement_definition::process_visibility_helper(
+	short cell_index,
+	real_plane3d const *planes,
+	real_rectangle3d const *bounds,
+	real_point3d const *center,
+	real size) const
+{
+	if (cell_index == NONE)
+	{
+		return;
+	}
+
+	c_decorator_cell_collection const &cell = get_decorator_collection(cell_index);
+
+	if (bounds->x0 > center->x + size || bounds->x1 < center->x - size
+		|| bounds->y0 > center->y + size || bounds->y1 < center->y - size
+		|| bounds->z0 > center->z + size || bounds->z1 < center->z - size)
+	{
+		return;
+	}
+	else
+	{
+		if (size - k_decorator_block_half_size < _real_epsilon && size - k_decorator_block_half_size > -_real_epsilon)
+		{
+			bool culled = frustum_cull_cell(center, size, planes);
+
+			if (!culled && VALID_INDEX(m_number_of_visible_cells, k_max_number_of_visible_cells))
+			{
+				m_visible_cells[m_number_of_visible_cells].cell_index = cell_index;
+				m_visible_cells[m_number_of_visible_cells].center = *center;
+				m_number_of_visible_cells++;
+			}
+
+			return;
+		}
+
+		match_assert(THIS_FILE, 144, &cell);
+
+		real_point3d child_center;
+		real half_size = 0.5f * size;
+
+		child_center.x = center->x - half_size;
+		child_center.y = center->y - half_size;
+		child_center.z = center->z - half_size;
+		process_visibility_helper(cell.m_child_indices[0], planes, bounds, &child_center, half_size);
+
+		child_center.x = center->x - half_size;
+		child_center.y = center->y - half_size;
+		child_center.z = center->z + half_size;
+		process_visibility_helper(cell.m_child_indices[1], planes, bounds, &child_center, half_size);
+
+		child_center.x = center->x - half_size;
+		child_center.y = center->y + half_size;
+		child_center.z = center->z - half_size;
+		process_visibility_helper(cell.m_child_indices[2], planes, bounds, &child_center, half_size);
+
+		child_center.x = center->x - half_size;
+		child_center.y = center->y + half_size;
+		child_center.z = center->z + half_size;
+		process_visibility_helper(cell.m_child_indices[3], planes, bounds, &child_center, half_size);
+
+		child_center.x = center->x + half_size;
+		child_center.y = center->y - half_size;
+		child_center.z = center->z - half_size;
+		process_visibility_helper(cell.m_child_indices[4], planes, bounds, &child_center, half_size);
+
+		child_center.x = center->x + half_size;
+		child_center.y = center->y - half_size;
+		child_center.z = center->z + half_size;
+		process_visibility_helper(cell.m_child_indices[5], planes, bounds, &child_center, half_size);
+
+		child_center.x = center->x + half_size;
+		child_center.y = center->y + half_size;
+		child_center.z = center->z - half_size;
+		process_visibility_helper(cell.m_child_indices[6], planes, bounds, &child_center, half_size);
+
+		child_center.x = center->x + half_size;
+		child_center.y = center->y + half_size;
+		child_center.z = center->z + half_size;
+		process_visibility_helper(cell.m_child_indices[7], planes, bounds, &child_center, half_size);
 	}
 }
 
