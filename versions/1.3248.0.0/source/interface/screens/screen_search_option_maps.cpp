@@ -22,6 +22,8 @@
 
 /* ---------- constants */
 
+#undef memset
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\screens\\screen_search_option_maps.cpp"
 
 /* ---------- public code */
@@ -106,8 +108,8 @@ void c_search_option_maps_edit_list::setting_selected(s_event_record *const &eve
 	if (absolute_index != _search_option_maps_specific)
 	{
 		profile->search.map_id = _map_id_none;
-		csmemset(&profile->search.custom_map_id, 0, sizeof(profile->search.custom_map_id));
-		csmemset(profile->search.custom_map_name, 0, sizeof(profile->search.custom_map_name));
+		memset(&profile->search.custom_map_id, 0, sizeof(profile->search.custom_map_id));
+		memset(profile->search.custom_map_name, 0, sizeof(profile->search.custom_map_name));
 	}
 
 	user_interface_save_edit_player_profile_nonblocking();
