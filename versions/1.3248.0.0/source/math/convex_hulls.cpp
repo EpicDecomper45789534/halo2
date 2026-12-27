@@ -1,3 +1,4 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 /* ---------- headers */
 
 #include "cseries/cseries.h"
@@ -571,24 +572,6 @@ static short points_dimension2d(short count, real_point2d const *points)
 	return dimension;
 }
 
-/* Two vector_from_points2d calls share the origin unless the second assertion fails. */
-static inline void vectors_from_points2d(real_point2d const *a, real_point2d const *b, real_point2d const *c, real_vector2d *edge, real_vector2d *test)
-{
-	match_display_assert(REAL_MATH_H, 967, a && b && edge, "a && b && result", true);
-	real x = a->x;
-	edge->i = b->x - x;
-	real y = a->y;
-	edge->j = b->y - y;
-	if (!(a && c && test))
-	{
-		match_display_assert(REAL_MATH_H, 967, false, "a && b && result", true);
-		x = a->x;
-		y = a->y;
-	}
-	test->i = c->x - x;
-	test->j = c->y - y;
-}
-
 bool convex_hull2d_test_point(short count, real_point2d const *points, real_point2d const *point, real epsilon)
 {
 	bool inside = true;
@@ -600,7 +583,8 @@ bool convex_hull2d_test_point(short count, real_point2d const *points, real_poin
 		real_vector2d edge_vector;
 		real_vector2d test_vector;
 
-		vectors_from_points2d(point0, point1, point, &edge_vector, &test_vector);
+		vector_from_points2d(point0, point1, &edge_vector);
+		vector_from_points2d(point0, point, &test_vector);
 
 		if (cross_product2d(&edge_vector, &test_vector) < -epsilon)
 		{
@@ -626,7 +610,8 @@ bool convex_hull2d_test_vector(short count, real_point2d const *points, real_poi
 		real_vector2d edge_vector;
 		real_vector2d test_vector;
 
-		vectors_from_points2d(point0, point1, point, &edge_vector, &test_vector);
+		vector_from_points2d(point0, point1, &edge_vector);
+		vector_from_points2d(point0, point, &test_vector);
 
 		real vector_cross_edge = cross_product2d(vector, &edge_vector);
 		real edge_cross_test = cross_product2d(&edge_vector, &test_vector);
@@ -858,7 +843,9 @@ bool convex_hull3d_begin(short point_count, real_point3d const *points, short ve
 
 			vector_from_points3d(&points[point0_index], &points[point_index], &v1);
 			scale_vector3d(&v0, dot_product3d(&v1, &v0) / magnitude_squared3d(&v0), &v0);
-			d2 = distance_squared3d((real_point3d const *)&v0, (real_point3d const *)&v1);
+			real_vector3d delta;
+			subtract_vectors3d(&v1, &v0, &delta);
+			d2 = magnitude_squared3d(&delta);
 
 			if (d2 > d)
 			{
@@ -1091,4 +1078,424 @@ bool convex_hull3d_test_vector(short point_count, real_point3d const *points, sh
 	}
 
 	return hit;
+}
+
+bool convex_hull2d_verify(short point_count, real_point2d const *points, short hull_count, short const *hull_indices, real epsilon)
+{
+	real winding = 0.0f;
+	short hull_index;
+
+	for (hull_index = 0; hull_index < hull_count; hull_index++)
+	{
+		real_point2d const *point0 = &points[hull_indices[hull_index - 1 >= 0 ? hull_index - 1 : hull_count - 1]];
+		real_point2d const *point1 = &points[hull_indices[hull_index]];
+		real_point2d const *point2 = &points[hull_indices[hull_index + 1 < hull_count ? hull_index + 1 : 0]];
+
+		real_vector2d edge0;
+		real_vector2d edge1;
+
+		vector_from_points2d(point0, point1, &edge0);
+		vector_from_points2d(point1, point2, &edge1);
+
+		if (cross_product2d(&edge0, &edge1) < -epsilon)
+		{
+			return false;
+		}
+
+		winding += angle_between_vectors2d(&edge0, &edge1);
+	}
+
+	return (real)fabs(winding - k_full_circle) < 0.001f;
+}
+
+bool convex_hull2d_test_circle(short count, real_point2d const *points, real_point2d const *p, real radius)
+{
+	bool inside = true;
+	real radius_squared = radius * radius;
+
+	for (short point_index = 0; point_index < count; point_index++)
+	{
+		real_point2d const *p0 = &points[point_index];
+		real_point2d const *p1 = &points[(point_index + 1 < count) ? point_index + 1 : 0];
+		real_vector2d p0p1;
+		real_vector2d p0p;
+
+		vector_from_points2d(p0, p1, &p0p1);
+		vector_from_points2d(p0, p, &p0p);
+
+		real magnitude_squared = magnitude_squared2d(&p0p1);
+
+		if (magnitude_squared != 0.0f)
+		{
+			real cross = cross_product2d(&p0p, &p0p1);
+
+			if (cross > 0.0f && cross * cross > radius_squared * magnitude_squared)
+			{
+				inside = false;
+				break;
+			}
+		}
+	}
+
+	return inside;
+}
+
+bool convex_hull2d_test_point_indexed(short count, short const *indices, real_point2d const *points, real_point2d const *point, real epsilon)
+{
+	bool inside = true;
+
+	for (short point_index = 0; point_index < count; point_index++)
+	{
+		real_point2d const *point0 = &points[indices[point_index]];
+		real_point2d const *point1 = &points[indices[(point_index + 1 < count) ? point_index + 1 : 0]];
+		real_vector2d edge_vector;
+		real_vector2d test_vector;
+
+		vector_from_points2d(point0, point1, &edge_vector);
+		vector_from_points2d(point0, point, &test_vector);
+
+		if (cross_product2d(&edge_vector, &test_vector) < -epsilon)
+		{
+			inside = false;
+			break;
+		}
+	}
+
+	return inside;
+}
+
+bool convex_hull2d_intersects_box2d(long convex_hull_point_count, real_point2d *convex_hull_points, real_rectangle2d *bounds)
+{
+	bool intersect = false;
+	long count;
+	long const k_vertices_per_box_count = 4;
+	long const box_indices[k_vertices_per_box_count][2] = { { 0, 0 }, { 0, 1 }, { 1, 1 }, { 1, 0 } };
+
+	for (count = 0; count < convex_hull_point_count && !intersect; count++)
+	{
+		intersect |= point_in_rectangle2d(&convex_hull_points[count], bounds);
+	}
+
+	for (count = 0; count < k_vertices_per_box_count && !intersect; count++)
+	{
+		real_point2d point;
+
+		point.x = bounds->n[box_indices[count][0]];
+		point.y = bounds->n[box_indices[count][1]];
+
+		intersect |= convex_hull2d_test_point((short)convex_hull_point_count, convex_hull_points, &point, k_real_epsilon);
+	}
+
+	for (count = 0; count < convex_hull_point_count && !intersect; count++)
+	{
+		real_vector2d vec;
+
+		vector_from_points2d(&convex_hull_points[count], &convex_hull_points[(count + 1) % convex_hull_point_count], &vec);
+
+		intersect |= vector_intersects_rectangle2d(&convex_hull_points[count], &vec, bounds);
+	}
+
+	return intersect;
+}
+
+bool convex_polygon3d_verify(short count, real_point3d const *points)
+{
+	short vertex_index;
+	real_vector3d cross;
+	real_vector3d v1v0;
+	real_vector3d v1v2;
+
+	vector_from_points3d(&points[1], &points[0], &v1v0);
+	vector_from_points3d(&points[1], &points[2], &v1v2);
+	cross_product3d(&v1v0, &v1v2, &cross);
+
+	for (vertex_index = 0; vertex_index < count; vertex_index++)
+	{
+		real_point3d const *v0 = vertex_index == 0 ? &points[count - 1] : &points[vertex_index - 1];
+		real_point3d const *v1 = &points[vertex_index];
+		real_point3d const *v2 = vertex_index == count - 1 ? &points[0] : &points[vertex_index + 1];
+
+		if (!valid_real_point3d(v1))
+		{
+			return false;
+		}
+
+		real_vector3d v1v0;
+		real_vector3d v1v2;
+		real_vector3d my_cross;
+
+		vector_from_points3d(v1, v0, &v1v0);
+		vector_from_points3d(v1, v2, &v1v2);
+		cross_product3d(&v1v0, &v1v2, &my_cross);
+
+		if (dot_product3d(&my_cross, &cross) < -0.000001f)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+bool convex_hull3d_expand(short point_count, real_point3d const *points, short vertex_count, vertex3d *vertices, short edge_count, edge3d *edges, short surface_count, surface3d *surfaces, short point_index)
+{
+	match_assert(THIS_FILE, 2474, points);
+	match_assert(THIS_FILE, 2475, vertices);
+	match_assert(THIS_FILE, 2476, edges);
+	match_assert(THIS_FILE, 2477, surfaces);
+
+	if (point_index < 0 || point_index >= point_count)
+	{
+		return false;
+	}
+	else
+	{
+		real_point3d const *point = &points[point_index];
+		short first_boundary_edge_index = NONE;
+
+		{
+			bool inside = true;
+
+			for (short surface_index = 0; surface_index < surface_count; surface_index++)
+			{
+				surface3d const *surface = &surfaces[surface_index];
+
+				if (surface->extant && plane3d_distance_to_point(&surface->plane, point) > global_convex_hull3d_delta)
+				{
+					inside = false;
+					break;
+				}
+			}
+
+			if (inside)
+			{
+				return true;
+			}
+		}
+
+		for (short surface_index = 0; surface_index < surface_count; surface_index++)
+		{
+			surface3d *surface = &surfaces[surface_index];
+
+			if (surface->extant)
+			{
+				surface->extant = !(plane3d_distance_to_point(&surface->plane, point) > -global_convex_hull3d_epsilon);
+			}
+		}
+
+		for (short edge_index = 0; edge_index < edge_count; edge_index++)
+		{
+			edge3d *edge = &edges[edge_index];
+
+			if (edge->extant)
+			{
+				surface3d const *surface0 = &surfaces[edge->surface_indices[0]];
+				surface3d const *surface1 = &surfaces[edge->surface_indices[1]];
+
+				if (edge->surface_indices[0] < 0 || edge->surface_indices[0] >= surface_count || edge->surface_indices[1] < 0 || edge->surface_indices[1] >= surface_count)
+				{
+					return false;
+				}
+
+				edge->extant = surface0->extant || surface1->extant;
+
+				if (edge->extant && surface0->extant != surface1->extant)
+				{
+					if (!surface0->extant)
+					{
+						edge->surface_indices[0] = NONE;
+					}
+					else
+					{
+						edge->surface_indices[1] = NONE;
+					}
+
+					if (first_boundary_edge_index == NONE)
+					{
+						first_boundary_edge_index = edge_index;
+					}
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 2574, first_boundary_edge_index!=NONE);
+
+		for (short vertex_index = 0; vertex_index < vertex_count; vertex_index++)
+		{
+			vertex3d *vertex = &vertices[vertex_index];
+
+			if (vertex->extant)
+			{
+				short first_good_edge_index = NONE;
+				short last_good_edge_index = NONE;
+				short edge_index = (short)vertex->edge_index;
+
+				do
+				{
+					edge3d const *edge = &edges[edge_index];
+
+					match_assert(THIS_FILE, 2596, edge_index>=0 && edge_index<edge_count);
+					match_assert(THIS_FILE, 2597, edge->vertex_indices[0]==vertex_index || edge->vertex_indices[1]==vertex_index);
+
+					if (edge->extant)
+					{
+						if (last_good_edge_index == NONE)
+						{
+							first_good_edge_index = edge_index;
+						}
+						else
+						{
+							edge3d *last_good_edge = &edges[last_good_edge_index];
+
+							last_good_edge->edge_indices[last_good_edge->vertex_indices[0] == vertex_index] = edge_index;
+						}
+
+						last_good_edge_index = edge_index;
+					}
+
+					edge_index = (short)edge->edge_indices[edge->vertex_indices[0] == vertex_index];
+				}
+				while (edge_index != vertex->edge_index);
+
+				if (last_good_edge_index == NONE)
+				{
+					vertex->extant = false;
+				}
+				else
+				{
+					edge3d *last_good_edge = &edges[last_good_edge_index];
+
+					vertex->edge_index = first_good_edge_index;
+					last_good_edge->edge_indices[last_good_edge->vertex_indices[0] == vertex_index] = first_good_edge_index;
+				}
+			}
+		}
+
+		{
+			short new_vertex_index;
+			short first_new_edge_index = NONE;
+			short last_new_edge_index = NONE;
+			short edge_index = first_boundary_edge_index;
+
+			for (new_vertex_index = 0; new_vertex_index < vertex_count; new_vertex_index++)
+			{
+				if (!vertices[new_vertex_index].extant)
+				{
+					break;
+				}
+			}
+
+			if (new_vertex_index >= vertex_count)
+			{
+				return false;
+			}
+
+			do
+			{
+				edge3d *edge = &edges[edge_index];
+				short new_surface_index;
+				short new_edge_index;
+
+				match_assert(THIS_FILE, 2665, edge_index>=0 && edge_index<edge_count);
+				match_assert(THIS_FILE, 2666, edge->extant);
+				match_assert(THIS_FILE, 2667, edge->vertex_indices[0]>=0 && edge->vertex_indices[0]<vertex_count);
+				match_assert(THIS_FILE, 2668, edge->vertex_indices[1]>=0 && edge->vertex_indices[1]<vertex_count);
+				match_assert(THIS_FILE, 2669, (edge->surface_indices[0]==NONE)!=(edge->surface_indices[1]==NONE));
+
+				for (new_surface_index = 0; new_surface_index < surface_count; new_surface_index++)
+				{
+					if (!surfaces[new_surface_index].extant)
+					{
+						break;
+					}
+				}
+
+				if (new_surface_index >= surface_count)
+				{
+					return false;
+				}
+
+				for (new_edge_index = 0; new_edge_index < edge_count; new_edge_index++)
+				{
+					if (!edges[new_edge_index].extant)
+					{
+						break;
+					}
+				}
+
+				if (new_edge_index >= edge_count)
+				{
+					return false;
+				}
+
+				{
+					surface3d *new_surface = &surfaces[new_surface_index];
+					vertex3d const *vertex1 = &vertices[edge->vertex_indices[edge->surface_indices[0] != NONE]];
+					vertex3d const *vertex2 = &vertices[edge->vertex_indices[edge->surface_indices[1] != NONE]];
+
+					match_assert(THIS_FILE, 2704, vertex1->extant);
+					match_assert(THIS_FILE, 2705, vertex1->point_index>=0 && vertex1->point_index<point_count);
+					match_assert(THIS_FILE, 2707, vertex2->extant);
+					match_assert(THIS_FILE, 2708, vertex2->point_index>=0 && vertex2->point_index<point_count);
+
+					new_surface->extant = true;
+					plane3d_from_points(&new_surface->plane, &points[point_index], &points[vertex1->point_index], &points[vertex2->point_index]);
+					new_surface->edge_index = edge_index;
+
+					{
+						edge3d *new_edge = &edges[new_edge_index];
+
+						new_edge->extant = true;
+						new_edge->vertex_indices[0] = edge->vertex_indices[edge->surface_indices[1] != NONE];
+						new_edge->vertex_indices[1] = new_vertex_index;
+						new_edge->edge_indices[0] = last_new_edge_index;
+						new_edge->edge_indices[1] = edge->edge_indices[edge->surface_indices[0] != NONE];
+						new_edge->surface_indices[0] = new_surface_index;
+						new_edge->surface_indices[1] = NONE;
+
+						edge->edge_indices[edge->surface_indices[0] != NONE] = new_edge_index;
+						edge->surface_indices[edge->surface_indices[0] != NONE] = new_surface_index;
+
+						if (last_new_edge_index == NONE)
+						{
+							first_new_edge_index = new_edge_index;
+						}
+						else
+						{
+							edge3d *last_new_edge = &edges[last_new_edge_index];
+
+							last_new_edge->surface_indices[1] = new_surface_index;
+						}
+
+						last_new_edge_index = new_edge_index;
+						edge_index = (short)new_edge->edge_indices[1];
+					}
+				}
+			}
+			while (edge_index != first_boundary_edge_index);
+
+			{
+				vertex3d *new_vertex = &vertices[new_vertex_index];
+
+				new_vertex->extant = true;
+				new_vertex->point_index = point_index;
+				new_vertex->edge_index = first_new_edge_index;
+			}
+
+			{
+				edge3d *first_new_edge = &edges[first_new_edge_index];
+				edge3d *last_new_edge = &edges[last_new_edge_index];
+
+				first_new_edge->edge_indices[0] = last_new_edge_index;
+				last_new_edge->surface_indices[1] = first_new_edge->surface_indices[0];
+			}
+		}
+	}
+
+	return true;
+}
+
+bool convex_hull3d_verify(short point_count, real_point3d const *points, short vertex_count, vertex3d const *vertices, short edge_count, edge3d const *edges, short surface_count, surface3d const *surfaces)
+{
+	return true;
 }

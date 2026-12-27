@@ -620,7 +620,126 @@ void game_create_players(void)
 	player_training_notify_players_created();
 }
 
-bool game_options_verify(game_options const *options);
+#pragma push_macro("memcmp")
+#undef memcmp
+bool game_options_verify(game_options const *options)
+{
+	bool valid = true;
+
+	match_assert(THIS_FILE, 1267, options);
+
+	valid = valid && options->game_mode >= _game_mode_none && options->game_mode < k_game_mode_count;
+	valid = valid && options->game_simulation >= _game_simulation_none && options->game_simulation < k_game_simulation_count;
+	valid = valid && options->game_tick_rate > 0 && options->game_tick_rate <= k_game_tick_rate_maximum;
+	valid = valid && (options->load_map_securely || csstrnlen(options->scenario_path, NUMBEROF(options->scenario_path)) > 0);
+	valid = valid && options->initial_bsp_index >= 0 && options->initial_bsp_index < k_maximum_structure_bsps;
+	valid = valid && options->game_playback >= _game_playback_none && options->game_playback < k_game_playback_count;
+	valid = valid && (!options->unknown2BC || options->game_playback == _game_playback_none);
+
+	if (valid)
+	{
+		long player_count = 0;
+
+		valid = valid && VALID_BITS(options->machines.machine_valid_mask, k_maximum_machines);
+		for (long machine_index = 0; machine_index < k_maximum_machines; machine_index++)
+		{
+			if (TEST_BIT(options->machines.machine_valid_mask, machine_index))
+			{
+				for (long other_machine_index = machine_index + 1; other_machine_index < k_maximum_machines; other_machine_index++)
+				{
+					if (TEST_BIT(options->machines.machine_valid_mask, other_machine_index))
+					{
+						valid = valid && memcmp(&options->machines.machine_identifiers[machine_index], &options->machines.machine_identifiers[other_machine_index], sizeof(s_machine_identifier)) != 0;
+					}
+				}
+			}
+		}
+
+		for (long player_index = 0; player_index < k_maximum_players; player_index++)
+		{
+			if (options->players[player_index].valid)
+			{
+				player_count++;
+
+				valid = valid && options->players[player_index].user_index >= 0 && options->players[player_index].user_index < k_number_of_users;
+				valid = valid && memcmp(&options->players[player_index].player_identifier, g_zero_buffer, sizeof(s_player_identifier)) != 0;
+				for (long other_player_index = player_index + 1; other_player_index < k_maximum_players; other_player_index++)
+				{
+					if (options->players[other_player_index].valid)
+					{
+						valid = valid && memcmp(&options->players[player_index].player_identifier, &options->players[other_player_index].player_identifier, sizeof(s_player_identifier)) != 0;
+					}
+				}
+
+				if (options->players[player_index].player_left_game)
+				{
+					valid = valid && memcmp(&options->players[player_index].machine_identifier, g_zero_buffer, sizeof(s_machine_identifier)) == 0;
+				}
+				else
+				{
+					long player_machine_index = NONE;
+					for (long test_machine_index = 0; test_machine_index < k_maximum_machines; test_machine_index++)
+					{
+						if (TEST_BIT(options->machines.machine_valid_mask, test_machine_index) && memcmp(&options->players[player_index].machine_identifier, &options->machines.machine_identifiers[test_machine_index], sizeof(s_machine_identifier))==0)
+						{
+							player_machine_index = test_machine_index;
+							break;
+						}
+					}
+					valid = valid && player_machine_index != NONE;
+				}
+			}
+		}
+
+		switch (options->game_mode)
+		{
+		case _game_mode_campaign:
+			if (game_in_editor())
+			{
+				valid = valid && player_count >= 1;
+			}
+			else
+			{
+				valid = valid && options->campaign_difficulty >= 0 && options->campaign_difficulty < k_campaign_difficulty_levels_count;
+				if (options->campaign_is_cooperative)
+				{
+					valid = valid && player_count > 1 && player_count <= 2;
+				}
+				else
+				{
+					valid = valid && player_count == 1;
+				}
+			}
+			valid = valid && options->machines.local_machine_exists;
+			break;
+		case _game_mode_multiplayer:
+			if (options->dedicated)
+			{
+				valid = valid && player_count >= 0;
+			}
+			else
+			{
+				valid = valid && player_count >= 1;
+			}
+			valid = valid && player_count <= k_maximum_players;
+			valid = valid && options->machines.local_machine_exists;
+			break;
+		case _game_mode_ui_shell:
+			valid = valid && player_count >= 1;
+			valid = valid && options->machines.local_machine_exists;
+			break;
+		case _game_mode_editor:
+		case _game_mode_tool:
+			break;
+		default:
+			valid = false;
+			break;
+		}
+	}
+
+	return valid;
+}
+#pragma pop_macro("memcmp")
 
 int __cdecl sort_controllers_ascending(void const *p1, void const *p2)
 {

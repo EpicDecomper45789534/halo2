@@ -6,16 +6,19 @@ enum hkShapeType
 {
 	HK_SHAPE_CONVEX = 1,
 	HK_SHAPE_COLLECTION = 2,
+	HK_SHAPE_BV_TREE = 3,
 	HK_SHAPE_SPHERE = 4,
 	HK_SHAPE_TRIANGLE = 5,
 	HK_SHAPE_BOX = 6,
 	HK_SHAPE_CAPSULE = 7,
 	HK_SHAPE_CONVEX_VERTICES = 8,
+	HK_SHAPE_MULTI_SPHERE = 9,
 	HK_SHAPE_LIST = 10,
 	HK_SHAPE_TRIANGLE_COLLECTION = 11,
 	HK_SHAPE_BV = 17,
 	HK_SHAPE_MOPP = 19,
 	HK_SHAPE_TRANSFORM = 21,
+	HK_SHAPE_UTILITY_CONVEX_SWEEP = 23,
 	HK_SHAPE_COLLISION_SURFACE = 24
 };
 
@@ -40,7 +43,7 @@ public:
 	virtual void unknown_slot_38() = 0;
 	virtual void unknown_slot_40() = 0;
 	virtual void unknown_slot_48() = 0;
-	virtual void unknown_slot_50() = 0;
+	virtual long getNumChildShapes() const = 0;
 	virtual unsigned long getFirstKey() const = 0;
 	virtual void unknown_slot_60() = 0;
 	virtual hkShape const *getChildShape(unsigned long key, AllocBuffer &buffer) const = 0;

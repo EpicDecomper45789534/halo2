@@ -4878,3 +4878,33 @@ void game_engine_send_medal_event(long cause_player_index, long effect_player_in
 		game_engine_send_event(&event_data);
 	}
 }
+
+void game_engine_globals_build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data)
+{
+	match_assert(THIS_FILE, 10727, current_game_engine());
+
+	current_game_engine()->build_simulation_update(update_mask, state_data_size, state_data);
+}
+
+bool game_engine_globals_apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data)
+{
+	match_assert(THIS_FILE, 10740, current_game_engine());
+
+	bool update_success = current_game_engine()->apply_simulation_update(update_mask, state_data_size, state_data);
+	return update_success;
+}
+
+void game_engine_globals_build_player_update(short player_absolute_index, unsigned long *update_mask, long state_data_size, void *state_data)
+{
+	match_assert(THIS_FILE, 10763, current_game_engine());
+
+	current_game_engine()->build_player_update(player_absolute_index, update_mask, state_data_size, state_data);
+}
+
+bool game_engine_globals_apply_player_update(short player_absolute_index, unsigned long update_mask, long state_data_size, void const *state_data)
+{
+	match_assert(THIS_FILE, 10777, current_game_engine());
+
+	bool update_success = current_game_engine()->apply_player_update(player_absolute_index, update_mask, state_data_size, state_data);
+	return update_success;
+}

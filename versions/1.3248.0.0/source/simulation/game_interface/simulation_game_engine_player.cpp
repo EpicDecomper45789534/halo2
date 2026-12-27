@@ -446,3 +446,46 @@ bool c_simulation_game_engine_player_entity_definition::entity_state_lossy_compa
 
 	return result;
 }
+
+__declspec(noinline) long game_engine_player_get_absolute_index_from_gamestate(long gamestate_index)
+{
+	match_assert(THIS_FILE, 950, gamestate_index != NONE);
+
+	for (long absolute_player_index = 0; absolute_player_index < k_maximum_multiplayer_players; absolute_player_index++)
+	{
+		if (game_engine_globals_get_player_entity((short)absolute_player_index) == gamestate_index)
+			return absolute_player_index;
+	}
+
+	return NONE;
+}
+
+bool c_simulation_game_engine_player_entity_definition::build_updated_state_data(
+	s_simulation_entity const *entity,
+	unsigned long *update_mask,
+	long update_state_data_size,
+	void *update_state_data)
+{
+	bool updated_state_data = false;
+	long absolute_player_index;
+
+	match_assert(THIS_FILE, 542, update_state_data_size==state_data_size());
+	match_assert(THIS_FILE, 543, update_state_data);
+	match_assert(THIS_FILE, 544, entity);
+	match_assert(THIS_FILE, 545, entity->entity_type==entity_type());
+	match_assert(THIS_FILE, 546, entity->gamestate_index != NONE);
+
+	absolute_player_index = game_engine_player_get_absolute_index_from_gamestate(entity->gamestate_index);
+
+	if (absolute_player_index != NONE)
+	{
+		game_engine_globals_build_player_update(absolute_player_index, update_mask, update_state_data_size, update_state_data);
+		updated_state_data = true;
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:game-engine: player not found for entity index [%d]", entity->entity_index));
+	}
+
+	return updated_state_data;
+}

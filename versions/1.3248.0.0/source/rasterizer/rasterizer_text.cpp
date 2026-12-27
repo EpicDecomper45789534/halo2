@@ -595,3 +595,87 @@ void rasterizer_draw_wchar_string_shader(rectangle2d const *bounds, wchar_t cons
 	wchar_string_to_utf32_string(string, utf32_string, NUMBEROF(utf32_string));
 	rasterizer_draw_utf32_string_scaled(bounds, NULL, NULL, 0, utf32_string, scale, NULL, NULL, true);
 }
+
+bool rasterizer_text_cache_is_initialized(void)
+{
+	return hardware_character_cache_globals.initialized;
+}
+
+bool rasterizer_text_cache_initialize(void)
+{
+	bool success = true;
+	bitmap_data *bitmap;
+	word bitmap_flags = 0;
+
+	match_assert(THIS_FILE, 142, !hardware_character_cache_globals.initialized);
+
+	bitmap = bitmap_2d_new(k_hardware_character_cache_bitmap_width, k_hardware_character_cache_bitmap_height, 0, _bitmap_format_a8r8g8b8, bitmap_flags);
+	if (bitmap)
+	{
+		memset(&hardware_character_cache_globals, 0, sizeof(hardware_character_cache_globals));
+		if (rasterizer_bitmap_new(bitmap))
+		{
+			hardware_character_cache_globals.bitmap = bitmap;
+			hardware_character_cache_globals.initialized = true;
+			hardware_character_cache_globals.x0 = 1;
+			hardware_character_cache_globals.y0 = 1;
+
+			void *base_address = bitmap_2d_address(hardware_character_cache_globals.bitmap, 0, 0, 0);
+			memset(base_address, 0, bitmap_get_pixel_data_size(hardware_character_cache_globals.bitmap));
+			rectangle2d dirty_rect;
+			dirty_rect.x0 = dirty_rect.y0 = 0;
+			dirty_rect.x1 = hardware_character_cache_globals.bitmap->width - 1;
+			dirty_rect.y1 = hardware_character_cache_globals.bitmap->height - 1;
+			rasterizer_bitmap_2d_changed_rect(hardware_character_cache_globals.bitmap, &dirty_rect, true);
+		}
+		else
+		{
+			error(_error_silent, "### ERROR failed to initialize hardware text cache");
+			success = false;
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR failed to initialize hardware text cache");
+		success = false;
+	}
+	unlock_rasterizer_text_data();
+
+	for (long hardware_character_index = 0; hardware_character_index < hardware_character_cache_globals.hardware_character_data.get_count(); hardware_character_index++)
+	{
+		s_hardware_character *hardware_character = &hardware_character_cache_globals.hardware_character_data[hardware_character_index];
+
+		memset(hardware_character, 0, sizeof(s_hardware_character));
+		hardware_character->character_data_index = _character_data_index_none;
+	}
+
+	return success;
+}
+
+void rasterizer_text_cache_flush(void)
+{
+	lock_rasterizer_text_data();
+	if (hardware_character_cache_globals.initialized)
+	{
+		for (long character_index = 0; character_index < k_hardware_character_count; character_index++)
+		{
+			if (hardware_character_cache_globals.hardware_character_data[character_index].character_data_index != _character_data_index_none)
+			{
+				rasterizer_text_flush_hardware_character(character_index);
+			}
+		}
+	}
+	unlock_rasterizer_text_data();
+}
+
+void rasterizer_text_cache_dispose(void)
+{
+	lock_rasterizer_text_data();
+	if (hardware_character_cache_globals.initialized)
+	{
+		rasterizer_text_cache_flush();
+		bitmap_delete(hardware_character_cache_globals.bitmap);
+		hardware_character_cache_globals.initialized = false;
+	}
+	unlock_rasterizer_text_data();
+}

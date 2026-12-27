@@ -52,7 +52,9 @@ struct s_physics_model_rigid_body
 	short node_index;
 	byte unknown02[0x38 - 2];
 	hkShape const *shape;
-	byte unknown40[0xA0 - 0x40];
+	byte unknown40[0x10];
+	byte center_of_mass[0x10];
+	byte unknown60[0xA0 - 0x60];
 };
 static_assert(sizeof(s_physics_model_rigid_body) == 0xA0);
 
@@ -85,3 +87,55 @@ static_assert(sizeof(s_physics_model_primitive) == 0x20);
 
 #define PHYSICS_MODEL_DEFINITIONS_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\physics_model_definitions.h"
 s_physics_model_primitive const *hkShape_get_primitive(hkShape const *shape);
+
+enum e_physics_model_phantom_flags
+{
+	_physics_model_phantom_flag_generates_effects_bit = 0,
+	_physics_model_phantom_flag_treat_accelerations_as_forces_bit,
+	_physics_model_phantom_flag_negates_gravity_bit,
+	_physics_model_phantom_flag_ignores_players_bit,
+	_physics_model_phantom_flag_ignores_nonplayers_bit,
+	_physics_model_phantom_flag_ignores_first_object_type_bit,
+	_physics_model_phantom_flag_localizes_physics_bit = 24,
+	_physics_model_phantom_flag_disable_linear_damping_bit,
+	_physics_model_phantom_flag_disable_angular_damping_bit,
+	_physics_model_phantom_flag_ignores_dead_bipeds_bit,
+
+	k_physics_model_phantom_flags_count
+};
+
+struct s_physics_model_phantom_type
+{
+	unsigned long flags;
+	char minimum_physics_size;
+	char maximum_physics_size;
+	short pad0;
+	string_id marker_name;
+	string_id alignment_marker_name;
+	real pad1[2];
+	real hookes_law_e;
+	real linear_acceleration_dead_radius;
+	real acceleration_towards_center;
+	real maximum_velocity_towards_center;
+	real acceleration_towards_axis;
+	real maximum_velocity_towards_axis;
+	real acceleration_towards_direction;
+	real maximum_velocity_towards_direction;
+	real pad2[7];
+	real angular_hookes_law_e;
+	real alignment_angular_acceleration;
+	real maximum_alignment_angular_velocity;
+	real pad3[2];
+};
+
+struct s_physics_model_permutation
+{
+	string_id name;
+	tag_block rigid_body_indices;                 /* short */
+};
+
+struct s_physics_model_region
+{
+	string_id name;
+	tag_block permutations;                       /* s_physics_model_permutation */
+};
