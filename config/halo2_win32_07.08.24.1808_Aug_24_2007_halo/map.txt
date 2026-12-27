@@ -127,7 +127,7 @@ base 00400000
 00404800 f code blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?get_geometry_block_info@c_particle_system_lite@@QAEAAUgeometry_block_info@@XZ
 00404810 f code blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?get_particle_system_block@c_weather_system@@QAEPAUtag_block@@XZ
 00404820 f hand blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?get@c_particle_model_definition@@SAPBV1@J@Z
-00404840 f none blamlibWin32Halo2PC_Cache_Debug:main_game.obj halo07_sub_00404840  # maybe ?get_children@c_user_interface_widget@@QAEPAV1@XZ
+00404840 f none blamlibWin32Halo2PC_Cache_Debug:main_game.obj halo07_sub_00404840
 00404850 fs hand blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?main_game_preload_sound_definition@@YAJJ@Z
 00404910 f hand blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?main_game_preload_predicted_resources@@YAJPBUtag_block@@J@Z
 00404a40 fs hand blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?main_game_internal_map_load_abort@@YAX_N@Z
@@ -212,8 +212,8 @@ base 00400000
 00408750 f code blamlibWin32Halo2PC_Cache_Debug:player_profile.obj ??4?$c_enum@W4e_subtitle_setting@@E$0A@$02@@QAEAAV0@W4e_subtitle_setting@@@Z
 00408760 f code blamlibWin32Halo2PC_Cache_Debug:player_profile.obj ?in_range@?$c_enum@W4e_subtitle_setting@@E$0A@$02@@QBE_NXZ
 00408770 f code blamlibWin32Halo2PC_Cache_Debug:player_profile.obj ?valid@?$c_static_array@W4e_map_id@@$03@@QBE_NJ@Z
-00408790 f none blamlibWin32Halo2PC_Cache_Debug:player_profile.obj halo07_sub_00408790  # maybe ?get_next@c_user_interface_widget@@QAEPAV1@XZ
-004087a0 f none blamlibWin32Halo2PC_Cache_Debug:player_profile.obj halo07_sub_004087a0  # maybe ?get_parent@c_user_interface_widget@@QAEPAV1@XZ
+00408790 f none blamlibWin32Halo2PC_Cache_Debug:player_profile.obj halo07_sub_00408790
+004087a0 f none blamlibWin32Halo2PC_Cache_Debug:player_profile.obj halo07_sub_004087a0
 004087b0 f code blamlibWin32Halo2PC_Cache_Debug:player_profile.obj ?valid_bit@?$c_flags_no_init@W4e_emblem_info_flags@@E$03@@QBE_NW4e_emblem_info_flags@@@Z
 004087c0 f code blamlibWin32Halo2PC_Cache_Debug:player_profile.obj ?valid_bit@?$c_flags_no_init@W4e_controller_settings_flags@@K$06@@QBE_NW4e_controller_settings_flags@@@Z
 004087d0 f code blamlibWin32Halo2PC_Cache_Debug:player_profile.obj ?valid_bit@?$c_flags_no_init@W4e_profile_flags@@K$01@@QBE_NW4e_profile_flags@@@Z
@@ -260,7 +260,7 @@ base 00400000
 00409b90 fs hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?browse_system_link_games@@YA_NW4e_controller_index@@@Z
 00409bf0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_audio_settings.obj ??0?$_slot2@PAUs_event_record@@J@@QAE@XZ
 00409c10 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??0?$c_static_wchar_string@$0CAA@@@QAE@XZ
-00409c20 f none blamlibWin32Halo2PC_Cache_Debug:player_profile.obj halo07_sub_00409c20  # maybe ?get_active_tab@c_tab_view_widget@@QAEPAVc_screen_widget@@XZ
+00409c20 f none blamlibWin32Halo2PC_Cache_Debug:player_profile.obj halo07_sub_00409c20
 00409c30 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ??$connect@Vc_main_menu_list@@PAUs_event_record@@J@@YAXPAV?$c_signal2@PAUs_event_record@@J@@PAV?$c_slot2@Vc_main_menu_list@@PAUs_event_record@@J@@@Z
 00409c60 f hand blamlibWin32Halo2PC_Cache_Debug:player_profile.obj ??1c_list_widget@@UAE@XZ
 00409cd0 f hand blamlibWin32Halo2PC_Cache_Debug:player_profile.obj ??1c_list_item_widget@@UAE@XZ
@@ -312,20 +312,20 @@ base 00400000
 0040b1e0 f hand blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj ?get_load_function@c_screen_main_menu@@UAEP6APAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@ZXZ
 0040b1f0 f none blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj halo07_sub_0040b1f0
 0040b200 f none blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj halo07_sub_0040b200
-0040b210 f none blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj halo07_sub_0040b210
-0040b220 f none blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj halo07_sub_0040b220
+0040b210 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_children@c_user_interface_widget@@QAEPAV1@XZ
+0040b220 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_next@c_user_interface_widget@@QAEPAV1@XZ
 0040b230 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?set_tint_color@c_user_interface_widget@@QAEXABTreal_rgb_color@@@Z
 0040b250 f hand blamlibWin32Halo2PC_Cache_Debug:screen_campaign_options_dialog.obj ?transition_out@c_screen_widget@@QAEXXZ
 0040b260 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?screen_is_active_tab@c_tab_view_widget@@QAE_NPBVc_screen_widget@@@Z
 0040b280 f none blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj halo07_sub_0040b280
-0040b290 f place blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?set_active_tab@c_tab_view_widget@@QAEXPAVc_screen_widget@@@Z
-0040b2a0 f place blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_hide_focus@c_base_pcr_list@@QBE_NXZ
-0040b2b0 f place blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_team_stats_list@c_screen_pcr_team_stats_pane@@QAEPAVc_team_stats_list@@XZ
-0040b2c0 f place blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_player_stats_list@c_screen_pcr_player_stats_pane@@QAEPAVc_player_stats_list@@XZ
-0040b2d0 f place blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_kill_stats_list@c_screen_pcr_kill_stats_pane@@QAEPAVc_kill_stats_list@@XZ
-0040b2e0 f place blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_player_vs_player_list@c_screen_pcr_player_vs_player_pane@@QAEPAVc_player_vs_player_list@@XZ
-0040b2f0 f place blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_medals_list@c_screen_pcr_medals_pane@@QAEPAVc_medals_list@@XZ
-0040b300 f place blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_damage_stats_list@c_screen_pcr_damage_stats_pane@@QAEPAVc_damage_stats_list@@XZ
+0040b290 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?set_active_tab@c_tab_view_widget@@QAEXPAVc_screen_widget@@@Z
+0040b2a0 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_hide_focus@c_base_pcr_list@@QBE_NXZ
+0040b2b0 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_team_stats_list@c_screen_pcr_team_stats_pane@@QAEPAVc_team_stats_list@@XZ
+0040b2c0 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_player_stats_list@c_screen_pcr_player_stats_pane@@QAEPAVc_player_stats_list@@XZ
+0040b2d0 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_kill_stats_list@c_screen_pcr_kill_stats_pane@@QAEPAVc_kill_stats_list@@XZ
+0040b2e0 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_player_vs_player_list@c_screen_pcr_player_vs_player_pane@@QAEPAVc_player_vs_player_list@@XZ
+0040b2f0 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_medals_list@c_screen_pcr_medals_pane@@QAEPAVc_medals_list@@XZ
+0040b300 f code blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?get_damage_stats_list@c_screen_pcr_damage_stats_pane@@QAEPAVc_damage_stats_list@@XZ
 0040b310 f hand blamlibWin32Halo2PC_Cache_Debug:screen_postgame_statistics.obj ?is_pane_active@c_screen_pcr@@QAE_NPBVc_screen_widget@@@Z
 0040b330 f none blamlibWin32Halo2PC_Cache_Debug:screen_main_menu.obj halo07_sub_0040b330
 0040b340 f hand blamlibWin32Halo2PC_Cache_Debug:real_math.obj ?real_to_long_round@@YAJM@Z
@@ -715,7 +715,7 @@ base 00400000
 00424f60 f hand blamlibWin32Halo2PC_Cache_Debug:cseries_errors.obj ?error_va@@YAXW4e_error_category@@W4e_error_priority@@PBGPAD@Z
 00424ff0 f hand blamlibWin32Halo2PC_Cache_Debug:cseries_errors.obj ?error@@YAXW4e_error_priority@@PBGZZ
 00425010 f hand blamlibWin32Halo2PC_Cache_Debug:cseries_errors.obj ?error@@YAXW4e_error_category@@W4e_error_priority@@PBGZZ
-00425030 f none blamlibWin32Halo2PC_Cache_Debug:cseries_errors.obj halo07_sub_00425030
+00425030 f hand blamlibWin32Halo2PC_Cache_Debug:materials.obj ??4c_global_material_type@@QAEAAV0@ABV0@@Z
 00425040 f hand blamlibWin32Halo2PC_Cache_Debug:materials.obj ?valid@c_global_material_type@@QBE_NXZ
 004250a0 f code blamlibWin32Halo2PC_Cache_Debug:scenario.obj ?scenario_initialize@@YAXXZ
 004250b0 f code blamlibWin32Halo2PC_Cache_Debug:scenario.obj ?scenario_dispose@@YAXXZ
@@ -853,7 +853,7 @@ base 00400000
 00428ca0 f hand blamlibWin32Halo2PC_Cache_Debug:async.obj ?RDTSC@@YA_JXZ
 00428cb0 f code blamlibWin32Halo2PC_Cache_Debug:async.obj ??0c_profile_section_scoped@@QAE@PAUprofile_section@@@Z
 00428ce0 f code blamlibWin32Halo2PC_Cache_Debug:async.obj ??1c_profile_section_scoped@@QAE@XZ
-00428d00 f none blamlibWin32Halo2PC_Cache_Debug:async.obj halo07_sub_00428d00  # maybe ??4c_global_material_type@@QAEAAV0@ABV0@@Z
+00428d00 f none blamlibWin32Halo2PC_Cache_Debug:async.obj halo07_sub_00428d00
 00428d10 f hand blamlibWin32Halo2PC_Cache_Debug:async.obj ?async_test_completion_flag@@YA_NPAX@Z
 00428d20 f hand blamlibWin32Halo2PC_Cache_Debug:async.obj ?async_task_change_priority@@YA_NJW4e_async_priority@@@Z
 00428da0 f hand blamlibWin32Halo2PC_Cache_Debug:async.obj ?simple_yield_function@@YA_NPAX@Z
@@ -1230,7 +1230,7 @@ base 00400000
 0043c310 f hand blamlibWin32Halo2PC_Cache_Debug:actor_stimulus.obj ?_real_random@@YAMPAKPBD1K@Z
 0043c3b0 f hand blamlibWin32Halo2PC_Cache_Debug:gravemind.obj ?_real_random_range@@YAMPAKPBD1KMM@Z
 0043c460 f hand blamlibWin32Halo2PC_Cache_Debug:sound_manager.obj ?sound_cache_sound_request@@YAKJPAUs_sound_permutation_chunk@@@Z
-0043c480 f place blamlibWin32Halo2PC_Cache_Debug:input_windows.obj ??Yreal_decibel@@QAEAAU0@ABU0@@Z
+0043c480 f hand blamlibWin32Halo2PC_Cache_Debug:looping_sound_manager.obj ??Yreal_decibel@@QAEAAU0@ABU0@@Z
 0043c490 f hand blamlibWin32Halo2PC_Cache_Debug:sound_dsound_pc.obj ??Nreal_decibel@@QBE_NABU0@@Z
 0043c4b0 f hand blamlibWin32Halo2PC_Cache_Debug:game_sound_definitions.obj ??Oreal_decibel@@QBE_NABU0@@Z
 0043c4d0 f hand blamlibWin32Halo2PC_Cache_Debug:sound_manager.obj ?is_speech@sound_class_definition@@QBE_NXZ
@@ -1870,7 +1870,7 @@ base 00400000
 00453b00 f hand blamlibWin32Halo2PC_Cache_Debug:xbox_sound_cache.obj ?sound_cache_sound_add_reference@@YA_NPAUs_sound_permutation_chunk@@@Z
 00453b20 f hand blamlibWin32Halo2PC_Cache_Debug:tag_groups.obj ?tag_load_missing_tags_reset@@YAXXZ
 00453b30 f hand blamlibWin32Halo2PC_Cache_Debug:tag_groups.obj ?tag_load_missing_tags_report@@YAXXZ
-00453b40 f none blamlibWin32Halo2PC_Cache_Debug:xbox_sound_cache.obj halo07_sub_00453b40
+00453b40 f none blamlibWin32Halo2PC_Cache_Debug:xbox_sound_cache.obj halo07_sub_00453b40  # maybe ?get_value@c_spawn_zone_block_filter@@UAEJJ@Z
 00453b50 f hand blamlibWin32Halo2PC_Cache_Debug:tag_groups.obj ?string_id_convert_string@@YAXPAD@Z
 00453b90 f hand blamlibWin32Halo2PC_Cache_Debug:tag_groups.obj ?string_id_load_strings@@YA_NPAUs_cache_file_header@@@Z
 00453c90 fs hand blamlibWin32Halo2PC_Cache_Debug:tag_groups.obj ?string_id_get_from_cache_file@@YAPBDK@Z
@@ -2037,7 +2037,7 @@ base 00400000
 0045b9b0 f hand blamlibWin32Halo2PC_Cache_Debug:text_group.obj ?string_list_get_normal_string@@YAXJW4string_id@@PAV?$c_static_wchar_string@$0CAA@@@@Z
 0045ba10 f code blamlibWin32Halo2PC_Cache_Debug:text_group.obj ?string_list_get_normal_string_by_language@@YAXJW4string_id@@W4e_language@@PAV?$c_static_wchar_string@$0CAA@@@@Z
 0045ba30 f hand blamlibWin32Halo2PC_Cache_Debug:text_group.obj ?string_list_get_normal_string_from_language_pack@@YAXJW4string_id@@W4e_language@@PAV?$c_static_wchar_string@$0CAA@@@@Z
-0045ba80 f none blamlibWin32Halo2PC_Cache_Debug:text_group.obj halo07_sub_0045ba80  # maybe ?initialize@c_string_converter@@AAEXXZ
+0045ba80 f none blamlibWin32Halo2PC_Cache_Debug:text_group.obj halo07_sub_0045ba80
 0045ba90 f hand blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj ??E@YA?AW4e_memory_unit@@AAW40@H@Z
 0045baa0 f hand blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj ??E@YAAAW4e_language@@AAW40@@Z
 0045bab0 fs hand blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj ?wait_for_async_io_completion@@YAXXZ
@@ -2118,7 +2118,7 @@ base 00400000
 0045cfb0 f code blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj ?clear@?$c_static_wchar_string@$0IA@@@QAEXXZ
 0045cfc0 f code blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj ?set@?$c_static_wchar_string@$0IA@@@QAEXPBG@Z
 0045cfe0 f code blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj ?append@?$c_static_wchar_string@$0IA@@@QAEPBGPBG@Z
-0045d010 f none blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj halo07_sub_0045d010  # maybe ?get_value@c_spawn_zone_block_filter@@UAEJJ@Z
+0045d010 f none blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj halo07_sub_0045d010
 0045d020 f code blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj ?set_all@?$c_flags_no_init@W4e_memory_unit@@K$00@@QAEXXZ
 0045d030 f code blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj ?length@?$c_static_wchar_string@$0CAA@@@QBEJXZ
 0045d040 f hand blamlibWin32Halo2PC_Cache_Debug:saved_game_files.obj ??0?$c_static_wchar_string@$0BAA@@@QAE@XZ
@@ -2330,8 +2330,8 @@ base 00400000
 004654a0 f none blamlibWin32Halo2PC_Cache_Debug:sound_dsound_pc.obj halo07_sub_004654a0
 004654c0 f none blamlibWin32Halo2PC_Cache_Debug:sound_dsound_pc.obj halo07_sub_004654c0
 004654f0 f none blamlibWin32Halo2PC_Cache_Debug:sound_dsound_pc.obj halo07_sub_004654f0
-00465500 f none blamlibWin32Halo2PC_Cache_Debug:sound_dsound_pc.obj halo07_sub_00465500
-00465520 f none blamlibWin32Halo2PC_Cache_Debug:sound_dsound_pc.obj halo07_sub_00465520
+00465500 f none blamlibWin32Halo2PC_Cache_Debug:sound_dsound_pc.obj halo07_sub_00465500  # maybe ?scenario_object_name_postprocess@@YA_NJPAX_N@Z
+00465520 f none blamlibWin32Halo2PC_Cache_Debug:sound_dsound_pc.obj halo07_sub_00465520  # maybe ??4?$c_enum@W4e_scenario_type@@F$0A@$04@@QAEAAV0@W4e_scenario_type@@@Z
 00465530 f code blamlibWin32Halo2PC_Cache_Debug:game_engine_util.obj ?blocked@c_netgame_teleporter@@AAE_NJ@Z
 00465750 fs hand blamlibWin32Halo2PC_Cache_Debug:game_engine_util.obj ?player_submit_event_response_sounds@@YAXJPBUs_game_engine_event_data@@PAUs_multiplayer_event_response_definition@@@Z
 00465850 f hand blamlibWin32Halo2PC_Cache_Debug:game_engine_util.obj ?send_event_to_achievements@@YAXPBUs_game_engine_event_data@@@Z
@@ -2843,12 +2843,12 @@ base 00400000
 0047f280 f code blamlibWin32Halo2PC_Cache_Debug:data_mining.obj ?data_mine_load_xml_file@@YA_NPBD@Z
 0047f5c0 f hand blamlibWin32Halo2PC_Cache_Debug:data_mining.obj ?data_mine_update@@YAXXZ
 0047f6d0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_model_definitions.obj ?get_model@c_particle_model_definition@@QBEABVc_particle_model@@J@Z
-0047f6f0 f none blamlibWin32Halo2PC_Cache_Debug:data_mining.obj halo07_sub_0047f6f0
-0047f700 f none blamlibWin32Halo2PC_Cache_Debug:data_mining.obj halo07_sub_0047f700
-0047f710 f none blamlibWin32Halo2PC_Cache_Debug:data_mining.obj halo07_sub_0047f710  # maybe ?get_unsafe@?$c_flags_no_init@W4e_multiplayer_ui_level_bit@@E$00@@QBEEXZ
+0047f6f0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_model_definitions.obj ?get_index_buffer@c_particle_model_definition@@QBEJXZ
+0047f700 f none blamlibWin32Halo2PC_Cache_Debug:data_mining.obj halo07_sub_0047f700  # maybe ?get_unsafe@?$c_flags_no_init@W4e_multiplayer_ui_level_bit@@E$00@@QBEEXZ
+0047f710 f none blamlibWin32Halo2PC_Cache_Debug:data_mining.obj halo07_sub_0047f710
 0047f720 f none blamlibWin32Halo2PC_Cache_Debug:data_mining.obj halo07_sub_0047f720
 0047f730 f hand blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?update_state_list@c_particle_state@@SAXKPBVc_particle_system@@PBVc_particle_location@@PBVc_particle@@PAMK@Z
-0047f7e0 f place blamlibWin32Halo2PC_Cache_Debug:data_mining.obj ??0c_particle_state_list@@QAE@XZ
+0047f7e0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ??0c_particle_state_list@@QAE@XZ
 0047f800 f hand blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?set_particle_system@c_particle_state_list@@QAEXPBVc_particle_system@@@Z
 0047f820 f hand blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?set_particle_location@c_particle_state_list@@QAEXPBVc_particle_location@@@Z
 0047f840 f hand blamlibWin32Halo2PC_Cache_Debug:particle_model_definitions.obj ?get_level_of_detail@s_shader_template_postprocess_definition_new@@QBEPBUs_shader_template_postprocess_level_of_detail_new@@J@Z
@@ -2948,7 +2948,7 @@ base 00400000
 004827a0 f none blamlibWin32Halo2PC_Cache_Debug:console.obj halo07_sub_004827a0
 004827b0 f hand blamlibWin32Halo2PC_Cache_Debug:players.obj ?damage_reporting_info_build@@YAEEE@Z
 004827c0 f none blamlibWin32Halo2PC_Cache_Debug:console.obj halo07_sub_004827c0  # maybe ?size@?$array_template@Us_moved_object@c_structure_object_updater@@@@QBEIXZ
-004827d0 f none blamlibWin32Halo2PC_Cache_Debug:console.obj halo07_sub_004827d0  # maybe ??4c_global_material_type@@QAEAAV0@ABV0@@Z
+004827d0 f none blamlibWin32Halo2PC_Cache_Debug:console.obj halo07_sub_004827d0
 004827f0 f code blamlibWin32Halo2PC_Cache_Debug:players.obj ?players_dispose@@YAXXZ
 00482810 f hand blamlibWin32Halo2PC_Cache_Debug:players.obj ?players_initialize_for_new_structure_bsp@@YAXXZ
 00482820 f hand blamlibWin32Halo2PC_Cache_Debug:players.obj ?players_dispose_from_old_structure_bsp@@YAXXZ
@@ -6621,7 +6621,7 @@ base 00400000
 00537a30 f code blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ??0c_visibility_collection@@QAE@XZ
 00537a40 f place blamlibWin32Halo2PC_Cache_Debug:scenario_fog.obj ?get_clusters@c_visibility_collection@@QAEPAVc_index_collection@@XZ
 00537a50 f hand blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ?get_collection_type@c_visibility_collection@@QAE?AW4e_collection_type@@XZ
-00537ab0 f none blamlibWin32Halo2PC_Cache_Debug:scenario_fog.obj halo07_sub_00537ab0
+00537ab0 f none blamlibWin32Halo2PC_Cache_Debug:scenario_fog.obj halo07_sub_00537ab0  # maybe ?get_lights@c_visibility_collection@@QAEPAVc_index_collection@@XZ
 00537ac0 f hand blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ?visibility_collection_get_global_camera_collection@@YAPAVc_visibility_collection@@XZ
 00537b10 f hand blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ?visibility_collection_get_global_light_collection@@YAPAVc_visibility_collection@@XZ
 00537b60 f hand blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ?visibility_collection_is_available@@YA_NXZ
@@ -6707,7 +6707,7 @@ base 00400000
 0053c3f0 f hand blamlibWin32Halo2PC_Cache_Debug:havok_vehicle_physics.obj ?initialize_contact_description@c_impact@@SAXPAUs_contact_description@1@_NJJVc_global_material_type@@JJ2PBTreal_point3d@@PBTreal_vector3d@@JPBUs_physics_model_constraint_reference@@@Z
 0053c530 f hand blamlibWin32Halo2PC_Cache_Debug:impacts.obj ?get_havok_component_index_a@c_impact@@QBEJXZ
 0053c540 f hand blamlibWin32Halo2PC_Cache_Debug:impacts.obj ?is_between_pair_of_dynamic_rigid_bodies@c_impact@@QBE_NXZ
-0053c550 f none blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj halo07_sub_0053c550
+0053c550 f none blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj halo07_sub_0053c550  # maybe ?get_objects@c_visibility_collection@@QAEPAVc_index_collection@@XZ
 0053c560 f none blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj halo07_sub_0053c560
 0053c570 f none blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj halo07_sub_0053c570
 0053c580 f none blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj halo07_sub_0053c580
@@ -10479,8 +10479,8 @@ base 00400000
 005e98d0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?get_particle_tint_from_diffuse_texture@c_particle_sprite_definition_interface@@UBE_NXZ
 005e98e0 f code blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?get_max_particle_radius@c_particle_sprite_definition_interface@@UBEMXZ
 005e9930 f code blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?set_tag_index@c_particle_sprite_definition_interface@@MAEXJ@Z
-005e9960 f place blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?get_shader_parameters@c_particle_definition@@QAEPAUtag_block@@XZ
-005e9970 f place blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?get_shader_parameters@c_particle_definition@@QBEPBUtag_block@@XZ
+005e9960 f code blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?get_shader_parameters@c_particle_definition@@QAEPAUtag_block@@XZ
+005e9970 f code blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?get_shader_parameters@c_particle_definition@@QBEPBUtag_block@@XZ
 005e9980 f hand blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?get_postprocess_definition@c_particle_definition@@QBEPBUs_shader_postprocess_definition_new@@XZ
 005e99a0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?get_effect_locations@c_particle_sprite_definition_interface@@UBEPBUeffect_location_definition@@XZ
 005e99b0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_definitions.obj ?get_postprocess_definition@c_particle_sprite_definition_interface@@UBEPBUs_shader_postprocess_definition_new@@XZ
@@ -11213,7 +11213,7 @@ base 00400000
 0062eea0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_movement_definitions.obj ?get_property@c_particle_controller_parameter@@QBEABVc_particle_property@@XZ
 0062eeb0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_movement_definitions.obj ?get_type@c_particle_controller@@QBEGXZ
 0062eec0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_movement_definitions.obj ?get_parameter_list@c_particle_controller@@ABEPBVc_particle_controller_parameter@@XZ
-0062eee0 f place blamlibWin32Halo2PC_Cache_Debug:particle_movement_definitions.obj ?update_particles_debris@c_particle_controller@@ABEXPBVc_particle_system@@PBVc_particle_location@@JM@Z
+0062eee0 f code blamlibWin32Halo2PC_Cache_Debug:particle_movement_definitions.obj ?update_particles_debris@c_particle_controller@@ABEXPBVc_particle_system@@PBVc_particle_location@@JM@Z
 0062eef0 f hand blamlibWin32Halo2PC_Cache_Debug:particle_movement_definitions.obj ?get_controller_by_index@c_particle_movement_definition@@ABEPBVc_particle_controller@@J@Z
 0062ef10 f hand blamlibWin32Halo2PC_Cache_Debug:particle_movement_definitions.obj ?update_particles_physics@c_particle_controller@@ABEXPBVc_particle_system@@PBVc_particle_location@@JM@Z
 0062f530 f hand blamlibWin32Halo2PC_Cache_Debug:particle_movement_definitions.obj ?update_particles_collider@c_particle_controller@@ABEXPBVc_particle_system@@PBVc_particle_location@@JMK@Z
@@ -14701,8 +14701,8 @@ base 00400000
 0071b4b0 fs hand networkinglibWin32Halo2PC_Cache_Debug:network_debug_dump.obj ?netdebug_process_next_task@@YAXXZ
 0071b570 fs hand networkinglibWin32Halo2PC_Cache_Debug:network_debug_dump.obj ?netdebug_thread_function@@YGKPAX@Z
 0071b610 f hand networkinglibWin32Halo2PC_Cache_Debug:network_debug_dump.obj ?netdebug_initialize@@YA_NPBD00@Z
-0071b7d0 f none networkinglibWin32Halo2PC_Cache_Debug:network_debug_dump.obj halo07_sub_0071b7d0  # maybe ?closed@c_network_channel@@QBE_NXZ
-0071b7e0 f none networkinglibWin32Halo2PC_Cache_Debug:network_debug_dump.obj halo07_sub_0071b7e0
+0071b7d0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_link.obj ?closed@c_network_channel@@QBE_NXZ
+0071b7e0 f place networkinglibWin32Halo2PC_Cache_Debug:network_debug_dump.obj ?observer_attached@c_network_channel@@QBE_NXZ
 0071b7f0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_link.obj ?get_remote_address@c_network_channel@@QBE_NPAUtransport_address@@@Z
 0071b880 f hand networkinglibWin32Halo2PC_Cache_Debug:network_globals.obj ?get_identifier@c_network_channel@@QBEKXZ
 0071b890 f hand networkinglibWin32Halo2PC_Cache_Debug:network_globals.obj ?get_name@c_network_connection@@QBEPBDXZ
@@ -16261,7 +16261,7 @@ base 00400000
 0079d9d0 f hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?claim_authority@c_simulation_world@@QAE_NXZ
 0079de50 f hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?handle_view_activation@c_simulation_world@@QAEXPAVc_simulation_view@@_N@Z
 0079de80 f hand networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj ?update@c_simulation_world@@QAEXXZ
-0079e120 f none networkinglibWin32Halo2PC_Cache_Debug:simulation_world.obj halo07_sub_0079e120
+0079e120 f hand networkinglibWin32Halo2PC_Cache_Debug:simulation_view.obj ?has_fatal_error@c_replication_event_manager_view@@QBE_NXZ
 0079e130 f hand networkinglibWin32Halo2PC_Cache_Debug:simulation_view.obj ?get_statistics@c_replication_event_manager_view@@QAEXPAUs_replication_event_manager_view_statistics@@@Z
 0079e150 f hand networkinglibWin32Halo2PC_Cache_Debug:simulation_view.obj ?is_replicating@c_replication_entity_manager_view@@QBE_NXZ
 0079e160 f code networkinglibWin32Halo2PC_Cache_Debug:simulation_view.obj ?get_statistics@c_replication_entity_manager_view@@QAEXPAUs_replication_entity_manager_view_statistics@@@Z
@@ -17873,22 +17873,22 @@ base 00400000
 007fe490 f hand library:- ?get_percent_done@c_tnp_cache_engine@@QAEJPAJ@Z
 007fe5b0 f hand library:- ?get_error@c_tnp_cache_engine@@QAEJPAK@Z
 007fe620 f hand library:- ?clear_error@c_tnp_cache_engine@@QAEJXZ
-007fe630 f hand library:- halo07_sub_007fe630
+007fe630 f hand library:- ?get_read_alignment@c_tnp_cache_engine@@QAEJPAK@Z
 007fe670 f hand library:- ?get_next_file@c_tnp_cache_engine@@QAEJPAG@Z
 007fe6b0 f hand library:- ?skip_next_file@c_tnp_cache_engine@@QAEJXZ
 007fe8e0 f hand library:- ?get_source_path@c_tnp_cache_engine@@QAEJPAGPBGI@Z
 007fea00 f hand library:- ?get_file_size@c_tnp_cache_engine@@QAEJPBGPAJPAK@Z
 007ffae0 f hand library:- ?kill_engine@c_tnp_cache_engine@@QAEJXZ
-007ffb30 f hand library:- halo07_sub_007ffb30
-007ffd40 f hand library:- halo07_sub_007ffd40
-007ffe70 f hand library:- halo07_sub_007ffe70
+007ffb30 f hand library:- ?open_file@c_tnp_cache_engine@@QAEJPBGKKKKPCRAX@Z
+007ffd40 f hand library:- ?close_file@c_tnp_cache_engine@@QAEJPAX@Z
+007ffe70 f hand library:- ?write_file@c_tnp_cache_engine@@QAEJPAXPBXKPAKK@Z
 008000b0 f hand library:- ?move_file@c_tnp_cache_engine@@QAEJPBG0@Z
-00800160 f hand library:- halo07_sub_00800160
+00800160 f hand library:- ?flush_file@c_tnp_cache_engine@@QAEJPAX@Z
 00800850 f hand library:- ??0c_tnp_compressed_file@@QAE@XZ
 00800870 f hand library:- ??1c_tnp_compressed_file@@QAE@XZ
-00800880 f hand library:- halo07_sub_00800880
-00800940 f hand library:- halo07_sub_00800940
-00800a70 f hand library:- halo07_sub_00800a70
+00800880 f hand library:- ?open@c_tnp_compressed_file@@QAEXPBG@Z
+00800940 f hand library:- ?close@c_tnp_compressed_file@@QAEXXZ
+00800a70 f hand library:- ?read@c_tnp_compressed_file@@QAEKKPAXK@Z
 00802a80 f code library:- ?AtlCrtErrorCheck@ATL@@YAHH@Z
 00802b20 f code library:- ?wmemcpy_s@Checked@ATL@@YAXPAGIPBGI@Z
 00802b50 f code library:- ?_AtlGetStringResourceImage@ATL@@YAPBUATLSTRINGRESOURCEIMAGE@1@PAUHINSTANCE__@@PAUHRSRC__@@I@Z
@@ -18531,11 +18531,11 @@ base 00400000
 00812b2f f hand blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj ?initialize@_signal@@QAEXXZ
 00812b33 f hand blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj ??1_slot@@QAE@XZ
 00812b49 f hand blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj ??0_signal@@QAE@XZ
-00812b4f f hand blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj ?disconnect_all@_signal@@QAEXXZ
+00812b4f f hand blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj ??1_signal@@QAE@XZ
 00812b64 f none blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj halo07_sub_00812b64
-00812b75 f none blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj halo07_sub_00812b75
+00812b75 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj ?get_current_animated_alpha@c_user_interface_widget@@QAEMXZ
 00812b79 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj ?widget_animation_delay_in_effect@c_user_interface_widget@@QAE_NXZ
-00812b8a f none blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj halo07_sub_00812b8a  # maybe ?get_next@c_user_interface_widget@@QAEPAV1@XZ
+00812b8a f none blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj halo07_sub_00812b8a
 00812b8e f none blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj halo07_sub_00812b8e
 00812b9c f none blamlibWin32Halo2PC_Cache_Debug:signal_slot.obj halo07_sub_00812b9c
 00812baa f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj ?offset_real_rectangle2d@@YAPATreal_rectangle2d@@PAT1@MM@Z
@@ -18605,8 +18605,8 @@ base 00400000
 00814b7e f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_dialog_callbacks.obj ?get_advanced_window_index@c_screen_keyboard_settings_menu@@SA?AW4e_window_index@@XZ
 00814b84 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_dialog_callbacks.obj ??1?$c_slot2@Vc_single_player_level_list@@PAUs_event_record@@J@@QAE@XZ
 00814b92 f none blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj halo07_sub_00814b92
-00814b9f f none blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj halo07_sub_00814b9f  # maybe ?get_parent@c_user_interface_widget@@QAEPAV1@XZ
-00814ba5 f none blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj halo07_sub_00814ba5  # maybe ?get_previous@c_user_interface_widget@@QAEPAV1@XZ
+00814b9f f none blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj halo07_sub_00814b9f
+00814ba5 f none blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj halo07_sub_00814ba5
 00814bab f none blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj halo07_sub_00814bab
 00814bb1 f none blamlibWin32Halo2PC_Cache_Debug:user_interface_widget.obj halo07_sub_00814bb1
 00814bbe f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_dialog_callbacks.obj ??0c_screen_advanced_keyboard_settings_menu@@QAE@W4e_user_interface_channel@@W4e_window_index@@F@Z
@@ -18999,7 +18999,7 @@ base 00400000
 0081ead8 f none blamlibWin32Halo2PC_Cache_Debug:user_interface_guide.obj halo07_sub_0081ead8
 0081eaeb f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_text_block.obj ?get_font@c_user_interface_text@@QAE?AW4e_font_id@@XZ
 0081eaef f none blamlibWin32Halo2PC_Cache_Debug:user_interface_guide.obj halo07_sub_0081eaef
-0081eb02 f none blamlibWin32Halo2PC_Cache_Debug:user_interface_guide.obj halo07_sub_0081eb02
+0081eb02 f none blamlibWin32Halo2PC_Cache_Debug:user_interface_guide.obj halo07_sub_0081eb02  # maybe ?get_list_data@c_list_widget@@QAEPAUs_data_array@@XZ
 0081eb07 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_text_block.obj ?set_font@c_user_interface_text@@QAEXW4e_font_id@@@Z
 0081eb11 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_text_block.obj ?set_color@c_user_interface_text@@QAEXPATreal_rgb_color@@@Z
 0081eb22 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_text_block.obj ?set_flags@c_user_interface_text@@QAEXF@Z
@@ -19207,7 +19207,7 @@ base 00400000
 008242ad f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_player_widget.obj ?initialize@c_player_widget@@UAEXXZ
 008242bb f code blamlibWin32Halo2PC_Cache_Debug:user_interface_player_widget.obj ?get_text_override_color@c_player_widget_representation@@QBE?ATreal_rgb_color@@XZ
 008242ce f code blamlibWin32Halo2PC_Cache_Debug:user_interface_player_widget.obj ??B?$c_enum@W4e_player_table_order@@D$0A@$01@@QBE?AW4e_player_table_order@@XZ
-008242d2 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_player_widget.obj ?clear@c_player_widget_representation@@QAEXXZ
+008242d2 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_player_widget.obj ?clear@?$c_flags_no_init@W4e_player_widget_valid_bit@c_player_widget_representation@@K$09@@QAEXXZ
 008242d6 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_player_widget.obj ??0?$c_flags@W4e_player_widget_valid_bit@c_player_widget_representation@@K$09@@QAE@XZ
 008242dc f code blamlibWin32Halo2PC_Cache_Debug:user_interface_player_widget.obj ?valid_bit@?$c_flags_no_init@W4e_player_widget_valid_bit@c_player_widget_representation@@K$09@@QBE_NW4e_player_widget_valid_bit@c_player_widget_representation@@@Z
 008242ea f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_player_widget.obj ??0c_player_widget@@QAE@JPAUs_player_block_reference@@@Z
@@ -19613,7 +19613,7 @@ base 00400000
 00834d97 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_text.obj ?user_interface_parse_normal_string@@YAXPAV?$c_static_wchar_string@$0CAA@@@@Z
 00834df2 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_text.obj ?compute_caret_bounds@c_user_interface_text@@QAEXPBTrectangle2d@@M0FPAT2@_N@Z
 00834fe0 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_text.obj ?compute_text_bounds@c_user_interface_text@@QAEXPBTrectangle2d@@M0PAT2@@Z
-00835036 f none blamlibWin32Halo2PC_Cache_Debug:user_interface_text.obj halo07_sub_00835036
+00835036 f hand blamlibWin32Halo2PC_Cache_Debug:motion_sensor.obj ?can_add_player@motion_sensor_player_datum@@QAE_NXZ
 00835043 f hand blamlibWin32Halo2PC_Cache_Debug:motion_sensor.obj ?can_add_non_player@motion_sensor_player_datum@@QAE_NXZ
 0083505a f code blamlibWin32Halo2PC_Cache_Debug:motion_sensor.obj ?verify@motion_sensor_player_datum@@QAEXXZ
 008350cc f hand blamlibWin32Halo2PC_Cache_Debug:motion_sensor.obj ?add_player@motion_sensor_player_datum@@QAEXJ@Z
@@ -20381,7 +20381,7 @@ base 00400000
 0084957e f code blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ??1c_screen_squad_join_progress_dialog@@UAE@XZ
 00849583 f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?initialize@c_screen_squad_join_progress_dialog@@UAEXPAUc_screen_widget_setup_parameters@@@Z
 008495d7 f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?update@c_screen_squad_join_progress_dialog@@UAEXXZ
-008497bb f none blamlibWin32Halo2PC_Cache_Debug:user_interface_group_widget.obj halo07_sub_008497bb
+008497bb f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ??_Gc_screen_squad_join_progress_dialog@@UAEPAXI@Z
 008497d7 f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?user_interface_display_squad_join_progress_dialog@@YAXXZ
 00849802 f code blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?get_load_function@c_screen_squad_join_progress_dialog@@UAEP6APAVc_screen_widget@@PAUc_screen_widget_setup_parameters@@@ZXZ
 00849808 f hand blamlibWin32Halo2PC_Cache_Debug:leave_squad_process.obj ?leave_squad_update_function@@YAXPAVc_screen_xbox_live_task_progress_dialog@@@Z
@@ -22836,7 +22836,7 @@ base 00400000
 008a6aa0 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_targets.obj ?rasterizer_targets_initialize@@YA_NXZ
 008a6d70 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_targets.obj ?rasterizer_targets_dispose@@YAXXZ
 008a6df0 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_targets.obj ?rasterizer_target_get_d3d_surface@@YAPAUIDirect3DSurface9@@J@Z
-008a6e20 f none graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_targets.obj halo07_sub_008a6e20
+008a6e20 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_decorators.obj ?get_model_count@c_decorator_set_definition@@QBEJXZ
 008a6e30 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_decorators.obj ?get_model@c_decorator_set_definition@@QBEABVc_decorator_model_definition@@J@Z
 008a6e50 f none graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_targets.obj halo07_sub_008a6e50
 008a6e60 f none graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_targets.obj halo07_sub_008a6e60
@@ -23200,7 +23200,7 @@ base 00400000
 008f4214 f hand library:- _XNetCreateKey@8
 008f421a f hand networkinglibWin32Halo2PC_Cache_Debug:transport_security.obj _XLocatorCreateKey@8
 008f4220 f hand library:- _XUserMuteListQuery@16
-008f4226 f hand library:- halo07_sub_008f4226
+008f4226 f hand library:- _XStringVerify@28
 008f422c f hand library:- _XUserCreateAchievementEnumerator@36
 008f4232 f hand library:- _XNetQosRelease@4
 008f4238 f hand library:- _XNetQosLookup@48
@@ -23243,8 +23243,8 @@ base 00400000
 008f4316 f hand library:- _XSessionEnd@8
 008f431c f hand library:- _XSessionCreate@32
 008f4322 f hand library:- _XUserSetProperty@16
-008f4328 f hand library:- halo07_sub_008f4328
-008f432e f hand library:- halo07_sub_008f432e
+008f4328 f hand library:- _XUserCheckPrivilege@12
+008f432e f hand library:- _XShowCustomPlayerListUI@48
 008f4334 f hand library:- _XLiveUpdateSystem@4
 008f433a f hand library:- _XLiveGetUpdateInformation@4
 008f4340 f hand library:- _XShowSigninUI@8
@@ -25839,7 +25839,7 @@ base 00400000
 00aaf0c0 fs code blamlibWin32Halo2PC_Cache_Debug:threads_windows.obj ??__Eg_main_thread_id@@YAXXZ
 00aaf0d0 fs code blamlibWin32Halo2PC_Cache_Debug:cache_files_windows.obj ??__Ecache_file_globals@@YAXXZ
 00aaf0e0 fs code blamlibWin32Halo2PC_Cache_Debug:data_mining.obj ??__Eevent_description_table@@YAXXZ
-00aaf520 f none library:- halo07_sub_00aaf520
+00aaf550 f none library:- halo07_sub_00aaf550
 00ab12f0 fs code blamlibWin32Halo2PC_Cache_Debug:upload_debug.obj ??__Eg_crash_upload_files@@YAXXZ
 00ab1320 fs code blamlibWin32Halo2PC_Cache_Debug:upload_debug.obj ??__Eg_crash_upload_event@@YAXXZ
 00ab1330 f none library:- halo07_sub_00ab1330

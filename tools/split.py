@@ -333,7 +333,7 @@ class Splitter:
                     # Optimised for size (interface/), the function lets __EH_prolog set up the frame: `mov eax, handler; call
                     # __EH_prolog` at its very start.
                     start = s.address + self.delta
-                    if prologs and (m := re.match(rb"(?:\x6A.|\x68....)\xB8(....)\xE8(....)", code, re.S)) and \
+                    if prologs and (m := re.search(rb"(?:\x6A.|\x68....)\xB8(....)\xE8(....)", code[:64], re.S)) and \
                             start + m.end() + int.from_bytes(m[2], "little", signed=True) in prologs:
                         at = int.from_bytes(m[1], "little")
                         if self.text.va <= at < self.text.end - 10:

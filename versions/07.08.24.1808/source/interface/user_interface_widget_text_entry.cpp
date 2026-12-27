@@ -39,6 +39,9 @@
 
 #define THIS_FILE "..\\interface\\user_interface_widget_text_entry.cpp"
 
+/* a variable in the program, not a literal; the name is ours */
+static wchar_t const empty_string[] = L"";
+
 enum
 {
 	k_maximum_text_entry_length = 120,
@@ -96,7 +99,7 @@ wchar_t const **text_entry_get_commands(void)
 
 void c_text_entry_widget::clear()
 {
-	get_text()->set_string(L"");
+	get_text()->set_string(empty_string);
 	m_caret_index = 0;
 }
 

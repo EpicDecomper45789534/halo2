@@ -13,6 +13,7 @@
 #include "input/input_abstraction.h"
 #include "input/input_xbox.h"
 #include "interface/new_hud.h"
+#include "interface/screens/screen_confirm_resolution.h"
 #include "interface/user_interface.h"
 #include "interface/user_interface_controller.h"
 #include "interface/user_interface_guide.h"
@@ -201,7 +202,6 @@ static bool g_debug_frame_text_bounds;
 static s_input_button_mapping g_replacements[k_maximum_replacements];
 static long replacement_count;
 
-long g_resolution_change_seconds_remaining; /* nothing in the program writes it; the name is that of the character */
 
 /* by the button or axis of the mouse; the names of both are ours */
 static string_id g_mouse_prompt_string_ids[] =
@@ -454,7 +454,7 @@ static s_private_use_character_entry k_private_use_character_table[k_private_use
 /* nothing calls it */
 long user_interface_get_resolution_change_seconds_remaining(void)
 {
-	return g_resolution_change_seconds_remaining;
+	return c_screen_confirm_resolution::get_seconds_remaining();
 }
 
 c_user_interface_text::c_user_interface_text(void) :
@@ -1730,7 +1730,7 @@ static void parse_vote_pending_votes(e_utf32 character, c_static_wchar_string<51
 
 static void parse_resolution_change_seconds_remaining(e_utf32 character, c_static_wchar_string<512> *text)
 {
-	text->print(L"%d", g_resolution_change_seconds_remaining);
+	text->print(L"%d", c_screen_confirm_resolution::get_seconds_remaining());
 }
 
 static void parse_live_service_qos_string(e_utf32 character, c_static_wchar_string<512> *text)

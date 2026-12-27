@@ -19,6 +19,14 @@
 
 #define THIS_FILE "..\\text\\draw_string.cpp"
 
+/* a variable in the game, a literal in the tools; the name is ours */
+#ifdef TAG_BUILD
+#define EMPTY_STRING L""
+#else
+static wchar_t const empty_string[] = L"";
+#define EMPTY_STRING empty_string
+#endif
+
 enum
 {
 	k_maximum_draw_string_buffer_size = 2048,
@@ -639,7 +647,7 @@ void draw_utf32_string(
 						truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(&ellipses_text[ellipses_length], &next_character);
 						ellipses_length++;
 					}
-					truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(L"", &next_character);
+					truncated_string[parse_state.truncated_string_index + ellipses_length] = wchar_string_to_utf32_character(EMPTY_STRING, &next_character);
 
 					draw_utf32_string_partial(draw_character, &cursor, &local_bounds, clip_reference, parse_state.color, parse_state.shadow_color, truncated_string, (short)start_index, (short)(parse_state.truncated_string_index + ellipses_length + 1), scale);
 				}

@@ -185,9 +185,12 @@ void voice_initialize(bool online);
 void voice_update_engine(void);
 #if defined(_XBOX) || !defined(TAG_BUILD)
 void voice_update(void);
-bool voice_build_status_string(char *buffer, long buffer_size, bool newline);
 #else
 inline void voice_update(void) {}
+#endif
+#ifdef _XBOX
+bool voice_build_status_string(char *buffer, long buffer_size, bool newline);
+#else
 inline bool voice_build_status_string(char *buffer, long buffer_size, bool newline) { return false; }
 #endif
 unsigned long voice_get_local_player_mask(void);

@@ -47,6 +47,7 @@
         "versions/07.08.24.1808/source/ai/actor_moving_vehicle_directional_ground.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/data_mining/data_mining.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/networking/messages/network_message_queue.cpp": "game_xmmintrin",
+        "versions/07.08.24.1808/source/networking/network_globals.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/networking/replication/replication_entity_manager_view.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/physics/havok.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/physics/havok_component.cpp": "game_xmmintrin",

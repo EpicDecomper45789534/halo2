@@ -7572,9 +7572,9 @@ long c_network_session::get_only_player_of_peer(long peer_index) const
 long c_network_session::get_smallest_team(word available_team_mask) const
 {
 	byte team_player_counts[k_multiplayer_team_count] = { 0 };
-	short used_team_count = 0;
-	short smallest_team_index = NONE;
 	byte smallest_team_player_count = 0;
+	short smallest_team_index = NONE;
+	short used_team_count = 0;
 
 	for (long player_index = 0; player_index < k_network_maximum_players_per_session; player_index++)
 	{
@@ -10944,7 +10944,7 @@ void c_network_session::handle_text_chat(
 					long peer_index = NONE;
 					if (TEST_BIT(m_session_membership.player_valid_flags, destination_player_index))
 					{
-						s_network_session_player const *player = get_player(destination_player_index);
+						s_network_session_player const *player = ((c_network_session const *)this)->get_player(destination_player_index);
 						peer_index = player->peer_index;
 					}
 					if (peer_index == m_local_peer_index)
@@ -11155,13 +11155,13 @@ void c_network_session::send_text_chat_to_peer(
 	{
 		if (!direct && peer_index != m_session_host_peer_index)
 		{
-			s_network_session_peer const *local_peer = get_peer(m_local_peer_index);
+			s_network_session_peer const *local_peer = ((c_network_session const *)this)->get_peer(m_local_peer_index);
 			if (!TEST_BIT(local_peer->properties.connectivity.connectivity_mask, peer_index))
 			{
 				match_assert(THIS_FILE, 12897, player_index!=NONE);
 
 				/* the host passes the message on */
-				s_network_session_player const *player = get_player(player_index);
+				s_network_session_player const *player = ((c_network_session const *)this)->get_player(player_index);
 				if (encoded_message.payload.destination_player_count == 0)
 				{
 					match_assert(THIS_FILE, 12905, encoded_message.payload.metadata==_text_chat_metadata_broadcast);
@@ -11589,12 +11589,12 @@ bool c_network_session::handle_join_request(
 bool c_network_session::acknowledge_join_request(
 	transport_address const *incoming_address,
 	s_network_session_join_request const *join_request,
-	long refuse_reason)
+	long initial_refuse_reason)
 {
 	bool result = false;
-	long local_refuse_reason = refuse_reason;
+	long refuse_reason = initial_refuse_reason;
 
-	if (local_refuse_reason == _network_join_refuse_reason_none)
+	if (refuse_reason == _network_join_refuse_reason_none)
 	{
 		match_assert(THIS_FILE, 13388, is_host());
 		match_assert(THIS_FILE, 13389, can_accept_join_request(join_request)==_network_join_refuse_reason_none);
@@ -11608,31 +11608,31 @@ bool c_network_session::acknowledge_join_request(
 			join_request->create_player_reservations,
 			join_request->player_reservation_timeout_msec,
 			&join_request->party_nonce,
-			&refuse_reason))
+			&initial_refuse_reason))
 		{
 			result = true;
 		}
 		else
 		{
-			local_refuse_reason = refuse_reason;
-			match_assert(THIS_FILE, 13407, local_refuse_reason!=_network_join_refuse_reason_none);
+			refuse_reason = initial_refuse_reason;
+			match_assert(THIS_FILE, 13407, refuse_reason!=_network_join_refuse_reason_none);
 		}
 	}
 
 	if (!result)
 	{
-		match_assert(THIS_FILE, 13416, local_refuse_reason!=_network_join_refuse_reason_none);
+		match_assert(THIS_FILE, 13416, refuse_reason!=_network_join_refuse_reason_none);
 
 		NETWORK_EVENT(_network_event_level_message, (
 			"messages:join-request: [%s] join failed, sending refusal (%s) to '%s'",
 			transport_secure_identifier_to_string(&m_session_id),
-			network_message_join_refuse_get_reason_string(local_refuse_reason),
+			network_message_join_refuse_get_reason_string(refuse_reason),
 			transport_secure_address_get_string(&join_request->joining_machine_address)));
 
 		s_network_message_join_refuse refuse_message;
 		csmemset(&refuse_message, 0, sizeof(refuse_message));
 		refuse_message.session_id = m_session_id;
-		refuse_message.join_refuse_reason = local_refuse_reason;
+		refuse_message.join_refuse_reason = refuse_reason;
 		m_message_gateway->send_message_directed(incoming_address, _network_message_join_refuse, sizeof(refuse_message), &refuse_message);
 	}
 

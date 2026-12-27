@@ -78,11 +78,6 @@ void voice_render(void)
 {
 }
 
-bool voice_build_status_string(char *buffer, long buffer_size, bool newline)
-{
-	return false;
-}
-
 void voice_update(void)
 {
 	if (g_voice_globals.initialized && g_voice_engine.initialized())
