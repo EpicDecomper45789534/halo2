@@ -4120,3 +4120,86 @@ bool unit_action_land_submit(long unit_index, unit_action_request const *request
 
 	return result;
 }
+
+template<>
+s_game_globals_grenade *game_globals_get_block_element<s_game_globals_grenade>(s_game_globals *gg, long block_offset, long index);
+
+void unit_throw_grenade_move_to_hand(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	bool grenade_in_hand = false;
+
+	if (unit->unit.current_grenade_index != NONE)
+	{
+		s_game_globals_grenade *grenade = GAME_GLOBALS_GET_BLOCK_ELEMENT(scenario_get_game_globals(), grenades, unit->unit.current_grenade_index, s_game_globals_grenade);
+		bool has_ammo = true;
+
+		match_assert(THIS_FILE, 1183, unit->unit.current_grenade_index>=0 && unit->unit.current_grenade_index<k_unit_grenade_types_count);
+
+		if (unit->unit.player_index != NONE && (cheat.infinite_ammo || ice_cream_flavor_available(15)))
+		{
+			/* the player does not run out */
+		}
+#ifndef TAG_BUILD
+		else if (unit->unit.actor_index != NONE && actor_has_unlimited_grenades(unit->unit.actor_index))
+		{
+			/* nor does the actor */
+		}
+#endif
+		else if (unit_action_state->throw_predicted)
+		{
+			/* the host counts them */
+		}
+		else if (unit->unit.grenade_counts[unit->unit.current_grenade_index] > 0)
+		{
+			unit->unit.grenade_counts[unit->unit.current_grenade_index] -= 1;
+#ifndef TAG_BUILD
+			simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_grenade_counts_bit));
+#endif
+		}
+		else
+		{
+			has_ammo = false;
+		}
+
+		if (grenade && has_ammo)
+		{
+			object_placement_data placement_data;
+			s_damage_owner damage_owner;
+			object_marker marker;
+			long object_index;
+
+			object_get_markers_by_string_id(unit_index, _string_id_left_hand, &marker, 1);
+
+			damage_owner.damage_owner_object_index = unit_index;
+			damage_owner.damage_owner_player_index = unit->unit.player_index;
+			damage_owner.damage_owner_team_index = unit->unit.team_index;
+			object_placement_data_new(&placement_data, grenade->projectile.index, unit_index, &damage_owner);
+			SET_FLAG(placement_data.flags, _new_object_disable_automatic_deletion_outside_map_bit, true);
+			unit_get_aiming_vector(unit_index, &placement_data.forward);
+			normalize3d(perpendicular3d(&placement_data.forward, &placement_data.up));
+			placement_data.position = marker.matrix.position;
+
+			object_index = object_new(&placement_data);
+
+			if (object_index != NONE)
+			{
+				object_attach_to_node(unit_index, object_index, marker.node_index);
+				unit_action_state->throw_object_index = object_index;
+				unit_action_state->throw_type_index = unit->unit.current_grenade_index;
+				unit_action_state->throw_state = _throw_in_hand;
+				grenade_in_hand = true;
+			}
+			else
+			{
+				error(_error_silent, "unit_throw_grenade_move_to_hand: couldn't create grenade");
+			}
+		}
+	}
+
+	if (!grenade_in_hand)
+	{
+		unit_action_state->throw_state = _throw_ending;
+	}
+}
