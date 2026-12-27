@@ -281,6 +281,12 @@ class Splitter:
             if part.name == ".bss":  # a Windows program is filled up with zeros to a full page of the file
                 anchor = next(s for s in linker_map.symbols if s.segment == part.segment)
                 self.bss = min(self.bss, anchor.address + self.delta - anchor.offset + part.offset)
+        if not self.contributions:
+            # Without a linker map, the last page of .data may overlap an uninitialized variable.
+            # Its file-backed prefix must consist entirely of padding.
+            for address, (_, _, size) in self.extra.items():
+                if size and self.data.va <= address < self.bss < address + size and not any(xbe.read(address, self.bss - address)):
+                    self.bss = address
         if not any(s.name.startswith("__ehhandler$") for s in self.symbols):
             self.symbols += self.handlers()
         self.names = {}  # address -> the name references use
