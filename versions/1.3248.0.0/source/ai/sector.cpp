@@ -73,6 +73,13 @@ struct sector_bsp2d_node
 /* ---------- prototypes */
 
 bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, long surface_index, long object_index, dword bsp_reference);
+static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *point, pathfinding_data const *pf_data);
+
+__forceinline real_point2d *project_point3d(real_point3d const *p3d, short projection, bool sign, real_point2d *p2d);
+__forceinline real_vector3d *vector_from_points3d(real_point3d const *a, real_point3d const *b, real_vector3d *result);
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
+__forceinline real distance3d(real_point3d const *a, real_point3d const *b);
+__forceinline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result);
 
 /* ---------- code */
 
@@ -112,7 +119,163 @@ bool pathfinding_data_valid(long scenario_index, short test_structure_index)
 	return valid;
 }
 
-long collision_surface_get_sector(long surface_index, long instanced_geometry_index, long object_index, dword bsp_reference, real_point3d const *point);
+bool pathfinding_data_generate_all(void)
+{
+	bool success = true;
+	error(_error_silent, "### ERROR pathfinding generation unavailable in cache file build");
+	success = false;
+	return success;
+}
+
+long collision_surface_get_sector(long surface_index, long instanced_geometry_index, long object_index, dword bsp_reference, real_point3d const *point)
+{
+	pathfinding_data *pf_data = NULL;
+	struct collision_bsp *collision_bsp = NULL;
+	long sector_index;
+	long type;
+
+	sector_index = NONE;
+
+	if (object_index != NONE)
+	{
+		type = _collision_result_object;
+	}
+	else if (instanced_geometry_index != NONE)
+	{
+		type = _collision_result_instanced_geometry;
+	}
+	else
+	{
+		type = _collision_result_structure;
+	}
+
+	pf_data = global_pathfinding_data_get();
+	if (pf_data != NULL)
+	{
+		switch (type)
+		{
+		case _collision_result_structure:
+			collision_bsp = global_collision_bsp_get();
+			if (collision_bsp != NULL && surface_index != NONE)
+			{
+				bsp2d_ref const *bsp2d_ref = pathfinding_find_bsp2d_ref(pf_data, surface_index, object_index, bsp_reference);
+				if (bsp2d_ref != NULL)
+				{
+					collision_surface *surface = TAG_BLOCK_GET_ELEMENT(&collision_bsp->surfaces, surface_index, collision_surface);
+					real_plane3d real_plane;
+					real_point2d point2d;
+					bool sign;
+					short projection_axis;
+
+					match_assert(THIS_FILE, 3022, !TEST_BIT(surface->flags, _collision_surface_invalid_bit));
+					bsp3d_get_plane_from_designator((bsp3d const *)collision_bsp, surface->plane_designator, &real_plane);
+					projection_axis = projection_from_vector3d(&real_plane.n);
+					sign = projection_sign_from_vector3d(&real_plane.n, projection_axis);
+					project_point3d(point, projection_axis, sign, &point2d);
+					sector_index = recursive_traverse_sector_bsp2d_node(bsp2d_ref->bsp2d_node_index, &point2d, pf_data);
+				}
+			}
+			break;
+
+		case _collision_result_object:
+		{
+			short object_ref_index = environment_object_get_object_ref_index(object_index);
+			if (object_ref_index >= 0 && object_ref_index < pf_data->object_refs.count)
+			{
+				environment_object_reference *obj_ref = TAG_BLOCK_GET_ELEMENT(&pf_data->object_refs, object_ref_index, environment_object_reference);
+				short bsp_index;
+				for (bsp_index = 0; bsp_index < obj_ref->bsps.count; bsp_index++)
+				{
+					environment_object_bsp_reference *bsp_ref = TAG_BLOCK_GET_ELEMENT(&obj_ref->bsps, bsp_index, environment_object_bsp_reference);
+					if (bsp_ref->bsp_reference == bsp_reference)
+					{
+						if (bsp_ref->first_sector_index == NONE)
+						{
+							sector_index = NONE;
+						}
+						else if (surface_index >= 0 && surface_index <= bsp_ref->last_sector_index - bsp_ref->first_sector_index)
+						{
+							sector_index = surface_index + bsp_ref->first_sector_index;
+							if (sector_index < 0 || sector_index >= pf_data->sectors.count)
+							{
+								sector_index = NONE;
+							}
+						}
+						else
+						{
+							error(_error_category_ai, _error_silent, "AI ERROR: surface index out of range for object bsp reference in collision_surface_get_sector");
+							sector_index = NONE;
+						}
+						break;
+					}
+				}
+			}
+			break;
+		}
+
+		case _collision_result_instanced_geometry:
+			if (instanced_geometry_index >= 0 && instanced_geometry_index < pf_data->instanced_geometry_refs.count)
+			{
+				instanced_geometry_reference *poop_ref = TAG_BLOCK_GET_ELEMENT(&pf_data->instanced_geometry_refs, instanced_geometry_index, instanced_geometry_reference);
+				short object_ref_index = poop_ref->environment_object_index;
+				if (object_ref_index >= 0 && object_ref_index < pf_data->object_refs.count)
+				{
+					environment_object_reference *object_ref = TAG_BLOCK_GET_ELEMENT(&pf_data->object_refs, object_ref_index, environment_object_reference);
+					if (object_ref->first_sector_index == NONE)
+					{
+						sector_index = NONE;
+					}
+					else if (surface_index >= 0 && surface_index <= object_ref->last_sector_index - object_ref->first_sector_index)
+					{
+						sector_index = object_ref->first_sector_index + surface_index;
+						if (sector_index < 0 || sector_index >= pf_data->sectors.count)
+						{
+							sector_index = NONE;
+						}
+					}
+					else
+					{
+						error(_error_category_ai, _error_silent, "AI ERROR: surface index out of range for object bsp reference in collision_surface_get_sector");
+						sector_index = NONE;
+					}
+				}
+			}
+			else
+			{
+				error(_error_category_ai, _error_silent, "AI WARNING: surface index out of range in collision_surface_get_sector");
+			}
+			break;
+		}
+	}
+	return sector_index;
+}
+
+static long recursive_traverse_sector_bsp2d_node(long ref, real_point2d const *point, pathfinding_data const *pf_data)
+{
+	if (ref == NONE)
+	{
+		return NONE;
+	}
+	if (!TEST_BIT(ref, LONG_BITS - 1))
+	{
+		return ref;
+	}
+	long decoded_ref = ref & 0x7FFFFFFF;
+	if (decoded_ref >= 0 && decoded_ref < pf_data->bsp2d_nodes.count)
+	{
+		sector_bsp2d_node *bnode = TAG_BLOCK_GET_ELEMENT(&pf_data->bsp2d_nodes, decoded_ref, sector_bsp2d_node);
+		match_assert(THIS_FILE, 3134, bnode != NULL);
+		if (dot_product2d((real_vector2d const *)point, &bnode->plane.n) - bnode->plane.d > 0.0)
+		{
+			return recursive_traverse_sector_bsp2d_node(bnode->front_child, point, pf_data);
+		}
+		else
+		{
+			return recursive_traverse_sector_bsp2d_node(bnode->back_child, point, pf_data);
+		}
+	}
+	return NONE;
+}
 
 bsp2d_ref const *pathfinding_find_bsp2d_ref(pathfinding_data const *pf_data, long surface_index, long object_index, dword bsp_reference)
 {
@@ -277,6 +440,146 @@ sector_link *runtime_link_iterator_next(runtime_link_iterator *iterator)
 	return link;
 }
 
+void sector_bsps_debug_spray_proc(collision_result *collision, void *context)
+{
+	real_argb_color const *color_table[8] =
+	{
+		global_real_argb_red,
+		global_real_argb_orange,
+		global_real_argb_green,
+		global_real_argb_blue,
+		global_real_argb_lightblue,
+		global_real_argb_green,
+		global_real_argb_aqua,
+		global_real_argb_darkgreen
+	};
+
+	if (collision->type == _collision_result_structure)
+	{
+		collision->object_index = NONE;
+	}
+	long sector_index = collision_surface_get_sector(
+		collision->surface_index,
+		collision->instanced_geometry_instance_index,
+		collision->object_index,
+		collision->bsp_reference,
+		&collision->point);
+	if (sector_index != NONE)
+	{
+		real dist = distance3d(&render.camera.position, &collision->point);
+		real radius = dist * 0.01;
+		render_debug_point(true, &collision->point, radius, color_table[sector_index % 8]);
+	}
+}
+
+void sector_bsps_debug(void)
+{
+	real_argb_color const *color_table[8] =
+	{
+		global_real_argb_red,
+		global_real_argb_orange,
+		global_real_argb_green,
+		global_real_argb_blue,
+		global_real_argb_lightblue,
+		global_real_argb_green,
+		global_real_argb_aqua,
+		global_real_argb_darkgreen
+	};
+	pathfinding_data *pf_data = global_pathfinding_data_get();
+	if (pf_data == NULL)
+	{
+		return;
+	}
+	real k_collision_debug_length;
+	real_vector3d v;
+
+	render_debug_spray(sector_bsps_debug_spray_proc, _collision_test_pathfinding_flags, 60, 45, NULL);
+	k_collision_debug_length = 100.0f;
+	collision_result collision;
+	set_real_vector3d(&v, 0.0f, 0.0f, -k_collision_debug_length);
+	matrix4x3_transform_vector(&render.projection.view_to_world, &v, &v);
+	if (collision_test_vector(_collision_test_pathfinding_flags, &render.camera.position, &v, NONE, NONE, &collision))
+	{
+		long sector_index;
+		char charstring2[20];
+		char textstring[100];
+
+		if (collision.type == _collision_result_structure)
+		{
+			collision.object_index = NONE;
+		}
+		sector_index = collision_surface_get_sector(
+			collision.surface_index,
+			collision.instanced_geometry_instance_index,
+			collision.object_index,
+			collision.bsp_reference,
+			&collision.point);
+		if (sector_index >= 0 && sector_index < pf_data->sectors.count)
+		{
+			sector *sect = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, sector_index, sector);
+			if (TEST_BIT(sect->flags, _sector_floor))
+			{
+				csnzprintf(charstring2, sizeof(charstring2), "Floor\n");
+			}
+			else if (TEST_BIT(sect->flags, _sector_ceiling))
+			{
+				csnzprintf(charstring2, sizeof(charstring2), "Ceiling\n");
+			}
+			else if (TEST_BIT(sect->flags, _sector_wall_north))
+			{
+				csnzprintf(charstring2, sizeof(charstring2), "North wall\n");
+			}
+			else if (TEST_BIT(sect->flags, _sector_wall_south))
+			{
+				csnzprintf(charstring2, sizeof(charstring2), "South wall\n");
+			}
+			else if (TEST_BIT(sect->flags, _sector_wall_east))
+			{
+				csnzprintf(charstring2, sizeof(charstring2), "East wall\n");
+			}
+			else if (TEST_BIT(sect->flags, _sector_wall_west))
+			{
+				csnzprintf(charstring2, sizeof(charstring2), "West wall\n");
+			}
+		}
+		else
+		{
+			csnzprintf(charstring2, sizeof(charstring2), "");
+		}
+		if (sector_index >= 0 && sector_index < pf_data->sectors.count)
+		{
+			sector *sect = TAG_BLOCK_GET_ELEMENT(&pf_data->sectors, sector_index, sector);
+			if (TEST_BIT(sect->flags, _sector_walkable))
+			{
+				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s WALKABLE", sector_index, charstring2);
+			}
+			else if ((sect->flags & _sector_wall_mask) != 0 && TEST_BIT(sect->flags, _sector_aligned))
+			{
+				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s NONWALKABLE (vertical)", sector_index, charstring2);
+			}
+			else if (TEST_BIT(sect->flags, _sector_ceiling) && TEST_BIT(sect->flags, _sector_aligned))
+			{
+				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s NONWALKABLE (aligned)", sector_index, charstring2);
+			}
+			else
+			{
+				csnzprintf(textstring, sizeof(textstring), "Sector: %i %s NONWALKABLE", sector_index, charstring2);
+			}
+		}
+		else
+		{
+			csnzprintf(textstring, sizeof(textstring), "Sector: NONE\n%s", charstring2);
+		}
+		match_assert(THIS_FILE, 3522, sector_index >= NONE);
+		render_debug_sphere(true, &collision.point, 0.1f, color_table[(sector_index + 1) % 8]);
+		if (sector_index != NONE)
+		{
+			sector_render_debug(sector_index, pf_data);
+		}
+		render_debug_string(textstring);
+	}
+}
+
 void sector_render_debug(long sector_index, pathfinding_data const *pf_data)
 {
 	sector_render_debug(sector_index, pf_data, NULL);
@@ -325,6 +628,22 @@ void sector_render_debug(long sector_index, pathfinding_data const *pf_data, rea
 		{
 			link_index = (word)NONE;
 		}
+	}
+}
+
+void sector_link_render_debug(long link_index, pathfinding_data const *pf_data, real_argb_color const *color)
+{
+	if (link_index >= 0 && link_index < match_assert_return(THIS_FILE, 3606, pf_data)->sector_links.count)
+	{
+		sector_link *link = TAG_BLOCK_GET_ELEMENT(&pf_data->sector_links, link_index, sector_link);
+		real_point3d *v1 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index, sector_vertex)->point;
+		real_point3d *v2 = &TAG_BLOCK_GET_ELEMENT(&pf_data->sector_vertices, link->index2, sector_vertex)->point;
+		real_point3d midpoint;
+
+		add_vectors3d((real_vector3d const *)v1, (real_vector3d const *)v2, (real_vector3d *)&midpoint);
+		scale_vector3d((real_vector3d const *)&midpoint, 0.5f, (real_vector3d *)&midpoint);
+		render_debug_line(true, v1, v2, color);
+		render_debug_sphere(true, &midpoint, 0.01f, color);
 	}
 }
 
