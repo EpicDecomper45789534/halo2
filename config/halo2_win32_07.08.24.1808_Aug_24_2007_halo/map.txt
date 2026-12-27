@@ -14202,7 +14202,7 @@ base 00400000
 00705c30 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_in_game.obj ?current_local_state@c_network_session@@QBEJXZ
 00705c90 f hand networkinglibWin32Halo2PC_Cache_Debug:network_life_cycle.obj ?is_dedicated@c_network_session@@QBE_NXZ
 00705ca0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_life_cycle.obj ?established@c_network_session@@QBE_NXZ
-00705d20 f none networkinglibWin32Halo2PC_Cache_Debug:network_webstats.obj halo07_sub_00705d20
+00705d20 f hand networkinglibWin32Halo2PC_Cache_Debug:network_life_cycle.obj ?leave_session@c_network_session@@QAEXXZ
 00705d30 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_in_game.obj ?leaving_session@c_network_session@@QBE_NXZ
 00705d70 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_in_game.obj ?disconnected@c_network_session@@QBE_NXZ
 00705d80 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_in_game.obj ?get_active_squad_session@c_life_cycle_state_manager@@QBEPAVc_network_session@@XZ
@@ -21769,7 +21769,7 @@ base 00400000
 008678b0 fs hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_main.obj ?rasterizer_primary_targets_dispose@@YAXXZ
 00867960 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_main.obj ?rasterizer_get_target_surface@@YAPAUIDirect3DSurface9@@FF@Z
 00867ce0 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_main.obj ?rasterizer_clear@@YAXJKME@Z
-00867ee0 f ref graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_main.obj ?rasterizer_set_target@@YAXFF_N@Z
+00867ee0 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_main.obj ?rasterizer_set_target@@YAXFF_N@Z
 00868c00 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_main.obj ?rasterizer_set_target_as_texture@@YAXFFF@Z
 00869190 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_main.obj ?rasterizer_set_vertex_shader@@YAXF@Z
 008691a0 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_main.obj ?rasterizer_unused0@@YAXXZ
@@ -22874,7 +22874,7 @@ base 00400000
 008a8ef0 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_light_volumes.obj ?rasterizer_light_volume_draw@@YAXPAE@Z
 008a9690 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_screen_effects.obj ?rasterizer_screen_effect_get_input_value@@YAMJ@Z
 008a96f0 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_screen_effects.obj ?add_vectors4d@@YAPATreal_vector4d@@PBT1@0PAT1@@Z
-008a9720 f ref graphicslibWin32Halo2PC_Cache_Debug:rasterizer_screen_effects.obj ?rasterizer_screen_effect_draw@@YAJJQBMJJPBUs_rasterizer_screen_effect_vertex@@@Z
+008a9720 f code graphicslibWin32Halo2PC_Cache_Debug:rasterizer_screen_effects.obj ?rasterizer_screen_effect_draw@@YAJJQBMJJPBUs_rasterizer_screen_effect_vertex@@@Z
 008aa060 fs hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_motion_sensor.obj ?motion_sensor_screen_x@@YAMMM@Z
 008aa080 fs hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_motion_sensor.obj ?motion_sensor_screen_y@@YAMMM@Z
 008aa0a0 f hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_motion_sensor.obj ?rasterizer_vertex_shaders_reset@@YAXXZ
@@ -24959,7 +24959,7 @@ base 00400000
 00a42e50 fs code blamlibWin32Halo2PC_Cache_Debug:path.obj ?step_source_threshold@@YA_NPBUpathfinding_data@@PAUpath_step_source@@@Z
 00a42e80 fs hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?build_raw_path@@YAFJPAUpath_state@@PAUpath_result@@FFPAUpath_step@@PA_NPAFPAUpath_step_source@@F@Z
 00a436d0 fs hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?path_state_begin@@YA_NPAUpath_state@@@Z
-00a43960 fs code blamlibWin32Halo2PC_Cache_Debug:path.obj ?build_path_links_for_sector@@YAFPBUpathfinding_data@@PBUpath_node@@PAUpath_link@@PAUpath_state@@@Z
+00a43960 fs hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?build_path_links_for_sector@@YAFPBUpathfinding_data@@PBUpath_node@@PAUpath_link@@PAUpath_state@@@Z
 00a441d0 f hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?closest_point_to_attractor@@YAXPBTreal_point3d@@00PAT1@@Z
 00a442d0 f hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?path_attractor_weight@@YAMPBUpath_state@@PBUai_point3d@@1PAM@Z
 00a443f0 f hand blamlibWin32Halo2PC_Cache_Debug:path.obj ?path_state_estimated_distance@@YA_NPAUpath_state@@PBUai_point3d@@JPAM2PATreal_vector3d@@@Z
@@ -48621,6 +48621,7 @@ base 00400000
 00c54d40 d hand -:- ??_C@_0DO@EOEMAKOB@index?$DO?$DN0?5?$CG?$CG?5index?$DMNUMBEROF?$CIx_ras@
 00c54d80 d hand -:- ??_C@_0CM@IDOJLBJA@?4?4?2rasterizer?2rasterizer_screen_@
 00c54db0 d hand -:- ??_C@_0GH@BJLFGHEH@?$CD?$CD?$CD?5WARNING?5screen?5effect?5?$CC?$CFs?$CC?5p@
+00c54e18 d hand -:- __real@40f2c00000000000
 00c54e20 d hand -:- ??_C@_0O@PACKBNMB@mesh_vertices?$AA@
 00c5581c d hand -:- ??_C@_0DD@JIIBCANI@?4?4?2rasterizer?2dx9?2rasterizer_dx9@
 00c55850 d hand -:- ??_C@_0EO@HODDFKCN@local_blip_index?5?$CL?5MOTION_SENSOR@
@@ -50779,6 +50780,7 @@ base 00400000
 00cbeac8 d hand -:- ?global_backward3d@@3PBTreal_vector3d@@B
 00cbeacc d hand -:- ?global_right3d@@3PBTreal_vector3d@@B
 00cbead0 d hand -:- ?global_down3d@@3PBTreal_vector3d@@B
+00cbead4 d hand -:- ?global_zero_vector4d@@3PBTreal_vector4d@@B
 00cbead8 d hand -:- ?global_zero_angles2d@@3PBTreal_euler_angles2d@@B
 00cbeae0 d hand -:- ?global_identity_quaternion@@3PBUreal_quaternion@@B
 00cbeae4 d hand -:- ?global_identity4x3@@3PBUreal_matrix4x3@@B
@@ -55766,7 +55768,7 @@ base 00400000
 01db5994 d hand -:- ?global_d3d_surface_motion_sensor@@3PAUIDirect3DSurface9@@A
 01db59a0 ds ref -:- _global_d3d_texture_dynamic_cubemap
 01db59a4 ds ref -:- _global_d3d_surface_dynamic_cubemap
-01db59bc ds hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_dx9_main.obj _global_d3d_surface_dynamic_cubemap_z
+01db59bc ds ref -:- _global_d3d_surface_dynamic_cubemap_z
 01db59c0 ds ref -:- _g_rasterizer_e3_hack_palette_count
 01db59c4 d hand -:- ?global_d3d_device@@3PAUIDirect3DDevice9@@A
 01db59c8 d hand -:- ?_cull_front@@3JA
@@ -55940,7 +55942,7 @@ base 00400000
 01eb24d8 ds ref -:- ?block_areas@?1??rasterizer_decorator_screen_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4PAMA
 01eb24e4 ds ref -:- ?$S2@?1??rasterizer_decorator_screen_sprite_render@@YAXJFJJJJPBUs_rendered_geometry@@@Z@4IA
 01eb24ec ds ref -:- _x_rasterizer_screen_effect_inputs
-01eb24fc ds hand graphicslibWin32Halo2PC_Cache_Debug:rasterizer_screen_effects.obj _x_convolution_resolution_warning
+01eb24fc ds ref -:- _x_convolution_resolution_warning
 01eb2500 ds ref -:- _local_blip_index
 01eb2508 ds ref -:- _local_blip_vb
 01eb7008 ds ref -:- _rasterizer_motion_sensor_begin_said_to_draw

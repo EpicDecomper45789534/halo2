@@ -547,7 +547,7 @@ static bool network_search_begin(
 		if (g_network_search_globals.xbox_live)
 		{
 			/* a search with the same criteria keeps its results for a while */
-			bool restart = true;
+			long restart = true;
 
 			if (!network_search_can_restart(true)
 				&& g_network_search_globals.last_search_maximum_sessions >= g_network_search_globals.maximum_sessions)
@@ -556,7 +556,7 @@ static bool network_search_begin(
 				{
 					if (criteria != NULL)
 					{
-						restart = csmemcmp(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria)) != 0;
+						restart = csmemcmp(&g_network_search_globals.last_search_criteria, criteria, sizeof(*criteria));
 					}
 				}
 				else if (criteria == NULL)

@@ -264,7 +264,7 @@ public:
 			established = true;
 			break;
 		default:
-			match_unreachable(NETWORK_SESSION_H, 1439);
+			match_unreachable(NETWORK_SESSION_H, 1424);
 			break;
 		}
 
@@ -410,6 +410,12 @@ public:
 		long player_reservation_timeout_msec,
 		s_transport_secure_nonce const *party_nonce);
 	void leave_session(bool disconnect_immediately);
+
+	void leave_session()
+	{
+		leave_session(false);
+	}
+
 	void idle();
 	void disconnect();
 	e_network_session_death_reason death_reason() const;

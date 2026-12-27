@@ -268,7 +268,7 @@ void network_life_cycle_leave_squad(bool immediate)
 		}
 		else
 		{
-			squad_session->leave_session(false);
+			squad_session->leave_session();
 		}
 	}
 }
