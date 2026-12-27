@@ -83,6 +83,17 @@ __declspec(dllimport) BOOL WINAPI SwitchToThread();
 __declspec(dllimport) BOOL WINAPI IsIconic(HWND);
 __declspec(dllimport) LPVOID WINAPI VirtualAlloc(LPVOID, size_t, DWORD, DWORD);
 __declspec(dllimport) BOOL WINAPI VirtualFree(LPVOID, size_t, DWORD);
+typedef struct
+{
+	void *BaseAddress;
+	void *AllocationBase;
+	DWORD AllocationProtect;
+	size_t RegionSize;
+	DWORD State;
+	DWORD Protect;
+	DWORD Type;
+} MEMORY_BASIC_INFORMATION;
+__declspec(dllimport) size_t WINAPI VirtualQuery(void const *, MEMORY_BASIC_INFORMATION *, size_t);
 __declspec(dllimport) HANDLE WINAPI CreateFileA(LPCSTR, DWORD, DWORD, _SECURITY_ATTRIBUTES *, DWORD, DWORD, HANDLE);
 __declspec(dllimport) BOOL WINAPI ReadFile(HANDLE, LPVOID, DWORD, DWORD *, _OVERLAPPED *);
 __declspec(dllimport) BOOL WINAPI CloseHandle(HANDLE);
