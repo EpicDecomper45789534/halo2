@@ -396,7 +396,7 @@ void global_preferences_set_last_used_custom_game_map_id(s_map_id const *map_id)
 	g_global_preferences.dirty = true;
 }
 
-void global_preferences_set_last_used_custom_game_map(s_campaign_level_id map_id)
+void global_preferences_set_last_used_custom_game_map(s_campaign_level_id const &map_id)
 {
 	g_global_preferences.current.data.last_used_custom_game_map = map_id;
 	g_global_preferences.dirty = true;

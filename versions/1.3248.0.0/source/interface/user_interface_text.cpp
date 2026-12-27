@@ -509,6 +509,164 @@ void c_user_interface_text::initialize(
 	m_controller_index = controller_index;
 }
 
+void c_user_interface_text::render(
+	rectangle2d const *text_rect,
+	rectangle2d const *clip_rect,
+	real depth,
+	real alpha,
+	rectangle2d const *window_bounds)
+{
+	wchar_t const *string = get_string();
+	if (string && string[0] &&
+		text_rect->x1 - text_rect->x0 != 0 &&
+		text_rect->y1 - text_rect->y0 != 0)
+	{
+		s_user_interface_shared_globals const *ui_globals = user_interface_shared_tag_globals_try_and_get();
+		wchar_t cursor = ui_globals ? ui_globals->incremental_text_block_character : k_default_incremental_cursor_character;
+		wchar_t rendered_text[k_maximum_user_interface_text_rendered_length];
+		ustrnzcpy(rendered_text, string, k_maximum_user_interface_text_rendered_length);
+
+		if (get_rendering_incrementally())
+		{
+			unsigned long current_time = user_interface_milliseconds();
+			match_assert(THIS_FILE, 282, m_rendered_length<m_actual_length);
+			m_rendered_length = m_rendered_length > k_maximum_user_interface_text_rendered_length - 2
+				? k_maximum_user_interface_text_rendered_length - 2
+				: m_rendered_length;
+			rendered_text[m_rendered_length] = cursor;
+			rendered_text[m_rendered_length + 1] = 0;
+
+			if (m_last_rendered_time == 0)
+			{
+				m_last_rendered_time = current_time;
+			}
+			else
+			{
+				unsigned long delay = ui_globals
+					? ui_globals->incremental_text_update_period_milliseconds
+					: k_default_incremental_character_delay_milliseconds;
+				if (current_time - m_last_rendered_time >= delay)
+				{
+					m_last_rendered_time = current_time;
+					m_rendered_length++;
+					if (m_rendered_length == m_actual_length)
+					{
+						m_rendered_length = NONE;
+					}
+				}
+			}
+		}
+
+		user_interface_parse_string(rendered_text, k_maximum_user_interface_text_rendered_length);
+
+		if (TEST_BIT(m_flags, _user_interface_text_pulse_bit))
+		{
+			real k_pulse_frequency = 3.0f;
+			real k_seconds_per_millisecond = 0.001f;
+			real pulse_alpha = (cosine((real)user_interface_milliseconds() * k_seconds_per_millisecond * k_pulse_frequency) + 1.0f) * 0.5f;
+			alpha *= pulse_alpha;
+		}
+
+		if (TEST_BIT(m_flags, _user_interface_text_render_uppercase_bit))
+		{
+			ustrnupr(rendered_text, k_maximum_user_interface_text_rendered_length);
+		}
+
+		draw_string_set_font(m_font);
+		draw_string_set_format(m_style, m_justification, m_format_flags, TEST_BIT(m_flags, _user_interface_text_unknown3_bit));
+
+		real_argb_color text_color;
+		text_color.alpha = alpha;
+		text_color.rgb = m_color;
+
+		real_argb_color argb_color;
+		argb_color.alpha = TEST_BIT(m_flags, _user_interface_text_no_shadow_bit) ? 0.0f : alpha;
+		argb_color.red = argb_color.green = argb_color.blue = 0.0f;
+
+		draw_string_set_color(&text_color);
+		draw_string_set_shadow_color(&argb_color);
+
+		real_point3d p1;
+		real_point3d bottom_right;
+		p1.x = (real)text_rect->x0;
+		p1.y = (real)text_rect->y0;
+		p1.z = depth;
+
+		bottom_right.x = (real)text_rect->x1;
+		bottom_right.y = (real)text_rect->y1;
+		bottom_right.z = depth;
+
+		user_interface_transform_real_point3d(&p1, window_bounds);
+		user_interface_transform_real_point3d(&bottom_right, window_bounds);
+
+		bool string_cached;
+		rectangle2d screen_text_rect;
+		screen_text_rect.x0 = (short)p1.x;
+		screen_text_rect.y0 = (short)p1.y;
+		screen_text_rect.x1 = (short)bottom_right.x;
+		screen_text_rect.y1 = (short)bottom_right.y;
+
+		rectangle2d bounds;
+		if (clip_rect)
+		{
+			p1.x = (real)clip_rect->x0;
+			p1.y = (real)clip_rect->y0;
+			p1.z = depth;
+
+			bottom_right.x = (real)clip_rect->x1;
+			bottom_right.y = (real)clip_rect->y1;
+			bottom_right.z = depth;
+
+			user_interface_transform_real_point3d(&p1, window_bounds);
+			user_interface_transform_real_point3d(&bottom_right, window_bounds);
+
+			bounds.x0 = (short)p1.x;
+			bounds.y0 = (short)p1.y;
+			bounds.x1 = (short)bottom_right.x;
+			bounds.y1 = (short)bottom_right.y;
+		}
+		else
+		{
+			bounds = screen_text_rect;
+		}
+
+		if (m_tab_stop_count > 0)
+		{
+			short tab_stops[k_ui_text_max_tab_stops];
+			match_assert(THIS_FILE, 373, m_tab_stop_count < _countof(tab_stops));
+			for (long i = 0; i < m_tab_stop_count && i < _countof(tab_stops); i++)
+			{
+				tab_stops[i] = m_tab_stops[i] + screen_text_rect.x0;
+			}
+			draw_string_set_tab_stops(tab_stops, (short)m_tab_stop_count);
+		}
+		else
+		{
+			draw_string_set_tab_stops(NULL, 0);
+		}
+
+		match_assert(THIS_FILE, 387, (text_rect->x1-text_rect->x0)!=0);
+		real scale = (bottom_right.x - p1.x) * m_scale / (real)(text_rect->x1 - text_rect->x0);
+
+		string_cached = precache_wchar_string(rendered_text);
+		if (string_cached)
+		{
+			rasterizer_draw_wchar_string_scaled(&screen_text_rect, &bounds, NULL, 0, rendered_text, scale, NULL, NULL);
+		}
+	}
+
+	if (g_debug_frame_text_bounds)
+	{
+		real_argb_color frame_color;
+		frame_color.alpha = alpha;
+		frame_color.red = 1.0f;
+		frame_color.green = 1.0f;
+		frame_color.blue = 1.0f;
+		frame_rectangle2d(text_rect, depth, &frame_color, window_bounds);
+	}
+	draw_string_set_tab_stops(NULL, 0);
+}
+
 void c_user_interface_text::compute_caret_bounds(
 	rectangle2d const *text_rect,
 	real depth,
@@ -1871,6 +2029,71 @@ void parse_storage_blocks_string(e_utf32 character, c_static_wchar_string<512> *
 		break;
 	}
 	text->print(L"%d", blocks);
+}
+
+void parse_controller_verb_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	string_id stringid = _string_id_invalid;
+	long verb_index = character - _unicode_private_use_button_verb1;
+
+	match_assert(THIS_FILE, 2273, verb_index >= 0);
+	match_assert(THIS_FILE, 2274, verb_index < replacement_count);
+
+	s_input_button_mapping nounButton = g_replacements[verb_index];
+	switch (nounButton.device)
+	{
+	case _input_device_mouse:
+		if (nounButton.button == _mouse_axis_all)
+		{
+			stringid = _string_id_button_verb_move;
+		}
+		else if (nounButton.button >= _mouse_button_left && nounButton.button <= _mouse_button_8)
+		{
+			stringid = nounButton.msec_held ? _string_id_button_verb_hold : _string_id_button_verb_click;
+		}
+		else if (!(nounButton.button >= _mouse_axis_left && nounButton.button <= _mouse_axis_down) &&
+			nounButton.button >= _mouse_axis_left && nounButton.button <= _mouse_axis_wheel_back)
+		{
+			stringid = _string_id_button_verb_wheel;
+		}
+		else if (nounButton.button >= _mouse_axis_left && nounButton.button <= _mouse_axis_down)
+		{
+			stringid = _string_id_button_verb_move;
+		}
+		else
+		{
+			match_vassert(THIS_FILE, 2312, false, "0 && \"unexpected mouse mapping\"");
+		}
+		break;
+
+	case _input_device_keyboard:
+		match_vassert(THIS_FILE, 2321, nounButton.button >= 0 && nounButton.button < _key_c_cedilla + 1, "nounButton.button_index >= 0 && nounButton.button_index < LAST_REMAPPED_KEY");
+		stringid = nounButton.msec_held ? _string_id_button_verb_hold : _string_id_button_verb_press;
+		break;
+
+	case _input_device_gamepad:
+		if (nounButton.button >= 0 && nounButton.button < NUMBER_OF_GAMEPAD_BUTTONS)
+		{
+			stringid = nounButton.msec_held ? _string_id_button_verb_hold : _string_id_button_verb_press;
+		}
+		else
+		{
+			stringid = _string_id_button_verb_use;
+		}
+		break;
+
+	default:
+		text->set(L"Verb(unknown device)");
+		return;
+	}
+
+	match_assert(THIS_FILE, 2353, stringid!=_string_id_invalid);
+	if (stringid != _string_id_invalid)
+	{
+		c_static_wchar_string<512> verb;
+		user_interface_global_string_get(stringid, &verb);
+		text->set(verb.get_string());
+	}
 }
 
 wchar_t get_gamepad_button_character(long button)

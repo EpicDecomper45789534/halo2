@@ -99,6 +99,8 @@ struct s_ui_error_category
 s_halo_guid user_interface_get_selected_campaign_guid(void);
 s_halo_guid user_interface_get_selected_campaign_map_guid(void);
 long legacy_map_id_from_guid(s_halo_guid const &map);
+e_language get_active_language(void);
+void *shell_get_game_engine(void);
 
 static void draw_bitmap_internal(bitmap_data *bitmap, real_rectangle2d *dest, real_point2d uvs[2], dword argb_tint, long blend_function);
 static void user_interface_test_error_display(short error_code, bool ok_cancel, bool confirmation);
@@ -850,6 +852,92 @@ void user_interface_precache_bitmaps_from_tag(long bitmap_tag_index)
 			real lod_bias = 0.0f;
 
 			texture_cache_bitmap_load(bitmap, lod_bias);
+		}
+	}
+}
+
+void user_interface_play_sound(e_user_interface_sound_effect sound_effect)
+{
+	if (shell_get_game_engine() != NULL && sound_effect == _user_interface_sound_effect_error)
+	{
+		return;
+	}
+
+	s_user_interface_shared_globals const *ui_globals = user_interface_shared_tag_globals_try_and_get();
+
+	if (ui_globals != NULL)
+	{
+		long sound_tag_index = sound_effect < k_number_of_user_interface_sound_effects ? ui_globals->sounds[sound_effect].index : NONE;
+
+		if (sound_tag_index != NONE)
+		{
+			sound_definition *definition = sound_definition_get(sound_tag_index);
+
+			if (TEST_BIT(definition->flags, _sound_definition_pitch_range_is_language_bit))
+			{
+				string_id language_id = _string_id_invalid;
+
+				switch (get_active_language())
+				{
+				case _language_english:
+					language_id = _string_id_english;
+					break;
+				case _language_japanese:
+					language_id = _string_id_japanese;
+					break;
+				case _language_german:
+					language_id = _string_id_german;
+					break;
+				case _language_french:
+					language_id = _string_id_french;
+					break;
+				case _language_spanish:
+					language_id = _string_id_spanish;
+					break;
+				case _language_italian:
+					language_id = _string_id_italian;
+					break;
+				case _language_korean:
+					language_id = _string_id_korean;
+					break;
+				case _language_traditional_chinese:
+					language_id = _string_id_chinese;
+					break;
+				case _language_portuguese:
+					language_id = _string_id_portuguese;
+					break;
+				default:
+					match_unreachable(THIS_FILE, 526);
+					break;
+				}
+
+				if (language_id != _string_id_invalid)
+				{
+					for (long pitch_range_index = 0, pitch_range_count = sound_definition_get_pitch_range_count(definition);
+						pitch_range_index < pitch_range_count;
+						pitch_range_index++)
+					{
+						s_sound_pitch_range *pitch_range = sound_definition_get_pitch_range(definition, pitch_range_index);
+
+						if (sound_pitch_range_get_name(pitch_range) == language_id)
+						{
+							s_game_sound_deterministic_permutation permutation;
+
+							permutation.pitch_range_index = pitch_range_index;
+							permutation.permutation_index = sound_definition_next_permutation(definition, (short)pitch_range_index);
+
+							c_game_sound_impulse_parameters(sound_tag_index, 1.0f)
+								.set_deterministic_permutation(&permutation)
+								.submit_unspatialized_sound();
+							break;
+						}
+					}
+				}
+			}
+			else
+			{
+				unspatialized_impulse_sound_new(sound_tag_index, 1.0f);
+			}
 		}
 	}
 }
