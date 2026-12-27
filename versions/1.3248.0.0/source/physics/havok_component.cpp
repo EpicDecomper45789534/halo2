@@ -28,6 +28,7 @@
 #include "physics/impacts.h"
 #include "physics/physics_models.h"
 #include <string.h>
+#undef memcpy
 #undef memset
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
@@ -43,7 +44,8 @@ enum
 /* All dead bipeds share a system group, so they do not collide with each other. */
 enum
 {
-	k_dead_bipeds_system_group = 2050
+	k_dead_bipeds_system_group = 2050,
+	k_maximum_rigid_body_construction_templates = 32
 };
 
 // Read-only counterpart of the MCC object pool accessor in havok.cpp.
@@ -1717,14 +1719,20 @@ private:
 	real m_w;
 };
 
-class hkRotation
+class hkMatrix3
 {
 public:
-	hkRotation() {}
+	hkMatrix3() {}
 
 	hkVector4 m_col0;
 	hkVector4 m_col1;
 	hkVector4 m_col2;
+};
+
+class hkRotation : public hkMatrix3
+{
+public:
+	hkRotation() {}
 };
 
 class hkTransform
@@ -1825,7 +1833,7 @@ public:
 	hkQuaternion m_rotation;
 	hkVector4 m_linearVelocity;
 	hkVector4 m_angularVelocity;
-	hkRotation m_inertiaTensor;
+	hkMatrix3 m_inertiaTensor;
 	hkVector4 m_centerOfMass;
 	real m_mass;
 	real m_linearDamping;
@@ -1846,6 +1854,7 @@ namespace hkGroupFilter
 }
 
 static real const k_sweep_shape_linear_velocity_clip_fraction = 0.25f;
+static real const k_sweep_shape_maximum_linear_velocity = 0.85f;
 static real const k_sweep_shape_tick_rate = 30.0f;	// the name is ours: the rate of the original game, not the current one
 
 static hkConvexSweepShape *build_sweep_shape(hkConvexShape const *convex_shape, hkRigidBody *rigid_body, real maximum_linear_velocity);
@@ -2342,7 +2351,7 @@ hkRigidBody *c_havok_component::build_rigid_body(hkShape const *shape, bool use_
 	body_info.m_centerOfMass = *center_of_mass;
 	body_info.m_friction = friction;
 	body_info.m_restitution = restitution;
-	body_info.m_inertiaTensor = *reinterpret_cast<hkRotation const *>(inertia_tensor);
+	body_info.m_inertiaTensor = *inertia_tensor;
 	body_info.m_mass = mass;
 	body_info.m_motionType = (char)motion_type;
 	body_info.m_position = transform->getTranslation();
@@ -2403,4 +2412,197 @@ hkRigidBody *c_havok_component::build_rigid_body(hkShape const *shape, bool use_
 	hkRigidBody *rigid_body = new hkRigidBody(body_info);
 	match_assert(THIS_FILE, 5789, rigid_body!=NULL);
 	return rigid_body;
+}
+
+e_rigid_body_size c_havok_component::build_physics_model_component(bool force_fixed_rigid_bodies, bool animated_nodes_are_keyframed, bool use_sweep_shape)
+{
+	s_physics_model_instance instance;
+	e_rigid_body_size rigid_body_size_max = _rigid_body_size_default;
+	object_header_datum *object_header = DATUM_GET(object_header_data, get_object_index(), object_header_datum);
+
+	match_assert(THIS_FILE, 4708, havok_can_modify_state());
+
+	if (!TEST_BIT(object_header->flags, _object_header_active_bit) && !(FLAG(object_header->type) & _object_mask_machine))
+	{
+		force_fixed_rigid_bodies = true;
+	}
+
+	if (physics_model_instance_new(&instance, get_object_index()))
+	{
+		c_runtime_node_to_physics_model_rigid_body_index_mapping mapping(get_object_index(), false);
+
+		long region_count;
+		char *region_permutation_indices;
+		c_static_flags<MAXIMUM_NODES_PER_MODEL> nodes_currently_in_graph_bit_vector;
+		match_assert(THIS_FILE, 4724, IN_RANGE(instance.physics_model->rigid_bodies.count, 0, k_maximum_rigid_bodies_per_physics_model));
+		match_assert(THIS_FILE, 4725, IN_RANGE(instance.physics_model->nodes.count, 0, MAXIMUM_NODES_PER_MODEL));
+
+		memset(&nodes_currently_in_graph_bit_vector, 0, sizeof(nodes_currently_in_graph_bit_vector));
+		object_get_region_information(get_object_index(), &region_count, &region_permutation_indices, NULL, NULL);
+		char rigid_body_motion_types[k_maximum_rigid_bodies_per_physics_model];
+		for (long rigid_body_index = 0; rigid_body_index < instance.physics_model->rigid_bodies.count; rigid_body_index++)
+		{
+			s_physics_model_rigid_body *definition_rigid_body = TAG_BLOCK_GET_ELEMENT(&instance.physics_model->rigid_bodies, rigid_body_index, s_physics_model_rigid_body);
+			long user_defined_motion_type = rigid_body_motion_type_to_havok_motion_type(definition_rigid_body->motion_type);
+			long motion_type = force_fixed_rigid_bodies ? MOTION_FIXED : user_defined_motion_type;
+			if (animated_nodes_are_keyframed && motion_type != MOTION_FIXED)
+			{
+				if (definition_rigid_body->node_index == NONE || !TAG_BLOCK_GET_ELEMENT(&instance.physics_model->nodes, definition_rigid_body->node_index, s_physics_model_node)->flags.test(s_physics_model_node::_does_not_animate_bit))
+				{
+					motion_type = MOTION_KEYFRAMED;
+				}
+			}
+
+			match_assert(THIS_FILE, 4747, _tmpl_IN_RANGE<long>(rigid_body_index, 0, static_cast<long>(NUMBEROF(rigid_body_motion_types))-1));
+
+			rigid_body_motion_types[rigid_body_index] = motion_type;
+		}
+
+		s_rigid_body_construction_template construction_templates[k_maximum_rigid_body_construction_templates];
+		long construction_templates_count = 0;
+
+		{
+			e_rigid_body_size rigid_body_size = _rigid_body_size_default;
+			if (build_physics_model_rigid_body_for_node(&instance, use_sweep_shape, NONE, &rigid_body_size, &nodes_currently_in_graph_bit_vector, rigid_body_motion_types, &mapping, &construction_templates[construction_templates_count]))
+			{
+				construction_templates_count++;
+			}
+			rigid_body_size_max = MAX(rigid_body_size_max, rigid_body_size);
+		}
+
+		for (long node_index = 0; node_index < instance.physics_model->nodes.count; node_index++)
+		{
+			if (!nodes_currently_in_graph_bit_vector.test(node_index))
+			{
+				e_rigid_body_size local_rigid_body_size = _rigid_body_size_default;
+
+				match_assert(THIS_FILE, 4776, _tmpl_IN_RANGE<long>(construction_templates_count, 0, static_cast<long>(NUMBEROF(construction_templates))-1));
+
+				if (build_physics_model_rigid_body_for_node(&instance, use_sweep_shape, node_index, &local_rigid_body_size, &nodes_currently_in_graph_bit_vector, rigid_body_motion_types, &mapping, &construction_templates[construction_templates_count]))
+				{
+					construction_templates_count++;
+				}
+				rigid_body_size_max = MAX(rigid_body_size_max, local_rigid_body_size);
+			}
+		}
+
+		if (construction_templates_count > 0)
+		{
+			m_havok_rigid_bodies.reserveExactly(construction_templates_count);
+			for (long construction_template_index = 0; construction_template_index < construction_templates_count; construction_template_index++)
+			{
+				add_rigid_body(construction_templates[construction_template_index].rigid_body, construction_templates[construction_template_index].rigid_body_indexes, construction_templates[construction_template_index].rigid_body_indexes_count, construction_templates[construction_template_index].plays_impact_effects);
+			}
+		}
+		postprocess_physics_model_havok_component(&instance);
+		SET_BIT(m_flags, _is_physics_model_havok_component_bit, true);
+	}
+
+	match_assert(THIS_FILE, 4814, get_rigid_body_count()==0 || rigid_body_size_max!=_rigid_body_size_default);
+
+	return rigid_body_size_max;
+}
+
+bool c_havok_component::build_physics_model_rigid_body_for_node(s_physics_model_instance const *instance, bool use_sweep_shape, long node_index, e_rigid_body_size *rigid_body_size, c_static_flags<MAXIMUM_NODES_PER_MODEL> *nodes_currently_in_graph_bit_vector, char const *rigid_body_motion_types, c_runtime_node_to_physics_model_rigid_body_index_mapping const *mapping, s_rigid_body_construction_template *rigid_body_construction_template)
+{
+	match_assert(THIS_FILE, 4829, nodes_currently_in_graph_bit_vector!=NULL);
+	match_assert(THIS_FILE, 4830, instance!=NULL);
+	match_assert(THIS_FILE, 4831, rigid_body_motion_types!=NULL);
+	match_assert(THIS_FILE, 4832, mapping!=NULL);
+	match_assert(THIS_FILE, 4833, rigid_body_size!=NULL);
+	match_assert(THIS_FILE, 4834, rigid_body_construction_template!=NULL);
+	match_assert(THIS_FILE, 4835, havok_can_modify_state());
+
+	bool result = false;
+	hkShape const *shape = NULL;
+	char rigid_body_indexes[k_maximum_rigid_bodies_per_physics_model];
+	long rigid_body_indexes_count = 0;
+	bool constrained_to_world = false;
+	bool plays_impact_effects = true;
+	bool has_phantom_in_shape = false;
+	hkVector4 center_of_mass;
+	hkMatrix3 inertia_tensor;
+	real mass;
+
+	shape = build_physics_model_rigid_body_shape(instance, rigid_body_motion_types, rigid_body_indexes, &rigid_body_indexes_count, mapping, node_index, nodes_currently_in_graph_bit_vector, &mass, &center_of_mass, &inertia_tensor, &constrained_to_world, rigid_body_size, &plays_impact_effects, &has_phantom_in_shape);
+	if (shape)
+	{
+		match_assert(THIS_FILE, 4852, rigid_body_indexes_count>0);
+
+		long first_rigid_body_index = rigid_body_indexes[0];
+
+		match_assert(THIS_FILE, 4856, IN_RANGE(first_rigid_body_index, 0, instance->physics_model->rigid_bodies.count-1));
+
+		s_physics_model_rigid_body *first_rigid_body = TAG_BLOCK_GET_ELEMENT(&instance->physics_model->rigid_bodies, first_rigid_body_index, s_physics_model_rigid_body);
+		hkMotionType motion_type = (hkMotionType)(constrained_to_world ? MOTION_FIXED : rigid_body_motion_types[first_rigid_body_index]);
+		e_havok_group havok_group = calculate_physics_model_rigid_body_havok_component_group(instance, *rigid_body_size, motion_type, first_rigid_body_index);
+		hkTransform transform;
+		hkTransform_from_matrix4x3(&transform, instance->get_node_matrix(first_rigid_body->node_index));
+
+		hkRigidBody *rigid_body = build_rigid_body(
+			shape,
+			instance->physics_model->rigid_bodies.count == 1,
+			motion_type == MOTION_FIXED || motion_type == MOTION_KEYFRAMED,
+			&center_of_mass,
+			1.0f,
+			0.0f,
+			&inertia_tensor,
+			mass,
+			motion_type,
+			&transform,
+			havok_group,
+			TEST_BIT(first_rigid_body->flags, _rigid_body_flag_disable_collisions_with_self_bit) || (FLAG(object_get_type(get_object_index())) & _object_mask_vehicle),
+			TEST_BIT(first_rigid_body->flags, _rigid_body_flag_disable_non_environment_collisions_bit),
+			first_rigid_body->linear_damping,
+			first_rigid_body->angular_damping);
+
+		match_assert(THIS_FILE, 4882, shape->getReferenceCount()>1);
+		shape->removeReference();
+
+		if (use_sweep_shape)
+		{
+			rigid_body = build_sweep_shape(rigid_body, k_sweep_shape_maximum_linear_velocity);
+		}
+
+		rigid_body_construction_template->rigid_body = rigid_body;
+		memcpy(rigid_body_construction_template->rigid_body_indexes, rigid_body_indexes, rigid_body_indexes_count);
+		rigid_body_construction_template->rigid_body_indexes_count = rigid_body_indexes_count;
+		rigid_body_construction_template->plays_impact_effects = plays_impact_effects;
+		result = true;
+		if (has_phantom_in_shape)
+		{
+			SET_BIT(m_flags, _has_phantom_shape_in_at_least_one_rigid_body_bit, true);
+		}
+	}
+	return result;
+}
+
+long c_havok_component::rigid_body_motion_type_to_havok_motion_type(long rigid_body_motion_type)
+{
+	long havok_motion_type = MOTION_DYNAMIC;
+	switch (rigid_body_motion_type)
+	{
+	case _rigid_body_motion_type_sphere:
+		havok_motion_type = MOTION_SPHERE_INERTIA;
+		break;
+	case _rigid_body_motion_type_stabilized_sphere:
+		havok_motion_type = MOTION_STABILIZED_SPHERE_INERTIA;
+		break;
+	case _rigid_body_motion_type_box:
+		havok_motion_type = MOTION_BOX_INERTIA;
+		break;
+	case _rigid_body_motion_type_stabilized_box:
+		havok_motion_type = MOTION_STABILIZED_BOX_INERTIA;
+		break;
+	case _rigid_body_motion_type_keyframed:
+		havok_motion_type = MOTION_KEYFRAMED;
+		break;
+	case _rigid_body_motion_type_fixed:
+		havok_motion_type = MOTION_FIXED;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 6436);
+		break;
+	}
+	return havok_motion_type;
 }

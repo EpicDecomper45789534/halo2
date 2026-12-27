@@ -133,6 +133,8 @@ static_assert(sizeof(c_havok_contact_point) == 0x4C);
 
 struct s_physics_model_constraint_reference;
 struct s_physics_model_instance;
+class c_runtime_node_to_havok_component_rigid_body_index_mapping;
+class c_runtime_node_to_physics_model_rigid_body_index_mapping;
 enum hkMotionType;
 
 class hkRigidBody;
@@ -392,6 +394,18 @@ private:
 	};
 
 	hkTransform const *get_phantom_transform() const;
+	struct s_rigid_body_construction_template
+	{
+		hkRigidBody *rigid_body;
+		char rigid_body_indexes[k_maximum_rigid_bodies_per_havok_component];
+		long rigid_body_indexes_count;
+		bool plays_impact_effects;
+	};
+
+	bool build_physics_model_rigid_body_for_node(s_physics_model_instance const *instance, bool use_sweep_shape, long node_index, e_rigid_body_size *rigid_body_size, c_static_flags<MAXIMUM_NODES_PER_MODEL> *nodes_currently_in_graph_bit_vector, char const *rigid_body_motion_types, c_runtime_node_to_physics_model_rigid_body_index_mapping const *mapping, s_rigid_body_construction_template *rigid_body_construction_template);
+	hkShape const *build_physics_model_rigid_body_shape(s_physics_model_instance const *instance, char const *rigid_body_motion_types, char *rigid_body_indexes, long *rigid_body_indexes_count, c_runtime_node_to_physics_model_rigid_body_index_mapping const *mapping, long node_index, c_static_flags<MAXIMUM_NODES_PER_MODEL> *nodes_currently_in_graph_bit_vector, real *mass, hkVector4 *center_of_mass, hkMatrix3 *inertia_tensor, bool *constrainted_to_world, e_rigid_body_size *maximum_rigid_body_size, bool *plays_impact_effects, bool *has_phantom_in_shape);
+	void postprocess_physics_model_havok_component(s_physics_model_instance *instance);
+	long rigid_body_motion_type_to_havok_motion_type(long rigid_body_motion_type);
 	e_havok_group calculate_physics_model_rigid_body_havok_component_group(s_physics_model_instance const *instance, e_rigid_body_size rigid_body_size, hkMotionType motion_type, long rigid_body_index);
 	hkRigidBody *build_rigid_body(hkShape const *shape, bool use_phantom_transform, bool can_use_mopps, hkVector4 const *center_of_mass, real friction, real restitution, hkMatrix3 const *inertia_tensor, real mass, long motion_type, hkTransform const *transform, long havok_group, bool does_not_collide_with_self, bool only_collide_with_environment, real linear_damping, real angular_damping);
 	hkRigidBody *build_sweep_shape(hkRigidBody *rigid_body, real maximum_linear_velocity);

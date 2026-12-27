@@ -189,3 +189,20 @@ struct s_physics_model_region
 	string_id name;
 	tag_block permutations;                       /* s_physics_model_permutation */
 };
+
+struct s_physics_model_node
+{
+	enum e_physics_model_node_flags
+	{
+		_does_not_animate_bit = 0,
+
+		k_physics_model_node_flag_count
+	};
+
+	string_id name;
+	c_flags_no_init<e_physics_model_node_flags, unsigned short, k_physics_model_node_flag_count> flags;
+	short parent_node_index;
+	short next_sibling_node_index;
+	short first_child_node_index;
+};
+static_assert(sizeof(s_physics_model_node) == 0xC);

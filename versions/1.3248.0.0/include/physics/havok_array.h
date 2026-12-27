@@ -126,6 +126,14 @@ public:
 		m_size = size;
 	}
 
+	void reserveExactly(long capacity)
+	{
+		if (getCapacity() < capacity)
+		{
+			hkArrayUtil::reserve(this, capacity, (long)sizeof(T));
+		}
+	}
+
 	T &expandOne()
 	{
 		if (m_size == getCapacity())
