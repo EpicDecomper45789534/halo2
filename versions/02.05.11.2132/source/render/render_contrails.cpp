@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmap_macros.h"
+#include "bitmaps/bitmaps_inlines.h"
 #include "cache/cache_files.h"
 #include "cache/texture_cache.h"
 #include "cseries/cseries_errors.h"
@@ -126,8 +127,9 @@ static void render_contrail(contrail_datum *contrail, contrail_definition *contr
 {
 	if (contrail_definition->bitmap.index != NONE)
 	{
+		bitmap_group *bitmap_group = bitmap_group_get(contrail_definition->bitmap.index);
 		long bitmap_index = bitmap_group_get_bitmap_index_from_sequence(contrail_definition->bitmap.index, contrail->sequence_index, contrail->frame_index);
-		bitmap_data *bitmap = bitmap_group_get_bitmap_from_sequence(contrail_definition->bitmap.index, contrail->sequence_index, contrail->frame_index);
+		bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, bitmap_index, bitmap_data);
 
 		rasterizer_profile_lock_begin(_rasterizer_lock_contrail);
 
@@ -203,32 +205,41 @@ static bool contrail_vertex_builder(void *data, unsigned long size, void *contex
 		real_point3d point0;
 		real_point3d point1;
 		real width;
-		contrail_point_state *state = TAG_BLOCK_GET_ELEMENT(&definition->states, contrail_point->state_index, contrail_point_state);
-		real color_scale = contrail_scale_value(contrail_point->density, 1.0f, state->scale_flags, _contrail_state_color_bit);
 
-		width = contrail_scale_value(contrail_point->density, state->width, state->scale_flags, _contrail_state_width_bit);
-		rgbcolor.alpha = (state->color_upper_bound.alpha - state->color_lower_bound.alpha) * color_scale + state->color_lower_bound.alpha;
-		rgbcolor.red = (state->color_upper_bound.red - state->color_lower_bound.red) * color_scale + state->color_lower_bound.red;
-		rgbcolor.green = (state->color_upper_bound.green - state->color_lower_bound.green) * color_scale + state->color_lower_bound.green;
-		rgbcolor.blue = (state->color_upper_bound.blue - state->color_lower_bound.blue) * color_scale + state->color_lower_bound.blue;
-
-		if (TEST_FLAG(contrail_point->flags, _contrail_point_transitioning_bit))
+		if (contrail_point->state_index == NONE)
 		{
-			contrail_point_state *next_state = TAG_BLOCK_GET_ELEMENT(&definition->states, contrail_point->state_index + 1, contrail_point_state);
-			real t = contrail_point->time;
-			real_argb_color next_color;
-			real next_value = contrail_scale_value(contrail_point->density, 1.0f, next_state->scale_flags, _contrail_state_color_bit);
-			real next_width = contrail_scale_value(contrail_point->density, next_state->width, next_state->scale_flags, _contrail_state_width_bit);
+			width = 0.0f;
+			csmemset(&rgbcolor, 0, sizeof(rgbcolor));
+		}
+		else
+		{
+			contrail_point_state *state = TAG_BLOCK_GET_ELEMENT(&definition->states, contrail_point->state_index, contrail_point_state);
+			real color_scale = contrail_scale_value(contrail_point->density, 1.0f, state->scale_flags, _contrail_state_color_bit);
 
-			next_color.alpha = (next_state->color_upper_bound.alpha - next_state->color_lower_bound.alpha) * next_value + next_state->color_lower_bound.alpha;
-			next_color.red = (next_state->color_upper_bound.red - next_state->color_lower_bound.red) * next_value + next_state->color_lower_bound.red;
-			next_color.green = (next_state->color_upper_bound.green - next_state->color_lower_bound.green) * next_value + next_state->color_lower_bound.green;
-			next_color.blue = (next_state->color_upper_bound.blue - next_state->color_lower_bound.blue) * next_value + next_state->color_lower_bound.blue;
-			width = (next_width - width) * t + width;
-			rgbcolor.alpha = (next_color.alpha - rgbcolor.alpha) * t + rgbcolor.alpha;
-			rgbcolor.red = (next_color.red - rgbcolor.red) * t + rgbcolor.red;
-			rgbcolor.green = (next_color.green - rgbcolor.green) * t + rgbcolor.green;
-			rgbcolor.blue = (next_color.blue - rgbcolor.blue) * t + rgbcolor.blue;
+			width = contrail_scale_value(contrail_point->density, state->width, state->scale_flags, _contrail_state_width_bit);
+			rgbcolor.alpha = (state->color_upper_bound.alpha - state->color_lower_bound.alpha) * color_scale + state->color_lower_bound.alpha;
+			rgbcolor.red = (state->color_upper_bound.red - state->color_lower_bound.red) * color_scale + state->color_lower_bound.red;
+			rgbcolor.green = (state->color_upper_bound.green - state->color_lower_bound.green) * color_scale + state->color_lower_bound.green;
+			rgbcolor.blue = (state->color_upper_bound.blue - state->color_lower_bound.blue) * color_scale + state->color_lower_bound.blue;
+
+			if (TEST_FLAG(contrail_point->flags, _contrail_point_transitioning_bit))
+			{
+				contrail_point_state *next_state = TAG_BLOCK_GET_ELEMENT(&definition->states, contrail_point->state_index + 1, contrail_point_state);
+				real t = contrail_point->time;
+				real_argb_color next_color;
+				real next_value = contrail_scale_value(contrail_point->density, 1.0f, next_state->scale_flags, _contrail_state_color_bit);
+				real next_width = contrail_scale_value(contrail_point->density, next_state->width, next_state->scale_flags, _contrail_state_width_bit);
+
+				next_color.alpha = (next_state->color_upper_bound.alpha - next_state->color_lower_bound.alpha) * next_value + next_state->color_lower_bound.alpha;
+				next_color.red = (next_state->color_upper_bound.red - next_state->color_lower_bound.red) * next_value + next_state->color_lower_bound.red;
+				next_color.green = (next_state->color_upper_bound.green - next_state->color_lower_bound.green) * next_value + next_state->color_lower_bound.green;
+				next_color.blue = (next_state->color_upper_bound.blue - next_state->color_lower_bound.blue) * next_value + next_state->color_lower_bound.blue;
+				width = (next_width - width) * t + width;
+				rgbcolor.alpha = (next_color.alpha - rgbcolor.alpha) * t + rgbcolor.alpha;
+				rgbcolor.red = (next_color.red - rgbcolor.red) * t + rgbcolor.red;
+				rgbcolor.green = (next_color.green - rgbcolor.green) * t + rgbcolor.green;
+				rgbcolor.blue = (next_color.blue - rgbcolor.blue) * t + rgbcolor.blue;
+			}
 		}
 
 		if (contrail->object_index != NONE)

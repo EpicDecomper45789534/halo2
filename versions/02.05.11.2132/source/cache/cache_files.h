@@ -21,7 +21,7 @@ enum
 	k_cache_file_structure_bsp_header_signature = 'sbsp',
 	k_cache_file_version = 6,
 	k_maximum_cache_file_size = 0x10600000,
-	k_tag_cache_size = 0xD95800
+	k_tag_cache_size = 0xDAC000
 };
 
 /* ---------- macros */

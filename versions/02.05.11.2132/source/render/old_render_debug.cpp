@@ -929,7 +929,9 @@ void render_debug(void)
 		render_debug_object_damage();
 		render_debug_scripting();
 		render_debug_trigger_volumes();
+#ifdef DEBUG
 		render_debug_recording();
+#endif
 		render_debug_detail_objects();
 		render_debug_obstacle_path();
 		render_debug_fog_planes();
@@ -941,12 +943,16 @@ void render_debug(void)
 		render_debug_input();
 		render_debug_structure_decals();
 		render_debug_vector_palette();
+#ifdef DEBUG
 		ai_debug_render();
+#endif
 		ai_profile_render();
 		collision_debug_render();
 		collision_log_render();
 		players_debug_render();
+#ifdef DEBUG
 		havok_debug_render();
+#endif
 	}
 
 	render_debug_cache_geometry();

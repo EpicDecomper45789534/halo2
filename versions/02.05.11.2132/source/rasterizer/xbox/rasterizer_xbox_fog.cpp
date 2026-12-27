@@ -20,7 +20,7 @@
 
 enum
 {
-	VERTEX_SHADER_FULLSCREEN_QUAD = 11
+	VERTEX_SHADER_FULLSCREEN_QUAD = 12
 };
 
 /* ---------- prototypes */

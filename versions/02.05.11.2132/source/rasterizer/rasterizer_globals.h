@@ -47,6 +47,11 @@ struct stencilshadow_control_info
 	bool lightmaps;
 	long lightmap_control;
 	real lightmap_shadow_darkening;
+	real lightmap_shadow_extrusion;
+	bool lightmap_shadow_carmack_optimization;
+	bool lightmap_force_non_bumped;
+	bool unknown1e;
+	bool unknown1f;
 	bool scissor_enable;
 	bool shadow;
 	bool shadow_view;
@@ -226,6 +231,7 @@ struct rasterizer_debug_options
 	short pad4;
 	bool shaders;
 	bool karma_events;
+	bool karma_events_detailed;
 	bool tiny;
 	long busywork;
 	bool wbuffer_clip_enable;

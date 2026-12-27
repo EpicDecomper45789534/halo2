@@ -38,6 +38,7 @@ void rasterizer_initialize_for_new_map(void)
 	rasterizer_lens_flares_reset_for_new_map();
 	rasterizer_text_cache_flush();
 	rasterizer_cinematics_initialize_for_new_map();
+	rasterizer_global_bloom_initialize_for_new_map();
 	rasterizer_set_near_clip_distance(0.0f);
 	c_rasterizer_primitive_list::initialize_for_map();
 	global_rasterizer_state.model= NULL;

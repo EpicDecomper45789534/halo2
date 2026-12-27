@@ -633,7 +633,7 @@ _terminal_tab_stops = 0x0026C744 terminal.obj size:0x6
 ?profile_summary_ai_enabled@@3_NA = 0x002C699A profile.obj size:0x1
 ?profile_rasterizer_enabled@@3_NA = 0x002C699B profile.obj size:0x1
 ?network_game_message_buffer@@3PAKA = 0x009D7980 network_messages.obj size:0x404
-?g_debug_frame_text_bounds@@3_NA = 0x009CE8C8 user_interface_text.obj size:0x1
+_g_debug_frame_text_bounds = 0x009CE8C8 user_interface_text.obj size:0x1
 ??_7c_screen_settings@@6B@ = 0x002B39F8 screen_settings.obj
 ??_7c_text_widget@@6B@ = 0x002B1B60 user_interface_text_block.obj
 ??_7c_table_view_cell_widget@@6B@ = 0x002B1BC0 user_interface_widget_table_view_list_item.obj
@@ -748,3 +748,83 @@ outside 0x00775500 main_render.obj _player_windows -0xE0 in ?main_render_game@@Y
 
 # rasterizer_swizzle.obj
 _ax = 0x009C7014 rasterizer_swizzle.obj size:0x4
+?global_window_parameters@@3Urasterizer_window_begin_parameters@@A = 0x00583848 rasterizer.obj size:0x1C8
+?global_frame_parameters@@3Urasterizer_frame_begin_parameters@@A = 0x00583C20 rasterizer.obj size:0xC
+?pixel_shader@@3U0@A = 0x00360C00 rasterizer_xbox_pixel_shader.obj size:0xEC
+_global_render_debug_colors = 0x00278E10 render_debug.obj size:0x110
+?debug_motion_sensor_draw_all_units@@3_NA = 0x009C735C motion_sensor.obj size:0x1
+??_7c_error_dialog_channel@@6B@ = 0x00295CD8 error_dialog_channel.obj
+??_7c_gameshell_channel@@6B@ = 0x00295D1C gameshell_channel.obj
+_color_function_inputs = 0x002B25C8 shader_transparent_chicago_preprocessor.obj size:0x68
+_alpha_function_inputs = 0x002B2630 shader_transparent_chicago_preprocessor.obj size:0x34
+_function_input_texture_offsets = 0x002B2664 shader_transparent_chicago_preprocessor.obj size:0x34
+?render_visibility@@3Urender_visibility_globals@@A = 0x0081A8C0 render_visibility.obj
+?debug_player@@3_NA = 0x00585F07 old_render_debug.obj size:0x1
+?debug_vector_palette@@3_NA = 0x00585F00 old_render_debug.obj size:0x1
+?global_vector_palette@@3PAKA = 0x002E2108 old_render_debug.obj
+_vertex_shader_lruv_cache = 0x006FE110 rasterizer_xbox_submit.obj size:0x4
+?vertex_shader_table@@3PAUvertex_shader_desc@@A = 0x00303FA0 rasterizer_xbox_submit.obj
+?g_rasterizer_primitives_by_scene_type@c_rasterizer_primitive_list@@0PAV1@A = 0x006FE568 rasterizer_primitive.obj size:0x30
+?render_environment_enabled@@3_NA = 0x002D2CD4 render.obj size:0x1
+
+# path_smoothing.obj
+_k_2pi = 0x002B2AE4 path_smoothing.obj size:0x4
+
+# players.obj
+?debug_render_player_teleport@@3_NA = 0x005BFFF4 players.obj size:0x4
+
+# Wave 7 verified symbols
+??_C@_08POBEIOG@?$CIset?5?$CFs?$CJ?$AA@ = 0x00277E80 hs.obj size:0x9
+??_C@_04ENHBHKMJ@?$CI?$CFs?$CJ?$AA@ = 0x00277E78 hs.obj size:0x5
+?debug_scripting@@3_NA = 0x009AEE45 hs_runtime.obj size:0x1
+?profilestring@@3PADA = 0x00866F08 ai_profile.obj size:0x800
+?global_ai_profile_string_position@@3FA = 0x00867708 ai_profile.obj size:0x2
+__real@3e400000 = 0x00292458 hud_unit.obj size:0x4
+?show_health_meter@?EN@??hud_render_unit_interface@@YIXJ@Z@4PA_NA = 0x00304F80 hud_unit.obj size:0x4
+?overcharge@?CP@??hud_render_unit_interface@@YIXJ@Z@4JA = 0x00304F84 hud_unit.obj size:0x4
+_unit_hud_globals = 0x009C73C8 hud_unit.obj size:0x4
+__real@3727c5ac = 0x00271BB0 random_math.obj size:0x4
+__real@3d99999a = 0x00275C78 hud.obj size:0x4
+??_7hkBaseObject@@6B@ = 0x0027AB8C physics_model_definitions.obj size:0x4
+?s_instance@hkMemory@@0PAV1@A = 0x009EBA30 physics_model_definitions.obj size:0x4
+?player_autoaim_flag@@3_NA = 0x002E755C player_control.obj size:0x1
+?player_magnetism_flag@@3_NA = 0x002E755D player_control.obj size:0x1
+?player_look_zoomed_scale@@3MA = 0x002E7560 player_control.obj size:0x4
+__real@3c490fdb = 0x002774C4 player_control.obj size:0x4
+__real@bc490fdb = 0x002774C8 player_control.obj size:0x4
+__real@3da3d70a = 0x002774CC player_control.obj size:0x4
+__real@3f22f983 = 0x002774D0 player_control.obj size:0x4
+__real@3fbf0243 = 0x002774D4 player_control.obj size:0x4
+__real@bfbf0243 = 0x002774D8 player_control.obj size:0x4
+__real@3d567750 = 0x002774DC player_control.obj size:0x4
+__real@bd567750 = 0x002774E0 player_control.obj size:0x4
+__real@3dd67750 = 0x002774E4 player_control.obj size:0x4
+__real@bdd67750 = 0x002774E8 player_control.obj size:0x4
+?action_selection_nonce@@3JA = 0x00308850 behavior.obj size:0x4
+?current_actions_nonce@@3JA = 0x00308854 behavior.obj size:0x4
+?global_style_vector@@3PAKA = 0x00308858 behavior.obj size:0x4
+?global_custom_behaviors@@3PAPAUcustom_child_list@@A = 0x009CEAE0 behavior.obj size:0x4
+?global_condition_flags@@3JA = 0x009CEBAC behavior.obj size:0x4
+??_7c_button_widget@@6B@ = 0x00295F80 user_interface_widget_button.obj size:0x4
+??_7c_tab_view_widget@@6B@ = 0x00295FE0 user_interface_widget_tab_view.obj size:0x4
+??_C@_0O@NNMKCLIG@02?405?411?42132?$AA@ = 0x0026D55C runtime_state.obj size:0xE
+??_C@_0O@IJECCIIA@runtime_state?$AA@ = 0x0026DCA4 runtime_state.obj size:0xE
+?_cull_front@@3JA = 0x00360DEC rasterizer_xbox_main.obj size:0x4
+?_cull_back@@3JA = 0x00360DF0 rasterizer_xbox_main.obj size:0x4
+_local_lens_flare_parameters = 0x006F4050 rasterizer_lens_flares.obj size:0xA000
+_water_needs_update_flag = 0x006FE078 rasterizer_xbox_water.obj size:0x1
+_water_visible_for_window_flag = 0x006FE079 rasterizer_xbox_water.obj size:0x1
+__real@3b449ba6 = 0x0027289C render.obj size:0x4
+
+# behavior.obj
+_k_behavior_return_continue = 0x00308684 behavior.obj size:0x4
+?profile_section_ai_action_selection_get_desire@?BH@??test_child_entry@@YIXJPAUchild_entry@@PAF1PAUbehavior_state@@@Z@4Uprofile_section@@A = 0x00308860 behavior.obj size:0x5F8
+?profile_section_ai_action_selection_test_child@?2??test_child_entry@@YIXJPAUchild_entry@@PAF1PAUbehavior_state@@@Z@4Uprofile_section@@A = 0x00308E58 behavior.obj size:0x5F8
+?profile_section_ai_action_selection_child_list@?1??behavior_decide_prioritized@@YIFJFPAUbehavior_state@@@Z@4Uprofile_section@@A = 0x00309450 behavior.obj size:0x5F8
+?profile_section_ai_action_selection_decision@?1??action_selection@@YIXJ@Z@4Uprofile_section@@A = 0x0030A638 behavior.obj size:0x5F8
+?profile_section_ai_action_selection_performance@?1??action_selection@@YIXJ@Z@4Uprofile_section@@A = 0x0030AC30 behavior.obj size:0x5F8
+?profile_section_ai_general_action_selection@?1??action_selection@@YIXJ@Z@4Uprofile_section@@A = 0x0030B228 behavior.obj size:0x5F8
+?global_style_data@@3PAKA = 0x009CEBA4 behavior.obj size:0x8
+
+# rasterizer_lens_flares.obj
+?warned@?1??rasterizer_lens_flare_submit@@YIXPBUrasterizer_lens_flare_submit_parameters@@@Z@4_NA = 0x006FE074 rasterizer_lens_flares.obj size:0x1

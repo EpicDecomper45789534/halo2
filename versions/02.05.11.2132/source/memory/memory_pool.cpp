@@ -18,6 +18,12 @@ enum
 	k_memory_pool_block_alignment = 4
 };
 
+/* ---------- macros */
+
+#ifndef DEBUG
+#define memory_pool_verify(pool) ((void)0)
+#endif
+
 /* ---------- types */
 
 struct s_memory_pool_block
@@ -49,7 +55,9 @@ static s_memory_pool_block *memory_pool_block_new(memory_pool *pool, long actual
 static s_memory_pool_block *memory_pool_block_new_from_end_of_pool(memory_pool *pool, long size);
 static s_memory_pool_block *memory_pool_block_new_from_front_of_pool(memory_pool *pool, long size);
 static s_memory_pool_block *memory_pool_block_new_from_in_between_blocks(memory_pool *pool, long size);
+#ifdef DEBUG
 static void memory_pool_verify(memory_pool *pool);
+#endif
 static bool memory_pool_block_valid(memory_pool *pool, s_memory_pool_block *block);
 static s_memory_pool_block *memory_pool_block_get(memory_pool *pool, void **reference);
 
@@ -225,7 +233,9 @@ void memory_pool_block_free(memory_pool *pool, void **reference)
 		pool->last_block = block->previous_block;
 	}
 
+#ifdef DEBUG
 	csmemset(block, 0, block->size);
+#endif
 }
 
 long memory_pool_get_block_size(memory_pool *pool, void **reference)
@@ -442,6 +452,7 @@ static s_memory_pool_block *memory_pool_block_new_from_in_between_blocks(memory_
 	return available_block;
 }
 
+#ifdef DEBUG
 static void memory_pool_verify(memory_pool *pool)
 {
 	s_memory_pool_block *block;
@@ -458,6 +469,7 @@ static void memory_pool_verify(memory_pool *pool)
 		match_assert(THIS_FILE, 550, block->next_block || pool->last_block==block);
 	}
 }
+#endif
 
 static bool memory_pool_block_valid(memory_pool *pool, s_memory_pool_block *block)
 {
@@ -512,6 +524,7 @@ static s_memory_pool_block *memory_pool_block_get(memory_pool *pool, void **refe
 
 	match_assert(THIS_FILE, 612, memory_pool_block_valid(pool, block));
 
+#ifdef DEBUG
 	{
 		s_memory_pool_block *other_block;
 
@@ -521,6 +534,7 @@ static s_memory_pool_block *memory_pool_block_get(memory_pool *pool, void **refe
 
 		match_assert(THIS_FILE, 621, other_block);
 	}
+#endif
 
 	return block;
 }

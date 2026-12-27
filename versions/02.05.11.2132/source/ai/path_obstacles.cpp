@@ -80,7 +80,7 @@ void obstacles_get_discs_in_sphere(
 	long ignore_source_object_index,
 	long ignore_target_object_index)
 {
-	long object_indices[256];
+	long object_indices[128];
 	short object_count;
 	short object_num;
 

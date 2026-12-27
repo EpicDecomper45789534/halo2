@@ -22,7 +22,7 @@
 
 enum
 {
-	k_maximum_uploaded_shader_blocks = 16,
+	k_maximum_uploaded_shader_blocks = 8,
 	k_maximum_vertex_streams = 16,
 	k_maximum_submit_textures = 4
 };
@@ -119,8 +119,10 @@ public:
 			m_shader_start_index= shader_start_index;
 			m_shader_dirty= true;
 			csmemset(m_submitted_declarations, 0, sizeof(m_submitted_declarations));
+			m_declarations_dirty= true;
+			clear_streams();
+			m_stream_inputs_dirty= true;
 			m_submitted_stream_count= 0;
-			m_stream_inputs_dirty= false;
 		}
 	}
 
@@ -142,11 +144,7 @@ public:
 		m_submitted_stream_count++;
 	}
 
-	void disable_streams(void)
-	{
-		m_submitted_stream_count= 0;
-		m_stream_inputs_dirty= true;
-	}
+	void disable_streams(void);
 
 	void resolve(void);
 
@@ -249,8 +247,8 @@ bool rasterizer_submit_vertex_shader(short vertex_shader_index)
 	match_assert(THIS_FILE, 514, desc->vertex_declaration_index!=NONE);
 
 	submit_globals.gpu_frontend.set_shader_code(vertex_shader_index);
-	submit_globals.gpu_frontend.set_shader_input_declaration(rasterizer_vertex_get_declaration(desc->vertex_declaration_index), 0);
 	submit_globals.gpu_frontend.disable_streams();
+	submit_globals.gpu_frontend.set_shader_input_declaration(rasterizer_vertex_get_declaration(desc->vertex_declaration_index), 0);
 	submit_globals.gpu_frontend.resolve();
 
 	return success;
@@ -307,6 +305,15 @@ inline long c_gpu_frontend::get_shader_start_index(long vertex_shader_index, boo
 	}
 
 	return shader_start_index;
+}
+
+void c_gpu_frontend::disable_streams(void)
+{
+	m_submitted_stream_count= 0;
+	m_stream_inputs_dirty= true;
+	clear_streams();
+	m_declarations_dirty= true;
+	csmemset(m_submitted_declarations, 0, sizeof(m_submitted_declarations));
 }
 
 inline void c_gpu_frontend::resolve(void)
@@ -485,10 +492,9 @@ void rasterizer_submit_vertex_buffer(rasterizer_vertex_buffer const *vertex_buff
 {
 	match_assert(THIS_FILE, 654, vertex_buffer);
 
-	long stride= rasterizer_vertex_buffer_get_stride(vertex_buffer);
-
-	rasterizer_submit_stream_and_declaration((D3DVertexBuffer *)vertex_buffer->hardware_format, stride,
-		vertex_buffer->default_vertex_offset_bytes, rasterizer_vertex_get_declaration(vertex_buffer->declaration_index));
+	submit_globals.gpu_frontend.set_stream_and_declaration((D3DVertexBuffer *)vertex_buffer->hardware_format,
+		vertex_buffer->stride, vertex_buffer->default_vertex_offset_bytes,
+		rasterizer_vertex_get_declaration(vertex_buffer->declaration_index));
 }
 
 void rasterizer_synchronize_textures(void)

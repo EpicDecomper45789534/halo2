@@ -20,5 +20,6 @@ bool rasterizer_default_bitmaps_initialize(void);
 void rasterizer_default_bitmaps_dispose(void);
 bool rasterizer_palette_new(long palette_type, unsigned long const *palette_data, void **hardware_palette);
 void rasterizer_palette_delete(void *hardware_palette);
+bool rasterizer_build_fake_bitmap_from_texture(void const *void_texture, bitmap_data *bitmap);
 
 #endif // __RASTERIZER_XBOX_BITMAPS_H__

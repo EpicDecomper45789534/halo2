@@ -68,16 +68,7 @@
 
 /* ---------- macros */
 
-#ifdef _XBOX
-#define render_decals_profile(decal_layer) \
-{ \
-	D3DPERF_BeginEvent(D3DCOLOR_ARGB(0xff, 0xff, 0xff, 0), "render_decals" #decal_layer); \
-	render_decals(decal_layer); \
-	D3DPERF_EndEvent(); \
-}
-#else // _XBOX
 #define render_decals_profile(decal_layer) render_decals(decal_layer)
-#endif // _XBOX
 
 /* ---------- prototypes */
 
@@ -409,24 +400,23 @@ static void render_view(long player_window_index, render_camera const *render_ca
 		render_lod_view_begin();
 		render_visibility_compute(&render.camera, render.camera_cluster_index, &render.projection);
 		render_visibility_add_current_visible_clusters_to_frame_visible_clusters();
-		render_structure_build_visible_geometry();
-		render_objects_submit_visible_objects();
-		c_rasterizer_primitive_list::get_by_scene_type(0)->reset();
-		render_submit_scene(0);
-		editor_render();
 		rasterizer_render_scene();
 
 		rasterizer_profile_begin(_rasterizer_profile_interface);
+		rasterizer_profile_insert_section_begin("interface", NULL);
 		interface_draw_screen();
 		rasterizer_screen_flash();
 		user_interface_render((e_window_index)window_index, &rasterizer_camera->viewport_bounds);
+		rasterizer_profile_insert_section_end();
 		rasterizer_profile_end(_rasterizer_profile_interface);
 
 		rasterizer_profile_begin(_rasterizer_profile_debug);
+		rasterizer_profile_insert_section_begin("debug", NULL);
 		render_debug_begin();
 		render_scene_geometry_profile(0, _render_layer_error_report);
 		render_debug();
 		render_debug_end();
+		rasterizer_profile_insert_section_end();
 		rasterizer_profile_end(_rasterizer_profile_debug);
 
 		render_lod_view_end();
@@ -500,9 +490,7 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 			render_decals_profile(_decal_layer_light);
 		}
 
-		rasterizer_profile_begin(_rasterizer_profile_sky);
 		render_sky();
-		rasterizer_profile_end(_rasterizer_profile_sky);
 
 		render_scene_geometry_profile(0, _render_layer_fog);
 		render_scene_geometry_profile(0, _render_layer_transparent);
@@ -561,7 +549,7 @@ void render_scene_geometry(long scene_type, long render_layer)
 	match_assert(THIS_FILE, 791, (scene_type>=0) && (scene_type<NUMBER_OF_RENDER_SCENE_TYPES));
 	match_assert(THIS_FILE, 792, (render_layer>=0) && (render_layer<k_number_of_render_layers));
 
-	if (render_old_rasterizer)
+	if (render_old_rasterizer || render_layer == _render_layer_debug_view)
 	{
 		rasterizer_pass_begin(render_layer);
 
@@ -729,12 +717,15 @@ static void render_fullscreen_text(char const *text, real_rgb_color const *text_
 
 void render_blank_frame(char const *text, real_rgb_color const *background_color, real_rgb_color const *text_color, real_rgb_color const *shadow_color, long first_line, long line_count)
 {
-	rasterizer_frame_begin_parameters parameters;
 	rasterizer_window_begin_parameters window_parameters;
 
-	csmemset(&parameters, 0, sizeof(parameters));
-	parameters.frame_type = _render_frame_blank;
-	rasterizer_frame_begin(&parameters);
+	{
+		rasterizer_frame_begin_parameters parameters;
+
+		csmemset(&parameters, 0, sizeof(parameters));
+		parameters.frame_type = _render_frame_blank;
+		rasterizer_frame_begin(&parameters);
+	}
 
 	csmemset(&window_parameters, 0, sizeof(window_parameters));
 	window_parameters.rasterizer_target = _rasterizer_window_target_render_primary;
@@ -745,10 +736,17 @@ void render_blank_frame(char const *text, real_rgb_color const *background_color
 	render_camera_build_projection(&window_parameters.camera, NULL, &window_parameters.projection);
 	render.camera = window_parameters.camera;
 	rasterizer_window_begin(&window_parameters);
+	{
+		rasterizer_scene_begin_parameters scene_parameters;
+
+		csmemset(&scene_parameters, 0, sizeof(scene_parameters));
+		rasterizer_scene_begin(&scene_parameters);
+	}
 	render_fullscreen_text(text, text_color, shadow_color);
 	rasterizer_transparent_geometry_draw(true);
 	rasterizer_transparent_geometry_draw(false);
 	rasterizer_debug_draw();
+	rasterizer_scene_end();
 	rasterizer_window_end();
 	rasterizer_frame_end();
 }

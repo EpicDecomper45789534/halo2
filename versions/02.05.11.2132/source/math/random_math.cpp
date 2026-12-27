@@ -48,7 +48,9 @@ static real_vector3d const random_direction_table[RANDOM_DIRECTION_TABLE_SIZE] =
 void random_math_initialize(void)
 {
 	*get_global_local_random_seed_address() = get_number_suitable_for_initializing_random_seed();
+#ifdef DEBUG
 	global_random_seed_allow_use_count = 0;
+#endif
 
 	generate_random_direction_table();
 
@@ -82,10 +84,12 @@ long get_number_suitable_for_initializing_random_seed(void)
 
 unsigned long *get_global_random_seed_address(void)
 {
+#ifdef DEBUG
 	if (!game_in_editor())
 	{
 		match_vassert(THIS_FILE, 112, global_random_seed_allow_use_count > 0, "someone is using the global random number generator when they shouldn't be");
 	}
+#endif
 
 	return &global_random_seed;
 }

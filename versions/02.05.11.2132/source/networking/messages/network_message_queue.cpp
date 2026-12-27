@@ -50,9 +50,11 @@ void c_network_message_queue::reset()
 	m_outgoing_window.reset(true, 0);
 	m_incoming_window.reset(true, 0);
 	m_incoming_payload_queue.clear();
+#ifdef DEBUG
 	csmemset(m_outgoing_messages, 0xCD, sizeof(m_outgoing_messages));
 	csmemset(m_incoming_messages, 0xCD, sizeof(m_incoming_messages));
 	csmemset(m_incoming_payloads, 0xCD, sizeof(m_incoming_payloads));
+#endif
 	m_outgoing_payload_stream.clear();
 	m_incoming_payload_stream.clear();
 }
@@ -496,10 +498,12 @@ bool c_network_message_queue::retrieve_message(long *message_type, long *message
 		}
 		else
 		{
+#ifdef DEBUG
 			s_incoming_message_record *message_record = get_incoming_message(payload_record->message_sequence_number);
 
 			match_assert(THIS_FILE, 622, message_record);
 			match_assert(THIS_FILE, 623, message_record->payload_queue_index==payload_queue_index);
+#endif
 			break;
 		}
 	}
@@ -636,9 +640,10 @@ bool c_network_message_queue::handle_message(long message_sequence_number, long 
 			}
 			else if (TEST_FLAG(message_record->flags, _incoming_message_received_bit))
 			{
-				s_incoming_payload_record *payload_record;
-
 				message_handled = true;
+
+#ifdef DEBUG
+				s_incoming_payload_record *payload_record;
 
 				match_assert(THIS_FILE, 801, message_record->payload_queue_index>=0 && message_record->payload_queue_index<k_network_message_queue_window_size);
 				payload_record = &m_incoming_payloads[message_record->payload_queue_index];
@@ -683,6 +688,7 @@ bool c_network_message_queue::handle_message(long message_sequence_number, long 
 							*(unsigned long const *)previous_payload_buffer);
 					}
 				}
+#endif
 			}
 			else if (m_incoming_payload_stream.can_add_block(message_size))
 			{

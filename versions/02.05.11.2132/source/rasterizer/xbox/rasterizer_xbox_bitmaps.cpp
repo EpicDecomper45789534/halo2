@@ -25,6 +25,7 @@ void rasterizer_palette_delete(void *hardware_palette);
 static void rasterizer_bitmap_2d_changed(bitmap_data *bitmap);
 static void rasterizer_bitmap_3d_changed(bitmap_data *bitmap);
 static void rasterizer_bitmap_cm_changed(bitmap_data *bitmap);
+static void rasterizer_get_bitmap_type_from_texture_format(long texture_format, bool bump, long *bitmap_format, bool *bitmap_linear);
 
 /* ---------- code */
 
@@ -443,6 +444,63 @@ void rasterizer_bitmap_delete(bitmap_data *bitmap)
 	}
 }
 
+bool rasterizer_build_fake_bitmap_from_texture(void const *void_texture, bitmap_data *bitmap)
+{
+	bool success= true;
+	D3DTexture *source_texture= (D3DTexture *)void_texture;
+	D3DSURFACE_DESC desc;
+	long format;
+	bool bitmap_linear;
+
+	match_assert(THIS_FILE, 607, void_texture);
+	match_assert(THIS_FILE, 608, bitmap);
+
+	source_texture->GetLevelDesc(0, &desc);
+	csmemset(bitmap, 0, sizeof(bitmap_data));
+	bitmap->signature= BITMAP_SIGNATURE;
+	bitmap->width= (short)desc.Width;
+	bitmap->height= (short)desc.Height;
+	bitmap->depth= 1;
+	bitmap->type= _bitmap_type_2d;
+
+	rasterizer_get_bitmap_type_from_texture_format(desc.Format, false, &format, &bitmap_linear);
+	if (format == NONE)
+	{
+		success= false;
+	}
+	else
+	{
+		D3DLOCKED_RECT d3d_locked_rect;
+
+		bitmap->format= (short)format;
+		if (!bitmap_linear)
+		{
+			bitmap->flags|= FLAG(_bitmap_has_power_of_two_dimensions_bit);
+		}
+		else
+		{
+			bitmap->flags|= FLAG(_bitmap_linear_bit);
+		}
+
+		if (bitmap->format >= k_bitmap_first_compressed_format && bitmap->format <= k_bitmap_last_compressed_format)
+		{
+			bitmap->flags|= FLAG(_bitmap_compressed_bit);
+		}
+
+		if (bitmap->format == _bitmap_format_p8)
+		{
+			bitmap->flags|= FLAG(_bitmap_palettized_bit);
+		}
+
+		bitmap->mipmap_count= 1;
+		source_texture->LockRect(0, &d3d_locked_rect, NULL, D3DLOCK_READONLY | D3DLOCK_NOOVERWRITE);
+		bitmap->base_address= d3d_locked_rect.pBits;
+		bitmap->pixels_size[_texture_size_standard]= (bitmap_format_get_bits_per_pixel(bitmap->format) * bitmap->width * bitmap->height) / CHAR_BITS;
+	}
+
+	return success;
+}
+
 bool rasterizer_palette_new(long palette_type, unsigned long const *palette_data, void **hardware_palette)
 {
 	bool success= true;
@@ -453,17 +511,19 @@ bool rasterizer_palette_new(long palette_type, unsigned long const *palette_data
 	{
 		error(_error_silent, "### ERROR failed to create palette hardware format");
 	}
-
-	if (success && palette_data)
+	else
 	{
-		D3DCOLOR *palette_data_pointer= NULL;
-
-		RASTERIZER_XBOX_CALL(524, IDirect3DPalette8_Lock(d3d_palette, &palette_data_pointer, 0));
-		if (palette_data_pointer)
+		if (palette_data)
 		{
-			csmemcpy(palette_data_pointer, palette_data, rasterizer_palette_type_get_data_size(palette_type));
+			D3DCOLOR *palette_data_pointer= NULL;
+
+			RASTERIZER_XBOX_CALL(524, IDirect3DPalette8_Lock(d3d_palette, &palette_data_pointer, 0));
+			if (palette_data_pointer)
+			{
+				csmemcpy(palette_data_pointer, palette_data, rasterizer_palette_type_get_data_size(palette_type));
+				RASTERIZER_XBOX_CALL(526, IDirect3DPalette8_Unlock(d3d_palette));
+			}
 		}
-		RASTERIZER_XBOX_CALL(526, IDirect3DPalette8_Unlock(d3d_palette));
 	}
 
 	*hardware_palette= d3d_palette;
@@ -476,5 +536,88 @@ void rasterizer_palette_delete(void *hardware_palette)
 	if (hardware_palette)
 	{
 		rasterizer_deallocate_palette(hardware_palette);
+	}
+}
+
+static void rasterizer_get_bitmap_type_from_texture_format(long texture_format, bool bump, long *bitmap_format, bool *bitmap_linear)
+{
+	match_assert(THIS_FILE, 709, bitmap_format);
+	match_assert(THIS_FILE, 710, bitmap_linear);
+
+	*bitmap_linear= false;
+	switch (texture_format)
+	{
+	case D3DFMT_LIN_A1R5G5B5:
+	case D3DFMT_LIN_A4R4G4B4:
+	case D3DFMT_LIN_A8:
+	case D3DFMT_LIN_A8B8G8R8:
+	case D3DFMT_LIN_A8R8G8B8:
+	case D3DFMT_LIN_B8G8R8A8:
+	case D3DFMT_LIN_G8B8:
+	case D3DFMT_LIN_R4G4B4A4:
+	case D3DFMT_LIN_R5G5B5A1:
+	case D3DFMT_LIN_R5G6B5:
+	case D3DFMT_LIN_R6G5B5:
+	case D3DFMT_LIN_R8B8:
+	case D3DFMT_LIN_R8G8B8A8:
+	case D3DFMT_LIN_X1R5G5B5:
+	case D3DFMT_LIN_X8R8G8B8:
+	case D3DFMT_LIN_A8L8:
+	case D3DFMT_LIN_AL8:
+	case D3DFMT_LIN_L16:
+	case D3DFMT_LIN_L8:
+		*bitmap_linear= true;
+		break;
+	}
+
+	*bitmap_format= NONE;
+	switch (texture_format)
+	{
+	case D3DFMT_A8:
+		*bitmap_format= _bitmap_format_a8;
+		break;
+	case D3DFMT_L8:
+		*bitmap_format= _bitmap_format_y8;
+		break;
+	case D3DFMT_AL8:
+		*bitmap_format= _bitmap_format_ay8;
+		break;
+	case D3DFMT_A8L8:
+		*bitmap_format= _bitmap_format_a8y8;
+		break;
+	case D3DFMT_R5G6B5:
+		*bitmap_format= _bitmap_format_r5g6b5;
+		break;
+	case D3DFMT_A1R5G5B5:
+		*bitmap_format= _bitmap_format_a1r5g5b5;
+		break;
+	case D3DFMT_A4R4G4B4:
+		*bitmap_format= _bitmap_format_a4r4g4b4;
+		break;
+	case D3DFMT_X8R8G8B8:
+		*bitmap_format= _bitmap_format_x8r8g8b8;
+		break;
+	case D3DFMT_A8R8G8B8:
+		*bitmap_format= _bitmap_format_a8r8g8b8;
+		break;
+	case D3DFMT_DXT1:
+		*bitmap_format= _bitmap_format_dxt1;
+		break;
+	case D3DFMT_DXT3:
+		*bitmap_format= _bitmap_format_dxt3;
+		break;
+	case D3DFMT_DXT5:
+		*bitmap_format= _bitmap_format_dxt5;
+		break;
+	case D3DFMT_P8:
+		if (bump)
+		{
+			*bitmap_format= _bitmap_format_p8_bump;
+		}
+		else
+		{
+			*bitmap_format= _bitmap_format_p8;
+		}
+		break;
 	}
 }
