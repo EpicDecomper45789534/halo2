@@ -2213,7 +2213,7 @@ void ai_debug_render(void)
 	if (ai_globals->ai_initialized_for_map)
 	{
 		rectangle2d bounds;
-		rasterizer_get_screen_bounds(&bounds);
+		rasterizer_get_resolution(&bounds);
 		global_ai_debug_string_position = bounds.y1 - 20;
 		ai_debug.current_render_id = (ai_debug.current_render_id + 1) % 1000;
 
