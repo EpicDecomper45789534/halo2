@@ -3294,7 +3294,7 @@ base 00400000
 004970b0 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_initialize@@YAXXZ
 00497190 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_set_active_input@@YAXW4e_controller_index@@J@Z
 004971d0 fs hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?controller_currently_used_to_pilot_aircraft@@YA_NW4e_controller_index@@@Z
-004972d0 f ref blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z
+004972d0 f code blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z
 00497e20 f hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?input_abstraction_update@@YAXXZ
 00498700 f hand blamlibWin32Halo2PC_Cache_Debug:files_windows.obj ??0c_file_windows_profile_timer@@QAE@W4e_file_timer_type@@@Z
 00498720 f hand blamlibWin32Halo2PC_Cache_Debug:files_windows.obj ?total_elapsed_time_in_cycles@c_file_windows_profile_timer@@QBE_JXZ
@@ -11320,7 +11320,7 @@ base 00400000
 006365c0 f hand blamlibWin32Halo2PC_Cache_Debug:animation_codecs.obj ?fast_decompress_rotation@?$c_keyframe_codec_template@GVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
 00636940 f hand blamlibWin32Halo2PC_Cache_Debug:animation_codecs.obj ?fast_decompress_translation@?$c_keyframe_codec_template@GVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
 00636ab0 f hand blamlibWin32Halo2PC_Cache_Debug:animation_codecs.obj ?fast_decompress_scale@?$c_keyframe_codec_template@GVc_quantized_quaternion_8byte@@V?$c_raw_data_wrapper@Treal_point3d@@@@V?$c_raw_data_wrapper@M@@@@SAXXZ
-00636bf0 f text blamlibWin32Halo2PC_Cache_Debug:byte_swapping.obj ?byte_swap_memory@@YAXPAXJJ@Z
+00636bf0 f code blamlibWin32Halo2PC_Cache_Debug:byte_swapping.obj ?byte_swap_memory@@YAXPAXJJ@Z
 00636e10 fs hand blamlibWin32Halo2PC_Cache_Debug:byte_swapping.obj ?_byte_swap_data@@YAXPAUbyte_swap_definition@@PAXPBJPAJ3@Z
 00637200 f code blamlibWin32Halo2PC_Cache_Debug:byte_swapping.obj ?byte_swap_codes_size@@YAJPBDPBJ@Z
 00637250 f hand blamlibWin32Halo2PC_Cache_Debug:byte_swapping.obj ?byte_swap_data@@YAXPAUbyte_swap_definition@@PAXJ@Z
@@ -11874,7 +11874,7 @@ base 00400000
 0065be50 fs hand objectslibWin32Halo2PC_Cache_Debug:units.obj ?unit_update_team_index@@YAXJ@Z
 0065c060 f hand objectslibWin32Halo2PC_Cache_Debug:units.obj ?unit_update@@YA_NJ@Z
 0065c100 f hand objectslibWin32Halo2PC_Cache_Debug:units.obj ?unit_adjust_projectile_ray@@YAXJPATreal_point3d@@PATreal_vector3d@@10_N22@Z
-0065c320 f text objectslibWin32Halo2PC_Cache_Debug:units.obj ?unit_render_debug@@YAXJ@Z
+0065c320 f code objectslibWin32Halo2PC_Cache_Debug:units.obj ?unit_render_debug@@YAXJ@Z
 0065c9b0 f hand objectslibWin32Halo2PC_Cache_Debug:units.obj ?unit_render_debug_indicator@@YAXJPBTreal_argb_color@@@Z
 0065cb80 fs hand objectslibWin32Halo2PC_Cache_Debug:units.obj ?unit_can_use_seat_entry_marker@@YA_NJJFPBTreal_point3d@@PBTreal_vector3d@@@Z
 0065cdb0 fs hand objectslibWin32Halo2PC_Cache_Debug:units.obj ?unit_seat_is_being_boarded@@YA_NJF@Z
@@ -14207,7 +14207,7 @@ base 00400000
 00705d70 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_in_game.obj ?disconnected@c_network_session@@QBE_NXZ
 00705d80 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_in_game.obj ?get_active_squad_session@c_life_cycle_state_manager@@QBEPAVc_network_session@@XZ
 00705dd0 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?get_target_squad_session@c_life_cycle_state_manager@@QBEPAVc_network_session@@XZ
-00705e20 f code networkinglibWin32Halo2PC_Cache_Debug:network_life_cycle.obj ?get_observer@c_life_cycle_state_manager@@QBEPAVc_network_observer@@XZ
+00705e20 f hand networkinglibWin32Halo2PC_Cache_Debug:network_life_cycle.obj ?get_observer@c_life_cycle_state_manager@@QBEPAVc_network_observer@@XZ
 00705e70 f hand networkinglibWin32Halo2PC_Cache_Debug:life_cycle_handler_joining.obj ?get_current_state@c_life_cycle_state_manager@@QBE?AW4e_life_cycle_state@@XZ
 00705ec0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_life_cycle.obj ?get_join_result@c_life_cycle_state_handler_joining@@QAE?AW4e_life_cycle_join_result@@XZ
 00705ed0 f hand networkinglibWin32Halo2PC_Cache_Debug:network_life_cycle.obj ??0c_life_cycle_state_handler@@QAE@XZ
@@ -38686,7 +38686,7 @@ base 00400000
 00bc4de8 d hand -:- ??_C@_0CF@IMLJPAPB@node_matrices?5?$CG?$CG?5node_matrix_cou@
 00bc4e10 d hand -:- ??_C@_0DG@EGOCAHJH@original_orientations?5?$CG?$CG?5origina@
 00bc4e48 d hand -:- ??_C@_0DB@HIHIOFIB@node_orientations?5?$CG?$CG?5current_ori@
-00bc4e7c ds hand objectslibWin32Halo2PC_Cache_Debug:unit_action_system.obj _k_smash_forward_velocity
+00bc4e7c ds ref -:- _k_smash_forward_velocity
 00bc4e80 ds ref -:- _k_unit_interpolation_time_short
 00bc4e8c ds ref -:- _k_grenade_fumble_velocity_lower_bound
 00bc4e90 ds ref -:- _k_grenade_fumble_velocity_upper_bound
@@ -38734,7 +38734,7 @@ base 00400000
 00bc5488 d hand -:- ??_C@_0EB@NEELEDAL@?$CD?$CD?$CD?5ERROR?5invisible?9seat?9control@
 00bc54cc d hand -:- ??_C@_0BI@FMADMCAH@vehicle_unit_definition?$AA@
 00bc54e8 d hand -:- ??_C@_0GH@PBOLKLMH@unit?5action?5smash?5can?5not?5execut@
-00bc5550 ds hand objectslibWin32Halo2PC_Cache_Debug:unit_action_system.obj ?k_smash_vertical_velocity@?P@??unit_action_smash_update@@YA_NJJ@Z@4MB
+00bc5550 ds ref -:- ?k_smash_vertical_velocity@?P@??unit_action_smash_update@@YA_NJJ@Z@4MB
 00bc5554 d hand -:- ??_C@_0CD@DNFFKDBI@request?9?$DOemit_ai?4squad_index?$CB?$DNNO@
 00bc5578 d hand -:- ??_C@_0CP@HOOFLNDD@unit_action_state?9?$DOemit_ai_squad@
 00bc55a8 d hand -:- ??_C@_0EH@IKKIPPLK@posture_index?$DO_unit_posture_none@
@@ -50927,7 +50927,8 @@ base 00400000
 00cd23a8 ds ref -:- _control_names
 00cd2490 ds ref -:- _last_mouse_acceleration
 00cd2494 ds ref -:- _mouse_acceleration_steps
-00cd2578 ds hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj _g_mouse_acceleration_enabled
+00cd2574 ds ref -:- _mouse_speed
+00cd2578 ds ref -:- _g_mouse_acceleration_enabled
 00cd257c ds ref -:- _file_last_cd_drive_name
 00cd2580 ds ref -:- _data_set_protection_section
 00cd2b98 d hand -:- ?g_game_results_statistic_definitions@@3PAUs_integer_statistic_definition@@A
@@ -52399,8 +52400,8 @@ base 00400000
 0137a0c0 ds ref -:- _game_variant_globals
 0137a0c8 d hand -:- ?input_abstraction_globals@@3U_input_abstraction_globals@@A
 0137ff80 ds ref -:- ?time_of_first_device_insertion@?1??input_abstraction_update_device_changes@@YAXK@Z@4KA
-0137ff84 ds hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?last_update_time@?1??update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z@4JA
-0137ff88 ds hand blamlibWin32Halo2PC_Cache_Debug:input_abstraction.obj ?$S1@?1??update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z@4IA
+0137ff84 ds ref -:- ?last_update_time@?1??update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z@4JA
+0137ff88 ds ref -:- ?$S1@?1??update_input_state@@YAXW4e_controller_index@@PAUgamepad_input_preferences@@PBUgamepad_state@@PBTreal_point2d@@3PAUgame_input_state@@@Z@4IA
 0137ff90 ds ref -:- _file_timers
 01380020 ds ref -:- ?between_reads_stop_watch@?1??file_read@@YA_NPAUs_file_reference@@K_NPAX@Z@4Vc_stop_watch@@A
 01380038 ds ref -:- ?$S1@?1??file_read@@YA_NPAUs_file_reference@@K_NPAX@Z@4IA
@@ -55730,6 +55731,7 @@ base 00400000
 01cf211c ds ref -:- _g_corrupt_variant_index
 01cf2120 d hand -:- ?global_d3d_vertex_buffers@@3PAPAUIDirect3DVertexBuffer9@@A
 01d53ba0 d hand -:- ?g_system_capabilities@@3Us_system_capabilities@@A
+01d53bb4 d hand -:- _render_cinematic_shadows_enabled
 01d53bf0 d hand -:- ?global_d3d_caps@@3UD3DCAPS9@@A
 01d53d30 ds ref -:- _global_e3_hack_palettes
 01d53db0 d hand -:- ?global_d3d_ps_white@@3PAUIDirect3DPixelShader9@@A

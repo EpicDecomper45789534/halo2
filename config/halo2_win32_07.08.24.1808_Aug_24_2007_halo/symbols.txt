@@ -4528,7 +4528,6 @@ _g_validated_game_variant = 0x01CF1EE8 screen_multiplayer_pregame_lobby.obj size
 ?event@?DH@??handle_automation_event@c_screen_multiplayer_pregame_lobby@@QAE_NPAUs_event_record@@@Z@4Vc_network_event@@A = 0x01CF20E8 screen_multiplayer_pregame_lobby.obj size:0xC
 ?loading_progress_globals@@3Us_loading_progress_globals@@A = 0x01CF20FC - size:0x10
 ?global_d3d_vertex_buffers@@3PAPAUIDirect3DVertexBuffer9@@A = 0x01CF2120 - size:0x61A80
-?g_system_capabilities@@3Us_system_capabilities@@A = 0x01D53BA0 - size:0x50
 ?global_d3d_caps@@3UD3DCAPS9@@A = 0x01D53BF0 - size:0x130
 _global_e3_hack_palettes = 0x01D53D30 rasterizer_dx9_main.obj size:0x80
 ?pixel_shader@@3U0@A = 0x01D53DB8 - size:0xF0
@@ -4674,6 +4673,7 @@ _g_cached_pas = 0x01F73A40 event_handling.obj size:0x40
 ?round_turn_center@@3Treal_point3d@@A = 0x01F74374 - size:0xC
 _monk_volumes = 0x01F74480 sound_monk_data.obj size:0x10
 _monk_buffers = 0x01F74490 sound_monk_data.obj size:0x10
+?g_system_capabilities@@3Us_system_capabilities@@A = 0x01D53BA0 - size:0x50
 
 constant 0x00CF0000 rasterizer_dx9_main.obj
 constant 0x00FF0000 ime_interface.obj
