@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#include <string.h>
 
 /* ---------- headers */
 
@@ -28,6 +29,8 @@
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
+
+#undef memset
 
 /* ---------- constants */
 
@@ -232,4 +235,9 @@ long breakable_surface_local_index_from_group_index_and_offset(long group_index,
 	match_assert(THIS_FILE, 509, offset < k_maximum_distributed_networking_breakable_surfaces_per_group);
 
 	return group_index * k_maximum_distributed_networking_breakable_surfaces_per_group + offset;
+}
+
+void breakable_surfaces_reset(void)
+{
+	memset(breakable_surface_globals, NONE, sizeof(s_breakable_surface_globals));
 }

@@ -30,6 +30,7 @@
 #include "render/render.h"
 #include "render/render_debug.h"
 #include "saved_games/game_state_allocation.h"
+#include "saved_games/game_state_reference.h"
 #include "scenario/scenario.h"
 #include "hs_scenario_section.h"
 #include "tag_files/tag_groups.h"
@@ -489,7 +490,11 @@ struct s_hs_saved_stack_frame
 	long expression_index;
 };
 
-s_hs_saved_stack_frame *hs_stack_frame_get(void const *reference);
+inline s_hs_saved_stack_frame *hs_stack_frame_get(void const *reference)
+{
+	return static_cast<s_hs_saved_stack_frame *>(static_cast<s_game_state_reference const *>(reference)->get());
+}
+
 void *hs_stack_allocate(long thread_index, long size);
 void hs_evaluate(long thread_index, long expression_index, long *destination);
 void hs_wake(long thread_index);

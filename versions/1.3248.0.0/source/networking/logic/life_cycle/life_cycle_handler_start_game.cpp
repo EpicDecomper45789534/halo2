@@ -76,76 +76,40 @@ bool c_life_cycle_state_handler_start_game::update()
 	return handled;
 }
 
+void c_life_cycle_state_handler_start_game::enter(
+	c_life_cycle_state_handler *from,
+	long entry_data_size,
+	void *entry_data)
+{
+	c_life_cycle_state_manager *manager = get_manager();
+	c_network_session *squad_session = manager->get_active_squad_session();
+	match_assert(THIS_FILE, 95, entry_data_size==0);
+	match_assert(THIS_FILE, 96, entry_data==NULL);
+	c_life_cycle_state_handler::enter(from, 0, NULL);
+	set_unique_game_parameters(squad_session);
+	m_attempted_delegation = false;
+	m_require_random_delegation = false;
+}
+
 void c_life_cycle_state_handler_start_game::exit(
 	c_life_cycle_state_handler *to)
 {
 	c_life_cycle_state_handler::exit(to);
 }
 
-bool c_life_cycle_state_handler_start_game::check_host(
-	c_network_session *session,
-	bool *require_random_delegation,
-	bool *attempted_delegation)
+void c_life_cycle_state_handler_start_game::set_unique_game_parameters(
+	c_network_session *session)
 {
-	bool start_game = false;
-	match_assert(THIS_FILE, 150, require_random_delegation!=NULL);
-	match_assert(THIS_FILE, 151, attempted_delegation!=NULL);
-	if (session->is_host())
+	if (session->is_host() && session->session_mode() == _network_session_mode_setup)
 	{
-		bool allow_host_delegation = true;
-		if (!network_bandwidth_get_online_network_environment())
-		{
-			allow_host_delegation = false;
-		}
-		if (session->is_dedicated())
-		{
-			allow_host_delegation = false;
-		}
-		if (network_globals.skip_host_delegation)
-		{
-			allow_host_delegation = false;
-		}
-		if (allow_host_delegation)
-		{
-			if (session->delegating_host())
-			{
-				start_game = false;
-			}
-			else if (!session->host_established())
-			{
-				start_game = false;
-			}
-			else if (*attempted_delegation)
-			{
-				start_game = true;
-			}
-			else
-			{
-				bool require_random_peer = *require_random_delegation;
-				*require_random_delegation = false;
-				*attempted_delegation = true;
-				if (session->host_delegate_host(NONE, require_random_peer))
-				{
-					NETWORK_EVENT(_network_event_level_message, ("logic:session: attempting to delegated host"));
-					start_game = false;
-				}
-				else
-				{
-					NETWORK_EVENT(_network_event_level_error, ("logic:session: failed to delegate host"));
-					start_game = true;
-				}
-			}
-		}
-		else
-		{
-			start_game = true;
-		}
+		dword random_seed = generate_random_seed();
+		unsigned __int64 game_instance;
+		transport_secure_random(sizeof(game_instance), (byte *)&game_instance);
+		session->host_parameters_set_game_instance(game_instance);
+		session->host_parameters_set_random_seed(random_seed);
+		session->host_parameters_clear_end_game();
+		session->host_parameters_clear_restart_game();
+		session->host_parameters_clear_out_of_sync();
+		session->host_parameters_set_initial_participants(NULL, NULL);
 	}
-	else
-	{
-		*attempted_delegation = false;
-		start_game = false;
-	}
-
-	return start_game;
 }

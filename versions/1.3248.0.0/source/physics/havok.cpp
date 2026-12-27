@@ -29,6 +29,7 @@ struct s_havok_globals
 
 extern s_havok_globals g_havok_globals;
 extern hkWorld *g_havok_world;
+extern s_havok_constants g_havok_constants;
 
 void havok_object_delete_internal(long object_index);
 
@@ -148,4 +149,29 @@ bool havok_rigid_bodies_are_active()
 {
 	match_assert(THIS_FILE, 3514, !g_havok_globals.rigid_bodies_active || g_havok_world!=NULL);
 	return g_havok_globals.rigid_bodies_active;
+}
+
+s_havok_constants const *get_havok_constants()
+{
+	return &g_havok_constants;
+}
+
+void havok_reset_allocated_state()
+{
+	havok_dispose_all_allocated_state();
+	havok_initialize_all_allocated_state();
+}
+
+void havok_dispose_all_allocated_state()
+{
+	havok_dispose_from_old_structure_bsp();
+}
+
+void havok_initialize_all_allocated_state()
+{
+	match_assert(THIS_FILE, 3940, g_havok_globals.disable_rebuilding_environment_mopp==false);
+
+	g_havok_globals.disable_rebuilding_environment_mopp = true;
+	havok_initialize_for_new_structure_bsp();
+	g_havok_globals.disable_rebuilding_environment_mopp = false;
 }

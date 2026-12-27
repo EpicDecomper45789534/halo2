@@ -714,3 +714,66 @@ __declspec(noinline) bool c_impact::included_in_impact_space(real_point3d const 
 
 	return included;
 }
+
+void c_impact::get_material_effects(long havok_component_index, long vehicle_friction_point_index, real_vector3d const *normal, e_sweetener_size sweetener_size, bool is_between_pair_of_dynamic_rigid_bodies, real_point3d const *origin, c_global_material_type object_material_type, c_global_material_type surface_material_type, e_states state, long *sound_definition_index, long *effect_definition_index, long *sweetener_sound_definition_index, long *sweetener_effect_definition_index, long *secondary_sound_definition_index, long *secondary_effect_definition_index)
+{
+	long material_effects_definition_index = NONE;
+	e_effect_type effect_type;
+
+	{
+		real_point3d water_sample_point = *origin;
+		location effect_location;
+		c_global_material_type underwater_material_type;
+
+		if (!is_between_pair_of_dynamic_rigid_bodies)
+		{
+			/* the parentheses belong to the original: they change the code */
+			point_from_line3d(&water_sample_point, normal, (get_havok_constants()->havok_collision_tolerance), &water_sample_point);
+		}
+
+		scenario_location_from_point(&effect_location, &water_sample_point);
+		if (effect_location.cluster_index == NONE)
+		{
+			c_havok_component *havok_component = havok_component_get(havok_component_index);
+			object_datum *object = object_get(havok_component->get_object_index());
+			effect_location = object->object.location;
+		}
+
+		if (scenario_location_underwater(&effect_location, &water_sample_point, &underwater_material_type))
+		{
+			surface_material_type = underwater_material_type;
+		}
+	}
+
+	if (havok_component_index != NONE && vehicle_friction_point_index == NONE)
+	{
+		c_havok_component *havok_component = havok_component_get(havok_component_index);
+		object_datum *object = object_get(havok_component->get_object_index());
+		match_assert(THIS_FILE, 1740, object);
+		object_definition *object_definition = object_definition_get(object->definition_index);
+		match_assert(THIS_FILE, 1742, object_definition);
+		material_effects_definition_index = object_definition->object.material_effects.index;
+	}
+
+	match_assert(THIS_FILE, 1747, sound_definition_index!=NULL);
+
+	switch (state)
+	{
+	case _state_collision:
+		effect_type = get_collision_material_effect_type_from_sweetener_size(sweetener_size);
+		break;
+	case _state_rolling:
+		effect_type = _material_effect_rolling;
+		break;
+	case _state_grinding:
+		effect_type = _material_effect_grinding;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1761);
+	}
+
+	match_assert(THIS_FILE, 1765, IN_RANGE(sweetener_size, 0, k_sweetener_size_count-1));
+	match_assert(THIS_FILE, 1766, sound_definition_index!=NULL);
+
+	material_effect_find_effects(false, origin, material_effects_definition_index, object_material_type, surface_material_type, effect_type, sweetener_size, sound_definition_index, effect_definition_index, sweetener_sound_definition_index, sweetener_effect_definition_index, secondary_sound_definition_index, secondary_effect_definition_index);
+}

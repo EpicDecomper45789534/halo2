@@ -75,4 +75,94 @@ bool async_compare_tasks(s_compare_tasks_data *compare_tasks_data, e_async_compl
 e_async_completion async_simple_callback_task_callback(s_async_task *in_task);
 long async_queue_simple_callback(e_async_completion (*callback)(s_async_task *, void *, long), void const *data, long data_size, e_async_priority priority, bool volatile *done);
 
+// The access modes, state names and buffer field names are inferred from the read and write paths.
+enum e_async_buffer_access
+{
+	_async_buffer_access_write,
+	_async_buffer_access_read,
+	_async_buffer_access_read_write,
+	k_async_buffer_access_count,
+	k_async_buffer_access_none = NONE
+};
+
+enum e_async_buffer_state
+{
+	_async_buffer_state_read,
+	_async_buffer_state_write,
+	k_async_buffer_state_none = NONE
+};
+
+struct s_async_buffer
+{
+	byte *data;
+	long buffer_size;
+	bool externally_allocated;
+	long read_offset;
+	long data_size;
+	long volatile bytes_transferred;
+	long expected_bytes;
+	bool volatile async_ready;
+};
+
+class c_async_buffer_set
+{
+public:
+	c_async_buffer_set(long buffer_count);
+
+	long get_buffer_count() const
+	{
+		return m_buffer_count;
+	}
+
+	void use_storage(void **storage, long buffer_count, long buffer_size);
+	bool close_file();
+	void initialize();
+	bool ready_to_read() const;
+	bool ready_to_write() const;
+	bool at_end_of_file() const;
+	bool io_pending();
+	bool has_pending_writes();
+	bool flush();
+	void block_until_flushed();
+	long get_file_position() const;
+	bool set_file_position(long file_position);
+	bool set_state(e_async_buffer_state new_state);
+
+private:
+	enum { k_maximum_buffer_count = 3 };
+	bool is_open() const
+	{
+		return file_handle_is_valid(m_async_file_handle) && m_access >= 0 && m_access < k_async_buffer_access_count;
+	}
+
+	s_async_buffer *get_buffer(long index);
+	void initialize_buffer(long index);
+	void initialize_buffers();
+	void async_read(long index);
+	void async_write(long index);
+	void prime_buffers();
+	void complete_pending_async_buffer_activity();
+	void swap_buffers();
+	long copy_to_buffer(void const *source, long bytes_to_write);
+	long copy_from_buffer(void *destination, long bytes_to_read);
+	bool internal_set_state(e_async_buffer_state new_state);
+
+	long m_buffer_count;
+	c_static_array<s_async_buffer, k_maximum_buffer_count> m_buffers;
+	e_async_buffer_access m_access;
+	e_async_buffer_state m_state;
+	s_file_handle m_async_file_handle;
+	long m_async_file_position;
+	long m_file_position;
+	long m_file_size;
+	long m_buffer_index;
+	bool m_storage_initialized;
+	bool m_at_end_of_file;
+	bool m_fatal_error;
+	bool m_flush_pending;
+};
+
+static_assert(sizeof(s_async_buffer) == 0x28, "async buffer");
+static_assert(sizeof(c_async_buffer_set) == 0xA8, "async buffer set");
+
 #endif // __ASYNC_HELPERS_H__

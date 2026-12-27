@@ -1033,3 +1033,430 @@ e_async_completion async_create_file_callback(s_async_task *in_task)
 
 	return _async_completion_done;
 }
+
+c_async_buffer_set::c_async_buffer_set(long buffer_count) : m_buffer_count(buffer_count)
+{
+	match_vassert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\cseries\\async_helpers.h", 69, buffer_count < k_maximum_buffer_count, "buffer_count < m_buffers.get_count()");
+	initialize_buffers();
+	m_storage_initialized = false;
+}
+
+// The array bound check is inlined into get_buffer and the loops that index m_buffers directly.
+template<>
+__forceinline s_async_buffer &c_static_array<s_async_buffer, 3>::operator[](long index)
+{
+	match_assert(STATIC_ARRAYS_H, 32, valid(index));
+	return m_data[index];
+}
+
+__declspec(noinline) s_async_buffer *c_async_buffer_set::get_buffer(long index)
+{
+	return &m_buffers[index];
+}
+
+void c_async_buffer_set::initialize_buffer(long index)
+{
+	s_async_buffer *buffer = get_buffer(index);
+	buffer->bytes_transferred = 0;
+	buffer->expected_bytes = 0;
+	buffer->read_offset = 0;
+	buffer->data_size = 0;
+	buffer->async_ready = true;
+}
+
+void c_async_buffer_set::initialize_buffers()
+{
+	m_access = k_async_buffer_access_none;
+	m_state = k_async_buffer_state_none;
+	m_fatal_error = false;
+	m_flush_pending = false;
+	m_at_end_of_file = false;
+	m_async_file_position = 0;
+	m_file_position = 0;
+	m_file_size = 0;
+	m_buffer_index = 0;
+	m_async_file_handle.handle = INVALID_HANDLE_VALUE;
+	for (long i = 0; i < get_buffer_count(); i++)
+	{
+		initialize_buffer(i);
+	}
+}
+
+void c_async_buffer_set::initialize()
+{
+	initialize_buffers();
+}
+
+bool c_async_buffer_set::at_end_of_file() const
+{
+	return m_at_end_of_file;
+}
+
+bool c_async_buffer_set::ready_to_read() const
+{
+	return file_handle_is_valid(m_async_file_handle) && (m_access == _async_buffer_access_read || m_access == _async_buffer_access_read_write);
+}
+
+bool c_async_buffer_set::ready_to_write() const
+{
+	return file_handle_is_valid(m_async_file_handle) && (m_access == _async_buffer_access_write || m_access == _async_buffer_access_read_write);
+}
+
+bool c_async_buffer_set::io_pending()
+{
+	bool pending = false;
+	for (long i = 0; i < get_buffer_count(); i++)
+	{
+		if (!m_buffers[i].async_ready)
+		{
+			pending = true;
+			break;
+		}
+	}
+	return pending;
+}
+
+bool c_async_buffer_set::has_pending_writes()
+{
+	return async_usable() && is_open() && get_buffer(m_buffer_index)->data_size > 0;
+}
+
+long c_async_buffer_set::get_file_position() const
+{
+	if (async_usable() && is_open())
+	{
+		return m_file_position;
+	}
+	return NONE;
+}
+
+bool c_async_buffer_set::close_file()
+{
+	bool success = false;
+	if (async_usable())
+	{
+		if (file_handle_is_valid(m_async_file_handle))
+		{
+			match_assert(THIS_FILE, 2485, m_storage_initialized);
+			complete_pending_async_buffer_activity();
+			bool volatile done = false;
+			if (async_close_file(m_async_file_handle, _async_category_none, _async_priority_blocking_generic, &done) == NONE)
+			{
+				error(_error_category_generic, _error_silent, "async:double_buffer: failed to close file");
+			}
+			else
+			{
+				async_yield_until_done(&done, false);
+				success = true;
+			}
+		}
+		else if (m_access != k_async_buffer_access_none)
+		{
+			error(_error_category_generic, _error_silent, "async:double_buffer: c_async_buffer_set::close_file() - m_async_file_handle is not a valid file handle");
+		}
+	}
+	initialize_buffers();
+	return success;
+}
+
+void c_async_buffer_set::async_read(long index)
+{
+	s_async_buffer *buffer = get_buffer(index);
+	match_assert(THIS_FILE, 3088, ready_to_read());
+	match_assert(THIS_FILE, 3089, buffer->async_ready);
+
+	buffer->expected_bytes = MIN(buffer->buffer_size, m_file_size - m_async_file_position);
+	long task_id = async_read_position(m_async_file_handle, buffer->data, buffer->expected_bytes, m_async_file_position,
+		_async_category_none, _async_priority_important_non_blocking, &buffer->bytes_transferred, &buffer->async_ready);
+	if (task_id == NONE)
+	{
+		error(_error_category_generic, _error_silent, "async:double_buffer: failed to get a task index for an async read");
+		close_file();
+	}
+	else
+	{
+		m_async_file_position += buffer->expected_bytes;
+	}
+}
+
+void c_async_buffer_set::async_write(long index)
+{
+	s_async_buffer *buffer = get_buffer(index);
+	match_assert(THIS_FILE, 3052, ready_to_write());
+	match_assert(THIS_FILE, 3053, buffer->async_ready);
+	match_assert(THIS_FILE, 3054, buffer->data_size > 0);
+
+	buffer->expected_bytes = buffer->data_size;
+	long task_id = async_write_position(m_async_file_handle, buffer->data, buffer->data_size, m_async_file_position,
+		_async_category_none, _async_priority_important_non_blocking, &buffer->bytes_transferred, &buffer->async_ready);
+	if (task_id == NONE)
+	{
+		error(_error_category_generic, _error_silent, "async:double_buffer: failed to get a task index for an async write");
+		close_file();
+	}
+	else
+	{
+		m_async_file_position += buffer->expected_bytes;
+		m_file_size = MAX(m_file_size, m_async_file_position);
+	}
+}
+
+bool c_async_buffer_set::flush()
+{
+	if (async_usable() && ready_to_write())
+	{
+		if (get_buffer(m_buffer_index)->data_size > 0)
+		{
+			async_write(m_buffer_index);
+			m_buffer_index = (m_buffer_index + 1) % get_buffer_count();
+			m_flush_pending = true;
+		}
+		return true;
+	}
+	return false;
+}
+
+void c_async_buffer_set::block_until_flushed()
+{
+	if (async_usable() && is_open())
+	{
+		complete_pending_async_buffer_activity();
+		flush();
+		complete_pending_async_buffer_activity();
+	}
+}
+
+long c_async_buffer_set::copy_to_buffer(void const *source, long bytes_to_write)
+{
+	s_async_buffer *buffer = get_buffer(m_buffer_index);
+	long count = MIN(bytes_to_write, buffer->buffer_size - buffer->data_size);
+	match_assert(THIS_FILE, 2660, buffer->async_ready);
+	if (count > 0)
+	{
+		csmemcpy(buffer->data + buffer->data_size, source, count);
+		buffer->data_size += count;
+	}
+	else
+	{
+		swap_buffers();
+	}
+	return count;
+}
+
+long c_async_buffer_set::copy_from_buffer(void *destination, long bytes_to_read)
+{
+	s_async_buffer *buffer = get_buffer(m_buffer_index);
+	long bytes_available_to_read = buffer->bytes_transferred - buffer->read_offset;
+	long count = MIN(bytes_to_read, bytes_available_to_read);
+	match_assert(THIS_FILE, 2687, bytes_available_to_read >= 0);
+	match_assert(THIS_FILE, 2688, buffer->async_ready);
+	if (count > 0)
+	{
+		csmemcpy(destination, buffer->data + buffer->read_offset, count);
+		buffer->read_offset += count;
+	}
+	else if (buffer->bytes_transferred != buffer->buffer_size)
+	{
+		m_at_end_of_file = true;
+	}
+	else
+	{
+		swap_buffers();
+	}
+	return count;
+}
+
+void c_async_buffer_set::swap_buffers()
+{
+	if (m_state == _async_buffer_state_write)
+	{
+		async_write(m_buffer_index);
+		m_buffer_index = (m_buffer_index + 1) % get_buffer_count();
+		s_async_buffer *buffer = get_buffer(m_buffer_index);
+		async_yield_until_done(&buffer->async_ready, false);
+		if (buffer->expected_bytes != buffer->bytes_transferred)
+		{
+			error(_error_category_generic, _error_log, "async:double_buffer: fatal error encountered during swap_buffers() write (expected byte count %ld != %ld)", buffer->expected_bytes, buffer->bytes_transferred);
+			m_fatal_error = true;
+		}
+		else
+		{
+			initialize_buffer(m_buffer_index);
+		}
+	}
+	else if (m_state == _async_buffer_state_read)
+	{
+		initialize_buffer(m_buffer_index);
+		async_read(m_buffer_index);
+		m_buffer_index = (m_buffer_index + 1) % get_buffer_count();
+		async_yield_until_done(&get_buffer(m_buffer_index)->async_ready, false);
+	}
+	else
+	{
+		match_unreachable(THIS_FILE, 3162);
+	}
+}
+
+void c_async_buffer_set::prime_buffers()
+{
+	if (async_usable() && ready_to_read())
+	{
+		match_assert(THIS_FILE, 2846, m_buffer_index == 0);
+		complete_pending_async_buffer_activity();
+		for (long i = 0; i < get_buffer_count(); i++)
+		{
+			async_read(i);
+		}
+		async_yield_until_done(&m_buffers[0].async_ready, false);
+	}
+}
+
+bool c_async_buffer_set::set_file_position(long file_position)
+{
+	bool success = false;
+	match_assert(THIS_FILE, 2868, file_position >= 0);
+	if (async_usable() && is_open())
+	{
+		complete_pending_async_buffer_activity();
+		for (long i = 0; i < get_buffer_count(); i++)
+		{
+			initialize_buffer(i);
+		}
+		if (is_open() && file_position <= m_file_size)
+		{
+			m_async_file_position = file_position;
+			m_file_position = file_position;
+			m_buffer_index = 0;
+			m_at_end_of_file = false;
+			if (m_state == _async_buffer_state_read)
+			{
+				prime_buffers();
+			}
+			success = true;
+		}
+	}
+	return success;
+}
+
+bool c_async_buffer_set::set_state(e_async_buffer_state new_state)
+{
+	if (async_usable() && is_open())
+	{
+		return internal_set_state(new_state);
+	}
+	return false;
+}
+
+__declspec(noinline) bool c_async_buffer_set::internal_set_state(e_async_buffer_state new_state)
+{
+	match_assert(THIS_FILE, 2786, new_state != k_async_buffer_state_none);
+	bool success = false;
+	if (async_usable())
+	{
+		switch (m_access)
+		{
+		case _async_buffer_access_read:
+			if (new_state != _async_buffer_state_read)
+			{
+				error(_error_category_generic, _error_silent, "async:double_buffer: can't change state while reading");
+			}
+			else
+			{
+				success = true;
+			}
+			break;
+		case _async_buffer_access_write:
+			if (new_state != _async_buffer_state_write)
+			{
+				error(_error_category_generic, _error_silent, "async:double_buffer: can't change state while writing");
+			}
+			else
+			{
+				success = true;
+			}
+			break;
+		case _async_buffer_access_read_write:
+			if (m_state != new_state)
+			{
+				complete_pending_async_buffer_activity();
+				m_async_file_position = m_file_position;
+				m_buffer_index = 0;
+				if (new_state == _async_buffer_state_read)
+				{
+					prime_buffers();
+				}
+				m_state = new_state;
+			}
+			success = true;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 2833);
+			break;
+		}
+	}
+	return success;
+}
+
+void c_async_buffer_set::use_storage(void **storage, long buffer_count, long buffer_size)
+{
+	match_assert(THIS_FILE, 2278, buffer_count == get_buffer_count());
+	match_assert(THIS_FILE, 2279, buffer_size > 0);
+	match_assert(THIS_FILE, 2280, !m_storage_initialized);
+
+	for (long i = 0; i < get_buffer_count(); i++)
+	{
+		s_async_buffer *buffer = &m_buffers[i];
+		buffer->data = (byte *)storage[i];
+		buffer->buffer_size = buffer_size;
+		buffer->externally_allocated = true;
+	}
+	m_storage_initialized = true;
+}
+
+void c_async_buffer_set::complete_pending_async_buffer_activity()
+{
+	if (m_state == _async_buffer_state_write)
+	{
+		match_assert(THIS_FILE, 2718, ready_to_write());
+		for (long i = 0; i < get_buffer_count(); i++)
+		{
+			s_async_buffer *buffer = &m_buffers[i];
+			if (buffer->async_ready && buffer->data_size > 0 && buffer->expected_bytes == 0)
+			{
+				async_write(i);
+			}
+			if (!buffer->async_ready)
+			{
+				async_yield_until_done(&buffer->async_ready, false);
+				if (buffer->expected_bytes != buffer->bytes_transferred)
+				{
+					error(_error_category_generic, _error_log, "async:double_buffer: fatal error encountered during complete_pending_async_buffer_activity() write (expected byte count %ld != %ld)", buffer->expected_bytes, buffer->bytes_transferred);
+					m_fatal_error = true;
+				}
+				else
+				{
+					initialize_buffer(i);
+				}
+			}
+		}
+	}
+	else if (m_state == _async_buffer_state_read)
+	{
+		match_assert(THIS_FILE, 2756, ready_to_read());
+		for (long i = 0; i < get_buffer_count(); i++)
+		{
+			async_yield_until_done(&m_buffers[i].async_ready, false);
+		}
+	}
+	else if (m_state == k_async_buffer_state_none)
+	{
+		if (m_access != _async_buffer_access_read_write)
+		{
+			match_unreachable(THIS_FILE, 2770);
+		}
+	}
+	else
+	{
+		match_unreachable(THIS_FILE, 2775);
+	}
+}

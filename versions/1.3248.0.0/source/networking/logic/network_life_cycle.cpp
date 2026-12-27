@@ -298,3 +298,8 @@ bool network_life_cycle_get_observer(c_network_observer **observer)
 
 	return success;
 }
+
+e_life_cycle_join_result network_life_cycle_join_result()
+{
+	return life_cycle_globals.state_handler_joining.get_join_result();
+}
