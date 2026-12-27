@@ -51,7 +51,7 @@ enum
 	_console_key = _key_backquote,
 
 	MAXIMUM_CONSOLE_LINE_LENGTH = 255,
-	MAXIMUM_NUMBER_OF_PREVIOUS_COMMANDS = 8,
+	MAXIMUM_NUMBER_OF_PREVIOUS_COMMANDS = 16,
 
 	MAXIMUM_COMPLETION_ITEMS = 256,
 	MAXIMUM_UNCOLUMNIZED_COMPLETION_ITEMS = 16,
@@ -93,6 +93,9 @@ struct s_string_cache
 	e_font_id font;
 	long line_height;
 };
+
+static_assert(sizeof(terminal_gets_state) == 0x248);
+static_assert(sizeof(s_console_globals) == 0x1248);
 
 /* ---------- prototypes */
 
@@ -321,4 +324,192 @@ void status_strings(char const *unique_string, char const *string)
 			count++;
 		}
 	}
+}
+
+void console_initialize(void)
+{
+	static bool x_once = true;
+
+	if (x_once)
+	{
+		terminal_initialize();
+
+		console_globals.status_render = true;
+		memset(&console_globals.input_state, 0, sizeof(console_globals.input_state));
+		console_globals.input_state.color = console_color;
+		csstrnzcpy(console_globals.input_state.prompt, "H2( ", sizeof(console_globals.input_state.prompt));
+		console_globals.input_state.result[0] = '\0';
+		console_globals.newest_previous_command_index = NONE;
+		console_globals.previous_command_count = 0;
+		console_globals.selected_previous_command_index = NONE;
+
+		debug_keys_initialize();
+
+		for (long index = 0; index < NUMBEROF(g_status_strings); index++)
+		{
+			s_status_line *line = &g_status_strings[index].line;
+
+			status_lines_initialize(line, NULL, 1);
+			line->flags.set(_status_line_left_justify_bit, true);
+		}
+
+		x_once = false;
+	}
+}
+
+void console_open(bool open_debug_menu)
+{
+	if (!console_is_active())
+	{
+		if (open_debug_menu)
+		{
+			debug_menu_open();
+		}
+		else
+		{
+			memset(console_globals.input_state.result, 0, sizeof(console_globals.input_state.result));
+			console_globals.active = terminal_gets_begin(&console_globals.input_state);
+		}
+	}
+}
+
+bool console_is_empty(void)
+{
+	return console_globals.active && console_globals.input_state.result[0] == '\0';
+}
+
+void status_lines_clear_text(s_status_line *in_status_lines, long count)
+{
+	for (long status_line_index = 0; status_line_index < count; status_line_index++)
+	{
+		s_status_line *current_line = &in_status_lines[status_line_index];
+
+		current_line->text.set("");
+	}
+}
+
+void console_set_command(char const *command)
+{
+	csstrnzcpy(console_globals.input_state.result, command, sizeof(console_globals.input_state.result));
+	edit_text_selection_reset(&console_globals.input_state.edit);
+}
+
+void status_lines_dispose(s_status_line *lines, long count)
+{
+	for (long index = 0; index < count; index++)
+	{
+		s_status_line *status_line = &lines[index];
+		match_assert(THIS_FILE, 149, status_line->next!=NULL || status_line==g_status_line_tail);
+		match_assert(THIS_FILE, 150, status_line->prev!=NULL || status_line==g_status_line_head);
+		if (status_line->prev)
+		{
+			status_line->prev->next = status_line->next;
+		}
+		else
+		{
+			g_status_line_head = status_line->next;
+		}
+		if (status_line->next)
+		{
+			status_line->next->prev = status_line->prev;
+		}
+		else
+		{
+			g_status_line_tail = status_line->prev;
+		}
+		status_line->next = NULL;
+		status_line->prev = NULL;
+	}
+}
+
+char const *shell_get_data_directory(void);
+void console_execute_file(FILE *file);
+
+__declspec(noinline) FILE *console_open_init(e_shell_application_type type)
+{
+	FILE *init = NULL;
+	c_static_string<256> path;
+	switch (type)
+	{
+	case _shell_application_editor:
+		path.print("editor_" INIT_FILE_NAME);
+		break;
+	case _shell_application_tool:
+		switch (shell_tool_type())
+		{
+		case _shell_tool_interactive:
+			path.print("guerilla_" INIT_FILE_NAME);
+			break;
+		case _shell_tool_command_line:
+			path.print("tool_" INIT_FILE_NAME);
+			break;
+		default:
+			path.print("%s" INIT_FILE_NAME, shell_get_data_directory());
+			break;
+		}
+		break;
+	default:
+		path.print("%s" INIT_FILE_NAME, shell_get_data_directory());
+		break;
+	}
+	fopen_s(&init, path.get_string(), "r");
+	return init;
+}
+
+void console_execute_initial_commands(void)
+{
+	console_execute_file(console_open_init(shell_application_type()));
+}
+
+char *console_get_token(void)
+{
+	char *result = console_globals.input_state.result;
+	char *last_space = strrchr(result, ' ') + 1;
+	char *last_paren = strrchr(result, '(') + 1;
+	char *last_quote = strrchr(result, '"') + 1;
+
+	result = MAX(result, last_space);
+	result = MAX(result, last_paren);
+	result = MAX(result, last_quote);
+
+	return result;
+}
+
+bool console_process_command(char const *command, bool interactive)
+{
+	bool result = false;
+
+	if (strlen(command) < MAXIMUM_CONSOLE_LINE_LENGTH)
+	{
+		console_globals.newest_previous_command_index =
+			(console_globals.newest_previous_command_index + 1) % MAXIMUM_NUMBER_OF_PREVIOUS_COMMANDS;
+		csstrnzcpy(console_globals.previous_commands[console_globals.newest_previous_command_index], command, MAXIMUM_CONSOLE_LINE_LENGTH);
+		console_globals.previous_command_count = MIN(console_globals.previous_command_count + 1, MAXIMUM_NUMBER_OF_PREVIOUS_COMMANDS);
+		console_globals.selected_previous_command_index = NONE;
+
+		result = hs_compile_and_evaluate(command, interactive);
+	}
+
+	return result;
+}
+
+void string_terminate_at_delimiter(char *string, char const *delimiters);
+
+void console_execute_file(FILE *file)
+{
+	if (file)
+	{
+		char buffer[200];
+		while (fgets(buffer, sizeof(buffer), file))
+		{
+			string_terminate_at_delimiter(buffer, "\r\n");
+			console_process_command(buffer, false);
+		}
+		fclose(file);
+	}
+}
+
+void console_execute_script(char const *path)
+{
+	console_execute_file(fopen(path, "r"));
 }

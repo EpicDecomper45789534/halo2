@@ -51,6 +51,7 @@
 # 1800be7b0 ?load by caller 1800be750
 # 1800be7c0 ?load by caller 1800be760
 # 1800be850 ?receive by vtable 18163e6e0 slot 0
+# 1800c2710 ?IsNotNull by levels_get_campaign_from_map at 180ccf0ed and map insertion check at 180ccc4a1
 # 1800c4080 ?player_profiles_initialize by saved_game_files_initialize
 # 1800c4090 ?player_profiles_dispose by saved_game_files_dispose
 # 1800c4a40 ?player_profile_create_from_command_line by player_profile_create_from_command_line_evaluate
@@ -106,6 +107,7 @@
 # 180c76a30 ?cache_files_get_load_action by main_load_map at 180ccf9a0
 # 180c7f180 ?ascii_string_to_utf32_string by draw_string, precache_string_for_font and rasterizer_draw_string
 # 180c82240 ?wchar_string_to_utf32_string by draw_wchar_string_compute_bounds and precache_wchar_string_for_font
+# 180c917d0 ?game_results_render by game_engine_render at 180ca3560
 # 180cac730 ?get_datum by game_engine_player_is_out at 180c9fa70 and game_engine_is_team_active at 180c9d080
 # 180cac740 ?get_datum by game_engine_player_is_nearby at 180c9f920 and get_hill_color at 180e1df50
 # 180cc1130 ?created by position between compare_files_by_total_size and debug_alloc_failed in debug memory code
@@ -1264,6 +1266,7 @@
 180088d90   17 cseries/cseries.cpp ??__Eg_voice_languages@@YAXXZ
 180088db0   17 cseries/cseries.cpp ??__Eg_text_languages@@YAXXZ
 180088ef0   42 main/main.cpp ??__Emain_globals@@YAXXZ
+180088f20   54 main/console.cpp ??__Eg_status_strings@@YAXXZ
 180089200   12 cseries/debug_memory.cpp ??__Eg_nonheap_table@@YAXXZ
 180089250   54 cseries/async.cpp ??__Easync_task_timing_lines@@YAXXZ
 180089290   54 cseries/async.cpp ??__Eg_async_category_status_lines@@YAXXZ
@@ -3452,12 +3455,22 @@
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
 180c799b0   86 main/console.cpp ?console_dispose@@YAXXZ
-180c79b90    - f ?console_execute_initial_commands@@YAXXZ
-180c79e20    - f ?console_initialize@@YAXXZ
+180c79a10  344 main/console.cpp ?console_execute_file@@YAXPEAU_iobuf@@@Z
+180c79b70   29 main/console.cpp ?console_execute_script@@YAXPEBD@Z
+180c79b90   28 main/console.cpp ?console_execute_initial_commands@@YAXXZ
+180c79db0  109 main/console.cpp ?console_get_token@@YAPEADXZ
+180c79e20  465 main/console.cpp ?console_initialize@@YAXXZ
 180c7a010   34 main/console.cpp ?console_is_active@@YA_NXZ
+180c7a040   24 main/console.cpp ?console_is_empty@@YA_NXZ
+180c7a060   85 main/console.cpp ?console_open@@YAX_N@Z
+180c7a0c0  177 main/console.cpp ?console_open_init@@YAPEAU_iobuf@@W4e_shell_application_type@@@Z
+180c7a180   41 main/console.cpp ?console_set_command@@YAXPEBD@Z
 180c7a1b0  199 main/console.cpp ?console_printf@@YAXPEBDZZ
+180c7a280  175 main/console.cpp ?console_process_command@@YA_NPEBD_N@Z
 180c7a740  274 main/console.cpp ?console_warning@@YAXPEBDZZ
 180c7a890    - f ?status_line_draw@@YAXXZ
+180c7ac40   77 main/console.cpp ?status_lines_clear_text@@YAXPEAUs_status_line@@J@Z
+180c7ac90  298 main/console.cpp ?status_lines_dispose@@YAXPEAUs_status_line@@J@Z
 180c7adc0  334 main/console.cpp ?status_lines_initialize@@YAXPEAUs_status_line@@PEA_NJ@Z
 180c7b060    - f ?status_lines_set_flags@@YAXPEAUs_status_line@@W4e_status_line_flags@@_NJ@Z
 180c7b110  141 main/console.cpp ?status_printf@@YAXPEBDZZ
@@ -3485,6 +3498,7 @@
 180c7c310  107 main/game_preferences.cpp ?global_preferences_set_last_language@@YAXW4e_language@@@Z
 180c7c390  148 main/game_preferences.cpp ?global_preferences_set_last_used_custom_game_map_id@@YAXPEBUs_map_id@@@Z
 180c7c5a0  189 main/game_preferences.cpp ?global_preferences_set_last_used_player_profile@@YAXW4e_controller_index@@QEB_W@Z
+180c7dea0    - f ?achievement_handle_vehicle_entry@@YAXJJ@Z
 180c7df40    - f ?achievement_debug_enabled@@YA_NXZ
 180c7e1c0    - f ?dropped_connection_continue_without_achievements@achievement_manager@@QEAAXXZ
 180c7e260    - f ?get@achievement_manager@@SAPEAV1@XZ
@@ -6654,7 +6668,9 @@
 180dea2e0   93 main/debug_keys.cpp ?debug_key_increment_minor@@YAXE@Z
 180dea4f0    - f ?debug_keys_dispose@@YAXXZ
 180dea530    - f ?debug_keys_enable@@YAX_N@Z
+180dea540    - f ?debug_keys_initialize@@YAXXZ
 180deaac0  129 render/old_render_debug.cpp ?print@?$c_static_string@$0IA@@@QEAAPEBDPEBDZZ
+180deb570    - f ?edit_text_selection_reset@@YAXPEAUedit_text@@@Z
 180deb650    - f ?pc_file_system_get_path@@YA_NW4e_file_type@@PEB_WPEA_W_N@Z
 180debc30  382 filesys/pc_file_system.cpp ?pc_file_system_get_root@@YA_NW4e_file_type@@PEA_W@Z
 180debdb0   97 memory/secure_signature.cpp ?secure_signature_process_begin@@YA_NJ@Z
@@ -10573,7 +10589,9 @@
 180f90ab0    - f ?terminal_clear@@YAXXZ
 180f90af0    - f ?terminal_dispose@@YAXXZ
 180f90b50    - f ?terminal_draw@@YAXXZ
+180f90f30    - f ?terminal_gets_begin@@YA_NPEAUterminal_gets_state@@@Z
 180f90fd0    - f ?terminal_gets_end@@YAXPEAUterminal_gets_state@@@Z
+180f91010    - f ?terminal_initialize@@YAXXZ
 180f910a0    - f ?terminal_printf@@YAXPEBTreal_argb_color@@PEBDZZ
 180f91540  106 interface/user_interface_utilities.cpp ?center_rectangle2d@@YAXPEATrectangle2d@@PEBT1@@Z
 180f915b0   55 interface/user_interface_utilities.cpp ?center_rectangle2d_horizontal@@YAXPEATrectangle2d@@PEBT1@@Z
@@ -15207,10 +15225,11 @@
 18118f540 1368 creatures/creatures.cpp ?creature_update_turning@@YAXJ@Z
 18118faa0  187 creatures/creatures.cpp ?creature_vectors_are_valid@@YA_NJ@Z
 18118fb60  899 creatures/creatures.cpp ?creature_verify_vectors@@YAXJPEBD@Z
-18118fef0    - f ?unit_action_vehicle_entry_finished@@YAXJJ@Z
+18118fef0  606 units/unit_action_system.cpp ?unit_action_vehicle_entry_finished@@YAXJJ@Z
 181190150  293 units/unit_action_system.cpp ?unit_action_weapon_reload_submit_helper@@YA_NJPEBUunit_action_request@@@Z
 181190280  285 units/unit_action_system.cpp ?unit_action_weapon_reload_update_helper@@YA_NJJ@Z
 1811903a0  162 units/unit_action_system.cpp ?unit_action_weapon_reload_interrupt_helper@@YAXJJ@Z
+181190450  658 units/unit_action_system.cpp ?unit_action_weapon_reaction_submit_helper@@YA_NJPEBUunit_action_request@@@Z
 181190ca0  189 units/unit_action_system.cpp ?unit_action_throw_grenade_update@@YA_NJJ@Z
 181190d60   69 units/unit_action_system.cpp ?unit_action_throw_grenade_interrupt@@YAXJJ@Z
 181191040  399 units/unit_action_system.cpp ?unit_action_weapon_switch_update@@YA_NJJ@Z
@@ -16747,6 +16766,7 @@
 1816330c8    - d __imp__wpopen
 1816330d8    - d __imp___stdio_common_vfprintf
 1816330e0    - d __imp__wtmpnam_s
+1816330e8    - d __imp_fopen
 1816330f0    - d __imp_fopen_s
 181633108    - d __imp_fclose
 181633138    - d __imp_fgets
@@ -18373,7 +18393,14 @@
 181798860    - d ??_C@_0DI@HPKBLAAM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181798898    - d ??_C@_0BL@BDIBPNKF@NULL?5?$DN?$DN?5inStatusLine?9?$DOprev@
 1817988b8    - d ??_C@_0BL@CHFHOJMB@NULL?5?$DN?$DN?5inStatusLine?9?$DOnext@
+1817988d8    - d ??_C@_0DL@BGAGCCHA@status_line?9?$DOnext?$CB?$DNNULL?5?$HM?$HM?5stat@
+181798918    - d ??_C@_0DL@FEMKDAJH@status_line?9?$DOprev?$CB?$DNNULL?5?$HM?$HM?5stat@
 181798954    - d ??_C@_04LOCMGGPM@?$CFd?$CFs@
+181798984    - d ??_C@_04KIKGBILK@H2?$CI?5@
+181798990    - d ??_C@_0BA@EEGOIHGN@editor_init?4txt@
+1817989a0    - d ??_C@_0O@IMDCHPGN@tool_init?4txt@
+1817989b0    - d ??_C@_0BC@JBCHKNIO@guerilla_init?4txt@
+1817989c8    - d ??_C@_0L@EOOMLDDO@?$CFsinit?4txt@
 181798a08    - d ??_C@_0BI@GAPNPCLM@strlen?$CIEOL_STRING?$CJ?5?$DM?$DN?52@
 181798ab0    - d ??_C@_0BD@NPHGELEK@valid_index?$CIindex?$CJ@
 181798b00    - d ??_C@_0EB@FOJABHGK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
@@ -26502,6 +26529,9 @@
 1818fd7d0    - d ??_C@_0IP@OCIOPGDA@request?9?$DOmelee_player?4melee_pla@
 1818fd860    - d ??_C@_0DJ@GMDHGPNP@unit_action_state?9?$DOplayer_melee@
 1818fd950    - d ??_C@_0DG@JBFNPKLH@MODEL_ROOT_NODE_INDEX?$DMoriginal_@
+1818fd9e0    - d ??_C@_0EB@NEELEDAL@?$CD?$CD?$CD?5ERROR?5invisible?9seat?9contro@
+1818fda30    - d ??_C@_0ED@FMMIGLCJ@?$CD?$CD?$CD?5ERROR?5invisible?9seat?9contro@
+1818fda78    - d ??_C@_0DN@EMOCPFEE@?$CD?$CD?$CD?5ERROR?5vehicle?9entry?5action?5@
 1818fdaf0    - d ??_C@_0GB@LOHMDJBC@WARNING?3?5Tried?5to?5board?5from?5a?5@
 1818fdb58    - d ??_C@_0DE@MMEJKDHM@WARNING?3?5Tried?5to?5board?5when?5I?5@
 1818fdb90    - d ??_C@_0DF@GLGBMPIJ@AI?5WARNING?3?5Failed?5to?5run?5exit?5@
@@ -27369,6 +27399,8 @@
 181cc7260    - d ?k_full_debug_output_filename@@3PEBDEB
 181cc7270    - d ?k_category_constants@@3PAUs_error_category_constants@@A
 181cc759c    - d ?debug_console_pauses_game@@3_NA
+181cc75a8    - d ?console_color@@3Treal_argb_color@@A
+181cc75bc    - d ?x_once@?1??console_initialize@@YAXXZ@4_NA
 181cc75bd    - d ?x_once@?1??console_dispose@@YAXXZ@4_NA
 181cc75be    - d ?g_escape_characters_enabled@@3_NA
 181cc7630    - d ?k_activation_colors@?9??game_pvs_debug_render@@YAXXZ@4PAPEBQEBTreal_argb_color@@A
@@ -27493,6 +27525,7 @@
 181ce2140    - d ?g_codec_descriptions@@3PAVc_codec_description@@A
 181ce23c8    - d ?k_standard_interpolation_time@@3MB
 181ce23cc    - d ?k_short_interpolation_time@@3MB
+181ce23d0    - d ?k_very_short_interpolation_time@@3MB
 181ce2590    - d ?error_geometry_file_name@@3PADA
 181ce25d0    - d ?error_geometry_transform@@3Ureal_matrix4x3@@A
 181ce2604    - d ?error_geometry_scale@@3MA

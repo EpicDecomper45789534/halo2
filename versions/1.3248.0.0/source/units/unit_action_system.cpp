@@ -4203,3 +4203,193 @@ void unit_throw_grenade_move_to_hand(long unit_index)
 		unit_action_state->throw_state = _throw_ending;
 	}
 }
+
+extern real const k_very_short_interpolation_time;
+
+bool unit_action_weapon_reaction_submit_helper(long unit_index, unit_action_request const *request)
+{
+	string_id action_animation;
+	e_unit_weapon_config weapon_config;
+	real interpolation_time = k_very_short_interpolation_time;
+
+	switch (request->type)
+	{
+	case _unit_action_primary_weapon_primary_recoil:
+	case _unit_action_primary_weapon_secondary_recoil:
+		interpolation_time = 0.0f;
+		weapon_config = k_unit_animation_current_weapon_config;
+		break;
+
+	case _unit_action_primary_weapon_primary_chamber:
+	case _unit_action_primary_weapon_secondary_chamber:
+	case _unit_action_primary_weapon_primary_charged:
+	case _unit_action_primary_weapon_secondary_charged:
+	case _unit_action_primary_weapon_overheat_enter:
+	case _unit_action_primary_weapon_overheat_loop:
+	case _unit_action_primary_weapon_overheat_exit:
+		weapon_config = k_unit_animation_current_weapon_config;
+		break;
+
+	case _unit_action_secondary_weapon_primary_recoil:
+	case _unit_action_secondary_weapon_secondary_recoil:
+		interpolation_time = 0.0f;
+		/* an original bug: this should be k_unit_animation_secondary_weapon_only like the actions below;
+		   the recoil of the left weapon plays on the channel and with the animations of the right one */
+		weapon_config = k_unit_animation_current_weapon_config;
+		break;
+
+	case _unit_action_secondary_weapon_primary_chamber:
+	case _unit_action_secondary_weapon_secondary_chamber:
+	case _unit_action_secondary_weapon_primary_charged:
+	case _unit_action_secondary_weapon_secondary_charged:
+	case _unit_action_secondary_weapon_overheat_enter:
+	case _unit_action_secondary_weapon_overheat_loop:
+	case _unit_action_secondary_weapon_overheat_exit:
+		weapon_config = k_unit_animation_secondary_weapon_only;
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 1125);
+		break;
+	}
+
+	switch (request->type)
+	{
+	case _unit_action_primary_weapon_primary_recoil:
+		action_animation = _string_id_fire_1;
+		break;
+
+	case _unit_action_primary_weapon_secondary_recoil:
+		action_animation = _string_id_fire_2;
+		break;
+
+	case _unit_action_primary_weapon_primary_chamber:
+		action_animation = _string_id_chamber_1;
+		break;
+
+	case _unit_action_primary_weapon_secondary_chamber:
+		action_animation = _string_id_chamber_2;
+		break;
+
+	case _unit_action_primary_weapon_primary_charged:
+		action_animation = _string_id_charged_1;
+		break;
+
+	case _unit_action_primary_weapon_secondary_charged:
+		action_animation = _string_id_charged_2;
+		break;
+
+	case _unit_action_secondary_weapon_primary_recoil:
+		action_animation = _string_id_fire_1_left;
+		break;
+
+	case _unit_action_secondary_weapon_secondary_recoil:
+		action_animation = _string_id_fire_2_left;
+		break;
+
+	case _unit_action_secondary_weapon_primary_chamber:
+		action_animation = _string_id_chamber_1_left;
+		break;
+
+	case _unit_action_secondary_weapon_secondary_chamber:
+		action_animation = _string_id_chamber_2_left;
+		break;
+
+	case _unit_action_secondary_weapon_primary_charged:
+		action_animation = _string_id_charged_1_left;
+		break;
+
+	case _unit_action_secondary_weapon_secondary_charged:
+		action_animation = _string_id_charged_2_left;
+		break;
+
+	case _unit_action_primary_weapon_overheat_enter:
+		action_animation = _string_id_overheating;
+		break;
+
+	case _unit_action_primary_weapon_overheat_loop:
+		action_animation = _string_id_overheated;
+		break;
+
+	case _unit_action_primary_weapon_overheat_exit:
+		action_animation = _string_id_o_h_exit;
+		break;
+
+	case _unit_action_secondary_weapon_overheat_enter:
+		action_animation = _string_id_overheating_left;
+		break;
+
+	case _unit_action_secondary_weapon_overheat_loop:
+		action_animation = _string_id_overheated_left;
+		break;
+
+	case _unit_action_secondary_weapon_overheat_exit:
+		action_animation = _string_id_o_h_exit_left;
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 1150);
+		break;
+	}
+
+	return unit_animation_start_action(unit_index, action_animation, weapon_config, interpolation_time, NULL);
+}
+
+void player_control_update_host_weapon_state(void);
+void achievement_handle_vehicle_entry(long unit_index, long vehicle_index);
+
+void unit_action_vehicle_entry_finished(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+	{
+		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
+		match_assert(THIS_FILE, 3728, parent_unit);
+		unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+		match_assert(THIS_FILE, 3730, parent_unit_definition);
+		unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3731, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+		match_assert(THIS_FILE, 3732, seat);
+
+		object_set_hidden(unit_index, seat->flags.test(_unit_seat_invisible_bit));
+
+		if (seat->flags.test(_unit_seat_invisible_under_major_damage_bit))
+		{
+			if (seat->invisible_seat_runtime_region_index != NONE)
+			{
+				bool invisible = false;
+				long region_count;
+				char *region_permutation_indices;
+				object_region_information *region_information;
+
+				object_get_region_information(unit->object.parent_object_index, &region_count, &region_permutation_indices, NULL, &region_information);
+
+				if (seat->invisible_seat_runtime_region_index < region_count)
+				{
+					invisible = region_information[seat->invisible_seat_runtime_region_index].region_state < _model_state_major_damage;
+				}
+				else
+				{
+					error(_error_silent, "### ERROR invisible-seat-controller thingy too big or something!");
+				}
+
+				object_set_hidden(unit_index, invisible);
+			}
+			else
+			{
+				error(_error_silent, "### ERROR invisible-seat-controller thingy not found or something!");
+			}
+		}
+
+		unit_seat_try_closing(unit->object.parent_object_index, unit->unit.parent_seat_index, false, false);
+		if (player_index_from_unit_index(unit_index) != NONE)
+		{
+			player_control_update_host_weapon_state();
+		}
+		achievement_handle_vehicle_entry(unit_index, unit->object.parent_object_index);
+	}
+	else
+	{
+		error(_error_silent, "### ERROR vehicle-entry action did not complete successfully");
+	}
+}
