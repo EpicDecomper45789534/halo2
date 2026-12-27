@@ -28,6 +28,11 @@ struct s_halo_guid
 		return value;
 	}
 
+	__declspec(noinline) bool IsNull() const
+	{
+		return data1 == 0 && data2 == 0 && data3 == 0 && tail() == 0;
+	}
+
 	bool IsNotNull() const;
 	bool is_valid() const;
 

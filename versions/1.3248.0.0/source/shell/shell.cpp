@@ -3,6 +3,8 @@
 #include "cseries/threads.h"
 #include "shell/shell_pc.h"
 #include "cseries/cseries_windows.h"
+#include "cseries/cseries_errors.h"
+#include "shell/halo_guid.h"
 #include "cseries/debug_memory.h"
 #include "cseries/runtime_state.h"
 
@@ -584,14 +586,14 @@ struct s_shell_host
 	virtual void unknown13();
 	virtual void unknown14();
 	virtual void save_training_data(long index, void const *data);
-	virtual void unknown16();
+	virtual bool get_map(s_halo_guid *map, short *insertion_point, wchar_t const **value, long *index);
 	virtual void unknown17();
 	virtual void unknown18();
 	virtual void unknown19();
 	virtual void unknown20();
 	virtual void unknown21();
 	virtual void unknown22();
-	virtual void unknown23();
+	virtual void launch_progress(long state, float progress);
 	virtual void unknown24();
 	virtual void unknown25();
 	virtual void unknown26();
@@ -623,10 +625,36 @@ static s_shell_host *shell_host(void)
 	return (s_shell_host *)g_game_state_host;
 }
 
+struct s_shell_launch_player
+{
+	unsigned __int64 identifier;
+	byte unknown08[8];
+	long team;
+	long unknown14;
+	long index;
+	long unknown1C;
+};
+
+// Partial view of the launch options. Players begin at +0xF0. The following
+// fields at +0x2F0 and +0x2F4 are used to look up the local player's identifier.
 struct s_shell_launch_parameters
 {
 	byte flags;
+	byte flags_high;
+	byte unknown02[2];
+	byte mode;
+	byte unknown05[6];
+	byte option;
+	long session_type;
+	byte unknown10[0xE0];
+	s_shell_launch_player players[16];
+	unsigned long player_count;
+	long player_index;
+	byte unknown2F8[0x2BF20 - 0x2F8];
+	unsigned __int64 session_id;
 };
+
+static_assert(sizeof(s_shell_launch_player) == 0x20, "s_shell_launch_player");
 
 class c_halo2_data_access;
 c_halo2_data_access *shell_create_data_access(void);
@@ -1265,4 +1293,348 @@ void c_legacy_game_engine::initialize(ID3D11Device *device, ID3D11DeviceContext 
 	*rasterizer_get_device_address() = context;
 	((s_shell_resource *)*rasterizer_get_device_address())->add_ref();
 	g_shell_use_host_resolution = true;
+}
+
+enum e_network_event_level
+{
+	_network_event_level_verbose = 0,
+	_network_event_level_status,
+	_network_event_level_message,
+	_network_event_level_warning,
+	_network_event_level_error,
+	_network_event_level_critical,
+	k_network_event_level_count,
+	_network_event_level_none = NONE
+};
+
+class c_network_event
+{
+public:
+	c_network_event(void);
+	bool query(e_network_event_level event_level);
+	void generate(char *format, ...);
+
+private:
+	e_network_event_level m_event_level;
+	bool m_category_initialized;
+	long m_event_category_index;
+};
+
+extern s_shell_launch_parameters g_shell_launch_parameters;
+extern long g_shell_restart_reason;
+
+s_shell_launch_parameters const *shell_get_launch_parameters(void)
+{
+	s_shell_launch_parameters const *parameters = NULL;
+	if (shell_has_external_host())
+	{
+		parameters = &g_shell_launch_parameters;
+	}
+	return parameters;
+}
+
+void shell_set_restart_override(long reason, void *context)
+{
+	if (!g_shell_exit_reason && g_shell_restart_reason != 2)
+	{
+		g_shell_exit_reason = reason;
+		g_shell_exit_context = context;
+	}
+	else if (g_shell_exit_reason != reason)
+	{
+		error(_error_silent, "Trying to set a second restart override reason ignoring new reason,  current: %d   -  new: %d", g_shell_exit_reason, reason);
+	}
+}
+
+void main_exit_game(void);
+
+void shell_ready_to_restart(long reason, void *context);
+
+bool shell_flag_14(void)
+{
+	return (g_shell_launch_parameters.flags_high & FLAG(6)) != 0;
+}
+
+byte shell_launch_option(void)
+{
+	return g_shell_launch_parameters.option;
+}
+
+long shell_launch_player_team(unsigned __int64 identifier)
+{
+	long team = NONE;
+	if (shell_has_external_host() && (g_shell_launch_parameters.flags & FLAG(3)))
+	{
+		for (long i = 0; i < g_shell_launch_parameters.player_count; ++i)
+		{
+			if (g_shell_launch_parameters.players[i].identifier == identifier)
+			{
+				team = g_shell_launch_parameters.players[i].team;
+				break;
+			}
+		}
+	}
+	return team;
+}
+
+bool shell_launch_mode_4(void)
+{
+	bool result = false;
+	if (shell_has_external_host() && g_shell_launch_parameters.mode == 4)
+	{
+		result = true;
+	}
+	return result;
+}
+
+bool shell_flag_4(void)
+{
+	if (shell_has_external_host())
+	{
+		return (g_shell_launch_parameters.flags & FLAG(4)) != 0;
+	}
+	return false;
+}
+
+bool shell_flag_6(void)
+{
+	if (shell_has_external_host())
+	{
+		return (g_shell_launch_parameters.flags & FLAG(6)) != 0;
+	}
+	return false;
+}
+
+bool shell_sound_disabled(void)
+{
+	return false;
+}
+
+extern s_halo_guid const k_shell_special_map_id;
+
+long shell_compare_guids(s_halo_guid const &a, s_halo_guid const &b);
+
+#pragma strict_gs_check(push, on)
+bool shell_get_host_map(s_halo_guid *map, short *insertion_point, wchar_t const **value, long *index)
+{
+	if (shell_host())
+	{
+		s_halo_guid id;
+		short point;
+		wchar_t const *data;
+		long slot;
+		if (shell_host()->get_map(&id, &point, &data, &slot))
+		{
+			if (shell_compare_guids(id, k_shell_special_map_id) == 0)
+			{
+				id = k_empty_map_id;
+			}
+			*map = id;
+			*insertion_point = point;
+			*value = data;
+			*index = slot;
+			return true;
+		}
+	}
+	return false;
+}
+#pragma strict_gs_check(pop)
+
+void network_reset_timeouts(void);
+void shell_reset_network_timeouts(void)
+{
+	if (shell_get_launch_parameters()->session_type != 3)
+	{
+		network_reset_timeouts();
+	}
+}
+
+bool network_connection_player_booted_return_to_uui(void)
+{
+	static c_network_event event;
+	if (event.query(_network_event_level_message))
+	{
+		event.generate("h2a2: network_connection_player_booted_return_to_uui");
+	}
+	shell_ready_to_restart(6, NULL);
+	return true;
+}
+
+struct game_options;
+bool game_is_cooperative(void);
+bool game_in_progress(void);
+bool main_game_change_in_progress(void);
+bool main_game_change_immediate(game_options const *options);
+bool main_exit_game_requested(void);
+void game_set_return_to_menu_reason(long reason);
+
+void h2a2_return_to_menu(long reason);
+
+void h2a2_safely_return_to_menu(long reason)
+{
+	if (reason == 11 && (g_shell_restart_reason == 2 || g_shell_restart_reason == 13))
+	{
+		static c_network_event event;
+		if (event.query(_network_event_level_message))
+		{
+			event.generate("h2a2: return to main menu ignoring lost_connection reason because earlier the co-op client actually requested to exit, using none instead");
+		}
+		reason = 0;
+	}
+	{
+		static c_network_event event;
+		if (event.query(_network_event_level_message))
+		{
+			event.generate("h2a2: ******************h2a2_safely_return_to_menu %d*************************", reason);
+		}
+	}
+	if (main_game_change_in_progress())
+	{
+		static c_network_event event;
+		if (event.query(_network_event_level_message))
+		{
+			event.generate("h2a2: return to main menu blocked by map loading %d", reason);
+		}
+	}
+	else
+	{
+		h2a2_return_to_menu(reason);
+	}
+}
+
+void shell_update_external_launch(void);
+void network_set_external_launch(bool enabled);
+extern void (*g_shell_update_external_launch)(void);
+extern void (*h2a2_on_disconect)(long);
+extern void (*g_shell_reset_network_timeouts)(void);
+extern bool (*g_shell_player_booted)(void);
+extern long (*g_shell_launch_player_team)(unsigned __int64);
+extern bool g_shell_external_launch;
+extern bool g_shell_launch_active;
+extern bool g_shell_network_active;
+
+void shell_initialize_network_callbacks(void)
+{
+	g_shell_update_external_launch = shell_update_external_launch;
+	h2a2_on_disconect = h2a2_safely_return_to_menu;
+	g_shell_reset_network_timeouts = shell_reset_network_timeouts;
+	g_shell_player_booted = network_connection_player_booted_return_to_uui;
+	g_shell_launch_player_team = shell_launch_player_team;
+	network_set_external_launch(true);
+	g_shell_external_launch = true;
+	g_shell_launch_active = true;
+	g_shell_network_active = true;
+}
+
+__declspec(noinline) void shell_ready_to_restart(long reason, void *context)
+{
+	shell_set_restart_override(reason, context);
+	if (shell_has_external_host())
+	{
+		static c_network_event event;
+		if (event.query(_network_event_level_message))
+		{
+			event.generate("shell_ready_to_restart(%d) calling main_exit_game", g_shell_exit_reason);
+		}
+		main_exit_game();
+	}
+}
+
+__declspec(noinline) void h2a2_return_to_menu(long reason)
+{
+	{
+		static c_network_event event;
+		if (event.query(_network_event_level_message))
+		{
+			event.generate("h2a2: ******************h2a2_return_to_menu %d*************************", reason);
+		}
+	}
+	game_set_return_to_menu_reason(reason);
+	if (!main_exit_game_requested())
+	{
+		if (reason == 11 && game_in_progress() && game_is_cooperative())
+		{
+			shell_set_restart_override(8, NULL);
+		}
+		if (main_game_change_immediate(NULL))
+		{
+			static c_network_event event;
+			if (event.query(_network_event_level_message))
+			{
+				event.generate("h2a2: main_game_change_immediate returned TRUE in h2a2_return_to_menu WTF");
+			}
+		}
+	}
+}
+
+struct s_network_search_criteria;
+bool user_interface_squad_exists(void);
+bool network_life_cycle_create_system_link_squad(bool advertise);
+bool network_life_cycle_create_offline_squad(void);
+bool network_search_start(bool online, long type, s_network_search_criteria const *criteria);
+void network_event_set_log_level_by_name(char const *name, long level);
+void main_game_change_abort(void);
+void main_game_launch_menu(void);
+void shell_prepare_session(void);
+extern bool g_shell_network_initialize;
+extern bool g_shell_menu_initialized;
+extern bool g_shell_menu_option_a;
+extern bool g_shell_menu_option_b;
+
+bool shell_initialize_session(void)
+{
+	if (g_shell_network_initialize)
+	{
+		g_shell_network_initialize = false;
+		network_event_set_log_level_by_name("channel", 0);
+		network_event_set_log_level_by_name("session", 0);
+		network_event_set_log_level_by_name("logic", 0);
+		network_event_set_log_level_by_name("h2a2", 1);
+		network_event_set_log_level_by_name("networking", 1);
+		network_event_set_log_level_by_name("simulation", 1);
+		network_event_set_log_level_by_name("lifecycle", 2);
+
+		if (!shell_get_launch_parameters()->session_id)
+		{
+			s_shell_launch_parameters const *parameters = shell_get_launch_parameters();
+			if (parameters->flags & FLAG(3))
+			{
+				if (!user_interface_squad_exists())
+				{
+					bool created = g_shell_external_launch
+						? network_life_cycle_create_system_link_squad(parameters->session_type != 1)
+						: network_life_cycle_create_offline_squad();
+					if (!created)
+					{
+						static c_network_event event;
+						if (event.query(_network_event_level_message))
+						{
+							event.generate("h2a2: failed to create squad");
+						}
+					}
+				}
+			}
+			else if (!network_search_start(false, 1, NULL))
+			{
+				static c_network_event event;
+				if (event.query(_network_event_level_message))
+				{
+					event.generate("h2a2: failed to start network search");
+				}
+			}
+			shell_host()->launch_progress(1, 0.0f);
+		}
+		if (!g_shell_menu_initialized)
+		{
+			g_shell_menu_initialized = true;
+			g_shell_menu_option_a = false;
+			g_shell_menu_option_b = false;
+			main_game_launch_menu();
+			g_shell_menu_option_b = true;
+			g_shell_menu_option_a = true;
+		}
+		shell_prepare_session();
+	}
+	main_game_change_abort();
+	return true;
 }
