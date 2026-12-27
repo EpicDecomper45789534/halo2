@@ -4,13 +4,18 @@
 #include "cseries/cseries_errors.h"
 #include "game/game.h"
 #include "game/game_engine.h"
+#include "game/game_engine_events.h"
 #include "game/game_engine_internal.h"
 #include "game/game_engine_util.h"
 #include "game/game_globals.h"
 #include "game/game_time.h"
 #include "game/multiplayer_definitions.h"
 #include "game/players.h"
+#include "interface/new_hud_waypoints.h"
 #include "items/items.h"
+#include "items/weapon_definitions.h"
+#include "items/weapons.h"
+#include "math/color_math.h"
 #include "math/real_math.h"
 #include "memory/data.h"
 #include "objects/objects.h"
@@ -19,6 +24,7 @@
 #include "simulation/game_interface/simulation_game_action.h"
 #include "simulation/game_interface/simulation_game_entities.h"
 #include "simulation/game_interface/simulation_game_engine_headhunter.h"
+#include "simulation/game_interface/simulation_game_engine_player.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_groups.h"
 #include "units/units.h"
@@ -27,15 +33,28 @@
 
 extern s_headhunter_globals *headhunter_globals;
 
+enum
+{
+	k_maximum_headhunter_point_multiplier = 5,
+
+	/* s_waypoint_icon_draw_data.waypoint_index: the icons for two and more heads follow each other */
+	_waypoint_icon_headhunter_two_heads = 8
+};
+
 class c_headhunter_engine : public c_game_engine
 {
 public:
 	virtual long get_type() const;
 	virtual bool initialize_for_new_map() const;
+	virtual void player_added(long player_index) const;
+	virtual void player_activated(long player_index) const;
 	virtual void player_changed_indices(long player_old_index, long player_new_index) const;
 	virtual void game_starting() const;
 	virtual void render(long player_index) const;
+	virtual void render_nav_points(long user_index) const;
 	virtual void player_update(long player_index) const;
+	virtual bool allow_weapon_pickup(long player_index, long weapon_index) const;
+	virtual void player_nearby_multiplayer_weapon(long player_index, long weapon_index) const;
 	virtual void update() const;
 	virtual void player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const;
 	virtual bool test_flag(long flag) const;
@@ -52,6 +71,108 @@ public:
 static void headhunter_drop_head(long player_index);
 
 /* ---------- code */
+
+void c_headhunter_engine::player_added(long player_index) const
+{
+	player_get(player_index)->multiplayer.consecutive_heads = 0;
+}
+
+void c_headhunter_engine::player_activated(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		s_game_engine_event_data event_data;
+
+		game_engine_initialize_event(_game_engine_event_type_headhunter, _game_engine_headhunter_event_game_start, &event_data);
+		event_data.audience_player_index = player_index;
+		game_engine_send_event(&event_data);
+	}
+}
+
+void c_headhunter_engine::render_nav_points(long user_index) const
+{
+	long player_index = player_index_from_user_index(user_index);
+	c_player_in_game_iterator iterator;
+
+	iterator.begin();
+	player_datum *player = player_get(player_index);
+
+	while (iterator.next())
+	{
+		long other_player_index = iterator.get_index();
+		player_datum *other_player = player_get(other_player_index);
+		s_waypoint_arrow_draw_data arrow_data;
+
+		if (player_index != other_player_index)
+		{
+			if (player->configuration.team_index == other_player->configuration.team_index)
+			{
+				if (game_engine_build_player_nav_point(other_player_index, &arrow_data))
+				{
+					draw_waypoint_group(&arrow_data);
+				}
+			}
+			else if (other_player->multiplayer.consecutive_heads > 1 &&
+				TEST_BIT(current_game_variant()->game_engine_variant.headhunter.flags, _headhunter_variant_point_multiplier_bit) &&
+				game_engine_build_player_nav_point(other_player_index, &arrow_data))
+			{
+				arrow_data.secondary_color = *global_real_rgb_red;
+				arrow_data.icons[0].primary_color = *global_real_rgb_black;
+				arrow_data.icons[0].secondary_color = *global_real_rgb_red;
+				arrow_data.icons[0].waypoint_index = _waypoint_icon_headhunter_two_heads + MIN(other_player->multiplayer.consecutive_heads, k_maximum_headhunter_point_multiplier) - 2;
+				arrow_data.icons[0].theta = 0.0f;
+				arrow_data.icons[0].player_index = NONE;
+				draw_waypoint_group(&arrow_data);
+			}
+		}
+	}
+}
+
+bool c_headhunter_engine::allow_weapon_pickup(long player_index, long weapon_index) const
+{
+	bool result = true;
+
+	if (object_get_type(weapon_index) == _object_type_weapon)
+	{
+		if (weapon_get_multiplayer_type(weapon_index) == _weapon_multiplayer_type_oddball_ball)
+		{
+			result = false;
+		}
+	}
+
+	return result;
+}
+
+void c_headhunter_engine::player_nearby_multiplayer_weapon(long player_index, long weapon_index) const
+{
+	if (object_get_type(weapon_index) == _object_type_weapon)
+	{
+		player_datum *player = player_get(player_index);
+		unit_datum *unit = unit_get(player->unit_index);
+
+		if (weapon_get_multiplayer_type(weapon_index) == _weapon_multiplayer_type_oddball_ball && unit->unit.player_index != NONE)
+		{
+			object_datum *head = object_get(weapon_index);
+
+			if ((TEST_BIT(current_game_variant()->game_engine_variant.headhunter.flags, _headhunter_variant_collect_own_heads_bit) ||
+				player->configuration.team_index != head->object.head_team_index) &&
+				!game_is_predicted())
+			{
+				s_game_engine_event_data event_data;
+
+				player->multiplayer.consecutive_heads++;
+				game_engine_adjust_player_score(player_index, TEST_BIT(current_game_variant()->game_engine_variant.headhunter.flags, _headhunter_variant_point_multiplier_bit) ? MIN(player->multiplayer.consecutive_heads, k_maximum_headhunter_point_multiplier) : 1);
+
+				game_engine_initialize_event(_game_engine_event_type_headhunter, _game_engine_headhunter_event_heads_collected, &event_data);
+				game_engine_set_event_cause_player_and_team(player_index, &event_data);
+				game_engine_send_event(&event_data);
+
+				object_delete(weapon_index);
+				simulation_action_game_engine_player_update((short)player_index, FLAG(_simulation_game_engine_player_update_consecutive_heads_bit));
+			}
+		}
+	}
+}
 
 bool c_headhunter_engine::should_purge_multiplayer_item(long item_index) const
 {

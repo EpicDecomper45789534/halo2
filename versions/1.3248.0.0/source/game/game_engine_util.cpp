@@ -980,8 +980,8 @@ s_multiplayer_event_response_definition *find_event_response(long player_index, 
 		case _game_engine_event_type_oddball:
 			block = &runtime_data->oddball_events;
 			break;
-		case _game_engine_event_type_headhunter:
-			block = &runtime_data->headhunter_events;
+		case _game_engine_event_type_unknown15:
+			block = &runtime_data->unknown104_events;
 			break;
 		case _game_engine_event_type_king:
 			block = &runtime_data->king_events;
@@ -995,8 +995,8 @@ s_multiplayer_event_response_definition *find_event_response(long player_index, 
 		case _game_engine_event_type_medic:
 			block = &runtime_data->medic_events;
 			break;
-		case _game_engine_event_type_unknown11:
-			block = &runtime_data->unknownF8_events;
+		case _game_engine_event_type_headhunter:
+			block = &runtime_data->headhunter_events;
 			break;
 		case _game_engine_event_type_infection:
 			block = &runtime_data->infection_events;

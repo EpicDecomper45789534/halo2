@@ -20,6 +20,7 @@ enum e_statborg_entry
 	_statborg_entry_betrayals,
 	_statborg_entry_assists,
 	_statborg_entry_rounds_won,
+	_statborg_entry_infection_time_as_human,         /* in seconds, decides between equal scores */
 	_statborg_entry_friendly_assists = 11,
 	k_statborg_entry_total_stat_count = 12
 };

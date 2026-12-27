@@ -69,6 +69,7 @@ enum e_game_results_statistic
 	_game_results_statistic_juggernaut_unused2,
 	_game_results_statistic_territories_taken,
 	_game_results_statistic_territories_lost,
+	_game_results_statistic_infection_time_as_human = 52, /* in seconds */
 	k_game_results_statistic_count = 54
 };
 

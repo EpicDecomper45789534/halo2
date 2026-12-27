@@ -21,11 +21,11 @@ enum e_game_engine_event_type
 	_game_engine_event_type_juggernaut,
 	_game_engine_event_type_territories,
 	_game_engine_event_type_assault,
-	_game_engine_event_type_unknown11,
+	_game_engine_event_type_headhunter,
 	_game_engine_event_type_medic,
 	_game_engine_event_type_vip,
 	_game_engine_event_type_infection,
-	_game_engine_event_type_headhunter,              /* no event of this type has been seen */
+	_game_engine_event_type_unknown15,               /* no event of this type has been seen */
 	k_number_of_game_engine_event_types
 };
 
@@ -174,6 +174,20 @@ enum e_game_engine_medic_event
 	_game_engine_medic_event_game_start = 0,
 	_game_engine_medic_event_last_medic_killed,
 	k_number_of_game_engine_medic_events
+};
+
+enum e_game_engine_infection_event
+{
+	_game_engine_infection_event_game_start = 0,
+	_game_engine_infection_event_new_zombie,
+	k_number_of_game_engine_infection_events
+};
+
+enum e_game_engine_headhunter_event
+{
+	_game_engine_headhunter_event_game_start = 0,
+	_game_engine_headhunter_event_heads_collected,
+	k_number_of_game_engine_headhunter_events
 };
 
 enum e_game_engine_assault_event

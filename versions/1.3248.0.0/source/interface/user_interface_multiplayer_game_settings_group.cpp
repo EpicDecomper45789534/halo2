@@ -1069,7 +1069,7 @@ void headhunter_unknown1_type_and_offset_function(
 	s_game_variant variant;
 	*type = _variant_parameter_type_long_flag;
 	*offset = (char *)&variant.game_engine_variant.headhunter.flags - (char *)&variant;
-	conversion_factor->flag_bit = _headhunter_variant_unknown1_bit;
+	conversion_factor->flag_bit = _headhunter_variant_collect_own_heads_bit;
 }
 
 void territories_territory_count_type_and_offset_function(

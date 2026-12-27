@@ -173,3 +173,22 @@ bool vip_player_is_vip(long player_index)
 
 	return is_vip;
 }
+
+/* the name is ours, after medic_team_has_medic */
+bool vip_team_has_vip(long team_index)
+{
+	bool has_vip = false;
+	c_player_in_game_iterator player_iterator;
+
+	player_iterator.begin();
+	while (player_iterator.next())
+	{
+		if (player_iterator.get_datum()->configuration.team_index == team_index && vip_player_is_vip(player_iterator.get_index()))
+		{
+			has_vip = true;
+			break;
+		}
+	}
+
+	return has_vip;
+}

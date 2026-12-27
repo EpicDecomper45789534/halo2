@@ -212,7 +212,7 @@ enum e_infection_variant_flags
 enum e_headhunter_variant_flags
 {
 	_headhunter_variant_point_multiplier_bit = 0,
-	_headhunter_variant_unknown1_bit,
+	_headhunter_variant_collect_own_heads_bit,       /* also the heads of the own team */
 	k_headhunter_variant_flag_count
 };
 

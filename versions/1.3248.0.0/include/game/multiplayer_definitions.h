@@ -195,8 +195,8 @@ struct s_multiplayer_runtime_globals_definition
 	tag_block territories_events;                 /* s_multiplayer_event_response_definition */
 	tag_block assault_events;                     /* s_multiplayer_event_response_definition */
 	tag_block infection_events;                   /* s_multiplayer_event_response_definition */
-	tag_block unknownF8_events;                   /* s_multiplayer_event_response_definition */
 	tag_block headhunter_events;                  /* s_multiplayer_event_response_definition */
+	tag_block unknown104_events;                 /* s_multiplayer_event_response_definition */
 	tag_block unused_events;
 	tag_reference default_item_collections[2];
 	long default_frag_grenade_count;
