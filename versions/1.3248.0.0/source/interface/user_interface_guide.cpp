@@ -116,3 +116,18 @@ void c_user_interface_guide_state_manager::dispose(void)
 
 	party_actions_initialized = false;
 }
+
+void user_interface_guide_get_string(string_id id, c_static_wchar_string<512> *text)
+{
+	match_assert(THIS_FILE, 948, text);
+
+	s_user_interface_shared_globals const *ui_shared_globals = user_interface_shared_tag_globals_try_and_get();
+	if (ui_shared_globals != NULL)
+	{
+		string_list_get_normal_string(ui_shared_globals->global_text_strings.index, id, text);
+	}
+	else
+	{
+		text->set(L"Default");
+	}
+}

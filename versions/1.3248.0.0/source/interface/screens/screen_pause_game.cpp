@@ -38,6 +38,7 @@ enum
 
 /* ---------- prototypes */
 
+static string_id objectives_string_id_from_index(long index);
 bool confirm_save_and_exit_campaign_callback(e_controller_index controller_index);
 bool confirm_restart_level_callback(e_controller_index controller_index);
 
@@ -107,4 +108,86 @@ void c_screen_pause_game::save_and_quit(s_event_record *const &event)
 		confirm_save_and_exit_campaign_callback,
 		error);
 	transition_out();
+}
+
+__declspec(noinline) void c_screen_pause_game::set_objectives()
+{
+	static short const tab_stops[] = { 30 };
+	c_text_widget *objectives_text = try_and_get_nth_text_widget(2);
+
+	if (objectives_text != NULL)
+	{
+		c_user_interface_text *text = objectives_text->get_text();
+
+		if (text != NULL)
+		{
+			text->set_tab_stops(tab_stops, NUMBEROF(tab_stops));
+			m_objectives_string.clear();
+
+			long string_list_tag_index = global_scenario_get()->objectives.index;
+
+			if (string_list_tag_index != NONE)
+			{
+				for (long index = 0; index < k_max_number_of_objectives; index++)
+				{
+					e_objective_state state = user_interface_objectives_get_state(index);
+
+					if (state != _objective_state_hidden)
+					{
+						c_static_wchar_string<512> objective_string;
+
+						if (state == _objective_state_shown)
+						{
+							wchar_t const checkbox[] = { k_ballot_box_character, L'\t', L'\0' };
+							m_objectives_string.append(checkbox);
+						}
+						else
+						{
+							wchar_t const checkbox[] = { k_ballot_box_with_check_character, L'\t', L'\0' };
+							m_objectives_string.append(checkbox);
+						}
+
+						string_list_get_normal_string(string_list_tag_index, objectives_string_id_from_index(index), &objective_string);
+						m_objectives_string.append(objective_string);
+						m_objectives_string.append(L"\r\n");
+					}
+				}
+			}
+
+			objectives_text->set_string(m_objectives_string.get_string());
+		}
+	}
+}
+
+/* ---------- private code */
+
+static string_id objectives_string_id_from_index(long index)
+{
+	match_assert(THIS_FILE, 402, IN_RANGE(index, NONE, k_max_number_of_objectives-1));
+
+	string_id result;
+
+	switch (index)
+	{
+	case 0:
+		result = _string_id_1;
+		break;
+	case 1:
+		result = _string_id_2;
+		break;
+	case 2:
+		result = _string_id_3;
+		break;
+	case 3:
+		result = _string_id_4;
+		break;
+	case 4:
+		result = _string_id_5;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 411);
+		break;
+	}
+
+	return result;
 }

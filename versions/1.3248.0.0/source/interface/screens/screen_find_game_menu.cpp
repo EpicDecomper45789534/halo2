@@ -54,6 +54,29 @@ c_find_game_menu_list::c_find_game_menu_list(short controller_mask) :
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_find_game_menu_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 49, item!=NULL);
+
+	c_text_widget *text_widget = item->try_and_get_nth_text_widget(0);
+
+	if (text_widget != NULL)
+	{
+		switch ((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(item->get_data_index()))
+		{
+		case _find_game_menu_quickmatch:
+			text_widget->set_string_from_string_id(_string_id_quickmatch);
+			break;
+		case _find_game_menu_optimatch:
+			text_widget->set_string_from_string_id(_string_id_optimatch);
+			break;
+		case _find_game_menu_find_games:
+			text_widget->set_string_from_string_id(_string_id_find_games);
+			break;
+		}
+	}
+}
+
 void c_find_game_menu_list::item_selected(s_event_record * const &event, long const &data_index)
 {
 	if (datum_try_and_get(m_list_data, data_index) != NULL)

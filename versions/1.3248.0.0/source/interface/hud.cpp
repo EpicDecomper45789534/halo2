@@ -145,3 +145,82 @@ void temporary_hud_draw_reticle(
 		render_debug_line(false, &points[point_index], &points[(point_index + 1) % k_number_of_temporary_hud_reticle_points], color);
 	}
 }
+
+void hud_load(
+	bool begin)
+{
+	if (game_is_campaign())
+	{
+		string_id message = begin ? _string_id_hud_loading_begin : _string_id_hud_loading_end;
+
+		scripted_hud_messages_clear();
+		hud_print_message(players_first_active_user(), message);
+	}
+}
+
+void hud_saving(
+	bool begin)
+{
+	if (game_is_campaign())
+	{
+		string_id message = begin ? _string_id_hud_saving_begin : _string_id_hud_saving_end;
+
+		scripted_hud_messages_clear();
+		hud_print_message(players_first_active_user(), message);
+	}
+}
+
+void hud_autosave(
+	bool begin)
+{
+	if (game_is_campaign())
+	{
+		string_id message = begin ? _string_id_hud_autosave_begin : _string_id_hud_autosave_end;
+
+		scripted_hud_messages_clear();
+
+		if (begin && hud_globals->checkpoint_sound.index != NONE)
+		{
+			unspatialized_impulse_sound_new(hud_globals->checkpoint_sound.index, 1.0f);
+		}
+
+		for (long user_index = 0; user_index < k_number_of_users; user_index++)
+		{
+			if (players_user_is_active(user_index))
+			{
+				hud_print_message(user_index, message);
+			}
+		}
+	}
+}
+
+void hud_dropped_weapon(
+	long user_index,
+	long item_definition_index)
+{
+	if (user_index != NONE)
+	{
+		item_definition *item_definition = item_definition_get(item_definition_index);
+		match_assert(THIS_FILE, 945, item_definition);
+
+		c_static_wchar_string<512> singular;
+		c_static_wchar_string<512> plural;
+
+		hud_get_string(item_definition->item.singular_quantity_message, &singular);
+		hud_get_string(item_definition->item.plural_quantity_message, &plural);
+		hud_freeze_quantity_message(user_index, singular, plural);
+	}
+}
+
+void hud_picked_up_powerup(
+	long user_index,
+	long item_definition_index)
+{
+	if (user_index != NONE && (!game_is_multiplayer() || players_user_active_count() < 2))
+	{
+		item_definition *item_definition = item_definition_get(item_definition_index);
+
+		match_assert(THIS_FILE, 967, item_definition);
+		hud_print_message(user_index, item_definition->item.picked_up_message);
+	}
+}

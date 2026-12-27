@@ -655,6 +655,46 @@ void parse_variant_name_string(e_utf32 character, c_static_wchar_string<512> *te
 	text->set(g_last_known_session_state.variant_name.get_string());
 }
 
+void parse_motion_sensor_enabled_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
+	if (variant)
+	{
+		if (variant->game_engine_flags.test(_game_engine_motion_sensor_bit))
+		{
+			user_interface_global_string_get(_string_id_on, text);
+		}
+		else
+		{
+			user_interface_global_string_get(_string_id_off, text);
+		}
+	}
+	else
+	{
+		user_interface_global_string_get(_string_id_off, text);
+	}
+}
+
+void parse_teams_enabled_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
+	if (variant)
+	{
+		if (variant->game_engine_flags.test(_game_engine_teams_enabled_bit))
+		{
+			user_interface_global_string_get(_string_id_enabled, text);
+		}
+		else
+		{
+			user_interface_global_string_get(_string_id_disabled, text);
+		}
+	}
+	else
+	{
+		user_interface_global_string_get(_string_id_disabled, text);
+	}
+}
+
 void parse_multiplayer_game_countdown_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	if (user_interface_squad_in_or_after_countdown())
@@ -822,6 +862,40 @@ void parse_live_service_qos_string(e_utf32 character, c_static_wchar_string<512>
 	}
 }
 
+void parse_active_multiplayer_protocol_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	string_id id = _string_id_invalid;
+	switch (user_interface_get_active_multiplayer_mode())
+	{
+	case _active_multiplayer_mode_splitscreen_coop:
+		id = _string_id_splitscreen_coop;
+		break;
+	case _active_multiplayer_mode_splitscreen_custom:
+		id = _string_id_splitscreen_custom;
+		break;
+	case _active_multiplayer_mode_system_link_coop:
+		id = _string_id_system_link_coop;
+		break;
+	case _active_multiplayer_mode_system_link_custom:
+		id = _string_id_system_link_custom;
+		break;
+	case _active_multiplayer_mode_xbox_live_coop:
+		id = _string_id_live_coop;
+		break;
+	case _active_multiplayer_mode_xbox_live_custom:
+		id = _string_id_live_custom;
+		break;
+	case _active_multiplayer_mode_xbox_live_matchmaking:
+		id = _string_id_live_optimatch;
+		break;
+	}
+	if (id != _string_id_invalid)
+	{
+		g_last_known_session_state.active_multiplayer_protocol = id;
+	}
+	user_interface_global_string_get(g_last_known_session_state.active_multiplayer_protocol, text);
+}
+
 void parse_live_ui_driver_gamertag(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	text->set_char(user_interface_guide_get()->get_gamertag());
@@ -879,6 +953,62 @@ void parse_target_online_player_gamertag(e_utf32 character, c_static_wchar_strin
 	{
 		text->set_char(gamertag);
 	}
+}
+
+void parse_network_game_player_count(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	string_id const k_player_count_string_ids[17] =
+	{
+		_string_id_0,
+		_string_id_1,
+		_string_id_2,
+		_string_id_3,
+		_string_id_4,
+		_string_id_5,
+		_string_id_6,
+		_string_id_7,
+		_string_id_8,
+		_string_id_9,
+		_string_id_10,
+		_string_id_11,
+		_string_id_12,
+		_string_id_13,
+		_string_id_14,
+		_string_id_15,
+		_string_id_16,
+	};
+
+	long count = user_interface_squad_get_player_count();
+	count = PIN(count, 0, 16);
+	if (count != 0)
+	{
+		g_last_known_session_state.player_count = count;
+	}
+	user_interface_global_string_get(k_player_count_string_ids[g_last_known_session_state.player_count], text);
+}
+
+void parse_coop_difficulty(e_utf32 character, c_static_wchar_string<512> *text)
+{
+	string_id id;
+	switch (user_interface_game_settings_get_campaign_difficulty())
+	{
+	case _campaign_difficulty_level_easy:
+		id = _string_id_easy;
+		break;
+	case _campaign_difficulty_level_normal:
+		id = _string_id_normal;
+		break;
+	case _campaign_difficulty_level_hard:
+		id = _string_id_heroic;
+		break;
+	case _campaign_difficulty_level_impossible:
+		id = _string_id_legendary;
+		break;
+	default:
+		id = _string_id_normal;
+		break;
+	}
+	user_interface_global_string_get(id, text);
 }
 
 void parse_storage_blocks_string(e_utf32 character, c_static_wchar_string<512> *text)

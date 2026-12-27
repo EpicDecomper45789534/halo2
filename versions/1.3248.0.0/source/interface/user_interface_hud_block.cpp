@@ -44,6 +44,23 @@ c_hud_widget::c_hud_widget(s_hud_block_reference *tag_block) :
 	}
 }
 
+void c_hud_widget::update(void)
+{
+	c_user_interface_widget::update();
+
+	bitmap_data *bitmap = bitmap_group_try_and_get_bitmap(m_tag_block->bitmap.index, m_tag_block->sequence_index);
+	if (bitmap != NULL)
+	{
+		texture_cache_bitmap_load(bitmap, 0.0f);
+	}
+
+	if (m_tag_block->shader.index != NONE)
+	{
+		s_shader_definition *shader = (s_shader_definition *)tag_get(SHADER_DEFINITION_TAG, m_tag_block->shader.index);
+		predicted_resources_precache_all(&shader->predicted_resources);
+	}
+}
+
 void c_hud_widget::render(rectangle2d const *window_bounds)
 {
 	if (m_tag_block != NULL && (!TEST_FLAG(m_tag_block->flags, _hud_block_player_rank_bit) || m_player_rank_index != NONE))

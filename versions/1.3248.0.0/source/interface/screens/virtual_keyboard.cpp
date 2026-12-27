@@ -545,6 +545,72 @@ c_screen_virtual_keyboard::~c_screen_virtual_keyboard()
 
 /* Names of players and variants are not entered with an input method editor. */
 
+void c_screen_virtual_keyboard::reset_keyboard_state()
+{
+	c_text_widget *instructions_text = try_and_get_nth_text_widget(_virtual_keyboard_instructions_text);
+	string_id title = _string_id_empty_string;
+	string_id instructions = _string_id_empty_string;
+
+	switch (m_context)
+	{
+	case _context_new_player_profile_name:
+	case _context_new_player_profile_name_from_start_screen:
+	case _context_new_player_profile_name_from_controller_sign_in:
+	case _context_edit_player_profile_name:
+		title = _string_id_header_player_profile_name_entry;
+		instructions = _string_id_player_profile_name_help_text;
+		break;
+	case _context_new_player_profile_name_from_solo_campaign_start:
+		title = _string_id_header_player_profile_name_entry;
+		instructions = _string_id_player_profile_for_solo_campaign_help;
+		break;
+	case _context_new_variant_name:
+	case _context_edit_variant_name:
+		title = _string_id_variant_name_entry;
+		instructions = _string_id_variant_name_help_text;
+		break;
+	case _context_rename_default_variant_name:
+		title = _string_id_variant_name_entry;
+		instructions = _string_id_variant_name_rename_default_help_text;
+		break;
+	case _context_new_playlist_name:
+	case _context_edit_playlist_name:
+		title = _string_id_playlist_name;
+		instructions = _string_id_playlist_help_text;
+		break;
+	case _context_new_saved_film_name:
+	case _context_edit_saved_film_name:
+		title = _string_id_saved_film_name;
+		instructions = _string_id_saved_film_help_text;
+		break;
+	case _context_text_message:
+	case _context_text_chat_message:
+		title = _string_id_message_entry;
+		instructions = _string_id_message_help_text;
+		break;
+	case _context_name_network_squad:
+		title = _string_id_squad_name_entry;
+		instructions = _string_id_squad_name_help_text;
+		break;
+	case _context_search_description:
+		title = _string_id_search_description_text;
+		instructions = _string_id_search_description_help;
+		break;
+	default:
+		error(_error_silent, "unknown virtual keyboard context (#%d)!", m_context);
+		break;
+	}
+
+	m_header_text.set_string_from_string_id(title);
+	if (instructions_text != NULL)
+	{
+		instructions_text->set_string_from_string_id(instructions);
+	}
+
+	try_and_get_nth_text_widget(_virtual_keyboard_buffer_text)->disable_escape_characters();
+	transfer_focus_to_child(&m_buttons[_keyboard_button_done]);
+}
+
 char c_screen_virtual_keyboard::get_next_key(e_event_type event_type)
 {
 	match_assert(THIS_FILE, 885, m_row >= 0 && m_row < k_number_of_virtual_keyboard_rows && m_column >= 0 && m_column < k_number_of_virtual_keyboard_columns);
@@ -887,6 +953,114 @@ void c_screen_virtual_keyboard::set_insertion_point(wchar_t *insertion_point)
 	m_insertion_point_moved = true;
 }
 
+void c_screen_virtual_keyboard::set_variant_saved_game_file_type(e_saved_game_file_type variant_type)
+{
+	match_assert(THIS_FILE, 1311, IN_RANGE(variant_type, k_first_game_variant_saved_game_file_type, k_last_game_variant_saved_game_file_type));
+	m_variant_saved_game_file_type = variant_type;
+}
+
+bool c_screen_virtual_keyboard::done_context_new_player_profile_name()
+{
+	c_screen_widget_setup_parameters parameters;
+	bool success = true;
+	long profile_index = player_profile_new(get_first_responding_controller(), m_buffer);
+
+	if (profile_index != NONE)
+	{
+		s_player_profile profile;
+		player_profile_get(profile_index, &profile);
+		user_interface_begin_player_profile_editing(get_first_responding_controller(), profile_index, &profile);
+
+		user_interface_controller_sign_in_profile(get_first_responding_controller(), profile_index, false);
+
+		parameters.initialize(
+			get_controller_mask(),
+			_user_interface_channel_gameshell_screen,
+			_console_window,
+			&c_screen_player_profile_edit::load);
+		parameters.load();
+	}
+	else
+	{
+		e_saved_game_file_error error = saved_game_files_get_last_error();
+		user_interface_handle_player_profile_file_error(get_controller_mask(), error);
+	}
+
+	return success;
+}
+
+bool c_screen_virtual_keyboard::done_context_new_player_profile_name_from_start_screen()
+{
+	long profile_index = player_profile_new(get_first_responding_controller(), m_buffer);
+	bool success = true;
+
+	if (profile_index != NONE)
+	{
+		s_player_profile profile;
+		player_profile_get(profile_index, &profile);
+		user_interface_begin_player_profile_editing(get_first_responding_controller(), profile_index, &profile);
+		user_interface_controller_sign_in_profile(get_first_responding_controller(), profile_index, false);
+	}
+	else
+	{
+		e_saved_game_file_error error = saved_game_files_get_last_error();
+		user_interface_handle_player_profile_file_error(get_controller_mask(), error);
+	}
+
+	return success;
+}
+
+bool c_screen_virtual_keyboard::done_context_new_player_profile_name_from_controller_sign_in()
+{
+	bool success = true;
+	long profile_index = player_profile_new(get_first_responding_controller(), m_buffer);
+
+	if (profile_index != NONE)
+	{
+		s_player_profile profile;
+		player_profile_get(profile_index, &profile);
+		user_interface_begin_player_profile_editing(get_first_responding_controller(), profile_index, &profile);
+
+		c_screen_widget_setup_parameters parameters;
+		parameters.initialize(
+			get_controller_mask(),
+			_user_interface_channel_gameshell_screen,
+			_console_window,
+			&c_screen_player_profile_edit::load);
+		parameters.load();
+	}
+	else
+	{
+		e_saved_game_file_error error = saved_game_files_get_last_error();
+		user_interface_handle_player_profile_file_error(get_controller_mask(), error);
+	}
+
+	return success;
+}
+
+bool c_screen_virtual_keyboard::done_context_new_player_profile_name_from_solo_campaign_start()
+{
+	bool success = true;
+	long profile_index = player_profile_new(get_first_responding_controller(), m_buffer);
+
+	if (profile_index != NONE)
+	{
+		s_player_profile profile;
+		player_profile_get(profile_index, &profile);
+		user_interface_begin_player_profile_editing(get_first_responding_controller(), profile_index, &profile);
+
+		user_interface_controller_sign_in_profile(get_first_responding_controller(), profile_index, false);
+		user_interface_end_player_profile_editing_nonblocking();
+	}
+	else
+	{
+		e_saved_game_file_error error = saved_game_files_get_last_error();
+		user_interface_handle_player_profile_file_error(get_controller_mask(), error);
+	}
+
+	return success;
+}
+
 bool c_screen_virtual_keyboard::done_context_edit_player_profile_name()
 {
 	long profile_index = user_interface_get_edit_player_profile_index();
@@ -1214,6 +1388,29 @@ void c_screen_virtual_keyboard::set_characters_according_to_modifiers()
 
 		m_buttons[index].set_string_from_string_id(string);
 	}
+}
+
+void virtual_keyboard_invoke_for_variant_name(
+	e_controller_index controller_index,
+	e_virtual_keyboard_context context,
+	e_saved_game_file_type variant_type,
+	wchar_t *buffer,
+	short buffer_length)
+{
+	c_screen_widget_setup_parameters parameters;
+	parameters.initialize_with_flags(
+		0,
+		FLAG(controller_index),
+		_user_interface_channel_virtual_keyboard,
+		_console_window,
+		&c_screen_virtual_keyboard::load);
+
+	c_screen_virtual_keyboard *screen = static_cast<c_screen_virtual_keyboard *>(parameters.load());
+	match_assert(THIS_FILE, 2198, screen!=NULL);
+
+	screen->set_context(context);
+	screen->set_text_buffer(buffer, buffer_length);
+	screen->set_variant_saved_game_file_type(variant_type);
 }
 
 void c_screen_virtual_keyboard::update_text_buffer()

@@ -38,6 +38,62 @@ c_volume_edit_list::c_volume_edit_list(short controller_mask) :
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_volume_edit_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 43, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text = static_cast<c_text_widget *>(item->try_and_get_nth_widget_of_type(_widget_type_text, 0, false));
+
+	if (text != NULL)
+	{
+		string_id text_id;
+
+		switch (index)
+		{
+		case 0:
+			text_id = _string_id_volume_0;
+			break;
+		case 1:
+			text_id = _string_id_volume_1;
+			break;
+		case 2:
+			text_id = _string_id_volume_2;
+			break;
+		case 3:
+			text_id = _string_id_volume_3;
+			break;
+		case 4:
+			text_id = _string_id_volume_4;
+			break;
+		case 5:
+			text_id = _string_id_volume_5;
+			break;
+		case 6:
+			text_id = _string_id_volume_6;
+			break;
+		case 7:
+			text_id = _string_id_volume_7;
+			break;
+		case 8:
+			text_id = _string_id_volume_8;
+			break;
+		case 9:
+			text_id = _string_id_volume_9;
+			break;
+		case 10:
+			text_id = _string_id_volume_10;
+			break;
+		default:
+			text_id = _string_id_empty_string;
+			break;
+		}
+
+		text->set_string_from_string_id(text_id);
+	}
+}
+
 void c_volume_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
 {
 	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);

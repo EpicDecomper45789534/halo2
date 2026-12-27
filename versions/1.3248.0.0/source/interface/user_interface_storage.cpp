@@ -80,6 +80,7 @@ private:
 
 s_user_interface_storage_context *user_interface_storage_allocate_internal(c_user_interface_storage_work_pool *work_pool, e_user_interface_storage_type type);
 void user_interface_storage_free_internal(s_user_interface_storage_context *context);
+void user_interface_storage_block_input_on_completion(e_controller_index controller_index, string_id title, s_saved_game_io_completion *completion);
 
 /* ---------- globals */
 
@@ -87,6 +88,36 @@ long g_user_interface_storage_allocation_count;
 bool g_ui_force_long_progress;
 
 /* ---------- code */
+
+void user_interface_storage_save_player_profile(e_controller_index controller_index, long profile_index, s_player_profile *profile, c_user_interface_storage_work_pool *work_pool)
+{
+	match_assert(THIS_FILE, 153, profile);
+
+	s_user_interface_storage_context *context = user_interface_storage_allocate_internal(work_pool, _user_interface_storage_type_player_profile);
+
+	if (context != NULL)
+	{
+		context->data.profile = *profile;
+
+		if (player_profile_save_nonblocking(profile_index, &context->data.profile, context))
+		{
+			if (work_pool == NULL)
+			{
+				user_interface_storage_block_input_on_completion(controller_index, _string_id_saving_player_profile, context);
+			}
+		}
+		else if (work_pool == NULL)
+		{
+			user_interface_storage_free_internal(context);
+			context = NULL;
+		}
+	}
+
+	if (context == NULL)
+	{
+		player_profile_save_blocking(profile_index, profile);
+	}
+}
 
 s_saved_game_io_completion *user_interface_storage_allocate_io_completion(c_user_interface_storage_work_pool *work_pool)
 {
@@ -122,6 +153,29 @@ c_user_interface_storage_work_pool::~c_user_interface_storage_work_pool()
 			match_assert(THIS_FILE, 271, m_tracked_contexts[context_index]==NULL);
 		}
 	}
+}
+
+e_user_interface_storage_work_pool_state c_user_interface_storage_work_pool::update()
+{
+	e_user_interface_storage_work_pool_state state = _user_interface_storage_work_pool_state_done;
+
+	for (long context_index = 0; context_index < m_tracked_contexts.get_count(); context_index++)
+	{
+		if (m_tracked_contexts[context_index] != NULL)
+		{
+			if (check_if_done(m_tracked_contexts[context_index]))
+			{
+				dispose_context(&m_tracked_contexts[context_index]);
+				match_assert(THIS_FILE, 320, m_tracked_contexts[context_index]==NULL);
+			}
+			else
+			{
+				state = _user_interface_storage_work_pool_state_working;
+			}
+		}
+	}
+
+	return state;
 }
 
 unsigned long c_user_interface_storage_work_pool::get_elapsed_milliseconds() const

@@ -729,3 +729,94 @@ long get_text_value_pair_value_from_variant_parameter_value(
 
 /* the name is ours */
 void build_variant_from_default_definition(s_game_variant *out_variant, s_default_variant_definition const *variant_definition);
+
+
+
+
+s_text_value_pair_definition const *get_text_value_pair_definition(e_game_variant_parameter parameter)
+{
+	s_text_value_pair_definition const *definition = NULL;
+	s_multiplayer_variant_settings_interface_definition const *settings_interface = get_multiplayer_variant_settings_interface_definition();
+
+	if (settings_interface != NULL)
+	{
+		for (long setting_index = 0; setting_index < settings_interface->game_engine_settings.count && definition == NULL; setting_index++)
+		{
+			s_variant_setting_edit_reference const *setting = TAG_BLOCK_GET_ELEMENT(&settings_interface->game_engine_settings, setting_index, s_variant_setting_edit_reference);
+
+			for (long option_index = 0; option_index < setting->editing_options.count && definition == NULL; option_index++)
+			{
+				tag_reference const *option_reference = TAG_BLOCK_GET_ELEMENT(&setting->editing_options, option_index, tag_reference);
+
+				if (option_reference->index != NONE)
+				{
+					s_text_value_pair_definition const *option_definition =
+						(s_text_value_pair_definition const *)tag_get(TEXT_VALUE_PAIR_DEFINITION_TAG, option_reference->index);
+
+					if (option_definition->parameter == parameter)
+					{
+						definition = option_definition;
+					}
+				}
+			}
+		}
+	}
+
+	return definition;
+}
+
+s_variant_setting_edit_reference const *get_variant_setting_edit_reference(e_game_engine_setting setting)
+{
+	s_variant_setting_edit_reference const *reference = NULL;
+	s_multiplayer_variant_settings_interface_definition const *settings_interface = get_multiplayer_variant_settings_interface_definition();
+
+	if (settings_interface != NULL)
+	{
+		for (long setting_index = 0; setting_index < settings_interface->game_engine_settings.count && reference == NULL; setting_index++)
+		{
+			s_variant_setting_edit_reference const *current_setting = TAG_BLOCK_GET_ELEMENT(&settings_interface->game_engine_settings, setting_index, s_variant_setting_edit_reference);
+
+			if (current_setting->setting == setting)
+			{
+				reference = current_setting;
+			}
+		}
+	}
+
+	return reference;
+}
+
+s_multiplayer_variant_settings_interface_definition const *get_multiplayer_variant_settings_interface_definition(void)
+{
+	s_user_interface_tag_globals const *globals;
+	s_multiplayer_variant_settings_interface_definition const *definition = NULL;
+
+	globals = user_interface_tag_globals_try_and_get();
+	if (globals != NULL && globals->multiplayer_variant_settings_interface.index != NONE)
+	{
+		definition = (s_multiplayer_variant_settings_interface_definition const *)tag_get(
+			MULTIPLAYER_VARIANT_SETTINGS_INTERFACE_DEFINITION_TAG,
+			globals->multiplayer_variant_settings_interface.index);
+	}
+
+	return definition;
+}
+
+s_text_value_pair_reference_new const *get_text_value_pair_by_value(s_text_value_pair_definition const *definition, long value)
+{
+	s_text_value_pair_reference_new const *pair = NULL;
+
+	match_assert(THIS_FILE, 588, definition!=NULL);
+
+	for (long index = 0; index < definition->text_value_pairs.count && pair == NULL; index++)
+	{
+		s_text_value_pair_reference_new const *current_pair = TAG_BLOCK_GET_ELEMENT(&definition->text_value_pairs, index, s_text_value_pair_reference_new);
+
+		if (current_pair->value == value)
+		{
+			pair = current_pair;
+		}
+	}
+
+	return pair;
+}

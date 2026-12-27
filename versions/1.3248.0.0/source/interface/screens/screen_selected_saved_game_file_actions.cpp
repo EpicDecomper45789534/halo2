@@ -271,6 +271,37 @@ c_screen_saved_game_file_actions::c_screen_saved_game_file_actions(e_user_interf
 {
 }
 
+void c_screen_saved_game_file_actions::post_initialize()
+{
+	short const k_title_text_index = 2;
+	c_text_widget *title_text = static_cast<c_text_widget *>(try_and_get_nth_widget_of_type(_widget_type_text, k_title_text_index, false));
+	if (title_text != NULL)
+	{
+		string_id title_id;
+		string_id header_id = _string_id_header;
+
+		switch (m_saved_game_file_type)
+		{
+		case _saved_game_file_type_player_profile:
+			title_id = _string_id_player_profile_chosen_for_edit;
+			header_id = _string_id_profile_header;
+			break;
+		case _saved_game_file_type_game_variant_slayer:
+			title_id = _string_id_multiplayer_variant_chosen_for_edit;
+			header_id = _string_id_variant_header;
+			break;
+		default:
+			title_id = _string_id_invalid;
+			break;
+		}
+
+		title_text->set_string_from_string_id(title_id);
+		m_header_text.set_string_from_string_id(header_id);
+	}
+
+	c_screen_widget::post_initialize();
+}
+
 c_screen_widget *(*c_screen_saved_game_file_actions::get_load_function())(c_screen_widget_setup_parameters *)
 {
 	c_screen_widget *(*load_function)(c_screen_widget_setup_parameters *) = NULL;

@@ -131,6 +131,43 @@ void c_player_profile_list::update()
 	c_list_widget::update();
 }
 
+void c_player_profile_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 152, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	if (datum_index != NONE)
+	{
+		c_text_widget *text = item->try_and_get_nth_text_widget(0);
+		s_player_profile_item *profile_item = DATUM_GET(m_list_data, datum_index, s_player_profile_item);
+
+		if (text != NULL)
+		{
+			c_player_widget_representation player_rep;
+
+			if (profile_item->profile_index == NONE)
+			{
+				player_rep.set_is_fake_player(true);
+				text->set_string_from_string_id(_string_id_create_new_profile);
+				text->set_visible(true);
+			}
+			else
+			{
+				s_player_appearance const *appearance = get_cached_profile_appearance(profile_item->profile_index);
+				wchar_t const *name = get_cached_profile_name(profile_item->profile_index);
+				player_rep.set_player_name(name);
+				if (appearance != NULL)
+				{
+					player_rep.set_player_appearance(appearance);
+				}
+				text->set_visible(false);
+			}
+
+			item->update_player_widgets(&player_rep, 1);
+		}
+	}
+}
+
 void c_player_profile_list::populate_player_profile_list_contents()
 {
 	reset_profile_list_internal();
@@ -304,6 +341,42 @@ void c_player_profile_list::update_cached_player_profile_data()
 			}
 		}
 	}
+}
+
+s_player_appearance const *c_player_profile_list::get_cached_profile_appearance(long profile_index)
+{
+	long count;
+	s_cached_player_profile *cached_profiles = get_cached_profiles(&count);
+	s_player_appearance const *profile_appearance = NULL;
+
+	for (long cached_index = 0; cached_index < count; cached_index++)
+	{
+		if (cached_profiles[cached_index].profile_index == profile_index)
+		{
+			profile_appearance = &cached_profiles[cached_index].profile.appearance;
+			break;
+		}
+	}
+
+	return profile_appearance;
+}
+
+wchar_t const *c_player_profile_list::get_cached_profile_name(long profile_index)
+{
+	long count;
+	s_cached_player_profile *cached_profiles = get_cached_profiles(&count);
+	wchar_t const *return_name = L"";
+
+	for (long cached_index = 0; cached_index < count; cached_index++)
+	{
+		if (cached_profiles[cached_index].profile_index == profile_index)
+		{
+			return_name = cached_profiles[cached_index].profile.name;
+			break;
+		}
+	}
+
+	return return_name;
 }
 
 bool c_player_profile_list::focused_item_is_create_new_profile()

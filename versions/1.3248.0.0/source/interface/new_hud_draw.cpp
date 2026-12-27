@@ -88,3 +88,170 @@ bool new_hud_use_elite_hud(long user_index)
 
 	return result;
 }
+
+void new_hud_get_bitmap_widget_bitmap_data(
+	long user_index,
+	s_new_hud_temporary_user_state *state,
+	s_hud_bitmap_widget_definition const *definition,
+	long *out_bitmap_index,
+	long *out_width,
+	long *out_height,
+	real_rectangle2d *out_texture_bounds);
+
+
+real new_hud_get_function_value(long user_index, string_id name)
+{
+	real out_value = 1.0f;
+
+	switch (name)
+	{
+	case _string_id_hud_wp_os_amt:
+		out_value = new_hud_global_shader_data.offscreen_amount;
+		break;
+	case _string_id_hud_wp_alpha:
+		out_value = new_hud_global_shader_data.alpha;
+		break;
+	case _string_id_hud_wp_theta:
+		out_value = new_hud_global_shader_data.theta;
+		break;
+	case _string_id_hud_wp_arrow_t:
+		out_value = new_hud_global_shader_data.arrow_t;
+		break;
+	case _string_id_hud_elite:
+		out_value = new_hud_use_elite_hud(render.user_index) ? 1.0f : 0.0f;
+		break;
+	case _string_id_emblem_foreground_index:
+	case _string_id_emblem_background_index:
+	case _string_id_emblem_toggle_foreground:
+	case _string_id_emblem_foreground_map_scale_x:
+	case _string_id_emblem_background_map_scale_x:
+	case _string_id_emblem_active:
+		{
+			long player_index = get_global_hud_emblem_player_index();
+
+			if (player_index != NONE)
+			{
+				player_compute_emblem_function_value(player_index, name, &out_value);
+			}
+			else
+			{
+				player_appearance_compute_emblem_function_value(get_global_hud_player_appearance(), name, &out_value);
+			}
+		}
+		break;
+	case _string_id_emblem_rank_index:
+		out_value = (real)get_global_hud_player_rank_index() / (real)k_player_rank_index_count;
+		break;
+	case _string_id_hud_input1:
+		out_value = new_hud_global_shader_data.input_values[0];
+		break;
+	case _string_id_hud_input2:
+		out_value = new_hud_global_shader_data.input_values[1];
+		break;
+	case _string_id_hud_input3:
+		out_value = new_hud_global_shader_data.input_values[2];
+		break;
+	case _string_id_hud_input4:
+		out_value = new_hud_global_shader_data.input_values[3];
+		break;
+	}
+
+	match_assert(THIS_FILE, 620, valid_real(out_value));
+
+	return out_value;
+}
+
+bool new_hud_is_bitmap_widget_cached(
+	long user_index,
+	s_new_hud_temporary_user_state *state,
+	s_hud_bitmap_widget_definition const *definition)
+{
+	bool result = true;
+
+	if (definition->shader.index != NONE && definition->bitmap.index != NONE)
+	{
+		long bitmap_index;
+		long width;
+		long height;
+		real_rectangle2d texture_bounds;
+
+		new_hud_get_bitmap_widget_bitmap_data(user_index, state, definition, &bitmap_index, &width, &height, &texture_bounds);
+		if (bitmap_index != NONE)
+		{
+			bitmap_group *group = bitmap_group_get(definition->bitmap.index);
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 756, group)->bitmaps, bitmap_index, bitmap_data);
+
+			if (texture_cache_bitmap_high_resolution_important_precache(bitmap) == NULL)
+			{
+				result = false;
+			}
+		}
+	}
+
+	return result;
+}
+
+bool new_hud_is_screen_effect_widget_cached(
+	long user_index,
+	s_new_hud_temporary_user_state *state,
+	s_hud_screen_effect_widget_definition const *definition,
+	real *input_values)
+{
+	bool result = true;
+
+	if (definition->fullscreen_shader.index != NONE && definition->bitmap.index != NONE)
+	{
+		bitmap_group *bitmap_group = bitmap_group_get(definition->bitmap.index);
+		long sequence_index = definition->fullscreen_sequence_index;
+
+		if (sequence_index >= 0 && sequence_index < match_assert_return(THIS_FILE, 1166, bitmap_group)->sequences.count)
+		{
+			bitmap_group_sequence *sequence = TAG_BLOCK_GET_ELEMENT(&bitmap_group->sequences, sequence_index, bitmap_group_sequence);
+
+			if (match_assert_return(THIS_FILE, 1169, sequence)->sprites.count > 0)
+			{
+				long sprite_index = 0;
+
+				if (sequence->sprites.count > 1 && new_hud_use_elite_hud(user_index))
+				{
+					sprite_index = 1;
+				}
+
+				bitmap_group_sprite *sprite = TAG_BLOCK_GET_ELEMENT(&sequence->sprites, sprite_index, bitmap_group_sprite);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, sprite->bitmap_index, bitmap_data);
+
+				if (texture_cache_bitmap_high_resolution_important_precache(bitmap) == NULL)
+				{
+					result = false;
+				}
+			}
+			else if (sequence->bitmap_count > 0)
+			{
+				long bitmap_offset = 0;
+
+				if (sequence->bitmap_count > 1 && new_hud_use_elite_hud(user_index))
+				{
+					bitmap_offset = 1;
+				}
+
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, sequence->first_bitmap_index + bitmap_offset, bitmap_data);
+
+				if (texture_cache_bitmap_high_resolution_important_precache(bitmap) == NULL)
+				{
+					result = false;
+				}
+			}
+		}
+		else if (sequence_index == 0 && match_assert_return(THIS_FILE, 1207, bitmap_group)->sequences.count == 0 && bitmap_group->bitmaps.count > 0)
+		{
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&bitmap_group->bitmaps, 0, bitmap_data);
+
+			if (texture_cache_bitmap_high_resolution_important_precache(bitmap) == NULL)
+			{
+				result = false;
+			}
+		}
+	}
+
+	return result;
+}

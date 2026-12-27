@@ -49,6 +49,18 @@ void c_squad_privacy_settings_list::initialize()
 	try_setting_list_to_last_used_setting();
 }
 
+void c_squad_privacy_settings_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	s_format_text_item_table const k_table[] =
+	{
+		{ _permission_game_open, _string_id_open },
+		{ _permission_game_invite, _string_id_invitation_only },
+		{ _permission_game_closed, _string_id_closed }
+	};
+
+	format_text_item(item, skin, 0, k_table, NUMBEROF(k_table));
+}
+
 void c_squad_privacy_settings_list::privacy_setting_selected(s_event_record *const &event, long const &datum_index)
 {
 	s_list_item_datum *datum = (s_list_item_datum *)datum_try_and_get(m_list_data, datum_index);

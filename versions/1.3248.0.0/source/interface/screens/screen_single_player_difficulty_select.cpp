@@ -102,6 +102,39 @@ bool c_single_player_difficulty_list::handle_event(s_event_record *event)
 	return handled;
 }
 
+void c_single_player_difficulty_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 122, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text = item->try_and_get_nth_text_widget(0);
+
+	match_assert(THIS_FILE, 129, text!=NULL);
+
+	string_id text_id;
+	switch (index)
+	{
+	case _campaign_difficulty_level_easy:
+		text_id = _string_id_easy;
+		break;
+	case _campaign_difficulty_level_normal:
+		text_id = _string_id_normal;
+		break;
+	case _campaign_difficulty_level_hard:
+		text_id = _string_id_heroic;
+		break;
+	case _campaign_difficulty_level_impossible:
+		text_id = _string_id_legendary;
+		break;
+	default:
+		text_id = _string_id_invalid;
+		break;
+	}
+
+	text->set_string_from_string_id(text_id);
+}
+
 void c_single_player_difficulty_list::single_player_difficulty_selected(s_event_record *const &event, long const &datum_index)
 {
 	long difficulty = PIN(DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index), _campaign_difficulty_level_easy, _campaign_difficulty_level_impossible);
