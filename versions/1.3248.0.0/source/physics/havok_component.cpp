@@ -16,7 +16,9 @@
 #include "physics/collision_bsp_definitions.h"
 #include "physics/havok_component.h"
 #include "havok_entity_layout.h"
+#include "havok_math_layout.h"
 #include "physics_model_layout.h"
+#include "havok_shape_layout.h"
 #include "physics/havok_utilities.h"
 #include "units/biped_definitions.h"
 #include "units/bipeds.h"
@@ -1519,5 +1521,96 @@ void c_havok_component::notify_entity_left_phantom_material(long havok_component
 			delete m_bodies_in_phantom;
 			m_bodies_in_phantom = NULL;
 		}
+	}
+}
+
+// External constraint methods are identified by the solver-result calls
+// at slots 5 and 6. The impulse occupies the first word of each pair.
+struct s_solver_result_layout
+{
+	real impulse;
+	real unknown;
+};
+
+class hkConstraint
+{
+public:
+	virtual void unknown_slot_00() = 0;
+	virtual void unknown_slot_08() = 0;
+	virtual void unknown_slot_10() = 0;
+	virtual void unknown_slot_18() = 0;
+	virtual void unknown_slot_20() = 0;
+	virtual s_solver_result_layout const *getSolverResults() const = 0;
+	virtual int getNumSolverResults() const = 0;
+};
+
+long c_havok_component::c_constraint::get_result_count()
+{
+	match_assert(THIS_FILE, 1487, m_constraint!=NULL);
+	match_assert(THIS_FILE, 1488, havok_can_modify_state());
+	return m_constraint->getNumSolverResults();
+}
+
+real c_havok_component::c_constraint::get_result(long result_index)
+{
+	match_assert(THIS_FILE, 1496, m_constraint!=NULL);
+	match_assert(THIS_FILE, 1497, _tmpl_IN_RANGE<long>(result_index, 0, m_constraint->getNumSolverResults()-1));
+	match_assert(THIS_FILE, 1498, havok_can_modify_state());
+	return m_constraint->getSolverResults()[result_index].impulse;
+}
+
+hkTransform const *c_havok_component::get_phantom_transform() const
+{
+	match_assert(HAVOK_COMPONENT_H, 889, has_phantom_transform());
+	match_assert(HAVOK_COMPONENT_H, 890, get_rigid_body_count() <= 1);
+	return reinterpret_cast<hkTransform const *>(m_phantom_transform);
+}
+
+real c_havok_component::get_rigid_body_mass(long rigid_body_index)
+{
+	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+	return FLOOR(motion_mass(rigid_body->motion->inverse_mass), 1.0f);
+}
+
+__declspec(noinline) void c_havok_component::set_rigid_body_transform(long rigid_body_index, real_matrix4x3 const *matrix)
+{
+	s_transform_storage havok_transform;
+	match_assert(THIS_FILE, 2108, havok_can_modify_state());
+
+	hkTransform_from_matrix4x3(reinterpret_cast<hkTransform *>(&havok_transform), matrix);
+	set_rigid_body_transform_internal(rigid_body_index, reinterpret_cast<hkTransform const *>(&havok_transform));
+}
+
+__declspec(noinline) void c_havok_component::set_rigid_body_linear_velocity(long rigid_body_index, real_vector3d const *linear_velocity)
+{
+	hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+	match_assert(THIS_FILE, 2153, havok_can_modify_state());
+
+	if (!rigid_body->fixed)
+	{
+		s_vector_storage havok_linear_velocity;
+		hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(&havok_linear_velocity), linear_velocity);
+		if (!rigid_body->isActive().value && rigid_body->simulation_island)
+		{
+			rigid_body->activate();
+		}
+		rigid_body->motion->set_linear_velocity(reinterpret_cast<hkVector4 const &>(havok_linear_velocity));
+	}
+}
+
+__declspec(noinline) void c_havok_component::set_rigid_body_angular_velocity(long rigid_body_index, real_vector3d const *angular_velocity)
+{
+	match_assert(THIS_FILE, 2170, havok_can_modify_state());
+
+	if (!has_infinite_inertia_tensor() && !get_rigid_body(rigid_body_index)->fixed)
+	{
+		s_vector_storage havok_angular_velocity;
+		hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(&havok_angular_velocity), angular_velocity);
+		hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+		if (!rigid_body->isActive().value && rigid_body->simulation_island)
+		{
+			rigid_body->activate();
+		}
+		rigid_body->motion->set_angular_velocity(reinterpret_cast<hkVector4 const &>(havok_angular_velocity));
 	}
 }
