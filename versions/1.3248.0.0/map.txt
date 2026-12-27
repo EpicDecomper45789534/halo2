@@ -56,6 +56,14 @@
 # 180ce96f0 ?thread_valid by async_initialize and thread neighbours
 # 180ce9700 ?threads_dispose by cseries_dispose
 # 180ce9710 ?threads_initialize by cseries_initialize
+# 180cf10d0 ?platform_sound_begin_scene by sound_idle at 180d34690 and sound_render at 180d366b0
+# 180cf10f0 ?platform_sound_codec_available by sound_definition_is_valid at 180d339c0
+# 180cf1120 ?platform_sound_codec_set_memory_size by sound_initialize_for_new_map at 180d35500
+# 180cf4620 ?platform_sound_pause by sound_pause at 180d36230
+# 180cf46c0 ?platform_sound_reset by sound_dispose_from_old_map at 180d33e00 and sound_initialize_for_new_map at 180d35500
+# 180cf4710 ?platform_sound_set_global_doppler_factor by platform_sound_set_global_doppler_factor_evaluate at 180e64850
+# 180cf48c0 ?platform_sound_set_global_mixbin_headroom by platform_sound_set_global_mixbin_headroom_evaluate at 180e648c0
+# 180cf5690 ?platform_sound_unpause by sound_pause at 180d36230 and sound_render at 180d366b0
 # 180d033a0 ??$_tmpl_IN_RANGE by game_sound_play_fog_event at 180d089f0
 # 180d1c9b0 ?game_variant_is_default by custom_game_profile_selected and reset_game_list_internal
 # 180d21b40 ?pill_intersects_rectangle3d by neighbours
@@ -143,6 +151,7 @@
 # 180f0af40 ?unsupported_animation_compressor by animation codec table pointer at 181ce2180
 # 180f0af70 ?enabled by unit_animation_weapon_raised at 1811c1730
 # 180f14880 ?get_backend_allocation_size by neighbours
+# 180f4f1c0 ??1_slot by caller 180f58c70
 # 180f55c10 ?user_interface_favorites_get by confirmed_remove_favorite and compare_squads
 # 180f55c20 ?user_interface_friends_get by compare_squads and handle_signin_state
 # 180f55c30 ?user_interface_controller_get_user_history by handle_signin_state and handle_event
@@ -162,6 +171,7 @@
 # 180f64380 ?get_string by vtable 1818750c8 slot 3
 # 180f65010 ?get_intro_animation_delay_milliseconds by vtable 1818752f8 slot 7
 # 180f65020 ?get_text by vtable 1818752f8 slot 19
+# 180f65940 ??0c_list_widget by caller 1800b9070
 # 180f69c80 ?get_channel by vtable 18186f070 slot 32
 # 180f69e40 ?get_render_window by vtable 18186f070 slot 33
 # 180f69ee0 ?get_string by vtable 181875980 slot 3
@@ -185,6 +195,7 @@
 # 180f79f40 ?receive by vtable 181879068 slot 0
 # 180f7b120 ?get_text by vtable 181879590 slot 19
 # 180f7bf20 ?get_text by vtable 1818796e8 slot 19
+# 180f7c150 ??0c_player_widget by caller 180fb8210
 # 180f7c250 ??0c_player_widget_representation by format_item at 180fbe4f0
 # 180f842a0 ??0?$c_static_wchar_string by load at 180fb7ac0
 # 180f85610 ?get_string by vtable 18187da98 slot 3
@@ -199,6 +210,7 @@
 # 180fa94b0 ?get_list_item_array by vtable 181882e88 slot 22
 # 180fa94c0 ?get_list_item_array_count by vtable 181882e88 slot 23
 # 180fa96e0 ?receive by vtable 181882e78 slot 0
+# 180fa9b60 ??0c_screen_single_player_difficulty_select by caller 180faa2a0
 # 180faa0d0 ?get_list_item_array by vtable 181883110 slot 22
 # 180faa0e0 ?get_list_item_array_count by vtable 181883110 slot 23
 # 180faa420 ?receive by vtable 181883100 slot 0
@@ -443,6 +455,8 @@
 # 1810f7980 ?dispose by message registration
 # 1810f88d0 ?network_storage_initialize by network_initialize
 # 1810f8920 ?network_storage_queue_clear by position between network_storage_initialize and network_storage_queue_dispose_member
+# 18111d1f0 ?initial_update_mask by vtable 1818ed558 slot 5
+# 18111dc70 ?update_minimum_required_bits by vtable 1818ed558 slot 12
 # 181130e40 ?get_status by handler_matchmaking get_status and exit
 # 1811322f0 ?network_locator_property_decode_custom_map_hash by decode_search_result at 1810d4e60
 # 181132300 ?network_locator_property_encode_custom_map_hash by add_criteria at 1810d3880
@@ -2476,22 +2490,52 @@
 180c89080  157 game/game_results.cpp ?game_results_apply_incremental_statistics_update@@YAXPEBUs_integer_statistic_update@@JPEAUs_integer_statistic@@J@Z
 180c89120    - f ?game_results_apply_incremental_update@@YAXPEAUs_game_results_incremental@@PEBUs_game_results_incremental_update@@@Z
 180c8ae70  296 game/game_results.cpp ?game_results_calculate_incremental_statistics_update@@YA_NPEBUs_integer_statistic@@0JPEAUs_integer_statistic_update@@J@Z
+180c8bee0  462 game/game_results.cpp ?game_results_damage_statistic_increment@@YAXJW4e_game_results_damage_statistic@@W4e_game_results_tracked_damage_type@@J@Z
+180c8c160  621 game/game_results.cpp ?game_results_dispose_from_old_map@@YAXXZ
+180c8c3d0    - f ?game_results_finalize@@YAXXZ
+180c8cdb0  399 game/game_results.cpp ?game_results_get_final_damage_statistic@@YAJJW4e_game_results_damage_statistic@@W4e_game_results_tracked_damage_type@@@Z
+180c8cf40  376 game/game_results.cpp ?game_results_get_final_medal_statistic@@YAJJW4e_game_results_medal@@@Z
+180c8d0c0  289 game/game_results.cpp ?game_results_get_final_player_appearance@@YAXJPEAUs_player_appearance@@@Z
+180c8d1f0  146 game/game_results.cpp ?game_results_get_final_player_identifier@@YAPEAUs_player_identifier@@J@Z
+180c8d290  151 game/game_results.cpp ?game_results_get_final_player_name@@YAPEA_WJ@Z
+180c8d330  145 game/game_results.cpp ?game_results_get_final_player_score@@YAJJ@Z
+180c8d3e0  576 game/game_results.cpp ?game_results_get_final_player_standing@@YAJJ@Z
+180c8d620  206 game/game_results.cpp ?game_results_get_final_player_team_index@@YAJJ@Z
+180c8d6f0  537 game/game_results.cpp ?game_results_get_final_player_vs_player_statistic@@YAJJJW4e_game_results_player_vs_player_statistic@@@Z
+180c8d910 1046 game/game_results.cpp ?game_results_get_final_sorted_players_and_teams@@YAXQEAJPEAJ01@Z
 180c8dd30   28 game/game_results.cpp ?game_results_get_final_statistic@@YAJJJW4e_game_results_statistic@@@Z
+180c8dd50   59 game/game_results.cpp ?game_results_get_final_team_score@@YAJJ@Z
+180c8dd90   59 game/game_results.cpp ?game_results_get_final_team_standing@@YAJJ@Z
 180c8de00   93 game/game_results.cpp ?game_results_get_game_finalized@@YA_NXZ
+180c8de70   93 game/game_results.cpp ?game_results_get_game_started@@YA_NXZ
+180c8ded0   24 game/game_results.cpp ?game_results_get_game_type@@YA?AW4e_game_engine_type@@XZ
+180c8e090   15 game/game_results.cpp ?game_results_get_game_variant_name@@YAXPEA_WJ@Z
 180c8e0a0    - f ?game_results_incremental_update_decode@@YA_NPEAVc_bitstream@@PEAUs_game_results_incremental_update@@@Z
 180c8e590    - f ?game_results_incremental_update_encode@@YAXPEAVc_bitstream@@PEBUs_game_results_incremental_update@@@Z
 180c8f320  217 game/game_results.cpp ?game_results_initialize_statistic_definitions@@YAXJPEAUs_integer_statistic_definition@@@Z
 180c8f400    - f ?game_results_insert_carry_event@@YAXJW4e_game_results_event_carry_type@@J@Z
-180c8fe60    - f ?game_results_notify_active_teams_changed@@YAXXZ
+180c8f5c0  341 game/game_results.cpp ?game_results_insert_event@@YAXPEBUs_game_results_event@@@Z
+180c8fce0  382 game/game_results.cpp ?game_results_medal_increment@@YAXJW4e_game_results_medal@@J@Z
+180c8fe60  249 game/game_results.cpp ?game_results_notify_active_teams_changed@@YAXXZ
 180c90360    - f ?game_results_notify_player_indices_changed@@YAXXZ
+180c915a0  555 game/game_results.cpp ?game_results_player_vs_player_statistic_increment@@YAXJJW4e_game_results_player_vs_player_statistic@@J@Z
 180c917d0    - f ?game_results_render@@YAXXZ
-180c917e0    - f ?game_results_set_final_player_score_and_standing@@YAXJJJ@Z
-180c918d0    - f ?game_results_set_final_team_score_and_standing@@YAXJJJ@Z
+180c917e0  233 game/game_results.cpp ?game_results_set_final_player_score_and_standing@@YAXJJJ@Z
+180c918d0  185 game/game_results.cpp ?game_results_set_final_team_score_and_standing@@YAXJJJ@Z
 180c91bf0    - f ?game_results_set_incremental@@YAXPEBUs_game_results_incremental@@@Z
-180c92480    - f ?game_results_statistic_get_internal@@YAJJJW4e_game_results_statistic@@@Z
-180c92780    - f ?game_results_statistic_increment@@YAXJJW4e_game_results_statistic@@J@Z
-180c92a50    - f ?game_results_statistic_set@@YAXJJW4e_game_results_statistic@@J@Z
-180c93340    - f ?game_results_stop_updating@@YAXXZ
+180c91ed0  231 game/game_results.cpp ?game_results_set_recording_pause@@YAX_N@Z
+180c91fc0   75 game/game_results.cpp ?game_results_sort_players@@YA_NJJPEBX@Z
+180c92010   85 game/game_results.cpp ?game_results_sort_teams@@YA_NJJPEBX@Z
+180c922e0  372 game/game_results.cpp ?game_results_start_updating@@YAXXZ
+180c92460   19 game/game_results.cpp ?game_results_statistic_get_current@@YAJJJW4e_game_results_statistic@@@Z
+180c92480  759 game/game_results.cpp ?game_results_statistic_get_internal@@YAJJJW4e_game_results_statistic@@@Z
+180c92780  717 game/game_results.cpp ?game_results_statistic_increment@@YAXJJW4e_game_results_statistic@@J@Z
+180c92a50  760 game/game_results.cpp ?game_results_statistic_set@@YAXJJW4e_game_results_statistic@@J@Z
+180c92d50  531 game/game_results.cpp ?game_results_statistics_decode@@YA_NPEAVc_bitstream@@PEAUs_integer_statistic_update@@JPEBUs_integer_statistic_definition@@J@Z
+180c93250  238 game/game_results.cpp ?game_results_stop_recording@@YAXXZ
+180c93340  238 game/game_results.cpp ?game_results_stop_updating@@YAXXZ
+180c94120   45 game/game_results.cpp ?get_host_machine_index@c_game_results@@QEBAJXZ
+180c94210  655 game/game_results.cpp ?validate@c_game_results@@QEBA_NXZ
 180c944a0  141 game/game_engine.cpp ??$game_globals_get_block_element@Us_game_globals_grenade@@@@YAPEAUs_game_globals_grenade@@PEAUs_game_globals@@JJ@Z
 180c94620  107 game/game_engine.cpp ??A?$c_static_array@F$08@@QEAAAEAFJ@Z
 180c94690  107 game/game_engine_king.cpp ??A?$c_static_array@J$07@@QEAAAEAJJ@Z
@@ -14687,10 +14731,56 @@
 18179f600    - d ??_C@_0DN@IDAOADP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18179f640    - d ??_C@_0EB@OPKHNFAE@statistic_definition?9?$DOmaximum_v@
 18179f690    - d ??_C@_0HG@OJOPKADM@?$CIstatistic_definition?9?$DOmaximum_@
+18179f840    - d ??_C@_0BJ@BBOGJJBJ@game_results?9?$DOvalidate?$CI?$CJ@
+18179f8a0    - d ??_C@_0DB@HKJPNIEM@game?3results?3?5game?5results?5disp@
 18179f8d8    - d ??_C@_0BK@JKMNMDHI@game_results?9?$DOinitialized@
+18179f8f8    - d ??_C@_0CC@KBNJJHCB@?$CBgame_results_get_game_updating@
+18179f920    - d ??_C@_0GJ@LCMCPDNL@game?3results?3?5game_results_disp@
+18179f9c8    - d ??_C@_0CD@PMLBAPBN@?$CBgame_results_get_game_recordin@
+18179ff30    - d ??_C@_0CK@CKKHHPFG@game?3results?3?5game?5results?5stop@
+18179ff60    - d ??_C@_0CC@OEFCKLFO@game_results_get_game_recording@
+18179ff88    - d ??_C@_0CI@OGGGGJDM@game?3results?3?5game?5results?5paus@
+18179ffb0    - d ??_C@_0CK@PAKNNCFO@game?3results?3?5game?5results?5star@
+18179ffe0    - d ??_C@_0CJ@BNLCLLMJ@game?3results?3?5game?5results?5stop@
+1817a0010    - d ??_C@_0CB@PFDKKDPG@game_results_get_game_updating?$CI@
+1817a0090    - d ??_C@_0DJ@KJAMMLON@statistic?$DO?$DN0?5?$CG?$CG?5statistic?$DMk_gam@
+1817a00d0    - d ??_C@_0DC@HEFPNCOL@game_results_player_exists?$CIplay@
+1817a0110    - d ??_C@_0GJ@PDCNDBNC@player_absolute_index?$DO?$DN0?$CG?$CGplaye@
+1817a0180    - d ??_C@_0CF@OHKIKFML@game_results_team_exists?$CIteam_i@
+1817a01b0    - d ??_C@_0GG@LBGKABOE@statistic?$DO?$DN0?$CG?$CGstatistic?$DMNUMBERO@
+1817a0220    - d ??_C@_0HD@KAFKPIFA@statistic?$DO?$DN0?$CG?$CGstatistic?$DMNUMBERO@
+1817a02a0    - d ??_C@_0GE@EFGLEOBK@statistic?$DO?$DN0?$CG?$CGstatistic?$DMNUMBERO@
+1817a0310    - d ??_C@_0FK@KNFLPMO@player_absolute_index?$DO?$DN0?$CG?$CGplaye@
+1817a0370    - d ??_C@_0FH@FOGEHOOL@statistic?$DO?$DN0?$CG?$CGstatistic?$DMNUMBERO@
+1817a03d0    - d ??_C@_0EC@INGHMLJK@team_index?$DO?$DN0?$CG?$CGteam_index?$DMNUMBE@
+1817a0420    - d ??_C@_0EA@OPPHEALM@statistic?$DO?$DN0?5?$CG?$CG?5statistic?$DMk_gam@
+1817a0460    - d ??_C@_0EC@NGGOOFNF@damage_type?$DO?$DN0?5?$CG?$CG?5damage_type?$DMk@
+1817a04d8    - d ??_C@_08CPEDMCJK@medal?$DO?$DN0@
+1817a04f0    - d ??_C@_0FN@NHDEMNLB@medal?$DMNUMBEROF?$CIgame_results_glo@
+1817a0550    - d ??_C@_0DK@LDCDMGPK@game_results_player_exists?$CIsubj@
+1817a0590    - d ??_C@_0DM@LFKDGONF@game_results_player_exists?$CIrefe@
+1817a05d0    - d ??_C@_0N@GGFBLGLP@statistic?$DO?$DN0@
+1817a05e0    - d ??_C@_0JJ@OKJAKMPP@statistic?$DM?5NUMBEROF?$CIgame_result@
+1817a0680    - d ??_C@_0CI@KLIENECM@standing?$DO?$DN0?$CG?$CGstanding?$DMk_maximum@
+1817a06b0    - d ??_C@_0GB@MMNBPDJE@player_absolute_index?$DO?$DN0?5?$CG?$CG?5pla@
+1817a0718    - d ??_C@_0CG@MDGOIOMI@standing?$DO?$DN0?$CG?$CGstanding?$DMk_maximum@
+1817a0740    - d ??_C@_0GK@MJCEPECF@game?3results?3?5unable?5to?5return?5@
+1817a07b0    - d ??_C@_0FP@GFLJAHGJ@game?3results?3?5unable?5to?5return?5@
+1817a0810    - d ??_C@_0BG@ONACACKF@out_player_appearance@
+1817a0830    - d ??_C@_0EK@FJBCBCEL@statistic?$DO?$DN0?5?$CG?$CG?5statistic?$DMk_gam@
+1817a0880    - d ??_C@_0CN@BBGFFEDP@medal?$DO?$DN0?5?$CG?$CG?5medal?$DMk_game_result@
+1817a08b0    - d ??_C@_0FB@GPIFLCN@event_index?$DO?$DN0?$CG?$CGevent_index?$DMNUM@
+1817a0910    - d ??_C@_0FH@COBNPAKP@event?9?$DOtype?$DO_game_results_event@
+1817a0bc8    - d ??_C@_0BC@BOHKJKME@statistics?9update@
+1817a0be0    - d ??_C@_0BA@GBEMFNCH@statistic?9valid@
+1817a0d60    - d ??_C@_0CO@HJONNPBE@statistics_count?$DN?$DNstatistic_def@
+1817a0d90    - d ??_C@_0GA@NDDOJBMH@game?3results?3?5statistics?5value?5@
 1817a0ff8    - d ??_C@_0CK@FCALFBNG@statistics_count?$DN?$DNstatistics_up@
 1817a1028    - d ??_C@_0CN@KHNHLBHJ@statistics_update?$FLstatistics_in@
 1817a1120    - d ??_C@_0CK@FHPBEELH@statistics_update_count?$DN?$DNstatis@
+1817a1150    - d ??_C@_0N@BBMEFPJM@player_count@
+1817a1160    - d ??_C@_0L@PINPIOJL@team_count@
+1817a12e0    - d ??_C@_0FP@DMCAMFN@player_absolute_index?$DO?$DN0?$CG?$CGplaye@
 1817a1340    - d ??_C@_0N@LHAPPPKB@position_out@
 1817a1880    - d ?k_item_garbage_collection_seconds@@3QBMB
 1817a1888    - d ?k_dead_biped_garbage_collection_rest_seconds@@3QBMB
@@ -21480,6 +21570,10 @@
 181cc75bd    - d ?x_once@?1??console_dispose@@YAXXZ@4_NA
 181cc75be    - d ?g_escape_characters_enabled@@3_NA
 181cc7630    - d ?k_activation_colors@?9??game_pvs_debug_render@@YAXXZ@4PAPEBQEBTreal_argb_color@@A
+181cc7660    - d ?g_game_results_statistic_definitions@@3PAUs_integer_statistic_definition@@A
+181cc7b70    - d ?g_game_results_damage_statistic_definitions@@3PAUs_integer_statistic_definition@@A
+181cc7c18    - d ?g_game_results_player_vs_player_statistic_definitions@@3PAUs_integer_statistic_definition@@A
+181cc7c50    - d ?g_game_results_medal_statistic_definitions@@3PAUs_integer_statistic_definition@@A
 181cc8a18    - d ?override_player_character_type@@3JA
 181cc8a50    - d ?xbox_memory_globals@@3Us_xbox_memory_globals@@A
 181cc8a70    - d ?debug_memory_globals@@3Us_debug_memory_globals@@A
@@ -21830,7 +21924,25 @@
 182e39208    - d ?next_allowed_error@?BL@??wchar_escape_character_to_utf32@@YA?AUutf32@@_WPEA_N@Z@4KA
 182e39230    - d ?game_globals@@3PEAUgame_globals_storage@@EA
 182e39240    - d ?g_cluster_activation_reason@@3PAJA
-182e39a84    - d ?game_results_globals@@3Us_game_results_globals@@A
+182e39a80    - d ?game_results_globals@@3Us_game_results_globals@@A
+182e48320    - d ?event@?2??game_results_dispose_from_old_map@@YAXXZ@4Vc_network_event@@A
+182e4832c    - d ?$TSS0@?2??game_results_dispose_from_old_map@@YAXXZ@4HA
+182e48330    - d ?event@?CM@??game_results_dispose_from_old_map@@YAXXZ@4Vc_network_event@@A
+182e4833c    - d ?$TSS1@?CM@??game_results_dispose_from_old_map@@YAXXZ@4HA
+182e48420    - d ?event@?2??game_results_stop_recording@@YAXXZ@4Vc_network_event@@A
+182e4842c    - d ?$TSS0@?2??game_results_stop_recording@@YAXXZ@4HA
+182e48430    - d ?event@?BB@??game_results_set_recording_pause@@YAX_N@Z@4Vc_network_event@@A
+182e4843c    - d ?$TSS0@?BB@??game_results_set_recording_pause@@YAX_N@Z@4HA
+182e48440    - d ?event@?2??game_results_start_updating@@YAXXZ@4Vc_network_event@@A
+182e4844c    - d ?$TSS0@?2??game_results_start_updating@@YAXXZ@4HA
+182e48450    - d ?event@?2??game_results_stop_updating@@YAXXZ@4Vc_network_event@@A
+182e4845c    - d ?$TSS0@?2??game_results_stop_updating@@YAXXZ@4HA
+182e48470    - d ?event@?CJ@??game_results_get_final_player_standing@@YAJJ@Z@4Vc_network_event@@A
+182e4847c    - d ?$TSS0@?CJ@??game_results_get_final_player_standing@@YAJJ@Z@4HA
+182e48480    - d ?event@?CP@??game_results_get_final_player_standing@@YAJJ@Z@4Vc_network_event@@A
+182e4848c    - d ?$TSS1@?CP@??game_results_get_final_player_standing@@YAJJ@Z@4HA
+182e484d0    - d ?event@?BJ@??game_results_statistics_decode@@YA_NPEAVc_bitstream@@PEAUs_integer_statistic_update@@JPEBUs_integer_statistic_definition@@J@Z@4Vc_network_event@@A
+182e484dc    - d ?$TSS0@?BJ@??game_results_statistics_decode@@YA_NPEAVc_bitstream@@PEAUs_integer_statistic_update@@JPEBUs_integer_statistic_definition@@J@Z@4HA
 182e48530    - d ?local_game_engine_globals@@3Us_local_game_engine_globals@@A
 182e48600    - d ?game_engine_globals@@3PEAUs_game_engine_globals@@EA
 182e48670    - d ?random_globals@@3PEAUs_random_math_globals@@EA
