@@ -53,7 +53,7 @@ long c_simulation_game_engine_globals_definition::creation_data_size()
 	return 0;
 }
 
-void c_simulation_game_engine_globals_definition::build_creation_data(s_simulation_entity const *entity, long creation_data_size, void *creation_data)
+void c_simulation_game_engine_globals_definition::build_creation_data(long gamestate_index, long creation_data_size, void *creation_data)
 {
 	match_assert(THIS_FILE, 233, creation_data_size==0);
 }
