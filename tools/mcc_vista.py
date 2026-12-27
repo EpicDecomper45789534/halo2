@@ -22,6 +22,9 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name == "ai/path.h":
+        # ai_debug_render_failed_link compares the full dword before reading the sector index.
+        text = text.replace("struct path_step_source\n{\n\tshort type;", "struct path_step_source\n{\n\tlong type;")
     if name == "main/main.h":
         text = text.replace("void main_kick_startup_masking_sequence(", "bool main_kick_startup_masking_sequence(")
     if name == "networking/network_memory.h":
@@ -300,6 +303,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "\t_built_in_game_variant_infection,\n\tk_built_in_game_variant_count")
     elif name == "tag_files/files.h":
         text = text.replace("FILE_REFERENCE_SIZE = 272,", "FILE_REFERENCE_SIZE = 280,")
+        text = text.replace("FIND_FILE_DATA_SIZE = 1176", "FIND_FILE_DATA_SIZE = 1240")
     elif name == "saved_games/saved_game_files_async_windows.h":
         text = text.replace("\t\t_update_state_update_metadata_image,\n", "")
         text = text.replace("\tbool update_metadata_image();\n", "")
