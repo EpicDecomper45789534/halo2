@@ -42,7 +42,7 @@
 #include "sapien/tag_block_interface.h"
 
 /* the order of the temporaries in two functions of the library depends on the number of declarations in front: this header was chosen because its number fits, nothing else shows it */
-#include "sapien/generic_scenario_object_pickers.h"
+#include "sapien/editor_scenario_palette.h"
 
 /* ---------- constants */
 
