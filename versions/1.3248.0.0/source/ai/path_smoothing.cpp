@@ -15,6 +15,11 @@
 
 /* ---------- constants */
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\path_smoothing.cpp"
 
 enum
@@ -29,7 +34,10 @@ static real const k_maximum_smoothed_path_length = 20.0f;
 // path.h's sector_index_null compares against untyped NONE; matching the original
 // unsigned short codegen requires casting NONE to t_type (static_cast<t_type>(NONE))
 template<typename t_type>
-inline bool sector_index_null_local(t_type sector_index);
+static inline bool sector_index_null_local(t_type sector_index)
+{
+	return sector_index == static_cast<t_type>(NONE) || sector_index == UNSIGNED_SHORT_MAX;
+}
 
 // the assertions have the text of the whole expanded expression, so the argument is expanded before it becomes a string
 #define EXPANDED_ASSERT_RETURN(line, pointer) match_assert_return(THIS_FILE, line, pointer)
@@ -49,13 +57,9 @@ inline bool sector_index_null_local(t_type sector_index);
 __forceinline real distance2d(real_point2d const *a, real_point2d const *b);
 
 void find_tangent_point(real_point2d const *point, real_point2d const *center, real radius, bool clockwise, real_point2d *tangent_point);
-void find_avoidance_point(real_point2d const *tangent_points, real_point2d const *center, real_point2d const *start_point, real radius, real_point2d *avoidance_point);
+static void find_avoidance_point(real_point2d const *tangent_points, real_point2d const *center, real_point2d const *start_point, real radius, real_point2d *avoidance_point);
 bool choose_turning_point(real_point2d const *start_point, real_point2d const *clockwise_turning_point, real_point2d const *counterclockwise_turning_point, real_point2d const *unobstructed_path_point, real_point2d const *obstructed_path_point);
 bool find_turning_point(pathfinding_data const *pf_data, real_point2d const *p, real radius, long first_link_index, bool clockwise, bool ignore_broken_surfaces, real_point2d *result);
-
-/* ---------- globals */
-
-static profile_section ai_path_smoothing_section = { "ai_path_smoothing", NONE, true };
 
 /* ---------- public code */
 
@@ -65,7 +69,283 @@ void path_smooth(
 	path_step const *raw_steps,
 	short *smoothed_step_count,
 	path_step *smoothed_steps,
-	bool *steps_finish_path);
+	bool *steps_finish_path)
+{
+	profile_enter(L"ai_path_smoothing");
+
+	real radius = state->input.pathfinding_radius;
+	real tangent_radius = radius + 0.05;
+
+	match_assert(THIS_FILE, 38, raw_step_count > 0);
+	match_assert(THIS_FILE, 39, raw_steps);
+	match_assert(THIS_FILE, 40, smoothed_step_count);
+	match_assert(THIS_FILE, 41, smoothed_steps);
+	match_assert(THIS_FILE, 42, steps_finish_path);
+
+	pathfinding_data *pf_data = global_pathfinding_data_get();
+	if (pf_data != NULL)
+	{
+		if (raw_step_count > 1)
+		{
+			short raw_step_index;
+			short step_count;
+			bool finished_raw_path;
+			long start_sector_index;
+			real_point2d start_point;
+
+			raw_step_index = 0;
+			step_count = 0;
+			finished_raw_path = false;
+			start_point = *(real_point2d const *)&state->input.start_point.point;
+			start_sector_index = raw_steps[0].sector_index;
+
+			while (raw_step_index < raw_step_count)
+			{
+				long collision_link_index = UNSIGNED_SHORT_MAX;
+				short collision_step_index = NONE;
+				bool collision = false;
+				short collision_hint_index = NONE;
+				short hint_type = NONE;
+
+				if (raw_steps[raw_step_index].type != NONE)
+				{
+					collision = true;
+					collision_step_index = raw_step_index;
+					collision_hint_index = raw_steps[raw_step_index].hint_index;
+					hint_type = raw_steps[raw_step_index].type;
+				}
+				else
+				{
+					short limit_step_index;
+					short current_step_index;
+					pathfinding_test_pill2d_result result;
+
+					for (limit_step_index = raw_step_index; limit_step_index < raw_step_count; limit_step_index++)
+					{
+						if (raw_steps[limit_step_index].type != NONE)
+						{
+							collision_step_index = limit_step_index;
+							collision_link_index = UNSIGNED_SHORT_MAX;
+							collision = true;
+							break;
+						}
+					}
+
+					for (current_step_index = limit_step_index - 1; current_step_index >= raw_step_index; current_step_index--)
+					{
+						real_vector2d direction;
+						vector_from_points2d(&start_point, (real_point2d const *)&raw_steps[current_step_index].point.point, &direction);
+						real distance = normalize2d(&direction);
+						if (distance > 0.0f && pathfinding_test_pill2d(
+							pf_data,
+							false,
+							NULL,
+							NONE,
+							&start_point,
+							start_sector_index,
+							raw_steps[current_step_index].sector_index,
+							&direction,
+							radius,
+							distance,
+							false,
+							current_step_index == raw_step_count - 1,
+							false,
+							&state->error_info,
+							&result))
+						{
+							collision_step_index = current_step_index;
+							collision_link_index = result.link_index;
+							collision = true;
+						}
+						else
+						{
+							break;
+						}
+					}
+				}
+
+				if (collision)
+				{
+					bool success = false;
+					short reference_frame_index = NONE;
+					if (hint_type == NONE && collision_link_index != UNSIGNED_SHORT_MAX && raw_steps[collision_step_index].type == NONE)
+					{
+						bool clockwise;
+						real_point2d counterclockwise_turning_point;
+						bool clockwise_turning_point_valid;
+						real_point2d turning_point;
+						real_point2d avoidance_point;
+						real_point2d clockwise_turning_point;
+						bool counterclockwise_turning_point_valid;
+
+						clockwise_turning_point_valid = find_turning_point(
+							state->pathfinding_data,
+							&start_point,
+							radius,
+							collision_link_index,
+							true,
+							state->input.ignore_broken_surfaces,
+							&clockwise_turning_point);
+
+						counterclockwise_turning_point_valid = find_turning_point(
+							state->pathfinding_data,
+							&start_point,
+							radius,
+							collision_link_index,
+							false,
+							state->input.ignore_broken_surfaces,
+							&counterclockwise_turning_point);
+
+						if (counterclockwise_turning_point_valid && clockwise_turning_point_valid)
+						{
+							real_point2d const *last_unobstructed_point;
+							real_point2d tangent_points[2];
+
+							if (collision_step_index > 0)
+							{
+								last_unobstructed_point = (real_point2d const *)&raw_steps[collision_step_index - 1].point.point;
+							}
+							else
+							{
+								last_unobstructed_point = (real_point2d const *)&state->input.start_point.point;
+							}
+
+							clockwise = choose_turning_point(
+								&start_point,
+								&clockwise_turning_point,
+								&counterclockwise_turning_point,
+								last_unobstructed_point,
+								(real_point2d const *)&raw_steps[collision_step_index].point.point);
+
+							for (short turning_point_index = 0; turning_point_index < 2; turning_point_index++)
+							{
+								if (clockwise)
+								{
+									turning_point = clockwise_turning_point;
+								}
+								else
+								{
+									turning_point = counterclockwise_turning_point;
+								}
+
+								find_tangent_point(&start_point, &turning_point, tangent_radius, clockwise, &tangent_points[0]);
+								find_tangent_point((real_point2d const *)&raw_steps[collision_step_index].point.point, &turning_point, tangent_radius, !clockwise, &tangent_points[1]);
+
+								find_avoidance_point(tangent_points, &turning_point, &start_point, tangent_radius, &avoidance_point);
+
+								real_point3d avoidance_point3d;
+								set_real_point3d(&avoidance_point3d, avoidance_point.x, avoidance_point.y, 0.0f);
+								real_point3d start_point3d;
+								set_real_point3d(&start_point3d, start_point.x, start_point.y, 0.0f);
+
+								path_collision_result result;
+								pathfinding_test_line_segment2d(pf_data, &start_point3d, start_sector_index, &avoidance_point3d, NONE, &state->error_info, &result);
+								if (!result.collision)
+								{
+									long new_sector_index = result.sector_index;
+									match_assert(THIS_FILE, 345, (new_sector_index >= 0) && (new_sector_index < UNSIGNED_SHORT_MAX));
+
+									path_collision_result result2;
+									if (!pathfinding_test_line_segment2d(
+										pf_data,
+										&avoidance_point3d,
+										new_sector_index,
+										&raw_steps[collision_step_index].point.point,
+										raw_steps[collision_step_index].sector_index,
+										&state->error_info,
+										&result2))
+									{
+										start_sector_index = new_sector_index;
+										start_point = avoidance_point;
+										reference_frame_index = raw_steps[collision_step_index].point.reference_frame;
+										success = true;
+										break;
+									}
+								}
+
+								clockwise = !clockwise;
+							}
+						}
+					}
+
+					if (!success)
+					{
+						if (collision_step_index == 0 || collision_step_index == raw_step_index)
+						{
+							start_point = *(real_point2d const *)&raw_steps[collision_step_index].point.point;
+							start_sector_index = raw_steps[collision_step_index].sector_index;
+							reference_frame_index = raw_steps[collision_step_index].point.reference_frame;
+							collision_step_index = raw_step_index + 1;
+						}
+						else
+						{
+							match_assert(THIS_FILE, 408, collision_step_index > raw_step_index);
+							start_point = *(real_point2d const *)&raw_steps[collision_step_index - 1].point.point;
+							reference_frame_index = raw_steps[collision_step_index - 1].point.reference_frame;
+							start_sector_index = raw_steps[collision_step_index - 1].sector_index;
+						}
+					}
+
+					{
+						struct path_step *path_step = &smoothed_steps[step_count++];
+						path_step->sector_index = start_sector_index;
+						set_real_point3d(&path_step->point.point, start_point.x, start_point.y, raw_steps[raw_step_index].point.point.z);
+						path_step->point.reference_frame = reference_frame_index;
+						path_step->flags = raw_steps[raw_step_index].flags;
+						if (hint_type != NONE)
+						{
+							path_step->type = raw_steps[raw_step_index].type;
+							path_step->hint_index = collision_hint_index;
+						}
+						else
+						{
+							path_step->type = NONE;
+							path_step->hint_index = NONE;
+						}
+
+						if (step_count >= MAXIMUM_SMOOTHED_PATH_STEPS)
+						{
+							break;
+						}
+
+						real distance_squared = ai_distance_squared3d(&state->input.start_point, &path_step->point);
+						if (distance_squared > k_maximum_smoothed_path_length * k_maximum_smoothed_path_length)
+						{
+							break;
+						}
+					}
+
+					raw_step_index = collision_step_index;
+				}
+				else
+				{
+					smoothed_steps[step_count] = raw_steps[raw_step_count - 1];
+					step_count++;
+					finished_raw_path = true;
+					break;
+				}
+			}
+
+			*smoothed_step_count = step_count;
+			if (!finished_raw_path)
+			{
+				*steps_finish_path = false;
+			}
+		}
+		else
+		{
+			*smoothed_step_count = 1;
+			smoothed_steps[0] = raw_steps[0];
+		}
+	}
+	else
+	{
+		*smoothed_step_count = 0;
+		*steps_finish_path = false;
+	}
+
+	profile_exit();
+}
 
 /* ---------- private code */
 
@@ -124,12 +404,43 @@ void find_tangent_point(
 	}
 }
 
-void find_avoidance_point(
+static void find_avoidance_point(
 	real_point2d const *tangent_points,
 	real_point2d const *center,
 	real_point2d const *start_point,
 	real radius,
-	real_point2d *avoidance_point);
+	real_point2d *avoidance_point)
+{
+	bool avoidance_point_valid;
+	real maximum_distance = radius;
+	avoidance_point_valid = false;
+
+	real_vector2d tangent_vectors[2];
+	vector_from_points2d(center, &tangent_points[0], &tangent_vectors[0]);
+	vector_from_points2d(center, &tangent_points[1], &tangent_vectors[1]);
+
+	real factor = cross_product2d(&tangent_vectors[0], &tangent_vectors[1]);
+	if (!((real)fabs(factor - 0.0f) < _real_epsilon))
+	{
+		factor = radius * radius / factor;
+		set_real_point2d(
+			avoidance_point,
+			center->x - (tangent_vectors[0].j - tangent_vectors[1].j) * factor,
+			(tangent_vectors[0].i - tangent_vectors[1].i) * factor + center->y);
+		avoidance_point_valid = true;
+	}
+
+	if (!avoidance_point_valid || distance_squared2d(center, avoidance_point) > 4.0f * radius * radius)
+	{
+		real_vector2d tangent_vector;
+		vector_from_points2d(start_point, &tangent_points[0], &tangent_vector);
+		if (normalize2d(&tangent_vector) == 0.0f)
+		{
+			tangent_vector = *global_left2d;
+		}
+		point_from_line2d(&tangent_points[0], &tangent_vector, maximum_distance, avoidance_point);
+	}
+}
 
 bool choose_turning_point(
 	real_point2d const *start_point,

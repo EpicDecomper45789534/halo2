@@ -94,6 +94,7 @@ bool zone_postprocess(long tag_index, void *element, bool for_editing)
 	zone_definition *zone = (zone_definition *)element;
 	short c;
 	short area_index;
+	area_definition *area;
 
 	/* the firing positions of an area follow each other */
 	void *firing_points = tag_block_get_address(&zone->firing_points);
@@ -117,7 +118,7 @@ bool zone_postprocess(long tag_index, void *element, bool for_editing)
 
 	for (c = 0; c < zone->areas.count; c++)
 	{
-		area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, c, area_definition);
+		area = TAG_BLOCK_GET_ELEMENT(&zone->areas, c, area_definition);
 
 		area->starting_index = NONE;
 		area->count = 0;
@@ -128,7 +129,6 @@ bool zone_postprocess(long tag_index, void *element, bool for_editing)
 		short fp_index;
 		short next_area_index;
 		short current_area_index;
-		area_definition *area;
 		firing_position_definition *fp;
 
 		fp_index = 0;
@@ -184,7 +184,7 @@ bool zone_postprocess(long tag_index, void *element, bool for_editing)
 
 	for (area_index = 0; area_index < zone->areas.count; area_index++)
 	{
-		area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, area_index, area_definition);
+		area = TAG_BLOCK_GET_ELEMENT(&zone->areas, area_index, area_definition);
 
 		if (area->count > 0)
 		{

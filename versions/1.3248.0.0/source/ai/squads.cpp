@@ -360,7 +360,7 @@ void squads_create_for_new_map(void)
 
 void starting_location_new(actor_starting_location_definition *starting_location)
 {
-	csmemset(&starting_location->position, 0, sizeof(*starting_location) - offsetof(actor_starting_location_definition, position));
+	csmemset(starting_location, 0, sizeof(*starting_location));
 	starting_location->name.m_id = _string_id_empty_string;
 	starting_location->position.point = *global_origin3d;
 	starting_location->position.reference_frame = NONE;
