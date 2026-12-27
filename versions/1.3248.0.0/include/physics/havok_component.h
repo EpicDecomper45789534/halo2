@@ -162,8 +162,17 @@ public:
 	{
 		return TEST_BIT(m_flags, _using_rigid_body_no_phantom_power_version_bit);
 	}
-	long get_physics_model_rigid_body_index_count(long rigid_body_index) const;
-	long get_physics_model_rigid_body_index(long rigid_body_index, long physics_model_rigid_body_index) const;
+	long get_physics_model_rigid_body_index_count(long rigid_body_index) const
+	{
+		return m_havok_rigid_bodies[rigid_body_index].get_physics_model_rigid_body_index_count();
+	}
+
+	long get_physics_model_rigid_body_index(long rigid_body_index, long physics_model_rigid_body_index) const
+	{
+		return m_havok_rigid_bodies[rigid_body_index].get_physics_model_rigid_body_index(physics_model_rigid_body_index);
+	}
+
+	bool make_space_for_new_impact(real score, long rigid_body_index);
 	long get_contact_point_count() const
 	{
 		return m_contact_point_count;
@@ -303,6 +312,16 @@ private:
 	class c_rigid_body
 	{
 	public:
+		long get_physics_model_rigid_body_index_count() const
+		{
+			return m_rigid_body_index_count;
+		}
+
+		long get_physics_model_rigid_body_index(long index) const
+		{
+			return m_rigid_body_indexes[index];
+		}
+
 		real_point3d const *get_pre_simulation_position() const
 		{
 			return &m_pre_simulation_position;
@@ -330,7 +349,10 @@ private:
 		real_vector3d m_pre_simulation_angular_velocity;
 		byte unknown24[0x49 - 0x24];
 		byte m_flags;
-		byte unknown4a[0x70 - 0x4A];
+		byte unknown4a[0x50 - 0x4A];
+		char *m_rigid_body_indexes;
+		long m_rigid_body_index_count;
+		byte unknown5c[0x70 - 0x5C];
 	};
 	static_assert(sizeof(c_rigid_body) == 0x70);
 

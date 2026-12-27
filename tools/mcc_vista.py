@@ -302,6 +302,17 @@ def adapt_header(name, text):
     elif name == "units/bipeds.h":
         # Collision damage checks put biped.physics at 0x428.
         text = text.replace("byte unknown398[28];", "byte unknown398[32];")
+    elif name == "physics/havok_memory.h":
+        text = text.replace("unsigned int havok_get_maximum_memory_allocated()", "size_t havok_get_maximum_memory_allocated()")
+    elif name == "animations/animation_compute_orientations.h":
+        text = text.replace("extern s_compute_node_orientation", "extern __declspec(thread) s_compute_node_orientation")
+        text = text.replace("c_static_flags<k_max_nodes_per_animation> const *combine_node_flag_masks(", "void combine_node_flag_masks(")
+        text = text.replace("*node_process_mask_1);", "*node_process_mask_1, c_static_flags<k_max_nodes_per_animation> *result);")
+    elif name == "animations/codecs/compression_tools.h":
+        # MCC's non-Xbox blend keeps the magnitude check but omits the
+        # debug-only dot product check before applying the short arc.
+        text = text.replace("\treal dot_result = quaternions_dot(q0, q1);\n\n"
+                            "\tmatch_assert(COMPRESSION_TOOLS_H, 170, dot_result >= 0.0f);\n", "")
     elif name == "animations/animation_channel.h":
         # In MCC the channel has separate current and initial playback speeds.
         text = text.replace("real m_frame_time;", "real m_initial_playback_speed;\n\treal m_frame_time;")
