@@ -154,3 +154,19 @@ void c_simulation_vehicle_entity_definition::write_update_description_to_string(
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	csnzprintf(buffer, buffer_length, "vehicle update:%srelevance=%5.3f: period=%d", object_description, relevance, update_period);
 }
+
+bool c_simulation_vehicle_entity_definition::entity_state_lossy_compare(
+	void *state_data_a,
+	void *state_data_b,
+	long state_data_size)
+{
+	s_simulation_vehicle_state_data *vehicle_state_data_a = (s_simulation_vehicle_state_data *)state_data_a;
+	s_simulation_vehicle_state_data *vehicle_state_data_b = (s_simulation_vehicle_state_data *)state_data_b;
+	bool result;
+
+	match_assert(THIS_FILE, 624, state_data_size==sizeof(struct s_simulation_vehicle_state_data));
+
+	result = object_state_compare(&vehicle_state_data_a->object_state, &vehicle_state_data_b->object_state);
+
+	return result;
+}

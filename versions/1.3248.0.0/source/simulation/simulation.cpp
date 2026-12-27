@@ -77,6 +77,11 @@ struct s_simulation_globals
 	c_simulation_type_collection *type_collection;
 };
 
+/* ---------- prototypes */
+
+void simulation_clear_errors();
+void simulation_describe_status(char *buffer, long buffer_length);
+
 /* ---------- globals */
 
 char const *g_simulation_abort_reason_strings[k_simulation_abort_reason_count] =
@@ -102,12 +107,14 @@ static s_simulation_globals simulation_globals;
 
 /* ---------- public code */
 
-bool simulation_aborted()
+void simulation_notify_gamestate_flush(long game_state_proc_flags)
 {
-	return simulation_globals.initialized && simulation_globals.simulation_aborted;
+	if (simulation_globals.initialized && !TEST_FLAG(game_state_proc_flags, _dont_rebuild_havok_bit))
+	{
+		match_assert(THIS_FILE, 585, simulation_globals.world);
+		simulation_globals.world->notify_gamestate_flush();
+	}
 }
-
-/* Only game_results.cpp asks for it, the name is ours. */
 
 c_simulation_world *simulation_get_world()
 {
@@ -126,21 +133,9 @@ c_simulation_type_collection *simulation_get_type_collection()
 	return simulation_globals.type_collection;
 }
 
-bool simulation_in_progress()
+bool simulation_aborted()
 {
-	bool in_progress = false;
-
-	if (simulation_globals.initialized)
-	{
-		in_progress = game_in_progress();
-		in_progress = in_progress && game_get_active_structure_bsp_index() != NONE;
-		in_progress = in_progress && !simulation_globals.simulation_aborted;
-
-		match_assert(THIS_FILE, 945, simulation_globals.world);
-		in_progress = in_progress && simulation_globals.world->get_state() == _simulation_world_state_active;
-	}
-
-	return in_progress;
+	return simulation_globals.initialized && simulation_globals.simulation_aborted;
 }
 
 void simulation_process_input(unsigned long user_action_mask, player_action const *user_actions)
@@ -165,6 +160,41 @@ void simulation_process_actor_control(long simulation_actor_index, unit_control_
 	{
 		simulation_globals.world->process_actor_control(simulation_actor_index, actor_control);
 	}
+}
+
+void simulation_fatal_error()
+{
+	match_assert(THIS_FILE, 1379, simulation_globals.initialized);
+
+	NETWORK_EVENT(_network_event_level_error, ("networking:simulation:global: fatal error raised at time [%d]", game_time_get()));
+
+	simulation_globals.simulation_fatal_error = true;
+}
+
+void simulation_clear_errors()
+{
+	match_assert(THIS_FILE, 1390, simulation_globals.initialized);
+
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:global: clearing pending errors"));
+
+	simulation_globals.simulation_aborted = false;
+	simulation_globals.simulation_fatal_error = false;
+}
+
+c_simulation_view *simulation_get_remote_view_by_channel(long channel_index)
+{
+	c_simulation_view *view = NULL;
+
+	if (simulation_globals.initialized)
+	{
+		match_assert(THIS_FILE, 1408, simulation_globals.world);
+		if (simulation_globals.world->exists())
+		{
+			view = simulation_globals.world->get_view_by_channel(channel_index);
+		}
+	}
+
+	return view;
 }
 
 void simulation_notify_channel_closure(void *simulation_context)
@@ -205,6 +235,28 @@ bool simulation_get_machine_connectivity(s_machine_identifier const *machine_ide
 	return simulation_globals.watcher->get_machine_connectivity(machine_identifier);
 }
 
+/* Only game_results.cpp asks for it, the name is ours. */
+bool simulation_get_machine_bandwidth_events(s_machine_identifier const *machine_identifier, long bandwidth_event_type_count, long *bandwidth_event_counters)
+{
+	bool success = false;
+
+	if (simulation_globals.initialized)
+	{
+		match_assert(THIS_FILE, 1666, simulation_globals.world);
+		if (simulation_globals.world->exists())
+		{
+			c_simulation_view *view = simulation_globals.world->get_client_view_by_machine_identifier(machine_identifier);
+
+			if (view && view->get_bandwidth_events(bandwidth_event_type_count, bandwidth_event_counters))
+			{
+				success = true;
+			}
+		}
+	}
+
+	return success;
+}
+
 void simulation_debug_render()
 {
 	if (simulation_globals.initialized)
@@ -238,23 +290,4 @@ e_simulation_status simulation_get_status()
 	}
 
 	return status;
-}
-
-
-
-
-c_simulation_view *simulation_get_remote_view_by_channel(long channel_index)
-{
-	c_simulation_view *view = NULL;
-
-	if (simulation_globals.initialized)
-	{
-		match_assert(THIS_FILE, 1408, simulation_globals.world);
-		if (simulation_globals.world->exists())
-		{
-			view = simulation_globals.world->get_view_by_channel(channel_index);
-		}
-	}
-
-	return view;
 }

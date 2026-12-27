@@ -27,6 +27,16 @@ c_simulation_game_engine_player_entity_definition g_simulation_game_engine_playe
 
 /* ---------- public code */
 
+void c_simulation_game_engine_player_entity_definition::creation_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	long *minimum_required_bits)
+{
+	match_assert(THIS_FILE, 176, minimum_required_bits);
+
+	*minimum_required_bits = 5;
+}
+
 void c_simulation_game_engine_player_entity_definition::write_creation_description_to_string(
 	s_simulation_entity const *entity,
 	s_simulation_view_telemetry_data const *telemetry_data,
@@ -54,6 +64,43 @@ void c_simulation_game_engine_player_entity_definition::write_update_description
 
 	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
 	csnzprintf(buffer, buffer_length, "player update: relevance=%5.3f: period=%d", relevance, update_period);
+}
+
+void c_simulation_game_engine_player_entity_definition::entity_creation_encode(
+	long creation_data_size,
+	void const *creation_data,
+	s_simulation_view_telemetry_data const *telemetry_data,
+	c_bitstream *packet)
+{
+	s_simulation_game_engine_player_creation_data const *player_creation_data = (s_simulation_game_engine_player_creation_data const *)creation_data;
+
+	match_assert(THIS_FILE, 400, creation_data_size==sizeof(struct s_simulation_game_engine_player_creation_data));
+	match_assert(THIS_FILE, 401, creation_data);
+	match_assert(THIS_FILE, 402, packet);
+
+	packet->push_structure("player-create", NONE, 0);
+	packet->write_integer("absolute-player-index", player_creation_data->absolute_player_index, 5);
+	packet->pop_structure("player-create", NONE);
+}
+
+bool c_simulation_game_engine_player_entity_definition::entity_creation_decode(
+	long creation_data_size,
+	void *creation_data,
+	c_bitstream *packet)
+{
+	s_simulation_game_engine_player_creation_data *player_creation_data = (s_simulation_game_engine_player_creation_data *)creation_data;
+
+	match_assert(THIS_FILE, 424, creation_data_size==sizeof(struct s_simulation_game_engine_player_creation_data));
+	match_assert(THIS_FILE, 425, creation_data);
+	match_assert(THIS_FILE, 426, packet);
+
+	packet->push_structure("player-create", NONE, 0);
+	player_creation_data->absolute_player_index = (short)packet->read_integer("absolute-player-index", 5);
+	packet->pop_structure("player-create", NONE);
+
+	bool success = player_creation_data->absolute_player_index >= 0 && player_creation_data->absolute_player_index < k_maximum_multiplayer_players;
+
+	return success;
 }
 
 bool c_simulation_game_engine_player_entity_definition::build_baseline_state_data(

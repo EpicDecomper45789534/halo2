@@ -112,6 +112,25 @@ bool c_simulation_view::get_bandwidth_events(long bandwidth_event_type_count, lo
 	return success;
 }
 
+#ifdef DEBUG
+void c_simulation_view::no_longer_authority()
+{
+	match_assert(THIS_FILE, 524, exists());
+
+	NETWORK_EVENT(_network_event_level_error, ("networking:simulation:view: view %s is no longer the authority"));
+
+	kill_view(_simulation_view_reason_no_longer_authority);
+}
+#endif
+
+long c_simulation_view::synchronous_client_get_acknowledged_update_number()
+{
+	match_assert(THIS_FILE, 1628, exists());
+	match_assert(THIS_FILE, 1629, m_view_type==_simulation_view_type_synchronous_to_remote_client);
+
+	return m_synchronous_acknowledged_update_number;
+}
+
 c_replication_control_view *c_simulation_view::get_control_view()
 {
 	match_assert(THIS_FILE, 2367, exists());
@@ -119,6 +138,75 @@ c_replication_control_view *c_simulation_view::get_control_view()
 	match_assert(THIS_FILE, 2370, m_distributed_view);
 
 	return &m_distributed_view->m_control_view;
+}
+
+void c_game_results_replicator::initialize(c_simulation_view *view)
+{
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: game results replicator being initialized"));
+
+	match_assert(THIS_FILE, 2399, view!=NULL);
+
+	m_view = view;
+	m_receiving_updates = false;
+	m_sending_updates = false;
+	m_fatal_error = false;
+}
+
+void c_game_results_replicator::destroy()
+{
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: game results replicator being destroyed"));
+
+	match_assert(THIS_FILE, 2414, !m_sending_updates);
+	match_assert(THIS_FILE, 2415, !m_receiving_updates);
+}
+
+void c_game_results_replicator::stop_sending_updates()
+{
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: stopping the sending of game result updates"));
+
+	match_assert(THIS_FILE, 2534, m_sending_updates);
+
+	m_sending_updates = false;
+}
+
+void c_game_results_replicator::stop_receiving_updates()
+{
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: stoping the reception of game result updates"));
+
+	game_results_stop_updating();
+	match_assert(THIS_FILE, 2565, m_receiving_updates);
+
+	m_receiving_updates = false;
+}
+
+bool c_game_results_replicator::handle_update(long update_number, s_game_results_incremental_update const *incremental_update)
+{
+	bool success = false;
+
+	if (m_receiving_updates)
+	{
+		if (update_number == 0 || update_number == m_update_number)
+		{
+			NETWORK_EVENT(_network_event_level_message, ("networking:simulation:view: handle_update: view %s handling game result incremental update %d", m_view->get_view_description(), update_number));
+
+			game_results_apply_incremental_update(&m_game_results_incremental, incremental_update);
+			game_results_set_incremental(&m_game_results_incremental);
+			m_update_number = update_number + 1;
+			success = true;
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:view: handle_update: view [%s] can not handle game result incremental update, expected update [%d] but received [%d]", m_view->get_view_description(), m_update_number, update_number));
+
+			m_fatal_error = true;
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, ("networking:simulation:view:game-results:handle_update: view [%s] not receiving updates", m_view->get_view_description()));
+	}
+
+	return success;
 }
 
 char const *c_simulation_view::get_death_reason_string(long death_reason)

@@ -176,6 +176,22 @@ void c_simulation_weapon_entity_definition::write_update_description_to_string(s
 	csnzprintf(buffer, buffer_length, "weapon update:%srelevance=%5.3f:period=%d", object_description, relevance, update_period);
 }
 
+bool c_simulation_weapon_entity_definition::entity_state_lossy_compare(void *state_data_a, void *state_data_b, long state_data_size)
+{
+	s_simulation_weapon_state_data *weapon_state_data_a = (s_simulation_weapon_state_data *)state_data_a;
+	s_simulation_weapon_state_data *weapon_state_data_b = (s_simulation_weapon_state_data *)state_data_b;
+	bool result;
+
+	match_assert(THIS_FILE, 888, state_data_size==sizeof(struct s_simulation_weapon_state_data));
+
+	result = c_simulation_item_entity_definition::entity_state_lossy_compare(weapon_state_data_a, weapon_state_data_b, sizeof(s_simulation_item_state_data));
+	result = result && c_bitstream::compare_quantized_reals(weapon_state_data_a->age, weapon_state_data_b->age, k_weapon_update_age_min, k_weapon_update_age_max, 7, true, false);
+	weapon_state_data_b->age = 0.0f;
+	weapon_state_data_a->age = 0.0f;
+
+	return result;
+}
+
 long c_simulation_weapon_fire_event_definition::payload_size()
 {
 	return sizeof(s_simulation_weapon_fire_event_data);
@@ -185,8 +201,8 @@ void c_simulation_weapon_fire_event_definition::minimum_required_bits(c_replicat
 {
 	s_simulation_weapon_fire_event_data const *simulation_weapon_fire_event_data = (s_simulation_weapon_fire_event_data const *)event->get_payload_data();
 
-	match_assert(THIS_FILE, 922, event);
-	match_assert(THIS_FILE, 921, out_minimum_required_bits);
+	match_assert(THIS_FILE, 993, event);
+	match_assert(THIS_FILE, 958, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 6;
 	*out_minimum_required_bits += simulation_definition_index_bits();
@@ -204,8 +220,8 @@ real c_simulation_weapon_fire_event_definition::calculate_relevance(c_replicatio
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 2551, event);
-	match_assert(THIS_FILE, 2552, telemetry_data);
+	match_assert(THIS_FILE, 993, event);
+	match_assert(THIS_FILE, 994, telemetry_data);
 
 	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
 
@@ -216,9 +232,9 @@ void c_simulation_weapon_fire_event_definition::event_payload_encode(long payloa
 {
 	s_simulation_weapon_fire_event_data const *weapon_fire_data = (s_simulation_weapon_fire_event_data const *)payload;
 
-	match_assert(THIS_FILE, 1003, payload_size==sizeof(struct s_simulation_weapon_fire_event_data));
-	match_assert(THIS_FILE, 1004, payload);
-	match_assert(THIS_FILE, 1005, packet);
+	match_assert(THIS_FILE, 1042, payload_size==sizeof(struct s_simulation_weapon_fire_event_data));
+	match_assert(THIS_FILE, 1043, payload);
+	match_assert(THIS_FILE, 1044, packet);
 
 	packet->write_integer("unit-inventory-index", weapon_fire_data->unit_inventory_index + 1, 3);
 	simulation_definition_index_encode("weapon-definition", packet, weapon_fire_data->weapon_definition_index);
@@ -244,9 +260,9 @@ bool c_simulation_weapon_fire_event_definition::event_payload_decode(long payloa
 	s_simulation_weapon_fire_event_data *weapon_fire_data = (s_simulation_weapon_fire_event_data *)payload;
 	bool decode_success = true;
 
-	match_assert(THIS_FILE, 1051, payload_size==sizeof(struct s_simulation_weapon_fire_event_data));
-	match_assert(THIS_FILE, 1052, payload);
-	match_assert(THIS_FILE, 1053, packet);
+	match_assert(THIS_FILE, 1107, payload_size==sizeof(struct s_simulation_weapon_fire_event_data));
+	match_assert(THIS_FILE, 1108, payload);
+	match_assert(THIS_FILE, 1109, packet);
 
 	weapon_fire_data->unit_inventory_index = packet->read_integer("unit-inventory-index", 3) - 1;
 	if (weapon_fire_data->unit_inventory_index != NONE)
@@ -282,8 +298,8 @@ long c_simulation_weapon_reload_event_definition::payload_size()
 
 void c_simulation_weapon_reload_event_definition::minimum_required_bits(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 1384, event);
-	match_assert(THIS_FILE, 1385, out_minimum_required_bits);
+	match_assert(THIS_FILE, 1800, event);
+	match_assert(THIS_FILE, 1801, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 0;
 }
@@ -292,8 +308,8 @@ real c_simulation_weapon_reload_event_definition::calculate_relevance(c_replicat
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 2551, event);
-	match_assert(THIS_FILE, 2552, telemetry_data);
+	match_assert(THIS_FILE, 1815, event);
+	match_assert(THIS_FILE, 1816, telemetry_data);
 
 	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
 
@@ -302,16 +318,16 @@ real c_simulation_weapon_reload_event_definition::calculate_relevance(c_replicat
 
 void c_simulation_weapon_reload_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 1443, payload_size==0);
-	match_assert(THIS_FILE, 1444, payload==NULL);
-	match_assert(THIS_FILE, 1445, packet);
+	match_assert(THIS_FILE, 1860, payload_size==0);
+	match_assert(THIS_FILE, 1861, payload==NULL);
+	match_assert(THIS_FILE, 1862, packet);
 }
 
 bool c_simulation_weapon_reload_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
 {
-	match_assert(THIS_FILE, 1458, payload_size==0);
-	match_assert(THIS_FILE, 1459, payload==NULL);
-	match_assert(THIS_FILE, 1460, packet);
+	match_assert(THIS_FILE, 1876, payload_size==0);
+	match_assert(THIS_FILE, 1877, payload==NULL);
+	match_assert(THIS_FILE, 1878, packet);
 
 	return true;
 }
@@ -323,8 +339,8 @@ long c_simulation_weapon_drop_event_definition::payload_size()
 
 void c_simulation_weapon_drop_event_definition::minimum_required_bits(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 1576, event);
-	match_assert(THIS_FILE, 1577, out_minimum_required_bits);
+	match_assert(THIS_FILE, 2005, event);
+	match_assert(THIS_FILE, 2006, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 4;
 	*out_minimum_required_bits += simulation_definition_index_bits();
@@ -334,8 +350,8 @@ real c_simulation_weapon_drop_event_definition::calculate_relevance(c_replicatio
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 2551, event);
-	match_assert(THIS_FILE, 2552, telemetry_data);
+	match_assert(THIS_FILE, 2028, event);
+	match_assert(THIS_FILE, 2029, telemetry_data);
 
 	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
 
@@ -346,9 +362,9 @@ void c_simulation_weapon_drop_event_definition::event_payload_encode(long payloa
 {
 	s_simulation_weapon_drop_event_data const *weapon_drop_data = (s_simulation_weapon_drop_event_data const *)payload;
 
-	match_assert(THIS_FILE, 1648, payload_size==sizeof(struct s_simulation_weapon_drop_event_data));
-	match_assert(THIS_FILE, 1649, payload);
-	match_assert(THIS_FILE, 1650, packet);
+	match_assert(THIS_FILE, 2078, payload_size==sizeof(struct s_simulation_weapon_drop_event_data));
+	match_assert(THIS_FILE, 2079, payload);
+	match_assert(THIS_FILE, 2080, packet);
 
 	packet->write_integer("unit-weapon-set-index", weapon_drop_data->unit_weapon_set_index, 1);
 	packet->write_integer("unit-inventory-index", weapon_drop_data->unit_inventory_index, 3);
@@ -360,9 +376,9 @@ bool c_simulation_weapon_drop_event_definition::event_payload_decode(long payloa
 	s_simulation_weapon_drop_event_data *weapon_drop_data = (s_simulation_weapon_drop_event_data *)payload;
 	bool decode_success = true;
 
-	match_assert(THIS_FILE, 1673, payload_size==sizeof(struct s_simulation_weapon_drop_event_data));
-	match_assert(THIS_FILE, 1674, payload);
-	match_assert(THIS_FILE, 1675, packet);
+	match_assert(THIS_FILE, 2104, payload_size==sizeof(struct s_simulation_weapon_drop_event_data));
+	match_assert(THIS_FILE, 2105, payload);
+	match_assert(THIS_FILE, 2106, packet);
 
 	weapon_drop_data->unit_weapon_set_index = (short)packet->read_integer("unit-weapon-set-index", 1);
 	weapon_drop_data->unit_inventory_index = (short)packet->read_integer("unit-inventory-index", 3);
@@ -380,8 +396,8 @@ long c_simulation_weapon_put_away_event_definition::payload_size()
 
 void c_simulation_weapon_put_away_event_definition::minimum_required_bits(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 1826, event);
-	match_assert(THIS_FILE, 1827, out_minimum_required_bits);
+	match_assert(THIS_FILE, 2268, event);
+	match_assert(THIS_FILE, 2269, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 4;
 	*out_minimum_required_bits += simulation_definition_index_bits();
@@ -391,8 +407,8 @@ real c_simulation_weapon_put_away_event_definition::calculate_relevance(c_replic
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 2551, event);
-	match_assert(THIS_FILE, 2552, telemetry_data);
+	match_assert(THIS_FILE, 2291, event);
+	match_assert(THIS_FILE, 2292, telemetry_data);
 
 	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
 
@@ -403,9 +419,9 @@ void c_simulation_weapon_put_away_event_definition::event_payload_encode(long pa
 {
 	s_simulation_weapon_put_away_event_data const *weapon_put_away_data = (s_simulation_weapon_put_away_event_data const *)payload;
 
-	match_assert(THIS_FILE, 1898, payload_size==sizeof(struct s_simulation_weapon_put_away_event_data));
-	match_assert(THIS_FILE, 1899, payload);
-	match_assert(THIS_FILE, 1900, packet);
+	match_assert(THIS_FILE, 2341, payload_size==sizeof(struct s_simulation_weapon_put_away_event_data));
+	match_assert(THIS_FILE, 2342, payload);
+	match_assert(THIS_FILE, 2343, packet);
 
 	packet->write_integer("unit-weapon-set-index", weapon_put_away_data->unit_weapon_set_index, 1);
 	packet->write_integer("unit-inventory-index", weapon_put_away_data->unit_inventory_index, 3);
@@ -417,9 +433,9 @@ bool c_simulation_weapon_put_away_event_definition::event_payload_decode(long pa
 	s_simulation_weapon_put_away_event_data *weapon_put_away_data = (s_simulation_weapon_put_away_event_data *)payload;
 	bool decode_success = true;
 
-	match_assert(THIS_FILE, 1923, payload_size==sizeof(struct s_simulation_weapon_put_away_event_data));
-	match_assert(THIS_FILE, 1924, payload);
-	match_assert(THIS_FILE, 1925, packet);
+	match_assert(THIS_FILE, 2367, payload_size==sizeof(struct s_simulation_weapon_put_away_event_data));
+	match_assert(THIS_FILE, 2368, payload);
+	match_assert(THIS_FILE, 2369, packet);
 
 	weapon_put_away_data->unit_weapon_set_index = (short)packet->read_integer("unit-weapon-set-index", 1);
 	weapon_put_away_data->unit_inventory_index = (short)packet->read_integer("unit-inventory-index", 3);
@@ -502,8 +518,8 @@ long c_simulation_weapon_effect_event_definition::payload_size()
 
 void c_simulation_weapon_effect_event_definition::minimum_required_bits(c_replication_outgoing_event const *event, s_simulation_view_telemetry_data const *telemetry_data, long *out_minimum_required_bits)
 {
-	match_assert(THIS_FILE, 2387, event);
-	match_assert(THIS_FILE, 2388, out_minimum_required_bits);
+	match_assert(THIS_FILE, 2859, event);
+	match_assert(THIS_FILE, 2860, out_minimum_required_bits);
 
 	*out_minimum_required_bits = 37;
 }
@@ -512,8 +528,8 @@ real c_simulation_weapon_effect_event_definition::calculate_relevance(c_replicat
 {
 	real relevance = 0.0f;
 
-	match_assert(THIS_FILE, 2551, event);
-	match_assert(THIS_FILE, 2552, telemetry_data);
+	match_assert(THIS_FILE, 2876, event);
+	match_assert(THIS_FILE, 2877, telemetry_data);
 
 	relevance = simulation_calculate_event_relevance(this, event, zero_relevance_distance, telemetry_data, NULL);
 
@@ -524,9 +540,9 @@ void c_simulation_weapon_effect_event_definition::event_payload_encode(long payl
 {
 	s_simulation_weapon_effect_event_data const *weapon_effect_data = (s_simulation_weapon_effect_event_data const *)payload;
 
-	match_assert(THIS_FILE, 2452, payload_size==sizeof(struct s_simulation_weapon_effect_event_data));
-	match_assert(THIS_FILE, 2453, payload);
-	match_assert(THIS_FILE, 2454, packet);
+	match_assert(THIS_FILE, 2925, payload_size==sizeof(struct s_simulation_weapon_effect_event_data));
+	match_assert(THIS_FILE, 2926, payload);
+	match_assert(THIS_FILE, 2927, packet);
 
 	packet->write_integer("weapon-effect-type", weapon_effect_data->effect_type, 1);
 	simulation_write_quantized_position(packet, &weapon_effect_data->position, 12, true);
@@ -537,9 +553,9 @@ bool c_simulation_weapon_effect_event_definition::event_payload_decode(long payl
 	s_simulation_weapon_effect_event_data *weapon_effect_data = (s_simulation_weapon_effect_event_data *)payload;
 	bool decode_successful = true;
 
-	match_assert(THIS_FILE, 2471, payload_size==sizeof(struct s_simulation_weapon_effect_event_data));
-	match_assert(THIS_FILE, 2472, payload);
-	match_assert(THIS_FILE, 2473, packet);
+	match_assert(THIS_FILE, 2945, payload_size==sizeof(struct s_simulation_weapon_effect_event_data));
+	match_assert(THIS_FILE, 2946, payload);
+	match_assert(THIS_FILE, 2947, packet);
 
 	weapon_effect_data->effect_type = packet->read_integer("weapon-effect-type", 1);
 	simulation_read_quantized_position(packet, &weapon_effect_data->position, 12);

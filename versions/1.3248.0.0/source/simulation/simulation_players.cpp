@@ -36,6 +36,12 @@
 
 void simulation_player_collection_apply_update(s_player_collection *collection, simulation_player_update const *player_update);
 
+bool simulation_player_update_apply_left_game(simulation_player_update const *player_update);
+bool simulation_player_update_apply_swap(simulation_player_update const *player_update);
+bool simulation_player_update_apply_remove(simulation_player_update const *player_update);
+bool simulation_player_update_apply_added(simulation_player_update const *player_update);
+bool simulation_player_update_apply_configuration(simulation_player_update const *player_update);
+
 /* ---------- public code */
 
 void c_simulation_player::destroy()
@@ -46,6 +52,99 @@ void c_simulation_player::destroy()
 	m_player_datum_index = NONE;
 	m_player_type = NONE;
 	m_world = NULL;
+}
+
+void c_simulation_player::handle_remote_synchronous_input(player_action const *action)
+{
+	match_assert(THIS_FILE, 246, action);
+	match_assert(THIS_FILE, 247, exists());
+
+	if (m_player_type == _simulation_player_type_remote_synchronous)
+	{
+		m_current_action = *action;
+		m_current_action_time = game_time_get();
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:players: handle-synchronous-input: player %d is not remote synchronous", m_player_index));
+	}
+}
+
+bool c_simulation_player::generate_action(player_action *action)
+{
+	bool action_valid = false;
+
+	match_assert(THIS_FILE, 268, action);
+	match_assert(THIS_FILE, 269, exists());
+
+	switch (m_player_type)
+	{
+	case _simulation_player_type_local_authoritative:
+	case _simulation_player_type_local_predicted:
+	case _simulation_player_type_local_zombie:
+		break;
+
+	case _simulation_player_type_remote_synchronous:
+		break;
+
+	case _simulation_player_type_remote_predicted:
+	case _simulation_player_type_remote_replicated:
+		{
+			c_simulation_view *view;
+
+			if (m_world->is_authority())
+			{
+				view = m_world->get_client_view_by_machine_identifier(&m_player_machine_identifier);
+			}
+			else
+			{
+				view = m_world->get_authority_view();
+			}
+
+			if (view != NULL)
+			{
+				c_replication_control_view *control_view = view->get_control_view();
+				if (control_view != NULL)
+				{
+					long control_index = get_control_index();
+					s_player_motion player_motion;
+
+					if (control_view->retrieve_motion(control_index, &player_motion))
+					{
+						player_action simulated_action;
+
+						simulation_game_reconstruct_simulated_action(&player_motion, &simulated_action);
+						match_assert(THIS_FILE, 314, player_action_valid(&simulated_action));
+
+						m_current_action = simulated_action;
+						m_current_action_time = game_time_get();
+					}
+				}
+			}
+		}
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 326);
+	}
+
+	if (m_player_type == _simulation_player_type_local_zombie)
+	{
+	}
+	else
+	{
+		real action_persist_time = g_network_configuration.simulation.shared.action_persist_time;
+
+		if (m_current_action_time != NONE &&
+			game_ticks_to_seconds((real)(game_time_get() - m_current_action_time)) < action_persist_time &&
+			player_action_valid(&m_current_action))
+		{
+			*action = m_current_action;
+			action_valid = true;
+		}
+	}
+
+	return action_valid;
 }
 
 bool c_simulation_player::build_motion_data(player_action const *action, bool sending_to_authority, s_player_motion *motion) const
@@ -116,4 +215,38 @@ void simulation_player_update_generate_remove(simulation_player_update *player_u
 	player_update->player_identifier = collection_player->identifier;
 
 	simulation_player_collection_apply_update(players, player_update);
+}
+
+bool simulation_players_apply_update(simulation_player_update const *player_update)
+{
+	bool update_success = false;
+
+	match_assert(THIS_FILE, 958, player_update);
+
+	NETWORK_EVENT(_network_event_level_verbose, ("simulation:players: for-real applying type %d to player %d at time %d", player_update->update_type, player_update->player_index, game_time_get()));
+
+	switch (player_update->update_type)
+	{
+	case _simulation_player_update_type_left_game:
+		update_success = simulation_player_update_apply_left_game(player_update);
+		break;
+
+	case _simulation_player_update_type_swap:
+		update_success = simulation_player_update_apply_swap(player_update);
+		break;
+
+	case _simulation_player_update_type_remove:
+		update_success = simulation_player_update_apply_remove(player_update);
+		break;
+
+	case _simulation_player_update_type_added:
+		update_success = simulation_player_update_apply_added(player_update);
+		break;
+
+	case _simulation_player_update_type_configuration:
+		update_success = simulation_player_update_apply_configuration(player_update);
+		break;
+	}
+
+	return update_success;
 }
