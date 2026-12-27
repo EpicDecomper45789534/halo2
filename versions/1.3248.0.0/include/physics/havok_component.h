@@ -33,6 +33,10 @@ enum e_rigid_body_size
     k_rigid_body_size_count
 };
 
+class hkEntity;
+long havok_entity_get_havok_component_index(hkEntity const *entity);
+long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);
+
 extern s_data_array *g_havok_component_data;
 #define havok_component_get(index) DATUM_GET(g_havok_component_data, index, c_havok_component)
 enum e_havok_group;
@@ -279,7 +283,35 @@ public:
 		return m_constraints.getSize();
 	}
 	s_physics_model_constraint_reference get_physics_model_constraint_reference(long constraint_index);
-	void get_constraint_rigid_bodies(long constraint_index, long *rigid_body_index_a, long *rigid_body_index_b);
+
+	void get_constraint_rigid_bodies(long constraint_index, long *rigid_body_index_a, long *rigid_body_index_b)
+	{
+		match_assert(HAVOK_COMPONENT_H, 570, rigid_body_index_a!=NULL);
+		match_assert(HAVOK_COMPONENT_H, 571, rigid_body_index_b!=NULL);
+
+		hkEntity *entity_a = NULL;
+		hkEntity *entity_b = NULL;
+
+		m_constraints[constraint_index].get_connected_entities(&entity_a, &entity_b);
+
+		match_assert(HAVOK_COMPONENT_H, 579, havok_component_get(havok_entity_get_havok_component_index(entity_a))==this);
+		match_assert(HAVOK_COMPONENT_H, 580, havok_entity_get_havok_component_index(entity_b)==NONE || havok_component_get(havok_entity_get_havok_component_index(entity_b))==this);
+
+		*rigid_body_index_a = havok_entity_get_havok_component_rigid_body_index(entity_a);
+		if (havok_entity_get_havok_component_index(entity_b) != NONE)
+		{
+			*rigid_body_index_b = havok_entity_get_havok_component_rigid_body_index(entity_b);
+		}
+		else
+		{
+			*rigid_body_index_b = NONE;
+		}
+	}
+
+	void get_constraint_pivots(long constraint_index, real_point3d *pivot_in_a, real_point3d *pivot_in_b)
+	{
+		m_constraints[constraint_index].get_pivots(pivot_in_a, pivot_in_b);
+	}
 
 	void pre_simulation_update();
 	void render_debug(bool render_physics_model, bool render_contact_points, bool render_constraints, bool render_vehicle_physics, bool render_mass);
@@ -511,6 +543,8 @@ private:
 		~c_constraint();
 
 		hkConstraint *get_constraint();
+		void get_connected_entities(hkEntity **entity_a, hkEntity **entity_b);
+		void get_pivots(real_point3d *pivot_in_a, real_point3d *pivot_in_b);
 
 		e_physics_model_constraint_type get_constraint_type() const
 		{

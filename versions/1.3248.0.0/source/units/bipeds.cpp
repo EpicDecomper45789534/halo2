@@ -1042,7 +1042,129 @@ bool biped_bring_ragdoll_inside_world(long biped_index, real_point3d const *safe
 	return success;
 }
 
-bool biped_bring_rigid_body_to_safe_position(long biped_index, real_point3d const *safe_position, real safe_radius, long rigid_body_index, long constraint_index, long parent_rigid_body_index, bool parent_moved);
+bool biped_bring_rigid_body_to_safe_position(long biped_index, real_point3d const *safe_position, real safe_radius, long rigid_body_index, long constraint_index, long parent_rigid_body_index, bool parent_moved)
+{
+	biped_datum *biped = biped_get(biped_index);
+	c_havok_component *havok_component = havok_component_get(biped->object.havok_component_index);
+	real_point3d rigid_body_center_of_mass_position;
+	real_matrix4x3 rigid_body_transform;
+	bool moved = false;
+
+	havok_component->get_rigid_body_center_of_mass(rigid_body_index, &rigid_body_center_of_mass_position);
+	havok_component->get_rigid_body_transform(rigid_body_index, &rigid_body_transform);
+
+	if (parent_moved || collision_test_point(_collision_test_ragdoll_bring_inside_world_flags, &rigid_body_center_of_mass_position, biped_index, NONE))
+	{
+		real const k_safe_distance = 0.025f;
+
+		if (parent_rigid_body_index != NONE)
+		{
+			real_matrix4x3 parent_rigid_body_transform;
+			real_point3d parent_rigid_body_world_pivot;
+			real_point3d old_rigid_body_world_pivot;
+			real_point3d pivot_in_a;
+			real_point3d pivot_in_b;
+			long rigid_body_index_a;
+			long rigid_body_index_b;
+			real_point3d *pivot_relative_to_parent_body;
+			real_point3d *local_pivot;
+			collision_result collision;
+			real_vector3d safe_position_to_pivot_vector;
+
+			havok_component->get_rigid_body_transform(parent_rigid_body_index, &parent_rigid_body_transform);
+			havok_component->get_constraint_pivots(constraint_index, &pivot_in_a, &pivot_in_b);
+			havok_component->get_constraint_rigid_bodies(constraint_index, &rigid_body_index_a, &rigid_body_index_b);
+			pivot_relative_to_parent_body = rigid_body_index_a == parent_rigid_body_index ? &pivot_in_a : &pivot_in_b;
+			local_pivot = rigid_body_index_a == parent_rigid_body_index ? &pivot_in_b : &pivot_in_a;
+			matrix4x3_transform_point(&parent_rigid_body_transform, pivot_relative_to_parent_body, &parent_rigid_body_world_pivot);
+			matrix4x3_transform_point(&rigid_body_transform, local_pivot, &old_rigid_body_world_pivot);
+			vector_from_points3d(safe_position, &parent_rigid_body_world_pivot, &safe_position_to_pivot_vector);
+
+			{
+				real pivot_distance = magnitude3d(&safe_position_to_pivot_vector);
+				bool pivot_is_inside = pivot_distance < (real)(safe_radius - k_safe_distance) ? true : false;
+				bool pivot_collided = false;
+				real_point3d result_pivot = parent_rigid_body_world_pivot;
+
+				if (!pivot_is_inside)
+				{
+					collision_log_begin_user(THIS_FILE, 4015, _collision_user_ragdoll);
+					pivot_collided = collision_test_vector(_collision_test_ragdoll_bring_inside_world_flags, safe_position, &safe_position_to_pivot_vector, biped_index, NONE, &collision);
+					collision_log_end_user(THIS_FILE, 4017);
+				}
+
+				if (pivot_collided)
+				{
+					match_assert(THIS_FILE, 4022, pivot_distance>_valid_real_epsilon);
+
+					real collision_distance = collision.t * pivot_distance;
+
+					if (collision_distance < (real)(safe_radius - k_safe_distance))
+					{
+						point_from_line3d(safe_position, &safe_position_to_pivot_vector, collision.t, &result_pivot);
+					}
+					else
+					{
+						real safe_t = k_safe_distance / pivot_distance;
+
+						point_from_line3d(safe_position, &safe_position_to_pivot_vector, collision.t - safe_t, &result_pivot);
+					}
+				}
+
+				/* if the rigid body does not fit there, let it hang from the pivot in the direction of the safe position */
+				{
+					real_vector3d old_to_new_pivot_vector;
+					real_point3d new_center_of_mass;
+					real_vector3d pivot_to_new_center_of_mass_vector;
+
+					vector_from_points3d(&old_rigid_body_world_pivot, &result_pivot, &old_to_new_pivot_vector);
+					point_from_line3d(&rigid_body_center_of_mass_position, &old_to_new_pivot_vector, 1.0f, &new_center_of_mass);
+					vector_from_points3d(&result_pivot, &new_center_of_mass, &pivot_to_new_center_of_mass_vector);
+
+					if (magnitude_squared3d(&pivot_to_new_center_of_mass_vector) > _valid_real_epsilon * _valid_real_epsilon &&
+						collision_test_point(_collision_test_ragdoll_bring_inside_world_flags, &new_center_of_mass, biped_index, NONE))
+					{
+						real_vector3d normalied_safety_vector;
+						real_vector3d normalized_pivot_to_new_center_of_mass_vector = pivot_to_new_center_of_mass_vector;
+						real_matrix4x3 rotation;
+
+						scale_vector3d(&safe_position_to_pivot_vector, -1.0f, &normalied_safety_vector);
+						if (normalize3d(&normalied_safety_vector) != 0.0f && normalize3d(&normalized_pivot_to_new_center_of_mass_vector) != 0.0f)
+						{
+							matrix4x3_rotation_between_vectors(&rotation, &normalized_pivot_to_new_center_of_mass_vector, &normalied_safety_vector);
+							matrix3x3_multiply(&rotation.matrix3x3, &rigid_body_transform.matrix3x3, &rigid_body_transform.matrix3x3);
+							normalize3d(&rigid_body_transform.forward);
+							normalize3d(&rigid_body_transform.left);
+							normalize3d(&rigid_body_transform.up);
+						}
+					}
+
+					{
+						real_vector3d rotated_local_pivot;
+
+						matrix3x3_transform_vector(&rigid_body_transform.matrix3x3, (real_vector3d *)local_pivot, &rotated_local_pivot);
+						point_from_line3d(&result_pivot, &rotated_local_pivot, -1.0f, &rigid_body_transform.position);
+						havok_component->set_rigid_body_transform(rigid_body_index, &rigid_body_transform);
+					}
+				}
+			}
+		}
+		else
+		{
+			real_vector3d position_to_center_of_mass_vector;
+
+			vector_from_points3d(&rigid_body_transform.position, &rigid_body_center_of_mass_position, &position_to_center_of_mass_vector);
+			rigid_body_center_of_mass_position = *safe_position;
+			rigid_body_center_of_mass_position.z -= safe_radius - k_safe_distance;
+			point_from_line3d(&rigid_body_center_of_mass_position, &position_to_center_of_mass_vector, -1.0f, &rigid_body_transform.position);
+			havok_component->set_rigid_body_transform(rigid_body_index, &rigid_body_transform);
+		}
+
+		moved = true;
+	}
+
+	return moved;
+}
 
 static bool biped_bring_ragdoll_inside_world_recursive(long biped_index, real_point3d const *safe_position, real safe_radius, c_runtime_node_to_havok_component_rigid_body_index_mapping const *node_mapping, unsigned long *havok_componet_rigid_bodies_fixed_bit_vector, long parent_rigid_body_index, bool parent_moved)
 {
@@ -1750,6 +1872,23 @@ typedef float hkReal;
 class hkVector4
 {
 public:
+	hkVector4()
+	{
+	}
+
+	hkVector4(hkVector4 const &v) : x(v.x), y(v.y), z(v.z), w(v.w)
+	{
+	}
+
+	hkVector4 &operator=(hkVector4 const &v)
+	{
+		x = v.x;
+		y = v.y;
+		z = v.z;
+		w = v.w;
+		return *this;
+	}
+
 	__declspec(align(16)) hkReal x;
 	hkReal y;
 	hkReal z;
@@ -1800,7 +1939,7 @@ public:
 	virtual void unknown_slot_20() const;
 	virtual int getType() const;
 
-	unsigned long long m_userData;
+	unsigned long m_userData;
 };
 static_assert(sizeof(hkShape) == 0x18);
 
