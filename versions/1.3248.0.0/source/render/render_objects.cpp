@@ -46,6 +46,8 @@
 
 /* ---------- constants */
 
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < k_real_epsilon)
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_objects.cpp"
 
 static real const k_dead_biped_shadow_fade_begin_seconds = 2.0f;
@@ -685,6 +687,11 @@ void render_object_update_change_colors(long object_index, bool force_update)
 	}
 }
 
+static real render_object_get_function_value(ptrdiff_t object_index, string_id function_name)
+{
+	return object_get_function_value_simple(object_index, function_name);
+}
+
 long object_get_cached_render_state(long object_index)
 {
 	long cache_index = NONE;
@@ -742,9 +749,6 @@ long object_get_cached_render_state(long object_index)
 
 		if (dirty)
 		{
-			long region_count;
-			char *region_permutation_indices;
-
 			state->object_index = object_index;
 			state->refresh_frame_index = NONE;
 			state->render_frame_index = NONE;
@@ -752,13 +756,19 @@ long object_get_cached_render_state(long object_index)
 			state->distant_lights_valid = false;
 			initialize_default_shader_extern_info(&state->render_info);
 			state->render_info.context = object_index;
-			state->render_info.context_interface = object_get_function_value_simple;
+			state->render_info.context_interface = render_object_get_function_value;
 			memset(state->last_level_of_detail_rendered, NONE, sizeof(state->last_level_of_detail_rendered));
-			object_get_region_information(object_index, &region_count, &region_permutation_indices, NULL, NULL);
 
-			for (long window_index = 0; window_index < k_number_of_player_windows; window_index++)
 			{
-				memcpy(state->last_rendered_permutation_indices[window_index], region_permutation_indices, region_count);
+				long region_count;
+				char *region_permutation_indices;
+
+				object_get_region_information(object_index, &region_count, &region_permutation_indices, NULL, NULL);
+
+				for (long window_index = 0; window_index < k_number_of_player_windows; window_index++)
+				{
+					memcpy(state->last_rendered_permutation_indices[window_index], region_permutation_indices, region_count);
+				}
 			}
 
 			object->object.cached_render_state_index = cache_index;
@@ -1087,9 +1097,9 @@ static void interpolate_vector(real_vector3d *current, real_vector3d *desired, r
 	scale_vector3d(desired, 1.0f / desired_magnitude, &local_desired);
 	dot = dot_product3d(&local_current, &local_desired);
 
-	if (fabs(dot) < 1.0f - 0.0001f && current_magnitude > 0.0001f && desired_magnitude > 0.0001f)
+	if ((real)fabs(dot) < 1.0f - 0.0001f && current_magnitude > 0.0001f && desired_magnitude > 0.0001f)
 	{
-		real angle = acos(dot) * maximum_speed;
+		real angle = acosf(dot) * maximum_speed;
 
 		match_assert(THIS_FILE, 1301, realcmp(normalize3d(&local_current), 1.f));
 		match_assert(THIS_FILE, 1302, realcmp(normalize3d(&local_desired), 1.f));

@@ -48,6 +48,10 @@ enum
 
 /* ---------- prototypes */
 
+__forceinline real plane3d_distance_to_point(real_plane3d const *plane, real_point3d const *point);
+__forceinline short projection_from_vector3d(real_vector3d const *normal);
+__forceinline bool projection_sign_from_vector3d(real_vector3d const *normal, short projection);
+
 short structure_clusters_in_sphere_recursive(short cluster_index, real_point3d const *position, real radius, short maximum_count, short *intersected_indices);
 bool structure_render_surface_from_object_collision(collision_result const *collision, long render_model_index, geometry_lightmap_lookup *geometry);
 
@@ -94,7 +98,48 @@ void structures_dispose(void)
 	structure_detail_objects_dispose();
 }
 
-bool sphere_intersects_cluster_portal(structure_bsp *structure, short portal_index, real_point3d const *point, real radius);
+bool sphere_intersects_cluster_portal(structure_bsp *structure, short portal_index, real_point3d const *point, real radius)
+{
+	cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 108, structure)->cluster_portals, portal_index, cluster_portal);
+	real distance;
+
+	match_assert(THIS_FILE, 109, portal);
+	distance = plane3d_distance_to_point(
+		TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 110, structure)->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d),
+		point);
+
+	if ((real)fabs(distance) < radius)
+	{
+		if (distance_squared3d(point, &portal->centroid) < (portal->bounding_radius + radius) * (portal->bounding_radius + radius))
+		{
+			real_point2d projected_points[MAXIMUM_VERTICES_PER_CLUSTER_PORTAL];
+			real_plane3d *cluster_portal_plane = TAG_BLOCK_GET_ELEMENT(&global_bsp3d_get()->planes, portal->plane_index, real_plane3d);
+			short projection = projection_from_vector3d(&cluster_portal_plane->n);
+			bool sign = projection_sign_from_vector3d(&cluster_portal_plane->n, projection);
+			real_point3d projected_centroid3d;
+			real_point2d projected_centroid2d;
+			short vertex_index;
+			real projected_radius;
+
+			point_from_line3d(point, &cluster_portal_plane->n, (-distance), &projected_centroid3d);
+			project_point3d(&projected_centroid3d, projection, sign, &projected_centroid2d);
+
+			for (vertex_index = 0; vertex_index < portal->vertices.count; vertex_index++)
+			{
+				project_point3d(TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 133, portal)->vertices, vertex_index, real_point3d), projection, sign, &projected_points[vertex_index]);
+			}
+
+			projected_radius = square_root(radius * radius - distance * distance);
+
+			if (convex_hull2d_test_circle((short)portal->vertices.count, projected_points, &projected_centroid2d, projected_radius))
+			{
+				return true;
+			}
+		}
+	}
+
+	return false;
+}
 
 short structure_clusters_in_bitvector(unsigned long const *cluster_bitvector, short maximum_count, short *intersected_indices, short *out_actual_cluster_count)
 {
@@ -716,4 +761,8 @@ void structure_cluster_get_bounding_sphere(long cluster_index, real_point3d *cen
 	box_max.y = cluster->bounds.y1;
 	box_max.z = cluster->bounds.z1;
 	*radius = distance3d(center, &box_max);
+}
+
+void render_debug_fog_planes(void)
+{
 }
