@@ -72,6 +72,8 @@
 
 #include <stdlib.h>
 #undef memset
+#undef memcpy
+#undef memcmp
 
 /* ---------- constants */
 
@@ -225,13 +227,15 @@ void user_interface_set_xbox_live_lobby(bool xbox_live_lobby);
 bool user_interface_game_settings_get_map(s_halo_guid *campaign_id, s_halo_guid *map_id, s_map_id const **custom_map_id);
 struct s_mcc_game_variant;
 bool user_interface_game_settings_set_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);
+bool user_interface_game_settings_set_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
+s_halo_guid user_interface_get_automation_variant_map_guid(void); /* interface/user_interface_automation.cpp */
 struct s_campaign_level_id;
 s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level(s_campaign_level_id const *map_id);
 s_campaign_ui_level_definition const *levels_get_ui_campaign_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
 
 int __cdecl sort_network_player_indices_by_team(void const *a, void const *b);
 static bool current_map_and_game_valid();
-static __declspec(noinline) long get_maximum_teams();
+static long get_maximum_teams();
 static bool should_strobe(e_session_game_start_status status);
 static void user_backing_out(e_controller_index controller_index);
 static void delay_or_cancel_countdown_if_running(e_controller_index controller_index);
@@ -244,8 +248,11 @@ static bool map_download_confirmed(e_controller_index controller_index);
 static bool map_download_overwrite_confirmed(e_controller_index controller_index);
 bool map_missing_confirmed(e_controller_index controller_index);
 static bool map_download_error_confirmed(e_controller_index controller_index);
-static __declspec(noinline) void clear_game_variant_validation();
-bool update_custom_map_validation();
+void clear_game_variant_validation();
+static void clear_custom_map_validation();
+static bool update_game_variant_validation();
+static bool update_custom_map_validation();
+static bool set_default_map_and_game();
 static bool can_change_teams(s_game_variant const *variant);
 
 /* ---------- globals */
@@ -270,13 +277,16 @@ static wchar_t const *player_list_button_text[k_language_count] =
 };
 
 /* The game variant and the custom map that were chosen last, while Xbox Live looks at their names. */
-s_game_variant g_validated_game_variant;
-s_map_id const *g_validated_custom_map_id;
-bool g_validated_game_variant_valid;
-bool g_validated_custom_map_valid;
-long g_custom_map_validation_state = _name_validation_none;
-long g_game_variant_validation_state = _name_validation_none;
-bool g_replace_invalid_map_and_variant = false;
+static struct s_name_validation_globals
+{
+	s_game_variant game_variant;
+	s_map_id const *custom_map_id;
+	bool game_variant_valid;
+	bool custom_map_valid;
+	long custom_map_state;                        /* e_name_validation_state, as is the next one */
+	long game_variant_state;
+	bool replace_invalid_map_and_variant;
+} g_name_validation_globals;
 
 /* networking/online/online_cheater.cpp */
 extern bool g_cheater_test_enabled;
@@ -387,19 +397,16 @@ void c_screen_multiplayer_pregame_lobby::initialize(c_screen_widget_setup_parame
 
 	c_button_widget *buttons_with_players_and_text_entry[] = { &m_start_game_button, &m_game_setup_button, &m_find_game_button, &m_player_list_button, &m_text_entry };
 	c_button_widget *buttons_with_text_entry[] = { &m_start_game_button, &m_game_setup_button, &m_text_entry };
-	s_screen_layout_map layout_map = {
-		NULL,
-		1,
-		{
-			{
-				user_interface_is_xbox_live_lobby() ? (long)NUMBEROF(buttons_with_players_and_text_entry) : (long)NUMBEROF(buttons_with_text_entry),
-				user_interface_is_xbox_live_lobby() ? buttons_with_players_and_text_entry : buttons_with_text_entry,
-				NULL,
-				0
-			}
-		}
-	};
-	setup_from_tag(tag_index, &layout_map);
+	if (!user_interface_is_xbox_live_lobby())
+	{
+		s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons_with_text_entry), buttons_with_text_entry, NULL, 0 } } };
+		setup_from_tag(tag_index, &layout_map);
+	}
+	else
+	{
+		s_screen_layout_map layout_map = { NULL, 1, { { NUMBEROF(buttons_with_players_and_text_entry), buttons_with_players_and_text_entry, NULL, 0 } } };
+		setup_from_tag(tag_index, &layout_map);
+	}
 
 	connect(&m_start_game_button.m_pressed_signal, &m_start_game_button_slot);
 	connect(&m_game_setup_button.m_pressed_signal, &m_game_setup_button_slot);
@@ -463,9 +470,7 @@ void c_screen_multiplayer_pregame_lobby::initialize(c_screen_widget_setup_parame
 		m_text_chat_log.disable_escape_characters();
 	}
 
-	g_validated_custom_map_valid = false;
-	g_validated_custom_map_id = NULL;
-	g_custom_map_validation_state = _name_validation_none;
+	clear_custom_map_validation();
 	clear_game_variant_validation();
 }
 
@@ -577,11 +582,11 @@ void c_screen_multiplayer_pregame_lobby::update_header_and_button_key(
 		{
 			if (is_leader)
 			{
-				header_string = (string_id)0x27000229; /* _string_id_button_key_countdown_in_progress_cancel */
+				header_string = _string_id_button_key_countdown_in_progress_cancel;
 			}
 			else
 			{
-				header_string = (string_id)0x20000228; /* _string_id_button_key_countdown_in_progress */
+				header_string = _string_id_button_key_countdown_in_progress;
 			}
 		}
 		else
@@ -592,24 +597,30 @@ void c_screen_multiplayer_pregame_lobby::update_header_and_button_key(
 
 				if (user_interface_squad_get_server_xuid(&server))
 				{
-					text_widget->set_string_from_string_id(user_interface_favorites_get()->is_favorite(&server) ? (string_id)0x1100091b /* _string_id_y_remove_favorite */ : (string_id)0xe00091a /* _string_id_y_add_favorite */);
+					text_widget->set_string_from_string_id(user_interface_favorites_get()->is_favorite(&server) ? _string_id_y_remove_favorite : _string_id_y_add_favorite);
 				}
 			}
 
 			if (is_leader)
 			{
-				header_string = (string_id)0x25000225; /* _string_id_button_key_squad_leader_teams_enabled */
-				if (!can_change_teams(variant))
+				if (can_change_teams(variant))
 				{
-					header_string = (string_id)0x26000224; /* _string_id_button_key_squad_leader_teams_disabled */
+					header_string = _string_id_button_key_squad_leader_teams_enabled;
+				}
+				else
+				{
+					header_string = _string_id_button_key_squad_leader_teams_disabled;
 				}
 			}
 			else
 			{
-				header_string = (string_id)0x1d000227; /* _string_id_button_key_peon_teams_enabled */
-				if (!can_change_teams(variant))
+				if (can_change_teams(variant))
 				{
-					header_string = (string_id)0x1e000226; /* _string_id_button_key_peon_teams_disabled */
+					header_string = _string_id_button_key_peon_teams_enabled;
+				}
+				else
+				{
+					header_string = _string_id_button_key_peon_teams_disabled;
 				}
 			}
 		}
@@ -628,7 +639,6 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 	long network_player_count,
 	bool is_leader)
 {
-	string_id vote_result_string = _string_id_empty_string;
 	string_id vote_string = _string_id_empty_string;
 	bool local_player_misses_map = false;
 	bool other_player_misses_map = false;
@@ -638,6 +648,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 	wchar_t const *match_variant;
 	wchar_t const *match_map;
 	long decision = _vote_decision_none;
+	string_id vote_result_string = _string_id_empty_string;
 	long sponsor_player_index;
 	short votes_for;
 	short votes_against;
@@ -700,16 +711,16 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 			case _ballot_type_none:
 				break;
 			case _ballot_type_unknown1:
-				vote_string = (string_id)0x1a00095a; /* _string_id_current_vote_proposal_skip */
+				vote_string = _string_id_current_vote_proposal_skip;
 				break;
 			case _ballot_type_unknown2:
-				vote_string = (string_id)0x1d000959; /* _string_id_current_vote_proposal_rematch */
+				vote_string = _string_id_current_vote_proposal_rematch;
 				break;
 			case _ballot_type_custom_match:
-				vote_string = (string_id)0x1b00095c; /* _string_id_current_vote_proposal_match */
+				vote_string = _string_id_current_vote_proposal_match;
 				break;
 			case _ballot_type_boot_player:
-				vote_string = (string_id)0x1a00095b; /* _string_id_current_vote_proposal_boot */
+				vote_string = _string_id_current_vote_proposal_boot;
 				break;
 			default:
 				match_unreachable(THIS_FILE, 825);
@@ -721,14 +732,14 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 			vote_status_text_block->set_visible(true);
 
 			match_assert(THIS_FILE, 834, vote_tally_text_block);
-			vote_tally_text_block->set_string_from_string_id((string_id)0x9000955); /* _string_id_yes_votes */
+			vote_tally_text_block->set_string_from_string_id(_string_id_yes_votes);
 			vote_tally_text_block->set_visible(true);
 
 			if (ballot_type != _ballot_type_none)
 			{
 				g_last_ballot_type = ballot_type;
 				match_assert(THIS_FILE, 846, vote_countdown_text_block);
-				vote_countdown_text_block->set_string_from_string_id((string_id)0x13000958); /* _string_id_vote_time_remaining */
+				vote_countdown_text_block->set_string_from_string_id(_string_id_vote_time_remaining);
 				vote_countdown_text_block->set_visible(true);
 			}
 		}
@@ -762,7 +773,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 			case _session_game_start_status_need_teams:
 				if (user_interface_is_active_mode_coop())
 				{
-					string = (string_id)0xe0001fa; /* _string_id_coop_takes_two */
+					string = _string_id_coop_takes_two;
 				}
 				else
 				{
@@ -770,28 +781,28 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 					switch (maximum_teams)
 					{
 					case 2:
-						string = (string_id)0xc0001f3; /* _string_id_need_2_teams */
+						string = _string_id_need_2_teams;
 						break;
 					case 3:
-						string = (string_id)0xc0001f4; /* _string_id_need_3_teams */
+						string = _string_id_need_3_teams;
 						break;
 					case 4:
-						string = (string_id)0xc0001f5; /* _string_id_need_4_teams */
+						string = _string_id_need_4_teams;
 						break;
 					case 5:
-						string = (string_id)0xc0001f6; /* _string_id_need_5_teams */
+						string = _string_id_need_5_teams;
 						break;
 					case 6:
-						string = (string_id)0xc0001f7; /* _string_id_need_6_teams */
+						string = _string_id_need_6_teams;
 						break;
 					case 7:
-						string = (string_id)0xc0001f8; /* _string_id_need_7_teams */
+						string = _string_id_need_7_teams;
 						break;
 					case 8:
-						string = (string_id)0xc0001f9; /* _string_id_need_8_teams */
+						string = _string_id_need_8_teams;
 						break;
 					default:
-						string = (string_id)0xc0001f3; /* _string_id_need_2_teams */
+						string = _string_id_need_2_teams;
 						break;
 					}
 				}
@@ -801,26 +812,26 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 					long delaying_player = user_interface_squad_get_countdown_delaying_player();
 					if (delaying_player != NONE)
 					{
-						string = user_interface_squad_is_player_leader(delaying_player) ? (string_id)0x1200021b /* _string_id_countdown_canceled */ : (string_id)0x1b00021a /* _string_id_countdown_delayed_by_player */;
+						string = user_interface_squad_is_player_leader(delaying_player) ? _string_id_countdown_canceled : _string_id_countdown_delayed_by_player;
 					}
 					else if (user_interface_squad_is_countdown_delayed_for_precaching())
 					{
-						string = user_interface_is_active_mode_coop() ? (string_id)0x15000161 /* _string_id_loading_large_content */ : (string_id)0xa000216 /* _string_id_precaching */;
+						string = user_interface_is_active_mode_coop() ? _string_id_loading_large_content : _string_id_precaching;
 					}
 					else
 					{
-						string = is_leader ? (string_id)0x200001fe /* _string_id_game_start_countdown_in_progress */ : (string_id)0x2b000219 /* _string_id_game_start_countdown_in_progress_not_leader */;
+						string = is_leader ? _string_id_game_start_countdown_in_progress : _string_id_game_start_countdown_in_progress_not_leader;
 					}
 				}
 				break;
 			case _session_game_start_status_not_leader:
 				if (user_interface_squad_get_game_setup_changing())
 				{
-					string = (string_id)0x170001fc; /* _string_id_waiting_on_squad_leader */
+					string = _string_id_waiting_on_squad_leader;
 				}
 				else
 				{
-					string = user_interface_squad_is_hosted_by_server() ? (string_id)0x100001fb /* _string_id_not_squad_leader */ : (string_id)0xc000992 /* _string_id_party_leader */;
+					string = user_interface_squad_is_hosted_by_server() ? _string_id_not_squad_leader : _string_id_party_leader;
 				}
 				break;
 			default:
@@ -829,7 +840,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 					show_map_download_dialog();
 				}
 				string = get_game_start_status_string_id(status);
-				if (string == (string_id)0xf00020a /* _string_id_missing_content */)
+				if (string == _string_id_missing_content)
 				{
 					long map_id;
 
@@ -845,7 +856,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 
 			if (status == _session_game_start_status_ready)
 			{
-				match_vassert(THIS_FILE, 985, string == (string_id)0x240001fd, "string == _string_id_game_start_when_you_get_off_your_ass");
+				match_vassert(THIS_FILE, 985, string == _string_id_game_start_when_you_get_off_your_ass, "string == _string_id_game_start_when_you_get_off_your_ass");
 				if (user_interface_squad_get_player_count() > user_interface_squad_get_best_host_estimated_maximum_player_count())
 				{
 					string = get_local_string_id(_lobby_string_list_general, _lobby_string_too_many_players_for_host);
@@ -881,46 +892,46 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 			switch (g_last_ballot_type)
 			{
 			case _ballot_type_none:
-				vote_result_string = (string_id)0x2100095d; /* _string_id_current_vote_proposal_no_proposal */
+				vote_result_string = _string_id_current_vote_proposal_no_proposal;
 				break;
 			case _ballot_type_unknown1:
 				if (decision == _vote_decision_passed)
 				{
-					vote_result_string = (string_id)0x10000983; /* _string_id_skip_vote_passed */
+					vote_result_string = _string_id_skip_vote_passed;
 				}
 				else if (decision == _vote_decision_denied)
 				{
-					vote_result_string = (string_id)0x10000984; /* _string_id_skip_vote_denied */
+					vote_result_string = _string_id_skip_vote_denied;
 				}
 				break;
 			case _ballot_type_unknown2:
 				if (decision == _vote_decision_passed)
 				{
-					vote_result_string = (string_id)0x13000985; /* _string_id_rematch_vote_passed */
+					vote_result_string = _string_id_rematch_vote_passed;
 				}
 				else if (decision == _vote_decision_denied)
 				{
-					vote_result_string = (string_id)0x13000986; /* _string_id_rematch_vote_denied */
+					vote_result_string = _string_id_rematch_vote_denied;
 				}
 				break;
 			case _ballot_type_custom_match:
 				if (decision == _vote_decision_passed)
 				{
-					vote_result_string = (string_id)0x18000987; /* _string_id_custom_match_vote_passed */
+					vote_result_string = _string_id_custom_match_vote_passed;
 				}
 				else if (decision == _vote_decision_denied)
 				{
-					vote_result_string = (string_id)0x18000988; /* _string_id_custom_match_vote_denied */
+					vote_result_string = _string_id_custom_match_vote_denied;
 				}
 				break;
 			case _ballot_type_boot_player:
 				if (decision == _vote_decision_passed)
 				{
-					vote_result_string = (string_id)0x10000981; /* _string_id_boot_vote_passed */
+					vote_result_string = _string_id_boot_vote_passed;
 				}
 				else if (decision == _vote_decision_denied)
 				{
-					vote_result_string = (string_id)0x10000982; /* _string_id_boot_vote_denied */
+					vote_result_string = _string_id_boot_vote_denied;
 				}
 				break;
 			default:
@@ -930,7 +941,7 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 		}
 		else
 		{
-			vote_result_string = (string_id)0x14000966; /* _string_id_vote_result_canceled */
+			vote_result_string = _string_id_vote_result_canceled;
 		}
 
 		match_assert(THIS_FILE, 1079, vote_countdown_text_block);
@@ -942,14 +953,14 @@ void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
 	{
 		c_text_widget *leader_text = try_and_get_nth_text_widget(_lobby_text_dedicated_server_leader);
 
-		leader_text->set_string_from_string_id((string_id)0x13000993); /* _string_id_server_party_leader */
+		leader_text->set_string_from_string_id(_string_id_server_party_leader);
 		update_dedicated_server_bitmap(true);
 	}
 	else
 	{
 		c_text_widget *leader_text = try_and_get_nth_text_widget(_lobby_multiplayer_text_not_leader);
 
-		leader_text->set_string_from_string_id((string_id)0xc000992); /* _string_id_party_leader */
+		leader_text->set_string_from_string_id(_string_id_party_leader);
 	}
 }
 
@@ -1200,31 +1211,31 @@ void c_screen_multiplayer_pregame_lobby::update_game_player_listing(
 						switch (m_desired_team_modes[controller].team_index)
 						{
 						case _multiplayer_team_red:
-							override_string = (string_id)0x500021c; /* _string_id_team0 */
+							override_string = _string_id_team0;
 							break;
 						case _multiplayer_team_blue:
-							override_string = (string_id)0x500021d; /* _string_id_team1 */
+							override_string = _string_id_team1;
 							break;
 						case _multiplayer_team_green:
-							override_string = (string_id)0x500021e; /* _string_id_team2 */
+							override_string = _string_id_team2;
 							break;
 						case _multiplayer_team_yellow:
-							override_string = (string_id)0x500021f; /* _string_id_team3 */
+							override_string = _string_id_team3;
 							break;
 						case _multiplayer_team_purple:
-							override_string = (string_id)0x5000220; /* _string_id_team4 */
+							override_string = _string_id_team4;
 							break;
 						case _multiplayer_team_orange:
-							override_string = (string_id)0x5000221; /* _string_id_team5 */
+							override_string = _string_id_team5;
 							break;
 						case _multiplayer_team_brown:
-							override_string = (string_id)0x5000222; /* _string_id_team6 */
+							override_string = _string_id_team6;
 							break;
 						case _multiplayer_team_grey:
-							override_string = (string_id)0x5000223; /* _string_id_team7 */
+							override_string = _string_id_team7;
 							break;
 						case _game_team_none:
-							override_string = (string_id)0x90001ce; /* _string_id_observers */
+							override_string = _string_id_observers;
 							break;
 						default:
 							override_string = _string_id_empty_string;
@@ -1505,6 +1516,14 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 		{
 			switch (event->type)
 			{
+			case _event_type_mouse_click:
+				handled = handle_text_chat_mouse_event(event);
+				if (m_text_entry.has_focus())
+				{
+					m_text_entry.set_focus(_user_interface_focus_controller, false);
+					set_focus(_user_interface_focus_controller, true);
+				}
+				break;
 			case _event_type_button_press:
 				switch (event->component)
 				{
@@ -1537,6 +1556,18 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 						start_game(event->controller);
 					}
 					break;
+				case _controller_component_button_y:
+					if (user_interface_squad_session_class_is_xbox_live() && user_interface_squad_is_dedicated())
+					{
+						t_xuid server = 0;
+
+						if (user_interface_squad_get_server_xuid(&server))
+						{
+							user_interface_change_favorite(&server);
+						}
+					}
+					handled = true;
+					break;
 				case _controller_component_button_x:
 					if (m_desired_team_modes[event->controller].active)
 					{
@@ -1556,18 +1587,6 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 						handled = true;
 					}
 					break;
-				case _controller_component_button_y:
-					if (user_interface_squad_session_class_is_xbox_live() && user_interface_squad_is_dedicated())
-					{
-						t_xuid server = 0;
-
-						if (user_interface_squad_get_server_xuid(&server))
-						{
-							user_interface_change_favorite(&server);
-						}
-					}
-					handled = true;
-					break;
 				case _controller_component_button_white:
 					display_previous_game_statistics(event->controller);
 					break;
@@ -1575,53 +1594,10 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 					break;
 				}
 				break;
-			case _event_type_tab_up:
-				if (m_desired_team_modes[event->controller].active)
+			case _event_type_character:
+				if (event->component == k_tab_key_code)
 				{
-					handled = true;
-				}
-				else
-				{
-					c_user_interface_widget *focused_widget = get_focused_widget(NULL);
-
-					if (focused_widget == &m_find_game_button)
-					{
-						if (m_start_game_button.get_visible())
-						{
-							transfer_focus_to_child(&m_start_game_button);
-						}
-					}
-					else if (focused_widget == &m_player_list_button)
-					{
-						if (m_game_setup_button.get_visible())
-						{
-							transfer_focus_to_child(&m_game_setup_button);
-						}
-					}
-					else if (focused_widget == &m_start_game_button)
-					{
-						transfer_focus_to_child(&m_text_entry);
-					}
-					else if (focused_widget == &m_game_setup_button)
-					{
-						transfer_focus_to_child(&m_text_entry);
-					}
-					else if (focused_widget == &m_text_entry)
-					{
-						if (m_player_list_button.get_visible())
-						{
-							transfer_focus_to_child(&m_player_list_button);
-						}
-						else if (m_game_setup_button.get_visible())
-						{
-							transfer_focus_to_child(&m_game_setup_button);
-						}
-					}
-					else
-					{
-						transfer_focus_to_child(&m_text_entry);
-					}
-					handled = true;
+					display_previous_game_statistics(event->controller);
 				}
 				break;
 			case _event_type_tab_left:
@@ -1695,18 +1671,49 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 					handled = true;
 				}
 				break;
-			case _event_type_mouse_click:
-				handled = handle_text_chat_mouse_event(event);
-				if (m_text_entry.has_focus())
+			case _event_type_tab_up:
+				if (m_desired_team_modes[event->controller].active)
 				{
-					m_text_entry.set_focus(_user_interface_focus_controller, false);
-					set_focus(_user_interface_focus_controller, true);
+					handled = true;
 				}
-				break;
-			case _event_type_character:
-				if (event->component == k_tab_key_code)
+				else
 				{
-					display_previous_game_statistics(event->controller);
+					c_user_interface_widget *focused_widget = get_focused_widget(NULL);
+
+					if (focused_widget == &m_find_game_button)
+					{
+						if (m_start_game_button.get_visible())
+						{
+							transfer_focus_to_child(&m_start_game_button);
+						}
+					}
+					else if (focused_widget == &m_player_list_button)
+					{
+						if (m_game_setup_button.get_visible())
+						{
+							transfer_focus_to_child(&m_game_setup_button);
+						}
+					}
+					else if (focused_widget == &m_start_game_button || focused_widget == &m_game_setup_button)
+					{
+						transfer_focus_to_child(&m_text_entry);
+					}
+					else if (focused_widget == &m_text_entry)
+					{
+						if (m_player_list_button.get_visible())
+						{
+							transfer_focus_to_child(&m_player_list_button);
+						}
+						else if (m_game_setup_button.get_visible())
+						{
+							transfer_focus_to_child(&m_game_setup_button);
+						}
+					}
+					else
+					{
+						transfer_focus_to_child(&m_text_entry);
+					}
+					handled = true;
 				}
 				break;
 			case _event_type_automation:
@@ -1754,6 +1761,334 @@ bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
 	else
 	{
 		handled = true;
+	}
+
+	return handled;
+}
+
+bool c_screen_multiplayer_pregame_lobby::handle_automation_event(s_event_record *event)
+{
+	bool handled = false;
+	bool is_leader = user_interface_squad_is_leader();
+
+	match_assert(THIS_FILE, 2025, event!=NULL);
+	match_assert(THIS_FILE, 2026, event->type==_event_type_automation);
+
+	if (!user_interface_squad_in_or_after_countdown())
+	{
+		s_game_variant const *variant = user_interface_game_settings_get_game_variant();
+		bool teams_enabled = variant != NULL ? variant->game_engine_flags.test(_game_engine_teams_enabled_bit) : false;
+		if (teams_enabled)
+		{
+			for (e_controller_index controller = user_interface_controller_get_next_controller(k_no_controller);
+				controller != k_no_controller;
+				controller = user_interface_controller_get_next_controller(controller))
+			{
+				long player_index = user_interface_squad_get_player_at_local_controller(controller);
+				if (player_index != NONE && user_interface_squad_is_player_valid(player_index))
+				{
+					long desired_team = user_interface_get_automation_desired_team_index_for_controller(controller);
+					if (desired_team == NONE)
+					{
+						desired_team = (player_index & 1) != 0 ? 1 : 0;
+					}
+					user_interface_controller_set_desired_team_index(controller, desired_team);
+					user_interface_controller_update_network_properties(controller);
+				}
+			}
+		}
+
+		switch (event->event_value)
+		{
+		case _automation_mode_splitscreen_multiplayer:
+			{
+				s_event_record simulated_event;
+				memcpy(&simulated_event, event, sizeof(s_event_record));
+				simulated_event.type = _event_type_button_press;
+				button_clicked(&simulated_event, _lobby_button_start_game);
+			}
+			break;
+		case _automation_mode_system_link_auto:
+		case _automation_mode_system_link_auto_host:
+		case _automation_mode_system_link_auto_join:
+		case _automation_mode_system_link_manual:
+		case _automation_mode_xbox_live_auto:
+		case _automation_mode_xbox_live_auto_host:
+		case _automation_mode_xbox_live_auto_join:
+		case _automation_mode_xbox_live_manual:
+		case _automation_mode_matchmaking:
+			{
+				bool can_proceed = true;
+				long desired_local_player_count = user_interface_get_automation_desired_local_user_count();
+				long desired_network_player_count = user_interface_get_automation_desired_network_game_player_count();
+
+				if (can_proceed)
+				{
+					if (can_proceed && desired_local_player_count > desired_network_player_count)
+					{
+						NETWORK_EVENT(_network_event_level_error, (
+							"matchmaking:automation: bad automation settings, desired local player > network player count ([%d]/[%d])",
+							desired_local_player_count,
+							desired_network_player_count));
+						can_proceed = false;
+					}
+					if (can_proceed && desired_network_player_count > k_network_maximum_players_per_session)
+					{
+						NETWORK_EVENT(_network_event_level_error, (
+							"matchmaking:automation: bad automation settings, desired network player count too large ([%d])",
+							desired_network_player_count));
+						can_proceed = false;
+					}
+				}
+
+				if (can_proceed && is_leader && event->event_value == _automation_mode_matchmaking && desired_local_player_count < desired_network_player_count)
+				{
+					if (!m_automation_gathering &&
+						!user_interface_join_squad_active() &&
+						user_interface_squad_get_player_count() < desired_network_player_count)
+					{
+						s_transport_secure_address local_secure_address;
+						bool have_local_address = transport_secure_address_get(&local_secure_address, NULL);
+
+						if (!m_available_squads_initialized)
+						{
+							user_interface_available_squads_initialize(true, NULL);
+							m_available_squads_initialized = true;
+						}
+
+						long squad_index = user_interface_available_squads_iterate(m_last_available_squad_index);
+						while (squad_index != NONE)
+						{
+							s_network_squad_status_data const *status = user_interface_available_squad_get_status(squad_index);
+							s_available_session *session = user_interface_available_squad_get(squad_index);
+							if (session != NULL && session->connect_established && session->status_data_valid)
+							{
+								bool suitable = true;
+								if (!network_build_is_compatible(status->executable_type, status->executable_version, status->compatible_version))
+								{
+									suitable = false;
+								}
+								if (!have_local_address || transport_secure_address_compare(&status->host_address, &local_secure_address))
+								{
+									suitable = false;
+								}
+								if (status->open_public_slot_count + status->current_public_players != desired_network_player_count)
+								{
+									suitable = false;
+								}
+								if (status->open_public_slot_count < desired_local_player_count)
+								{
+									suitable = false;
+								}
+								if (suitable)
+								{
+									user_interface_join_available_squad(squad_index, event->controller);
+									m_last_available_squad_index = squad_index;
+									break;
+								}
+							}
+							squad_index = user_interface_available_squads_iterate(squad_index);
+						}
+
+						if (squad_index == NONE)
+						{
+							if (user_interface_available_squads_is_search_complete())
+							{
+								NETWORK_EVENT(_network_event_level_message, (
+									"matchmaking:automation: failed to find squad gathering %d players (we have %d local players) ... switching to gathering",
+									desired_network_player_count,
+									desired_local_player_count));
+								m_automation_gathering = true;
+								m_automation_gather_start_time = network_time_get();
+							}
+						}
+					}
+
+					if (m_automation_gathering && network_time_since(m_automation_gather_start_time) >= k_automation_gather_timeout_milliseconds)
+					{
+						NETWORK_EVENT(_network_event_level_message, (
+							"matchmaking:automation: failed to gather squad of %d players (currently have %d players) ... switching to searching",
+							desired_network_player_count,
+							user_interface_squad_get_player_count()));
+						m_automation_gathering = false;
+					}
+
+					if (m_automation_gathering)
+					{
+						if (m_available_squads_initialized)
+						{
+							user_interface_available_squads_dispose();
+							m_available_squads_initialized = false;
+						}
+
+						if (user_interface_squad_get_maximum_player_count() != desired_network_player_count)
+						{
+							if (!user_interface_squad_set_maximum_player_count(desired_network_player_count))
+							{
+								NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: failed to set maximum player count"));
+								can_proceed = false;
+							}
+						}
+
+						if (user_interface_squad_get_player_count() > desired_network_player_count)
+						{
+							long players_to_boot = user_interface_squad_get_player_count() - desired_network_player_count;
+							match_assert(THIS_FILE, 2240, players_to_boot>0);
+
+							for (long i = 0; i < k_network_maximum_players_per_session; i++)
+							{
+								if (user_interface_squad_is_player_valid(i) &&
+									!user_interface_squad_is_local_player(i) &&
+									user_interface_squad_boot_player(i))
+								{
+									players_to_boot--;
+									if (players_to_boot == 0)
+									{
+										break;
+									}
+								}
+							}
+
+							if (players_to_boot > 0)
+							{
+								NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: failed boot enough players"));
+								can_proceed = false;
+							}
+						}
+					}
+				}
+
+				if (can_proceed && is_leader)
+				{
+					s_game_variant variant;
+					build_default_game_variant(&variant, user_interface_get_automation_variant_type());
+					if (user_interface_game_settings_set_game_variant(&variant, NULL))
+					{
+						s_halo_guid map_id = user_interface_get_automation_variant_map_guid();
+						if (!user_interface_game_settings_set_map(k_empty_campaign_id, map_id))
+						{
+							NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: failed to set mp map to the desired one"));
+							can_proceed = false;
+						}
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: failed to set variant to the desired one"));
+						can_proceed = false;
+					}
+				}
+
+				if (can_proceed && is_leader)
+				{
+					bool ready_to_start = false;
+					wchar_t const *desired_session_name = user_interface_get_automation_desired_network_session_name();
+					if (desired_session_name == NULL || desired_session_name[0] == L'\0')
+					{
+						NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: desired session name was not specified"));
+						can_proceed = false;
+					}
+					else if (!user_interface_set_squad_name(NULL, desired_session_name))
+					{
+						NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: failed to set desired session name"));
+						can_proceed = false;
+					}
+
+					if (can_proceed)
+					{
+						if (event->event_value == _automation_mode_matchmaking)
+						{
+							match_vassert(THIS_FILE, 2314, 0, "0 && \"code removal in progress\"");
+						}
+						else if (event->event_value == _automation_mode_system_link_manual ||
+							event->event_value == _automation_mode_system_link_auto_join ||
+							event->event_value == _automation_mode_xbox_live_manual ||
+							event->event_value == _automation_mode_xbox_live_auto_join)
+						{
+						}
+						else
+						{
+							long network_count = 0;
+							long local_count = 0;
+							for (long i = 0; i < k_network_maximum_players_per_session; i++)
+							{
+								if (user_interface_squad_is_player_valid(i))
+								{
+									if (user_interface_squad_is_local_player(i))
+									{
+										local_count++;
+									}
+									network_count++;
+								}
+							}
+
+							if (local_count < desired_local_player_count)
+							{
+								NETWORK_EVENT(_network_event_level_error, (
+									"matchmaking:automation: not enough local players to start the game ([%d]/[%d])",
+									local_count,
+									desired_local_player_count));
+							}
+							else if (network_count < desired_network_player_count)
+							{
+								NETWORK_EVENT(_network_event_level_error, (
+									"matchmaking:automation: not enough network players to start the game ([%d]/[%d])",
+									network_count,
+									desired_network_player_count));
+							}
+							else
+							{
+								switch (user_interface_get_session_game_start_status(NULL))
+								{
+								case _session_game_start_status_no_map_selected:
+									{
+										NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: can't start game, no map selected"));
+										ready_to_start = false;
+									}
+									break;
+								case _session_game_start_status_map_load_failure:
+									{
+										NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: can't start game, map load failed"));
+										ready_to_start = false;
+									}
+									break;
+								case _session_game_start_status_need_teams:
+									{
+										NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: can't start game, need teams"));
+										ready_to_start = false;
+									}
+									break;
+								case _session_game_start_status_not_leader:
+									{
+										NETWORK_EVENT(_network_event_level_error, ("matchmaking:automation: can't start game, not leader"));
+										ready_to_start = false;
+									}
+									break;
+								case _session_game_start_status_join_in_progress:
+								case _session_game_start_status_countdown:
+									ready_to_start = false;
+									break;
+								default:
+									ready_to_start = true;
+									break;
+								}
+							}
+						}
+					}
+
+					if (ready_to_start)
+					{
+						s_event_record simulated_event;
+						memcpy(&simulated_event, event, sizeof(s_event_record));
+						simulated_event.type = _event_type_button_press;
+						button_clicked(&simulated_event, _lobby_button_start_game);
+					}
+				}
+			}
+			break;
+		default:
+			console_printf("unhandled automation type");
+			break;
+		}
 	}
 
 	return handled;
@@ -1903,7 +2238,9 @@ void c_screen_multiplayer_pregame_lobby::update_text_chat()
 		match_assert(THIS_FILE, 2537, text_block);
 		text_block->set_string_from_string_id(notification);
 		text_block->set_visible(false);
-		user_interface_get_text_chat_receiver()->add_notification(text_block->get_text()->get_string());
+
+		c_user_interface_text *text = text_block->get_text();
+		user_interface_get_text_chat_receiver()->add_notification(text->get_string());
 	}
 
 	if (text_widget != NULL)
@@ -2421,6 +2758,24 @@ void c_screen_multiplayer_pregame_lobby::update_map_download_status()
 	}
 }
 
+static bool set_default_map_and_game()
+{
+	bool result = true;
+
+	switch (user_interface_get_active_multiplayer_mode())
+	{
+	case _active_multiplayer_mode_splitscreen_custom:
+	case _active_multiplayer_mode_system_link_custom:
+	case _active_multiplayer_mode_xbox_live_custom:
+		result = user_interface_game_settings_restore_preferred_map_and_game();
+		break;
+	default:
+		break;
+	}
+
+	return result;
+}
+
 static bool current_map_and_game_valid()
 {
 	bool valid = false;
@@ -2432,11 +2787,11 @@ static bool current_map_and_game_valid()
 
 	if (map_valid && game_variant != NULL)
 	{
-		if (campaign_id.data1 != 0 || campaign_id.data2 != 0 || campaign_id.data3 != 0 || campaign_id.tail() != 0)
+		if (!campaign_id.is_empty())
 		{
 			valid = true;
 		}
-		else if (game_variant->game_engine_index >= _game_engine_type_ctf && game_variant->game_engine_index <= _game_engine_type_assault)
+		else if (game_variant->game_engine_index >= k_first_usable_game_engine_type && game_variant->game_engine_index <= k_last_usable_game_engine_type)
 		{
 			valid = true;
 		}
@@ -2445,16 +2800,16 @@ static bool current_map_and_game_valid()
 	return valid;
 }
 
-static __declspec(noinline) long get_maximum_teams()
+static long get_maximum_teams()
 {
 	long maximum_teams = 1;
 
 	if (current_map_and_game_valid())
 	{
-		s_game_variant const *game_variant = user_interface_game_settings_get_game_variant();
 		s_halo_guid campaign_id;
 		s_halo_guid map_id;
 		s_map_id const *custom_map_id;
+		s_game_variant const *game_variant = user_interface_game_settings_get_game_variant();
 
 		user_interface_game_settings_get_map(&campaign_id, &map_id, &custom_map_id);
 
@@ -2462,8 +2817,8 @@ static __declspec(noinline) long get_maximum_teams()
 		{
 			s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&map_id));
 			if (level != NULL &&
-				game_variant->game_engine_index >= _game_engine_type_ctf &&
-				game_variant->game_engine_index <= _game_engine_type_assault)
+				game_variant->game_engine_index >= k_first_usable_game_engine_type &&
+				game_variant->game_engine_index <= k_last_usable_game_engine_type)
 			{
 				maximum_teams = level->maximum_teams[game_variant->game_engine_index];
 			}
@@ -2472,8 +2827,8 @@ static __declspec(noinline) long get_maximum_teams()
 		{
 			s_multiplayer_map_level_definition level;
 			if (levels_get_multiplayer_level_from_map_id(custom_map_id, &level) &&
-				game_variant->game_engine_index >= _game_engine_type_ctf &&
-				game_variant->game_engine_index <= _game_engine_type_assault)
+				game_variant->game_engine_index >= k_first_usable_game_engine_type &&
+				game_variant->game_engine_index <= k_last_usable_game_engine_type)
 			{
 				maximum_teams = level.maximum_teams[game_variant->game_engine_index];
 			}
@@ -2619,37 +2974,67 @@ static bool map_download_error_confirmed(e_controller_index controller_index)
 
 void c_screen_multiplayer_pregame_lobby::validate_game_variant(s_game_variant const *variant)
 {
-	g_validated_game_variant_valid = false;
-	g_validated_game_variant = *variant;
-	g_game_variant_validation_state = _name_validation_in_progress;
+	g_name_validation_globals.game_variant_valid = false;
+	memcpy(&g_name_validation_globals.game_variant, variant, sizeof(g_name_validation_globals.game_variant));
+	g_name_validation_globals.game_variant_state = _name_validation_in_progress;
 }
 
 void c_screen_multiplayer_pregame_lobby::validate_custom_map(s_map_id const *custom_map_id)
 {
-	g_validated_custom_map_valid = false;
-	g_validated_custom_map_id = custom_map_id;
-	g_custom_map_validation_state = _name_validation_in_progress;
+	g_name_validation_globals.custom_map_valid = false;
+	g_name_validation_globals.custom_map_id = custom_map_id;
+	g_name_validation_globals.custom_map_state = _name_validation_in_progress;
 }
 
-static __declspec(noinline) void clear_game_variant_validation()
+void clear_game_variant_validation()
 {
-	g_validated_game_variant_valid = false;
-	memset(&g_validated_game_variant, 0, sizeof(g_validated_game_variant));
-	g_game_variant_validation_state = _name_validation_none;
+	g_name_validation_globals.game_variant_valid = false;
+	memset(&g_name_validation_globals.game_variant, 0, sizeof(g_name_validation_globals.game_variant));
+	g_name_validation_globals.game_variant_state = _name_validation_none;
 }
 
-bool update_custom_map_validation()
+static void clear_custom_map_validation()
 {
-	if (g_custom_map_validation_state != _name_validation_in_progress)
+	g_name_validation_globals.custom_map_valid = false;
+	g_name_validation_globals.custom_map_id = NULL;
+	g_name_validation_globals.custom_map_state = _name_validation_none;
+}
+
+static bool update_game_variant_validation()
+{
+	bool done = false;
+
+	if (g_name_validation_globals.game_variant_state == _name_validation_in_progress)
+	{
+		bool valid = false;
+
+		if (online_string_verify(g_name_validation_globals.game_variant.name, &valid))
+		{
+			g_name_validation_globals.game_variant_valid = valid;
+			g_name_validation_globals.game_variant_state = _name_validation_done;
+			done = true;
+		}
+	}
+	else
+	{
+		done = true;
+	}
+
+	return done;
+}
+
+static bool update_custom_map_validation()
+{
+	if (g_name_validation_globals.custom_map_state != _name_validation_in_progress)
 	{
 		return true;
 	}
 
 	bool valid = false;
-	if (online_string_verify(g_validated_custom_map_id->map_name, &valid))
+	if (online_string_verify(g_name_validation_globals.custom_map_id->map_name, &valid))
 	{
-		g_validated_custom_map_valid = valid;
-		g_custom_map_validation_state = _name_validation_done;
+		g_name_validation_globals.custom_map_valid = valid;
+		g_name_validation_globals.custom_map_state = _name_validation_done;
 		return true;
 	}
 
@@ -2688,5 +3073,5 @@ void c_screen_multiplayer_pregame_lobby::post_render(rectangle2d const *window_b
 
 void c_screen_multiplayer_pregame_lobby::set_replace_invalid_map_and_variant(bool replace)
 {
-	g_replace_invalid_map_and_variant = replace;
+	g_name_validation_globals.replace_invalid_map_and_variant = replace;
 }

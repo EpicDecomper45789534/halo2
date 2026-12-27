@@ -135,7 +135,7 @@ struct s_header_widget
 
 /* ---------- globals */
 
-static e_desired_multiplayer_mode g_squad_browser_desired_multiplayer_mode = _desired_multiplayer_mode_custom;
+e_desired_multiplayer_mode g_squad_browser_desired_multiplayer_mode = _desired_multiplayer_mode_custom;
 static long g_currently_selected_advertised_squad_index = NONE;
 
 long k_header_widget_count = 9;
