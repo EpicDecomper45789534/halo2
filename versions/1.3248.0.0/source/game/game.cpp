@@ -1400,3 +1400,101 @@ bool game_options_valid(void)
 {
 	return game_globals && (game_globals->initializing || game_globals->map_active);
 }
+
+#pragma push_macro("memset")
+#undef memset
+void game_options_setup_default_players(long player_count, game_options *options)
+{
+	match_assert(THIS_FILE, 1701, player_count>0 && player_count<=k_number_of_controllers);
+
+	options->machines.machine_valid_mask = FLAG(0);
+	memset(&options->machines.machine_identifiers[0], 0, sizeof(s_machine_identifier));
+	options->machines.local_machine_exists = true;
+	options->machines.local_machine_identifier = options->machines.machine_identifiers[0];
+
+	e_controller_index desired_controllers[k_number_of_controllers];
+	bool occupied_controllers[k_number_of_controllers];
+	long player_index;
+
+	for (e_controller_index controller_index = first_controller(); controller_index != k_no_controller; controller_index = next_controller(controller_index))
+	{
+		occupied_controllers[controller_index] = false;
+		desired_controllers[controller_index] = k_no_controller;
+	}
+
+	for (player_index = 0; player_index < player_count; player_index++)
+	{
+		e_controller_index controller_index = k_no_controller;
+
+		for (e_controller_index test_controller_index = first_controller(); test_controller_index != k_no_controller; test_controller_index = next_controller(test_controller_index))
+		{
+			if (input_has_gamepad(test_controller_index) && !occupied_controllers[test_controller_index])
+			{
+				controller_index = test_controller_index;
+				break;
+			}
+		}
+
+		if (controller_index == k_no_controller)
+		{
+			controller_index = _controller0;
+		}
+
+		match_assert(THIS_FILE, 1746, controller_index>=0 && controller_index<k_number_of_controllers);
+
+		if (occupied_controllers[controller_index])
+		{
+			for (e_controller_index test_controller_index = first_controller(); test_controller_index != k_no_controller; test_controller_index = next_controller(test_controller_index))
+			{
+				if (!occupied_controllers[test_controller_index])
+				{
+					controller_index = test_controller_index;
+					break;
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 1765, controller_index>=0 && controller_index<k_number_of_controllers);
+		match_assert(THIS_FILE, 1766, !occupied_controllers[controller_index]);
+
+		desired_controllers[player_index] = controller_index;
+		occupied_controllers[controller_index] = true;
+	}
+
+	qsort(desired_controllers, NUMBEROF(desired_controllers), sizeof(desired_controllers[0]), sort_controllers_ascending);
+	memset(options->players, 0, sizeof(options->players));
+
+	for (player_index = 0; player_index < player_count; player_index++)
+	{
+		e_controller_index controller_index = desired_controllers[player_index];
+		game_player_options *player_options = &options->players[player_index];
+
+		player_options->valid = true;
+		player_options->player_left_game = false;
+
+		match_assert(THIS_FILE, 1787, controller_index>=0 && controller_index<k_number_of_controllers);
+
+		player_options->machine_identifier = options->machines.local_machine_identifier;
+		player_options->user_index = (short)player_index;
+		player_options->controller_index = controller_index;
+
+		memset(&player_options->player_identifier, 0, sizeof(player_options->player_identifier));
+		player_options->player_identifier.identifier[0] = (byte)player_index;
+		player_options->player_identifier.identifier[1] = 0xFF;
+		player_options->player_identifier.identifier[2] = 0xFF;
+		player_options->player_identifier.identifier[3] = 0xFF;
+
+		ustrnzcpy(player_options->configuration.name, L"", NUMBEROF(player_options->configuration.name));
+		player_appearance_initialize(&player_options->configuration.appearance);
+
+		if (options->game_mode == _game_mode_multiplayer)
+		{
+			player_options->configuration.team_index = (char)player_index;
+		}
+		else
+		{
+			player_options->configuration.team_index = _campaign_team_player;
+		}
+	}
+}
+#pragma pop_macro("memset")

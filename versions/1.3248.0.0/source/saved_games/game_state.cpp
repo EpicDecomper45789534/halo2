@@ -37,14 +37,71 @@ enum _game_state_test_option
 	k_game_state_test_option_count
 };
 
-/* The fields used by the persistent header query. */
+/* The launch data and player constructors also occur in main_game.cpp. */
+struct s_mcc_game_options_pad_3f8
+{
+	unsigned char data[0x220];
+
+	s_mcc_game_options_pad_3f8(void)
+	{
+		memset(data, 0, sizeof(data));
+	}
+};
+
+struct s_main_game_launch_data
+{
+	unsigned char data[0x408];
+
+	s_main_game_launch_data(void);
+};
+
+struct s_game_options_player
+{
+	unsigned char data[0xd4];
+
+	s_game_options_player(void);
+};
+
+struct s_mcc_game_variant_header
+{
+	unsigned char pad_00[0x04];
+	wchar_t name[32]; // +0x04
+	long game_engine_index; // +0x44
+	unsigned char pad_48[0x0c];
+	long round_time_limit; // +0x54
+	unsigned char pad_58[0xdc];
+};
+
 struct game_options
 {
-	alignas(8) byte unknown0[0x90];
+	alignas(8) long game_mode;
+	byte game_simulation;
+	byte game_network_type;
+	byte unknown6[0x80 - 6];
+	s_halo_guid campaign_id;
 	s_halo_guid map_id;
-	byte unknownA0[0x2BE - 0xA0];
+	long local_campaign_id;
+	long local_map_id;
+	wchar_t scenario_path[260];
+	short initial_bsp_index;
+	byte unknown2B2[2];
+	bool load_level_only;
+	char dump_machine_index;
+	bool dump_object_log;
+	bool dump_random_seeds;
+	bool playtest_mode;
+	byte unknown2B9;
+	short game_playback;
+	bool unknown2BC;
 	short campaign_difficulty;
-	byte unknown2C0[0x1800 - 0x2C0];
+	bool campaign_is_cooperative;
+	bool campaign_allow_persistent_storage;
+	s_mcc_game_variant_header game_variant;
+	s_mcc_game_options_pad_3f8 pad_3f8;
+	s_main_game_launch_data launch;
+	byte machine_options[0x9C];
+	s_game_options_player players[16];
+	long unknown17FC;
 };
 
 static_assert(sizeof(game_options) == 0x1800);
@@ -354,8 +411,8 @@ void game_state_close_file();
 void game_state_set_buffer_protection(void *buffer, long size);
 void game_state_write_to_file(short index);
 bool game_state_header_valid(game_state_header *header);
-__declspec(noinline) bool game_state_header_matches(game_state_header const *current_header, game_state_header *file_header);
-__declspec(noinline) void game_state_verify();
+bool game_state_header_matches(game_state_header const *current_header, game_state_header *file_header);
+void game_state_verify();
 
 game_options const *game_options_get();
 s_cache_file_header const *cache_files_get_header();
@@ -869,4 +926,164 @@ void game_state_verify(void)
 		"game_options_match(game_options_get(), &game_state_globals.header->options)");
 	match_assert(THIS_FILE, 1604, global_structure_bsp_index_get()==game_state_globals.header->structure_bsp_index);
 	match_assert(THIS_FILE, 1605, game_get_active_structure_bsp_index()==game_state_globals.header->structure_bsp_index);
+}
+
+enum { _game_simulation_local = 1 };
+
+void network_life_cycle_end();
+bool main_game_change_immediate(game_options const *options);
+bool scenario_switch_structure_bsp(short structure_bsp_index);
+void game_save_immediate();
+void main_menu_launch();
+void main_reset_map();
+bool game_state_read_from_file(short save_index);
+
+bool game_state_header_prepare_to_load(game_state_header *header, bool allow_networking, bool allow_change_maps, bool *out_changed_maps)
+{
+	bool success = true;
+
+	if (!allow_networking)
+	{
+		network_life_cycle_end();
+	}
+
+	header->options.game_simulation = _game_simulation_local;
+	game_state_globals.header->options.game_simulation = _game_simulation_local;
+
+	if (game_in_progress() && game_options_match(game_options_get(), &header->options))
+	{
+	}
+	else if (allow_change_maps)
+	{
+		if (out_changed_maps != NULL)
+		{
+			*out_changed_maps = true;
+		}
+		success = main_game_change_immediate(&header->options);
+	}
+	else
+	{
+		success = false;
+	}
+
+	success = success && scenario_switch_structure_bsp(header->structure_bsp_index);
+	if (success)
+	{
+		game_state_verify();
+		match_assert(THIS_FILE, 1587, game_options_match(&game_state_globals.header->options, &header->options));
+		match_assert(THIS_FILE, 1588, game_state_globals.header->structure_bsp_index==header->structure_bsp_index);
+	}
+
+	return success;
+}
+
+void game_state_load_core(char const *name)
+{
+	game_state_header header;
+	bool success = false;
+	bool changed_maps = false;
+
+	if (game_state_read_core(name, &header, sizeof(header)))
+	{
+		if (game_state_header_valid(&header))
+		{
+			if (game_state_header_prepare_to_load(&header, false, true, &changed_maps))
+			{
+				if (game_state_header_matches(game_state_globals.header, &header))
+				{
+					game_state_call_before_load_procs(FLAG(_flush_networking_bit) | FLAG(_rebuild_players_bit));
+					if (game_state_read_core(name, game_state_globals.base_address, k_game_state_size))
+					{
+						console_printf("loaded '%s'", name);
+					}
+					else
+					{
+						match_vassert(THIS_FILE, 1001, false, "game state has been corrupted (thank you, come again)");
+					}
+					game_state_call_after_load_procs(FLAG(_flush_networking_bit) | FLAG(_rebuild_players_bit));
+
+					if (game_state_globals.game_state_test_option == GAME_STATE_TEST_OPTION_STRESS)
+					{
+						game_save_immediate();
+					}
+					success = true;
+				}
+				else
+				{
+					error(_error_silent, "unable to load core '%s' due to header mismatch!", name);
+				}
+			}
+			else
+			{
+				error(_error_silent, "unable to load game/map for core '%s'!", name);
+			}
+		}
+		else
+		{
+			error(_error_silent, "invalid core '%s'!", name);
+		}
+	}
+	else
+	{
+		error(_error_silent, "unable to read core '%s'!", name);
+	}
+
+	if (!success && changed_maps)
+	{
+		main_menu_launch();
+	}
+}
+
+
+enum
+{
+	_game_state_revert_by_scripting_bit = 0,
+	_game_state_revert_keep_playing_cinematic_outros_bit = 1
+};
+
+void game_state_revert(unsigned long revert_flags)
+{
+	bool success = false;
+
+	if (game_state_globals.saved_game_valid)
+	{
+		game_state_header header;
+		header = game_state_globals.saved_game_headers[game_state_globals.current_saved_game_index];
+
+		if (game_state_header_valid(&header)
+			&& game_state_header_prepare_to_load(&header, true, false, NULL)
+			&& game_state_header_matches(game_state_globals.header, &header))
+		{
+			game_state_header origin_header = *game_state_globals.header;
+			long game_state_flags = 0;
+
+			bool reverted_by_scripting = (revert_flags & FLAG(_game_state_revert_by_scripting_bit)) != 0;
+			bool keep_playing_outros = (revert_flags & FLAG(_game_state_revert_keep_playing_cinematic_outros_bit)) != 0;
+
+			if (reverted_by_scripting)
+				game_state_flags |= FLAG(_restored_by_scripting_bit);
+			if (keep_playing_outros)
+				game_state_flags |= FLAG(_keep_playing_cinematic_outros_bit);
+
+			game_state_call_before_load_procs(game_state_flags);
+			while (true)
+			{
+				bool done = game_state_read_from_file(game_state_globals.current_saved_game_index);
+				match_vassert(THIS_FILE, 628, done, "failed to read the gamestate, we are toast");
+				if (game_state_header_matches(game_state_globals.header, &header))
+					break;
+				match_vassert(THIS_FILE, 630, false, "whoops, mismatched saved game files on the utility drive, we're butterred");
+			}
+			game_state_call_after_load_procs(game_state_flags);
+
+			game_state_verify();
+			match_assert(THIS_FILE, 640, game_state_header_matches(&origin_header, game_state_globals.header));
+			success = true;
+		}
+	}
+
+	if (!success)
+	{
+		main_reset_map();
+	}
 }
