@@ -83,7 +83,7 @@ static void game_time_statistics_stop(void);
 /* ---------- globals */
 
 real debug_game_speed = 1.0f;
-real debug_game_network_catchup = 0.05f;
+real debug_game_network_catchup = 0.15f;
 bool debug_pause_game;
 bool debug_pause_game_active;
 bool debug_game_time_lock;
@@ -235,8 +235,7 @@ void game_time_update(real world_dt, real *elapsed_game_dt, long *elapsed_game_t
 		else
 		{
 			real speed_limit = _tmpl_PIN<real>(game_time_get_speed(), 1.0f, 5.0f);
-			real speed_limit_real_ticks = (real)main_time_get_tick_limit_factor() * speed_limit;
-			long speed_limit_ticks = speed_limit_real_ticks >= 0.0f ? (long)(speed_limit_real_ticks + 0.5f) : (long)(speed_limit_real_ticks - 0.5f);
+			long speed_limit_ticks = real_to_long_round((real)main_time_get_tick_limit_factor() * speed_limit);
 
 			game_ticks_limit = MIN(game_ticks_limit, speed_limit_ticks);
 		}

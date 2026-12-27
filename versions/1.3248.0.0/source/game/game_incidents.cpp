@@ -1665,7 +1665,7 @@ void game_incidents_notify_load_started(void)
 	}
 }
 
-bool game_incident_vehicle_travel_impl(long player_index, long vehicle_object_index, long time_seconds, real distance)
+bool game_incident_vehicle_travel(long player_index, long vehicle_object_index, long time_seconds, real distance)
 {
 	s_incident_host *engine = static_cast<s_incident_host *>(shell_get_game_engine());
 	if (engine && engine->get_listener())
@@ -1680,6 +1680,11 @@ bool game_incident_vehicle_travel_impl(long player_index, long vehicle_object_in
 				long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
 				s_campaign_metagame_bucket const *bucket = object_get_metagame_bucket(vehicle_object_index);
 				match_assert(THIS_FILE, 1576, bucket);
+				if (!bucket)
+				{
+					return false;
+				}
+
 				long vehicle_type = bucket->type;
 				match_assert(THIS_FILE, 1581, vehicle_type!=halo_interface::_campaign_metagame_bucket_type_brute);
 				match_assert(THIS_FILE, 1582, vehicle_type!=halo_interface::_campaign_metagame_bucket_type_none);
@@ -1784,7 +1789,7 @@ bool game_incidents_set_mission_segment(char const *segment)
 	return true;
 }
 
-bool game_incidents_notify_skull(long player_index, long skull_index)
+bool game_incident_skull_unlocked(long player_index, long skull_index)
 {
 	s_incident_host *engine = static_cast<s_incident_host *>(shell_get_game_engine());
 	if (engine && engine->get_listener())
@@ -1794,6 +1799,7 @@ bool game_incidents_notify_skull(long player_index, long skull_index)
 		if (player && online_get_controller_xuid(player->controller_index, &xuid))
 		{
 			_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
+			wchar_t const *user_id = incident_user_id;
 			byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
 			long skull_id;
 			switch (skull_index)
@@ -1819,7 +1825,7 @@ bool game_incidents_notify_skull(long player_index, long skull_index)
 				break;
 			}
 			void *session = engine->get_listener()->get_session();
-			engine->get_listener()->skull(incident_user_id, session, L"Halo2", skull_id, (char)difficulty);
+			engine->get_listener()->skull(user_id, session, L"Halo2", skull_id, (char)difficulty);
 			return true;
 		}
 	}

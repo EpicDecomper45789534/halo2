@@ -5505,7 +5505,7 @@ struct s_achievement_event_tennis_ball : s_achievement_event
 void mcc_update_player_achievements(long player_index);
 void game_results_record_distance_driven(long player_absolute_index, real distance);
 void game_results_record_distance_walked(long player_absolute_index, real distance);
-void game_incident_vehicle_travel(long player_index, long vehicle_index, long seconds, real distance);
+bool game_incident_vehicle_travel(long player_index, long vehicle_index, long seconds, real distance);
 
 static void player_update_cached_unit_data(long player_index)
 {
