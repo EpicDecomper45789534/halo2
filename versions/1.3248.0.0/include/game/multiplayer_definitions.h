@@ -150,7 +150,7 @@ struct s_multiplayer_constants
 	string_id bomb_defusal_string;
 	string_id blocked_teleporter_string;
 	long unusedFC;
-	real head_pickup_delay;
+	real head_lifetime;                           /* headhunter, seconds */
 	byte unknown104[0x5C];
 };
 
@@ -188,13 +188,16 @@ struct s_multiplayer_runtime_globals_definition
 	tag_block slayer_events;                      /* s_multiplayer_event_response_definition */
 	tag_block ctf_events;                         /* s_multiplayer_event_response_definition */
 	tag_block oddball_events;                     /* s_multiplayer_event_response_definition */
-	tag_block race_events;                        /* s_multiplayer_event_response_definition */
+	tag_block medic_events;                       /* s_multiplayer_event_response_definition */
 	tag_block king_events;                        /* s_multiplayer_event_response_definition */
-	tag_block headhunter_events;                  /* s_multiplayer_event_response_definition */
+	tag_block vip_events;                         /* s_multiplayer_event_response_definition */
 	tag_block juggernaut_events;                  /* s_multiplayer_event_response_definition */
 	tag_block territories_events;                 /* s_multiplayer_event_response_definition */
 	tag_block assault_events;                     /* s_multiplayer_event_response_definition */
-	tag_block unused_events[4];
+	tag_block infection_events;                   /* s_multiplayer_event_response_definition */
+	tag_block unknownF8_events;                   /* s_multiplayer_event_response_definition */
+	tag_block headhunter_events;                  /* s_multiplayer_event_response_definition */
+	tag_block unused_events;
 	tag_reference default_item_collections[2];
 	long default_frag_grenade_count;
 	long default_plasma_grenade_count;

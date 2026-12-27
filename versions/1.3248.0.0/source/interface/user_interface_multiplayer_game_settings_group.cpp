@@ -870,7 +870,7 @@ void medic_unknown2_type_and_offset_function(
 	s_game_variant variant;
 	*type = _variant_parameter_type_long_flag;
 	*offset = (char *)&variant.game_engine_variant.medic.flags - (char *)&variant;
-	conversion_factor->flag_bit = _medic_variant_unknown2_bit;
+	conversion_factor->flag_bit = _medic_variant_damage_resistant_bit;
 }
 
 void medic_unknown3_type_and_offset_function(
@@ -881,7 +881,7 @@ void medic_unknown3_type_and_offset_function(
 	s_game_variant variant;
 	*type = _variant_parameter_type_long_flag;
 	*offset = (char *)&variant.game_engine_variant.medic.flags - (char *)&variant;
-	conversion_factor->flag_bit = _medic_variant_unknown3_bit;
+	conversion_factor->flag_bit = _medic_variant_death_charges_team_shields_bit;
 }
 
 void medic_unknown4_type_and_offset_function(
@@ -892,7 +892,7 @@ void medic_unknown4_type_and_offset_function(
 	s_game_variant variant;
 	*type = _variant_parameter_type_long_flag;
 	*offset = (char *)&variant.game_engine_variant.medic.flags - (char *)&variant;
-	conversion_factor->flag_bit = _medic_variant_unknown4_bit;
+	conversion_factor->flag_bit = _medic_variant_all_players_are_medics_bit;
 }
 
 void medic_unknown_f4_type_and_offset_function(
@@ -902,7 +902,7 @@ void medic_unknown_f4_type_and_offset_function(
 {
 	s_game_variant variant;
 	*type = _variant_parameter_type_short;
-	*offset = (char *)&variant.game_engine_variant.medic.unknown4 - (char *)&variant;
+	*offset = (char *)&variant.game_engine_variant.medic.medic_movement_speed - (char *)&variant;
 	conversion_factor->scale = 1.0f;
 }
 
@@ -913,7 +913,7 @@ void medic_unknown_f6_type_and_offset_function(
 {
 	s_game_variant variant;
 	*type = _variant_parameter_type_short;
-	*offset = (char *)&variant.game_engine_variant.medic.unknown6 - (char *)&variant;
+	*offset = (char *)&variant.game_engine_variant.medic.medic_shields - (char *)&variant;
 	conversion_factor->scale = 1.0f;
 }
 

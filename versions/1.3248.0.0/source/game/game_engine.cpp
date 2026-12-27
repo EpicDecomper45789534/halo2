@@ -799,7 +799,7 @@ real game_engine_get_player_value(long player_index, long value_type)
 			s_game_variant const *variant = current_game_variant();
 			if (is_medic)
 			{
-				switch (variant->game_engine_variant.medic.unknown6)
+				switch (variant->game_engine_variant.medic.medic_shields)
 				{
 				case 0:
 					value = 1.0f;

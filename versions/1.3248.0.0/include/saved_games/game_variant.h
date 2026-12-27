@@ -173,9 +173,9 @@ enum e_medic_variant_flags
 {
 	_medic_variant_invisible_bit = 0,
 	_medic_variant_unknown1_bit,
-	_medic_variant_unknown2_bit,
-	_medic_variant_unknown3_bit,
-	_medic_variant_unknown4_bit,
+	_medic_variant_damage_resistant_bit,
+	_medic_variant_death_charges_team_shields_bit,
+	_medic_variant_all_players_are_medics_bit,
 	k_medic_variant_flag_count
 };
 
@@ -469,8 +469,8 @@ struct s_territories_variant
 struct s_medic_variant
 {
 	unsigned long flags;
-	short unknown4;
-	short unknown6;
+	short medic_movement_speed;                      /* e_juggernaut_movement_speed */
+	short medic_shields;
 };
 
 struct s_vip_variant

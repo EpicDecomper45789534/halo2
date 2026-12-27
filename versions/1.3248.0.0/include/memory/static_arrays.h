@@ -816,6 +816,16 @@ public:
 		return ustrnlen(m_string, k_maximum_count);
 	}
 
+	/* only for game_engine_util.cpp, for the same reason */
+#ifdef STATIC_WCHAR_STRING_HAS_GET_CHARACTER
+	wchar_t get_character(long index) const
+	{
+		match_assert(STATIC_ARRAYS_H, 1332, index>=0 && index<length());
+
+		return m_string[index];
+	}
+#endif
+
 	wchar_t const *get_string() const
 	{
 		return m_string;
