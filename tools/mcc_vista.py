@@ -115,6 +115,8 @@ def adapt_header(name, text):
         text += '\nstatic_assert(sizeof(prop_datum) == 0xbc, "prop_datum");\n'
         text += 'static_assert(sizeof(tracking_datum) == 0x120, "tracking_datum");\n'
     elif name == "networking/session/network_session.h":
+        text = re.sub(r"(NETWORK_SESSION_H, )(1271|1280|1288|1296|1304|1319|1339|1344|1424)(?=[,)])",
+                      lambda m: m[1] + str(int(m[2]) + 108), text)
         text = text.replace("bool host_parameters_clear_end_game();",
                             "bool host_parameters_clear_end_game();\n\tbool host_parameters_clear_restart_game();"
                             "\n\tbool host_parameters_clear_out_of_sync();")
@@ -194,6 +196,8 @@ def adapt_header(name, text):
         text = '#include "math/integer_math.h"\n' + re.sub(
             r"long bit_index;\s*__asm\s*\{\s*mov ecx, NONE\s*bsf ecx, value\s*mov bit_index, ecx\s*\}\s*return bit_index;",
             "unsigned long index;\n\t\treturn _BitScanForward(&index, value) ? (long)index : NONE;", text)
+    elif name == "cseries/debug_memory.h":
+        text = text.replace("debug_malloc(unsigned int size", "debug_malloc(size_t size")
     elif name == "cseries/cseries.h":
         for ident in ("strlen_debug", "csstrnlen", "size", "buffer_size", "address", "align_address", "count"):
             text = text.replace("unsigned int " + ident, "size_t " + ident)
@@ -217,11 +221,14 @@ def adapt_header(name, text):
         flags = flags.replace("index>=0 && index<k_maximum_count", "VALID_INDEX(index, k_maximum_count)")
         flags = flags.replace("count>=0 && count<=k_maximum_count", "IN_RANGE_INCLUSIVE(count, 0, k_maximum_count)")
         text = text[:start] + flags.replace("k_maximum_count", "t_type_maximum_count") + text[end:]
-        lines = {19: 31, 20: 32, 38: 63, 57: 86, 58: 87, 59: 89, 64: 96, 65: 97, 89: 127, 91: 129,
+        lines = {19: 31, 20: 32, 38: 63, 57: 86, 58: 87, 59: 89, 61: 91, 62: 92, 64: 96, 65: 97, 89: 127, 91: 129,
                  354: 845, 381: 872, 382: 873, 555: 1306, 556: 1307, 592: 1343, 623: 1454,
                  634: 1465, 646: 1477, 731: 1588, 770: 1879, 781: 1890, 782: 1891, 789: 1900,
                  791: 1902, 898: 2090, 909: 2101}
         text = re.sub(r"(STATIC_ARRAYS_H, )(\d+),", lambda m: f"{m[1]}{lines.get(int(m[2]), int(m[2]))},", text)
+    elif name == "scenario/scenario.h":
+        text = text.replace("void *address;\n\tunsigned long unused[1];", "void *__ptr32 address;\n\tunsigned long unused[1];")
+        text += '\nstatic_assert(sizeof(scenario_structure_bsp_reference) == 0x44, "bsp reference");\n'
     elif name == "memory/data.h":
         text = text.replace("\tvoid *data;\n\tvoid *in_use_bit_vector;\n};",
                             "\tshort isolated_next_identifier;\n\t__int64 data_ofs;\n"
