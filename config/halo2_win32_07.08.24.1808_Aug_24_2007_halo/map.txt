@@ -6618,7 +6618,7 @@ base 00400000
 00537940 f hand blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ?get_flags@c_index_collection@@QAE?BFF@Z
 005379b0 f hand blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ?set_flags@c_index_collection@@QAEXFF@Z
 00537a30 f code blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ??0c_visibility_collection@@QAE@XZ
-00537a40 f place blamlibWin32Halo2PC_Cache_Debug:scenario_fog.obj ?get_clusters@c_visibility_collection@@QAEPAVc_index_collection@@XZ
+00537a40 f none blamlibWin32Halo2PC_Cache_Debug:scenario_fog.obj halo07_sub_00537a40  # maybe ?size@?$array_template@F@@QBEIXZ
 00537a50 f hand blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ?get_collection_type@c_visibility_collection@@QAE?AW4e_collection_type@@XZ
 00537ab0 f code blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ?get_clusters@c_visibility_collection@@QAEPAVc_index_collection@@XZ
 00537ac0 f hand blamlibWin32Halo2PC_Cache_Debug:visibility_collection.obj ?visibility_collection_get_global_camera_collection@@YAPAVc_visibility_collection@@XZ
@@ -20375,7 +20375,7 @@ base 00400000
 008491c0 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_group_widget.obj ?add_text_block_from_tag_block_reference@c_group_widget@@IAEPAVc_text_widget@@FPAUs_text_block_reference@@@Z
 008492c1 f hand blamlibWin32Halo2PC_Cache_Debug:user_interface_group_widget.obj ?setup_from_skin@c_group_widget@@QAEXPBTpoint2d@@PBUs_list_item_skin_definition@@@Z
 00849547 f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?set_joining_game@c_user_interface_guide_state_manager@@QAEX_N@Z
-00849554 f code blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ??0c_screen_squad_join_progress_dialog@@QAE@W4e_user_interface_channel@@W4e_window_index@@F@Z
+00849554 f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ??0c_screen_squad_join_progress_dialog@@QAE@W4e_user_interface_channel@@W4e_window_index@@F@Z
 00849579 f code blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?handle_event@c_screen_squad_join_progress_dialog@@UAE_NPAUs_event_record@@@Z
 0084957e f code blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ??1c_screen_squad_join_progress_dialog@@UAE@XZ
 00849583 f hand blamlibWin32Halo2PC_Cache_Debug:screen_squad_join_progress_dialog.obj ?initialize@c_screen_squad_join_progress_dialog@@UAEXPAUc_screen_widget_setup_parameters@@@Z
@@ -52604,7 +52604,7 @@ base 00400000
 015c71b7 ds ref -:- ?locked_count_warning_issued@?1??decals_unlock@@YAX_N@Z@4_NA
 015c71b8 ds ref -:- ?permanent_warning_issued@?1??decal_delete_internal@@YAXJ@Z@4_NA
 015c71b9 ds ref -:- ?locked_warning_issued@?1??decal_delete_internal@@YAXJ@Z@4_NA
-015c71c0 ds hand blamlibWin32Halo2PC_Cache_Debug:decals.obj ?decal_points2d_temp@?HL@??decal_clip_to_surface@@YAXPBUcollision_bsp@@PBUdecal_projection@@PAUdecal_geometry@@J_NMFPAJPAF45@Z@4PAY0M@Treal_point2d@@A
+015c71c0 ds ref -:- ?decal_points2d_temp@?HL@??decal_clip_to_surface@@YAXPBUcollision_bsp@@PBUdecal_projection@@PAUdecal_geometry@@J_NMFPAJPAF45@Z@4PAY0M@Treal_point2d@@A
 015c7280 ds ref -:- _breakable_surface_simulation_surface_count
 015c7284 ds ref -:- _breakable_surface_simulation_group_count
 015c7288 ds ref -:- _breakable_surface_structure_bsp_list_indices
@@ -53204,8 +53204,8 @@ base 00400000
 0182f104 ds ref -:- ?$S11@?DA@??network_session_update_peer_properties@@YAXPAVc_network_session@@PBUs_network_session_peer@@@Z@4IA
 0182f108 ds ref -:- ?event@?EC@??network_session_update_user_addition@@YAXPAVc_network_session@@JJPBUs_network_session_player@@@Z@4Vc_network_event@@A
 0182f114 ds ref -:- ?$S12@?EC@??network_session_update_user_addition@@YAXPAVc_network_session@@JJPBUs_network_session_player@@@Z@4IA
-0182f118 ds hand networkinglibWin32Halo2PC_Cache_Debug:network_session_interface.obj ?event@?GE@??network_session_check_properties@@YAXPAVc_network_session@@@Z@4Vc_network_event@@A
-0182f124 ds hand networkinglibWin32Halo2PC_Cache_Debug:network_session_interface.obj ?$S15@?GE@??network_session_check_properties@@YAXPAVc_network_session@@@Z@4IA
+0182f118 ds ref -:- ?event@?GE@??network_session_check_properties@@YAXPAVc_network_session@@@Z@4Vc_network_event@@A
+0182f124 ds ref -:- ?$S15@?GE@??network_session_check_properties@@YAXPAVc_network_session@@@Z@4IA
 0182f128 ds ref -:- ?event@?BE@??network_session_update_properties@@YAXPAVc_network_session@@@Z@4Vc_network_event@@A
 0182f134 ds ref -:- ?$S10@?BE@??network_session_update_properties@@YAXPAVc_network_session@@@Z@4IA
 0182f138 ds ref -:- _g_network_loading_critical_section

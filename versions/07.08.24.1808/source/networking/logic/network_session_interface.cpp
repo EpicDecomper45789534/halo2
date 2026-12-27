@@ -5,6 +5,9 @@ NETWORK_SESSION_INTERFACE.CPP
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#ifndef TAG_BUILD
+#include <wchar.h> /* only for the number of its declarations: it decides the registers in some functions */
+#endif
 #include "cache/cache_files.h"
 #include "cseries/sort.h"
 #include "data_mining/data_mining.h"
