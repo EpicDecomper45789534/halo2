@@ -15,7 +15,7 @@ NETWORK_MEMORY.CPP
 #include "memory/bitstream.h"
 #include "memory/data.h"
 #include "memory/ring_buffer.h"
-#include "memory/rockall_heap.h"
+#include "../memory/memory_pool.h"
 #include "memory/sliding_window.h"
 #include "networking/delivery/network_channel.h"
 #include "networking/delivery/network_connection.h"
@@ -114,8 +114,7 @@ struct s_network_shared_memory_globals
 	s_data_array *simulation_view_data_array;
 	s_data_array *simulation_distributed_view_data_array;
 	long heap_size;
-	c_fixed_memory_rockall_heap *heap;
-	void *heap_buffer;
+	s_memory_pool *pool;
 	s_network_memory_status total_status;
 	s_network_memory_status block_status[k_network_memory_block_count];
 };
@@ -139,10 +138,13 @@ char const *k_network_memory_block_names[k_network_memory_block_count] =
 	"replication-event-payload",
 	"replication-control-motion",
 	"replication-control-prediction",
+	"forward-simulation-queue",
+	"forward-gamestate",
 	"simulation-synchronous-client",
 	"simulation-entity-creation",
 	"simulation-entity-state",
 	"simulation-event",
+	"simulation-queue-element",
 	"logic-session-array",
 	"logic-unsuitable-session-array",
 	"join-request"
@@ -152,15 +154,6 @@ s_network_base_memory_globals network_base_memory_globals;
 s_network_shared_memory_globals network_shared_memory_globals;
 
 /* ---------- code */
-
-#ifdef DEBUG
-
-#define TRACK_NEW(line) new (THIS_FILE, line, 0)
-#define TRACK_DELETE(line, pointer) track_delete_internal(THIS_FILE, line, pointer)
-#else
-#define TRACK_NEW(line) new
-#define TRACK_DELETE(line, pointer) delete pointer
-#endif
 
 void network_memory_track_physical_allocation(
 	long allocation_size,
@@ -493,4 +486,214 @@ c_network_channel *network_channel_try_get(long channel_index)
 		return &network_shared_memory_globals.channels[channel_index];
 	}
 	return NULL;
+}
+
+bool network_memory_shared_initialized(void)
+{
+	return network_shared_memory_globals.pool != NULL;
+}
+
+void *network_heap_allocate_block(
+	char const *source_file,
+	long source_line,
+	long block_type,
+	size_t block_size)
+{
+	long block_handle = NONE;
+
+	match_assert(THIS_FILE, 1088, block_size>0);
+	match_assert(THIS_FILE, 1092, network_shared_memory_globals.pool);
+
+	memory_pool_block_allocate(network_shared_memory_globals.pool, &block_handle, block_size, source_file, source_line);
+	if (memory_pool_block_address(network_shared_memory_globals.pool, block_handle) != NULL)
+	{
+		long allocation_size = memory_pool_get_block_size(network_shared_memory_globals.pool, &block_handle);
+		match_assert(THIS_FILE, 1126, allocation_size>0);
+		match_assert(THIS_FILE, 1127, allocation_size>=block_size);
+
+		network_shared_memory_globals.total_status.allocation_count++;
+		network_shared_memory_globals.total_status.total_size_bytes += allocation_size;
+		network_shared_memory_globals.total_status.allocations.add_event(allocation_size);
+
+		match_assert(THIS_FILE, 1133, block_type>=0 && block_type<k_network_memory_block_count);
+		network_shared_memory_globals.block_status[block_type].allocation_count++;
+		network_shared_memory_globals.block_status[block_type].total_size_bytes += allocation_size;
+		network_shared_memory_globals.block_status[block_type].allocations.add_event(allocation_size);
+	}
+
+	return memory_pool_block_address(network_shared_memory_globals.pool, block_handle);
+}
+
+void network_heap_free_block(
+	char const *source_file,
+	long source_line,
+	long block_type,
+	void *block)
+{
+	long block_handle = (long)memory_pool_block_handle(network_shared_memory_globals.pool, block);
+	match_assert(THIS_FILE, 1161, block!=NULL);
+
+	long block_size = memory_pool_get_block_size(network_shared_memory_globals.pool, &block_handle);
+	block_size = memory_pool_get_block_size(network_shared_memory_globals.pool, &block_handle);
+	match_assert(THIS_FILE, 1174, block_size>0);
+
+	match_assert(THIS_FILE, 1176, block_type>=0 && block_type<k_network_memory_block_count);
+	match_assert(THIS_FILE, 1177, network_shared_memory_globals.total_status.allocation_count>0);
+	match_assert(THIS_FILE, 1178, network_shared_memory_globals.total_status.total_size_bytes>=block_size);
+	match_assert(THIS_FILE, 1179, network_shared_memory_globals.block_status[block_type].allocation_count>0);
+	match_assert(THIS_FILE, 1180, network_shared_memory_globals.block_status[block_type].total_size_bytes>=block_size);
+
+	network_shared_memory_globals.total_status.allocation_count--;
+	network_shared_memory_globals.total_status.total_size_bytes -= block_size;
+	network_shared_memory_globals.block_status[block_type].allocation_count--;
+	network_shared_memory_globals.block_status[block_type].total_size_bytes -= block_size;
+
+	memory_pool_block_free(network_shared_memory_globals.pool, &block_handle);
+}
+
+void network_heap_verify_block(
+	char const *source_file,
+	long source_line,
+	long block_type,
+	void const *block)
+{
+	match_assert(THIS_FILE, 1205, block!=NULL);
+	match_assert(THIS_FILE, 1209, network_shared_memory_globals.pool);
+	match_assert(THIS_FILE, 1213, block_type>=0 && block_type<k_network_memory_block_count);
+	match_assert(THIS_FILE, 1214, network_shared_memory_globals.total_status.allocation_count>0);
+	match_assert(THIS_FILE, 1215, network_shared_memory_globals.block_status[block_type].allocation_count>0);
+	long block_handle = (long)memory_pool_block_handle(network_shared_memory_globals.pool, block);
+	match_assert(THIS_FILE, 1223, memory_pool_block_verify(network_shared_memory_globals.pool, &block_handle));
+}
+
+char *network_heap_describe(
+	char *buffer,
+	long buffer_length)
+{
+	csnzprintf(
+		buffer,
+		buffer_length,
+		"heap %ld/%.1fk/%.1fk",
+		network_shared_memory_globals.total_status.allocation_count,
+		(real)network_shared_memory_globals.total_status.total_size_bytes / 1024.0f,
+		(real)network_shared_memory_globals.heap_size / 1024.0f);
+
+	for (long block_type = 0; block_type < k_network_memory_block_count; block_type++)
+	{
+		if (network_shared_memory_globals.block_status[block_type].allocation_count > 0)
+		{
+			csnzappendf(
+				buffer,
+				buffer_length,
+				" %s/%ld/%.1fk/%.1f/sec",
+				k_network_memory_block_names[block_type],
+				network_shared_memory_globals.block_status[block_type].allocation_count,
+				(real)network_shared_memory_globals.block_status[block_type].total_size_bytes / 1024.0f,
+				network_shared_memory_globals.block_status[block_type].allocations.average_events_per_second());
+		}
+	}
+
+	return buffer;
+}
+
+void network_memory_shared_dispose(
+	void)
+{
+	network_base_memory_globals.observer.destroy_channels();
+
+	if (network_shared_memory_globals.simulation_distributed_world != NULL)
+	{
+		network_shared_memory_globals.simulation_distributed_world->~c_simulation_distributed_world();
+		match_physical_memory_free(THIS_FILE, 445, network_shared_memory_globals.simulation_distributed_world);
+		network_shared_memory_globals.simulation_distributed_world = NULL;
+	}
+
+	if (network_shared_memory_globals.simulation_distributed_view_data_array != NULL)
+	{
+		match_assert(THIS_FILE, 452, network_shared_memory_globals.simulation_distributed_view_data_array->actual_count==0);
+		data_make_invalid(network_shared_memory_globals.simulation_distributed_view_data_array);
+		match_physical_memory_free(THIS_FILE, 455, network_shared_memory_globals.simulation_distributed_view_data_array);
+		network_shared_memory_globals.simulation_distributed_view_data_array = NULL;
+	}
+
+	if (network_shared_memory_globals.simulation_view_data_array != NULL)
+	{
+		match_assert(THIS_FILE, 462, network_shared_memory_globals.simulation_view_data_array->actual_count==0);
+		data_make_invalid(network_shared_memory_globals.simulation_view_data_array);
+		match_physical_memory_free(THIS_FILE, 465, network_shared_memory_globals.simulation_view_data_array);
+		network_shared_memory_globals.simulation_view_data_array = NULL;
+	}
+
+	if (network_shared_memory_globals.channels != NULL)
+	{
+		for (long channel_index = 0; channel_index < network_shared_memory_globals.maximum_channel_count; channel_index++)
+		{
+			match_assert(THIS_FILE, 476, !network_shared_memory_globals.channels[channel_index].allocated());
+		}
+
+		match_physical_memory_free(THIS_FILE, 480, network_shared_memory_globals.channels);
+		network_shared_memory_globals.channels = NULL;
+	}
+
+	if (network_shared_memory_globals.connections != NULL)
+	{
+		for (long connection_index = 0; connection_index < network_shared_memory_globals.maximum_channel_count; connection_index++)
+		{
+			match_assert(THIS_FILE, 491, !network_shared_memory_globals.connections[connection_index].allocated());
+		}
+
+		match_physical_memory_free(THIS_FILE, 495, network_shared_memory_globals.connections);
+		network_shared_memory_globals.connections = NULL;
+	}
+
+	if (network_shared_memory_globals.message_queues != NULL)
+	{
+		for (long message_queue_index = 0; message_queue_index < network_shared_memory_globals.maximum_channel_count; message_queue_index++)
+		{
+			match_assert(THIS_FILE, 506, !network_shared_memory_globals.message_queues[message_queue_index].allocated());
+		}
+
+		match_physical_memory_free(THIS_FILE, 510, network_shared_memory_globals.message_queues);
+		network_shared_memory_globals.message_queues = NULL;
+	}
+
+	if (network_shared_memory_globals.total_status.allocation_count > 0)
+	{
+		error(_error_silent, "### WARNING network memory heap: leaks detected!");
+		for (long block_type = 0; block_type < k_network_memory_block_count; block_type++)
+		{
+			if (network_shared_memory_globals.block_status[block_type].allocation_count > 0)
+			{
+				error(
+					_error_silent,
+					"  %s: %d blocks, %d bytes",
+					k_network_memory_block_names[block_type],
+					network_shared_memory_globals.block_status[block_type].allocation_count,
+					network_shared_memory_globals.block_status[block_type].total_size_bytes);
+			}
+		}
+
+		if (network_shared_memory_globals.pool != NULL)
+		{
+			memory_pool_dump_to_file(network_shared_memory_globals.pool, "network");
+			error(_error_silent, "network memory dumped to network_memory.txt");
+		}
+		else
+		{
+			error(_error_silent, "network memory NOT dumped to network_memory.txt because the pool was NULL");
+		}
+	}
+
+	if (network_shared_memory_globals.pool != NULL)
+	{
+		memory_pool_dispose(network_shared_memory_globals.pool);
+		network_shared_memory_globals.pool = NULL;
+	}
+
+	network_shared_memory_globals.maximum_channel_count = 0;
+	network_shared_memory_globals.maximum_simulation_view_count = 0;
+	network_shared_memory_globals.distributed_simulation_available = false;
+	network_shared_memory_globals.physical_memory_size = 0;
+	network_shared_memory_globals.physical_memory_low_address = NULL;
+	network_shared_memory_globals.physical_memory_high_address = NULL;
 }

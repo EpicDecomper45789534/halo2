@@ -653,4 +653,157 @@ bool cache_file_open(char const *scenario_name, void *out_header, long index, bo
 	return false;
 }
 
+struct s_map_file_hash_data
+{
+	HANDLE *file;
+	crypto_hash *hash;
+	bool done;
+	bool success;
+};
+
+struct s_map_file_hash_task
+{
+	s_map_file_hash_data *data;
+};
+
+e_async_completion map_file_hash_callback(s_async_task *in_task)
+{
+	s_map_file_hash_data *data = ((s_map_file_hash_task *)in_task)->data;
+
+	data->success = crypto_hash_file_handle(data->file, data->hash);
+	if (!data->success)
+	{
+		error(_error_silent, "cache_file_async_map: failed to hash map");
+	}
+
+	data->done = true;
+
+	return _async_completion_done;
+}
+
+#define FILE_FLAG_OVERLAPPED 0x40000000
+extern "C" __declspec(dllimport) void *__stdcall CreateFileW(wchar_t const *, unsigned long, unsigned long, void *, unsigned long, unsigned long, void *);
+
+bool cache_file_open_handle(wchar_t const *cache_file_path, s_cache_file_header *header, s_file_handle *out_file_handle, bool reopen)
+{
+	match_assert(THIS_FILE, 106, cache_file_path);
+	match_assert(THIS_FILE, 107, header);
+	match_assert(THIS_FILE, 108, out_file_handle);
+
+	if (!reopen)
+	{
+		unsigned long bytes_read;
+		HANDLE file = CreateFileW(cache_file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
+
+		out_file_handle->handle = file;
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			return false;
+		}
+
+		if (!read_file_overlapped_blocking(file, header, sizeof(s_cache_file_header), &bytes_read, 0) || bytes_read != sizeof(s_cache_file_header))
+		{
+			invalidate_file_handle(out_file_handle);
+			CloseHandle(file);
+
+			return false;
+		}
+	}
+	else
+	{
+		HANDLE file = CreateFileW(cache_file_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_FLAG_OVERLAPPED, NULL);
+
+		CloseHandle(out_file_handle->handle);
+		out_file_handle->handle = file;
+		if (file == INVALID_HANDLE_VALUE)
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+long cache_file_get_maximum_size(e_scenario_type scenario_type)
+{
+	return 0x10000000;
+}
+
+void copy_map_path(char const *source, char *destination)
+{
+	csstrnzcpy(destination, source, 256);
+}
+
+s_cache_file_compression_info const *cache_file_get_compression_info(s_file_handle const *handle)
+{
+	s_cache_file_compression_info const *result = NULL;
+	s_cache_file_header *header = NULL;
+	match_assert(THIS_FILE, 1811, handle);
+
+	if (cache_file_globals.opened_map.cache_file_handle.handle == handle->handle)
+	{
+		header = &cache_file_globals.opened_map.header;
+	}
+	else
+	{
+		for (long i = _shared_resource_database_type_ui; i <= _shared_resource_database_type_single_player; i++)
+		{
+			s_cache_map *map = cache_file_globals.get_map((e_shared_resource_database_type)i);
+			if (map->cache_file_handle.handle == handle->handle)
+			{
+				header = &map->header;
+				break;
+			}
+		}
+	}
+
+	if (header && header->is_compressed())
+	{
+		result = &header->compression_info;
+	}
+
+	return result;
+}
+
+bool cache_file_open_custom_map(wchar_t const *cache_file_path, void *out_header, bool reopen)
+{
+	s_cache_map *map = &cache_file_globals.opened_map;
+	s_cache_file_header *header = &map->header;
+	*(s_cache_file_header **)out_header = NULL;
+
+	if (!cache_file_open_handle(cache_file_path, header, &map->cache_file_handle, reopen))
+	{
+		return false;
+	}
+
+	s_cache_geometry *geometry = &cache_file_globals.open_map_geometry;
+	if (!geometry->allocate(header->geometry_data_size))
+	{
+		error(_error_delayed, "### WARNING failed to allocate %d bytes for '%S' geometry cache; perf will suck", header->geometry_data_size, cache_file_path);
+	}
+
+	bool success = false;
+	if (header->geometry_data_offset != NONE && header->geometry_data_size)
+	{
+		long length = header->geometry_data_size;
+		if (length >= geometry->size)
+		{
+			length = geometry->size;
+		}
+		success = cache_file_blocking_read_from_file(&map->cache_file_handle, NONE, header->geometry_data_offset, length, geometry->data, false);
+		if (!success)
+		{
+			geometry->size = 0;
+		}
+	}
+
+	if (!success)
+	{
+		error(_error_delayed, "### WARNING geometry load pronto failed for map '%S', perf will suck", cache_file_path);
+	}
+
+	*(s_cache_file_header **)out_header = header;
+	return true;
+}
+
 #endif // TAG_BUILD
