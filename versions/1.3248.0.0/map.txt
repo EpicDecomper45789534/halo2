@@ -1788,6 +1788,7 @@
 # 181193610 ?unit_action_vehicle_ejection_interrupt by unit_action_definitions[32] slot 3 at 181ce8808
 # 1811a00f0 ?biped_get_physics_pill by ai_generate_line_of_fire_pill at 180ba7e60 and blocked at 180ca9a10
 # 1811c3ca0 ?damage_effect_new_on_object by weapon_ready at 181166500 and weapon_detonate at 181162ee0
+# 1811cf0b0 ?unit_scripting_close by unit_scripting_close_evaluate
 # 1811e27a0 ?rasterizer_index_buffer_delete by geometry_section_release_block at 181424a20
 # 1811e2a90 ?rasterizer_vertex_buffer_apply_offset by rasterizer_vertex_buffer_new at 18122f270
 # 1811e2aa0 ?rasterizer_vertex_buffer_block_until_idle by geometry_section_block_until_idle at 181423d30
@@ -19250,27 +19251,27 @@
 1811cef10   65 units/unit_scripting.cpp ?unit_scripting_aim_without_turning@@YAXJ_N@Z
 1811cef60  246 units/unit_scripting.cpp ?unit_scripting_board_vehicle@@YAXJW4string_id@@@Z
 1811cf060   65 units/unit_scripting.cpp ?unit_scripting_can_blink@@YAXJ_N@Z
-1811cf0b0    - f ?unit_scripting_close@@YAXJ@Z
+1811cf0b0   10 units/unit_scripting.cpp ?unit_scripting_close@@YAXJ@Z
 1811cf0c0   82 units/unit_scripting.cpp ?unit_scripting_doesnt_drop_items@@YAXJ@Z
 1811cf120  372 units/unit_scripting.cpp ?unit_scripting_enter_vehicle@@YAXJJW4string_id@@@Z
 1811cf2a0  247 units/unit_scripting.cpp ?unit_scripting_exit_vehicle2@@YAXJF@Z
 1811cf3a0   56 units/unit_scripting.cpp ?unit_scripting_exit_vehicle@@YAXJ@Z
 1811cf3e0   42 units/unit_scripting.cpp ?unit_scripting_get_enterable_by_player@@YA_NJ@Z
 1811cf410   46 units/unit_scripting.cpp ?unit_scripting_get_grenade_count@@YAFJ@Z
-1811cf440    - f ?unit_scripting_get_health@@YAMJ@Z
-1811cf450    - f ?unit_scripting_get_shield@@YAMJ@Z
+1811cf440    5 units/unit_scripting.cpp ?unit_scripting_get_health@@YAMJ@Z
+1811cf450    5 units/unit_scripting.cpp ?unit_scripting_get_shield@@YAMJ@Z
 1811cf460   17 units/unit_scripting.cpp ?unit_scripting_has_weapon@@YA_NJJ@Z
 1811cf480  141 units/unit_scripting.cpp ?unit_scripting_has_weapon_readied@@YA_NJJ@Z
 1811cf510  104 units/unit_scripting.cpp ?unit_scripting_impervious@@YAXJ_N@Z
 1811cf580   60 units/unit_scripting.cpp ?unit_scripting_in_vehicle@@YA_NJ@Z
 1811cf5c0   63 units/unit_scripting.cpp ?unit_scripting_is_emitting@@YA_NJ@Z
-1811cf600    - f ?unit_scripting_lower_weapon@@YAXJF@Z
-1811cf630    - f ?unit_scripting_magic_melee_attack@@YAXXZ
-1811cf6a0    - f ?unit_scripting_open@@YAXJ@Z
+1811cf600   36 units/unit_scripting.cpp ?unit_scripting_lower_weapon@@YAXJF@Z
+1811cf630  104 units/unit_scripting.cpp ?unit_scripting_magic_melee_attack@@YAXXZ
+1811cf6a0   54 units/unit_scripting.cpp ?unit_scripting_open@@YAXJ@Z
 1811cf6e0   36 units/unit_scripting.cpp ?unit_scripting_raise_weapon@@YAXJF@Z
 1811cf710  108 units/unit_scripting.cpp ?unit_scripting_set_active_camo@@YAXJ_NM@Z
 1811cf780  131 units/unit_scripting.cpp ?unit_scripting_set_animation_mode@@YAXJW4string_id@@@Z
-1811cf810    - f ?unit_scripting_set_current_vitality@@YAXJMM@Z
+1811cf810  295 units/unit_scripting.cpp ?unit_scripting_set_current_vitality@@YAXJMM@Z
 1811cf940   22 units/unit_scripting.cpp ?unit_scripting_set_emotion@@YAXJF@Z
 1811cf960   22 units/unit_scripting.cpp ?unit_scripting_set_emotion_animation@@YAXJW4string_id@@@Z
 1811cf980   67 units/unit_scripting.cpp ?unit_scripting_set_emotional_state@@YAXJW4string_id@@MF@Z
@@ -19291,7 +19292,7 @@
 1811d0140   27 units/unit_scripting.cpp ?unit_start_user_animation_relative@@YA_NJJW4string_id@@_NJ@Z
 1811d0160   27 units/unit_scripting.cpp ?unit_start_user_animation_relative_loop@@YA_NJJW4string_id@@_NJ@Z
 1811d0180  870 units/unit_scripting.cpp ?unit_stop_custom_animation@@YAXJW4string_id@@@Z
-1811d04f0    - f ?units_scripting_set_current_vitality@@YAXJMM@Z
+1811d04f0  403 units/unit_scripting.cpp ?units_scripting_set_current_vitality@@YAXJMM@Z
 1811d0690  149 units/unit_scripting.cpp ?units_scripting_set_maximum_vitality@@YAXJMM@Z
 1811d0730  435 units/unit_scripting.cpp ?vehicle_scripting_load_magic@@YAFJJJ@Z
 1811d08f0  201 units/unit_scripting.cpp ?vehicle_scripting_unload@@YAFJJ@Z
