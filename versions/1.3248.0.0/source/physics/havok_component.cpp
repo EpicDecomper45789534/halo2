@@ -16,6 +16,7 @@
 #include "physics/collision_bsp_definitions.h"
 #include "physics/havok_component.h"
 #include "havok_entity_layout.h"
+#include "physics_model_layout.h"
 #include "physics/havok_utilities.h"
 #include "units/biped_definitions.h"
 #include "units/bipeds.h"
@@ -945,4 +946,44 @@ void c_havok_component::notify_velocity_clipped(real change_in_speed, long rigid
 		}
 	}
 	m_last_velocity_clipped_tick = game_time_get();
+}
+
+object_datum *object_header_get_datum(object_header_datum *object_header);
+
+bool entity_belongs_in_phantom(long havok_component_index, long body_havok_component_index, long body_rigid_body_index, long physics_model_material_index)
+{
+	bool in_phantom = false;
+
+	match_assert(THIS_FILE, 2790, havok_can_modify_state());
+
+	if (body_havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = havok_component_get(havok_component_index);
+		object_datum *object = object_get(havok_component->get_object_index());
+		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+		s_physics_model_definition *physics_model = (s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, model->physics_model.index);
+		s_physics_model_material *material = TAG_BLOCK_GET_ELEMENT(&physics_model->materials, physics_model_material_index, s_physics_model_material);
+		match_assert(THIS_FILE, 2800, material);
+		s_physics_model_phantom_type *phantom_type = TAG_BLOCK_GET_ELEMENT(&physics_model->phantom_types, material->phantom_type_block_index, s_physics_model_phantom_type);
+		c_havok_component *body_havok_component = havok_component_get(body_havok_component_index);
+		object_header_datum *body_object_header = DATUM_GET(object_header_data, body_havok_component->get_object_index(), object_header_datum);
+		object_datum *body_object = object_header_get_datum(body_object_header);
+		e_rigid_body_size rigid_body_size = body_havok_component->get_maximum_rigid_body_size();
+		bool is_player = (FLAG(body_object_header->type) & _object_mask_unit) && unit_get(body_havok_component->get_object_index())->unit.player_index != NONE ? true : false;
+		bool is_dead_biped = (FLAG(body_object_header->type) & _object_mask_biped) && body_object->object.damage_flags.test(_object_dead_bit) ? true : false;
+
+		if (rigid_body_size == _rigid_body_size_default || IN_RANGE(rigid_body_size, phantom_type->minimum_physics_size, phantom_type->maximum_physics_size))
+		{
+			if ((!is_player || !TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_ignores_players_bit)) &&
+				(is_player || !TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_ignores_nonplayers_bit)) &&
+				(!is_dead_biped || !TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_ignores_dead_bipeds_bit)) &&
+				!TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_ignores_first_object_type_bit + body_object_header->type))
+			{
+				in_phantom = true;
+			}
+		}
+	}
+
+	return in_phantom;
 }

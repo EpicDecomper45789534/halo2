@@ -530,3 +530,61 @@ string_id physics_model_compute_best_material_rigid_body(long physics_model_inde
 
 	return material_name;
 }
+
+struct hkCollisionInput;
+long havok_entity_get_havok_component_index(hkEntity const *entity);
+long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);
+
+// The phantom material index is stored at offset 0x10. Other inherited
+// fields and slots of the external shape are omitted.
+class c_phantom_shape
+{
+public:
+	virtual void phantomEnterEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable, hkCollisionInput const &collision_input);
+	virtual void phantomLeaveEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable);
+
+private:
+	byte unknown08[8];
+	long m_phantom_material_index;
+};
+
+void c_phantom_shape::phantomEnterEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable, hkCollisionInput const &collision_input)
+{
+	match_assert(THIS_FILE, 2722, phantom_collidable!=NULL);
+	match_assert(THIS_FILE, 2723, other_collidable!=NULL);
+
+	long material_index = m_phantom_material_index;
+	hkRigidBody *phantom_rigid_body = phantom_collidable->type == 1 ? phantom_collidable->rigid_body : NULL;
+	hkRigidBody *other_rigid_body = other_collidable->type == 1 ? other_collidable->rigid_body : NULL;
+
+	if (phantom_rigid_body != NULL && other_rigid_body != NULL)
+	{
+		long havok_component_index = havok_entity_get_havok_component_index(phantom_rigid_body);
+		if (havok_component_index != NONE)
+		{
+			long rigid_body_index = havok_entity_get_havok_component_rigid_body_index(phantom_rigid_body);
+			c_havok_component *havok_component = havok_component_get(havok_component_index);
+
+			havok_component->notify_entity_entered_phantom_material(havok_component_index, rigid_body_index, phantom_rigid_body, other_rigid_body, material_index);
+		}
+	}
+}
+
+void c_phantom_shape::phantomLeaveEvent(hkCollidable const *phantom_collidable, hkCollidable const *other_collidable)
+{
+	long material_index = m_phantom_material_index;
+	hkRigidBody *phantom_rigid_body = phantom_collidable->type == 1 ? phantom_collidable->rigid_body : NULL;
+	hkRigidBody *other_rigid_body = other_collidable->type == 1 ? other_collidable->rigid_body : NULL;
+
+	if (phantom_rigid_body != NULL && other_rigid_body != NULL)
+	{
+		long havok_component_index = havok_entity_get_havok_component_index(phantom_rigid_body);
+		if (havok_component_index != NONE)
+		{
+			long rigid_body_index = havok_entity_get_havok_component_rigid_body_index(phantom_rigid_body);
+			c_havok_component *havok_component = havok_component_get(havok_component_index);
+
+			havok_component->notify_entity_left_phantom_material(havok_component_index, rigid_body_index, phantom_rigid_body, other_rigid_body, material_index);
+		}
+	}
+}
