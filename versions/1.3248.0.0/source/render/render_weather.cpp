@@ -7,6 +7,10 @@
 #undef memcpy
 #include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
 #include "game/players.h"
 #include "math/random_math.h"
 #include "rasterizer/rasterizer_globals.h"
@@ -15,6 +19,37 @@
 #include "rasterizer/dx9/rasterizer_dx9.h"
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
+#include "rasterizer/dx11/rasterizer_dx11.h"
+#include "rasterizer/dx11/rasterizer_dx11_constants.h"
+#include "rasterizer/dx11/rasterizer_dx11_context.h"
+
+template<unsigned int size>
+inline bool c_shader_constants<size>::set(unsigned int index, void const *values, unsigned int count)
+{
+	s_register const *src = (s_register const *)values;
+	unsigned int i;
+	for (i = 0; i < count; i++)
+	{
+		unsigned int reg = index + i;
+		if (((registers[reg].data[0] ^ src[i].data[0]) |
+			(registers[reg].data[1] ^ src[i].data[1]) |
+			(registers[reg].data[2] ^ src[i].data[2]) |
+			(registers[reg].data[3] ^ src[i].data[3])) != 0)
+		{
+			break;
+		}
+	}
+	if (i < count)
+	{
+		for (unsigned int j = i; j < count; j++)
+		{
+			registers[index + j] = src[j];
+		}
+		up_to_date = up_to_date && (count - i == 0);
+		return true;
+	}
+	return false;
+}
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
@@ -59,6 +94,18 @@ enum
 #define k_maximum_weather_distance 32767.0f
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_weather.cpp"
+#define WEATHER_PHYSICS_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\weather_physics.h"
+#define WEATHER_RANDOM_MATH_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h"
+
+static __forceinline real f_random_01_inline(void)
+{
+	unsigned long *seed = get_local_random_seed_address();
+	match_assert(WEATHER_RANDOM_MATH_H, 182, seed);
+	random_seed_debug(seed, "real_random", NULL, WEATHER_PHYSICS_H, 10);
+	unsigned long next = 1664525 * *seed + 1013904223;
+	*seed = next;
+	return ((real)(next >> 16) * (1.0f / 65535));
+}
 
 /* ---------- types */
 
@@ -72,6 +119,7 @@ struct s_weather_particle_vertex
 
 static bool point_in_polyhydron(structure_weather_polyhedron *polyhedron, real_point3d const *point);
 static unsigned long FtoDW(real value);
+void rasterizer_fullscreen_quad_set_viewport_texture(real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output);
 
 /* ---------- globals */
 
@@ -90,9 +138,11 @@ weather_persistant_data *c_weather_scripting::m_save_game_data;
 static real const k_particle_fade_distance_squared = 0.2f * 0.2f;
 
 /* The compiled shaders are no source; the order is that of the enumeration above. */
-extern DWORD const *const weather_pixel_shader_functions[k_weather_pixel_shader_count];
+extern void const *const weather_pixel_shader_functions[k_weather_pixel_shader_count];
+extern size_t const weather_pixel_shader_lengths[k_weather_pixel_shader_count];
 
-static IDirect3DPixelShader9 *weather_pixel_shaders[k_weather_pixel_shader_count];
+static ID3D11PixelShader *weather_pixel_shaders[k_weather_pixel_shader_count];
+static ID3D11Buffer *weather_vertices_buffer;
 
 static profile_section weather_particle_system_update = { "weather_particle_system_update", NONE, true };
 
@@ -109,7 +159,7 @@ void c_weather_renderer::initialize()
 		if (entry->weather_system.index != NONE)
 		{
 			c_weather_system *weather_system = weather_system_definition_get(entry->weather_system.index);
-			match_assert(THIS_FILE, 106, weather_system);
+			match_assert(THIS_FILE, 111, weather_system);
 
 			weather_system->reset();
 		}
@@ -117,6 +167,156 @@ void c_weather_renderer::initialize()
 
 	c_weather_scripting::initialize();
 	m_timer = 0.0f;
+}
+
+void c_weather_renderer::render_weather()
+{
+	if (!m_render_weather_enable)
+	{
+		return;
+	}
+
+	rasterizer_profile_begin(_rasterizer_profile_weather);
+	rasterizer_profile_insert_section_begin("weather", NULL);
+
+	long window_index = global_window_parameters.window_index;
+
+	if (window_index == 0)
+	{
+		double time = rasterizer_time_get();
+
+		if (m_timer != 0.0f)
+		{
+			m_elapsed_time_last_frame = (real)(time - m_timer);
+			if (m_elapsed_time_last_frame < 0.0f)
+			{
+				m_elapsed_time_last_frame = 0.0f;
+			}
+		}
+		else
+		{
+			m_elapsed_time_last_frame = 0.0f;
+		}
+
+		m_timer = (real)time;
+	}
+
+	if (c_weather_scripting::get_weather_state() == _weather_state_on)
+	{
+		structure_bsp *structure = global_structure_bsp_get();
+		bool drawn[k_maximum_visible_weather_systems];
+		real exclusion_radius[k_maximum_visible_weather_systems];
+
+		memset(drawn, 0, sizeof(drawn));
+		for (long i = 0; i < k_maximum_visible_weather_systems; i++)
+		{
+			exclusion_radius[i] = k_maximum_weather_distance;
+		}
+
+		if (structure->weather_palette.count > 0)
+		{
+			c_visibility_collection *collection = visibility_collection_get_global_camera_collection();
+			location const *camera_location = collection->get_location();
+			long camera_cluster_index = camera_location->cluster_index;
+
+			if (camera_cluster_index != NONE)
+			{
+				structure_cluster *camera_cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, camera_cluster_index, structure_cluster);
+				c_index_collection *clusters = collection->get_clusters();
+
+				for (long i = 0; i < clusters->get_count(); i++)
+				{
+					long cluster_index = clusters->get_item((short)i);
+					structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
+
+					if (cluster->weather_palette_index != NONE)
+					{
+						structure_weather_palette_entry *entry = TAG_BLOCK_GET_ELEMENT(&structure->weather_palette, cluster->weather_palette_index, structure_weather_palette_entry);
+
+						if (entry->weather_system.index != NONE)
+						{
+							drawn[cluster->weather_palette_index] = true;
+
+							if (cluster_index == camera_cluster_index)
+							{
+								exclusion_radius[cluster->weather_palette_index] = -1.0f;
+							}
+							else
+							{
+								real minimum_distance = k_maximum_weather_distance;
+
+								for (long j = 0; j < camera_cluster->portal_indices.count; j++)
+								{
+									short portal_index = *TAG_BLOCK_GET_ELEMENT(&camera_cluster->portal_indices, j, short);
+
+									if (portal_index != NONE)
+									{
+										cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&structure->cluster_portals, portal_index, cluster_portal);
+										long count = portal->cluster_indices.get_count();
+										bool found = false;
+
+										for (long k = 0; k < count; k++)
+										{
+											if (portal->cluster_indices.get_elements()[k] == cluster_index)
+											{
+												found = true;
+												break;
+											}
+										}
+
+										if (found)
+										{
+											real_plane3d *plane = TAG_BLOCK_GET_ELEMENT(&TAG_BLOCK_GET_ELEMENT(&structure->collision_bsp, 0, collision_bsp)->bsp3d.planes, portal->plane_index, real_plane3d);
+											real distance = -plane3d_distance_to_point(plane, &global_window_parameters.camera.position);
+
+											if (distance < 0.0f)
+											{
+												distance = -distance;
+											}
+
+											if (distance < minimum_distance)
+											{
+												minimum_distance = distance;
+											}
+										}
+									}
+								}
+
+								if (minimum_distance < exclusion_radius[cluster->weather_palette_index])
+								{
+									exclusion_radius[cluster->weather_palette_index] = minimum_distance;
+								}
+							}
+						}
+					}
+				}
+
+				for (long i = 0; i < k_maximum_visible_weather_systems; i++)
+				{
+					if (drawn[i])
+					{
+						structure_weather_palette_entry *entry = TAG_BLOCK_GET_ELEMENT(&structure->weather_palette, i, structure_weather_palette_entry);
+
+						if (entry->weather_system.index != NONE)
+						{
+							c_weather_system *weather_system = weather_system_definition_get(entry->weather_system.index);
+
+							if (window_index == 0)
+							{
+								weather_system->get_wind_model()->update();
+							}
+
+							weather_system->update(m_elapsed_time_last_frame, true, true, exclusion_radius[i]);
+							weather_system->render(true, true);
+						}
+					}
+				}
+			}
+		}
+	}
+
+	rasterizer_profile_insert_section_end();
+	rasterizer_profile_end(_rasterizer_profile_weather);
 }
 
 void c_animated_background_plate::reset()
@@ -214,8 +414,8 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 			m_window_states[window_index].opacities[i] = m_opacities[i];
 		}
 
-		real tangent_fov = tanf(global_window_parameters.camera.vertical_field_of_view);
-		real half_height = plate_depth * tangent_fov;
+		real tangent_fov = tanf(global_window_parameters.camera.vertical_field_of_view * 0.5f);
+		real half_height = (plate_depth * 2.0f) * tangent_fov;
 		real_point3d prev_plate_center = m_window_states[window_index].plate_centers[i];
 		real_point3d corner_viewspace;
 		real_vector3d acceleration;
@@ -233,11 +433,12 @@ bool c_animated_background_plate::update(real elapsed_time, c_weather_system *we
 			acceleration.k /= m_masses[i];
 		}
 
-		m_move_speeds[i].i = m_move_speeds[i].i + acceleration.i;
-		m_move_speeds[i].j = (m_move_speeds[i].j + acceleration.j);
-		m_move_speeds[i].k = (m_move_speeds[i].k + acceleration.k);
+		real_vector3d *move_speed = &m_move_speeds[i];
+		move_speed->i += (acceleration.i * 30.0f) * elapsed_time;
+		move_speed->j += (acceleration.j * 30.0f) * elapsed_time;
+		move_speed->k += (acceleration.k * 30.0f) * elapsed_time;
 
-		if (magnitude3d(&m_move_speeds[i]) > m_window_states[window_index].maximum_speeds[i])
+		if (magnitude3d(move_speed) > m_window_states[window_index].maximum_speeds[i])
 		{
 			normalize3d(&m_move_speeds[i]);
 			scale_vector3d(&m_move_speeds[i], m_window_states[window_index].maximum_speeds[i], &m_move_speeds[i]);
@@ -309,9 +510,9 @@ bool c_animated_background_plate::begin_render(void *data)
 	rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
 	rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
 
-	for (long stage = 2; stage < 2 + k_background_plate_count; stage++)
+	for (long stage = 1; stage <= k_background_plate_count; stage++)
 	{
-		rasterizer_set_texture_direct((short)stage, plate->m_textures[stage - 2].index, 0, 0.0f);
+		rasterizer_set_texture_direct((short)stage, plate->m_textures[stage - 1].index, 0, 0.0f);
 		rasterizer_submit_sampler_state(stage, D3DSAMP_ADDRESSU, D3DTADDRESS_WRAP);
 		rasterizer_submit_sampler_state(stage, D3DSAMP_ADDRESSV, D3DTADDRESS_WRAP);
 		rasterizer_submit_sampler_state(stage, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
@@ -331,19 +532,19 @@ bool c_animated_background_plate::begin_render(void *data)
 
 	for (long i = 0; i < k_background_plate_count; i++)
 	{
-		info.tint_colors[i].i = PIN(plate->m_tint_colors[i].red, 0.0f, 1.0f);
-		info.tint_colors[i].j = PIN(plate->m_tint_colors[i].green, 0.0f, 1.0f);
-		info.tint_colors[i].k = PIN(plate->m_tint_colors[i].blue, 0.0f, 1.0f);
+		info.tint_colors[i].i = PIN(plate->m_tint_colors[0].red, 0.0f, 1.0f);
+		info.tint_colors[i].j = PIN(plate->m_tint_colors[0].green, 0.0f, 1.0f);
+		info.tint_colors[i].k = PIN(plate->m_tint_colors[0].blue, 0.0f, 1.0f);
 		info.tint_colors[i].l = 1.0f;
 		info.opacities[i].i = 0.0f;
-		info.opacities[i].j = 0.0f;
+		info.opacities[i].j = PIN(plate->m_window_states[window_index].opacities[i] * plate->m_window_states[window_index].intensity * plate->m_window_states[window_index].opacity_scale, 0.0f, 1.0f);
 		info.opacities[i].k = 0.0f;
-		info.opacities[i].l = PIN(plate->m_window_states[window_index].opacities[i] * plate->m_window_states[window_index].intensity * plate->m_window_states[window_index].opacity_scale, 0.0f, 1.0f);
+		info.opacities[i].l = 0.0f;
 	}
 
-	rasterizer_submit_pixel_shader_constants(0, &info, sizeof(info) / sizeof(real_vector4d), true);
+	g_pixel_shader_constants.set(0, &info, sizeof(info) / sizeof(real_vector4d));
 	rasterizer_set_target(_rasterizer_target_render_primary, 0, false);
-	global_d3d_device->SetPixelShader(weather_pixel_shaders[_weather_pixel_shader_background_plates]);
+	rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_background_plates], NULL, 0);
 
 	return true;
 }
@@ -358,7 +559,7 @@ bool c_animated_background_plate::end_render(void *data)
 	{
 		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, TRUE);
 	}
-	global_d3d_device->SetPixelShader(NULL);
+	rasterizer_get_context()->PSSetShader(NULL, NULL, 0);
 	rasterizer_submit_texture(3, NULL);
 	rasterizer_set_target(_rasterizer_target_render_primary, 0, true);
 
@@ -375,10 +576,7 @@ bool c_animated_background_plate::get_register(long register_index, real_rectang
 		rasterizer_fullscreen_quad_set_position(bounds, location, 0.0f, output);
 		break;
 	case _background_plate_screen_texcoord_register:
-		output->i = location->x;
-		output->j = location->y;
-		output->k = 0.0f;
-		output->l = 1.0f;
+		rasterizer_fullscreen_quad_set_viewport_texture(bounds, location, output);
 		break;
 	case _background_plate_depth_blend_register:
 	{
@@ -516,6 +714,8 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 	long polyhedron_count = 0;
 	structure_weather_polyhedron *polyhedras[MAXIMUM_WEATHER_POLYHEDRA_PER_STRUCTURE];
 
+	profile_enter(L"weather_particle_system_update");
+
 	if (distance > 0.0f)
 	{
 		if (weather_system->get_fade_radius() > 0.0f)
@@ -580,7 +780,7 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 				}
 				else
 				{
-					particle_state->mass = f_random_01() * 0.7f + 0.1f;
+					particle_state->mass = f_random_01_inline() * 0.7f + 0.1f;
 					acceleration.i = wind.i / particle_state->mass;
 					acceleration.j = wind.j / particle_state->mass;
 					acceleration.k = wind.k / particle_state->mass;
@@ -702,11 +902,11 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 			{
 				/* an original bug: active_count does not count the new particles, so all free ones are born at once and the surplus dies in the next frame */
 				particle->color = 0xFFFFFFFF;
-				particle_state->mass = f_random_01() * (m_maximum_mass - m_minimum_mass) + m_minimum_mass;
-				particle_state->velocity.i = f_random_01() * m_initial_velocity.i;
-				particle_state->velocity.j = f_random_01() * m_initial_velocity.j;
-				particle_state->velocity.k = f_random_01() * m_initial_velocity.k;
-				particle->size = f_random_01() * (m_maximum_size - m_minimum_size) + m_minimum_size;
+				particle_state->mass = f_random_01_inline() * (m_maximum_mass - m_minimum_mass) + m_minimum_mass;
+				particle_state->velocity.i = f_random_01_inline() * m_initial_velocity.i;
+				particle_state->velocity.j = f_random_01_inline() * m_initial_velocity.j;
+				particle_state->velocity.k = f_random_01_inline() * m_initial_velocity.k;
+				particle->size = f_random_01_inline() * (m_maximum_size - m_minimum_size) + m_minimum_size;
 				particle_state->creation_time = 0.0f;
 				particle->position.x = f_random_minus1_to_1() * extents.k + camera_position.x;
 				particle->position.y = f_random_minus1_to_1() * extents.i + camera_position.y;
@@ -717,6 +917,8 @@ bool c_particle_system_lite::update(c_weather_system *weather_system, real dista
 			}
 		}
 	}
+
+	profile_exit();
 
 	return true;
 }
@@ -819,12 +1021,12 @@ bool c_particle_system_lite::render()
 
 		if (!is_rain)
 		{
-			global_d3d_device->SetPixelShader(weather_pixel_shaders[_weather_pixel_shader_particles]);
+			rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_particles], NULL, 0);
 			rasterizer_submit_primitive_up(D3DPT_POINTLIST, vertex_index, vertices, sizeof(s_weather_particle_vertex));
 		}
 		else
 		{
-			global_d3d_device->SetPixelShader(weather_pixel_shaders[_weather_pixel_shader_rain]);
+			rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_rain], NULL, 0);
 			rasterizer_submit_primitive_up(D3DPT_TRIANGLELIST, vertex_index / 3, vertices, sizeof(s_weather_particle_vertex));
 		}
 
@@ -953,12 +1155,13 @@ bool c_particle_system_lite::initialize()
 			}
 
 			match_assert(THIS_FILE, 1488, particle_data);
-			particle_data->mass = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1647, m_minimum_mass, m_maximum_mass);
-			particle_data->velocity.i = f_random_01() * m_initial_velocity.i;
-			particle_data->velocity.j = f_random_01() * m_initial_velocity.j;
-			particle_data->velocity.k = f_random_01() * m_initial_velocity.k;
-			normalize3d(&particle_data->velocity);
-			particle->size = f_random_01() * (m_maximum_size - m_minimum_size) + m_minimum_size;
+			particle_data->mass = _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 1489, m_minimum_mass, m_maximum_mass);
+			real_vector3d *velocity = &particle_data->velocity;
+			velocity->i = f_random_01_inline() * m_initial_velocity.i;
+			velocity->j = f_random_01_inline() * m_initial_velocity.j;
+			velocity->k = f_random_01_inline() * m_initial_velocity.k;
+			normalize3d(velocity);
+			particle->size = f_random_01_inline() * (m_maximum_size - m_minimum_size) + m_minimum_size;
 			particle_data->creation_time = 0.0f;
 
 			if (m_view_box_width < k_real_epsilon)
@@ -991,6 +1194,56 @@ bool c_particle_system_lite::initialize()
 }
 
 /* The names of these two are guesses. */
+void render_weather_create_pixel_shaders(void)
+{
+	if (rasterizer_get_context())
+	{
+		for (long i = 0; i < k_weather_pixel_shader_count; i++)
+		{
+			HRESULT result = global_d3d->CreatePixelShader(weather_pixel_shader_functions[i], weather_pixel_shader_lengths[i], NULL, &weather_pixel_shaders[i]);
+
+			if (FAILED(result))
+			{
+				error(_error_silent, "render:weather: c_particle_system_lite::initialize: CreatePixelShader failed with hr == 0x%08x", result);
+				weather_pixel_shaders[i] = NULL;
+			}
+		}
+
+		D3D11_BUFFER_DESC desc;
+		desc.ByteWidth = 0x70000;
+		desc.Usage = D3D11_USAGE_DYNAMIC;
+		desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+		desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+		desc.MiscFlags = 0;
+		desc.StructureByteStride = 0;
+		HRESULT result = global_d3d->CreateBuffer(&desc, NULL, &weather_vertices_buffer);
+		if (FAILED(result))
+		{
+			rasterizer_dx11_error(result, "global_d3d->CreateBuffer(&desc, NULL, (s3d_direct3d_vertexbuffer **)&vertices_buffer)");
+		}
+	}
+}
+
+void render_weather_release_pixel_shaders(void)
+{
+	if (rasterizer_get_context())
+	{
+		if (weather_vertices_buffer)
+		{
+			weather_vertices_buffer->Release();
+			weather_vertices_buffer = NULL;
+		}
+
+		for (long i = 0; i < k_weather_pixel_shader_count; i++)
+		{
+			if (weather_pixel_shaders[i])
+			{
+				weather_pixel_shaders[i]->Release();
+				weather_pixel_shaders[i] = NULL;
+			}
+		}
+	}
+}
 
 /* The render states take the bits of a real. */
 static unsigned long FtoDW(real value)
