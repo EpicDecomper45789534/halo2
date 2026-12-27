@@ -477,33 +477,61 @@ struct s_game_variant
 	} game_engine_variant;
 };
 
-/* What the anniversary engine keeps next to a variant. The names of the parts are ours. */
-struct s_game_variant_extension
-{
-	s_game_variant_extension();
+/* what the collection keeps next to a variant; the names of the types are ours */
+#pragma push_macro("memset")
+#undef memset
 
-	__int64 storage[128];
+struct s_mcc_game_variant_base
+{
+	s_mcc_game_variant_base()
+	{
+		memset(this, 0, sizeof(*this));
+	}
+
+	wchar_t name[128];
+	wchar_t description[128];
+	unsigned __int64 authored_timestamp;
+	unsigned __int64 author_xuid;
+	unsigned __int64 modified_timestamp;
+	unsigned __int64 modified_xuid;
 };
 
-struct s_game_variant_data
+#pragma pop_macro("memset")
+
+struct s_mcc_fileshare_metadata
 {
-	__int64 settings[68];
-	bool has_extension;
-	s_game_variant_extension extension;
+	s_mcc_fileshare_metadata();
+
+	unsigned __int64 data[128];
 };
 
+struct s_mcc_game_variant_sub
+{
+	s_mcc_game_variant_sub();
+
+	bool fileshare_metadata_valid;
+	unsigned __int64 fileshare_metadata[128];
+};
+
+struct s_mcc_game_variant : s_mcc_game_variant_base
+{
+	s_mcc_game_variant_sub sub;
+};
+
+/* a variant as it is saved; without metadata the file ends before it */
 struct s_game_variant_autosave_data
 {
 	s_game_variant_autosave_data();
-	s_game_variant_autosave_data(s_game_variant const *game_variant, s_game_variant_data const *game_variant_data);
+	s_game_variant_autosave_data(s_game_variant const *game_variant, s_mcc_game_variant const *game_variant_data);
 
 	s_game_variant m_game_variant;
-	__int64 m_settings[68];
-	s_game_variant_extension m_extension;
+	s_mcc_game_variant_base m_game_variant_data;
+	s_mcc_fileshare_metadata m_fileshare_metadata;
 	long m_storage_size;
 };
 
 static_assert(sizeof(s_game_variant) == 0x130, "s_game_variant");
+static_assert(sizeof(s_mcc_game_variant) == 0x628, "s_mcc_game_variant");
 static_assert(sizeof(s_game_variant_autosave_data) == 0x758, "s_game_variant_autosave_data");
 
 /* ---------- prototypes */

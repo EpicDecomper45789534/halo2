@@ -95,7 +95,7 @@ bool g_ui_force_long_progress;
 
 /* ---------- code */
 
-void user_interface_storage_save_game_variant(e_controller_index controller_index, long variant_index, s_game_variant *variant, c_user_interface_storage_work_pool *work_pool, s_game_variant_data const *variant_data)
+void user_interface_storage_save_game_variant(e_controller_index controller_index, long variant_index, s_game_variant *variant, c_user_interface_storage_work_pool *work_pool, s_mcc_game_variant const *variant_data)
 {
 	match_assert(THIS_FILE, 106, variant);
 

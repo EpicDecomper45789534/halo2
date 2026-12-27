@@ -110,31 +110,6 @@ struct s_campaign_level_id : s_halo_guid
 };
 static_assert(sizeof(s_campaign_level_id) == 0x10, "s_campaign_level_id");
 
-struct s_mcc_game_variant_sub
-{
-	unsigned __int64 data[0x408 / 8];
-
-	s_mcc_game_variant_sub(void);
-};
-static_assert(sizeof(s_mcc_game_variant_sub) == 0x408, "s_mcc_game_variant_sub");
-
-struct s_mcc_game_variant_base
-{
-	unsigned char data[0x220];
-
-	s_mcc_game_variant_base(void)
-	{
-		memset(data, 0, sizeof(data));
-	}
-};
-static_assert(sizeof(s_mcc_game_variant_base) == 0x220, "s_mcc_game_variant_base");
-
-struct s_mcc_game_variant : s_mcc_game_variant_base
-{
-	s_mcc_game_variant_sub sub;
-};
-static_assert(sizeof(s_mcc_game_variant) == 0x628, "s_mcc_game_variant");
-
 struct s_network_squad_status_game_mcc
 {
 	byte padding[0xe0];

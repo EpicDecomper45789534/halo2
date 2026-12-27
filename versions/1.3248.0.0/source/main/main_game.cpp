@@ -96,25 +96,6 @@ struct s_mcc_secure_map_id
 	unsigned char hash[32];
 };
 
-struct s_mcc_game_options_pad_3f8
-{
-	unsigned char data[0x220];
-
-	s_mcc_game_options_pad_3f8(void)
-	{
-		memset(data, 0, sizeof(data));
-	}
-};
-
-struct s_mcc_game_variant_sub
-{
-	unsigned char data[0x408];
-	long main_menu_entry_point; // +0xa20 in game_options
-	unsigned char data_40c[0x98];
-
-	s_mcc_game_variant_sub(void);
-};
-
 struct s_game_options_player
 {
 	unsigned char data[0xd4];
@@ -158,8 +139,9 @@ struct s_mcc_game_options
 	bool campaign_is_cooperative; // +0x2c0
 	unsigned char pad_2c1[3]; // +0x2c1
 	s_mcc_game_variant_header game_variant; // +0x2c4
-	s_mcc_game_options_pad_3f8 pad_3f8; // +0x3f8
-	s_mcc_game_variant_sub sub_618; // +0x618
+	s_mcc_game_variant game_variant_data; // +0x3f8
+	long main_menu_entry_point; // +0xa20
+	unsigned char pad_a24[0x98];
 	s_game_options_player players[k_maximum_network_players]; // +0xabc
 	long pad_17fc; // +0x17fc
 };
@@ -932,7 +914,7 @@ __declspec(noinline) void main_game_change(game_options const *options)
 			}
 			else if (mcc_options->game_mode == _game_mode_ui_shell)
 			{
-				switch (mcc_options->sub_618.main_menu_entry_point)
+				switch (mcc_options->main_menu_entry_point)
 				{
 				case _main_menu_entry_point_new3:
 				case _main_menu_entry_point_coop_lobby:
@@ -1092,11 +1074,11 @@ bool main_game_change_immediate(game_options const *options)
 	NETWORK_EVENT(_network_event_level_message, ("h2a2: main_game_change_immediate()"));
 
 	bool external_skip_profile = shell_get_game_engine() &&
-		(!options || (mcc_options->game_mode == _game_mode_ui_shell && mcc_options->sub_618.main_menu_entry_point == _main_menu_entry_point_postgame));
+		(!options || (mcc_options->game_mode == _game_mode_ui_shell && mcc_options->main_menu_entry_point == _main_menu_entry_point_postgame));
 
 	main_game_launch_state().multiplayer_load_in_progress = options &&
 		(mcc_options->game_mode == _game_mode_multiplayer || mcc_options->game_mode == _game_mode_campaign ||
-			(mcc_options->game_mode == _game_mode_ui_shell && mcc_options->sub_618.main_menu_entry_point == _main_menu_entry_point_postgame));
+			(mcc_options->game_mode == _game_mode_ui_shell && mcc_options->main_menu_entry_point == _main_menu_entry_point_postgame));
 	main_game_launch_state().show_loading_screen = options &&
 		(mcc_options->game_mode == _game_mode_multiplayer || mcc_options->game_mode == _game_mode_campaign || mcc_options->game_mode == _game_mode_ui_shell) &&
 		shell_application_type() == _shell_application_game;
@@ -1121,7 +1103,7 @@ bool main_game_change_immediate(game_options const *options)
 		bool should_exit_to_host = false;
 		if (options && mcc_options->game_mode == _game_mode_ui_shell)
 		{
-			switch (mcc_options->sub_618.main_menu_entry_point)
+			switch (mcc_options->main_menu_entry_point)
 			{
 			case _main_menu_entry_point_default:
 				match_assert(THIS_FILE, 665, !g_external_game_engine_host_allow_events);
@@ -1130,7 +1112,7 @@ bool main_game_change_immediate(game_options const *options)
 				should_exit_to_host = true;
 				break;
 			default:
-				error(_error_silent, "main_menu_entry_point=%d", mcc_options->sub_618.main_menu_entry_point);
+				error(_error_silent, "main_menu_entry_point=%d", mcc_options->main_menu_entry_point);
 				match_display_assert(THIS_FILE, 675, false, "We should not be hitting the mainmenu with an external host for anything other than postgame", true);
 				break;
 			}
@@ -1245,7 +1227,7 @@ bool main_game_change_immediate(game_options const *options)
 			{
 				if (!main_startup_sequence())
 				{
-					user_interface_enter_game_shell((e_main_menu_entry_point)mcc_options->sub_618.main_menu_entry_point);
+					user_interface_enter_game_shell((e_main_menu_entry_point)mcc_options->main_menu_entry_point);
 				}
 			}
 			else if (mcc_options->game_mode == _game_mode_multiplayer)
@@ -1279,7 +1261,7 @@ bool main_game_change_immediate(game_options const *options)
 			}
 			else if (mcc_options->game_mode != _game_mode_ui_shell)
 			{
-				main_menu_build_game_options((e_main_menu_entry_point)mcc_options->sub_618.main_menu_entry_point, reinterpret_cast<game_options *>(&ui_options));
+				main_menu_build_game_options((e_main_menu_entry_point)mcc_options->main_menu_entry_point, reinterpret_cast<game_options *>(&ui_options));
 				main_game_change_immediate(shell_get_game_engine() ? NULL : reinterpret_cast<game_options const *>(&ui_options));
 				long error_code = mcc_options->load_map_securely ? 192 : 230;
 				display_error_dialog_ok(1, error_code, 4, main_game_unknown_180f6fe10(), NULL, NULL);
@@ -2668,7 +2650,7 @@ static void main_menu_build_game_options(e_main_menu_entry_point entry_point, ga
 	game_options_new(options_param);
 	options->game_mode = _game_mode_ui_shell;
 	csstrnzcpy(options->scenario_path, L"scenarios\\ui\\mainmenu\\mainmenu", NUMBEROF(options->scenario_path));
-	options->sub_618.main_menu_entry_point = entry_point;
+	options->main_menu_entry_point = entry_point;
 	game_options_setup_default_players(1, options_param);
 }
 

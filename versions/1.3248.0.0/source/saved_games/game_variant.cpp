@@ -17,7 +17,6 @@
 
 /* ---------- forward declarations */
 
-struct s_game_variant_data;
 class c_user_interface_storage_work_pool;
 
 /* ---------- types */
@@ -49,7 +48,7 @@ struct s_built_in_game_variant
 /* ---------- prototypes */
 
 long saved_game_file_create_autosave(wchar_t const *file_name);
-void user_interface_storage_save_game_variant(e_controller_index controller_index, long saved_game_file_index, s_game_variant *variant, c_user_interface_storage_work_pool *work_pool, s_game_variant_data const *additional_game_variant_data);
+void user_interface_storage_save_game_variant(e_controller_index controller_index, long saved_game_file_index, s_game_variant *variant, c_user_interface_storage_work_pool *work_pool, s_mcc_game_variant const *additional_game_variant_data);
 
 static bool game_variant_write(long saved_game_file_index, s_game_variant *variant);
 
@@ -570,7 +569,7 @@ static bool game_variant_write(long saved_game_file_index, s_game_variant *varia
 }
 
 /* The name is a guess: keeps the variant of the running game as "autosave.game". */
-bool game_variant_autosave(s_game_variant *game_variant, s_game_variant_data const *additional_game_variant_data)
+bool game_variant_autosave(s_game_variant *game_variant, s_mcc_game_variant const *additional_game_variant_data)
 {
 	long saved_game_file_index;
 
