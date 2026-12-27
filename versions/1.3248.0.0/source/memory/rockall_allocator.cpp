@@ -11,6 +11,12 @@
 
 /* ---------- public code */
 
+c_rockall_allocator::c_rockall_allocator(c_rockall_heap *rockall_heap) :
+	m_rockall_heap(rockall_heap)
+{
+	match_assert(THIS_FILE, 8, m_rockall_heap);
+}
+
 void *c_rockall_allocator::allocate(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name)
 {
 	match_assert(THIS_FILE, 25, m_rockall_heap);

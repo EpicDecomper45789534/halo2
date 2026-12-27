@@ -26,8 +26,7 @@
 
 /* ---------- prototypes */
 
-/* The original expands these two in the only functions here that call them. */
-__forceinline short _random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, short lower_bound, short upper_bound);
+/* The original expands this in the only function here that uses it. */
 __forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 
 /* ---------- globals */

@@ -38,6 +38,292 @@ static real const k_collision_test_fraction_per_update = 1.0f / k_collision_test
 
 /* ---------- code */
 
+c_particle_controller_parameter const *c_particle_controller::get_parameter_list(void) const
+{
+	return TAG_BLOCK_GET_ELEMENT(&m_parameters, 0, c_particle_controller_parameter const);
+}
+
+void c_particle_controller::update_particles_physics(c_particle_system const *system, c_particle_location const *location, long particle_list_head, real delta_time) const
+{
+	c_particle_controller_parameter const *parameter_list = get_parameter_list();
+	long particle_index = particle_list_head;
+	c_particle_state_list state_list;
+	real parameters[c_particle_movement_definition::k_physics_parameter_count] = { 0.0f, 0.0f, 0.0f };
+	unsigned long constant_parameters = m_constant_parameters;
+
+	state_list.set_particle_system(system);
+	state_list.update_states(m_used_particle_states & k_states_shared_by_particles);
+
+	for (long parameter_index = 0; parameter_index < NUMBEROF(parameters) && constant_parameters != 0; parameter_index++)
+	{
+		if (TEST_BIT(constant_parameters, parameter_index))
+		{
+			parameters[parameter_index] = parameter_list[parameter_index].get_property().evaluate(&state_list);
+			SET_BIT(constant_parameters, parameter_index, false);
+			match_assert_valid_real(THIS_FILE, 131, parameters[parameter_index]);
+		}
+	}
+
+	while (particle_index != NONE)
+	{
+		c_particle *particle = c_particle::get(particle_index);
+
+		particle_index = particle->m_next_particle;
+
+		if (particle->get_can_update())
+		{
+			state_list.set_particle(particle);
+			state_list.update_states(m_used_particle_states & c_particle_state::k_particle_states);
+
+			for (long parameter_index = 0; parameter_index < NUMBEROF(parameters); parameter_index++)
+			{
+				if (!TEST_BIT(m_constant_parameters, parameter_index))
+				{
+					parameters[parameter_index] = parameter_list[parameter_index].get_property().evaluate(&state_list);
+					match_assert_valid_real(THIS_FILE, 152, parameters[parameter_index]);
+				}
+			}
+
+			real percentage_velocity_lost = delta_time * parameters[c_particle_movement_definition::_physics_parameter_air_friction];
+			real percentage_angular_velocity_lost = delta_time * parameters[c_particle_movement_definition::_physics_parameter_rotational_friction];
+
+			percentage_velocity_lost = PIN(percentage_velocity_lost, 0.0f, 1.0f);
+			percentage_angular_velocity_lost = PIN(percentage_angular_velocity_lost, 0.0f, 1.0f);
+
+			match_assert_valid_real_point3d(THIS_FILE, 162, &particle->m_position);
+			match_assert_valid_real_vector3d(THIS_FILE, 163, &particle->m_velocity);
+
+			particle->m_velocity.k -= global_gravity_get() * delta_time * parameters[c_particle_movement_definition::_physics_parameter_gravity];
+			scale_vector3d(&particle->m_velocity, 1.0f - percentage_velocity_lost, &particle->m_velocity);
+			particle->m_angular_velocity = (1.0f - percentage_angular_velocity_lost) * particle->m_angular_velocity;
+
+			match_assert_valid_real_point3d(THIS_FILE, 171, &particle->m_position);
+			match_assert_valid_real_vector3d(THIS_FILE, 172, &particle->m_velocity);
+
+			c_particle::g_particle_information.m_physics_particle_count++;
+		}
+	}
+}
+
+void c_particle_controller::update_particles_collider(c_particle_system const *system, c_particle_location const *location, long particle_list_head, real delta_time, unsigned long flags) const
+{
+	c_particle_controller_parameter const *parameter_list = get_parameter_list();
+	c_particle_definition_interface const *particle_def = system->get_particle_definition_interface();
+	long particle_index = particle_list_head;
+	c_particle_state_list state_list;
+	real parameters[c_particle_movement_definition::k_collider_parameter_count] = { 0.0f, 0.0f };
+	unsigned long constant_parameters = m_constant_parameters;
+
+	state_list.set_particle_system(system);
+	state_list.update_states(m_used_particle_states & k_states_shared_by_particles);
+
+	for (long parameter_index = 0; parameter_index < NUMBEROF(parameters) && constant_parameters != 0; parameter_index++)
+	{
+		if (TEST_BIT(constant_parameters, parameter_index))
+		{
+			parameters[parameter_index] = parameter_list[parameter_index].get_property().evaluate(&state_list);
+			SET_BIT(constant_parameters, parameter_index, false);
+		}
+	}
+
+	while (particle_index != NONE)
+	{
+		c_particle *particle = c_particle::get(particle_index);
+
+		particle_index = particle->m_next_particle;
+
+		if (particle->get_can_update())
+		{
+			c_particle::g_particle_information.m_collision_particle_count++;
+
+			if (particle->m_collision_countdown == 0)
+			{
+				unsigned long collision_flags = FLAG(_collision_test_front_facing_surfaces_bit);
+
+				state_list.set_particle(particle);
+				state_list.update_states(m_used_particle_states & c_particle_state::k_particle_states);
+
+				SET_BIT(collision_flags, _collision_test_structure_bit, TEST_BIT(flags, c_particle_movement_definition::_flag_collide_with_structure));
+				SET_BIT(collision_flags, _collision_test_instanced_geometry_bit, TEST_BIT(flags, c_particle_movement_definition::_flag_collide_with_structure));
+				SET_BIT(collision_flags, _collision_test_media_bit, TEST_BIT(flags, c_particle_movement_definition::_flag_collide_with_media));
+				SET_BIT(collision_flags, _collision_test_objects_vehicles_bit, TEST_BIT(flags, c_particle_movement_definition::_flag_collide_with_vehicles));
+				SET_BIT(collision_flags, _collision_test_objects_scenery_bit, TEST_BIT(flags, c_particle_movement_definition::_flag_collide_with_scenery));
+				SET_BIT(collision_flags, _collision_test_objects_bipeds_bit, TEST_BIT(flags, c_particle_movement_definition::_flag_collide_with_bipeds));
+
+				if (TEST_MASK(collision_flags, FLAG(_collision_test_objects_bipeds_bit) | FLAG(_collision_test_objects_vehicles_bit) | FLAG(_collision_test_objects_scenery_bit)))
+				{
+					SET_BIT(collision_flags, _collision_test_objects_bit, true);
+				}
+
+				/* Vehicles and bipeds are not in this test, but physics is. */
+				if (!TEST_BIT(flags, c_particle_movement_definition::_flag_physics) &&
+					!TEST_BIT(flags, c_particle_movement_definition::_flag_collide_with_structure) &&
+					!TEST_BIT(flags, c_particle_movement_definition::_flag_collide_with_media) &&
+					!TEST_BIT(flags, c_particle_movement_definition::_flag_collide_with_scenery))
+				{
+					SET_BIT(particle->m_flags, c_particle::_particle_flag_colliding_bit, false);
+				}
+				else
+				{
+					collision_log_begin_user(THIS_FILE, 250, _collision_user_particles);
+
+					collision_result collision;
+					real_vector3d displacement;
+					real_point3d position = particle->m_position;
+
+					match_assert_valid_real_point3d(THIS_FILE, 256, &particle->m_position);
+					match_assert_valid_real_vector3d(THIS_FILE, 257, &particle->m_velocity);
+
+					displacement.i = particle->m_velocity.i * delta_time * 2.0f * k_collision_test_updates;
+					displacement.j = particle->m_velocity.j * delta_time * 2.0f * k_collision_test_updates;
+					displacement.k = particle->m_velocity.k * delta_time * 2.0f * k_collision_test_updates;
+					position.x -= particle->m_velocity.i * delta_time;
+					position.y -= particle->m_velocity.j * delta_time;
+					position.z -= particle->m_velocity.k * delta_time;
+
+					c_particle::g_particle_information.m_colliding_particle_count++;
+
+					if (collision_test_vector(collision_flags, &position, &displacement, NONE, NONE, &collision))
+					{
+						if (collision.t < k_collision_test_fraction_per_update)
+						{
+							for (long parameter_index = 0; parameter_index < NUMBEROF(parameters) && constant_parameters != 0; parameter_index++)
+							{
+								if (TEST_BIT(constant_parameters, parameter_index))
+								{
+									parameters[parameter_index] = parameter_list[parameter_index].get_property().evaluate(&state_list);
+									SET_BIT(constant_parameters, parameter_index, false);
+								}
+							}
+
+							real_vector3d velocity_parallel;
+							real_vector3d velocity_perpendicular;
+							real friction = 1.0f - parameters[c_particle_movement_definition::_collider_parameter_friction];
+							real elasticity = parameters[c_particle_movement_definition::_collider_parameter_elasticity];
+							real push_out_distance = 0.005f;
+							c_particle_collision_event event_info;
+
+							component_vectors_from_normal3d(&particle->m_velocity, &collision.plane.n, &velocity_parallel, &velocity_perpendicular);
+
+							particle->m_position.x = push_out_distance * collision.plane.n.i + collision.point.x;
+							particle->m_position.y = push_out_distance * collision.plane.n.j + collision.point.y;
+							particle->m_position.z = push_out_distance * collision.plane.n.k + collision.point.z;
+
+							event_info.initialize(&particle->m_position, &particle->m_velocity, &collision.plane.n, collision.global_material_type);
+
+							particle->m_velocity.i = friction * velocity_perpendicular.i - elasticity * velocity_parallel.i;
+							particle->m_velocity.j = friction * velocity_perpendicular.j - elasticity * velocity_parallel.j;
+							particle->m_velocity.k = friction * velocity_perpendicular.k - elasticity * velocity_parallel.k;
+							particle->m_angular_velocity = particle->m_angular_velocity * friction;
+
+							if (!TEST_BIT(particle->m_flags, c_particle::_particle_flag_colliding_bit))
+							{
+								c_particle_system_definition const *system_def = system->get_particle_system_definition();
+
+								if (system_def->get_camera_mode() != _effect_camera_mode_first_person_only && particle_def->get_collision_effect() != NONE)
+								{
+									particle->play_effect(system->get_particle_definition_index(), particle_def->get_collision_effect_type(), particle_def->get_collision_effect(), &event_info);
+								}
+
+								SET_BIT(particle->m_flags, c_particle::_particle_flag_colliding_bit, true);
+							}
+
+							SET_BIT(particle->m_flags, c_particle::_particle_flag_potentially_at_rest_bit, collision.plane.n.k > 0.8f);
+
+							if ((collision.type == _collision_result_structure && particle_def->get_particle_dies_on_structure_collision()) ||
+								(collision.type == _collision_result_instanced_geometry && particle_def->get_particle_dies_on_structure_collision()) ||
+								(collision.type == _collision_result_media && particle_def->get_particle_dies_on_media_collision()))
+							{
+								particle->kill();
+							}
+
+							match_assert_valid_real_point3d(THIS_FILE, 337, &particle->m_position);
+							match_assert_valid_real_vector3d(THIS_FILE, 338, &particle->m_velocity);
+						}
+						else
+						{
+							particle->m_collision_countdown = 0;
+						}
+					}
+					else
+					{
+						particle->m_collision_countdown = k_collision_countdown_reset;
+						SET_BIT(particle->m_flags, c_particle::_particle_flag_colliding_bit, false);
+					}
+
+					collision_log_end_user(THIS_FILE, 353);
+				}
+			}
+			else
+			{
+				particle->m_collision_countdown--;
+			}
+		}
+	}
+}
+
+void c_particle_controller::update_particles_wind(c_particle_system const *system, c_particle_location const *location, long particle_list_head, real delta_time) const
+{
+	c_particle_controller_parameter const *parameter_list = get_parameter_list();
+	long particle_index = particle_list_head;
+	c_particle_state_list state_list;
+	real parameters[c_particle_movement_definition::k_wind_parameter_count] = { 0.0f, 0.0f, 0.0f };
+	unsigned long constant_parameters = m_constant_parameters;
+
+	state_list.set_particle_system(system);
+	state_list.update_states(m_used_particle_states & k_states_shared_by_particles);
+
+	for (long parameter_index = 0; parameter_index < NUMBEROF(parameters) && constant_parameters != 0; parameter_index++)
+	{
+		if (TEST_BIT(constant_parameters, parameter_index))
+		{
+			parameters[parameter_index] = parameter_list[parameter_index].get_property().evaluate(&state_list);
+			SET_BIT(constant_parameters, parameter_index, false);
+			match_assert_valid_real(THIS_FILE, 694, parameters[parameter_index]);
+		}
+	}
+
+	while (particle_index != NONE)
+	{
+		c_particle *particle = c_particle::get(particle_index);
+
+		particle_index = particle->m_next_particle;
+
+		if (particle->get_can_update())
+		{
+			real_vector3d wind;
+			real wind_scale;
+			real_vector3d scaled_wind;
+
+			state_list.set_particle(particle);
+			state_list.update_states(m_used_particle_states & c_particle_state::k_particle_states);
+
+			for (long parameter_index = 0; parameter_index < NUMBEROF(parameters); parameter_index++)
+			{
+				if (!TEST_BIT(m_constant_parameters, parameter_index))
+				{
+					parameters[parameter_index] = parameter_list[parameter_index].get_property().evaluate(&state_list);
+					match_assert_valid_real(THIS_FILE, 719, parameters[parameter_index]);
+				}
+			}
+
+			scenario_get_wind(system->get_location(), &particle->m_position, &wind, 0);
+
+			wind_scale = periodic_function_evaluate(_periodic_function_wander, (real)game_time_get() * game_tick_length() + delta_time * parameters[c_particle_movement_definition::_wind_parameter_wind_spread]);
+			wind_scale = wind_scale - 0.5f;
+			wind_scale = wind_scale * delta_time;
+
+			particle->m_angular_velocity += wind_scale * parameters[c_particle_movement_definition::_wind_parameter_wind_angular_acceleration];
+			scale_vector3d(&wind, wind_scale * parameters[c_particle_movement_definition::_wind_parameter_wind_scale], &scaled_wind);
+			add_vectors3d(&particle->m_velocity, &scaled_wind, &particle->m_velocity);
+		}
+	}
+}
+
+void c_particle_controller::update_particles_debris(c_particle_system const *system, c_particle_location const *location, long particle_list_head, real delta_time) const
+{
+}
+
 void c_particle_movement_definition::update_particles(c_particle_system const *system, c_particle_location const *location, long particle_list_head, real delta_time) const
 {
 	for (long controller_index = 0; controller_index < m_controllers.count; controller_index++)

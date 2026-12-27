@@ -77,7 +77,7 @@ public:
 		return DATUM_GET(g_particle_system_data_array, particle_system_index, c_particle_system);
 	}
 
-	static real shader_context_function(long user_data, string_id function_name);
+	static real shader_context_function(ptrdiff_t user_data, string_id function_name);
 	static void submit_systems(bool first_person);
 	static void submit(long particle_system_index, bool first_person, bool in_camera_space, bool always_visible);
 	static void update_all(real delta_time);

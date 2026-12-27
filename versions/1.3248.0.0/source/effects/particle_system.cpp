@@ -159,7 +159,7 @@ bool render_debug_particles = false;
 
 /* ---------- code */
 
-real c_particle_system::shader_context_function(long user_data, string_id function_name)
+real c_particle_system::shader_context_function(ptrdiff_t user_data, string_id function_name)
 {
 	real result = 0.0f;
 	c_particle_system const *system = (c_particle_system const *)user_data;
@@ -1175,8 +1175,8 @@ void render_particles(c_particle_system const *system, c_particle_location const
 		{
 			real_matrix3x3 emitter_orientation_buffer;
 			real_point3d emitter_position_buffer;
-			real_matrix3x3 const *emitter_orientation;
-			real_point3d const *emitter_position;
+			real_matrix3x3 const *emitter_orientation = NULL;
+			real_point3d const *emitter_position = NULL;
 			real_argb_color particle_tint;
 			real average_radius = 1.0f;
 			real render_scale = system->get_scale();
