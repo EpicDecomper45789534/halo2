@@ -821,7 +821,7 @@ bool levels_enumeration_in_progress()
 }
 
 // Inferred names for the two file loaders.
-char const *levels_get_maps_directory();
+wchar_t const *levels_get_maps_directory();
 void levels_read_campaign(s_file_reference *file, void *buffer, long size, s_blf_chunk_campaign **result, bool *must_byte_swap);
 void levels_read_mapinfo(s_file_reference *file, void *buffer, long size, s_blf_chunk_scenario **result, bool *must_byte_swap);
 
@@ -835,7 +835,8 @@ e_async_completion levels_dvd_enumeration_callback(s_async_task *task)
 	{
 		char directory[256];
 		s_file_reference reference;
-		csnzprintf(directory, sizeof(directory), "%sinfo", levels_get_maps_directory());
+		// The original passes the wide directory to a narrow format string.
+		csnzprintf(directory, sizeof(directory), "%sinfo", (char const *)levels_get_maps_directory());
 		find_files_start(enumeration->find_file_data, 0, file_reference_create_from_path(&reference, directory, true));
 		enumeration->state = (e_enumeration_state)(enumeration->state + 1);
 		break;

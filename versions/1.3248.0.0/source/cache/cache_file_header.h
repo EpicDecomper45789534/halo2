@@ -3,6 +3,7 @@
 #include "cseries/cseries.h"
 
 class c_allocation_base;
+struct s_file_handle;
 
 struct s_cache_file_compression_block
 {
@@ -14,7 +15,7 @@ struct s_cache_file_compression_info
 {
 	long m_block_size;
 	long m_base_offset;
-	long unknown08;
+	unsigned long m_blocks_offset;
 	long m_block_count;
 	s_cache_file_compression_block *m_blocks;
 
@@ -71,6 +72,7 @@ struct s_cache_file_header
 
 	bool initialize_compression();
 	void dispose_compression();
+	bool read_compression(s_file_handle file);
 };
 
 static_assert(sizeof(s_cache_file_header) == 0x380);
