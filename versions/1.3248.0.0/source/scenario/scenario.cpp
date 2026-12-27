@@ -198,7 +198,7 @@ static void scenario_invalidate_structure_bsp_internal(void)
 
 #ifdef DEBUG
 
-__declspec(noinline) scenario *global_scenario_get(void)
+scenario *global_scenario_get(void)
 {
 	match_assert(THIS_FILE, 351, global_scenario);
 
@@ -359,12 +359,12 @@ bool scenario_ensure_point_within_world(real_point3d *point)
 	return retries == 0;
 }
 
-__declspec(noinline) long scenario_leaf_index_from_point(real_point3d const *point)
+long scenario_leaf_index_from_point(real_point3d const *point)
 {
 	return bsp3d_test_point(global_bsp3d_get(), 0, point);
 }
 
-__declspec(noinline) long scenario_cluster_index_from_leaf_index(long leaf_index)
+long scenario_cluster_index_from_leaf_index(long leaf_index)
 {
 	long cluster_index;
 

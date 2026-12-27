@@ -188,7 +188,7 @@ real device_get_power(long device_index)
 	return power;
 }
 
-__declspec(noinline) bool device_group_set_desired_value(long device_index, long group_index, real desired_value)
+bool device_group_set_desired_value(long device_index, long group_index, real desired_value)
 {
 	bool success = false;
 	desired_value = PIN(desired_value, 0.0f, 1.0f);

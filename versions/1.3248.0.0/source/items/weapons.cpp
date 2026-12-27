@@ -830,7 +830,7 @@ bool weapon_is_busy(long weapon_index)
 }
 
 #ifdef DEBUG
-__declspec(noinline) weapon_barrel *weapon_barrel_get(weapon_datum *weapon, short barrel_index)
+weapon_barrel *weapon_barrel_get(weapon_datum *weapon, short barrel_index)
 {
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
@@ -840,7 +840,7 @@ __declspec(noinline) weapon_barrel *weapon_barrel_get(weapon_datum *weapon, shor
 	return &weapon->weapon.barrels[barrel_index];
 }
 
-__declspec(noinline) weapon_trigger *weapon_trigger_get(weapon_datum *weapon, short trigger_index)
+weapon_trigger *weapon_trigger_get(weapon_datum *weapon, short trigger_index)
 {
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
@@ -850,7 +850,7 @@ __declspec(noinline) weapon_trigger *weapon_trigger_get(weapon_datum *weapon, sh
 	return &weapon->weapon.triggers[trigger_index];
 }
 
-__declspec(noinline) weapon_magazine *weapon_magazine_get(weapon_datum *weapon, short magazine_index)
+weapon_magazine *weapon_magazine_get(weapon_datum *weapon, short magazine_index)
 {
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
 
@@ -1205,7 +1205,7 @@ static void weapon_trigger_change_state(long weapon_index, short trigger_index, 
 	weapon->weapon.triggers[trigger_index].state_timer = new_state_timer;
 }
 
-__declspec(noinline) void weapon_reset(long weapon_index)
+void weapon_reset(long weapon_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
@@ -1244,7 +1244,7 @@ void weapon_barrel_start_ejection_port(long weapon_index, short barrel_index, bo
 	}
 }
 
-__declspec(noinline) bool weapon_set_state(long weapon_index, long new_state, bool immediate)
+bool weapon_set_state(long weapon_index, long new_state, bool immediate)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	bool success = false;
@@ -1367,7 +1367,7 @@ static bool weapon_state_interruptable(long old_state, long new_state)
 	return interruptable;
 }
 
-__declspec(noinline) void weapon_magazine_set_state(long weapon_index, short magazine_index, short magazine_state)
+void weapon_magazine_set_state(long weapon_index, short magazine_index, short magazine_state)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);

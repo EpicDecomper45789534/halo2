@@ -1368,13 +1368,13 @@ cs_script_data *cs_scenario_get_script_data(struct scenario *scenario)
 	return result;
 }
 
-__declspec(noinline) cs_point_set *cs_get_point_set(long index)
+cs_point_set *cs_get_point_set(long index)
 {
 	cs_point_set *result = TAG_BLOCK_GET_ELEMENT(&cs_scenario_get_script_data(global_scenario_get())->point_sets, index, cs_point_set);
 	return result;
 }
 
-__declspec(noinline) bool valid_point_ref(long index)
+bool valid_point_ref(long index)
 {
 	bool result = false;
 	if (index != NONE)

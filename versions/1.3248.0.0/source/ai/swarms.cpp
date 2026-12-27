@@ -412,7 +412,7 @@ void swarm_creature_update_timers(long actor_index, long creature_index, swarm_c
 	}
 }
 
-__declspec(noinline) void swarm_creature_update(long actor_index, long creature_index)
+void swarm_creature_update(long actor_index, long creature_index)
 {
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
 	creature_datum *creature = creature_get(creature_index);

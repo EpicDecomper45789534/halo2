@@ -311,7 +311,7 @@ void actor_moving_fix_throttle(long object_index, real_vector3d *desired_facing_
 	*throttle = new_throttle;
 }
 
-__declspec(noinline) bool actor_move_halt(long actor_index)
+bool actor_move_halt(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
 	bool success;
@@ -333,7 +333,7 @@ __declspec(noinline) bool actor_move_halt(long actor_index)
 	return success;
 }
 
-__declspec(noinline) bool actor_move_to_point(
+bool actor_move_to_point(
 	long actor_index,
 	real_point3d *destination,
 	long sector_index,
@@ -1581,7 +1581,7 @@ bool actor_perch_jump_build_path(long actor_index, firing_position_ref fp_ref, p
 	return success;
 }
 
-__declspec(noinline) bool actor_perch_jump_available(long actor_index, firing_position_ref fp_ref)
+bool actor_perch_jump_available(long actor_index, firing_position_ref fp_ref)
 {
 	actor_datum *actor = actor_get(actor_index);
 	firing_position_definition *firing_position = firing_position_ref_get_definition(fp_ref);

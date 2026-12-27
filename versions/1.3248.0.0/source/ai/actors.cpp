@@ -1572,7 +1572,7 @@ void actor_input_update(
 	long actor_index);
 
 
-__declspec(noinline) long actor_create_internal(
+long actor_create_internal(
 	long unit_index,
 	long swarm_index,
 	long character_definition_index,
@@ -1666,7 +1666,7 @@ __declspec(noinline) long actor_create_internal(
 	return actor_index;
 }
 
-__declspec(noinline) long actor_place(
+long actor_place(
 	long character_definition_index,
 	long squad_index,
 	actor_starting_location_definition *starting_location,

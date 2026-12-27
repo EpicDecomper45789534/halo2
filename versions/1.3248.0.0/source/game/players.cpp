@@ -1233,7 +1233,7 @@ bool players_arm_unit_from_persistent_campaign_data(s_persistent_campaign_player
 	return success;
 }
 
-__declspec(noinline) long players_build_weapon_from_persistent_campaign_data(s_persistent_campaign_weapon const *campaign_weapon, long unit_index, bool *invalid_weapon_found)
+long players_build_weapon_from_persistent_campaign_data(s_persistent_campaign_weapon const *campaign_weapon, long unit_index, bool *invalid_weapon_found)
 {
 	long definition_index = NONE;
 	long weapon_index = NONE;

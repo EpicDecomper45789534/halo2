@@ -331,7 +331,7 @@ void structure_instanced_geometry_marker_end(void)
 
 bool structure_render_surface_from_point_and_leaf(collision_result const *collision, geometry_lightmap_lookup *geometry, bool blocking);
 
-__declspec(noinline) bool structure_render_surface_from_object_collision(collision_result const *collision, long render_model_index, geometry_lightmap_lookup *geometry)
+bool structure_render_surface_from_object_collision(collision_result const *collision, long render_model_index, geometry_lightmap_lookup *geometry)
 {
 	bool success = false;
 	bool leaves_mismatch = false;

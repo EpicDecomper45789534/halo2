@@ -184,7 +184,7 @@ real game_difficulty_get_value(short value_type)
 	return game_difficulty_get_value_by_difficulty(value_type, game_difficulty_level_get());
 }
 
-__declspec(noinline) real game_difficulty_get_value_by_difficulty(short value_type, short difficulty)
+real game_difficulty_get_value_by_difficulty(short value_type, short difficulty)
 {
 	real value = 1.0f;
 	s_game_globals *game_globals = scenario_get_game_globals();

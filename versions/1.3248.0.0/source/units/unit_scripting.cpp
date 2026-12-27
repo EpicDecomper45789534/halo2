@@ -824,7 +824,7 @@ short unit_get_custom_animation_scripting_ticks_remaining(long unit_index)
 	return (short)hs_ticks_remaining;
 }
 
-__declspec(noinline) void unit_stop_custom_animation(long unit_index, string_id seat_name)
+void unit_stop_custom_animation(long unit_index, string_id seat_name)
 {
 	if (unit_index != NONE)
 	{

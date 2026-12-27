@@ -106,7 +106,7 @@ ai_script_context global_script_context;
 
 /* ---------- code */
 
-__declspec(noinline) void ai_index_to_string(long ai_index, scenario *scenario, char *buffer, long bufsize)
+void ai_index_to_string(long ai_index, scenario *scenario, char *buffer, long bufsize)
 {
 	if (ai_index == NONE)
 	{
@@ -139,7 +139,7 @@ __declspec(noinline) void ai_index_to_string(long ai_index, scenario *scenario, 
 	}
 }
 
-__declspec(noinline) long ai_index_get_actor(long ai_index)
+long ai_index_get_actor(long ai_index)
 {
 	long actor_index = NONE;
 
@@ -2701,7 +2701,7 @@ void cs_approach_stop(void)
 	}
 }
 
-__declspec(noinline) long cs_find_player_unit(long actor_index)
+long cs_find_player_unit(long actor_index)
 {
 	real closest_distance = k_real_max;
 	long unit_index = NONE;

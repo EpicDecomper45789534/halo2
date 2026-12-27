@@ -536,7 +536,7 @@ exit:
 	return success;
 }
 
-__declspec(noinline) bool actor_combat_check_collateral_damage(
+bool actor_combat_check_collateral_damage(
 	long actor_index,
 	real enemy_radius,
 	real collateral_damage_radius,

@@ -2688,12 +2688,12 @@ bool area_valid_firing_positions(short zone_index, short area_index, firing_posi
 	return result;
 }
 
-__declspec(noinline) firing_position_ref actor_change_firing_position(long actor_index, firing_position_ref firing_position_index, long previous_owner, path_state *cached_path_state, bool cached_path_state_valid)
+firing_position_ref actor_change_firing_position(long actor_index, firing_position_ref firing_position_index, long previous_owner, path_state *cached_path_state, bool cached_path_state_valid)
 {
 	return actor_change_firing_position(actor_index, firing_position_index, previous_owner, cached_path_state, cached_path_state_valid, true);
 }
 
-__declspec(noinline) firing_position_ref actor_change_firing_position(long actor_index, firing_position_ref firing_position_index, long previous_owner, path_state *cached_path_state, bool cached_path_state_valid, bool start_moving)
+firing_position_ref actor_change_firing_position(long actor_index, firing_position_ref firing_position_index, long previous_owner, path_state *cached_path_state, bool cached_path_state_valid, bool start_moving)
 {
 	actor_datum *actor = actor_get(actor_index);
 

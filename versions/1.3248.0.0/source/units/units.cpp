@@ -278,7 +278,7 @@ void unit_verify_vectors(long unit_index, char const *debugstring)
 }
 #endif
 
-__declspec(noinline) bool unit_vectors_are_valid(long unit_index)
+bool unit_vectors_are_valid(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	bool valid = true;
@@ -325,7 +325,7 @@ real unit_arbiter_active_camouflage_meter(long unit_index)
 	return 0.0f;
 }
 
-__declspec(noinline) void unit_arbiter_active_camouflage_play_sound(long unit_index, short sound_index)
+void unit_arbiter_active_camouflage_play_sound(long unit_index, short sound_index)
 {
 	match_assert(THIS_FILE, 1419, sound_index>=0 && sound_index<k_number_of_active_camouflage_sounds);
 
@@ -790,7 +790,7 @@ void unit_prepare_to_change_seats(long unit_index)
 	unit_animation_stop_parallel_impulses(unit_index);
 }
 
-__declspec(noinline) long unit_get_weapon(unit_datum *unit, short inventory_index)
+long unit_get_weapon(unit_datum *unit, short inventory_index)
 {
 	long weapon_index = NONE;
 
@@ -1124,7 +1124,7 @@ bool unit_get_acceleration_origin_and_data(long unit_index, real_matrix4x3 *orig
 	return valid_flag;
 }
 
-__declspec(noinline) real unit_compute_boost_fraction(long unit_index)
+real unit_compute_boost_fraction(long unit_index)
 {
 	real fraction = 0.0f;
 	unit_datum *unit = unit_get(unit_index);
@@ -1556,7 +1556,7 @@ bool unit_is_sprinting(long unit_index)
 	return is_sprinting;
 }
 
-__declspec(noinline) void unit_get_all_seats_internal(long unit_index, unit_seat_source *seat_array, short *seat_count, short max_number_of_seats)
+void unit_get_all_seats_internal(long unit_index, unit_seat_source *seat_array, short *seat_count, short max_number_of_seats)
 {
 	object_datum const *object = object_get(unit_index);
 
@@ -1916,7 +1916,7 @@ long units_debug_get_closest_unit(long unit_index)
 
 /* new in 2007; the name is made up after the flag */
 
-__declspec(noinline) void unit_update_driver_and_gunner(long parent_object_index)
+void unit_update_driver_and_gunner(long parent_object_index)
 {
 	unit_datum *parent_unit = unit_get(parent_object_index);
 	unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
@@ -2100,7 +2100,7 @@ bool unit_is_in_flying_vehicle(long unit_index)
 
 bool unit_can_use_weapon_in_seat(long unit_index, long desired_seat, long weapon_index);
 
-__declspec(noinline) short unit_weapon_next_index(long unit_index, long desired_seat, short current_index, short delta)
+short unit_weapon_next_index(long unit_index, long desired_seat, short current_index, short delta)
 {
 	unit_datum *unit = unit_get(unit_index);
 	short selected_weapon_index = NONE;
@@ -3434,7 +3434,7 @@ static bool unit_test_seat_entrance_markers(long unit_index, long parent_unit_in
 	return result;
 }
 
-__declspec(noinline) void unit_consider_nearby_seats(long unit_index, long parent_unit_index, long *best_unit_index, short *best_seat_index, short *best_seat_type, real *best_seat_distance, bool *best_seat_driver)
+void unit_consider_nearby_seats(long unit_index, long parent_unit_index, long *best_unit_index, short *best_seat_index, short *best_seat_type, real *best_seat_distance, bool *best_seat_driver)
 {
 	unit_datum const *unit = unit_get(unit_index);
 	unit_datum const *parent_unit = unit_get(parent_unit_index);

@@ -346,7 +346,7 @@ bool projectile_aim_ballistic(
 	return aiming_successful;
 }
 
-__declspec(noinline) bool projectile_aim_linear(
+bool projectile_aim_linear(
 	real base_velocity,
 	real_point3d const *origin,
 	real_point3d const *target_point,

@@ -78,7 +78,7 @@ enum
 /* ---------- prototypes */
 
 bool instanced_geometry_test_point(long instanced_geometry_instance_index, unsigned long flags, real_point3d const *point);
-__declspec(noinline) bool test_instanced_geometry(long instanced_geometry_instance_index, structure_instanced_geometry_instance const *instanced_geometry_instance, structure_instanced_geometry_definition const *instanced_geometry_definition, unsigned long flags);
+bool test_instanced_geometry(long instanced_geometry_instance_index, structure_instanced_geometry_instance const *instanced_geometry_instance, structure_instanced_geometry_definition const *instanced_geometry_definition, unsigned long flags);
 bool object_test_point(long object_index, unsigned long flags, real_point3d const *point, long first_ignore_object_index, long second_ignore_object_index);
 bool test_object(long object_index, object_header_datum const *object_header, object_datum const *object, unsigned long flags, long first_ignore_object_index, long second_ignore_object_index);
 bool object_test_point_internal(long object_index, bool early_rejection_success, unsigned long flags, real_point3d const *point, long first_ignore_object_index, long second_ignore_object_index);
@@ -88,7 +88,7 @@ unsigned long build_bsp_flags_from_collision_flags(unsigned long flags);
 void instanced_geometry_get_features_in_sphere(long instanced_geometry_instance_index, unsigned long flags, real_point3d const *center, real radius, real height, real width, collision_feature_list *features);
 void object_get_features_in_sphere(long object_index, unsigned long flags, real_point3d const *center, real radius, real height, real width, long first_ignore_object_index, long second_ignore_object_index, collision_feature_list *features);
 void collision_fix_pill_nudge_collision(unsigned long flags, real_point3d const *point, real_vector3d const *vector, long first_ignore_object_index, long second_ignore_object_index, collision_plane *collision);
-__declspec(noinline) word collision_compute_cull_flags(unsigned long flags);
+word collision_compute_cull_flags(unsigned long flags);
 
 bool object_test_vector_internal(long object_index, bool early_rejection_success, unsigned long flags, unsigned long bsp_flags, real_point3d const *point, real_vector3d const *vector, long first_ignore_object_index, long second_ignore_object_index, collision_result *collision);
 __declspec(noinline) real normalize3d(real_vector3d *v);
@@ -751,7 +751,7 @@ word collision_compute_object_cull_flags(long object_index)
 	return cull_flags;
 }
 
-__declspec(noinline) word collision_compute_cull_flags(unsigned long flags)
+word collision_compute_cull_flags(unsigned long flags)
 {
 	word cull_flags = 0;
 
@@ -766,7 +766,7 @@ __declspec(noinline) word collision_compute_cull_flags(unsigned long flags)
 	return cull_flags;
 }
 
-__declspec(noinline) bool test_instanced_geometry(long instanced_geometry_instance_index, structure_instanced_geometry_instance const *instanced_geometry_instance, structure_instanced_geometry_definition const *instanced_geometry_definition, unsigned long flags)
+bool test_instanced_geometry(long instanced_geometry_instance_index, structure_instanced_geometry_instance const *instanced_geometry_instance, structure_instanced_geometry_definition const *instanced_geometry_definition, unsigned long flags)
 {
 	bool hit = true;
 

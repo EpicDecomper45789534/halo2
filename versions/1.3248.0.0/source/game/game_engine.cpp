@@ -3563,7 +3563,7 @@ void c_candy_monitor_manager::promote_to_simulation_authority()
 	}
 }
 
-__declspec(noinline) void c_candy_monitor_manager::detach_object(long monitor_index, long object_index)
+void c_candy_monitor_manager::detach_object(long monitor_index, long object_index)
 {
 	object_datum *object = object_get(object_index);
 

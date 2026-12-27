@@ -110,7 +110,7 @@ void c_screen_pause_game::save_and_quit(s_event_record *const &event)
 	transition_out();
 }
 
-__declspec(noinline) void c_screen_pause_game::set_objectives()
+void c_screen_pause_game::set_objectives()
 {
 	static short const tab_stops[] = { 30 };
 	c_text_widget *objectives_text = try_and_get_nth_text_widget(2);

@@ -241,12 +241,12 @@ sector_link *runtime_link_iterator_next(runtime_link_iterator *iterator)
 	return link;
 }
 
-__declspec(noinline) void sector_render_debug(long sector_index, pathfinding_data const *pf_data)
+void sector_render_debug(long sector_index, pathfinding_data const *pf_data)
 {
 	sector_render_debug(sector_index, pf_data, NULL);
 }
 
-__declspec(noinline) void sector_render_debug(long sector_index, pathfinding_data const *pf_data, real_argb_color const *color)
+void sector_render_debug(long sector_index, pathfinding_data const *pf_data, real_argb_color const *color)
 {
 	sector *sect = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3548, pf_data)->sectors, sector_index, sector);
 	long link_index = match_assert_return(THIS_FILE, 3550, sect)->first_link_index;

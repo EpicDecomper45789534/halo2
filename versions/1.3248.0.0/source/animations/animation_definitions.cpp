@@ -191,7 +191,7 @@ c_model_animation_graph const *c_model_animation_graph::get(long index)
 	return graph;
 }
 
-__declspec(noinline) c_model_animation const *c_model_animation_graph::get_local_animation(long index) const
+c_model_animation const *c_model_animation_graph::get_local_animation(long index) const
 {
 	c_model_animation const *result = NULL;
 
@@ -300,7 +300,7 @@ animation_graph_node *c_model_animation_graph::get_node(long index) const
 	return TAG_BLOCK_GET_ELEMENT(&resources.node_list, index, animation_graph_node);
 }
 
-__declspec(noinline) c_model_animation_graph const *c_model_animation_graph::get_inherited_graph(long index) const
+c_model_animation_graph const *c_model_animation_graph::get_inherited_graph(long index) const
 {
 	match_assert(THIS_FILE, 3676, index>=0 && index<runtime_data.inheritence_block.count);
 	match_assert(THIS_FILE, 3677, test_inheritance_list());
@@ -322,7 +322,7 @@ __declspec(noinline) c_model_animation_graph const *c_model_animation_graph::get
 	return graph;
 }
 
-__declspec(noinline) s_animation_inheritence const *c_model_animation_graph::get_node_remap_data_for_animation(long graph_index, c_animation_id animation_id) const
+s_animation_inheritence const *c_model_animation_graph::get_node_remap_data_for_animation(long graph_index, c_animation_id animation_id) const
 {
 	s_animation_inheritence const *inheritence_data = NULL;
 
@@ -1252,7 +1252,7 @@ byte const *c_model_animation_graph::get_animation_data_address_from_local_anima
 	return result;
 }
 
-__declspec(noinline) void c_model_animation_graph::get_graph_and_animation(c_animation_id animation_id, c_model_animation_graph const **graph, c_model_animation const **animation) const
+void c_model_animation_graph::get_graph_and_animation(c_animation_id animation_id, c_model_animation_graph const **graph, c_model_animation const **animation) const
 {
 	match_assert(THIS_FILE, 8047, animation_id.valid());
 	match_assert(THIS_FILE, 8048, graph);

@@ -172,7 +172,7 @@ void cloth_render(long object_index, long cloth_datum_index)
 
 /* ---------- private code */
 
-__declspec(noinline) bool cloth_new_attachment(long cloth_datum_index, long object_index)
+bool cloth_new_attachment(long cloth_datum_index, long object_index)
 {
 	real_point3d center;
 	real radius;

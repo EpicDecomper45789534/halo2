@@ -1035,7 +1035,7 @@ void unit_action_weapon_switch_finished(long unit_index, long action_type)
 	}
 }
 
-__declspec(noinline) bool unit_action_weapon_drop_submit(long unit_index, unit_action_request const *request)
+bool unit_action_weapon_drop_submit(long unit_index, unit_action_request const *request)
 {
 	unit_datum *unit = unit_get(unit_index);
 	bool primary_weapon = request->type == _unit_action_primary_weapon_drop;
@@ -2386,7 +2386,7 @@ bool unit_action_set_posture_submit(long unit_index, unit_action_request const *
 	return result;
 }
 
-__declspec(noinline) bool unit_action_posture_exit_submit(long unit_index, unit_action_request const *request)
+bool unit_action_posture_exit_submit(long unit_index, unit_action_request const *request)
 {
 	bool result = false;
 	unit_datum *unit = unit_get(unit_index);
@@ -2408,12 +2408,12 @@ __declspec(noinline) bool unit_action_posture_exit_submit(long unit_index, unit_
 	return result;
 }
 
-__declspec(noinline) void unit_action_posture_exit_end(long unit_index)
+void unit_action_posture_exit_end(long unit_index)
 {
 	unit_action_posture_exit_end(unit_index, _string_id_combat, _string_id_idle);
 }
 
-__declspec(noinline) void unit_action_posture_exit_end(long unit_index, string_id mode_name, string_id state_name)
+void unit_action_posture_exit_end(long unit_index, string_id mode_name, string_id state_name)
 {
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
@@ -3095,7 +3095,7 @@ bool unit_action_deploy_turret_update(long unit_index, long action_type)
 }
 
 /* empty in the tools */
-__declspec(noinline) void deploy_turret(long unit_index)
+void deploy_turret(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_action_state *action_state = unit_action_state_get(unit_index, unit);
@@ -3228,7 +3228,7 @@ void unit_align_facing(long unit_index, real_vector2d const *alignment_vector)
 	}
 }
 
-__declspec(noinline) void unit_align_facing_to_aiming(long unit_index)
+void unit_align_facing_to_aiming(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	real_vector2d aiming_alignment = *(real_vector2d *)&unit->unit.aiming_vector;
@@ -3317,7 +3317,7 @@ bool unit_action_set_posture(long unit_index, e_unit_posture posture_index, stri
 	return result;
 }
 
-__declspec(noinline) bool unit_action_fix_pill(long unit_index, string_id mode_name, string_id state_name)
+bool unit_action_fix_pill(long unit_index, string_id mode_name, string_id state_name)
 {
 	real_point3d default_root_node_translation;
 	real_matrix4x3 default_root_node_inverse_matrix;

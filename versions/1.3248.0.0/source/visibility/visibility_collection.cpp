@@ -838,7 +838,7 @@ bool visibility_collection_is_available(void)
 	return !g_region_memory_being_borrowed;
 }
 
-__declspec(noinline) bool new_visibility_compute_volume_intersections(s_visibility_region *region_one, s_visibility_region *region_two, long region_one_visibility_cluster_index, long region_two_visibility_cluster_index, long region_one_projection_index, long region_two_projection_index, s_visibility_projections_region_volume_intersections *projections_intersection, long k_maximum_region_volume_intersections)
+bool new_visibility_compute_volume_intersections(s_visibility_region *region_one, s_visibility_region *region_two, long region_one_visibility_cluster_index, long region_two_visibility_cluster_index, long region_one_projection_index, long region_two_projection_index, s_visibility_projections_region_volume_intersections *projections_intersection, long k_maximum_region_volume_intersections)
 {
 	visibility_cluster const *region_one_visibility_cluster = visibility_region_get_cluster(region_one, region_one->cluster_remap_table[region_one_visibility_cluster_index]);
 	visibility_cluster const *region_two_visibility_cluster = visibility_region_get_cluster(region_two, region_two->cluster_remap_table[region_two_visibility_cluster_index]);

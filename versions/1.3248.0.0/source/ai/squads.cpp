@@ -540,7 +540,7 @@ void squads_update_dirty_status(void)
 	}
 }
 
-__declspec(noinline) void squads_test_activation(void)
+void squads_test_activation(void)
 {
 	long activation_test_time = game_seconds_to_ticks_round(1.0f);
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
@@ -867,7 +867,7 @@ void squads_update_orders(void)
 	}
 }
 
-__declspec(noinline) void squad_group_update_orders(long squad_group_index, long forced_order_index)
+void squad_group_update_orders(long squad_group_index, long forced_order_index)
 {
 	while (squad_group_index != NONE)
 	{
@@ -948,7 +948,7 @@ __declspec(noinline) void squad_group_update_orders(long squad_group_index, long
 	}
 }
 
-__declspec(noinline) void squad_update_orders(long squad_index, long forced_order_index)
+void squad_update_orders(long squad_index, long forced_order_index)
 {
 	squad_datum *squad = SQUAD_GET(squad_index);
 	bool changed = false;
@@ -1191,7 +1191,7 @@ orders_definition *squad_get_orders(squad_datum *squad)
 	return NULL;
 }
 
-__declspec(noinline) void squad_update_status(long squad_index)
+void squad_update_status(long squad_index)
 {
 	bool any_combat;
 	squad_datum *sq = SQUAD_GET(squad_index);
@@ -1929,7 +1929,7 @@ real squad_adoption_distance_to_actor(long squad_index, long actor_index, short 
 	return min_distance;
 }
 
-__declspec(noinline) long squad_actor_adopt_squad(long actor_index, short type)
+long squad_actor_adopt_squad(long actor_index, short type)
 {
 	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
 	real best_distance = k_maximum_squad_adoption_distance;

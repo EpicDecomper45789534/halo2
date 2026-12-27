@@ -445,7 +445,7 @@ s_scripted_camera_control_point *scripted_camera_get_control_point(void)
 	return &g_camera_script_globals->internal_control_point;
 }
 
-__declspec(noinline) s_scripted_camera_constant_pan *scripted_camera_get_constant_pan(void)
+s_scripted_camera_constant_pan *scripted_camera_get_constant_pan(void)
 {
 	match_assert(THIS_FILE, 1162, g_camera_script_globals->mode==_camera_script_mode_point_pan);
 

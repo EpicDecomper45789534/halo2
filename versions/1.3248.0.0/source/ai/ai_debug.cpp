@@ -323,7 +323,7 @@ void ai_debug_select_zone(long zone_index)
 	}
 }
 
-__declspec(noinline) void ai_debug_render_firing_position_with_info(firing_position_ref firing_position_index, bool fill)
+void ai_debug_render_firing_position_with_info(firing_position_ref firing_position_index, bool fill)
 {
 	real_argb_color const *color = NULL;
 	zone_definition *zone = NULL;
@@ -403,7 +403,7 @@ __declspec(noinline) void ai_debug_render_firing_position_with_info(firing_posit
 	ai_debug_render_firing_position(firing_position_index, color, fill, is_vehicle_area, corner);
 }
 
-__declspec(noinline) void ai_debug_render_zone_firing_positions(void)
+void ai_debug_render_zone_firing_positions(void)
 {
 	scenario *scenario = global_scenario_get();
 
@@ -820,7 +820,7 @@ void ai_debug_render_path_line(real_point3d const *start_point, short step_count
 	}
 }
 
-__declspec(noinline) void ai_debug_render_sector(pathfinding_data const *pf_data, long sector_index, real offset, real_argb_color const *color)
+void ai_debug_render_sector(pathfinding_data const *pf_data, long sector_index, real offset, real_argb_color const *color)
 {
 	sector *sector = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1604, pf_data)->sectors, sector_index, struct sector);
 	long link_index = match_assert_return(THIS_FILE, 1605, sector)->first_link_index;
@@ -1571,7 +1571,7 @@ void ai_debug_render_links(void)
 	}
 }
 
-__declspec(noinline) void ai_debug_render_sectors(void)
+void ai_debug_render_sectors(void)
 {
 	pathfinding_data *pf_data = global_pathfinding_data_get();
 	if (pf_data == NULL)
@@ -1636,7 +1636,7 @@ void ai_debug_render_sector_bsps(void)
 
 void ai_debug_render_sector_link_errors(void);
 
-__declspec(noinline) void ai_debug_render_intersection_links(void)
+void ai_debug_render_intersection_links(void)
 {
 	pathfinding_data *pf_data = global_pathfinding_data_get();
 
@@ -1686,7 +1686,7 @@ void ai_debug_render_non_walkable_sectors(void)
 	}
 }
 
-__declspec(noinline) void ai_debug_render_threshold_links(void)
+void ai_debug_render_threshold_links(void)
 {
 	pathfinding_data *pf_data = global_pathfinding_data_get();
 
@@ -1706,7 +1706,7 @@ __declspec(noinline) void ai_debug_render_threshold_links(void)
 	}
 }
 
-__declspec(noinline) void ai_debug_render_orders(void)
+void ai_debug_render_orders(void)
 {
 	real_point3d drawstack_position;
 	actor_iterator iterator;
@@ -1923,7 +1923,7 @@ void render_command_scripts(void)
 	}
 }
 
-__declspec(noinline) void ai_debug_render_dialogue_variants(void)
+void ai_debug_render_dialogue_variants(void)
 {
 	actor_iterator iterator;
 	actor_iterator_new(&iterator, false);
@@ -2141,7 +2141,7 @@ void ai_debug_render_unit_speech(void)
 	}
 }
 
-__declspec(noinline) void ai_debug_render_scenes(void)
+void ai_debug_render_scenes(void)
 {
 	scenario *scenario = global_scenario_get();
 	c_data_iterator<joint_command_script_datum> iterator;

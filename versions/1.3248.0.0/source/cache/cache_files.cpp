@@ -876,7 +876,7 @@ e_shared_resource_database_type cache_file_sound_get_shared_type(long tag_index)
 	return type;
 }
 
-__declspec(noinline) e_shared_resource_database_type cache_file_tag_get_shared_type(long tag_index)
+e_shared_resource_database_type cache_file_tag_get_shared_type(long tag_index)
 {
 	e_shared_resource_database_type type = _shared_resource_database_type_none;
 

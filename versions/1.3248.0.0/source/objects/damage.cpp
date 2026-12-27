@@ -183,7 +183,7 @@ static profile_section object_apply_damage_aftermath_section = { "object_apply_d
 
 /* ---------- code */
 
-__declspec(noinline) s_model_damage_info const *object_get_damage_info(long object_index)
+s_model_damage_info const *object_get_damage_info(long object_index)
 {
 	s_model_damage_info const *damage_info = NULL;
 
@@ -445,7 +445,7 @@ void object_set_melee_attack_inhibited(long object_index, bool inhibited)
 	}
 }
 
-__declspec(noinline) short object_model_targets_destroyed(long object_index, string_id model_target_name_id)
+short object_model_targets_destroyed(long object_index, string_id model_target_name_id)
 {
 	short destroyed_count = 0;
 	long current_object_index = object_index;

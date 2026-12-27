@@ -87,7 +87,7 @@ real scenario_interpolator_get_current_value(long interpolator_index)
 	return value;
 }
 
-__declspec(noinline) real scenario_interpolator_evaluate_at(long interpolator_index, real value_in)
+real scenario_interpolator_evaluate_at(long interpolator_index, real value_in)
 {
 	real value = 0.0f;
 	s_scenario_interpolator_state const *state = &scenario_interpolator_globals->states[interpolator_index];

@@ -1083,7 +1083,7 @@ bool ctf_engine_add_flag_nav_point(s_waypoint_arrow_draw_data *arrow_data, long 
 	return true;
 }
 
-__declspec(noinline) bool ctf_relevant_player_near_flag(long weapon_index, long *player_index)
+bool ctf_relevant_player_near_flag(long weapon_index, long *player_index)
 {
 	c_player_with_unit_iterator player_iterator;
 	real_point3d flag_position;
@@ -1167,7 +1167,7 @@ void assault_opaque_render_proc(long shader_index, short part_index, long level_
 	game_engine_render_ring(shader_index, part_index, level_of_detail, layer_index, pass_index, zone_index, geometry, points, ring_point_count, &origin, radius, perimeter, global_real_rgb_white, k_assault_ring_alpha);
 }
 
-__declspec(noinline) void draw_disc(long zone_index, real_point3d const *center)
+void draw_disc(long zone_index, real_point3d const *center)
 {
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);

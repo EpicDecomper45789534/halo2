@@ -269,7 +269,7 @@ tag_block *scenario_get_object_type_scenario_datums(scenario *scenario, e_object
 	return (tag_block *)((byte *)scenario + placement_tag_block_offset);
 }
 
-__declspec(noinline) tag_block *scenario_get_object_type_scenario_palette(scenario *scenario, e_object_type object_type)
+tag_block *scenario_get_object_type_scenario_palette(scenario *scenario, e_object_type object_type)
 {
 	long palette_tag_block_offset = object_type_get_palette_tag_block_offset(object_type);
 
@@ -280,7 +280,7 @@ __declspec(noinline) tag_block *scenario_get_object_type_scenario_palette(scenar
 	return (tag_block *)((byte *)scenario + palette_tag_block_offset);
 }
 
-__declspec(noinline) scenario_object_palette_entry *scenario_object_get_palette_entry(scenario *scenario, s_scenario_object const *scenario_object)
+scenario_object_palette_entry *scenario_object_get_palette_entry(scenario *scenario, s_scenario_object const *scenario_object)
 {
 	match_assert(THIS_FILE, 1136, scenario_object);
 
@@ -323,7 +323,7 @@ object_definition *scenario_object_get_object_definition(scenario *scenario, s_s
 	return object_definition;
 }
 
-__declspec(noinline) bool scenario_object_managed_by_script(s_scenario_object const *scenario_object)
+bool scenario_object_managed_by_script(s_scenario_object const *scenario_object)
 {
 	match_assert(THIS_FILE, 1243, scenario_object);
 
