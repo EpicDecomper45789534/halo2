@@ -1282,3 +1282,24 @@ void object_type_fix_transform(long object_index, real_point3d *position, real_v
 		}
 	}
 }
+
+
+
+
+void object_type_attach_simulation_entity(long object_index)
+{
+	object_datum const *object = object_get(object_index);
+	object_type_definition const *definition = object_type_definition_get(object->object.object_identifier.get_type());
+	short part_index;
+
+	match_assert(THIS_FILE, 1440, object->object.gamestate_index !=NONE);
+
+	for (part_index = 0; definition->part_definitions[part_index] != NULL; part_index++)
+	{
+		object_type_definition const *part_definition = definition->part_definitions[part_index];
+		if (part_definition->datum_attach_simulation_entity != NULL)
+		{
+			part_definition->datum_attach_simulation_entity(object_index);
+		}
+	}
+}
