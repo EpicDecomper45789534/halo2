@@ -64,10 +64,7 @@ enum
 	k_network_connection_window_size = 128,
 	k_network_simulation_queue_size = 1024,
 	k_network_heap_statistics_period = 1000,
-#ifndef _XBOX
-	k_network_heap_large_size = 0x100000,
-	k_network_heap_small_size = 0x10000,
-#endif
+	k_network_heap_size = 0xA00000,
 };
 
 /* ---------- macros */
@@ -696,4 +693,250 @@ void network_memory_shared_dispose(
 	network_shared_memory_globals.physical_memory_size = 0;
 	network_shared_memory_globals.physical_memory_low_address = NULL;
 	network_shared_memory_globals.physical_memory_high_address = NULL;
+}
+
+void network_memory_shared_initialize(
+	e_map_memory_configuration memory_configuration)
+{
+	if (!map_memory_configuration_is_campaign(memory_configuration))
+	{
+		network_shared_memory_globals.maximum_channel_count = k_network_maximum_channels;
+		network_shared_memory_globals.maximum_simulation_view_count = k_network_maximum_simulation_views;
+		network_shared_memory_globals.heap_size = k_network_heap_size;
+		network_shared_memory_globals.distributed_simulation_available = true;
+	}
+	else
+	{
+		network_shared_memory_globals.maximum_channel_count = 4;
+		network_shared_memory_globals.maximum_simulation_view_count = 4;
+		network_shared_memory_globals.heap_size = k_network_heap_size;
+		network_shared_memory_globals.distributed_simulation_available = false;
+	}
+
+	{
+		long channel_index;
+		long channel_buffer_size = network_shared_memory_globals.maximum_channel_count * sizeof(c_network_channel);
+		network_shared_memory_globals.channels = (c_network_channel *)_physical_memory_malloc(_memory_stage_map_configuration, "network channels", channel_buffer_size, 0, THIS_FILE, 275);
+		match_vassert(THIS_FILE, 276, network_shared_memory_globals.channels!=NULL, "unable to allocate network channel array");
+		network_memory_track_physical_allocation(channel_buffer_size, network_shared_memory_globals.channels);
+
+		for (channel_index = 0; channel_index < network_shared_memory_globals.maximum_channel_count; channel_index++)
+		{
+			c_network_channel *channel = &network_shared_memory_globals.channels[channel_index];
+			new (channel) c_network_channel();
+		}
+	}
+
+	{
+		long connection_index;
+		long connection_buffer_size = network_shared_memory_globals.maximum_channel_count * sizeof(c_network_connection);
+		network_shared_memory_globals.connections = (c_network_connection *)_physical_memory_malloc(_memory_stage_map_configuration, "network connections", connection_buffer_size, 0, THIS_FILE, 296);
+		match_vassert(THIS_FILE, 297, network_shared_memory_globals.connections!=NULL, "unable to allocate network connection array");
+		network_memory_track_physical_allocation(connection_buffer_size, network_shared_memory_globals.connections);
+
+		for (connection_index = 0; connection_index < network_shared_memory_globals.maximum_channel_count; connection_index++)
+		{
+			c_network_connection *connection = &network_shared_memory_globals.connections[connection_index];
+			new (connection) c_network_connection();
+		}
+	}
+
+	{
+		long message_queue_index;
+		long message_queue_buffer_size = network_shared_memory_globals.maximum_channel_count * sizeof(c_network_message_queue);
+		network_shared_memory_globals.message_queues = (c_network_message_queue *)_physical_memory_malloc(_memory_stage_map_configuration, "network message queues", message_queue_buffer_size, 0, THIS_FILE, 317);
+		match_vassert(THIS_FILE, 318, network_shared_memory_globals.message_queues!=NULL, "unable to allocate network message queue array");
+		network_memory_track_physical_allocation(message_queue_buffer_size, network_shared_memory_globals.message_queues);
+
+		for (message_queue_index = 0; message_queue_index < network_shared_memory_globals.maximum_channel_count; message_queue_index++)
+		{
+			c_network_message_queue *message_queue = &network_shared_memory_globals.message_queues[message_queue_index];
+			new (message_queue) c_network_message_queue();
+		}
+	}
+
+	{
+		long allocation_size = data_allocation_size(network_shared_memory_globals.maximum_simulation_view_count, sizeof(c_simulation_view), 0);
+		network_shared_memory_globals.simulation_view_data_array = (s_data_array *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation view data array", allocation_size, 0, THIS_FILE, 337);
+		match_vassert(THIS_FILE, 338, network_shared_memory_globals.simulation_view_data_array!=NULL, "unable to allocate simulation view data array");
+		network_memory_track_physical_allocation(allocation_size, network_shared_memory_globals.simulation_view_data_array);
+		data_initialize(network_shared_memory_globals.simulation_view_data_array, "simulation view", network_shared_memory_globals.maximum_simulation_view_count, sizeof(c_simulation_view), 0, g_no_allocation);
+		data_make_valid(network_shared_memory_globals.simulation_view_data_array);
+	}
+
+	if (network_shared_memory_globals.distributed_simulation_available)
+	{
+		{
+			long buffer_size = sizeof(c_simulation_distributed_world);
+			network_shared_memory_globals.simulation_distributed_world = (c_simulation_distributed_world *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation distributed world", buffer_size, 0, THIS_FILE, 356);
+			match_vassert(THIS_FILE, 357, network_shared_memory_globals.simulation_distributed_world!=NULL, "unable to allocate simulation distributed world");
+			network_memory_track_physical_allocation(buffer_size, network_shared_memory_globals.simulation_distributed_world);
+			new (network_shared_memory_globals.simulation_distributed_world) c_simulation_distributed_world;
+		}
+
+		{
+			long buffer_size = data_allocation_size(network_shared_memory_globals.maximum_simulation_view_count, sizeof(c_simulation_distributed_view), 0);
+			network_shared_memory_globals.simulation_distributed_view_data_array = (s_data_array *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation distributed view data array", buffer_size, 0, THIS_FILE, 372);
+			match_vassert(THIS_FILE, 373, network_shared_memory_globals.simulation_distributed_view_data_array!=NULL, "unable to allocate simulation distributed view data array");
+			network_memory_track_physical_allocation(buffer_size, network_shared_memory_globals.simulation_distributed_view_data_array);
+			data_initialize(network_shared_memory_globals.simulation_distributed_view_data_array, "simulation distributed view", network_shared_memory_globals.maximum_simulation_view_count, sizeof(c_simulation_distributed_view), 0, g_no_allocation);
+			data_make_valid(network_shared_memory_globals.simulation_distributed_view_data_array);
+		}
+	}
+
+	match_assert(THIS_FILE, 394, network_shared_memory_globals.pool==NULL);
+	network_shared_memory_globals.pool = memory_pool_new("network heap", network_shared_memory_globals.heap_size, g_normal_allocation);
+	match_vassert(THIS_FILE, 396, network_shared_memory_globals.pool!=NULL, "unable to allocate network heap memory pool");
+	memory_pool_toggle_reference_tracking(network_shared_memory_globals.pool, false);
+	memory_pool_toggle_allocation_from_anywhere_in_pool(network_shared_memory_globals.pool, true);
+	memory_pool_toggle_verification(network_shared_memory_globals.pool, false);
+
+	memset(&network_shared_memory_globals.total_status, 0, sizeof(s_network_memory_status));
+	network_shared_memory_globals.total_status.allocations.initialize(k_network_heap_statistics_period);
+
+	for (long block_type = 0; block_type < k_network_memory_block_count; block_type++)
+	{
+		memset(&network_shared_memory_globals.block_status[block_type], 0, sizeof(s_network_memory_status));
+		network_shared_memory_globals.block_status[block_type].allocations.initialize(k_network_heap_statistics_period);
+	}
+
+	network_base_memory_globals.observer.recreate_channels();
+}
+
+void network_heap_get_status(
+	long *allocation_count,
+	long *allocated_bytes,
+	long *used_bytes,
+	long *used_percentage,
+	real *current_allocations_per_second,
+	real *current_bytes_per_second)
+{
+	match_assert(THIS_FILE, 1241, allocation_count);
+	match_assert(THIS_FILE, 1242, allocated_bytes);
+	match_assert(THIS_FILE, 1243, used_bytes);
+	match_assert(THIS_FILE, 1244, used_percentage);
+	match_assert(THIS_FILE, 1245, current_allocations_per_second);
+	match_assert(THIS_FILE, 1246, current_bytes_per_second);
+
+	*allocation_count = 0;
+	*allocated_bytes = 0;
+	*current_allocations_per_second = 0.0f;
+	*current_bytes_per_second = 0.0f;
+
+	*allocation_count = network_shared_memory_globals.total_status.allocation_count;
+	*allocated_bytes = network_shared_memory_globals.total_status.total_size_bytes;
+	*current_allocations_per_second = network_shared_memory_globals.total_status.allocations.average_events_per_second();
+	*current_bytes_per_second = network_shared_memory_globals.total_status.allocations.average_values_per_second();
+
+	match_assert(THIS_FILE, 1268, network_shared_memory_globals.pool);
+	memory_pool_check_validity(network_shared_memory_globals.pool);
+	long used = memory_pool_get_used_size(network_shared_memory_globals.pool);
+	long total_size = used + memory_pool_get_free_size(network_shared_memory_globals.pool);
+	real percentage = 0.0f;
+	if (total_size > 0)
+		percentage = (real)used / total_size * 100.0f;
+	*used_bytes = used;
+	*used_percentage = (long)percentage;
+}
+
+void network_memory_verify(
+	void)
+{
+	if (network_initialized() && network_shared_memory_globals.current_configuration != 0)
+	{
+		bool has_messages = false;
+		bool life_cycle_exists = false;
+		bool distributed_game_exists = false;
+		bool synchronous_network_game = false;
+		bool playback_exists = false;
+		long allocation_count;
+		long allocated_bytes;
+		long used_bytes;
+		long used_percentage;
+		real current_allocations_per_second;
+		real current_bytes_per_second;
+
+		network_heap_get_status(
+			&allocation_count,
+			&allocated_bytes,
+			&used_bytes,
+			&used_percentage,
+			&current_allocations_per_second,
+			&current_bytes_per_second);
+
+		if (game_in_progress() || game_in_startup_phase())
+		{
+			distributed_game_exists = game_is_networked() && game_is_distributed();
+			synchronous_network_game = game_is_networked() && !game_is_distributed();
+			playback_exists = game_is_playback();
+		}
+
+		life_cycle_exists = network_life_cycle_get_state() != _life_cycle_state_none;
+
+		{
+			long message_queue_index = NONE;
+			while ((message_queue_index = network_message_queue_iterate(message_queue_index)) != NONE)
+			{
+				c_network_message_queue *message_queue = network_message_queue_get(message_queue_index);
+				if (message_queue->has_messages())
+				{
+					has_messages = true;
+					break;
+				}
+			}
+		}
+
+		for (long allocation_type = 0; allocation_type < k_network_memory_block_count; allocation_type++)
+		{
+			long allocation_type_count = network_shared_memory_globals.block_status[allocation_type].allocation_count;
+			if (allocation_type_count > 0)
+			{
+				bool allowable = false;
+				switch (allocation_type)
+				{
+				case _network_memory_block_message_outgoing:
+				case _network_memory_block_message_incoming:
+					allowable = has_messages;
+					break;
+
+				case _network_memory_block_replication_entity_status:
+				case _network_memory_block_replication_entity_update:
+				case _network_memory_block_replication_entity_packet:
+				case _network_memory_block_replication_event_header:
+				case _network_memory_block_replication_event_payload:
+				case _network_memory_block_replication_event_record:
+				case _network_memory_block_replication_event_packet:
+				case _network_memory_block_replication_control_motion:
+				case _network_memory_block_replication_control_prediction:
+				case _network_memory_block_simulation_entity_creation:
+				case _network_memory_block_simulation_entity_state:
+				case _network_memory_block_simulation_event:
+					allowable = distributed_game_exists;
+					break;
+
+				case _network_memory_block_simulation_synchronous_client:
+					allowable = synchronous_network_game || playback_exists;
+					break;
+
+				case _network_memory_block_logic_session_array:
+				case _network_memory_block_logic_unsuitable_session_array:
+				case _network_memory_block_join_request:
+					allowable = life_cycle_exists;
+					break;
+
+				default:
+					match_unreachable(THIS_FILE, 671);
+					break;
+				}
+
+				match_vassert(THIS_FILE, 674, allowable,
+					csnzprintf(temporary, 256, "network heap block leak (%d %s)", allocation_type_count, k_network_memory_block_names[allocation_type]));
+			}
+		}
+
+		if (!has_messages && !distributed_game_exists && !synchronous_network_game && !playback_exists && !life_cycle_exists)
+		{
+			match_vassert(THIS_FILE, 682, allocation_count==0, "network heap should be empty, memory leak!");
+		}
+	}
 }
