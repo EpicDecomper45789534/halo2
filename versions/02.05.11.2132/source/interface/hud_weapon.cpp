@@ -929,13 +929,17 @@ static void crosshairs_draw(long user_index, long unit_index, long weapon_index,
 		{
 			unit_datum *unit = unit_get(unit_index);
 			weapon_hud_interface_definition *weapon_hud_hierarchy[MAXIMUM_WEAPON_HUD_DEPTH] = { weapon_hud_definition };
+#ifdef ASSERTS_ENABLED
 			long weapon_hud_indices[MAXIMUM_WEAPON_HUD_DEPTH] = { hud_index };
+#endif
 			unsigned long render_flags = crosshair->render_flags;
 			short hierarchy_count = 1;
 
 			while (hierarchy_count < MAXIMUM_WEAPON_HUD_DEPTH && weapon_hud_hierarchy[hierarchy_count - 1]->parent_hud.index != NONE)
 			{
+#ifdef ASSERTS_ENABLED
 				weapon_hud_indices[hierarchy_count] = weapon_hud_hierarchy[hierarchy_count - 1]->parent_hud.index;
+#endif
 				weapon_hud_hierarchy[hierarchy_count] = weapon_hud_interface_definition_get(weapon_hud_hierarchy[hierarchy_count - 1]->parent_hud.index);
 				hierarchy_count++;
 			}
@@ -1177,7 +1181,9 @@ static void crosshairs_update(long user_index, long unit_index, long weapon_inde
 	crosshair_hud_state *crosshair = get_crosshair_state(user_index);
 	weapon_hud_interface_definition *weapon_hud_interface = weapon_hud_interface_definition_get(hud_index);
 	weapon_hud_interface_definition *weapon_hud_hierarchy[MAXIMUM_WEAPON_HUD_DEPTH] = { weapon_hud_interface };
+#ifdef ASSERTS_ENABLED
 	long weapon_hud_indices[MAXIMUM_WEAPON_HUD_DEPTH] = { hud_index };
+#endif
 	unsigned long valid_type_flags = weapon_hud_hierarchy[0]->valid_crosshair_types_flags;
 	short state_index;
 	unsigned long render_flags = 0;
@@ -1196,7 +1202,9 @@ static void crosshairs_update(long user_index, long unit_index, long weapon_inde
 
 	while (hierarchy_count < MAXIMUM_WEAPON_HUD_DEPTH && weapon_hud_hierarchy[hierarchy_count - 1]->parent_hud.index != NONE)
 	{
+#ifdef ASSERTS_ENABLED
 		weapon_hud_indices[hierarchy_count] = weapon_hud_hierarchy[hierarchy_count - 1]->parent_hud.index;
+#endif
 		weapon_hud_hierarchy[hierarchy_count] = weapon_hud_interface_definition_get(weapon_hud_hierarchy[hierarchy_count - 1]->parent_hud.index);
 		valid_type_flags |= weapon_hud_hierarchy[hierarchy_count]->valid_crosshair_types_flags;
 		hierarchy_count++;

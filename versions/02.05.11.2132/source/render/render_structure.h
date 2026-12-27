@@ -53,7 +53,7 @@ typedef void (*structure_material_strip_section_proc)(structure_cluster const *c
 
 s_render_structure_built_geometry *render_structure_get_built_geometry(long scene_type);
 bool render_structure_find_mirror(render_camera const *camera, render_projection const *projection, long camera_cluster_index, render_mirror *mirror);
-void render_structure_build_visible_geometry(void);
+void render_structure_build_visible_geometry(long depth_range);
 void render_structure_build_lit_geometry(void);
 void render_structure(long scene_type, void (*begin_proc)(void), bool (*begin_cluster_proc)(structure_cluster const *, structure_cluster_data const *), bool (*begin_part_proc)(structure_cluster const *, structure_cluster_data const *, geometry_part const *), void (*render_strip_proc)(structure_cluster const *, structure_cluster_data const *, geometry_part const *, long, unsigned short const *, long), void (*end_part_proc)(structure_cluster const *, structure_cluster_data const *, geometry_part const *), void (*end_cluster_proc)(structure_cluster const *, structure_cluster_data const *), void (*end_proc)(void));
 long render_structure_get_clusters(long scene_type, long maximum_cluster_count, long *out_cluster_count, long *out_cluster_first_subcluster_indices, unsigned long const **out_subcluster_rendered_bitvector, unsigned long const **out_subcluster_carmack_reverse_bitvector);

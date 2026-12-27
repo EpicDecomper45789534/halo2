@@ -141,7 +141,7 @@ void render_initialize_for_new_map(void);
 void render_dispose_from_old_map(void);
 void render_dispose(void);
 bool render_structure_find_camera(render_camera const *camera, long *out_cluster_index, long *out_leaf_index);
-void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_lens_flares, bool draw_bloom, long depth_range, real depth);
+void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_lens_flares, bool draw_bloom, long geometry_depth_range, long depth_range, real depth);
 void render_effects(bool enable);
 void render_frame_present(bitmap_data *screenshot_bitmap);
 void render_scene_geometry(long scene_type, long render_layer);

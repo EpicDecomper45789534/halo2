@@ -319,7 +319,7 @@ bool render_object_should_cast_shadow(long object_index, light_definition const 
 	return is_shadow_casting;
 }
 
-void render_objects_submit_visible_objects(void)
+void render_objects_submit_visible_objects(long depth_range)
 {
 	render_lod_visible_models_begin();
 	render_visible_objects_iterate(render_objects_submit_visible_object);
