@@ -58,6 +58,13 @@ void event_handling_initialize(void)
 	g_cached_pas_cluster_index = NONE;
 }
 
+void ai_information_packet_new(ai_information_packet *information)
+{
+	information->dialogue_index = NONE;
+	information->listener_object_index = NONE;
+	information->information_data.information_type = _ai_information_none;
+}
+
 bool actor_say(short dialogue_type, long subject_actor_index, long cause_object_index, short damage_type, ai_information_data *information_data)
 {
 	bool result = false;

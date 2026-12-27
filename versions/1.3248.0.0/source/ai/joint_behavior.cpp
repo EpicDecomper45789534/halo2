@@ -141,6 +141,20 @@ void joint_behavior_initialize(void)
 	match_assert(THIS_FILE, 241, joint_data);
 }
 
+void joint_behavior_initialize_for_new_map(void)
+{
+	data_make_valid(joint_data);
+}
+
+void joint_behavior_dispose(void)
+{
+}
+
+void joint_behavior_dispose_from_old_map(void)
+{
+	data_make_invalid(joint_data);
+}
+
 bool joint_state_update(long actor_index, behavior_state *data, long jindex, short min_participants, short max_participants)
 {
 	bool limits_success = true;
@@ -654,6 +668,17 @@ bool actor_invited(long actor_index, short behavior_index)
 void joint_state_iterator_new(joint_state_iterator *iterator)
 {
 	iterator->iterator.begin(joint_data);
+}
+
+joint_state_datum *joint_state_iterator_next(joint_state_iterator *iterator)
+{
+	joint_state_datum *joint = NULL;
+	if (iterator->iterator.next())
+	{
+		joint = iterator->iterator.get_datum();
+	}
+	iterator->index = iterator->iterator.get_index();
+	return joint;
 }
 
 void joint_invitation_iterator_new(long actor_index, short behavior_index, joint_invitation_iterator *iterator)

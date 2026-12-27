@@ -1691,8 +1691,7 @@ bool dialogue_speak(ai_dialogue_definitions *dialogue_globals, long vocalization
 
 	ai_information_packet ai_packet;
 	ai_information_packet_new(&ai_packet);
-	/* MCC 1.3248.0.0 stores dialogue_index as 32-bit in ai_information_packet (see 0x180c052db) */
-	*(long *)&ai_packet.dialogue_index = dialogue_type;
+	ai_packet.dialogue_index = dialogue_type;
 	ai_packet.listener_object_index = option->listener_object_index;
 	if (ai_packet.listener_object_index != NONE)
 	{

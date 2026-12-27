@@ -43,6 +43,11 @@ struct s_gravemind
 	long scream_actors[k_gravemind_scream_slot_count];
 };
 
+/* ---------- prototypes */
+
+long game_ticks_to_scaled_ticks(long ticks);
+void gravemind_handle_group_dialogue(bool retreat);
+
 /* ---------- globals */
 
 s_gravemind *g_gravemind;
@@ -53,6 +58,145 @@ void gravemind_initialize(void)
 {
 	g_gravemind = (s_gravemind *)game_state_malloc("grave mind", NULL, sizeof(s_gravemind));
 	match_assert(THIS_FILE, 36, g_gravemind);
+}
+
+void gravemind_initialize_for_new_map(void)
+{
+	g_gravemind->state = _gravemind_state_normal;
+	g_gravemind->state_ticks = 0;
+	g_gravemind->death_count = 0;
+	g_gravemind->actor_count = 0;
+	g_gravemind->last_death_time = NONE;
+	for (short i = 0; i < k_gravemind_scream_slot_count; i++)
+	{
+		g_gravemind->scream_delays[i] = 0;
+		g_gravemind->scream_actors[i] = NONE;
+	}
+}
+
+void gravemind_update(void)
+{
+	long game_time = game_time_get();
+	s_game_globals *game_globals = scenario_get_game_globals();
+	if (game_globals->ai_globals.count > 0)
+	{
+		s_ai_globals_definition *ai_globals = TAG_BLOCK_GET_ELEMENT(&game_globals->ai_globals, 0, s_ai_globals_definition);
+		if (ai_globals->gravemind.count > 0)
+		{
+			s_ai_globals_gravemind_definition *gravemind_properties = TAG_BLOCK_GET_ELEMENT(&ai_globals->gravemind, 0, s_ai_globals_gravemind_definition);
+			long maximum_ticks = game_ticks_to_scaled_ticks(k_maximum_gravemind_ticks);
+			short i;
+			actor_datum *actor;
+
+			g_gravemind->state_ticks++;
+			if (g_gravemind->state_ticks > maximum_ticks)
+			{
+				g_gravemind->state_ticks = (short)maximum_ticks;
+			}
+
+			if (g_gravemind->last_death_time != NONE &&
+				game_time - g_gravemind->last_death_time > game_seconds_to_ticks_round(k_gravemind_death_reset_time))
+			{
+				g_gravemind->last_death_time = NONE;
+				g_gravemind->death_count = 0;
+			}
+
+			for (i = 0; i < k_gravemind_scream_slot_count; i++)
+			{
+				if (g_gravemind->scream_delays[i] > 0)
+				{
+					g_gravemind->scream_delays[i]--;
+					if (g_gravemind->scream_delays[i] == 0)
+					{
+						actor = actor_get(g_gravemind->scream_actors[i]);
+						if (actor->meta.unit_index != NONE)
+						{
+							if (g_gravemind->state == _gravemind_state_normal)
+							{
+								unit_scream(actor->meta.unit_index, _vocalization_roar_berserk, NONE, _dialogue_priority_scripted, NULL);
+							}
+							else
+							{
+								unit_scream(actor->meta.unit_index, _vocalization_postcombat, NONE, _dialogue_priority_scripted, NULL);
+							}
+						}
+					}
+				}
+			}
+
+			short next_state = NONE;
+			switch (g_gravemind->state)
+			{
+			case _gravemind_state_normal:
+				if (g_gravemind->death_count >= k_gravemind_death_threshold)
+				{
+					next_state = _gravemind_state_retreating;
+					gravemind_handle_group_dialogue(false);
+				}
+				break;
+			case _gravemind_state_retreating:
+				if (g_gravemind->state_ticks > game_seconds_to_ticks_round(gravemind_properties->max_retreat_time) ||
+					g_gravemind->time_since_retreating_target > game_seconds_to_ticks_round(gravemind_properties->ideal_retreat_time) ||
+					(g_gravemind->retreating_target_visible &&
+					 g_gravemind->time_since_retreating_target > game_seconds_to_ticks_round(gravemind_properties->min_retreat_time)))
+				{
+					next_state = _gravemind_state_normal;
+					gravemind_handle_group_dialogue(true);
+				}
+				break;
+			}
+
+			if (next_state != NONE)
+			{
+				g_gravemind->state = next_state;
+				g_gravemind->state_ticks = 0;
+				g_gravemind->death_count = 0;
+				g_gravemind->time_since_retreating_target = 0;
+			}
+
+			if (g_gravemind->retreating_target_visible)
+			{
+				g_gravemind->time_since_retreating_target = 0;
+			}
+			else
+			{
+				g_gravemind->time_since_retreating_target++;
+				if (g_gravemind->time_since_retreating_target > maximum_ticks)
+				{
+					g_gravemind->time_since_retreating_target = (short)maximum_ticks;
+				}
+			}
+			g_gravemind->retreating_target_visible = false;
+		}
+	}
+}
+
+void gravemind_register_actor(long actor_index)
+{
+	g_gravemind->actor_count++;
+}
+
+void gravemind_handle_death(long actor_index, bool killed_by_enemy)
+{
+	g_gravemind->actor_count--;
+	if (killed_by_enemy)
+	{
+		g_gravemind->death_count++;
+		g_gravemind->last_death_time = game_time_get();
+	}
+	for (short i = 0; i < k_gravemind_scream_slot_count; i++)
+	{
+		if (g_gravemind->scream_actors[i] == actor_index)
+		{
+			g_gravemind->scream_actors[i] = NONE;
+			g_gravemind->scream_delays[i] = 0;
+		}
+	}
+}
+
+void gravemind_handle_retreating_visible_target(long actor_index)
+{
+	g_gravemind->retreating_target_visible = true;
 }
 
 
@@ -151,4 +295,9 @@ void gravemind_handle_group_dialogue(bool retreat)
 			_real_random_range(get_random_seed_address(), "scream-delay-gravemind", THIS_FILE, 307, 0.2f, 1.5f));
 		g_gravemind->scream_actors[i] = screamers[i];
 	}
+}
+
+short gravemind_get_state(void)
+{
+	return g_gravemind->state;
 }

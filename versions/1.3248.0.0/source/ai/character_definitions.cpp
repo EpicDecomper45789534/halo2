@@ -183,13 +183,11 @@ character_weapon_properties *actor_weapon_properties_get(long actor_index)
 	return result;
 }
 
-character_weapon_properties *character_weapon_properties_get(
-	long actor_index,
+character_weapon_properties *character_definition_weapon_properties_get(
+	long character_definition_index,
 	long weapon_definition_index)
 {
 	character_weapon_properties *result = NULL;
-	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
-	long character_definition_index = actor->meta.character_definition_index;
 	struct character_definition *character_definition = NULL;
 
 	while (character_definition_index != NONE)
@@ -213,6 +211,14 @@ character_weapon_properties *character_weapon_properties_get(
 
 done:
 	return result;
+}
+
+character_weapon_properties *character_weapon_properties_get(
+	long actor_index,
+	long weapon_definition_index)
+{
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	return character_definition_weapon_properties_get(actor->meta.character_definition_index, weapon_definition_index);
 }
 
 character_firing_pattern_properties *actor_firing_pattern_properties_get(long actor_index)
