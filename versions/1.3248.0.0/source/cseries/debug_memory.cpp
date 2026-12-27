@@ -144,16 +144,16 @@ static s_constant_pool *g_debug_memory_constant_strings;
 static CRITICAL_SECTION g_debug_memory_critical_section;
 static c_hash_table<s_pointer_header *, void> g_nonheap_table;
 
-class c_debug_memory_allocation : public c_allocation_base
+class c_debug_memory_internals_allocation : public c_allocation_base
 {
 public:
 	virtual void *allocate(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name);
 	virtual void deallocate(void *pointer, char const *file, long line);
 };
 
-c_debug_memory_allocation g_debug_memory_allocation;
+c_debug_memory_internals_allocation g_debug_memory_allocation;
 
-void *c_debug_memory_allocation::allocate(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name)
+void *c_debug_memory_internals_allocation::allocate(size_t size, char const *file, long line, char const *type, char const *subtype, char const *name)
 {
 	void *pointer = system_malloc(size, file, line);
 	if (pointer)
@@ -163,7 +163,7 @@ void *c_debug_memory_allocation::allocate(size_t size, char const *file, long li
 	return pointer;
 }
 
-void c_debug_memory_allocation::deallocate(void *pointer, char const *file, long line)
+void c_debug_memory_internals_allocation::deallocate(void *pointer, char const *file, long line)
 {
 	system_free(pointer);
 }

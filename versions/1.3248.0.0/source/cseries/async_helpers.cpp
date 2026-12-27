@@ -2172,3 +2172,164 @@ e_async_completion s3d_async_not_buffered_read_position_callback(s_async_task *i
 
 	return s3d_async_not_buffered_read_position_copy(read_task);
 }
+
+e_async_completion async_write_position_callback(s_async_task *in_task)
+{
+	c_async_profile_scope scope("async_write_position_callback");
+	e_async_completion result = _async_completion_retry;
+	unsigned long bytes_written = NONE;
+	s_write_position_task *write_task = (s_write_position_task *)in_task;
+	unsigned long set_file_pointer_result;
+
+	set_file_pointer_result = set_file_position(write_task->file, write_task->offset);
+
+	report_io_error(set_file_pointer_result != INVALID_SET_FILE_POINTER);
+
+	match_assert(THIS_FILE, 1555, write_task->size >= write_task->total_bytes_written);
+
+	if (set_file_pointer_result == INVALID_SET_FILE_POINTER)
+	{
+		result = _async_completion_done;
+	}
+	else
+	{
+		unsigned long write_size = MIN(write_task->size - write_task->total_bytes_written, k_maximum_async_write_size);
+		void *source = (byte *)write_task->buffer + write_task->total_bytes_written;
+
+		bool write_file_success = write_file_overlapped_blocking(write_task->file, source, write_size, &bytes_written, write_task->offset) != FALSE;
+
+		async_record_write(write_size);
+		report_io_error(write_file_success);
+
+		write_task->total_bytes_written += bytes_written;
+		write_task->offset += bytes_written;
+
+		if (write_task->size == write_task->total_bytes_written || bytes_written < write_size)
+		{
+			if (write_task->bytes_written != NULL)
+			{
+				*write_task->bytes_written = write_task->total_bytes_written;
+			}
+			result = _async_completion_done;
+		}
+	}
+
+	if (result == _async_completion_done)
+	{
+		bool flush = write_task->flags.test(_write_position_flush_bit);
+		if (flush)
+		{
+			FlushFileBuffers(write_task->file);
+		}
+	}
+
+	return result;
+}
+
+bool c_async_buffer_set::open_file(char const *file_path, e_async_buffer_access access, e_async_buffer_disposition disposition)
+{
+	match_assert(THIS_FILE, 2337, m_storage_initialized);
+	bool result = false;
+	if (async_usable())
+	{
+		unsigned long desired_access = NONE;
+		e_file_open_disposition creation_disposition = k_open_disposition_none;
+		bool volatile done = false;
+		match_assert(THIS_FILE, 2347, file_path);
+		match_assert(THIS_FILE, 2348, !file_handle_is_valid(m_async_file_handle));
+
+		switch (disposition)
+		{
+		case _async_buffer_create:
+			creation_disposition = _open_disposition_open_create_always;
+			break;
+		case _async_buffer_open_existing:
+			creation_disposition = _open_disposition_open_existing;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 2359);
+			break;
+		}
+
+		switch (access)
+		{
+		case _async_buffer_access_write:
+			desired_access = FLAG(_permission_write_bit);
+			break;
+		case _async_buffer_access_read:
+			desired_access = FLAG(_permission_read_bit);
+			break;
+		case _async_buffer_access_read_write:
+			desired_access = FLAG(_permission_read_bit) | FLAG(_permission_write_bit);
+			break;
+		default:
+			match_unreachable(THIS_FILE, 2375);
+			break;
+		}
+
+		wchar_t file_path_wide[260];
+		if (!MultiByteToWideChar(65001, 0, file_path, -1, file_path_wide, NUMBEROF(file_path_wide)))
+		{
+			match_assert(THIS_FILE, 2382, false);
+		}
+
+		long task_id = async_create_file(file_path_wide, desired_access, creation_disposition, 0, _async_category_none, _async_priority_blocking_generic, &m_async_file_handle, &done);
+		if (task_id == NONE)
+		{
+			error(_error_category_generic, _error_silent, "async:double_buffer: failed to open %s (invalid task id)", file_path);
+			m_async_file_handle.handle = INVALID_HANDLE_VALUE;
+		}
+		else
+		{
+			async_yield_until_done(&done, false);
+			if (!file_handle_is_valid(m_async_file_handle))
+			{
+				error(_error_category_generic, _error_silent, "async:double_buffer: file %s create/open failed", file_path);
+			}
+			else
+			{
+				bool success = false;
+				m_access = access;
+				if (disposition == _async_buffer_open_existing)
+				{
+					unsigned long volatile file_size = 0;
+					bool volatile size_done = false;
+					if (async_get_file_size(m_async_file_handle, &file_size, _async_category_none, _async_priority_blocking_generic, &size_done) == NONE)
+					{
+						error(_error_category_generic, _error_silent, "async:double_buffer: failed to get file size for %s", file_path);
+					}
+					else
+					{
+						async_yield_until_done(&size_done, false);
+						m_file_size = file_size;
+						success = true;
+					}
+				}
+				else
+				{
+					success = true;
+				}
+
+				bool valid_access = true;
+				if (access == _async_buffer_access_read)
+				{
+					m_state = _async_buffer_state_read;
+					prime_buffers();
+				}
+				else if (access == _async_buffer_access_write)
+				{
+					m_state = _async_buffer_state_write;
+				}
+				else if (access != _async_buffer_access_read_write)
+				{
+					match_unreachable(THIS_FILE, 2464);
+					valid_access = false;
+				}
+
+				result = valid_access && success;
+			}
+		}
+	}
+
+	return result;
+}

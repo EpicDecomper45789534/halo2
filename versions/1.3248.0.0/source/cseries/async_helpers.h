@@ -82,6 +82,12 @@ e_async_completion async_simple_callback_task_callback(s_async_task *in_task);
 long async_queue_simple_callback(e_async_completion (*callback)(s_async_task *, void *, long), void const *data, long data_size, e_async_priority priority, bool volatile *done);
 
 // The access modes, state names and buffer field names are inferred from the read and write paths.
+enum e_async_buffer_disposition
+{
+	_async_buffer_create,
+	_async_buffer_open_existing
+};
+
 enum e_async_buffer_access
 {
 	_async_buffer_access_write,
@@ -124,6 +130,7 @@ public:
 
 	void release_storage(c_allocation_base *allocator);
 	void use_storage(void **storage, long buffer_count, long buffer_size);
+	bool open_file(char const *file_path, e_async_buffer_access access, e_async_buffer_disposition disposition);
 	bool close_file();
 	void read(void *destination, long bytes_to_read, long *bytes_read);
 	void initialize();
