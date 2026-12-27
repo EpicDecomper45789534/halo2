@@ -34,9 +34,6 @@ enum e_life_cycle_join_result
 	/* new in 2007; the names are after the messages that the interface shows for them */
 	_life_cycle_join_result_live_game_unavailable,
 	_life_cycle_join_result_member_content_disabled,
-	/* the names of the two are ours */
-	_life_cycle_join_result_remote_join_data_invalid,
-	_life_cycle_join_result_user_created_content_not_allowed,
 	k_life_cycle_join_result_count
 };
 

@@ -269,7 +269,7 @@ int c_cluster_instanced_geometry_shape::getNumChildShapes() const
 		}
 	}
 #else
-	match_unreachable(THIS_FILE, 384);
+	match_unreachable(THIS_FILE, 386);
 #endif
 
 	return child_shape_count;
@@ -291,7 +291,7 @@ hkShapeKey c_cluster_instanced_geometry_shape::getFirstKey() const
 		}
 	}
 #else
-	match_unreachable(THIS_FILE, 406);
+	match_unreachable(THIS_FILE, 408);
 #endif
 
 	return key;
@@ -322,7 +322,7 @@ hkShapeKey c_cluster_instanced_geometry_shape::getNextKey(hkShapeKey old_key) co
 		}
 	}
 #else
-	match_unreachable(THIS_FILE, 439);
+	match_unreachable(THIS_FILE, 441);
 #endif
 
 	return key;
@@ -364,7 +364,7 @@ hkReal c_instanced_geometry_shape::getMaximumProjection(hkVector4 const &directi
 
 	match_assert(THIS_FILE, 481, projection!=-REAL_MAX);
 #else
-	match_unreachable(THIS_FILE, 481);
+	match_unreachable(THIS_FILE, 483);
 #endif
 
 	return projection;

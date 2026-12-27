@@ -519,7 +519,7 @@ void c_network_message_queue::notify_packet_retired(long outgoing_packet_sequenc
 			m_outgoing_payload_bytes -= fragment->fragment_size_bytes;
 
 			match_assert(THIS_FILE, 635, fragment->payload!=NULL);
-			network_heap_free_block(THIS_FILE, 560, _network_memory_block_message_outgoing, fragment->payload);
+			network_heap_free_block(THIS_FILE, 636, _network_memory_block_message_outgoing, fragment->payload);
 			fragment->payload = NULL;
 
 			m_outgoing_window.close(sequence_number);

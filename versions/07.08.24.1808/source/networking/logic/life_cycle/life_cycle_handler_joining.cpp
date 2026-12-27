@@ -327,7 +327,7 @@ void c_life_cycle_state_handler_joining::update_find_session()
 	else if (!m_remote_join_data_valid)
 	{
 		NETWORK_EVENT(_network_event_level_message, ("logic:join: join failed, remote join data no longer valid"));
-		m_join_result = _life_cycle_join_result_remote_join_data_invalid;
+		m_join_result = _life_cycle_join_result_live_game_unavailable;
 	}
 	else
 	{
@@ -859,7 +859,7 @@ bool c_life_cycle_state_handler_joining::update()
 		NETWORK_EVENT(_network_event_level_message, ("logic:join: switching to target session"));
 		if (target_squad_session->map_is_custom() && !user_interface_guide_get()->has_user_created_content_privilege())
 		{
-			m_join_result = _life_cycle_join_result_user_created_content_not_allowed;
+			m_join_result = _life_cycle_join_result_member_content_disabled;
 		}
 		else
 		{
