@@ -2781,7 +2781,7 @@ void actor_situation_update(long actor_index)
 
 							if (normalize3d(&player_relative_velocity) > 0.0f)
 							{
-								real rel_dot = dot_product3d(&player_relative_velocity, &player_to_vehicle_vector);
+								real rel_dot = player_relative_velocity.j * player_to_vehicle_vector.j + player_relative_velocity.i * player_to_vehicle_vector.i + player_relative_velocity.k * player_to_vehicle_vector.k;
 
 								if (rel_dot > approach_dot)
 								{
@@ -3412,7 +3412,7 @@ short actor_perception_aiming_vector_test_blockage(real_point3d const *source_po
 
 			if (occlusion > _actor_aiming_clear)
 			{
-				real friend_horizontal_dist_sq = magnitude_squared2d((real_vector2d *)&friend_perpendicular_vector);
+				real friend_horizontal_dist_sq = friend_perpendicular_vector.j * friend_perpendicular_vector.j + friend_perpendicular_vector.i * friend_perpendicular_vector.i;
 
 				if (friend_horizontal_dist_sq < 0.36f)
 				{

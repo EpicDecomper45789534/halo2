@@ -71,6 +71,10 @@
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\actor_moving.cpp"
+
+/* unsigned in MCC, unlike FLAG */
+#undef FLAG_RANGE
+#define FLAG_RANGE(first_bit, last_bit) (((((1UL << ((last_bit) - (first_bit))) - 1) << 1) | 1) << (first_bit))
 #undef memset
 #undef csmemset
 #define csmemset memset
@@ -980,8 +984,8 @@ bool actor_move_to_cover_point(
 	{
 		if (match_assert_return(THIS_FILE, 1179, runtime_firing_position)->cornering_type != _action_corner_none)
 		{
-			firing_position_definition *fp_def = match_assert_return(THIS_FILE, 1183, firing_position);
-			if (runtime_cornering_get_entry(actor_index, &fp_def->position, fp_def->sector_index, &runtime_firing_position->marker_point, &runtime_firing_position->marker_alignment, runtime_firing_position->cornering_type, aiming_at_target, &destination_point, &entry_sector))
+			match_assert(THIS_FILE, 1183, firing_position);
+			if (runtime_cornering_get_entry(actor_index, &firing_position->position, firing_position->sector_index, &runtime_firing_position->marker_point, &runtime_firing_position->marker_alignment, runtime_firing_position->cornering_type, aiming_at_target, &destination_point, &entry_sector))
 			{
 				cover_marker_position.point = runtime_firing_position->marker_point;
 				cover_marker_position.reference_frame = firing_position->position.reference_frame;
@@ -1054,7 +1058,8 @@ bool actor_move_to_cover_point(
 				ai_point_get_position(&cover_marker_position, &world_marker);
 				object_get_origin(actor->meta.unit_index, &origin);
 				object_get_orientation(actor->meta.unit_index, &forward, NULL);
-				if (distance_squared3d(&origin, &world_marker) < (0.1f * 0.1f) && dot_product3d(&forward, &cover_marker_alignment) > 0.99f)
+				if (distance_squared3d(&origin, &world_marker) < (0.1f * 0.1f)
+					&& cover_marker_alignment.i * forward.i + cover_marker_alignment.j * forward.j + cover_marker_alignment.k * forward.k > 0.99f)
 				{
 					destination_point = actor->input.pathfinding_point;
 				}
