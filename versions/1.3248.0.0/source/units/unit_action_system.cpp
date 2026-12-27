@@ -3994,3 +3994,129 @@ bool unit_action_climb_attach_submit(long unit_index, unit_action_request const 
 
 	return result;
 }
+
+bool unit_action_melee_player_submit(long unit_index, unit_action_request const *request)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	long current_weapon_index = unit_get_current_primary_weapon(unit_index);
+	bool melee_allowed = true;
+	bool success = false;
+
+	match_assert(THIS_FILE, 3247, request->melee_player.melee_player_type>_unit_melee_player_type_none && request->melee_player.melee_player_type<k_unit_melee_player_type_count);
+
+	if (current_weapon_index != NONE
+		&& (weapon_prevents_melee_attack(current_weapon_index) || weapon_overcharged(current_weapon_index)))
+	{
+		melee_allowed = false;
+	}
+
+	if (unit_acceleration_prevent_action(unit_index) || unit_action_executing(unit_index, _unit_action_grenade))
+	{
+		melee_allowed = false;
+	}
+
+	if (unit_action_executing(unit_index, _unit_action_melee_player))
+	{
+		match_assert(THIS_FILE, 3268, unit_action_state->player_melee_state!=_unit_action_none);
+
+		if (unit_action_state->player_melee_combo_tick != NONE
+			&& unit_action_state->player_melee_tick >= unit_action_state->player_melee_combo_tick)
+		{
+			/* the next hit of the combo */
+		}
+		else
+		{
+			melee_allowed = false;
+		}
+	}
+
+	if (game_is_multiplayer() && unit_action_executing(unit_index, _unit_action_vehicle_exit))
+	{
+		melee_allowed = false;
+	}
+
+	if (melee_allowed)
+	{
+		unit_action_interrupted(unit_index, _unit_action_primary_weapon_switch);
+		unit_action_interrupted(unit_index, _unit_action_secondary_weapon_switch);
+		unit_action_interrupted(unit_index, _unit_action_primary_weapon_primary_reload);
+		unit_action_interrupted(unit_index, _unit_action_secondary_weapon_primary_reload);
+		unit_action_submit(unit_index, _unit_action_secondary_weapon_drop);
+		unit_unzoom(unit_index, false);
+
+		if (unit_action_melee_player_next_animation(
+			unit_index,
+			request->melee_player.melee_player_type,
+			request->melee_player.target_unit_index,
+			request->melee_player.melee_prediction_type))
+		{
+#ifndef TAG_BUILD
+			simulation_action_unit_melee_initiate(unit_index, request->melee_player.target_unit_index, request->melee_player.melee_player_type);
+#endif
+			success = true;
+		}
+	}
+
+	return success;
+}
+
+void unit_action_vehicle_ejection_interrupt(long unit_index, long action_type)
+{
+}
+
+void unit_action_climb_detach_finished(long unit_index, long action_type)
+{
+	unit_action_posture_exit_end(unit_index);
+}
+
+void unit_action_posture_exit_finished(long unit_index, long action_type)
+{
+	unit_action_posture_exit_end(unit_index);
+}
+
+bool unit_action_vault_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = unit_action_set_posture(unit_index, _unit_posture_vault, _string_id_vault, &request->vault.point, &request->vault.alignment);
+
+	return result;
+}
+
+void unit_action_vault_finished(long unit_index, long action_type)
+{
+	unit_action_posture_exit_end(unit_index);
+}
+
+void unit_action_hoist_finished(long unit_index, long action_type)
+{
+	unit_action_posture_exit_end(unit_index);
+}
+
+bool unit_action_land_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = unit_action_set_posture(unit_index, _unit_posture_land, _string_id_land, _string_id_flight, &request->land.point, &request->land.alignment);
+
+	if (object_get_type(unit_index) == _object_type_biped)
+	{
+		string_id mode_name;
+		string_id state_name;
+
+		unit_animation_get_seat_and_state(unit_index, &mode_name, &state_name);
+
+		if (!result || state_name != _string_id_land)
+		{
+			if (unit_animation_set_seat_and_state(unit_index, _string_id_combat, _string_id_idle, 8.0f, 0))
+			{
+				unit_action_posture_state_clear(unit_index);
+				biped_enter_ground_physics(unit_index);
+				result = true;
+			}
+			else
+			{
+				result = false;
+			}
+		}
+	}
+
+	return result;
+}

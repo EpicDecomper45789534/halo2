@@ -253,3 +253,198 @@ void c_network_simulation_queue::reset_simulation_state(
 	state->m_last_bandwidth_incoming_timestamp = current_timestamp;
 	state->m_last_bandwidth_outgoing_timestamp = current_timestamp;
 }
+
+static __forceinline short simulation_random_range(
+	unsigned long *seed,
+	short lower_bound,
+	short upper_bound)
+{
+	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\random_math.h", 170, seed);
+	random_seed_debug(seed, "random_range", NULL, THIS_FILE, 168);
+	return lower_bound + (((upper_bound - lower_bound) * (advance_random_seed(seed) >> 16)) >> 16);
+}
+
+bool c_network_simulation_queue::get_packet_delivery(
+	s_network_simulation_parameters const *parameters,
+	c_network_simulation_state *state,
+	unsigned long current_timestamp,
+	long packet_size_on_wire,
+	bool incoming_packet,
+	unsigned long *delivery_timestamp)
+{
+	long latency_variation_msec;
+	bool packet_lost = false;
+	long bandwidth_limit_kbps;
+	long latency_msec;
+	c_network_time_statistics *bandwidth_stats;
+	long bandwidth_buffer_kbytes;
+	long *bandwidth_buffer_size;
+	unsigned long *bandwidth_update_timestamp;
+	real *bandwidth_current_average_kbps;
+	real current_bandwidth_kbps;
+
+	match_assert(THIS_FILE, 85, parameters);
+	match_assert(THIS_FILE, 86, state);
+
+	if (state->m_latency_spiking)
+	{
+		latency_msec = parameters->latency_spike_amount_msec;
+	}
+	else
+	{
+		latency_msec = parameters->latency_base_msec;
+	}
+
+	if (incoming_packet)
+	{
+		bandwidth_limit_kbps = parameters->bandwidth_limit_incoming_kbps;
+		bandwidth_buffer_kbytes = parameters->bandwidth_limit_incoming_buffer_kbytes;
+		bandwidth_stats = &state->m_bandwidth_incoming_stats;
+		bandwidth_buffer_size = &state->m_current_bandwidth_incoming_buffer_bytes;
+		bandwidth_update_timestamp = &state->m_last_bandwidth_incoming_timestamp;
+		bandwidth_current_average_kbps = &state->m_current_bandwidth_incoming_kbps;
+	}
+	else
+	{
+		bandwidth_limit_kbps = parameters->bandwidth_limit_outgoing_kbps;
+		bandwidth_buffer_kbytes = parameters->bandwidth_limit_outgoing_buffer_kbytes;
+		bandwidth_stats = &state->m_bandwidth_outgoing_stats;
+		bandwidth_buffer_size = &state->m_current_bandwidth_outgoing_buffer_bytes;
+		bandwidth_update_timestamp = &state->m_last_bandwidth_outgoing_timestamp;
+		bandwidth_current_average_kbps = &state->m_current_bandwidth_outgoing_kbps;
+	}
+
+	if (bandwidth_limit_kbps > 0)
+	{
+		long bandwidth_drain_msec = network_time_difference_msec(*bandwidth_update_timestamp, current_timestamp);
+		long bandwidth_drain_bytes = (bandwidth_drain_msec * bandwidth_limit_kbps * k_kilo) / 8000;
+		bandwidth_drain_bytes = PIN(bandwidth_drain_bytes, 0, *bandwidth_buffer_size);
+		*bandwidth_buffer_size -= bandwidth_drain_bytes;
+		*bandwidth_update_timestamp = current_timestamp;
+
+		if (*bandwidth_buffer_size + packet_size_on_wire < bandwidth_buffer_kbytes * k_kilo)
+		{
+			*bandwidth_buffer_size += packet_size_on_wire;
+			latency_msec += (*bandwidth_buffer_size * 8 * 1000) / (bandwidth_limit_kbps * k_kilo);
+		}
+		else
+		{
+			packet_lost = true;
+		}
+	}
+
+	if (parameters->latency_variation_magnitude_msec > 0 && parameters->latency_variation_period_msec > 0)
+	{
+		long variation_msec = network_time_difference_msec(state->m_latency_variation_period_timestamp, current_timestamp) % parameters->latency_variation_period_msec;
+		latency_variation_msec = real_to_long_round((real)parameters->latency_variation_magnitude_msec *
+			sinf((real)variation_msec * (2.0f * _pi) / (real)parameters->latency_variation_period_msec));
+	}
+	else
+	{
+		latency_variation_msec = 0;
+	}
+	latency_msec += latency_variation_msec;
+
+	if (parameters->latency_random_msec > 0)
+	{
+		latency_msec += simulation_random_range(
+			get_local_random_seed_address(),
+			(short)-parameters->latency_random_msec,
+			(short)parameters->latency_random_msec);
+	}
+
+	if (!incoming_packet)
+	{
+		long loss_chance = state->m_loss_spiking ? parameters->loss_spike_amount_ppt : parameters->loss_base_amount_ppt;
+		if (_real_random(
+				get_local_random_seed_address(),
+				NULL,
+				THIS_FILE,
+				176) < (real)loss_chance / 1000.0f)
+		{
+			packet_lost = true;
+		}
+	}
+
+	latency_msec /= 2;
+	*delivery_timestamp = current_timestamp + latency_msec;
+
+	bandwidth_stats->add_event(packet_size_on_wire);
+	current_bandwidth_kbps = (bandwidth_stats->average_values_per_second() * 8.0f) / 1024.0f;
+	if (incoming_packet)
+	{
+		state->m_current_bandwidth_incoming_kbps = current_bandwidth_kbps;
+	}
+	else
+	{
+		state->m_current_bandwidth_outgoing_kbps = current_bandwidth_kbps;
+	}
+
+	state->m_last_latency_variation_msec = latency_variation_msec;
+
+	if (incoming_packet)
+	{
+		state->m_last_incoming_packet_lost = packet_lost;
+		state->m_last_incoming_packet_latency_msec = latency_msec;
+	}
+	else
+	{
+		state->m_last_outgoing_packet_lost = packet_lost;
+		state->m_last_outgoing_packet_latency_msec = latency_msec;
+	}
+
+	if (packet_lost)
+	{
+		state->m_total_packet_lost_count++;
+	}
+	else
+	{
+		state->m_total_latency_packet_count++;
+		state->m_total_latency_sum_msec += latency_msec;
+		state->m_total_latency_min_msec = MIN(latency_msec, state->m_total_latency_min_msec);
+		state->m_total_latency_max_msec = MAX(latency_msec, state->m_total_latency_max_msec);
+		if (incoming_packet)
+		{
+			state->m_total_packet_received_count++;
+		}
+		else
+		{
+			state->m_total_packet_sent_count++;
+		}
+	}
+
+	return !packet_lost;
+}
+
+bool c_network_simulation_queue::empty() const
+{
+	return m_packets.empty();
+}
+
+void c_network_simulation_queue::queue_packet(
+	unsigned long delivery_timestamp,
+	long packet_mode,
+	transport_address const *address,
+	long packet_data_length,
+	void const *packet_data)
+{
+	match_assert(THIS_FILE, 385, address);
+	match_assert(THIS_FILE, 386, packet_data_length>0);
+	match_assert(THIS_FILE, 387, packet_data);
+
+	if (could_add_packet(packet_data_length))
+	{
+		long packet_index = m_packets.add_element();
+		match_assert(THIS_FILE, 394, packet_index>=0 && packet_index<k_network_simulation_maximum_packets);
+		m_packet_storage[packet_index].delivery_timestamp = delivery_timestamp;
+		m_packet_storage[packet_index].packet_mode = (short)packet_mode;
+		m_packet_storage[packet_index].packet_flags = 0;
+		m_packet_storage[packet_index].address = *address;
+		m_packet_storage[packet_index].payload_length = packet_data_length;
+		m_packet_storage[packet_index].payload_block_index = m_payload.add_block(packet_data_length, packet_data);
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_critical, ("simulation: queue overflowed, dropping packets"));
+	}
+}

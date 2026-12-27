@@ -117,6 +117,69 @@ void c_game_statborg::build_statborg_update(unsigned long *update_mask, long sta
 	*update_mask = actual_update_mask;
 }
 
+bool c_game_statborg::apply_statborg_update(unsigned long update_mask, long state_data_size, void const *state_data)
+{
+	s_simulation_game_statborg_state_data const *statborg_state = (s_simulation_game_statborg_state_data const *)state_data;
+
+	for (long player_index = 0; player_index < k_maximum_multiplayer_players; player_index++)
+	{
+		s_game_statborg_player_stats *player_stats = &m_player_stats[player_index];
+
+		if (TEST_BIT(update_mask, player_index + _simulation_game_statborg_update_first_player_bit))
+		{
+			for (long statistic = 0; statistic < k_statborg_entry_total_stat_count; statistic++)
+			{
+				if (statistic == _statborg_entry_betrayals || statistic == _statborg_entry_friendly_assists)
+				{
+					long difference = statborg_state->player_data[player_index].stats[statistic] - player_stats->stats[statistic];
+
+					if (difference > 0 && datum_try_and_get_absolute(player_data, player_index))
+					{
+						long actual_player_index = player_index_from_absolute_player_index(player_index);
+
+						if (actual_player_index != NONE)
+						{
+							player_datum *player = player_try_and_get(actual_player_index);
+
+							if (player && player->user_index != NONE)
+							{
+								while (difference--)
+								{
+									if (statistic == _statborg_entry_friendly_assists)
+									{
+										game_grief_record_betrayal_assist(actual_player_index);
+									}
+									else
+									{
+										game_grief_record_betrayal(actual_player_index);
+									}
+								}
+							}
+						}
+					}
+				}
+
+				player_stats->stats[statistic] = statborg_state->player_data[player_index].stats[statistic];
+			}
+		}
+	}
+
+	for (long team_index = 0; team_index < k_multiplayer_team_count; team_index++)
+	{
+		s_game_statborg_team_stats *team_stats = &m_team_stats[team_index];
+
+		if (TEST_BIT(update_mask, team_index + _simulation_game_statborg_update_first_team_bit))
+		{
+			for (long statistic = 0; statistic < k_statborg_entry_total_stat_count; statistic++)
+			{
+				team_stats->stats[statistic] = statborg_state->team_data[team_index].stats[statistic];
+			}
+		}
+	}
+
+	return true;
+}
+
 void c_game_statborg::reset_player_stat(long player_index, long statistic)
 {
 	long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
@@ -272,5 +335,20 @@ void c_game_statborg::record_player_assist(long assisting_player_index)
 		buff[0] = 0;
 		wchar_string_to_ascii_string(player->configuration.name, buff, sizeof(buff));
 		console_printf("player [%s] scored an assist", buff);
+	}
+}
+
+void c_game_statborg::record_player_friendly_assist(long dead_player_index, long assisting_player_index)
+{
+	if (assisting_player_index != NONE && dead_player_index != assisting_player_index)
+	{
+		player_datum *player = player_get(assisting_player_index);
+
+		if (player->user_index != NONE)
+		{
+			game_grief_record_betrayal_assist(assisting_player_index);
+		}
+		game_engine_respond_to_betrayal(dead_player_index, assisting_player_index);
+		adjust_player_stat(assisting_player_index, _statborg_entry_friendly_assists, 1, NONE, false);
 	}
 }

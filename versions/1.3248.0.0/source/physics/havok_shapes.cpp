@@ -251,7 +251,7 @@ c_environment_surface_shape *c_environment_surface_shape::get_environement_surfa
 	return g_environment_surface_shape;
 }
 
-long c_environment_surface_shape::get_object_array_count()
+static __forceinline long scenario_scenery_object_count()
 {
 	long scenario_scenery_datum_element_size;
 	tag_block *scenario_scenery_datums = scenario_get_object_type_scenario_datums(global_scenario_get(), _object_type_scenery, &scenario_scenery_datum_element_size);
@@ -259,6 +259,11 @@ long c_environment_surface_shape::get_object_array_count()
 	match_assert(THIS_FILE, 1231, _tmpl_IN_RANGE<long>(scenario_scenery_datums->count, 0, static_cast<long>(NUMBEROF(g_havok_shape_globals->object_indexes_in_mopp))));
 
 	return scenario_scenery_datums->count;
+}
+
+long c_environment_surface_shape::get_object_array_count()
+{
+	return scenario_scenery_object_count();
 }
 
 long c_environment_surface_shape::get_object_array_index(long array_index)
@@ -283,4 +288,52 @@ void c_environment_surface_shape::notify_mopp_object_deleted(long object_index, 
 void c_environment_surface_shape::notify_mopp_object_created(long object_index, long havok_mopp_index)
 {
 	set_object_array_index(havok_mopp_index, object_index);
+}
+
+void verify_mopp_objects_list()
+{
+	for (long array_index = 0; array_index < scenario_scenery_object_count(); array_index++)
+	{
+		long object_index = c_environment_surface_shape::get_object_array_index(array_index);
+
+		if (object_index != NONE)
+		{
+			object_header_datum *object_header = object_header_get(object_index);
+
+			match_assert(THIS_FILE, 293, TEST_BIT(_object_mask_scenery, object_header->type));
+		}
+	}
+
+	struct scenario const *scenario = global_scenario_get();
+	c_data_iterator<object_header_datum> object_header_iterator;
+	c_static_flags<MAXIMUM_SCENERY_DATUMS_PER_SCENARIO> scenery_mopp_indexes_in_use_bit_vector;
+
+	memset(&scenery_mopp_indexes_in_use_bit_vector, 0, sizeof(scenery_mopp_indexes_in_use_bit_vector));
+	object_header_iterator.begin(object_header_data);
+
+	while (object_header_iterator.next())
+	{
+		long object_index = object_header_iterator.get_index();
+		object_header_datum *object_header = object_header_iterator.get_datum();
+
+		if (TEST_BIT(_object_mask_scenery, object_header->type) && !TEST_BIT(object_header->flags, _object_header_being_deleted_bit))
+		{
+			scenery_datum *scenery = scenery_get(object_index);
+			if (scenery->object.scenario_datum_index != NONE)
+			{
+				s_scenario_scenery *scenario_scenery = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 316, scenario)->scenery, scenery->object.scenario_datum_index, s_scenario_scenery);
+				long havok_mopp_index = scenario_scenery->scenery.havok_mopp_index - 1;
+
+				if (havok_mopp_index != NONE && c_environment_surface_shape::get_object_array_index(havok_mopp_index) == NONE)
+				{
+					if (scenery_mopp_indexes_in_use_bit_vector.test(havok_mopp_index))
+					{
+						match_vassert(THIS_FILE, 327, false, csnzprintf(temporary, sizeof(temporary), "found at least two objects with the same havok_mopp_index {%d: %s}", object_index, object_describe(object_index)));
+					}
+
+					scenery_mopp_indexes_in_use_bit_vector.set(havok_mopp_index, true);
+				}
+			}
+		}
+	}
 }

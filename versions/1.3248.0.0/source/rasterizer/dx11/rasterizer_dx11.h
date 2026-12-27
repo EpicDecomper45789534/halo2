@@ -46,6 +46,10 @@ struct D3D11_RENDER_TARGET_VIEW_DESC;
 struct D3D11_DEPTH_STENCIL_VIEW_DESC;
 struct D3D11_INPUT_ELEMENT_DESC;
 
+struct ID3D11GeometryShader;
+struct ID3D11PixelShader;
+struct D3D11_SO_DECLARATION_ENTRY;
+
 struct ID3D11Device : IUnknown
 {
 	STDMETHOD(CreateBuffer)(D3D11_BUFFER_DESC const *, D3D11_SUBRESOURCE_DATA const *, ID3D11Buffer **) = 0;
@@ -58,6 +62,9 @@ struct ID3D11Device : IUnknown
 	STDMETHOD(CreateDepthStencilView)(ID3D11Resource *, D3D11_DEPTH_STENCIL_VIEW_DESC const *, ID3D11DepthStencilView **) = 0;
 	STDMETHOD(CreateInputLayout)(D3D11_INPUT_ELEMENT_DESC const *, UINT, void const *, size_t, ID3D11InputLayout **) = 0;
 	STDMETHOD(CreateVertexShader)(void const *, size_t, ID3D11ClassLinkage *, ID3D11VertexShader **) = 0;
+	STDMETHOD(CreateGeometryShader)(void const *, size_t, ID3D11ClassLinkage *, ID3D11GeometryShader **) = 0;
+	STDMETHOD(CreateGeometryShaderWithStreamOutput)(void const *, size_t, D3D11_SO_DECLARATION_ENTRY const *, UINT, UINT const *, UINT, UINT, ID3D11ClassLinkage *, ID3D11GeometryShader **) = 0;
+	STDMETHOD(CreatePixelShader)(void const *, size_t, ID3D11ClassLinkage *, ID3D11PixelShader **) = 0;
 };
 
 ID3D11Device **rasterizer_get_d3d_device(void);

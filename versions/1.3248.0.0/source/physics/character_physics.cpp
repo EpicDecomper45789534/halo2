@@ -18,6 +18,7 @@
 #include "physics/character_physics_mode_ground.h"
 #include "physics/character_physics_mode_melee.h"
 #include "physics/character_physics_mode_sentinel.h"
+#include "physics/havok_component.h"
 #include "physics/havok_constants.h"
 #include "tag_files/tag_groups.h"
 
@@ -404,4 +405,166 @@ void c_character_physics_component::set_localized_physics_object_index(long obje
 bool c_character_physics_component::is_immune_to_collision_damage() const
 {
 	return m_collision_damage_immunity_counter != 0;
+}
+
+void character_physics_update_input_datum_initialize(long object_index, s_character_physics_update_input_datum *physics_input, c_character_physics_component *characer_physics_component, s_character_physics_definition const *character_physics_definition, long havok_component_index, c_animation_manager const *animation_manager, real movement_scale, e_havok_group havok_group, bool connected_to_physics, bool playing_turning_animation, bool animation_control_exact_facing, bool ignore_animation_translation, bool at_rest, bool airborne, bool slipping, bool stunned, real gravity, real boost_power, real_vector3d const *throttle, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real_vector3d const *desired_facing_vector, real_vector3d const *aiming, real_vector3d const *velocity, hkShape const *shape_switch_request)
+{
+	c_havok_component *havok_component = havok_component_get(havok_component_index);
+
+	physics_input->mode = characer_physics_component->get_mode();
+	physics_input->character_physics_definition = character_physics_definition;
+	physics_input->havok_component_index = havok_component_index;
+	physics_input->localized_physics_object_index = characer_physics_component->get_localized_physics_object_index();
+	physics_input->localized_physics_in_use_object_index = characer_physics_component->get_localized_physics_object_in_use_index();
+	physics_input->havok_group = havok_group;
+	physics_input->animation_manager = animation_manager;
+	physics_input->movement_scale = movement_scale;
+	physics_input->flags = 0;
+	SET_BIT(physics_input->flags, s_character_physics_update_input_datum::_connected_to_physics_bit, connected_to_physics);
+	SET_BIT(physics_input->flags, s_character_physics_update_input_datum::_at_rest_bit, at_rest);
+	SET_BIT(physics_input->flags, s_character_physics_update_input_datum::_airborne_bit, airborne);
+	SET_BIT(physics_input->flags, s_character_physics_update_input_datum::_slipping_bit, slipping);
+	SET_BIT(physics_input->flags, s_character_physics_update_input_datum::_stunned_bit, stunned);
+	SET_BIT(physics_input->flags, s_character_physics_update_input_datum::_physically_controlled_rotation_bit, !havok_component->has_infinite_inertia_tensor());
+	physics_input->gravity = gravity;
+	physics_input->boost_power = boost_power;
+	physics_input->throttle = *throttle;
+	physics_input->position = *position;
+	physics_input->forward = *forward;
+	physics_input->up = *up;
+	physics_input->aiming = *aiming;
+	physics_input->desired_facing_vector = *desired_facing_vector;
+	physics_input->velocity = *velocity;
+	physics_input->shape_switch_request = shape_switch_request;
+	physics_input->desired_movement_speed = *global_zero_vector3d;
+	physics_input->acceleration_maximum = 4.8f;
+	physics_input->airborne_acceleration_maximum = 0.0f;
+	physics_input->sub_initialized = false;
+
+	if (physics_input->animation_manager->valid() && !ignore_animation_translation)
+	{
+		real_vector3d animation_velocity;
+		real animation_yaw_rate;
+
+		animation_manager->read_state_motion_data(object_index, &animation_velocity, &animation_yaw_rate);
+		scale_vector3d(&animation_velocity, physics_input->movement_scale, &physics_input->desired_movement_speed);
+
+		if (!((real)fabs(animation_yaw_rate - 0.0f) < k_real_epsilon))
+		{
+			real_vector3d new_forward = physics_input->forward;
+			real apply_yaw = game_tick_length() * animation_yaw_rate;
+			/* new in 2007: a turn of more than half a circle in one tick goes the other way; the names of these two are ours */
+			real maximum_yaw_rate = k_pi * 30.0f;
+			real full_circle_yaw_rate = 2.0f * maximum_yaw_rate;
+
+			if (animation_yaw_rate > maximum_yaw_rate)
+			{
+				animation_yaw_rate = fmodf(animation_yaw_rate, full_circle_yaw_rate) - full_circle_yaw_rate;
+				apply_yaw = game_tick_length() * animation_yaw_rate;
+				apply_yaw += k_pi * 2.0f;
+			}
+			else if (animation_yaw_rate < -maximum_yaw_rate)
+			{
+				animation_yaw_rate = fmodf(animation_yaw_rate, full_circle_yaw_rate) + full_circle_yaw_rate;
+				apply_yaw = game_tick_length() * animation_yaw_rate;
+				apply_yaw -= k_pi * 2.0f;
+			}
+
+			rotate_vector_about_axis(&new_forward, &physics_input->up, sine(apply_yaw), cosine(apply_yaw));
+
+			real facing_dot_product;
+			real_vector3d const &initial_forward = physics_input->forward;
+
+			if (animation_control_exact_facing && playing_turning_animation && (facing_dot_product = (desired_facing_vector->i * initial_forward.i + desired_facing_vector->j * initial_forward.j + desired_facing_vector->k * initial_forward.k)) > 0.5f)
+			{
+				real_vector3d previous_cross_desired;
+				real_vector3d current_cross_desired;
+
+				cross_product3d(desired_facing_vector, &physics_input->forward, &previous_cross_desired);
+				cross_product3d(desired_facing_vector, &new_forward, &current_cross_desired);
+				bool turned_away_from_desired = false;
+
+				if (facing_dot_product > 0.99f)
+				{
+					real new_facing_dot_product = dot_product3d(desired_facing_vector, &new_forward);
+
+					if (new_facing_dot_product < facing_dot_product)
+					{
+						turned_away_from_desired = true;
+					}
+				}
+
+				if (dot_product3d(&previous_cross_desired, &physics_input->up) * dot_product3d(&current_cross_desired, &physics_input->up) <= 0.0f || turned_away_from_desired)
+				{
+					new_forward = *desired_facing_vector;
+					SET_BIT(physics_input->flags, s_character_physics_update_input_datum::_urgent_transition_to_idle_state_bit, true);
+				}
+			}
+
+			physics_input->forward = new_forward;
+		}
+	}
+}
+
+void character_physics_update_input_datum_initialize_ground(s_character_physics_update_input_datum *physics_input, c_character_physics_component *characer_physics_component, bool disable_player_physics, bool walking, bool effected_by_phantom_this_tick, real stun_fraction, real crouch)
+{
+	match_assert(THIS_FILE, 641, physics_input->mode==characer_physics_component->get_mode());
+	match_assert(THIS_FILE, 642, physics_input->mode==c_character_physics_component::_mode_ground && physics_input->sub_initialized==false);
+
+	physics_input->ground.last_support_havok_component_index = characer_physics_component->get_mode_ground()->get_support_havok_component_index();
+	physics_input->ground.last_support_havok_component_matrix = *characer_physics_component->get_mode_ground()->get_support_havok_component_matrix();
+	physics_input->ground.ground_plane = *characer_physics_component->get_mode_ground()->get_ground_plane();
+	physics_input->ground.stun_fraction = stun_fraction;
+	physics_input->ground.effected_by_phantom_this_tick = effected_by_phantom_this_tick;
+	physics_input->sub_initialized = true;
+	physics_input->ground.movement_forward = physics_input->forward;
+
+	if (TEST_BIT(physics_input->flags, s_character_physics_update_input_datum::_airborne_bit))
+	{
+		crouch = 0.0f;
+	}
+
+	s_character_physics_definition const *physics_definition = physics_input->character_physics_definition;
+	if (physics_definition->flags.test(s_character_physics_definition::_use_player_physics_bit) && !disable_player_physics)
+	{
+		s_game_globals_player_information const *player_information = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_information, 0, s_game_globals_player_information);
+		match_assert(THIS_FILE, 665, player_information);
+		real_vector3d throttle = physics_input->throttle;
+		real input_throttle_magnitude_squared;
+		input_throttle_magnitude_squared = magnitude_squared3d(&throttle);
+
+		if (input_throttle_magnitude_squared > 1.0f)
+		{
+			scale_vector3d(&throttle, 1.0f / square_root(input_throttle_magnitude_squared), &throttle);
+		}
+
+		real const forward_throttle = throttle.i;
+		real const sideways_throttle = throttle.j;
+		if (forward_throttle > 0.0f)
+		{
+			physics_input->desired_movement_speed.i = (1.0f - crouch) * player_information->run_forward_speed + player_information->sneak_forward_speed * crouch;
+		}
+		else
+		{
+			physics_input->desired_movement_speed.i = (1.0f - crouch) * player_information->run_backward_speed + player_information->sneak_backward_speed * crouch;
+		}
+		physics_input->desired_movement_speed.j = (1.0f - crouch) * player_information->run_sideways_speed + player_information->sneak_sideways_speed * crouch;
+		physics_input->desired_movement_speed.k = 0.0f;
+		physics_input->acceleration_maximum = (1.0f - crouch) * player_information->run_acceleration + player_information->sneak_acceleration * crouch;
+		physics_input->airborne_acceleration_maximum = player_information->airborne_acceleration;
+
+		if (walking)
+		{
+			physics_input->desired_movement_speed.i = forward_throttle > 0.0f ? player_information->walking_speed : 0.0f;
+			physics_input->desired_movement_speed.j = 0.0f;
+		}
+
+		physics_input->desired_movement_speed.i = forward_throttle * physics_input->desired_movement_speed.i;
+		physics_input->desired_movement_speed.j = sideways_throttle * physics_input->desired_movement_speed.j;
+		physics_input->ground.movement_forward = physics_input->desired_facing_vector;
+	}
+	else if (!TEST_BIT(physics_input->flags, s_character_physics_update_input_datum::_slipping_bit) && !TEST_BIT(physics_input->flags, s_character_physics_update_input_datum::_airborne_bit))
+	{
+		physics_input->acceleration_maximum = k_real_max;
+	}
 }

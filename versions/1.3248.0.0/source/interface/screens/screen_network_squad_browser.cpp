@@ -684,3 +684,126 @@ s_squad_sort_field c_network_squad_list::get_sort_field_by_priority(long priorit
 	}
 	return m_sort_fields[priority];
 }
+
+bool c_network_squad_list::handle_automation_mode_system_link_auto_host(s_event_record *event)
+{
+	bool handled = true;
+	console_printf("###automation: creating system link game");
+	long datum_index = data_next_index(m_list_data, NONE);
+	if (datum_index != NONE)
+	{
+		try_to_join_network_squad(event, datum_index);
+	}
+	return handled;
+}
+
+bool c_network_squad_list::handle_automation_mode_system_link_manual(s_event_record *event)
+{
+	return handle_automation_mode_system_link_auto_host(event);
+}
+
+bool c_network_squad_list::handle_automation_mode_xbox_live_auto_host(s_event_record *event)
+{
+	bool handled = true;
+	console_printf("###automation: creating xbox live game");
+	long datum_index = data_next_index(m_list_data, NONE);
+	if (datum_index != NONE)
+	{
+		try_to_join_network_squad(event, datum_index);
+	}
+	return handled;
+}
+
+bool c_network_squad_list::handle_automation_mode_xbox_live_manual(s_event_record *event)
+{
+	return handle_automation_mode_xbox_live_auto_host(event);
+}
+
+bool c_network_squad_list::handle_automation_mode_matchmaking(s_event_record *event)
+{
+	console_printf("###automation error: unexpected, matchmaking at squad browser");
+	return false;
+}
+
+long c_network_squad_list::automation_locate_advertised_squad_by_name(wchar_t const *name)
+{
+	long result = NONE;
+	c_data_iterator<s_network_squad_list_item> iterator;
+	iterator.begin(m_list_data);
+	while (iterator.next())
+	{
+		s_network_squad_list_item *item = iterator.get_datum();
+		if (!item->is_create_new_game &&
+			item->advertised_squad_index != NONE &&
+			user_interface_available_squad_exists(item->advertised_squad_index))
+		{
+			s_network_squad_status_data const *status = user_interface_available_squad_get_status(item->advertised_squad_index);
+			if (status != NULL && ustrncmp(name, status->session_name, 32) == 0)
+			{
+				result = item->advertised_squad_index;
+				break;
+			}
+		}
+	}
+	return result;
+}
+
+s_network_squad_status_data const *c_network_squad_list::get_target_network_game(void)
+{
+	s_network_squad_status_data const *game_data = NULL;
+	long focused_index = get_focused_item_index();
+	if (focused_index != NONE)
+	{
+		s_network_squad_list_item *item = DATUM_GET(m_list_data, focused_index, s_network_squad_list_item);
+		if (!item->is_create_new_game &&
+			item->advertised_squad_index != NONE &&
+			user_interface_available_squad_exists(item->advertised_squad_index))
+		{
+			game_data = user_interface_available_squad_get_status(item->advertised_squad_index);
+		}
+	}
+	return game_data;
+}
+
+void c_network_squad_list::set_primary_sort_field(s_squad_sort_field const *sort_field)
+{
+	long position = k_maximum_squad_sort_fields - 1;
+
+	for (unsigned long i = 0; i < k_maximum_squad_sort_fields; i++)
+	{
+		if (m_sort_fields[i].field == sort_field->field || !m_sort_fields[i].active)
+		{
+			position = i;
+			break;
+		}
+	}
+	for (long i = position; i > 0; i--)
+	{
+		m_sort_fields[i] = m_sort_fields[i - 1];
+	}
+	m_sort_fields[0] = *sort_field;
+}
+
+void c_network_squad_list::clear_sort_field(long priority)
+{
+	m_sort_fields[PIN(priority, 0, k_maximum_squad_sort_fields)].active = false;
+}
+
+c_user_interface_widget *c_screen_network_squad_browser::get_nth_child(long n)
+{
+	c_user_interface_widget *result = NULL;
+
+	if (n >= 0)
+	{
+		for (c_user_interface_widget *child = get_children(); child != NULL; child = child->get_next())
+		{
+			if (n-- == 0)
+			{
+				result = child;
+				break;
+			}
+		}
+	}
+
+	return result;
+}

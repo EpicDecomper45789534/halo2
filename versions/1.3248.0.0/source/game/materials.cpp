@@ -135,3 +135,23 @@ c_global_material_type object_get_default_material(long object_index)
 
 	return result;
 }
+
+
+
+
+s_global_material_definition *c_global_material_type::get_material(s_game_globals const *game_globals)
+{
+	s_global_material_definition *result = NULL;
+
+	if (valid())
+	{
+		match_vassert(THIS_FILE, 52, game_globals->materials.count > 0, "you need to get the globals tag (tags/globals/globals.globals)");
+
+		if (m_index >= 0 && m_index < game_globals->materials.count)
+		{
+			result = TAG_BLOCK_GET_ELEMENT(&game_globals->materials, m_index, s_global_material_definition);
+		}
+	}
+
+	return result;
+}

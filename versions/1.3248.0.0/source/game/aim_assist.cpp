@@ -929,3 +929,78 @@ static bool aim_assist_retrieve_targeting_info(s_aim_assist_targeting_result con
 
 	return target_valid;
 }
+
+
+
+
+__declspec(noinline) bool aim_assist_clear_line_of_sight(real_point3d const *p0, real_point3d const *p1, real radius, long ignore_object_index, long target_object_index)
+{
+	bool visible = false;
+
+	collision_log_begin_user(THIS_FILE, 1425, _collision_user_aim_assist);
+
+	collision_result collision;
+
+	visible = !collision_test_line(_collision_test_for_line_of_sight_obstruction_flags, p0, p1, object_get_ultimate_parent(ignore_object_index), object_get_ultimate_parent(target_object_index), &collision);
+
+	collision_log_end_user(THIS_FILE, 1437);
+
+	return visible;
+}
+
+void aim_assist_object_get_translational_velocity(long object_index, real_vector3d *translational_velocity)
+{
+	bool found = false;
+
+	match_assert(THIS_FILE, 1448, translational_velocity!=NULL);
+
+	if (TEST_MASK(FLAG(object_get_type(object_index)), _object_mask_biped))
+	{
+		biped_datum *biped = biped_get(object_index);
+
+		if (biped->object.parent_object_index == NONE &&
+			!biped->object.physics_flags.test(_object_at_rest_bit) &&
+			biped->biped.physics.get_mode() == c_character_physics_component::_mode_ground &&
+			!biped_in_airborne_state(object_index))
+		{
+			real_vector3d const *ground_plane = biped->biped.physics.get_mode_ground()->get_ground_plane();
+			real_vector3d velocity_ground_plane_component;
+			real_vector3d local_space_velocity = *global_zero_vector3d;
+			real_vector3d localized_velocity;
+
+			if (object_get_early_mover_local_space_velcotiy(object_index, &localized_velocity, false))
+			{
+			}
+			else if (biped->biped.physics.get_mode_ground()->get_support_object_index() != NONE)
+			{
+				object_datum *supporting_object = (object_datum *)object_try_and_get_and_verify_type(biped->biped.physics.get_mode_ground()->get_support_object_index(), _object_mask_all);
+
+				if (supporting_object != NULL && supporting_object->object.havok_component_index != NONE)
+				{
+					c_havok_component *supporting_havok_component = DATUM_GET(g_havok_component_data, supporting_object->object.havok_component_index, c_havok_component);
+					long supporting_rigid_body_index = biped->biped.physics.get_mode_ground()->get_support_rigid_body_index();
+
+					if (IN_RANGE(supporting_rigid_body_index, 0, supporting_havok_component->get_rigid_body_count() - 1))
+					{
+						real_point3d origin;
+
+						object_get_origin(object_index, &origin);
+						supporting_havok_component->get_rigid_body_linear_velocity_at_point(supporting_rigid_body_index, &localized_velocity, &origin);
+					}
+				}
+			}
+
+			object_get_velocities(object_index, translational_velocity, NULL);
+			/* local_space_velocity is still zero here: the velocity of the early mover or of the supporting object is lost */
+			subtract_vectors3d(translational_velocity, &local_space_velocity, &localized_velocity);
+			scale_vector3d(ground_plane, dot_product3d(ground_plane, &localized_velocity), &velocity_ground_plane_component);
+			subtract_vectors3d(translational_velocity, &velocity_ground_plane_component, translational_velocity);
+			found = true;
+		}
+	}
+
+	if (!found)
+	{
+		object_get_velocities(object_index, translational_velocity, NULL);
+	}
+}

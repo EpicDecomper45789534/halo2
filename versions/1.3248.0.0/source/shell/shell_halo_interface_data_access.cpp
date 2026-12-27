@@ -2,7 +2,10 @@
 #include <string.h>
 #include "cseries/cseries.h"
 #include "saved_games/game_variant.h"
+#include "shell/halo_guid.h"
 #include "interface/user_interface_multiplayer_game_settings_group.h"
+
+class c_halo2_map_variant;
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\shell\\shell_halo_interface_data_access.cpp"
 #define WRAPPED_ARRAYS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\wrapped_arrays.h"
@@ -1026,7 +1029,7 @@ public:
 	virtual void unknown0();
 	virtual void *unknown1();
 	virtual c_default_variant_wrapper *create_default_variant(s_game_variant_options_16 const *options);
-	virtual void unknown3();
+	virtual c_halo2_map_variant *create_empty_map_variant(void const *data);
 	virtual c_halo2_game_variant *read_game_variant(void const *buffer, long size);
 	virtual c_halo2_game_variant *create_game_variant(s_halo_variant_data const *data);
 	virtual bool unknown6();
@@ -1054,6 +1057,11 @@ void *c_halo2_data_access::unknown1()
 c_default_variant_wrapper *c_halo2_data_access::create_default_variant(s_game_variant_options_16 const *options)
 {
 	return new c_default_variant_wrapper(*options);
+}
+
+c_halo2_map_variant *c_halo2_data_access::create_empty_map_variant(void const *data)
+{
+	return reinterpret_cast<c_halo2_map_variant *>(new c_default_variant_wrapper(*reinterpret_cast<s_game_variant_options_16 const *>(&k_empty_map_id)));
 }
 
 bool c_halo2_data_access::unknown6()

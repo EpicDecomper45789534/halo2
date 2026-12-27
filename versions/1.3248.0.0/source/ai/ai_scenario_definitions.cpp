@@ -53,3 +53,47 @@ short ai_scenario_find_cluster_index(structure_bsp *structure_bsp, real_point3d 
 
 	return cluster_index;
 }
+
+
+
+
+short choose_random_array_element(void *array, short element_size, short element_count, short weight_field_offset, unsigned long *used_bit_vector)
+{
+	short random_index = NONE;
+	real total_weight = 0.0f;
+	short index;
+	real *weight;
+
+	for (index = 0, weight = (real *)((byte *)array + weight_field_offset);
+		index < element_count;
+		index++, weight = (real *)((byte *)weight + element_size))
+	{
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 678, used_bit_vector), index))
+		{
+			total_weight += *weight;
+		}
+	}
+
+	if (total_weight > 0.0f)
+	{
+		real random_weight = _real_random_range(get_random_seed_address(), "ai-random-array", THIS_FILE, 687, 0.0f, total_weight);
+
+		total_weight = 0.0f;
+		for (index = 0, weight = (real *)((byte *)array + weight_field_offset);
+			index < element_count;
+			index++, weight = (real *)((byte *)weight + element_size))
+		{
+			if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 694, used_bit_vector), index))
+			{
+				total_weight += *weight;
+				if (random_weight <= total_weight)
+				{
+					random_index = index;
+					break;
+				}
+			}
+		}
+	}
+
+	return random_index;
+}

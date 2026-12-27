@@ -15,6 +15,7 @@
 #include "models/model_definitions.h"
 #include "physics/collision_bsp_definitions.h"
 #include "physics/havok_component.h"
+#include "physics/havok_utilities.h"
 #include "units/biped_definitions.h"
 #include "units/bipeds.h"
 #include "physics/impacts.h"
@@ -606,4 +607,184 @@ bool c_havok_component::make_space_for_new_impact(real score, long rigid_body_in
 	}
 
 	return has_space;
+}
+
+c_havok_component::e_conveyor_belt_state c_havok_component::get_rigid_body_conveyor_belt_state(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 2062, m_havok_rigid_bodies[rigid_body_index].get_rigid_body()!=NULL);
+	return m_havok_rigid_bodies[rigid_body_index].get_conveyor_belt_state();
+}
+
+// Only the fields accessed by the game wrappers are known here.
+struct s_motion_velocity_layout
+{
+	// Only the virtual query in slot 6 is used by c_rigid_body::is_keyframed.
+	virtual void unknown_slot_00() = 0;
+	virtual void unknown_slot_08() = 0;
+	virtual void unknown_slot_10() = 0;
+	virtual void unknown_slot_18() = 0;
+	virtual void unknown_slot_20() = 0;
+	virtual void unknown_slot_28() = 0;
+	virtual long get_motion_type() const = 0;
+
+	byte unknown08[0x50 - 8];
+	byte linear_velocity[0x10];
+	byte angular_velocity[0x10];
+	byte unknown70[0x10];
+	byte center_of_mass[0x10];
+	byte unknown90[0x30];
+	byte position[0x10];
+};
+
+static_assert(offsetof(s_motion_velocity_layout, linear_velocity) == 0x50);
+static_assert(offsetof(s_motion_velocity_layout, angular_velocity) == 0x60);
+
+struct s_simulation_island_layout
+{
+	byte unknown00[0xF0];
+	long flags_update_time;
+	short flags;
+};
+
+struct s_rigid_body_motion_layout
+{
+	byte unknown00[0x68];
+	s_motion_velocity_layout const *motion;
+	byte fixed;
+	byte unknown71[7];
+	s_simulation_island_layout *island;
+};
+
+static_assert(offsetof(s_rigid_body_motion_layout, island) == 0x78);
+static_assert(offsetof(s_motion_velocity_layout, position) == 0xC0);
+static_assert(offsetof(s_motion_velocity_layout, center_of_mass) == 0x80);
+static_assert(offsetof(s_simulation_island_layout, flags_update_time) == 0xF0);
+static_assert(offsetof(s_simulation_island_layout, flags) == 0xF4);
+
+static_assert(offsetof(s_rigid_body_motion_layout, motion) == 0x68);
+static_assert(offsetof(s_rigid_body_motion_layout, fixed) == 0x70);
+
+hkRigidBody *c_havok_component::get_rigid_body(long rigid_body_index)
+{
+	match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_component.h", 654, m_havok_rigid_bodies[rigid_body_index].get_rigid_body()!=NULL);
+	return m_havok_rigid_bodies[rigid_body_index].get_rigid_body();
+}
+
+void c_havok_component::rigid_body_apply_acceleration(long rigid_body_index, real_vector3d const *acceleration)
+{
+	match_assert(THIS_FILE, 2238, havok_can_modify_state());
+	match_assert(THIS_FILE, 2239, acceleration);
+
+	real_vector3d linear_velocity;
+	get_rigid_body_linear_velocity(rigid_body_index, &linear_velocity);
+	add_vectors3d(&linear_velocity, acceleration, &linear_velocity);
+	set_rigid_body_linear_velocity(rigid_body_index, &linear_velocity);
+}
+
+void c_havok_component::get_rigid_body_linear_velocity(long rigid_body_index, real_vector3d *linear_velocity)
+{
+	match_assert(THIS_FILE, 1882, linear_velocity!=NULL);
+
+	if (!reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index))->fixed)
+	{
+		s_rigid_body_motion_layout const *body = reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index));
+		real_vector3d_from_hkVector4(linear_velocity, reinterpret_cast<hkVector4 const *>(body->motion->linear_velocity));
+	}
+	else
+	{
+		*linear_velocity = *global_zero_vector3d;
+	}
+}
+
+void c_havok_component::get_rigid_body_angular_velocity(long rigid_body_index, real_vector3d *angular_velocity)
+{
+	match_assert(THIS_FILE, 1927, angular_velocity!=NULL);
+
+	if (!reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index))->fixed)
+	{
+		s_rigid_body_motion_layout const *body = reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index));
+		real_vector3d_from_hkVector4(angular_velocity, reinterpret_cast<hkVector4 const *>(body->motion->angular_velocity));
+	}
+	else
+	{
+		*angular_velocity = *global_zero_vector3d;
+	}
+}
+
+__forceinline bool c_havok_component::c_rigid_body::is_fixed() const
+{
+	match_assert(THIS_FILE, 6610, m_rigid_body!=NULL);
+	return reinterpret_cast<s_rigid_body_motion_layout const *>(m_rigid_body)->fixed != 0;
+}
+
+__forceinline bool c_havok_component::c_rigid_body::is_keyframed() const
+{
+	match_assert(THIS_FILE, 6618, m_rigid_body!=NULL);
+	s_motion_velocity_layout const *motion = reinterpret_cast<s_rigid_body_motion_layout const *>(m_rigid_body)->motion;
+	enum { k_motion_keyframed = 6 };
+	return motion->get_motion_type() == k_motion_keyframed;
+}
+
+void c_havok_component::get_rigid_body_position(long rigid_body_index, real_point3d *position)
+{
+	if (has_phantom_transform())
+	{
+		match_assert(THIS_FILE, 1804, position!=NULL);
+
+		real_matrix4x3 matrix;
+		get_rigid_body_transform(rigid_body_index, &matrix);
+		*position = matrix.position;
+	}
+	else
+	{
+		s_rigid_body_motion_layout const *rigid_body = reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index));
+		real_point3d_from_hkVector4(position, reinterpret_cast<hkVector4 const *>(rigid_body->motion->position));
+	}
+}
+
+void c_havok_component::get_rigid_body_center_of_mass(long rigid_body_index, real_point3d *center_of_mass)
+{
+	s_rigid_body_motion_layout const *rigid_body = reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index));
+	real_point3d_from_hkVector4(center_of_mass, reinterpret_cast<hkVector4 const *>(rigid_body->motion->center_of_mass));
+}
+
+void c_havok_component::get_rigid_body_world_center_of_mass(long rigid_body_index, real_point3d *center_of_mass)
+{
+	match_assert(THIS_FILE, 1966, center_of_mass!=NULL);
+
+	s_rigid_body_motion_layout const *rigid_body = reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index));
+	real_point3d_from_hkVector4(center_of_mass, reinterpret_cast<hkVector4 const *>(rigid_body->motion->center_of_mass));
+}
+
+bool c_havok_component::get_rigid_body_is_fixed(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 2034, IN_RANGE(rigid_body_index, 0, get_rigid_body_count()-1));
+
+	c_rigid_body *rigid_body = &m_havok_rigid_bodies[rigid_body_index];
+	return rigid_body->is_fixed();
+}
+
+bool c_havok_component::get_rigid_body_is_keyframed(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 2044, IN_RANGE(rigid_body_index, 0, get_rigid_body_count()-1));
+
+	c_rigid_body *rigid_body = &m_havok_rigid_bodies[rigid_body_index];
+	return rigid_body->is_keyframed();
+}
+
+void c_havok_component::set_rigid_body_simulation_island_flag(long rigid_body_index, long flag, bool value)
+{
+	s_rigid_body_motion_layout const *rigid_body = reinterpret_cast<s_rigid_body_motion_layout const *>(get_rigid_body(rigid_body_index));
+	s_simulation_island_layout *simulation_island = rigid_body->island;
+	match_assert(THIS_FILE, 2192, havok_can_modify_state());
+
+	if (simulation_island != NULL)
+	{
+		if (simulation_island->flags_update_time != game_time_get())
+		{
+			simulation_island->flags = 0;
+		}
+		SET_BIT(simulation_island->flags, flag, value);
+		simulation_island->flags_update_time = game_time_get();
+	}
 }

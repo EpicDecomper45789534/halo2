@@ -351,7 +351,7 @@ void render_camera_build_view_parameters(render_camera const *camera, real_recta
 	match_assert(THIS_FILE, 649, parameters);
 
 	match_assert(THIS_FILE, 651, camera->vertical_field_of_view<_pi - _real_epsilon);
-	match_vassert(THIS_FILE, 630, camera->vertical_field_of_view > _real_epsilon, csnzprintf(temporary, sizeof(temporary),
+	match_vassert(THIS_FILE, 653, camera->vertical_field_of_view > _real_epsilon, csnzprintf(temporary, sizeof(temporary),
 		"### FATAL ERROR: field of view set to %f (0x%x)", camera->vertical_field_of_view, *(long *)&camera->vertical_field_of_view));
 	match_assert(THIS_FILE, 654, camera->z_near>=0.0f);
 	match_assert(THIS_FILE, 655, camera->z_far>camera->z_near);
@@ -383,23 +383,6 @@ void render_camera_build_view_parameters(render_camera const *camera, real_recta
 
 	tangent_vertical_field_of_view_over_two = tangent(camera->vertical_field_of_view * 0.5f);
 	viewport_aspect = parameters->viewport_size.i / parameters->viewport_size.j;
-
-	if (rasterizer_get_is_widescreen())
-	{
-		if (cinematic_in_progress())
-		{
-			real tangent_horizontal_field_of_view_over_two = tangent_vertical_field_of_view_over_two * (4.0f / 3.0f);
-
-			tangent_vertical_field_of_view_over_two = tangent_horizontal_field_of_view_over_two * (9.0f / 16.0f);
-		}
-	}
-	else if (cinematic_in_progress())
-	{
-		real percentage = parameters->viewport_size.j / (real)RASTERIZER_TARGET_HEIGHT;
-
-		parameters->frustum_bounds.y0 *= percentage;
-		parameters->frustum_bounds.y1 *= percentage;
-	}
 
 	parameters->projection_coefficients.i = 1.0f / (viewport_aspect * parameters->projection_scale.i * tangent_vertical_field_of_view_over_two);
 	parameters->projection_coefficients.j = 1.0f / (parameters->projection_scale.j * tangent_vertical_field_of_view_over_two);
@@ -863,4 +846,116 @@ void render_camera_build(render_camera *camera, s_observer_result const *observe
 	camera->enlarge_view = false;
 	match_assert(THIS_FILE, 403, camera->vertical_field_of_view < _pi - _real_epsilon);
 	match_assert(THIS_FILE, 404, camera->vertical_field_of_view > _real_epsilon);
+}
+
+real render_projection_sphere_diameter_in_pixels(render_projection const *projection, real_point3d const *point, real radius, bool adjust_for_viewport)
+{
+	match_assert(THIS_FILE, 911, projection);
+	match_assert(THIS_FILE, 912, point);
+
+	real z = point->x * projection->world_to_view.n[0][2]
+		+ point->y * projection->world_to_view.n[1][2]
+		+ point->z * projection->world_to_view.n[2][2]
+		+ projection->world_to_view.n[3][2];
+
+	z = ABS(z);
+	z = MAX(z, 0.1f);
+
+	if (adjust_for_viewport)
+	{
+		render_camera const &camera = global_window_parameters.camera;
+		real scale = camera_field_of_view_scale;
+		if (cinematic_in_progress())
+		{
+			scale = cinematic_field_of_view_scale;
+		}
+
+		real half_fov = (camera.field_of_view_scale / scale) * (35.0f * k_degrees_to_radians);
+		real base_fov = 2.0f * arctangent(tangent(half_fov) / (4.0f / 3.0f), 1.0f) * scale;
+		real radius_scale = tangent(camera.vertical_field_of_view * 0.5f) / tangent(base_fov * 0.5f);
+		radius *= radius_scale * 480.0f / (real)(camera.viewport_bounds.y1 - camera.viewport_bounds.y0);
+	}
+	return 2.0f * radius * projection->world_to_screen_size.j / z;
+}
+
+bool render_camera_project_vector_to_screen(real_vector3d const *world_vector, real_point3d const *world_point, real_matrix4x3 const *world_to_view, real_vector2d const *projection_scale, bool use_perspective, bool use_projection_scale, real_vector2d *result)
+{
+	real_point3d view_points[2];
+	real_point3d p_temp;
+	real one_over_z[2] = { 0.0f, 0.0f };
+	bool on_screen = true;
+
+	match_assert(THIS_FILE, 1315, world_vector);
+	match_assert(THIS_FILE, 1316, world_point || !use_perspective);
+	match_assert(THIS_FILE, 1317, result);
+
+	if (world_point == NULL)
+	{
+		world_point = global_origin3d;
+	}
+	if (world_to_view == NULL)
+	{
+		world_to_view = &render.projection.world_to_view;
+	}
+	if (projection_scale == NULL)
+	{
+		projection_scale = &render.projection.world_to_screen_size;
+	}
+
+	point_from_line3d(world_point, world_vector, 1.0f, &p_temp);
+	matrix4x3_transform_point(world_to_view, world_point, &view_points[0]);
+	matrix4x3_transform_point(world_to_view, &p_temp, &view_points[1]);
+
+	if (use_perspective)
+	{
+		if (((real)fabs(view_points[1].z - 0.0f) < k_real_epsilon))
+		{
+			point_from_line3d(world_point, world_vector, -1.0f, &p_temp);
+			matrix4x3_transform_point(world_to_view, &p_temp, &view_points[1]);
+		}
+
+		if (!((real)fabs(view_points[0].z - 0.0f) < k_real_epsilon))
+		{
+			one_over_z[0] = 1.0f / view_points[0].z;
+		}
+		if (!((real)fabs(view_points[1].z - 0.0f) < k_real_epsilon))
+		{
+			one_over_z[1] = 1.0f / view_points[1].z;
+		}
+	}
+	else
+	{
+		one_over_z[0] = 1.0f;
+		one_over_z[1] = 1.0f;
+	}
+
+	if (one_over_z[0] != 0.0f && one_over_z[1] != 0.0f)
+	{
+		real x0 = view_points[0].x * one_over_z[0];
+		real x1 = view_points[1].x * one_over_z[1];
+		real y1 = view_points[1].y * one_over_z[1];
+		real y0 = view_points[0].y * one_over_z[0];
+		real dx = x1 - x0;
+		real dy = y1 - y0;
+
+		if (use_projection_scale)
+		{
+			dx = -projection_scale->i * dx;
+			dy = -projection_scale->j * dy;
+		}
+
+		result->i = dx;
+		result->j = dy;
+		on_screen = true;
+	}
+	else
+	{
+		result->i = 0.0f;
+		result->j = 0.0f;
+		on_screen = false;
+	}
+
+	result->j = -result->j;
+
+	return on_screen && (result->i != 0.0f || result->j != 0.0f);
 }

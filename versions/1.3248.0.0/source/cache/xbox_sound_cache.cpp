@@ -462,6 +462,14 @@ void sound_cache_close(void)
 	}
 }
 
+void sound_cache_open(void)
+{
+	if (xbox_sound_cache_globals.initialized)
+	{
+		data_make_valid(xbox_sound_cache_globals.cache_sounds);
+	}
+}
+
 void sound_cache_idle(void)
 {
 	if (xbox_sound_cache_globals.initialized)

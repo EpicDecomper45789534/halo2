@@ -180,3 +180,68 @@ void hud_broadcast_team_message(long victim_player_index, wchar_t const *message
 		}
 	}
 }
+
+e_font_id hud_get_font_index(bool split_screen)
+{
+	e_font_id result = split_screen ? _split_screen_hud_message_font : _full_screen_hud_message_font;
+
+	return result;
+}
+
+bool hud_messaging_character_permutation_proc(dynamic_screen_vertex *vertices, void *user_data)
+{
+	long value = static_cast<long>(reinterpret_cast<size_t>(user_data));
+	real scale = *(real *)&value;
+
+	if (scale > 0.0f)
+	{
+		real_point2d centroid;
+		long vertex;
+
+		set_real_point2d(
+			&centroid,
+			(vertices[0].position.x + vertices[k_vertices_per_character - 1].position.x) * 0.5f,
+			(vertices[0].position.y + vertices[k_vertices_per_character - 1].position.y) * 0.5f);
+
+		for (vertex = 0; vertex < k_vertices_per_character; vertex++)
+		{
+			real factor = 0.5f;
+			real_point2d delta;
+
+			set_real_point2d(
+				&delta,
+				factor * scale * (vertices[vertex].position.x - centroid.x),
+				factor * scale * (vertices[vertex].position.y - centroid.y));
+
+			vertices[vertex].position.x += delta.x;
+			vertices[vertex].position.y += delta.y;
+		}
+	}
+
+	return true;
+}
+
+hud_messaging_parameters_definition const *hud_msg_def_get(void)
+{
+	hud_messaging_parameters_definition const *result = NULL;
+
+	if (hud_globals_get())
+	{
+		result = &hud_globals_get()->messaging;
+	}
+
+	return result;
+}
+
+real_argb_color hud_get_text_color(void)
+{
+	hud_messaging_parameters_definition const *def = hud_msg_def_get();
+	real_argb_color result = *global_real_argb_green;
+
+	if (def)
+	{
+		result = def->state_color;
+	}
+
+	return result;
+}

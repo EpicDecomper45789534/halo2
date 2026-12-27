@@ -61,7 +61,12 @@ bool stream_expansion_compare_candidates(long candidate1_index, long candidate2_
 
 /* ---------- globals */
 
-extern unsigned short g_network_port_channel;
+extern long g_network_port_channel;
+
+static inline long observer_round(real x)
+{
+	return x >= 0.0f ? (long)(x + 0.5f) : (long)(x - 0.5f);
+}
 
 char const *g_owner_type_strings[k_network_observer_owner_count] =
 {
@@ -211,6 +216,25 @@ void c_network_observer::set_owner_secure_key(
 
 		m_owners[owner_type].secure_key_slot = NONE;
 	}
+}
+
+void c_network_observer::deregister_owner(
+	e_network_observer_owner owner_type,
+	c_network_channel_owner *owner)
+{
+	match_assert(THIS_FILE, 230, owner);
+	match_assert(THIS_FILE, 231, owner_type>=0 && owner_type<k_network_observer_owner_count);
+	for (long observer_index = 0; observer_index < k_network_maximum_observers; observer_index++)
+	{
+		if (m_channel_observers[observer_index].state != _observer_state_none)
+		{
+			match_assert(THIS_FILE, 244, !TEST_BIT(m_channel_observers[observer_index].owner_flags, owner_type));
+		}
+	}
+
+	match_assert(THIS_FILE, 251, m_owners[owner_type].owner==owner);
+
+	m_owners[owner_type].owner = NULL;
 }
 
 void c_network_observer::set_online_network_environment(
@@ -426,6 +450,25 @@ void c_network_observer::observer_channel_release(
 	SET_BIT(observer->owner_flags, owner_type, false);
 }
 
+void c_network_observer::monitor()
+{
+	for (long observer_index = 0; observer_index < k_network_maximum_observers; observer_index++)
+	{
+		if (update_observer_existence(observer_index))
+		{
+			update_observer_secure_state(observer_index);
+			update_observer_connection_state(observer_index);
+			update_observer_connection_initiation(observer_index);
+			update_observer_timeout(observer_index);
+			update_observer_qos(observer_index);
+		}
+	}
+
+	adjust_bandwidth();
+	stream_update();
+	update_voice_repeater_use();
+}
+
 long c_network_observer::observer_channel_iterate(
 	e_network_observer_owner owner_type,
 	long observer_index) const
@@ -462,6 +505,91 @@ void c_network_observer::observer_channel_reset(
 				channel->get_name()));
 			channel->close(_network_channel_reason_observer_reset);
 		}
+	}
+}
+
+void c_network_observer::observer_channel_send_message(
+	e_network_observer_owner owner_type,
+	long observer_index,
+	bool out_of_band,
+	long message_type,
+	long message_size,
+	void const *message_payload)
+{
+	s_channel_observer *observer = get_observer(owner_type, observer_index);
+
+	if (observer->network_channel_index != NONE)
+	{
+		c_network_channel *channel = network_channel_get(observer->network_channel_index);
+
+		if (out_of_band)
+		{
+			transport_address remote_address;
+			bool remote_address_valid = false;
+			long key_slot;
+			s_transport_secure_identifier key_identifier;
+			s_transport_secure_key key;
+
+			if (transport_address_valid(&observer->secure_connection_address))
+			{
+				remote_address = observer->secure_connection_address;
+				remote_address_valid = true;
+			}
+			else
+			{
+				remote_address_valid = build_secure_connection(
+					owner_type,
+					&observer->remote_secure_address,
+					&key_slot,
+					&key_identifier,
+					&key,
+					&remote_address);
+			}
+
+			if (remote_address_valid)
+			{
+				m_message_gateway->send_message_directed(&remote_address, message_type, message_size, message_payload);
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, (
+					"networking:observer: discarding %s message '%s' out-of-band to '%s', unable to build remote address",
+					get_owner_type_string(owner_type),
+					m_message_types->get_message_type_name(message_type),
+					channel->get_name()));
+			}
+		}
+		else if (!channel->closed())
+		{
+			unsigned __int64 const message_mask = FLAG_64(message_type);
+			if (observer->message_backlog_mask & message_mask)
+			{
+				NETWORK_EVENT(_network_event_level_message, (
+					"networking:observer:backlog: backlog cleared for %s message '%s' over channel '%s'",
+					get_owner_type_string(owner_type),
+					m_message_types->get_message_type_name(message_type),
+					channel->get_name()));
+				observer->message_backlog_mask &= ~message_mask;
+			}
+
+			channel->send_message(message_type, message_size, message_payload);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, (
+				"networking:observer: discarding %s message '%s' over closed channel '%s'",
+				get_owner_type_string(owner_type),
+				m_message_types->get_message_type_name(message_type),
+				channel->get_name()));
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, (
+			"networking:observer: discarding %s message '%s' due to no channel to '%s'",
+			get_owner_type_string(owner_type),
+			m_message_types->get_message_type_name(message_type),
+			transport_secure_address_get_string(&observer->remote_secure_address)));
 	}
 }
 
@@ -681,7 +809,7 @@ bool c_network_observer::channel_should_send_packet(
 			bool time_to_send_packet;
 			if (packet_rate > 0.0f)
 			{
-				slot_duration = real_to_long_round((real)time_rate_per_second / packet_rate);
+				slot_duration = observer_round((real)time_rate_per_second / packet_rate);
 				time_to_send_packet = (time_since_last_slot >= slot_duration);
 			}
 			else if (packet_rate == 0.0f)
@@ -791,7 +919,7 @@ bool c_network_observer::channel_should_send_packet(
 
 				if (desired_packet_data_size >= 0)
 				{
-					voice_packet_bytes = real_to_long_round((real)desired_packet_data_size * voice_fraction);
+					voice_packet_bytes = observer_round((real)desired_packet_data_size * voice_fraction);
 				}
 				else
 				{
@@ -1016,6 +1144,34 @@ bool c_network_observer::observer_channel_backlogged(
 	}
 
 	return backlogged;
+}
+
+void c_network_observer::observer_channel_set_waiting_on_backlog(
+	e_network_observer_owner owner_type,
+	long observer_index,
+	long message_type)
+{
+	s_channel_observer *observer = get_observer(owner_type, observer_index);
+
+	if (observer->network_channel_index != NONE)
+	{
+		c_network_channel *channel = network_channel_get(observer->network_channel_index);
+		if (channel->connected())
+		{
+			unsigned __int64 const message_mask = FLAG_64(message_type);
+			if (!(observer->message_backlog_mask & message_mask))
+			{
+				NETWORK_EVENT(_network_event_level_message, (
+					"networking:observer:backlog: backlog reported for %s message '%s' over channel '%s', message summary follows",
+					get_owner_type_string(owner_type),
+					m_message_types->get_message_type_name(message_type),
+					get_name(observer_index)));
+
+				observer->message_backlog_mask |= message_mask;
+				channel->generate_outgoing_message_summary();
+			}
+		}
+	}
 }
 
 bool c_network_observer::observer_channel_get_waiting_on_backlog(
@@ -1528,6 +1684,58 @@ void c_network_observer::change_observer_state(
 	}
 }
 
+void c_network_observer::update_observer_timeout(
+	long observer_index)
+{
+	s_channel_observer *observer = &m_channel_observers[observer_index];
+
+	if (observer->state != _observer_state_none)
+	{
+		bool active = false;
+
+		if (observer->network_channel_index != NONE)
+		{
+			c_network_channel *channel = network_channel_get(observer->network_channel_index);
+			if (channel->connected())
+			{
+				long time_since_activity = network_time_since(channel->last_activity_time(_network_channel_activity_send, NULL));
+				if (time_since_activity < m_configuration->connection_active_send_timeout)
+				{
+					active = true;
+					if (!network_globals.disable_timeout)
+					{
+						long time_since_inactivity = network_time_since(observer->last_inactive_timestamp);
+						long time_since_receive = network_time_since(channel->last_activity_time(_network_channel_activity_receive, NULL));
+						long time_since_out_of_band_receive = network_time_since(m_message_gateway->get_last_receive_time());
+						if (time_since_inactivity >= m_configuration->connection_drop_minimum_active_time &&
+							time_since_receive >= m_configuration->connection_drop_receive_timeout &&
+							time_since_out_of_band_receive >= m_configuration->connection_drop_receive_timeout)
+						{
+							NETWORK_EVENT(_network_event_level_message, (
+								"networking:observer:connect: closing channel (local %d) due to timeout (time since activity %d<%d, time since inactivity (channel) %d>%d, time since receive  (channel) %d>%d) time since receive  (out of band) %d>%d)",
+								channel->get_identifier(),
+								time_since_activity,
+								m_configuration->connection_active_send_timeout,
+								time_since_inactivity,
+								m_configuration->connection_drop_minimum_active_time,
+								time_since_receive,
+								m_configuration->connection_drop_receive_timeout,
+								time_since_out_of_band_receive,
+								m_configuration->connection_drop_receive_timeout));
+							channel->close(_network_channel_reason_observer_timeout);
+						}
+					}
+				}
+			}
+		}
+
+		if (!active)
+		{
+			observer->last_inactive_timestamp = network_time_get();
+		}
+	}
+}
+
 void c_network_observer::update_observer_qos(
 	long observer_index)
 {
@@ -1620,7 +1828,7 @@ void c_network_observer::update_observer_qos(
 	}
 }
 
-__declspec(noinline) bool c_network_observer::update_undesired_connection_timers(
+bool c_network_observer::update_undesired_connection_timers(
 	long observer_index,
 	long channel_closure_reason)
 {
@@ -1678,6 +1886,150 @@ void c_network_observer::clear_undesired_connection_timers(
 
 	observer->undesired_connection_timestamp = 0;
 	observer->undesired_connection_empty_timestamp = 0;
+}
+
+void c_network_observer::update_observer_connection_initiation(
+	long observer_index)
+{
+	s_channel_observer *observer = &m_channel_observers[observer_index];
+
+	if (observer->state != _observer_state_none && observer->network_channel_index != NONE)
+	{
+		c_network_channel *channel = network_channel_get(observer->network_channel_index);
+
+		if (observer->state == _observer_state_dead)
+		{
+			if (network_time_since(observer->state_entry_timestamp) >= m_configuration->death_recovery_time)
+			{
+				change_observer_state(observer_index, _observer_state_idle);
+				observer->connection_attempts = 0;
+				observer->secure_connection_discarded_owner_mask = 0;
+				observer->secure_connection_owner = NONE;
+				discard_secure_connection(observer_index, false, _network_channel_reason_none);
+				update_observer_secure_state(observer_index);
+				update_observer_connection_state(observer_index);
+				update_observer_connection_initiation(observer_index);
+			}
+		}
+
+		if (observer->state == _observer_state_waiting && TEST_BIT(observer->flags, _observer_initiate_connection_bit))
+		{
+			change_observer_state(observer_index, _observer_state_connect_ready);
+			observer->connection_attempts = 0;
+		}
+
+		if (observer->state == _observer_state_idle ||
+			observer->state == _observer_state_connect_ready ||
+			observer->state == _observer_state_disconnected)
+		{
+			bool desire_connection = false;
+			bool try_to_connect = false;
+			long maximum_attempts;
+			long const *attempt_times;
+
+			if (observer->state == _observer_state_idle)
+			{
+				maximum_attempts = m_configuration->secure_connect_attempts;
+				attempt_times = m_configuration->secure_connect_intervals;
+			}
+			else if (!TEST_BIT(observer->flags, _observer_ever_connected_bit))
+			{
+				maximum_attempts = m_configuration->connect_attempts;
+				attempt_times = m_configuration->connect_intervals;
+			}
+			else
+			{
+				maximum_attempts = m_configuration->non_simulation_reconnect_attempts;
+				attempt_times = m_configuration->non_simulation_reconnect_intervals;
+			}
+
+			bool first_connection = false;
+			if (observer->connection_attempts == 0 && !TEST_BIT(observer->flags, _observer_ever_connected_bit))
+			{
+				first_connection = true;
+			}
+			for (long owner_type = 0; owner_type < k_network_observer_owner_count; owner_type++)
+			{
+				if (TEST_BIT(observer->owner_flags, owner_type))
+				{
+					c_network_channel_owner *owner = m_owners[owner_type].owner;
+					match_assert(THIS_FILE, 2543, owner!=NULL);
+					if (first_connection)
+					{
+						if (owner->attempt_channel_connection(observer_index))
+						{
+							desire_connection = true;
+						}
+					}
+					else if (owner->attempt_channel_reconnection(observer_index, TEST_BIT(observer->flags, _observer_ever_connected_bit)))
+					{
+						desire_connection = true;
+					}
+				}
+			}
+
+			if (!desire_connection)
+			{
+				if (update_undesired_connection_timers(observer_index, _network_channel_reason_none))
+				{
+					NETWORK_EVENT(_network_event_level_message, (
+						"networking:observer: killing observer '%s' after undesirable times %dmsec/%dmsec",
+						get_name(observer_index),
+						observer->undesired_connection_empty_timestamp != 0 ? network_time_since(observer->undesired_connection_empty_timestamp) : 0,
+						observer->undesired_connection_timestamp != 0 ? network_time_since(observer->undesired_connection_timestamp) : 0));
+					discard_secure_connection(observer_index, false, _network_channel_reason_none);
+					change_observer_state(observer_index, _observer_state_dead);
+				}
+			}
+			else
+			{
+				clear_undesired_connection_timers(observer_index);
+
+				if (network_globals.disable_timeout && TEST_BIT(observer->flags, _observer_ever_connected_bit))
+				{
+					observer->connection_attempts = MIN(observer->connection_attempts, maximum_attempts - 1);
+				}
+
+				if (observer->connection_attempts >= 0 && observer->connection_attempts < maximum_attempts)
+				{
+					long connection_interval = attempt_times[observer->connection_attempts];
+					try_to_connect = network_time_since(observer->state_entry_timestamp) >= connection_interval;
+				}
+				else
+				{
+					discard_secure_connection(observer_index, false, _network_channel_reason_none);
+					change_observer_state(observer_index, _observer_state_dead);
+				}
+			}
+
+			if (try_to_connect)
+			{
+				if (observer->state == _observer_state_idle)
+				{
+					if (acquire_secure_connection(observer_index))
+					{
+						change_observer_state(observer_index, _observer_state_securing);
+					}
+					else
+					{
+						change_observer_state(observer_index, _observer_state_dead);
+					}
+				}
+				else
+				{
+					channel->open(&observer->secure_connection_address, &observer->secure_connection_identifier, true);
+					if (observer->state == _observer_state_connect_ready)
+					{
+						change_observer_state(observer_index, _observer_state_connecting);
+					}
+					else
+					{
+						change_observer_state(observer_index, _observer_state_reconnecting);
+					}
+				}
+			}
+		}
+	}
 }
 
 bool c_network_observer::observer_channel_secure_connection_established(
@@ -1781,7 +2133,7 @@ void c_network_observer::adjust_bandwidth()
 
 		if (m_online_network_environment)
 		{
-			long current_kbps = real_to_long_round((m_bandwidth_statistics.average_values_per_second() * 8.0f) / 1024.0f);
+			long current_kbps = observer_round((m_bandwidth_statistics.average_values_per_second() * 8.0f) / 1024.0f);
 
 			if (m_bandwidth_flood_check_count >= m_configuration->bandwidth_flood_check_threshold)
 			{
@@ -2041,7 +2393,7 @@ long c_network_observer::packet_rate_get_required_bandwidth_bps(
 	long overhead_bytes = transport_get_packet_overhead(_transport_type_vdp);
 	long desired_payload_bytes = is_simulation ? m_configuration->desired_payload_bytes_simulation : m_configuration->desired_payload_bytes_out_of_game;
 	long desired_packet_size = overhead_bytes + desired_payload_bytes;
-	long required_bandwidth_bps = real_to_long_round((real)(desired_packet_size * 8) * packet_rate);
+	long required_bandwidth_bps = observer_round((real)(desired_packet_size * 8) * packet_rate);
 	return required_bandwidth_bps;
 }
 
@@ -2301,6 +2653,243 @@ long c_network_observer::get_secure_connection_status(
 	}
 
 	return secure_connection_status;
+}
+
+void c_network_observer::handle_connect_request(
+	transport_address const *incoming_address,
+	s_network_message_connect_request const *message)
+{
+	long refuse_reason = _network_connect_refuse_reason_none;
+
+	if (transport_secure_connection_status(incoming_address) != _transport_secure_connection_established)
+	{
+		match_assert(THIS_FILE, 3412, transport_secure_connection_status(incoming_address)==_transport_secure_connection_lost);
+		refuse_reason = _network_connect_refuse_reason_security_failed;
+	}
+
+	if (refuse_reason == _network_connect_refuse_reason_none)
+	{
+		if (transport_address_is_loopback(incoming_address) ||
+			TEST_BIT(message->requested_channel_flags, _network_channel_loopback_client_bit) ||
+			TEST_BIT(message->requested_channel_flags, _network_channel_loopback_server_bit))
+		{
+			refuse_reason = _network_connect_refuse_reason_invalid_channel_flags;
+		}
+	}
+
+	unsigned long new_channel_flags;
+	if (refuse_reason == _network_connect_refuse_reason_none)
+	{
+		new_channel_flags = 0;
+
+		/* what the other side only transmits, this side only receives */
+		SET_BIT(new_channel_flags, _network_channel_transmit_only_bit, TEST_BIT(message->requested_channel_flags, _network_channel_receive_only_bit));
+		SET_BIT(new_channel_flags, _network_channel_receive_only_bit, TEST_BIT(message->requested_channel_flags, _network_channel_transmit_only_bit));
+		SET_BIT(new_channel_flags, _network_channel_voice_only_bit, TEST_BIT(message->requested_channel_flags, _network_channel_voice_only_bit));
+		SET_BIT(new_channel_flags, _network_channel_delivery_notification_bit, TEST_BIT(message->requested_channel_flags, _network_channel_delivery_notification_bit));
+		SET_BIT(new_channel_flags, _network_channel_reliable_messages_bit, TEST_BIT(message->requested_channel_flags, _network_channel_reliable_messages_bit));
+		SET_BIT(new_channel_flags, _network_channel_simulation_bit, TEST_BIT(message->requested_channel_flags, _network_channel_simulation_bit));
+
+		if (!c_network_channel::valid_channel_flags(new_channel_flags))
+		{
+			refuse_reason = _network_connect_refuse_reason_invalid_channel_flags;
+		}
+	}
+
+	if (refuse_reason == _network_connect_refuse_reason_none)
+	{
+#ifdef _XBOX
+		long address_platform = _transport_platform_xbox;
+#else
+		long address_platform = _transport_platform_pc;
+#endif
+		bool found = false;
+		s_transport_secure_address incoming_secure_address;
+		s_transport_secure_key incoming_secure_key;
+		s_transport_secure_identifier incoming_secure_identifier = message->session_id;
+		long incoming_secure_key_slot;
+
+		if (transport_secure_address_retrieve(
+			incoming_address,
+			address_platform,
+			&incoming_secure_key_slot,
+			&incoming_secure_identifier,
+			&incoming_secure_key,
+			&incoming_secure_address))
+		{
+			for (long observer_index = 0; observer_index < k_network_maximum_observers; observer_index++)
+			{
+				s_channel_observer *observer = &m_channel_observers[observer_index];
+				if (observer->state != _observer_state_none &&
+					transport_secure_address_compare(&incoming_secure_address, &observer->remote_secure_address) &&
+					observer->owner_flags != 0)
+				{
+					c_network_channel *channel = network_channel_get(observer->network_channel_index);
+					transport_address existing_channel_address;
+					bool existing_channel_address_valid = channel->get_remote_address(&existing_channel_address);
+					unsigned long existing_remote_identifier = channel->get_remote_identifier();
+					unsigned long identifier_delta = message->channel_identifier - existing_remote_identifier;
+
+					if (channel->closed())
+					{
+					}
+					else
+					{
+						match_assert(THIS_FILE, 3488, existing_channel_address_valid);
+
+						if (!transport_address_equivalent(&existing_channel_address, incoming_address, false))
+						{
+							s_transport_secure_address existing_secure_address;
+							s_transport_secure_identifier existing_secure_identifier;
+							long existing_secure_key_slot;   /* not set for the events below when the address is not found */
+
+							if (transport_secure_address_retrieve(
+								&existing_channel_address,
+								address_platform,
+								&existing_secure_key_slot,
+								&existing_secure_identifier,
+								NULL,
+								&existing_secure_address))
+							{
+								match_assert(THIS_FILE, 3500, transport_secure_address_compare(&existing_secure_address, &incoming_secure_address));
+							}
+
+							if (transport_secure_connection_status(&existing_channel_address) == _transport_secure_connection_established)
+							{
+								NETWORK_EVENT(_network_event_level_warning, (
+									"networking:channel:connect: new secure connection with existing ESTABLISHED secure connection (current '%s'/%d key %d [%s]) for '%s'/%d key %d [%s]",
+									transport_address_get_string(&existing_channel_address),
+									existing_remote_identifier,
+									existing_secure_key_slot,
+									transport_secure_identifier_get_string(&existing_secure_identifier),
+									transport_address_get_string(incoming_address),
+									message->channel_identifier,
+									incoming_secure_key_slot,
+									transport_secure_identifier_get_string(&incoming_secure_identifier)));
+							}
+
+							NETWORK_EVENT(_network_event_level_message, (
+								"networking:channel:connect: new secure connection on incoming channel (current '%s'/%d key %d [%s]) for '%s'/%d key %d [%s]",
+								transport_address_get_string(&existing_channel_address),
+								existing_remote_identifier,
+								existing_secure_key_slot,
+								transport_secure_identifier_get_string(&existing_secure_identifier),
+								transport_address_get_string(incoming_address),
+								message->channel_identifier,
+								incoming_secure_key_slot,
+								transport_secure_identifier_get_string(&incoming_secure_identifier)));
+							channel->close(_network_channel_reason_connect_reinitiated);
+						}
+						else if (existing_remote_identifier == NONE)
+						{
+							NETWORK_EVENT(_network_event_level_message, (
+								"networking:channel:connect: establishing currently-open channel (current '%s'/%d, incoming '%s'/%d)",
+								transport_address_get_string(&existing_channel_address),
+								existing_remote_identifier,
+								transport_address_get_string(incoming_address),
+								message->channel_identifier));
+						}
+						else if (identifier_delta > 0)
+						{
+							NETWORK_EVENT(_network_event_level_message, (
+								"networking:channel:connect: closing and reopening incoming channel (current '%s'/%d, incoming '%s'/%d)",
+								transport_address_get_string(&existing_channel_address),
+								existing_remote_identifier,
+								transport_address_get_string(incoming_address),
+								message->channel_identifier));
+							channel->close(_network_channel_reason_connect_reinitiated);
+						}
+						/* never true: the difference is unsigned, so old channels are reopened as well */
+						else if (identifier_delta < 0)
+						{
+							NETWORK_EVENT(_network_event_level_warning, (
+								"channel:connect: ignoring old incoming channel (current '%s'/%d, incoming '%s'/%d)",
+								transport_address_get_string(&existing_channel_address),
+								existing_remote_identifier,
+								transport_address_get_string(incoming_address),
+								message->channel_identifier));
+							refuse_reason = _network_connect_refuse_reason_old_identifier;
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_message, (
+								"networking:channel:connect: duplicate incoming channel (current '%s'/%d, incoming '%s'/%d)",
+								transport_address_get_string(&existing_channel_address),
+								existing_remote_identifier,
+								transport_address_get_string(incoming_address),
+								message->channel_identifier));
+						}
+					}
+
+					if (refuse_reason == _network_connect_refuse_reason_none)
+					{
+						if (channel->closed())
+						{
+							transport_secure_connection_initiate(incoming_address);
+							observer->secure_connection_address = *incoming_address;
+							observer->secure_connection_key_slot = incoming_secure_key_slot;
+							observer->secure_connection_identifier = incoming_secure_identifier;
+							observer->secure_connection_key = incoming_secure_key;
+							observer->secure_connection_owner = NONE;
+
+							channel->open(incoming_address, &incoming_secure_identifier, false);
+
+							match_assert(THIS_FILE, 3580, !TEST_BIT(new_channel_flags, _network_channel_transmit_only_bit) && !channel->is_transmit_only());
+							match_assert(THIS_FILE, 3581, !TEST_BIT(new_channel_flags, _network_channel_receive_only_bit) && !channel->is_receive_only());
+							match_assert(THIS_FILE, 3582, !TEST_BIT(new_channel_flags, _network_channel_voice_only_bit) && !channel->is_voice_only());
+							match_assert(THIS_FILE, 3584, TEST_BIT(new_channel_flags, _network_channel_reliable_messages_bit) && channel->has_reliable_messaging());
+							match_assert(THIS_FILE, 3585, TEST_BIT(new_channel_flags, _network_channel_delivery_notification_bit) && channel->has_delivery_notification());
+							match_assert(THIS_FILE, 3586, TEST_BIT(new_channel_flags, _network_channel_simulation_bit) && channel->simulation_can_be_established());
+
+							change_observer_state(observer_index, _observer_state_connecting);
+							observer->connection_attempts = 0;
+							update_observer_connection_state(observer_index);
+						}
+
+						unsigned long channel_remote_identifier = channel->get_remote_identifier();
+						transport_address channel_address;
+						bool channel_address_valid = channel->get_remote_address(&channel_address);
+
+						match_assert(THIS_FILE, 3606, channel_address_valid);
+						match_assert(THIS_FILE, 3607, transport_address_equivalent(&channel_address, incoming_address, false));
+						match_assert(THIS_FILE, 3608, transport_address_equivalent(&observer->secure_connection_address, incoming_address, false));
+						match_assert(THIS_FILE, 3609, channel_remote_identifier==NONE || channel_remote_identifier==message->channel_identifier);
+
+						NETWORK_EVENT(_network_event_level_message, (
+							"channel:connect: incoming connection established (local %d) to '%s'/%d",
+							channel->get_identifier(),
+							transport_address_get_string(incoming_address),
+							message->channel_identifier));
+
+						channel->establish(message->channel_identifier);
+						update_observer_secure_state(observer_index);
+						update_observer_connection_state(observer_index);
+					}
+
+					found = true;
+					break;
+				}
+			}
+		}
+
+		if (!found)
+		{
+			refuse_reason = _network_connect_refuse_reason_unknown_stranger;
+		}
+	}
+
+	if (refuse_reason != _network_connect_refuse_reason_none)
+	{
+		NETWORK_EVENT(_network_event_level_message, (
+			"networking:channel:connect: incoming connection refused (%s) to '%s'",
+			network_message_connect_refuse_get_reason_string(refuse_reason),
+			transport_address_get_string(incoming_address)));
+
+		s_network_message_connect_refuse refuse_message;
+		refuse_message.remote_channel_identifier = message->channel_identifier;
+		refuse_message.connect_refuse_reason = (e_network_connect_refuse_reason)refuse_reason;
+		m_message_gateway->send_message_directed(incoming_address, _network_message_connect_refuse, sizeof(refuse_message), &refuse_message);
+	}
 }
 
 void c_network_observer::destroy_channels()
@@ -2886,7 +3475,7 @@ void c_network_observer::stream_update()
 			}
 		}
 
-		m_stream_period_growth_maximum_count = real_to_long_round(m_configuration->stream_growth_maximum_fraction * (real)stream_candidate_count);
+		m_stream_period_growth_maximum_count = observer_round(m_configuration->stream_growth_maximum_fraction * (real)stream_candidate_count);
 		m_stream_period_growth_maximum_count = PIN(m_stream_period_growth_maximum_count, 1, m_configuration->stream_growth_maximum_count);
 
 		qsort_4byte(sorted_stream_indices, stream_candidate_count, stream_expansion_compare_candidates, stream_candidate_desires);
@@ -2983,8 +3572,8 @@ void c_network_observer::stream_initialize(
 				s_channel_observer *other_observer = &m_channel_observers[other_observer_index];
 				if (other_observer->state != _observer_state_none && other_observer->stream.active)
 				{
-					long new_bandwidth_bps = real_to_long_round((real)other_observer->stream.current_bandwidth_bps * bandwidth_scale_factor);
-					long new_window_size = real_to_long_round((real)other_observer->stream.current_window_size_bytes * bandwidth_scale_factor);
+					long new_bandwidth_bps = observer_round((real)other_observer->stream.current_bandwidth_bps * bandwidth_scale_factor);
+					long new_window_size = observer_round((real)other_observer->stream.current_window_size_bytes * bandwidth_scale_factor);
 					new_bandwidth_bps = MAX(new_bandwidth_bps, m_configuration->stream_minimum_bps);
 					new_window_size = MAX(new_window_size, m_configuration->packet_window_minimum_bytes);
 					/* an original bug: these are the flags of the new stream, which are set only below, so the other streams can get a wrong packet rate */
@@ -3557,8 +4146,8 @@ void c_network_observer::stream_throttle(
 		stream_expansion_abort_growth(observer_index);
 	}
 
-	long throttle_bps = real_to_long_round((real)observer->stream.current_bandwidth_bps * m_configuration->stream_throttle_reduce_multiplier);
-	long throttle_window = real_to_long_round((real)observer->stream.current_window_size_bytes * m_configuration->stream_throttle_reduce_multiplier);
+	long throttle_bps = observer_round((real)observer->stream.current_bandwidth_bps * m_configuration->stream_throttle_reduce_multiplier);
+	long throttle_window = observer_round((real)observer->stream.current_window_size_bytes * m_configuration->stream_throttle_reduce_multiplier);
 	throttle_bps = MAX(throttle_bps, m_configuration->stream_minimum_bps);
 	throttle_window = MAX(throttle_window, m_configuration->packet_window_minimum_bytes);
 
@@ -3731,7 +4320,7 @@ void c_network_observer::stream_backoff(
 		backoff_source_rate = observer->stream.current_packet_rate;
 	}
 
-	long desired_reduction_bps = real_to_long_round(m_configuration->stream_bandwidth_backoff_max_fraction * (real)backoff_source_bps);
+	long desired_reduction_bps = observer_round(m_configuration->stream_bandwidth_backoff_max_fraction * (real)backoff_source_bps);
 	long bandwidth_decrease_bps = MIN(desired_reduction_bps, m_configuration->stream_bandwidth_backoff_bps);
 	long backoff_new_bps = MAX(backoff_source_bps - bandwidth_decrease_bps, m_configuration->stream_minimum_bps);
 
@@ -3807,7 +4396,7 @@ void c_network_observer::stream_monitor(
 	}
 }
 
-__declspec(noinline) void c_network_observer::stream_expansion_become_cautious(
+void c_network_observer::stream_expansion_become_cautious(
 	long observer_index)
 {
 	s_channel_observer *observer = &m_channel_observers[observer_index];
@@ -3865,7 +4454,7 @@ bool c_network_observer::stream_expansion_initiate_growth(
 	match_assert(THIS_FILE, 5425, !observer->stream.throttled);
 	match_assert(THIS_FILE, 5426, observer->stream.throttle_cookie_count==0);
 
-	long bandwidth_increment = real_to_long_round(m_configuration->stream_bandwidth_step_max_fraction * (real)observer->stream.current_bandwidth_bps);
+	long bandwidth_increment = observer_round(m_configuration->stream_bandwidth_step_max_fraction * (real)observer->stream.current_bandwidth_bps);
 	long maximum_bandwidth_increment = MIN(bandwidth_increment, m_configuration->stream_bandwidth_step_bps);
 	long growth_bandwidth_bps = observer->stream.current_bandwidth_bps + maximum_bandwidth_increment;
 	growth_bandwidth_bps = MIN(growth_bandwidth_bps, m_configuration->stream_maximum_bps);
@@ -4243,6 +4832,115 @@ real c_network_observer::stream_expansion_calculate_desire(
 	return desire;
 }
 
+void c_network_observer::stream_expansion_decide_state(
+	long observer_index)
+{
+	s_channel_observer *observer = &m_channel_observers[observer_index];
+
+	match_assert(THIS_FILE, 5851, observer_index>=0 && observer_index<k_network_maximum_observers);
+	match_assert(THIS_FILE, 5852, observer->stream.active);
+
+	if (observer->stream.expansion_state == _observer_stream_expansion_state_cautious)
+	{
+		long cautious_elapsed = (observer->stream.cautious_timestamp == NONE) ? 0 : network_time_since(observer->stream.cautious_timestamp);
+
+		if (m_configuration->generate_stream_events)
+		{
+			NETWORK_EVENT(_network_event_level_status, (
+				"networking:observer:stream: '%s' state cautious (limited/unused %d/%d unstable %dms)",
+				get_name(observer_index),
+				observer->stream.limited_period_count,
+				observer->stream.unlimited_period_count,
+				cautious_elapsed));
+		}
+
+		if ((observer->stream.cautious_timestamp == NONE || cautious_elapsed >= m_configuration->stream_cautious_expansion_instability_timeout_msec) &&
+			observer->stream.limited_period_count >= m_configuration->stream_cautious_expansion_limited_periods_count)
+		{
+			stream_expansion_exit_cautious(observer_index);
+		}
+	}
+	else if (observer->stream.unlimited_period_count > 0)
+	{
+		if (m_configuration->generate_stream_events)
+		{
+			NETWORK_EVENT(_network_event_level_status, (
+				"networking:observer:stream: '%s' state-%s empty (limited/unused %d/%d)",
+				get_name(observer_index),
+				get_expansion_state_string(observer->stream.expansion_state),
+				observer->stream.limited_period_count,
+				observer->stream.unlimited_period_count));
+		}
+
+		stream_expansion_become_cautious(observer_index);
+	}
+	else if (observer->stream.expansion_state == _observer_stream_expansion_state_growing)
+	{
+		match_assert(THIS_FILE, 5907, !observer->stream.throttled);
+		match_assert(THIS_FILE, 5908, observer->stream.throttle_cookie_count==0);
+
+		long eval_result = stream_expansion_evaluate_growth(observer_index);
+		switch (eval_result)
+		{
+		case _stream_growth_result_success:
+			observer->stream.expansion_state = _observer_stream_expansion_state_accepted;
+			break;
+		case _stream_growth_result_failed:
+			stream_expansion_abort_growth(observer_index);
+			break;
+		case _stream_growth_result_congested:
+			stream_backoff(observer_index, true);
+			break;
+		default:
+			match_unreachable(THIS_FILE, 5936);
+			break;
+		}
+	}
+	else if (observer->stream.expansion_state == _observer_stream_expansion_state_open)
+	{
+		long latency_tolerance = stream_get_current_latency_threshold(observer_index, true);
+		bool maximum_growth = false;
+
+		if (observer->stream.throttled || observer->stream.throttle_cookie_count > 0)
+		{
+			if (m_configuration->generate_stream_events)
+			{
+				NETWORK_EVENT(_network_event_level_status, (
+					"networking:observer:stream: '%s' open throttled (%s, cookies %d)",
+					get_name(observer_index),
+					observer->stream.throttled ? "CURRENT" : "PAST",
+					observer->stream.throttle_cookie_count));
+			}
+		}
+		else if (observer->stream.current_rtt - observer->stream.current_rtt_interval > observer->stream.known_good_rtt + latency_tolerance)
+		{
+			if (m_configuration->generate_stream_events)
+			{
+				NETWORK_EVENT(_network_event_level_status, (
+					"networking:observer:stream: '%s' open congested (current %d - interval %d > good %d + tolerance %d)",
+					get_name(observer_index),
+					observer->stream.current_rtt,
+					observer->stream.current_rtt_interval,
+					observer->stream.known_good_rtt,
+					latency_tolerance));
+			}
+
+			stream_expansion_blocked_by_rtt(observer_index);
+		}
+		else if (stream_expansion_initiate_growth(observer_index, &maximum_growth))
+		{
+		}
+		else if (maximum_growth)
+		{
+			stream_expansion_become_cautious(observer_index);
+		}
+	}
+	else
+	{
+		match_unreachable(THIS_FILE, 5981);
+	}
+}
+
 void c_network_observer::stream_expansion_finalize_state(
 	long observer_index)
 {
@@ -4443,7 +5141,3 @@ void c_network_observer::stream_bandwidth_events_record_period(
 		observer->bandwidth_event_maximum_bps = 0;
 	}
 }
-
-#ifndef TAG_BUILD
-/* Nobody calls these in the game; the names are ours. */
-#endif

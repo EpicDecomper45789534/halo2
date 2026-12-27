@@ -83,7 +83,7 @@ enum
 	k_render_sound_class_instance_counts = false
 };
 
-#define unit_definition_get_seat(definition, index) TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1996, definition)->unit.seats, index, unit_seat)
+#define unit_definition_get_seat(definition, index) TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2173, definition)->unit.seats, index, unit_seat)
 #define sound_mix_configuration_get(index) ((s_sound_mix_configuration_definition const *)tag_get(SOUND_MIX_DEFINITION_TAG, index))
 
 /* ---------- types */
@@ -582,7 +582,7 @@ static real sound_source_calculate_distance_rolloff_factor(s_sound_source const 
 }
 
 real normalize_and_clamp_linear(real start, real end, real middle, bool less_than_goes_to_zero);
-__declspec(noinline) real normalize3d(real_vector3d *v);
+real normalize3d(real_vector3d *v);
 real angle_between_normals3d(real_vector3d const *a, real_vector3d const *b);
 bool valid_real_normal3d(real_vector3d const *normal);
 real sound_source_calculate_location_rolloff_factor(s_sound_source const *source, long definition_index, real_point3d const *local_position, real_vector3d const *local_forward)
@@ -3073,7 +3073,6 @@ void sound_manager_set_sound_environment(s_sound_manager_environment const *new_
 	}
 }
 
-
 void game_sound_notify_impulse_achievement(long definition_index);
 __forceinline real _real_random_range(unsigned long *seed, char const *purpose, char const *source_file, unsigned long source_line, real lower_bound, real upper_bound);
 
@@ -3220,7 +3219,7 @@ long sound_impulse_new_internal(long definition_index, long listener_index, s_so
 bool shell_sound_disabled(void);
 
 template<>
-inline void c_static_flags<MAXIMUM_SOUND_SOURCES>::fill(long count, byte value)
+void c_static_flags<MAXIMUM_SOUND_SOURCES>::fill(long count, byte value)
 {
 	match_vassert(STATIC_ARRAYS_H, 1879, IN_RANGE_INCLUSIVE(count, 0, MAXIMUM_SOUND_SOURCES), "IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count)");
 	memset(m_flags, value, BIT_VECTOR_SIZE_IN_LONGS(count) * sizeof(unsigned long));
@@ -3321,4 +3320,242 @@ void sound_initialize(void)
 	}
 
 	g_sound_manager_reference_count++;
+}
+
+real calculate_doppler_shift_cents(long closest_listener_index, s_sound_location const *location)
+{
+	s_sound_listener const *listener = sound_manager_get_listener(closest_listener_index);
+
+	real_vector3d normalized_position;
+	vector_from_points3d(&listener->matrix.origin, &location->position, &normalized_position);
+	normalize3d(&normalized_position);
+
+	real_vector3d world_velocity;
+	matrix4x3_transform_vector(&listener->matrix, &listener->velocity, &world_velocity);
+
+	real listener_velocity = -dot_product3d(&world_velocity, &normalized_position);
+	real source_velocity = dot_product3d(&location->translational_velocity, &normalized_position);
+	real doppler_shift = (k_speed_of_sound - listener_velocity) / MAX(k_speed_of_sound + source_velocity, 0.001f);
+
+	return logf(PIN(doppler_shift, 0.125, 4.0f)) * 1200.0f / 0.6931472f;
+}
+
+bool game_sound_uses_low_frequency_filter(void);
+
+short sound_find_channel(long sound_index, e_sound_event_stop_reason *out_stop_reason)
+{
+	sound_datum *sound = sound_get(sound_index);
+
+	match_assert(THIS_FILE, 2861, out_stop_reason);
+
+	*out_stop_reason = _sound_stopped_unknown;
+
+	if (sound->playing_channel_index != NONE)
+	{
+		match_vassert(THIS_FILE, 2868, sound_channel_get(sound->playing_channel_index)->sound_index==sound_index, "channel_get(sound->playing_channel_index)->sound_index==sound_index");
+
+		return sound->playing_channel_index;
+	}
+	else if (_assert_return(sound_class_get(match_assert_return(THIS_FILE, 2873, sound_definition_get(sound->definition_index))), "sound_class_get(assert_return(sound_definition_get(sound->definition_index)))", THIS_FILE, 2873)->is_speech() && sound->source_identifier != NONE)
+	{
+		long stop_sound_index = NONE;
+		short found_channel_index = NONE;
+		short stop_channel_index = NONE;
+
+		for (short channel_index = 0; channel_index < g_sound_manager_globals->channel_count; channel_index++)
+		{
+			sound_channel_datum *channel = channel_get(channel_index);
+
+			if (channel->sound_index != NONE)
+			{
+				sound_datum *other_sound = sound_get(channel->sound_index);
+
+				if (other_sound->source_identifier == sound->source_identifier
+					&& sound_class_get(sound_definition_get(other_sound->definition_index))->is_speech())
+				{
+					if (sound_valid_for_channel(sound_definition_get(sound->definition_index), channel->type_index))
+					{
+						sound->source.spatialization_mode = other_sound->source.spatialization_mode;
+						*out_stop_reason = _sound_stopped_preempted_speech;
+						found_channel_index = channel_index;
+						break;
+					}
+					else
+					{
+						stop_channel_index = channel_index;
+						stop_sound_index = channel->sound_index;
+					}
+				}
+			}
+		}
+
+		if (found_channel_index == NONE)
+		{
+			found_channel_index = sound_find_best_channel(sound_index, out_stop_reason);
+		}
+
+		if (found_channel_index != NONE && stop_sound_index != NONE)
+		{
+			sound_stop(stop_sound_index, _sound_stopped_preempted_speech);
+			channel_stop(stop_channel_index);
+		}
+
+		return found_channel_index;
+	}
+	else if (sound_definition_get(sound->definition_index)->class_index == _sound_class_test)
+	{
+		return sound_find_best_channel(sound_index, out_stop_reason);
+	}
+	else if (TEST_BIT(sound->playback_flags, 7) && game_sound_uses_low_frequency_filter())
+	{
+		return sound_find_best_channel(sound_index, out_stop_reason);
+	}
+	else
+	{
+		sound_channel_summary summary;
+
+		sound_channel_summary_build(&summary, sound_index);
+
+		if (summary.like_source_any_other_sound_started_playing_this_tick)
+		{
+			*out_stop_reason = _sound_stopped_too_many_same_attached_to_object;
+
+			return NONE;
+		}
+		else if (summary.like_source_count >= summary.maximum_source_instance_count)
+		{
+			*out_stop_reason = _sound_stopped_too_many_same_attached_to_object;
+
+			return sound_find_like_channel(sound_index, summary.like_source_channels, summary.like_source_count);
+		}
+		else if (summary.like_definition_count >= summary.maximum_instance_count)
+		{
+			*out_stop_reason = _sound_stopped_too_many_same_playing;
+
+			return sound_find_like_channel(sound_index, summary.like_definition_channels, summary.like_definition_count);
+		}
+	}
+
+	return sound_find_best_channel(sound_index, out_stop_reason);
+}
+
+template void c_static_flags<k_number_of_simultaneous_sound_environments>::set(long index, bool value);
+
+void refresh_listener(bool update_global_listener)
+{
+	if (game_in_progress())
+	{
+		for (long user_index = 0; user_index < k_number_of_users; user_index++)
+		{
+			s_sound_listener *listener = sound_listener_get(user_index);
+			bool was_valid = listener->valid;
+
+			if (players_user_is_active(user_index))
+			{
+				long unit_index = players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
+				short player_perspective = director_get_perspective(user_index);
+				real_vector3d listener_forward;
+				real_vector3d listener_up;
+				real_point3d listener_position;
+				real_vector3d listener_velocity;
+				location listener_location;
+
+				if (unit_index != NONE && first_person_spatialization(user_index))
+				{
+					unit_datum const *unit = unit_get(unit_index);
+					s_observer_result const *camera = observer_get_camera(user_index);
+
+					if (unit->object.parent_object_index != NONE
+						&& unit->unit.parent_seat_index != NONE
+						&& player_perspective != _director_perspective_first_person)
+					{
+						unit_datum const *parent_unit = match_assert_return(THIS_FILE, 2171, unit_get(unit->object.parent_object_index));
+						unit_definition *parent_definition = unit_definition_get(parent_unit->definition_index);
+						unit_seat const *seat = match_assert_return(THIS_FILE, 2173, unit_definition_get_seat(parent_definition, unit->unit.parent_seat_index));
+						real_point3d head_position;
+						real_quaternion rotation;
+
+						unit_get_head_position(unit_index, &head_position);
+						listener_position.x = interpolate_linear(camera->position.x, head_position.x, seat->listener_interpolation_fraction);
+						listener_position.y = interpolate_linear(camera->position.y, head_position.y, seat->listener_interpolation_fraction);
+						listener_position.z = interpolate_linear(camera->position.z, head_position.z, seat->listener_interpolation_fraction);
+
+						quaternion_from_unit_vectors(&rotation, &camera->forward, &unit->unit.desired_looking_vector);
+						quaternions_interpolate_and_normalize(global_identity_quaternion, &rotation, seat->listener_interpolation_fraction, &rotation);
+						quaternion_transform_point(&rotation, (real_point3d const *)&camera->forward, (real_point3d *)&listener_forward);
+						quaternion_transform_point(&rotation, (real_point3d const *)&camera->up, (real_point3d *)&listener_up);
+						object_get_velocities(unit_index, &listener_velocity, NULL);
+
+						scenario_location_from_point(&listener_location, &listener_position);
+						if (listener_location.cluster_index == NONE)
+						{
+							listener_location = camera->location;
+						}
+					}
+					else
+					{
+						listener_forward = camera->forward;
+						listener_up = camera->up;
+						listener_position = camera->position;
+						listener_velocity = camera->velocity;
+						listener_location = camera->location;
+					}
+				}
+				else
+				{
+					s_observer_result const *camera = observer_get_camera(user_index);
+
+					match_assert(THIS_FILE, 2208, camera);
+
+					listener_forward = camera->forward;
+					listener_up = camera->up;
+					listener_position = camera->position;
+					listener_velocity = camera->velocity;
+					listener_location = camera->location;
+				}
+
+				listener->valid = true;
+				listener->underwater = scenario_location_underwater(&listener_location, &listener_position, NULL);
+				matrix4x3_from_point_and_vectors(&listener->matrix, &listener_position, &listener_forward, &listener_up);
+				matrix4x3_inverse_transform_vector(&listener->matrix, &listener_velocity, &listener->velocity);
+				listener->leaf_index = listener_location.leaf_index;
+				listener->cluster_index = listener_location.cluster_index;
+			}
+			else
+			{
+				listener->valid = was_valid;
+				listener->leaf_index = NONE;
+				listener->cluster_index = NONE;
+			}
+		}
+
+		if (update_global_listener)
+		{
+			platform_sound_listener_properties default_listener;
+			c_static_array<s_platform_sound_listener_reverb, k_number_of_simultaneous_sound_environments> listener_reverbs;
+
+			for (long reverb_index = 0; reverb_index < k_number_of_simultaneous_sound_environments; reverb_index++)
+			{
+				listener_reverbs[reverb_index].reverb_settings = g_sound_manager_globals->active_reverbs[reverb_index].sound_environment_index == NONE
+					? &default_sound_environment
+					: sound_environment_get(g_sound_manager_globals->active_reverbs[reverb_index].sound_environment_index);
+				listener_reverbs[reverb_index].azimuth_image = g_sound_manager_globals->active_reverbs[reverb_index].azimuth_image;
+				listener_reverbs[reverb_index].gain = g_sound_manager_globals->active_reverbs[reverb_index].reverb_gain;
+			}
+
+			default_listener.forward = *global_forward3d;
+			default_listener.up = *global_up3d;
+			default_listener.position = *global_origin3d;
+			default_listener.translational_velocity = *global_zero_vector3d;
+			default_listener.reverb_count = listener_reverbs.get_count();
+			default_listener.reverbs = listener_reverbs.get_elements();
+			platform_sound_listener_set_properties(&default_listener);
+		}
+	}
+}
+
+template void c_static_flags<MAXIMUM_SOUND_SOURCES>::fill(long count, byte value);
+
+void sound_dispose_from_old_structure_bsp(void)
+{
 }

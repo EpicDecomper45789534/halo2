@@ -224,6 +224,7 @@ struct s_score_data
 	long emblem_width;
 	long wins_width;
 	long score_width;
+	byte unknown1C[4];
 	long netstat_width;
 	long width_total;
 	bool show_score;
@@ -1127,24 +1128,24 @@ long c_candy_monitor_manager::get_remapped_flying_vehicle_from_setting_index(lon
 	long remapped_vehicle_index = definition_index;
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2801, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3028, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
 
 	switch (setting_index)
 	{
 	case _game_variant_flying_vehicle_map_default:
 		break;
 	case _game_variant_flying_vehicle_on:
-		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2810, runtime_data)->vehicles, _vehicle_list_banshee, tag_reference)->index;
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3037, runtime_data)->vehicles, _vehicle_list_banshee, tag_reference)->index;
 		*variant_name = _string_id_empty_string;
 		break;
 	case _game_variant_flying_vehicle_unused2:
-		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2815, runtime_data)->vehicles, _vehicle_list_banshee, tag_reference)->index;
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3042, runtime_data)->vehicles, _vehicle_list_banshee, tag_reference)->index;
 		*variant_name = _string_id_empty_string;
 		break;
 	case _game_variant_flying_vehicle_random:
 		do
 		{
-			remapped_vehicle_index = get_remapped_flying_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random flying vehicle", THIS_FILE, 2822, _game_variant_flying_vehicle_on, _game_variant_flying_vehicle_random), variant_name);
+			remapped_vehicle_index = get_remapped_flying_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random flying vehicle", THIS_FILE, 3049, _game_variant_flying_vehicle_on, _game_variant_flying_vehicle_random), variant_name);
 		}
 		while (remapped_vehicle_index == NONE);
 		break;
@@ -1161,32 +1162,32 @@ long c_candy_monitor_manager::get_remapped_turret_vehicle_from_setting_index(lon
 	long remapped_vehicle_index = definition_index;
 	s_game_globals *game_globals = scenario_get_game_globals();
 	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
-	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2842, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3069, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
 
 	switch (setting_index)
 	{
 	case _game_variant_turret_vehicle_map_default:
 		break;
 	case _game_variant_turret_vehicle_machine_gun:
-		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2850, runtime_data)->vehicles, _vehicle_list_machine_gun_turret, tag_reference)->index;
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3077, runtime_data)->vehicles, _vehicle_list_machine_gun_turret, tag_reference)->index;
 		*variant_name = _string_id_empty_string;
 		break;
 	case _game_variant_turret_vehicle_unused2:
-		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2855, runtime_data)->vehicles, _vehicle_list_unused9, tag_reference)->index;
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3082, runtime_data)->vehicles, _vehicle_list_unused9, tag_reference)->index;
 		*variant_name = _string_id_empty_string;
 		break;
 	case _game_variant_turret_vehicle_unused3:
-		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2860, runtime_data)->vehicles, _vehicle_list_unused8, tag_reference)->index;
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3087, runtime_data)->vehicles, _vehicle_list_unused8, tag_reference)->index;
 		*variant_name = _string_id_empty_string;
 		break;
 	case _game_variant_turret_vehicle_needler_turret:
-		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2865, runtime_data)->vehicles, _vehicle_list_needler_turret, tag_reference)->index;
+		remapped_vehicle_index = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3092, runtime_data)->vehicles, _vehicle_list_needler_turret, tag_reference)->index;
 		*variant_name = _string_id_empty_string;
 		break;
 	case _game_variant_turret_vehicle_random:
 		do
 		{
-			remapped_vehicle_index = get_remapped_turret_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random turret vehicle", THIS_FILE, 2872, _game_variant_turret_vehicle_machine_gun, _game_variant_turret_vehicle_random), variant_name);
+			remapped_vehicle_index = get_remapped_turret_vehicle_from_setting_index(definition_index, (char)_random_range(get_random_seed_address(), "random turret vehicle", THIS_FILE, 3099, _game_variant_turret_vehicle_machine_gun, _game_variant_turret_vehicle_random), variant_name);
 		}
 		while (remapped_vehicle_index == NONE);
 		break;
@@ -1398,14 +1399,14 @@ void game_engine_multiplayer_weapon_deregister(long weapon_index)
 		s_multiplayer_weapon_tracker *tracker = game_engine_multiplayer_weapon_get_internal(weapon_index);
 		long tracker_index;
 
-		match_assert(THIS_FILE, 6121, tracker);
+		match_assert(THIS_FILE, 7166, tracker);
 		if (tracker->owner_unit_index != NONE)
 		{
 			game_engine_multiplayer_weapon_drop_internal(weapon_index, weapon->item.inventory_unit_index);
 		}
-		match_vassert(THIS_FILE, 6128, !weapon->weapon.flags.test(_weapon_multiplayer_inventory_flag), "!TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_inventory_flag)");
-		match_assert(THIS_FILE, 6129, tracker->owner_unit_index==NONE);
-		match_assert(THIS_FILE, 6130, tracker->owner_player_index==NONE);
+		match_vassert(THIS_FILE, 7173, !weapon->weapon.flags.test(_weapon_multiplayer_inventory_flag), "!TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_inventory_flag)");
+		match_assert(THIS_FILE, 7174, tracker->owner_unit_index==NONE);
+		match_assert(THIS_FILE, 7175, tracker->owner_player_index==NONE);
 
 		current_game_engine()->multiplayer_weapon_deregister(weapon_index);
 		weapon->weapon.flags.set(_weapon_multiplayer_tracking_bit, false);
@@ -1413,7 +1414,7 @@ void game_engine_multiplayer_weapon_deregister(long weapon_index)
 		simulation_action_object_update(weapon_index, FLAG(_simulation_weapon_update_multiplayer_weapon_identifier_bit));
 
 		tracker_index = tracker - &game_engine_globals->multiplayer_weapons[0];
-		match_assert(THIS_FILE, 6146, tracker_index>=0 && tracker_index<game_engine_globals->multiplayer_weapon_count && tracker_index<NUMBEROF(game_engine_globals->multiplayer_weapons));
+		match_assert(THIS_FILE, 7191, tracker_index>=0 && tracker_index<game_engine_globals->multiplayer_weapon_count && tracker_index<NUMBEROF(game_engine_globals->multiplayer_weapons));
 		if (tracker_index < game_engine_globals->multiplayer_weapon_count - 1)
 		{
 			game_engine_globals->multiplayer_weapons[tracker_index] = game_engine_globals->multiplayer_weapons[game_engine_globals->multiplayer_weapon_count - 1];
@@ -1460,19 +1461,19 @@ static s_multiplayer_weapon_tracker *game_engine_multiplayer_weapon_get_internal
 	weapon_datum *weapon = weapon_get(weapon_index);
 	s_multiplayer_weapon_tracker *tracker = NULL;
 
-	match_assert(THIS_FILE, 6279, current_game_engine());
-	match_vassert(THIS_FILE, 6282, weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit), "TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_tracking_bit)");
-	match_assert(THIS_FILE, 6283, weapon->weapon.multiplayer_weapon_identifier>=0 && weapon->weapon.multiplayer_weapon_identifier<k_multiplayer_maximum_weapon_identifiers);
+	match_assert(THIS_FILE, 7324, current_game_engine());
+	match_vassert(THIS_FILE, 7327, weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit), "TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_tracking_bit)");
+	match_assert(THIS_FILE, 7328, weapon->weapon.multiplayer_weapon_identifier>=0 && weapon->weapon.multiplayer_weapon_identifier<k_multiplayer_maximum_weapon_identifiers);
 	for (long tracker_index = 0; tracker_index < game_engine_globals->multiplayer_weapon_count; tracker_index++)
 	{
 		if (game_engine_globals->multiplayer_weapons[tracker_index].weapon_index == weapon_index)
 		{
-			match_assert(THIS_FILE, 6290, tracker==NULL);
+			match_assert(THIS_FILE, 7335, tracker==NULL);
 			tracker = &game_engine_globals->multiplayer_weapons[tracker_index];
-			match_assert(THIS_FILE, 6294, tracker->multiplayer_weapon_identifier==weapon->weapon.multiplayer_weapon_identifier);
+			match_assert(THIS_FILE, 7339, tracker->multiplayer_weapon_identifier==weapon->weapon.multiplayer_weapon_identifier);
 		}
 	}
-	match_assert(THIS_FILE, 6299, tracker!=NULL);
+	match_assert(THIS_FILE, 7344, tracker!=NULL);
 
 	return tracker;
 }
@@ -4197,5 +4198,663 @@ void game_engine_promote_to_simulation_authority(void)
 				}
 			}
 		}
+	}
+}
+
+short game_engine_get_next_shot_id(void)
+{
+	return game_engine_next_shot_id++;
+}
+
+long weapon_definition_index_to_list_index(long definition_index)
+{
+	s_game_globals *game_globals = scenario_get_game_globals();
+	s_multiplayer_globals_definition *multiplayer_globals = (s_multiplayer_globals_definition *)tag_get(MULTIPLAYER_GLOBALS_DEFINITION_TAG, game_globals->multiplayer_globals.index);
+	s_multiplayer_runtime_globals_definition *runtime_data = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 7846, multiplayer_globals)->runtime, 0, s_multiplayer_runtime_globals_definition);
+	long list_index = NONE;
+
+	match_assert(THIS_FILE, 7849, runtime_data);
+
+	if (runtime_data->weapons.count > 0)
+	{
+		for (long weapon_index = 0; weapon_index < runtime_data->weapons.count; weapon_index++)
+		{
+			tag_reference *element = TAG_BLOCK_GET_ELEMENT(&runtime_data->weapons, weapon_index, tag_reference);
+			long weapon_definition_index = element->index;
+
+			if (definition_index == weapon_definition_index)
+			{
+				list_index = weapon_index;
+				break;
+			}
+		}
+	}
+
+	return list_index;
+}
+
+long list_index_to_weapon_definition_index(long list_index)
+{
+	long definition_index = NONE;
+
+	if (list_index != NONE)
+	{
+		s_game_globals *game_globals = scenario_get_game_globals();
+
+		definition_index = game_globals_get_weapon(game_globals, list_index);
+	}
+
+	return definition_index;
+}
+
+template<long k_string_length>
+void in_game_score_build_block(s_score_data::s_block<k_string_length> *block, wchar_t const *string, long string_length, rectangle2d const *bounds, real_argb_color const *background_color, real_argb_color const *text_color, bool centered)
+{
+	rectangle2d block_bounds = *bounds;
+	block_bounds.x1 -= 1;
+	block_bounds.y1 -= 1;
+	block->bounds = block_bounds;
+	block->background_color = *background_color;
+	block->text_color = *text_color;
+	ustrnzcpy(block->text, string, string_length);
+	block->centered = centered;
+	block->valid = true;
+	block->text_bounds = block_bounds;
+	block->text_bounds.y0 -= 1;
+	block->text_bounds.x0 += 2;
+	block->text_bounds.x1 -= 2;
+}
+
+void build_rectangle_from_origin_and_offset(point2d const *origin, long x, long y, long width, long height, rectangle2d *rectangle)
+{
+	rectangle->x0 = origin->x + x;
+	rectangle->y0 = origin->y + y;
+	rectangle->x1 = rectangle->x0 + width;
+	rectangle->y1 = rectangle->y0 + height;
+}
+
+long game_engine_compare_scores(long score_a, long score_b)
+{
+	return score_b - score_a;
+}
+
+
+
+bool game_engine_player_is_out_of_lives(long player_index);
+long weapon_definition_index_to_list_index(long definition_index);
+long list_index_to_weapon_definition_index(long list_index);
+template<long k_string_length>
+void in_game_score_build_block(s_score_data::s_block<k_string_length> *block, wchar_t const *string, long string_length, rectangle2d const *bounds, real_argb_color const *background_color, real_argb_color const *text_color, bool centered);
+void build_rectangle_from_origin_and_offset(point2d const *origin, long x, long y, long width, long height, rectangle2d *rectangle);
+
+
+void game_engine_player_deleted(long player_index)
+{
+	if (current_game_engine())
+	{
+#ifndef TAG_BUILD
+		long absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+#endif
+		game_engine_get_statborg()->player_deleted(player_index);
+		simulation_action_game_engine_player_update((short)absolute_player_index, MASK(k_simulation_game_engine_player_update_flag_count));
+		game_results_notify_player_indices_changed();
+	}
+}
+
+void game_engine_player_changed_indices(long player_old_index, long player_new_index)
+{
+	if (current_game_engine())
+	{
+#ifndef TAG_BUILD
+		long old_absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_old_index);
+		long new_absolute_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_new_index);
+
+#endif
+		game_engine_get_statborg()->player_changed_indices(player_old_index, player_new_index);
+		current_game_engine()->player_changed_indices(player_old_index, player_new_index);
+		simulation_action_game_engine_player_update((short)old_absolute_player_index, MASK(k_simulation_game_engine_player_update_flag_count));
+		simulation_action_game_engine_player_update((short)new_absolute_player_index, MASK(k_simulation_game_engine_player_update_flag_count));
+		game_results_notify_player_indices_changed();
+	}
+}
+
+
+long c_candy_monitor_manager::remap_weapon_definition_index(long definition_index)
+{
+	long remapped_weapon_index = definition_index;
+	long list_index = weapon_definition_index_to_list_index(definition_index);
+
+	if (list_index != NONE)
+	{
+		long weapon_set = current_game_variant()->weapon_set;
+
+		if (weapon_set == _game_variant_weapon_set_random_set)
+		{
+			long random_weapon_set_count = _game_variant_weapon_set_random_set - _game_variant_weapon_set_rockets;
+			unsigned __int64 game_instance_high = game_options_get()->game_instance >> 32;
+			unsigned __int64 game_instance_folded = (game_options_get()->game_instance ^ game_instance_high) & 0xffffffff;
+			unsigned long seed = (unsigned long)game_instance_folded;
+
+			weapon_set = _random(&seed, NULL, THIS_FILE, 3206) % random_weapon_set_count + _game_variant_weapon_set_rockets;
+		}
+
+		switch (weapon_set)
+		{
+		case _game_variant_weapon_set_map_default:
+			break;
+		case _game_variant_weapon_set_none:
+			list_index = NONE;
+			break;
+		case _game_variant_weapon_set_rockets:
+			list_index = _weapon_list_rocket_launcher;
+			break;
+		case _game_variant_weapon_set_shotguns:
+			list_index = _weapon_list_shotgun;
+			break;
+		case _game_variant_weapon_set_swords:
+			list_index = _weapon_list_energy_sword;
+			break;
+		case _game_variant_weapon_set_brute_shots:
+			list_index = _weapon_list_brute_shot;
+			break;
+		case _game_variant_weapon_set_halo_classic:
+			switch (list_index)
+			{
+			case _weapon_list_smg:
+				list_index = _weapon_list_magnum;
+				break;
+			case _weapon_list_brute_plasma_rifle:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			case _weapon_list_carbine:
+				list_index = _weapon_list_battle_rifle;
+				break;
+			case _weapon_list_disintegrator:
+				list_index = _weapon_list_shotgun;
+				break;
+			case _weapon_list_brute_shot:
+				list_index = _weapon_list_rocket_launcher;
+				break;
+			case _weapon_list_beam_rifle:
+				list_index = _weapon_list_sniper_rifle;
+				break;
+			case _weapon_list_energy_sword:
+				list_index = _weapon_list_shotgun;
+				break;
+			case _weapon_list_fuel_rod_gun:
+				list_index = _weapon_list_rocket_launcher;
+				break;
+			case _weapon_list_sentinel_beam:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_new_classic:
+			switch (list_index)
+			{
+			case _weapon_list_magnum:
+			case _weapon_list_plasma_pistol:
+			case _weapon_list_needler:
+				list_index = _weapon_list_smg;
+				break;
+			case _weapon_list_shotgun:
+				list_index = _weapon_list_energy_sword;
+				break;
+			case _weapon_list_battle_rifle:
+			case _weapon_list_plasma_rifle:
+			case _weapon_list_brute_plasma_rifle:
+				list_index = _weapon_list_carbine;
+				break;
+			case _weapon_list_sniper_rifle:
+				list_index = _weapon_list_beam_rifle;
+				break;
+			case _weapon_list_rocket_launcher:
+				list_index = _weapon_list_brute_shot;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_heavy_weapons:
+			switch (list_index)
+			{
+			case _weapon_list_magnum:
+			case _weapon_list_smg:
+			case _weapon_list_shotgun:
+			case _weapon_list_battle_rifle:
+			case _weapon_list_needler:
+			case _weapon_list_beam_rifle:
+				list_index = _weapon_list_rocket_launcher;
+				break;
+			case _weapon_list_sniper_rifle:
+			case _weapon_list_plasma_pistol:
+			case _weapon_list_plasma_rifle:
+			case _weapon_list_brute_plasma_rifle:
+			case _weapon_list_carbine:
+			case _weapon_list_disintegrator:
+			case _weapon_list_energy_sword:
+			case _weapon_list_sentinel_beam:
+				list_index = _weapon_list_brute_shot;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_all_duals:
+			switch (list_index)
+			{
+			case _weapon_list_shotgun:
+				list_index = _weapon_list_magnum;
+				break;
+			case _weapon_list_battle_rifle:
+				list_index = _weapon_list_smg;
+				break;
+			case _weapon_list_sniper_rifle:
+				list_index = _weapon_list_magnum;
+				break;
+			case _weapon_list_rocket_launcher:
+				list_index = _weapon_list_needler;
+				break;
+			case _weapon_list_carbine:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			case _weapon_list_disintegrator:
+				list_index = _weapon_list_plasma_pistol;
+				break;
+			case _weapon_list_brute_shot:
+				list_index = _weapon_list_needler;
+				break;
+			case _weapon_list_beam_rifle:
+				list_index = _weapon_list_brute_plasma_rifle;
+				break;
+			case _weapon_list_energy_sword:
+				list_index = _weapon_list_plasma_pistol;
+				break;
+			case _weapon_list_fuel_rod_gun:
+				list_index = _weapon_list_plasma_pistol;
+				break;
+			case _weapon_list_sentinel_beam:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_no_duals:
+			switch (list_index)
+			{
+			case _weapon_list_magnum:
+				list_index = _weapon_list_battle_rifle;
+				break;
+			case _weapon_list_smg:
+				list_index = _weapon_list_battle_rifle;
+				break;
+			case _weapon_list_plasma_pistol:
+				list_index = _weapon_list_shotgun;
+				break;
+			case _weapon_list_plasma_rifle:
+				list_index = _weapon_list_carbine;
+				break;
+			case _weapon_list_brute_plasma_rifle:
+				list_index = _weapon_list_carbine;
+				break;
+			case _weapon_list_needler:
+				list_index = _weapon_list_carbine;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_rifles:
+			switch (list_index)
+			{
+			case _weapon_list_magnum:
+			case _weapon_list_smg:
+			case _weapon_list_shotgun:
+			case _weapon_list_battle_rifle:
+			case _weapon_list_rocket_launcher:
+				list_index = _weapon_list_battle_rifle;
+				break;
+			case _weapon_list_plasma_pistol:
+			case _weapon_list_plasma_rifle:
+			case _weapon_list_brute_plasma_rifle:
+			case _weapon_list_needler:
+			case _weapon_list_carbine:
+			case _weapon_list_disintegrator:
+			case _weapon_list_brute_shot:
+			case _weapon_list_energy_sword:
+			case _weapon_list_fuel_rod_gun:
+				list_index = _weapon_list_carbine;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_sniping:
+			switch (list_index)
+			{
+			case _weapon_list_magnum:
+			case _weapon_list_smg:
+			case _weapon_list_shotgun:
+			case _weapon_list_battle_rifle:
+			case _weapon_list_sniper_rifle:
+			case _weapon_list_rocket_launcher:
+				list_index = _weapon_list_sniper_rifle;
+				break;
+			case _weapon_list_plasma_pistol:
+			case _weapon_list_plasma_rifle:
+			case _weapon_list_brute_plasma_rifle:
+			case _weapon_list_needler:
+			case _weapon_list_carbine:
+			case _weapon_list_disintegrator:
+			case _weapon_list_brute_shot:
+			case _weapon_list_beam_rifle:
+			case _weapon_list_energy_sword:
+			case _weapon_list_fuel_rod_gun:
+			case _weapon_list_sentinel_beam:
+				list_index = _weapon_list_beam_rifle;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_no_sniping:
+			switch (list_index)
+			{
+			case _weapon_list_sniper_rifle:
+				list_index = _weapon_list_battle_rifle;
+				break;
+			case _weapon_list_beam_rifle:
+				list_index = _weapon_list_carbine;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_pistols:
+			switch (list_index)
+			{
+			case _weapon_list_magnum:
+			case _weapon_list_smg:
+			case _weapon_list_shotgun:
+			case _weapon_list_battle_rifle:
+			case _weapon_list_sniper_rifle:
+			case _weapon_list_rocket_launcher:
+				list_index = _weapon_list_magnum;
+				break;
+			case _weapon_list_plasma_pistol:
+			case _weapon_list_plasma_rifle:
+			case _weapon_list_brute_plasma_rifle:
+			case _weapon_list_needler:
+			case _weapon_list_carbine:
+			case _weapon_list_disintegrator:
+			case _weapon_list_brute_shot:
+			case _weapon_list_beam_rifle:
+			case _weapon_list_energy_sword:
+			case _weapon_list_fuel_rod_gun:
+			case _weapon_list_sentinel_beam:
+				list_index = _weapon_list_plasma_pistol;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_plasma:
+			switch (list_index)
+			{
+			case _weapon_list_magnum:
+				list_index = _weapon_list_plasma_pistol;
+				break;
+			case _weapon_list_smg:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			case _weapon_list_shotgun:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			case _weapon_list_battle_rifle:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			case _weapon_list_sniper_rifle:
+				list_index = _weapon_list_brute_plasma_rifle;
+				break;
+			case _weapon_list_rocket_launcher:
+				list_index = _weapon_list_brute_plasma_rifle;
+				break;
+			case _weapon_list_needler:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			case _weapon_list_carbine:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			case _weapon_list_disintegrator:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			case _weapon_list_brute_shot:
+				list_index = _weapon_list_brute_plasma_rifle;
+				break;
+			case _weapon_list_beam_rifle:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			case _weapon_list_energy_sword:
+				list_index = _weapon_list_brute_plasma_rifle;
+				break;
+			case _weapon_list_fuel_rod_gun:
+				list_index = _weapon_list_brute_plasma_rifle;
+				break;
+			case _weapon_list_sentinel_beam:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_human:
+			switch (list_index)
+			{
+			case _weapon_list_plasma_pistol:
+				list_index = _weapon_list_magnum;
+				break;
+			case _weapon_list_plasma_rifle:
+				list_index = _weapon_list_battle_rifle;
+				break;
+			case _weapon_list_brute_plasma_rifle:
+				list_index = _weapon_list_battle_rifle;
+				break;
+			case _weapon_list_needler:
+				list_index = _weapon_list_smg;
+				break;
+			case _weapon_list_carbine:
+				list_index = _weapon_list_battle_rifle;
+				break;
+			case _weapon_list_disintegrator:
+				list_index = _weapon_list_smg;
+				break;
+			case _weapon_list_brute_shot:
+				list_index = _weapon_list_rocket_launcher;
+				break;
+			case _weapon_list_beam_rifle:
+				list_index = _weapon_list_sniper_rifle;
+				break;
+			case _weapon_list_energy_sword:
+				list_index = _weapon_list_shotgun;
+				break;
+			case _weapon_list_fuel_rod_gun:
+				list_index = _weapon_list_rocket_launcher;
+				break;
+			case _weapon_list_sentinel_beam:
+				list_index = _weapon_list_battle_rifle;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_covenant:
+			switch (list_index)
+			{
+			case _weapon_list_magnum:
+				list_index = _weapon_list_plasma_pistol;
+				break;
+			case _weapon_list_smg:
+				list_index = _weapon_list_needler;
+				break;
+			case _weapon_list_shotgun:
+				list_index = _weapon_list_needler;
+				break;
+			case _weapon_list_battle_rifle:
+				list_index = _weapon_list_carbine;
+				break;
+			case _weapon_list_sniper_rifle:
+				list_index = _weapon_list_beam_rifle;
+				break;
+			case _weapon_list_rocket_launcher:
+				list_index = _weapon_list_brute_shot;
+				break;
+			case _weapon_list_sentinel_beam:
+				list_index = _weapon_list_plasma_rifle;
+				break;
+			}
+			break;
+		case _game_variant_weapon_set_unused18:
+			switch (list_index)
+			{
+			case _weapon_list_magnum:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_smg:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_shotgun:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_battle_rifle:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_sniper_rifle:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_rocket_launcher:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_plasma_pistol:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_plasma_rifle:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_brute_plasma_rifle:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_needler:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_carbine:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_disintegrator:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_brute_shot:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_beam_rifle:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_energy_sword:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			case _weapon_list_fuel_rod_gun:
+				list_index = _weapon_list_sentinel_beam;
+				break;
+			}
+			break;
+		}
+
+		remapped_weapon_index = list_index_to_weapon_definition_index(list_index);
+	}
+
+	return remapped_weapon_index;
+}
+
+
+void game_engine_multiplayer_weapons_verify(void)
+{
+	c_object_iterator<weapon_datum> iterator;
+
+	iterator.begin(_object_mask_weapon, 0);
+	while (iterator.next())
+	{
+		weapon_datum *weapon = iterator.get_datum();
+
+		if (weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit))
+		{
+			s_multiplayer_weapon_tracker *tracker = game_engine_multiplayer_weapon_get_internal(iterator.get_index());
+
+			match_assert(THIS_FILE, 7451, tracker->weapon_index==iterator.get_index());
+			match_assert(THIS_FILE, 7452, tracker->multiplayer_weapon_identifier==weapon->weapon.multiplayer_weapon_identifier);
+			match_assert(THIS_FILE, 7453, tracker->owner_unit_index==weapon->item.inventory_unit_index);
+			if (tracker->owner_unit_index == NONE)
+			{
+				match_assert(THIS_FILE, 7456, tracker->owner_player_index==NONE);
+			}
+			else
+			{
+				match_assert(THIS_FILE, 7460, tracker->owner_player_index==unit_get(tracker->owner_unit_index)->unit.player_index);
+			}
+		}
+	}
+
+	for (long tracker_index = 0; tracker_index < game_engine_globals->multiplayer_weapon_count; tracker_index++)
+	{
+		weapon_datum *weapon = weapon_get(game_engine_globals->multiplayer_weapons[tracker_index].weapon_index);
+
+		match_vassert(THIS_FILE, 7474, weapon->weapon.flags.test(_weapon_multiplayer_tracking_bit), "TEST_FLAG(weapon->weapon.flags, _weapon_multiplayer_tracking_bit)");
+	}
+}
+
+long in_game_score_get_header_name_width(s_score_data *score_data)
+{
+	long width = score_data->width_total - score_data->netstat_width - score_data->place_width - (score_data->show_score ? score_data->score_width : 0) - (score_data->show_team_rounds || score_data->show_player_rounds ? score_data->wins_width : 0);
+
+	return width;
+}
+
+long in_game_score_get_team_name_width(s_score_data *score_data)
+{
+	long width = score_data->width_total - score_data->netstat_width - score_data->place_width - (score_data->show_score ? score_data->score_width : 0) - (score_data->show_team_rounds ? score_data->wins_width : 0);
+
+	return width;
+}
+
+void build_team_row(point2d const *origin, real alpha, wchar_t const *team_name, long place, long rounds, long score, real_rgb_color const *team_color, bool inactive, s_score_data::s_team_row *team_row, s_score_data *score_data)
+{
+	c_static_wchar_string<s_score_data::k_title_string_size> number_string;
+	c_static_wchar_string<512> score_string;
+	long name_width = in_game_score_get_team_name_width(score_data);
+	long column_width = score_data->show_team_rounds ? score_data->wins_width : 0;
+	long score_width = score_data->show_score ? score_data->score_width : 0;
+	real_argb_color block_color;
+	real_argb_color text_color;
+	rectangle2d block_rectangle;
+
+	block_color.alpha = alpha * 0.25f;
+	block_color.red = team_color->red;
+	block_color.green = team_color->green;
+	block_color.blue = team_color->blue;
+	text_color.alpha = alpha * 1.0f;
+	text_color.red = team_color->red * 0.3f + 0.7f;
+	text_color.green = team_color->green * 0.3f + 0.7f;
+	text_color.blue = team_color->blue * 0.3f + 0.7f;
+	if (inactive)
+	{
+		text_color.red *= 0.4f;
+		text_color.green *= 0.4f;
+		text_color.blue *= 0.4f;
+	}
+
+	number_string.print(L"%d", place);
+	build_rectangle_from_origin_and_offset(origin, 0, 0, score_data->place_width, score_data->row_height, &block_rectangle);
+	in_game_score_build_block(&team_row->place, number_string, s_score_data::k_score_string_size, &block_rectangle, &block_color, &text_color, true);
+	build_rectangle_from_origin_and_offset(origin, score_data->place_width, 0, name_width, score_data->row_height, &block_rectangle);
+	in_game_score_build_block(&team_row->name, team_name, s_score_data::k_name_string_size, &block_rectangle, &block_color, &text_color, false);
+	if (column_width)
+	{
+		number_string.print(L"%d", rounds);
+		build_rectangle_from_origin_and_offset(origin, name_width + score_data->place_width, 0, column_width, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&team_row->rounds, number_string, s_score_data::k_score_string_size, &block_rectangle, &block_color, &text_color, true);
+	}
+	else
+	{
+		team_row->rounds.valid = false;
+	}
+	if (score_width)
+	{
+		game_engine_get_score_string(score, &score_string);
+		build_rectangle_from_origin_and_offset(origin, name_width + column_width + score_data->place_width, 0, score_width, score_data->row_height, &block_rectangle);
+		in_game_score_build_block(&team_row->score, score_string, s_score_data::k_score_string_size, &block_rectangle, &block_color, &text_color, true);
+	}
+	else
+	{
+		team_row->score.valid = false;
 	}
 }

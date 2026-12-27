@@ -3992,3 +3992,364 @@ void c_network_session::idle_peer_leaving()
 		check_to_send_peer_leave_request();
 	}
 }
+
+#undef memcpy
+
+bool c_network_session::host_parameters_set_persistent_players(game_player_options const *players)
+{
+	bool result = false;
+
+	if (established() && is_host())
+	{
+		NETWORK_EVENT(_network_event_level_status, (
+			"networking:session:parameters: [%s] local host applying persistent players change",
+			transport_secure_identifier_to_string(&m_session_id)));
+
+		if (players != NULL)
+		{
+			size_t index = 0;
+			do
+			{
+				memcpy(m_session_parameters.game.persistent_players[index], players[index].campaign_players, sizeof(players[index].campaign_players));
+			}
+			while (++index < k_network_maximum_players_per_session);
+
+			m_session_parameters.update_number++;
+			result = true;
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_error, (
+			"networking:session:parameters: [%s] saved players change request denied (not host)",
+			transport_secure_identifier_to_string(&m_session_id)));
+	}
+
+	return result;
+}
+
+long c_network_session::get_voice_repeater_peer_index() const
+{
+	long voice_repeater_peer_index = NONE;
+
+	if (established())
+	{
+		voice_repeater_peer_index = m_session_parameters.voice_repeater_peer_index;
+	}
+
+	return voice_repeater_peer_index;
+}
+
+bool c_network_session::get_initial_participants(
+	game_machine_options const **out_machines,
+	game_player_options const **out_players) const
+{
+	game_machine_options const *machines = NULL;
+	game_player_options const *players = NULL;
+	bool result = false;
+
+	if (established() && m_session_parameters.game.initial_participants_exist)
+	{
+		machines = &m_session_parameters.game.initial_machines;
+		players = m_session_parameters.game.initial_players;
+		result = true;
+	}
+
+	match_assert(THIS_FILE, 2286, out_machines);
+	match_assert(THIS_FILE, 2287, out_players);
+
+	*out_machines = machines;
+	*out_players = players;
+
+	return result;
+}
+
+short c_network_session::get_campaign_difficulty() const
+{
+	short campaign_difficulty = NONE;
+
+	if (established())
+	{
+		campaign_difficulty = m_session_parameters.game.campaign_difficulty;
+	}
+
+	return campaign_difficulty;
+}
+
+bool c_network_session::get_remote_session_join_data(
+	s_network_session_remote_session_join_data *remote_join_data)
+{
+	bool result = false;
+
+	if (established() && m_session_parameters.remote_session_join_data_exists)
+	{
+		*remote_join_data = m_session_parameters.remote_session_join_data;
+		result = true;
+	}
+
+	return result;
+}
+
+bool c_network_session::host_parameters_set_voice_repeater_index(long voice_repeater_peer_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 4077, IN_RANGE(voice_repeater_peer_index, 0, k_network_maximum_players_per_session-1) || (voice_repeater_peer_index == NONE));
+
+	if (established() && is_host())
+	{
+		NETWORK_EVENT(_network_event_level_status, (
+			"networking:session:parameters: [%s] local host applying voice repeater change",
+			transport_secure_identifier_to_string(&m_session_id)));
+
+		m_session_parameters.voice_repeater_peer_index = voice_repeater_peer_index;
+		m_session_parameters.update_number++;
+	}
+
+	return result;
+}
+
+bool c_network_session::host_parameters_set_text_chat_repeater_index(long text_chat_repeater_peer_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 4102, IN_RANGE(text_chat_repeater_peer_index, 0, k_network_maximum_players_per_session-1) || (text_chat_repeater_peer_index == NONE));
+
+	if (established() && is_host())
+	{
+		NETWORK_EVENT(_network_event_level_status, (
+			"networking:session:parameters: [%s] local host applying text chat repeater change",
+			transport_secure_identifier_to_string(&m_session_id)));
+
+		m_session_parameters.text_chat_repeater_peer_index = text_chat_repeater_peer_index;
+		m_session_parameters.update_number++;
+	}
+
+	return result;
+}
+
+bool c_network_session::handle_election_refuse(
+	transport_address const *incoming_address,
+	s_network_message_election_refuse const *message)
+{
+	bool handled_message = false;
+
+	if (m_local_state == _network_session_state_election)
+	{
+		match_assert(THIS_FILE, 7595, !is_dedicated());
+
+		long peer_index = get_peer_from_incoming_address(incoming_address);
+		if (peer_index != NONE && peer_index != m_local_peer_index)
+		{
+			match_assert(THIS_FILE, 7603, peer_index>=0 && peer_index<m_session_membership.peer_count);
+
+			if (TEST_BIT(m_local_state_data.election.participating_peer_mask, peer_index))
+			{
+				NETWORK_EVENT(_network_event_level_message, (
+					"networking:session:election: [%s] election-refuse (%s) removing election participation of peer [#%d]",
+					transport_secure_identifier_to_string(&m_session_id),
+					network_message_election_refuse_get_reason_string(message->refuse_reason),
+					peer_index));
+				SET_BIT(m_local_state_data.election.participating_peer_mask, peer_index, false);
+			}
+
+			if (!TEST_BIT(m_local_state_data.election.refusing_peer_mask, peer_index))
+			{
+				NETWORK_EVENT(_network_event_level_message, (
+					"networking:session:election: [%s] election-refuse (%s) adding election refusal of peer [#%d]",
+					transport_secure_identifier_to_string(&m_session_id),
+					network_message_election_refuse_get_reason_string(message->refuse_reason),
+					peer_index));
+				SET_BIT(m_local_state_data.election.refusing_peer_mask, peer_index, true);
+			}
+
+			if (election_update_decision_agreement(
+				&m_local_state_data.election.current_decision,
+				&m_session_membership.peers[peer_index].secure_address,
+				false))
+			{
+				m_local_state_data.election.last_election_change_timestamp = network_time_get();
+				NETWORK_EVENT(_network_event_level_message, (
+					"networking:session:election: [%s] election-refuse removing agreement from peer [#%d]",
+					transport_secure_identifier_to_string(&m_session_id),
+					peer_index));
+			}
+
+			handled_message = true;
+		}
+	}
+
+	return handled_message;
+}
+
+bool c_network_election_decision_manipulator::is_agreeing_peer(
+	s_transport_secure_address const *secure_address) const
+{
+	bool peer_is_agreeing = false;
+	long peer_index = find_peer(secure_address);
+
+	if (peer_index != NONE)
+	{
+		peer_is_agreeing = TEST_BIT(agreeing_peer_mask, peer_index);
+	}
+
+	return peer_is_agreeing;
+}
+
+bool c_network_election_decision_manipulator::is_connected_peer(
+	s_transport_secure_address const *secure_address) const
+{
+	bool connected = false;
+	long peer_index = find_peer(secure_address);
+
+	if (peer_index != NONE)
+	{
+		connected = TEST_BIT(connected_peer_mask, peer_index);
+	}
+
+	return connected;
+}
+
+long c_network_election_decision_manipulator::add_connected_peer(
+	s_transport_secure_address const *secure_address)
+{
+	long peer_index = find_or_add_peer(secure_address);
+
+	if (peer_index != NONE)
+	{
+		SET_BIT(connected_peer_mask, peer_index, true);
+	}
+
+	return peer_index;
+}
+
+long c_network_election_decision_manipulator::add_agreeing_peer(
+	s_transport_secure_address const *secure_address)
+{
+	long peer_index = find_or_add_peer(secure_address);
+
+	if (peer_index != NONE)
+	{
+		SET_BIT(agreeing_peer_mask, peer_index, true);
+	}
+
+	return peer_index;
+}
+
+bool c_network_session::get_game_map(wchar_t const **scenario_path) const
+{
+	bool result = false;
+	match_assert(THIS_FILE, 2256, scenario_path);
+	if (m_session_parameters.game.scenario_path[0] != L'\0')
+	{
+		*scenario_path = m_session_parameters.game.scenario_path;
+		result = true;
+	}
+	return result;
+}
+
+bool c_network_session::get_map(s_halo_guid *mcc_campaign_id, s_halo_guid *mcc_map_id, wchar_t const **scenario_path) const
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 2163, mcc_map_id);
+	match_assert(THIS_FILE, 2164, scenario_path);
+
+	if (established() &&
+		m_session_parameters.game.next_game[0].mcc_map_id.is_valid() &&
+		m_session_parameters.game.scenario_path[0] != L'\0')
+	{
+		*mcc_campaign_id = m_session_parameters.mcc_campaign_id;
+		*mcc_map_id = m_session_parameters.game.next_game[0].mcc_map_id;
+		*scenario_path = m_session_parameters.game.scenario_path;
+		result = true;
+	}
+
+	return result;
+}
+
+e_campaign_id campaign_id_from_guid(s_halo_guid const &campaign);
+long legacy_map_id_from_guid(s_halo_guid const &map);
+
+bool c_network_session::get_map(e_campaign_id *campaign_id, e_map_id *map_id, wchar_t const **scenario_path) const
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 2140, map_id);
+	match_assert(THIS_FILE, 2141, scenario_path);
+
+	if (established() && m_session_parameters.game.next_game[0].mcc_map_id.is_valid() &&
+		m_session_parameters.game.next_game[0].mcc_map_id.data3 == 0x8888 && !m_session_parameters.game.next_game[0].mcc_map_id.tail() &&
+		m_session_parameters.game.scenario_path[0] != L'\0')
+	{
+		*campaign_id = campaign_id_from_guid(m_session_parameters.mcc_campaign_id);
+		*map_id = (e_map_id)legacy_map_id_from_guid(m_session_parameters.game.next_game[0].mcc_map_id);
+		*scenario_path = m_session_parameters.game.scenario_path;
+		result = true;
+	}
+
+	return result;
+}
+
+bool c_network_session::map_is_custom() const
+{
+	bool result = false;
+
+	if (established() &&
+		(m_session_parameters.game.next_game[0].mcc_map_id.IsNull() ||
+		m_session_parameters.game.scenario_path[0] == L'\0') &&
+		m_session_parameters.game.next_game[0].custom_map_id.map_name[0] != L'\0')
+	{
+		result = true;
+	}
+
+	return result;
+}
+
+bool c_network_session::get_map_file_path(
+	wchar_t *map_file_path,
+	long maximum_length) const
+{
+	bool result = false;
+
+	if (map_is_custom())
+	{
+		s_map_id const *map_id;
+		if (get_custom_map_id(&map_id))
+		{
+			map_descriptor *map_details;
+			if (g_map_manager.get_map_details(map_id, &map_details))
+			{
+				if (wcsncpy_s(map_file_path, maximum_length, map_details->file_path, _TRUNCATE) == 0)
+				{
+					result = true;
+				}
+			}
+		}
+	}
+	else
+	{
+		wchar_t const *scenario_path;
+		s_halo_guid campaign_id;
+		s_halo_guid map_id;
+		if (get_map(&campaign_id, &map_id, &scenario_path))
+		{
+			wchar_t const *map_name = tag_name_strip_path(scenario_path);
+			result = wcscpy_s(map_file_path, maximum_length, L"maps\\") == 0 && wcscat_s(map_file_path, maximum_length, map_name) == 0;
+			if (result)
+			{
+				wchar_t *extension = wcsrchr(map_file_path, L'.');
+				wchar_t *pathsep = wcsrchr(map_file_path, L'\\');
+				match_assert(THIS_FILE, 14059, pathsep);
+				if (extension != NULL && pathsep < extension)
+				{
+					*extension = L'\0';
+				}
+
+				result = wcscat_s(map_file_path, maximum_length, L".map") == 0;
+			}
+		}
+	}
+
+	return result;
+}

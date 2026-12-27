@@ -59,6 +59,7 @@ s_xsession_info g_main_menu_join_session_info;
 e_controller_index g_main_menu_join_controller_index;
 
 static bool install_message_shown;
+static bool automatic_button_press_enabled = true;
 
 /* ---------- public code */
 
@@ -104,4 +105,75 @@ c_screen_widget *c_screen_main_menu::load(c_screen_widget_setup_parameters *para
 	main_debug_flag_set(0, false);
 
 	return screen;
+}
+
+void c_main_menu_list::campaign(s_event_record * const &event)
+{
+	if (user_interface_beta_version())
+	{
+		display_error_dialog_ok(
+			_user_interface_channel_game_error,
+			_ui_error_beta_feature_disabled,
+			_console_window,
+			FLAG(event->controller),
+			NULL,
+			NULL);
+	}
+	else if (user_interface_guide_get()->signin_state == _xlive_signin_state_signed_in_to_live)
+	{
+		c_screen_widget_setup_parameters parameters;
+		parameters.initialize(
+			FLAG(event->controller),
+			_user_interface_channel_gameshell_dialog,
+			_console_window,
+			c_screen_campaign_options::load);
+		parameters.load();
+	}
+	else
+	{
+		display_confirmation_dialog(
+			_user_interface_channel_gameshell_dialog,
+			_console_window,
+			FLAG(event->controller),
+			confirmed_campaign_without_achievements,
+			_ui_error_confirm_campaign_without_achievements);
+	}
+}
+
+void c_main_menu_list::settings(s_event_record * const &event)
+{
+	c_screen_widget_setup_parameters parameters;
+	parameters.initialize(
+		FLAG(event->controller),
+		_user_interface_channel_gameshell_screen,
+		_console_window,
+		c_screen_settings::load);
+	parameters.load();
+}
+
+void c_main_menu_list::quit(s_event_record * const &event)
+{
+	display_confirmation_dialog(
+		_user_interface_channel_gameshell_dialog,
+		_console_window,
+		FLAG(event->controller),
+		confirmed_exit_game,
+		_ui_error_confirm_boot_to_dash);
+}
+
+bool main_menu_automatic_button_press_enabled(bool const *new_value)
+{
+	if (new_value == NULL)
+	{
+		return automatic_button_press_enabled;
+	}
+
+	automatic_button_press_enabled = *new_value;
+	return automatic_button_press_enabled;
+}
+
+bool install_message_closed(e_controller_index controller)
+{
+	install_message_shown = true;
+	return true;
 }

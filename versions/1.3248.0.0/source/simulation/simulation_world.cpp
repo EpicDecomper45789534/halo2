@@ -48,7 +48,9 @@
 
 enum
 {
-	k_simulation_maximum_queued_updates = 128,
+	k_simulation_maximum_queued_updates = 256,
+	k_simulation_queue_block_type = 13,
+	_update_queue_node_update = 0,
 	k_synchronous_gamestate_write_buffer_size = 0x40000,
 	k_synchronous_gamestate_decompression_scratch_size = 0x10000
 };
@@ -66,9 +68,15 @@ enum e_join_progress
 
 struct s_simulation_queued_update
 {
+	long node_type;
 	struct simulation_update update;
 	s_simulation_queued_update *next;
 };
+
+static_assert(sizeof(s_simulation_queued_update) == 0x14C0, "s_simulation_queued_update");
+
+void simulation_update_dispose(struct simulation_update *update);
+void determinism_debug_manager_notify_world_state_change();
 
 /* ---------- public code */
 
@@ -171,7 +179,10 @@ void c_simulation_world::time_start(long next_update_number)
 {
 	match_assert(THIS_FILE, 815, exists());
 	match_assert(THIS_FILE, 816, !m_time_running);
-	match_assert(THIS_FILE, 826, m_local_machine_index!=NONE);
+	if (!is_playback())
+	{
+		match_assert(THIS_FILE, 826, m_local_machine_index!=NONE);
+	}
 	match_assert(THIS_FILE, 830, next_update_number>=0);
 
 	m_next_update_number = next_update_number;
@@ -209,6 +220,9 @@ long c_simulation_world::time_get_available(bool *match_remote_time)
 		switch (m_world_type)
 		{
 		case _simulation_world_type_local:
+			break;
+		case _simulation_world_type_playback:
+			updates_available = update_queue_get_available_updates();
 			break;
 		case _simulation_world_type_synchronous_authority:
 			updates_available = synchronous_authority_get_maximum_updates();
@@ -342,7 +356,7 @@ void c_simulation_world::remove_all_views()
 	}
 }
 
-void c_simulation_world::iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long view_type_mask) const
+void c_simulation_world::iterator_begin(s_simulation_world_view_iterator *iterator, unsigned long view_type_mask)
 {
 	match_assert(THIS_FILE, 1085, iterator);
 	match_assert(THIS_FILE, 1086, view_type_mask==NONE || (view_type_mask!=0 && VALID_BITS(view_type_mask, k_simulation_view_type_count)));
@@ -1265,7 +1279,7 @@ void c_simulation_world::synchronous_gamestate_write_end()
 	match_assert(THIS_FILE, 3197, m_synchronous_gamestate_write_progress!=NONE);
 	match_assert(THIS_FILE, 3198, m_synchronous_gamestate_write_buffer!=NULL);
 
-	texture_cache_free(m_synchronous_gamestate_write_buffer, THIS_FILE, 3008);
+	texture_cache_free(m_synchronous_gamestate_write_buffer, THIS_FILE, 3201);
 	m_synchronous_gamestate_write_buffer = NULL;
 	m_synchronous_gamestate_write_progress = NONE;
 }
@@ -1276,13 +1290,18 @@ void c_simulation_world::update_queue_reset()
 	match_assert(THIS_FILE, 3213, !m_time_running);
 	match_assert(THIS_FILE, 3214, !runs_simulation());
 
+	NETWORK_EVENT(_network_event_level_message, ("networking:simulation:world: update queue reset"));
 	s_simulation_queued_update *update = m_update_queue_head;
 	s_simulation_queued_update *next_update;
 	while (update)
 	{
-		network_heap_verify_block(THIS_FILE, 3030, _network_memory_block_simulation_synchronous_client, update);
+		network_heap_verify_block(THIS_FILE, 3225, k_simulation_queue_block_type, update);
 		next_update = update->next;
-		network_heap_free_block(THIS_FILE, 3033, _network_memory_block_simulation_synchronous_client, update);
+		if (update->node_type == _update_queue_node_update)
+		{
+			simulation_update_dispose(&update->update);
+		}
+		network_heap_free_block(THIS_FILE, 3233, k_simulation_queue_block_type, update);
 		update = next_update;
 	}
 
@@ -1445,7 +1464,7 @@ void c_simulation_world::handle_view_activation(c_simulation_view *view, bool ac
 void c_simulation_world::change_state_internal(long new_state)
 {
 	match_assert(THIS_FILE, 3954, exists());
-	match_assert(THIS_FILE, 3664, new_state>_simulation_world_type_none && new_state<k_simulation_world_state_count);
+	match_assert(THIS_FILE, 3955, new_state>_simulation_world_state_none && new_state<k_simulation_world_state_count);
 	match_assert(THIS_FILE, 3956, new_state!=m_world_state);
 
 	if (!is_local())
@@ -1496,6 +1515,7 @@ void c_simulation_world::change_state_internal(long new_state)
 
 	match_assert(THIS_FILE, 4013, !synchronous_gamestate_write_in_progress());
 
+	determinism_debug_manager_notify_world_state_change();
 	m_world_state = new_state;
 }
 
@@ -1507,7 +1527,7 @@ void c_simulation_world::change_state_joining(unsigned long joining_client_machi
 
 	change_state_internal(_simulation_world_state_joining);
 	m_world_state_data.joining.join_start_timestamp = network_time_get();
-	m_world_state_data.joining.join_client_machine_mask = joining_client_machine_mask;
+	m_world_state_data.joining.join_client_machine_mask |= joining_client_machine_mask;
 }
 
 void c_simulation_world::change_state_active()
@@ -1988,4 +2008,99 @@ void c_simulation_world::get_join_status(long *join_time_elapsed, long *join_tim
 		*join_attempt_count = m_unsuccessful_join_attempts;
 		*join_attempt_maximum = g_network_configuration.simulation.world.client_join_failure_count;
 	}
+}
+
+bool c_simulation_world::update_queue_handle_server_update(struct simulation_update const *update)
+{
+	struct simulation_update *new_update = NULL;
+	bool success = false;
+
+	match_assert(THIS_FILE, 3291, update);
+
+	match_assert(THIS_FILE, 3293, exists());
+	match_assert(THIS_FILE, 3294, m_time_running);
+	match_assert(THIS_FILE, 3295, !runs_simulation());
+
+	match_assert(THIS_FILE, 3298, update->update_number==update_queue_get_next_expected_update_number());
+	match_assert(THIS_FILE, 3299, m_update_queue_tail==NULL || (update->update_number==m_update_queue_tail->update.update_number+1));
+
+	s_simulation_queued_update *update_node = (s_simulation_queued_update *)network_heap_allocate_block(THIS_FILE, 3305, k_simulation_queue_block_type, sizeof(s_simulation_queued_update));
+	if (update_node)
+	{
+		if (m_update_queue_tail == NULL)
+		{
+			m_update_queue_head = update_node;
+		}
+		else
+		{
+			network_heap_verify_block(THIS_FILE, 3315, k_simulation_queue_block_type, m_update_queue_tail);
+			m_update_queue_tail->next = update_node;
+		}
+
+		update_node->node_type = _update_queue_node_update;
+		update_node->next = NULL;
+		m_update_queue_tail = update_node;
+		m_update_queue_length++;
+		new_update = &update_node->update;
+	}
+
+	if (new_update)
+	{
+		*new_update = *update;
+		m_update_queue_latest_update_number_received = update->update_number;
+		success = true;
+	}
+	else
+	{
+		static c_network_event event;
+		if (event.query(_network_event_level_error))
+		{
+			char heapbuf[1024];
+			event.generate("networking:simulation:world: OUT OF MEMORY allocating stored update [#%d] (queue [#%d]/[#%d] length [%d]) [%s]", update->update_number, m_update_queue_next_update_number_to_dequeue, m_update_queue_latest_update_number_received, m_update_queue_length, network_heap_describe(heapbuf, sizeof(heapbuf)));
+		}
+	}
+
+	return success;
+}
+
+void c_simulation_world::update_queue_retrieve_update(struct simulation_update *update)
+{
+	match_assert(THIS_FILE, 3364, update);
+	match_assert(THIS_FILE, 3365, exists());
+	match_assert(THIS_FILE, 3366, m_time_running);
+	match_assert(THIS_FILE, 3367, !runs_simulation());
+
+	match_assert(THIS_FILE, 3370, m_update_queue_next_update_number_to_dequeue<=m_update_queue_latest_update_number_received);
+	match_assert(THIS_FILE, 3371, m_update_queue_length>0);
+	match_assert(THIS_FILE, 3372, m_update_queue_head!=NULL);
+
+	s_simulation_queued_update *update_node = m_update_queue_head;
+	network_heap_verify_block(THIS_FILE, 3376, k_simulation_queue_block_type, update_node);
+	match_assert(THIS_FILE, 3377, update_node->node_type==_update_queue_node_update);
+	match_assert(THIS_FILE, 3378, update_node->update.update_number==m_update_queue_next_update_number_to_dequeue);
+
+	*update = update_node->update;
+
+	m_update_queue_head = update_node->next;
+	if (m_update_queue_tail == update_node)
+	{
+		m_update_queue_tail = NULL;
+	}
+
+	network_heap_free_block(THIS_FILE, 3389, k_simulation_queue_block_type, update_node);
+	m_update_queue_length--;
+	m_update_queue_next_update_number_to_dequeue++;
+
+	if (m_update_queue_length > 0)
+	{
+		match_assert(THIS_FILE, 3396, m_update_queue_head!=NULL);
+		network_heap_verify_block(THIS_FILE, 3397, k_simulation_queue_block_type, m_update_queue_head);
+		match_assert(THIS_FILE, 3398, m_update_queue_head->update.update_number==m_update_queue_next_update_number_to_dequeue);
+		match_assert(THIS_FILE, 3400, m_update_queue_head->node_type!=_update_queue_node_update || m_update_queue_head->update.update_number==m_update_queue_next_update_number_to_dequeue);
+	}
+}
+
+long c_simulation_world::update_queue_get_next_expected_update_number() const
+{
+	return m_update_queue_latest_update_number_received + 1;
 }

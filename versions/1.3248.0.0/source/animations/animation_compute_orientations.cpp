@@ -10,12 +10,13 @@
 #include "animations/codecs/animation_codecs.h"
 #include "animations/codecs/compression_tools.h"
 #include "cseries/debug_memory.h"
-#include "cseries/profile.h"
+#include "cseries/track_memory.h"
 #include "math/real_math.h"
 #include "memory/static_arrays.h"
 #include "tag_files/tag_groups.h"
 
 #include <xmmintrin.h>
+#undef memset
 
 /* ---------- constants */
 
@@ -28,6 +29,26 @@ enum
 };
 
 /* ---------- prototypes */
+
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_profile_section_scoped
+{
+public:
+	explicit c_profile_section_scoped(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_profile_section_scoped()
+	{
+		profile_exit();
+	}
+};
+
+/* The object-space correction pass calls the shared 255-node bitset setter. */
+template<> void c_static_flags<k_max_nodes_per_animation>::set(long index, bool value);
 
 static void internal_compute_node_orientations(c_model_animation_graph const *graph, c_model_animation const *animation, c_animation_data const *animation_data, long total_nodes, real frame_time, real weight, s_animation_inheritence const *node_remap_data, c_static_flags<k_max_nodes_per_animation> const *destination_node_mask, real_orientation *orientation_list, bool subframe_accurate, bool dual_frame, real dual_frame_time, real dual_blend_rate);
 static void internal_compute_node_orientations_using_codec(real_orientation *correction_orientations);
@@ -43,6 +64,11 @@ template<long BLEND_METHOD, bool SCALE_ROOT_TRANSLATION>
 static __forceinline void blend_translation_into_output_buffer(real_orientation *output, long source_node_index, long node_index, real_orientation *correction_orientations);
 template<long BLEND_METHOD>
 static __forceinline void blend_scale_into_output_buffer(real_orientation *output, long node_index, real_orientation *correction_orientations);
+
+template<> void c_static_flags<k_max_nodes_per_animation>::clear()
+{
+	memset(m_flags, 0, sizeof(m_flags));
+}
 
 /* ---------- globals */
 
@@ -65,17 +91,18 @@ static __declspec(thread) s_node_correction_masks g_correction_masks;
 
 static void ensure_correction_masks()
 {
-	if (!g_correction_masks.rotation)
+	s_node_correction_masks &masks = g_correction_masks;
+	if (!masks.rotation)
 	{
-		g_correction_masks.rotation = (c_static_flags<k_max_nodes_per_animation> *)match_malloc(THIS_FILE, 53, sizeof(c_static_flags<k_max_nodes_per_animation>));
+		masks.rotation = match_new(THIS_FILE, 53, c_static_flags<k_max_nodes_per_animation>);
 	}
-	if (!g_correction_masks.translation)
+	if (!masks.translation)
 	{
-		g_correction_masks.translation = (c_static_flags<k_max_nodes_per_animation> *)match_malloc(THIS_FILE, 57, sizeof(c_static_flags<k_max_nodes_per_animation>));
+		masks.translation = match_new(THIS_FILE, 57, c_static_flags<k_max_nodes_per_animation>);
 	}
-	if (!g_correction_masks.scale)
+	if (!masks.scale)
 	{
-		g_correction_masks.scale = (c_static_flags<k_max_nodes_per_animation> *)match_malloc(THIS_FILE, 61, sizeof(c_static_flags<k_max_nodes_per_animation>));
+		masks.scale = match_new(THIS_FILE, 61, c_static_flags<k_max_nodes_per_animation>);
 	}
 }
 
@@ -287,7 +314,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = g_settings.destination_orientation_list;
+		g_workspace.output = &g_settings.destination_orientation_list[0];
 	}
 
 	bit_vector = (byte const *)g_settings.rotation_bit_flags;
@@ -370,7 +397,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 							g_settings.subframe_time = saved_subframe_time;
 							g_workspace.output = &g_orientation;
 						}
-						else if (BLEND_METHOD != k_no_blend)
+						else if constexpr (BLEND_METHOD != k_no_blend)
 						{
 							blend_rotation_into_output_buffer<BLEND_METHOD>(output, destination_node_index, correction_orientations);
 						}
@@ -408,7 +435,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = g_settings.destination_orientation_list;
+		g_workspace.output = &g_settings.destination_orientation_list[0];
 	}
 
 	bit_vector = (byte const *)g_settings.translation_bit_flags;
@@ -526,7 +553,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 	}
 	else
 	{
-		g_workspace.output = g_settings.destination_orientation_list;
+		g_workspace.output = &g_settings.destination_orientation_list[0];
 	}
 
 	bit_vector = (byte const *)g_settings.scale_bit_flags;
@@ -609,7 +636,7 @@ static void compute_node_orientations_template(real_orientation *correction_orie
 							g_settings.subframe_time = saved_subframe_time;
 							g_workspace.output = &g_orientation;
 						}
-						else if (BLEND_METHOD != k_no_blend)
+						else if constexpr (BLEND_METHOD != k_no_blend)
 						{
 							blend_scale_into_output_buffer<BLEND_METHOD>(output, destination_node_index, correction_orientations);
 						}
@@ -707,8 +734,7 @@ static void internal_compute_node_orientations_using_codec(real_orientation *cor
 
 static void internal_compute_node_orientations(c_model_animation_graph const *graph, c_model_animation const *animation, c_animation_data const *animation_data, long total_nodes, real frame_time, real weight, s_animation_inheritence const *node_remap_data, c_static_flags<k_max_nodes_per_animation> const *destination_node_mask, real_orientation *orientation_list, bool subframe_accurate, bool dual_frame, real dual_frame_time, real dual_blend_rate)
 {
-	static profile_section profile_section_internal_compute_node_orientations = { "internal_compute_node_orientations", NONE, true };
-	c_profile_section_scoped profile_scope_internal_compute_node_orientations(&profile_section_internal_compute_node_orientations);
+	c_profile_section_scoped scope(L"internal_compute_node_orientations");
 
 	match_assert(THIS_FILE, 828, animation);
 
@@ -732,7 +758,7 @@ static void internal_compute_node_orientations(c_model_animation_graph const *gr
 		g_settings.node_remap_data = node_remap_data;
 		g_settings.destination_node_mask = destination_node_mask;
 		g_settings.data_header = NULL;
-		csmemset(&g_settings.decompressors, 0, sizeof(g_settings.decompressors));
+		memset(&g_settings.decompressors, 0, sizeof(g_settings.decompressors));
 		g_settings.rotation_bit_flags = NULL;
 		g_settings.translation_bit_flags = NULL;
 		g_settings.scale_bit_flags = NULL;

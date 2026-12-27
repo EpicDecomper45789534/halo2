@@ -174,6 +174,9 @@ static char const *control_names[NUMBER_OF_EXTENDED_CONTROL_BUTTONS] =
 	"ui_scroll_up",
 	"ui_scroll_down",
 	"button team voice",
+	"roster",
+	"ping_navpoints",
+	"show_scoreboard",
 	"flip_vehicle",
 	"touch_device",
 	"enter_vehicle",
@@ -202,28 +205,34 @@ static char const *control_names[NUMBER_OF_EXTENDED_CONTROL_BUTTONS] =
 	"gamepad_pitch_backward"
 };
 
-static real last_mouse_acceleration = 1.0f;
-
-/* the steps as they are and with the acceleration of the player: one array, the code reaches both from one pointer */
-static s_mouse_acceleration_step mouse_acceleration_steps[2][NUMBER_OF_MOUSE_ACCELERATION_STEPS] =
+struct s_mouse_acceleration
 {
+	real last_mouse_acceleration;
+	s_mouse_acceleration_step mouse_acceleration_steps[2][NUMBER_OF_MOUSE_ACCELERATION_STEPS];
+};
+
+static s_mouse_acceleration mouse_acceleration =
+{
+	1.0f,
 	{
-		{ 0, 0, 0.00075f, 0.4f },
-		{ 2, 16, 0.001f, 0.4f },
-		{ 8, 32, 0.001125f, 0.5f },
-		{ 16, 64, 0.001125f, 0.6f },
-		{ 32, 96, 0.00125f, 0.8f },
-		{ 64, 128, 0.0015f, 1.0f },
-		{ 10000, 10000, 0.0015f, 1.0f }
-	},
-	{
-		{ 0, 0, 0.00075f, 0.4f },
-		{ 2, 16, 0.001f, 0.4f },
-		{ 8, 32, 0.001125f, 0.5f },
-		{ 16, 64, 0.001125f, 0.6f },
-		{ 32, 96, 0.00125f, 0.8f },
-		{ 64, 128, 0.0015f, 1.0f },
-		{ 10000, 10000, 0.0015f, 1.0f }
+		{
+			{ 0, 0, 0.00075f, 0.4f },
+			{ 2, 16, 0.001f, 0.4f },
+			{ 8, 32, 0.001125f, 0.5f },
+			{ 16, 64, 0.001125f, 0.6f },
+			{ 32, 96, 0.00125f, 0.8f },
+			{ 64, 128, 0.0015f, 1.0f },
+			{ 10000, 10000, 0.0015f, 1.0f }
+		},
+		{
+			{ 0, 0, 0.00075f, 0.4f },
+			{ 2, 16, 0.001f, 0.4f },
+			{ 8, 32, 0.001125f, 0.5f },
+			{ 16, 64, 0.001125f, 0.6f },
+			{ 32, 96, 0.00125f, 0.8f },
+			{ 64, 128, 0.0015f, 1.0f },
+			{ 10000, 10000, 0.0015f, 1.0f }
+		}
 	}
 };
 
@@ -724,7 +733,7 @@ void input_abstraction_preferences_to_controller_settings(gamepad_input_preferen
 		}
 	}
 	controller_settings->flags.set(_controller_settings_flag_unknown14, preferences->unknown17C1);
-	controller_settings->flags.set(_controller_settings_flag_unknown10, preferences->invert_look);
+	controller_settings->flags.set(_controller_settings_flag_unknown10, preferences->unknown18);
 }
 
 void input_abstraction_get_controller_preferences(e_controller_index controller_index, gamepad_input_preferences *preferences)
@@ -864,11 +873,11 @@ void input_abstraction_controller_settings_to_preferences(gamepad_input_preferen
 	preferences->unknown17C1 = controller_settings->flags.test(_controller_settings_flag_unknown14);
 	if (shell_get_game_engine() && static_cast<s_input_game_engine *>(shell_get_game_engine())->get_unknown318())
 	{
-		preferences->invert_look = true;
+		preferences->unknown18 = true;
 	}
 	else
 	{
-		preferences->invert_look = controller_settings->flags.test(_controller_settings_flag_unknown10);
+		preferences->unknown18 = controller_settings->flags.test(_controller_settings_flag_unknown10);
 	}
 }
 
@@ -884,4 +893,574 @@ void input_abstraction_set_active_input(e_controller_index controller_index, lon
 long input_abstraction_get_active_input(e_controller_index controller_index)
 {
 	return input_abstraction_globals.player_controller_settings[controller_index].active_input;
+}
+
+bool input_type_is_mouse_and_keyboard(long input_type)
+{
+	return input_type == _input_type_mouse_and_keyboard;
+}
+
+real accelerate_mouse(real acceleration, real speed, long counts)
+{
+	counts = PIN(counts, 0, MAXIMUM_MOUSE_COUNTS);
+
+	real result = 0.0f;
+	long step_index;
+
+	if (counts != 0)
+	{
+		if (acceleration != mouse_acceleration.last_mouse_acceleration)
+		{
+			acceleration = PIN(acceleration, 0.0f, 1.0f);
+			memcpy(mouse_acceleration.mouse_acceleration_steps[1], mouse_acceleration.mouse_acceleration_steps[0], sizeof(mouse_acceleration.mouse_acceleration_steps[1]));
+			mouse_acceleration.last_mouse_acceleration = acceleration;
+
+			for (step_index = 0; step_index < NUMBER_OF_MOUSE_ACCELERATION_STEPS; step_index++)
+			{
+				mouse_acceleration.mouse_acceleration_steps[1][step_index].counts = (long)(mouse_acceleration.mouse_acceleration_steps[0][step_index].unaccelerated_counts -
+					(mouse_acceleration.mouse_acceleration_steps[0][step_index].unaccelerated_counts - mouse_acceleration.mouse_acceleration_steps[0][step_index].counts) * acceleration);
+			}
+		}
+
+		for (step_index = 1; step_index < NUMBER_OF_MOUSE_ACCELERATION_STEPS; step_index++)
+		{
+			if (counts <= mouse_acceleration.mouse_acceleration_steps[1][step_index].counts)
+			{
+				real fraction = (real)(counts - mouse_acceleration.mouse_acceleration_steps[1][step_index - 1].counts) /
+					(mouse_acceleration.mouse_acceleration_steps[1][step_index].counts - mouse_acceleration.mouse_acceleration_steps[1][step_index - 1].counts);
+				real scale = mouse_acceleration.mouse_acceleration_steps[1][step_index - 1].scale +
+					(mouse_acceleration.mouse_acceleration_steps[1][step_index].scale - mouse_acceleration.mouse_acceleration_steps[1][step_index - 1].scale) * fraction;
+
+				scale = scale + speed * scale * mouse_acceleration.mouse_acceleration_steps[1][step_index].speed_factor;
+				result = counts * scale;
+				break;
+			}
+		}
+	}
+
+	return result;
+}
+
+long get_key_at_location_of(long language, long key_code)
+{
+	static long const german_key_locations[NUMBER_OF_LOCALIZED_KEY_LOCATIONS] =
+	{
+		_key_u_umlaut, _key_plus, _key_o_umlaut, _key_a_umlaut, _key_sharp_s, _key_y, _key_q, _key_a,
+		_key_w, _key_m, _key_comma, _key_period, _key_dash, _key_1, _key_3, _key_9
+	};
+	static long const japanese_key_locations[NUMBER_OF_LOCALIZED_KEY_LOCATIONS] =
+	{
+		_key_left_bracket, _key_right_bracket, _key_plus, _key_semicolon, _key_caret, _key_z, _key_q, _key_a,
+		_key_w, _key_m, _key_comma, _key_period, _key_forwardslash, _key_1, _key_3, _key_9
+	};
+	static long const french_key_locations[NUMBER_OF_LOCALIZED_KEY_LOCATIONS] =
+	{
+		_key_caret, _key_dollar, _key_m, _key_u_grave, _key_asterisk, _key_w, _key_a, _key_q,
+		_key_z, _key_colon, _key_period, _key_semicolon, _key_exclamation, _key_ampersand, _key_quote, _key_9
+	};
+	static long const spanish_key_locations[NUMBER_OF_LOCALIZED_KEY_LOCATIONS] =
+	{
+		_key_backquote, _key_plus, _key_n_tilde, _key_acute, _key_apostrophe, _key_z, _key_q, _key_a,
+		_key_w, _key_m, _key_comma, _key_period, _key_dash, _key_1, _key_3, _key_9
+	};
+	static long const italian_key_locations[NUMBER_OF_LOCALIZED_KEY_LOCATIONS] =
+	{
+		_key_e_grave, _key_plus, _key_o_grave, _key_a_grave, _key_apostrophe, _key_z, _key_q, _key_a,
+		_key_w, _key_m, _key_comma, _key_period, _key_dash, _key_1, _key_3, _key_9
+	};
+	static long const portuguese_key_locations[NUMBER_OF_LOCALIZED_KEY_LOCATIONS] =
+	{
+		_key_acute, _key_left_bracket, _key_c_cedilla, _key_backquote, _key_dash, _key_z, _key_q, _key_a,
+		_key_w, _key_m, _key_comma, _key_period, _key_semicolon, _key_1, _key_3, _key_9
+	};
+	long location = 0;
+
+	switch (key_code)
+	{
+	case _key_left_bracket:
+		location = 0;
+		break;
+	case _key_right_bracket:
+		location = 1;
+		break;
+	case _key_semicolon:
+		location = 2;
+		break;
+	case _key_apostrophe:
+		location = 3;
+		break;
+	case _key_dash:
+		location = 4;
+		break;
+	case _key_z:
+		location = 5;
+		break;
+	case _key_q:
+		location = 6;
+		break;
+	case _key_a:
+		location = 7;
+		break;
+	case _key_w:
+		location = 8;
+		break;
+	case _key_m:
+		location = 9;
+		break;
+	case _key_comma:
+		location = 10;
+		break;
+	case _key_period:
+		location = 11;
+		break;
+	case _key_forwardslash:
+		location = 12;
+		break;
+	case _key_1:
+		location = 13;
+		break;
+	case _key_3:
+		location = 14;
+		break;
+	case _key_9:
+		location = 15;
+		break;
+	default:
+		return key_code;
+	}
+
+	switch (language)
+	{
+	case _language_german:
+		return german_key_locations[location];
+	case _language_french:
+		return french_key_locations[location];
+	case _language_spanish:
+		return spanish_key_locations[location];
+	case _language_italian:
+		return italian_key_locations[location];
+	case _language_portuguese:
+		return portuguese_key_locations[location];
+	case _language_japanese:
+		return japanese_key_locations[location];
+	case _language_english:
+		return key_code;
+	}
+
+	return key_code;
+}
+
+bool s_controller_settings_control::add_button(long device, long button, long msec_held, bool return_value_handled)
+{
+	if (button_count < NUMBEROF(buttons) && button_count >= 0)
+	{
+		buttons[button_count].device = device;
+		buttons[button_count].button = button;
+		buttons[button_count].modifier = msec_held;
+		button_count++;
+
+		return true;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 923, button_count >= 0);
+		match_assert(THIS_FILE, 924, return_value_handled || (button_count < NUMBEROF(buttons)));
+
+		return false;
+	}
+}
+
+
+// The two mode flags are checked separately. The second takes priority when both are set.
+void s_input_preset_options::initialize(s_controller_settings const *settings)
+{
+	match_assert(THIS_FILE, 1679, settings);
+
+	if (settings->flags.test(_controller_settings_flag_unknown13))
+		swap = true;
+	else
+		swap = false;
+
+	mode = 0;
+	if (settings->flags.test(_controller_settings_flag_unknown11))
+		mode = 1;
+	if (settings->flags.test(_controller_settings_flag_unknown12))
+		mode = 2;
+}
+
+bool s_input_preset_options::swap_buttons() const
+{
+	return swap;
+}
+
+bool s_input_preset_options::use_alternate_mode() const
+{
+	bool alternate = false;
+	switch (mode)
+	{
+	case 0:
+		break;
+	case 1:
+	case 2:
+		alternate = true;
+		break;
+	}
+	return alternate;
+}
+
+bool s_input_preset_options::use_second_mode() const
+{
+	return mode == 2;
+}
+
+// The semantic name of this controller preference is still unknown.
+real input_abstraction_get_player_setting_10(e_controller_index controller_index)
+{
+	match_assert(THIS_FILE, 2812, controller_index>=0 && controller_index<k_number_of_controllers);
+	return input_abstraction_globals.player_controller_settings[controller_index].unknown10;
+}
+
+struct s_input_stick
+{
+	real x;
+	real y;
+};
+
+void update_input_state(e_controller_index controller_index, gamepad_input_preferences *preferences, gamepad_state const *gamepad,
+	s_input_stick const *left_stick, s_input_stick const *right_stick, game_input_state *input);
+
+static inline real stick_absolute_value(real value)
+{
+	return (real)fabs(value);
+}
+
+void input_abstraction_update(void)
+{
+	static real const one_over_short_max = 1.0f / SHORT_MAX;
+	for (e_controller_index controller_index = first_controller(); controller_index != k_no_controller; controller_index = next_controller(controller_index))
+	{
+		s_input_stick left_stick;
+		s_input_stick right_stick;
+
+		left_stick.x = 0.0f;
+		left_stick.y = 0.0f;
+		right_stick.x = 0.0f;
+		right_stick.y = 0.0f;
+
+		gamepad_input_preferences *preferences = &input_abstraction_globals.player_controller_settings[controller_index];
+		game_input_state *input = &input_abstraction_globals.input_state[controller_index];
+		gamepad_state const *gamepad = input_get_gamepad_state((short)controller_index);
+
+		if (gamepad)
+		{
+			if (!preferences->unknown17C0)
+			{
+				real left_angle;
+				real right_angle;
+
+				{
+					point2d const *stick_position = &gamepad->sticks[_gamepad_stick_left];
+					real y = stick_position->y;
+					real x = stick_position->x;
+					real ooscale;
+
+					left_angle = arctangent(y, x);
+					ooscale = 1.0f / MAX(stick_absolute_value(sine(left_angle)), stick_absolute_value(cosine(left_angle)));
+					left_stick.x = PIN(x * (real)one_over_short_max * ooscale, -1.0f, 1.0f);
+					left_stick.y = PIN(y * (real)one_over_short_max * ooscale, -1.0f, 1.0f);
+				}
+
+				{
+					point2d const *stick_position = &gamepad->sticks[_gamepad_stick_right];
+					real y = stick_position->y;
+					real x = stick_position->x;
+					real ooscale;
+
+					right_angle = arctangent(y, x);
+					ooscale = 1.0f / MAX(stick_absolute_value(sine(right_angle)), stick_absolute_value(cosine(right_angle)));
+					right_stick.x = PIN(x * (real)one_over_short_max * ooscale, -1.0f, 1.0f);
+					right_stick.y = PIN(y * (real)one_over_short_max * ooscale, -1.0f, 1.0f);
+				}
+			}
+			else
+			{
+				left_stick.x = PIN(gamepad->sticks[_gamepad_stick_left].x * one_over_short_max, -1.0f, 1.0f);
+				left_stick.y = PIN(gamepad->sticks[_gamepad_stick_left].y * one_over_short_max, -1.0f, 1.0f);
+				right_stick.x = PIN(gamepad->sticks[_gamepad_stick_right].x * one_over_short_max, -1.0f, 1.0f);
+				right_stick.y = PIN(gamepad->sticks[_gamepad_stick_right].y * one_over_short_max, -1.0f, 1.0f);
+			}
+
+			if (!input_abstraction_globals.controller_available[controller_index])
+			{
+				input_abstraction_globals.controller_available[controller_index] = true;
+			}
+		}
+		else
+		{
+			if (input_abstraction_globals.controller_available[controller_index])
+			{
+				/* the controller was unplugged: nothing is displayed */
+			}
+
+			input_abstraction_globals.controller_available[controller_index] = false;
+		}
+
+		update_input_state(controller_index, preferences, gamepad, &left_stick, &right_stick, input);
+	}
+}
+
+void input_abstraction_read_control_file(FILE *f, gamepad_input_preferences *preferences)
+{
+	match_assert(THIS_FILE, 1131, f);
+
+	long error_code = fseek(f, 0, SEEK_END);
+	match_vassert(THIS_FILE, 1133, error_code == 0, "Error seeking in file");
+	long file_size = ftell(f);
+	error_code = fseek(f, 0, SEEK_SET);
+	match_vassert(THIS_FILE, 1136, error_code == 0, "Error seeking in file");
+
+	char *file_data = (char *)match_malloc(THIS_FILE, 1139, file_size);
+	unsigned long bytes_read = fread(file_data, 1, file_size, f);
+	file_parser fp(file_data, bytes_read, "\r\n");
+	long device = NONE;
+
+	while (fp.try_to_advance_line() && !fp.end_of_line)
+	{
+		if (fp.get_first_character() == ';')
+		{
+			continue;
+		}
+		else if (fp.get_first_character() == '[')
+		{
+			char raw_heading[MAXIMUM_CONTROL_FILE_FIELD_LENGTH];
+
+			fp.get_string(raw_heading, sizeof(raw_heading), ']');
+
+			char const *heading = &raw_heading[1];
+
+			if (!csstricmp("keyboard_button_map", heading))
+			{
+				device = _input_device_keyboard;
+			}
+			else if (!csstricmp("mouse_button_map", heading))
+			{
+				device = _input_device_mouse;
+			}
+			else if (!csstricmp("gamepad_button_map", heading))
+			{
+				device = _input_device_gamepad;
+			}
+			else if (!csstricmp("general", heading))
+			{
+				device = NONE;
+			}
+			else
+			{
+				error(_error_silent, "invalid heading: \"[%s]\"", heading);
+				device = NONE;
+			}
+		}
+		else
+		{
+			char var[MAXIMUM_CONTROL_FILE_FIELD_LENGTH];
+			char val[MAXIMUM_CONTROL_FILE_FIELD_LENGTH];
+
+			fp.get_string(var, sizeof(var), '=');
+
+			if (!fp.end_of_line)
+			{
+				if (device == NONE)
+				{
+					if (!csstricmp("debug_keys_enabled", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						debug_keys_enable(temp != 0);
+					}
+					else if (!csstricmp("mouse_acceleration", var))
+					{
+						fp.get_real(&preferences->mouse_acceleration, '\t');
+					}
+					else if (!csstricmp("mouse_yaw_rate", var))
+					{
+						fp.get_real(&preferences->mouse_yaw_rate, '\t');
+					}
+					else if (!csstricmp("mouse_pitch_rate", var))
+					{
+						fp.get_real(&preferences->mouse_pitch_rate, '\t');
+					}
+					else if (!csstricmp("gamepad_yaw_rate", var))
+					{
+						fp.get_real(&preferences->yaw_rate, '\t');
+					}
+					else if (!csstricmp("gamepad_pitch_rate", var))
+					{
+						fp.get_real(&preferences->pitch_rate, '\t');
+					}
+					else if (!csstricmp("binary_yaw_rate", var))
+					{
+						fp.get_real(&preferences->binary_yaw_rate, '\t');
+					}
+					else if (!csstricmp("binary_pitch_rate", var))
+					{
+						fp.get_real(&preferences->binary_pitch_rate, '\t');
+					}
+					else if (!csstricmp("gamepad_axial_deadzone_left_x", var))
+					{
+						fp.get_short_integer(&preferences->dead_zone_left[0], '\t');
+					}
+					else if (!csstricmp("gamepad_axial_deadzone_left_y", var))
+					{
+						fp.get_short_integer(&preferences->dead_zone_left[1], '\t');
+					}
+					else if (!csstricmp("gamepad_axial_deadzone_right_x", var))
+					{
+						fp.get_short_integer(&preferences->dead_zone_right[0], '\t');
+					}
+					else if (!csstricmp("gamepad_axial_deadzone_right_y", var))
+					{
+						fp.get_short_integer(&preferences->dead_zone_right[1], '\t');
+					}
+					else if (!csstricmp("stick_threshold", var))
+					{
+						fp.get_real(&preferences->stick_threshold, '\t');
+					}
+					else if (!csstricmp("mouse_delta_threshold", var))
+					{
+						fp.get_real(&preferences->mouse_delta_threshold, '\t');
+					}
+					else if (!csstricmp("mouse_wheel_threshold", var))
+					{
+						fp.get_real(&preferences->mouse_wheel_threshold, '\t');
+					}
+					else if (!csstricmp("gamepad_invert_look", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						preferences->invert_look = temp ? true : false;
+					}
+					else if (!csstricmp("mouse_invert_look", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						preferences->mouse_invert_look = temp ? true : false;
+					}
+					else if (!csstricmp("invert_aircraft_control", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						preferences->invert_aircraft_control = temp ? true : false;
+					}
+					else if (!csstricmp("invert_dual_wield", var))
+					{
+						short temp = 0;
+
+						fp.get_short_integer(&temp, '\t');
+						preferences->invert_dual_wield = temp ? true : false;
+					}
+					else
+					{
+						error(_error_silent, "invalid [general] variable: \"%s\"", var);
+					}
+				}
+				else
+				{
+					long game_control = NONE;
+
+					for (long control_index = 0; control_index < NUMBEROF(control_names); control_index++)
+					{
+						if (!csstricmp(control_names[control_index], var))
+						{
+							game_control = control_index;
+							break;
+						}
+					}
+
+					if (game_control != NONE)
+					{
+						char const **current_input_strings = NULL;
+						long current_input_strings_count = 0;
+
+						get_input_strings(device, &current_input_strings, &current_input_strings_count);
+						fp.get_string(val, sizeof(val), '>');
+
+						char *space = strchr(val, ' ');
+
+						if (space)
+						{
+							*space = '\0';
+						}
+
+						space = strchr(val, '\t');
+
+						if (space)
+						{
+							*space = '\0';
+						}
+
+						bool found = false;
+
+						for (long button = 0; button < current_input_strings_count; button++)
+						{
+							if (!csstricmp(current_input_strings[button], val))
+							{
+								long msec_held = 0;
+
+								if (!fp.end_of_line)
+								{
+									fp.get_long_integer(&msec_held, '\t');
+								}
+
+								if (msec_held)
+								{
+									switch (device)
+									{
+									case _input_device_mouse:
+										if (button >= _mouse_delta_x_left && button <= _mouse_delta_w_back)
+										{
+											error(_error_silent, "button \"%s\" cannot be held", val);
+										}
+										break;
+									case _input_device_gamepad:
+										if (button >= _gamepad_left_stick_up && button <= _gamepad_right_stick_right)
+										{
+											error(_error_silent, "button \"%s\" cannot be held", val);
+										}
+										break;
+									}
+								}
+
+								bool added = preferences->controls[game_control].add_button(device, button, msec_held, true);
+
+								if (!added)
+								{
+									error(_error_silent, "Too many buttons assigned to game function \"%s\".  Could not assign \"%s\"", var, val);
+								}
+
+								found = true;
+								break;
+							}
+						}
+
+						if (!found)
+						{
+							error(_error_silent, "bad button: \"%s\"", val);
+							error(_error_silent, "perhaps this line belongs under another device heading");
+						}
+					}
+					else
+					{
+						error(_error_silent, "bad game function: \"%s\"", var);
+					}
+				}
+			}
+		}
+	}
+
+	preferences->active_input = _input_type_mouse_and_keyboard;
+	match_free(THIS_FILE, 1368, file_data);
 }
