@@ -23,6 +23,13 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\ai\\actor_moving_vehicle_nondirectional_flying.cpp"
 
+/* ---------- prototypes */
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 /* ---------- globals */
 
 char *g_nondirectional_flying_movement_mode_names[k_nondirectional_flying_mode_count] =
@@ -34,8 +41,6 @@ char *g_nondirectional_flying_movement_mode_names[k_nondirectional_flying_mode_c
 };
 
 static real max_k = 0.5f;
-static profile_section ai_moving_nondirectional_flying_section = { "ai_moving_nondirectional_flying", NONE, true };
-
 __declspec(noinline) float normalize2d(union real_vector2d *v);
 
 /* ---------- public code */

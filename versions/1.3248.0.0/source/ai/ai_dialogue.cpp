@@ -2066,6 +2066,11 @@ short dialogue_choose_option(dialogue_option *options, short num_options)
 	return result;
 }
 
+void ai_dialogue_dispose_from_old_map(void)
+{
+	data_make_invalid(vocalization_record_data);
+}
+
 void ai_dialogue_handle_ai_reset(void)
 {
 	c_data_iterator<s_vocalization_record> iterator;
