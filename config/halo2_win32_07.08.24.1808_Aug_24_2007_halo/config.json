@@ -29,12 +29,14 @@
     "source_cflags": {
         "versions/07.08.24.1808/source/interface/": "interface",
         "versions/07.08.24.1808/source/sound/game_sound_definitions.cpp": "game_random_precompiled",
-        "versions/07.08.24.1808/source/ai/actor_perception.cpp": "game_perception_precompiled",
+        "versions/07.08.24.1808/source/ai/actor_perception.cpp": "game_stl_headers",
+        "versions/07.08.24.1808/source/ai/behavior.cpp": "game_stl_headers",
+        "versions/07.08.24.1808/source/sound/sound_manager.cpp": "game_stl_headers",
         "versions/07.08.24.1808/source/rasterizer/rasterizer_liquid.cpp": "game_headers",
-        "versions/07.08.24.1808/source/physics/impacts.cpp": "game_headers",
+        "versions/07.08.24.1808/source/physics/impacts.cpp": "game_stl_headers",
         "versions/07.08.24.1808/source/cseries/cseries.cpp": "game_headers",
         "versions/07.08.24.1808/source/networking/logic/network_session_interface.cpp": "game_headers",
-        "versions/07.08.24.1808/source/objects/objects.cpp": "game_headers",
+        "versions/07.08.24.1808/source/objects/objects.cpp": "game_stl_headers",
         "versions/07.08.24.1808/source/scenario/scenario_fog.cpp": "game_headers",
         "versions/07.08.24.1808/source/objects/damage.cpp": "game_headers",
         "versions/07.08.24.1808/source/effects/effects.cpp": "game_headers",
@@ -106,9 +108,10 @@
             "base": "game",
             "flags": ["/Ycmath/random_math.h"]
         },
-        "game_perception_precompiled": {
+        // The same with the standard library in front, see cseries/stl_headers.h
+        "game_stl_headers": {
             "base": "game",
-            "flags": ["/Ycunits/vehicles.h"]
+            "flags": ["/FIcseries/stl_headers.h", "/Yucseries/stl_headers.h"]
         },
         "interface": {
             "base": "game",

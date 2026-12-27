@@ -57,6 +57,30 @@ c_network_adapter_edit_list::c_network_adapter_edit_list(short controller_mask) 
 	connect(&m_item_selected_signal, &m_item_selected_slot);
 }
 
+void c_network_adapter_edit_list::initialize()
+{
+	reset_list_item_indices();
+
+	long item_index = user_interface_networking_get_network_adapter_index();
+
+	if (item_index == NONE)
+	{
+		item_index = 0;
+	}
+	else
+	{
+		item_index++;
+	}
+
+	transfer_focus_to_child(get_children());
+	send_highlighted_signal_for_item(get_children());
+
+	for (; item_index > 0; item_index--)
+	{
+		advance_list(1);
+	}
+}
+
 /* The first item is the default adapter. */
 void get_network_adapter_item_name(long item_index, wchar_t *string, unsigned long string_count)
 {
