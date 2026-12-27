@@ -70,7 +70,23 @@ def adapt_header(name, text):
         text = text.replace("virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);",
                             "virtual bool receive_out_of_band_packet(transport_address const *incoming_address, c_bitstream *packet);\n"
                             "\tvirtual unsigned long get_last_receive_time() const;")
+    if name == "networking/messages/network_message_handler.h":
+        text = text.replace("void handle_out_of_band_message(",
+                            "static void h2a2_send_session(transport_address const *incoming_address);\n\tvoid handle_out_of_band_message(")
     if name == "networking/messages/network_messages.h":
+        text = text.replace("struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;",
+                            "struct s_network_message_session_boot\n{\n\ts_transport_secure_identifier session_id;\n\tbyte boot_reason;")
+        text = text.replace("s_transport_secure_address boot_peer_address;",
+                            "s_transport_secure_address boot_peer_address;\n\tbyte boot_reason;")
+        text = text.replace("bool peer_map_updated;",
+                            "bool peer_s3d_map_updated;\n\tsigned char peer_s3d_map_status;\n\tbool peer_map_updated;")
+        text = text.replace("bool peer_in_session;", "bool peer_in_session;\n\tbool peer_connection_state_is_established;")
+        # Session parameter message sizes agree between registration and channel dispatch.
+        for kind, start, count in (("update", "long incremental_update_number;", "0x22D0 - 16"),
+                                   ("request", "s_transport_secure_identifier session_id;", "0x1110 - 8")):
+            offset = text.index(start, text.index("struct s_network_message_parameters_" + kind + "\n{")) + len(start)
+            text = text[:offset] + "\n\tbyte unknown[" + count + "];" + text[text.index("\n};", offset):]
+        text += '\nstatic_assert(sizeof(s_network_message_membership_update) == 0x3A78);\n'
         text = text.replace("_network_message_broadcast_search,", "_network_message_broadcast_search,\n\t_network_message_directed_search,")
         text = text.replace("\t_network_message_synchronous_join,\n\t_network_message_synchronous_gamestate,\n", "")
         text = text.replace("struct s_network_message_connect_request\n{",
@@ -270,7 +286,7 @@ struct s_cache_file_header
         text = text.replace("struct s_game_results_player_data\n{", "struct s_game_results_player_data\n{\n\ts_game_results_player_data();")
         # game_results_initialize supplies the updated statistic and medal counts.
         text = text.replace("k_game_results_statistic_count\n", "k_game_results_statistic_count = 54\n")
-        text = text.replace("k_game_results_medal_count\n", "_game_results_medal_oddball_first_pickup = 91,\n\tk_game_results_medal_count = 103\n")
+        text = text.replace("k_game_results_medal_count\n", "_game_results_medal_ctf_first_pickup = 19,\n\t_game_results_medal_oddball_first_pickup = 91,\n\tk_game_results_medal_count = 103\n")
         text = text.replace("struct s_game_results\n{", "struct s_game_results\n{\n\tlong unknown0;")
         text = text.replace("short score;\n};", "short score;\n\tlong ticks_played;\n};", 1)
         text += """
@@ -321,6 +337,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
                             "\tlong explicit_pixel_data_size;\n\tbyte unknown2c[20];\n\tlong cache_block_index[k_texture_size_count];")
         text += '\nstatic_assert(sizeof(bitmap_data) == 0xa8, "bitmap_data");\n'
     elif name == "saved_games/game_variant.h":
+        text = text.replace("k_ctf_variant_flag_count", "_ctf_variant_flag_emblem_bit,\n\tk_ctf_variant_flag_count")
         text = text.replace("k_last_usable_game_engine_type = _game_engine_type_assault",
                             "k_last_usable_game_engine_type = _game_engine_type_infection")
         text = text.replace("\tk_number_of_game_engine_types,",
@@ -600,7 +617,12 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("word juggernaut_team_flags;", "word juggernaut_team_flags;\n\tbyte unknown4[64];")
         text += '\nstatic_assert(sizeof(s_juggernaut_globals) == 0x44, "s_juggernaut_globals");\n'
     elif name == "simulation/game_interface/simulation_game_engine_ctf.h":
-        text = text.replace("_simulation_ctf_update_player_that_placed_bombs_bit,", "_simulation_ctf_update_player_that_placed_bombs_bit = 11,")
+        text = text.replace("_simulation_ctf_update_player_that_placed_bombs_bit,",
+                            "_simulation_ctf_update_player_emblem_for_flag_bit,\n\t_simulation_ctf_update_player_that_placed_bombs_bit,")
+        text = text.replace("long absolute_player_that_placed_bomb[",
+                            "long absolute_player_emblem_for_flag[k_multiplayer_team_designator_count];\n\tlong absolute_player_that_placed_bomb[")
+        text = text.replace("bool unknown80;", "bool unknownA4;")
+        text += '\nstatic_assert(sizeof(s_ctf_engine_state_data) == 0xA8, "s_ctf_engine_state_data");\n'
     elif name == "game/game_engine_territories.h":
         # The 16 player records occupy [0x90, 0x150), with a 12-byte stride.
         text = text.replace("byte progress;", "byte progress;\n\tbyte unknown7[5];")
@@ -638,11 +660,17 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         # game_options_match compares each player's machine identifier with
         # the local one at 0xAB1 as a single 64-bit value.
         text = text.replace("byte identifier[6];", "byte identifier[8];")
+    elif name == "items/weapons.h":
+        # weapon_build_weapon_interface_state clears 0x3C bytes and writes
+        # the first 10-byte magazine record at +0x28 after the count at +0x24.
+        text = text.replace("short magazine_count;\n\tweapon_interface_magazine_state",
+                            "short magazine_count;\n\tbyte unknown26[2];\n\tweapon_interface_magazine_state")
+        text += '\nstatic_assert(sizeof(weapon_interface_state) == 0x3C, "weapon_interface_state");\n'
     elif name == "game/game_options.h":
         # game_options_new, game_options_match and game_options_verify agree on
         # the offsets of the path (0xA8), variant (0x2C4) and players (0xABC).
         text = text.replace("e_campaign_id campaign_id;", "byte unknown7E[0x22];\n\te_campaign_id campaign_id;")
-        text = text.replace("short campaign_difficulty;", "byte unknown2B9[5];\n\tshort campaign_difficulty;")
+        text = text.replace("short campaign_difficulty;", "byte unknown2B9;\n\tshort game_playback;\n\tbyte unknown2BC[2];\n\tshort campaign_difficulty;")
         text = text.replace("game_machine_options machines;", "byte unknown3F8[0x62C];\n\tgame_machine_options machines;")
         text += '\nstatic_assert(sizeof(game_player_options) == 0xD4, "game_player_options");\n'
         text += 'static_assert(sizeof(game_options) == 0x1800, "game_options");\n'
