@@ -104,7 +104,7 @@ base 00400000
 00404030 f hand blamlibWin32Halo2PC_Cache_Debug:pc_geometry_cache.obj ?stats_add_missed_resource@c_prediction_stats@@SAXJ@Z
 00404070 f hand blamlibWin32Halo2PC_Cache_Debug:pc_geometry_cache.obj ?geometry_cache_block_load@@YA_NPAUgeometry_block_info@@@Z
 004040b0 f hand blamlibWin32Halo2PC_Cache_Debug:predicted_resources.obj ?sound_cache_sound_predict@@YAKJPAUs_sound_permutation_chunk@@@Z
-004040d0 f place blamlibWin32Halo2PC_Cache_Debug:shell_windows.obj ??0s_achievement_event@@QAE@XZ
+004040d0 f hand blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?pointer_from_address@@YAPAXI@Z
 004040e0 fs code blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?licensing_is_valid@@YA_NXZ
 00404190 fs hand blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?licensing_get@@YA_NJ@Z
 00404230 fs hand blamlibWin32Halo2PC_Cache_Debug:main_game.obj ?licensing_set@@YAXJ_N@Z
@@ -28284,7 +28284,6 @@ base 00400000
 00acba50 d hand -:- __real@41b40000
 00acba58 d hand -:- __real@40c0000000000000
 00acba60 d hand -:- __real@3e800000
-00acba60 ds ref -:- _g_maximum_contact_point_distance_in_impact_without_checking_normal_squared
 00acba64 d hand -:- ??_C@_03DFOJBGAL@?$CK?4?2?$AA@
 00acba68 d hand -:- ??_C@_0EA@BIIONJKD@IN_RANGE?$CIsource?9?$DOm_state?0?50?0?5k_n@
 00acbaa8 d hand -:- ??_C@_0BE@JEFDHGHA@out_platform_status?$AA@
@@ -38687,6 +38686,7 @@ base 00400000
 00bc4de8 d hand -:- ??_C@_0CF@IMLJPAPB@node_matrices?5?$CG?$CG?5node_matrix_cou@
 00bc4e10 d hand -:- ??_C@_0DG@EGOCAHJH@original_orientations?5?$CG?$CG?5origina@
 00bc4e48 d hand -:- ??_C@_0DB@HIHIOFIB@node_orientations?5?$CG?$CG?5current_ori@
+00bc4e7c ds hand objectslibWin32Halo2PC_Cache_Debug:unit_action_system.obj _k_smash_forward_velocity
 00bc4e80 ds ref -:- _k_unit_interpolation_time_short
 00bc4e8c ds ref -:- _k_grenade_fumble_velocity_lower_bound
 00bc4e90 ds ref -:- _k_grenade_fumble_velocity_upper_bound

@@ -70,6 +70,11 @@
 #define THIS_FILE "..\\units\\unit_action_system.cpp"
 
 static real const k_fire_timer_length = 0.3f;
+#ifndef TAG_BUILD
+static real const k_smash_forward_velocity = 0.3f;
+#else
+#define k_smash_forward_velocity (0.1f * k_smash_horizontal_velocity)
+#endif
 static real const k_unit_interpolation_time_short = 0.1f;
 static real const k_unit_interpolation_time_medium = 0.2f;
 static real const k_grenade_fumble_velocity_lower_bound = 0.6f;
@@ -4443,12 +4448,12 @@ static bool unit_action_smash_update(long unit_index, long action_type)
 
 						case _action_smash_left:
 							scale_vector3d(&left, k_smash_horizontal_velocity, &velocity_offset);
-							point_from_line3d((real_point3d *)&velocity_offset, &forward, 0.1f * k_smash_horizontal_velocity, (real_point3d *)&velocity_offset);
+							point_from_line3d((real_point3d *)&velocity_offset, &forward, k_smash_forward_velocity, (real_point3d *)&velocity_offset);
 							break;
 
 						case _action_smash_right:
 							scale_vector3d(&left, -k_smash_horizontal_velocity, &velocity_offset);
-							point_from_line3d((real_point3d *)&velocity_offset, &forward, 0.1f * k_smash_horizontal_velocity, (real_point3d *)&velocity_offset);
+							point_from_line3d((real_point3d *)&velocity_offset, &forward, k_smash_forward_velocity, (real_point3d *)&velocity_offset);
 							break;
 					}
 
