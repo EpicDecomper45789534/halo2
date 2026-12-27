@@ -23,3 +23,5 @@ MCC_BINARY(atan2)
 }
 inline float abs(float f) { return fabsf(f); }
 inline double abs(double d) { return fabs(d); }
+// The library has a template for mixed arguments. It converts both after they are evaluated.
+template<typename type0, typename type1> inline double fmod(type0 x, type1 y) { return fmod((double)x, (double)y); }

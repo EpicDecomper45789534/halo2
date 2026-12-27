@@ -335,6 +335,7 @@ struct _object_datum
 	char structure_bsp_index;
 	char multiplayer_spawn_monitor_index;
 	c_object_bsp_placement_policy bsp_placement_policy;
+	char creator_model_variant_index; /* of the object that was creator_object_index in object_new */
 	long havok_component_index;
 	long local_physics_space_object_index;
 	long last_motion_time;
@@ -508,7 +509,7 @@ long cluster_get_next_noncollideable_object_and_payload(long *reference_index, s
 short object_get_first_cluster(object_cluster_iterator *iterator, long object_index);
 short object_get_next_cluster(object_cluster_iterator *iterator, long object_index);
 string_id object_get_attachment_marker_name(long object_index, short attachment_index);
-short internal_object_get_markers_by_string_id(long object_index, string_id name, object_marker *markers, short maximum_marker_count, bool local_markers_only);
+short internal_object_get_markers_by_string_id(long object_index, string_id name, object_marker *markers, short maximum_marker_count, bool local_markers_only, bool render);
 short object_get_local_markers_by_string_id(long object_index, string_id name, object_marker *markers, short maximum_marker_count);
 void object_detach_from_node(long object_index, real_matrix4x3 const *parent_node_matrix);
 void object_stop_having_parent(long object_index);
@@ -599,6 +600,7 @@ long object_count(long object_type_flags, unsigned char object_header_flags);
 real_matrix4x3 const *object_compute_render_time_node_matrices(long object_index, long render_model_index, byte const *region_mesh_indices, real_matrix4x3 const *input_node_matrices);
 long object_index_from_name_index(short name_index);
 real_matrix4x3 *object_get_node_matrix(long object_index, short node_index);
+void object_get_node_matrix_render(long object_index, short node_index, real_matrix4x3 *matrix);
 short objects_in_sphere(unsigned long class_flags, unsigned long type_flags, location const *location, real_point3d const *center, real radius, long *object_indices, short maximum_count);
 void object_get_region_information(long object_index, long *region_count, char **region_permutation_indices, char **region_render_permutation_indices, object_region_information **region_information);
 real_matrix4x3 *object_get_node_matrices(long object_index, long *out_node_count);
@@ -772,4 +774,5 @@ inline void object_get_bounding_sphere(long object_index, real_point3d *center, 
 
 #endif // __OBJECTS_H__
 
+static_assert(offsetof(object_datum, object.havok_component_index) == 0xB4, "object_datum");
 static_assert(sizeof(object_datum) == 0x130, "object_datum");
