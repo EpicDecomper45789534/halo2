@@ -267,7 +267,6 @@ void rasterizer_widgets_dispose(void);
 void rasterizer_text_dispose(void);
 
 bool rasterizer_get_video_support(void);
-HRESULT rasterizer_get_adapter_memory_size(long *megabytes);
 static HWND rasterizer_window_initialize(void);
 static bool rasterizer_device_initialize(rasterizer_device_parameters const *parameters, bool reset);
 static int __cdecl compare_textures_by_last_use(void const *a, void const *b);
@@ -524,6 +523,8 @@ bool rasterizer_get_video_support(void)
 	if (success)
 	{
 		rasterizer_get_adapter_memory_size((long *)&g_system_capabilities.video_memory_size);
+		/* The original checks the previous HRESULT again, ignoring the memory query result. */
+		success= SUCCEEDED(hr);
 		if (g_system_capabilities.video_memory_size < 0x20000000)
 		{
 			g_system_capabilities.video_memory_size= 0x20000000;
