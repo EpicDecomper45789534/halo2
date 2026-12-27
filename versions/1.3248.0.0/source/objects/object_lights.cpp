@@ -352,7 +352,7 @@ static long lights_flying_lighting_at_point(long flags, long object_index, real_
 
 				normalize3d(&to_sun);
 
-				collision_log_begin_user(THIS_FILE, 549, _collision_user_structure_lighting);
+				collision_log_begin_user(THIS_FILE, 434, _collision_user_structure_lighting);
 
 				{
 					bool hit;
@@ -367,7 +367,7 @@ static long lights_flying_lighting_at_point(long flags, long object_index, real_
 					}
 				}
 
-				collision_log_end_user(THIS_FILE, 562);
+				collision_log_end_user(THIS_FILE, 447);
 
 				if (!hit_sky)
 				{
@@ -524,7 +524,7 @@ long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, r
 
 			if (vertex_buffer)
 			{
-				byte *vertices = (byte *)vertex_buffer->base_address + vertex_buffer->actual_vertex_offset_bytes;
+				byte *vertices = vertex_buffer->get_base_address(vertex_buffer->actual_vertex_offset_bytes, 0, 1);
 				bool compressed = vertex_buffer->type == _rasterizer_vertex_declaration_pca_weights_compressed;
 				bool sampled = false;
 
@@ -797,7 +797,7 @@ inline bool sample_lightmap(
 {
 	bool result = false;
 
-	match_assert(THIS_FILE, 132, geometry.object_index!=NONE || geometry.instance_index!=NONE || geometry.cluster_index!=NONE);
+	match_assert(THIS_FILE, 129, geometry.object_index!=NONE || geometry.instance_index!=NONE || geometry.cluster_index!=NONE);
 
 	if (geometry.object_index == NONE)
 	{
@@ -818,13 +818,13 @@ inline bool sample_lightmap(
 			is_instance = false;
 
 			lightmap = global_structure_lightmap_get();
-			match_assert(THIS_FILE, 150, lightmap);
+			match_assert(THIS_FILE, 147, lightmap);
 			lightmap_group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
 
 			if (geometry.instance_index != NONE)
 			{
 				lightmap_geometry_render_info const *lightmap_info = TAG_BLOCK_GET_ELEMENT(&lightmap_group->instance_render_infos, geometry.instance_index, lightmap_geometry_render_info);
-				match_assert(THIS_FILE, 156, lightmap_info);
+				match_assert(THIS_FILE, 153, lightmap_info);
 
 				lightmap_page_index = lightmap_info->palette_index;
 				lightmap_bitmap_index = lightmap_info->bitmap_index;
@@ -833,7 +833,7 @@ inline bool sample_lightmap(
 			else
 			{
 				lightmap_geometry_render_info const *lightmap_info = TAG_BLOCK_GET_ELEMENT(&lightmap_group->cluster_render_infos, geometry.cluster_index, lightmap_geometry_render_info);
-				match_assert(THIS_FILE, 164, lightmap_info);
+				match_assert(THIS_FILE, 161, lightmap_info);
 
 				lightmap_page_index = lightmap_info->palette_index;
 				lightmap_bitmap_index = lightmap_info->bitmap_index;
@@ -841,7 +841,7 @@ inline bool sample_lightmap(
 			}
 
 			geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&cluster_data->section.parts, geometry.part_index, geometry_part);
-			geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 171, global_structure_bsp_get())->materials, part->material_index, geometry_material);
+			geometry_material const *material = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 168, global_structure_bsp_get())->materials, part->material_index, geometry_material);
 			diffuse_map_index = geometry_material_get_diffuse_map_index(material);
 
 			real_rgb_color lightmap_color = *global_real_rgb_grey;
@@ -909,13 +909,14 @@ void calculate_lightmap_uv(
 	if (vertex_buffer)
 	{
 		word const *triangle_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
-		match_assert(THIS_FILE, 1449, triangle_indices);
+		match_assert(THIS_FILE, 1222, triangle_indices);
 
 		if (!compressed)
 		{
-			real_point2d const *uv0 = &((real_point2d const *)vertex_buffer->base_address)[triangle_indices[0]];
-			real_point2d const *uv1 = &((real_point2d const *)vertex_buffer->base_address)[triangle_indices[1]];
-			real_point2d const *uv2 = &((real_point2d const *)vertex_buffer->base_address)[triangle_indices[2]];
+			byte const *base_address = vertex_buffer->get_base_address(0, 0, sizeof(real_point2d));
+			real_point2d const *uv0 = &((real_point2d const *)base_address)[triangle_indices[0]];
+			real_point2d const *uv1 = &((real_point2d const *)base_address)[triangle_indices[1]];
+			real_point2d const *uv2 = &((real_point2d const *)base_address)[triangle_indices[2]];
 
 			*u = shade_scalar(uv0->x, uv1->x, uv2->x, s, t);
 			*v = shade_scalar(uv0->y, uv1->y, uv2->y, s, t);
@@ -926,12 +927,13 @@ void calculate_lightmap_uv(
 			real_point2d uv1;
 			real_point2d uv2;
 
-			uv0.x = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[0]].u);
-			uv0.y = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[0]].v);
-			uv1.x = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[1]].u);
-			uv1.y = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[1]].v);
-			uv2.x = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[2]].u);
-			uv2.y = uncompress_int16_to_real(((compressed_uv const *)vertex_buffer->base_address)[triangle_indices[2]].v);
+			byte const *base_address = vertex_buffer->get_base_address(0, 0, sizeof(compressed_uv));
+			uv0.x = uncompress_int16_to_real(((compressed_uv const *)base_address)[triangle_indices[0]].u);
+			uv0.y = uncompress_int16_to_real(((compressed_uv const *)base_address)[triangle_indices[0]].v);
+			uv1.x = uncompress_int16_to_real(((compressed_uv const *)base_address)[triangle_indices[1]].u);
+			uv1.y = uncompress_int16_to_real(((compressed_uv const *)base_address)[triangle_indices[1]].v);
+			uv2.x = uncompress_int16_to_real(((compressed_uv const *)base_address)[triangle_indices[2]].u);
+			uv2.y = uncompress_int16_to_real(((compressed_uv const *)base_address)[triangle_indices[2]].v);
 
 			*u = shade_scalar(uv0.x, uv1.x, uv2.x, s, t);
 			*v = shade_scalar(uv0.y, uv1.y, uv2.y, s, t);
@@ -949,9 +951,9 @@ void calculate_diffuse_uv(
 {
 	rasterizer_vertex_buffer const *diffuse_vb = TAG_BLOCK_GET_ELEMENT(&section->vertex_buffers, 1, rasterizer_vertex_buffer);
 	word const *triangle_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
-	byte const *vertices = (byte const *)diffuse_vb->base_address + diffuse_vb->default_vertex_offset_bytes;
+	byte const *vertices = diffuse_vb->get_base_address(diffuse_vb->default_vertex_offset_bytes, 0, 1);
 
-	match_assert(THIS_FILE, 1484, triangle_indices);
+	match_assert(THIS_FILE, 1260, triangle_indices);
 
 	if (diffuse_vb->type == _rasterizer_vertex_declaration_texcoord)
 	{
@@ -1154,12 +1156,13 @@ bool sample_radiosity(
 		if (vertex_buffer->type == _rasterizer_vertex_declaration_incident_radiosity_compressed)
 		{
 			word const *triangle_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
-			match_assert(THIS_FILE, 1728, triangle_indices);
-			real_vector3d r0 = ((real_vector3d const *)vertex_buffer->base_address)[triangle_indices[0]];
-			real_vector3d r1 = ((real_vector3d const *)vertex_buffer->base_address)[triangle_indices[1]];
-			real_vector3d r2 = ((real_vector3d const *)vertex_buffer->base_address)[triangle_indices[2]];
+			match_assert(THIS_FILE, 1473, triangle_indices);
+			byte const *base_address = vertex_buffer->get_base_address(0, 0, sizeof(real_vector3d));
+			real_vector3d const *r0 = &((real_vector3d const *)base_address)[triangle_indices[0]];
+			real_vector3d const *r1 = &((real_vector3d const *)base_address)[triangle_indices[1]];
+			real_vector3d const *r2 = &((real_vector3d const *)base_address)[triangle_indices[2]];
 
-			shade_vector3d(&r0, &r1, &r2, s, t, radiosity);
+			shade_vector3d(r0, r1, r2, s, t, radiosity);
 			success = true;
 			break;
 		}
@@ -1197,16 +1200,17 @@ bool sample_lightmap_vert_color(
 	if (vertex_buffer)
 	{
 		word const *triangle_indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
-		match_assert(THIS_FILE, 1769, triangle_indices);
+		match_assert(THIS_FILE, 1516, triangle_indices);
 		real_rgb_color rgb0;
 		real_rgb_color rgb1;
 		real_rgb_color rgb2;
 
+		byte const *base_address = vertex_buffer->get_base_address(0, 0, sizeof(pixel32));
 		if (!color_compressed)
 		{
-			pixel32 pixel_color0 = ((pixel32 const *)vertex_buffer->base_address)[triangle_indices[0]];
-			pixel32 pixel_color1 = ((pixel32 const *)vertex_buffer->base_address)[triangle_indices[1]];
-			pixel32 pixel_color2 = ((pixel32 const *)vertex_buffer->base_address)[triangle_indices[2]];
+			pixel32 pixel_color0 = ((pixel32 const *)base_address)[triangle_indices[0]];
+			pixel32 pixel_color1 = ((pixel32 const *)base_address)[triangle_indices[1]];
+			pixel32 pixel_color2 = ((pixel32 const *)base_address)[triangle_indices[2]];
 
 			pixel32_to_real_rgb_color(pixel_color0, &rgb0);
 			pixel32_to_real_rgb_color(pixel_color1, &rgb1);
@@ -1214,9 +1218,9 @@ bool sample_lightmap_vert_color(
 		}
 		else
 		{
-			compressed_vertex_color c0 = ((compressed_vertex_color const *)vertex_buffer->base_address)[triangle_indices[0]];
-			compressed_vertex_color c1 = ((compressed_vertex_color const *)vertex_buffer->base_address)[triangle_indices[1]];
-			compressed_vertex_color c2 = ((compressed_vertex_color const *)vertex_buffer->base_address)[triangle_indices[2]];
+			compressed_vertex_color c0 = ((compressed_vertex_color const *)base_address)[triangle_indices[0]];
+			compressed_vertex_color c1 = ((compressed_vertex_color const *)base_address)[triangle_indices[1]];
+			compressed_vertex_color c2 = ((compressed_vertex_color const *)base_address)[triangle_indices[2]];
 
 			rgb0.red = c0.red / 255.0f;
 			rgb0.green = c0.green / 255.0f;
@@ -1252,7 +1256,7 @@ static bool sample_instance_vert_color(
 	lightmap_bucket_reference const *bucket_reference = NULL;
 	long offset = 0;
 
-	match_assert(THIS_FILE, 1824, index >=0 && index < group->instance_bucket_references.count);
+	match_assert(THIS_FILE, 1575, index >=0 && index < group->instance_bucket_references.count);
 	bucket_reference = TAG_BLOCK_GET_ELEMENT(&group->instance_bucket_references, index, lightmap_bucket_reference);
 	word const *offset_element = TAG_BLOCK_GET_ELEMENT(&bucket_reference->section_offsets, 0, word);
 
@@ -1260,7 +1264,7 @@ static bool sample_instance_vert_color(
 	{
 		lightmap_vertex_buffer_bucket *bucket = TAG_BLOCK_GET_ELEMENT(&group->geometry_buckets, bucket_reference->bucket_index, lightmap_vertex_buffer_bucket);
 
-		match_assert(THIS_FILE, 1831, bucket);
+		match_assert(THIS_FILE, 1582, bucket);
 
 		if (TEST_BIT(bucket->flags, _structure_lightmap_geometry_bucket_color_bit) && geometry_cache_block_load(&bucket->block_info))
 		{
@@ -1278,7 +1282,7 @@ static bool sample_instance_vert_color(
 	if (vertex_buffer)
 	{
 		word const *indices = TAG_BLOCK_GET_ELEMENT(&section->indices, triangle_index * 3, word);
-		byte const *color_data = (byte const *)vertex_buffer->base_address + offset;
+		byte const *color_data = vertex_buffer->get_base_address(offset, 0, 1);
 		real_rgb_color rgb0;
 		real_rgb_color rgb1;
 		real_rgb_color rgb2;
