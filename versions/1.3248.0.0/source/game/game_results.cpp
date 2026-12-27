@@ -1319,3 +1319,119 @@ bool game_results_incremental_update_decode(c_bitstream *bitstream, s_game_resul
 
 	return message_success;
 }
+
+void game_results_statistics_encode(c_bitstream *bitstream, s_integer_statistic_update const *statistic_updates, long statistics_count, s_integer_statistic_definition const *statistic_definitions, long statistics_definitions_count)
+{
+	match_assert(THIS_FILE, 2463, statistics_count==statistics_definitions_count);
+
+	bitstream->push_structure("statistics-update", NONE, 0);
+	for (long statistics_index = 0; statistics_index < statistics_count; statistics_index++)
+	{
+		bitstream->write_bool("statistic-valid", statistic_updates[statistics_index].valid);
+		if (statistic_updates[statistics_index].valid)
+		{
+			long value = statistic_updates[statistics_index].value;
+
+			if (value < statistic_definitions[statistics_index].minimum_value)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("game:results: statistics value %d below minimum %d for statistics %s, pinning value", value, statistic_definitions[statistics_index].minimum_value, statistic_definitions[statistics_index].name));
+			}
+			else if (value > statistic_definitions[statistics_index].maximum_value)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("game:results: statistics value %d exceeded maximum %d for statistics %s, pinning value", value, statistic_definitions[statistics_index].maximum_value, statistic_definitions[statistics_index].name));
+			}
+
+			value = PIN(value, statistic_definitions[statistics_index].minimum_value, statistic_definitions[statistics_index].maximum_value);
+
+			match_assert(THIS_FILE, 2495, (statistic_definitions[statistics_index].maximum_value-statistic_definitions[statistics_index].minimum_value+1)<=(1<<statistic_definitions[statistics_index].encoding_bits));
+
+			value -= statistic_definitions[statistics_index].minimum_value;
+			bitstream->write_integer(statistic_definitions[statistics_index].name, value, statistic_definitions[statistics_index].encoding_bits);
+		}
+	}
+	bitstream->pop_structure("statistics-update", NONE);
+}
+
+static bool game_results_get_player_position(long player_index, real_point3d *position_out)
+{
+	bool success = false;
+	player_datum *player = NULL;
+	long player_unit_index = NONE;
+	match_assert(THIS_FILE, 3623, player_index != NONE);
+	match_assert(THIS_FILE, 3209, position_out);
+
+	player = player_get(player_index);
+	if (player->unit_index != NONE)
+	{
+		player_unit_index = player->unit_index;
+	}
+	else if (player->dead_unit_index != NONE)
+	{
+		player_unit_index = player->dead_unit_index;
+	}
+
+	if (player_unit_index != NONE)
+	{
+		object_get_origin(player_unit_index, position_out);
+		success = true;
+	}
+
+	return success;
+}
+
+void game_results_insert_carry_event(long player_index, e_game_results_event_carry_type carry_type, long weapon_index)
+{
+	match_assert(THIS_FILE, 2368, player_index != NONE);
+	match_assert(THIS_FILE, 2369, IN_RANGE(carry_type, _game_results_event_carry_type_none+1, k_game_results_event_carry_type_count-1));
+
+	if (game_results_get_game_recording() && !game_results_globals.recording_paused)
+	{
+		unsigned long current_time = system_seconds();
+		/* an original bug: the unsigned subtraction is the wrong way around, so only events in the same second are dropped */
+		if (game_results_globals.game_event_timer - current_time > 3)
+		{
+			bool position_query_success = true;
+			s_game_results_event event = {};
+
+			event.type = _game_results_event_type_carry;
+			event.player_references[0] = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+			event.player_references[1] = NONE;
+			event.time = system_seconds() - game_results_globals.results.start_time;
+			event.data.carry.type = carry_type;
+			event.data.carry.weapon_index = weapon_index;
+
+			position_query_success = game_results_get_player_position(player_index, &event.data.carry.position);
+			if (position_query_success)
+			{
+				game_results_insert_event(&event);
+			}
+
+			game_results_globals.game_event_timer = current_time;
+		}
+	}
+}
+
+void game_results_insert_score_event(long player_index, e_game_results_event_score_type score_type, long weapon_index)
+{
+	match_assert(THIS_FILE, 2336, player_index != NONE);
+	match_assert(THIS_FILE, 2337, IN_RANGE(score_type, _game_results_event_score_type_none+1, k_game_results_event_score_type_count-1));
+
+	if (game_results_get_game_recording() && !game_results_globals.recording_paused)
+	{
+		bool position_query_success = false;
+		s_game_results_event event = {};
+
+		event.type = _game_results_event_type_score;
+		event.player_references[0] = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+		event.player_references[1] = NONE;
+		event.time = system_seconds() - game_results_globals.results.start_time;
+		event.data.score.type = score_type;
+		event.data.score.weapon_index = weapon_index;
+
+		position_query_success = game_results_get_player_position(player_index, &event.data.score.position);
+		if (position_query_success)
+		{
+			game_results_insert_event(&event);
+		}
+	}
+}
