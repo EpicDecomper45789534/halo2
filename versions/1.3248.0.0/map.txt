@@ -139,6 +139,8 @@
 # 180cc4360 ?async_idle by main_loop_body and sound_cache_close
 # 180cc5f20 ?simple_yield_function by async_yield_until_done and async_yield_until_done_attributed
 # 180cc7750 ?compare_cache_file_tag_groups by cache_files_find_tag_group
+# 180cca2a0 ?tag_load_missing_tags_report by scenario_load and scenario_load_attempt
+# 180cca2b0 ?tag_load_missing_tags_reset by main_tag_load_begin at 180cd0220
 # 180ccb370 ?main_time_get_tick_limit_factor by caller 180d60130
 # 180ccb5d0 ?main_time_throttle by main_loop_pregame at 180c78f60 and main_loop_blocking_load at 180c78460
 # 180ccffc0 ?main_loading_idle by caller 180c784b0
@@ -205,7 +207,14 @@
 # 180d4e000 ?cheats_dispose_from_old_map by cheats system table 18179be10 slot 18179be30
 # 180d513d0 ?player_training_dispose by player_training system table 18179b460 slot 18179b470
 # 180d513e0 ?player_training_dispose_from_old_map by player_training system table 18179b460 slot 18179b480
+# 180d51c60 ?player_training_enable_scripted by player_training_enable_scripted_evaluate call 180e62a75
+# 180d52000 ?player_training_handle_saved_game by before_save_procs[3] at 181ccad18
+# 180d52000 ?player_training_handle_saved_game by player_training_save_changes_to_profiles with _training_data_save_to_profile_only and Vista callback signature
 # 180d52040 ?player_training_initialize_for_new_map by player_training system table 18179b460 slot 18179b478
+# 180d52120 ?player_training_load_profiles by Vista standalone implementation, duplicated inline in player_training_notify_players_created at 180d52430
+# 180d52430 ?player_training_notify_players_created by game_create_players call 180c82aa9
+# 180d53070 ?player_training_set_scripted_training_text by player_training_set_scripted_training_text_evaluate call 180e62a44
+# 180d53080 ?player_training_show_scripted_training_text by player_training_show_scripted_training_text_evaluate call 180e62a15
 # 180d558d0 ??$_tmpl_IN_RANGE by calls from set_object_array_index and verify_mopp_objects_list
 # 180d5f850 ?game_time_dispose by game systems table at 18179b330
 # 180d84370 ?breakable_surfaces_dispose by breakable_surfaces system table 18179b870 dispose slot
@@ -304,10 +313,16 @@
 # 180e06e60 ?player_update by vtable 1817d9dd8 slot 15
 # 180e073b0 ?player_nearby_multiplayer_weapon by vtable 1817d9dd8 slot 17
 # 180e07640 ?get_desired_player_speed by vtable 1817d9dd8 slot 19
+# 180e076e0 ?object_get_emblem_player by vtable 1817d9dd8 slot 20
+# 180e078b0 ?multiplayer_weapon_register by vtable 1817d9dd8 slot 21
+# 180e07950 ?multiplayer_weapon_picked_up by vtable 1817d9dd8 slot 23
 # 180e088b0 ?parse_multiplayer_string_token by vtable 1817d9dd8 slot 53
 # 180e08a70 ?test_flag by vtable 1817d9dd8 slot 34
 # 180e08bc0 ?get_simulation_entity_type by vtable 1817d9dd8 slot 42
 # 180e08bd0 ?promote_to_simulation_authority by vtable 1817d9dd8 slot 43
+# 180e08be0 ?build_simulation_baseline by vtable 1817d9dd8 slot 47
+# 180e08d00 ?build_simulation_update by vtable 1817d9dd8 slot 48
+# 180e09310 ?apply_simulation_update by vtable 1817d9dd8 slot 49
 # 180e0d710 ?get_type by vtable 1817da388 slot 0
 # 180e0d720 ?initialize_for_new_map by vtable 1817da388 slot 1
 # 180e0d760 ?player_added by vtable 1817da388 slot 5
@@ -518,6 +533,7 @@
 # 180f55c30 ?user_interface_controller_get_user_history by handle_signin_state and handle_event
 # 180f57e40 ?user_interface_render_end by render_frame_pregame at 180f23750
 # 180f58310 ?user_interface_test_screen by user_interface_test_screen_evaluate
+# 180f58b30 ~c_slot2<c_error_dialog_ok_cancel_list> by owner 180f58670 unwind 181c17800 state 2 cleanup 1815fc930
 # 180f58b40 ~c_button_widget by owner 180fac730 unwind 181c20850 state 1 cleanup 1815fdf20
 # 180f58b70 ??1c_error_dialog_ok_cancel_list by caller 180f58bf0
 # 180f58bf0 ??_Gc_error_dialog_ok_cancel_list by vtable 1818732e0 slot 0
@@ -890,6 +906,7 @@
 # 180fcc360 ??_Gc_screen_saved_game_file_actions by vtable 18188ced0 slot 0
 # 180fcc7f0 ?get_list_item_array_count by vtable 18188cdf8 slot 23
 # 180fcd0f0 ?receive by vtable 18188cde8 slot 0
+# 180fcd6b0 ~c_slot2<c_custom_game_profile_list> by owner 180fcd390 unwind 181c24df8 state 2 cleanup 1815ff9c0
 # 180fcd6c0 ??1c_custom_game_profile_list by caller 180fcd730
 # 180fcd730 ??_Gc_custom_game_profile_list by vtable 18188d6c8 slot 0
 # 180fcd770 ??_Gc_screen_custom_game_profile_select by vtable 18188d7a0 slot 0
@@ -1240,7 +1257,12 @@
 # 18110a350 ?entity_attached_to_object by vtable 1818e7010 slot 7
 # 18110a480 ?entity_can_be_created by vtable 1818e7010 slot 9
 # 18110c090 ?entity_type by vtable 1818e7bf8 slot 0
+# 18110c0b0 ?state_data_size by vtable 1818e7bf8 slot 2
+# 18110c0c0 ?update_flag_count by vtable 1818e7bf8 slot 4
 # 18110c0d0 ?initial_update_mask by vtable 1818e7bf8 slot 5
+# 18110c0e0 ?update_minimum_required_bits by vtable 1818e7bf8 slot 12
+# 18110c290 ?entity_update_encode by vtable 1818e7bf8 slot 16
+# 18110c780 ?entity_update_decode by vtable 1818e7bf8 slot 17
 # 18110cc70 ?entity_state_lossy_compare by vtable 1818e7bf8 slot 18
 # 18110cc80 ?entity_type by vtable 1818e7f10 slot 0
 # 18110cca0 ?state_data_size by vtable 1818e7f10 slot 2
@@ -1557,6 +1579,7 @@
 # 1811e2d80 ?rasterizer_vertex_buffer_register by Vista order between offsets_available and remove_offset
 # 1811e2d90 ?rasterizer_vertex_buffer_remove_offset by Vista order between register and unlock
 # 1811fff60 ?rasterizer_draw_string by 28 callers including ai_debug_string and render_title
+# 1812011e0 ?rasterizer_screen_box_end by game_engine_render_ui and game_engine_rasterize_in_game_score
 # 181206150 ?rasterizer_debug_cached_type_begin by render_debug_cache_draw at 180f1d820
 # 181206160 ?rasterizer_debug_cached_type_end by render_debug_cache_draw at 180f1d820
 # 18121c4d0 ?rasterizer_widget_end by floater_render_immediate and rasterizer_light_volume_draw_sprites
@@ -10683,6 +10706,8 @@
 180f58320   77 interface/user_interface.cpp ?user_interface_test_transition_out_console_screen@@YAXXZ
 180f58590   72 interface/user_interface.cpp ?user_interface_update_mouse_focus@@YA_NXZ
 180f585e0   76 interface/user_interface.cpp ?user_interface_update_tag_globals@@YAXXZ
+180f58670  368 interface/screens/screen_error_dialog.cpp ??0c_error_dialog_ok_cancel_list@@QEAA@F@Z
+180f58b30    9 interface/screens/screen_error_dialog.cpp ??1?$c_slot2@Vc_error_dialog_ok_cancel_list@@PEAUs_event_record@@J@@QEAA@XZ
 180f58b40   46 interface/screens/screen_press_start_introduction.cpp ??1c_button_widget@@UEAA@XZ
 180f58b70  101 interface/screens/screen_error_dialog.cpp ??1c_error_dialog_ok_cancel_list@@UEAA@XZ
 180f58bf0   52 interface/screens/screen_error_dialog.cpp ??_Gc_error_dialog_ok_cancel_list@@UEAAPEAXI@Z
@@ -12328,10 +12353,13 @@
 180fcd0f0   11 interface/screens/screen_selected_saved_game_file_actions.cpp ?receive@?$c_slot2@Vc_saved_game_file_actions_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fcd100  245 interface/screens/screen_selected_saved_game_file_actions.cpp ?rename_player_profile@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
 180fcd210  338 interface/screens/screen_selected_saved_game_file_actions.cpp ?rename_variant@c_saved_game_file_actions_list@@QEAAXW4e_controller_index@@@Z
-180fcd4f0    - f ??0c_screen_custom_game_profile_select@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fcd390  348 interface/screens/screen_custom_game_menu.cpp ??0c_custom_game_profile_list@@QEAA@F@Z
+180fcd4f0  433 interface/screens/screen_custom_game_menu.cpp ??0c_screen_custom_game_profile_select@@QEAA@W4e_screen_id@@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fcd6b0    9 interface/screens/screen_custom_game_menu.cpp ??1?$c_slot2@Vc_custom_game_profile_list@@PEAUs_event_record@@J@@QEAA@XZ
 180fcd6c0  101 interface/screens/screen_custom_game_menu.cpp ??1c_custom_game_profile_list@@UEAA@XZ
 180fcd730   52 interface/screens/screen_custom_game_menu.cpp ??_Gc_custom_game_profile_list@@UEAAPEAXI@Z
 180fcd770   67 interface/screens/screen_custom_game_menu.cpp ??_Gc_screen_custom_game_profile_select@@UEAAPEAXI@Z
+180fcd7c0    - f ?custom_game_profile_selected@c_custom_game_profile_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
 180fcdc40   32 interface/screens/screen_custom_game_menu.cpp ?delete_corrupt_variant@@YA_NW4e_controller_index@@@Z
 180fcdc60  271 interface/screens/screen_custom_game_menu.cpp ?format_item@c_custom_game_profile_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
 180fcdd70    8 interface/screens/screen_custom_game_menu.cpp ?get_list_item_array@c_custom_game_profile_list@@UEAAPEAVc_list_item_widget@@XZ
@@ -16858,6 +16886,7 @@
 1811ebb00    - f ?rasterizer_dispose_for_resolution_change@@YAXXZ
 1811ebb20    - f ?rasterizer_initialize_for_resolution_change@@YA_NXZ
 1811eca40  184 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_set_framebuffer_blend_function@@YAXF@Z
+1811ecb60    - f ?rasterizer_restore_screen_projection@@YAXXZ
 1811ecf10   41 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_set_debug_object_name@@YAXPEAUID3D11DeviceChild@@PEBD@Z
 1811ed3c0    - f ?rasterizer_set_target@@YAXFF_N@Z
 1811ee070    - f ?rasterizer_set_target_as_texture@@YAXFFF@Z
@@ -16997,6 +17026,13 @@
 181200d00   96 rasterizer/rasterizer_main.cpp ?rasterizer_is_fullscreen@@YA_NXZ
 181200d60    - f ?rasterizer_lightmaps_available@@YA_NXZ
 181200ec0    - f ?rasterizer_interface_draw@@YAXXZ
+1812010a0  314 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_screen_box_draw@@YAXPEBTrectangle2d@@PEBTreal_argb_color@@@Z
+1812011e0    3 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_screen_box_end@@YAXXZ
+1812016f0  125 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_dispose@@YAXXZ
+181201770  214 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_draw_and_flush@@YAXXZ
+181201850  266 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_draw_character@@YAXPEBUdynamic_screen_vertex@@J@Z
+181201960   41 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_end@@YAXXZ
+181201990  475 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_initialize@@YAXXZ
 181201b70  177 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_build_vertices_default@@YA_NPEAXK0@Z
 181201c90   74 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_draw@@YA_NJ@Z
 181201ce0   74 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_draw_indexed@@YA_NJPEAGJJ_N@Z
@@ -24025,7 +24061,10 @@
 181872e00    - d __xmm@0c0003d40c0003d30c0003d20c0003d1
 181872e10    - d __xmm@0c0003d80c0003d70c0003d60c0003d5
 181872e20    - d __xmm@0c0003dc0c0003db0c0003da0c0003d9
+1818732d0    - d ??_7?$c_slot2@Vc_error_dialog_ok_cancel_list@@PEAUs_event_record@@J@@6B@
+1818732e0    - d ??_7c_error_dialog_ok_cancel_list@@6B@
 181873520    - d ??_C@_0FB@OLNJEDCJ@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181873578    - d ??_C@_0BF@BODGABGE@error?5ok?1cancel?5list@
 181873590    - d ??_C@_0CE@FMJDDMEI@event?9?$DOtype?$DN?$DN_event_type_automa@
 1818736e8    - d ??_C@_0CI@KKEPICIP@ui?5memory?3?5?$CD?$CFld?5blocks?5?3?5?$CFld?5by@
 181873710    - d ??_C@_07CLNICHA@ui_leak@
@@ -24569,7 +24608,11 @@
 18188d088    - d ??_C@_0N@IELEHBNH@actions?5list@
 18188d098    - d ??_C@_0CP@BMNCNF@we?5don?8t?5appear?5to?5be?5editing?5a@
 18188d0c8    - d ??_C@_0CI@NJEBNMGH@we?5don?8t?5appear?5to?5be?5editing?5a@
+18188d6b8    - d ??_7?$c_slot2@Vc_custom_game_profile_list@@PEAUs_event_record@@J@@6B@
+18188d6c8    - d ??_7c_custom_game_profile_list@@6B@
+18188d7a0    - d ??_7c_screen_custom_game_profile_select@@6B@
 18188d8f0    - d ??_C@_0FF@BJGKNMNM@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18188d948    - d ??_C@_0BJ@INMAHMMD@custom?5game?5profile?5list@
 18188dab0    - d ??_7?$c_slot2@Vc_resolution_edit_list@@PEAUs_event_record@@J@@6B@
 18188dac0    - d ??_7c_resolution_edit_list@@6B@
 18188db98    - d ??_7c_screen_refresh_menu@@6B@
@@ -28350,6 +28393,12 @@
 18190cf50    - d ??_C@_0FD@HJMABOPD@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190d1d8    - d ??_C@_0DD@JLPINIDF@mipmap_index?$DMNUMBEROF?$CItarget?9?$DOd@
 18190d210    - d ??_C@_0EE@FNDHJNPM@rasterizer_target?$DO?$DN0?5?$CG?$CG?5rasteri@
+18190dc78    - d ?rasterizer_text_length@@3QB_KB
+18190dc90    - d ??_C@_0FA@DJPJHCBP@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18190dce0    - d ??_C@_0GM@IPHNIECB@global_d3d?9?$DOCreatePixelShader?$CIr@
+18190dd50    - d ??_C@_0FM@KOJBNICD@global_d3d?9?$DOCreateBuffer?$CI?$CGdesc?0@
+18190ddb0    - d ??_C@_0FK@ONDDPNFN@global_d3d?9?$DOCreateBuffer?$CI?$CGdesc?0@
+18190de70    - d ??_C@_0JG@KJMNBFEH@rasterizer_dx11_text_globals?4st@
 18190df60    - d ??_C@_0FM@NPIGEIGB@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190dfc0    - d ??_C@_0DN@GKCCKMME@anyone?5using?5this?$DP?5?$CIrasterizer_@
 18190e000    - d ??_C@_0EI@NEDNCNA@anyone?5using?5this?$DP?5?$CIrasterizer_@
@@ -29156,6 +29205,7 @@
 181ce97d0    - d ?g_reversed_depth@@3_NA
 181ce97d4    - d ?g_max_anisotropy@@3KA
 181ce97e0    - d ?g_render_states@@3PAUs_render_state@@A
+181ce9e38    - d ?rasterizer_text@@3PAPEBXA
 181ce9e50    - d ?g_topology@@3PAIA
 181ce9e6c    - d ?first_time@?1??rasterizer_submit_initialize@@YAXXZ@4_NA
 181ce9e78    - d ?rasterizer_debug@@3PAPEBXA
@@ -31506,6 +31556,8 @@
 183e1e6b8    - d ?g_shader_submit_globals@@3Us_shader_submit_globals@@A
 183e1ec60    - d ?rasterizer_targets@@3PAUs_rasterizer_target@@A
 183e1f520    - d ?hardware_character_cache_globals@@3Us_hardware_character_cache_globals@@A
+183e22540    - d ?rasterizer_dx11_text_globals@@3Us_rasterizer_dx11_text_globals@@A
+183e29da0    - d ?text_pixel_shaders@@3PAPEAUID3D11PixelShader@@A
 183e29dd0    - d ?rasterizer_defer_render_targets@@3_NA
 183e29de0    - d ?submit_globals@@3Us_submit_globals@@A
 183e2a010    - d ?multiple_streams_error_count@?1??build_declaration@c_gpu_frontend@@AEAAXPEAUs_vertex_elements@@@Z@4JA
