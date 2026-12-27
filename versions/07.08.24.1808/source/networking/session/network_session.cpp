@@ -7336,16 +7336,17 @@ char const *c_network_session::get_peer_description(long peer_index) const
 	return peer_description;
 }
 
-bool c_network_session::player_is_muted(long player_index) const
+bool c_network_session::player_is_muted(long input_player_index) const
 {
 	bool result = false;
 	int muted = 0;
 
 	match_assert(THIS_FILE, 8149, !disconnected());
+	long player_index = (long const volatile &)input_player_index;
 	match_assert(THIS_FILE, 8150, player_index<k_network_maximum_players_per_session);
 	match_assert(THIS_FILE, 8151, TEST_BIT(m_session_membership.player_valid_flags, player_index));
 
-	if (player_index != NONE && is_live_session())
+	if (input_player_index != NONE && is_live_session())
 	{
 		unsigned __int64 xuid;
 		memcpy_s(&xuid, sizeof(xuid), &m_session_membership.players[player_index].player_identifier, sizeof(m_session_membership.players[player_index].player_identifier));
