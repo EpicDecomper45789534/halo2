@@ -1139,3 +1139,56 @@ void ai_dialogue_log_reset(void)
 }
 
 void ai_dialogue_log_dump(char const *filename);
+
+short dialogue_choose_option(dialogue_option *options, short num_options)
+{
+	short result = NONE;
+
+	if (num_options == 1)
+	{
+		result = 0;
+	}
+	else
+	{
+		real best_weight = 0.0f;
+		real weight_total = 0.0f;
+
+		for (short option_index = 0; option_index < num_options; option_index++)
+		{
+			if (options[option_index].weight > best_weight)
+			{
+				best_weight = options[option_index].weight;
+			}
+		}
+
+		for (short option_index = 0; option_index < num_options; option_index++)
+		{
+			if (options[option_index].weight >= 0.8f * best_weight)
+			{
+				weight_total += options[option_index].weight;
+			}
+			else
+			{
+				options[option_index].weight = 0.0f;
+			}
+		}
+
+		real random_selection = _real_random_range(get_random_seed_address(), "choose-random-vocalization", THIS_FILE, 3572, 0.0f, weight_total);
+		weight_total = 0.0f;
+
+		for (short option_index = 0; option_index < num_options; option_index++)
+		{
+			if (options[option_index].weight > 0.0f)
+			{
+				weight_total += options[option_index].weight;
+				if (random_selection <= weight_total)
+				{
+					result = option_index;
+					break;
+				}
+			}
+		}
+	}
+
+	return result;
+}

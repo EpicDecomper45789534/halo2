@@ -296,7 +296,6 @@ s_stencilshadow_control_info stencilshadow_control =
 	true, /* env_malice */
 	false, /* pop_fix */
 	0.1f, /* pop_fix_factor */
-	{ 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 128, 66, 0, 0, 128, 62, 0, 0, 128, 62, 0, 0, 128, 62, 0, 0, 0, 61, 0, 0, 128, 62, 0, 0, 128, 62, 0, 0, 128, 62, 0, 0, 0, 0, 0, 0, 128, 63, 0, 0, 128, 63, 0, 0, 0, 64, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, /* unknown90 */
 	0, /* radiosity_hack */
 	true, /* radiosity_hack_shadow */
 	0, /* shader_profile_mode */

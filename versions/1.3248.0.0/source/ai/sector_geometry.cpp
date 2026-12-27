@@ -785,3 +785,55 @@ bool pathfinding_test_ray2d_helper(long current_sector_index, long link_index, r
 	return return_value;
 }
 #endif
+
+bool pathfinding_test_line_segment2d(
+	pathfinding_data const *pf_data,
+	real_point3d const *start,
+	long start_sector_index,
+	real_point3d const *end_point,
+	long end_sector_index,
+	path_error_info const *error_info,
+	path_collision_result *result)
+{
+	real_vector3d direction;
+	real distance;
+
+	vector_from_points3d(start, end_point, &direction);
+	direction.k = 0.0f;
+	distance = normalize3d(&direction);
+
+	return pathfinding_test_ray2d(pf_data, start, start_sector_index, end_sector_index, &direction, distance, error_info, result);
+}
+
+bool sector_index_from_point_and_sector(
+	real_point3d const *start,
+	long sector_index,
+	real_point3d *end,
+	long *sector_index_out)
+{
+	bool result = false;
+	real_vector3d direction;
+	real distance;
+
+	vector_from_points3d(start, end, &direction);
+	direction.k = 0.0f;
+	distance = normalize3d(&direction);
+
+	if (distance > 0.0f)
+	{
+		path_collision_result collision_result;
+
+		result = !pathfinding_test_ray2d(global_pathfinding_data_get(), start, sector_index, NONE, &direction, distance, NULL, &collision_result);
+		if (result)
+		{
+			*sector_index_out = collision_result.sector_index;
+		}
+	}
+	else
+	{
+		result = true;
+		*sector_index_out = sector_index;
+	}
+
+	return result;
+}

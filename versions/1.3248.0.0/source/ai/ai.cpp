@@ -901,3 +901,11 @@ void ai_scratch_free(void *buffer)
 		}
 	}
 }
+
+bool ai_find_location(real_point3d const *position, struct location *location)
+{
+	real_point3d adjusted_position;
+	point_from_line3d(position, global_up3d, 0.1f, &adjusted_position);
+	scenario_location_from_point(location, &adjusted_position);
+	return location->leaf_index != NONE;
+}

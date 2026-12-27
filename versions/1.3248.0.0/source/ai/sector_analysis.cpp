@@ -119,3 +119,48 @@ bool firing_position_get_normal(firing_position_ref firing_position_index, real_
 
 /* Gives firing positions, flight hints and the points of scripts their sectors. */
 #endif
+
+bool runtime_cornering_get_test_point(
+	real_point3d const *point,
+	real_vector3d const *alignment,
+	long sector_index,
+	short corner_type,
+	bool open,
+	real_point3d *point_out,
+	long *sector_index_out)
+{
+	real_vector3d side_ways;
+
+	match_assert(THIS_FILE, 1354, alignment->k == 0.0f);
+	match_assert(THIS_FILE, 1355, point_out);
+	if (open)
+	{
+		side_ways.i = -alignment->j;
+		side_ways.j = alignment->i;
+		side_ways.k = 0.0f;
+	}
+	else
+	{
+		side_ways.i = alignment->j;
+		side_ways.j = -alignment->i;
+		side_ways.k = 0.0f;
+	}
+	match_assert_valid_real_normal3d(THIS_FILE, 1370, &side_ways);
+	point_from_line3d(point, alignment, -k_forward_cornering_firing_position_offset, point_out);
+	switch (corner_type)
+	{
+	case _action_corner_left:
+		point_from_line3d(point_out, &side_ways, -k_sideways_cornering_firing_position_offset, point_out);
+		break;
+	case _action_corner_right:
+		point_from_line3d(point_out, &side_ways, k_sideways_cornering_firing_position_offset, point_out);
+		break;
+	default:
+		break;
+	}
+	if (sector_index_out != NULL && sector_index != NONE)
+	{
+		sector_index_from_point_and_sector(point, sector_index, point_out, sector_index_out);
+	}
+	return true;
+}

@@ -118,9 +118,161 @@ enum e_shader_switch_extern
 
 /* ---------- prototypes */
 
-static real get_active_camo_amount(long object_index);
+real get_active_camo_amount(long object_index);
 
 /* ---------- code */
+
+real rasterizer_get_shader_value_extern(long extern_index)
+{
+	s_render_fog const *render_fog = &global_window_parameters.fog;
+	real result = 0.0f;
+
+	switch (extern_index)
+	{
+	case _shader_value_extern_none:
+		result = 0.0f;
+		break;
+	case _shader_value_extern_shadow_fade_clamped:
+		result = MIN(1.0f, global_rasterizer_state.light.shadow_fade);
+		break;
+	case _shader_value_extern_lightmap_brightness:
+		if (global_rasterizer_state.extern_info)
+		{
+			real_rgb_color const *a = &global_rasterizer_state.extern_info->lighting.distant_lights[0].color;
+			real_rgb_color const *b = &global_rasterizer_state.extern_info->lighting.ambient_color;
+			real a_factor = rasterizer_debug_options.LMO_direct;
+			real b_factor = rasterizer_debug_options.LMO_ambient;
+			real_rgb_color envmap_ambient_color;
+
+			envmap_ambient_color.red = a_factor * a->red + b_factor * b->red;
+			envmap_ambient_color.green = a_factor * a->green + b_factor * b->green;
+			envmap_ambient_color.blue = a_factor * a->blue + b_factor * b->blue;
+			result = real_rgb_color_brightness(&envmap_ambient_color);
+			result = PIN(result, 0.0f, 1.0f);
+		}
+		else
+		{
+			result = 1.0f;
+		}
+		break;
+	case _shader_value_extern_shadow_fade:
+		result = global_rasterizer_state.light.shadow_fade;
+		break;
+	case _shader_value_extern_unused2:
+		result = 0.0f;
+		break;
+	case _shader_value_extern_fog_atmospheric_density:
+		result = global_window_parameters.fog.atmospheric_max_density;
+		break;
+	case _shader_value_extern_fog_planar_density:
+		result = global_window_parameters.fog.planar_max_density;
+		break;
+	case _shader_value_extern_fog_atmospheric_planar_blend:
+		result = global_window_parameters.fog.atmospheric_planar_blend;
+		break;
+	case _shader_value_extern_fog_atmospheric_density_blended:
+		result = global_window_parameters.fog.atmospheric_max_density * global_window_parameters.fog.atmospheric_planar_blend;
+		break;
+	case _shader_value_extern_fog_planar_density_in_plane:
+		result = global_window_parameters.fog.planar_max_density * global_window_parameters.fog.planar_eye_density;
+		break;
+	case _shader_value_extern_fog_planar_density_out_of_plane:
+		result = (1.0f - global_window_parameters.fog.planar_eye_density) * global_window_parameters.fog.planar_max_density;
+		break;
+	case _shader_value_extern_lightmap_specular_brightness:
+		result = global_rasterizer_state.shader_lightmap_specular_brightness;
+		break;
+	case _shader_value_extern_pad3_scale:
+		result = rasterizer_debug_options.pad3_scale;
+		break;
+	case _shader_value_extern_pad_thai:
+		result = rasterizer_debug_options.pad_thai;
+		break;
+	case _shader_value_extern_lightmap_shadow_darkening:
+		result = PIN(stencilshadow_control.lightmap_shadow_darkening, 0.0f, 1.0f);
+		break;
+	case _shader_value_extern_render_fog_atmospheric_density:
+		result = render_fog->atmospheric_max_density;
+		break;
+	case _shader_value_extern_render_fog_atmospheric_planar_blend:
+		result = render_fog->atmospheric_planar_blend;
+		break;
+	case _shader_value_extern_render_fog_planar_density_blended:
+		result = (1.0f - render_fog->atmospheric_planar_blend) * render_fog->planar_max_density;
+		break;
+	case _shader_value_extern_render_fog_atmospheric_density_planar_blended:
+		result = render_fog->atmospheric_max_density * render_fog->atmospheric_planar_blend;
+		break;
+	case _shader_value_extern_render_fog_secondary_density:
+		result = render_fog->atmospheric_secondary_max_density;
+		break;
+	case _shader_value_extern_render_fog_atmospheric_secondary_blend:
+		result = render_fog->atmospheric_secondary_blend;
+		break;
+	case _shader_value_extern_render_fog_secondary_density_blended:
+		result = (1.0f - render_fog->atmospheric_secondary_blend) * render_fog->atmospheric_secondary_max_density;
+		break;
+	case _shader_value_extern_render_fog_atmospheric_density_secondary_blended:
+		result = render_fog->atmospheric_max_density * render_fog->atmospheric_secondary_blend;
+		break;
+	case _shader_value_extern_render_fog_sky_density:
+		result = render_fog->sky_fog_max_density;
+		break;
+	case _shader_value_extern_render_fog_planar_density:
+		result = render_fog->planar_max_density;
+		break;
+	case _shader_value_extern_render_fog_planar_eye_density:
+		result = render_fog->planar_eye_density;
+		break;
+	case _shader_value_extern_render_fog_planar_density_out_of_plane:
+		result = (1.0f - render_fog->planar_eye_density) * render_fog->planar_max_density;
+		break;
+	case _shader_value_extern_render_fog_planar_density_in_plane:
+		result = render_fog->planar_max_density * render_fog->planar_eye_density;
+		break;
+	case _shader_value_extern_active_camo_amount:
+		result = get_active_camo_amount(global_rasterizer_state.extern_info->context);
+		break;
+	case _shader_value_extern_unused38:
+		result = 0.0f;
+		break;
+	case _shader_value_extern_patchy_fog_offset:
+		if (render.fog.patchy_fog_definition_index != NONE && render.fog.patchy_min_distance < render.fog.patchy_max_distance)
+		{
+			real inverse_patchy_range = 1.0f / (render.fog.patchy_max_distance - render.fog.patchy_min_distance);
+
+			result = -inverse_patchy_range * render.fog.patchy_min_distance;
+		}
+		else
+		{
+			result = 0.0f;
+		}
+		break;
+	case _shader_value_extern_hud_user_alpha:
+#ifndef TAG_BUILD
+		if (render.user_index >= 0 && render.user_index < k_number_of_users)
+		{
+			result = new_hud_global_shader_data.user_alpha[render.user_index];
+		}
+		else
+#endif
+		{
+			result = 1.0f;
+		}
+		break;
+	case _shader_value_extern_screen_effect_input0:
+		result = rasterizer_screen_effect_get_input_value(0);
+		break;
+	case _shader_value_extern_screen_effect_input1:
+		result = rasterizer_screen_effect_get_input_value(1);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 237);
+		break;
+	}
+
+	return result;
+}
 
 long rasterizer_get_shader_switch_extern(long extern_index, unsigned long available_layer_flags)
 {

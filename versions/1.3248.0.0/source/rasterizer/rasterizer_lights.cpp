@@ -24,6 +24,22 @@
 #include "visibility/visibility_collection.h"
 #include "visibility/visibility_projections_and_volumes.h"
 
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\rasterizer_lights.cpp"
+
+enum
+{
+	_overbrighten_scale_one = 0,
+	_overbrighten_scale_two,
+	_overbrighten_scale_four
+};
+
+/* ---------- prototypes */
+
+void rasterizer_build_light_constants(light_state const *light_state, light_definition const *definition, light_geometry const *geometry, real_rgb_color const *color_diffuse, real_rgb_color const *color_specular, real shadow_extrusion, real brightness, long *overbrighten_scale, rasterizer_light_constants *constants, real_vector4d *shadow_buffer_xform_x, real_vector4d *shadow_buffer_xform_y);
+
 /* ---------- code */
 
 bool rasterizer_light_visible(long light_index, light_state const *state, light_definition const *definition, light_geometry const *geometry)
@@ -36,4 +52,221 @@ bool rasterizer_light_visible(long light_index, light_state const *state, light_
 	}
 
 	return visible;
+}
+
+void rasterizer_build_light_constants(light_state const *light_state, light_definition const *definition, light_geometry const *geometry, real_rgb_color const *color_diffuse, real_rgb_color const *color_specular, real shadow_extrusion, real brightness, long *overbrighten_scale, rasterizer_light_constants *constants, real_vector4d *shadow_buffer_xform_x, real_vector4d *shadow_buffer_xform_y)
+{
+	light_intermediate_spherical_geometry const *intermediate_spherical = NULL;
+	light_intermediate_frustum_geometry const *intermediate_frustum = NULL;
+	real falloff_scale = -1.0f;
+	static real const left_wobble_speed = 1.0f;
+	static real const up_wobble_speed = 1.0f;
+	static real const up_wobble_amplitude = 0.03f;
+	static real const up_wobble_offset = 0.0f;
+	static real const left_wobble_amplitude = 0.025f;
+	static real const left_wobble_offset = 0.0f;
+
+	match_assert(THIS_FILE, 61, definition);
+	match_assert(THIS_FILE, 62, light_state);
+	match_assert(THIS_FILE, 63, geometry);
+	match_assert(THIS_FILE, 64, color_diffuse);
+	match_assert(THIS_FILE, 65, color_specular);
+	match_assert(THIS_FILE, 66, overbrighten_scale);
+	match_assert(THIS_FILE, 67, constants);
+	match_assert(THIS_FILE, 68, geometry->intermediate.valid);
+	match_assert(THIS_FILE, 69, shadow_buffer_xform_x);
+	match_assert(THIS_FILE, 70, shadow_buffer_xform_y);
+
+	if (light_type_is_spherical(geometry->geometry_type))
+	{
+		intermediate_spherical = &geometry->intermediate.spherical;
+	}
+	else
+	{
+		intermediate_frustum = &geometry->intermediate.frustum;
+	}
+
+	bool from_camera = TEST_BIT(definition->flags, _light_render_first_person_only_bit) && TEST_BIT(definition->flags, _light_first_person_move_to_camera_bit);
+	real_point3d origin = from_camera ? render.camera.position : geometry->intermediate.origin;
+	real_vector3d forward = from_camera ? render.camera.forward : light_state->forward;
+	real_vector3d skew = from_camera ? render.camera.forward : intermediate_frustum ? intermediate_frustum->skew : light_state->forward;
+	real_vector3d up = from_camera ? render.camera.up : light_state->up;
+	real_vector3d right;
+
+	if (from_camera)
+	{
+		real_vector3d left;
+
+		cross_product3d(&up, &forward, &left);
+		real left_wobble = sine(left_wobble_speed * 5.6f * render.camera.position.x + render.camera.position.y);
+		real up_wobble = (sine(up_wobble_speed * 8.2f * render.camera.position.x) * sine(render.camera.position.x) * cosine(up_wobble_speed * 7.8f * render.camera.position.y) + cosine(up_wobble_speed * 7.75f * render.camera.position.y)) * 0.5f;
+		point_from_line3d(&origin, &up, up_wobble * up_wobble_amplitude + up_wobble_offset, &origin);
+		point_from_line3d(&origin, &left, left_wobble * left_wobble_amplitude + left_wobble_offset, &origin);
+		cross_product3d(&forward, &up, &right);
+	}
+	else
+	{
+		right = geometry->intermediate.basis_right;
+	}
+
+	switch (definition->falloff.falloff_geometry)
+	{
+	case _light_falloff_geometry_directional:
+		match_assert(THIS_FILE, 136, intermediate_frustum);
+		if (intermediate_frustum)
+		{
+			falloff_scale = -1.0f / (intermediate_frustum->cutoff_distance - intermediate_frustum->falloff_distance);
+		}
+		break;
+	case _light_falloff_geometry_spherical:
+	{
+		real radius = intermediate_spherical ? intermediate_spherical->maximum_radius : intermediate_frustum->cutoff_distance;
+		falloff_scale = -1.0f / radius;
+		break;
+	}
+	default:
+		match_unreachable(THIS_FILE, 156);
+	}
+
+	if (geometry->geometry_type == _light_type_orthogonal)
+	{
+		match_vassert(THIS_FILE, 161, false, "orthogonal lights are broken");
+	}
+	else
+	{
+		constants->position = origin;
+		constants->position_w = 1.0f;
+		constants->specular_position = origin;
+	}
+
+	if (geometry->geometry_type == _light_type_spherical)
+	{
+		scale_vector3d(&geometry->intermediate.basis_right, falloff_scale, &constants->gel_x.n);
+		scale_vector3d(&light_state->up, falloff_scale, &constants->gel_y.n);
+		constants->gel_x.d = 0.0f;
+		constants->gel_y.d = 0.0f;
+	}
+	else if (geometry->geometry_type == _light_type_orthogonal)
+	{
+		match_vassert(THIS_FILE, 200, false, "orthogonal lights are broken");
+	}
+	else
+	{
+		real_vector3d gel_xform_x;
+		real_vector3d gel_xform_y;
+
+		match_assert(THIS_FILE, 232, intermediate_frustum);
+		cross_product3d(&skew, &up, &gel_xform_x);
+		cross_product3d(&skew, &right, &gel_xform_y);
+		point_from_line3d((real_point3d *)&forward, &gel_xform_x, -1.0f / intermediate_frustum->projection.i, (real_point3d *)&gel_xform_x);
+		point_from_line3d((real_point3d *)&forward, &gel_xform_y, -1.0f / intermediate_frustum->projection.j, (real_point3d *)&gel_xform_y);
+		scale_vector3d(&gel_xform_x, 0.5f * falloff_scale, &constants->gel_x.n);
+		scale_vector3d(&gel_xform_y, 0.5f * falloff_scale, &constants->gel_y.n);
+		constants->gel_x.d = 0.0f;
+		constants->gel_y.d = 0.0f;
+	}
+
+	switch (definition->falloff.falloff_geometry)
+	{
+	case _light_falloff_geometry_directional:
+	{
+		match_assert(THIS_FILE, 287, intermediate_frustum);
+		if (geometry->geometry_type == _light_type_orthogonal)
+		{
+			match_vassert(THIS_FILE, 291, false, "orthogonal lights are broken");
+		}
+		else
+		{
+			real_vector3d const *falloff_forward = from_camera ? &render.camera.forward : &light_state->forward;
+
+			constants->falloff.n.i = falloff_scale * falloff_forward->i;
+			constants->falloff.n.j = falloff_scale * falloff_forward->j;
+			constants->falloff.n.k = falloff_scale * falloff_forward->k;
+			constants->falloff.d = (intermediate_frustum->falloff_distance + geometry->intermediate.origin_offset) * falloff_scale;
+
+			if (TEST_BIT(definition->flags, _light_render_first_person_only_bit))
+			{
+				constants->cutoff.n = *global_zero_vector3d;
+				constants->cutoff.d = 1.0f;
+			}
+			else
+			{
+				real cutoff_scale = (1.0f / MAX(1.0f, stencilshadow_control.e3_clip_scale)) * (intermediate_frustum->cutoff_distance - intermediate_frustum->falloff_distance) * 0.5f;
+
+				constants->cutoff.n.i = cutoff_scale * constants->falloff.n.i;
+				constants->cutoff.n.j = cutoff_scale * constants->falloff.n.j;
+				constants->cutoff.n.k = cutoff_scale * constants->falloff.n.k;
+				constants->cutoff.d = cutoff_scale * falloff_scale * (0.0078125f + geometry->intermediate.origin_offset) + 0.5f;
+			}
+		}
+		break;
+	}
+	case _light_falloff_geometry_spherical:
+		constants->falloff.n.i = falloff_scale * forward.i;
+		constants->falloff.n.j = falloff_scale * forward.j;
+		constants->falloff.n.k = falloff_scale * forward.k;
+		constants->falloff.d = 0.5f * falloff_scale;
+		constants->cutoff.n = *global_zero_vector3d;
+		constants->cutoff.d = 0.0f;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 342);
+	}
+
+	*shadow_buffer_xform_x = *(real_vector4d const *)&constants->gel_x;
+	*shadow_buffer_xform_y = *(real_vector4d const *)&constants->gel_y;
+	point_from_line3d((real_point3d *)&constants->gel_x.n, &constants->falloff.n, (light_state->gel_translation.i), (real_point3d *)&constants->gel_x.n);
+	point_from_line3d((real_point3d *)&constants->gel_y.n, &constants->falloff.n, (light_state->gel_translation.j), (real_point3d *)&constants->gel_y.n);
+
+	{
+		real_rgb_color diffuse = *color_diffuse;
+		real_rgb_color specular = *color_specular;
+
+		diffuse.red *= brightness * stencilshadow_control.light_diffuse * stencilshadow_control.overbright;
+		diffuse.green *= brightness * stencilshadow_control.light_diffuse * stencilshadow_control.overbright;
+		diffuse.blue *= brightness * stencilshadow_control.light_diffuse * stencilshadow_control.overbright;
+		specular.red *= brightness * stencilshadow_control.light_specular * stencilshadow_control.overbright;
+		specular.green *= brightness * stencilshadow_control.light_specular * stencilshadow_control.overbright;
+		specular.blue *= brightness * stencilshadow_control.light_specular * stencilshadow_control.overbright;
+
+		real diffuse_max = MAX(diffuse.red, MAX(diffuse.green, diffuse.blue));
+		real specular_max = MAX(specular.red, MAX(specular.green, specular.blue));
+		real maximum = MAX(diffuse_max, specular_max);
+
+		if (maximum > 2.0f)
+		{
+			constants->diffuse_color.red = PIN(diffuse.red / 4.0f, 0.0f, 1.0f);
+			constants->diffuse_color.green = PIN(diffuse.green / 4.0f, 0.0f, 1.0f);
+			constants->diffuse_color.blue = PIN(diffuse.blue / 4.0f, 0.0f, 1.0f);
+			constants->specular_color.red = PIN(specular.red / 4.0f, 0.0f, 1.0f);
+			constants->specular_color.green = PIN(specular.green / 4.0f, 0.0f, 1.0f);
+			constants->specular_color.blue = PIN(specular.blue / 4.0f, 0.0f, 1.0f);
+			*overbrighten_scale = _overbrighten_scale_four;
+		}
+		else if (maximum > 1.0f)
+		{
+			constants->diffuse_color.red = PIN(diffuse.red / 2.0f, 0.0f, 1.0f);
+			constants->diffuse_color.green = PIN(diffuse.green / 2.0f, 0.0f, 1.0f);
+			constants->diffuse_color.blue = PIN(diffuse.blue / 2.0f, 0.0f, 1.0f);
+			constants->specular_color.red = PIN(specular.red / 2.0f, 0.0f, 1.0f);
+			constants->specular_color.green = PIN(specular.green / 2.0f, 0.0f, 1.0f);
+			constants->specular_color.blue = PIN(specular.blue / 2.0f, 0.0f, 1.0f);
+			*overbrighten_scale = _overbrighten_scale_two;
+		}
+		else
+		{
+			constants->diffuse_color.red = PIN(diffuse.red, 0.0f, 1.0f);
+			constants->diffuse_color.green = PIN(diffuse.green, 0.0f, 1.0f);
+			constants->diffuse_color.blue = PIN(diffuse.blue, 0.0f, 1.0f);
+			constants->specular_color.red = PIN(specular.red, 0.0f, 1.0f);
+			constants->specular_color.green = PIN(specular.green, 0.0f, 1.0f);
+			constants->specular_color.blue = PIN(specular.blue, 0.0f, 1.0f);
+			*overbrighten_scale = _overbrighten_scale_one;
+		}
+	}
+
+	if (!light_type_is_spherical(geometry->geometry_type))
+	{
+		match_assert(THIS_FILE, 425, intermediate_frustum);
+	}
 }

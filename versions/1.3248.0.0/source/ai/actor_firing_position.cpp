@@ -2435,3 +2435,204 @@ short firing_position_get_area(firing_position_ref ref)
 	}
 	return result;
 }
+
+void pre_evaluator_combatmove(long actor_index, firing_position_evaluation_context *evaluation_context, short firing_position_count, firing_position *firing_positions)
+{
+	actor_datum *actor = actor_get(actor_index);
+	bool near_friend_handled = false;
+
+	if (evaluation_context->directional_driving)
+	{
+		return;
+	}
+
+	real walk_weight = 12.0f;
+	if (evaluation_context->has_target)
+	{
+		character_weapon_properties *weapon_properties = actor_weapon_properties_get(actor_index);
+		if (weapon_properties)
+		{
+			if (evaluation_context->target_current_distance > 1.5f * weapon_properties->maximum_firing_range)
+			{
+				walk_weight = 0.0f;
+			}
+			else if (evaluation_context->target_current_distance > weapon_properties->maximum_firing_range)
+			{
+				walk_weight *= 1.0f - (evaluation_context->target_current_distance - weapon_properties->maximum_firing_range) / 0.5f * weapon_properties->maximum_firing_range;
+			}
+		}
+		walk_weight = walk_weight > 4.0f ? walk_weight : 4.0f;
+	}
+
+	if (walk_weight > 0.0f)
+	{
+		short index;
+		firing_position *firing_position;
+		for (index = 0, firing_position = firing_positions; index < firing_position_count; index++, firing_position++)
+		{
+			if (firing_position->valid)
+			{
+				if (firing_position->path_distance_from_actor < evaluation_context->maximum_allowable_range)
+				{
+					real distance_ratio = firing_position->path_distance_from_actor / evaluation_context->maximum_allowable_range;
+					real evaluation = walk_weight * (0.0f > 1.0f - distance_ratio ? 0.0f : 1.0f - distance_ratio);
+					firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_combatmove_walkdistance);
+				}
+			}
+		}
+	}
+
+	if (actor->meta.squad_index != NONE)
+	{
+		squad_datum *squad = DATUM_GET_ABSOLUTE(squad_data, DATUM_INDEX_TO_ABSOLUTE_INDEX(actor->meta.squad_index), squad_datum);
+		orders_definition *orders = squad_get_orders(squad);
+		if (orders &&
+			(TEST_BIT(orders->flags, _order_follow_player) ||
+				(TEST_BIT(orders->flags, _order_follow_squad) && orders->follow_squad_index != NONE)) &&
+			squad->follow_target_unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(squad->follow_target_unit_index);
+			if (!game_team_is_enemy(actor->meta.team_index, unit->unit.team_index))
+			{
+				real desired_distance_sq;
+				real max_distance_sq;
+				actor_get_desired_follow_range(actor_index, squad->follow_target_unit_index, &desired_distance_sq, &max_distance_sq);
+				real desired_distance = square_root(desired_distance_sq);
+				real max_distance = square_root(max_distance_sq);
+				real_point3d follow_point;
+				object_get_origin(squad->follow_target_unit_index, &follow_point);
+
+				short index;
+				firing_position *firing_position;
+				for (index = 0, firing_position = firing_positions; index < firing_position_count; index++, firing_position++)
+				{
+					if (firing_position->valid)
+					{
+						real evaluation = 12.0f;
+						real distance = distance3d(&follow_point, &firing_position->world_position);
+						if (distance < desired_distance)
+						{
+						}
+						else if (distance < max_distance)
+						{
+							evaluation *= 1.0f - (distance - desired_distance) / (max_distance - desired_distance);
+						}
+						firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_combat_move_near_follow_unit);
+					}
+				}
+				near_friend_handled = true;
+			}
+		}
+	}
+
+	if (evaluation_context->friend_attack_vector_count > 0)
+	{
+		short index;
+		firing_position *firing_position;
+		for (index = 0, firing_position = firing_positions; index < firing_position_count; index++, firing_position++)
+		{
+			short occluding_player = _actor_aiming_clear;
+			short occluding_ai = _actor_aiming_clear;
+			short occluded_by_friend = _actor_aiming_clear;
+			if (firing_position->valid)
+			{
+				real nearest_distance = k_real_max;
+				short vector_index;
+				for (vector_index = 0; vector_index < evaluation_context->attack_vector_count; vector_index++)
+				{
+					real distance = 0.0f;
+					if (evaluation_context->attack_vectors[vector_index].type == _firing_position_attack_vector_friend ||
+						evaluation_context->attack_vectors[vector_index].type == _firing_position_attack_vector_friend_player)
+					{
+						short occlusion = actor_perception_aiming_vector_test_blockage(
+							&evaluation_context->attack_vectors[vector_index].point,
+							&evaluation_context->attack_vectors[vector_index].vector,
+							&firing_position->world_position,
+							NULL,
+							&distance);
+						if (distance < nearest_distance)
+						{
+							nearest_distance = distance;
+						}
+
+						if (evaluation_context->attack_vectors[vector_index].type == _firing_position_attack_vector_friend)
+						{
+							occluding_ai = occluding_ai > occlusion ? occluding_ai : occlusion;
+						}
+						else if (evaluation_context->attack_vectors[vector_index].type == _firing_position_attack_vector_friend_player)
+						{
+							occluding_player = occluding_player > occlusion ? occluding_player : occlusion;
+						}
+
+						if (occlusion == _actor_aiming_clear && evaluation_context->find_direction_from_target)
+						{
+							short friend_occlusion = actor_perception_aiming_vector_test_blockage(
+								&evaluation_context->attack_vectors[vector_index].point,
+								&firing_position->direction_from_target,
+								&firing_position->world_position,
+								NULL,
+								NULL);
+							occluded_by_friend = occluded_by_friend > friend_occlusion ? occluded_by_friend : friend_occlusion;
+						}
+					}
+				}
+
+				{
+					real evaluation;
+					if (occluding_player >= _actor_aiming_blocked)
+					{
+						evaluation = 0.0f;
+					}
+					else if (occluding_player >= _actor_aiming_occluded)
+					{
+						evaluation = 1.5f;
+					}
+					else if (occluding_ai >= _actor_aiming_blocked)
+					{
+						evaluation = 4.0f;
+					}
+					else if (occluding_ai >= _actor_aiming_occluded)
+					{
+						evaluation = 6.5f;
+					}
+					else
+					{
+						evaluation = 10.0f;
+					}
+					firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_combatmove_lineoffire);
+				}
+
+				{
+					real evaluation;
+					if (occluded_by_friend >= _actor_aiming_blocked)
+					{
+						evaluation = 0.0f;
+					}
+					else if (occluded_by_friend >= _actor_aiming_occluded)
+					{
+						evaluation = 3.0f;
+					}
+					else
+					{
+						evaluation = 6.0f;
+					}
+					firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_combatmove_lineoffire_occluded);
+				}
+
+				if (!near_friend_handled)
+				{
+					character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+					if (movement_properties && TEST_BIT(movement_properties->flags, _character_movement_combat_near_friends_bit) && nearest_distance < 15.0f)
+					{
+						real evaluation = 10.0f;
+						if (nearest_distance > 3.0f)
+						{
+							evaluation *= 1.0f - (nearest_distance - 3.0f) / 12.0f;
+						}
+						firing_position_store_evaluation_debug(evaluation_context, firing_position, evaluation, _evaluator_cover_near_friends);
+					}
+				}
+			}
+		}
+	}
+}

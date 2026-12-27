@@ -894,3 +894,95 @@ __declspec(noinline) short string_list_find(char const *string, short list_count
 
 	return NONE;
 }
+
+
+#include "hs_scenario_section.h"
+
+bool hs_parse_wake(short function_index, long expression_index)
+{
+	bool success = false;
+	long script_name_index;
+
+	match_assert(HS_LIBRARY_INTERNAL_COMPILE_H, 633, function_index==_hs_function_wake);
+
+	if (hs_get_parameter_indices(hs_function_get(function_index)->name, 1, &script_name_index, expression_index))
+	{
+		hs_syntax_node *script_name_node = hs_syntax_get(script_name_index);
+
+		if (hs_parse(script_name_index, _hs_type_script))
+		{
+			hs_script *script = TAG_BLOCK_GET_ELEMENT(
+				&reinterpret_cast<s_hs_scenario_section *>(global_scenario_get())->hs_scripts,
+				*(short *)&script_name_node->data,
+				hs_script);
+
+			match_assert(HS_LIBRARY_INTERNAL_COMPILE_H, 643, script);
+
+			if (script->script_type!=_hs_script_static &&
+				script->script_type!=_hs_script_stub &&
+				script->script_type!=_hs_script_command_script)
+			{
+				success = true;
+			}
+			else
+			{
+				hs_compile_globals.error_message = "this static script cannot be awakened.";
+				hs_compile_globals.error_offset = script_name_node->source_offset;
+			}
+		}
+	}
+
+	return success;
+}
+
+bool hs_macro_function_parse(short function_index, long expression_index)
+{
+	bool success = true;
+	short parameter_index;
+	hs_function_definition const *definition = hs_function_get(function_index);
+	long parameters_index = hs_syntax_get(hs_syntax_get(expression_index)->data)->next_node_index;
+
+	match_assert(THIS_FILE, 2960, hs_type_valid(definition->return_type));
+
+	for (parameter_index = 0;
+		success && parameter_index<definition->formal_parameter_count && parameters_index!=NONE;
+		parameter_index++)
+	{
+		hs_syntax_node const *parameter = hs_syntax_get(parameters_index);
+
+		if (hs_parse(parameters_index, definition->formal_parameters[parameter_index]))
+		{
+			parameters_index = parameter->next_node_index;
+		}
+		else
+		{
+			if (parameter->type==_hs_type_string_id && TEST_BIT(hs_syntax_get(parameters_index)->flags, _hs_syntax_node_primitive_bit))
+			{
+				csnzprintf(
+					hs_compile_globals.error_buffer,
+					sizeof(hs_compile_globals.error_buffer),
+					"this is not a valid string for '%s'",
+					definition->name);
+				hs_compile_globals.error_message = hs_compile_globals.error_buffer;
+				hs_compile_globals.error_offset = parameter->source_offset;
+			}
+
+			success = false;
+		}
+	}
+
+	if (success && (parameter_index!=definition->formal_parameter_count || parameters_index!=NONE))
+	{
+		csnzprintf(
+			hs_compile_globals.error_buffer,
+			sizeof(hs_compile_globals.error_buffer),
+			"the \"%s\" call requires exactly %d arguments.",
+			definition->name,
+			definition->formal_parameter_count);
+		hs_compile_globals.error_message = hs_compile_globals.error_buffer;
+		hs_compile_globals.error_offset = hs_syntax_get(expression_index)->source_offset;
+		success = false;
+	}
+
+	return success;
+}

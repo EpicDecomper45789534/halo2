@@ -238,3 +238,189 @@ void projectile_get_effects(real_point3d const *origin, projectile_definition *p
 		}
 	}
 }
+
+bool projectile_aim_ballistic(
+	real base_velocity,
+	real gravity_scale,
+	real_point3d const *origin,
+	real_point3d const *target_point,
+	real *result_velocity_min,
+	real *target_ballistic_fraction_min,
+	real *forced_velocity,
+	bool lob,
+	real_vector3d *result_aim_vector,
+	real *result_velocity,
+	real *result_time,
+	real *result_distance,
+	real *result_vertical_velocity,
+	real *result_horizontal_velocity)
+{
+	real calculated_velocity = base_velocity;
+	real calculated_distance;
+	real calculated_time;
+	real_vector3d aim_vector;
+	real_vector3d target_vector;
+	real vertical_distance;
+	real horizontal_distance_squared;
+	real horizontal_distance;
+	real gravity;
+	real vertical_velocity;
+	real horizontal_velocity;
+	bool aiming_successful = true;
+
+	vector_from_points3d(origin, target_point, &target_vector);
+	vertical_distance = target_vector.k;
+	horizontal_distance_squared = magnitude_squared2d((real_vector2d const *)&target_vector);
+	horizontal_distance = square_root(horizontal_distance_squared);
+	gravity = _tmpl_MAX<real>(0.0f, global_gravity_get() * gravity_scale);
+
+	if (gravity > 0.0f && (horizontal_distance > 0.0001f || vertical_distance > 0.0001f))
+	{
+		{
+			real a = gravity * gravity / 4.0f;
+			real c = vertical_distance * vertical_distance + horizontal_distance_squared;
+			real t_max;
+			real v_min;
+			bool found_solution = false;
+
+			match_assert(THIS_FILE, 1216, 4.0f * a * c >= 0.0f);
+
+			{
+				real b_max = -square_root(4.0f * a * c);
+				real t_squared_max = -b_max / (2.0f * a);
+				real v_squared_min;
+
+				match_assert(THIS_FILE, 1220, t_squared_max >= 0.0f);
+				t_max = square_root(t_squared_max);
+
+				v_squared_min = gravity * vertical_distance - b_max;
+				if (v_squared_min < 0.0f)
+				{
+					v_min = 0.0f;
+				}
+				else
+				{
+					v_min = square_root(v_squared_min);
+				}
+			}
+
+			if (result_velocity_min)
+			{
+				*result_velocity_min = v_min;
+			}
+
+			if (forced_velocity)
+			{
+				calculated_velocity = *forced_velocity;
+			}
+			else
+			{
+				calculated_velocity = base_velocity;
+
+				if (target_ballistic_fraction_min && *target_ballistic_fraction_min > 0.0f)
+				{
+					real t_desired = *target_ballistic_fraction_min * t_max;
+					real t_desired_sq;
+					real b_desired;
+					real v_desired_sq;
+					real v_desired;
+
+					t_desired = PIN(t_desired, 0.001f, t_max);
+					t_desired_sq = t_desired * t_desired;
+					b_desired = -(a * t_desired_sq + c / t_desired_sq);
+					v_desired_sq = gravity * vertical_distance - b_desired;
+					match_assert(THIS_FILE, 1267, v_desired_sq > 0.0f);
+					v_desired = square_root(v_desired_sq);
+
+					calculated_velocity = MIN(calculated_velocity, v_desired);
+				}
+			}
+
+			if (calculated_velocity >= v_min)
+			{
+				real b = gravity * vertical_distance - calculated_velocity * calculated_velocity;
+				real disc = b * b - 4.0f * a * c;
+				real t_squared;
+
+				if (b < 0.0f && disc >= 0.0f)
+				{
+					t_squared = (-b + (lob ? 1 : -1) * square_root(disc)) / (2.0f * a);
+					if (t_squared > 0.0f)
+					{
+						calculated_time = square_root(t_squared);
+						found_solution = true;
+					}
+				}
+			}
+
+			if (!found_solution)
+			{
+				aiming_successful = false;
+				calculated_time = t_max;
+				calculated_velocity = v_min;
+			}
+		}
+
+		match_assert(THIS_FILE, 1303, calculated_time>0.0f);
+
+		aim_vector.i = target_vector.i / calculated_time;
+		aim_vector.j = target_vector.j / calculated_time;
+		aim_vector.k = vertical_distance / calculated_time + 0.5f * gravity * calculated_time;
+
+		horizontal_velocity = magnitude2d((real_vector2d const *)&aim_vector);
+		vertical_velocity = aim_vector.k;
+		calculated_distance = calculated_time * calculated_velocity;
+
+		if (normalize3d(&aim_vector) == 0.0f)
+		{
+			aiming_successful = false;
+			aim_vector = target_vector;
+			if (normalize3d(&aim_vector) == 0.0f)
+			{
+				aim_vector = *global_up3d;
+			}
+		}
+
+		match_assert(THIS_FILE, 1323, result_aim_vector);
+		match_assert_valid_real_normal3d(THIS_FILE, 1324, &aim_vector);
+		*result_aim_vector = aim_vector;
+
+		if (result_distance)
+		{
+			*result_distance = calculated_distance;
+		}
+
+		if (result_velocity)
+		{
+			*result_velocity = calculated_velocity;
+		}
+
+		if (result_vertical_velocity)
+		{
+			*result_vertical_velocity = vertical_velocity;
+		}
+
+		if (result_horizontal_velocity)
+		{
+			*result_horizontal_velocity = horizontal_velocity;
+		}
+
+		if (result_time)
+		{
+			*result_time = calculated_time;
+		}
+	}
+	else
+	{
+		aiming_successful = projectile_aim_linear(
+			base_velocity,
+			origin,
+			target_point,
+			result_aim_vector,
+			result_velocity,
+			result_time,
+			result_distance);
+	}
+
+	return aiming_successful;
+}

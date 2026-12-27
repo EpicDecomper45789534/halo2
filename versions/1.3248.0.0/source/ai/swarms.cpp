@@ -714,3 +714,79 @@ void swarm_creature_iterator_new(long swarm_index, swarm_creature_iterator *iter
 creature_datum *swarm_creature_iterator_next(swarm_creature_iterator *iterator);
 
 void swarm_render_debug(long actor_index);
+
+void swarm_spawner_new(
+	long character_definition_index,
+	short count,
+	long object_index,
+	short node_index,
+	real velocity_min,
+	real velocity_max,
+	real_matrix4x3 *local_transform)
+{
+	short spawner_index = NONE;
+
+	for (short index = 0; index < k_maximum_swarm_spawners; index++)
+	{
+		s_swarm_spawner *spawner = &g_swarm_spawners[index];
+		if (spawner->remaining_count <= 0)
+		{
+			spawner_index = index;
+			break;
+		}
+	}
+
+	if (spawner_index != NONE)
+	{
+		swarm_spawner_new_at_index(character_definition_index, count, object_index, node_index, velocity_min, velocity_max, local_transform, spawner_index);
+	}
+}
+
+void swarm_spawners_update(void)
+{
+	for (short spawner_index = 0; spawner_index < k_maximum_swarm_spawners; spawner_index++)
+	{
+		s_swarm_spawner *spawner = &g_swarm_spawners[spawner_index];
+		if (spawner->remaining_count > 0)
+		{
+			spawner->ticks_until_next_creation--;
+			if (spawner->ticks_until_next_creation <= 0)
+			{
+				if (spawner->swarm_index == NONE)
+				{
+					swarm_spawner_new_at_index(
+						spawner->character_definition_index,
+						spawner->remaining_count,
+						spawner->object_index,
+						spawner->node_index,
+						spawner->velocity_min,
+						spawner->velocity_max,
+						&spawner->local_transform,
+						spawner_index);
+				}
+				else
+				{
+					actor_starting_location_definition starting_location;
+					if (swarm_spawner_starting_location_new(&starting_location, spawner->object_index, spawner->node_index, &spawner->local_transform))
+					{
+						struct character_definition *character_definition = (struct character_definition *)tag_get(CHARACTER_DEFINITION_TAG, spawner->character_definition_index);
+						match_assert(THIS_FILE, 1934, character_definition->creature_reference.index != NONE);
+
+						long creature_index = swarm_create_creature(spawner->swarm_index, spawner->character_definition_index, character_definition->creature_reference.index, &starting_location, false);
+						if (creature_index != NONE)
+						{
+							swarm_spawner_accelerate_creature(spawner_index, creature_index);
+						}
+					}
+				}
+
+				spawner->ticks_until_next_creation = (short)game_seconds_to_ticks_round(_real_random_range(get_random_seed_address(), "swarm-spawn-delay", THIS_FILE, 1945, k_spawner_creation_delay_min, k_spawner_creation_delay_max));
+			}
+			spawner->remaining_count--;
+			if (spawner->remaining_count <= 0)
+			{
+				swarm_spawner_end(spawner_index);
+			}
+		}
+	}
+}

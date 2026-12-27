@@ -2424,3 +2424,72 @@ bool objects_is_warthog_chaingun_light_enabled(void)
 {
 	return !object_globals->warthog_chaingun_light_disabled;
 }
+
+bool object_compute_bounding_sphere(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 7631, object_definition);
+	bool attached_to_map = object->object.flags.test(_object_connected_to_map_bit);
+	bool bounding_sphere_moved = false;
+	real_point3d new_attached_bounding_sphere_center;
+	real new_attached_bounds_radius;
+
+	if (object->object.havok_component_index != NONE &&
+		TEST_BIT(_object_mask_crate, object->object.object_identifier.get_type()) &&
+		object->object.physics_flags.test(_object_connected_to_physics_bit) &&
+		(DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component))->calculate_object_bounding_sphere(
+			&object->object.bounding_sphere_center, &object->object.bounding_sphere_radius))
+	{
+		/* Physics has computed the sphere of a crate. */
+	}
+	else
+	{
+		matrix4x3_transform_point(object_get_node_matrix(object_index, 0), &object_definition->object.bounding_offset, &object->object.bounding_sphere_center);
+		object->object.bounding_sphere_radius = object_definition->object.bounding_radius * object->object.scale;
+	}
+
+	if (object_definition->object.dynamic_light_bounding_sphere_radius > 0.0f)
+	{
+		point_from_line3d(&object->object.bounding_sphere_center, (real_vector3d const *)&object_definition->object.dynamic_light_bounding_sphere_offset, 1.0f, &object->object.dynamic_light_bounding_sphere_center);
+		object->object.dynamic_light_bounding_sphere_radius = object_definition->object.dynamic_light_bounding_sphere_radius * object->object.scale;
+	}
+	else
+	{
+		object->object.dynamic_light_bounding_sphere_center = object->object.bounding_sphere_center;
+		object->object.dynamic_light_bounding_sphere_radius = object->object.bounding_sphere_radius;
+	}
+
+	if (TEST_FLAG(object_definition->object.flags, _object_attach_to_clusters_using_dynamic_light_sphere_bit))
+	{
+		new_attached_bounding_sphere_center = object->object.dynamic_light_bounding_sphere_center;
+		new_attached_bounds_radius = object->object.dynamic_light_bounding_sphere_radius;
+	}
+	else
+	{
+		new_attached_bounding_sphere_center = object->object.bounding_sphere_center;
+		new_attached_bounds_radius = object->object.bounding_sphere_radius;
+	}
+
+	if (!attached_to_map ||
+		distance_squared3d(&object->object.attached_bounds_center, &new_attached_bounding_sphere_center) > k_object_bounding_sphere_motion_distance * k_object_bounding_sphere_motion_distance ||
+		object->object.attached_bounds_radius != new_attached_bounds_radius)
+	{
+		if (attached_to_map)
+		{
+			object_disconnect_from_map(object_index);
+		}
+
+		object->object.attached_bounds_center = new_attached_bounding_sphere_center;
+		object->object.attached_bounds_radius = new_attached_bounds_radius;
+
+		if (attached_to_map)
+		{
+			object_reconnect_to_map(object_index, NULL);
+		}
+
+		bounding_sphere_moved = true;
+	}
+
+	return bounding_sphere_moved;
+}

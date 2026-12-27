@@ -82,6 +82,7 @@ struct lights_game_globals_definition
 
 long light_place(long scenario_light_index, bool create_lightmap_lights);
 void light_update_state(long light_index);
+void light_update_bounding_sphere(long light_index);
 void light_delete_internal(long light_index, bool maintain_unattached_list);
 void light_submit_lens_flares(long light_index, short flags);
 
@@ -238,6 +239,44 @@ void light_delete(long light_index)
 	light_delete_internal(light_index, true);
 }
 
+bool light_find_valid_point(real_point3d const *position, real_point3d const *target_position, real_point3d *out_valid_position, real *out_offset_distance)
+{
+	match_assert(THIS_FILE, 551, out_valid_position);
+	match_assert(THIS_FILE, 552, out_offset_distance);
+
+	bool inside_world = false;
+	real_vector3d target_vector;
+	real target_distance;
+	real current_offset = 0.0f;
+	real offset_step = 0.001f;
+
+	vector_from_points3d(position, target_position, &target_vector);
+	target_distance = normalize3d(&target_vector);
+
+	while (target_distance > 0.0f && current_offset < target_distance)
+	{
+		real_point3d test_point;
+		location location;
+
+		point_from_line3d(position, &target_vector, current_offset, &test_point);
+		scenario_location_from_point(&location, &test_point);
+		if (location.cluster_index != NONE)
+		{
+			*out_offset_distance = current_offset;
+			*out_valid_position = test_point;
+			inside_world = true;
+			break;
+		}
+		else
+		{
+			current_offset += offset_step;
+			offset_step = MIN(offset_step * 2.0f, 0.1f);
+		}
+	}
+
+	return inside_world;
+}
+
 bool light_update_from_scenario(long scenario_light_index)
 {
 	long light_index = NONE;
@@ -284,6 +323,20 @@ void light_deleted_from_scenario(long scenario_light_index)
 	{
 		light_delete(deleted_light_index);
 	}
+}
+
+real light_get_fade_distance_value(real_point3d const *center, real radius, long light_definition_fade_setting, real fade_range, real const *fade_distances)
+{
+	match_assert(THIS_FILE, 751, fade_distances);
+	match_assert(THIS_FILE, 752, light_definition_fade_setting>=0 && light_definition_fade_setting<k_number_of_light_distance_fadings);
+
+	real_vector3d eye_to_light;
+	real distance;
+
+	vector_from_points3d(&render.camera.position, center, &eye_to_light);
+	distance = magnitude3d(&eye_to_light) - radius - fade_distances[light_definition_fade_setting];
+
+	return 1.0f - PIN(distance / MAX(fade_range, 0.1f), 0.0f, 1.0f);
 }
 
 bool light_is_static_light(long light_index)
@@ -357,50 +410,6 @@ long lights_unattached_connect_to_object(long object_index, bool disconnect, boo
 	return light_count;
 }
 
-bool light_build_render_geometry(long light_index, light_geometry *geometry, bool respect_game_engine, bool *geometry_initialized)
-{
-	light_datum const *light = light_get(light_index);
-	struct light_definition const *light_definition = light_definition_get(light->definition_index);
-	match_assert(THIS_FILE, 1332, light_definition);
-	bool render_light = false;
-	bool allowed = true;
-
-	if (geometry_initialized)
-	{
-		*geometry_initialized = false;
-	}
-
-	if (!TEST_BIT(light_definition->flags, _light_render_in_multiplayer_override_bit) && respect_game_engine)
-	{
-		allowed = game_engine_allow_dynamic_lighting();
-	}
-
-	match_assert(THIS_FILE, 1347, geometry);
-
-	if (lights_game_globals->render_lights && allowed && TEST_BIT(light->flags, _light_active_bit))
-	{
-		light_get_geometry(light_index, geometry);
-		light_build_intermediate_geometry(&light->state, light_definition, geometry);
-
-		if (geometry_initialized)
-		{
-			*geometry_initialized = true;
-		}
-
-		if (light_type_is_spherical(geometry->geometry_type))
-		{
-			render_light = geometry->intermediate.spherical.maximum_radius > _real_epsilon;
-		}
-		else
-		{
-			render_light = geometry->intermediate.frustum.cutoff_distance > _real_epsilon
-				&& magnitude_squared2d(&geometry->intermediate.frustum.cutoff_size) > _real_epsilon * _real_epsilon;
-		}
-	}
-
-	return render_light;
-}
-
 real game_flashlight_magnitude(void)
 {
 	real const FLASHLIGHT_MAGNITUDE_INTERPOLATION_TIME = 1.0f;
@@ -421,11 +430,146 @@ void game_can_use_flashlights_set(bool state)
 	}
 }
 
-void light_get_geometry(long light_index, light_geometry *geometry);
+void light_reconnect_to_map(long light_index)
+{
+	light_datum *light = light_get(light_index);
+	struct light_definition const *light_definition = light_definition_get(light->definition_index);
+	object_marker marker;
+	bool stepped_to_point_inside_world = false;
 
-void light_build_intermediate_geometry(light_state const *state, light_definition const *definition, light_geometry *geometry);
+	match_assert(THIS_FILE, 2219, objects_can_connect_to_map());
 
-void light_reconnect_to_map(long light_index);
+	{
+		long object_index = light->attached_object_index != NONE
+			? light->attached_object_index
+			: (light->unattached_object_index != NONE ? light->unattached_object_index : NONE);
+
+		if (object_index != NONE)
+		{
+			match_assert(THIS_FILE, 2229, object_is_connected_to_map(object_index));
+			match_assert(THIS_FILE, 2230, !object_is_hidden(object_index));
+		}
+	}
+
+	match_assert(THIS_FILE, 2235, !TEST_BIT(light->flags, _light_connected_to_map_bit));
+
+	if (TEST_BIT(light->flags, _light_active_bit))
+	{
+		if (TEST_BIT(light->flags, _light_uses_ray_stepping_bit))
+		{
+			stepped_to_point_inside_world = light_find_valid_point(
+				&light->state.position,
+				&light->state.target_position,
+				&light->state.offset_origin,
+				&light->state.offset_origin_distance);
+			if (!stepped_to_point_inside_world)
+			{
+				if (light->scenario_light_index == NONE || !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 2242, g_invalid_scenario_lights), light->scenario_light_index))
+				{
+					BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 2244, g_invalid_scenario_lights), light->scenario_light_index, true);
+				}
+			}
+		}
+
+		if (light->object_attachment_index != NONE)
+		{
+			string_id marker_name = object_get_attachment_marker_name(light->attached_object_index, light->object_attachment_index);
+			bool adjusted_light = false;
+
+			if (TEST_BIT(light_definition->flags, _light_render_first_person_only_bit) &&
+				first_person_weapon_adjust_light(light->attached_object_index, marker_name, &light->state.position, &light->state.forward, &light->state.up))
+			{
+				point_from_line3d(&light->state.position, &light->state.forward, 1.0f, &light->state.target_position);
+				adjusted_light = true;
+			}
+
+			if (!adjusted_light)
+			{
+				object_get_markers_by_string_id(light->attached_object_index, marker_name, &marker, 1);
+				light->state.position = marker.matrix.position;
+				light->state.forward = marker.matrix.forward;
+				light->state.up = marker.matrix.up;
+				point_from_line3d(&light->state.position, &light->state.forward, 1.0f, &light->state.target_position);
+			}
+		}
+		else if (light->unattached_object_index != NONE)
+		{
+			real_matrix4x3 const *node_matrix = object_get_node_matrix(light->unattached_object_index, light->object_node_index);
+
+			matrix4x3_transform_point(node_matrix, &light->node_relative_position, &light->state.position);
+			matrix4x3_transform_normal(node_matrix, &light->node_relative_forward, &light->state.forward);
+			matrix4x3_transform_normal(node_matrix, &light->node_relative_up, &light->state.up);
+			point_from_line3d(&light->state.position, &light->state.forward, 1.0f, &light->state.target_position);
+		}
+
+		light_update_bounding_sphere(light_index);
+
+		if (!TEST_BIT(light->flags, _light_connected_to_map_bit) &&
+			light->location.cluster_index == NONE &&
+			TEST_BIT(light_definition->flags, _light_force_inside_world_bit) &&
+			light->bounding_radius > 0.0f)
+		{
+			real obstructed_radius;
+			unsigned long collision_test_flags =
+				FLAG(_collision_test_structure_bit) |
+				FLAG(_collision_test_front_facing_surfaces_bit) |
+				FLAG(_collision_test_back_facing_surfaces_bit) |
+				FLAG(_collision_test_ignore_invisible_surfaces_bit) |
+				FLAG(_collision_test_ignore_breakable_surfaces_bit);
+
+			collision_get_unobstructed_point(collision_test_flags, &light->bounding_center, light->bounding_radius, light_index, NONE, &light->bounding_center, &obstructed_radius);
+			light->origin = light->bounding_center;
+		}
+
+		scenario_location_from_point(&light->location, &light->origin);
+		if (light->location.cluster_index == NONE)
+		{
+			if (TEST_BIT(light->flags, _light_dynamic_bit) && !TEST_BIT(light_definition->flags, _light_no_shadow_bit))
+			{
+				/* a light that casts shadows cannot borrow the location of something else */
+			}
+			else if (light->attached_object_index != NONE)
+			{
+				object_get_location(light->attached_object_index, &light->location);
+			}
+			else if (light->unattached_object_index != NONE)
+			{
+				object_get_location(light->unattached_object_index, &light->location);
+			}
+			else
+			{
+				scenario_location_from_point(&light->location, &light->bounding_center);
+			}
+		}
+
+		{
+			bool cluster_overflow = false;
+
+			cluster_partition_reconnect(
+				&light_cluster_partition,
+				light_index,
+				&light->first_cluster_reference_index,
+				&light->bounding_center,
+				light->bounding_radius,
+				&light->location,
+				NULL,
+				0,
+				NULL,
+				&cluster_overflow);
+			if (cluster_overflow)
+			{
+				error(_error_category_objects, _error_silent, "### WARNING light %s touched too many clusters", tag_get_name(light->definition_index));
+			}
+		}
+
+		if (stepped_to_point_inside_world)
+		{
+			match_assert(THIS_FILE, 2368, light->first_cluster_reference_index!=NONE && light->location.cluster_index!=NONE);
+		}
+
+		SET_BIT(light->flags, _light_connected_to_map_bit, true);
+	}
+}
 
 bool light_is_connected_to_map(long light_index)
 {

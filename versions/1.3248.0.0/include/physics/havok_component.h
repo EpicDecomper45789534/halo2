@@ -87,4 +87,32 @@ public:
 	void calculate_object_transform(real_matrix4x3 *object_transform);
 	void calculate_object_transform(real_matrix4x3 *object_transform, real_matrix4x3 const *object_space_rigid_body_transform);
 	bool calculate_object_bounding_sphere(real_point3d *bounding_sphere_center, real *bounding_sphere_radius);
+
+	long const get_object_index() const
+	{
+		return m_object_index;
+	}
+
+	bool const is_physics_model_havok_component() const
+	{
+		return TEST_BIT(m_flags, _is_physics_model_havok_component_bit);
+	}
+
+	bool is_last_velocity_clipping_active() const;
+	real get_last_velocity_clipped_change_in_speed() const;
+	void get_rigid_body_position(long rigid_body_index, real_point3d *position);
+
+private:
+	enum
+	{
+		_is_physics_model_havok_component_bit = 11
+	};
+
+	// Only the prefix accessed by the reconstructed methods is declared here.
+	short identifier;
+	unsigned long m_flags;
+	long m_object_index;
+	long m_last_back_step_tick;
+	long m_last_velocity_clipped_tick;
+	real m_last_velocity_clipped_change_in_speed;
 };

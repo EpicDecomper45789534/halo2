@@ -5,6 +5,7 @@
 #include "math/color_math.h"
 #include "math/real_math.h"
 #include "objects/objects.h"
+#include "physics/havok_component.h"
 #include "physics/havok_collision_damage.h"
 #include "render/render_debug.h"
 
@@ -110,4 +111,66 @@ c_debug_collision_damage_cache_entry *c_debug_collision_damage_cache_entry::get_
 	g_debug_collision_damage_current_entry_index = (g_debug_collision_damage_current_entry_index + 1) % k_max_debug_collision_damage_cache_count;
 
 	return cache_entry;
+}
+
+long c_debug_collision_damage_cache_entry::get_object_index_a() const
+{
+	return m_object_index_a;
+}
+
+long c_debug_collision_damage_cache_entry::get_object_index_b() const
+{
+	return m_object_index_b;
+}
+
+bool c_debug_collision_damage_cache_entry::havok_component_applied_damage_in_cache_entry(long havok_component_index)
+{
+	c_havok_component *havok_component = DATUM_GET(g_havok_component_data, havok_component_index, c_havok_component);
+	bool result = false;
+
+	for (long collision_damage_cache_entry_index = 0; collision_damage_cache_entry_index < k_max_debug_collision_damage_cache_count; collision_damage_cache_entry_index++)
+	{
+		c_debug_collision_damage_cache_entry *cache_entry = &g_debug_collision_damage_cache_entries[collision_damage_cache_entry_index];
+
+		if (cache_entry->is_alive())
+		{
+			real_point3d position;
+
+			havok_component->get_rigid_body_position(0, &position);
+
+			if (cache_entry->get_object_index_b() == havok_component->get_object_index())
+			{
+				result = true;
+				break;
+			}
+		}
+	}
+
+	return result;
+}
+
+bool c_debug_collision_damage_cache_entry::havok_component_recieved_damage_in_cache_entry(long havok_component_index)
+{
+	c_havok_component *havok_component = DATUM_GET(g_havok_component_data, havok_component_index, c_havok_component);
+	bool result = false;
+
+	for (long collision_damage_cache_entry_index = 0; collision_damage_cache_entry_index < k_max_debug_collision_damage_cache_count; collision_damage_cache_entry_index++)
+	{
+		c_debug_collision_damage_cache_entry *cache_entry = &g_debug_collision_damage_cache_entries[collision_damage_cache_entry_index];
+
+		if (cache_entry->is_alive())
+		{
+			real_point3d position;
+
+			havok_component->get_rigid_body_position(0, &position);
+
+			if (cache_entry->get_object_index_a() == havok_component->get_object_index())
+			{
+				result = true;
+				break;
+			}
+		}
+	}
+
+	return result;
 }

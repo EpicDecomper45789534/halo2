@@ -25,6 +25,11 @@ def adapt_header(name, text):
     text = text.replace("operator new(unsigned int size", "operator new(size_t size")
     if name == "saved_games/game_state.h":
         text = text.replace("long unaligned_size", "size_t unaligned_size").replace("long in_size", "size_t in_size")
+    elif name == "rasterizer/rasterizer_globals.h":
+        # The 40.0f clip scale is at 0xA0. The window fog members moved by 0x74.
+        text = text.replace("\tbyte unknown90[0x5A]; /* 0x90 */\n", "")
+        text = text.replace("\trender_projection projection;\n\ts_render_fog fog;",
+                            "\trender_projection projection;\n\tbyte unknown_before_fog[0x74];\n\ts_render_fog fog;")
     elif name == "rasterizer/rasterizer_vertex_buffers.h":
         text = text.replace('#include "cseries/system_headers.h"', "")
     elif name == "ai/actors.h":

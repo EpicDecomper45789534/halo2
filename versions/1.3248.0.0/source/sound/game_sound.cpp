@@ -2706,3 +2706,52 @@ static real sound_environment_palette_get_max_speed(long palette_index)
 
 	return interpolation_time;
 }
+
+bool projectile_flyby_sound_try_new(long user_index, long owner_player_index, long definition_index, real_point3d const *projectile_position, real_vector3d const *travel_distance, location const *projectile_location)
+{
+	match_assert(THIS_FILE, 1387, projectile_position);
+	match_assert(THIS_FILE, 1388, travel_distance);
+	match_assert(THIS_FILE, 1389, projectile_location);
+	match_assert(THIS_FILE, 1390, definition_index!=NONE);
+
+	bool success = false;
+	s_sound_listener const *listener = sound_manager_get_listener(user_index);
+
+	if (listener->valid &&
+		(!first_person_spatialization(user_index) || owner_player_index != player_index_from_user_index(user_index)))
+	{
+		real_point3d const *first_person_position = &listener->matrix.position;
+		real_vector3d ps;
+		real_vector3d perp;
+		real_vector3d parallel;
+		real maximum_distance = sound_definition_get_maximum_distance(definition_index);
+		real dot;
+
+		vector_from_points3d(projectile_position, first_person_position, &ps);
+		component_vectors_from_direction3d(&ps, travel_distance, &parallel, &perp);
+		dot = dot_product3d(&parallel, travel_distance);
+
+		if (dot >= 0.0f && dot < magnitude_squared3d(travel_distance))
+		{
+			real distance_squared = magnitude_squared3d(&perp);
+
+			if (distance_squared < maximum_distance * maximum_distance)
+			{
+				s_sound_location sound_location;
+				real_vector3d forward;
+
+				point_from_line3d(first_person_position, &perp, -square_root(distance_squared), &sound_location.position);
+				forward = *travel_distance;
+				normalize3d(&forward);
+				sound_location.quantized_forward = game_sound_quantize_normal3d(&forward);
+				sound_location.translational_velocity = *global_zero_vector3d;
+				sound_location.game_location = *projectile_location;
+				unattached_impulse_sound_new(definition_index, &sound_location, 1.0f);
+
+				success = true;
+			}
+		}
+	}
+
+	return success;
+}

@@ -226,3 +226,47 @@ bool object_is_valid_early_mover(long early_mover_object_index, bool localized_p
 
 	return found;
 }
+
+bool object_get_early_mover_local_space_velcotiy(long object_index, real_vector3d *local_space_velocity, bool localized_physics_early_movers_only)
+{
+	match_assert(THIS_FILE, 450, g_object_early_movers_globals!=NULL);
+	match_assert(THIS_FILE, 451, g_object_early_movers_globals->map_initialized);
+	match_assert(THIS_FILE, 452, IN_RANGE(g_object_early_movers_globals->object_index_count, 0, MAXIMUM_OBJECT_EARLY_MOVERS_PER_MAP));
+	match_assert(THIS_FILE, 453, local_space_velocity!=NULL);
+
+	long ultimate_object_index = object_get_ultimate_parent(object_index);
+	object_datum *moving_object = object_get(ultimate_object_index);
+	bool result = false;
+
+	if (moving_object->object.physics_flags.test(_object_was_in_local_physics_bit) || moving_object->object.physics_flags.test(_object_in_local_physics_bit))
+	{
+		long early_mover_object_index = moving_object->object.local_physics_space_object_index;
+
+		for (long early_mover_array_index = 0; early_mover_array_index < g_object_early_movers_globals->object_index_count; early_mover_array_index++)
+		{
+			if (g_object_early_movers_globals->object_indexes[early_mover_array_index] == early_mover_object_index)
+			{
+				s_object_early_movers_globals::s_meta *meta = &g_object_early_movers_globals->meta[early_mover_array_index];
+				object_datum *early_mover_object = object_get(early_mover_object_index);
+				object_definition const *early_mover_object_definition = (object_definition *)tag_get(OBJECT_DEFINITION_TAG, early_mover_object->definition_index);
+
+				if (!localized_physics_early_movers_only || match_assert_return(THIS_FILE, 473, early_mover_object_definition)->object.flags.test(_object_early_mover_localized_physics_bit))
+				{
+					if (meta->valid_frame_transform)
+					{
+						real_vector3d frame_relative_position;
+						real_point3d position;
+
+						object_get_origin(object_index, &position);
+						vector_from_points3d(&meta->frame_center_of_mass, &position, &frame_relative_position);
+						cross_product3d(&meta->frame_angular_velocity, &frame_relative_position, local_space_velocity);
+						add_vectors3d(local_space_velocity, &meta->frame_linear_velocity, local_space_velocity);
+						result = true;
+					}
+				}
+			}
+		}
+	}
+
+	return result;
+}

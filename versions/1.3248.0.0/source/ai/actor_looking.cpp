@@ -436,3 +436,81 @@ bool looking_at_target(
 
 	return result;
 }
+
+bool actor_look_find_random_vector(
+	real_point3d const *center_point,
+	real_vector3d const *base_vector,
+	bool avoid_obstructions,
+	real yaw_min,
+	real yaw_max,
+	real pitch_min,
+	real pitch_max,
+	real_vector3d *result_vector)
+{
+	real_vector3d pitch_axis;
+	bool success = false;
+	real_vector3d best_random_vector = *global_forward3d;
+	real best_t = 0.0f;
+	bool valid_vector = false;
+	short ray_cast_count;
+
+	set_real_vector3d(&pitch_axis, -base_vector->j, base_vector->i, 0.0f);
+
+	if (normalize3d(&pitch_axis) == 0.0f)
+	{
+		pitch_axis = *global_left3d;
+	}
+
+	for (ray_cast_count = 0; ray_cast_count < 10; ray_cast_count++)
+	{
+		real_vector3d random_vector;
+		real random_yaw;
+		real random_pitch;
+
+		valid_vector = true;
+		random_yaw = (_real_random_range(get_random_seed_address(), "ai-look-yaw", THIS_FILE, 816, yaw_min, yaw_max));
+		random_pitch = (_real_random_range(get_random_seed_address(), "ai-look-pitch", THIS_FILE, 817, pitch_min, pitch_max));
+		random_vector = *base_vector;
+		rotate_vector_about_axis(&random_vector, &pitch_axis, sine(random_pitch), cosine(random_pitch));
+		rotate_vector_about_axis(&random_vector, global_up3d, sine(random_yaw), cosine(random_yaw));
+
+		if (avoid_obstructions)
+		{
+			collision_result result;
+			real_vector3d test_vector;
+
+			ai_profile.meters[_ai_meter_collision_vector].current_count += 1;
+			collision_log_begin_user(THIS_FILE, 831, _collision_user_ai_look);
+			scale_vector3d(&random_vector, 3.0f, &test_vector);
+			valid_vector = !collision_test_vector(k_trivial_obstruction_collision_flags, center_point, &test_vector, NONE, NONE, &result);
+			collision_log_end_user(THIS_FILE, 835);
+
+			if (valid_vector)
+			{
+				match_assert(THIS_FILE, 840, result_vector);
+
+				normalize3d(&random_vector);
+				*result_vector = random_vector;
+				success = true;
+				break;
+			}
+
+			if (result.t > best_t)
+			{
+				best_t = result.t;
+				best_random_vector = random_vector;
+			}
+		}
+	}
+
+	if (!valid_vector && best_t > 0.0f)
+	{
+		match_assert(THIS_FILE, 856, result_vector);
+
+		normalize3d(&best_random_vector);
+		*result_vector = best_random_vector;
+		success = true;
+	}
+
+	return success;
+}

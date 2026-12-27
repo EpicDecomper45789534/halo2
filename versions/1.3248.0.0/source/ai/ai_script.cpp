@@ -2385,3 +2385,46 @@ void cs_enable_pathfinding_failsafe(bool enable)
 		cs->failsafe_pathfinding = enable;
 	}
 }
+
+void ai_scripting_renew(long ai_index)
+{
+	char aibuf[256];
+#ifdef DEBUG
+	if (ai_debug.print_scripting)
+	{
+		ai_index_to_string(ai_index, global_scenario_get(), aibuf, sizeof(aibuf));
+		error(_error_silent, "%s: ai_renew %s",
+			hs_runtime_get_executing_thread_name(),
+			aibuf);
+	}
+#endif
+
+	ai_index_actor_iterator iterator;
+	ai_index_actor_iterator_new(ai_index, &iterator);
+	actor_datum *actor;
+	while ((actor = ai_index_actor_iterator_next(&iterator)) != NULL)
+	{
+		if (actor->meta.unit_index != NONE)
+		{
+			character_grenade_properties *grenade_properties = actor_grenade_properties_get(iterator.actor_index);
+			object_datum *unit = (object_datum *)object_get_and_verify_type(actor->meta.unit_index, _object_mask_unit);
+			unit->object.body_vitality = unit->object.maximum_body_vitality > 0.0f ? 1.0f : 0.0f;
+			unit->object.shield_vitality = unit->object.maximum_shield_vitality > 0.0f ? 1.0f : 0.0f;
+			if (grenade_properties != NULL)
+			{
+				short grenade_count = _random_range(
+					get_random_seed_address(),
+					"ai-grenade-count",
+					THIS_FILE,
+					2642,
+					grenade_properties->grenades_lower_bound,
+					grenade_properties->grenades_upper_bound + 1);
+				short current_grenade_count = unit_get_grenade_count(actor->meta.unit_index, unit_get_current_grenade_type(actor->meta.unit_index));
+				if (current_grenade_count < grenade_count)
+				{
+					unit_add_grenade_type_to_inventory(actor->meta.unit_index, grenade_properties->grenade_type, grenade_count - current_grenade_count);
+				}
+			}
+		}
+	}
+}

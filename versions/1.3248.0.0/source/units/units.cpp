@@ -1452,3 +1452,135 @@ void unit_delete_all_weapons_internal(long unit_index)
 		}
 	}
 }
+
+void unit_adjust_projectile_ray(
+	long unit_index,
+	real_point3d *origin,
+	real_vector3d *forward,
+	real_vector3d *inherited_velocity,
+	real_point3d *first_person_weapon_offset,
+	bool offset_origin,
+	bool offset_aim,
+	bool verify_origin)
+{
+	unit_datum *unit = unit_get(unit_index);
+	real_point3d camera_position;
+
+	if (offset_origin || verify_origin)
+	{
+		unit_get_camera_position(unit_index, &camera_position);
+	}
+
+	if (offset_aim)
+	{
+		*forward = unit->unit.aiming_vector;
+	}
+
+	if (offset_origin)
+	{
+		real_vector3d camera_to_origin;
+
+		vector_from_points3d(&camera_position, origin, &camera_to_origin);
+		point_from_line3d(&camera_position, forward, (dot_product3d(&camera_to_origin, forward)), origin);
+	}
+
+	if (first_person_weapon_offset)
+	{
+		real_vector3d up;
+		real_vector3d left;
+
+		cross_product3d(global_up3d, forward, &left);
+		if (normalize3d(&left) == 0.0f)
+		{
+			left = *global_left3d;
+		}
+		cross_product3d(forward, &left, &up);
+		normalize3d(&up);
+
+		point_from_line3d(origin, forward, first_person_weapon_offset->x, origin);
+		point_from_line3d(origin, &left, first_person_weapon_offset->y, origin);
+		point_from_line3d(origin, &up, first_person_weapon_offset->z, origin);
+	}
+
+	if (verify_origin)
+	{
+		real_point3d good_point;
+
+		if (collision_find_good_projectile_point(&camera_position, origin, &good_point, object_get_root_object(unit_index), NONE))
+		{
+			*origin = good_point;
+		}
+	}
+
+	object_get_velocities(object_get_ultimate_parent(unit_index), inherited_velocity, NULL);
+}
+
+void unit_estimate_position(long unit_index, short estimate_mode, real_point3d const *body_position, real_vector3d const *desired_facing, real_vector3d const *desired_gun_offset, real_point3d *estimated_position)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 5941, body_position && estimated_position);
+	match_assert(THIS_FILE, 5942, (estimate_mode >= 0) && (estimate_mode < k_unit_estimate_position_modes_count));
+
+	if (unit->object.parent_object_index == NONE &&
+		!unit->object.damage_flags.test(_object_dead_bit) &&
+		unit->object.object_identifier.get_type() == _object_type_biped)
+	{
+		biped_get_sight_position(unit_index, estimate_mode, body_position, desired_facing, desired_gun_offset, estimated_position);
+	}
+	else
+	{
+		real_point3d current_body_position;
+		real_vector3d offset_vector;
+		bool found_position = false;
+
+		if (unit->object.object_identifier.get_type() == _object_type_biped && unit->object.parent_object_index != NONE)
+		{
+			object_datum *parent_object = object_get(unit->object.parent_object_index);
+
+			if (parent_object->object.object_identifier.get_type() == _object_type_vehicle)
+			{
+				long surface_index;
+
+				vehicle_find_pathfinding_location(unit->object.parent_object_index, &surface_index, NULL, &current_body_position, NULL, NULL);
+				if (surface_index != NONE)
+				{
+					found_position = true;
+				}
+			}
+		}
+
+		if (!found_position)
+		{
+			object_get_origin(unit_index, &current_body_position);
+			found_position = true;
+		}
+
+		switch (estimate_mode)
+		{
+			case _unit_estimate_gun_position:
+				if (unit_get_gun_position(unit_index, true, estimated_position))
+				{
+					break;
+				}
+				else
+				{
+					/* the head will do when there is no gun; the empty loop is in the original, probably a __fallthrough of the code analysis */
+					do {} while (0);
+				}
+
+			case _unit_estimate_head_standing:
+			case _unit_estimate_head_crouching:
+				unit_get_head_position(unit_index, estimated_position);
+				break;
+
+			case _unit_estimate_none:
+			default:
+				unit_get_camera_position(unit_index, estimated_position);
+				break;
+		}
+
+		vector_from_points3d(&current_body_position, body_position, &offset_vector);
+		point_from_line3d(estimated_position, &offset_vector, 1.0f, estimated_position);
+	}
+}

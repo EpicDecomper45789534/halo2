@@ -133,3 +133,46 @@ bool visibility_project_box(visibility_projection const *projection, real_rectan
 
 	return !all_behind;
 }
+
+bool visibility_draw_projected_box(visibility_projection const *projection, real_rectangle3d const *projected_bounds, real_argb_color const *color)
+{
+	real_point3d projected_points[k_vertices_per_cube_count];
+	real_point3d worldspace_points[k_vertices_per_cube_count];
+	long corner_index;
+	long slice_index;
+	long const slice_count = 10;
+
+	rectangle3d_build_vertices(projected_bounds, k_vertices_per_cube_count, projected_points);
+
+	for (corner_index = 0; corner_index < k_vertices_per_cube_count; corner_index++)
+	{
+		real_point3d unprojected_point;
+		real safe_z = PIN(projected_points[corner_index].z, -65536.0f, 65536.0f);
+
+		unprojected_point.x = -projected_points[corner_index].x * safe_z;
+		unprojected_point.y = -projected_points[corner_index].y * safe_z;
+		unprojected_point.z = safe_z;
+		matrix4x3_inverse_transform_point(&projection->world_to_basis, &unprojected_point, &worldspace_points[corner_index]);
+	}
+
+	for (slice_index = 0; slice_index < slice_count; slice_index++)
+	{
+		real t = (real)slice_index / (slice_count - 1);
+		real_point3d corners[k_vertices_per_quadrilateral_count];
+
+		for (corner_index = 0; corner_index < k_vertices_per_quadrilateral_count; corner_index++)
+		{
+			real_vector3d vec;
+
+			vector_from_points3d(&worldspace_points[corner_index], &worldspace_points[corner_index + k_vertices_per_quadrilateral_count], &vec);
+			point_from_line3d(&worldspace_points[corner_index], &vec, t, &corners[corner_index]);
+		}
+
+		render_debug_line(true, &corners[0], &corners[1], color);
+		render_debug_line(true, &corners[1], &corners[3], color);
+		render_debug_line(true, &corners[3], &corners[2], color);
+		render_debug_line(true, &corners[2], &corners[0], color);
+	}
+
+	return true;
+}

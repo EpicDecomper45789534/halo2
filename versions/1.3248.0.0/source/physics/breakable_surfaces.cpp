@@ -167,3 +167,24 @@ static long breakable_surface_list_index_to_group_index(long list_index)
 {
 	return list_index / k_maximum_distributed_networking_breakable_surfaces_per_group;
 }
+
+long breakable_surface_group_get_entity_index(long instanced_geometry_instance_index, long breakable_surface_index)
+{
+	byte list_index = NONE;
+	long simulation_entity_index = NONE;
+
+	match_assert(THIS_FILE, 544, breakable_surface_index==NONE || (breakable_surface_index>=0 && breakable_surface_index<(instanced_geometry_instance_index==NONE ? k_maximum_breakable_surfaces_per_structure_bsp : k_maximum_breakable_surfaces_per_instanced_geometry_instance)));
+
+	list_index = breakable_surface_list_index_get(instanced_geometry_instance_index, breakable_surface_index);
+	/* an original bug: a byte never equals NONE, so a surface that is not in the list (255) counts as one of the last group */
+	if (list_index != NONE)
+	{
+		long group_index = breakable_surface_list_index_to_group_index(list_index);
+
+		match_assert(THIS_FILE, 507, group_index < k_maximum_distributed_networking_breakable_surface_groups);
+
+		simulation_entity_index = breakable_surface_group_entity_indices[group_index];
+	}
+
+	return simulation_entity_index;
+}

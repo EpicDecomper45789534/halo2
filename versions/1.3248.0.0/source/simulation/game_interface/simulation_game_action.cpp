@@ -426,3 +426,33 @@ void simulation_update_object_interpolated_orientation(long object_index, s_simu
 		}
 	}
 }
+
+void simulation_update_object_interpolated_position(long object_index, s_simulation_object_interploation_data *interpolation_data)
+{
+	match_assert(THIS_FILE, 2671, object_index != NONE);
+	match_assert(THIS_FILE, 2672, interpolation_data);
+	match_assert(THIS_FILE, 2673, TEST_BIT(interpolation_data->flags, _simulation_object_interpolation_relative_position_valid_bit));
+
+	if (k_simulation_object_interpolation_enabled)
+	{
+		object_datum *object = object_get(object_index);
+		real delta_magnitude = 0.0f;
+
+		match_assert(THIS_FILE, 2681, object->object.parent_object_index == NONE);
+		match_assert(THIS_FILE, 2682, object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit));
+
+		real_vector3d position_delta;
+		vector_from_points3d(&interpolation_data->relative_position, &object->object.relative_position, &position_delta);
+		delta_magnitude = magnitude3d(&position_delta);
+
+		if (delta_magnitude > k_position_delta_snap)
+		{
+			points_interpolate(&interpolation_data->relative_position, &object->object.relative_position, k_position_delta_scale, &interpolation_data->relative_position);
+		}
+		else
+		{
+			interpolation_data->relative_position = object->object.relative_position;
+			SET_BIT(interpolation_data->flags, _simulation_object_interpolation_relative_position_valid_bit, false);
+		}
+	}
+}

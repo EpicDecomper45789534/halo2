@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memcpy
+#undef memset
 #include "cache/cache_files.h"
 #include "camera/director.h"
 #include "cseries/cseries_errors.h"
@@ -41,7 +43,7 @@ enum
 
 	k_rasterizer_occlusion_user_data_size= 24,
 
-	k_rasterizer_occlusion_d3d_visibility_test_frame_count= 6,
+	k_rasterizer_occlusion_d3d_visibility_test_frame_count= 3,
 	k_rasterizer_occlusion_d3d_visibility_test_latency= 2,
 	k_rasterizer_maximum_d3d_visibility_test_indices= 0x4000,
 
@@ -133,8 +135,235 @@ void rasterizer_occlusion_initialize_for_new_map(
 void rasterizer_occlusion_dispose_from_old_map(
 	void);
 
+void rasterizer_occlusion_frame_begin(
+	void)
+{
+	long frame_index= rasterizer_globals.frame_index;
+
+	if (frame_index>=0 &&
+		(rasterizer_screenshot_in_progress() && frame_index==g_rasterizer_occlusion_globals.frame_index_at_last_frame_begin ||
+		frame_index>g_rasterizer_occlusion_globals.frame_index_at_last_frame_begin ||
+		g_rasterizer_occlusion_globals.frame_index_at_last_frame_begin==0))
+	{
+		for (long occlusion_index= 0; occlusion_index<k_maximum_rasterizer_occlusions; occlusion_index++)
+		{
+			s_rasterizer_occlusion *occlusion= &g_rasterizer_occlusion_globals.occlusions[occlusion_index];
+
+			match_assert(THIS_FILE, 339, occlusion_index>=0 && occlusion_index<NUMBEROF(g_rasterizer_occlusion_globals.occlusions));
+			occlusion->valid_for_this_frame_flag= false;
+		}
+
+		if (RASTERIZER_OCCLUSION_ENABLED)
+		{
+			g_rasterizer_occlusion_globals.frame_index_at_last_frame_begin= frame_index;
+			g_rasterizer_occlusion_globals.enabled= true;
+			g_rasterizer_occlusion_globals.visibility_tests_enabled= !rasterizer_screenshot_in_progress();
+		}
+		else
+		{
+			g_rasterizer_occlusion_globals.enabled= false;
+		}
+	}
+	else
+	{
+		g_rasterizer_occlusion_globals.enabled= false;
+	}
+
+	g_rasterizer_occlusion_globals.player_window_index= NONE;
+}
+
+void rasterizer_occlusion_player_window_begin(
+	long player_window_index)
+{
+	match_assert(THIS_FILE, 370, g_rasterizer_occlusion_globals.player_window_index==NONE);
+
+	if (player_window_index!=NONE)
+	{
+		if (g_rasterizer_occlusion_globals.enabled && !global_scene_parameters.depth_range)
+		{
+			match_assert(THIS_FILE, 377, player_window_index>=0 && player_window_index<MAXIMUM_PLAYER_WINDOWS);
+			g_rasterizer_occlusion_globals.player_window_index= player_window_index;
+		}
+		else
+		{
+			rasterizer_occlusion_clear(NONE, NONE, NONE);
+		}
+	}
+}
+
 void rasterizer_occlusion_update_visibility_test_results(
 	void);
+
+long rasterizer_occlusion_submit(
+	s_rasterizer_occlusion_attachment_info const *attachment,
+	void *user_data,
+	long user_data_size)
+{
+	long occlusion_index= NONE;
+
+	if (g_rasterizer_occlusion_globals.enabled &&
+		g_rasterizer_occlusion_globals.player_window_index!=NONE &&
+		!global_window_parameters.is_texture_camera &&
+		!global_scene_parameters.depth_range)
+	{
+		bool found= false;
+		long frame_index= rasterizer_globals.frame_index;
+
+		match_assert(THIS_FILE, 575, frame_index>=0 && frame_index==g_rasterizer_occlusion_globals.frame_index_at_last_frame_begin);
+		match_assert(THIS_FILE, 576, attachment);
+		match_assert(THIS_FILE, 577, attachment->player_window_index>=0 && attachment->player_window_index<(1<<k_rasterizer_occlusion_player_window_index_bits));
+		match_assert(THIS_FILE, 578, attachment->player_window_index==g_rasterizer_occlusion_globals.player_window_index);
+		match_assert(THIS_FILE, 579, attachment->type>=0 && attachment->type<k_rasterizer_occlusion_attachment_type_count);
+		match_assert(THIS_FILE, 580, attachment->index>=0 && attachment->index<(1<<k_rasterizer_occlusion_attachment_index_bits));
+		match_assert(THIS_FILE, 581, attachment->subindex>=0 && attachment->subindex<(1<<k_rasterizer_occlusion_attachment_subindex_bits));
+		match_assert(THIS_FILE, 582, user_data || user_data_size==0);
+		match_assert(THIS_FILE, 583, user_data_size>=0);
+
+		for (occlusion_index= 0; occlusion_index<g_rasterizer_occlusion_globals.occlusion_count; occlusion_index++)
+		{
+			s_rasterizer_occlusion *occlusion= &g_rasterizer_occlusion_globals.occlusions[occlusion_index];
+
+			match_assert(THIS_FILE, 592, occlusion_index>=0 && occlusion_index<NUMBEROF(g_rasterizer_occlusion_globals.occlusions));
+
+			if (occlusion->in_use_flag &&
+				attachment->first_person==occlusion->first_person &&
+				attachment->player_window_index==occlusion->player_window_index &&
+				attachment->type==occlusion->type &&
+				attachment->index==occlusion->index &&
+				attachment->subindex==occlusion->subindex)
+			{
+				found= true;
+				break;
+			}
+		}
+
+		if (!found)
+		{
+			for (occlusion_index= 0; occlusion_index<k_maximum_rasterizer_occlusions; occlusion_index++)
+			{
+				s_rasterizer_occlusion *occlusion= &g_rasterizer_occlusion_globals.occlusions[occlusion_index];
+
+				match_assert(THIS_FILE, 616, occlusion_index>=0 && occlusion_index<NUMBEROF(g_rasterizer_occlusion_globals.occlusions));
+
+				if (!occlusion->in_use_flag)
+				{
+					match_assert(THIS_FILE, 620, !occlusion->valid_for_this_frame_flag);
+
+					rasterizer_occlusion_clear_at_index(occlusion_index);
+					occlusion->first_person= attachment->first_person!=0;
+					occlusion->player_window_index= attachment->player_window_index;
+					occlusion->type= attachment->type;
+					occlusion->index= attachment->index;
+					occlusion->subindex= attachment->subindex;
+					g_rasterizer_occlusion_globals.occlusion_count= MAX(occlusion_index + 1, g_rasterizer_occlusion_globals.occlusion_count);
+					occlusion->first_submission_frame_index= frame_index;
+					found= true;
+					break;
+				}
+			}
+		}
+
+		if (found)
+		{
+			s_rasterizer_occlusion *occlusion= &g_rasterizer_occlusion_globals.occlusions[occlusion_index];
+
+			match_assert(THIS_FILE, 646, occlusion_index>=0 && occlusion_index<NUMBEROF(g_rasterizer_occlusion_globals.occlusions));
+
+			occlusion->last_submission_frame_index= frame_index;
+			if (occlusion->valid_for_this_frame_flag)
+			{
+				static s_rasterizer_occlusion_warning_throttle throttle= { k_rasterizer_occlusion_maximum_warnings, 0 };
+
+				match_assert(THIS_FILE, 654, occlusion->in_use_flag);
+
+				if (throttle.warnings_left>0 && throttle.last_warning_frame_index<rasterizer_globals.frame_index - k_rasterizer_occlusion_warning_frame_interval)
+				{
+					char message[512];
+
+					throttle.warnings_left--;
+					throttle.last_warning_frame_index= rasterizer_globals.frame_index;
+					csnzprintf(message, sizeof(message), "### WARNING same occlusion submitted twice in one frame!\n"
+						"    first person=  %s\n"
+						"    player window= %d\n"
+						"    type=          %d\n"
+						"    index=         %d\n"
+						"    subindex=      %d\n",
+						attachment->first_person ? "TRUE" : "FALSE",
+						attachment->player_window_index,
+						attachment->type,
+						attachment->index,
+						attachment->subindex);
+				}
+			}
+			else
+			{
+				occlusion->valid_for_this_frame_flag= true;
+				occlusion->in_use_flag= true;
+				occlusion->user_data_size= user_data_size;
+				if (user_data_size>0)
+				{
+					memcpy(occlusion->user_data, user_data, user_data_size);
+				}
+			}
+		}
+		else
+		{
+			static s_rasterizer_occlusion_warning_throttle throttle= { k_rasterizer_occlusion_maximum_warnings, 0 };
+
+			if (throttle.warnings_left>0 && throttle.last_warning_frame_index<rasterizer_globals.frame_index - k_rasterizer_occlusion_warning_frame_interval)
+			{
+				char message[512];
+
+				throttle.warnings_left--;
+				throttle.last_warning_frame_index= rasterizer_globals.frame_index;
+				csnzprintf(message, sizeof(message), "### WARNING failed to submit occlusion - no empty slots!\n"
+					"    first person=  %s\n"
+					"    player window= %d\n"
+					"    type=          %d\n"
+					"    index=         %d\n"
+					"    subindex=      %d\n",
+					attachment->first_person ? "TRUE" : "FALSE",
+					attachment->player_window_index,
+					attachment->type,
+					attachment->index,
+					attachment->subindex);
+			}
+
+			occlusion_index= NONE;
+		}
+	}
+
+	match_assert(THIS_FILE, 731, occlusion_index==NONE || IN_RANGE(occlusion_index, 0, g_rasterizer_occlusion_globals.occlusion_count - 1));
+
+	return occlusion_index;
+}
+
+void rasterizer_occlusion_link(
+	long parent_occlusion_index,
+	long child_occlusion_index)
+{
+	if (g_rasterizer_occlusion_globals.enabled && g_rasterizer_occlusion_globals.player_window_index!=NONE)
+	{
+		if (IN_RANGE(parent_occlusion_index, 0, g_rasterizer_occlusion_globals.occlusion_count - 1) &&
+			(IN_RANGE(child_occlusion_index, 0, g_rasterizer_occlusion_globals.occlusion_count - 1) || child_occlusion_index==NONE))
+		{
+			s_rasterizer_occlusion *parent_occlusion= &g_rasterizer_occlusion_globals.occlusions[parent_occlusion_index];
+
+			match_assert(THIS_FILE, 748, parent_occlusion_index!=k_rasterizer_occlusion_index_none);
+			match_assert(THIS_FILE, 749, child_occlusion_index!=k_rasterizer_occlusion_index_none);
+
+			if (child_occlusion_index!=NONE)
+			{
+				match_assert(THIS_FILE, 753, g_rasterizer_occlusion_globals.occlusions[child_occlusion_index].child_occlusion_index==k_rasterizer_occlusion_index_none);
+				parent_occlusion->child_occlusion_index= child_occlusion_index;
+			}
+			else
+			{
+				parent_occlusion->child_occlusion_index= k_rasterizer_occlusion_index_none;
+			}
+		}
+	}
+}
 
 void rasterizer_occlusion_iterate(
 	long player_window_index,
@@ -143,6 +372,69 @@ void rasterizer_occlusion_iterate(
 	long occlusion_index_count,
 	bool submit_visibility_tests,
 	long (*callback_func)(void const *occlusion_data, void *user_data));
+
+real rasterizer_occlusion_get_persistent_occlusion_fraction(
+	void const *occlusion_data,
+	bool ignore_child_occlusion)
+{
+	s_rasterizer_occlusion const *occlusion= (s_rasterizer_occlusion const *)occlusion_data;
+	real occlusion_fraction= 1.0f;
+
+	match_assert(THIS_FILE, 912, occlusion_data);
+
+	if (occlusion->valid_for_this_frame_flag && occlusion->in_use_flag)
+	{
+		occlusion_fraction= PIN(occlusion->persistent_occlusion * k_persistent_occlusion_scale_inverse, 0.0f, 1.0f);
+
+		if (!ignore_child_occlusion && occlusion->child_occlusion_index!=k_rasterizer_occlusion_index_none)
+		{
+			if (IN_RANGE(occlusion->child_occlusion_index, 0, g_rasterizer_occlusion_globals.occlusion_count - 1))
+			{
+				s_rasterizer_occlusion const *child_occlusion= &g_rasterizer_occlusion_globals.occlusions[occlusion->child_occlusion_index];
+
+				if (child_occlusion->child_occlusion_index==k_rasterizer_occlusion_index_none &&
+					child_occlusion->player_window_index==occlusion->player_window_index &&
+					child_occlusion->valid_for_this_frame_flag &&
+					child_occlusion->in_use_flag)
+				{
+					occlusion_fraction*= PIN(child_occlusion->persistent_occlusion * k_persistent_occlusion_scale_inverse, 0.0f, 1.0f);
+				}
+				else
+				{
+					static s_rasterizer_occlusion_warning_throttle throttle= { k_rasterizer_occlusion_maximum_warnings, 0 };
+
+					if (throttle.warnings_left>0 && throttle.last_warning_frame_index<rasterizer_globals.frame_index - k_rasterizer_occlusion_warning_frame_interval)
+					{
+						throttle.warnings_left--;
+						throttle.last_warning_frame_index= rasterizer_globals.frame_index;
+					}
+				}
+			}
+			else
+			{
+				static s_rasterizer_occlusion_warning_throttle throttle= { k_rasterizer_occlusion_maximum_warnings, 0 };
+
+				if (throttle.warnings_left>0 && throttle.last_warning_frame_index<rasterizer_globals.frame_index - k_rasterizer_occlusion_warning_frame_interval)
+				{
+					throttle.warnings_left--;
+					throttle.last_warning_frame_index= rasterizer_globals.frame_index;
+				}
+			}
+		}
+	}
+	else
+	{
+		static s_rasterizer_occlusion_warning_throttle throttle= { k_rasterizer_occlusion_maximum_warnings, 0 };
+
+		if (throttle.warnings_left>0 && throttle.last_warning_frame_index<rasterizer_globals.frame_index - k_rasterizer_occlusion_warning_frame_interval)
+		{
+			throttle.warnings_left--;
+			throttle.last_warning_frame_index= rasterizer_globals.frame_index;
+		}
+	}
+
+	return occlusion_fraction;
+}
 
 long rasterizer_occlusion_get_attachment_type(
 	void const *occlusion_data)
@@ -154,4 +446,60 @@ long rasterizer_occlusion_get_attachment_type(
 	return occlusion->type;
 }
 
+void rasterizer_occlusion_clear(
+	long player_window_index,
+	long attachment_type_mask,
+	long attachment_index)
+{
+	for (long occlusion_index= 0; occlusion_index<g_rasterizer_occlusion_globals.occlusion_count; occlusion_index++)
+	{
+		s_rasterizer_occlusion *occlusion= &g_rasterizer_occlusion_globals.occlusions[occlusion_index];
+
+		match_assert(THIS_FILE, 1076, occlusion_index>=0 && occlusion_index<NUMBEROF(g_rasterizer_occlusion_globals.occlusions));
+
+		if ((player_window_index==NONE || player_window_index==occlusion->player_window_index) &&
+			/* an original bug: the arguments of TEST_FLAG are the wrong way around */
+			(attachment_type_mask==NONE || TEST_FLAG(occlusion->type, attachment_type_mask)) &&
+			(attachment_index==NONE || attachment_index==occlusion->index))
+		{
+			rasterizer_occlusion_clear_at_index(occlusion_index);
+		}
+	}
+}
+
+bool rasterizer_occlusion_set_sphere(
+	real_point3d const *center,
+	real radius,
+	void *occlusion_data)
+{
+	s_rasterizer_occlusion *occlusion= (s_rasterizer_occlusion *)occlusion_data;
+
+	match_assert(THIS_FILE, 1092, occlusion_data);
+
+	set_real_point3d(&occlusion->center, center->x, center->y, center->z);
+	occlusion->radius= radius;
+
+	return g_rasterizer_occlusion_globals.d3d_queries_unavailable;
+}
+
 /* ---------- private code */
+
+static void rasterizer_occlusion_clear_at_index(
+	long occlusion_index)
+{
+	s_rasterizer_occlusion *occlusion= &g_rasterizer_occlusion_globals.occlusions[occlusion_index];
+
+	match_assert(THIS_FILE, 1076, occlusion_index>=0 && occlusion_index<NUMBEROF(g_rasterizer_occlusion_globals.occlusions));
+
+	for (long history_index= 0; history_index<k_rasterizer_occlusion_d3d_visibility_test_frame_count; history_index++)
+	{
+		g_rasterizer_occlusion_globals.d3d_visibility_test_flags[history_index].set(occlusion_index, false);
+	}
+
+	IDirect3DQuery9 *query[k_rasterizer_occlusion_d3d_visibility_test_frame_count];
+
+	memcpy(query, occlusion->d3d_queries, sizeof(query));
+	memset(occlusion, 0, sizeof(*occlusion));
+	memcpy(occlusion->d3d_queries, query, sizeof(query));
+	occlusion->child_occlusion_index= k_rasterizer_occlusion_index_none;
+}

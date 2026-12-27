@@ -96,3 +96,56 @@ bool material_effect_visible(real_point3d const *point, long material_effects_de
 
 	return should_create_effects;
 }
+
+void material_effect_new(long definition_index, long object_index, e_effect_type effect_type, e_sweetener_size sweetener_size, c_global_material_type material_type, real_point3d const *position, real_vector3d const *direction, real_vector3d const *normal, location const *location, real scale)
+{
+	long effect_index[k_material_effects_component_count] = { NONE, NONE, NONE };
+	long sound_index[k_material_effects_component_count] = { NONE, NONE, NONE };
+	real_point3d offset_origin;
+
+	point_from_line3d(position, normal, 0.01f, &offset_origin);
+	material_effect_find_effects(
+		false,
+		position,
+		definition_index,
+		k_global_material_type_invalid,
+		material_type,
+		effect_type,
+		sweetener_size,
+		&sound_index[_material_effects_component_base],
+		&effect_index[_material_effects_component_base],
+		&sound_index[_material_effects_component_sweetener],
+		&effect_index[_material_effects_component_sweetener],
+		&sound_index[_material_effects_component_secondary],
+		&effect_index[_material_effects_component_secondary]);
+
+	for (long index = 0; index < NUMBEROF(effect_index); index++)
+	{
+		if (effect_index[index] != NONE)
+		{
+			effect_new_from_point_vector(effect_index[index], &offset_origin, direction, normal, _match_normal_markers, _effect_not_deterministic);
+		}
+	}
+
+	{
+		s_sound_location sound_location;
+
+		sound_location.position = offset_origin;
+		sound_location.quantized_forward = game_sound_quantize_normal3d(normal);
+		sound_location.translational_velocity = *global_zero_vector3d;
+		sound_location.game_location = *location;
+
+		for (long index = 0; index < NUMBEROF(sound_index); index++)
+		{
+			if (sound_index[index] != NONE)
+			{
+				object_unattached_impulse_sound_new(object_index, sound_index[index], &sound_location, scale);
+			}
+		}
+	}
+
+	if (debug_material_effects)
+	{
+		render_debug_sphere(false, position, 0.05f, global_real_argb_cyan);
+	}
+}

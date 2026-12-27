@@ -72,3 +72,47 @@ long model_get_animation_graph_index(long model_index)
 
 	return model_definition->animation_graph.index;
 }
+
+long model_select_permutation_possibility(long possibility_count, s_model_permutation_possibility const *possibilities)
+{
+	long possibility_index = NONE;
+
+	match_assert(THIS_FILE, 792, possibility_count==0 || possibilities!=NULL);
+
+	if (possibility_count == 0)
+	{
+		possibility_index = NONE;
+	}
+	else if (possibility_count == 1)
+	{
+		possibility_index = 0;
+	}
+	else if (possibility_count > 1)
+	{
+		real probability_sum = 0.0f;
+		real cumulative_probability;
+		real p;
+		long i;
+
+		for (i = 0; i < possibility_count; i++)
+		{
+			probability_sum = (probability_sum + possibilities[i].probability);
+		}
+
+		p = _real_random(get_random_seed_address(), "model-permutation", THIS_FILE, 819) * probability_sum;
+		cumulative_probability = 0.0f;
+
+		for (i = 0; i < possibility_count; i++)
+		{
+			cumulative_probability += possibilities[i].probability;
+
+			if (p <= cumulative_probability || i == possibility_count - 1)
+			{
+				possibility_index = i;
+				break;
+			}
+		}
+	}
+
+	return possibility_index;
+}

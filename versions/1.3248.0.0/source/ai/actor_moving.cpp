@@ -1636,3 +1636,29 @@ bool actor_moving_vehicle_test_destination(
 
 	return result;
 }
+
+void actor_moving_fix_throttle(long object_index, real_vector3d *desired_facing_vector, real_vector3d *throttle)
+{
+	real_vector3d left_vector;
+	real_vector3d up_vector;
+	real_vector3d object_forward;
+	real_vector3d object_left;
+	real_vector3d object_up;
+	real_vector3d world_throttle;
+	real_vector3d new_throttle;
+
+	real_vector3d_build_axes_from_forward(desired_facing_vector, &left_vector, &up_vector);
+	object_get_orientation(object_index, &object_forward, NULL);
+	real_vector3d_build_axes_from_forward(&object_forward, &object_left, &object_up);
+
+	/* the parentheses are needed for the match */
+	point_from_line3d((real_point3d const *)global_zero_vector3d, &object_forward, throttle->i, (real_point3d *)&world_throttle);
+	point_from_line3d((real_point3d const *)&world_throttle, &object_left, (throttle->j), (real_point3d *)&world_throttle);
+	point_from_line3d((real_point3d const *)&world_throttle, &object_up, (throttle->k), (real_point3d *)&world_throttle);
+
+	new_throttle.i = dot_product3d(desired_facing_vector, &world_throttle);
+	new_throttle.j = dot_product3d(&left_vector, &world_throttle);
+	new_throttle.k = dot_product3d(&up_vector, &world_throttle);
+
+	*throttle = new_throttle;
+}

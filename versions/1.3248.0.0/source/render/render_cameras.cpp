@@ -261,3 +261,140 @@ void render_debug_camera_projection(void)
 		}
 	}
 }
+
+void render_camera_world_sphere_to_screen_extents(render_camera const *camera, render_projection const *projection, real_point3d const *world_center, real world_radius, real_rectangle2d *screen_extents)
+{
+	real const k_local_epsilon = 0.01f;
+	real const k_local_epsilon_squared = k_local_epsilon * k_local_epsilon;
+	real_vector3d camera_to_sphere;
+	real i;
+	real j;
+	real k;
+	real r = world_radius;
+
+	match_assert(THIS_FILE, 1024, camera);
+	match_assert(THIS_FILE, 1025, projection);
+	match_assert(THIS_FILE, 1026, world_center);
+	match_assert(THIS_FILE, 1027, screen_extents);
+
+	vector_from_points3d(&camera->position, world_center, &camera_to_sphere);
+	matrix4x3_transform_vector(&projection->world_to_view, &camera_to_sphere, &camera_to_sphere);
+
+	i = camera_to_sphere.i;
+	j = camera_to_sphere.j;
+	k = camera_to_sphere.k * -1.0f;
+
+	if (k + r > k_local_epsilon)
+	{
+		real pxx = projection->projection_matrix[0][0];
+		real pxw = projection->projection_matrix[2][0];
+		real pyy = projection->projection_matrix[1][1];
+		real pyw = projection->projection_matrix[2][1];
+		real_rectangle2d bounds;
+
+		bounds.x0 = (real)camera->viewport_bounds.x0 * 0.5f;
+		bounds.y0 = (real)camera->viewport_bounds.y0 * 0.5f;
+		bounds.x1 = (real)camera->viewport_bounds.x1 * 0.5f;
+		bounds.y1 = (real)camera->viewport_bounds.y1 * 0.5f;
+
+		{
+			real root = i * i + k * k - r * r;
+
+			if (root > k_local_epsilon_squared)
+			{
+				real sroot = square_root(root);
+				real denom = r / (i * i + k * k);
+				real x0 = i - (i * r + k * sroot) * denom;
+				real z0 = k - (k * r + i * sroot) * denom;
+				real x1 = i - (i * r - k * sroot) * denom;
+				real z1 = k - (k * r - i * sroot) * denom;
+
+				if (z0 > k_local_epsilon)
+				{
+					real x_normalized = x0 / z0 * pxx + pxw;
+
+					screen_extents->x0 = (1.0f - x_normalized) * bounds.x0 + (1.0f + x_normalized) * bounds.x1;
+				}
+				else
+				{
+					screen_extents->x0 = k_real_min;
+				}
+
+				if (z1 > k_local_epsilon)
+				{
+					real x_normalized = x1 / z1 * pxx + pxw;
+
+					screen_extents->x1 = (1.0f - x_normalized) * bounds.x0 + (1.0f + x_normalized) * bounds.x1;
+				}
+				else
+				{
+					screen_extents->x1 = k_real_max;
+				}
+			}
+			else
+			{
+				screen_extents->x0 = k_real_min;
+				screen_extents->x1 = k_real_max;
+			}
+		}
+
+		{
+			real root = j * j + k * k - r * r;
+
+			if (root > k_local_epsilon_squared)
+			{
+				real sroot = square_root(root);
+				real denom = r / (j * j + k * k);
+				real y0 = j - (j * r + k * sroot) * denom;
+				real z0 = k - (k * r + j * sroot) * denom;
+				real y1 = j - (j * r - k * sroot) * denom;
+				real z1 = k - (k * r - j * sroot) * denom;
+
+				if (z0 > k_local_epsilon)
+				{
+					real y_normalized = y0 / z0 * pyy + pyw;
+
+					screen_extents->y0 = (1.0f - y_normalized) * bounds.y0 + (1.0f + y_normalized) * bounds.y1;
+				}
+				else
+				{
+					screen_extents->y0 = k_real_min;
+				}
+
+				if (z1 > k_local_epsilon)
+				{
+					real y_normalized = y1 / z1 * pyy + pyw;
+
+					screen_extents->y1 = (1.0f - y_normalized) * bounds.y0 + (1.0f + y_normalized) * bounds.y1;
+				}
+				else
+				{
+					screen_extents->y1 = k_real_max;
+				}
+			}
+			else
+			{
+				screen_extents->y0 = k_real_min;
+				screen_extents->y1 = k_real_max;
+			}
+		}
+
+		if (screen_extents->x0 > screen_extents->x1 || screen_extents->y0 > screen_extents->y1)
+		{
+			static bool x_warned = false;
+
+			if (!x_warned)
+			{
+				match_warn(THIS_FILE, 1035, "render_camera_world_sphere_to_screen_extents failed!");
+				x_warned = true;
+			}
+		}
+	}
+	else
+	{
+		screen_extents->x0 = k_real_max;
+		screen_extents->x1 = k_real_min;
+		screen_extents->y0 = k_real_max;
+		screen_extents->y1 = k_real_min;
+	}
+}

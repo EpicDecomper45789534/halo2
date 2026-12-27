@@ -229,3 +229,54 @@ static long render_debug_get_current_camera_cluster_index(void)
 {
 	return render.camera_cluster_index;
 }
+
+void render_debug_structure_draw_line(s_structure_debug_info_render_line const *render_line, real_argb_color const *color, real opacity_scale, bool non_occluded)
+{
+	match_assert(THIS_FILE, 1410, render_line);
+	if (color != NULL)
+	{
+		real_argb_color temp_color = *color;
+		real opacity = k_render_debug_structure_default_line_opacity;
+
+		if (render_debug_structure_globals.line_distance_range[0] != render_debug_structure_globals.line_distance_range[1])
+		{
+			real_vector3d render_line_vector;
+			real distance;
+
+			vector_from_points3d(&render_line->points[0], &render_line->points[1], &render_line_vector);
+			distance = point_to_line_distance3d(&render.camera.position, &render_line->points[0], &render_line_vector);
+			opacity = CLAMP((distance - render_debug_structure_globals.line_distance_range[1]) / (render_debug_structure_globals.line_distance_range[0] - render_debug_structure_globals.line_distance_range[1]), 0.0f, 1.0f);
+			opacity = CLAMP((render_debug_structure_globals.line_opacity_range[1] - render_debug_structure_globals.line_opacity_range[0]) * opacity + render_debug_structure_globals.line_opacity_range[0], 0.0f, 1.0f);
+		}
+		temp_color.alpha = opacity * opacity_scale * temp_color.alpha;
+		temp_color.alpha = CLAMP(temp_color.alpha, 0.0f, 1.0f);
+		temp_color.red = CLAMP(temp_color.red, 0.0f, 1.0f);
+		temp_color.green = CLAMP(temp_color.green, 0.0f, 1.0f);
+		temp_color.blue = CLAMP(temp_color.blue, 0.0f, 1.0f);
+		if (render_line->pad_thai == 0)
+		{
+			if (non_occluded)
+			{
+				render_debug_line(true, &render_line->points[0], &render_line->points[1], &temp_color);
+				temp_color.alpha *= k_render_debug_structure_occluded_opacity_scale;
+				render_debug_line_non_occluded(true, &render_line->points[0], &render_line->points[1], &temp_color);
+			}
+			else
+			{
+				render_debug_line(true, &render_line->points[0], &render_line->points[1], &temp_color);
+			}
+		}
+		else
+		{
+			real_rectangle3d box;
+
+			box.x0 = render_line->points[0].x;
+			box.y0 = render_line->points[0].y;
+			box.z0 = render_line->points[0].z;
+			box.x1 = render_line->points[1].x;
+			box.y1 = render_line->points[1].y;
+			box.z1 = render_line->points[1].z;
+			render_debug_box_outline(true, &box, &temp_color);
+		}
+	}
+}

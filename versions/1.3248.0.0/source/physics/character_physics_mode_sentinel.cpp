@@ -10,6 +10,7 @@
 #include "objects/objects.h"
 #include "physics/character_physics_input.h"
 #include "physics/character_physics_mode_sentinel.h"
+#include "physics/havok_component.h"
 
 /* ---------- constants */
 
@@ -68,4 +69,35 @@ void c_character_physics_mode_sentinel_datum::set_accumulated_sentinel_physics_t
 
 	m_accumulated_sentinel_physics_translation_flag = true;
 	m_accumulated_sentinel_physics_translation = *translation;
+}
+
+void c_character_physics_mode_sentinel_datum::dispose(long object_index)
+{
+	c_havok_component *havok_component = havok_component_get(object_get(object_index)->object.havok_component_index);
+	real_matrix4x3 transform;
+	havok_component->calculate_object_transform(&transform);
+
+	match_assert(THIS_FILE, 40, object_get(object_index)->object.parent_object_index==NONE);
+	if (object_get(object_index)->object.parent_object_index == NONE)
+	{
+		object_set_position(object_index, &transform.origin, NULL, NULL, NULL);
+	}
+
+	real sentinel_velocity_magnitude = normalize3d(&m_sentinel_velocity);
+	if (sentinel_velocity_magnitude > 1.0f)
+	{
+		real_vector3d linear_velocity;
+		havok_component->get_rigid_body_linear_velocity(0, &linear_velocity);
+
+		real dot_control_velocity = dot_product3d(&linear_velocity, &m_sentinel_velocity);
+		if (dot_control_velocity > 1.0f)
+		{
+			real_vector3d difference_velocity;
+			real_vector3d translational_velocity;
+
+			scale_vector3d(&m_sentinel_velocity, MIN(dot_control_velocity, sentinel_velocity_magnitude - 1.0f), &difference_velocity);
+			subtract_vectors3d(&linear_velocity, &difference_velocity, &translational_velocity);
+			havok_component->set_rigid_body_linear_velocity(0, &translational_velocity);
+		}
+	}
 }

@@ -578,3 +578,15 @@ void render_object_invalidate_render_state(long object_index)
 		render_state->lighting_valid = false;
 	}
 }
+
+void render_object_adjust_skinning_for_sky(long object_index, long skinning_matrix_count, real_matrix4x3 const *object_skinning_matrices, real_matrix4x3 *out_object_skinning_matrices)
+{
+	object_datum const *object;
+	real_vector3d offset;
+
+	match_assert(THIS_FILE, 320, object_skinning_matrices && out_object_skinning_matrices);
+
+	object = object_get(object_index);
+	vector_from_points3d(&object->object.relative_position, global_origin3d, &offset);
+	render_sky_modify_node_matrices(&offset, object_skinning_matrices, out_object_skinning_matrices, skinning_matrix_count);
+}

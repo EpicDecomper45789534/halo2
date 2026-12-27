@@ -96,7 +96,7 @@
 #include "render/render_layers.h"
 #include "render/render_lights.h"
 #include "render/render_texture_camera.h"
-#include "render/render_weather.h"
+#include "hs_weather.h"
 #include "camera/observer.h"
 #include "decorators/decorators.h"
 #include "saved_games/game_state.h"
@@ -135,6 +135,7 @@ void test_telnet_status_interval(long interval_milliseconds);
 
 #define HS_FUNCTION_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\hs\\hs_function.h"
 
+#define hs_random_range(lower_bound, upper_bound) _random_range(get_random_seed_address(), "hs-random-range", HS_FUNCTION_H, 176, (lower_bound), (upper_bound))
 #define hs_real_random_range(lower_bound, upper_bound) _real_random_range(get_random_seed_address(), "hs-real-random-range", HS_FUNCTION_H, 177, (lower_bound), (upper_bound))
 #define main_switch_structure_bsp_alias(structure_bsp_index) main_switch_structure_bsp(structure_bsp_index)
 
@@ -144,7 +145,7 @@ void test_telnet_status_interval(long interval_milliseconds);
 #define HS_C_TYPE__hs_type_real real
 #define HS_C_TYPE__hs_type_short_integer short
 #define HS_C_TYPE__hs_type_long_integer long
-#define HS_C_TYPE__hs_type_string char const *
+#define HS_C_TYPE__hs_type_string s_hs_string_slot
 #define HS_C_TYPE__hs_type_script short
 #define HS_C_TYPE__hs_type_string_id string_id
 #define HS_C_TYPE__hs_type_unit_seat_mapping long
@@ -201,19 +202,17 @@ void test_telnet_status_interval(long interval_milliseconds);
 // HS values occupy 32-bit slots. Strings use a signed offset into the scenario's script data.
 char const *hs_string_argument(long const *value);
 
-template<typename T>
-inline T hs_argument(long const *value)
+struct s_hs_string_slot
 {
-	return *reinterpret_cast<T const *>(value);
-}
+	long offset;
 
-template<>
-inline char const *hs_argument<char const *>(long const *value)
-{
-	return hs_string_argument(value);
-}
+	operator char const *() const
+	{
+		return hs_string_argument(&offset);
+	}
+};
 
-#define HS_ARGUMENT(type, index) hs_argument<HS_C_TYPE(type)>(&actual_parameters[(index)])
+#define HS_ARGUMENT(type, index) (*reinterpret_cast<HS_C_TYPE(type) const *>(&actual_parameters[(index)]))
 
 // Keep callback entry points externally visible while the script registry is incomplete.
 #define HS_EVALUATE_VOID(return_type, function, call) \
@@ -516,6 +515,7 @@ HS_FUNCTION_0(_hs_type_void, hs_recompile); // script_recompile
 HS_FUNCTION_0(_hs_type_void, hs_doc); // script_doc
 HS_FUNCTION_1(_hs_type_void, hs_help, _hs_type_string); // help
 HS_FUNCTION_0(_hs_type_object_list, game_engine_get_game_object_list); // game_engine_objects
+HS_FUNCTION_2(_hs_type_short_integer, hs_random_range, _hs_type_short_integer, _hs_type_short_integer); // random_range
 HS_FUNCTION_2(_hs_type_real, hs_real_random_range, _hs_type_real, _hs_type_real); // real_random_range
 HS_FUNCTION_0(_hs_type_void, physics_constants_reset);
 HS_FUNCTION_1(_hs_type_void, physics_constants_set_gravity_halo_relative, _hs_type_real); // physics_set_gravity
@@ -1229,6 +1229,9 @@ HS_FUNCTION_0(_hs_type_void, enable_render_light_suppressor);
 HS_FUNCTION_0(_hs_type_void, disable_render_light_suppressor);
 
 
+inline void hs_discard_argument(bool) {}
+inline void hs_discard_argument(char const *) {}
+
 // These commands still evaluate their script arguments in MCC. Only the engine action is disabled.
 #define HS_DISABLED_0(function) \
 void function##_evaluate(short function_index, long thread_index, bool initialize) \
@@ -1237,7 +1240,7 @@ void function##_evaluate(short function_index, long thread_index, bool initializ
 }
 
 #define HS_DISABLED_1(function, type) \
-	HS_EVALUATE_VOID(_hs_type_void, function, (void)HS_ARGUMENT(type, 0))
+	HS_EVALUATE_VOID(_hs_type_void, function, hs_discard_argument(HS_ARGUMENT(type, 0)))
 
 HS_DISABLED_0(main_status_print);
 HS_DISABLED_1(data_mine_display_mission_segment, _hs_type_boolean);
@@ -1338,3 +1341,29 @@ HS_FUNCTION_0(_hs_type_void, debug_menu_rebuild);
 
 void debug_camera_load_text(char const *);
 HS_FUNCTION_1(_hs_type_void, debug_camera_load_text, _hs_type_string);
+
+
+
+HS_FUNCTION_5(_hs_type_boolean, unit_start_user_animation_relative, _hs_type_unit, _hs_type_animation_graph, _hs_type_string_id, _hs_type_boolean, _hs_type_object);
+HS_FUNCTION_5(_hs_type_boolean, unit_start_user_animation_relative_loop, _hs_type_unit, _hs_type_animation_graph, _hs_type_string_id, _hs_type_boolean, _hs_type_object);
+HS_FUNCTION_5(_hs_type_boolean, unit_custom_animation_at_frame, _hs_type_unit, _hs_type_animation_graph, _hs_type_string_id, _hs_type_boolean, _hs_type_short_integer);
+HS_FUNCTION_5(_hs_type_boolean, ai_scene_start3, _hs_type_string_id, _hs_type_ai_command_script, _hs_type_ai, _hs_type_ai, _hs_type_ai);
+
+inline void hs_weather_start(real transition_time)
+{
+	c_weather_scripting::weather_start(transition_time);
+}
+
+inline void hs_weather_stop(real transition_time)
+{
+	c_weather_scripting::weather_stop(transition_time);
+}
+
+inline void hs_weather_set_intensity(real transition_time, real intensity)
+{
+	c_weather_scripting::weather_set_target_intensity(transition_time, intensity);
+}
+
+HS_FUNCTION_1(_hs_type_void, hs_weather_start, _hs_type_real);
+HS_FUNCTION_1(_hs_type_void, hs_weather_stop, _hs_type_real);
+HS_FUNCTION_2(_hs_type_void, hs_weather_set_intensity, _hs_type_real, _hs_type_real);

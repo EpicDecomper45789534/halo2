@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#include <string.h>
 
 /* ---------- headers */
 
@@ -30,8 +31,13 @@
 #include "render/render_debug.h"
 #include "saved_games/game_state_allocation.h"
 #include "scenario/scenario.h"
+#include "hs_scenario_section.h"
 #include "tag_files/tag_groups.h"
 #include "text/draw_string.h"
+
+// The script evaluator uses the CRT calls directly.
+#undef memcmp
+#undef memset
 
 /* ---------- constants */
 
@@ -77,8 +83,8 @@ struct s_hs_runtime_globals
 char const *hs_thread_format(long thread_index);
 void hs_thread_main(long thread_index);
 static long hs_global_evaluate(short global_designator);
-long *hs_arguments_evaluate(long thread_index, short formal_parameter_count, short const *formal_parameters, bool initialize);
-bool script_error(long thread_index, char const *message, char const *condition);
+static long *hs_arguments_evaluate(long thread_index, short formal_parameter_count, short const *formal_parameters, bool initialize);
+static bool script_error(long thread_index, char const *message, char const *condition);
 long hs_find_thread_by_script(short script_index);
 long hs_long_to_boolean(long n);
 long hs_short_to_boolean(long s);
@@ -472,4 +478,692 @@ long *hs_macro_function_evaluate(short function_index, long thread_index, bool i
 void hs_disabled_evaluate(short function_index, long thread_index, bool initialize)
 {
 	hs_return(thread_index, 0);
+}
+
+
+// The MCC stack frame starts with a 16-byte saved-game reference.
+// Only the expression index that follows it is used by these evaluators.
+struct s_hs_saved_stack_frame
+{
+	byte parent_reference[16];
+	long expression_index;
+};
+
+s_hs_saved_stack_frame *hs_stack_frame_get(void const *reference);
+void *hs_stack_allocate(long thread_index, long size);
+void hs_evaluate(long thread_index, long expression_index, long *destination);
+void hs_wake(long thread_index);
+extern void (*hs_type_inspectors[NUMBER_OF_HS_NODE_TYPES])(short type, long value, char *buffer, long buffer_size);
+
+void hs_evaluate_begin(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long *parameters_index = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *parameters_result = (long *)hs_stack_allocate(thread_index, sizeof(long));
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 26, function_index==_hs_function_begin);
+
+	if (initialize)
+	{
+		*parameters_index = hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index;
+		*parameters_result = 0;
+	}
+
+	if (*parameters_index != NONE)
+	{
+		hs_evaluate(thread_index, *parameters_index, parameters_result);
+		*parameters_index = hs_syntax_get(*parameters_index)->next_node_index;
+	}
+	else
+	{
+		hs_return(thread_index, *parameters_result);
+	}
+}
+
+static long hs_syntax_nth(long expression_index, short n)
+{
+	while (n-- > 0)
+	{
+		expression_index = hs_syntax_get(expression_index)->next_node_index;
+	}
+
+	return expression_index;
+}
+
+void hs_evaluate_begin_random(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	short *argument_count = (short *)hs_stack_allocate(thread_index, sizeof(short));
+	long *argument_evaluation_flags = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *result = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	short argument_index;
+	short random_argument_index;
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 74, function_index==_hs_function_begin_random);
+
+	if (initialize)
+	{
+		long expression_index = hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index;
+
+		for (*argument_count = 0; expression_index != NONE; (*argument_count)++)
+		{
+			expression_index = hs_syntax_get(expression_index)->next_node_index;
+		}
+
+		match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 85, *argument_count<LONG_BITS);
+		memset(argument_evaluation_flags, 0, BIT_VECTOR_SIZE_IN_LONGS(*argument_count) * sizeof(long));
+	}
+
+	random_argument_index = _random_range(get_random_seed_address(), "hs-begin-random", HS_LIBRARY_INTERNAL_RUNTIME_H, 90, 0, *argument_count);
+
+	for (argument_index = 0; argument_index < *argument_count; argument_index++)
+	{
+		short actual_argument_index = (argument_index + random_argument_index) % *argument_count;
+
+		if (!BIT_VECTOR_TEST_FLAG(match_assert_return(HS_LIBRARY_INTERNAL_RUNTIME_H, 96, argument_evaluation_flags), actual_argument_index))
+		{
+			hs_evaluate(thread_index, hs_syntax_nth(hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index, actual_argument_index), result);
+			BIT_VECTOR_SET_FLAG(match_assert_return(HS_LIBRARY_INTERNAL_RUNTIME_H, 100, argument_evaluation_flags), actual_argument_index, true);
+			break;
+		}
+	}
+
+	if (argument_index == *argument_count)
+	{
+		hs_return(thread_index, *result);
+	}
+}
+
+void hs_evaluate_if(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long *condition_result = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *evaluate_index = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *evaluate_result = (long *)hs_stack_allocate(thread_index, sizeof(long));
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 124, function_index==_hs_function_if);
+
+	if (initialize)
+	{
+		*condition_result = 0;
+		*evaluate_index = NONE;
+		hs_evaluate(thread_index, hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index, condition_result);
+	}
+	else if (*evaluate_index == NONE)
+	{
+		if (*(bool *)condition_result)
+		{
+			*evaluate_index = hs_syntax_get(hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index)->next_node_index;
+		}
+		else
+		{
+			*evaluate_index = hs_syntax_get(hs_syntax_get(hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index)->next_node_index)->next_node_index;
+
+			if (*evaluate_index == NONE)
+			{
+				hs_return(thread_index, 0);
+				return;
+			}
+		}
+
+		hs_evaluate(thread_index, *evaluate_index, evaluate_result);
+	}
+	else
+	{
+		hs_return(thread_index, *evaluate_result);
+	}
+}
+
+void hs_evaluate_set(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long variable_reference_index = hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index;
+	hs_syntax_node *variable_reference = hs_syntax_get(variable_reference_index);
+	long *evaluate_result = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	short type = hs_global_get_type((short)variable_reference->data);
+
+	if (initialize)
+	{
+		if (type == _hs_type_object_list)
+		{
+			object_list_remove_reference(hs_global_evaluate((short)variable_reference->data));
+		}
+
+		hs_evaluate(thread_index, hs_syntax_get(variable_reference_index)->next_node_index, &hs_global_runtime_get(variable_reference->data)->value);
+	}
+	else
+	{
+		hs_global_reconcile_write((short)variable_reference->data);
+
+		if (type == _hs_type_object_list)
+		{
+			object_list_add_reference(hs_global_evaluate((short)variable_reference->data));
+		}
+
+		hs_return(thread_index, hs_global_evaluate((short)variable_reference->data));
+	}
+}
+
+void hs_evaluate_logical(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long *parameters_index = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *parameter_result = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	bool *result = (bool *)hs_stack_allocate(thread_index, sizeof(bool));
+	bool and = function_index == _hs_function_and;
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 214, function_index==_hs_function_and || function_index==_hs_function_or);
+
+	if (initialize)
+	{
+		*parameters_index = hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index;
+		*result = and;
+	}
+	else
+	{
+		bool parameter_result_boolean = *(bool *)parameter_result;
+
+		if (and)
+		{
+			*result = *result && parameter_result_boolean;
+		}
+		else
+		{
+			*result = *result || parameter_result_boolean;
+		}
+	}
+
+	if (*parameters_index != NONE && *result == and)
+	{
+		hs_evaluate(thread_index, *parameters_index, parameter_result);
+		*parameters_index = hs_syntax_get(*parameters_index)->next_node_index;
+	}
+	else
+	{
+		long result_long;
+
+		*(bool *)&result_long = *result;
+		hs_return(thread_index, result_long);
+	}
+}
+
+void hs_evaluate_arithmetic(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	short *parameter_index = (short *)hs_stack_allocate(thread_index, sizeof(short));
+	long *parameters_index = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *parameter_result = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	real *result = (real *)hs_stack_allocate(thread_index, sizeof(real));
+
+	if (initialize)
+	{
+		*parameter_index = 0;
+		*parameters_index = hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index;
+	}
+	else
+	{
+		real parameter_result_real = *(real *)parameter_result;
+
+		if (*parameter_index == 0)
+		{
+			*result = parameter_result_real;
+		}
+		else
+		{
+			switch (function_index)
+			{
+			case _hs_function_plus:
+				*result += parameter_result_real;
+				break;
+			case _hs_function_minus:
+				*result -= parameter_result_real;
+				break;
+			case _hs_function_times:
+				*result *= parameter_result_real;
+				break;
+			case _hs_function_divide:
+				*result /= parameter_result_real;
+				break;
+			case _hs_function_min:
+				*result = MIN(*result, parameter_result_real);
+				break;
+			case _hs_function_max:
+				*result = MAX(*result, parameter_result_real);
+				break;
+			default:
+				match_halt(HS_LIBRARY_INTERNAL_RUNTIME_H, 280);
+			}
+		}
+
+		(*parameter_index)++;
+	}
+
+	if (*parameters_index != NONE)
+	{
+		hs_evaluate(thread_index, *parameters_index, parameter_result);
+		*parameters_index = hs_syntax_get(*parameters_index)->next_node_index;
+	}
+	else
+	{
+		long result_long;
+
+		*(real *)&result_long = *result;
+		hs_return(thread_index, result_long);
+	}
+}
+
+void hs_evaluate_equality(short function_index, long thread_index, bool initialize)
+{
+	short parameter_types[2];
+	long *parameter_results;
+	long result_long;
+	bool result;
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 312, function_index==_hs_function_equal || function_index==_hs_function_not_equal);
+	parameter_types[1] = hs_syntax_get(hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&hs_thread_get(thread_index)->stack)->expression_index)->data)->next_node_index)->type;
+	parameter_types[0] = parameter_types[1];
+	parameter_results = hs_arguments_evaluate(thread_index, NUMBEROF(parameter_types), parameter_types, initialize);
+
+	if (parameter_results)
+	{
+		result = memcmp(&parameter_results[0], &parameter_results[1], hs_type_sizes[parameter_types[0]]) == 0;
+
+		if (function_index == _hs_function_not_equal)
+		{
+			result = !result;
+		}
+
+		*(bool *)&result_long = result;
+		hs_return(thread_index, result_long);
+	}
+}
+
+#define hs_inequality(file, line, operand0, operand1) \
+{ \
+	real arg0 = (operand0); \
+	real arg1 = (operand1); \
+	\
+	switch (function_index) \
+	{ \
+	case _hs_function_gt: \
+		result = arg0 > arg1; \
+		break; \
+	case _hs_function_lt: \
+		result = arg0 < arg1; \
+		break; \
+	case _hs_function_gte: \
+		result = arg0 >= arg1; \
+		break; \
+	case _hs_function_lte: \
+		result = arg0 <= arg1; \
+		break; \
+	default: \
+		result = false; \
+		match_halt(file, line); \
+	} \
+}
+
+void hs_evaluate_inequality(short function_index, long thread_index, bool initialize)
+{
+	short parameter_types[2];
+	long *parameter_results;
+	bool result;
+	long result_long;
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 356, function_index>=_hs_function_gt && function_index<=_hs_function_lte);
+	parameter_types[0] = parameter_types[1] = hs_syntax_get(hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&hs_thread_get(thread_index)->stack)->expression_index)->data)->next_node_index)->type;
+	parameter_results = hs_arguments_evaluate(thread_index, NUMBEROF(parameter_types), parameter_types, initialize);
+
+	if (parameter_results)
+	{
+		switch (parameter_types[0])
+		{
+		case _hs_type_real:
+			hs_inequality(HS_LIBRARY_INTERNAL_RUNTIME_H, 370, *(real *)&parameter_results[0], *(real *)&parameter_results[1]);
+			break;
+		case _hs_type_long_integer:
+			hs_inequality(HS_LIBRARY_INTERNAL_RUNTIME_H, 373, (real)parameter_results[0], (real)parameter_results[1]);
+			break;
+		default:
+			match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 376, parameter_types[0]==_hs_type_short_integer || HS_TYPE_IS_ENUM(parameter_types[0]));
+			hs_inequality(HS_LIBRARY_INTERNAL_RUNTIME_H, 377, (real)*(short *)&parameter_results[0], (real)*(short *)&parameter_results[1]);
+			break;
+		}
+
+		*(bool *)&result_long = result;
+		hs_return(thread_index, result_long);
+	}
+}
+
+void hs_evaluate_sleep_forever(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long script_node_index = hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index;
+	long sleep_thread_index = thread_index;
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 398, function_index==_hs_function_sleep_forever);
+
+	if (script_node_index != NONE)
+	{
+		long script_index;
+		short short_script_index;
+
+		hs_evaluate(thread_index, script_node_index, &script_index);
+		short_script_index = (short)script_index;
+		sleep_thread_index = hs_find_thread_by_script(short_script_index);
+	}
+
+	if (sleep_thread_index != NONE)
+	{
+		hs_thread *sleep_thread = hs_thread_get(sleep_thread_index);
+		sleep_thread->sleep_until = HS_SLEEP_INDEFINITE;
+	}
+
+	hs_return(thread_index, 0);
+}
+
+void hs_evaluate_sleep(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long *time = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *script_index = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	short *argument_index = (short *)hs_stack_allocate(thread_index, sizeof(short));
+	long sleep_thread_index = thread_index;
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 436, function_index==_hs_function_sleep);
+
+	if (initialize)
+	{
+		hs_evaluate(thread_index, hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index, time);
+		*script_index = NONE;
+		*argument_index = 0;
+	}
+	else
+	{
+		if (*argument_index == 0)
+		{
+			long script_node_index = hs_syntax_get(hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index)->next_node_index;
+
+			(*argument_index)++;
+
+			if (script_node_index != NONE)
+			{
+				hs_evaluate(thread_index, script_node_index, script_index);
+				return;
+			}
+			else
+			{
+				*script_index = NONE;
+			}
+		}
+
+		if (*argument_index != 0)
+		{
+			short short_script_index = *(short *)script_index;
+
+			if (short_script_index != NONE)
+			{
+				sleep_thread_index = hs_find_thread_by_script(short_script_index);
+			}
+			else
+			{
+				short_script_index = (short)hs_thread_get(thread_index)->script_index;
+			}
+
+			if (sleep_thread_index != NONE)
+			{
+				long ticks = 0;
+				long hs_ticks = *(short *)time;
+
+				if (hs_ticks >= 0)
+				{
+					real sleep_seconds = hs_ticks_to_seconds(hs_ticks);
+					ticks = game_seconds_to_ticks_round(sleep_seconds);
+				}
+				else
+				{
+					error(_error_silent, "script %s tried to sleep %d, maybe use sleep_forever?",
+						short_script_index != NONE ? TAG_BLOCK_GET_ELEMENT(&reinterpret_cast<s_hs_scenario_section *>(global_scenario_get())->hs_scripts, short_script_index, hs_script)->name : "<unknown>",
+						hs_ticks);
+				}
+
+				if (ticks > 0)
+				{
+					hs_thread *sleep_thread = hs_thread_get(sleep_thread_index);
+					long sleep_until = game_time_get() + ticks;
+
+					if (sleep_thread->sleep_until != NONE)
+					{
+						if (sleep_thread_index != thread_index && !TEST_BIT(sleep_thread->flags, _hs_thread_latent_sleep_bit))
+						{
+							SET_BIT(sleep_thread->flags, _hs_thread_latent_sleep_bit, true);
+							sleep_thread->latent_sleep_until = sleep_thread->sleep_until;
+						}
+
+						hs_thread_get(sleep_thread_index)->sleep_until = sleep_until;
+					}
+				}
+			}
+
+			hs_return(thread_index, 0);
+		}
+	}
+}
+
+void hs_evaluate_sleep_until(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long *condition = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *period = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *expiration = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	long *start_time = (long *)hs_stack_allocate(thread_index, sizeof(long));
+	short *optional_argument_index = (short *)hs_stack_allocate(thread_index, sizeof(short));
+	long optional_argument_expression_index = hs_syntax_get(hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index)->next_node_index;
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 546, function_index==_hs_function_sleep_until);
+
+	if (initialize)
+	{
+		*condition = 0;
+		*period = 0;
+		*(bool *)condition = false;
+		*start_time = game_time_get();
+		*optional_argument_index = 0;
+		*(short *)period = 30;
+		*expiration = NONE;
+
+		if (optional_argument_expression_index != NONE)
+		{
+			hs_evaluate(thread_index, optional_argument_expression_index, period);
+			return;
+		}
+	}
+
+	if (*optional_argument_index == 0)
+	{
+		(*optional_argument_index)++;
+
+		if (optional_argument_expression_index != NONE)
+		{
+			optional_argument_expression_index = hs_syntax_get(optional_argument_expression_index)->next_node_index;
+
+			if (optional_argument_expression_index != NONE)
+			{
+				hs_evaluate(thread_index, optional_argument_expression_index, expiration);
+				return;
+			}
+		}
+	}
+
+	if (*optional_argument_index == 1)
+	{
+		long expiration_game_ticks = NONE;
+
+		if (*expiration != NONE)
+		{
+			long expiration_hs_ticks = *expiration;
+			expiration_game_ticks = expiration_hs_ticks;
+			if (expiration_hs_ticks != 1)
+			{
+				real expiration_seconds = hs_ticks_to_seconds(expiration_hs_ticks);
+				expiration_game_ticks = game_seconds_to_ticks_round(expiration_seconds);
+			}
+		}
+
+		if (*(bool *)condition || expiration_game_ticks != NONE && game_time_get() >= *start_time + expiration_game_ticks)
+		{
+			hs_return(thread_index, 0);
+		}
+		else
+		{
+			hs_evaluate(thread_index, hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index, condition);
+
+			{
+				long period_hs_ticks = *(short *)period;
+				long period_game_ticks;
+
+				if (period_hs_ticks == 1)
+				{
+					period_game_ticks = 1;
+				}
+				else
+				{
+					real period_seconds = hs_ticks_to_seconds(period_hs_ticks);
+
+					period_game_ticks = game_seconds_to_ticks_round(period_seconds);
+				}
+
+				thread->sleep_until = game_time_get() + FLOOR(period_game_ticks, 1);
+			}
+
+			if (expiration_game_ticks != NONE)
+			{
+				thread->sleep_until = MIN(*start_time + expiration_game_ticks, thread->sleep_until);
+			}
+		}
+	}
+}
+
+void hs_evaluate_wake(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long script_name_index = hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index;
+	hs_syntax_node *script_name_node = hs_syntax_get(script_name_index);
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 670, function_index==_hs_function_wake);
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 671, TEST_BIT(script_name_node->flags, _hs_syntax_node_primitive_bit));
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 672, script_name_node->type==_hs_type_script);
+
+	long script_thread_index_to_wake = hs_find_thread_by_script((short)script_name_node->data);
+	if (script_thread_index_to_wake != NONE)
+	{
+		hs_wake(script_thread_index_to_wake);
+	}
+
+	hs_return(thread_index, 0);
+}
+
+void hs_evaluate_inspect(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long *result = (long *)hs_stack_allocate(thread_index, sizeof(long));
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 846, function_index==_hs_function_inspect);
+
+	if (initialize)
+	{
+		hs_evaluate(thread_index, hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index, result);
+	}
+	else
+	{
+		hs_syntax_node *expression_node = hs_syntax_get(hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index);
+
+		if (TEST_BIT(thread->flags, _hs_thread_display_expression_bit) && hs_type_inspectors[expression_node->type])
+		{
+			char printbuffer[1024];
+
+			hs_type_inspectors[expression_node->type](expression_node->type, *result, printbuffer, sizeof(printbuffer));
+			console_printf(printbuffer);
+		}
+
+		hs_return(thread_index, 0);
+	}
+}
+
+void hs_evaluate_object_cast_up(short function_index, long thread_index, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long *result_index = (long *)hs_stack_allocate(thread_index, sizeof(long));
+
+	match_assert(HS_LIBRARY_INTERNAL_RUNTIME_H, 879, function_index>=_hs_function_object_to_unit && function_index<=_hs_function_object_to_unit);
+
+	if (initialize)
+	{
+		hs_evaluate(thread_index, hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index, result_index);
+	}
+	else
+	{
+		if (*result_index != NONE)
+		{
+			object_datum *object = object_get(*result_index);
+			short desired_type = function_index - (_hs_function_object_to_unit - 1);
+
+			if (TEST_BIT(hs_object_type_masks[desired_type], object->object.object_identifier.get_type()))
+			{
+				hs_return(thread_index, *result_index);
+			}
+			else
+			{
+				error(_error_silent, "attempt to convert object %s to type %s", tag_get_name(object->definition_index), hs_type_names[desired_type + FIRST_HS_OBJECT_TYPE]);
+				hs_return(thread_index, NONE);
+			}
+		}
+		else
+		{
+			hs_return(thread_index, NONE);
+		}
+	}
+}
+
+static long *hs_arguments_evaluate(long thread_index, short formal_parameter_count, short const *formal_parameters, bool initialize)
+{
+	hs_thread *thread = hs_thread_get(thread_index);
+	long *evaluation_results = (long *)hs_stack_allocate(thread_index, formal_parameter_count * sizeof(long));
+	short *argument_index = (short *)hs_stack_allocate(thread_index, sizeof(short));
+	long *expression_index = (long *)hs_stack_allocate(thread_index, sizeof(long));
+
+	if (evaluation_results && argument_index && expression_index)
+	{
+		if (initialize)
+		{
+			*argument_index = 0;
+			*expression_index = hs_syntax_get(hs_syntax_get(hs_stack_frame_get(&thread->stack)->expression_index)->data)->next_node_index;
+		}
+
+		if (*argument_index < formal_parameter_count)
+		{
+			match_script_assert(THIS_FILE, 1268, thread_index, *expression_index!=NONE, "corrupted syntax tree.");
+
+			if (script_demand(thread_index, hs_syntax_get(*expression_index)->type==formal_parameters[*argument_index], "unexpected actual parameters."))
+			{
+				hs_evaluate(thread_index, *expression_index, &evaluation_results[*argument_index]);
+				*expression_index = hs_syntax_get(*expression_index)->next_node_index;
+				(*argument_index)++;
+				evaluation_results = NULL;
+			}
+		}
+		else
+		{
+			match_script_assert(THIS_FILE, 1281, thread_index, *expression_index==NONE, "corrupted syntax tree.");
+		}
+	}
+
+	return evaluation_results;
+}
+
+static bool script_error(long thread_index, char const *message, char const *condition)
+{
+	error(_error_silent, "script %s needs to be recompiled. (%s: %s)", hs_thread_format(thread_index), message ? message : "no reason given.", condition);
+
+	return false;
 }

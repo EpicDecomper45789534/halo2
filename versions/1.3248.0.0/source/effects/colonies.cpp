@@ -236,7 +236,7 @@ void colony_update(long colony_index, real delta_time);
 void colony_select_strategy(long colony_index);
 bool colony_build_fruiting_body_spore_pod(long colony_index);
 static bool colony_find_closest_fruiting_body(long colony_index, bool ignore_recently_contributed, real_point3d const *search_point, long *closest_fruiting_body_index, real_point3d *closest_point, real *closest_distance_squared);
-static long colony_find(long definition_index, real_point3d const *search_center, real search_radius);
+long colony_find(long definition_index, real_point3d const *search_center, real search_radius);
 bool colony_find_growth_target(long colony_index, real_point3d const *colony_center, real colony_radius, real maximum_distance, real_point3d *growth_target_point);
 void colony_grow(long colony_index);
 void colony_growth_consider_candidate(long colony_index, real const *colony_priorities, long priority_index, spore_growth_info const *spore_info, growth_action *action, real *action_score);
@@ -244,13 +244,13 @@ void colony_generate_priorities(long colony_index, long spore_count, spore_growt
 void colony_take_growth_action(long colony_index, growth_action const *action);
 void spore_delete(long colony_index, long spore_index);
 static long spore_grow(long colony_index, long spore_flags, real_point3d const *spore_position, real_vector3d const *spore_anchor_normal, long spore_anchor_object_index, long spore_midair_chain_count);
-void colony_merge(long colony_index, long merge_colony_index);
+static void colony_merge(long colony_index, long merge_colony_index);
 static long spore_new(long colony_index);
 void spore_die(long colony_index, long spore_index);
 void spore_reclaim(long colony_index, long spore_index);
 void spore_contribute_fruit(long colony_index, long spore_index, long fruiting_body_index);
 void spore_build_growth_info(long colony_index, long spore_index, spore_growth_info *spore_info);
-static void spore_generate_growth_desires(long colony_index, long spore_index, spore_growth_info *spore_info);
+void spore_generate_growth_desires(long colony_index, long spore_index, spore_growth_info *spore_info);
 real spore_generate_growth_action(long colony_index, long spore_index, spore_growth_info const *spore_info, long priority_index, growth_action *spore_action);
 real spore_growth_handle_packing(real_point3d const *growth_position, bool biomass, bool anchored, long ignore_spore_index);
 static void spore_compress_normal(real_vector3d const *normal, char *quantized_normal);
@@ -746,7 +746,7 @@ bool colony_find_closest_fruiting_body(
 	long fruiting_body_index;
 	bool found_fruiting_body = false;
 
-	match_assert(THIS_FILE, 1548, search_point);
+	match_assert(THIS_FILE, 1549, search_point);
 	match_assert(THIS_FILE, 1549, closest_distance_squared);
 
 	*closest_distance_squared = k_real_max;
@@ -786,13 +786,13 @@ bool colony_find_closest_fruiting_body(
 	return found_fruiting_body;
 }
 
-static long colony_find(long definition_index, real_point3d const *search_center, real search_radius)
+long colony_find(long definition_index, real_point3d const *search_center, real search_radius)
 {
 	c_data_iterator<colony_datum> iterator;
 	long colony_index = NONE;
 
-	match_assert(THIS_FILE, 1590, search_center);
-	match_assert(THIS_FILE, 1591, colony_globals);
+	match_assert(THIS_FILE, 1591, search_center);
+	match_assert(THIS_FILE, 1592, colony_globals);
 
 	iterator.begin(colony_globals->colonies);
 	while (colony_index == NONE && iterator.next())
@@ -827,7 +827,81 @@ bool colony_find_growth_target(
 	real_point3d const *colony_center,
 	real colony_radius,
 	real maximum_distance,
-	real_point3d *growth_target_point);
+	real_point3d *growth_target_point)
+{
+	c_object_iterator<biped_datum> iterator;
+	real closest_distance_squared = maximum_distance * maximum_distance;
+	bool found = false;
+
+	match_assert(THIS_FILE, 1640, colony_center);
+	match_assert(THIS_FILE, 1641, growth_target_point);
+
+	iterator.begin(_object_mask_biped, 0);
+	while (iterator.next())
+	{
+		real_point3d target_point;
+		real distance_squared;
+
+		unit_get_body_position(iterator.get_index(), &target_point);
+
+		if (colony_radius == 0.0f)
+		{
+			distance_squared = distance_squared3d(colony_center, &target_point);
+		}
+		else
+		{
+			distance_squared = FLOOR(distance3d(colony_center, &target_point) - colony_radius, 0.0f);
+			distance_squared *= distance_squared;
+		}
+
+		if (distance_squared < closest_distance_squared)
+		{
+			long colonized_object_index = colonized_object_find(iterator.get_index());
+			bool reject = false;
+
+			if (colonized_object_index != NONE)
+			{
+				colonized_object_datum *colonized_object =
+					DATUM_GET(colony_globals->colonized_objects, colonized_object_index, colonized_object_datum);
+
+				if (colonized_object->biomass_spore_count >= 15 || colonized_object->spore_count >= 30)
+				{
+					reject = true;
+				}
+			}
+
+			if (!reject && colony_index != NONE)
+			{
+				colony_datum *colony = DATUM_GET(colony_globals->colonies, colony_index, colony_datum);
+				long spore_index = colony->first_spore_index;
+
+				distance_squared = k_real_max;
+				while (spore_index != NONE)
+				{
+					spore_datum *spore = DATUM_GET(colony_globals->spores, spore_index, spore_datum);
+					real spore_distance_squared = distance_squared3d(&spore->position, &target_point);
+
+					distance_squared = MIN(distance_squared, spore_distance_squared);
+					spore_index = spore->colony_next_spore_index;
+				}
+
+				if (distance_squared > closest_distance_squared)
+				{
+					reject = true;
+				}
+			}
+
+			if (!reject)
+			{
+				closest_distance_squared = distance_squared;
+				*growth_target_point = target_point;
+				found = true;
+			}
+		}
+	}
+
+	return found;
+}
 
 void colony_grow(long colony_index);
 
@@ -1015,7 +1089,7 @@ long spore_grow(
 	return spore_index;
 }
 
-void colony_merge(long colony_index, long merge_colony_index)
+static void colony_merge(long colony_index, long merge_colony_index)
 {
 	colony_datum *colony = DATUM_GET(colony_globals->colonies, colony_index, colony_datum);
 	colony_datum *merge_colony = DATUM_GET(colony_globals->colonies, merge_colony_index, colony_datum);
@@ -1148,7 +1222,7 @@ void spore_build_growth_info(long colony_index, long spore_index, spore_growth_i
 	spore_generate_growth_desires(colony_index, spore_index, spore_info);
 }
 
-static void spore_generate_growth_desires(long colony_index, long spore_index, spore_growth_info *spore_info)
+void spore_generate_growth_desires(long colony_index, long spore_index, spore_growth_info *spore_info)
 {
 	colony_datum *colony = DATUM_GET(colony_globals->colonies, colony_index, colony_datum);
 
@@ -1261,7 +1335,7 @@ static void spore_generate_growth_desires(long colony_index, long spore_index, s
 			break;
 
 		default:
-			match_unreachable(THIS_FILE, 2688);
+			match_unreachable(THIS_FILE, 2689);
 		}
 
 		spore_info->growth_desire[priority_index] = desire;

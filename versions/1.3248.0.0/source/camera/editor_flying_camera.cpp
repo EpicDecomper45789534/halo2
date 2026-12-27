@@ -264,3 +264,13 @@ void translate_orbiting_to_flying(s_flying_camera *camera)
 		euler_angles2d_from_vector3d(&camera->orientation, &editor_camera_result.forward);
 	}
 }
+
+void editor_camera_move_to_point(real_point3d const *point)
+{
+	real_vector3d forward;
+
+	match_assert(THIS_FILE, 173, point);
+
+	vector3d_from_euler_angles2d(&forward, &editor_camera->orientation);
+	point_from_line3d(point, &forward, -2.5f, &editor_camera->position);
+}
