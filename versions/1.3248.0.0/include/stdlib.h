@@ -6,7 +6,7 @@ long labs(long);
 __declspec(dllimport) double atof(const char *);
 __declspec(dllimport) int atoi(const char *);
 long atol(const char *);
-int rand();
+__declspec(dllimport) int rand();
 void srand(unsigned);
 void *malloc(size_t);
 void *realloc(void *, size_t);

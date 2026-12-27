@@ -21,3 +21,7 @@ void data_mine_initialize_for_new_structure_bsp(void)
 void data_mine_dispose_from_old_structure_bsp(void)
 {
 }
+
+void data_mine_update(void)
+{
+}
