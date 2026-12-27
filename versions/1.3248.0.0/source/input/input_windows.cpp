@@ -126,6 +126,11 @@ long input_get_elapsed_msec(void)
 	return input_globals.elapsed_msec;
 }
 
+bool input_host_is_using_gamepad(e_controller_index controller_index)
+{
+	return g_host_input_states[controller_index].active_input == 0;
+}
+
 bool input_gamepad_is_connected(long gamepad_index)
 {
 	return input_globals.gamepads[gamepad_index].connected;

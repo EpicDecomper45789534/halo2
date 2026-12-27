@@ -10,6 +10,9 @@
 #include "cseries/cseries_errors.h"
 #include "game/game_globals.h"
 #include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_vertex_buffers.h"
+#include "memory/hashtable.h"
+#include "cseries/allocation.h"
 #undef memset
 #undef memcpy
 
@@ -42,6 +45,7 @@ struct s_submitted_declaration
 class c_gpu_frontend
 {
 public:
+	void resolve(void);
 	void set_shader_code(long vertex_shader_index, long vertex_shader_class);
 	void set_stream_and_declaration(ID3D11Buffer *vertex_buffer, unsigned long stride, unsigned long offset, rasterizer_vertex_declaration const *declaration);
 
@@ -50,6 +54,11 @@ private:
 	void set_shader_input_declaration(rasterizer_vertex_declaration const *declaration, long stream_index);
 	void clear_streams(void);
 	friend void rasterizer_submit_disable_streams(void);
+	friend void rasterizer_submit_disable_indices(void);
+	friend void rasterizer_submit_initialize(void);
+	friend void rasterizer_submit_reset(void);
+	friend bool rasterizer_submit_indices(unsigned long type, long hardware_format, long start, long index_count, long min_vertex, long max_vertex, long shader_index);
+	friend bool rasterizer_submit_vertex_declaration(long vertex_declaration_index);
 	friend bool rasterizer_submit_declaration(rasterizer_vertex_declaration const *declaration, long stream_index);
 	ID3D11VertexShader *get_shader(long vertex_shader_index, unsigned long vertex_shader_class);
 	void get_shader_bytecode(long vertex_shader_index, unsigned long vertex_shader_class, void const **code, long *length, long *hash);
@@ -67,20 +76,29 @@ private:
 	unsigned long m_stream_inputs_offset[k_shader_input_count];
 	unsigned long m_stream_inputs_stride[k_shader_input_count];
 	long m_index_buffer;
-	byte m_unknown184[0x10];
+	byte m_unknown184[4];
+	ID3D11InputLayout *m_vertex_declaration;
+	long m_vertex_declaration_stream_count;
 	bool m_streams_dirty;
 	bool m_stream_dirty[k_shader_input_count];
-	byte m_unknown1a5[0xb];
+	byte m_unknown1a5[3];
+	c_hash_table<ID3D11InputLayout *, s_submitted_declaration> m_vertex_declarations;
 };
 static_assert(sizeof(c_gpu_frontend) == 0x1b0, "GPU frontend size");
 
 struct s_submit_globals
 {
 	c_gpu_frontend gpu_frontend;
-	ID3D11ShaderResourceView *last_textures[16];
+	ID3D11ShaderResourceView *last_textures[8];
+	byte unknown1f0[0x10];
+	bool valid;
+	void const *last_target;
+	void const *last_target1;
+	void const *last_z_stencil;
+	bool last_tiled;
 };
 
-extern s_submit_globals submit_globals;
+__declspec(align(16)) extern s_submit_globals submit_globals;
 __declspec(noinline) long rasterizer_get_vertex_shader_class(long vertex_shader_index, long geometry_classification, long max_nodes_per_vertex);
 void rasterizer_submit_vertex_shader(long vertex_shader_index, long vertex_shader_class);
 
@@ -570,4 +588,271 @@ char const *rasterizer_get_shader_resource_view_dimension_name(D3D_SRV_DIMENSION
 	case D3D_SRV_DIMENSION_BUFFEREX: return "D3D_SRV_DIMENSION_BUFFEREX";
 	default: return "unknown";
 	}
+}
+
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+enum
+{
+	k_index_buffer_offset_bits = 18,
+	k_zero_index_error_delay = 5000,
+	DXGI_FORMAT_R16_UINT = 57
+};
+extern ID3D11Resource *g_index_buffers[];
+
+void rasterizer_submit_disable_indices(void)
+{
+	submit_globals.gpu_frontend.m_index_buffer = NONE;
+	rasterizer_get_context()->IASetIndexBuffer(NULL, DXGI_FORMAT_R16_UINT, 0);
+}
+
+void rasterizer_synchronize_textures(void)
+{
+	rasterizer_submit_disable_textures();
+	rasterizer_submit_disable_indices();
+	rasterizer_submit_disable_streams();
+}
+
+bool rasterizer_submit_indices(unsigned long type, long hardware_format, long start, long index_count, long min_vertex, long max_vertex, long shader_index)
+{
+	static long zero_index_error_delay;
+	static bool zero_index_error_reported;
+	bool success= true;
+
+	rasterizer_submit_pending_states();
+	g_vertex_shader_constants.update();
+	rasterizer_get_context()->VSSetConstantBuffers(0, 1, g_vertex_shader_constants.get_buffer_address());
+	g_pixel_shader_constants.update();
+	rasterizer_get_context()->PSSetConstantBuffers(0, 1, g_pixel_shader_constants.get_buffer_address());
+
+	profile_enter(L"rasterizer_submit_indices");
+	if (index_count > 0)
+	{
+		match_assert(THIS_FILE, 1034, 0 < type && type < NUMBEROF(g_topology));
+		unsigned int topo = g_topology[type];
+		match_assert(THIS_FILE, 1036, topo != D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED);
+		rasterizer_get_context()->IASetPrimitiveTopology(topo);
+
+		if (submit_globals.gpu_frontend.m_index_buffer != hardware_format)
+		{
+			ID3D11Buffer *ib = (ID3D11Buffer *)g_index_buffers[hardware_format >> k_index_buffer_offset_bits];
+			rasterizer_get_context()->IASetIndexBuffer(ib, DXGI_FORMAT_R16_UINT, 0);
+			submit_globals.gpu_frontend.m_index_buffer = hardware_format;
+		}
+		rasterizer_get_context()->DrawIndexed(index_count, (hardware_format & MASK(k_index_buffer_offset_bits)) + start, 0);
+	}
+	else if (!zero_index_error_reported)
+	{
+		error(_error_silent, "Shader %s, rendering with 0 indices", tag_get_name(shader_index));
+		zero_index_error_delay= k_zero_index_error_delay;
+		zero_index_error_reported= true;
+	}
+	else if (zero_index_error_delay-- > 0)
+	{
+		zero_index_error_reported= false;
+	}
+
+	profile_exit();
+
+	return success;
+}
+
+void rasterizer_submit_stream_and_declaration_flush(void)
+{
+	submit_globals.gpu_frontend.resolve();
+}
+
+bool rasterizer_submit_vertex_buffer(rasterizer_vertex_buffer const *vertex_buffer)
+{
+	match_assert(THIS_FILE, 1790, vertex_buffer);
+
+	submit_globals.gpu_frontend.set_stream_and_declaration((ID3D11Buffer *)vertex_buffer->get_hardware_format(), vertex_buffer->stride,
+		vertex_buffer->default_vertex_offset_bytes, rasterizer_vertex_get_declaration(vertex_buffer->type));
+
+	return true;
+}
+
+bool rasterizer_submit_streams_new(geometry_section const *section, rasterizer_vertex_buffer const *vertex_buffer0, rasterizer_vertex_buffer const *vertex_buffer1, rasterizer_vertex_buffer const *vertex_buffer2)
+{
+	bool success= true;
+	long stream_count= 0;
+
+	if (section->vertex_buffers.count>0)
+	{
+		for (short vertex_buffer_index= 0; success && vertex_buffer_index<section->vertex_buffers.count; vertex_buffer_index++)
+		{
+			rasterizer_vertex_buffer const *vertex_buffer= TAG_BLOCK_GET_ELEMENT(&section->vertex_buffers, vertex_buffer_index, rasterizer_vertex_buffer const);
+
+			success= rasterizer_submit_vertex_buffer(vertex_buffer);
+			stream_count++;
+		}
+	}
+
+	if (success && vertex_buffer2)
+	{
+		success= rasterizer_submit_stream_and_declaration((ID3D11Buffer *)vertex_buffer2->get_hardware_format(), vertex_buffer2->stride,
+			vertex_buffer2->actual_vertex_offset_bytes, rasterizer_vertex_get_declaration(vertex_buffer2->type));
+		stream_count++;
+	}
+
+	if (success && vertex_buffer1)
+	{
+		success= rasterizer_submit_stream_and_declaration((ID3D11Buffer *)vertex_buffer1->get_hardware_format(), vertex_buffer1->stride,
+			vertex_buffer1->actual_vertex_offset_bytes, rasterizer_vertex_get_declaration(_rasterizer_vertex_declaration_incident_radiosity_compressed));
+		stream_count++;
+	}
+
+	if (success && vertex_buffer0)
+	{
+		success= rasterizer_submit_stream_and_declaration((ID3D11Buffer *)vertex_buffer0->get_hardware_format(), vertex_buffer0->stride,
+			vertex_buffer0->actual_vertex_offset_bytes, rasterizer_vertex_get_declaration(vertex_buffer0->type));
+		stream_count++;
+	}
+
+	if (success && stream_count>0)
+	{
+		rasterizer_submit_stream_and_declaration_flush();
+	}
+
+	return success;
+}
+
+bool rasterizer_submit_vertex_declaration(long vertex_declaration_index)
+{
+	rasterizer_vertex_declaration const *declaration= rasterizer_vertex_get_declaration(vertex_declaration_index);
+
+	c_gpu_frontend &frontend = submit_globals.gpu_frontend;
+	frontend.m_streams_dirty = true;
+	frontend.m_declarations_dirty = true;
+	frontend.clear_streams();
+	memset(frontend.m_shader_input_declarations, 0, sizeof(frontend.m_shader_input_declarations));
+	memset(&frontend.m_submitted_decl_fast, 0, sizeof(frontend.m_submitted_decl_fast));
+	frontend.m_submitted_decl_fast.m_submitted_stream_count= 0;
+	submit_globals.gpu_frontend.set_shader_input_declaration(declaration, 0);
+	submit_globals.gpu_frontend.resolve();
+
+	return true;
+}
+
+bool vertex_declaration_compare(void const *key1, void const *key2)
+{
+	s_submitted_declaration const *declaration1= (s_submitted_declaration const *)key1;
+	s_submitted_declaration const *declaration2= (s_submitted_declaration const *)key2;
+
+	if (declaration1->m_submitted_stream_count!=declaration2->m_submitted_stream_count)
+	{
+		return false;
+	}
+
+	if (declaration1->m_submitted_stream_count==0)
+	{
+		return declaration1->m_declaration_indices[0]==declaration2->m_declaration_indices[0];
+	}
+
+	return *(__int64 const *)declaration1->m_declaration_indices==*(__int64 const *)declaration2->m_declaration_indices &&
+		declaration1->m_unknown == declaration2->m_unknown;
+}
+
+void vertex_declaration_delete(s_submitted_declaration const *key, ID3D11InputLayout **data)
+{
+	s_submitted_declaration *submitted_declaration= (s_submitted_declaration *)key;
+	ID3D11InputLayout *declaration;
+
+	delete submitted_declaration;
+	declaration= *data;
+
+	((IUnknown *)declaration)->Release();
+}
+
+bool rasterizer_set_vertex_shader_and_streams(
+	long vertex_shader_index,
+	geometry_section_info const *section_info,
+	geometry_section const *section,
+	geometry_part const *part,
+	rasterizer_vertex_buffer const *vertex_buffer0,
+	rasterizer_vertex_buffer const *vertex_buffer1,
+	rasterizer_vertex_buffer const *vertex_buffer2)
+{
+	long geometry_classification= section_info->geometry_classification_OLD;
+	long max_nodes_per_vertex= geometry_part_type_is_opaque(part->type) ?
+		section_info->opaque_maximum_nodes_per_vertex :
+		section_info->transparent_maximum_nodes_per_vertex;
+
+	rasterizer_submit_geometry_vertex_shader(vertex_shader_index, geometry_classification, max_nodes_per_vertex);
+
+	bool success= rasterizer_submit_streams_new(section, vertex_buffer0, vertex_buffer1, vertex_buffer2);
+
+	return success;
+}
+
+bool rasterizer_submit_viewport(D3D11_VIEWPORT const *viewport)
+{
+	rasterizer_get_context()->RSSetViewports(1, viewport);
+	return true;
+}
+
+struct D3D11_SHADER_RESOURCE_VIEW_DESC
+{
+	UINT Format;
+	D3D_SRV_DIMENSION ViewDimension;
+	union
+	{
+		struct
+		{
+			UINT MostDetailedMip;
+			UINT MipLevels;
+			UINT FirstArraySlice;
+			UINT ArraySize;
+		} Texture2DArray;
+		struct { UINT MostDetailedMip; UINT MipLevels; } Texture3D;
+		struct { UINT MostDetailedMip; UINT MipLevels; } TextureCube;
+	};
+};
+
+bool rasterizer_disable_volume_and_cube_textures(void)
+{
+	for (long stage = 0; stage < 8; stage++)
+	{
+		ID3D11ShaderResourceView *texture = submit_globals.last_textures[stage];
+		if (texture)
+		{
+			D3D11_SHADER_RESOURCE_VIEW_DESC desc;
+			texture->GetDesc(&desc);
+			if (desc.ViewDimension == D3D_SRV_DIMENSION_TEXTURE3D || desc.ViewDimension == D3D_SRV_DIMENSION_TEXTURECUBE)
+				rasterizer_submit_texture(stage, NULL);
+		}
+	}
+	return true;
+}
+
+unsigned long vertex_declaration_hash(void const *key);
+
+void rasterizer_submit_initialize(void)
+{
+	static bool first_time= true;
+
+	if (first_time)
+	{
+		submit_globals.valid= false;
+		submit_globals.last_target= NULL;
+		submit_globals.last_target1= NULL;
+		submit_globals.last_z_stencil= NULL;
+		submit_globals.last_tiled= false;
+		submit_globals.gpu_frontend.m_vertex_declarations.create("vertex declarations", 37, 1024, vertex_declaration_hash, vertex_declaration_compare, THIS_FILE, 414, g_system_allocation);
+		submit_globals.gpu_frontend.m_vertex_declaration_stream_count = 0;
+		memset(submit_globals.last_textures, 0, sizeof(submit_globals.last_textures));
+		first_time= false;
+	}
+}
+
+void rasterizer_submit_reset(void)
+{
+	c_gpu_frontend &frontend = submit_globals.gpu_frontend;
+	frontend.m_shader_dirty = true;
+	frontend.m_vertex_declaration = NULL;
+	for (long stream_index = 0; stream_index < 8; stream_index++)
+		frontend.m_shader_input_declarations[stream_index] = NULL;
+	memset(&frontend.m_submitted_decl_fast, 0, sizeof(frontend.m_submitted_decl_fast));
+	memset(submit_globals.last_textures, 0, sizeof(submit_globals.last_textures));
 }
