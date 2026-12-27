@@ -3983,6 +3983,17 @@ void rasterizer_set_model_skinning(long region_index)
 	}
 }
 
+#ifndef TAG_BUILD
+/* Only the fixed-size identity copy below has the shader constant cache loop inlined. */
+#pragma inline_depth(1)
+static __forceinline void rasterizer_submit_model_skinning_matrices(s_model_skinning_matrix const *matrices, long count)
+{
+	global_vertex_shader_constant_cache.set(VSH_CONSTANTS__NODE_MATRICES_START_INDEX, matrices, count * 3);
+	global_d3d_device->SetVertexShaderConstantF(VSH_CONSTANTS__NODE_MATRICES_START_INDEX, (float const *)matrices, count * 3);
+}
+#pragma inline_depth()
+#endif
+
 void rasterizer_set_model_skinning_new(long model_skinning_memory_index, long region_index)
 {
 	long count= 0;
@@ -3992,7 +4003,11 @@ void rasterizer_set_model_skinning_new(long model_skinning_memory_index, long re
 		s_model_skinning_matrix const *matrices= model_skinning_get_region_matrices((s_model_skinning const *)rasterizer_memory_get(model_skinning_memory_index), region_index, &count);
 
 		match_assert(THIS_FILE, 5282, count>0 && count<=MAXIMUM_NODES_PER_RENDER_MODEL_SECTION);
+#ifdef TAG_BUILD
 		rasterizer_submit_vertex_shader_constant(VSH_CONSTANTS__NODE_MATRICES_START_INDEX, matrices, count * 3, false);
+#else
+		rasterizer_submit_model_skinning_matrices(matrices, count);
+#endif
 		rasterizer_globals.particle_constants_dirty= true;
 	}
 	else
