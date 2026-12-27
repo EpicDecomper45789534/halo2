@@ -492,3 +492,38 @@ void online_strings_censor_variant_name(wchar_t *variant_name, size_t variant_na
 	online_strings_get_multiplayer_text(_string_id_mp_censored_custom_variant, &censored_name);
 	wcsncpy_s(variant_name, variant_name_size, censored_name.get_string(), _TRUNCATE);
 }
+
+void online_strings_censor_squad_status(
+	word acceptable_strings,
+	wchar_t *session_description,
+	size_t session_description_size,
+	wchar_t *first_map_name,
+	size_t first_map_name_size,
+	wchar_t *first_variant_name,
+	size_t first_variant_name_size,
+	wchar_t *second_map_name,
+	size_t second_map_name_size,
+	wchar_t *second_variant_name,
+	size_t second_variant_name_size)
+{
+	if (session_description != NULL && !TEST_BIT(acceptable_strings, 0))
+	{
+		session_description[0] = 0;
+	}
+	if (first_map_name != NULL && !TEST_BIT(acceptable_strings, 1))
+	{
+		online_strings_censor_map_name(first_map_name, first_map_name_size);
+	}
+	if (second_map_name != NULL && !TEST_BIT(acceptable_strings, 3))
+	{
+		online_strings_censor_map_name(second_map_name, second_map_name_size);
+	}
+	if (first_variant_name != NULL && !TEST_BIT(acceptable_strings, 2))
+	{
+		online_strings_censor_variant_name(first_variant_name, first_variant_name_size);
+	}
+	if (second_variant_name != NULL && !TEST_BIT(acceptable_strings, 4))
+	{
+		online_strings_censor_variant_name(second_variant_name, second_variant_name_size);
+	}
+}

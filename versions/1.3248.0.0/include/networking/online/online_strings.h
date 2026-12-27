@@ -20,14 +20,14 @@ void online_strings_censor_variant_name(wchar_t *variant_name, size_t variant_na
 void online_strings_censor_squad_status(
 	word acceptable_strings,
 	wchar_t *session_description,
-	long session_description_size,
+	size_t session_description_size,
 	wchar_t *first_map_name,
-	long first_map_name_size,
+	size_t first_map_name_size,
 	wchar_t *first_variant_name,
-	long first_variant_name_size,
+	size_t first_variant_name_size,
 	wchar_t *second_map_name,
-	long second_map_name_size,
+	size_t second_map_name_size,
 	wchar_t *second_variant_name,
-	long second_variant_name_size);
+	size_t second_variant_name_size);
 
 #endif // __ONLINE_STRINGS_H__

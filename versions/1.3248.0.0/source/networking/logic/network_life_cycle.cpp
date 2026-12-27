@@ -476,6 +476,11 @@ bool network_life_cycle_get_interactive_session(c_network_session **session)
 	return result;
 }
 
+bool network_life_cycle_in_live_advertisable_session(c_network_session **session)
+{
+	return false;
+}
+
 bool network_life_cycle_in_system_link_advertisable_session(c_network_session **session)
 {
 	bool advertise_session = false;
