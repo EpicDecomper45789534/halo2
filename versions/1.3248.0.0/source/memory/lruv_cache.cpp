@@ -1228,3 +1228,9 @@ void lruv_render_page_list(s_lruv_cache *cache, char const *header, lruv_page_li
 
 	draw_string_reset_state();
 }
+
+void lruv_cache_get_block_counts(s_lruv_cache *cache, long *used, long *maximum)
+{
+	*used = lruv_cache_blocks(cache)->actual_count;
+	*maximum = lruv_cache_blocks(cache)->maximum_count;
+}
