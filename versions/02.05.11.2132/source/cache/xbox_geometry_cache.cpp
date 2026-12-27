@@ -118,7 +118,7 @@ static unsigned char geometry_cache_usage_block_proc(long block_index);
 static bool geometry_cache_locked_block_proc(long block_index);
 static void geometry_cache_delete_block_proc(long block_index);
 static char const *geometry_cache_name_block_proc(char *buffer, long block_index);
-static bool geometry_cache_start_loading_block(geometry_block_info *block_info, bool predicted, bool blocking, async_priority priority);
+static bool geometry_cache_start_loading_block(geometry_block_info *block_info, bool blocking, bool predicted, async_priority priority);
 static bool compare(long a, long b, void const *data);
 
 /* ---------- globals */
@@ -361,9 +361,9 @@ bool _geometry_cache_block_query(geometry_block_info *block_info, long flags)
 	}
 	else
 	{
+		bool predicted = TEST_FLAG(flags, _geometry_cache_query_predict_bit);
 		bool blocking = TEST_FLAG(flags, _geometry_cache_query_block_bit);
 		bool load = TEST_FLAG(flags, _geometry_cache_query_load_bit);
-		bool predicted = TEST_FLAG(flags, _geometry_cache_query_predict_bit);
 		async_priority priority;
 
 		if (geometry_cache_debug_options.never_block)
@@ -392,7 +392,7 @@ bool _geometry_cache_block_query(geometry_block_info *block_info, long flags)
 
 			if (block_info->runtime_cache_block_index == NONE && load)
 			{
-				geometry_cache_start_loading_block(block_info, predicted, blocking, priority);
+				geometry_cache_start_loading_block(block_info, blocking, predicted, priority);
 			}
 
 			if (block_info->runtime_cache_block_index != NONE)
@@ -589,10 +589,10 @@ static char const *geometry_cache_name_block_proc(char *buffer, long block_index
 	return tag_get_name(geometry->block_info->owner_tag_index);
 }
 
-static bool geometry_cache_start_loading_block(geometry_block_info *block_info, bool predicted, bool blocking, async_priority priority)
+static bool geometry_cache_start_loading_block(geometry_block_info *block_info, bool blocking, bool predicted, async_priority priority)
 {
 	bool result = false;
-	long cache_block_index = lruv_block_new(xbox_geometry_cache_globals.cache, block_info->geometry_block_size, predicted ? 1 : k_geometry_cache_locked_block_age);
+	long cache_block_index = lruv_block_new(xbox_geometry_cache_globals.cache, block_info->geometry_block_size, blocking ? 1 : k_geometry_cache_locked_block_age);
 
 	if (cache_block_index != NONE)
 	{
@@ -735,12 +735,15 @@ void geometry_cache_debug_render(void)
 
 		{
 			long index;
-			rectangle2d bounds;
 			short tab_stops[2];
 
-			rasterizer_get_frame_bounds(&bounds);
-			tab_stops[0] = bounds.x0;
-			tab_stops[1] = bounds.x0 + 110;
+			{
+				rectangle2d bounds;
+
+				rasterizer_get_frame_bounds(&bounds);
+				tab_stops[0] = bounds.x0;
+				tab_stops[1] = bounds.x0 + 110;
+			}
 			draw_string_set_tab_stops(tab_stops, 2);
 			draw_string_set_font(_terminal_font);
 

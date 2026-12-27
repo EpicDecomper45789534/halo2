@@ -1489,6 +1489,7 @@ bool actor_path_refresh(long actor_index, bool new_destination, path_state *cach
 		actor->orders.move.scripted_disallow_movement)
 	{
 		actor_path_clear(actor_index);
+		return success;
 	}
 	else
 	{

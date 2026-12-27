@@ -3151,10 +3151,12 @@ real_rgb_color game_engine_player_get_change_color(long player_index)
 	{
 		long color_index = player->primary_color_index;
 
+#ifdef DEBUG
 		if (debug_player_color != NONE)
 		{
 			color_index = debug_player_color;
 		}
+#endif
 
 		color = player_profile_get_rgb_color(color_index);
 	}

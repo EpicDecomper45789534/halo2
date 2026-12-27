@@ -131,7 +131,7 @@ enum e_texture_size
 };
 
 static long const k_texture_size_standard_mipmap_offset = 0;
-static long const k_texture_size_low_mipmap_offset = 2;
+static long const k_texture_size_low_mipmap_offset = 1;
 
 enum e_cube_map_face
 {

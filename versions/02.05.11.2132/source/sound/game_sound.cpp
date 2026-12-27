@@ -26,6 +26,7 @@
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_files.h"
+#include "tag_files/tag_groups.h"
 #include "units/units.h"
 
 /* ---------- constants */
@@ -201,8 +202,9 @@ long game_looping_sound_new(long object_index, long definition_index, char const
 	if (definition_index != NONE)
 	{
 		object_marker marker;
+		string_id marker_id = string_id_exists(marker_name);
 
-		if (object_index == NONE || object_get_markers_by_name(object_index, marker_name, &marker, 1))
+		if (object_index == NONE || object_get_markers_by_string_id(object_index, marker_id, &marker, 1))
 		{
 			looping_sound_index = datum_new(game_looping_sound_data);
 
@@ -219,9 +221,7 @@ long game_looping_sound_new(long object_index, long definition_index, char const
 
 				if (object_index != NONE)
 				{
-					sound->attachment.node_index = marker.node_index;
-					sound->attachment.position = marker.node_matrix.position;
-					sound->attachment.forward = marker.node_matrix.forward;
+					sound->attachment.marker_name = marker_id;
 				}
 			}
 		}
@@ -640,13 +640,14 @@ static void update_potentially_audible_looping_sound(long sound_index, location 
 
 		if (looping_sound->object_index != NONE)
 		{
+			object_marker marker;
 			real_vector3d unused_velocity;
-			real_matrix4x3 *node_matrix = object_get_node_matrix(looping_sound->object_index, looping_sound->attachment.node_index);
 
 			match_assert(THIS_FILE, 734, location);
 
-			matrix4x3_transform_point(node_matrix, &looping_sound->attachment.position, &source.location.position);
-			matrix4x3_transform_normal(node_matrix, &looping_sound->attachment.forward, &source.location.forward);
+			object_get_markers_by_string_id(looping_sound->object_index, looping_sound->attachment.marker_name, &marker, 1);
+			source.location.position = marker.matrix.position;
+			source.location.forward = marker.matrix.forward;
 			object_get_velocities(looping_sound->object_index, &source.location.translational_velocity, &unused_velocity);
 			source.location.game_location = *location;
 			source.spatialization_mode = looping_sound_get_spatialization_mode(looping_sound->definition_index, looping_sound->object_index, _sound_spatialization_mode_absolute);

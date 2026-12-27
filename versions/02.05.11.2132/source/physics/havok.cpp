@@ -1,6 +1,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "cseries/cseries_errors.h"
 #include "cseries/profile.h"
 #include "math/random_math.h"
 #include "math/real_math.h"
@@ -24,6 +25,7 @@
 
 #include <float.h>
 #include <stdio.h>
+#include <string.h>
 
 /* ---------- constants */
 
@@ -33,11 +35,37 @@
 #define HAVOK_UPDATES_PER_SECOND 30.0f
 #define ENVIRONMENT_MOPP_FIT_TOLERANCE (1.0f / 16.0f)
 
+/* ---------- types */
+
+class hkSimulationIsland
+{
+public:
+	byte unknown_0[0x3c];
+	hkArray<hkEntity *> m_entities;
+};
+
+class c_havok_world_inspector :
+	public hkWorld
+{
+public:
+	hkArray<hkSimulationIsland *> const &getActiveSimulationIslands() const
+	{
+		return *reinterpret_cast<hkArray<hkSimulationIsland *> const *>(unknown_8);
+	}
+
+	hkArray<hkSimulationIsland *> const &getInactiveSimulationIslands() const
+	{
+		return *reinterpret_cast<hkArray<hkSimulationIsland *> const *>(unknown_8 + sizeof(hkArray<hkSimulationIsland *>));
+	}
+};
+
 /* ---------- prototypes */
 
 static void havok_build_environment_list();
 static void havok_build_environment_mopp();
 static void havok_build_environment_bsp();
+void havok_profile_display(char *string);
+bool havok_object_is_active(long object_index);
 
 /* ---------- globals */
 
@@ -88,6 +116,7 @@ void havok_initialize_for_new_map()
 	match_assert(THIS_FILE, 139, g_world);
 
 	match_assert(THIS_FILE, 143, !g_debugger);
+#if 0
 	if (g_havok_debug_mode != _havok_debug_mode_none)
 	{
 		g_debugger = hkVisualDebugger::create(g_world);
@@ -102,6 +131,7 @@ void havok_initialize_for_new_map()
 			g_debugger->serve();
 		}
 	}
+#endif
 
 	hkAgentRegisterUtil::registerAllAgents(g_world->getCollisionDispatcher());
 
@@ -116,11 +146,13 @@ void havok_dispose_from_old_map()
 {
 	g_object_indices.clearAndDeallocate();
 
+#if 0
 	if (g_debugger)
 	{
 		delete g_debugger;
 		g_debugger = NULL;
 	}
+#endif
 
 	if (g_world)
 	{
@@ -331,16 +363,7 @@ void havok_update(real dt)
 		_control87(_CW_DEFAULT, _MCW_EM);
 
 		g_world->stepDeltaTime(0.5f * dt);
-		if (g_havok_debug_mode != _havok_debug_mode_none)
-		{
-			hkVisualDebugger::step();
-		}
-
 		g_world->stepDeltaTime(0.5f * dt);
-		if (g_havok_debug_mode != _havok_debug_mode_none)
-		{
-			hkVisualDebugger::step();
-		}
 
 		_clearfp();
 		real_math_reset_precision();
@@ -353,7 +376,7 @@ void havok_update(real dt)
 			hkRigidBody *entity = object->object.havok_entity;
 			bool active = entity->isActive();
 
-			if (active)
+			if (active || !TEST_FLAG(object->object.flags, _object_at_rest_bit))
 			{
 				profile_enter(profile_section_havok_update_object);
 
@@ -374,12 +397,78 @@ void havok_update(real dt)
 
 				havok_object_connect_entity(object_index, entity);
 
+				if (active && TEST_FLAG(object->object.flags, _object_outside_of_map_bit))
+				{
+					error(_error_silent, "a havok simulated object fell outside of the map");
+					entity->forceDeactivate();
+					SET_FLAG(object->object.flags, _object_at_rest_bit, true);
+				}
+				else
+				{
+					SET_FLAG(object->object.flags, _object_at_rest_bit, !active);
+				}
+
 				profile_exit(profile_section_havok_update_object);
 			}
 		}
 	}
 
 	profile_exit(profile_section_havok);
+}
+
+static void havok_get_entity_and_island_counts(long *active_island_count, long *active_entity_count, long *island_count, long *entity_count)
+{
+	*active_island_count = 0;
+	*entity_count = 0;
+	*active_entity_count = 0;
+	*island_count = 0;
+
+	if (g_world)
+	{
+		c_havok_world_inspector const *world = static_cast<c_havok_world_inspector const *>(g_world);
+		hkArray<hkSimulationIsland *> const &inactive_islands = world->getInactiveSimulationIslands();
+		hkArray<hkSimulationIsland *> const &active_islands = world->getActiveSimulationIslands();
+		long inactive_entity_count = 0;
+
+		for (long index = 0; index < inactive_islands.getSize(); index++)
+		{
+			inactive_entity_count += inactive_islands[index]->m_entities.getSize();
+		}
+
+		*active_island_count = active_islands.getSize();
+		for (long index = 0; index < *active_island_count; index++)
+		{
+			*active_entity_count += active_islands[index]->m_entities.getSize();
+		}
+
+		*island_count = *active_island_count + inactive_islands.getSize();
+		*entity_count = *active_entity_count + inactive_entity_count;
+	}
+}
+
+void havok_profile_display(char *string)
+{
+	long island_count;
+	long active_island_count;
+	long entity_count;
+	long active_entity_count;
+	hkMemoryStatistics statistics;
+
+	havok_get_entity_and_island_counts(&active_island_count, &active_entity_count, &island_count, &entity_count);
+	hkMemory::getInstance().getStatSynopsis(&statistics);
+
+	sprintf(
+		&string[strlen(string)],
+		"%d/%d havok entities (%d/%d islands) (pt%dk pu%dk ot%dk, op%dk t%dk)|n",
+		active_entity_count,
+		entity_count,
+		active_island_count,
+		island_count,
+		statistics.m_poolMemoryTotal / 1024,
+		statistics.m_poolMemoryUsed / 1024,
+		statistics.m_osMemoryTotal / 1024,
+		statistics.m_osHighMark / 1024,
+		(statistics.m_poolMemoryTotal + statistics.m_osMemoryTotal) / 1024);
 }
 
 void havok_debug_render()
@@ -462,10 +551,11 @@ void havok_object_new(long object_index)
 					info.m_restitution = 0.5f;
 					info.m_motionType = HK_MOTION_STABILIZED_BOX_INERTIA;
 
-					havok_object_connect_entity(object_index, new hkRigidBody(info));
+					hkRigidBody *entity = new hkRigidBody(info);
 
 					match_assert(THIS_FILE, 751, g_world);
-					g_world->addEntity(havok_object_get_entity(object_index));
+					g_world->addEntity(entity);
+					havok_object_connect_entity(object_index, entity);
 					g_object_indices.pushBack(object_index);
 				}
 			}
@@ -575,6 +665,13 @@ void havok_object_delete(long object_index)
 hkRigidBody *havok_object_get_entity(long object_index)
 {
 	return object_get(object_index)->object.havok_entity;
+}
+
+bool havok_object_is_active(long object_index)
+{
+	hkEntity *entity = havok_object_get_entity(object_index);
+
+	return entity && entity->isActive();
 }
 
 void havok_object_connect_entity(long object_index, hkRigidBody *entity)

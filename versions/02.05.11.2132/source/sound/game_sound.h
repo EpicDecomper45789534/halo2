@@ -7,6 +7,7 @@
 #include "cseries/cseries.h"
 #include "math/real_math_types.h"
 #include "scenario/scenario.h"
+#include "tag_files/string_ids.h"
 
 /* ---------- constants */
 
@@ -40,6 +41,7 @@ struct sound_attachment_data
 {
 	long definition_index;
 	short function_index;
+	string_id marker_name;
 	short node_index;
 	real_point3d position;
 	real_vector3d forward;

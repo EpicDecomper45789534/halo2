@@ -117,7 +117,9 @@ static void hs_global_reconcile_write(short global_designator);
 
 bool debug_trigger_volumes = false;
 bool debug_scripting = false;
+#ifdef DEBUG
 hs_debug_data_definition hs_debug_data = { 0 };
+#endif
 s_data_array *hs_global_data = NULL;
 s_data_array *hs_thread_data = NULL;
 
@@ -845,6 +847,7 @@ void hs_evaluate_debug_string(short function_index, long thread_index, bool init
 	}
 	else
 	{
+#ifdef DEBUG
 		void (*debug_function)(long name_count, char const **names) = NULL;
 
 		switch (function_index)
@@ -866,6 +869,7 @@ void hs_evaluate_debug_string(short function_index, long thread_index, bool init
 		{
 			debug_function(*string_count, string_storage);
 		}
+#endif
 
 		hs_return(thread_index, NONE);
 	}
@@ -952,7 +956,9 @@ void hs_runtime_initialize_for_new_map(void)
 		}
 	}
 
+#ifdef DEBUG
 	csmemset(hs_debug_data.activated_trigger_volumes, 0, sizeof(hs_debug_data.activated_trigger_volumes));
+#endif
 }
 
 void hs_runtime_dispose_from_old_map(void)
@@ -1364,6 +1370,7 @@ void render_debug_trigger_volumes(void)
 					point_from_line3d(&corner[2], &sides[0], -1.0f, &corner[3]);
 				}
 
+#ifdef DEBUG
 				if (BIT_VECTOR_TEST_FLAG(hs_debug_data.activated_trigger_volumes, trigger_index))
 				{
 					OLD_render_debug_polygon_edges(corner, NUMBEROF(corner), global_real_argb_blue);
@@ -1376,6 +1383,9 @@ void render_debug_trigger_volumes(void)
 					OLD_render_debug_polygon_edges(corner, NUMBEROF(corner), global_real_argb_red);
 					OLD_render_debug_polygon(corner, NUMBEROF(corner), &color);
 				}
+#else
+				OLD_render_debug_polygon_edges(corner, NUMBEROF(corner), global_real_argb_red);
+#endif
 			}
 
 			{
@@ -1389,6 +1399,7 @@ void render_debug_trigger_volumes(void)
 
 				if (!collision_test_vector(_collision_test_for_line_of_sight_flags, &render.camera.position, &ray, NONE, &result))
 				{
+#ifdef DEBUG
 					if (BIT_VECTOR_TEST_FLAG(hs_debug_data.activated_trigger_volumes, trigger_index))
 					{
 						OLD_render_debug_string_at_point(&center, volume->name, global_real_argb_yellow);
@@ -1397,6 +1408,9 @@ void render_debug_trigger_volumes(void)
 					{
 						OLD_render_debug_string_at_point(&center, volume->name, global_real_argb_white);
 					}
+#else
+					OLD_render_debug_string_at_point(&center, volume->name, global_real_argb_white);
+#endif
 				}
 			}
 		}

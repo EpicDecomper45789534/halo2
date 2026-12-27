@@ -373,8 +373,8 @@ static bool unit_action_vehicle_exit_submit(long unit_index, unit_action_request
 
 		if (result)
 		{
-			unit->unit.action_state.exit_to_standing = request.vehicle_exit.exit_to_standing;
 			BIT_VECTOR_SET_FLAG(unit->unit.action_state.executing_actions, request.type, true);
+			unit->unit.action_state.exit_to_standing = request.vehicle_exit.exit_to_standing;
 		}
 	}
 
