@@ -412,7 +412,7 @@ bool unit_animation_action_loops(long unit_index)
 	return loops;
 }
 
-bool unit_animation_allows_playback_adjustment(long unit_index, e_animation_playback_flags playback_flag)
+__declspec(noinline) bool unit_animation_allows_playback_adjustment(long unit_index, e_animation_playback_flags playback_flag)
 {
 	unit_datum const *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1926, unit)->unit.animation_storage);
@@ -513,7 +513,7 @@ void append_animation_name(char const *prefix, char const *suffix, char *debug_s
 	}
 }
 
-void reset_interpolators(long unit_index)
+__declspec(noinline) void reset_interpolators(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3730, unit)->unit.animation_storage);

@@ -633,7 +633,7 @@ void game_engine_initialize_for_new_game(void);
 
 void game_engine_initialize_for_new_round(void);
 
-static void game_engine_reset_player_unit_timers_for_new_round(void)
+__declspec(noinline) static void game_engine_reset_player_unit_timers_for_new_round(void)
 {
 	c_player_in_game_iterator player_iterator;
 	player_iterator.begin();
@@ -1376,7 +1376,7 @@ bool game_engine_running(void)
 
 real game_engine_get_damage_multiplier(long attacker_player_index, long defender_player_index);
 
-bool game_engine_team_is_enemy(short our_team, short other_team)
+__declspec(noinline) bool game_engine_team_is_enemy(short our_team, short other_team)
 {
 	bool enemy = false;
 
@@ -2404,7 +2404,7 @@ void game_engine_end_round_internal(bool suppress_round_end_message)
 	}
 }
 
-void game_engine_update_player_speeds(void)
+__declspec(noinline) void game_engine_update_player_speeds(void)
 {
 	c_player_with_unit_iterator player_iterator;
 
@@ -2614,7 +2614,7 @@ void game_engine_notify_shot_hit_player(long shooting_player_index, long shot_pl
 	}
 }
 
-bool game_engine_player_is_out(long player_index)
+__declspec(noinline) bool game_engine_player_is_out(long player_index)
 {
 	player_datum *player = player_get(player_index);
 	bool player_is_out = false;

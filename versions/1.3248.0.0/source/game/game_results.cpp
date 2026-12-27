@@ -71,6 +71,7 @@ struct s_game_results_globals
 
 void game_results_initialize_statistic_definitions(long statistics_count, s_integer_statistic_definition *statistic_definitions);
 long game_results_statistic_get_internal(long player_absolute_index, long team_index, e_game_results_statistic statistic);
+bool game_results_statistics_decode(c_bitstream *bitstream, s_integer_statistic_update *statistic_updates, long statistics_count, s_integer_statistic_definition const *statistic_definitions, long statistic_definitions_count);
 bool game_results_calculate_incremental_statistics_update(s_integer_statistic const *current_statistics, s_integer_statistic const *previous_statistics, long statistics_count, s_integer_statistic_update *statistics_update, long statistics_update_count);
 void game_results_apply_incremental_statistics_update(s_integer_statistic_update const *statistics_update, long statistics_update_count, s_integer_statistic *statistics, long statistics_count);
 
@@ -216,6 +217,33 @@ long game_results_get_final_statistic(long player_absolute_index, long team_inde
 	return result;
 }
 
+bool game_results_statistics_decode(c_bitstream *bitstream, s_integer_statistic_update *statistic_updates, long statistics_count, s_integer_statistic_definition const *statistic_definitions, long statistic_definitions_count)
+{
+	bool success = true;
+	match_assert(THIS_FILE, 2517, statistics_count==statistic_definitions_count);
+
+	bitstream->push_structure("statistics-update", NONE, 0);
+	for (long statistics_index = 0; statistics_index < statistics_count; statistics_index++)
+	{
+		statistic_updates[statistics_index].valid = bitstream->read_bool("statistic-valid");
+		if (statistic_updates[statistics_index].valid)
+		{
+			long value = bitstream->read_integer(statistic_definitions[statistics_index].name, statistic_definitions[statistics_index].encoding_bits);
+			value += statistic_definitions[statistics_index].minimum_value;
+			if (value > statistic_definitions[statistics_index].maximum_value)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("game:results: statistics value %d exceeded maximum %d for statistics %s, failing message decode", value, statistic_definitions[statistics_index].maximum_value, statistic_definitions[statistics_index].name));
+			}
+
+			success = success && value <= statistic_definitions[statistics_index].maximum_value;
+			statistic_updates[statistics_index].value = value;
+		}
+	}
+	bitstream->pop_structure("statistics-update", NONE);
+
+	return success;
+}
+
 bool game_results_calculate_incremental_statistics_update(s_integer_statistic const *current_statistics, s_integer_statistic const *previous_statistics, long statistics_count, s_integer_statistic_update *statistics_update, long statistics_update_count)
 {
 	bool valid = false;
@@ -252,4 +280,6 @@ void game_results_apply_incremental_statistics_update(s_integer_statistic_update
 	}
 }
 
+#ifndef TAG_BUILD
 /* the name is ours; interface/user_interface_widget_text_entry.cpp uses it, too */
+#endif

@@ -145,6 +145,13 @@ struct s_biped_melee_target_parameters
 
 /* ---------- prototypes */
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+__declspec(noinline) real normalize2d(real_vector2d *v);
+
+
 // Keep the original call boundaries in this partial translation unit.
 static char get_biped_state_index_from_string(c_animation_manager *manager, long state_name);
 real biped_calculate_crouch_delta(long biped_index);
@@ -155,7 +162,7 @@ bool biped_find_surface(long biped_index, long only_against_this_object_index, l
 void biped_verify(long biped_index, char const *description);
 void biped_verify_object_vectors(long biped_index, char const *description);
 bool biped_start_relaxation(long biped_index, bool perform_z_fixup);
-__declspec(noinline) void biped_exit_relaxation(long biped_index, bool fixup_position);
+void biped_exit_relaxation(long biped_index, bool fixup_position);
 bool biped_bring_ragdoll_inside_world(long biped_index, real_point3d const *safe_position, real safe_radius);
 bool biped_bring_rigid_body_to_safe_position(long biped_index, real_point3d const *safe_position, real safe_radius, long rigid_body_index, long constraint_index, long parent_rigid_body_index, bool parent_moved);
 static bool biped_bring_ragdoll_inside_world_recursive(long biped_index, real_point3d const *safe_position, real safe_radius, c_runtime_node_to_havok_component_rigid_body_index_mapping const *node_mapping, unsigned long *havok_componet_rigid_bodies_fixed_bit_vector, long parent_rigid_body_index, bool parent_moved);
@@ -168,14 +175,14 @@ void biped_apply_rotation(long biped_index);
 void biped_update_landing(long biped_index, unit_animation_control_data *animation);
 void biped_make_footstep(long biped_index, e_effect_type effect_type, e_contact_point contact_point_index, real scale);
 __declspec(noinline) void biped_enter_dead_physics(long biped_index);
-__declspec(noinline) void biped_force_airborne(long biped_index);
+void biped_force_airborne(long biped_index);
 static c_character_physics_component::e_mode biped_get_default_movement_type(long biped_index);
 void biped_calculate_melee_target_parameters(long biped_index, long biped_melee_target_index, real_vector3d const *aiming_vector, s_biped_melee_target_parameters *parameters);
 bool biped_melee_target_parameters_in_range(s_biped_melee_target_parameters const *parameters, bool is_energy_blade);
 
 void biped_falling_damage(long biped_index);
 void biped_initialize_character_physics_move_input(long biped_index, s_character_physics_move_input_datum *physics_input, bool jumped);
-bool biped_calculate_crouch_velocity_delta(long biped_index, real *crouch_velocity_delta);
+__declspec(noinline) bool biped_calculate_crouch_velocity_delta(long biped_index, real *crouch_velocity_delta);
 __declspec(noinline) bool biped_collision_surface_is_double_sided(collision_bsp const *bsp, long surface_index);
 static bool biped_approximate_surface_index(long biped_index, long only_against_this_object_index, long only_against_this_instanced_geometry_index, real_point3d *surface_point, long *surface_index, long *instanced_geometry_index, long *object_index, unsigned long *bsp_reference);
 static void biped_reset_pathfinding_location(long biped_index);
@@ -188,7 +195,9 @@ static void biped_get_sentinel_animation_node_position_and_velocity(long biped_i
 
 __declspec(noinline) void biped_update_constraint_limits(long biped_index);
 
-__declspec(noinline) bool biped_fix_position(long biped_index, long line_of_site_object_index, real_point3d const *new_position, real_point3d *final_position, real minimum_xy_radius, real max_radius_fudge_factor, bool fix_below_new_position, bool use_radius_as_multiplier);
+bool biped_fix_position(long biped_index, long line_of_site_object_index, real_point3d const *new_position, real_point3d *final_position, real minimum_xy_radius, real max_radius_fudge_factor, bool fix_below_new_position, bool use_radius_as_multiplier);
+
+static bool biped_verify_surface_reference(long surface_index, long object_index, long bsp_reference);
 
 /* ---------- globals */
 
@@ -203,13 +212,6 @@ bool debug_objects_movement_mode = false;
 bool debug_objects_unit_pathfinding_surface = false;
 bool debug_objects_physics_control_node = false;
 s_status_line biped_meters[10];
-
-static profile_section biped_update_section = { "biped_update", NONE, true };
-static profile_section biped_move_section = { "biped_move", NONE, true };
-
-static profile_section biped_find_pathfinding_location_raycast_section = { "biped_find_pathfinding_location_raycast", NONE, true };
-static profile_section biped_find_pathfinding_location_section = { "biped_find_pathfinding_location", NONE, true };
-static profile_section biped_exit_seat_end_section = { "biped_exit_seat_end", NONE, true };
 
 static profile_section profile_section_biped_died = { "biped_died", NONE, true };
 
@@ -3087,5 +3089,621 @@ static void biped_get_sentinel_animation_node_position_and_velocity(long biped_i
 	{
 		*position = root_matrix.position;
 		*velocity = *global_zero_vector3d;
+	}
+}
+
+void biped_accelerate(long biped_index, real_vector3d const *acceleration)
+{
+	biped_datum *biped = biped_get(biped_index);
+	match_assert(THIS_FILE, 1637, biped);
+	biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+	match_assert(THIS_FILE, 1639, biped_definition);
+
+	if (!biped_definition->unit.flags.test(_unit_is_special_bit))
+	{
+		bool const acceleration_significant_enough_to_turn_airborne = magnitude_squared3d(acceleration) > 1.4f * 1.4f;
+		bool apply_linear_acceleration = false;
+		bool apply_angular_acceleration = false;
+		real_vector3d linear_acceleration = *acceleration;
+		real_vector3d angular_acceleration = *global_zero_vector3d;
+
+		biped_verify(biped_index, "pre-accel");
+
+		if (!biped->object.damage_flags.test(_object_dead_bit))
+		{
+			scale_vector3d(&linear_acceleration, 0.5f, &linear_acceleration);
+		}
+
+		biped->biped.flags.set(_biped_slipping_bit, true);
+
+		if (biped->object.damage_flags.test(_object_dead_bit) ||
+			biped_definition->biped.physics.flags.test(s_character_physics_definition::_climb_any_surface_bit) ||
+			biped->biped.physics.get_mode() == c_character_physics_component::_mode_flying)
+		{
+			real_vector3d angular_acceleration_axis;
+
+			normalize3d(cross_product3d(global_up3d, &linear_acceleration, &angular_acceleration_axis));
+			scale_vector3d(
+				&angular_acceleration_axis,
+				_real_random(get_random_seed_address(), "biped-random-rotation", THIS_FILE, 1667) * (_pi / 2.0f) * square_root(linear_acceleration.j * linear_acceleration.j + linear_acceleration.i * linear_acceleration.i + linear_acceleration.k * linear_acceleration.k),
+				&angular_acceleration);
+			apply_angular_acceleration = acceleration_significant_enough_to_turn_airborne || !biped->object.damage_flags.test(_object_dead_bit);
+		}
+
+		if (acceleration_significant_enough_to_turn_airborne)
+		{
+			biped_force_airborne(biped_index);
+
+			if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_dead)
+			{
+				biped->biped.physics.get_mode_dead()->notify_off_ground();
+				biped->biped.physics.get_mode_dead()->exit_localized_resting_physics(biped_index);
+				biped_exit_relaxation(biped_index, true);
+			}
+		}
+
+		apply_linear_acceleration = biped->biped.physics.get_mode() != c_character_physics_component::_mode_dead || acceleration_significant_enough_to_turn_airborne;
+
+		if (apply_linear_acceleration || apply_angular_acceleration)
+		{
+			real_point3d acceleration_position;
+
+			object_get_origin(biped_index, &acceleration_position);
+			object_apply_acceleration(biped_index, NONE, &acceleration_position, apply_linear_acceleration ? &linear_acceleration : NULL, apply_angular_acceleration ? &angular_acceleration : NULL);
+		}
+
+		if (biped->object.parent_object_index == NONE &&
+			biped->unit.player_index == NONE &&
+			!biped->biped.physics.is_sentinel_mode() &&
+			biped->biped.relaxation_state == _biped_relaxation_state_none &&
+			(acceleration_significant_enough_to_turn_airborne || biped->biped.physics.get_mode() != c_character_physics_component::_mode_dead) &&
+			magnitude_squared3d(acceleration) > 1.4f * 1.4f)
+		{
+			real_vector3d new_forward = *acceleration;
+
+			new_forward.k = 0.0f;
+			if (normalize3d(&new_forward) > 0.0f)
+			{
+				object_set_position(biped_index, NULL, &new_forward, global_up3d, NULL);
+				biped_verify(biped_index, "post-accel");
+			}
+		}
+	}
+}
+
+void biped_find_pathfinding_location(long biped_index, long *surface_index, long *sector_index, real_point3d *pathfinding_point, long *pathfinding_object_index_ref, unsigned long *pathfinding_bsp_reference)
+{
+	profile_enter(L"biped_find_pathfinding_location");
+
+	biped_datum *biped = biped_get(biped_index);
+
+	if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_flying)
+	{
+		biped->biped.pathfinding_surface_index = NONE;
+		biped->biped.pathfinding_sector_index = NONE;
+		biped->biped.pathfinding_instanced_geometry_index = NONE;
+		biped->biped.pathfinding_object_index = NONE;
+		biped->biped.pathfinding_bsp_reference = NONE;
+		object_get_origin(biped_index, pathfinding_point);
+	}
+	else
+	{
+		if (biped->biped.pathfinding_surface_index == NONE || biped_has_doubled_sided_structure_surface_cached(biped_index))
+		{
+			long current_time = game_time_get();
+
+			if (current_time > biped->biped.last_pathfinding_attempt_time)
+			{
+				long pathfinding_object_index;
+				long pathfinding_instanced_geometry_index;
+				real_point3d found_point = biped->biped.pathfinding_point;
+
+				biped->biped.last_pathfinding_attempt_time = current_time;
+
+				if (biped->biped.pathfinding_object_index != NONE && !object_try_and_get(biped->biped.pathfinding_object_index))
+				{
+					biped->biped.pathfinding_object_index = NONE;
+				}
+
+				pathfinding_object_index = biped->biped.pathfinding_object_index;
+				pathfinding_instanced_geometry_index = biped->biped.pathfinding_instanced_geometry_index;
+
+				profile_enter(L"biped_find_pathfinding_location_raycast");
+				biped_approximate_surface_index(biped_index, pathfinding_object_index, pathfinding_instanced_geometry_index, &found_point,
+					&biped->biped.pathfinding_surface_index,
+					&biped->biped.pathfinding_instanced_geometry_index,
+					&biped->biped.pathfinding_object_index,
+					&biped->biped.pathfinding_bsp_reference);
+				profile_exit();
+
+				biped->biped.pathfinding_sector_index = NONE;
+
+				if (biped->biped.pathfinding_surface_index != NONE)
+				{
+					match_assert(THIS_FILE, 2881, biped_verify_surface_reference( biped->biped.pathfinding_surface_index, biped->biped.pathfinding_object_index, biped->biped.pathfinding_bsp_reference));
+					biped->biped.pathfinding_point = found_point;
+				}
+			}
+		}
+		else if (!biped_verify_surface_reference(biped->biped.pathfinding_surface_index, biped->biped.pathfinding_object_index, biped->biped.pathfinding_bsp_reference))
+		{
+			error(_error_silent, "AI WARNING: Biped had invalid pathfinding references");
+			biped_reset_pathfinding_location(biped_index);
+		}
+
+		if (biped->biped.pathfinding_sector_index == NONE)
+		{
+			if (biped->biped.pathfinding_surface_index != NONE)
+			{
+				/* the sector is not looked up in the tools */
+#ifndef TAG_BUILD
+				biped->biped.pathfinding_sector_index = collision_surface_get_sector(
+					biped->biped.pathfinding_surface_index,
+					biped->biped.pathfinding_instanced_geometry_index,
+					biped->biped.pathfinding_object_index,
+					biped->biped.pathfinding_bsp_reference,
+					&biped->biped.pathfinding_point);
+#endif
+			}
+			else
+			{
+				biped->biped.pathfinding_sector_index = NONE;
+			}
+		}
+	}
+
+	match_assert(THIS_FILE, 2917, pathfinding_point);
+	if (pathfinding_point)
+	{
+		*pathfinding_point = biped->biped.pathfinding_point;
+	}
+
+	if (surface_index)
+	{
+		*surface_index = biped->biped.pathfinding_surface_index;
+	}
+
+	if (pathfinding_object_index_ref)
+	{
+		*pathfinding_object_index_ref = biped->biped.pathfinding_object_index;
+	}
+
+	if (pathfinding_bsp_reference)
+	{
+		*pathfinding_bsp_reference = biped->biped.pathfinding_bsp_reference;
+	}
+
+	if (sector_index)
+	{
+		*sector_index = biped->biped.pathfinding_sector_index;
+	}
+
+	profile_exit();
+}
+
+static bool biped_verify_surface_reference(long surface_index, long object_index, long bsp_reference)
+{
+	if (surface_index == NONE)
+	{
+		return false;
+	}
+	else if (object_index == NONE)
+	{
+		return true;
+	}
+	else
+	{
+		return object_try_and_get(object_index) != NULL;
+	}
+}
+
+void biped_exit_seat_end(long biped_index, long old_vehicle_index)
+{
+	profile_enter(L"biped_exit_seat_end");
+
+	biped_datum *biped = biped_get(biped_index);
+	bool fixed = false;
+
+	{
+		long root_object_index = object_get_root_object(old_vehicle_index);
+
+		if (root_object_index != NONE && TEST_BIT(_object_mask_vehicle, object_get_type(root_object_index)))
+		{
+			old_vehicle_index = root_object_index;
+		}
+	}
+
+	biped->object.forward.k = 0.0f;
+	if (normalize3d(&biped->object.forward) == 0.0f)
+	{
+		biped->object.forward = *global_forward3d;
+	}
+	biped->object.up = *global_up3d;
+
+	biped_force_airborne(biped_index);
+
+	/* the first attempt keeps the vehicle in sight, the second one does not */
+	for (long attempt = old_vehicle_index == NONE; !fixed && attempt < 2; attempt++)
+	{
+		long line_of_site_object_index = attempt == 0 ? old_vehicle_index : NONE;
+
+		fixed = biped_fix_position(biped_index, line_of_site_object_index, NULL, NULL, 0.0f, 2.0f, true, true);
+		if (!fixed)
+		{
+			real_point3d new_position_please_dear_god_work;
+			real radius;
+
+			object_get_bounding_sphere(old_vehicle_index, &new_position_please_dear_god_work, &radius);
+			fixed = biped_fix_position(biped_index, line_of_site_object_index, &new_position_please_dear_god_work, NULL, 0.0f, radius, true, false);
+			if (!fixed)
+			{
+				error(_error_silent, "couldn't teleport the biped out far enough from the vehicle...");
+			}
+		}
+	}
+
+	profile_exit();
+}
+
+bool biped_update_turning(long biped_index, unit_animation_control_data *animation)
+{
+	biped_datum *biped = biped_get(biped_index);
+	match_assert(THIS_FILE, 3087, biped);
+	biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(biped_index, biped, &match_assert_return(THIS_FILE, 2998, biped)->object.animation_manager);
+	bool awake = false;
+
+	if (biped->biped.physics.get_mode() != c_character_physics_component::_mode_dead)
+	{
+		awake = true;
+
+		if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_melee)
+		{
+			/* awake below */
+		}
+		else if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_flying)
+		{
+			if (!biped->biped.physics.get_mode_flying()->is_turning_disabled())
+			{
+				match_assert(THIS_FILE, 3106, biped_definition);
+				character_physics_flying_update_turning(
+					biped_index,
+					&biped_definition->biped.physics.flying,
+					&biped->unit.desired_facing_vector,
+					&biped->unit.throttle,
+					TEST_BIT_64(biped->unit.control_flags, _unit_control_exact_facing_bit) ? 0.99f : biped_definition->biped.runtime_cosine_stationary_turning_threshold,
+					&biped->biped.bank);
+			}
+			else
+			{
+				biped->biped.bank = 0.0f;
+			}
+		}
+		else if (biped->biped.physics.get_mode() == c_character_physics_component::_mode_climbing)
+		{
+			/* awake by the physics */
+		}
+		else
+		{
+			real_vector3d desired_facing_vector;
+			real facing_cross;
+			real facing_dot;
+			bool turn_right;
+			bool asleep = false;
+			bool ignore_stationary_turning = false;
+
+			if (animation_manager->get_mode_name() == _string_id_asleep)
+			{
+				asleep = true;
+			}
+			else if (animation_manager->get_mode_name() == _string_id_flaming)
+			{
+				ignore_stationary_turning = true;
+			}
+
+			if (!asleep)
+			{
+				match_assert(THIS_FILE, 3146, biped_definition);
+				if (biped_definition->biped.physics.flags.test(s_character_physics_definition::_climb_any_surface_bit))
+				{
+					real_vector3d cross_vector;
+					real_vector3d desired_left_vector;
+
+					cross_product3d(&biped->object.up, &biped->unit.desired_facing_vector, &desired_left_vector);
+					cross_product3d(&desired_left_vector, &biped->object.up, &desired_facing_vector);
+					if (normalize3d(&desired_facing_vector) == 0.0f)
+					{
+						desired_facing_vector = biped->object.forward;
+					}
+					cross_product3d(&desired_facing_vector, &biped->object.forward, &cross_vector);
+					facing_cross = dot_product3d(&cross_vector, &biped->object.up);
+					facing_dot = dot_product3d(&desired_facing_vector, &biped->object.forward);
+				}
+				else
+				{
+					desired_facing_vector = biped->unit.desired_facing_vector;
+					desired_facing_vector.k = 0.0f;
+					if (normalize2d((real_vector2d *)&desired_facing_vector) == 0.0f)
+					{
+						desired_facing_vector = biped->object.forward;
+					}
+					facing_cross = cross_product2d((real_vector2d *)&desired_facing_vector, (real_vector2d *)&biped->object.forward);
+					facing_dot = dot_product2d((real_vector2d *)&desired_facing_vector, (real_vector2d *)&biped->object.forward);
+				}
+
+				turn_right = facing_cross > 0.0f;
+				if (facing_dot < -0.9f)
+				{
+					if (animation_manager->get_state_name() == _string_id_turn_right)
+					{
+						turn_right = true;
+					}
+					else if (animation_manager->get_state_name() == _string_id_turn_left)
+					{
+						turn_right = false;
+					}
+				}
+
+				if (biped->biped.state == _biped_state_moving || biped_definition->biped.flags.test(_biped_turns_without_animating_bit))
+				{
+					real turning_amount = game_tick_length() * biped_definition->biped.moving_turning_speed;
+					real cosine_turning_amount;
+					real sine_turning_amount;
+					real_vector3d new_facing_vector = biped->object.forward;
+
+					cosine_turning_amount = cosine(turning_amount);
+					sine_turning_amount = sine(turning_amount);
+
+					if (turn_right)
+					{
+						sine_turning_amount = -sine_turning_amount;
+					}
+
+					if (biped_definition->biped.physics.flags.test(s_character_physics_definition::_climb_any_surface_bit))
+					{
+						real_vector3d cross_vector;
+
+						rotate_vector_about_axis(&new_facing_vector, &biped->object.up, sine_turning_amount, cosine_turning_amount);
+						cross_product3d(&desired_facing_vector, &new_facing_vector, &cross_vector);
+						facing_cross = dot_product3d(&cross_vector, &biped->object.up);
+					}
+					else
+					{
+						rotate_vector2d((real_vector2d *)&new_facing_vector, sine_turning_amount, cosine_turning_amount, (real_vector2d *)&new_facing_vector);
+						facing_cross = cross_product2d((real_vector2d *)&desired_facing_vector, (real_vector2d *)&new_facing_vector);
+					}
+
+					if ((turn_right && facing_cross < 0.0f) || (!turn_right && facing_cross > 0.0f))
+					{
+						if (biped_definition->biped.physics.flags.test(s_character_physics_definition::_climb_any_surface_bit))
+						{
+							real_vector3d left_vector;
+
+							cross_product3d(&biped->object.up, &desired_facing_vector, &left_vector);
+							if (normalize3d(&left_vector) > 0.0f)
+							{
+								cross_product3d(&left_vector, &biped->object.up, &new_facing_vector);
+							}
+						}
+						else
+						{
+							set_real_vector3d(&new_facing_vector, desired_facing_vector.i, desired_facing_vector.j, 0.0f);
+							biped->object.up = *global_up3d;
+						}
+						normalize3d(&new_facing_vector);
+					}
+
+					if (biped->unit.player_index != NONE && object_can_interpolate(biped_index))
+					{
+						real facing_dot_movement = dot_product2d((real_vector2d *)&biped->object.forward, (real_vector2d *)&new_facing_vector);
+
+						if (facing_dot_movement < k_turning_interpolation_cosine)
+						{
+							real_matrix4x3 rotation_matrix;
+							real_orientation adjustment_orientation;
+							long original_node_orientation_count;
+							real_orientation *current_node_orientations;
+							real_orientation *original_node_orientations;
+
+							matrix4x3_rotation_between_vectors(&rotation_matrix, &new_facing_vector, &biped->object.forward);
+							matrix4x3_to_orientation(&rotation_matrix, &adjustment_orientation);
+							current_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(biped_index, biped, &match_assert_return(THIS_FILE, 3173, biped)->object.node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+							original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(biped_index, biped, &match_assert_return(THIS_FILE, 3174, biped)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+							if (original_node_orientation_count > 0)
+							{
+								orientations_multiply(&adjustment_orientation, current_node_orientations, current_node_orientations);
+								orientations_multiply(&adjustment_orientation, original_node_orientations, original_node_orientations);
+							}
+						}
+					}
+
+					biped->object.forward = new_facing_vector;
+					biped_verify_object_vectors(biped_index, "post-moving-turn");
+				}
+				else if (biped->biped.state == _biped_state_idle)
+				{
+					if (!ignore_stationary_turning && !biped->unit.flags.test(_unit_aim_without_turning_bit))
+					{
+						real turning_threshold = 0.99f;
+
+						if (!TEST_BIT_64(biped->unit.control_flags, _unit_control_exact_facing_bit))
+						{
+							turning_threshold = biped_definition->biped.runtime_cosine_stationary_turning_threshold + 0.0001f;
+						}
+
+						if (facing_dot <= turning_threshold && !biped_definition->unit.flags.test(_unit_is_special_bit))
+						{
+							animation->state_desired = turn_right ? _string_id_turn_right : _string_id_turn_left;
+						}
+
+						biped_verify_object_vectors(biped_index, "post-standing-turn");
+					}
+				}
+			}
+		}
+	}
+
+	biped->biped.flags.set(_biped_player_accept_melee_aiming_from_unit_bit, false);
+	if (biped->biped.melee_target_unit_index != NONE && biped->biped.physics.get_mode() == c_character_physics_component::_mode_melee)
+	{
+		real_vector3d const *initial_vector = biped->biped.physics.get_mode_melee()->get_initial_aiming_vector();
+		real maximum_turn = game_tick_length() * (3.0f * _pi);
+		s_biped_melee_target_parameters fixed_parameters;
+		real_vector3d up;
+
+		biped_calculate_melee_target_parameters(biped_index, biped->biped.melee_target_unit_index, initial_vector, &fixed_parameters);
+		if (biped_melee_target_parameters_in_range(&fixed_parameters, weapon_is_melee_only(unit_get_current_primary_weapon(biped_index))))
+		{
+			s_biped_melee_target_parameters parameters;
+
+			biped_calculate_melee_target_parameters(biped_index, biped->biped.melee_target_unit_index, &biped->unit.aiming_vector, &parameters);
+			if (biped_melee_target_parameters_in_range(&parameters, weapon_is_melee_only(unit_get_current_primary_weapon(biped_index))))
+			{
+				real yaw = PIN(parameters.delta_angles.yaw, -maximum_turn, maximum_turn);
+
+				generate_up_vector3d(&biped->unit.aiming_vector, &up);
+				yaw_vectors(&biped->unit.aiming_vector, &up, sine(yaw), cosine(yaw));
+				if (biped->biped.physics.get_mode_melee()->is_uber_dash())
+				{
+					real pitch = PIN(parameters.delta_angles.pitch, -maximum_turn, maximum_turn);
+
+					pitch_vectors(&biped->unit.aiming_vector, &up, sine(pitch), cosine(pitch));
+				}
+
+				biped->unit.desired_facing_vector = biped->unit.desired_looking_vector = biped->unit.looking_vector = biped->unit.desired_aiming_vector = biped->unit.aiming_vector;
+				biped->biped.flags.set(_biped_player_accept_melee_aiming_from_unit_bit, true);
+			}
+		}
+
+		awake = true;
+	}
+
+	return awake;
+}
+
+void biped_falling_damage(long biped_index)
+{
+	biped_datum *biped = biped_get(biped_index);
+	match_assert(THIS_FILE, 4852, biped);
+	biped_definition *biped_definition = biped_definition_get(biped->definition_index);
+	s_game_globals_falling_damage *falling_damage = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->falling_damage, 0, s_game_globals_falling_damage);
+	bool immune_to_falling_damage = biped->unit.flags.test(_unit_no_falling_damage_bit)
+		|| match_assert_return(THIS_FILE, 4856, biped_definition)->biped.flags.test(_biped_immune_to_falling_damage_bit)
+		|| biped->object.damage_flags.test(_object_cannot_take_damage_bit);
+	real biped_object_translational_velocity_k;
+	real_vector3d translational_velocity;
+	bool riding_vehicle = false;
+
+	if (!game_is_multiplayer())
+	{
+		real crouch_velocity_delta;
+
+		object_get_velocities(biped_index, &translational_velocity, NULL);
+		biped_object_translational_velocity_k = translational_velocity.k;
+
+		if (biped->biped.flags.test(_biped_crouch_velocity_delta_applied_bit)
+			&& biped_calculate_crouch_velocity_delta(biped_index, &crouch_velocity_delta))
+		{
+			biped_object_translational_velocity_k = biped_object_translational_velocity_k - crouch_velocity_delta;
+		}
+		{
+			real_vector3d local_velocity;
+
+			if (object_get_early_mover_local_space_velcotiy(biped_index, &local_velocity, false))
+			{
+				biped_object_translational_velocity_k = biped_object_translational_velocity_k - local_velocity.k;
+			}
+		}
+
+		if (!immune_to_falling_damage && biped->object.parent_object_index != NONE)
+		{
+			object_datum *parent_object = object_get(biped->object.parent_object_index);
+
+			if (FLAG(parent_object->object.object_identifier.get_type()) & _object_mask_vehicle)
+			{
+				vehicle_definition *vehicle_definition = vehicle_definition_get(parent_object->definition_index);
+
+				if (vehicle_definition->vehicle.flags.test(_vehicle_kills_riders_at_terminal_velocity_bit))
+				{
+					real_vector3d parent_translational_velocity;
+
+					object_get_velocities(biped_index, &parent_translational_velocity, NULL);
+					biped_object_translational_velocity_k = parent_translational_velocity.k;
+				}
+				else
+				{
+					riding_vehicle = true;
+				}
+			}
+		}
+
+		match_assert(THIS_FILE, 4908, !game_is_predicted());
+
+		if ((cheat.jetpack || ice_cream_flavor_available(34)) && biped->unit.player_index != NONE)
+		{
+		}
+		else if (!riding_vehicle
+			&& biped->biped.physics.get_mode() == c_character_physics_component::_mode_ground
+			&& biped_object_translational_velocity_k < -falling_damage->runtime_maximum_falling_velocity)
+		{
+			if (!immune_to_falling_damage && !biped->object.damage_flags.test(_object_dead_bit))
+			{
+				biped->biped.flags.set(_biped_falling_to_his_death_bit, true);
+				if (biped->unit.player_index != NONE)
+				{
+					director_set_quick_death_camera(biped_index);
+				}
+
+				{
+					s_damage_data damage_data;
+
+					damage_data_new(&damage_data, falling_damage->maximum_distance_damage.index);
+					damage_data.damage_reporting_info = damage_reporting_info_build(_damage_reporting_type_falling_damage, _damage_reporting_modifier_none);
+					SET_FLAG(damage_data.flags, _damage_kill_instantly_bit, true);
+					damage_compute_damage_owner_from_object_index(biped_index, &damage_data.damage_owner);
+					object_cause_damage_simple(&damage_data, biped_index);
+				}
+			}
+
+			if (!game_is_multiplayer() && biped->object.flags.test(_object_outside_of_map_bit) && biped->unit.player_index == NONE)
+			{
+#ifndef TAG_BUILD
+				if (!simulation_query_object_is_predicted(biped_index))
+#endif
+				{
+					error(_error_silent, "WARNING: %s reached terminal velocity outside world (%f %f %f) and was erased",
+						object_describe(biped_index),
+						biped->object.relative_position.x,
+						biped->object.relative_position.y,
+						biped->object.relative_position.z);
+					object_delete(biped_index);
+				}
+			}
+		}
+	}
+}
+
+void biped_resurrect(long biped_index)
+{
+	biped_datum *biped = biped_get(biped_index);
+
+	biped_exit_relaxation(biped_index, true);
+	biped_enter_default_physics(biped_index);
+	if (!biped->object.physics_flags.test(_object_connected_to_physics_bit))
+	{
+		object_reconnect_to_physics(biped_index);
+	}
+	biped->biped.unknown424[0] = 1;
+}
+
+void biped_notify_early_mover_deleted(long biped_index)
+{
+	biped_datum *biped = biped_get(biped_index);
+
+	if (biped->object.havok_component_index != NONE && biped->biped.physics.get_mode() == c_character_physics_component::_mode_dead)
+	{
+		biped->biped.physics.get_mode_dead()->notify_off_ground();
+		biped->biped.physics.get_mode_dead()->exit_localized_resting_physics(biped_index);
+		biped_exit_relaxation(biped_index, true);
 	}
 }

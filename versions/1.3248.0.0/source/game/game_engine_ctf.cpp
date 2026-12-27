@@ -1244,7 +1244,7 @@ void side_switch_ctf_generate_side_event(long audience_player_index)
 	}
 }
 
-void side_switch_ctf_switch_sides(long new_defensive_team_index)
+__declspec(noinline) void side_switch_ctf_switch_sides(long new_defensive_team_index)
 {
 	if (!game_is_predicted())
 	{
@@ -1590,7 +1590,7 @@ bool ctf_unit_can_arm_this_tick(long unit_index, long team_index)
 	return can_arm;
 }
 
-bool ctf_verify_state(void)
+__declspec(noinline) bool ctf_verify_state(void)
 {
 	bool state_valid = true;
 

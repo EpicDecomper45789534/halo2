@@ -119,6 +119,8 @@ static aim_assist_parameters const *qsort_aim_assist_parameters;
 
 /* ---------- inline code */
 
+__declspec(noinline) real normalize3d(real_vector3d *v);
+
 inline real compute_attenuation(real value, real maximum)
 {
 	real minimum = 0.5f * maximum;
