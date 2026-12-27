@@ -16,22 +16,26 @@
 #include "scenario/scenario.h"
 #include "tag_files/tag_group_tags.h"
 
+#undef memcmp
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\effects\\contrails.cpp"
 
 /* ---------- prototypes */
 
-void contrail_next_frame(contrail_datum *contrail);
-short contrail_compute_new_point_count(long contrail_index, real dt);
-void contrail_add_points(long contrail_index, short contrail_point_count, bool force);
-void contrail_update_points(long contrail_index, real dt);
+short object_get_markers_by_string_id_render(long object_index, string_id name, object_marker *markers, short maximum_marker_count);
+
+static void contrail_next_frame(contrail_datum *contrail);
+static short contrail_compute_new_point_count(long contrail_index, real dt);
+static void contrail_add_points(long contrail_index, short contrail_point_count, bool force);
+static void contrail_update_points(long contrail_index, real dt);
 #ifdef DEBUG
 static void contrail_verify(long contrail_index);
 #else
 #define contrail_verify(contrail_index) ((void)0)
 #endif
-void contrail_delete_points(long contrail_index);
+static void contrail_delete_points(long contrail_index);
 
 /* ---------- globals */
 
@@ -180,6 +184,26 @@ long contrail_new(long definition_index, long object_index, short attachment_ind
 	return contrail_index;
 }
 
+void contrail_owner_collision(long contrail_index, bool object_dying, real dt)
+{
+	contrail_datum *contrail = contrail_get(contrail_index);
+
+	if (object_dying)
+	{
+		contrail->object_index = NONE;
+		SET_FLAG(contrail->flags, _contrail_active_bit, false);
+	}
+
+	if (TEST_FLAG(contrail->flags, _contrail_active_bit))
+	{
+		short point_count = contrail_compute_new_point_count(contrail_index, dt);
+
+		contrail_add_points(contrail_index, MAX(1, point_count), false);
+	}
+
+	contrail->expired_dt += dt;
+}
+
 void contrail_delete(long contrail_index)
 {
 	contrail_delete_points(contrail_index);
@@ -284,9 +308,284 @@ void contrails_update(real dt)
 	}
 }
 
+real contrail_scale_random_value(real density, real lower_bound, real upper_bound, unsigned long scale_flags, short first_bit_index)
+{
+	real scaled_lower_bound = contrail_scale_value(density, lower_bound, scale_flags, first_bit_index);
+	real scaled_range = contrail_scale_value(density, upper_bound - lower_bound, scale_flags, first_bit_index + 1);
+
+	return _real_random_range(get_local_random_seed_address(), NULL, THIS_FILE, 365, 0.0f, scaled_range) + scaled_lower_bound;
+}
+
+static void contrail_next_frame(contrail_datum *contrail)
+{
+	contrail_definition const *contrail_definition = contrail_definition_get(contrail->definition_index);
+
+	match_assert(THIS_FILE, 374, contrail_definition);
+
+	contrail->frame_time = 0.0f;
+
+	if (contrail_definition->bitmap.index != NONE)
+	{
+		bitmap_group *bitmap_group = bitmap_group_get(contrail_definition->bitmap.index);
+
+		contrail->frame_index++;
+
+		if (contrail->sequence_index < 0
+			|| contrail->sequence_index >= bitmap_group->sequences.count
+			|| contrail->frame_index < 0
+			|| contrail->frame_index >= TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 385, bitmap_group)->sequences, contrail->sequence_index, bitmap_group_sequence)->bitmap_count)
+		{
+			contrail->sequence_index = _random_range(get_local_random_seed_address(), NULL, THIS_FILE, 387, contrail_definition->first_sequence_index, contrail_definition->first_sequence_index + contrail_definition->sequence_count);
+			contrail->frame_index = 0;
+		}
+	}
+	else
+	{
+		contrail->frame_index = 0;
+		contrail->sequence_index = 0;
+	}
+}
+
+static void contrail_add_points(long contrail_index, short contrail_point_count, bool force)
+{
+	contrail_datum *contrail = contrail_get(contrail_index);
+	contrail_definition const *definition = contrail_definition_get(contrail->definition_index);
+
+	if (contrail_point_count)
+	{
+		object_datum const *object = object_get(contrail->object_index);
+		object_marker markers[MAXIMUM_INSTANCES_PER_CONTRAIL];
+		short marker_count = object_get_markers_by_string_id_render(
+			contrail->object_index,
+			_assert_return(
+				TAG_BLOCK_GET_ELEMENT(
+					&_assert_return(
+						(object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index),
+						"((struct object_definition *)tag_get((OBJECT_DEFINITION_TAG), ((object->definition_index))))",
+						THIS_FILE,
+						445)->object.attachments,
+					contrail->attachment_index,
+					object_attachment_definition),
+				"object_definition_get_attachment(object_definition_get(object->definition_index), contrail->attachment_index)",
+				THIS_FILE,
+				445)->marker_name,
+			markers,
+			MAXIMUM_INSTANCES_PER_CONTRAIL);
+
+		if (marker_count > 0)
+		{
+			real velocity = contrail_scale_random_value(contrail->density, definition->point_velocity_lower_bound, definition->point_velocity_upper_bound, definition->scale_flags, _contrail_point_velocity_bit);
+			real cone_angle = contrail_scale_value(contrail->density, definition->point_velocity_cone_angle, definition->scale_flags, _contrail_point_velocity_cone_angle_bit);
+			real inherited_velocity_fraction = contrail_scale_value(contrail->density, definition->point_inherited_velocity_fraction, definition->scale_flags, _contrail_point_velocity_fraction_bit);
+			short instance_index;
+
+			for (instance_index = 0; instance_index < marker_count; instance_index++)
+			{
+				object_marker const *marker = &markers[instance_index];
+				contrail_point_datum const *first_contrail_point;
+				short instance_contrail_point_count;
+
+				if (contrail->first_contrail_point_indices[instance_index] != NONE)
+				{
+					first_contrail_point = contrail_point_get(contrail->first_contrail_point_indices[instance_index]);
+					instance_contrail_point_count = contrail_point_count;
+				}
+				else
+				{
+					first_contrail_point = NULL;
+					instance_contrail_point_count = 1;
+				}
+
+				if (!first_contrail_point || memcmp(&marker->matrix.position, &first_contrail_point->position, sizeof(real_point3d)) || force)
+				{
+					short instance_contrail_point_index;
+
+					for (instance_contrail_point_index = 1; instance_contrail_point_index <= instance_contrail_point_count; instance_contrail_point_index++)
+					{
+						long contrail_point_index = datum_new(contrail_point_data);
+
+						if (contrail_point_index != NONE)
+						{
+							contrail_point_datum *point = contrail_point_get(contrail_point_index);
+
+							point->flags = FLAG(_contrail_point_new_bit) | FLAG(_contrail_point_transitioning_bit);
+							point->state_index = NONE;
+							point->time = 0.0f;
+							point->delta = 0.0f;
+							point->density = contrail->density;
+							{
+								real_vector3d direction;
+								real_vector3d object_velocity;
+
+								_random_vector_in_cone3d(get_local_random_seed_address(), NULL, THIS_FILE, 501, &marker->matrix.forward, 0.0f, cone_angle, &direction);
+								point->position = marker->matrix.position;
+								scenario_location_from_point(&point->location, &point->position);
+								object_get_velocities(contrail->object_index, &object_velocity, NULL);
+								point->velocity.i = velocity * direction.i + inherited_velocity_fraction * object_velocity.i;
+								point->velocity.j = velocity * direction.j + inherited_velocity_fraction * object_velocity.j;
+								point->velocity.k = velocity * direction.k + inherited_velocity_fraction * object_velocity.k;
+
+								if (instance_contrail_point_index < instance_contrail_point_count)
+								{
+									real t = (real)instance_contrail_point_index / (real)instance_contrail_point_count;
+									real one_minus_t = 1.0f - t;
+									real_point3d interpolated_position;
+
+									match_assert_valid_real(THIS_FILE, 527, t);
+									match_assert(THIS_FILE, 528, first_contrail_point);
+									point->density = t * point->density + one_minus_t * first_contrail_point->density;
+									interpolated_position.x = t * point->position.x + one_minus_t * first_contrail_point->position.x;
+									interpolated_position.y = t * point->position.y + one_minus_t * first_contrail_point->position.y;
+									interpolated_position.z = t * point->position.z + one_minus_t * first_contrail_point->position.z;
+									scenario_location_from_line(&point->location, &point->location, &point->position, &interpolated_position);
+									point->position = interpolated_position;
+									point->velocity.i = t * point->velocity.i + one_minus_t * first_contrail_point->velocity.i;
+									point->velocity.j = t * point->velocity.j + one_minus_t * first_contrail_point->velocity.j;
+									point->velocity.k = t * point->velocity.k + one_minus_t * first_contrail_point->velocity.k;
+								}
+
+								point->next_contrail_point_index = contrail->first_contrail_point_indices[instance_index];
+								contrail->contrail_point_counts[instance_index] += 1;
+								contrail->first_contrail_point_indices[instance_index] = contrail_point_index;
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+static void contrail_update_points(long contrail_index, real dt)
+{
+	contrail_datum *contrail = contrail_get(contrail_index);
+	contrail_definition const *contrail_definition = contrail_definition_get(contrail->definition_index);
+	short instance_index;
+
+	for (instance_index = 0; instance_index < MAXIMUM_INSTANCES_PER_CONTRAIL; instance_index++)
+	{
+		contrail_point_datum *final_point = NULL;
+		long point_indices[MAXIMUM_CONTRAIL_POINTS_PER_MAP];
+		short point_count = 0;
+		long contrail_point_index = contrail->first_contrail_point_indices[instance_index];
+
+		while (contrail_point_index != NONE)
+		{
+			contrail_point_datum *point = contrail_point_get(contrail_point_index);
+
+			if (!TEST_FLAG(point->flags, _contrail_point_living_dead_bit))
+			{
+				point->time += point->delta * dt;
+
+				while (point->delta == 0.0f || point->time > 1.0f)
+				{
+					match_assert(THIS_FILE, 596, contrail_definition);
+
+					if (TEST_FLAG(point->flags, _contrail_point_transitioning_bit))
+					{
+						contrail_point_state const *state = TAG_BLOCK_GET_ELEMENT(&contrail_definition->states, point->state_index + 1, contrail_point_state);
+
+						match_assert(THIS_FILE, 601, state);
+
+						point->state_index += 1;
+						point->time = 0.0f;
+						point->delta = contrail_scale_random_value(point->density, state->duration_lower_bound, state->duration_upper_bound, state->scale_flags, _contrail_state_duration_bit);
+
+						if (point->delta != 0.0f)
+						{
+							point->delta = 1.0f / point->delta;
+						}
+
+						SET_FLAG(point->flags, _contrail_point_transitioning_bit, false);
+					}
+					else if (point->state_index + 1 < contrail_definition->states.count)
+					{
+						contrail_point_state const *state = TAG_BLOCK_GET_ELEMENT(&contrail_definition->states, point->state_index, contrail_point_state);
+
+						point->time = 0.0f;
+						point->delta = contrail_scale_random_value(point->density, state->transition_duration_lower_bound, state->transition_duration_upper_bound, state->scale_flags, _contrail_state_transition_duration_bit);
+
+						if (point->delta != 0.0f)
+						{
+							point->delta = 1.0f / point->delta;
+						}
+
+						SET_FLAG(point->flags, _contrail_point_transitioning_bit, true);
+					}
+					else
+					{
+						SET_FLAG(point->flags, _contrail_point_living_dead_bit, true);
+						break;
+					}
+				}
+			}
+
+			if (TEST_FLAG(point->flags, _contrail_point_new_bit))
+			{
+				SET_FLAG(point->flags, _contrail_point_new_bit, false);
+			}
+			else if (!TEST_FLAG(point->flags, _contrail_point_living_dead_bit))
+			{
+				contrail_point_state const *state = TAG_BLOCK_GET_ELEMENT(&contrail_definition->states, point->state_index, contrail_point_state);
+
+				if (state->physics.index != NONE)
+				{
+					point_physics_update(
+						0,
+						point_physics_definition_get(state->physics.index),
+						&point->location,
+						NONE,
+						&point->position,
+						&point->velocity,
+						NULL,
+						NULL,
+						NULL,
+						0.5f * state->width,
+						dt);
+				}
+			}
+
+			final_point = point;
+			point_indices[point_count++] = contrail_point_index;
+			contrail_point_index = point->next_contrail_point_index;
+		}
+
+		while (point_count-- > 1)
+		{
+			contrail_point_datum const *last_point = contrail_point_get(point_indices[point_count]);
+			contrail_point_datum *previous_point = contrail_point_get(point_indices[point_count - 1]);
+
+			if (TEST_FLAG(last_point->flags, _contrail_point_living_dead_bit)
+				&& TEST_FLAG(previous_point->flags, _contrail_point_living_dead_bit)
+				&& last_point->next_contrail_point_index == NONE)
+			{
+				previous_point->next_contrail_point_index = NONE;
+				contrail->contrail_point_counts[instance_index] -= 1;
+				datum_delete(contrail_point_data, point_indices[point_count]);
+			}
+			else
+			{
+				break;
+			}
+		}
+
+		if (contrail->contrail_point_counts[instance_index] == 1)
+		{
+			contrail_point_datum const *point = contrail_point_get(contrail->first_contrail_point_indices[instance_index]);
+
+			if (TEST_FLAG(point->flags, _contrail_point_living_dead_bit))
+			{
+				datum_delete(contrail_point_data, contrail->first_contrail_point_indices[instance_index]);
+				contrail->first_contrail_point_indices[instance_index] = NONE;
+				contrail->contrail_point_counts[instance_index] = 0;
+			}
+		}
+	}
+}
+
 /* ---------- private code */
 
-__declspec(noinline) short contrail_compute_new_point_count(long contrail_index, real dt)
+static short contrail_compute_new_point_count(long contrail_index, real dt)
 {
 	contrail_datum *contrail = contrail_get(contrail_index);
 	contrail_definition const *contrail_definition = contrail_definition_get(contrail->definition_index);
@@ -320,7 +619,7 @@ static void contrail_verify(long contrail_index)
 }
 #endif
 
-void contrail_delete_points(long contrail_index)
+static void contrail_delete_points(long contrail_index)
 {
 	contrail_datum *contrail = contrail_get(contrail_index);
 	short instance_index;
