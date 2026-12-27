@@ -145,6 +145,75 @@
 # 1800cf280 ?shell_screen_pause by shell_application_pause at 1800c5610
 # 180517ed0 ?fabs by c_particle_emitter::pulse, the only caller here, compiled without optimization
 # 180bb9350 ?sector_render_debug by neighbours and Vista call graph
+# 180bc45c0 ?behavior_alert_get_desire by the static data of alert_behavior (global_behavior_list)
+# 180bc45d0 ?behavior_alert_next by the static data of alert_behavior (global_behavior_list)
+# 180bc45e0 ?behavior_ambush_activate by the static data of ambush_behavior (global_behavior_list)
+# 180bc45f0 ?behavior_ambush_deactivate by the static data of ambush_behavior (global_behavior_list)
+# 180bc4620 ?behavior_ambush_next by the static data of ambush_behavior (global_behavior_list)
+# 180bc4e80 ?behavior_board_flush_object by the static data of board_behavior (global_behavior_list)
+# 180bc4e90 ?behavior_board_flush_prop by the static data of board_behavior (global_behavior_list)
+# 180bc79a0 ?behavior_coverfriend_flush_actor by the static data of coverfriend_behavior (global_behavior_list)
+# 180bc7ec0 ?behavior_cower_flush_structure_indices by the static data of cower_behavior (global_behavior_list)
+# 180bc7ed0 ?behavior_cower_get_desire by the static data of cower_behavior (global_behavior_list)
+# 180bc7f40 ?behavior_cure_isolation_activate by the static data of cure_isolation_behavior (global_behavior_list)
+# 180bc7fb0 ?behavior_cure_isolation_get_desire by the static data of cure_isolation_behavior (global_behavior_list)
+# 180bc7fc0 ?behavior_cure_isolation_next by the static data of cure_isolation_behavior (global_behavior_list)
+# 180bc9450 ?behavior_deploy_turret_flush_object by the static data of deploy_turret_behavior (global_behavior_list)
+# 180bc98a0 ?behavior_deploy_turret_update by the static data of deploy_turret_behavior (global_behavior_list)
+# 180bc98b0 ?behavior_destroy_cover_activate by the static data of destroy_cover_behavior (global_behavior_list)
+# 180bc9a70 ?behavior_destroy_cover_perform by the static data of destroy_cover_behavior (global_behavior_list)
+# 180bc9a80 ?behavior_destroy_cover_update by the static data of destroy_cover_behavior (global_behavior_list)
+# 180bc9d70 ?behavior_destroy_obstacle_update by the static data of destroy_obstacle_behavior (global_behavior_list)
+# 180bcb450 ?behavior_flee_deactivate by the static data of flee_behavior (global_behavior_list)
+# 180bcba00 ?behavior_flight_wander_get_desire by the static data of flight_wander_behavior (global_behavior_list)
+# 180bcc180 ?behavior_follow_update by the static data of follow_behavior (global_behavior_list)
+# 180bcd4b0 ?behavior_grapple_flush_object by the static data of grapple_behavior (global_behavior_list)
+# 180bcd4c0 ?behavior_grapple_flush_prop by the static data of grapple_behavior (global_behavior_list)
+# 180bcddc0 ?behavior_guard_get_desire by the static data of guard_behavior (global_behavior_list)
+# 180bce0f0 ?behavior_idle_get_desire by the static data of idle_behavior (global_behavior_list)
+# 180bce100 ?behavior_idle_next by the static data of idle_behavior (global_behavior_list)
+# 180bce6a0 ?behavior_leap_on_cover_flush_structure_indices by the static data of leap_on_cover_behavior (global_behavior_list)
+# 180bceb30 ?behavior_leap_on_cover_update by the static data of leap_on_cover_behavior (global_behavior_list)
+# 180bcec90 ?behavior_log_reset by its position between behavior_leap_on_cover_update and behavior_melee_charge_activate, called nowhere
+# 180bcf760 ?behavior_melee_leaping_charge_activate by the static data of melee_leaping_charge_behavior (global_behavior_list)
+# 180bd0370 ?behavior_null_discrete_next by the static data of null_discrete_behavior (global_behavior_list)
+# 180bd0380 ?behavior_null_get_desire by the static data of null_behavior (global_behavior_list)
+# 180bd0390 ?behavior_null_next by the static data of null_behavior (global_behavior_list)
+# 180bd03a0 ?behavior_obey_activate by the static data of obey_behavior (global_behavior_list)
+# 180bd0780 ?behavior_patrol_next by the static data of patrol_behavior (global_behavior_list)
+# 180bd0b80 ?behavior_perch_deactivate by the static data of perch_behavior (global_behavior_list)
+# 180bd0fc0 ?behavior_pickup_player_control by the static data of pickup_player_behavior (global_behavior_list)
+# 180bd0fd0 ?behavior_pickup_player_deactivate by the static data of pickup_player_behavior (global_behavior_list)
+# 180bd0fe0 ?behavior_pickup_player_flush_prop by the static data of pickup_player_behavior (global_behavior_list)
+# 180bd10c0 ?behavior_pickup_player_perform by the static data of pickup_player_behavior (global_behavior_list)
+# 180bd1200 ?behavior_postcombat_approach_flush_actor by the static data of postcombat_approach_behavior (global_behavior_list)
+# 180bd1320 ?behavior_postcombat_flush_prop by the static data of postcombat_behavior (global_behavior_list)
+# 180bd1380 ?behavior_postcombat_next by the static data of postcombat_behavior (global_behavior_list)
+# 180bd13f0 ?behavior_postombat_approach_control by the static data of postcombat_approach_behavior (global_behavior_list)
+# 180bd30e0 ?behavior_ready_deactivate by the static data of ready_behavior (global_behavior_list)
+# 180bd3170 ?behavior_ready_get_desire by the static data of ready_behavior (global_behavior_list)
+# 180bd3180 ?behavior_ready_next by the static data of ready_behavior (global_behavior_list)
+# 180bd32d0 ?behavior_retreat_get_desire by the static data of retreat_behavior (global_behavior_list)
+# 180bd3340 ?behavior_root_get_desire by the static data of root_behavior (global_behavior_list)
+# 180bd3350 ?behavior_root_next by the static data of root_behavior (global_behavior_list)
+# 180bd38d0 ?behavior_self_preservation_get_desire by the static data of self_preservation_behavior (global_behavior_list)
+# 180bd3f30 ?behavior_stalk_flush_prop by the static data of stalk_behavior (global_behavior_list)
+# 180bd42b0 ?behavior_stalk_update by the static data of stalk_behavior (global_behavior_list)
+# 180bd45b0 ?behavior_stunned_next by the static data of stunned_behavior (global_behavior_list)
+# 180bd45c0 ?behavior_stunned_update by the static data of stunned_behavior (global_behavior_list)
+# 180bd5270 ?behavior_uncover_deactivate by the static data of uncover_behavior (global_behavior_list)
+# 180bd5310 ?behavior_uncover_next by the static data of uncover_behavior (global_behavior_list)
+# 180bd61f0 ?behavior_vehicle_avoid_perform by the static data of vehicle_avoid_behavior (global_behavior_list)
+# 180bd67b0 ?behavior_vehicle_cover_activate by the static data of vehicle_cover_behavior (global_behavior_list)
+# 180bd70f0 ?behavior_vehicle_fight_next by the static data of vehicle_fight_behavior (global_behavior_list)
+# 180bd9330 ?behavior_wander_activate by the static data of wander_behavior (global_behavior_list)
+# 180bd93e0 ?behavior_wander_next by the static data of wander_behavior (global_behavior_list)
+# 180bdc910 ?flee_flush_actor by the static data of flee_behavior (global_behavior_list)
+# 180bde000 ?leap_on_cover_flush_object by the static data of leap_on_cover_behavior (global_behavior_list)
+# 180bdecf0 ?postcombat_flush_structure_indices by the static data of postcombat_behavior (global_behavior_list)
+# 180bdf0e0 ?retreat_flush_prop by the static data of retreat_behavior (global_behavior_list)
+# 180bdf500 ?sleep_impulse_get_impulse by the static data of sleep_impulse (global_behavior_list)
+# 180be1df0 ?vehicle_pickup_flush_actor by the static data of vehicle_pickup_behavior (global_behavior_list)
 # 180c19000 ?ai_debug_sound_point_set by ai_debug_sound_point_set_evaluate at 180e618e0
 # 180c19010 ?ai_debug_speech_update by ai_debug_update at 180c192f0
 # 180c1abb0 ?set_real_point3d by ai_debug_render_actor at 180c0afd0
@@ -1974,6 +2043,14 @@
 180008f90  101 interface/screens/screen_postgame_statistics.cpp ??__Eg_dedicated_server_postgame_statistics@@YAXXZ
 180009000   54 interface/screens/screen_postgame_statistics.cpp ??__Eg_postgame_players@@YAXXZ
 180009040   54 interface/screens/screen_postgame_statistics.cpp ??__Eg_postgame_teams@@YAXXZ
+180088290  138 ai/behavior.cpp ??__Ecoordinated_ambush_behavior@@YAXXZ
+180088320  187 ai/behavior.cpp ??__Eemerge_behavior@@YAXXZ
+1800883e0  152 ai/behavior.cpp ??__Eformation_behavior@@YAXXZ
+180088480  212 ai/behavior.cpp ??__Epresearch_behavior@@YAXXZ
+180088560  188 ai/behavior.cpp ??__Epursuit_sync_behavior@@YAXXZ
+180088620  195 ai/behavior.cpp ??__Esurprise_behavior@@YAXXZ
+1800886f0  198 ai/behavior.cpp ??__Evehicle_behavior@@YAXXZ
+1800887c0  198 ai/behavior.cpp ??__Evehicle_flip_behavior@@YAXXZ
 1800888c0  191 ai/actor_type_grunt.cpp ??__Escared_by_leader_behavior@@YAXXZ
 180088980  108 ai/behavior_misc.cpp ??__Eblind_panic_behavior@@YAXXZ
 1800889f0   30 ai/behavior_misc.cpp ??__Esmash_obstacle_impulse@@YAXXZ
@@ -2780,7 +2857,7 @@
 180bbff70  126 ai/behavior.cpp ??0Behavior@@QEAA@FFJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZFP6AXJ1J@Z554P6AXJ1_N@Z4@Z
 180bbfff0   23 ai/behavior.cpp ??0Behavior_header@@QEAA@FFJ@Z
 180bc0010   28 ai/behavior.cpp ??0Behavior_impulse@@QEAA@FJP6AFJPEAUbehavior_state@@@Z@Z
-180bc0030    - f ??0Mutex_group@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZFP6AFJF1@ZFPEAUchild_entry@@@Z
+180bc0030  122 ai/behavior.cpp ??0Mutex_group@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZFP6AFJF1@ZFPEAUchild_entry@@@Z
 180bc00b0  161 ai/behavior.cpp ??0Mutex_group@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZFP6AFJF1@ZFPEAUchild_entry@@P6AXJ1J@Z774P6AXJ1_N@Z4@Z
 180bc0160  122 ai/behavior.cpp ??0Primitive_behavior@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZF344@Z
 180bc01e0  161 ai/behavior.cpp ??0Primitive_behavior@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6A_NJ1@ZP6AXJ1@ZF344P6AXJ1J@Z554P6AXJ1_N@Z4@Z
@@ -2810,7 +2887,12 @@
 180bc3ed0 1067 ai/behavior.cpp ?assess_danger@@YAXJMPEA_N00@Z
 180bc4300  656 ai/behavior.cpp ?attach_stimulus_children@@YA_NFPEAPEAUchild_entry@@F@Z
 180bc4590   37 ai/behavior.cpp ?behavior_alert_activate@@YA_NJPEAUbehavior_state@@@Z
+180bc45c0    6 ai/behavior.cpp ?behavior_alert_get_desire@@YAFJ@Z
+180bc45d0    6 ai/behavior.cpp ?behavior_alert_next@@YAFJPEAUbehavior_state@@0@Z
+180bc45e0    3 ai/behavior.cpp ?behavior_ambush_activate@@YA_NJPEAUbehavior_state@@@Z
+180bc45f0    3 ai/behavior.cpp ?behavior_ambush_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bc4600   25 ai/behavior.cpp ?behavior_ambush_decide@@YAFJFPEAUbehavior_state@@@Z
+180bc4620    6 ai/behavior.cpp ?behavior_ambush_next@@YAFJPEAUbehavior_state@@0@Z
 180bc4630  111 ai/behavior.cpp ?behavior_avoid_control@@YAXJPEAUbehavior_state@@@Z
 180bc46a0  286 ai/behavior.cpp ?behavior_avoid_get_desire@@YAFJ@Z
 180bc47c0   60 ai/behavior.cpp ?behavior_avoid_next@@YAFJPEAUbehavior_state@@0@Z
@@ -2818,6 +2900,8 @@
 180bc4940  908 ai/behavior.cpp ?behavior_board_activate@@YA_NJPEAUbehavior_state@@@Z
 180bc4cd0   76 ai/behavior.cpp ?behavior_board_control@@YAXJPEAUbehavior_state@@@Z
 180bc4d20  350 ai/behavior.cpp ?behavior_board_deactivate@@YAXJPEAUbehavior_state@@@Z
+180bc4e80   14 ai/behavior.cpp ?behavior_board_flush_object@@YAXJPEAUbehavior_state@@J@Z
+180bc4e90   14 ai/behavior.cpp ?behavior_board_flush_prop@@YAXJPEAUbehavior_state@@J@Z
 180bc4ea0  620 ai/behavior.cpp ?behavior_board_get_desire@@YAFJ@Z
 180bc5110  586 ai/behavior.cpp ?behavior_board_next@@YAFJPEAUbehavior_state@@0@Z
 180bc5360  852 ai/behavior.cpp ?behavior_board_perform@@YA_NJPEAUbehavior_state@@@Z
@@ -2828,6 +2912,7 @@
 180bc5c60  175 ai/behavior.cpp ?behavior_check_friend_get_desire@@YAFJ@Z
 180bc5d10  200 ai/behavior.cpp ?behavior_control@@YAXJ@Z
 180bc5de0  137 ai/behavior.cpp ?behavior_coordinated_ambush_activate@@YAJJPEAUbehavior_state@@@Z
+180bc5e70    6 ai/behavior.cpp ?behavior_coordinated_ambush_get_desire@@YAFJ@Z
 180bc5e80  124 ai/behavior.cpp ?behavior_coordinated_ambush_next@@YAFJPEAUbehavior_state@@0@Z
 180bc5f00  186 ai/behavior.cpp ?behavior_coordinated_ambush_select_actors@@YAFJJPEAUbehavior_state@@PEAUai_information_data@@@Z
 180bc5fc0  446 ai/behavior.cpp ?behavior_cover_activate@@YA_NJPEAUbehavior_state@@@Z
@@ -2848,34 +2933,49 @@
 180bc7560  410 ai/behavior.cpp ?behavior_cover_update@@YAXJPEAUbehavior_state@@@Z
 180bc7700  193 ai/behavior.cpp ?behavior_coverfriend_activate@@YA_NJPEAUbehavior_state@@@Z
 180bc77d0  458 ai/behavior.cpp ?behavior_coverfriend_control@@YAXJPEAUbehavior_state@@@Z
+180bc79a0   14 ai/behavior.cpp ?behavior_coverfriend_flush_actor@@YAXJPEAUbehavior_state@@J@Z
 180bc79b0  111 ai/behavior.cpp ?behavior_coverfriend_get_desire@@YAFJ@Z
 180bc7a20   46 ai/behavior.cpp ?behavior_coverfriend_next@@YAFJPEAUbehavior_state@@0@Z
 180bc7a50  237 ai/behavior.cpp ?behavior_cower_activate@@YA_NJPEAUbehavior_state@@@Z
 180bc7b40  891 ai/behavior.cpp ?behavior_cower_decide@@YAFJFPEAUbehavior_state@@@Z
+180bc7ec0    5 ai/behavior.cpp ?behavior_cower_flush_structure_indices@@YAXJPEAUbehavior_state@@@Z
+180bc7ed0    6 ai/behavior.cpp ?behavior_cower_get_desire@@YAFJ@Z
 180bc7ee0   88 ai/behavior.cpp ?behavior_cower_next@@YAFJPEAUbehavior_state@@0@Z
+180bc7f40   10 ai/behavior.cpp ?behavior_cure_isolation_activate@@YA_NJPEAUbehavior_state@@@Z
 180bc7f50   96 ai/behavior.cpp ?behavior_cure_isolation_control@@YAXJPEAUbehavior_state@@@Z
+180bc7fb0    8 ai/behavior.cpp ?behavior_cure_isolation_get_desire@@YAFJ@Z
+180bc7fc0   13 ai/behavior.cpp ?behavior_cure_isolation_next@@YAFJPEAUbehavior_state@@0@Z
 180bc8590 2185 ai/behavior.cpp ?behavior_decide_internal@@YAFJPEAPEAUchild_entry@@FFPEAUbehavior_state@@1F_N2PEAF3@Z
 180bc8e20  408 ai/behavior.cpp ?behavior_decide_prioritized@@YAFJFPEAUbehavior_state@@@Z
 180bc8fc0  435 ai/behavior.cpp ?behavior_decide_sequential@@YAFJFPEAUbehavior_state@@@Z
 180bc9180  529 ai/behavior.cpp ?behavior_decide_sequential_looping@@YAFJFPEAUbehavior_state@@@Z
 180bc93a0   42 ai/behavior.cpp ?behavior_deploy_turret_activate@@YA_NJPEAUbehavior_state@@@Z
 180bc93d0  118 ai/behavior.cpp ?behavior_deploy_turret_control@@YAXJPEAUbehavior_state@@@Z
+180bc9450   14 ai/behavior.cpp ?behavior_deploy_turret_flush_object@@YAXJPEAUbehavior_state@@J@Z
 180bc9460   61 ai/behavior.cpp ?behavior_deploy_turret_get_desire@@YAFJ@Z
 180bc94a0  490 ai/behavior.cpp ?behavior_deploy_turret_next@@YAFJPEAUbehavior_state@@0@Z
 180bc9690  479 ai/behavior.cpp ?behavior_deploy_turret_perform@@YA_NJPEAUbehavior_state@@@Z
 180bc9870   44 ai/behavior.cpp ?behavior_deploy_turret_setup@@YAXPEAUbehavior_state@@J@Z
+180bc98a0    3 ai/behavior.cpp ?behavior_deploy_turret_update@@YAXJPEAUbehavior_state@@@Z
+180bc98b0    3 ai/behavior.cpp ?behavior_destroy_cover_activate@@YA_NJPEAUbehavior_state@@@Z
 180bc98c0  141 ai/behavior.cpp ?behavior_destroy_cover_control@@YAXJPEAUbehavior_state@@@Z
 180bc9950  234 ai/behavior.cpp ?behavior_destroy_cover_get_desire@@YAFJ@Z
 180bc9a40   39 ai/behavior.cpp ?behavior_destroy_cover_next@@YAFJPEAUbehavior_state@@0@Z
+180bc9a70    3 ai/behavior.cpp ?behavior_destroy_cover_perform@@YA_NJPEAUbehavior_state@@@Z
+180bc9a80    3 ai/behavior.cpp ?behavior_destroy_cover_update@@YAXJPEAUbehavior_state@@@Z
 180bc9a90   51 ai/behavior.cpp ?behavior_destroy_obstacle_activate@@YA_NJPEAUbehavior_state@@@Z
 180bc9ad0  187 ai/behavior.cpp ?behavior_destroy_obstacle_control@@YAXJPEAUbehavior_state@@@Z
 180bc9b90   87 ai/behavior.cpp ?behavior_destroy_obstacle_get_desire@@YAFJ@Z
 180bc9bf0   89 ai/behavior.cpp ?behavior_destroy_obstacle_next@@YAFJPEAUbehavior_state@@0@Z
 180bc9c50  273 ai/behavior.cpp ?behavior_destroy_obstacle_perform@@YA_NJPEAUbehavior_state@@@Z
+180bc9d70    3 ai/behavior.cpp ?behavior_destroy_obstacle_update@@YAXJPEAUbehavior_state@@@Z
 180bc9d80  233 ai/behavior.cpp ?behavior_emerge_activate@@YAJJPEAUbehavior_state@@@Z
 180bc9e70  321 ai/behavior.cpp ?behavior_emerge_control@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
+180bc9fc0    6 ai/behavior.cpp ?behavior_emerge_get_desire@@YAFJ@Z
 180bc9fd0  429 ai/behavior.cpp ?behavior_emerge_next@@YAFJPEAUbehavior_state@@0@Z
+180bca180    3 ai/behavior.cpp ?behavior_emerge_perform@@YA_NJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bca190  612 ai/behavior.cpp ?behavior_emerge_select_actors@@YAFJJPEAUbehavior_state@@PEAUai_information_data@@@Z
+180bca400    3 ai/behavior.cpp ?behavior_emerge_update@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bca410   67 ai/behavior.cpp ?behavior_engage_activate@@YA_NJPEAUbehavior_state@@@Z
 180bca460  936 ai/behavior.cpp ?behavior_engage_decide@@YAFJFPEAUbehavior_state@@@Z
 180bca810   70 ai/behavior.cpp ?behavior_engage_get_desire@@YAFJ@Z
@@ -2889,6 +2989,7 @@
 180bcb180  224 ai/behavior.cpp ?behavior_find_layer@@YAFPEAUactor_datum@@FF@Z
 180bcb260  188 ai/behavior.cpp ?behavior_flee_activate@@YA_NJPEAUbehavior_state@@@Z
 180bcb320  293 ai/behavior.cpp ?behavior_flee_control@@YAXJPEAUbehavior_state@@@Z
+180bcb450    3 ai/behavior.cpp ?behavior_flee_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bcb460  108 ai/behavior.cpp ?behavior_flee_get_desire@@YAFJ@Z
 180bcb4d0   39 ai/behavior.cpp ?behavior_flee_next@@YAFJPEAUbehavior_state@@0@Z
 180bcb500  912 ai/behavior.cpp ?behavior_flee_perform@@YA_NJPEAUbehavior_state@@@Z
@@ -2896,6 +2997,7 @@
 180bcb8a0  189 ai/behavior.cpp ?behavior_flee_update@@YAXJPEAUbehavior_state@@@Z
 180bcb960   68 ai/behavior.cpp ?behavior_flight_wander_activate@@YA_NJPEAUbehavior_state@@@Z
 180bcb9b0   70 ai/behavior.cpp ?behavior_flight_wander_control@@YAXJPEAUbehavior_state@@@Z
+180bcba00    6 ai/behavior.cpp ?behavior_flight_wander_get_desire@@YAFJ@Z
 180bcba10   51 ai/behavior.cpp ?behavior_flight_wander_next@@YAFJPEAUbehavior_state@@0@Z
 180bcba50  233 ai/behavior.cpp ?behavior_flight_wander_perform@@YA_NJPEAUbehavior_state@@@Z
 180bcbb40   16 ai/behavior.cpp ?behavior_follow_activate@@YA_NJPEAUbehavior_state@@@Z
@@ -2903,6 +3005,7 @@
 180bcbbb0  818 ai/behavior.cpp ?behavior_follow_get_desire@@YAFJ@Z
 180bcbef0  155 ai/behavior.cpp ?behavior_follow_next@@YAFJPEAUbehavior_state@@0@Z
 180bcbf90  496 ai/behavior.cpp ?behavior_follow_perform@@YA_NJPEAUbehavior_state@@@Z
+180bcc180    3 ai/behavior.cpp ?behavior_follow_update@@YAXJPEAUbehavior_state@@@Z
 180bcc190  237 ai/behavior.cpp ?behavior_formation_activate@@YAJJPEAUbehavior_state@@@Z
 180bcc280 1294 ai/behavior.cpp ?behavior_formation_control@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bcc790   51 ai/behavior.cpp ?behavior_formation_get_desire@@YAFJ@Z
@@ -2913,15 +3016,20 @@
 180bcd2e0   95 ai/behavior.cpp ?behavior_grapple_activate@@YA_NJPEAUbehavior_state@@@Z
 180bcd340  316 ai/behavior.cpp ?behavior_grapple_control@@YAXJPEAUbehavior_state@@@Z
 180bcd480   40 ai/behavior.cpp ?behavior_grapple_deactivate@@YAXJPEAUbehavior_state@@@Z
+180bcd4b0    3 ai/behavior.cpp ?behavior_grapple_flush_object@@YAXJPEAUbehavior_state@@J@Z
+180bcd4c0   14 ai/behavior.cpp ?behavior_grapple_flush_prop@@YAXJPEAUbehavior_state@@J@Z
 180bcd4d0  362 ai/behavior.cpp ?behavior_grapple_get_desire@@YAFJ@Z
 180bcd640  409 ai/behavior.cpp ?behavior_grapple_next@@YAFJPEAUbehavior_state@@0@Z
 180bcd7e0 1095 ai/behavior.cpp ?behavior_grapple_perform@@YA_NJPEAUbehavior_state@@@Z
 180bcdc30  153 ai/behavior.cpp ?behavior_guard_activate@@YA_NJPEAUbehavior_state@@@Z
 180bcdcd0  204 ai/behavior.cpp ?behavior_guard_control@@YAXJPEAUbehavior_state@@@Z
 180bcdda0   22 ai/behavior.cpp ?behavior_guard_flush_firing_position_indices@@YAXJPEAUbehavior_state@@_N@Z
+180bcddc0    6 ai/behavior.cpp ?behavior_guard_get_desire@@YAFJ@Z
 180bcddd0   44 ai/behavior.cpp ?behavior_guard_next@@YAFJPEAUbehavior_state@@0@Z
 180bcde00  689 ai/behavior.cpp ?behavior_guard_perform@@YA_NJPEAUbehavior_state@@@Z
 180bce0c0   37 ai/behavior.cpp ?behavior_idle_activate@@YA_NJPEAUbehavior_state@@@Z
+180bce0f0    6 ai/behavior.cpp ?behavior_idle_get_desire@@YAFJ@Z
+180bce100    6 ai/behavior.cpp ?behavior_idle_next@@YAFJPEAUbehavior_state@@0@Z
 180bce110  111 ai/behavior.cpp ?behavior_index_by_name@@YAFPEAD@Z
 180bce180  529 ai/behavior.cpp ?behavior_investigate_activate@@YA_NJPEAUbehavior_state@@@Z
 180bce3a0   97 ai/behavior.cpp ?behavior_investigate_get_desire@@YAFJ@Z
@@ -2929,21 +3037,29 @@
 180bce500  138 ai/behavior.cpp ?behavior_leap_on_cover_activate@@YA_NJPEAUbehavior_state@@@Z
 180bce590  227 ai/behavior.cpp ?behavior_leap_on_cover_control@@YAXJPEAUbehavior_state@@@Z
 180bce680   30 ai/behavior.cpp ?behavior_leap_on_cover_deactivate@@YAXJPEAUbehavior_state@@@Z
+180bce6a0    8 ai/behavior.cpp ?behavior_leap_on_cover_flush_structure_indices@@YAXJPEAUbehavior_state@@@Z
 180bce6b0  489 ai/behavior.cpp ?behavior_leap_on_cover_get_desire@@YAFJ@Z
 180bce8a0  458 ai/behavior.cpp ?behavior_leap_on_cover_next@@YAFJPEAUbehavior_state@@0@Z
 180bcea70  185 ai/behavior.cpp ?behavior_leap_on_cover_perform@@YA_NJPEAUbehavior_state@@@Z
+180bceb30    3 ai/behavior.cpp ?behavior_leap_on_cover_update@@YAXJPEAUbehavior_state@@@Z
 180bceb40  145 ai/behavior.cpp ?behavior_log_display@@YAXXZ
 180bcebe0  166 ai/behavior.cpp ?behavior_log_enter@@YAXPEADF_N@Z
+180bcec90   10 ai/behavior.cpp ?behavior_log_reset@@YAXXZ
 180bceca0  111 ai/behavior.cpp ?behavior_melee_charge_activate@@YA_NJPEAUbehavior_state@@@Z
 180bced10   91 ai/behavior.cpp ?behavior_melee_charge_control@@YAXJPEAUbehavior_state@@@Z
 180bced70   40 ai/behavior.cpp ?behavior_melee_charge_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bceda0  623 ai/behavior.cpp ?behavior_melee_charge_get_desire@@YAFJ@Z
 180bcf010 1862 ai/behavior.cpp ?behavior_melee_charge_perform@@YA_NJPEAUbehavior_state@@@Z
+180bcf760    8 ai/behavior.cpp ?behavior_melee_leaping_charge_activate@@YA_NJPEAUbehavior_state@@@Z
 180bcf770  191 ai/behavior.cpp ?behavior_melee_leaping_charge_control@@YAXJPEAUbehavior_state@@@Z
 180bcf830   40 ai/behavior.cpp ?behavior_melee_leaping_charge_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bcf860  441 ai/behavior.cpp ?behavior_melee_leaping_charge_get_desire@@YAFJ@Z
 180bcfa20 2311 ai/behavior.cpp ?behavior_melee_leaping_charge_perform@@YA_NJPEAUbehavior_state@@@Z
 180bd0330   54 ai/behavior.cpp ?behavior_melee_leaping_charge_update@@YAXJPEAUbehavior_state@@@Z
+180bd0370    6 ai/behavior.cpp ?behavior_null_discrete_next@@YAFJPEAUbehavior_state@@0@Z
+180bd0380    6 ai/behavior.cpp ?behavior_null_get_desire@@YAFJ@Z
+180bd0390    6 ai/behavior.cpp ?behavior_null_next@@YAFJPEAUbehavior_state@@0@Z
+180bd03a0    9 ai/behavior.cpp ?behavior_obey_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd03b0   64 ai/behavior.cpp ?behavior_obey_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bd03f0  576 ai/behavior.cpp ?behavior_obey_decide@@YAFJFPEAUbehavior_state@@@Z
 180bd0630   44 ai/behavior.cpp ?behavior_obey_get_desire@@YAFJ@Z
@@ -2951,19 +3067,30 @@
 180bd06a0   15 ai/behavior.cpp ?behavior_patrol_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd06b0   56 ai/behavior.cpp ?behavior_patrol_control@@YAXJPEAUbehavior_state@@@Z
 180bd06f0  135 ai/behavior.cpp ?behavior_patrol_get_desire@@YAFJ@Z
+180bd0780    6 ai/behavior.cpp ?behavior_patrol_next@@YAFJPEAUbehavior_state@@0@Z
 180bd0790  484 ai/behavior.cpp ?behavior_patrol_perform@@YA_NJPEAUbehavior_state@@@Z
 180bd0980  401 ai/behavior.cpp ?behavior_perch_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd0b20   96 ai/behavior.cpp ?behavior_perch_control@@YAXJPEAUbehavior_state@@@Z
+180bd0b80    3 ai/behavior.cpp ?behavior_perch_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bd0b90   22 ai/behavior.cpp ?behavior_perch_flush_firing_position_indices@@YAXJPEAUbehavior_state@@_N@Z
 180bd0bb0  146 ai/behavior.cpp ?behavior_perch_get_desire@@YAFJ@Z
 180bd0c50  421 ai/behavior.cpp ?behavior_perch_next@@YAFJPEAUbehavior_state@@0@Z
 180bd0e00  363 ai/behavior.cpp ?behavior_perch_perform@@YA_NJPEAUbehavior_state@@@Z
 180bd0f70   69 ai/behavior.cpp ?behavior_pickup_player_activate@@YA_NJPEAUbehavior_state@@@Z
+180bd0fc0    3 ai/behavior.cpp ?behavior_pickup_player_control@@YAXJPEAUbehavior_state@@@Z
+180bd0fd0    3 ai/behavior.cpp ?behavior_pickup_player_deactivate@@YAXJPEAUbehavior_state@@@Z
+180bd0fe0   14 ai/behavior.cpp ?behavior_pickup_player_flush_prop@@YAXJPEAUbehavior_state@@J@Z
 180bd0ff0  115 ai/behavior.cpp ?behavior_pickup_player_get_desire@@YAFJ@Z
 180bd1070   78 ai/behavior.cpp ?behavior_pickup_player_next@@YAFJPEAUbehavior_state@@0@Z
+180bd10c0    3 ai/behavior.cpp ?behavior_pickup_player_perform@@YA_NJPEAUbehavior_state@@@Z
 180bd10d0  300 ai/behavior.cpp ?behavior_postcombat_activate@@YA_NJPEAUbehavior_state@@@Z
+180bd1200   14 ai/behavior.cpp ?behavior_postcombat_approach_flush_actor@@YAXJPEAUbehavior_state@@J@Z
+180bd1210  269 ai/behavior.cpp ?behavior_postcombat_decide@@YAFJFPEAUbehavior_state@@@Z
+180bd1320   14 ai/behavior.cpp ?behavior_postcombat_flush_prop@@YAXJPEAUbehavior_state@@J@Z
 180bd1330   75 ai/behavior.cpp ?behavior_postcombat_get_desire@@YAFJ@Z
+180bd1380   19 ai/behavior.cpp ?behavior_postcombat_next@@YAFJPEAUbehavior_state@@0@Z
 180bd13a0   80 ai/behavior.cpp ?behavior_postombat_approach_activate@@YA_NJPEAUbehavior_state@@@Z
+180bd13f0    3 ai/behavior.cpp ?behavior_postombat_approach_control@@YAXJPEAUbehavior_state@@@Z
 180bd1400   51 ai/behavior.cpp ?behavior_postombat_approach_get_desire@@YAFJ@Z
 180bd1440  153 ai/behavior.cpp ?behavior_postombat_approach_next@@YAFJPEAUbehavior_state@@0@Z
 180bd14e0  656 ai/behavior.cpp ?behavior_postombat_approach_perform@@YA_NJPEAUbehavior_state@@@Z
@@ -2986,14 +3113,21 @@
 180bd2b20   30 ai/behavior.cpp ?behavior_pursuit_sync_control@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bd2b40   48 ai/behavior.cpp ?behavior_pursuit_sync_flush_object@@YAXJPEAUbehavior_state@@J@Z
 180bd2b70   44 ai/behavior.cpp ?behavior_pursuit_sync_flush_structure_indices@@YAXJPEAUbehavior_state@@@Z
+180bd2ba0    6 ai/behavior.cpp ?behavior_pursuit_sync_get_desire@@YAFJ@Z
 180bd2bb0  697 ai/behavior.cpp ?behavior_pursuit_sync_next@@YAFJPEAUbehavior_state@@0@Z
 180bd2e70  396 ai/behavior.cpp ?behavior_pursuit_sync_select_actors@@YAFJJPEAUbehavior_state@@PEAUai_information_data@@@Z
 180bd3000  223 ai/behavior.cpp ?behavior_ready_activate@@YA_NJPEAUbehavior_state@@@Z
+180bd30e0    3 ai/behavior.cpp ?behavior_ready_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bd30f0  125 ai/behavior.cpp ?behavior_ready_decide@@YAFJFPEAUbehavior_state@@@Z
+180bd3170    6 ai/behavior.cpp ?behavior_ready_get_desire@@YAFJ@Z
+180bd3180   18 ai/behavior.cpp ?behavior_ready_next@@YAFJPEAUbehavior_state@@0@Z
 180bd31a0  169 ai/behavior.cpp ?behavior_retreat_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd3250   33 ai/behavior.cpp ?behavior_retreat_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bd3280   77 ai/behavior.cpp ?behavior_retreat_decide@@YAFJFPEAUbehavior_state@@@Z
+180bd32d0    3 ai/behavior.cpp ?behavior_retreat_get_desire@@YAFJ@Z
 180bd32e0   85 ai/behavior.cpp ?behavior_retreat_next@@YAFJPEAUbehavior_state@@0@Z
+180bd3340    6 ai/behavior.cpp ?behavior_root_get_desire@@YAFJ@Z
+180bd3350    6 ai/behavior.cpp ?behavior_root_next@@YAFJPEAUbehavior_state@@0@Z
 180bd3360  407 ai/behavior.cpp ?behavior_search_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd3500   32 ai/behavior.cpp ?behavior_search_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bd3520  226 ai/behavior.cpp ?behavior_search_decide@@YAFJFPEAUbehavior_state@@@Z
@@ -3001,6 +3135,7 @@
 180bd3690  341 ai/behavior.cpp ?behavior_search_next@@YAFJPEAUbehavior_state@@0@Z
 180bd37f0   96 ai/behavior.cpp ?behavior_self_preservation_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd3850  122 ai/behavior.cpp ?behavior_self_preservation_decide@@YAFJFPEAUbehavior_state@@@Z
+180bd38d0    3 ai/behavior.cpp ?behavior_self_preservation_get_desire@@YAFJ@Z
 180bd38e0  166 ai/behavior.cpp ?behavior_self_preservation_next@@YAFJPEAUbehavior_state@@0@Z
 180bd3990  265 ai/behavior.cpp ?behavior_self_preserve_time_left@@YAFJ@Z
 180bd3aa0  348 ai/behavior.cpp ?behavior_shoot_corpse_activate@@YA_NJPEAUbehavior_state@@@Z
@@ -3010,13 +3145,17 @@
 180bd3e00   91 ai/behavior.cpp ?behavior_stalk_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd3e60  166 ai/behavior.cpp ?behavior_stalk_control@@YAXJPEAUbehavior_state@@@Z
 180bd3f10   30 ai/behavior.cpp ?behavior_stalk_deactivate@@YAXJPEAUbehavior_state@@@Z
+180bd3f30   14 ai/behavior.cpp ?behavior_stalk_flush_prop@@YAXJPEAUbehavior_state@@J@Z
 180bd3f40   39 ai/behavior.cpp ?behavior_stalk_get_desire@@YAFJ@Z
 180bd3f70  266 ai/behavior.cpp ?behavior_stalk_next@@YAFJPEAUbehavior_state@@0@Z
 180bd4080  548 ai/behavior.cpp ?behavior_stalk_perform@@YA_NJPEAUbehavior_state@@@Z
+180bd42b0    3 ai/behavior.cpp ?behavior_stalk_update@@YAXJPEAUbehavior_state@@@Z
 180bd42c0  242 ai/behavior.cpp ?behavior_stimulus_register@@YA_NJFFFFFF@Z
 180bd43c0  280 ai/behavior.cpp ?behavior_stunned_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd44e0  159 ai/behavior.cpp ?behavior_stunned_control@@YAXJPEAUbehavior_state@@@Z
 180bd4580   39 ai/behavior.cpp ?behavior_stunned_get_desire@@YAFJ@Z
+180bd45b0   14 ai/behavior.cpp ?behavior_stunned_next@@YAFJPEAUbehavior_state@@0@Z
+180bd45c0    5 ai/behavior.cpp ?behavior_stunned_update@@YAXJPEAUbehavior_state@@@Z
 180bd45d0  383 ai/behavior.cpp ?behavior_suppress_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd4750  305 ai/behavior.cpp ?behavior_suppress_control@@YAXJPEAUbehavior_state@@@Z
 180bd4890  162 ai/behavior.cpp ?behavior_suppress_get_desire@@YAFJ@Z
@@ -3029,8 +3168,11 @@
 180bd4f60  296 ai/behavior.cpp ?behavior_surprise_next@@YAFJPEAUbehavior_state@@0@Z
 180bd5090  151 ai/behavior.cpp ?behavior_surprise_perform@@YA_NJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bd5130  209 ai/behavior.cpp ?behavior_surprise_select_actors@@YAFJJPEAUbehavior_state@@PEAUai_information_data@@@Z
+180bd5210    4 ai/behavior.cpp ?behavior_surprise_update@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bd5220   77 ai/behavior.cpp ?behavior_uncover_activate@@YA_NJPEAUbehavior_state@@@Z
+180bd5270    3 ai/behavior.cpp ?behavior_uncover_deactivate@@YAXJPEAUbehavior_state@@@Z
 180bd5280  140 ai/behavior.cpp ?behavior_uncover_get_desire@@YAFJ@Z
+180bd5310   13 ai/behavior.cpp ?behavior_uncover_next@@YAFJPEAUbehavior_state@@0@Z
 180bd5320  197 ai/behavior.cpp ?behavior_update@@YAXJ@Z
 180bd53f0  594 ai/behavior.cpp ?behavior_update_running_child@@YAFJFPEAUbehavior_state@@PEAF@Z
 180bd5650 1100 ai/behavior.cpp ?behavior_vehicle_activate@@YAJJPEAUbehavior_state@@@Z
@@ -3038,6 +3180,7 @@
 180bd5ad0 1273 ai/behavior.cpp ?behavior_vehicle_avoid_control@@YAXJPEAUbehavior_state@@@Z
 180bd5fd0  305 ai/behavior.cpp ?behavior_vehicle_avoid_get_desire@@YAFJ@Z
 180bd6110  209 ai/behavior.cpp ?behavior_vehicle_avoid_next@@YAFJPEAUbehavior_state@@0@Z
+180bd61f0    3 ai/behavior.cpp ?behavior_vehicle_avoid_perform@@YA_NJPEAUbehavior_state@@@Z
 180bd6200   91 ai/behavior.cpp ?behavior_vehicle_charge_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd6260  136 ai/behavior.cpp ?behavior_vehicle_charge_control@@YAXJPEAUbehavior_state@@@Z
 180bd62f0   40 ai/behavior.cpp ?behavior_vehicle_charge_deactivate@@YAXJPEAUbehavior_state@@@Z
@@ -3045,6 +3188,7 @@
 180bd6450  479 ai/behavior.cpp ?behavior_vehicle_charge_next@@YAFJPEAUbehavior_state@@0@Z
 180bd6630   86 ai/behavior.cpp ?behavior_vehicle_charge_perform@@YA_NJPEAUbehavior_state@@@Z
 180bd6690  286 ai/behavior.cpp ?behavior_vehicle_control@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
+180bd67b0   13 ai/behavior.cpp ?behavior_vehicle_cover_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd67c0  397 ai/behavior.cpp ?behavior_vehicle_cover_control@@YAXJPEAUbehavior_state@@@Z
 180bd6950   44 ai/behavior.cpp ?behavior_vehicle_cover_get_desire@@YAFJ@Z
 180bd6980  345 ai/behavior.cpp ?behavior_vehicle_cover_next@@YAFJPEAUbehavior_state@@0@Z
@@ -3052,15 +3196,18 @@
 180bd6f90  205 ai/behavior.cpp ?behavior_vehicle_deactivate@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bd7060   61 ai/behavior.cpp ?behavior_vehicle_fight_control@@YAXJPEAUbehavior_state@@@Z
 180bd70a0   69 ai/behavior.cpp ?behavior_vehicle_fight_get_desire@@YAFJ@Z
+180bd70f0    6 ai/behavior.cpp ?behavior_vehicle_fight_next@@YAFJPEAUbehavior_state@@0@Z
 180bd7100  554 ai/behavior.cpp ?behavior_vehicle_fight_perform@@YA_NJPEAUbehavior_state@@@Z
 180bd7330   67 ai/behavior.cpp ?behavior_vehicle_fight_update@@YAXJPEAUbehavior_state@@@Z
 180bd7380  541 ai/behavior.cpp ?behavior_vehicle_flip_activate@@YAJJPEAUbehavior_state@@@Z
 180bd75a0  287 ai/behavior.cpp ?behavior_vehicle_flip_control@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bd76c0   89 ai/behavior.cpp ?behavior_vehicle_flip_flush_object@@YAXJPEAUbehavior_state@@J@Z
+180bd7720   13 ai/behavior.cpp ?behavior_vehicle_flip_flush_structure_indices@@YAXJPEAUbehavior_state@@@Z
 180bd7730   54 ai/behavior.cpp ?behavior_vehicle_flip_get_desire@@YAFJ@Z
 180bd7770  129 ai/behavior.cpp ?behavior_vehicle_flip_next@@YAFJPEAUbehavior_state@@0@Z
 180bd7800  943 ai/behavior.cpp ?behavior_vehicle_flip_perform@@YA_NJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bd7bb0  412 ai/behavior.cpp ?behavior_vehicle_flip_select_actors@@YAFJJPEAUbehavior_state@@PEAUai_information_data@@@Z
+180bd7d50    3 ai/behavior.cpp ?behavior_vehicle_flip_update@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bd7d60  197 ai/behavior.cpp ?behavior_vehicle_get_desire@@YAFJ@Z
 180bd7e30  231 ai/behavior.cpp ?behavior_vehicle_next@@YAFJPEAUbehavior_state@@0@Z
 180bd7f20  910 ai/behavior.cpp ?behavior_vehicle_perform@@YA_NJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
@@ -3078,9 +3225,12 @@
 180bd8fc0   31 ai/behavior.cpp ?behavior_vehicle_setup_impromptu@@YAXJMMPEAUvehicle_state_data@@@Z
 180bd8fe0   35 ai/behavior.cpp ?behavior_vehicle_setup_scripted@@YAXJFPEAUvehicle_state_data@@@Z
 180bd9010   30 ai/behavior.cpp ?behavior_vehicle_setup_specific@@YAXJFMMPEAUvehicle_state_data@@@Z
+180bd9030    3 ai/behavior.cpp ?behavior_vehicle_update@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bd9040  748 ai/behavior.cpp ?behavior_vehicle_update_seat@@YA_NJPEAUvehicle_state_data@@PEAUjoint_state_datum@@PEAUseat_entry_info@@_N@Z
+180bd9330    3 ai/behavior.cpp ?behavior_wander_activate@@YA_NJPEAUbehavior_state@@@Z
 180bd9340   58 ai/behavior.cpp ?behavior_wander_control@@YAXJPEAUbehavior_state@@@Z
 180bd9380   93 ai/behavior.cpp ?behavior_wander_get_desire@@YAFJ@Z
+180bd93e0    6 ai/behavior.cpp ?behavior_wander_next@@YAFJPEAUbehavior_state@@0@Z
 180bd93f0  418 ai/behavior.cpp ?behavior_wander_perform@@YA_NJPEAUbehavior_state@@@Z
 180bd95a0  473 ai/behavior.cpp ?behaviors_initialize@@YAXXZ
 180bd9780   21 ai/behavior.cpp ?berserk_get_impulse@@YAFJPEAUbehavior_state@@@Z
@@ -3110,6 +3260,7 @@
 180bdc2a0  470 ai/behavior.cpp ?fight_predict_visibility@@YAFJPEBTreal_point3d@@JF@Z
 180bdc480  671 ai/behavior.cpp ?find_pursuit_position@@YA_NJJPEAUuncover_state_data@@0@Z
 180bdc720  495 ai/behavior.cpp ?flee_at_flee_position@@YA_NJPEAUflee_state_data@@@Z
+180bdc910   14 ai/behavior.cpp ?flee_flush_actor@@YAXJPEAUbehavior_state@@J@Z
 180bdc920   22 ai/behavior.cpp ?flee_flush_firing_position_indices@@YAXJPEAUbehavior_state@@_N@Z
 180bdc940    - f ?formation_can_fire_on_target@@YA_NJFFPEATreal_vector2d@@0@Z
 180bdcb00  915 ai/behavior.cpp ?formation_find_position@@YAFJPEAUbehavior_state@@PEAUjoint_state_datum@@PEATreal_point2d@@PEATreal_vector2d@@32@Z
@@ -3131,6 +3282,7 @@
 180bdde80   15 ai/behavior.cpp ?joint_deactivate@@YAXJPEAUbehavior_state@@PEAUjoint_state_datum@@@Z
 180bdde90  119 ai/behavior.cpp ?last_man_berserk_get_impulse@@YAFJPEAUbehavior_state@@@Z
 180bddf10  234 ai/behavior.cpp ?leader_dead_retreat_get_impulse@@YAFJPEAUbehavior_state@@@Z
+180bde000   14 ai/behavior.cpp ?leap_on_cover_flush_object@@YAXJPEAUbehavior_state@@J@Z
 180bde010  192 ai/behavior.cpp ?leap_on_cover_object_get_target_point@@YA_NJJPEATreal_point3d@@@Z
 180bde0d0  124 ai/behavior.cpp ?mark_executing_behaviors@@YAXJ@Z
 180bde150  758 ai/behavior.cpp ?melee_activate_helper@@YA_NJPEAUbehavior_state@@_N@Z
@@ -3143,6 +3295,7 @@
 180bdeb30  113 ai/behavior.cpp ?post_combat_behavior_next@@YAFJPEAUbehavior_state@@0@Z
 180bdebb0  151 ai/behavior.cpp ?postcombat_behavior_perform@@YA_NJPEAUbehavior_state@@@Z
 180bdec50  149 ai/behavior.cpp ?postcombat_decide@@YAFJFPEAUbehavior_state@@@Z
+180bdecf0    8 ai/behavior.cpp ?postcombat_flush_structure_indices@@YAXJPEAUbehavior_state@@@Z
 180bded00  124 ai/behavior.cpp ?presearch_uncover_get_impulse@@YAFJPEAUbehavior_state@@@Z
 180bded80  249 ai/behavior.cpp ?proximity_melee_get_impulse@@YAFJPEAUbehavior_state@@@Z
 180bdee80  163 ai/behavior.cpp ?proximity_self_preserve_get_impulse@@YAFJPEAUbehavior_state@@@Z
@@ -3150,9 +3303,11 @@
 180bdefa0   33 ai/behavior.cpp ?pursuit_clear_areas@@YAXJ@Z
 180bdefd0  111 ai/behavior.cpp ?pursuit_discard_area@@YA_NJ@Z
 180bdf040  148 ai/behavior.cpp ?pursuit_set_area@@YA_NJFF@Z
+180bdf0e0   14 ai/behavior.cpp ?retreat_flush_prop@@YAXJPEAUbehavior_state@@J@Z
 180bdf0f0  841 ai/behavior.cpp ?retreat_grenade_get_impulse@@YAFJPEAUbehavior_state@@@Z
 180bdf440   13 ai/behavior.cpp ?retreat_setup@@YAXPEAUbehavior_state@@JF@Z
 180bdf450  169 ai/behavior.cpp ?scary_target_self_preservation_get_impulse@@YAFJPEAUbehavior_state@@@Z
+180bdf500    6 ai/behavior.cpp ?sleep_impulse_get_impulse@@YAFJPEAUbehavior_state@@@Z
 180bdf510  135 ai/behavior.cpp ?stuck_with_grenade_berserk_get_impulse@@YAFJPEAUbehavior_state@@@Z
 180bdf5a0   77 ai/behavior.cpp ?surprise_retreat_get_impulse@@YAFJPEAUbehavior_state@@@Z
 180bdf5f0  175 ai/behavior.cpp ?test@?$c_static_flags@$0KA@@@QEBA_NJ@Z
@@ -3176,6 +3331,7 @@
 180be1c30  124 ai/behavior.cpp ?vehicle_get_driver@@YAJJ@Z
 180be1cb0  226 ai/behavior.cpp ?vehicle_get_driver_seat@@YAFJPEAJ@Z
 180be1da0   76 ai/behavior.cpp ?vehicle_get_ultimate_parent@@YAJJ@Z
+180be1df0   14 ai/behavior.cpp ?vehicle_pickup_flush_actor@@YAXJPEAUbehavior_state@@J@Z
 180be1e00  124 ai/behavior.cpp ?vehicle_player_occupant@@YAJJPEAJ@Z
 180be1e80  331 ai/behavior.cpp ?vehicle_reentry_get_impulse@@YAFJPEAUbehavior_state@@@Z
 180be1fd0  408 ai/behavior.cpp ?vehicle_seats_available@@YA_NJJ@Z
@@ -4071,6 +4227,7 @@
 180c3a100  178 ai/cl_engine.cpp ?cs_stack_command_script@@YAJJFJ@Z
 180c3a1c0  288 ai/cl_engine.cpp ?cs_transfer@@YA_NJFJJ@Z
 180c3a300  193 ai/cl_engine.cpp ?valid_point_ref@@YA_NJ@Z
+180c3a4b0    - f ??0Joint_mutex_group@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6AJJ1@ZP6AXJ1PEAUjoint_state_datum@@@ZFP6AFJF14@ZFPEAUchild_entry@@P6AFJJ1PEAUai_information_data@@@ZFFMP6AXJ1J@ZP6AXJ1J@ZP6AXJ1J@ZP6AXJ1@ZP6AXJ1_N@ZP6AXJ1@Z@Z
 180c3a5e0  250 ai/joint_behavior.cpp ??0Joint_primitive_behavior@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6AJJ1@ZP6AXJ1PEAUjoint_state_datum@@@ZFP6A_NJ14@Z55P6AFJJ1PEAUai_information_data@@@ZFFM@Z
 180c3a6e0  324 ai/joint_behavior.cpp ??0Joint_primitive_behavior@@QEAA@FJP6AFJ@ZP6AFJPEAUbehavior_state@@1@ZP6AJJ1@ZP6AXJ1PEAUjoint_state_datum@@@ZFP6A_NJ14@Z55P6AFJJ1PEAUai_information_data@@@ZFFMP6AXJ1J@Z99P6AXJ1@ZP6AXJ1_N@ZP6AXJ1@Z@Z
 180c3a830  120 ai/joint_behavior.cpp ?actor_get_invitation@@YAPEAUinvitation_data@@JF@Z
@@ -22813,6 +22970,7 @@
 18169c0e4    - d __real@42100000
 18169c0f0    - d __xmm@3f800000000000003f8000003f800000
 18169daa8    - d __real@3f733333
+18169e184    - d __real@43160000
 1816a00d4    - d __real@42a00000
 1816a8658    - d __real@3e4ccccc
 1816a8664    - d __real@44fa0000
@@ -38503,6 +38661,8 @@
 181cc26cc    - d ?g_current_actions_nonce@@3JA
 181cc26d0    - d ?behavior_names@@3PAPEBDA
 181cc2c38    - d ?k_max_linear_point_distance@@3MA
+181cc3200    - d ?behavior_presearch_children@@3PAUchild_entry@@A
+181cc5768    - d ?k_cure_isolation_desire@@3FA
 181cc576c    - d ?leaping_range@@3MA
 181cc5770    - d ?ZONE_AREA_REF_NONE@@3Uzone_area_ref@@A
 181cc5780    - d ?global_prop_types@@3PAUprop_type@@A
@@ -39170,6 +39330,14 @@
 182d1fc80    - d ?global_stimulus_behavior_num_children@@3PAEA
 182d1fd10    - d ?global_stimulus_behavior_children@@3PAY0ID@Ucustom_child_entry@@A
 182d23a78    - d ?global_style_vector@@3V?$c_static_flags@$0KA@@@A
+182d23a90    - d ?coordinated_ambush_behavior@@3VJoint_primitive_behavior@@A
+182d23b50    - d ?formation_behavior@@3VJoint_primitive_behavior@@A
+182d23c10    - d ?presearch_behavior@@3VJoint_mutex_group@@A
+182d23cc0    - d ?pursuit_sync_behavior@@3VJoint_primitive_behavior@@A
+182d23d80    - d ?surprise_behavior@@3VJoint_primitive_behavior@@A
+182d23e40    - d ?vehicle_behavior@@3VJoint_primitive_behavior@@A
+182d23f00    - d ?vehicle_flip_behavior@@3VJoint_primitive_behavior@@A
+182d23fc0    - d ?emerge_behavior@@3VJoint_primitive_behavior@@A
 182d24080    - d ?prop_data@@3PEAUs_data_array@@EA
 182d24088    - d ?prop_ref_data@@3PEAUs_data_array@@EA
 182d24090    - d ?tracking_data@@3PEAUs_data_array@@EA

@@ -277,6 +277,9 @@ __declspec(noinline) short vehicle_get_driver_seat(long vehicle_index, long *veh
 long vehicle_get_driver(long vehicle_index);
 bool vehicle_wants_to_move_at_all_costs(long actor_index);
 
+bool action_investigate_perform(long actor_index, behavior_state *data);
+void action_investigate_control(long actor_index, behavior_state *data);
+bool behavior_cure_isolation_perform(long actor_index, behavior_state *data);
 bool pursuit_discard_area(long prop_index);
 bool pursuit_set_area(long prop_index, short zone_index, short area_index);
 __declspec(noinline) short behavior_vehicle_ram_get_desire(long actor_index);
@@ -1437,6 +1440,22 @@ void behavior_log_display(void)
 	}
 }
 
+void behavior_log_reset(void)
+{
+	current_log_entry = 0;
+}
+
+short behavior_alert_get_desire(long actor_index)
+{
+	short result = _desire_possible;
+	return result;
+}
+
+short behavior_alert_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	return k_behavior_return_continue;
+}
+
 #endif
 
 /* ---------- behavior_alert */
@@ -1446,6 +1465,20 @@ bool behavior_alert_activate(long actor_index, behavior_state *data)
 	actor_datum *actor = actor_get(actor_index);
 	actor->state.mode = _actor_mode_combat;
 	return true;
+}
+
+short behavior_ambush_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	return k_behavior_return_none;
+}
+
+bool behavior_ambush_activate(long actor_index, behavior_state *data)
+{
+	return true;
+}
+
+void behavior_ambush_deactivate(long actor_index, behavior_state *data)
+{
 }
 
 /* ---------- behavior_ambush */
@@ -2114,6 +2147,11 @@ void behavior_melee_leaping_charge_control(long actor_index, behavior_state *sta
 	}
 }
 
+bool behavior_melee_leaping_charge_activate(long actor_index, behavior_state *state_data)
+{
+	return melee_activate_helper(actor_index, state_data, true);
+}
+
 void behavior_melee_leaping_charge_deactivate(long actor_index, behavior_state *state_data)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -2491,6 +2529,11 @@ short behavior_coordinated_ambush_select_actors(long actor_index, long jindex, b
 		}
 	}
 	return result;
+}
+
+short behavior_cower_get_desire(long actor_index)
+{
+	return _desire_important;
 }
 
 /* ---------- behavior_cower */
@@ -3128,6 +3171,10 @@ bool behavior_flee_activate(long actor_index, behavior_state *state)
 		actor_say(_dialogue_flee, actor_index, NONE, NONE, NULL);
 	}
 	return result;
+}
+
+void behavior_flee_deactivate(long actor_index, behavior_state *data)
+{
 }
 
 bool behavior_flee_perform(long actor_index, behavior_state *state)
@@ -4162,6 +4209,11 @@ void guard_setup(behavior_state *data, short guard_location_type, short firing_p
 	}
 }
 
+short behavior_guard_get_desire(long actor_index)
+{
+	return _desire_possible;
+}
+
 bool behavior_guard_activate(long actor_index, behavior_state *data)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -4224,6 +4276,21 @@ void behavior_guard_flush_firing_position_indices(long actor_index, behavior_sta
 	}
 }
 
+short sleep_impulse_get_impulse(long actor_index, behavior_state *state)
+{
+	return k_behavior_return_none;
+}
+
+short behavior_idle_get_desire(long actor_index)
+{
+	return _desire_possible;
+}
+
+short behavior_idle_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	return k_behavior_return_continue;
+}
+
 /* ---------- behavior_idle */
 
 bool behavior_idle_activate(long actor_index, behavior_state *data)
@@ -4268,6 +4335,13 @@ short behavior_obey_get_desire(long actor_index)
 		result = _desire_important;
 	}
 	return result;
+}
+
+bool behavior_obey_activate(long actor_index, behavior_state *data)
+{
+	data->obey.child_running = false;
+	data->obey.finished = false;
+	return true;
 }
 
 void behavior_obey_deactivate(long actor_index, behavior_state *data)
@@ -4435,6 +4509,11 @@ void behavior_patrol_control(long actor_index, behavior_state *state)
 	{
 		actor->control.path.destination_orders.scripted_speed = 0.6f;
 	}
+}
+
+short behavior_patrol_next(long actor_index, behavior_state *state, behavior_state *new_data)
+{
+	return k_behavior_return_continue;
 }
 
 /* ---------- behavior_postcombat */
@@ -4948,6 +5027,11 @@ bool behavior_stunned_activate(long actor_index, behavior_state *data)
 	return result;
 }
 
+void behavior_stunned_update(long actor_index, behavior_state *state)
+{
+	state->stunned.ticks--;
+}
+
 void behavior_stunned_control(long actor_index, behavior_state *data)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -4960,6 +5044,16 @@ void behavior_stunned_control(long actor_index, behavior_state *data)
 	actor->orders.combat.shoot_at_target = false;
 	actor->orders.look.aim_type = _aim_type_default;
 	actor->orders.look.aim_direction.type = _direction_specification_movement;
+}
+
+short behavior_stunned_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	long result = k_behavior_return_continue;
+	if (data->stunned.ticks <= 0)
+	{
+		result = k_behavior_return_none;
+	}
+	return result;
 }
 
 /* ---------- behavior_suppress */
@@ -5154,6 +5248,11 @@ bool behavior_surprise_perform(long actor_index, behavior_state *data, joint_sta
 	return result;
 }
 
+void behavior_surprise_update(long actor_index, behavior_state *state, joint_state_datum *jdata)
+{
+	state->joint.surprise.timer--;
+}
+
 void behavior_surprise_control(long actor_index, behavior_state *data, joint_state_datum *jdata)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -5230,6 +5329,10 @@ bool behavior_uncover_activate(long actor_index, behavior_state *state)
 		}
 	}
 	return result;
+}
+
+void behavior_uncover_deactivate(long actor_index, behavior_state *data)
+{
 }
 
 bool action_uncover_perform(long actor_index, behavior_state *state)
@@ -5462,6 +5565,16 @@ void action_uncover_control(long actor_index, behavior_state *state)
 			}
 		}
 	}
+}
+
+short behavior_uncover_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	short result = k_behavior_return_continue;
+	if (data->uncover.finished)
+	{
+		result = k_behavior_return_none;
+	}
+	return result;
 }
 
 /* ---------- behavior_vehicle */
@@ -6542,6 +6655,14 @@ void behavior_vehicle_pickup_control(long actor_index, behavior_state *data)
 	}
 }
 
+void vehicle_pickup_flush_actor(long actor_index, behavior_state *state, long deleted_actor_index)
+{
+	if (state->vehicle_pickup.pickup_actor_index == deleted_actor_index)
+	{
+		state->vehicle_pickup.pickup_actor_index = NONE;
+	}
+}
+
 /* ---------- behavior_vehicle_fight */
 
 short behavior_vehicle_fight_get_desire(long actor_index)
@@ -6556,6 +6677,11 @@ short behavior_vehicle_fight_get_desire(long actor_index)
 		}
 	}
 	return result;
+}
+
+short behavior_vehicle_fight_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	return k_behavior_return_continue;
 }
 
 bool behavior_vehicle_fight_perform(long actor_index, behavior_state *data)
@@ -6633,6 +6759,11 @@ short behavior_wander_get_desire(long actor_index)
 	return result;
 }
 
+short behavior_ready_get_desire(long actor_index)
+{
+	return _desire_important;
+}
+
 bool behavior_ready_activate(long actor_index, behavior_state *data)
 {
 	bool result = false;
@@ -6653,6 +6784,21 @@ bool behavior_ready_activate(long actor_index, behavior_state *data)
 				result = true;
 			}
 		}
+	}
+	return result;
+}
+
+void behavior_ready_deactivate(long actor_index, behavior_state *data)
+{
+}
+
+short behavior_ready_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	data->ready.ticks--;
+	if (data->ready.ticks <= 0)
+	{
+		result = k_behavior_return_none;
 	}
 	return result;
 }
@@ -6710,6 +6856,10 @@ bool behavior_destroy_obstacle_perform(long actor_index, behavior_state *data)
 		}
 	}
 	return result;
+}
+
+void behavior_destroy_obstacle_update(long actor_index, behavior_state *state)
+{
 }
 
 void behavior_destroy_obstacle_control(long actor_index, behavior_state *data)
@@ -6789,6 +6939,34 @@ void behavior_perch_flush_firing_position_indices(long actor_index, behavior_sta
 	}
 }
 
+void behavior_board_flush_prop(long actor_index, behavior_state *data, long pref_index)
+{
+	if (data->vehicle_board.prop_index == pref_index)
+	{
+		data->vehicle_board.prop_index = NONE;
+	}
+}
+
+void behavior_board_flush_object(long actor_index, behavior_state *data, long deleted_object_index)
+{
+	if (data->vehicle_board.vehicle_index == deleted_object_index)
+	{
+		data->vehicle_board.vehicle_index = NONE;
+	}
+}
+
+void behavior_grapple_flush_prop(long actor_index, behavior_state *data, long pref_index)
+{
+	if (data->grapple.pref_index == pref_index)
+	{
+		data->grapple.pref_index = NONE;
+	}
+}
+
+void behavior_grapple_flush_object(long actor_index, behavior_state *data, long deleted_object_index)
+{
+}
+
 /* ---------- behavior_vehicle_board and behavior_grapple */
 
 /* ---------- behavior_stalk */
@@ -6845,6 +7023,22 @@ void behavior_stalk_control(long actor_index, behavior_state *data)
 	actor->orders.move.stationary_crouch = true;
 }
 
+void behavior_stalk_flush_prop(long actor_index, behavior_state *data, long pref_index)
+{
+	if (data->stalk.pref_index == pref_index)
+	{
+		data->stalk.pref_index = NONE;
+	}
+}
+
+void flee_flush_actor(long actor_index, behavior_state *data, long deleted_actor_index)
+{
+	if (data->flee.flee_actor_index == deleted_actor_index)
+	{
+		data->flee.flee_actor_index = NONE;
+	}
+}
+
 /* ---------- behavior_flee and behavior_postcombat */
 
 void flee_flush_firing_position_indices(long actor_index, behavior_state *data, bool dynamic_only)
@@ -6852,6 +7046,14 @@ void flee_flush_firing_position_indices(long actor_index, behavior_state *data, 
 	if (!dynamic_only || FIRING_POSITION_REF_DYNAMIC(data->flee.flee_firing_position_index))
 	{
 		data->flee.flee_firing_position_index = FP_REF_NONE;
+	}
+}
+
+void behavior_postcombat_flush_prop(long actor_index, behavior_state *data, long pref_index)
+{
+	if (data->postcombat.look_prop_index == pref_index)
+	{
+		data->postcombat.look_prop_index = NONE;
 	}
 }
 
@@ -6921,6 +7123,10 @@ bool behavior_pickup_player_activate(long actor_index, behavior_state *data)
 	return result;
 }
 
+void behavior_pickup_player_deactivate(long actor_index, behavior_state *state)
+{
+}
+
 /* ---------- behavior_wander and behavior_flight_wander */
 
 void behavior_wander_control(long actor_index, behavior_state *data)
@@ -6933,6 +7139,17 @@ void behavior_wander_control(long actor_index, behavior_state *data)
 	{
 		actor->control.path.destination_orders.scripted_speed = 0.6f;
 	}
+}
+
+short behavior_wander_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	return k_behavior_return_continue;
+}
+
+short behavior_flight_wander_get_desire(long actor_index)
+{
+	short result = _desire_important;
+	return result;
 }
 
 bool behavior_flight_wander_activate(long actor_index, behavior_state *data)
@@ -6950,6 +7167,29 @@ void behavior_flight_wander_control(long actor_index, behavior_state *data)
 	actor->orders.look.aim_type = _aim_type_facing_fixed;
 	actor->orders.look.aim_direction.type = _direction_specification_vector;
 	actor->orders.look.aim_direction.vector = *global_forward3d;
+}
+
+short behavior_cure_isolation_get_desire(long actor_index)
+{
+	return k_cure_isolation_desire;
+}
+
+short behavior_cure_isolation_next(long actor_index, behavior_state *data, behavior_state *next_data)
+{
+	cure_isolation_data const *state_data = &data->cure_isolation;
+	short result = k_behavior_return_continue;
+	if (state_data->finished)
+	{
+		result = k_behavior_return_none;
+	}
+	return result;
+}
+
+bool behavior_cure_isolation_activate(long actor_index, behavior_state *data)
+{
+	cure_isolation_data *state_data = &data->cure_isolation;
+	state_data->flags = 0;
+	return true;
 }
 
 void behavior_cure_isolation_control(long actor_index, behavior_state *data)
@@ -7090,6 +7330,10 @@ bool behavior_leap_on_cover_perform(long actor_index, behavior_state *state)
 	return result;
 }
 
+void behavior_leap_on_cover_update(long actor_index, behavior_state *state)
+{
+}
+
 void behavior_leap_on_cover_control(long actor_index, behavior_state *state)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -7116,6 +7360,24 @@ void behavior_leap_on_cover_control(long actor_index, behavior_state *state)
 		actor->orders.look.aim_type = _aim_type_facing;
 		actor->orders.look.aim_direction.type = _direction_specification_target;
 	}
+}
+
+void leap_on_cover_flush_object(long actor_index, behavior_state *data, long object_index)
+{
+	if (data->leap_on_cover.object_index == object_index)
+	{
+		data->leap_on_cover.object_index = NONE;
+	}
+}
+
+void behavior_leap_on_cover_flush_structure_indices(long actor_index, behavior_state *data)
+{
+	data->leap_on_cover.object_index = NONE;
+}
+
+short behavior_emerge_get_desire(long actor_index)
+{
+	return _desire_important;
 }
 
 /* ---------- behavior_emerge */
@@ -7268,6 +7530,15 @@ bool emerge_wait_for_actor(long actor_index, long other_actor_index, real *dista
 		*ticks_ref = ticks;
 	}
 	return result;
+}
+
+bool behavior_emerge_perform(long actor_index, behavior_state *data, joint_state_datum *jdata)
+{
+	return true;
+}
+
+void behavior_emerge_update(long actor_index, behavior_state *state, joint_state_datum *jdata)
+{
 }
 
 void behavior_emerge_control(long actor_index, behavior_state *data, joint_state_datum *jdata)
@@ -7441,6 +7712,14 @@ void behavior_coverfriend_control(long actor_index, behavior_state *data)
 				actor->control.accuracy = accuracy_params->ending_accuracy;
 			}
 		}
+	}
+}
+
+void behavior_coverfriend_flush_actor(long actor_index, behavior_state *data, long deleted_actor_index)
+{
+	if (data->cover_friend.cover_friend_actor_index == deleted_actor_index)
+	{
+		data->cover_friend.cover_friend_actor_index = NONE;
 	}
 }
 
@@ -8094,6 +8373,10 @@ bool behavior_deploy_turret_perform(long actor_index, behavior_state *data)
 	return result;
 }
 
+void behavior_deploy_turret_update(long actor_index, behavior_state *state)
+{
+}
+
 void behavior_deploy_turret_control(long actor_index, behavior_state *state)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -8107,6 +8390,14 @@ void behavior_deploy_turret_control(long actor_index, behavior_state *state)
 			actor->orders.look.aim_direction.vector = deploy_data->alignment_vector;
 			actor->orders.move.move_face_exactly = true;
 		}
+	}
+}
+
+void behavior_deploy_turret_flush_object(long actor_index, behavior_state *data, long deleted_object_index)
+{
+	if (data->deploy_turret.deployed_vehicle_index == deleted_object_index)
+	{
+		data->deploy_turret.deployed_vehicle_index = NONE;
 	}
 }
 
@@ -8411,6 +8702,10 @@ bool behavior_vehicle_flip_perform(long actor_index, behavior_state *data, joint
 	return success;
 }
 
+void behavior_vehicle_flip_update(long actor_index, behavior_state *state, joint_state_datum *jdata)
+{
+}
+
 void behavior_vehicle_flip_control(long actor_index, behavior_state *data, joint_state_datum *jdata)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -8455,6 +8750,12 @@ void behavior_vehicle_flip_flush_object(long actor_index, behavior_state *data, 
 		SET_BIT(data->joint.vehicle_flip.flags, _vehicle_flip_target_valid_bit, false);
 		jdata->vehicle_flip.vehicle_index = NONE;
 	}
+}
+
+void behavior_vehicle_flip_flush_structure_indices(long actor_index, behavior_state *data)
+{
+	SET_BIT(data->joint.vehicle_flip.flags, _vehicle_flip_target_valid_bit, false);
+	data->joint.vehicle_flip.target_sector_index = 0;
 }
 
 short behavior_vehicle_flip_get_desire(long actor_index)
@@ -8920,6 +9221,21 @@ short behavior_investigate_next(long actor_index, behavior_state *data, behavior
 	return result;
 }
 
+short behavior_null_get_desire(long actor_index)
+{
+	return _desire_possible;
+}
+
+short behavior_null_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	return k_behavior_return_continue;
+}
+
+short behavior_null_discrete_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	return k_behavior_return_none;
+}
+
 long behavior_pursuit_sync_activate(long actor_index, behavior_state *data)
 {
 	bool result = false;
@@ -9314,6 +9630,10 @@ bool behavior_perch_activate(long actor_index, behavior_state *data)
 	data->perch.perch_ticks = (short)game_seconds_to_ticks_round(perch_time);
 	data->perch.force_ticks = (short)game_seconds_to_ticks_round(force_time);
 	return true;
+}
+
+void behavior_perch_deactivate(long actor_index, behavior_state *state)
+{
 }
 
 short behavior_perch_next(long actor_index, behavior_state *data, behavior_state *new_data)
@@ -10138,6 +10458,10 @@ bool friendly_vehicle(long actor_index, long vehicle_index)
 	return vehicle_is_friendly;
 }
 
+void behavior_vehicle_update(long actor_index, behavior_state *state, joint_state_datum *jdata)
+{
+}
+
 short behavior_board_get_desire(long actor_index)
 {
 	short result = _desire_none;
@@ -10918,6 +11242,11 @@ short behavior_cower_decide(long actor_index, short layer, behavior_state *new_s
 	return result;
 }
 
+void behavior_cower_flush_structure_indices(long actor_index, behavior_state *data)
+{
+	data->cower.has_approach_point = false;
+}
+
 bool actor_action_try_to_evade(long actor_index)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -11001,6 +11330,16 @@ bool behavior_postcombat_activate(long actor_index, behavior_state *data)
 	state_data->timeout = (short)game_seconds_to_ticks_round(timeout_seconds);
 	actor->memory.postcombat_flags = 0;
 	return true;
+}
+
+short behavior_postcombat_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	short result = k_behavior_return_continue;
+	if (data->postcombat.finished)
+	{
+		result = _postpostcombat_behavior;
+	}
+	return result;
 }
 
 long behavior_presearch_activate(long actor_index, behavior_state *data)
@@ -11503,10 +11842,36 @@ short danger_vehicle_exit_get_impulse(long actor_index, behavior_state *new_data
 	return k_behavior_return_none;
 }
 
+void behavior_pickup_player_flush_prop(long actor_index, behavior_state *state, long pref_index)
+{
+	if (state->player_pickup.pref_index == pref_index)
+	{
+		state->player_pickup.pref_index = NONE;
+	}
+}
+
 Behavior_impulse::Behavior_impulse(short index, long condition_flags, short (*get_impulse)(long, behavior_state *)) :
 	Behavior_header(index, _behavior_type_impulse, condition_flags)
 {
 	this->get_impulse = get_impulse;
+}
+
+Mutex_group::Mutex_group(
+	short index,
+	long condition_flags,
+	short (*get_desire)(long),
+	short (*next)(long, behavior_state *, behavior_state *),
+	bool (*activate)(long, behavior_state *),
+	void (*deactivate)(long, behavior_state *),
+	short parent,
+	short (*decide)(long, short, behavior_state *),
+	short num_children,
+	child_entry *children) :
+	Behavior(index, _behavior_type_mutex, condition_flags, get_desire, next, activate, deactivate, parent)
+{
+	this->decide = decide;
+	this->num_children = num_children;
+	this->children = children;
 }
 
 Mutex_group::Mutex_group(
@@ -11608,6 +11973,11 @@ __declspec(noinline) short behavior_destroy_cover_get_desire(long actor_index)
 	return result;
 }
 
+bool behavior_destroy_cover_activate(long actor_index, behavior_state *data)
+{
+	return true;
+}
+
 short behavior_destroy_cover_next(long actor_index, behavior_state *data, behavior_state *next_data)
 {
 	short result = k_behavior_return_none;
@@ -11616,6 +11986,15 @@ short behavior_destroy_cover_next(long actor_index, behavior_state *data, behavi
 		result = k_behavior_return_continue;
 	}
 	return result;
+}
+
+bool behavior_destroy_cover_perform(long actor_index, behavior_state *data)
+{
+	return true;
+}
+
+void behavior_destroy_cover_update(long actor_index, behavior_state *state)
+{
 }
 
 short behavior_engage_next(long actor_index, behavior_state *data, behavior_state *new_data)
@@ -12178,6 +12557,14 @@ short behavior_vehicle_cover_get_desire(long actor_index)
 	return desire;
 }
 
+bool behavior_vehicle_cover_activate(long actor_index, behavior_state *data)
+{
+	vehicle_cover_data *vehicle_cover_data = &data->vehicle_cover;
+	vehicle_cover_data->path_begun = false;
+	vehicle_cover_data->safe_ticks = 0;
+	return true;
+}
+
 short behavior_vehicle_cover_next(long actor_index, behavior_state *data, behavior_state *new_data)
 {
 	short result = k_behavior_return_none;
@@ -12355,6 +12742,20 @@ short behavior_pickup_player_next(long actor_index, behavior_state *data, behavi
 	return result;
 }
 
+bool behavior_pickup_player_perform(long actor_index, behavior_state *data)
+{
+	return true;
+}
+
+void behavior_pickup_player_control(long actor_index, behavior_state *data)
+{
+}
+
+bool behavior_wander_activate(long actor_index, behavior_state *data)
+{
+	return true;
+}
+
 bool behavior_wander_perform(long actor_index, behavior_state *data)
 {
 	bool result = true;
@@ -12413,6 +12814,53 @@ short behavior_postcombat_get_desire(long actor_index)
 			result = _desire_important;
 		}
 	}
+	return result;
+}
+
+short behavior_postcombat_decide(long actor_index, short layer, behavior_state *new_state_data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	behavior_state *data = &actor->state.behavior_states[layer];
+	postcombat_state_data *postcombat_data = &data->postcombat;
+	short result = k_behavior_return_none;
+
+	postcombat_data->wait_ticks++;
+	postcombat_data->timeout--;
+	result = postcombat_decide(actor_index, layer, new_state_data);
+
+	if (postcombat_data->timeout <= 0)
+	{
+		postcombat_data->timeout = 0;
+		if (data->selected_child != NONE)
+		{
+			behavior_state *child_state = &actor->state.behavior_states[layer + 1];
+			if (child_state->behavior_index == _guard_behavior)
+			{
+				postcombat_data->finished = true;
+			}
+		}
+	}
+
+	if (postcombat_data->wait_ticks >= game_seconds_integer_to_ticks(8) && !postcombat_data->post_combat_vocalized && actor->meta.clump_index != NONE)
+	{
+		short postcombat_result = clump_calculate_postombat_result(actor->meta.clump_index);
+		short dialogue_type;
+		switch (postcombat_result)
+		{
+		case _clump_postcombat_neutral:
+			dialogue_type = _dialogue_postcombat_neutral;
+			break;
+		case _clump_postcombat_won:
+			dialogue_type = _dialogue_postcombat_win;
+			break;
+		case _clump_postcombat_lost:
+			dialogue_type = _dialogue_postcombat_lose;
+			break;
+		}
+		actor_say(dialogue_type, actor_index, NONE, NONE, NULL);
+		postcombat_data->post_combat_vocalized = true;
+	}
+
 	return result;
 }
 
@@ -12505,6 +12953,24 @@ short behavior_retreat_decide(long actor_index, short layer, behavior_state *new
 	actor_datum *actor = actor_get(actor_index);
 	actor->state.mode = _actor_mode_retreat;
 	return behavior_decide_prioritized(actor_index, layer, new_state_data);
+}
+
+void retreat_flush_prop(long actor_index, behavior_state *data, long pref_index)
+{
+	if (data->retreat.retreat_prop_index == pref_index)
+	{
+		data->retreat.retreat_prop_index = NONE;
+	}
+}
+
+short behavior_root_get_desire(long actor_index)
+{
+	return _desire_possible;
+}
+
+short behavior_root_next(long actor_index, behavior_state *data, behavior_state *new_data)
+{
+	return k_behavior_return_continue;
 }
 
 short coverme_investigate_get_impulse(long actor_index, behavior_state *new_data)
@@ -12765,6 +13231,11 @@ void retreat_setup(behavior_state *data, long prop_index, short dialogue_type)
 	data->retreat.initialized = true;
 }
 
+short behavior_retreat_get_desire(long actor_index)
+{
+	return _desire_none;
+}
+
 short impulse_danger_retreat_get_impulse(long actor_index, behavior_state *new_data)
 {
 	short result = k_behavior_return_none;
@@ -12960,6 +13431,11 @@ bool pursuit_set_area(long prop_index, short zone_index, short area_index)
 		result = true;
 	}
 	return result;
+}
+
+short behavior_pursuit_sync_get_desire(long actor_index)
+{
+	return _desire_important;
 }
 
 short stuck_with_grenade_berserk_get_impulse(long actor_index, behavior_state *new_data)
@@ -13638,6 +14114,10 @@ bool behavior_follow_perform(long actor_index, behavior_state *data)
 	return true;
 }
 
+void behavior_follow_update(long actor_index, behavior_state *state)
+{
+}
+
 short behavior_postombat_approach_next(long actor_index, behavior_state *state, behavior_state *next_data)
 {
 	short result = k_behavior_return_continue;
@@ -13728,6 +14208,18 @@ bool behavior_postombat_approach_perform(long actor_index, behavior_state *state
 		}
 	}
 	return result;
+}
+
+void behavior_postombat_approach_control(long actor_index, behavior_state *data)
+{
+}
+
+void behavior_postcombat_approach_flush_actor(long actor_index, behavior_state *data, long deleted_actor_index)
+{
+	if (data->postcombat_approach.approach_actor_index == deleted_actor_index)
+	{
+		data->postcombat_approach.approach_actor_index = NONE;
+	}
 }
 
 short behavior_presearch_decide(long actor_index, short layer, behavior_state *new_state_data, joint_state_datum *jstate)
@@ -13950,6 +14442,11 @@ short impulse_vulnerable_enemy_ambush_get_impulse(long actor_index, behavior_sta
 	return result;
 }
 
+short behavior_coordinated_ambush_get_desire(long actor_index)
+{
+	return _desire_important;
+}
+
 short postcombat_decide(long actor_index, short layer, behavior_state *new_state_data)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -13977,6 +14474,11 @@ short postcombat_decide(long actor_index, short layer, behavior_state *new_state
 		}
 	}
 	return result;
+}
+
+void postcombat_flush_structure_indices(long actor_index, behavior_state *data)
+{
+	data->postcombat.sector_index = NONE;
 }
 
 short proximity_self_preserve_get_impulse(long actor_index, behavior_state *new_data)
@@ -14167,6 +14669,10 @@ bool behavior_stalk_perform(long actor_index, behavior_state *data)
 	return result;
 }
 
+void behavior_stalk_update(long actor_index, behavior_state *state)
+{
+}
+
 short behavior_suppress_next(long actor_index, behavior_state *data, behavior_state *next_data)
 {
 	short result = k_behavior_return_none;
@@ -14257,6 +14763,11 @@ short behavior_vehicle_avoid_next(long actor_index, behavior_state *data, behavi
 		}
 	}
 	return result;
+}
+
+bool behavior_vehicle_avoid_perform(long actor_index, behavior_state *data)
+{
+	return true;
 }
 
 short behavior_vehicle_pickup_next(long actor_index, behavior_state *data, behavior_state *next_data)
@@ -14493,6 +15004,11 @@ short exposed_rear_cover_get_impulse(long actor_index, behavior_state *new_data)
 		}
 	}
 	return result;
+}
+
+short behavior_self_preservation_get_desire(long actor_index)
+{
+	return _desire_none;
 }
 
 short impulse_evasion_get_impulse(long actor_index, behavior_state *new_data)
@@ -14872,3 +15388,1351 @@ short vehicle_entry_engage_get_impulse(long actor_index, behavior_state *new_dat
 	}
 	return result;
 }
+
+/* ---------- behaviors */
+
+static long const ambush_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const dive_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const avoid_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const melee_charge_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_certain, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const leaping_melee_charge_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_certain, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const vehicle_charge_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_certain, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver);
+static long const vehicle_cover_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver);
+static long const impulse_proximity_ambush_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const cower_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const impulse_danger_crouch_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const impulse_grenade_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const behavior_formation_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const idle_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_idle) | ALL_VEHICLE_CONDITIONS;
+static long const investigate_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const shoot_corpse_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const check_friend_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const postcombat_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_active) | ALL_VEHICLE_CONDITIONS;
+static long const presearch_uncover_impulse_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const impulse_grenade_uncover_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const presearch_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const impulse_danger_retreat_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const impulse_low_shield_retreat_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const impulse_nowhere_to_run_ambush_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const search_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const pursuit_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const proximity_melee_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_visible, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const damage_vehicle_cover_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_definite, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver);
+static long const danger_cover_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_definite, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const exposed_rear_cover_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_definite, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver);
+static long const stunned_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const suppress_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const uncover_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const impulse_vehicle_turtle_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver);
+static long const impulse_vehicle_entry_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const impulse_vehicle_entry_engage_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const vehicle_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const vehicle_exit_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_passenger);
+static long const impulse_danger_vehicle_exit_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver) | VEHICLE_CONDITION(_vehicle_passenger);
+static long const vehicle_fight_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_visible, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver);
+static long const ready_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_passenger);
+static long const alert_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const vehicle_avoid_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver);
+static long const vehicle_ram_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver);
+static long const cover_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const impulse_vulnerable_enemy_ambush_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const coordinated_ambush_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const impulse_anti_vehicle_grenade_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const impulse_evasion_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_visible, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const engage_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const fight_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_passenger);
+static long const flee_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const follow_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const overheated_weapon_retreat_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_visible, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const impulse_scary_target_retreat_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const impulse_proximity_retreat_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const retreat_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const postsearch_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_certain) | VEHICLE_CONDITION(_vehicle_none);
+static long const pursuit_sync_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const self_preservation_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const surprise_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_visible, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const vehicle_flip_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_alert, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const destroy_obstacle_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const destroy_cover_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const leap_on_cover_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const emerge_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+static long const coverfriend_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_idle, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver);
+static long const board_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_uninspected, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS;
+static long const stalk_condition_flags = COMBAT_STATUS_CONDITIONS(_actor_combat_status_visible, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none);
+
+child_entry behavior_alert_children[] =
+{
+	{ _vehicle_engage_patrol_impulse, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_engage_wander_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	/* the original leaves the timer at 0, so this entry also sets the timer of the vehicle entry */
+	{ _guard_behavior, false, _vehicle_impulse_check_timer, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_ambush_children[] =
+{
+	{ _null_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_cower_children[] =
+{
+	{ _vulnerable_enemy_ambush_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _proximity_ambush_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _flee_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _coordinated_ambush_behavior, true, _coordinated_ambush_check_timer, 2.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_engage_children[] =
+{
+	{ _evasion_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _danger_cover_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _damage_vehicle_cover_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _exposed_rear_cover_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _player_endangered_cover_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _scary_target_self_preservation_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _unreachable_enemy_self_preservation_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _stalk_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _board_behavior, true, _vehicle_board_timer, 1.0f, NULL, _child_entry_pre },
+	{ _proximity_self_preserve_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _grenade_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _anti_vehicle_grenade_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _surprise_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_entry_engage_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _melee_leaping_charge_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _melee_charge_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _danger_crouch_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _fight_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_avoid_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_charge_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_fight_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _presearch_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _search_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _berserk_wander_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_engage_patrol_impulse, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_engage_wander_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _guard_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_idle_children[] =
+{
+	{ _sleep_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _patrol_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _wander_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _guard_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _null_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_postcombat_children[] =
+{
+	{ _shoot_corpse_behavior, false, _child_entry_timer_once, -1.0f, NULL, _child_entry_pre },
+	{ _guard_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_postpostcombat_children[] =
+{
+	{ _check_friend_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _postcombat_approach_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _guard_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_presearch_children[] =
+{
+	{ _leap_on_cover_behavior, false, _child_entry_timer_once, -1.0f, NULL, _child_entry_pre },
+	{ _grenade_uncover_impulse, false, _grenade_uncover_check_timer, 1.0f, NULL, _child_entry_pre },
+	{ _destroy_cover_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _presearch_uncover_impulse, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _suppress_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _guard_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_retreat_children[] =
+{
+	{ _retreat_grenade_impulse, true, _child_entry_timer_once, -1.0f, NULL, _child_entry_pre },
+	{ _flee_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _nowhere_to_run_ambush_impulse, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _cower_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_root_children[] =
+{
+	{ _stunned_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _obey_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _dive_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _smash_obstacle_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _retreat_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _overheated_weapon_retreat_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _low_shield_retreat_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _scary_target_retreat_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _danger_retreat_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _proximity_retreat_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _avoid_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _danger_vehicle_exit_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _pickup_player_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_turtle_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_exit_impulse, true, _self_preserve_vehicle_exit_timer, 1.0f, NULL, _child_entry_pre },
+	{ _self_preservation_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_entry_impulse, true, _vehicle_impulse_check_timer, 0.5f, NULL, _child_entry_pre },
+	{ _vehicle_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_reentry_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_flip_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_pickup_behavior, true, _vehicle_pickup_timer, 2.5f, NULL, _child_entry_pre },
+	{ _engage_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_avoid_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _postcombat_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _alert_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _idle_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_search_children[] =
+{
+	{ _uncover_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _coverme_investigate_impulse, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _investigate_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _pursuit_sync_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _find_pursuit_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_self_preservation_children[] =
+{
+	{ _board_behavior, true, _vehicle_board_timer, 1.0f, NULL, _child_entry_pre },
+	{ _proximity_melee_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _anti_vehicle_grenade_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _danger_crouch_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_avoid_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _evasion_impulse, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _vehicle_cover_behavior, true, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+	{ _cover_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+child_entry behavior_ready_children[] =
+{
+	{ _null_behavior, false, _child_entry_timer_none, 0.0f, NULL, _child_entry_pre },
+};
+
+static Mutex_group alert_behavior(
+	_alert_behavior,
+	alert_condition_flags,
+	behavior_alert_get_desire,
+	behavior_alert_next,
+	behavior_alert_activate,
+	NULL,
+	NONE,
+	behavior_decide_prioritized,
+	NUMBEROF(behavior_alert_children),
+	behavior_alert_children);
+
+Mutex_group ambush_behavior(
+	_ambush_behavior,
+	ambush_condition_flags,
+	NULL,
+	behavior_ambush_next,
+	behavior_ambush_activate,
+	behavior_ambush_deactivate,
+	_root_behavior,
+	behavior_ambush_decide,
+	NUMBEROF(behavior_ambush_children),
+	behavior_ambush_children);
+
+Behavior_impulse dive_impulse(_dive_impulse, dive_condition_flags, dive_get_impulse);
+
+Primitive_behavior avoid_behavior(
+	_avoid_behavior,
+	avoid_condition_flags,
+	behavior_avoid_get_desire,
+	behavior_avoid_next,
+	NULL,
+	NULL,
+	NONE,
+	behavior_avoid_perform,
+	NULL,
+	behavior_avoid_control);
+
+Primitive_behavior vehicle_avoid_behavior(
+	_vehicle_avoid_behavior,
+	vehicle_avoid_condition_flags,
+	behavior_vehicle_avoid_get_desire,
+	behavior_vehicle_avoid_next,
+	behavior_vehicle_avoid_activate,
+	NULL,
+	NONE,
+	behavior_vehicle_avoid_perform,
+	NULL,
+	behavior_vehicle_avoid_control);
+
+static Behavior_impulse last_man_berserk_impulse(_last_man_berserk_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none), last_man_berserk_get_impulse);
+
+static Behavior_impulse stuck_with_grenade_berserk_impulse(_stuck_with_grenade_berserk_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none), stuck_with_grenade_berserk_get_impulse);
+
+Primitive_behavior melee_charge_behavior(
+	_melee_charge_behavior,
+	melee_charge_condition_flags,
+	behavior_melee_charge_get_desire,
+	charge_children_next,
+	behavior_melee_charge_activate,
+	behavior_melee_charge_deactivate,
+	NONE,
+	behavior_melee_charge_perform,
+	NULL,
+	behavior_melee_charge_control);
+
+Primitive_behavior melee_leaping_charge_behavior(
+	_melee_leaping_charge_behavior,
+	leaping_melee_charge_condition_flags,
+	behavior_melee_leaping_charge_get_desire,
+	charge_children_next,
+	behavior_melee_leaping_charge_activate,
+	behavior_melee_leaping_charge_deactivate,
+	NONE,
+	behavior_melee_leaping_charge_perform,
+	behavior_melee_leaping_charge_update,
+	behavior_melee_leaping_charge_control);
+
+Primitive_behavior vehicle_ram_behavior(
+	_vehicle_ram_behavior,
+	vehicle_ram_condition_flags,
+	behavior_vehicle_ram_get_desire,
+	behavior_vehicle_ram_next,
+	behavior_vehicle_ram_activate,
+	NULL,
+	NONE,
+	behavior_vehicle_ram_perform,
+	NULL,
+	behavior_vehicle_ram_control);
+
+Primitive_behavior vehicle_charge_behavior(
+	_vehicle_charge_behavior,
+	vehicle_charge_condition_flags,
+	behavior_vehicle_charge_get_desire,
+	behavior_vehicle_charge_next,
+	behavior_vehicle_charge_activate,
+	behavior_vehicle_charge_deactivate,
+	NONE,
+	behavior_vehicle_charge_perform,
+	NULL,
+	behavior_vehicle_charge_control);
+
+Primitive_behavior cover_peek_behavior(
+	_cover_peek_behavior,
+	cover_condition_flags,
+	NULL,
+	behavior_cover_peek_next,
+	behavior_cover_peek_activate,
+	behavior_cover_peek_deactivate,
+	NONE,
+	behavior_cover_peek_perform,
+	behavior_cover_peek_update,
+	behavior_cover_peek_control);
+
+Primitive_behavior cover_behavior(
+	_cover_behavior,
+	cover_condition_flags,
+	behavior_cover_get_desire,
+	behavior_cover_next,
+	behavior_cover_activate,
+	behavior_cover_deactivate,
+	NONE,
+	behavior_cover_perform,
+	behavior_cover_update,
+	behavior_cover_control,
+	NULL,
+	NULL,
+	NULL,
+	cover_flush_structure_indices,
+	NULL,
+	NULL);
+
+Primitive_behavior vehicle_cover_behavior(
+	_vehicle_cover_behavior,
+	vehicle_cover_condition_flags,
+	behavior_vehicle_cover_get_desire,
+	behavior_vehicle_cover_next,
+	behavior_vehicle_cover_activate,
+	NULL,
+	NONE,
+	behavior_vehicle_cover_perform,
+	NULL,
+	behavior_vehicle_cover_control);
+
+Behavior_impulse proximity_ambush_impulse(_proximity_ambush_impulse, impulse_proximity_ambush_condition_flags, impulse_proximity_ambush_get_impulse);
+
+Behavior_impulse vulnerable_enemy_ambush_impulse(_vulnerable_enemy_ambush_impulse, impulse_vulnerable_enemy_ambush_condition_flags, impulse_vulnerable_enemy_ambush_get_impulse);
+
+Joint_primitive_behavior coordinated_ambush_behavior(
+	_coordinated_ambush_behavior,
+	coordinated_ambush_condition_flags,
+	behavior_coordinated_ambush_get_desire,
+	behavior_coordinated_ambush_next,
+	behavior_coordinated_ambush_activate,
+	NULL,
+	NONE,
+	NULL,
+	NULL,
+	NULL,
+	behavior_coordinated_ambush_select_actors,
+	2,
+	MAX_JOINT_PARTICIPANTS,
+	1.0f);
+
+Mutex_group cower_behavior(
+	_cower_behavior,
+	cower_condition_flags,
+	behavior_cower_get_desire,
+	behavior_cower_next,
+	behavior_cower_activate,
+	NULL,
+	NONE,
+	behavior_cower_decide,
+	NUMBEROF(behavior_cower_children),
+	behavior_cower_children,
+	NULL,
+	NULL,
+	NULL,
+	behavior_cower_flush_structure_indices,
+	NULL,
+	NULL);
+
+Behavior_impulse berserk_wander_impulse(_berserk_wander_impulse, NONE, berserk_wander_get_impulse);
+
+Behavior_impulse danger_crouch_impulse(_danger_crouch_impulse, impulse_danger_crouch_condition_flags, danger_crouch_get_impulse);
+
+Behavior_impulse anti_vehicle_grenade_impulse(_anti_vehicle_grenade_impulse, impulse_anti_vehicle_grenade_condition_flags, impulse_anti_vehicle_grenade_get_impulse);
+
+Behavior_impulse grenade_impulse(_grenade_impulse, impulse_grenade_condition_flags, impulse_grenade_get_impulse);
+
+Behavior_impulse evasion_impulse(_evasion_impulse, impulse_evasion_condition_flags, impulse_evasion_get_impulse);
+
+Mutex_group engage_behavior(
+	_engage_behavior,
+	engage_condition_flags,
+	behavior_engage_get_desire,
+	behavior_engage_next,
+	behavior_engage_activate,
+	NULL,
+	_root_behavior,
+	behavior_engage_decide,
+	NUMBEROF(behavior_engage_children),
+	behavior_engage_children);
+
+Primitive_behavior fight_behavior(
+	_fight_behavior,
+	fight_condition_flags,
+	behavior_fight_get_desire,
+	behavior_fight_next,
+	behavior_fight_activate,
+	NULL,
+	NONE,
+	behavior_fight_perform,
+	behavior_fight_update,
+	behavior_fight_control);
+
+Primitive_behavior flee_behavior(
+	_flee_behavior,
+	flee_condition_flags,
+	behavior_flee_get_desire,
+	behavior_flee_next,
+	behavior_flee_activate,
+	behavior_flee_deactivate,
+	_retreat_behavior,
+	behavior_flee_perform,
+	behavior_flee_update,
+	behavior_flee_control,
+	flee_flush_actor,
+	NULL,
+	NULL,
+	NULL,
+	flee_flush_firing_position_indices,
+	NULL);
+
+Primitive_behavior follow_behavior(
+	_follow_behavior,
+	follow_condition_flags,
+	behavior_follow_get_desire,
+	behavior_follow_next,
+	behavior_follow_activate,
+	NULL,
+	NONE,
+	behavior_follow_perform,
+	behavior_follow_update,
+	behavior_follow_control);
+
+Joint_primitive_behavior formation_behavior(
+	_formation_behavior,
+	behavior_formation_condition_flags,
+	behavior_formation_get_desire,
+	behavior_formation_next,
+	behavior_formation_activate,
+	NULL,
+	NONE,
+	behavior_formation_perform,
+	NULL,
+	behavior_formation_control,
+	behavior_formation_select_actors,
+	3,
+	MAX_JOINT_PARTICIPANTS,
+	1.0f);
+
+Primitive_behavior guard_behavior(
+	_guard_behavior,
+	NONE,
+	behavior_guard_get_desire,
+	behavior_guard_next,
+	behavior_guard_activate,
+	NULL,
+	NONE,
+	behavior_guard_perform,
+	NULL,
+	behavior_guard_control,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	behavior_guard_flush_firing_position_indices,
+	NULL);
+
+Behavior_impulse sleep_impulse(_sleep_impulse, NONE, sleep_impulse_get_impulse);
+
+Mutex_group idle_behavior(
+	_idle_behavior,
+	idle_condition_flags,
+	behavior_idle_get_desire,
+	behavior_idle_next,
+	behavior_idle_activate,
+	NULL,
+	NONE,
+	behavior_decide_prioritized,
+	NUMBEROF(behavior_idle_children),
+	behavior_idle_children);
+
+Primitive_behavior investigate_behavior(
+	_investigate_behavior,
+	investigate_condition_flags,
+	behavior_investigate_get_desire,
+	behavior_investigate_next,
+	behavior_investigate_activate,
+	NULL,
+	NONE,
+	action_investigate_perform,
+	NULL,
+	action_investigate_control);
+
+static Primitive_behavior null_behavior(
+	_null_behavior,
+	NONE,
+	behavior_null_get_desire,
+	behavior_null_next,
+	NULL,
+	NULL,
+	NONE,
+	NULL,
+	NULL,
+	NULL);
+
+static Primitive_behavior null_discrete_behavior(
+	_null_discrete_behavior,
+	NONE,
+	behavior_null_get_desire,
+	behavior_null_discrete_next,
+	NULL,
+	NULL,
+	NONE,
+	NULL,
+	NULL,
+	NULL);
+
+Mutex_group obey_behavior(
+	_obey_behavior,
+	NONE,
+	behavior_obey_get_desire,
+	behavior_obey_next,
+	behavior_obey_activate,
+	behavior_obey_deactivate,
+	NONE,
+	behavior_obey_decide,
+	0,
+	NULL);
+
+static Primitive_behavior patrol_behavior(
+	_patrol_behavior,
+	COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver),
+	behavior_patrol_get_desire,
+	behavior_patrol_next,
+	behavior_patrol_activate,
+	NULL,
+	NONE,
+	behavior_patrol_perform,
+	NULL,
+	behavior_patrol_control);
+
+Primitive_behavior shoot_corpse_behavior(
+	_shoot_corpse_behavior,
+	shoot_corpse_condition_flags,
+	behavior_shoot_corpse_get_desire,
+	behavior_shoot_corpse_next,
+	behavior_shoot_corpse_activate,
+	NULL,
+	NONE,
+	postcombat_behavior_perform,
+	NULL,
+	behavior_shoot_corpse_control,
+	NULL,
+	behavior_postcombat_flush_prop,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+Primitive_behavior check_friend_behavior(
+	_check_friend_behavior,
+	check_friend_condition_flags,
+	behavior_check_friend_get_desire,
+	post_combat_behavior_next,
+	behavior_check_friend_activate,
+	NULL,
+	NONE,
+	postcombat_behavior_perform,
+	NULL,
+	behavior_check_friend_control,
+	NULL,
+	behavior_postcombat_flush_prop,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+Primitive_behavior postcombat_approach_behavior(
+	_postcombat_approach_behavior,
+	COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none),
+	behavior_postombat_approach_get_desire,
+	behavior_postombat_approach_next,
+	behavior_postombat_approach_activate,
+	NULL,
+	NONE,
+	behavior_postombat_approach_perform,
+	NULL,
+	behavior_postombat_approach_control,
+	behavior_postcombat_approach_flush_actor,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+Mutex_group postcombat_behavior(
+	_postcombat_behavior,
+	postcombat_condition_flags,
+	behavior_postcombat_get_desire,
+	behavior_postcombat_next,
+	behavior_postcombat_activate,
+	NULL,
+	NONE,
+	behavior_postcombat_decide,
+	NUMBEROF(behavior_postcombat_children),
+	behavior_postcombat_children,
+	NULL,
+	behavior_postcombat_flush_prop,
+	NULL,
+	postcombat_flush_structure_indices,
+	NULL,
+	NULL);
+
+Mutex_group postpostcombat_behavior(
+	_postpostcombat_behavior,
+	postcombat_condition_flags,
+	NULL,
+	NULL,
+	behavior_postpostcombat_activate,
+	NULL,
+	NONE,
+	postcombat_decide,
+	NUMBEROF(behavior_postpostcombat_children),
+	behavior_postpostcombat_children,
+	NULL,
+	behavior_postcombat_flush_prop,
+	NULL,
+	postcombat_flush_structure_indices,
+	NULL,
+	NULL);
+
+Behavior_impulse presearch_uncover_impulse(_presearch_uncover_impulse, presearch_uncover_impulse_condition_flags, presearch_uncover_get_impulse);
+
+Behavior_impulse grenade_uncover_impulse(_grenade_uncover_impulse, impulse_grenade_uncover_condition_flags, impulse_grenade_uncover_get_impulse);
+
+Joint_mutex_group presearch_behavior(
+	_presearch_behavior,
+	presearch_condition_flags,
+	behavior_presearch_get_desire,
+	behavior_presearch_next,
+	behavior_presearch_activate,
+	behavior_presearch_deactivate,
+	NONE,
+	behavior_presearch_decide,
+	NUMBEROF(behavior_presearch_children),
+	behavior_presearch_children,
+	behavior_presearch_select_actors,
+	1,
+	MAX_JOINT_PARTICIPANTS,
+	50.0f,
+	NULL,
+	behavior_presearch_flush_prop,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+Behavior_impulse overheated_weapon_retreat_impulse(_overheated_weapon_retreat_impulse, overheated_weapon_retreat_condition_flags, overheated_weapon_retreat_get_impulse);
+
+Behavior_impulse surprise_retreat_impulse(_surprise_retreat_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none), surprise_retreat_get_impulse);
+
+Behavior_impulse scary_target_retreat_impulse(_scary_target_retreat_impulse, impulse_scary_target_retreat_condition_flags, impulse_scary_target_retreat_get_impulse);
+
+Behavior_impulse danger_retreat_impulse(_danger_retreat_impulse, impulse_danger_retreat_condition_flags, impulse_danger_retreat_get_impulse);
+
+Behavior_impulse low_shield_retreat_impulse(_low_shield_retreat_impulse, impulse_low_shield_retreat_condition_flags, impulse_low_shield_retreat_get_impulse);
+
+Behavior_impulse proximity_retreat_impulse(_proximity_retreat_impulse, impulse_proximity_retreat_condition_flags, impulse_proximity_retreat_get_impulse);
+
+Behavior_impulse leader_dead_retreat_impulse(_leader_dead_retreat_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none), leader_dead_retreat_get_impulse);
+
+Behavior_impulse peer_dead_retreat_impulse(_peer_dead_retreat_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none), peer_dead_retreat_get_impulse);
+
+Behavior_impulse nowhere_to_run_ambush_impulse(_nowhere_to_run_ambush_impulse, impulse_nowhere_to_run_ambush_condition_flags, impulse_nowhere_to_run_ambush_get_impulse);
+
+Behavior_impulse retreat_grenade_impulse(_retreat_grenade_impulse, NONE, retreat_grenade_get_impulse);
+
+Mutex_group retreat_behavior(
+	_retreat_behavior,
+	retreat_condition_flags,
+	behavior_retreat_get_desire,
+	behavior_retreat_next,
+	behavior_retreat_activate,
+	behavior_retreat_deactivate,
+	_root_behavior,
+	behavior_retreat_decide,
+	NUMBEROF(behavior_retreat_children),
+	behavior_retreat_children,
+	NULL,
+	retreat_flush_prop,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+Mutex_group root_behavior(
+	_root_behavior,
+	NONE,
+	behavior_root_get_desire,
+	behavior_root_next,
+	NULL,
+	NULL,
+	NONE,
+	behavior_decide_prioritized,
+	NUMBEROF(behavior_root_children),
+	behavior_root_children);
+
+Behavior_impulse coverme_investigate_impulse(_coverme_investigate_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none), coverme_investigate_get_impulse);
+
+Mutex_group search_behavior(
+	_search_behavior,
+	search_condition_flags,
+	behavior_search_get_desire,
+	behavior_search_next,
+	behavior_search_activate,
+	behavior_search_deactivate,
+	NONE,
+	behavior_search_decide,
+	NUMBEROF(behavior_search_children),
+	behavior_search_children);
+
+Primitive_behavior postsearch_behavior(
+	_postsearch_behavior,
+	postsearch_condition_flags,
+	NULL,
+	behavior_postsearch_next,
+	behavior_postsearch_activate,
+	NULL,
+	NONE,
+	action_postsearch_perform,
+	NULL,
+	behavior_postsearch_control);
+
+Joint_primitive_behavior pursuit_sync_behavior(
+	_pursuit_sync_behavior,
+	pursuit_sync_condition_flags,
+	behavior_pursuit_sync_get_desire,
+	behavior_pursuit_sync_next,
+	behavior_pursuit_sync_activate,
+	NULL,
+	NONE,
+	NULL,
+	NULL,
+	behavior_pursuit_sync_control,
+	behavior_pursuit_sync_select_actors,
+	2,
+	MAX_JOINT_PARTICIPANTS,
+	150.0f,
+	NULL,
+	NULL,
+	behavior_pursuit_sync_flush_object,
+	behavior_pursuit_sync_flush_structure_indices,
+	NULL,
+	NULL);
+
+Primitive_behavior find_pursuit_behavior(
+	_find_pursuit_behavior,
+	pursuit_condition_flags,
+	behavior_pursuit_get_desire,
+	behavior_pursuit_next,
+	behavior_pursuit_activate,
+	NULL,
+	NONE,
+	NULL,
+	NULL,
+	behavior_pursuit_control);
+
+Behavior_impulse scary_target_self_preservation_impulse(_scary_target_self_preservation_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none), scary_target_self_preservation_get_impulse);
+
+Behavior_impulse unreachable_enemy_self_preservation_impulse(_unreachable_enemy_self_preservation_impulse, NONE, unreachable_enemy_self_preservation_get_impulse);
+
+Behavior_impulse proximity_melee_impulse(_proximity_melee_impulse, proximity_melee_condition_flags, proximity_melee_get_impulse);
+
+Behavior_impulse proximity_self_preserve_impulse(_proximity_self_preserve_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none), proximity_self_preserve_get_impulse);
+
+Behavior_impulse damage_vehicle_cover_impulse(_damage_vehicle_cover_impulse, damage_vehicle_cover_condition_flags, damage_vehicle_cover_get_impulse);
+
+Behavior_impulse danger_cover_impulse(_danger_cover_impulse, danger_cover_condition_flags, danger_cover_get_impulse);
+
+static Behavior_impulse player_endangered_cover_impulse(_player_endangered_cover_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver), player_endangered_cover_get_impulse);
+
+Behavior_impulse exposed_rear_cover_impulse(_exposed_rear_cover_impulse, exposed_rear_cover_condition_flags, exposed_rear_cover_get_impulse);
+
+Mutex_group self_preservation_behavior(
+	_self_preservation_behavior,
+	self_preservation_condition_flags,
+	behavior_self_preservation_get_desire,
+	behavior_self_preservation_next,
+	behavior_self_preservation_activate,
+	NULL,
+	_root_behavior,
+	behavior_self_preservation_decide,
+	NUMBEROF(behavior_self_preservation_children),
+	behavior_self_preservation_children);
+
+Primitive_behavior stunned_behavior(
+	_stunned_behavior,
+	stunned_condition_flags,
+	behavior_stunned_get_desire,
+	behavior_stunned_next,
+	behavior_stunned_activate,
+	NULL,
+	NONE,
+	NULL,
+	behavior_stunned_update,
+	behavior_stunned_control);
+
+Primitive_behavior suppress_behavior(
+	_suppress_behavior,
+	suppress_condition_flags,
+	behavior_suppress_get_desire,
+	behavior_suppress_next,
+	behavior_suppress_activate,
+	NULL,
+	NONE,
+	NULL,
+	behavior_suppress_update,
+	behavior_suppress_control);
+
+Joint_primitive_behavior surprise_behavior(
+	_surprise_behavior,
+	surprise_condition_flags,
+	behavior_surprise_get_desire,
+	behavior_surprise_next,
+	behavior_surprise_activate,
+	NULL,
+	NONE,
+	behavior_surprise_perform,
+	behavior_surprise_update,
+	behavior_surprise_control,
+	behavior_surprise_select_actors,
+	1,
+	MAX_JOINT_PARTICIPANTS,
+	1.0f,
+	NULL,
+	NULL,
+	behavior_surprise_flush_object,
+	NULL,
+	NULL,
+	NULL);
+
+Primitive_behavior uncover_behavior(
+	_uncover_behavior,
+	uncover_condition_flags,
+	behavior_uncover_get_desire,
+	behavior_uncover_next,
+	behavior_uncover_activate,
+	behavior_uncover_deactivate,
+	NONE,
+	action_uncover_perform,
+	action_uncover_update,
+	action_uncover_control);
+
+Behavior_impulse vehicle_engage_patrol_impulse(_vehicle_engage_patrol_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver), vehicle_engage_patrol_get_impulse);
+
+Behavior_impulse vehicle_engage_wander_impulse(_vehicle_engage_wander_impulse, COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver), vehicle_engage_wander_get_impulse);
+
+Behavior_impulse vehicle_turtle_impulse(_vehicle_turtle_impulse, impulse_vehicle_turtle_condition_flags, vehicle_turtle_get_impulse);
+
+Behavior_impulse vehicle_entry_impulse(_vehicle_entry_impulse, impulse_vehicle_entry_condition_flags, vehicle_entry_get_impulse);
+
+Behavior_impulse vehicle_reentry_impulse(_vehicle_reentry_impulse, impulse_vehicle_entry_condition_flags, vehicle_reentry_get_impulse);
+
+Behavior_impulse vehicle_entry_engage_impulse(_vehicle_entry_engage_impulse, impulse_vehicle_entry_engage_condition_flags, vehicle_entry_engage_get_impulse);
+
+Joint_primitive_behavior vehicle_behavior(
+	_vehicle_behavior,
+	vehicle_condition_flags,
+	behavior_vehicle_get_desire,
+	behavior_vehicle_next,
+	behavior_vehicle_activate,
+	behavior_vehicle_deactivate,
+	_root_behavior,
+	behavior_vehicle_perform,
+	behavior_vehicle_update,
+	behavior_vehicle_control,
+	behavior_vehicle_select_actors,
+	1,
+	MAX_JOINT_PARTICIPANTS,
+	1.5f,
+	NULL,
+	NULL,
+	vehicle_flush_object,
+	NULL,
+	NULL,
+	NULL);
+
+static Behavior_impulse vehicle_exit_impulse(_vehicle_exit_impulse, vehicle_exit_condition_flags, vehicle_exit_get_impulse);
+
+Behavior_impulse danger_vehicle_exit_impulse(_danger_vehicle_exit_impulse, impulse_danger_vehicle_exit_condition_flags, danger_vehicle_exit_get_impulse);
+
+static Primitive_behavior pickup_player_behavior(
+	_pickup_player_behavior,
+	COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver),
+	behavior_pickup_player_get_desire,
+	behavior_pickup_player_next,
+	behavior_pickup_player_activate,
+	behavior_pickup_player_deactivate,
+	NONE,
+	behavior_pickup_player_perform,
+	NULL,
+	behavior_pickup_player_control,
+	NULL,
+	behavior_pickup_player_flush_prop,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+Primitive_behavior vehicle_pickup_behavior(
+	_vehicle_pickup_behavior,
+	COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_driver),
+	behavior_vehicle_pickup_get_desire,
+	behavior_vehicle_pickup_next,
+	behavior_vehicle_pickup_activate,
+	NULL,
+	NONE,
+	behavior_vehicle_pickup_perform,
+	NULL,
+	behavior_vehicle_pickup_control,
+	vehicle_pickup_flush_actor,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+Primitive_behavior vehicle_fight_behavior(
+	_vehicle_fight_behavior,
+	vehicle_fight_condition_flags,
+	behavior_vehicle_fight_get_desire,
+	behavior_vehicle_fight_next,
+	NULL,
+	NULL,
+	NONE,
+	behavior_vehicle_fight_perform,
+	behavior_vehicle_fight_update,
+	behavior_vehicle_fight_control);
+
+Primitive_behavior wander_behavior(
+	_wander_behavior,
+	COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver),
+	behavior_wander_get_desire,
+	behavior_wander_next,
+	behavior_wander_activate,
+	NULL,
+	NONE,
+	behavior_wander_perform,
+	NULL,
+	behavior_wander_control);
+
+Primitive_behavior flight_wander_behavior(
+	_flight_wander_behavior,
+	NONE,
+	behavior_flight_wander_get_desire,
+	behavior_flight_wander_next,
+	behavior_flight_wander_activate,
+	NULL,
+	NONE,
+	behavior_flight_wander_perform,
+	NULL,
+	behavior_flight_wander_control);
+
+Mutex_group ready_behavior(
+	_ready_behavior,
+	ready_condition_flags,
+	behavior_ready_get_desire,
+	behavior_ready_next,
+	behavior_ready_activate,
+	behavior_ready_deactivate,
+	NONE,
+	behavior_ready_decide,
+	NUMBEROF(behavior_ready_children),
+	behavior_ready_children);
+
+Joint_primitive_behavior vehicle_flip_behavior(
+	_vehicle_flip_behavior,
+	vehicle_flip_condition_flags,
+	behavior_vehicle_flip_get_desire,
+	behavior_vehicle_flip_next,
+	behavior_vehicle_flip_activate,
+	NULL,
+	_root_behavior,
+	behavior_vehicle_flip_perform,
+	behavior_vehicle_flip_update,
+	behavior_vehicle_flip_control,
+	behavior_vehicle_flip_select_actors,
+	1,
+	3,
+	0.2f,
+	NULL,
+	NULL,
+	behavior_vehicle_flip_flush_object,
+	behavior_vehicle_flip_flush_structure_indices,
+	NULL,
+	NULL);
+
+Primitive_behavior destroy_obstacle_behavior(
+	_destroy_obstacle_behavior,
+	destroy_obstacle_condition_flags,
+	behavior_destroy_obstacle_get_desire,
+	behavior_destroy_obstacle_next,
+	behavior_destroy_obstacle_activate,
+	NULL,
+	NONE,
+	behavior_destroy_obstacle_perform,
+	behavior_destroy_obstacle_update,
+	behavior_destroy_obstacle_control);
+
+Primitive_behavior destroy_cover_behavior(
+	_destroy_cover_behavior,
+	destroy_cover_condition_flags,
+	behavior_destroy_cover_get_desire,
+	behavior_destroy_cover_next,
+	behavior_destroy_cover_activate,
+	NULL,
+	NONE,
+	behavior_destroy_cover_perform,
+	behavior_destroy_cover_update,
+	behavior_destroy_cover_control);
+
+Primitive_behavior leap_on_cover_behavior(
+	_leap_on_cover_behavior,
+	leap_on_cover_condition_flags,
+	behavior_leap_on_cover_get_desire,
+	behavior_leap_on_cover_next,
+	behavior_leap_on_cover_activate,
+	behavior_leap_on_cover_deactivate,
+	NONE,
+	behavior_leap_on_cover_perform,
+	behavior_leap_on_cover_update,
+	behavior_leap_on_cover_control,
+	NULL,
+	NULL,
+	leap_on_cover_flush_object,
+	behavior_leap_on_cover_flush_structure_indices,
+	NULL,
+	NULL);
+
+Joint_primitive_behavior emerge_behavior(
+	_emerge_behavior,
+	emerge_condition_flags,
+	behavior_emerge_get_desire,
+	behavior_emerge_next,
+	behavior_emerge_activate,
+	NULL,
+	NONE,
+	behavior_emerge_perform,
+	behavior_emerge_update,
+	behavior_emerge_control,
+	behavior_emerge_select_actors,
+	2,
+	3,
+	4.0f,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+Primitive_behavior perch_behavior(
+	_perch_behavior,
+	COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none),
+	behavior_perch_get_desire,
+	behavior_perch_next,
+	behavior_perch_activate,
+	behavior_perch_deactivate,
+	NONE,
+	behavior_perch_perform,
+	NULL,
+	behavior_perch_control,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	behavior_perch_flush_firing_position_indices,
+	NULL);
+
+Primitive_behavior coverfriend_behavior(
+	_coverfriend_behavior,
+	coverfriend_condition_flags,
+	behavior_coverfriend_get_desire,
+	behavior_coverfriend_next,
+	behavior_coverfriend_activate,
+	NULL,
+	NONE,
+	NULL,
+	NULL,
+	behavior_coverfriend_control,
+	behavior_coverfriend_flush_actor,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+static Primitive_behavior board_behavior(
+	_board_behavior,
+	board_condition_flags,
+	behavior_board_get_desire,
+	behavior_board_next,
+	behavior_board_activate,
+	behavior_board_deactivate,
+	NONE,
+	behavior_board_perform,
+	NULL,
+	behavior_board_control,
+	NULL,
+	behavior_board_flush_prop,
+	behavior_board_flush_object,
+	NULL,
+	NULL,
+	NULL);
+
+static Primitive_behavior grapple_behavior(
+	_grapple_behavior,
+	NONE,
+	behavior_grapple_get_desire,
+	behavior_grapple_next,
+	behavior_grapple_activate,
+	behavior_grapple_deactivate,
+	NONE,
+	behavior_grapple_perform,
+	NULL,
+	behavior_grapple_control,
+	NULL,
+	behavior_grapple_flush_prop,
+	behavior_grapple_flush_object,
+	NULL,
+	NULL,
+	NULL);
+
+static Primitive_behavior deploy_turret_behavior(
+	_deploy_turret_behavior,
+	COMBAT_STATUS_CONDITIONS(_actor_combat_status_active, _actor_combat_status_dangerous) | ALL_VEHICLE_CONDITIONS,
+	behavior_deploy_turret_get_desire,
+	behavior_deploy_turret_next,
+	behavior_deploy_turret_activate,
+	NULL,
+	NONE,
+	behavior_deploy_turret_perform,
+	behavior_deploy_turret_update,
+	behavior_deploy_turret_control,
+	NULL,
+	NULL,
+	behavior_deploy_turret_flush_object,
+	NULL,
+	NULL,
+	NULL);
+
+static Primitive_behavior stalk_behavior(
+	_stalk_behavior,
+	stalk_condition_flags,
+	behavior_stalk_get_desire,
+	behavior_stalk_next,
+	behavior_stalk_activate,
+	behavior_stalk_deactivate,
+	NONE,
+	behavior_stalk_perform,
+	behavior_stalk_update,
+	behavior_stalk_control,
+	NULL,
+	behavior_stalk_flush_prop,
+	NULL,
+	NULL,
+	NULL,
+	NULL);
+
+Primitive_behavior cure_isolation_behavior(
+	_cure_isolation_behavior,
+	COMBAT_STATUS_CONDITIONS(_actor_combat_status_asleep, _actor_combat_status_dangerous) | VEHICLE_CONDITION(_vehicle_none) | VEHICLE_CONDITION(_vehicle_driver),
+	behavior_cure_isolation_get_desire,
+	behavior_cure_isolation_next,
+	behavior_cure_isolation_activate,
+	NULL,
+	NONE,
+	behavior_cure_isolation_perform,
+	NULL,
+	behavior_cure_isolation_control);
+
+Behavior_header *global_behavior_list[NUMBER_OF_BEHAVIORS] =
+{
+	NULL,
+	&root_behavior,
+	&null_behavior,
+	&null_discrete_behavior,
+	&obey_behavior,
+	&guard_behavior,
+	&follow_behavior,
+	&ready_behavior,
+	&smash_obstacle_impulse,
+	&destroy_obstacle_behavior,
+	&perch_behavior,
+	&coverfriend_behavior,
+	&blind_panic_behavior,
+	NULL,
+	&engage_behavior,
+	&fight_behavior,
+	&melee_charge_behavior,
+	&melee_leaping_charge_behavior,
+	&surprise_behavior,
+	&grenade_impulse,
+	&anti_vehicle_grenade_impulse,
+	&stalk_behavior,
+	&berserk_wander_impulse,
+	NULL,
+	&last_man_berserk_impulse,
+	&stuck_with_grenade_berserk_impulse,
+	NULL,
+	&presearch_behavior,
+	&presearch_uncover_impulse,
+	&destroy_cover_behavior,
+	&suppress_behavior,
+	&grenade_uncover_impulse,
+	&leap_on_cover_behavior,
+	NULL,
+	&search_behavior,
+	&uncover_behavior,
+	&investigate_behavior,
+	&pursuit_sync_behavior,
+	&find_pursuit_behavior,
+	&postsearch_behavior,
+	&coverme_investigate_impulse,
+	NULL,
+	&self_preservation_behavior,
+	&cover_behavior,
+	&cover_peek_behavior,
+	&avoid_behavior,
+	&evasion_impulse,
+	&dive_impulse,
+	&danger_cover_impulse,
+	&danger_crouch_impulse,
+	&proximity_melee_impulse,
+	&proximity_self_preserve_impulse,
+	&unreachable_enemy_self_preservation_impulse,
+	&scary_target_self_preservation_impulse,
+	&emerge_behavior,
+	NULL,
+	&retreat_behavior,
+	&retreat_grenade_impulse,
+	&flee_behavior,
+	&cower_behavior,
+	&low_shield_retreat_impulse,
+	&scary_target_retreat_impulse,
+	&leader_dead_retreat_impulse,
+	&peer_dead_retreat_impulse,
+	&danger_retreat_impulse,
+	&proximity_retreat_impulse,
+	&charge_when_cornered_impulse,
+	&surprise_retreat_impulse,
+	&overheated_weapon_retreat_impulse,
+	NULL,
+	&ambush_behavior,
+	&coordinated_ambush_behavior,
+	&proximity_ambush_impulse,
+	&vulnerable_enemy_ambush_impulse,
+	&nowhere_to_run_ambush_impulse,
+	NULL,
+	&vehicle_behavior,
+	&vehicle_entry_impulse,
+	&vehicle_reentry_impulse,
+	&vehicle_entry_engage_impulse,
+	&board_behavior,
+	&vehicle_fight_behavior,
+	&vehicle_charge_behavior,
+	&vehicle_ram_behavior,
+	&vehicle_cover_behavior,
+	&damage_vehicle_cover_impulse,
+	&exposed_rear_cover_impulse,
+	&player_endangered_cover_impulse,
+	&vehicle_avoid_behavior,
+	&vehicle_pickup_behavior,
+	&pickup_player_behavior,
+	&vehicle_exit_impulse,
+	&danger_vehicle_exit_impulse,
+	&vehicle_flip_behavior,
+	&vehicle_turtle_impulse,
+	&vehicle_engage_patrol_impulse,
+	&vehicle_engage_wander_impulse,
+	NULL,
+	&postcombat_behavior,
+	&postpostcombat_behavior,
+	&check_friend_behavior,
+	&shoot_corpse_behavior,
+	&postcombat_approach_behavior,
+	NULL,
+	&alert_behavior,
+	NULL,
+	&idle_behavior,
+	&wander_behavior,
+	&flight_wander_behavior,
+	&patrol_behavior,
+	&sleep_impulse,
+	NULL,
+	&bugger_group_uncover_behavior,
+	NULL,
+	&swarm_root_behavior,
+	&swarm_attack_behavior,
+	&support_attack_behavior,
+	&infect_impulse,
+	&swarm_scatter_behavior,
+	&flood_eject_parasite_behavior,
+	&flood_self_preservation_behavior,
+	&juggernaut_flurry_behavior,
+	NULL,
+	&sentinel_enforcer_weapon_control_impulse,
+	&grapple_behavior,
+	NULL,
+	&formation_behavior,
+	&scared_by_leader_behavior,
+	&stunned_behavior,
+	&cure_isolation_behavior,
+	&deploy_turret_behavior,
+};
