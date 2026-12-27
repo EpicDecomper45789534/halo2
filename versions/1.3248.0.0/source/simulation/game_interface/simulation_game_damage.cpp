@@ -44,28 +44,6 @@ enum
 static real const k_damage_aftermath_epicenter_distance_minimum = 0.0f;
 static real const k_damage_aftermath_epicenter_distance_maximum = 25.0f;
 
-struct s_simulation_damage_aftermath_event_data_mcc
-{
-	long damage_definition_index;
-	short damage_owner_player_absolute_index;
-	bool direction_valid;
-	real_vector3d direction;
-	bool epicenter_valid;
-	real_vector3d epicenter_direction;
-	real epicenter_distance;
-	real scale;
-	real shake_scale;
-	unsigned long result_flags;
-	real shield_damage;
-	real body_damage;
-	short body_part;
-	short node_index;
-	long ping_type;
-	byte damage_reporting_info;
-};
-
-static_assert(sizeof(s_simulation_damage_aftermath_event_data_mcc) == 0x48, "s_simulation_damage_aftermath_event_data_mcc size mismatch");
-
 /* ---------- prototypes */
 
 long simulation_gamestate_entity_get_object_index(long gamestate_index);
@@ -81,7 +59,7 @@ c_simulation_breakable_surface_group_entity_definition g_simulation_breakable_su
 
 long c_simulation_damage_aftermath_event_definition::payload_size()
 {
-	return sizeof(s_simulation_damage_aftermath_event_data_mcc);
+	return sizeof(s_simulation_damage_aftermath_event_data);
 }
 
 void c_simulation_damage_aftermath_event_definition::minimum_required_bits(
@@ -128,9 +106,9 @@ void c_simulation_damage_aftermath_event_definition::event_payload_encode(
 	void const *payload,
 	c_bitstream *packet, bool use_entity_index)
 {
-	s_simulation_damage_aftermath_event_data_mcc const *damage_aftermath_data = (s_simulation_damage_aftermath_event_data_mcc const *)payload;
+	s_simulation_damage_aftermath_event_data const *damage_aftermath_data = (s_simulation_damage_aftermath_event_data const *)payload;
 
-	match_vassert(THIS_FILE, 223, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data_mcc), "payload_size==sizeof(struct s_simulation_damage_aftermath_event_data)");
+	match_assert(THIS_FILE, 223, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data));
 	match_assert(THIS_FILE, 224, payload);
 	match_assert(THIS_FILE, 225, packet);
 
@@ -190,9 +168,9 @@ bool c_simulation_damage_aftermath_event_definition::event_payload_decode(
 	void *payload,
 	c_bitstream *packet, bool use_entity_index)
 {
-	s_simulation_damage_aftermath_event_data_mcc *damage_aftermath_data = (s_simulation_damage_aftermath_event_data_mcc *)payload;
+	s_simulation_damage_aftermath_event_data *damage_aftermath_data = (s_simulation_damage_aftermath_event_data *)payload;
 
-	match_vassert(THIS_FILE, 328, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data_mcc), "payload_size==sizeof(struct s_simulation_damage_aftermath_event_data)");
+	match_assert(THIS_FILE, 328, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data));
 	match_assert(THIS_FILE, 329, payload);
 	match_assert(THIS_FILE, 330, packet);
 
@@ -242,20 +220,22 @@ void c_simulation_damage_aftermath_event_definition::prepare_event_payload(
 {
 }
 
+#pragma push_macro("memset")
+#undef memset
+
 bool c_simulation_damage_aftermath_event_definition::apply_game_event(
 	long reference_gamestate_count,
 	long const *gamestate_indices,
 	long payload_size,
 	void const *payload)
 {
-	s_simulation_damage_aftermath_event_data_mcc const *simulation_damage_aftermath_event_data = (s_simulation_damage_aftermath_event_data_mcc const *)payload;
-	bool game_event_applied = false;
+	s_simulation_damage_aftermath_event_data const *simulation_damage_aftermath_event_data = (s_simulation_damage_aftermath_event_data const *)payload;
 	long damaged_object_index = NONE;
 	long damage_source_object_index = NONE;
 
 	match_assert(THIS_FILE, 450, reference_gamestate_count ==number_of_entity_references());
 	match_assert(THIS_FILE, 451, gamestate_indices);
-	match_vassert(THIS_FILE, 452, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data_mcc), "payload_size==sizeof(struct s_simulation_damage_aftermath_event_data)");
+	match_assert(THIS_FILE, 452, payload_size==sizeof(struct s_simulation_damage_aftermath_event_data));
 	match_assert(THIS_FILE, 453, payload);
 
 	if (gamestate_indices[0] != NONE)
@@ -277,7 +257,7 @@ bool c_simulation_damage_aftermath_event_definition::apply_game_event(
 
 			if (damage_owner_player)
 			{
-				damage_owner_player_index = simulation_damage_aftermath_event_data->damage_owner_player_absolute_index | (damage_owner_player->identifier << 16);
+				damage_owner_player_index = (damage_owner_player->identifier << 16) | simulation_damage_aftermath_event_data->damage_owner_player_absolute_index;
 				damage_owner_team_index = damage_owner_player->configuration.team_index;
 			}
 		}
@@ -290,7 +270,7 @@ bool c_simulation_damage_aftermath_event_definition::apply_game_event(
 		{
 			s_damage_aftermath_result_data result_data;
 
-			csmemset(&result_data, 0, sizeof(result_data));
+			memset(&result_data, 0, sizeof(result_data));
 			result_data.damage_owner.damage_owner_object_index = damage_source_object_index;
 			result_data.damage_owner.damage_owner_player_index = damage_owner_player_index;
 			result_data.damage_owner.damage_owner_team_index = damage_owner_team_index;
@@ -314,17 +294,12 @@ bool c_simulation_damage_aftermath_event_definition::apply_game_event(
 			object_get_origin(damaged_object_index, &origin);
 			if (simulation_damage_aftermath_event_data->epicenter_valid)
 			{
-				real_vector3d offset = {
-					simulation_damage_aftermath_event_data->epicenter_direction.i * simulation_damage_aftermath_event_data->epicenter_distance,
-					simulation_damage_aftermath_event_data->epicenter_direction.j * simulation_damage_aftermath_event_data->epicenter_distance,
-					simulation_damage_aftermath_event_data->epicenter_direction.k * simulation_damage_aftermath_event_data->epicenter_distance
-				};
-				real_point3d epicenter = {
-					origin.x + offset.i,
-					origin.y + offset.j,
-					origin.z + offset.k
-				};
-				result_data.epicenter = epicenter;
+				real_vector3d offset;
+
+				offset.i = simulation_damage_aftermath_event_data->epicenter_direction.i * simulation_damage_aftermath_event_data->epicenter_distance;
+				offset.j = simulation_damage_aftermath_event_data->epicenter_direction.j * simulation_damage_aftermath_event_data->epicenter_distance;
+				offset.k = simulation_damage_aftermath_event_data->epicenter_direction.k * simulation_damage_aftermath_event_data->epicenter_distance;
+				add_vectors3d((real_vector3d const *)&origin, &offset, (real_vector3d *)&result_data.epicenter);
 			}
 			else
 			{
@@ -345,15 +320,17 @@ bool c_simulation_damage_aftermath_event_definition::apply_game_event(
 			}
 		}
 
-		game_event_applied = true;
+		return true;
 	}
 	else
 	{
 		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: damage-aftermath event referred to entity 0x%08X without an object", gamestate_indices[0]));
 	}
 
-	return game_event_applied;
+	return false;
 }
+
+#pragma pop_macro("memset")
 
 long c_simulation_damage_section_response_event_definition::payload_size()
 {

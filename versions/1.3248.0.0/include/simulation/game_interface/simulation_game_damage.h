@@ -30,10 +30,12 @@ static real const k_damage_aftermath_body_damage_maximum = 9.0f;
 struct s_simulation_damage_aftermath_event_data
 {
 	long damage_definition_index;
-	unsigned long flags;
 	short damage_owner_player_absolute_index;
 	bool direction_valid;
 	real_vector3d direction;
+	bool epicenter_valid;
+	real_vector3d epicenter_direction;
+	real epicenter_distance;
 	real scale;
 	real shake_scale;
 	unsigned long result_flags;
@@ -44,6 +46,8 @@ struct s_simulation_damage_aftermath_event_data
 	long ping_type;
 	byte damage_reporting_info;
 };
+
+static_assert(sizeof(s_simulation_damage_aftermath_event_data) == 0x48, "s_simulation_damage_aftermath_event_data");
 
 struct s_simulation_damage_section_response_data
 {
