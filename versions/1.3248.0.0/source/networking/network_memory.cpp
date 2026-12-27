@@ -164,7 +164,7 @@ bool memory_pool_block_verify(s_memory_pool *pool, long const *reference);
 long memory_pool_get_block_size(s_memory_pool *pool, long *reference);
 void memory_pool_check_validity(s_memory_pool *pool);
 long memory_pool_get_free_size(s_memory_pool *pool);
-size_t memory_pool_get_used_size(s_memory_pool *pool);
+long memory_pool_get_used_size(s_memory_pool *pool);
 void *memory_pool_block_address(s_memory_pool *pool, long offset);
 size_t memory_pool_block_handle(s_memory_pool *pool, void const *block);
 void memory_pool_dump_to_file(s_memory_pool *pool, char const *dump_prefix);
@@ -408,7 +408,7 @@ void network_memory_shared_initialize(
 			network_shared_memory_globals.simulation_distributed_world = (c_simulation_distributed_world *)_physical_memory_malloc(_memory_stage_map_configuration, "simulation distributed world", buffer_size, 0, THIS_FILE, 356);
 			match_vassert(THIS_FILE, 357, network_shared_memory_globals.simulation_distributed_world!=NULL, "unable to allocate simulation distributed world");
 			network_memory_track_physical_allocation(buffer_size, network_shared_memory_globals.simulation_distributed_world);
-			new (network_shared_memory_globals.simulation_distributed_world) c_simulation_distributed_world();
+			new (network_shared_memory_globals.simulation_distributed_world) c_simulation_distributed_world;
 		}
 
 		{
@@ -429,12 +429,12 @@ void network_memory_shared_initialize(
 	memory_pool_toggle_allocation_from_anywhere_in_pool(network_shared_memory_globals.pool, true);
 	memory_pool_toggle_verification(network_shared_memory_globals.pool, false);
 
-	csmemset(&network_shared_memory_globals.total_status, 0, sizeof(s_network_memory_status));
+	memset(&network_shared_memory_globals.total_status, 0, sizeof(s_network_memory_status));
 	network_shared_memory_globals.total_status.allocations.initialize(k_network_heap_statistics_period);
 
 	for (long block_type = 0; block_type < k_network_memory_block_count; block_type++)
 	{
-		csmemset(&network_shared_memory_globals.block_status[block_type], 0, sizeof(s_network_memory_status));
+		memset(&network_shared_memory_globals.block_status[block_type], 0, sizeof(s_network_memory_status));
 		network_shared_memory_globals.block_status[block_type].allocations.initialize(k_network_heap_statistics_period);
 	}
 
@@ -878,8 +878,7 @@ long network_memory_allocate_simulation_view(
 		{
 			long distributed_view_datum_index = datum_new_at_index(network_shared_memory_globals.simulation_distributed_view_data_array, view_datum_index);
 			match_assert(THIS_FILE, 1018, distributed_view_datum_index==view_datum_index);
-			distributed_view = DATUM_GET(network_shared_memory_globals.simulation_distributed_view_data_array, distributed_view_datum_index, c_simulation_distributed_view);
-			new (distributed_view) c_simulation_distributed_view();
+			distributed_view = new (DATUM_GET(network_shared_memory_globals.simulation_distributed_view_data_array, distributed_view_datum_index, c_simulation_distributed_view)) c_simulation_distributed_view();
 		}
 	}
 	else
@@ -998,7 +997,7 @@ void network_heap_get_status(
 
 	match_assert(THIS_FILE, 1268, network_shared_memory_globals.pool);
 	memory_pool_check_validity(network_shared_memory_globals.pool);
-	long pool_used_bytes = (long)memory_pool_get_used_size(network_shared_memory_globals.pool);
+	long pool_used_bytes = memory_pool_get_used_size(network_shared_memory_globals.pool);
 	long pool_free_bytes = memory_pool_get_free_size(network_shared_memory_globals.pool);
 	long pool_total_bytes = pool_used_bytes + pool_free_bytes;
 	real pool_used_percent = 0.0f;

@@ -80,6 +80,25 @@ void network_session_time_deregister_session_manager(
 	network_time_globals.session_manager = NULL;
 }
 
+bool network_session_time_exists(
+	s_transport_secure_identifier const *session_id)
+{
+	bool exists = false;
+
+	match_assert(THIS_FILE, 122, session_id);
+
+	if (network_time_globals.session_manager != NULL)
+	{
+		c_network_session *session = network_time_globals.session_manager->get_session(session_id);
+		if (session != NULL)
+		{
+			exists = session->time_exists();
+		}
+	}
+
+	return exists;
+}
+
 unsigned long network_session_time_get_time(
 	s_transport_secure_identifier const *session_id)
 {
