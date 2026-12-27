@@ -178,7 +178,9 @@ void online_task_recycle(long generic_task_index)
 	s_online_task *task = DATUM_GET(g_task_data, generic_task_index, s_online_task);
 	e_online_task_type type = task->type;
 	char controller_index = task->controller_index;
+#ifdef DEBUG
 	char const *description = task->description;
+#endif
 	long index;
 
 	online_task_dispose(generic_task_index);
@@ -190,7 +192,9 @@ void online_task_recycle(long generic_task_index)
 	SET_FLAG(task->flags, _online_task_inactive_bit, true);
 	task->type = type;
 	task->controller_index = controller_index;
+#ifdef DEBUG
 	task->description = description;
+#endif
 }
 
 char *online_task_type_to_string(e_online_task_type task_type)
@@ -485,7 +489,9 @@ static bool online_handle_successful_logon(void)
 				task->type = _online_task_friends_startup;
 				task->controller_index = k_no_controller;
 				SET_FLAG(task->flags, _online_task_persistent_bit, true);
+#ifdef DEBUG
 				task->description = "buddylist task";
+#endif
 
 				DEBUG_XBOX_MEMORY_CONSUMER("XOnlineFriendsStartup", 390);
 				hr = XOnlineFriendsStartup(NULL, &task->handle);
@@ -505,7 +511,9 @@ static bool online_handle_successful_logon(void)
 				task->type = _online_task_mutelist_startup;
 				task->controller_index = k_no_controller;
 				SET_FLAG(task->flags, _online_task_persistent_bit, true);
+#ifdef DEBUG
 				task->description = "mutelist task";
+#endif
 
 				DEBUG_XBOX_MEMORY_CONSUMER("XOnlineMutelistStartup", 410);
 				hr = XOnlineMutelistStartup(NULL, &task->handle);

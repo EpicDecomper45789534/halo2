@@ -233,7 +233,7 @@ void c_screen_multiplayer_pregame_lobby::update()
 	if (game_data != NULL)
 	{
 		unsigned long const add_player_period_milliseconds = 100;
-		unsigned long now = system_milliseconds();
+		unsigned long now = user_interface_milliseconds();
 		word progress;
 
 		game_changed = csmemcmp(&m_game, game_data, sizeof(m_game)) != 0;
@@ -278,7 +278,7 @@ void c_screen_multiplayer_pregame_lobby::update()
 	}
 
 	unsigned long const update_interval = 1000;
-	unsigned long current_time_milliseconds = system_milliseconds();
+	unsigned long current_time_milliseconds = user_interface_milliseconds();
 
 	if (current_time_milliseconds - g_last_status_time >= update_interval)
 	{

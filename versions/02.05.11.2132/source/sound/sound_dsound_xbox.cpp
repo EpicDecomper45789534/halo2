@@ -769,13 +769,16 @@ void platform_sound_source_update_properties(short source_index, s_platform_soun
 	static profile_section profile_section_platform_sound_update_mixbins = { "platform_sound_update_mixbins", NONE, true };
 	static profile_section profile_section_platform_sound_set_mixbins = { "platform_sound_set_mixbins", NONE, true };
 
-	DSVOICEPROPS props;
 	c_platform_source_datum *source = platform_source_get(source_index);
 	real output_gain;
 	HRESULT result;
 
 	profile_enter(profile_section_platform_source_get_voiceprops);
-	source->m_stream->GetVoiceProperties(&props);
+	{
+		DSVOICEPROPS props;
+
+		source->m_stream->GetVoiceProperties(&props);
+	}
 	profile_exit(profile_section_platform_source_get_voiceprops);
 
 	match_assert(THIS_FILE, 957, source_properties->gain>=0.f && source_properties->gain<=1.f);
@@ -836,12 +839,28 @@ void platform_sound_source_update_properties(short source_index, s_platform_soun
 				}
 				case _sound_channel_source_mono:
 				{
-					mixbin_volumes[mixbins.dwMixBinCount].dwMixBin = DSMIXBIN_FXSEND_0;
-					mixbin_volumes[mixbins.dwMixBinCount].lVolume = dsound_volume_from_gain(0.5f * first_person_gain, 0);
-					mixbins.dwMixBinCount++;
-					mixbin_volumes[mixbins.dwMixBinCount].dwMixBin = DSMIXBIN_FXSEND_1;
-					mixbin_volumes[mixbins.dwMixBinCount].lVolume = dsound_volume_from_gain(0.5f * first_person_gain, 0);
-					mixbins.dwMixBinCount++;
+					if (TEST_FLAG(source_properties->flags, 1))
+					{
+						mixbin_volumes[mixbins.dwMixBinCount].dwMixBin = DSMIXBIN_FRONT_LEFT;
+						mixbin_volumes[mixbins.dwMixBinCount].lVolume = dsound_volume_from_gain(0.5f * first_person_gain, 0);
+						mixbins.dwMixBinCount++;
+						mixbin_volumes[mixbins.dwMixBinCount].dwMixBin = DSMIXBIN_FRONT_RIGHT;
+						mixbin_volumes[mixbins.dwMixBinCount].lVolume = dsound_volume_from_gain(0.5f * first_person_gain, 0);
+						mixbins.dwMixBinCount++;
+						mixbin_volumes[mixbins.dwMixBinCount].dwMixBin = DSMIXBIN_FRONT_CENTER;
+						mixbin_volumes[mixbins.dwMixBinCount].lVolume = dsound_volume_from_gain(first_person_gain, 0);
+						mixbins.dwMixBinCount++;
+					}
+					else
+					{
+						mixbin_volumes[mixbins.dwMixBinCount].dwMixBin = DSMIXBIN_FXSEND_0;
+						mixbin_volumes[mixbins.dwMixBinCount].lVolume = dsound_volume_from_gain(0.5f * first_person_gain, 0);
+						mixbins.dwMixBinCount++;
+						mixbin_volumes[mixbins.dwMixBinCount].dwMixBin = DSMIXBIN_FXSEND_1;
+						mixbin_volumes[mixbins.dwMixBinCount].lVolume = dsound_volume_from_gain(0.5f * first_person_gain, 0);
+						mixbins.dwMixBinCount++;
+					}
+
 					mixbin_volumes[mixbins.dwMixBinCount].dwMixBin = DSMIXBIN_I3DL2;
 					mixbin_volumes[mixbins.dwMixBinCount].lVolume = dsound_volume_from_gain((1.0f - source_properties->reverb_damping_factor) * first_person_gain, 0);
 					mixbins.dwMixBinCount++;

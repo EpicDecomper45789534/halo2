@@ -76,6 +76,7 @@ void scenery_place(long scenery_index, s_scenario_scenery *scenario_scenery)
 	object_add_scenario_permutation(scenery_index, &scenario_scenery->permutation);
 
 	scenery_datum *scenery = scenery_get(scenery_index);
+	scenery_definition *definition = scenery_definition_get(scenery->definition_index);
 	bool pathfinding = scenery_pathfindable(global_scenario_get(), scenario_scenery);
 
 	if (pathfinding)
@@ -87,6 +88,15 @@ void scenery_place(long scenery_index, s_scenario_scenery *scenario_scenery)
 	{
 		SET_FLAG(scenery->object.flags, _object_static_pathfinding_bit, false);
 		scenery->scenery.pathfinding_object_index = NONE;
+	}
+
+	if (definition->object.function_modes[0] == _object_function_none
+		&& definition->object.function_modes[1] == _object_function_none
+		&& definition->object.function_modes[2] == _object_function_none
+		&& definition->object.function_modes[3] == _object_function_none
+		&& definition->object.functions.count == 0)
+	{
+		SET_FLAG(scenery->scenery.flags, 1, true);
 	}
 
 	scenario_scenery->scenery.object_index = scenery_index;
@@ -161,6 +171,15 @@ bool scenery_update(long scenery_index)
 
 	SET_FLAG(scenery->object.flags, _object_do_not_recompute_node_matrices_bit, scenery->object.parent_object_index == NONE && (!scenery->object.animation.valid() || scenery->object.animation.get_animation()->frame_count <= 1));
 
+	if (TEST_FLAG(scenery->object.flags, _object_do_not_recompute_node_matrices_bit)
+		&& ((!TEST_FLAG(scenery->object.flags, _object_has_attached_lights_bit)
+			&& !TEST_FLAG(scenery->object.flags, _object_has_attached_shader_bit)
+			&& !TEST_FLAG(scenery->object.flags, _object_has_attached_looping_sounds_bit))
+			|| TEST_FLAG(scenery->scenery.flags, 1)))
+	{
+		object_deactivate(scenery_index);
+	}
+
 	return true;
 }
 
@@ -193,10 +212,11 @@ static void scenery_animation_start_private(long scenery_index, long animation_g
 			scenery->object.animation.set_frame_time(frame_index);
 			SET_FLAG(scenery->object.flags, _object_reconnect_when_moved_bit, true);
 			SET_FLAG(scenery->scenery.flags, _scenery_self_animated_idle_bit, false);
+			object_activate(scenery_index);
 		}
 		else
 		{
-			console_warning("the animation '%s' doesn't exist in the graph '%s'", animation_name, tag_get_name(animation_graph_index));
+			error(_error_silent, "the animation '%s' doesn't exist in the graph '%s'", animation_name, tag_get_name(animation_graph_index));
 		}
 	}
 }

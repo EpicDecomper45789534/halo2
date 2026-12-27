@@ -37,6 +37,6 @@ void rasterizer_widget_set_zbuffer_enable(bool zbuffer_enable);
 void rasterizer_widget_end(void);
 long rasterizer_widget_submit_occlusion_test(real_point3d const *point, real radius, long index);
 long rasterizer_widget_get_occlusion_test_result(long index);
-void rasterizer_widget_submit(long object_index, long widget_index, real_point3d const *centroid, void (*render_proc)(long, long));
+void rasterizer_widget_submit(long object_index, long widget_index, real_point3d const *centroid, void (*render_proc)(long, long), char const *name);
 
 #endif // __RASTERIZER_WIDGETS_H__

@@ -242,6 +242,7 @@ bool actor_look_decode_direction(long actor_index, direction_specification *spec
 			break;
 	}
 
+#ifdef DEBUG
 	if (success)
 	{
 		real magnitude_squared = magnitude_squared3d(direction);
@@ -364,6 +365,7 @@ bool actor_look_decode_direction(long actor_index, direction_specification *spec
 
 		match_assert_valid_real_normal3d(THIS_FILE, 584, direction);
 	}
+#endif
 
 	return success;
 }

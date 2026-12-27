@@ -1918,7 +1918,7 @@ sector_link *runtime_link_iterator_next(runtime_link_iterator *iterator)
 		}
 		else
 		{
-			iterator->vertex_index = link->index;
+			iterator->vertex_index = link->index2;
 		}
 	}
 	return link;

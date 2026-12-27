@@ -532,7 +532,7 @@ void custom_render_nav_point(long user_index, real_point3d const *position_point
 						hud_absolute_placement_definition placement;
 						number_hud_element_definition numbers;
 
-						dist *= 3.048f;
+						dist = (real)(dist * 3.048f);
 						csmemset(&placement, 0, sizeof(placement));
 						csmemset(&numbers, 0, sizeof(numbers));
 						placement.corner = _hud_top_left;

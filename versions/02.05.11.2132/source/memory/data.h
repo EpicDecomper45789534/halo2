@@ -82,7 +82,11 @@ long data_next_index(s_data_array *data, long index);
 long data_previous_index(s_data_array *data, long index);
 void *datum_try_and_get(s_data_array *data, long index);
 void *datum_get(s_data_array *data, long index);
+#ifdef DEBUG
 void data_verify(s_data_array const *data);
+#else
+#define data_verify(data) ((void)0)
+#endif
 void data_copy(s_data_array const *src, s_data_array *dst);
 
 /* ---------- inline code */

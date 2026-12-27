@@ -94,7 +94,9 @@ struct s_online_task
 	char controller_index;
 	word flags;
 	void *handle;
+#ifdef DEBUG
 	char const *description;
+#endif
 };
 
 #endif // __ONLINE_TASK_H__
