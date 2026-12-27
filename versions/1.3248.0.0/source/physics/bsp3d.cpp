@@ -173,3 +173,96 @@ byte bsp3d_plane_test_point(
 }
 
 /* ---------- private code */
+
+long bsp3d_clip_polygon_to_leaves_recursive(
+	bsp3d const *bsp,
+	long node_index,
+	long on_node_designator,
+	real_point3d const *vertices,
+	short vertex_count,
+	real epsilon,
+	void (*handler)(real_point3d const *, short, long, long, void *),
+	void *user_data)
+{
+	long intersected_leaf_count = 0;
+	bsp3d_node const *node = TAG_BLOCK_GET_ELEMENT(&bsp->nodes, node_index, bsp3d_node);
+	match_assert(THIS_FILE, 140, node);
+	real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&bsp->planes, node->plane_index, real_plane3d);
+	real_point3d clipped_polygon_storage[2][MAXIMUM_VERTICES_PER_CLIPPED_POLYGON];
+	real_point3d const *clipped_polygons[2];
+	short clipped_counts[2];
+	short vertex_index;
+	short child_index;
+
+	match_assert(THIS_FILE, 150, vertex_count>=k_vertices_per_triangle_count);
+	match_assert(THIS_FILE, 152, vertex_count<MAXIMUM_VERTICES_PER_CLIPPED_POLYGON);
+
+	for (vertex_index = 0; vertex_index < vertex_count; vertex_index++)
+	{
+		if (!((real)fabs(plane3d_distance_to_point(plane, &vertices[vertex_index]) - 0.0f) < epsilon))
+		{
+			break;
+		}
+	}
+
+	if (vertex_index == vertex_count)
+	{
+		real_vector3d p0p1;
+		real_vector3d p0p2;
+		real_vector3d n;
+		bool facing;
+
+		real_point3d const *p0 = &vertices[0];
+
+		vector_from_points3d(p0, &vertices[1], &p0p1);
+		vector_from_points3d(p0, &vertices[2], &p0p2);
+		cross_product3d(&p0p2, &p0p1, &n);
+
+		facing = dot_product3d(&n, &plane->n) > 0.0f;
+
+		clipped_polygons[facing] = vertices;
+		clipped_counts[facing] = vertex_count;
+		clipped_counts[!facing] = 0;
+
+		on_node_designator = (node_index & LONG_MAX) | (facing ? LONG_MIN : 0);
+	}
+	else
+	{
+		real_plane3d back_plane;
+
+		plane3d_negate(plane, &back_plane);
+
+		clipped_counts[0] = convex_polygon3d_clip_to_plane(vertex_count, vertices, &back_plane, NUMBEROF(clipped_polygon_storage[0]), clipped_polygon_storage[0], NULL, epsilon, false);
+		clipped_counts[1] = convex_polygon3d_clip_to_plane(vertex_count, vertices, plane, NUMBEROF(clipped_polygon_storage[1]), clipped_polygon_storage[1], NULL, epsilon, false);
+
+		match_assert(THIS_FILE, 186, clipped_counts[0]!=NONE && clipped_counts[1]!=NONE);
+
+		clipped_polygons[0] = clipped_polygon_storage[0];
+		clipped_polygons[1] = clipped_polygon_storage[1];
+	}
+
+	for (child_index = 0; child_index < 2; child_index++)
+	{
+		if (clipped_counts[child_index])
+		{
+			if (node->get_child_index(child_index != 0) & k_bsp3d_leaf_flag)
+			{
+				if (node->get_child_index(child_index != 0) != NONE)
+				{
+					if (handler)
+					{
+						handler(clipped_polygons[child_index], clipped_counts[child_index], node->get_child_index(child_index != 0) & k_bsp3d_child_index_mask, on_node_designator, user_data);
+					}
+
+					intersected_leaf_count++;
+				}
+			}
+			else
+			{
+				intersected_leaf_count += bsp3d_clip_polygon_to_leaves_recursive(bsp, node->get_child_index(child_index != 0), on_node_designator, clipped_polygons[child_index], clipped_counts[child_index], epsilon, handler, user_data);
+			}
+		}
+	}
+
+	return intersected_leaf_count;
+}

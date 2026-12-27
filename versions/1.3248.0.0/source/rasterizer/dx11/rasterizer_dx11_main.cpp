@@ -1217,7 +1217,7 @@ void rasterizer_vertex_shaders_unused_dispose(void);
 void rasterizer_dispose_helper_18122f000(void);
 void render_weather_release_pixel_shaders(void);
 void rasterizer_lens_flare_dispose(void);
-void rasterizer_dispose_helper_18118af90(void);
+void cloth_vertices_buffer_dispose(void);
 void rasterizer_debug_dispose(void);
 void rasterizer_text_cache_dispose(void);
 void rasterizer_profile_dispose(void);
@@ -1287,7 +1287,7 @@ void rasterizer_dispose(void)
 	rasterizer_debug_dispose();
 	rasterizer_text_cache_dispose();
 	rasterizer_profile_dispose();
-	rasterizer_dispose_helper_18118af90();
+	cloth_vertices_buffer_dispose();
 	rasterizer_widgets_dispose();
 	rasterizer_porn_dof_dispose();
 	rasterizer_cinematics_dispose();

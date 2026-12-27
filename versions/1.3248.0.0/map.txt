@@ -460,6 +460,8 @@
 # 180dda5e0 ?get_sentinel_physics_position by build_character_component and actor_get_movement_ground_direction
 # 180dda750 ?snap_facing by character physics dispatch
 # 180ddbad0 ?0FourVectors by physics_model_fixup, which constructs the polyhedron vertices with it
+# 180ddc4c0 ?3s_hk_shape_base by the cleanup funclets of the placement new of character_physics_definition_fixup (dtor 0, 2, 3)
+# 180ddc4d0 ?3hkTransformShape by the cleanup funclets of the placement new of character_physics_definition_fixup (dtor 1, 4)
 # 180ddd7b0 ?get_constraint_type by build_constraints at 180d896f1 and object_find_constraint_connected_regions at 1811ca702
 # 180ddd7c0 ?get_constraint_type_index by build_constraints at 180d896e5 and object_find_constraint_connected_regions at 1811ca6f5
 # 180de1bb0 ?crc_new by neighbours
@@ -2132,6 +2134,11 @@
 # 181154cb0 ?object_placement_dispose_from_old_map by object_placement system table 18179bff0 slot 18179c010
 # 181154cc0 ?object_placement_dispose_from_old_structure_bsp by object_placement system table 18179bff0 slot 18179c020
 # 1811868d0 ?projectile_targeting_data_new by simulation projectile create_object at 1811235c0 and weapon_barrel_create_projectiles at 18115ef40
+# 181189100 ?cloth_delete by entry 'cldw' of widget_type_definitions slot 181ce8dc8
+# 181189150 ?cloth_dispose_from_old_map by entry 'cldw' of widget_type_definitions slot 181ce8db0
+# 181189730 ?cloth_initialize_for_new_map by entry 'cldw' of widget_type_definitions slot 181ce8da8
+# 18118a020 ?cloth_render_submit by entry 'cldw' of widget_type_definitions slot 181ce8df8
+# 18118a030 ?cloth_render_transparent by entry 'cldw' of widget_type_definitions slot 181ce8de8
 # 18118d7a0 ?creature_damage_aftermath_apply by its place between creature_control_verify and creature_damage_aftermath_compute (alphabetical order)
 # 18118dde0 ?creature_move_update_airborne by its place between creature_move and creature_move_update_jumping (alphabetical order)
 # 181193610 ?unit_action_vehicle_ejection_interrupt by unit_action_definitions[32] slot 3 at 181ce8808
@@ -8700,7 +8707,7 @@
 180dc0e10  138 physics/collision_models.cpp ?render_debug_collision_model@@YAXPEBUcollision_model_instance@@@Z
 180dc0ea0  920 physics/bsp3d.cpp ?bsp3d_clip_line_to_leaves@@YAJPEBUbsp3d@@JPEBTreal_point3d@@1P6AX11JPEAX@Z2@Z
 180dc1240   64 physics/bsp3d.cpp ?bsp3d_clip_polygon_to_leaves@@YAJPEBUbsp3d@@JPEBTreal_point3d@@FMP6AX1FJJPEAX@Z2@Z
-180dc1280    - f ?bsp3d_clip_polygon_to_leaves_recursive@@YAJPEBUbsp3d@@JJPEBTreal_point3d@@FMP6AX1FJJPEAX@Z2@Z
+180dc1280 1430 physics/bsp3d.cpp ?bsp3d_clip_polygon_to_leaves_recursive@@YAJPEBUbsp3d@@JJPEBTreal_point3d@@FMP6AX1FJJPEAX@Z2@Z
 180dc1820  213 physics/bsp3d.cpp ?bsp3d_get_plane_from_designator@@YAPEAUreal_plane3d@@PEBUbsp3d@@JPEAU1@@Z
 180dc1900   62 physics/bsp3d.cpp ?bsp3d_plane_test_point@@YAEPEBUreal_plane3d@@PEBTreal_point3d@@PEAM@Z
 180dc1940  338 physics/bsp3d.cpp ?bsp3d_test_point@@YAJPEBUbsp3d@@JPEBTreal_point3d@@@Z
@@ -8784,6 +8791,7 @@
 180dc7450    - f ?move@c_character_physics_mode_ground_datum@@QEAAXPEAUs_character_physics_move_output_datum@@PEBUs_character_physics_move_input_datum@@@Z
 180dc7a30  261 physics/character_physics_mode_ground.cpp ?set_contact@c_character_physics_mode_ground_datum@@AEAAXJJPEBTreal_vector3d@@@Z
 180dc7b40 1135 physics/character_physics_mode_ground.cpp ?snap_facing@c_character_physics_mode_ground_datum@@QEAAXPEATreal_vector3d@@0PEBUs_character_physics_update_input_datum@@@Z
+180dc7fb0    - f ?update@c_character_physics_mode_ground_datum@@QEAAXPEAUs_character_physics_update_output_datum@@PEBUs_character_physics_update_input_datum@@@Z
 180dc8310  121 physics/character_physics_mode_ground.cpp ?update_animation@c_character_physics_mode_ground_datum@@QEAAXPEAUs_character_physics_update_output_datum@@PEBUs_character_physics_update_input_datum@@@Z
 180dc8390  828 physics/character_physics_mode_ground.cpp ?update_ground_velocity@c_character_physics_mode_ground_datum@@AEAA_NPEBUs_character_physics_update_input_datum@@PEATreal_vector3d@@PEAUreal_matrix3x3@@@Z
 180dc9390  151 physics/character_physics_mode_ground.cpp ?update_localized_physics_space_linear_velocity@c_character_physics_mode_ground_datum@@AEAA_NPEBUs_character_physics_update_input_datum@@PEATreal_vector3d@@1PEAUreal_matrix3x3@@@Z
@@ -8994,6 +9002,7 @@
 180dda6c0   18 physics/character_physics_mode_sentinel.cpp ?move@c_character_physics_mode_sentinel_datum@@QEAAXPEAUs_character_physics_move_output_datum@@PEBUs_character_physics_move_input_datum@@@Z
 180dda6e0  107 physics/character_physics_mode_sentinel.cpp ?set_accumulated_sentinel_physics_translation@c_character_physics_mode_sentinel_datum@@QEAAXPEBTreal_vector3d@@@Z
 180dda750    3 physics/character_physics_mode_sentinel.cpp ?snap_facing@c_character_physics_mode_sentinel_datum@@QEAAXPEATreal_vector3d@@0PEBUs_character_physics_update_input_datum@@@Z
+180dda760    - f ?update@c_character_physics_mode_sentinel_datum@@QEAAXPEAUs_character_physics_update_output_datum@@PEBUs_character_physics_update_input_datum@@@Z
 180ddaa70   51 physics/character_physics_mode_sentinel.cpp ?update_animation@c_character_physics_mode_sentinel_datum@@QEAAXPEAUs_character_physics_update_output_datum@@PEBUs_character_physics_update_input_datum@@@Z
 180ddac90  188 scenario/wind.cpp ?scenario_get_current@@YA_NPEBUlocation@@PEBTreal_point3d@@PEATreal_vector3d@@K@Z
 180ddad50  945 scenario/wind.cpp ?scenario_get_current_from_weather_palette@@YAXPEBTreal_point3d@@PEATreal_vector3d@@KF@Z
@@ -9015,6 +9024,8 @@
 180ddbff0  147 physics/physics_model_definitions.cpp ??1c_triangle_shape@@UEAA@XZ
 180ddc0e0    - f ??1hkBvShape@@UEAA@XZ
 180ddc280    - f ??1hkConvexVerticesShape@@UEAA@XZ
+180ddc4c0    3 physics/physics_model_definitions.cpp ??3s_hk_shape_base@@SAXPEAX0@Z
+180ddc4d0    3 physics/physics_model_definitions.cpp ??3hkTransformShape@@SAXPEAX0@Z
 180ddc4e0  230 physics/physics_model_definitions.cpp ??_Gc_box_shape@@UEAAPEAXI@Z
 180ddc5d0  113 physics/physics_model_definitions.cpp ??_Gc_bv_shape@@UEAAPEAXI@Z
 180ddc650  230 physics/physics_model_definitions.cpp ??_Gc_capsule_shape@@UEAAPEAXI@Z
@@ -12277,7 +12288,7 @@
 180eaddd0   73 physics/havok_vehicle_physics_definitions.cpp ?havok_vehicle_physics_get_phantom_aabb@@YA_NPEBUs_havok_vehicle_physics_definition@@PEATreal_rectangle3d@@@Z
 180eade20  245 physics/havok_vehicle_physics_definitions.cpp ?havok_vehicle_physics_get_phantom_shape@@YAPEBVhkShape@@PEBUs_havok_vehicle_physics_definition@@@Z
 180eadf20   45 physics/havok_vehicle_physics_definitions.cpp ?havok_vehicle_physics_has_suspension@@YA_NPEBUs_havok_vehicle_physics_definition@@@Z
-180eadf50    - f ?character_physics_definition_fixup@@YAXPEAUs_character_physics_definition@@@Z
+180eadf50  822 physics/character_physics_definitions.cpp ?character_physics_definition_fixup@@YAXPEAUs_character_physics_definition@@@Z
 180eae290   58 physics/character_physics_definitions.cpp ?character_physics_definition_get_shape@@YAPEBVhkShape@@PEBUs_character_physics_definition@@W4e_shape_type@2@@Z
 180eae2e0   70 physics/character_physics_mode_dead.cpp ?can_relax@c_character_physics_mode_dead_datum@@QEBA_NXZ
 180eae330    3 physics/character_physics_mode_dead.cpp ?dispose@c_character_physics_mode_dead_datum@@QEAAXXZ
@@ -20862,13 +20873,30 @@
 181186910    - f ?projectile_translate@@YAXJPEATreal_vector3d@@_NPEATreal_point3d@@@Z
 181188120  844 items/projectiles.cpp ?projectile_update@@YA_NJ@Z
 181188470  112 items/projectiles.cpp ?projectiles_delete_all@@YAXXZ
-181188ab0    - f ?cloth_constrain_positions_relaxation@@YAXJ@Z
+181188520 1422 objects/widgets/cloth.cpp ?cloth_calculate_normals@@YAXJ@Z
+181188ab0 1612 objects/widgets/cloth.cpp ?cloth_constrain_positions_relaxation@@YAXJ@Z
+181189100   14 objects/widgets/cloth.cpp ?cloth_delete@@YAXJ@Z
+181189110   50 objects/widgets/cloth.cpp ?cloth_dispose@@YAXXZ
+181189150   12 objects/widgets/cloth.cpp ?cloth_dispose_from_old_map@@YAXXZ
 181189160 1203 objects/widgets/cloth.cpp ?cloth_enforce_attachments@@YAXJ@Z
+181189620  122 objects/widgets/cloth.cpp ?cloth_get_shader_index@@YAJJ@Z
+1811896a0  138 objects/widgets/cloth.cpp ?cloth_initialize@@YAXXZ
+181189730   12 objects/widgets/cloth.cpp ?cloth_initialize_for_new_map@@YAXXZ
 181189740  157 objects/widgets/cloth.cpp ?cloth_new@@YAJJJ@Z
 1811897e0  608 objects/widgets/cloth.cpp ?cloth_new_attachment@@YA_NJJ@Z
 181189a40  621 objects/widgets/cloth.cpp ?cloth_render@@YAXJJ@Z
+181189cb0  880 objects/widgets/cloth.cpp ?cloth_render_opaque@@YAXJFJJJJPEBUs_rendered_geometry@@@Z
+18118a020    3 objects/widgets/cloth.cpp ?cloth_render_submit@@YAXFJ@Z
+18118a030   19 objects/widgets/cloth.cpp ?cloth_render_transparent@@YAXPEAE@Z
 18118a050  918 objects/widgets/cloth.cpp ?cloth_setup_attachments@@YA_NJ@Z
+18118a3f0  370 objects/widgets/cloth.cpp ?cloth_update@@YAXM@Z
+18118a570 1200 objects/widgets/cloth.cpp ?cloth_update_positions_verlet@@YAXJ@Z
+18118aa20 1241 objects/widgets/cloth.cpp ?cloth_update_wind@@YAXJPEATreal_vector3d@@@Z
+18118af00  142 objects/widgets/cloth.cpp ?cloth_vertex_positions_export@@YAXJPEBUcloth_vertex@@J@Z
+18118af90   38 objects/widgets/cloth.cpp ?cloth_vertices_buffer_dispose@@YAXXZ
 18118af90    - f ?rasterizer_dispose_helper_18118af90@@YAXXZ
+18118afc0  123 objects/widgets/cloth.cpp ?cloth_vertices_buffer_initialize@@YAXXZ
+18118b040  419 objects/widgets/cloth.cpp ?real_vector3d_exclude_from_pole_by_angle@@YAXPEATreal_vector3d@@M0@Z
 18118b1f0    - f ?object_at_marker@@YAJJW4string_id@@@Z
 18118b3a0  915 objects/object_scripting.cpp ?object_scripting_clear_all_function_variables@@YAXJ@Z
 18118b740 1292 objects/object_scripting.cpp ?object_scripting_clear_function_variable@@YAXJW4string_id@@@Z
@@ -22923,6 +22951,11 @@
 1815fbc80   12 physics/havok_halo_external.cpp ?dtor$0@?0???0hkObjectPacket@@QEAA@AEBVhkString@@PEBVhkClass@@@Z@4HA
 1815fbc90   16 physics/havok_halo_external.cpp ?dtor$1@?0???0hkObjectPacket@@QEAA@AEBVhkString@@PEBVhkClass@@@Z@4HA
 1815fbca0   16 physics/havok_halo_external.cpp ?dtor$2@?0???0hkObjectPacket@@QEAA@AEBVhkString@@PEBVhkClass@@@Z@4HA
+1815fc1a0   38 physics/character_physics_definitions.cpp ?dtor$0@?0??character_physics_definition_fixup@@YAXPEAUs_character_physics_definition@@@Z@4HA
+1815fc1d0   38 physics/character_physics_definitions.cpp ?dtor$1@?0??character_physics_definition_fixup@@YAXPEAUs_character_physics_definition@@@Z@4HA
+1815fc200   34 physics/character_physics_definitions.cpp ?dtor$2@?0??character_physics_definition_fixup@@YAXPEAUs_character_physics_definition@@@Z@4HA
+1815fc230   38 physics/character_physics_definitions.cpp ?dtor$3@?0??character_physics_definition_fixup@@YAXPEAUs_character_physics_definition@@@Z@4HA
+1815fc260   38 physics/character_physics_definitions.cpp ?dtor$4@?0??character_physics_definition_fixup@@YAXPEAUs_character_physics_definition@@@Z@4HA
 1815fc320   12 physics/havok_runtime_pool.cpp ?dtor$0@?0???0c_runtime_pool@@QEAA@XZ@4HA
 1815fc330   28 physics/havok_runtime_pool.cpp ?dtor$0@?0??initialize_runtime_pool@@YAPEAVhkMemory@@PEAX@Z@4HA
 1815fc380   28 physics/havok_overflow_pool.cpp ?dtor$0@?0??initialize_overflow_pool@@YAPEAVhkMemory@@PEAXPEADJ@Z@4HA
@@ -28607,6 +28640,7 @@
 1817c6808    - d ??_C@_0CC@OEJNDIKN@instanced_geometry_instance_ind@
 1817c6830    - d ??_C@_0BI@DMEDHILK@breakable_surface_index@
 1817c6848    - d ??_C@_0BM@DKOPDIE@instanced_geometry_instance@
+1817c6930    - d ??_C@_0CM@CFDNFJGP@vertex_count?$DO?$DNk_vertices_per_tr@
 1817c6960    - d ??_C@_0FJ@CCFMAAFC@simulation_breakable_surface_in@
 1817c69c0    - d ??_C@_0GC@OOGHBFIP@networking?3simulation?3action?5ga@
 1817c6ea0    - d ??_C@_0EB@JHAHMLMG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
@@ -29072,6 +29106,8 @@
 1817ce3f0    - d ??_C@_0ED@BFNFHHBF@node_index?$DO?$DN0?5?$CG?$CG?5node_index?$DMins@
 1817ce438    - d ??_C@_0DJ@DHOHMGDO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817ce478    - d ??_C@_0P@HJMKGDLK@t?$DO0?4f?5?$CG?$CG?5t?$DM1?4f@
+1817ce488    - d ??_C@_0DC@PNNMCKKO@vertex_count?$DMMAXIMUM_VERTICES_P@
+1817ce4c0    - d ??_C@_0DD@IKBLKABF@clipped_counts?$FL0?$FN?$CB?$DNNONE?5?$CG?$CG?5clip@
 1817ce4f4    - d __real@b9800000
 1817ce670    - d ?global_difficulty_friend_settings@@3QBFB
 1817ce6b8    - d ??_C@_0DN@NNMBMNPA@c?3?2mcc?2main?2h2?2prjh2a2?2original@
@@ -29080,6 +29116,8 @@
 1817ce7e0    - d ??_C@_0EF@OHGDDCDF@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817ce828    - d ??_C@_0BF@JOIBLDIK@m_object_index?$CB?$DNNONE@
 1817ce840    - d ??_C@_0CK@MFOCDNHB@IN_RANGE?$CIm_mode?0?5_mode_first?0?5_@
+1817ce870    - d ??_C@_0BD@JBGOJFGP@?$CGphysics_input?9?$DOup@
+1817ce888    - d ??_C@_0BI@CLGEHK@?$CGphysics_input?9?$DOforward@
 1817ce8a0    - d ??_C@_0CA@EKNFJDAN@physics_input?9?$DOmode?$DN?$DNget_mode?$CI?$CJ@
 1817ce8c0    - d ??_C@_0BP@KEAPHOFJ@physics_input?9?$DOsub_initialized@
 1817ce8e0    - d ??_C@_0BP@NBLLBNPL@source_physics_component?$CB?$DNNULL@
@@ -30921,6 +30959,10 @@
 18185c238    - d ??_C@_0DM@BGMJIEPJ@phantom_shape_definition?9?$DOlist_@
 18185c278    - d ??_C@_0CO@NHIFMHLE@list_shape?9?$DOm_childInfo?4usesInt@
 18185c2b0    - d ??_C@_0EF@HKADFMPB@HAVOK_USER_DATA_IS_INDEX?$CIshapes@
+18185c320    - d ??_C@_0FB@HANDLMCN@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+18185c380    - d ??_C@_0FN@HACGKGFK@dead_sphere?9?$DOsphere_shape?4getRe@
+18185c3e0    - d ??_C@_0GA@BHLEKE@dead_sphere?9?$DOtransform_shape?4ge@
+18185c440    - d ??_C@_0KG@CLLPLLHA@character_physics_definition_ge@
 18185c510    - d ??_C@_0EP@JMDLCELK@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18185c560    - d ??_C@_0CE@DOMCOCCP@k_deceleration?$DO?$DN_valid_real_eps@
 18185c590    - d ??_C@_0HJ@JIINHJAF@IN_RANGE?$CIm_dead_size?0?5s_charact@
@@ -39302,11 +39344,20 @@
 1818fcb50    - d ??_C@_1DA@OIAABMGE@?$AAp?$AAr?$AAo?$AAj?$AAe?$AAc?$AAt?$AAi?$AAl?$AAe?$AA_?$AAg?$AAe?$AAt?$AA_@
 1818fcb90    - d ??_C@_0EB@JKHINGHO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818fcbd4    - d ??_C@_05BAGHPJC@cloth@
+1818fcbe0    - d ??_C@_0CA@EMOLDHPN@couldn?8t?5allocate?5cloth?5globals@
+1818fcc00    - d ??_C@_0DO@OGKCIAJM@global_d3d?9?$DOCreateBuffer?$CI?$CGdesc?0@
 1818fcc40    - d ??_C@_0BB@EGIDBOEB@cloth_definition@
+1818fcc60    - d ??_C@_0EF@GAEGNPMB@cloth_definition?9?$DOstrip_indices@
 1818fcca8    - d ??_C@_0CC@KEPCJGCB@cloth?9?$DOobject_index?$DN?$DNobject_ind@
 1818fccd0    - d ??_C@_0BL@GGJKFJAF@cloth?9?$DOattached_bit_vector@
+1818fccf0    - d ??_C@_1M@HHNHEBLK@?$AAc?$AAl?$AAo?$AAt?$AAh@
 1818fcd00    - d ??_C@_0CC@IKPGKFIF@realcmp?$CImagnitude3d?$CIresult?$CJ?0?51?4@
+1818fcd24    - d __real@3a1d4952
+1818fcd28    - d __real@3bf5c28f
 1818fcd2c    - d __real@3e23d70b
+1818fcd30    - d __real@3ea7faa0
+1818fcd38    - d __real@3f747ae147ae147b
+1818fcd40    - d __real@c11c7ae1
 1818fcd50    - d ??_C@_0EE@CMELIKLE@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818fcd98    - d ??_C@_0BP@IDCKDGHG@g_object_scripting_state?$DN?$DNNULL@
 1818fcdb8    - d ??_C@_0BB@KDFAGMCM@object?5scripting@
@@ -41280,6 +41331,7 @@
 181ce85c8    - d ?maximum_light_count@?1??lights_update@@YAXXZ@4JA
 181ce85cc    - d ?debug_unit_active_camo_frequency_modulator_bias@@3MA
 181ce85d0    - d ?last_time@?4??unit_update_illumination@@YAXJ@Z@4JA
+181ce85d8    - d ?cloth_vertex_shader_constant@@3PAMA
 181ce8ab0    - d ?unit_action_definitions@@3PAPEAUs_unit_action_definition@@A
 181ce8c94    - d ?k_TUNING_HACK_loop_trick_duration@@3MA
 181ce8c98    - d ?k_TUNING_HACK_roll_trick_duration@@3MA
@@ -46160,6 +46212,14 @@
 183b6c7f8    - d ?event@?GO@??unit_set_weapon_type@@YAXJJJFPEBUs_unit_weapon_set@@@Z@4Vc_network_event@@A
 183b6c804    - d ?$TSS0@?GO@??unit_set_weapon_type@@YAXJJJFPEBUs_unit_weapon_set@@@Z@4HA
 183b6c810    - d ?cloth_data@@3PEAUs_data_array@@EA
+183b6c818    - d ?cloth_vertices_buffer@@3PEAUID3D11Buffer@@EA
+183b6c820    - d ?g_h2a2_cloth_update@@3P6AXJPEBTreal_point3d@@PEBTreal_vector3d@@J@ZEA
+183b6c830    - d ?positions@?1??cloth_vertex_positions_export@@YAXJPEBUcloth_vertex@@J@Z@4PATreal_point3d@@A
+183b6ce30    - d ?normals@?1??cloth_vertex_positions_export@@YAXJPEBUcloth_vertex@@J@Z@4PATreal_vector3d@@A
+183b6d430    - d ?x_wind@?1??cloth_update_wind@@YAXJPEATreal_vector3d@@@Z@4T2@A
+183b6d43c    - d ?x_start@?1??cloth_update_wind@@YAXJPEATreal_vector3d@@@Z@4_NA
+183b6d440    - d ?x_scale@?1??cloth_update_wind@@YAXJPEATreal_vector3d@@@Z@4MA
+183b6d444    - d ?x_last_frame_index@?1??cloth_update_wind@@YAXJPEATreal_vector3d@@@Z@4JA
 183b6d448    - d ?g_object_scripting_state@@3PEAUs_object_scripting_state@@EA
 183b6d450    - d ?g_object_scripting_attach_callback@@3P6AXJ@ZEA
 183b6d460    - d ?debug_biped_landing@@3_NA
