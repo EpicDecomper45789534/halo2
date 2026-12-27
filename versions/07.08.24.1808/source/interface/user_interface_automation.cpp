@@ -68,6 +68,25 @@ s_automation_settings g_user_interface_automation_globals;
 
 /* ---------- public code */
 
+void user_interface_automation_initialize(void)
+{
+	g_user_interface_automation_globals.desired_mode = _automation_mode_none;
+	g_user_interface_automation_globals.mode = _automation_mode_none;
+	g_user_interface_automation_globals.desired_variant_type = _game_variant_type_slayer;
+	g_user_interface_automation_globals.desired_variant_map_id = _map_id_none;
+	g_user_interface_automation_globals.desired_local_user_count = 0;
+	g_user_interface_automation_globals.desired_network_game_player_count = 0;
+	g_user_interface_automation_globals.desired_network_game_length_seconds = 0;
+	g_user_interface_automation_globals.desired_network_session_name[0] = L'\0';
+
+	for (short controller = 0; controller < NUMBEROF(g_user_interface_automation_globals.controllers); controller++)
+	{
+		g_user_interface_automation_globals.controllers[controller].desired_team_index = NONE;
+		g_user_interface_automation_globals.controllers[controller].player_profile_name[0] = L'\0';
+		g_user_interface_automation_globals.controllers[controller].gamertag[0] = '\0';
+	}
+}
+
 void user_interface_automation_update(void)
 {
 	if (g_user_interface_automation_globals.mode != g_user_interface_automation_globals.desired_mode)

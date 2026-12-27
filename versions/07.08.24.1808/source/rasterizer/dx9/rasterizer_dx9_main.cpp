@@ -316,7 +316,7 @@ extern "C"
 	__declspec(dllimport) HRESULT WINAPI PCC_Uninitialize(void);
 
 	__declspec(dllimport) HRESULT WINAPI DwmEnableComposition(UINT composition_action);
-	__declspec(dllimport) BOOL WINAPI WTSRegisterSessionNotification(HWND window, DWORD flags);
+	BOOL WINAPI WTSRegisterSessionNotification(HWND window, DWORD flags);
 
 	HRESULT WINAPI XLiveRender(void);
 	HRESULT WINAPI XLiveOnResetDevice(void *presentation_parameters);

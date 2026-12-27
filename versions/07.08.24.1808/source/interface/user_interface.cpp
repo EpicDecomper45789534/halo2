@@ -893,6 +893,33 @@ c_panorama_friends *user_interface_friends_get(void)
 	return panorama_friends_get();
 }
 
+bool user_interface_change_favorite(unsigned __int64 const *favorite)
+{
+	match_assert(THIS_FILE, 5404, favorite);
+
+	c_panorama_favorites *favorites = panorama_favorites_get();
+
+	g_changed_favorite = *favorite;
+
+	bool (*ok_callback)(e_controller_index);
+	e_ui_error ui_error;
+
+	if (favorites->is_favorite(favorite))
+	{
+		ok_callback = confirmed_remove_favorite;
+		ui_error = _ui_error_remove_from_favorites;
+	}
+	else
+	{
+		ok_callback = confirmed_add_favorite;
+		ui_error = _ui_error_add_to_favorites;
+	}
+
+	display_error_dialog_ok_cancel(_user_interface_channel_game_error, ui_error, _console_window, NONE, ok_callback, declined_favorite_change, NULL);
+
+	return true;
+}
+
 c_panorama_favorites *user_interface_favorites_get(void)
 {
 	return panorama_favorites_get();

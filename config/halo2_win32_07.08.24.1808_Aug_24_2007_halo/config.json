@@ -29,6 +29,7 @@
     "source_cflags": {
         "versions/07.08.24.1808/source/interface/": "interface",
         "versions/07.08.24.1808/source/sound/game_sound_definitions.cpp": "game_random_precompiled",
+        "versions/07.08.24.1808/source/ai/actor_perception.cpp": "game_perception_precompiled",
         "versions/07.08.24.1808/source/rasterizer/rasterizer_liquid.cpp": "game_headers",
         "versions/07.08.24.1808/source/physics/impacts.cpp": "game_headers",
         "versions/07.08.24.1808/source/cseries/cseries.cpp": "game_headers",
@@ -67,6 +68,7 @@
         "versions/07.08.24.1808/source/zlib/blam_zlib_memory.cpp": "game",
         "versions/07.08.24.1808/source/interface/debug_menu/": "game",
         "versions/07.08.24.1808/source/interface/screens/screen_main_menu.cpp": "game",
+        "versions/07.08.24.1808/source/interface/mouse_cursor_definition.cpp": "game",
         "versions/07.08.24.1808/source/interface/screens/screen_postgame_statistics.cpp": "game"
     },
     "cflags": {
@@ -103,6 +105,10 @@
         "game_random_precompiled": {
             "base": "game",
             "flags": ["/Ycmath/random_math.h"]
+        },
+        "game_perception_precompiled": {
+            "base": "game",
+            "flags": ["/Ycunits/vehicles.h"]
         },
         "interface": {
             "base": "game",
