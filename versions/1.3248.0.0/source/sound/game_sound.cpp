@@ -65,6 +65,7 @@
 #include "units/lipsync_animation.h"
 #include "units/unit_scripting.h"
 #include "units/units.h"
+#include "game_sound_impulse_datum.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <string.h>
@@ -301,19 +302,6 @@ struct game_looping_sound_datum
 			long effect_index;
 		} effect;
 	};
-};
-
-struct s_game_sound_impulse_datum
-{
-	long sound_definition_index;
-	long start_time;
-	union
-	{
-		long sound_impulse_index;
-		long attached_to_object_index;
-	};
-	s_game_sound_deterministic_permutation deterministic_permutation;
-	bool fake_cinematic_lipsync;
 };
 
 struct s_game_sound_listener
