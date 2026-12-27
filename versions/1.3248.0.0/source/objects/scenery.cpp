@@ -126,6 +126,26 @@ bool scenery_new(long object_index, object_placement_data *data, bool *out_of_me
 
 void scenery_detach_from_physics(long scenery_index);
 
+bool scenery_update(long scenery_index)
+{
+	scenery_datum *scenery = scenery_get(scenery_index);
+	bool awake = false;
+
+	if (object_has_animation_manager(scenery_index))
+	{
+		c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(scenery_index, scenery, &match_assert_return(THIS_FILE, 209, scenery)->object.animation_manager);
+
+		animation_manager->update_state_animation(object_animation_callback, scenery_index, 0, NULL, NULL);
+		if (animation_manager->valid() && animation_manager->get_current_state_animation()->get_frame_count() > 1)
+		{
+			object_set_requires_motion(scenery_index);
+			awake = true;
+		}
+	}
+
+	return awake;
+}
+
 void scenery_preprocess_root_node_matrix(long object_index, real_matrix4x3 *node_matrix)
 {
 	scenery_datum const *scenery = scenery_get(object_index);
@@ -168,6 +188,54 @@ void scenery_animation_start_relative_loop(long scenery_index, long animation_gr
 void scenery_animation_start_at_frame(long scenery_index, long animation_graph_index, string_id animation_name_id, short frame_index)
 {
 	scenery_animation_start_private(scenery_index, animation_graph_index, animation_name_id, frame_index, NONE, true, false);
+}
+
+void scenery_animation_start_idle(long scenery_index)
+{
+	scenery_datum *scenery = scenery_get(scenery_index);
+
+	SET_BIT(scenery->scenery.flags, _scenery_self_animated_idle_bit, false);
+
+	if (object_has_animation_manager(scenery_index))
+	{
+		c_animation_manager const *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(scenery_index, scenery, &match_assert_return(THIS_FILE, 334, scenery)->object.animation_manager);
+		long animation_graph_index = animation_manager->get_graph_tag_index();
+
+		if (animation_graph_index != NONE)
+		{
+			if (scenery_animation_start_private(scenery_index, animation_graph_index, _string_id_idle, 0, NONE, false, true))
+			{
+				SET_BIT(scenery->scenery.flags, _scenery_self_animated_idle_bit, true);
+			}
+		}
+	}
+}
+
+short scenery_animation_get_ticks_remaining_for_scripting(long scenery_index)
+{
+	short hs_ticks_remaining = 0;
+
+	if (scenery_index != NONE && object_get_type(scenery_index) == _object_type_scenery)
+	{
+		scenery_datum const *scenery = scenery_get(scenery_index);
+
+		if (object_has_animation_manager(scenery_index))
+		{
+			c_animation_manager const *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(scenery_index, scenery, &match_assert_return(THIS_FILE, 360, scenery)->object.animation_manager);
+
+			if (animation_manager->valid())
+			{
+				c_model_animation const *animation = animation_manager->get_current_state_animation();
+				real animation_time = animation_manager->get_state_animation_time();
+				real animation_duration = (real)animation->get_frame_count() / k_animation_frames_per_second;
+
+				hs_ticks_remaining = (short)hs_seconds_to_ticks(animation_duration - animation_time);
+				hs_ticks_remaining = (short)MAX(hs_ticks_remaining - 2, 0);
+			}
+		}
+	}
+
+	return hs_ticks_remaining;
 }
 
 bool scenery_is_fixed_rigid_body(long scenery_index)

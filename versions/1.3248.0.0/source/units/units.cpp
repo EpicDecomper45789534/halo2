@@ -1914,6 +1914,45 @@ long units_debug_get_closest_unit(long unit_index)
 	return next_unit_index;
 }
 
+bool any_unit_is_dangerous(long *dangerous_object_index)
+{
+	c_object_iterator<unit_datum> iterator;
+
+	iterator.begin(_object_mask_unit, FLAG(_object_header_active_bit));
+	while (iterator.next())
+	{
+		long unit_index = iterator.get_index();
+		unit_datum *unit = iterator.get_datum();
+		string_id current_state = unit_animation_get_state(unit_index);
+
+		if (unit_action_executing(unit_index, _unit_action_grenade) ||
+			unit_action_executing(unit_index, _unit_action_melee_ai) ||
+			unit_action_executing(unit_index, _unit_action_melee_player))
+		{
+			*dangerous_object_index = iterator.get_index();
+			return true;
+		}
+
+		if (current_state == _string_id_landing_dead || current_state == _string_id_airborne_dead)
+		{
+			s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 6679, unit)->unit.animation_storage);
+
+			if (!unit_animation->flags.test(_unit_animation_ignore_translation_bit))
+			{
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 6683, unit)->object.animation_manager);
+
+				if (!animation_manager->paused())
+				{
+					*dangerous_object_index = iterator.get_index();
+					return true;
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
 /* new in 2007; the name is made up after the flag */
 
 void unit_update_driver_and_gunner(long parent_object_index)

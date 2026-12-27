@@ -75,7 +75,9 @@ struct s_creature_animation_control
 
 /* ---------- prototypes */
 
+bool creature_animation_set_mode_and_state(long creature_index, string_id new_mode, string_id new_state, real interpolation_time, long state_change_flags);
 void creature_update_turning(long creature_index);
+static real creature_animation_compute_interpolation_time(bool mode_different, long previous_state, long new_state, real minimum_time);
 #ifdef DEBUG
 void creature_verify_vectors(long creature_index, char const *description);
 #else
@@ -265,6 +267,46 @@ void creature_effected_by_shape_phantom_this_tick(long creature_index)
 	creature->creature.flags.set(_creature_effected_by_phantom_this_tick_bit, true);
 }
 
+bool creature_animation_set_mode_and_state(long creature_index, string_id new_mode, string_id new_state, real interpolation_time, long state_change_flags)
+{
+	creature_datum *creature = creature_get(creature_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(creature_index, creature, &match_assert_return(THIS_FILE, 946, creature)->object.animation_manager);
+	string_id previous_mode = animation_manager->get_mode_name();
+	string_id previous_state = animation_manager->get_state_name();
+	bool success = false;
+
+	match_assert(THIS_FILE, 952, new_mode != _string_id_invalid);
+	match_assert(THIS_FILE, 953, new_mode != _string_id_empty_string);
+	match_assert(THIS_FILE, 954, new_state != _string_id_invalid);
+	match_assert(THIS_FILE, 955, new_state != _string_id_empty_string);
+
+	if (new_mode == _string_id_current && new_state == _string_id_current)
+	{
+		success = true;
+	}
+	else
+	{
+		success = animation_manager->set_goal(new_mode, _string_id_current, _string_id_current, new_state, state_change_flags, k_animation_playback_default_flags);
+	}
+
+	if (success)
+	{
+		bool mode_different = previous_mode != new_mode && new_mode != _string_id_current;
+		bool state_different = previous_state != new_state && new_state != _string_id_current;
+
+		if (mode_different || state_different)
+		{
+			real new_interpolation_time = creature_animation_compute_interpolation_time(mode_different, previous_state, new_state, interpolation_time);
+			if (new_interpolation_time > 0.0f)
+			{
+				object_start_interpolation(creature_index, new_interpolation_time);
+			}
+		}
+	}
+
+	return success;
+}
+
 void creature_update_turning(long creature_index)
 {
 	creature_datum *creature = creature_get(creature_index);
@@ -346,6 +388,42 @@ void creature_update_turning(long creature_index)
 
 		creature_verify_vectors(creature_index, "post-turning");
 	}
+}
+
+static real creature_animation_compute_interpolation_time(bool mode_different, long previous_state, long new_state, real minimum_time)
+{
+	real interpolation_time = k_standard_interpolation_time;
+
+	if (mode_different)
+	{
+		interpolation_time = k_standard_interpolation_time;
+	}
+
+	if (previous_state == _string_id_idle
+		&& (new_state == _string_id_move_front
+			|| new_state == _string_id_move_back
+			|| new_state == _string_id_move_left
+			|| new_state == _string_id_move_right))
+	{
+		interpolation_time = k_standard_interpolation_time;
+	}
+
+	if ((previous_state == _string_id_move_front
+			|| previous_state == _string_id_move_back
+			|| previous_state == _string_id_move_left
+			|| previous_state == _string_id_move_right)
+		&& (new_state == _string_id_move_front
+			|| new_state == _string_id_move_back
+			|| new_state == _string_id_move_left
+			|| new_state == _string_id_move_right
+			|| new_state == _string_id_idle))
+	{
+		interpolation_time = k_standard_interpolation_time;
+	}
+
+	interpolation_time = MAX(interpolation_time, minimum_time);
+
+	return interpolation_time;
 }
 
 void creature_render_debug(long creature_index)

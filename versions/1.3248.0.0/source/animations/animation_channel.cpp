@@ -61,6 +61,7 @@ void c_animation_channel::initialize()
 	m_state_flags = 0;
 	m_playback_flags = 0;
 	m_playback_speed = 1.0f;
+	m_initial_playback_speed = 1.0f;
 	m_event_flags = 0;
 	m_future_event_flags = 0;
 	m_impulse_name = _string_id_invalid;
@@ -82,6 +83,7 @@ c_animation_channel::c_animation_channel(c_animation_channel const &channel) :
 	m_event_flags(channel.m_event_flags),
 	m_future_event_flags(channel.m_future_event_flags),
 	m_playback_speed(channel.m_playback_speed),
+	m_initial_playback_speed(channel.m_initial_playback_speed),
 	m_frame_time(channel.m_frame_time)
 {
 }
@@ -99,6 +101,7 @@ c_animation_channel &c_animation_channel::operator=(c_animation_channel const &c
 	m_state_flags = channel.m_state_flags;
 	m_playback_flags = channel.m_playback_flags;
 	m_playback_speed = channel.m_playback_speed;
+	m_initial_playback_speed = channel.m_initial_playback_speed;
 	m_event_flags = channel.m_event_flags;
 	m_future_event_flags = channel.m_future_event_flags;
 
@@ -108,6 +111,23 @@ c_animation_channel &c_animation_channel::operator=(c_animation_channel const &c
 c_animation_channel::~c_animation_channel()
 {
 	release_animation();
+}
+
+void c_animation_channel::reset()
+{
+	release_animation();
+	m_frame_time = 0.0f;
+	m_start_delay = 0;
+	m_state_flags = 0;
+	m_playback_flags = 0;
+	m_playback_speed = 1.0f;
+	m_initial_playback_speed = 1.0f;
+	m_event_flags = 0;
+	m_future_event_flags = 0;
+	m_impulse_name = _string_id_invalid;
+	m_subindex_a = NONE;
+	m_subindex_b = NONE;
+	m_graph_location = NONE;
 }
 
 c_model_animation const *c_animation_channel::get_animation() const
@@ -163,6 +183,19 @@ void c_animation_channel::release_animation()
 	m_start_delay = 0;
 }
 
+void c_animation_channel::set_frame_time_to_last_frame()
+{
+	match_assert(THIS_FILE, 239, valid());
+
+	c_model_animation const *animation = get_animation();
+	match_assert(THIS_FILE, 242, animation);
+
+	m_frame_time = animation->get_frame_time_from_fractional_time(1.0f);
+	SET_BIT(m_state_flags, _animation_state_reached_last_frame_bit, true);
+	SET_BIT(m_state_flags, _animation_state_change_requested_bit, true);
+	m_start_delay = 0;
+}
+
 void c_animation_channel::set_animation_time(real animation_time)
 {
 	set_frame_time(animation_time * k_animation_frames_per_second);
@@ -177,6 +210,91 @@ void c_animation_channel::set_fractional_time(real fractional_time)
 
 	real frame_time = animation->get_frame_time_from_fractional_time(fractional_time);
 	set_frame_time(frame_time);
+}
+
+void c_animation_channel::update_frame_time(real frame_time, c_animation_manager const *manager, void (*callback)(long, real, s_animation_key_event const *), long user_param)
+{
+	match_assert(THIS_FILE, 316, valid());
+	match_assert(THIS_FILE, 317, manager);
+
+	c_animation_id animation_id = m_animation_id;
+	c_model_animation_graph const *subgraph = get_subgraph();
+	c_model_animation const *animation = get_animation();
+	match_assert(THIS_FILE, 322, animation);
+
+	m_event_flags = 0;
+	m_future_event_flags = 0;
+
+	real start_time = m_frame_time;
+	real end_time = frame_time;
+	real last_frame_time = (animation->get_max_frame_time());
+
+	if (end_time < 0.0f)
+	{
+		end_time = 0.0f;
+	}
+
+	SET_BIT(m_state_flags, _animation_state_playback_complete_bit, false);
+	SET_BIT(m_state_flags, _animation_state_reached_last_frame_bit, false);
+	SET_BIT(m_state_flags, _animation_state_change_requested_bit, false);
+
+	unsigned long range_event_flags = 0;
+	range_event_flags = check_animation_frame_range_for_events(subgraph, animation, m_playback_flags, start_time, end_time, callback, user_param);
+
+	/* the callback may have changed the animation */
+	if (animation_id == m_animation_id)
+	{
+		m_event_flags |= range_event_flags;
+
+		if (end_time >= last_frame_time)
+		{
+			range_event_flags = check_animation_frame_range_for_events(subgraph, animation, m_playback_flags, start_time, k_real_max, callback, user_param);
+
+			if (animation_id == m_animation_id)
+			{
+				m_event_flags |= range_event_flags;
+
+				if (looping_enabled())
+				{
+					if (TEST_BIT(m_playback_flags, _animation_playback_random_variation_on_loop_bit) && animation->get_loop_frame_index() == 0)
+					{
+						set_animation_id(manager->choose_random_variation(get_animation_id()));
+
+						if (TEST_BIT(m_playback_flags, _animation_playback_allow_random_speed_bit))
+						{
+							m_playback_speed = manager->choose_random_playback_speed(get_animation_id());
+						}
+
+						animation_id = get_animation_id();
+						animation = get_animation();
+						match_assert(THIS_FILE, 381, animation_id.valid());
+						match_assert(THIS_FILE, 382, animation);
+					}
+
+					start_time = animation->get_loop_frame_index();
+					end_time = end_time - last_frame_time + start_time;
+					range_event_flags = check_animation_frame_range_for_events(subgraph, animation, m_playback_flags, start_time, end_time, callback, user_param);
+
+					if (animation_id == m_animation_id)
+					{
+						m_event_flags |= range_event_flags;
+						SET_BIT(m_state_flags, _animation_state_playback_complete_bit, true);
+					}
+				}
+				else
+				{
+					SET_BIT(m_state_flags, _animation_state_change_requested_bit, true);
+					end_time = animation->get_max_frame_time();
+					start_time = end_time;
+				}
+			}
+		}
+
+		if (animation_id == m_animation_id)
+		{
+			set_frame_time(end_time);
+		}
+	}
 }
 
 void c_animation_channel::update_fractional_time(real fractional_time, c_animation_manager const *manager, void (*callback)(long, real, s_animation_key_event const *), long user_param)
@@ -198,6 +316,46 @@ void c_animation_channel::pause_playback(bool pause_setting)
 	if (autoplay_enabled())
 	{
 		SET_BIT(m_state_flags, _animation_state_paused_bit, pause_setting);
+	}
+}
+
+void c_animation_channel::note_all_future_events()
+{
+	m_future_event_flags = 0;
+
+	if (m_animation_id.valid())
+	{
+		c_model_animation const *animation = get_animation();
+		match_assert(THIS_FILE, 494, animation);
+
+		real frame_count = animation->get_frame_count();
+		real start_time = m_frame_time;
+		real end_time = m_playback_speed > 0.0f ? frame_count + 1.0f : 0.0f;
+		real min_time = MIN(start_time, end_time);
+		real max_time = MAX(start_time, end_time);
+		long event_count = animation->get_total_keyframe_events();
+
+		for (long event_index = 0; event_index < event_count; event_index++)
+		{
+			s_frame_event const *event = animation->get_keyframe_event(event_index);
+			real key_time = event->frame_index;
+			match_assert(THIS_FILE, 510, event->event_type>=0 && event->event_type<k_total_animation_frame_event_types);
+
+			if (min_time == m_frame_time)
+			{
+				if (key_time > min_time && key_time <= max_time)
+				{
+					SET_BIT(m_future_event_flags, event->event_type, true);
+				}
+			}
+			else
+			{
+				if (key_time >= min_time && key_time < max_time)
+				{
+					SET_BIT(m_future_event_flags, event->event_type, true);
+				}
+			}
+		}
 	}
 }
 
@@ -383,6 +541,11 @@ c_model_animation_graph const *c_animation_channel::get_subgraph() const
 	return graph;
 }
 
+void c_animation_channel::set_animation_id(c_animation_id animation_id)
+{
+	m_animation_id = animation_id;
+}
+
 bool c_animation_channel::get_pill_offset_data_for_frame(real frame_time, real_point3d *position, real_vector3d *position_delta) const
 {
 	match_assert(THIS_FILE, 801, position);
@@ -431,6 +594,32 @@ void c_animation_channel::get_motion_data_for_frame(long frame_index, real_vecto
 		get_animation_data(&animation_data);
 		animation_data.get_motion_data_for_frame(frame_index, translation, yaw);
 	}
+}
+
+real c_animation_channel::get_fractional_time() const
+{
+	real fractional_time = 0.0f;
+
+	if (m_animation_id.valid())
+	{
+		c_model_animation const *animation = get_animation();
+		match_assert(THIS_FILE, 887, animation);
+
+		real frame_count = animation->get_frame_count();
+
+		if (frame_count > 0.0f)
+		{
+			fractional_time = m_frame_time / frame_count;
+			fractional_time = PIN(fractional_time, 0.0f, 1.0f);
+		}
+	}
+
+	return fractional_time;
+}
+
+real c_animation_channel::get_animation_time() const
+{
+	return m_frame_time / k_animation_frames_per_second;
 }
 
 real c_animation_channel::get_animation_duration() const
@@ -486,6 +675,19 @@ real c_animation_channel::get_secondary_key_time() const
 	}
 
 	return key_time;
+}
+
+void c_animation_channel::append_debug_string(char const *prefix, char const *suffix, char *debug_string, int string_size) const
+{
+	if (valid())
+	{
+		c_model_animation const *current_anim = get_animation();
+		csnzappendf(debug_string, string_size, "%s= %s (%.02f) %s", prefix, current_anim->get_name(), get_frame_time(), suffix);
+	}
+	else
+	{
+		csnzappendf(debug_string, string_size, "%s= <none> %s", prefix, suffix);
+	}
 }
 
 c_static_flags<k_max_nodes_per_animation> const *c_animation_channel::prepare_node_mask_flags(render_model_definition const *render_model, long node_orientations_count) const

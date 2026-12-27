@@ -2506,68 +2506,6 @@ void unit_action_flight_posture_exit_finished(long unit_index, long action_type)
 	}
 }
 
-bool unit_action_smash_submit(long unit_index, unit_action_request const *request)
-{
-	bool result = true;
-	string_id smash_animation = _string_id_invalid;
-	unit_datum *unit = unit_get(unit_index);
-	s_unit_action_state *action_state = unit_action_state_get(unit_index, unit);
-
-	switch (request->smash.smash_direction)
-	{
-	case _action_smash_forward:
-	case _action_smash_left:
-		smash_animation = _string_id_smash_left;
-		break;
-	case _action_smash_right:
-		smash_animation = _string_id_smash_right;
-		break;
-	default:
-		result = false;
-	}
-
-	if (result)
-	{
-		c_animation_channel const *animation_channel = NULL;
-
-		unit_action_interrupted(unit_index, _unit_action_primary_weapon_switch);
-		unit_action_interrupted(unit_index, _unit_action_secondary_weapon_switch);
-		unit_action_interrupted(unit_index, _unit_action_primary_weapon_primary_reload);
-		unit_action_interrupted(unit_index, _unit_action_secondary_weapon_primary_reload);
-
-		if (unit_animation_start_action(unit_index, smash_animation, k_unit_animation_current_weapon_config, k_standard_interpolation_time, &animation_channel))
-		{
-			match_assert(THIS_FILE, 5195, animation_channel);
-
-			real primary_key_time = animation_channel->get_primary_key_time();
-
-			action_state->smash_type = (char)request->smash.smash_direction;
-			action_state->smash_object_index = request->smash.object_index;
-			if (primary_key_time >= 0.0f)
-			{
-				action_state->smash_object_ticks = (short)game_seconds_to_ticks_round(primary_key_time);
-			}
-			else
-			{
-				action_state->smash_object_ticks = (short)game_seconds_to_ticks_round(k_smash_default_key_time);
-			}
-			action_state->executing_actions.set(_unit_action_smash, true);
-			result = true;
-		}
-		else
-		{
-			unit_align_facing_to_aiming(unit_index);
-			action_state->smash_type = (char)request->smash.smash_direction;
-			action_state->smash_object_index = request->smash.object_index;
-			action_state->smash_object_ticks = 2;
-			action_state->executing_actions.set(_unit_action_smash, true);
-			result = true;
-		}
-	}
-
-	return result;
-}
-
 bool unit_action_hoist_submit(long unit_index, unit_action_request const *request)
 {
 	bool result = unit_action_set_posture(unit_index, _unit_posture_climb, _string_id_hoist, &request->hoist.point, &request->hoist.alignment);
@@ -2890,7 +2828,7 @@ bool unit_action_emit_ai_submit(long vehicle_index, unit_action_request const *r
 	return result;
 }
 
-__declspec(noinline) bool launch_emit_animation(long vehicle_index, s_unit_action_state *action_state)
+bool launch_emit_animation(long vehicle_index, s_unit_action_state *action_state)
 {
 	c_animation_channel const *animation_channel = NULL;
 	bool result = false;
@@ -2913,6 +2851,47 @@ __declspec(noinline) bool launch_emit_animation(long vehicle_index, s_unit_actio
 		}
 
 		result = true;
+	}
+
+	return result;
+}
+
+bool unit_action_emit_ai_update(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 5980, unit)->object.animation_manager);
+	string_id seat_name;
+	string_id state_name;
+	bool result = true;
+
+	unit_animation_get_seat_and_state(unit_index, &seat_name, &state_name);
+
+	if (state_name == _string_id_opening && !animation_manager->paused() && !animation_manager->get_animation_channel()->paused())
+	{
+		/* wait until it is open */
+	}
+	else if (state_name != _string_id_emitting && unit_action_state->emit_ai_ticks <= 0)
+	{
+		result = launch_emit_animation(unit_index, unit_action_state);
+	}
+	else if (unit_action_state->emit_ai_ticks > 0)
+	{
+		unit_action_state->emit_ai_ticks--;
+
+		if (unit_action_state->emit_ai_ticks <= 0)
+		{
+			match_assert(THIS_FILE, 6005, unit_action_state->emit_ai_squad_index != NONE);
+
+			if (!unit->object.damage_flags.test(_object_dead_bit))
+			{
+				squad_create(unit_action_state->emit_ai_squad_index, unit_action_state->emit_ai_starting_location_index, 1, true, false);
+			}
+
+			unit_action_state->emit_ai_squad_index = NONE;
+			unit_action_state->emit_ai_starting_location_index = NONE;
+			result = false;
+		}
 	}
 
 	return result;
@@ -3228,7 +3207,7 @@ void unit_align_facing(long unit_index, real_vector2d const *alignment_vector)
 	}
 }
 
-void unit_align_facing_to_aiming(long unit_index)
+__declspec(noinline) void unit_align_facing_to_aiming(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
 	real_vector2d aiming_alignment = *(real_vector2d *)&unit->unit.aiming_vector;

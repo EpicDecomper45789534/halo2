@@ -550,3 +550,261 @@ bool unit_animation_weapon_raised(long unit_index)
 	return !unit_animation->lower_weapon_interpolator.enabled()
 		|| (unit_animation->lower_weapon_interpolator.interpolating_off() && unit_animation->lower_weapon_interpolator.finished());
 }
+
+void unit_animation_locate_auxilary_animations(long unit_index);
+real unit_animation_compute_interpolation_time(bool changed_weapon, bool changed_seat, long old_state, long new_state, real minimum_interpolation_time);
+
+
+bool unit_animation_test_seat_and_impulse(long unit_index, string_id seat_name, string_id impulse_name)
+{
+	unit_datum *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 340, unit)->object.animation_manager);
+
+	if (seat_name == _string_id_current)
+	{
+		seat_name = animation_manager->get_mode_name();
+
+		if (seat_name == _string_id_invalid)
+		{
+			seat_name = _string_id_combat;
+		}
+	}
+	else if (seat_name == _string_id_default)
+	{
+		seat_name = _string_id_combat;
+	}
+
+	c_animation_id animation_id = animation_manager->get_graph()->find_overlay(seat_name, animation_manager->get_weapon_class_name(),
+		animation_manager->get_weapon_type_name(), impulse_name, NULL, NULL, NULL);
+
+	return animation_id.valid();
+}
+
+bool unit_animation_is_running_action_overlay(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 633, unit)->unit.animation_storage);
+	c_animation_channel *animation_channel = &unit_animation->primary_impulse_channel;
+	bool is_running_overlay = false;
+
+	if (animation_channel->valid() && animation_channel->playing())
+	{
+		is_running_overlay = true;
+	}
+	else
+	{
+		animation_channel = &unit_animation->secondary_impulse_channel;
+
+		if (animation_channel->valid() && animation_channel->playing())
+		{
+			is_running_overlay = true;
+		}
+	}
+
+	return is_running_overlay;
+}
+
+bool unit_animation_is_running_damage_overlay(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 659, unit)->unit.animation_storage);
+	c_animation_channel *animation_channel = &unit_animation->overlay_channel;
+	bool is_running_overlay = false;
+
+	if (animation_channel->valid() && animation_channel->playing() && unit_animation->flags.test(_unit_animation_playing_soft_ping_bit))
+	{
+		is_running_overlay = true;
+	}
+
+	return is_running_overlay;
+}
+
+bool unit_animation_set_animation_time(long unit_index, real animation_time, bool time_from_end)
+{
+	unit_datum *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 696, unit)->object.animation_manager);
+	bool success = false;
+
+	if (animation_manager->valid())
+	{
+		if (time_from_end)
+		{
+			animation_time = animation_manager->get_state_animation_duration() - animation_time;
+		}
+
+		animation_manager->set_state_animation_time(animation_time);
+		success = true;
+	}
+
+	return success;
+}
+
+bool unit_animation_set_weapon(long unit_index, string_id weapon_class_name, string_id weapon_type_name, bool primary_weapon)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 842, unit)->unit.animation_storage);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 843, unit)->object.animation_manager);
+	string_id previous_weapon_class = animation_manager->get_weapon_class_name();
+	string_id previous_weapon_type = animation_manager->get_weapon_type_name();
+	bool success = false;
+	bool entering_dual_weapon_mode = !primary_weapon && weapon_type_name != _string_id_default;
+	bool exiting_dual_weapon_mode = !primary_weapon && weapon_type_name == _string_id_default;
+
+	if (unit->object.damage_flags.test(_object_dead_bit))
+	{
+		success = true;
+	}
+	else
+	{
+		string_id primary_weapon_name = weapon_type_name;
+
+		if (entering_dual_weapon_mode)
+		{
+			weapon_class_name = _string_id_dual;
+			primary_weapon_name = _string_id_current;
+		}
+		else if (exiting_dual_weapon_mode)
+		{
+			weapon_class_name = unit_animation->cached_primary_weapon_class;
+			primary_weapon_name = _string_id_current;
+		}
+
+		success = animation_manager->set_goal(_string_id_current, weapon_class_name, primary_weapon_name, _string_id_current,
+			FLAG(_allow_default_state_bit) | FLAG(_animation_not_required_bit) | FLAG(_transfer_relative_frame_position_bit), k_animation_playback_default_flags);
+
+		if (success)
+		{
+			bool changed_weapon_class = previous_weapon_class != weapon_class_name && weapon_class_name != _string_id_current;
+			bool changed_weapon_type = previous_weapon_type != primary_weapon_name && primary_weapon_name != _string_id_current;
+
+			if (changed_weapon_class || changed_weapon_type)
+			{
+				string_id current_state = animation_manager->get_state_name();
+				real interpolation_time = unit_animation_compute_interpolation_time(true, false, current_state, current_state, 0.0f);
+
+				animation_manager->update_animation_channel_on_weapon_change(&unit_animation->primary_impulse_channel, _string_id_current, _string_id_current);
+				animation_manager->update_animation_channel_on_weapon_change(&unit_animation->overlay_channel, _string_id_current, _string_id_current);
+
+				if (interpolation_time > 0.0f && !animation_manager->interpolation_discouraged())
+				{
+					object_start_interpolation(unit_index, interpolation_time);
+				}
+
+				if (entering_dual_weapon_mode)
+				{
+					unit_animation->cached_primary_weapon_class = previous_weapon_class;
+					unit_animation->cached_secondary_weapon_name = weapon_type_name;
+					unit_animation->secondary_impulse_channel.reset();
+					success = animation_manager->update_animation_channel_on_weapon_change(&unit_animation->secondary_impulse_channel, _string_id_dual, unit_animation->cached_secondary_weapon_name);
+				}
+				else if (exiting_dual_weapon_mode)
+				{
+					unit_animation->secondary_impulse_channel.reset();
+					unit_animation->cached_secondary_weapon_name = _string_id_invalid;
+					unit_animation->cached_primary_weapon_class = _string_id_invalid;
+				}
+
+				unit_animation_locate_auxilary_animations(unit_index);
+			}
+		}
+	}
+
+	return success;
+}
+
+bool unit_animation_eye_tracking_in_progress(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	match_assert(THIS_FILE, 3152, unit);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	match_assert(THIS_FILE, 3154, unit_definition);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 3117, unit)->object.animation_manager);
+	bool result = false;
+
+	if (!unit_definition->unit.flags.test(_unit_simple_creature_bit)
+		&& animation_manager->valid()
+		&& enable_eye_tracking
+		&& (TEST_BIT_64(unit->unit.control_flags, _unit_control_gaze_bit) || unit->unit.flags.test(_unit_enable_eye_tracking_bit))
+		&& (unit->unit.left_eye_node != NONE || unit->unit.right_eye_node != NONE))
+	{
+		result = true;
+	}
+
+	return result;
+}
+
+void unit_animation_apply_eye_tracking(long unit_index, c_static_flags<255> const *adjustable_nodes, long total_matrices, real_matrix4x3 *node_matrices)
+{
+	match_assert(THIS_FILE, 3183, node_matrices);
+
+	if (unit_animation_eye_tracking_in_progress(unit_index))
+	{
+		unit_datum *unit = unit_get(unit_index);
+		real_point3d const *focus_point = NULL;
+
+		if (TEST_BIT_64(unit->unit.control_flags, _unit_control_gaze_bit))
+		{
+			focus_point = &unit->unit.gaze_position;
+		}
+		else if (unit->unit.flags.test(_unit_enable_eye_tracking_bit))
+		{
+			long user_index = players_first_active_user();
+
+			if (user_index != NONE)
+			{
+				s_observer_result const *observer = observer_get_camera(user_index);
+
+				focus_point = &observer->position;
+			}
+		}
+
+		if (focus_point)
+		{
+			object_marker marker;
+
+			if (object_get_markers_by_string_id(unit_index, _string_id_head, &marker, 1) > 0)
+			{
+				match_assert_valid_real_point3d(THIS_FILE, 3211, focus_point);
+
+				if (unit->unit.left_eye_node >= 0 && unit->unit.left_eye_node < total_matrices
+					&& (!adjustable_nodes || adjustable_nodes->test(unit->unit.left_eye_node)))
+				{
+					aim_eye_matrix_at_world_point(focus_point, &node_matrices[unit->unit.left_eye_node], &marker.matrix);
+				}
+
+				if (unit->unit.right_eye_node >= 0 && unit->unit.right_eye_node < total_matrices
+					&& (!adjustable_nodes || adjustable_nodes->test(unit->unit.right_eye_node)))
+				{
+					aim_eye_matrix_at_world_point(focus_point, &node_matrices[unit->unit.right_eye_node], &marker.matrix);
+				}
+			}
+		}
+	}
+}
+
+void unit_animation_stop_parallel_impulses(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4146, unit)->unit.animation_storage);
+
+	unit_animation->primary_impulse_channel.reset();
+	unit_animation->secondary_impulse_channel.reset();
+}
+
+void unit_jump_to_end_of_current_state_animation(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4266, unit)->object.animation_manager);
+	s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4267, unit)->unit.animation_storage);
+
+	animation_manager->go_to_end_of_state_animation();
+	reset_interpolators(unit_index);
+	unit_animation->primary_impulse_channel.reset();
+	unit_animation->secondary_impulse_channel.reset();
+	unit_animation->overlay_channel.reset();
+
+	for (long i = 0; i < k_unit_auxilary_animation_count; i++)
+	{
+		unit_animation->auxilary_animation_ids[i].clear();
+	}
+}
