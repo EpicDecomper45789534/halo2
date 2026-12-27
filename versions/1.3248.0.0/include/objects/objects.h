@@ -388,8 +388,10 @@ struct object_header_datum
 	byte type;
 	short cluster_index;
 	short data_size;
-	object_datum *datum;
+	long datum_ofs; /* in the object memory pool, NONE without a datum: see object_header_get_datum */
 };
+
+static_assert(sizeof(object_header_datum) == 0xC, "object_header_datum");
 
 struct object_placement_data
 {
@@ -625,6 +627,8 @@ void object_compute_node_matrices(long object_index);
 void object_wake(long object_index);
 void object_iterator_begin(s_object_iterator *iterator, unsigned long type_mask, unsigned char header_mask);
 object_datum *object_iterator_next(s_object_iterator *iterator);
+object_datum *object_header_get_datum(object_header_datum *object_header);
+object_datum const *object_header_get_datum(object_header_datum const *object_header);
 bool object_prevent_animation_cache_access(long object_index);
 bool object_can_interpolate(long object_index);
 void object_get_damage_owner(long object_index, s_damage_owner *damage_owner);
@@ -670,7 +674,7 @@ void object_apply_function_overlay_node_orientations(long function_object_index,
 #ifdef DEBUG
 void *object_get_and_verify_type(long object_index, unsigned long valid_type_flags);
 void *object_header_block_get(long object_index, object_header_block_reference const *reference);
-void *object_header_block_get_with_count(long object_index, object_header_block_reference const *reference, unsigned int element_size, long *element_count);
+void *object_header_block_get_with_count(long object_index, object_header_block_reference const *reference, size_t element_size, long *element_count);
 #endif
 
 /* ---------- classes */
