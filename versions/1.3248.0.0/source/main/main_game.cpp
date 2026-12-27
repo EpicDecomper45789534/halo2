@@ -12,6 +12,16 @@
 #include "interface/user_interface.h"
 #include "saved_games/game_variant.h"
 #include "networking/network_event.h"
+#include "cache/cache_files.h"
+#include "cache/sound_cache.h"
+#include "cseries/async.h"
+#include "cseries/threads.h"
+#include "effects/effect_definitions.h"
+#include "items/weapon_definitions.h"
+#include "objects/damage_effect_definitions.h"
+#include "shell/shell.h"
+#include "sound/sound_definitions.h"
+#include "tag_files/tag_group_tags.h"
 #include "shell/halo_guid.h"
 #include <stdio.h>
 #include <windows.h>
@@ -470,4 +480,183 @@ bool h2a2_exit_requested(void)
 		g_main_game_delay_exit = false;
 	}
 	return true;
+}
+
+long async_work_list_get_count();
+struct s_remastered_sound_reference;
+s_remastered_sound_reference *sound_definition_try_and_get_remastered_sound_reference(sound_definition const *sound);
+
+extern bool g_main_game_use_remastered_sound;
+extern tag_iterator main_game_preload_weapon_iterator;
+extern long main_game_preload_weapon_index;
+
+long main_game_preload_sound_definition(long sound_definition_index)
+{
+	long count = 0;
+	sound_definition *sound = sound_definition_get(sound_definition_index);
+	if (g_main_game_use_remastered_sound)
+	{
+		tag_reference const *reference = (tag_reference const *)sound_definition_try_and_get_remastered_sound_reference(sound);
+		if (reference && reference->index != NONE)
+		{
+			sound_definition_index = reference->index;
+		}
+		else if (sound->flags & FLAG(10))
+		{
+			return 0;
+		}
+	}
+	else if (sound->flags & FLAG(11))
+	{
+		return 0;
+	}
+
+	if (sound_definition_index == NONE)
+	{
+		return 0;
+	}
+
+	sound = sound_definition_get(sound_definition_index);
+	for (long pitch_range_index = 0, pitch_range_count = sound_definition_get_pitch_range_count(sound); pitch_range_index < pitch_range_count; pitch_range_index++)
+	{
+		s_sound_pitch_range *pitch_range = sound_definition_get_pitch_range(sound, pitch_range_index);
+		for (long permutation_index = 0, permutation_count = sound_pitch_range_get_permutation_count(pitch_range); permutation_index < permutation_count; permutation_index++)
+		{
+			sound_cache_sound_predict(sound_definition_index, sound_permutation_get_chunk(sound_pitch_range_get_permutation(pitch_range, permutation_index), 0));
+			count++;
+		}
+	}
+
+	return count;
+}
+
+long main_game_preload_predicted_resources(tag_block const *predicted_resources, long tag_index)
+{
+	match_assert(THIS_FILE, 1707, predicted_resources);
+
+	long count = 0;
+	if (tag_index != NONE)
+	{
+		unsigned long group_tag = tag_get_group_tag(tag_index);
+		if (group_tag == SOUND_DEFINITION_TAG)
+		{
+			count = main_game_preload_sound_definition(tag_index);
+		}
+		else if (group_tag == DAMAGE_EFFECT_DEFINITION_TAG)
+		{
+			s_damage_effect_definition *damage_effect = damage_effect_definition_get(tag_index);
+			match_assert(THIS_FILE, 1723, damage_effect);
+			if (damage_effect->sound.index != NONE)
+			{
+				count = main_game_preload_sound_definition(damage_effect->sound.index);
+			}
+		}
+		else if (group_tag == EFFECT_DEFINITION_TAG)
+		{
+			effect_definition *effect = effect_definition_get(tag_index);
+			match_assert(THIS_FILE, 1735, effect);
+			for (short event_index = 0; event_index < effect->events.count; event_index++)
+			{
+				effect_event_definition *event = TAG_BLOCK_GET_ELEMENT(&effect->events, event_index, effect_event_definition);
+				for (short part_index = 0; part_index < event->parts.count; part_index++)
+				{
+					effect_part_definition *part = TAG_BLOCK_GET_ELEMENT(&event->parts, part_index, effect_part_definition);
+					if (part->reference.group_tag == SOUND_DEFINITION_TAG)
+					{
+						count += main_game_preload_sound_definition(part->reference.index);
+					}
+				}
+			}
+		}
+		else
+		{
+			match_unreachable(THIS_FILE, 1756);
+		}
+	}
+	return count;
+}
+
+long main_game_preload_weapon(long weapon_definition_index)
+{
+	long count = 0;
+	struct weapon_definition *weapon_definition = weapon_definition_get(weapon_definition_index);
+
+	count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, weapon_definition->weapon.ready_effect.index);
+	count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, weapon_definition->weapon.overheated_effect.index);
+	count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, weapon_definition->weapon.detonation_effect.index);
+	count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, weapon_definition->weapon.weapon_power_on_effect.index);
+	count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, weapon_definition->weapon.weapon_power_off_effect.index);
+	count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, weapon_definition->weapon.pickup_sound.index);
+	count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, weapon_definition->weapon.zoom_in_sound.index);
+	count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, weapon_definition->weapon.zoom_out_sound.index);
+
+	for (short barrel_index = 0; barrel_index < weapon_definition->weapon.barrels.count; barrel_index++)
+	{
+		weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.barrels, barrel_index, weapon_barrel_definition);
+
+		count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, barrel_definition->damage_effect.index);
+
+		for (short effect_index = 0; effect_index < barrel_definition->firing_effects.count; effect_index++)
+		{
+			barrel_firing_effect *firing_effect = TAG_BLOCK_GET_ELEMENT(&barrel_definition->firing_effects, effect_index, barrel_firing_effect);
+
+			count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, firing_effect->effects[0].index);
+			count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, firing_effect->effects[1].index);
+			count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, firing_effect->effects[2].index);
+		}
+	}
+
+	for (short trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
+	{
+		weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.triggers, trigger_index, weapon_trigger_definition);
+
+		count += main_game_preload_predicted_resources(&weapon_definition->weapon.predicted_resources, trigger_definition->charging.charging_effect.index);
+	}
+
+	return count;
+}
+
+bool main_game_preload_sound(long index, bool *error)
+{
+	bool result = false;
+
+	*error = false;
+
+	if (is_dedicated_server())
+	{
+		return false;
+	}
+
+	if (index == 0)
+	{
+		memset(&main_game_preload_weapon_iterator, 0, sizeof(main_game_preload_weapon_iterator));
+		tag_iterator_new(&main_game_preload_weapon_iterator, WEAPON_DEFINITION_TAG);
+		main_game_preload_weapon_index = tag_iterator_next(&main_game_preload_weapon_iterator);
+
+		while (async_work_list_get_count() < 128 && main_game_preload_weapon_index != NONE)
+		{
+			main_game_preload_weapon(main_game_preload_weapon_index);
+			main_game_preload_weapon_index = tag_iterator_next(&main_game_preload_weapon_iterator);
+		}
+
+		return true;
+	}
+
+	while (async_work_list_get_count() > 64 && async_category_in_queue(_async_category_cache_file_sound))
+	{
+		sleep(10);
+	}
+
+	if (main_game_preload_weapon_index != NONE)
+	{
+		while (async_work_list_get_count() < 64 && main_game_preload_weapon_index != NONE)
+		{
+			main_game_preload_weapon(main_game_preload_weapon_index);
+			main_game_preload_weapon_index = tag_iterator_next(&main_game_preload_weapon_iterator);
+		}
+	}
+
+	result = async_work_list_get_count() > 0 && async_category_in_queue(_async_category_cache_file_sound);
+
+	return main_game_preload_weapon_index != NONE || result;
 }

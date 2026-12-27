@@ -35,6 +35,7 @@ class c_juggernaut_engine :
 	public c_game_engine
 {
 public:
+	virtual bool initialize_for_new_round() const;
 	virtual long get_type() const;
 	virtual bool initialize_for_new_map() const;
 	virtual void player_added(long player_index) const;
@@ -416,4 +417,68 @@ bool c_juggernaut_engine::apply_simulation_update(unsigned long update_mask, lon
 	}
 
 	return success;
+}
+
+long c_juggernaut_engine::get_type() const
+{
+	return _game_engine_type_juggernaut;
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_juggernaut_engine::initialize_for_new_map() const
+{
+	juggernaut_globals = &game_engine_globals->juggernaut_globals;
+	memset(juggernaut_globals, 0, sizeof(s_juggernaut_globals));
+
+	return true;
+}
+
+#pragma pop_macro("memset")
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_juggernaut_engine::initialize_for_new_round() const
+{
+	memset(juggernaut_globals->unknown4, 0, sizeof(juggernaut_globals->unknown4));
+
+	return c_game_engine::initialize_for_new_round();
+}
+
+#pragma pop_macro("memset")
+
+void c_juggernaut_engine::player_changed_indices(long player_old_index, long player_new_index) const
+{
+}
+
+void c_juggernaut_engine::game_starting() const
+{
+}
+
+void c_juggernaut_engine::render(long player_index) const
+{
+}
+
+bool c_juggernaut_engine::test_flag(long flag) const
+{
+	bool result = false;
+
+	switch (flag)
+	{
+	case _game_engine_show_kills_with_score_bit:
+		result = true;
+	}
+
+	return result;
+}
+
+long c_juggernaut_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_juggernaut_engine_globals;
+}
+
+void c_juggernaut_engine::promote_to_simulation_authority() const
+{
 }

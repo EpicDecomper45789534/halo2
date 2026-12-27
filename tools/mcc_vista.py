@@ -25,6 +25,9 @@ def adapt_header(name, text):
     if name == "ai/path.h":
         # ai_debug_render_failed_link compares the full dword before reading the sector index.
         text = text.replace("struct path_step_source\n{\n\tshort type;", "struct path_step_source\n{\n\tlong type;")
+    if name == "math/color_math.h":
+        text = text.replace("union real_rgb_color\n{\n\treal n[3];", "union real_rgb_color\n{")
+        text = text.replace("union real_argb_color\n{\n\treal n[4];", "union real_argb_color\n{")
     if name == "main/main.h":
         text = text.replace("void main_kick_startup_masking_sequence(", "bool main_kick_startup_masking_sequence(")
     if name == "networking/network_memory.h":
@@ -33,6 +36,17 @@ def adapt_header(name, text):
     if name == "objects/damage_owner.h":
         # The grenade placement code sign-extends the unit's team and stores a full dword.
         text = text.replace("short damage_owner_team_index;\n\tshort pad;", "long damage_owner_team_index;")
+    if name == "networking/network_utilities.h":
+        # The profiler indexes 26 event types, 21 entity creations and 21 entity updates.
+        start = text.index("\t_bandwidth_usage_type_simulation_event,")
+        end = text.index("\tk_bandwidth_usage_type_count", start)
+        text = text[:start] + """\t_bandwidth_usage_type_simulation_event = 3,
+\t_bandwidth_usage_type_simulation_entity_creation = 29,
+\t_bandwidth_usage_type_simulation_entity_update = 50,
+""" + text[end:]
+        text = text.replace("k_bandwidth_usage_type_count\n", "k_bandwidth_usage_type_count = 71\n")
+        text = text.replace("e_bandwidth_usage_type usage_type, c_bitstream *bitstream",
+                            "e_bandwidth_usage_type usage_type, long direction, c_bitstream *bitstream")
     if name == "sound/game_sound_definitions.h":
         text = text.replace("static real_decibel const k_maximum_sound_gain_db = { 0.0f };",
                             "extern real_decibel const k_maximum_sound_gain_db;")
@@ -561,6 +575,13 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("k_unit_control_flags_count\n", "k_unit_control_flags_count = 35\n")
     elif name == "simulation/game_interface/simulation_game_engine_player.h":
         text = text.replace("k_simulation_game_engine_player_update_flag_count\n", "k_simulation_game_engine_player_update_flag_count = 13\n")
+        # The last two updates store dwords at +0x28 and +0x2c, then netdebug at +0x30.
+        text = text.replace("s_simulation_player_netdebug_data netdebug_data;",
+                            "dword unknown28;\n\tdword unknown2C;\n\ts_simulation_player_netdebug_data netdebug_data;")
+        text += '\nstatic_assert(sizeof(s_simulation_game_engine_player_state_data) == 0x40, "player state");\n'
+    elif name == "game/game_engine_juggernaut.h":
+        text = text.replace("word juggernaut_team_flags;", "word juggernaut_team_flags;\n\tbyte unknown4[64];")
+        text += '\nstatic_assert(sizeof(s_juggernaut_globals) == 0x44, "s_juggernaut_globals");\n'
     elif name == "simulation/game_interface/simulation_game_engine_ctf.h":
         text = text.replace("_simulation_ctf_update_player_that_placed_bombs_bit,", "_simulation_ctf_update_player_that_placed_bombs_bit = 11,")
     elif name == "game/game_engine_territories.h":
@@ -605,6 +626,34 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
 \tvirtual void unknown128(long unit_index, real *value) const;
 \tvirtual void unknown130(real *value) const;
 \tvirtual void prepare_for_new_state""")
+        # All four engine initializers store the address of the same union at +0xfc.
+        text = text.replace("struct s_game_engine_globals", """struct s_medic_globals
+{
+\tc_static_array<short, k_multiplayer_team_count> team_values;
+};
+
+struct s_vip_globals
+{
+\tc_static_array<short, k_multiplayer_team_count> team_values;
+\tbyte unknown10[32];
+};
+
+struct s_infection_globals
+{
+\tbyte unknown0;
+};
+
+struct s_headhunter_globals
+{
+\tbyte unknown0;
+};
+
+struct s_game_engine_globals""", 1)
+        text = text.replace("s_king_globals king_globals;", """s_king_globals king_globals;
+\t\ts_medic_globals medic_globals;
+\t\ts_vip_globals vip_globals;
+\t\ts_infection_globals infection_globals;
+\t\ts_headhunter_globals headhunter_globals;""")
         text = text.replace("c_game_statborg stats;", "c_game_statborg stats;\n\tbyte unknown888[8];")
         text += '\nstatic_assert(sizeof(s_game_engine_globals) == 0x10D4, "s_game_engine_globals");\n'
     elif name == "networking/transport/transport.h":
@@ -1016,7 +1065,7 @@ def include_options(source, build, version):
                 0x739, 0x73A, 0x73D, 0x73E, 0x757, 0x758, 0x759, 0x75A, 0x75B,
             ):
                 return f"{match[1]}0x{value + 19:08x}"
-            if index == 0x238:
+            if index in (0x233, 0x238):
                 return f"{match[1]}0x{value + 13:08x}"
             if index == 0x437:
                 return f"{match[1]}0x{value + 14:08x}"

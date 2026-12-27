@@ -42,6 +42,9 @@ public:
 	virtual void build_simulation_baseline(long state_data_size, void *state_data) const;
 	virtual void build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const;
 	virtual bool apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const;
+
+private:
+	mutable bool m_unknown8;
 };
 
 /* ---------- prototypes */
@@ -263,4 +266,50 @@ bool c_slayer_engine::apply_simulation_update(unsigned long update_mask, long st
 	}
 
 	return update_success;
+}
+
+long c_slayer_engine::get_type() const
+{
+	return _game_engine_type_slayer;
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_slayer_engine::initialize_for_new_map() const
+{
+	slayer_globals = &game_engine_globals->slayer_globals;
+	memset(slayer_globals, 0, sizeof(s_slayer_globals));
+
+	m_unknown8 = false;
+	return true;
+}
+
+#pragma pop_macro("memset")
+
+void c_slayer_engine::game_starting() const
+{
+}
+
+bool c_slayer_engine::test_flag(long flag) const
+{
+	bool flag_value = false;
+
+	switch (flag)
+	{
+	case _game_engine_show_kills_with_score_bit:
+		flag_value = true;
+		break;
+	}
+
+	return flag_value;
+}
+
+long c_slayer_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_slayer_engine_globals;
+}
+
+void c_slayer_engine::promote_to_simulation_authority() const
+{
 }

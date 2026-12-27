@@ -1,7 +1,10 @@
 #include "mcc/vista.h"
 
 #include "cseries/cseries.h"
+#include "game/game.h"
 #include "game/game_engine_internal.h"
+#include "saved_games/game_variant.h"
+#include "simulation/game_interface/simulation_game_entities.h"
 #include "simulation/game_interface/simulation_game_engine_globals.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_engine_medic.cpp"
@@ -17,16 +20,19 @@ enum
 	_simulation_medic_update_team_values_bit = k_simulation_game_engine_update_flag_count
 };
 
-struct s_medic_globals
-{
-	c_static_array<short, k_multiplayer_team_count> team_values;
-};
-
 extern s_medic_globals *medic_globals;
 
 class c_medic_engine : public c_game_engine
 {
 public:
+	virtual long get_type() const;
+	virtual bool initialize_for_new_map() const;
+	virtual void player_added(long player_index) const;
+	virtual void game_starting() const;
+	virtual void update() const;
+	virtual bool test_flag(long flag) const;
+	virtual long get_simulation_entity_type() const;
+	virtual void promote_to_simulation_authority() const;
 	virtual void build_simulation_baseline(long state_data_size, void *state_data) const;
 	virtual void build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const;
 	virtual bool apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const;
@@ -108,4 +114,57 @@ bool c_medic_engine::apply_simulation_update(unsigned long update_mask, long sta
 	}
 
 	return update_success;
+}
+
+long c_medic_engine::get_type() const
+{
+	return _game_engine_type_medic;
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_medic_engine::initialize_for_new_map() const
+{
+	medic_globals = &game_engine_globals->medic_globals;
+	memset(medic_globals, 0, sizeof(s_medic_globals));
+
+	return true;
+}
+
+#pragma pop_macro("memset")
+
+void c_medic_engine::player_added(long player_index) const
+{
+}
+
+void c_medic_engine::game_starting() const
+{
+}
+
+void c_medic_engine::update() const
+{
+}
+
+bool c_medic_engine::test_flag(long flag) const
+{
+	bool flag_value = false;
+
+	switch (flag)
+	{
+	case _game_engine_spawn_point_obeys_teams_bit:
+		flag_value = true;
+		break;
+	}
+
+	return flag_value;
+}
+
+long c_medic_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_medic_engine_globals;
+}
+
+void c_medic_engine::promote_to_simulation_authority() const
+{
 }

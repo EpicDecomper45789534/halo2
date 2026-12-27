@@ -882,3 +882,11 @@ void havok_dispose_from_old_structure_bsp()
 
 	havok_simulation_island_cleanup_resources_dispose_from_old_structure_bsp();
 }
+
+bool is_havok_environment_rigid_body(hkRigidBody const *rigid_body)
+{
+	match_assert(THIS_FILE, 3457, g_havok_globals.environment_active==true);
+	match_assert(THIS_FILE, 3458, g_havok_globals.environment_body!=NULL);
+
+	return g_havok_globals.environment_body == rigid_body;
+}
