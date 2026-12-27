@@ -214,6 +214,7 @@
 # 180bdf0e0 ?retreat_flush_prop by the static data of retreat_behavior (global_behavior_list)
 # 180bdf500 ?sleep_impulse_get_impulse by the static data of sleep_impulse (global_behavior_list)
 # 180be1df0 ?vehicle_pickup_flush_actor by the static data of vehicle_pickup_behavior (global_behavior_list)
+# 180bfabf0 ?flock_iterator_next follows flock_iterator_new in the alphabetical order of ai_flocks.cpp; the same bytes at 180bfe6d0 are swarm_iterator_next by its callers
 # 180c19000 ?ai_debug_sound_point_set by ai_debug_sound_point_set_evaluate at 180e618e0
 # 180c19010 ?ai_debug_speech_update by ai_debug_update at 180c192f0
 # 180c1abb0 ?set_real_point3d by ai_debug_render_actor at 180c0afd0
@@ -3726,6 +3727,7 @@
 180bfaac0  188 ai/ai_flocks.cpp ?flock_handle_creature_death@@YAXJJF@Z
 180bfab80   71 ai/ai_flocks.cpp ?flock_handle_creature_delete@@YAXJ@Z
 180bfabd0   30 ai/ai_flocks.cpp ?flock_iterator_new@@YAXPEAUflock_iterator@@@Z
+180bfabf0   66 ai/ai_flocks.cpp ?flock_iterator_next@@YAPEAUflock_datum@@PEAUflock_iterator@@@Z
 180bfac40  218 ai/ai_flocks.cpp ?flock_place@@YA_NJ@Z
 180bfad20  242 ai/ai_flocks.cpp ?flock_remove_creature@@YA_NJJ@Z
 180bfae30  828 ai/ai_flocks.cpp ?flock_update@@YAXJ@Z
@@ -4550,7 +4552,7 @@
 180c4b440  809 ai/ai_hint_definitions.cpp ?ai_hint_find_mount_marker@@YA_NJJMPEAUobject_marker@@PEATreal_point3d@@@Z
 180c4b770  382 ai/ai_hint_definitions.cpp ?ai_hint_find_pill_entry_point@@YA_NJW4string_id@@000PEBTreal_point3d@@PEBTreal_vector3d@@PEAT2@PEAUai_point3d@@PEAT3@PEAJ@Z
 180c4b8f0  393 ai/ai_hint_definitions.cpp ?ai_hint_find_root_entry_point@@YA_NJW4string_id@@0PEBTreal_point3d@@PEBTreal_vector3d@@PEAT2@PEAUai_point3d@@PEAT3@PEAJ@Z
-180c4ba80    - f ?ai_hint_find_vault_marker@@YA_NJJMPEAUobject_marker@@PEATreal_point3d@@@Z
+180c4ba80 1142 ai/ai_hint_definitions.cpp ?ai_hint_find_vault_marker@@YA_NJJMPEAUobject_marker@@PEATreal_point3d@@@Z
 180c4bf00  251 ai/ai_hint_definitions.cpp ?ai_hint_get_hoist_height@@YA_NFPEAM0@Z
 180c4c000  154 ai/ai_hint_definitions.cpp ?ai_hint_get_hoist_markers@@YAFJPEAUobject_marker@@FF@Z
 180c4c0a0   78 ai/ai_hint_definitions.cpp ?ai_hint_get_jump_velocity@@YAMF@Z

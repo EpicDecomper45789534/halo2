@@ -125,7 +125,58 @@ short ai_hint_get_vault_markers(long object_index, object_marker *markers, short
 	return current_index;
 }
 
-bool ai_hint_find_vault_marker(long actor_index, long object_index, real radius, object_marker *marker_ref, real_point3d *point_ref);
+bool ai_hint_find_vault_marker(long actor_index, long object_index, real radius, object_marker *marker_ref, real_point3d *point_ref)
+{
+	bool result = false;
+	actor_datum *actor = DATUM_GET(actor_data, actor_index, actor_datum);
+	character_movement_properties *movement_properties = character_definition_movement_properties_get(actor->meta.character_definition_index);
+	if (movement_properties == NULL)
+	{
+		result = false;
+	}
+	else
+	{
+		real_point3d best_point;
+		short num_markers = 0;
+		short best_marker_index = NONE;
+		real best_score = k_real_max;
+		object_marker markers[k_max_object_hint_markers];
+		match_assert(THIS_FILE, 2648, marker_ref);
+		num_markers = ai_hint_get_vault_markers(object_index, markers, NUMBEROF(markers), movement_properties->movement_hint_flags);
+		for (short marker_index = 0; marker_index < num_markers; marker_index++)
+		{
+			if (ai_hint_marker_valid(&markers[marker_index]))
+			{
+				real_vector3d temp_point_to_actor;
+				real temp_dot;
+				real_point3d temp_point;
+				real temp_distance;
+				real temp_score;
+				ai_hint_find_closest_point(&markers[marker_index], &actor->input.position.body_position, radius, &temp_point);
+				vector_from_points3d(&temp_point, &actor->input.position.body_position, &temp_point_to_actor);
+				temp_distance = normalize3d(&temp_point_to_actor);
+				temp_dot = fabs(dot_product3d(&temp_point_to_actor, &markers[marker_index].matrix.left));
+				temp_score = temp_distance * (3.0f / (1.0f + 2.0f * temp_dot));
+				if (temp_score < best_score)
+				{
+					best_score = temp_score;
+					best_marker_index = marker_index;
+					best_point = temp_point;
+				}
+			}
+		}
+		if (best_marker_index != NONE)
+		{
+			*marker_ref = markers[best_marker_index];
+			if (point_ref)
+			{
+				*point_ref = best_point;
+			}
+			result = true;
+		}
+	}
+	return result;
+}
 
 short ai_hint_get_mount_markers(long object_index, object_marker *markers, short max_mount_hints, short movement_flags)
 {
