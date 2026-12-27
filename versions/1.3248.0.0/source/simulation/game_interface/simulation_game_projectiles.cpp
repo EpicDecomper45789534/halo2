@@ -44,7 +44,7 @@ struct s_simulation_projectile_creation_data
 	long target_entity_model_target_index;
 	bool tracer;
 	bool disable_deceleration;
-	byte unknown22[6];
+	long target_gamestate_index;
 };
 
 struct s_simulation_projectile_state_data
@@ -52,6 +52,12 @@ struct s_simulation_projectile_state_data
 	s_simulation_object_state_data object_state;
 	bool at_rest;
 };
+
+/* ---------- prototypes */
+
+long simulation_gamestate_entity_get_object_index(long gamestate_index);
+long simulation_gamestate_entity_get_object_index_checked(long gamestate_index, unsigned long object_type_mask);
+long simulation_gamestate_entity_get_simulation_entity_index(long gamestate_index);
 
 /* ---------- globals */
 
@@ -69,6 +75,200 @@ static real const k_projectile_impact_effect_material_effect_max = 1.0f;
 long c_simulation_projectile_entity_definition::state_data_size()
 {
 	return sizeof(s_simulation_projectile_state_data);
+}
+
+void c_simulation_projectile_entity_definition::build_object_creation_data(
+	long projectile_index,
+	long creation_data_size,
+	void *creation_data)
+{
+	s_simulation_projectile_creation_data *projectile_creation_data = (s_simulation_projectile_creation_data *)creation_data;
+	projectile_datum *projectile = projectile_get(projectile_index);
+
+	match_assert(THIS_FILE, 117, creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 118, creation_data);
+
+#pragma push_macro("memset")
+#undef memset
+	memset(projectile_creation_data, 0, sizeof(s_simulation_projectile_creation_data));
+#pragma pop_macro("memset")
+	object_build_creation_data(projectile_index, &projectile_creation_data->object_creation);
+
+	if (projectile->object.owner_player_index != NONE)
+	{
+		projectile_creation_data->owner_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(projectile->object.owner_player_index);
+	}
+	else
+	{
+		projectile_creation_data->owner_player_absolute_index = NONE;
+	}
+
+	projectile_creation_data->target_entity_index = NONE;
+	projectile_creation_data->target_entity_model_target_index = NONE;
+	if (projectile->projectile.targeting_data.object_index != NONE)
+	{
+		object_datum *target_object = object_get(projectile->projectile.targeting_data.object_index);
+		long target_gamestate_index = target_object->object.gamestate_index;
+		long target_entity_index = NONE;
+
+		if (target_gamestate_index != NONE)
+		{
+			target_entity_index = simulation_gamestate_entity_get_simulation_entity_index(target_gamestate_index);
+			if (target_entity_index == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:projectiles: failed to get target entity index for gamestate 0x%08X (object %s)", target_gamestate_index, object_describe(projectile->projectile.targeting_data.object_index)));
+			}
+		}
+
+		projectile_creation_data->target_entity_index = target_entity_index;
+		projectile_creation_data->target_entity_model_target_index = *(long const *)&projectile->projectile.targeting_data.model_target_index;
+	}
+
+	projectile_creation_data->tracer = projectile->projectile.flags.test(_projectile_tracer_bit);
+	projectile_creation_data->disable_deceleration = projectile->projectile.flags.test(_projectile_disable_deceleration_bit);
+}
+
+bool c_simulation_projectile_entity_definition::build_baseline_state_data(
+	long creation_data_size,
+	void const *creation_data,
+	long baseline_state_data_size,
+	void *baseline_state_data)
+{
+	s_simulation_projectile_creation_data const *projectile_creation_data = (s_simulation_projectile_creation_data const *)creation_data;
+	s_simulation_projectile_state_data *projectile_baseline_state_data = (s_simulation_projectile_state_data *)baseline_state_data;
+	bool baseline_valid = false;
+
+	match_assert(THIS_FILE, 175, creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 176, baseline_state_data_size==sizeof(struct s_simulation_projectile_state_data));
+	match_assert(THIS_FILE, 177, creation_data);
+	match_assert(THIS_FILE, 178, baseline_state_data);
+
+#pragma push_macro("memset")
+#undef memset
+	memset(projectile_baseline_state_data, 0, sizeof(s_simulation_projectile_state_data));
+#pragma pop_macro("memset")
+	if (object_build_baseline_state_data(&projectile_creation_data->object_creation, &projectile_baseline_state_data->object_state))
+	{
+		projectile_baseline_state_data->at_rest = false;
+		baseline_valid = true;
+	}
+
+	return baseline_valid;
+}
+
+unsigned long c_simulation_projectile_entity_definition::handle_object_update(
+	long projectile_index,
+	unsigned long update_mask,
+	long state_data_size,
+	void *state_data)
+{
+	s_simulation_projectile_state_data *projectile_state_data = (s_simulation_projectile_state_data *)state_data;
+	unsigned long valid_update_mask = 0;
+	unsigned long object_update_mask;
+
+	match_assert(THIS_FILE, 202, (update_mask & ~MASK(k_simulation_projectile_update_flag_count))==0);
+	match_assert(THIS_FILE, 203, state_data_size==sizeof(struct s_simulation_projectile_state_data));
+	match_assert(THIS_FILE, 204, state_data);
+
+	object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+	valid_update_mask |= object_handle_update(projectile_index, object_update_mask, &projectile_state_data->object_state);
+
+	if (TEST_BIT(update_mask, _simulation_projectile_update_at_rest_bit))
+	{
+		object_datum *object = object_get(projectile_index);
+
+		if (object->object.physics_flags.test(_object_at_rest_bit) != projectile_state_data->at_rest)
+		{
+			projectile_state_data->at_rest = object->object.physics_flags.test(_object_at_rest_bit);
+			SET_FLAG(valid_update_mask, _simulation_projectile_update_at_rest_bit, true);
+		}
+	}
+
+	return valid_update_mask;
+}
+
+long c_simulation_projectile_entity_definition::create_object(
+	long creation_data_size,
+	void const *creation_data,
+	unsigned long *initial_update_mask,
+	long initial_state_data_size,
+	void const *initial_state_data)
+{
+	s_simulation_projectile_creation_data const *projectile_creation_data = (s_simulation_projectile_creation_data const *)creation_data;
+	s_simulation_projectile_state_data const *projectile_state_data = (s_simulation_projectile_state_data const *)initial_state_data;
+	object_placement_data placement_data;
+	long projectile_index = NONE;
+
+	match_assert(THIS_FILE, 275, creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 276, initial_state_data_size==sizeof(struct s_simulation_projectile_state_data));
+	match_assert(THIS_FILE, 277, creation_data);
+	match_assert(THIS_FILE, 278, initial_state_data);
+
+	object_setup_placement_data(&projectile_creation_data->object_creation, &projectile_state_data->object_state, initial_update_mask, &placement_data);
+
+	if (projectile_creation_data->owner_player_absolute_index != NONE)
+	{
+		player_datum *player = (player_datum *)datum_try_and_get_absolute(player_data, projectile_creation_data->owner_player_absolute_index);
+
+		if (player)
+		{
+			long player_index = player_index_from_absolute_player_index(projectile_creation_data->owner_player_absolute_index);
+
+			placement_data.creator_object_index = player->unit_index;
+			placement_data.creator_player_index = player_index;
+			placement_data.creator_team_index = player->configuration.team_index;
+			placement_data.damage_owner.damage_owner_object_index = player->unit_index;
+			placement_data.damage_owner.damage_owner_player_index = player_index;
+			placement_data.damage_owner.damage_owner_team_index = player->configuration.team_index;
+		}
+	}
+
+	projectile_index = object_create_object(&projectile_creation_data->object_creation, &projectile_state_data->object_state, initial_update_mask, &placement_data);
+	if (projectile_index != NONE)
+	{
+		projectile_datum *projectile = projectile_get(projectile_index);
+
+		if (projectile_creation_data->disable_deceleration)
+		{
+			projectile->projectile.flags.set(_projectile_disable_deceleration_bit, true);
+		}
+
+		if (projectile_creation_data->target_gamestate_index != NONE)
+		{
+			long target_object_index = simulation_gamestate_entity_get_object_index(projectile_creation_data->target_gamestate_index);
+
+			if (target_object_index != NONE)
+			{
+				s_projectile_targeting_data targeting_data;
+
+				projectile_targeting_data_new(&targeting_data);
+				targeting_data.object_index = target_object_index;
+				*(long *)&targeting_data.model_target_index = projectile_creation_data->target_entity_model_target_index;
+				projectile_set_targeting_data(projectile_index, &targeting_data);
+			}
+		}
+
+		if (!projectile_creation_data->tracer)
+		{
+			projectile_kill_tracer(projectile_index);
+		}
+	}
+
+	return projectile_index;
+}
+
+void c_simulation_projectile_entity_definition::rotate_entity_indices(s_simulation_entity const *entity)
+{
+	s_simulation_projectile_creation_data *projectile_creation_data = (s_simulation_projectile_creation_data *)entity->creation_data;
+
+	match_assert(THIS_FILE, 701, entity->creation_data_size==sizeof(struct s_simulation_projectile_creation_data));
+	match_assert(THIS_FILE, 702, entity->creation_data);
+
+	object_rotate_entity_index(entity);
+
+	c_simulation_world *world = simulation_get_world();
+	c_simulation_entity_database *entity_database = world->get_entity_database();
+	entity_database->rotate_entity_index(&projectile_creation_data->target_entity_index);
 }
 
 bool c_simulation_projectile_entity_definition::handle_delete_object(long projectile_index)
@@ -260,8 +460,8 @@ bool c_simulation_projectile_attached_event_definition::event_payload_decode(
 }
 
 bool c_simulation_projectile_attached_event_definition::apply_game_event(
-	long entity_reference_count,
-	long const *entity_reference_indices,
+	long reference_gamestate_count,
+	long const *gamestate_indices,
 	long payload_size,
 	void const *payload)
 {
@@ -270,57 +470,48 @@ bool c_simulation_projectile_attached_event_definition::apply_game_event(
 	long projectile_index;
 	long attached_object_index;
 
-	match_assert(THIS_FILE, 1016, entity_reference_count==number_of_entity_references());
-	match_assert(THIS_FILE, 1017, entity_reference_indices);
+	match_assert(THIS_FILE, 1112, reference_gamestate_count ==number_of_entity_references());
+	match_assert(THIS_FILE, 1113, gamestate_indices);
 	match_assert(THIS_FILE, 1114, payload_size==sizeof(struct s_simulation_projectile_attached_event_data));
 	match_assert(THIS_FILE, 1115, payload);
 
-	projectile_index = simulation_object_get_replicated_object_from_entity(entity_reference_indices[0]);
-	attached_object_index = simulation_object_get_replicated_object_from_entity(entity_reference_indices[1]);
+	projectile_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[0], _object_mask_projectile);
+	attached_object_index = simulation_gamestate_entity_get_object_index_checked(gamestate_indices[1], NONE);
 	if (projectile_index != NONE)
 	{
-		e_object_type object_type = object_get_type(projectile_index);
+		projectile_datum *projectile = projectile_get(projectile_index);
 
-		if (object_type == _object_type_projectile)
+		if (projectile->object.parent_object_index == NONE)
 		{
-			projectile_datum *projectile = projectile_get(projectile_index);
+			location const *attach_location = &projectile_attached_data->location;
 
-			if (projectile->object.parent_object_index == NONE)
+			if (projectile_attached_data->location.cluster_index == NONE && projectile_attached_data->location.leaf_index == NONE)
 			{
-				location const *attach_location = &projectile_attached_data->location;
+				attach_location = NULL;
+			}
 
-				if (projectile_attached_data->location.cluster_index == NONE && projectile_attached_data->location.leaf_index == NONE)
-				{
-					attach_location = NULL;
-				}
-
-				if (projectile_attached_data->attached_to_object && projectile_attached_data->parent_node_index == NONE)
-				{
-					NETWORK_EVENT(_network_event_level_error, ("simulation:event:projectile: projectile attach should have a valid object index, but does not"));
-				}
-				else if (!projectile_attached_data->attached_to_object && projectile_attached_data->parent_node_index != NONE)
-				{
-					NETWORK_EVENT(_network_event_level_error, ("simulation:event:projectile: non-none node index for a non-object projectile attachment"));
-				}
-				else
-				{
-					projectile_attach(projectile_index, attached_object_index, projectile_attached_data->parent_node_index, &projectile_attached_data->position, attach_location);
-					handled = true;
-				}
+			if (projectile_attached_data->attached_to_object && projectile_attached_data->parent_node_index == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:event:projectile: projectile attach should have a valid object index, but does not"));
+			}
+			else if (!projectile_attached_data->attached_to_object && projectile_attached_data->parent_node_index != NONE)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:event:projectile: non-none node index for a non-object projectile attachment"));
 			}
 			else
 			{
-				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: projectile-attached event projectile entity 0x%08X is already attached to %s object", entity_reference_indices[0], projectile->object.parent_object_index == attached_object_index ? "same" : "different"));
+				projectile_attach(projectile_index, attached_object_index, projectile_attached_data->parent_node_index, &projectile_attached_data->position, attach_location);
+				handled = true;
 			}
 		}
 		else
 		{
-			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: projectile-attached event referred to entity 0x%08X that is a %s, not a projectile", entity_reference_indices[0], object_type_get_name(object_type)));
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: projectile-attached event projectile entity 0x%08X is already attached to %s object", gamestate_indices[0], projectile->object.parent_object_index == attached_object_index ? "same" : "different"));
 		}
 	}
 	else
 	{
-		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: projectile-attached event referred to entity 0x%08X without an object", entity_reference_indices[0]));
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: projectile-attached event referred to entity 0x%08X without an object", gamestate_indices[0]));
 	}
 
 	return handled;
@@ -675,8 +866,8 @@ bool c_simulation_projectile_object_impact_effect_event_definition::event_payloa
 }
 
 bool c_simulation_projectile_object_impact_effect_event_definition::apply_game_event(
-	long entity_reference_count,
-	long const *entity_reference_indices,
+	long reference_gamestate_count,
+	long const *gamestate_indices,
 	long payload_size,
 	void const *payload)
 {
@@ -685,13 +876,16 @@ bool c_simulation_projectile_object_impact_effect_event_definition::apply_game_e
 
 	match_assert(THIS_FILE, 1933, payload_size==sizeof(struct s_simulation_projectile_object_impact_effect_event_data));
 	match_assert(THIS_FILE, 1934, payload);
-	match_assert(THIS_FILE, 1816, entity_reference_count == number_of_entity_references());
-	match_assert(THIS_FILE, 1817, entity_reference_indices);
+	match_assert(THIS_FILE, 1935, reference_gamestate_count == number_of_entity_references());
+	match_assert(THIS_FILE, 1936, gamestate_indices);
 
-	collision_object_index = simulation_object_get_replicated_object_from_entity(entity_reference_indices[0]);
+	if (gamestate_indices[0] != NONE)
+	{
+		collision_object_index = simulation_gamestate_entity_get_object_index(gamestate_indices[0]);
+	}
 	if (collision_object_index == NONE)
 	{
-		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: projectile-object-impact-effect event projectile impact with object has invalid object index (entity index 0x%08X)", entity_reference_indices[0]));
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: projectile-object-impact-effect event projectile impact with object has invalid object index (entity index 0x%08X)", gamestate_indices[0]));
 	}
 	else if (projectile_object_impact_effect_data->impact_effect_event_data.projectile_definition_index == NONE || !tag_try_and_get_unsafe(PROJECTILE_DEFINITION_TAG, projectile_object_impact_effect_data->impact_effect_event_data.projectile_definition_index))
 	{
