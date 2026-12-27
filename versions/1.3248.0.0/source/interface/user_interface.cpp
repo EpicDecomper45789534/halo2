@@ -7,6 +7,7 @@ USER_INTERFACE.CPP
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "shell/halo_guid.h"
 #include "bink/bink_playback.h"
 #include "cache/cache_files.h"
 #include "cache/tnp_cache_engine.h"
@@ -101,7 +102,7 @@ USER_INTERFACE.CPP
 enum
 {
 	k_maximum_deferred_screen_disposals = 35,
-
+	k_user_interface_render_fancy_timeout_milliseconds = 200
 };
 
 /* ---------- types */
@@ -158,11 +159,10 @@ struct s_user_interface_globals
 	e_controller_index edit_player_controller_index;
 	long edit_player_profile_index;
 	s_player_profile edit_player_profile;
-	byte unknown_after_profile[24];
 	bool playlist_set;
 	e_network_game_hopper playlist_hopper;
-	e_campaign_id selected_campaign_id;
-	e_map_id selected_campaign_map_id;
+	s_halo_guid selected_campaign_id;
+	s_halo_guid selected_campaign_map_id;
 	long selected_campaign_difficulty;
 	bool reload_from_persistent_storage;
 	bool bungie_news_active;
@@ -1452,4 +1452,429 @@ void user_interface_handle_variant_file_error(short controller_mask, e_saved_gam
 	default:
 		match_unreachable(THIS_FILE, 2327);
 	}
+}
+
+static __forceinline bool _assert_valid(bool condition, char const *string, char const *file, long line)
+{
+	if (!condition)
+	{
+		display_assert(string, file, line, true);
+		halt(true);
+	}
+
+	return condition;
+}
+
+void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id)
+{
+	g_user_interface_globals.selected_campaign_id = campaign_id;
+}
+
+void user_interface_set_selected_campaign_map_id(s_halo_guid const &map_id)
+{
+	g_user_interface_globals.selected_campaign_map_id = map_id;
+}
+
+#undef memset
+#undef memcpy
+
+void user_interface_dispose_from_old_map()
+{
+	g_user_interface_globals.gameshell_background_channel.dispose_from_old_map();
+	g_user_interface_globals.loaded_scenario_type = _scenario_type_invalid;
+
+	for (long window_index = 0; window_index < k_number_of_render_windows; window_index++)
+	{
+		g_user_interface_globals.gameshell_channel[window_index].dispose_from_old_map();
+		g_user_interface_globals.dialog_channel[window_index].dispose_from_old_map();
+		g_user_interface_globals.dialog_history_channel[window_index].dispose_from_old_map();
+		g_user_interface_globals.game_error_channel[window_index].dispose_from_old_map();
+
+		if (window_index == _console_window)
+		{
+			g_user_interface_globals.hardware_error_dialog_channel.dispose_from_old_map();
+			g_user_interface_globals.virtual_keyboard_channel.dispose_from_old_map();
+		}
+	}
+
+	g_user_interface_globals.active = false;
+	g_user_interface_globals.edit_variant_index = NONE;
+	g_user_interface_globals.edit_player_profile_index = NONE;
+	g_user_interface_globals.main_menu_music.reset();
+}
+
+bool user_interface_is_active()
+{
+	bool active = false;
+
+	if (g_user_interface_globals.gameshell_background_channel.active())
+	{
+		active = true;
+	}
+	else
+	{
+		for (long window_index = 0; !active && window_index < k_number_of_render_windows; window_index++)
+		{
+			active = g_user_interface_globals.gameshell_channel[window_index].active() ||
+				g_user_interface_globals.dialog_channel[window_index].active() ||
+				g_user_interface_globals.dialog_history_channel[window_index].active() ||
+				g_user_interface_globals.game_error_channel[window_index].active() ||
+				g_user_interface_globals.hardware_error_dialog_channel.active() ||
+				g_user_interface_globals.virtual_keyboard_channel.active();
+		}
+	}
+
+	return active;
+}
+
+c_user_interface_channel *user_interface_get_event_channel(long preferred_window)
+{
+	if (preferred_window == _console_window && g_user_interface_globals.hardware_error_dialog_channel.active())
+	{
+		return &g_user_interface_globals.hardware_error_dialog_channel;
+	}
+
+	if (_assert_valid(preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.game_error_channel), "preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.game_error_channel)", THIS_FILE, 767) &&
+		g_user_interface_globals.game_error_channel[preferred_window].active())
+	{
+		return &g_user_interface_globals.game_error_channel[preferred_window];
+	}
+
+	if (preferred_window == _console_window && g_user_interface_globals.virtual_keyboard_channel.active())
+	{
+		return &g_user_interface_globals.virtual_keyboard_channel;
+	}
+
+	if (_assert_valid(preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.dialog_channel), "preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.dialog_channel)", THIS_FILE, 777) &&
+		g_user_interface_globals.dialog_channel[preferred_window].active())
+	{
+		return &g_user_interface_globals.dialog_channel[preferred_window];
+	}
+
+	if (_assert_valid(preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.dialog_history_channel), "preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.dialog_history_channel)", THIS_FILE, 782) &&
+		g_user_interface_globals.dialog_history_channel[preferred_window].active())
+	{
+		return &g_user_interface_globals.dialog_history_channel[preferred_window];
+	}
+
+	if (_assert_valid(preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.gameshell_channel), "preferred_window >= 0 && preferred_window < _countof(g_user_interface_globals.gameshell_channel)", THIS_FILE, 787) &&
+		g_user_interface_globals.gameshell_channel[preferred_window].active() &&
+		!g_user_interface_globals.dialog_channel[preferred_window].active() &&
+		!g_user_interface_globals.dialog_history_channel[preferred_window].active())
+	{
+		return &g_user_interface_globals.gameshell_channel[preferred_window];
+	}
+
+	return NULL;
+}
+
+e_window_index user_interface_get_current_rendered_window()
+{
+	return g_user_interface_globals.current_rendered_window;
+}
+
+void user_interface_advance_to_screen(c_screen_widget *new_screen, c_screen_widget_setup_parameters *parameters)
+{
+	match_assert(THIS_FILE, 1053, new_screen!=NULL);
+	match_assert(THIS_FILE, 1054, parameters!=NULL);
+
+	e_window_index window_index = new_screen->get_render_window();
+	e_user_interface_channel channel_type = parameters->m_channel;
+
+	match_assert(THIS_FILE, 1060, 0<=window_index && window_index<k_number_of_render_windows);
+	match_assert(THIS_FILE, 1061, 0<=channel_type && channel_type<k_number_of_user_interface_channels);
+
+	c_user_interface_channel *channel;
+
+	switch (channel_type)
+	{
+	case _user_interface_channel_hardware_error:
+		channel = window_index == _console_window ? &g_user_interface_globals.hardware_error_dialog_channel : NULL;
+		break;
+	case _user_interface_channel_game_error:
+		channel = &g_user_interface_globals.game_error_channel[window_index];
+		break;
+	case _user_interface_channel_gameshell_dialog:
+		channel = &g_user_interface_globals.dialog_channel[window_index];
+		break;
+	case _user_interface_channel_online_menu:
+		channel = &g_user_interface_globals.dialog_history_channel[window_index];
+		break;
+	case _user_interface_channel_gameshell_screen:
+		channel = &g_user_interface_globals.gameshell_channel[window_index];
+		break;
+	case _user_interface_channel_virtual_keyboard:
+		channel = window_index == _console_window ? &g_user_interface_globals.virtual_keyboard_channel : NULL;
+		break;
+	default:
+		channel = NULL;
+		match_vassert(THIS_FILE, 1090, false, "halt()");
+		break;
+	}
+
+	if (channel != NULL)
+	{
+		if (!TEST_BIT(parameters->m_flags, _screen_widget_setup_going_backward_bit) && new_screen->get_id() != _screen_press_start_introduction)
+		{
+			user_interface_play_sound(_user_interface_sound_effect_advancing);
+		}
+
+		channel->go_forward(new_screen, parameters);
+	}
+	else
+	{
+		match_vwarn(THIS_FILE, 1106, false, "no channel found for ui screen!");
+		ui_track_delete(new_screen);
+	}
+}
+
+void user_interface_go_back(e_user_interface_channel channel_type, e_window_index window_index)
+{
+	match_assert(THIS_FILE, 1117, 0<=window_index && window_index<k_number_of_render_windows);
+
+	switch (channel_type)
+	{
+	case _user_interface_channel_hardware_error:
+	case _user_interface_channel_game_error:
+		console_printf("cannot back out of error dialogs");
+		break;
+	case _user_interface_channel_gameshell_dialog:
+		g_user_interface_globals.dialog_channel[window_index].go_backward();
+		break;
+	case _user_interface_channel_online_menu:
+		g_user_interface_globals.dialog_history_channel[window_index].go_backward();
+		break;
+	case _user_interface_channel_gameshell_screen:
+		g_user_interface_globals.gameshell_channel[window_index].go_backward();
+		break;
+	case _user_interface_channel_virtual_keyboard:
+		g_user_interface_globals.virtual_keyboard_channel.go_backward();
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1154);
+	}
+
+	user_interface_play_sound(_user_interface_sound_effect_retreating);
+}
+
+void user_interface_dispose_screen_internal(c_screen_widget *screen)
+{
+	match_assert(THIS_FILE, 1374, screen!=NULL);
+	match_assert(THIS_FILE, 1375, screen->get_parent()==NULL);
+
+	e_window_index window_index = screen->get_render_window();
+	e_user_interface_channel channel_index = screen->get_channel();
+	c_user_interface_channel *channel = NULL;
+
+	match_assert(THIS_FILE, 1381, 0<=window_index && window_index<k_number_of_render_windows);
+	match_assert(THIS_FILE, 1382, 0<=channel_index && channel_index<k_number_of_user_interface_channels);
+
+	channel = user_interface_get_channel(channel_index, window_index);
+	match_assert(THIS_FILE, 1386, channel!=NULL);
+
+	channel->dispose_screen(screen);
+
+	bool still_active =
+		g_user_interface_globals.gameshell_background_channel.active() ||
+		g_user_interface_globals.hardware_error_dialog_channel.active() ||
+		g_user_interface_globals.virtual_keyboard_channel.active();
+
+	long index;
+	for (index = 0; !still_active && index < k_number_of_render_windows; index++)
+	{
+		still_active =
+			g_user_interface_globals.gameshell_channel[index].active() ||
+			g_user_interface_globals.dialog_channel[index].active() ||
+			g_user_interface_globals.dialog_history_channel[index].active() ||
+			g_user_interface_globals.game_error_channel[index].active();
+	}
+
+	if (!still_active)
+	{
+		g_user_interface_globals.active = false;
+	}
+
+	for (index = 0; index < NUMBEROF(g_user_interface_globals.screens_pending_disposal); index++)
+	{
+		if (g_user_interface_globals.screens_pending_disposal[index] == screen)
+		{
+			g_user_interface_globals.screens_pending_disposal[index] = NULL;
+		}
+	}
+}
+
+bool user_interface_is_screen_active_on_channel(e_user_interface_channel channel_index, e_window_index window_index, e_screen_id screen_id)
+{
+	c_screen_widget *active_screen = match_assert_return(THIS_FILE, 1422, user_interface_get_channel(channel_index, window_index))->get_active_screen();
+
+	return active_screen != NULL && active_screen->get_id() == screen_id;
+}
+
+void user_interface_get_target_player(s_target_online_player *out_player)
+{
+	if (out_player != NULL)
+	{
+		memcpy(out_player, &g_user_interface_globals.target_online_player, sizeof(s_target_online_player));
+	}
+}
+
+void user_interface_delete_edit_variant()
+{
+	if (g_user_interface_globals.edit_variant_index != NONE)
+	{
+		if (!saved_game_is_default_from_saved_game_file_index(g_user_interface_globals.edit_variant_index))
+		{
+			user_interface_delete_saved_game_file(g_user_interface_globals.edit_variant_index);
+		}
+		else
+		{
+			user_interface_play_sound(_user_interface_sound_effect_error);
+		}
+	}
+
+	g_user_interface_globals.edit_variant_index = NONE;
+}
+
+void user_interface_cancel_variant_editing()
+{
+	g_user_interface_globals.edit_variant_index = NONE;
+	memset(&g_user_interface_globals.edit_variant, 0, sizeof(g_user_interface_globals.edit_variant));
+}
+
+void user_interface_begin_player_profile_editing(e_controller_index controller_index, long index, s_player_profile *profile)
+{
+	match_assert(THIS_FILE, 2340, profile!=NULL);
+
+	g_user_interface_globals.edit_player_controller_index = controller_index;
+	g_user_interface_globals.edit_player_profile_index = index;
+	memcpy(&g_user_interface_globals.edit_player_profile, profile, sizeof(s_player_profile));
+}
+
+void user_interface_delete_edit_player_profile()
+{
+	if (g_user_interface_globals.edit_player_profile_index != NONE)
+	{
+		if (!saved_game_is_default_from_saved_game_file_index(g_user_interface_globals.edit_player_profile_index))
+		{
+			user_interface_delete_saved_game_file(g_user_interface_globals.edit_player_profile_index);
+		}
+		else
+		{
+			user_interface_play_sound(_user_interface_sound_effect_error);
+		}
+	}
+
+	g_user_interface_globals.edit_player_profile_index = NONE;
+}
+
+void user_interface_end_player_profile_editing_nonblocking()
+{
+	match_assert(THIS_FILE, 2454, g_user_interface_globals.edit_player_profile_index!=NONE);
+
+	user_interface_save_edit_player_profile_nonblocking();
+	memset(&g_user_interface_globals.edit_player_profile, 0, sizeof(g_user_interface_globals.edit_player_profile));
+	g_user_interface_globals.edit_player_controller_index = k_no_controller;
+	g_user_interface_globals.edit_player_profile_index = NONE;
+}
+
+void user_interface_cancel_player_profile_editing()
+{
+	memset(&g_user_interface_globals.edit_player_profile, 0, sizeof(g_user_interface_globals.edit_player_profile));
+	g_user_interface_globals.edit_player_controller_index = k_no_controller;
+	g_user_interface_globals.edit_player_profile_index = NONE;
+}
+
+bool user_interface_create_new_profile(e_controller_index controller_index, e_virtual_keyboard_context context)
+{
+	bool success = false;
+	wchar_t profile_name[k_saved_game_file_display_name_length];
+
+	saved_game_files_reset_last_error();
+
+	if (saved_game_file_get_useable_untitled_saved_game_file_name(_saved_game_file_type_player_profile, profile_name))
+	{
+		s_player_profile *profile = user_interface_get_edit_player_profile();
+		ustrnzcpy(profile->name, profile_name, k_maximum_player_profile_name_length);
+		virtual_keyboard_invoke(controller_index, context, profile->name, k_maximum_player_profile_name_length);
+		success = true;
+	}
+	else
+	{
+		error(_error_silent, "unable to create a new player profile on disk");
+	}
+
+	if (!success)
+	{
+		user_interface_handle_player_profile_file_error((short)controller_index, saved_game_files_get_last_error());
+	}
+
+	return success;
+}
+
+void user_interface_handle_player_profile_file_error(short controller_mask, e_saved_game_file_error error_code)
+{
+	switch (error_code)
+	{
+	case _saved_game_file_error_no_free_slots:
+		display_error_dialog_ok_cancel(
+			_user_interface_channel_gameshell_dialog,
+			_ui_error_no_free_slots_player_profile,
+			_console_window,
+			controller_mask,
+			launch_dashboard_no_free_saved_game_slots,
+			allow_backout_cancel_callback,
+			NULL);
+		break;
+	case _saved_game_file_error_need_more_space:
+		display_error_dialog_ok_cancel(
+			_user_interface_channel_gameshell_dialog,
+			_ui_error_need_more_space_for_player_profile,
+			_console_window,
+			controller_mask,
+			launch_dashboard_need_profile_space,
+			allow_backout_cancel_callback,
+			NULL);
+		break;
+	case _saved_game_file_error_unknown:
+		display_error_dialog_ok_cancel(
+			_user_interface_channel_gameshell_dialog,
+			_ui_error_player_profile_creation_failed,
+			_console_window,
+			controller_mask,
+			launch_dashboard_need_profile_space,
+			allow_backout_cancel_callback,
+			NULL);
+		break;
+	case _saved_game_file_error_none:
+		break;
+	default:
+		match_unreachable(THIS_FILE, 2564);
+	}
+}
+
+void user_interface_clear_playlist()
+{
+	g_user_interface_globals.playlist_set = false;
+	g_user_interface_globals.playlist_hopper = _network_game_hopper_none;
+}
+
+word user_interface_get_minute()
+{
+	return g_user_interface_globals.system_time.wMinute;
+}
+
+void user_interface_save_pending_changes_blocking()
+{
+	user_interface_controller_save_pending_player_profile_changes_blocking();
+}
+
+void user_interface_set_xbox_live_lobby(bool xbox_live_lobby)
+{
+	g_user_interface_globals.xbox_live_lobby = xbox_live_lobby;
+}
+
+bool user_interface_should_render_at_origin()
+{
+	return !user_interface_should_render_fancy() &&
+		user_interface_milliseconds() - g_user_interface_globals.last_fancy_render_milliseconds >= k_user_interface_render_fancy_timeout_milliseconds;
 }

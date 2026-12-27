@@ -1128,3 +1128,170 @@ bool user_interface_game_settings_set_campaign_difficulty(short difficulty)
 
 	return result;
 }
+
+void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id);
+void user_interface_set_selected_campaign_map_id(s_halo_guid const &map_id);
+bool network_squad_session_end_game(bool);
+
+void user_interface_reset_game_settings()
+{
+	user_interface_clear_playlist();
+	user_interface_set_selected_campaign_id(k_empty_campaign_id);
+	user_interface_set_selected_campaign_map_id(k_empty_map_id);
+	user_interface_set_selected_campaign_difficulty(NONE);
+
+	if (user_interface_squad_is_leader())
+	{
+		network_squad_session_set_game_variant(NULL, NULL);
+	}
+}
+
+bool user_interface_create_new_squad(bool offline, bool xbox_live)
+{
+	network_life_cycle_leave_squad(true);
+	return network_life_cycle_create_system_link_squad(xbox_live);
+}
+
+void user_interface_squad_set_join_permission(e_squad_join_permission permission)
+{
+	long privacy_mode = _network_game_privacy_open;
+
+	switch (permission)
+	{
+	case _permission_game_open:
+		privacy_mode = _network_game_privacy_open;
+		break;
+	case _permission_game_gold_only:
+		privacy_mode = _network_game_privacy_gold_only;
+		break;
+	case _permission_game_invite:
+		privacy_mode = _network_game_privacy_invitation_only;
+		break;
+	case _permission_game_closed:
+		privacy_mode = _network_game_privacy_closed;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1336);
+		break;
+	}
+
+	if (network_squad_session_set_privacy_mode(privacy_mode))
+	{
+	}
+	else
+	{
+		console_printf("unable to set squad join permission");
+	}
+}
+
+e_squad_join_permission user_interface_squad_get_join_permission()
+{
+	e_squad_join_permission permission = _permission_game_open;
+
+	switch (network_squad_session_get_privacy_mode())
+	{
+	case _network_game_privacy_open:
+		permission = _permission_game_open;
+		break;
+	case _network_game_privacy_gold_only:
+		permission = _permission_game_gold_only;
+		break;
+	case _network_game_privacy_invitation_only:
+		permission = _permission_game_invite;
+		break;
+	case _network_game_privacy_closed:
+		permission = _permission_game_closed;
+		break;
+	default:
+		match_unreachable(THIS_FILE, 1376);
+		break;
+	}
+
+	return permission;
+}
+
+bool user_interface_squad_end_game()
+{
+	bool game_end_request_made = false;
+
+	if (user_interface_squad_is_leader())
+	{
+		game_end_request_made = network_squad_session_end_game(false);
+	}
+
+	return game_end_request_made;
+}
+
+bool user_interface_squad_is_booting_allowed()
+{
+	bool booting_allowed = false;
+
+	if (network_initialized() && user_interface_squad_is_leader())
+	{
+		switch (network_life_cycle_get_state())
+		{
+		case _life_cycle_state_none:
+		case _life_cycle_state_start_game:
+		case _life_cycle_state_joining:
+			booting_allowed = false;
+			break;
+
+		case _life_cycle_state_pre_game:
+		case _life_cycle_state_in_game:
+		case _life_cycle_state_post_game:
+			booting_allowed = true;
+			break;
+
+		default:
+			match_unreachable(THIS_FILE, 1460);
+			break;
+		}
+	}
+
+	return booting_allowed;
+}
+
+s_player_configuration const *user_interface_squad_get_player_data(long player_index)
+{
+	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	s_player_configuration const *player_data = NULL;
+
+	match_assert(THIS_FILE, 2482, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 2483, user_interface_squad_is_player_valid(player_index));
+
+	dword player_valid_flags;
+	s_network_session_player const *players;
+
+	if (network_squad_session_get_membership(NULL, NULL, NULL, NULL, NULL, NULL, NULL, &player_valid_flags, &players))
+	{
+		if (TEST_BIT(player_valid_flags, absolute_index))
+		{
+			player_data = &players[absolute_index].current_player_data;
+		}
+	}
+
+	return player_data;
+}
+
+bool user_interface_squad_is_local_player(long player_index)
+{
+	bool local_player = false;
+	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+	match_assert(THIS_FILE, 2505, absolute_index>=0 && absolute_index<k_network_maximum_players_per_session);
+	match_assert(THIS_FILE, 2506, user_interface_squad_is_player_valid(player_index));
+
+	long local_peer_index;
+	dword player_valid_flags;
+	s_network_session_player const *players;
+
+	if (network_squad_session_get_membership(NULL, &local_peer_index, NULL, NULL, NULL, NULL, NULL, &player_valid_flags, &players))
+	{
+		if (TEST_BIT(player_valid_flags, absolute_index) && players[absolute_index].peer_index == local_peer_index)
+		{
+			local_player = true;
+		}
+	}
+
+	return local_player;
+}
