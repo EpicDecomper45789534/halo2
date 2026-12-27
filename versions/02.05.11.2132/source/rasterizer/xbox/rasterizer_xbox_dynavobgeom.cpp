@@ -480,7 +480,6 @@ static void rasterizer_legacy_dynamic_geometry_draw(byte *render_func_data)
 
 		rasterizer_shader_override_texture_cached_state(0, data->bitmap_group_index, data->bitmap_index);
 		rasterizer_set_texture_direct(0, data->bitmap_group_index, (short)data->bitmap_index, 0.0f);
-		rasterizer_submit_stipple(1.0f);
 		rasterizer_submit_texture_stage_state(0, D3DTSS_ADDRESSU, TEST_FLAG(effect_definition->effect.primary_map_flags, _shader_effect_map_u_clamp_bit) ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP);
 		rasterizer_submit_texture_stage_state(0, D3DTSS_ADDRESSV, TEST_FLAG(effect_definition->effect.primary_map_flags, _shader_effect_map_v_clamp_bit) ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP);
 		rasterizer_submit_texture_stage_state(0, D3DTSS_MAGFILTER, TEST_FLAG(effect_definition->effect.primary_map_flags, _shader_effect_map_point_sampled_bit) ? D3DTEXF_POINT : D3DTEXF_LINEAR);
@@ -493,6 +492,7 @@ static void rasterizer_legacy_dynamic_geometry_draw(byte *render_func_data)
 		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
 		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
 		rasterizer_set_framebuffer_blend_function(effect_definition->effect.framebuffer_blend_function);
+		rasterizer_submit_stipple(1.0f);
 
 		if (TEST_FLAG(data->geometry_flags, _rasterizer_geometry_sprite_bit))
 		{

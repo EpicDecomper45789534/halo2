@@ -136,19 +136,19 @@ void rasterizer_transparent_geometry_draw(bool skip)
 			long sorted_node_index = rasterizer_transparent_globals.sorted_node_indices[node_index];
 			s_rasterizer_transparent_node *node = &rasterizer_transparent_globals.nodes[sorted_node_index];
 
+			if (rasterizer_debug_options.karma_events_detailed)
+			{
+				rasterizer_profile_insert_section_begin(node->name, NULL);
+			}
+
 			if (node->render_func)
 			{
-				if (rasterizer_debug_options.karma_events_detailed)
-				{
-					rasterizer_profile_insert_section_begin(node->name, NULL);
-				}
-
 				node->render_func(node->render_func_data);
+			}
 
-				if (rasterizer_debug_options.karma_events_detailed)
-				{
-					rasterizer_profile_insert_section_end();
-				}
+			if (rasterizer_debug_options.karma_events_detailed)
+			{
+				rasterizer_profile_insert_section_end();
 			}
 		}
 		rasterizer_profile_end(_rasterizer_profile_transparent);
@@ -172,17 +172,7 @@ void rasterizer_transparent_geometry_draw_unsorted(bool skip)
 
 			if (node->render_func)
 			{
-				if (rasterizer_debug_options.karma_events_detailed)
-				{
-					rasterizer_profile_insert_section_begin(node->name, NULL);
-				}
-
 				node->render_func(node->render_func_data);
-
-				if (rasterizer_debug_options.karma_events_detailed)
-				{
-					rasterizer_profile_insert_section_end();
-				}
 			}
 		}
 

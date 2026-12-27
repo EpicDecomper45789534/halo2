@@ -469,7 +469,7 @@ void observer_update(real dt)
 	}
 }
 
-s_observer_result const *observer_get_camera(long user_index)
+__declspec(noinline) s_observer_result const *observer_get_camera(long user_index)
 {
 	s_observer_result const *result = observer_try_and_get_camera(user_index);
 
@@ -1121,4 +1121,30 @@ void observer_validate_camera_command(s_observer_command *command)
 #ifdef DEBUG
 	observer_assert_command_valid(command);
 #endif
+}
+
+real observer_compute_adjusted_field_of_view(void)
+{
+	real const field_of_view_scale = 0.785f;
+	real vertical = 2.0f * arctangent(tangent(k_default_horizontal_field_of_view * 0.5f) / k_observer_default_aspect_ratio, 1.0f);
+	real adjusted_half_angle = arctangent((real)(tangent(vertical * field_of_view_scale * 0.5f) / 0.85), 1.0f) / field_of_view_scale;
+
+	return 2.0f * arctangent(tangent(adjusted_half_angle) * k_observer_default_aspect_ratio, 1.0f);
+}
+
+bool observer_is_initialized(void)
+{
+	return !observer_globals.first_call;
+}
+
+real_point3d observer_get_camera_position(void)
+{
+	s_observer_result const *camera = observer_get_camera(0);
+
+	if (camera)
+	{
+		return camera->position;
+	}
+
+	return real_point3d{ 0.0f, 0.0f, 0.0f };
 }

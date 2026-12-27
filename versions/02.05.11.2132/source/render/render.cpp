@@ -168,6 +168,7 @@ void render_frame(long frame_type, long window_count, long player_window_count, 
 	}
 
 	user_interface_render_end();
+	rasterizer_postprocess_frame();
 	rasterizer_frame_end();
 	render_lod_frame_end();
 
@@ -433,7 +434,7 @@ static void render_prepare_for_window(void)
 	lights_update();
 }
 
-void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_lens_flares, bool draw_bloom, long depth_range, real depth)
+void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_lens_flares, bool draw_bloom, long geometry_depth_range, long depth_range, real depth)
 {
 	rasterizer_scene_begin_parameters parameters;
 
@@ -444,6 +445,10 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 	parameters.depth_range = depth_range;
 	parameters.depth = depth;
 	rasterizer_scene_begin(&parameters);
+
+	render_structure_build_visible_geometry(geometry_depth_range);
+	render_objects_submit_visible_objects(geometry_depth_range);
+	render_submit_scene(0);
 
 #ifdef _XBOX
 	if (depth_range == _render_scene_depth_range_near)
@@ -470,8 +475,8 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 		else
 		{
 			render_scene_geometry_profile(0, _render_layer_bumpaccum);
-			render_submit_lens_flares(draw_lens_flares);
 			render_scene_geometry_profile(0, _render_layer_texaccum);
+			render_submit_lens_flares(draw_lens_flares);
 			render_decals_profile(_decal_layer_primary);
 			render_decals_profile(_decal_layer_secondary);
 			render_decals_profile(_decal_layer_alpha_tested);
@@ -494,6 +499,7 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 
 		render_scene_geometry_profile(0, _render_layer_fog);
 		render_scene_geometry_profile(0, _render_layer_transparent);
+		editor_render();
 		game_engine_post_rasterize_objects();
 		weather_particle_systems_render();
 		render_particles();
@@ -567,9 +573,8 @@ void render_scene_geometry(long scene_type, long render_layer)
 
 		rasterizer_pass_end();
 	}
-	else
+	else if (render_layer_begin(render_layer))
 	{
-		render_layer_begin(render_layer);
 		render_layer_draw();
 		render_layer_end();
 	}

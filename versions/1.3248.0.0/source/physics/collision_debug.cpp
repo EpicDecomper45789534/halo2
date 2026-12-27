@@ -55,3 +55,7 @@ void collision_debug_initialize(void)
 	status_lines_initialize(g_collision_debug_status_lines, &g_collision_debug_status_lines_render, NUMBEROF(g_collision_debug_status_lines));
 	status_lines_set_flags(g_collision_debug_status_lines, _status_line_left_justify_bit, true, NUMBEROF(g_collision_debug_status_lines));
 }
+
+void collision_debug_dispose(void)
+{
+}

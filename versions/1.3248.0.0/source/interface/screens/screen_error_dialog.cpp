@@ -303,8 +303,8 @@ c_error_dialog_ok_cancel_list::c_error_dialog_ok_cancel_list(short controller_ma
 	m_back_button_clicked_callback(NULL),
 	m_item_selected_slot(this, &c_error_dialog_ok_cancel_list::item_selected)
 {
-	m_list_data = user_interface_data_new_tracked("error ok/cancel list", k_number_of_error_dialog_options, sizeof(s_list_item_datum), THIS_FILE, 529);
-	match_assert(THIS_FILE, 530, m_list_data!=NULL);
+	m_list_data = user_interface_data_new_tracked("error ok/cancel list", k_number_of_error_dialog_options, sizeof(s_list_item_datum), THIS_FILE, 458);
+	match_assert(THIS_FILE, 459, m_list_data!=NULL);
 	data_make_valid(m_list_data);
 
 	for (long index = 0; index < m_list_data->maximum_count; index++)

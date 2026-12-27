@@ -65,7 +65,7 @@ void c_simulation_game_statborg_entity_definition::write_update_description_to_s
 }
 
 void c_simulation_game_statborg_entity_definition::build_creation_data(
-	s_simulation_entity const *entity,
+	long gamestate_index,
 	long creation_data_size,
 	void *creation_data)
 {

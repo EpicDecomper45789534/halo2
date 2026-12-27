@@ -23,6 +23,10 @@
 #include "scenario/scenario.h"
 #include "shell/shell.h"
 #include "sound/sound_cache_file_definitions.h"
+#include "sound/sound_definitions.h"
+#include "sound/sound_classes.h"
+#include "cache/geometry_cache.h"
+#include "cseries/debug_memory.h"
 #include "tag_files/tag_groups.h"
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\main\\main_game.cpp"
@@ -81,45 +85,9 @@ enum
 	_mcc_game_variant_type_headhunter = 10
 };
 
-enum e_mcc_async_category
-{
-	_mcc_async_category_cache_file_geometry = 4,
-	_mcc_async_category_cache_file_sound = 5
-};
-
 enum e_life_cycle_state;
 
 /* ---------- types */
-
-struct s_halo_guid
-{
-	unsigned long data1; // +0x00
-	unsigned short data2; // +0x04
-	unsigned short data3; // +0x06
-	unsigned char data4[8]; // +0x08
-
-	s_halo_guid(void)
-		: data1(0)
-		, data2(0)
-		, data3(0)
-		, data4()
-	{
-	}
-
-	unsigned __int64 tail(void) const
-	{
-		unsigned __int64 result = 0;
-		for (int i = 0; i < 8; i++)
-		{
-			result = (result << 8) | data4[i];
-		}
-		return result;
-	}
-
-	bool is_valid(void) const;
-	bool is_campaign(void) const;
-	bool is_built_in_map_id(void) const;
-};
 
 struct s_mcc_secure_map_id
 {
@@ -394,34 +362,6 @@ struct s_remastered_sound_reference
 	long tag_index;
 };
 
-struct s_sound_platform_codec
-{
-	unsigned char pad_00[0x08];
-	unsigned char flags;
-};
-
-static inline bool sound_platform_codec_has_extra_info(s_sound_platform_codec const *codec)
-{
-	return ((unsigned int)codec->flags & 2) != 0;
-}
-
-struct s_sound_extra_info_entry
-{
-	s_mcc_geometry_block_info block_info; // size 0x24
-};
-
-struct s_sound_extra_info
-{
-	unsigned char pad_00[0x08];
-	s_sound_extra_info_entry entries[1];
-};
-
-struct s_sound_preload_sort_entry
-{
-	long tag_index;
-	long block_offset;
-};
-
 struct s_mcc_damage_effect_definition
 {
 	unsigned char pad_00[0xac];
@@ -616,11 +556,9 @@ bool texture_cache_open_pregame(void);
 bool texture_cache_preload(long index, bool *error);
 
 long async_work_list_get_count(void);
-bool async_category_in_queue(e_mcc_async_category category);
+bool async_category_in_queue(e_async_category category);
 
 s_remastered_sound_reference *sound_definition_try_and_get_remastered_sound_reference(s_cache_file_sound_definition const *def);
-s_sound_platform_codec *sound_definition_get_platform_codec(s_cache_file_sound_definition *def);
-long sound_definition_get_extra_info_count(void);
 
 bool cache_file_verification_shared_map_done(void);
 bool cache_file_verification_shared_map_verify(s_cache_file_verify_failure *failure);
@@ -641,12 +579,12 @@ void main_game_unknown_180feb440(long value);
 void main_game_unknown_180cf7fc0(void);
 bool cache_file_suppresses_weather_callback(void);
 bool main_game_unknown_180fe4ab0(void);
-long main_game_unknown_180c8ddd0(void);
-bool main_game_unknown_180c83fa0(void);
-void main_game_unknown_1800c5850(long a, long b);
+long game_get_return_to_menu_reason(void);
+bool game_is_server(void);
+void shell_set_restart_override(long reason, void *context);
 void main_game_unknown_1800c58a0(long a, long b);
-long main_game_unknown_1800c65e0(void);
-bool main_game_unknown_180f60530(void);
+long shell_get_restart_override(void);
+bool user_interface_squad_is_leader(void);
 bool network_loading_initialized(void);
 void network_loading_initialize(void);
 void network_loading_lock(void);
@@ -704,14 +642,14 @@ static e_map_memory_configuration compute_desired_map_memory_configuration(game_
 static bool main_game_start(game_options const *options);
 static bool main_game_load_blocking(wchar_t const *scenario_path);
 static void main_menu_build_game_options(e_main_menu_entry_point entry_point, game_options *options);
-static void main_game_profile_start(void);
+void main_game_profile_start(void);
 static void main_game_profile_mark(char const *description);
-static void main_game_profile_stop(bool success);
+void main_game_profile_stop(bool success);
 static long main_game_preload_sound_definition(long sound_definition_index);
 long main_game_preload_predicted_resources(tag_block const *predicted_resources, long tag_index);
 long main_game_preload_weapon(long weapon_definition_index);
-static bool main_game_preload_sound(long index, bool *error);
-static bool main_game_preload_sound_extra_info(long index, bool *error);
+bool main_game_preload_sound(long index, bool *error);
+bool main_game_preload_sound_extra_info(long index, bool *error);
 
 /* ---------- globals */
 
@@ -728,9 +666,6 @@ static s_map_memory_configuration_procs const map_memory_configuration_procs[] =
 static bool main_menu_launched_from_startup = true;
 static s_mcc_tag_iterator main_game_preload_weapon_iterator;
 static long main_game_preload_weapon_index = NONE;
-static s_sound_preload_sort_entry *g_sound_extra_info_list;
-static long g_sound_extra_info_index;
-static long g_sound_extra_info_count;
 
 static unsigned __int64 main_game_profile_start_time;
 static FILE *main_game_profile_file;
@@ -738,9 +673,9 @@ static bool main_game_profile_open_failed;
 static bool main_game_profile_disabled;
 
 bool debug_load_panic_to_main_menu;
-static bool g_main_game_exit_requested;
-static bool g_main_game_exit_pending;
-static unsigned long g_main_game_exit_start_time;
+extern bool g_main_game_exit_requested;
+extern bool g_main_game_exit_pending;
+extern unsigned long g_main_game_exit_start_time;
 static bool (*g_main_game_launch_default_override)(void);
 static bool (*g_main_menu_launch_override)(void);
 static void (*g_main_game_level_complete_callback)(void);
@@ -968,7 +903,7 @@ void main_game_load_from_core(void)
 	main_game_load_from_core_name("core");
 }
 
-void main_game_change(game_options const *options)
+__declspec(noinline) void main_game_change(game_options const *options)
 {
 	s_mcc_game_options const *mcc_options = reinterpret_cast<s_mcc_game_options const *>(options);
 
@@ -1213,11 +1148,11 @@ bool main_game_change_immediate(game_options const *options)
 
 		if (should_exit_to_host)
 		{
-			long reason = main_game_unknown_180c8ddd0();
+			long reason = game_get_return_to_menu_reason();
 			long exit_code = 0;
 			if (reason == 11)
 			{
-				exit_code = main_game_unknown_180c83fa0() ? 2 : 1;
+				exit_code = game_is_server() ? 2 : 1;
 			}
 			else if (reason == 12)
 			{
@@ -1421,7 +1356,7 @@ done_profile_only:
 	return success;
 }
 
-void main_game_unknown_1800c12e0(void)
+void main_game_notify_level_complete(void)
 {
 	match_assert(THIS_FILE, 1195, game_is_campaign());
 	main_game_launch_state().unknown_211 = true;
@@ -1560,7 +1495,7 @@ void main_game_goto_next_level(void)
 	main_game_goto_next_level_internal();
 }
 
-void main_game_unknown_1800c1410(void)
+void main_game_launch_menu(void)
 {
 	s_mcc_game_options options;
 
@@ -1684,7 +1619,7 @@ bool main_game_load_map(game_options const *options)
 	return success;
 }
 
-static void main_game_dispose_map_memory_configuration(void)
+void main_game_dispose_map_memory_configuration(void)
 {
 	network_memory_shared_dispose();
 	user_interface_memory_dispose();
@@ -1896,7 +1831,7 @@ long main_game_preload_weapon(long weapon_definition_index)
 	return count;
 }
 
-static bool main_game_preload_sound(long index, bool *error)
+bool main_game_preload_sound(long index, bool *error)
 {
 	bool result = false;
 
@@ -1909,7 +1844,7 @@ static bool main_game_preload_sound(long index, bool *error)
 
 	if (index == 0)
 	{
-		csmemset(&main_game_preload_weapon_iterator, 0, sizeof(main_game_preload_weapon_iterator));
+		memset(&main_game_preload_weapon_iterator, 0, sizeof(main_game_preload_weapon_iterator));
 		tag_iterator_new(reinterpret_cast<tag_iterator *>(&main_game_preload_weapon_iterator), WEAPON_DEFINITION_TAG);
 		main_game_preload_weapon_index = tag_iterator_next(reinterpret_cast<tag_iterator *>(&main_game_preload_weapon_iterator));
 
@@ -1922,7 +1857,7 @@ static bool main_game_preload_sound(long index, bool *error)
 		return true;
 	}
 
-	while (async_work_list_get_count() > 64 && async_category_in_queue(_mcc_async_category_cache_file_sound))
+	while (async_work_list_get_count() > 64 && async_category_in_queue(_async_category_cache_file_sound))
 	{
 		sleep(10);
 	}
@@ -1936,20 +1871,47 @@ static bool main_game_preload_sound(long index, bool *error)
 		}
 	}
 
-	result = async_work_list_get_count() > 0 && async_category_in_queue(_mcc_async_category_cache_file_sound);
+	result = async_work_list_get_count() > 0 && async_category_in_queue(_async_category_cache_file_sound);
 
 	return main_game_preload_weapon_index != NONE || result;
 }
 
-static int compare_sound_extra_info_entries(void const *a, void const *b)
+sound_class_definition const *sound_class_get(sound_definition const *sound);
+e_language get_active_language();
+long sound_cache_file_get_extra_info_count();
+static inline long sound_definition_get_extra_info_count()
 {
-	return ((s_sound_preload_sort_entry const *)a)->block_offset - ((s_sound_preload_sort_entry const *)b)->block_offset;
+	return sound_cache_file_get_extra_info_count();
 }
 
-static bool main_game_preload_sound_extra_info(long index, bool *error)
+struct s_main_game_sound_extra_info
+{
+	tag_block encoded_dialogue_section;
+	geometry_block_info block_info[9];
+};
+static_assert(sizeof(s_main_game_sound_extra_info) == 0x14C, "sound extra info");
+
+struct s_preload_sound_extra_info
+{
+	long sound_index;
+	long geometry_block_offset;
+};
+
+extern long number_of_extra_info;
+extern long next_extra_info_index;
+extern s_preload_sound_extra_info *extra_info_array;
+
+static int compare_sound_extra_info_entries(void const *a, void const *b)
+{
+	return ((s_preload_sound_extra_info const *)a)->geometry_block_offset - ((s_preload_sound_extra_info const *)b)->geometry_block_offset;
+}
+
+
+// The original protects the local tag iterator with a stack cookie.
+#pragma strict_gs_check(push, on)
+bool main_game_preload_sound_extra_info(long index, bool *error)
 {
 	*error = false;
-
 	if (is_dedicated_server())
 	{
 		return false;
@@ -1957,75 +1919,68 @@ static bool main_game_preload_sound_extra_info(long index, bool *error)
 
 	if (index == 0)
 	{
-		s_mcc_tag_iterator iterator;
-
-		g_sound_extra_info_count = 0;
-		tag_iterator_new(reinterpret_cast<tag_iterator *>(&iterator), SOUND_DEFINITION_TAG);
-		for (long tag_index = tag_iterator_next(reinterpret_cast<tag_iterator *>(&iterator)); tag_index != NONE; tag_index = tag_iterator_next(reinterpret_cast<tag_iterator *>(&iterator)))
+		tag_iterator iterator;
+		number_of_extra_info = 0;
+		tag_iterator_new(&iterator, SOUND_DEFINITION_TAG);
+		for (long tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
 		{
-			s_cache_file_sound_definition *definition = (s_cache_file_sound_definition *)tag_get(SOUND_DEFINITION_TAG, tag_index);
+			sound_definition *definition = sound_definition_get(tag_index);
 			match_assert(THIS_FILE, 1905, definition);
-			if (sound_platform_codec_has_extra_info(sound_definition_get_platform_codec(definition)))
+			if (sound_class_get(definition)->is_speech())
 			{
-				g_sound_extra_info_count++;
+				number_of_extra_info++;
 			}
 		}
 
-		match_assert(THIS_FILE, 1912, g_sound_extra_info_count <= sound_definition_get_extra_info_count());
-
-		if (g_sound_extra_info_count != 0)
+		match_assert(THIS_FILE, 1912, number_of_extra_info <= sound_definition_get_extra_info_count());
+		if (number_of_extra_info)
 		{
-			g_sound_extra_info_list = (s_sound_preload_sort_entry *)debug_malloc(
-				g_sound_extra_info_count * sizeof(s_sound_preload_sort_entry), 0, THIS_FILE, 1916, NULL, NULL, NULL);
-
-			tag_iterator_new(reinterpret_cast<tag_iterator *>(&iterator), SOUND_DEFINITION_TAG);
+			extra_info_array = (s_preload_sound_extra_info *)match_malloc(THIS_FILE, 1916, sizeof(s_preload_sound_extra_info) * number_of_extra_info);
+			tag_iterator_new(&iterator, SOUND_DEFINITION_TAG);
 			long data_index_in_array = 0;
-			for (long tag_index = tag_iterator_next(reinterpret_cast<tag_iterator *>(&iterator)); tag_index != NONE; tag_index = tag_iterator_next(reinterpret_cast<tag_iterator *>(&iterator)))
+			for (long tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
 			{
-				s_cache_file_sound_definition *definition = (s_cache_file_sound_definition *)tag_get(SOUND_DEFINITION_TAG, tag_index);
+				sound_definition *definition = sound_definition_get(tag_index);
 				match_assert(THIS_FILE, 1928, definition);
-				if (sound_platform_codec_has_extra_info(sound_definition_get_platform_codec(definition)))
+				if (sound_class_get(definition)->is_speech())
 				{
-					s_sound_extra_info *extra_info = reinterpret_cast<s_sound_extra_info *>(sound_definition_get_extra_info(definition));
+					s_main_game_sound_extra_info *extra_info = (s_main_game_sound_extra_info *)sound_definition_try_and_get_extra_info(definition);
 					match_assert(THIS_FILE, 1931, extra_info);
-
-					s_sound_preload_sort_entry entry;
-					entry.tag_index = tag_index;
-					entry.block_offset = extra_info->entries[get_map_language()].block_info.geometry_block_offset;
-					g_sound_extra_info_list[data_index_in_array++] = entry;
+					s_preload_sound_extra_info entry;
+					entry.sound_index = tag_index;
+					entry.geometry_block_offset = extra_info->block_info[get_active_language()].geometry_block_offset;
+					extra_info_array[data_index_in_array++] = entry;
 				}
 			}
-
-			match_assert(THIS_FILE, 1941, data_index_in_array == g_sound_extra_info_count);
-			qsort(g_sound_extra_info_list, g_sound_extra_info_count, sizeof(s_sound_preload_sort_entry), compare_sound_extra_info_entries);
+			match_assert(THIS_FILE, 1941, data_index_in_array == number_of_extra_info);
+			qsort(extra_info_array, number_of_extra_info, sizeof(s_preload_sound_extra_info), compare_sound_extra_info_entries);
 		}
-
-		g_sound_extra_info_index = 0;
+		next_extra_info_index = 0;
 	}
 
-	while (g_sound_extra_info_index < g_sound_extra_info_count && async_work_list_get_count() < 128)
+	while (next_extra_info_index < number_of_extra_info && async_work_list_get_count() < 128)
 	{
-		s_cache_file_sound_definition *definition = (s_cache_file_sound_definition *)tag_get(SOUND_DEFINITION_TAG, g_sound_extra_info_list[g_sound_extra_info_index].tag_index);
-		s_sound_extra_info *extra_info = reinterpret_cast<s_sound_extra_info *>(sound_definition_get_extra_info(definition));
-		_geometry_cache_block_query(&extra_info->entries[get_map_language()].block_info, 18);
-		g_sound_extra_info_index++;
+		sound_definition *definition = sound_definition_get(extra_info_array[next_extra_info_index].sound_index);
+		s_main_game_sound_extra_info *extra_info = (s_main_game_sound_extra_info *)sound_definition_try_and_get_extra_info(definition);
+		geometry_cache_block_precache(&extra_info->block_info[get_active_language()], true);
+		next_extra_info_index++;
 	}
 
-	while (async_work_list_get_count() > 64 && async_category_in_queue(_mcc_async_category_cache_file_geometry))
+	while (async_work_list_get_count() > 64 && async_category_in_queue(_async_category_cache_file_geometry))
 	{
 		sleep(2);
 	}
 
-	bool active = async_work_list_get_count() > 0 && async_category_in_queue(_mcc_async_category_cache_file_geometry);
-
-	if (g_sound_extra_info_list && (!active || g_sound_extra_info_index >= g_sound_extra_info_count))
+	bool result = async_work_list_get_count() > 0 && async_category_in_queue(_async_category_cache_file_geometry);
+	if (extra_info_array && (!result || next_extra_info_index >= number_of_extra_info))
 	{
-		debug_free(g_sound_extra_info_list, THIS_FILE, 1972);
-		g_sound_extra_info_list = NULL;
+		match_free(THIS_FILE, 1972, extra_info_array);
+		extra_info_array = NULL;
 	}
 
-	return active;
+	return result;
 }
+#pragma strict_gs_check(pop)
 
 static bool main_game_internal_map_load_complete(bool reload_map, wchar_t const *scenario_path)
 {
@@ -2773,7 +2728,7 @@ void map_profile_set_disabled(bool disabled)
 	main_game_profile_disabled = disabled;
 }
 
-static void main_game_profile_start(void)
+void main_game_profile_start(void)
 {
 	if (!main_game_profile_disabled)
 	{
@@ -2817,19 +2772,19 @@ static void main_game_profile_mark(char const *description)
 	}
 }
 
-static void main_game_profile_stop(bool success)
+void main_game_profile_stop(bool success)
 {
-	if (main_game_profile_file)
+	if (!main_game_profile_disabled || main_game_profile_file)
 	{
-		if (!success)
+		if (main_game_profile_file)
 		{
-			fprintf_s(main_game_profile_file, "MAP_LOAD_SUCCESS=FALSE\n");
+			if (!success)
+			{
+				fprintf_s(main_game_profile_file, "MAP_LOAD_SUCCESS=FALSE\n");
+			}
+			fclose(main_game_profile_file);
+			main_game_profile_file = NULL;
 		}
-		fclose(main_game_profile_file);
-		main_game_profile_file = NULL;
-	}
-	if (!main_game_profile_disabled)
-	{
 		main_game_profile_open_failed = false;
 	}
 }
@@ -2849,34 +2804,28 @@ void h2a2_debug_log(char const *category, char const *message, bool important)
 
 bool h2a2_exit_requested(void)
 {
-	long reason = main_game_unknown_180c8ddd0();
+	long reason = game_get_return_to_menu_reason();
 	if (reason == 11)
 	{
-		main_game_unknown_1800c5850(main_game_unknown_180c83fa0() ? 2 : 1, 0);
+		shell_set_restart_override(game_is_server() ? 2 : 1, 0);
 	}
 	else if (reason == 12)
 	{
-		main_game_unknown_1800c5850(7, 0);
+		shell_set_restart_override(7, 0);
 	}
-
-	NETWORK_EVENT(_network_event_level_message, ("h2a2: ******************h2a2_exit_requested %d %d*************************", reason, main_game_unknown_1800c65e0()));
-
+	NETWORK_EVENT(_network_event_level_message, ("h2a2: ******************h2a2_exit_requested %d %d*************************", reason, shell_get_restart_override()));
 	g_main_game_exit_requested = true;
 	if (!g_main_game_exit_pending)
 	{
-		unsigned long start_time = g_main_game_exit_start_time;
-		if (start_time != 0)
+		if (g_main_game_exit_start_time)
 		{
 			g_main_game_exit_start_time = 0;
 		}
-		return true;
 	}
-
-	if (g_main_game_exit_start_time == 0 && game_is_campaign() && game_is_cooperative() && main_game_unknown_180f60530())
+	else if (!g_main_game_exit_start_time && game_is_campaign() && game_is_cooperative() && user_interface_squad_is_leader())
 	{
 		g_main_game_exit_start_time = system_milliseconds();
 		g_main_game_exit_pending = false;
 	}
-
 	return true;
 }

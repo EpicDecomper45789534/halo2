@@ -84,10 +84,10 @@ static real const k_radians_to_degrees = 57.29578f;
 void render_debug_camera(void);
 static void render_debug_player(void);
 void render_debug_structure(void);
-static void render_debug_bsp(void);
+void render_debug_bsp(void);
 static void render_debug_input(void);
 void render_debug_structure_decals(void);
-static void render_debug_vector_palette(void);
+void render_debug_vector_palette(void);
 
 /* ---------- globals */
 
@@ -424,4 +424,247 @@ void render_debug_structure_decals(void)
 			render_debug_string_at_point(&decal->position, tag_name_strip_path(tag_get_name(decal_definition_index)), global_real_argb_green);
 		}
 	}
+}
+
+void render_debug_vector_palette(void)
+{
+	if (debug_vector_palette)
+	{
+		real_point3d palette_center = *global_origin3d;
+
+		if (render.user_index != NONE)
+		{
+			long unit_index = player_get_unit_index_from_user_index(render.user_index);
+
+			if (unit_index != NONE)
+			{
+				unit_datum const *unit = unit_get(unit_index);
+				real_point3d player_position;
+
+				object_get_origin(unit_index, &player_position);
+				point_from_line3d(&player_position, &unit->object.forward, 1.0f, &palette_center);
+			}
+		}
+
+		for (long index = 0; index < k_entries_in_palette_count; index++)
+		{
+			real_argb_color color;
+			real_vector3d normal;
+			real_point3d endpoint;
+
+			normal.i = 2.0f * (PIXEL32_RED(global_vector_palette[index]) / 255.0f) - 1.0f;
+			normal.j = 2.0f * (PIXEL32_GREEN(global_vector_palette[index]) / 255.0f) - 1.0f;
+			normal.k = 2.0f * (PIXEL32_BLUE(global_vector_palette[index]) / 255.0f) - 1.0f;
+			normalize3d(&normal);
+
+			color.alpha = 1.0f;
+			color.red = PIXEL32_RED(global_vector_palette[index]) / 255.0f;
+			color.green = PIXEL32_GREEN(global_vector_palette[index]) / 255.0f;
+			color.blue = PIXEL32_BLUE(global_vector_palette[index]) / 255.0f;
+
+			point_from_line3d(&palette_center, &normal, 1.0f, &endpoint);
+			render_debug_point(true, &endpoint, DEBUG_VECTOR_PALETTE_POINT_RADIUS, &color);
+		}
+	}
+}
+
+void render_debug_clients(void)
+{
+	geometry_cache_debug_render();
+	texture_cache_debug_render();
+	sound_cache_debug_render();
+	sound_debug_render();
+	file_activity_debug_render();
+
+	if (game_in_progress())
+	{
+		render_debug_camera_projection();
+		render_debug_objects();
+		render_debug_object_damage();
+		render_debug_scripting();
+		render_debug_trigger_volumes();
+#ifdef DEBUG
+		render_debug_recording();
+#endif
+		render_debug_detail_objects();
+#ifndef TAG_BUILD
+		render_debug_obstacle_path();
+#endif
+		render_debug_fog_planes();
+		render_debug_decals();
+		render_debug_player();
+		render_debug_camera();
+		render_debug_structure();
+		render_debug_bsp();
+		render_debug_input();
+		render_debug_structure_decals();
+		render_debug_vector_palette();
+#ifndef TAG_BUILD
+		ai_debug_render();
+		ai_profile_render();
+#endif
+		collision_debug_render();
+		havok_debug_render();
+		collision_log_render();
+		game_pvs_debug_render();
+		players_debug_render();
+#ifndef TAG_BUILD
+		simulation_debug_render();
+#endif
+		object_lights_debug_render();
+#ifndef TAG_BUILD
+		voice_render();
+#endif
+		debug_render_observer();
+		render_debug_scenario_comments();
+	}
+
+	editor_render_debug();
+}
+
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
+
+void render_debug_bsp(void)
+{
+	if (debug_bsp)
+	{
+		short plane_count = 0;
+		long plane_indices[MAXIMUM_BSP3D_DEPTH];
+
+		{
+			bsp3d const *bsp = global_bsp3d_get();
+			long child_index = 0;
+			char textstring[2048];
+
+			csstrnzcpy(textstring, " node plane\r", sizeof(textstring));
+
+			do
+			{
+				bsp3d_node const *node = TAG_BLOCK_GET_ELEMENT(&bsp->nodes, child_index & k_bsp3d_child_index_mask, bsp3d_node);
+				real_plane3d const *plane = TAG_BLOCK_GET_ELEMENT(&bsp->planes, node->plane_index, real_plane3d);
+				bool above = plane3d_distance_to_point(plane, &render.camera.position) >= 0.0f;
+
+				match_assert(THIS_FILE, 592, plane_count<MAXIMUM_BSP3D_DEPTH);
+				plane_indices[plane_count++] = node->plane_index;
+				csnzappendf(textstring, sizeof(textstring), "%5d %5d %c|n", child_index & k_bsp3d_child_index_mask, node->plane_index, above ? '+' : '-');
+				child_index = node->get_child_index(above);
+			}
+			while (!(child_index & k_bsp3d_leaf_flag));
+
+			if (child_index != NONE)
+			{
+				csnzappendf(textstring, sizeof(textstring), " leaf %5d", child_index & k_bsp3d_child_index_mask);
+			}
+			else
+			{
+				csstrnzcat(textstring, "solid", sizeof(textstring));
+			}
+
+			render_debug_string(textstring);
+		}
+
+		if (input_key_frames_down(_key_b) > 0)
+		{
+			FILE *file = NULL;
+			c_report_directory directory;
+
+			fopen_s(&file, directory.get_path("debug_bsp.txt"), "w");
+			if (file)
+			{
+				fprintf(file, "%d\r", plane_count);
+
+				for (short plane_index = 0; plane_index < plane_count; plane_index++)
+				{
+					fprintf(file, "%d\r", plane_indices[plane_index]);
+				}
+
+				fclose(file);
+			}
+		}
+	}
+}
+
+static void render_debug_player(void)
+{
+	if (debug_player && render.user_index != NONE)
+	{
+		long unit_index = player_get_unit_index_from_user_index(render.user_index);
+
+		{
+			biped_datum *biped = biped_try_and_get(unit_index);
+
+			if (biped && biped->object.parent_object_index != NONE && biped->unit.parent_seat_index != NONE)
+			{
+				unit_index = biped->object.parent_object_index;
+			}
+		}
+
+		{
+			vehicle_datum *vehicle = vehicle_try_and_get(unit_index);
+
+			if (vehicle)
+			{
+				char string[1025];
+
+				csnzprintf(string, sizeof(string), "speed %5f\rslide %5f\rturn  %5f", vehicle->vehicle.speed, vehicle->vehicle.slide, vehicle->vehicle.turn);
+				render_debug_string(string);
+			}
+		}
+	}
+}
+
+static void render_debug_input(void)
+{
+	if (debug_input)
+	{
+		char temp[512];
+		short tab_stops[] = { 200, 400, 550 };
+
+		draw_string_set_tab_stops(tab_stops, NUMBEROF(tab_stops));
+		input_get_raw_data_string(temp, sizeof(temp) - 1);
+		render_debug_string(temp);
+	}
+}
+
+long render_debug_structure_get_surface_count(void)
+{
+	return global_collision_bsp_get()->surfaces.count;
+}
+
+long render_debug_structure_get_surface(long surface_index, real_point3d *points, long maxPointsNmb, bool *visible)
+{
+	collision_bsp const *bsp = global_collision_bsp_get();
+
+	match_assert(THIS_FILE, 313, surface_index < bsp->surfaces.count);
+	match_assert(THIS_FILE, 314, maxPointsNmb >= MAXIMUM_VERTICES_PER_COLLISION_SURFACE);
+
+	collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&bsp->surfaces, surface_index, collision_surface);
+	*visible = !TEST_FLAG(surface->flags, _collision_surface_invisible_bit);
+	return collision_surface_polygon(bsp, surface_index, points);
+}
+
+long render_debug_structure_get_instanced_surface(long instance_index, long surface_index, real_point3d *points, long maxPointsNmb, bool *visible)
+{
+	match_assert(THIS_FILE, 345, maxPointsNmb >= MAXIMUM_VERTICES_PER_COLLISION_SURFACE);
+
+	structure_bsp const *structure = global_structure_bsp_get();
+	structure_instanced_geometry_instance const *instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, instance_index, structure_instanced_geometry_instance);
+	structure_instanced_geometry_definition const *definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
+	collision_surface const *surface = TAG_BLOCK_GET_ELEMENT(&definition->bsp.surfaces, surface_index, collision_surface);
+
+	*visible = !TEST_FLAG(surface->flags, _collision_surface_invisible_bit);
+	long point_count = collision_surface_polygon(&definition->bsp, surface_index, points);
+	matrix4x3_transform_points(&instance->world_transform, point_count, points, points);
+
+	return point_count;
 }

@@ -30,6 +30,11 @@
 
 /* ---------- constants */
 
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_sky.cpp"
 
 enum
@@ -54,11 +59,14 @@ struct s_render_sky_globals
 
 static s_render_sky_globals render_sky_globals;
 
-static profile_section profile_section_render_sky = { "render_sky", NONE, true };
-
 /* ---------- private code */
 
 /* so that the compiler does not warn about a variable that nothing reads; the name is a guess */
+template<typename t_type>
+inline t_type const &unused_variable(t_type const &variable)
+{
+	return variable;
+}
 
 /* ---------- public code */
 
@@ -176,6 +184,50 @@ bool render_sky_modify_node_matrices(real_vector3d const *offset, real_matrix4x3
 	}
 
 	return success;
+}
+
+void render_sky(void)
+{
+	profile_enter(L"render_sky");
+	rasterizer_profile_begin(_rasterizer_profile_sky);
+	rasterizer_profile_insert_section_begin("sky", global_real_argb_yellow);
+
+	match_assert(THIS_FILE, 210, !render.visible_sky_model || scenario_get_sky_definition(render.visible_sky_index, NULL));
+
+	if (render_sky_visible())
+	{
+		s_sky_definition *sky = scenario_get_sky_definition((short)render.visible_sky_index, NULL);
+		match_assert(THIS_FILE, 215, sky);
+		render_model_definition const *sky_model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, sky->render_model.index);
+		real_matrix4x3 scaled_node_matrices[MAXIMUM_NODES_PER_MODEL];
+		real shader_values[MAXIMUM_SHADER_FUNCTIONS_PER_SKY];
+
+		for (long shader_function_index = 0; shader_function_index < sky->shader_functions.count; shader_function_index++)
+		{
+			s_sky_shader_function *shader_function = TAG_BLOCK_GET_ELEMENT(&sky->shader_functions, shader_function_index, s_sky_shader_function);
+
+			unused_variable(shader_function);
+			shader_values[shader_function_index] = 1.0f;
+		}
+
+		if (sky_model->nodes.count != render_sky_globals.node_matrix_count)
+		{
+			error(_error_silent, "sky node count != sky matrix count %d!=%d", sky_model->nodes.count, render_sky_globals.node_matrix_count);
+			render_sky_globals.node_matrix_count = sky_model->nodes.count;
+			render_sky_globals.node_matrices_valid = false;
+		}
+
+		if (render_sky_globals.node_matrices_valid)
+		{
+			render_sky_modify_node_matrices(global_zero_vector3d, render_sky_globals.node_matrices, scaled_node_matrices, sky_model->nodes.count);
+			rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
+			rasterizer_sky_draw(sky->render_model.index, scaled_node_matrices);
+		}
+	}
+
+	rasterizer_profile_insert_section_end();
+	rasterizer_profile_end(_rasterizer_profile_sky);
+	profile_exit();
 }
 
 void render_sky_submit_lens_flares(void)

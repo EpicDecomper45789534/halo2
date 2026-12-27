@@ -442,3 +442,33 @@ void game_allegiance_broken(game_allegiance *allegiance, bool currently_broken, 
 #endif
 	}
 }
+
+void game_allegiance_dispose(void)
+{
+}
+
+void game_allegiance_dispose_from_old_map(void)
+{
+}
+
+#undef memset
+
+void game_allegiance_initialize(void)
+{
+	game_allegiance_globals = (s_game_allegiance_globals *)game_state_malloc("game allegiance globals", NULL, sizeof(s_game_allegiance_globals));
+	memset(game_allegiance_globals, 0, sizeof(s_game_allegiance_globals));
+}
+
+void game_allegiance_initialize_for_new_map(void)
+{
+	short index;
+
+	match_assert(THIS_FILE, 96, game_allegiance_globals);
+
+	memset(game_allegiance_globals, 0, sizeof(s_game_allegiance_globals));
+
+	for (index = 0; index < k_campaign_team_count; index++)
+	{
+		game_allegiance_globals->friendly_bitvector.set(index * k_campaign_team_count + index, true);
+	}
+}

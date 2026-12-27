@@ -112,7 +112,7 @@ static e_unit_messages weapon_magazine_get_reload_unit_message(long weapon_index
 static void weapon_reset_first_person_emulation(long weapon_index);
 bool weapon_has_infinite_ammo(long weapon_index);
 bool weapon_owner_autoaimed_on_lockable_target(long owner_unit_index, long *lockable_object_index, char *lockable_model_target_index);
-bool weapon_is_charged_plasma_pistol(long weapon_index, bool ignore_state);
+__declspec(noinline) bool weapon_is_charged_plasma_pistol(long weapon_index, bool ignore_state);
 
 /* ---------- globals */
 
@@ -339,7 +339,7 @@ long weapon_get_rounds_loaded(long weapon_index, long magazine_index)
 	return magazine->rounds_loaded;
 }
 
-__declspec(noinline) long weapon_get_rounds_inventory(long weapon_index, long magazine_index, bool this_weapon_only)
+long weapon_get_rounds_inventory(long weapon_index, long magazine_index, bool this_weapon_only)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
@@ -1816,4 +1816,389 @@ bool weapon_is_age_based(long weapon_index)
 	}
 
 	return age_based_weapon;
+}
+
+long game_tick_rate_scalar(void);
+__declspec(noinline) void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_recovery);
+
+bool weapon_handle_potential_inventory_item(long weapon_index, long item_index, long unit_index, long user_index, short *rounds_picked_up)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	match_assert(THIS_FILE, 2137, weapon_definition);
+	item_datum *item = item_get(item_index);
+	item_definition *item_definition = item_definition_get(item->definition_index);
+	bool item_retains_ammo = false;
+	bool item_used = false;
+	short magazine_index;
+
+	match_assert(THIS_FILE, 2146, rounds_picked_up);
+
+	*rounds_picked_up = 0;
+
+	for (magazine_index = 0; magazine_index < weapon_definition->weapon.magazines.count; magazine_index++)
+	{
+		weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
+		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1910, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+		short rounds_needed = magazine_definition->rounds_inventory_maximum - magazine->rounds_inventory;
+
+		if (rounds_needed > 0)
+		{
+			weapon_magazine *pickup_magazine = NULL;
+			short rounds_available = 0;
+
+			if (weapon->definition_index == item->definition_index)
+			{
+				weapon_datum *pickup_weapon = (weapon_datum *)item;
+
+				pickup_magazine = weapon_magazine_get(pickup_weapon, magazine_index);
+				rounds_available = MIN(pickup_magazine->rounds_inventory + pickup_magazine->rounds_loaded, rounds_needed);
+				item_used = rounds_available > 0;
+			}
+			else
+			{
+				for (short ammunition_object_index = 0; ammunition_object_index < magazine_definition->ammunition_objects.count; ammunition_object_index++)
+				{
+					weapon_ammunition_object *ammunition_object = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1936, magazine_definition)->ammunition_objects, ammunition_object_index, weapon_ammunition_object);
+
+					if (ammunition_object->object.index == item->definition_index)
+					{
+						rounds_available = MIN(ammunition_object->rounds, rounds_needed);
+						item_used = true;
+						break;
+					}
+				}
+			}
+
+			if (rounds_available > 0 && !game_is_predicted())
+			{
+				if (pickup_magazine)
+				{
+					short pickup_inventory_rounds = MIN(pickup_magazine->rounds_inventory, rounds_available);
+					short pickup_loaded_rounds = MIN(pickup_magazine->rounds_loaded, rounds_available - pickup_inventory_rounds);
+
+					match_assert(THIS_FILE, 2201, pickup_inventory_rounds+pickup_loaded_rounds==rounds_available);
+
+					pickup_magazine->rounds_inventory -= pickup_inventory_rounds;
+					pickup_magazine->rounds_loaded -= pickup_loaded_rounds;
+
+					if (pickup_magazine->rounds_inventory > 0 || pickup_magazine->rounds_loaded > 0)
+					{
+						item_retains_ammo = true;
+					}
+				}
+
+				magazine->rounds_inventory += rounds_available;
+				*rounds_picked_up += rounds_available;
+			}
+		}
+	}
+
+	if (item_used)
+	{
+		object_wake(weapon_index);
+		object_wake(item_index);
+
+		if (game_is_predicted())
+		{
+			match_assert(THIS_FILE, 2234, (*rounds_picked_up)==0);
+
+#ifndef TAG_BUILD
+			simulation_request_pickup_ammo(weapon->item.inventory_unit_index, weapon_index, item_index);
+#endif
+			item_used = false;
+		}
+		else
+		{
+			bool item_is_weapon = (FLAG(item_definition->object.type) & _object_mask_weapon) != 0;
+			bool dual_wieldable_weapon = item_is_weapon ? weapon_can_be_dual_wielded(item_index) : false;
+
+			if (!item_retains_ammo && !dual_wieldable_weapon)
+			{
+				object_delete(item_index);
+			}
+
+			if (FLAG(item_definition->object.type) & _object_mask_weapon)
+			{
+				if (user_index != NONE && weapon_definition->weapon.pickup_sound.index != NONE)
+				{
+					unspatialized_impulse_sound_new(weapon_definition->weapon.pickup_sound.index, 1.0f);
+				}
+			}
+			else
+			{
+				equipment_definition_handle_pickup(item->definition_index);
+			}
+
+			simulation_action_pickup_ammo(unit_index, item->definition_index, weapon->definition_index, *rounds_picked_up);
+			simulation_action_weapon_state_update(weapon_index);
+
+#ifndef TAG_BUILD
+			if (FLAG(item_definition->object.type) & _object_mask_weapon)
+			{
+				simulation_action_object_update(item_index, FLAG(_simulation_weapon_update_ammo_bit));
+			}
+#endif
+		}
+	}
+
+	return item_used;
+}
+
+bool weapon_put_away(long weapon_index, bool silent, bool immediate)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	bool put_away = false;
+
+	{
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 2349, weapon_definition);
+		long trigger_index;
+		long barrel_index;
+
+		for (trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
+		{
+			weapon_trigger_recover(weapon_index, (short)trigger_index, false);
+		}
+
+		for (barrel_index = 0; barrel_index < weapon_definition->weapon.barrels.count; barrel_index++)
+		{
+			weapon_barrel_recover(weapon_index, (short)barrel_index, false);
+		}
+	}
+
+	if (weapon_set_state(weapon_index, _weapon_state_put_away, immediate))
+	{
+#ifndef TAG_BUILD
+		weapon->weapon.state_timer = weapon_get_deterministic_first_person_animation_duration_ticks(weapon_index, _string_id_put_away, _first_person_animation_time_interruptable);
+#endif
+		put_away = true;
+	}
+
+	if (immediate)
+	{
+		match_assert(THIS_FILE, 2134, put_away);
+	}
+
+	return put_away;
+}
+
+void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_recovery)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon_get(weapon_index)->definition_index);
+	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5829, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	match_assert(THIS_FILE, 5830, barrel_definition);
+	real total_recovery_ticks_real = game_seconds_to_ticks_real(barrel_definition->fire_recovery_time);
+	real minimum_recovery_ticks = (real)game_tick_rate_scalar();
+	total_recovery_ticks_real = MAX(total_recovery_ticks_real, minimum_recovery_ticks);
+	real locked_recovery_ticks_real = (1.0f - barrel_definition->soft_recovery_fraction) * total_recovery_ticks_real;
+	long locked_recovery_ticks = (long)floorf(locked_recovery_ticks_real);
+	real leftover_recovery_ticks = total_recovery_ticks_real - (long)floorf(total_recovery_ticks_real);
+
+	barrel->recovery_overflow += leftover_recovery_ticks;
+
+	if (barrel->recovery_overflow >= 1.0f)
+	{
+		real extra_recovery_ticks_real = floorf(barrel->recovery_overflow);
+
+		barrel->recovery_overflow -= extra_recovery_ticks_real;
+		locked_recovery_ticks += (long)extra_recovery_ticks_real;
+	}
+
+	long minimum_ticks = game_tick_rate_scalar();
+	barrel->state = soft_recovery ? _barrel_state_recovering : _barrel_state_locked_recovering;
+	barrel->state_timer = (short)MAX(minimum_ticks, locked_recovery_ticks);
+	barrel->unknown2f = 0;
+	barrel->firing_idle_ticks = 127;
+}
+
+bool player_has_bottomless_clip(long player_index);
+bool unit_has_infinite_ammo_modifier(long unit_index);
+
+__declspec(noinline) bool weapon_has_bottomless_clip(long weapon_index)
+{
+	bool result = false;
+	if (cheat.bottomless_clip)
+	{
+		result = true;
+	}
+	else
+	{
+		long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+		if (owner_unit_index != NONE)
+		{
+			unit_datum *unit = unit_get(owner_unit_index);
+			if (unit->unit.player_index != NONE)
+			{
+				if (player_has_bottomless_clip(unit->unit.player_index))
+				{
+					result = true;
+				}
+			}
+		}
+	}
+	return result;
+}
+
+static bool weapon_owner_has_infinite_ammo(long weapon_index)
+{
+	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+	if (owner_unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(owner_unit_index);
+		if (unit->unit.player_index != NONE)
+		{
+			return game_engine_player_has_infinite_ammo(unit->unit.player_index);
+		}
+	}
+	return false;
+}
+
+bool weapon_has_infinite_ammo(long weapon_index)
+{
+	bool result = false;
+	if (cheat.infinite_ammo || ice_cream_flavor_available(15))
+	{
+		result = true;
+	}
+	if (!result && game_is_multiplayer() && weapon_owner_has_infinite_ammo(weapon_index))
+	{
+		result = true;
+	}
+	if (!result && ice_cream_flavor_available(30))
+	{
+		if (unit_has_infinite_ammo_modifier(weapon_get_owner_unit_index(weapon_index)))
+		{
+			result = true;
+		}
+	}
+	return result;
+}
+
+#undef memset
+
+static bool weapon_tracked_on_something_trackable(long weapon_index, long *lockable_object_index, char *lockable_model_target_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	real k_lock_gimme_time = 1.0f;
+	bool result = false;
+
+	match_assert(THIS_FILE, 6693, lockable_object_index);
+	match_assert(THIS_FILE, 6694, lockable_model_target_index);
+
+	if (game_time_get() - weapon->weapon.tracked_object_last_target_acquisition_time < game_seconds_to_ticks_round(k_lock_gimme_time) &&
+		weapon->weapon.tracked_object_index != NONE)
+	{
+		object_datum *object = (object_datum *)object_try_and_get_unsafe_and_verify_type(weapon->weapon.tracked_object_index, _object_mask_all);
+
+		if (object)
+		{
+			*lockable_object_index = weapon->weapon.tracked_object_index;
+			*lockable_model_target_index = weapon->weapon.tracked_model_target_index;
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+void weapon_build_weapon_interface_state(long weapon_index, weapon_interface_state *state)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+	memset(state, 0, sizeof(*state));
+
+	state->heat = weapon->weapon.heat;
+	state->age = weapon_has_bottomless_clip(weapon_index) || weapon_has_infinite_ammo(weapon_index) ? 0.0f : weapon_get(weapon_index)->weapon.age;
+	state->barrel_spin = weapon->weapon.barrel_spin / 255.0f;
+	state->overheated = weapon->weapon.flags.test(_weapon_overheated_bit);
+	state->fired = weapon->weapon.control_flags.test(_weapon_control_primary_trigger_bit);
+	state->magazine_count = (short)weapon_definition->weapon.magazines.count;
+
+	for (short magazine_index = 0; magazine_index < weapon_definition->weapon.magazines.count; magazine_index++)
+	{
+		weapon_magazine *magazine = weapon_magazine_get(weapon, magazine_index);
+		weapon_magazine_definition *magazine_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2281, weapon_definition)->weapon.magazines, magazine_index, weapon_magazine_definition);
+
+		state->magazines[magazine_index].reloading = weapon_magazine_is_reloading(weapon_index, magazine_index);
+		state->magazines[magazine_index].can_fire = magazine->state == _magazine_idle;
+		state->magazines[magazine_index].rounds_loaded = (short)weapon_get_rounds_loaded(weapon_index, magazine_index);
+		state->magazines[magazine_index].rounds_loaded_maximum = magazine_definition->rounds_loaded_maximum;
+		state->magazines[magazine_index].rounds_inventory = (short)weapon_get_rounds_inventory(weapon_index, magazine_index, false);
+		state->magazines[magazine_index].rounds_inventory_maximum = magazine_definition->rounds_inventory_maximum;
+	}
+
+	if (weapon_definition->weapon.triggers.count > 0)
+	{
+		weapon_trigger_definition *trigger_def = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2295, weapon_definition)->weapon.triggers, _weapon_trigger_primary, weapon_trigger_definition);
+		weapon_trigger *trigger = weapon_trigger_get(weapon, _weapon_trigger_primary);
+
+		if (trigger_def->behavior == _weapon_trigger_behavior_latch_rocket_launcher && weapon->weapon.magazines[_weapon_magazine_primary].rounds_loaded > 0)
+		{
+			if (trigger->state == _trigger_state_idle)
+			{
+				long lockable_object_index;
+				char lockable_model_target_index;
+
+				if (weapon_tracked_on_something_trackable(weapon_index, &lockable_object_index, &lockable_model_target_index))
+				{
+					state->lock_available = true;
+				}
+			}
+			else if (trigger->state == _trigger_state_locking || trigger->state == _trigger_state_locked)
+			{
+				if (weapon->weapon.tracked_object_index != NONE)
+				{
+					object_datum *object = object_try_and_get(weapon->weapon.tracked_object_index);
+
+					if (object && weapon->weapon.tracked_model_target_index != NONE)
+					{
+						object_definition *object_definition = object_definition_get(object->definition_index);
+						long model_definition_index = object_definition->object.model.index;
+
+						if (model_definition_index != NONE)
+						{
+							s_model_definition *model_definition = model_definition_get(model_definition_index);
+
+							if (weapon->weapon.tracked_model_target_index >= 0 && weapon->weapon.tracked_model_target_index < model_definition->targets.count)
+							{
+								s_model_target *target = TAG_BLOCK_GET_ELEMENT(&model_definition->targets, weapon->weapon.tracked_model_target_index, s_model_target);
+								object_marker marker;
+
+								if (1 == object_get_markers_by_string_id(weapon->weapon.tracked_object_index, target->marker_name, &marker, 1))
+								{
+									state->lock_point = marker.matrix.position;
+								}
+							}
+						}
+					}
+				}
+
+				if (trigger->state == _trigger_state_locking)
+				{
+					long locking_time = game_seconds_to_ticks_round(k_weapon_locking_time);
+
+					state->locking = true;
+					state->locking_theta = 1.0f - (real)trigger->state_timer / (real)locking_time;
+				}
+				else
+				{
+					state->locked = true;
+				}
+			}
+		}
+	}
+
+	if (weapon_is_charged_plasma_pistol(weapon_index, false))
+	{
+		state->charged_plasma_pistol = true;
+	}
+
+	if (weapon_has_infinite_ammo(weapon_index))
+	{
+		state->infinite_ammo = true;
+	}
 }

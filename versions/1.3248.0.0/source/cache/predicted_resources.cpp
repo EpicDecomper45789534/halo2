@@ -4,41 +4,25 @@
 
 #include "cseries/cseries.h"
 
-/* versions/07.08.24.1808/source/cseries/cseries.h defines memcpy/memset -> csmemcpy/csmemset under DEBUG. */
-#ifdef memcpy
-#undef memcpy
-#endif
-#ifdef memset
-#undef memset
-#endif
-#ifdef csmemcpy
-#undef csmemcpy
-#endif
-#ifdef csmemset
-#undef csmemset
-#endif
-extern "C" void *memcpy(void *destination, void const *source, unsigned __int64 size);
-extern "C" void *memset(void *destination, int value, unsigned __int64 size);
-#pragma intrinsic(memcpy, memset)
-#define csmemcpy memcpy
-#define csmemset memset
-
-/* first: the winsock2.h in it does not like a windows.h before it */
+/* Include winsock2.h before windows.h. */
 #include "cseries/system_headers.h"
 
-#ifdef TAG_BUILD
-#include "architect/h2alang/h2alang.h"
-#endif
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
+
+/* Inline prediction statistics use the CRT memory intrinsics. */
+#undef memset
+#define csmemset memset
+#undef memcpy
+
 #include "cache/geometry_cache.h"
 #include "cache/predicted_resources.h"
 #include "cache/sound_cache.h"
 #include "cache/texture_cache.h"
 #include "cseries/cseries_errors.h"
-#include "cseries/cseries_system_memory.h"
 #include "cseries/debug_memory.h"
+#include "cseries/cseries_system_memory.h"
 #include "cutscene/cinematics.h"
 #include "effects/effect_definitions.h"
 #include "effects/particle_definitions.h"
@@ -58,7 +42,6 @@ extern "C" void *memset(void *destination, int value, unsigned __int64 size);
 #include "scenario/sky_definitions.h"
 #include "shaders/shader_definitions.h"
 #include "sound/sound_cache_file_definitions.h"
-#include "sound/sound_manager.h"
 #include "structures/structure_bsp_definitions.h"
 #include "structures/structure_lightmap_definitions.h"
 #include "tag_files/string_ids.h"
@@ -86,27 +69,9 @@ enum
 	k_maximum_predicted_cluster_materials = 1024
 };
 
-enum
-{
-	_sound_definition_flag_original_only_bit = 10,
-	_sound_definition_flag_remastered_only_bit = 11
-};
-
-/* ---------- externals */
-
-struct s_remastered_sound_reference
-{
-	long pad0;
-	long tag_index;
-};
-
-extern long g_vertex_shader_platform;
-extern bool g_sound_remastered_audio_enabled;
-s_remastered_sound_reference *sound_definition_try_and_get_remastered_sound_reference(sound_definition const *sound);
-
 /* ---------- prototypes */
 
-static bool predicted_resources_precache(tag_block *predicted_resources, short precache_mode);
+bool predicted_resources_precache(tag_block *predicted_resources, short precache_mode);
 static bool predicted_resources_cluster_geometry_precache(long structure_bsp_index, long cluster_index);
 static bool predicted_resources_cluster_instanced_geometry_precache(long structure_bsp_index, long instance_index);
 static bool predicted_resources_lightmap_cluster_bitmap_precache(long lightmap_index, long cluster_index);
@@ -116,7 +81,18 @@ static bool predicted_resources_lightmap_geometry_instance_bucket_precache(long 
 static bool predicted_resources_render_model_geometry_precache(long render_model_index, short precache_mode);
 static bool predicted_resources_sound_precache(long sound_definition_index);
 
+struct s_remastered_sound_reference
+{
+	unsigned long flags;
+	long tag_index;
+};
+s_remastered_sound_reference *sound_definition_try_and_get_remastered_sound_reference(sound_definition const *sound);
+bool sound_is_disabled();
+
 /* ---------- globals */
+
+extern bool g_sound_remastered_audio_enabled;
+extern long g_vertex_shader_platform;
 
 geometry_block_info *c_prediction_stats::m_requested_geometry_blocks_last_frame[k_maximum_requested_geometry_blocks];
 geometry_block_info *c_prediction_stats::m_requested_geometry_blocks[k_maximum_requested_geometry_blocks];
@@ -279,7 +255,6 @@ void hs_predict_bitmap(long tag_index, long bitmap_index)
 	}
 }
 
-#ifndef TAG_BUILD
 bool predicted_resources_precache_all(tag_block *predicted_resources)
 {
 	return predicted_resources_precache(predicted_resources, _predicted_resource_precache_all);
@@ -295,14 +270,12 @@ bool predicted_resources_precache_important(tag_block *predicted_resources)
 	return predicted_resources_precache(predicted_resources, _predicted_resource_precache_important);
 }
 
-/* Nothing calls it: the name is ours. */
 bool predicted_resources_precache_no_instances(tag_block *predicted_resources)
 {
 	return predicted_resources_precache(predicted_resources, _predicted_resource_precache_no_instances);
 }
-#endif
 
-static bool predicted_resources_precache(tag_block *predicted_resources, short precache_mode)
+bool predicted_resources_precache(tag_block *predicted_resources, short precache_mode)
 {
 	bool result = true;
 
@@ -507,22 +480,23 @@ static bool predicted_resources_render_model_geometry_precache(long render_model
 	return result;
 }
 
-static inline long predicted_resources_get_remastered_sound_index(long sound_definition_index, sound_definition *sound)
+static long predicted_resources_resolve_sound(long sound_definition_index)
 {
+	s_cache_file_sound_definition *sound = (s_cache_file_sound_definition *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index);
+
 	if (g_sound_remastered_audio_enabled)
 	{
-		s_remastered_sound_reference const *remastered = sound_definition_try_and_get_remastered_sound_reference(sound);
-
-		if (remastered && remastered->tag_index != NONE)
+		s_remastered_sound_reference const *override_entry = sound_definition_try_and_get_remastered_sound_reference(sound);
+		if (override_entry && override_entry->tag_index != NONE)
 		{
-			return remastered->tag_index;
+			sound_definition_index = override_entry->tag_index;
 		}
-		else if (sound->flags & FLAG(_sound_definition_flag_original_only_bit))
+		else if (sound->flags & 0x400)
 		{
 			return NONE;
 		}
 	}
-	else if (sound->flags & FLAG(_sound_definition_flag_remastered_only_bit))
+	else if (sound->flags & 0x800)
 	{
 		return NONE;
 	}
@@ -538,16 +512,13 @@ static bool predicted_resources_sound_precache(long sound_definition_index)
 	}
 
 	bool result = true;
-	sound_definition *sound = (sound_definition *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index);
-
-	sound_definition_index = predicted_resources_get_remastered_sound_index(sound_definition_index, sound);
-
+	sound_definition_index = predicted_resources_resolve_sound(sound_definition_index);
 	if (sound_definition_index == NONE)
 	{
-		return result;
+		return true;
 	}
 
-	sound = (sound_definition *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index);
+	s_cache_file_sound_definition *sound = (s_cache_file_sound_definition *)tag_get(SOUND_DEFINITION_TAG, sound_definition_index);
 
 	for (long pitch_range_index = 0, pitch_range_count = sound_definition_get_pitch_range_count(sound); pitch_range_index < pitch_range_count; pitch_range_index++)
 	{
@@ -604,7 +575,7 @@ void predicted_resources_predict_item_bitmaps(tag_block const *item_bitmaps)
 
 			for (long bitmap_index = 0; bitmap_index < group->bitmaps.count; bitmap_index++)
 			{
-				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1137, group)->bitmaps, bitmap_index, bitmap_data);
+				bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1141, group)->bitmaps, bitmap_index, bitmap_data);
 
 				texture_cache_bitmap_precache(bitmap, 0.0f);
 				c_prediction_stats::stats_add_predicted_resource(_predicted_resource_bitmap);
@@ -680,7 +651,7 @@ bool find_cache_block(geometry_block_info *block_info, long *render_model_index,
 
 			for (long cluster_index = 0; cluster_index < structure->clusters.count; cluster_index++)
 			{
-				structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1240, structure)->clusters, cluster_index, structure_cluster);
+				structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1244, structure)->clusters, cluster_index, structure_cluster);
 
 				if (&cluster->block_info == block_info)
 				{
@@ -708,6 +679,7 @@ bool find_cache_block(geometry_block_info *block_info, long *render_model_index,
 		}
 		break;
 	}
+	break;
 	case RENDER_MODEL_DEFINITION_TAG:
 	{
 		render_model_definition *render_model_definition = (struct render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, owner_tag_index);
@@ -740,11 +712,13 @@ void c_prediction_stats::update_cinematic_stats(string_id animation_name, real a
 	{
 		if (!m_cinematic_prediction_scripts_buffer)
 		{
-			m_cinematic_prediction_scripts_buffer = (cinematic_geometry_prediction_entry *)debug_malloc(k_maximum_cinematic_prediction_entries * sizeof(cinematic_geometry_prediction_entry), 0, THIS_FILE, 1311, NULL, NULL, NULL);
+			m_cinematic_prediction_scripts_buffer = (cinematic_geometry_prediction_entry *)match_malloc(THIS_FILE, 1311, k_maximum_cinematic_prediction_entries * sizeof(cinematic_geometry_prediction_entry));
 		}
 
 		if (animation_name != m_last_animation_name || animation_time != m_last_animation_time)
 		{
+			long new_block_count = 0;
+
 			for (long block_index = 0; block_index < m_num_of_requested_geometry_blocks; block_index++)
 			{
 				bool found = false;
@@ -760,6 +734,8 @@ void c_prediction_stats::update_cinematic_stats(string_id animation_name, real a
 
 				if (!found)
 				{
+					new_block_count++;
+
 					char const *tag_name = tag_get_name_safe(m_requested_geometry_blocks[block_index]->owner_tag_index);
 
 					if (tag_name)
@@ -791,7 +767,7 @@ void c_prediction_stats::update_cinematic_stats(string_id animation_name, real a
 			}
 		}
 
-		csmemcpy(m_requested_geometry_blocks_last_frame, m_requested_geometry_blocks, m_num_of_requested_geometry_blocks * sizeof(m_requested_geometry_blocks[0]));
+		memcpy(m_requested_geometry_blocks_last_frame, m_requested_geometry_blocks, m_num_of_requested_geometry_blocks * sizeof(m_requested_geometry_blocks[0]));
 		m_num_of_requested_geometry_blocks_last_frame = m_num_of_requested_geometry_blocks;
 		m_num_of_requested_geometry_blocks = 0;
 		m_last_animation_name = animation_name;
@@ -862,7 +838,7 @@ void c_prediction_stats::generate_cinematic_prediction_scripts()
 
 	if (m_cinematic_prediction_scripts_buffer)
 	{
-		debug_free(m_cinematic_prediction_scripts_buffer, THIS_FILE, 1466);
+		match_free(THIS_FILE, 1466, m_cinematic_prediction_scripts_buffer);
 		m_cinematic_prediction_scripts_buffer = NULL;
 	}
 }

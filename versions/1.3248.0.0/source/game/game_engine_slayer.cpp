@@ -42,6 +42,9 @@ public:
 	virtual void build_simulation_baseline(long state_data_size, void *state_data) const;
 	virtual void build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const;
 	virtual bool apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const;
+
+private:
+	mutable bool m_unknown8;
 };
 
 /* ---------- prototypes */
@@ -206,4 +209,107 @@ void c_slayer_engine::player_changed_indices(long player_old_index, long player_
 			player->multiplayer.target_player_index = player_new_index;
 		}
 	}
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+void c_slayer_engine::build_simulation_baseline(long state_data_size, void *state_data) const
+{
+	s_slayer_engine_state_data *slayer_state_data = (s_slayer_engine_state_data *)state_data;
+
+	match_assert(THIS_FILE, 360, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 361, state_data);
+
+	memset(slayer_state_data, 0, sizeof(s_slayer_engine_state_data));
+	c_game_engine::build_global_baseline(&slayer_state_data->global_state);
+}
+
+#pragma pop_macro("memset")
+
+void c_slayer_engine::build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const
+{
+	s_slayer_engine_state_data *slayer_state_data = (s_slayer_engine_state_data *)state_data;
+	unsigned long actual_update_mask = 0;
+
+	match_assert(THIS_FILE, 382, update_mask);
+	match_assert(THIS_FILE, 383, *update_mask!=0);
+	match_assert(THIS_FILE, 384, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 385, state_data);
+
+	unsigned long global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count);
+
+	if (global_update_mask != 0)
+	{
+		c_game_engine::build_global_update(global_update_mask, &actual_update_mask, &slayer_state_data->global_state);
+	}
+
+	*update_mask = actual_update_mask;
+}
+
+bool c_slayer_engine::apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const
+{
+	s_slayer_engine_state_data const *slayer_state_data = (s_slayer_engine_state_data const *)state_data;
+	bool update_success = true;
+
+	match_assert(THIS_FILE, 410, update_mask!=0);
+	match_assert(THIS_FILE, 411, state_data_size==sizeof(struct s_slayer_engine_state_data));
+	match_assert(THIS_FILE, 412, state_data);
+
+	unsigned long global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count);
+	bool global_success;
+
+	if (global_update_mask != 0)
+	{
+		global_success = c_game_engine::apply_global_update(global_update_mask, &slayer_state_data->global_state);
+		update_success = update_success && global_success;
+	}
+
+	return update_success;
+}
+
+long c_slayer_engine::get_type() const
+{
+	return _game_engine_type_slayer;
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_slayer_engine::initialize_for_new_map() const
+{
+	slayer_globals = &game_engine_globals->slayer_globals;
+	memset(slayer_globals, 0, sizeof(s_slayer_globals));
+
+	m_unknown8 = false;
+	return true;
+}
+
+#pragma pop_macro("memset")
+
+void c_slayer_engine::game_starting() const
+{
+}
+
+bool c_slayer_engine::test_flag(long flag) const
+{
+	bool flag_value = false;
+
+	switch (flag)
+	{
+	case _game_engine_show_kills_with_score_bit:
+		flag_value = true;
+		break;
+	}
+
+	return flag_value;
+}
+
+long c_slayer_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_slayer_engine_globals;
+}
+
+void c_slayer_engine::promote_to_simulation_authority() const
+{
 }

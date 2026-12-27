@@ -256,3 +256,11 @@ void player_effect_update_camera_shake(long user_index, player_effect_datum *dat
 		SET_FLAG(datum->flags, _camera_shake_just_started_bit, true);
 	}
 }
+
+void player_effect_dispose(void)
+{
+}
+
+void player_effect_dispose_from_old_map(void)
+{
+}

@@ -575,3 +575,175 @@ void hs_interpolator_flip_last_interpolator(void)
 		interpolator_index = hs_interpolator_start(name_id, value, k_scenario_interpolator_flip_time);
 	}
 }
+
+void scenario_interpolators_dispose_from_old_map(void)
+{
+}
+
+#undef memset
+
+void scenario_interpolators_dispose(void)
+{
+	scenario_interpolator_globals = NULL;
+}
+
+void scenario_interpolators_initialize_for_new_map(void)
+{
+	if (scenario_interpolator_globals != NULL)
+	{
+		memset(scenario_interpolator_globals, 0, sizeof(s_scenario_interpolator_globals));
+	}
+}
+
+s_scenario_interpolator_state *scenario_get_interpolator_state(string_id name_id, long *interpolator_index)
+{
+	s_scenario_interpolator_state *state = NULL;
+	long index = NONE;
+
+	if (scenario_interpolator_globals != NULL && global_scenario_get() != NULL && name_id != _string_id_empty_string)
+	{
+		long i;
+
+		for (i = 0; i < global_scenario->interpolators.count; i++)
+		{
+			s_scenario_interpolator const *interpolator = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 94, global_scenario_get())->interpolators, i, s_scenario_interpolator);
+
+			if (interpolator->name != _string_id_empty_string && interpolator->name == name_id)
+			{
+				index = i;
+				scenario_interpolator_globals->last_interpolator_name_id = name_id;
+				break;
+			}
+		}
+	}
+
+	if (index != NONE)
+	{
+		if (interpolator_index != NULL)
+		{
+			*interpolator_index = index;
+		}
+
+		match_assert(THIS_FILE, 114, scenario_interpolator_globals);
+		match_assert(THIS_FILE, 115, index<NUMBEROF(scenario_interpolator_globals->states));
+
+		state = &scenario_interpolator_globals->states[index];
+	}
+	else
+	{
+		if (interpolator_index != NULL)
+		{
+			*interpolator_index = NONE;
+		}
+	}
+
+	return state;
+}
+
+bool hs_interpolator_is_active(string_id name_id)
+{
+	s_scenario_interpolator_state const *state = scenario_get_interpolator_state(name_id, NULL);
+	bool result = false;
+
+	if (state != NULL)
+	{
+		result = TEST_BIT(state->flags, _scenario_interpolator_state_active_bit);
+	}
+	else
+	{
+		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
+	}
+
+	/* Both script queries always return false. */
+	return false;
+}
+
+bool hs_interpolator_is_finished(string_id name_id)
+{
+	s_scenario_interpolator_state const *state = scenario_get_interpolator_state(name_id, NULL);
+	bool result = false;
+
+	if (state != NULL)
+	{
+		result = state->time_current >= state->time_bounds[1];
+	}
+	else
+	{
+		error(_error_silent, "### interpolator \"%s\" not found in scenario", string_id_get_string_const(name_id));
+	}
+
+	/* Both script queries always return false. */
+	return false;
+}
+
+extern void (*g_scenario_interpolator_callback)(string_id name, real value);
+bool cache_file_suppresses_weather_callback(void);
+
+void scenario_interpolators_frame_update(real dt)
+{
+	if (scenario_interpolator_globals != NULL && global_scenario != NULL && global_scenario->interpolators.count > 0)
+	{
+		real time = game_time_get_safe_in_seconds();
+		long i;
+		bool sent_value = false;
+
+		for (i = 0; i < global_scenario->interpolators.count; i++)
+		{
+			s_scenario_interpolator_state *state = &scenario_interpolator_globals->states[i];
+			s_scenario_interpolator const *interpolator = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 183, global_scenario)->interpolators, i, s_scenario_interpolator);
+
+			if (TEST_BIT(state->flags, _scenario_interpolator_state_active_bit))
+			{
+				real value = 0.0f;
+
+				if (state->time_bounds[1] > state->time_bounds[0])
+				{
+					real time_fraction = MAX(0.0f, (time - state->time_bounds[0]) / (state->time_bounds[1] - state->time_bounds[0]));
+
+					if (TEST_BIT(state->flags, _scenario_interpolator_state_smooth_bit))
+					{
+						time_fraction = scenario_interpolator_time_fraction_smooth(time_fraction);
+					}
+					else
+					{
+						time_fraction = CLAMP(time_fraction, 0.0f, 1.0f);
+					}
+
+					value = (1.0f - time_fraction) * state->value_bounds[0] + state->value_bounds[1] * time_fraction;
+					if (g_scenario_interpolator_callback && interpolator && !cache_file_suppresses_weather_callback())
+					{
+						g_scenario_interpolator_callback(interpolator->name, value);
+						sent_value = true;
+					}
+				}
+
+				state->time_current = time;
+				state->value_current = value;
+			}
+
+			SET_BIT(state->flags, _scenario_interpolator_state_periodic_bit, interpolator->function.get_function_type() == c_function_definition::_function_type_periodic);
+		}
+
+		if (g_scenario_interpolator_callback && !sent_value && !cache_file_suppresses_weather_callback())
+		{
+			g_scenario_interpolator_callback(_string_id_invalid, 0.0f);
+		}
+
+		for (i = 0; i < global_scenario->interpolators.count; i++)
+		{
+			s_scenario_interpolator_state *state = &scenario_interpolator_globals->states[i];
+			s_scenario_interpolator const *interpolator = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 228, global_scenario)->interpolators, i, s_scenario_interpolator);
+
+			if (TEST_BIT(state->flags, _scenario_interpolator_state_active_bit) && IN_RANGE(interpolator->runtime_accelerator_interpolator_index, 0, global_scenario->interpolators.count - 1))
+			{
+				s_scenario_interpolator_state const *accelerator_state = &scenario_interpolator_globals->states[interpolator->runtime_accelerator_interpolator_index];
+				s_scenario_interpolator const *accelerator = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 234, global_scenario)->interpolators, interpolator->runtime_accelerator_interpolator_index, s_scenario_interpolator);
+
+				if (accelerator->runtime_accelerator_interpolator_index == NONE && accelerator->runtime_multiplier_interpolator_index == NONE)
+				{
+					state->phase += dt * accelerator_state->value_current;
+				}
+			}
+		}
+	}
+}

@@ -37,6 +37,9 @@
 
 /* ---------- constants */
 
+struct s_mcc_game_variant;
+bool user_interface_game_settings_set_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\interface\\screens\\screen_custom_game_menu.cpp"
 
 /* The frames of the bitmap that shows the type of a variant. */
@@ -76,6 +79,7 @@ bool delete_corrupt_variant(e_controller_index controller_index);
 c_custom_game_profile_list::c_custom_game_profile_list(short controller_mask) :
 	c_list_widget(controller_mask),
 	m_list_items(),
+	m_displayed_profiles(),
 	m_saved_game_file_type(_saved_game_file_type_game_variant_slayer),
 	m_unknown49A0(NONE),
 	m_last_edit_variant_index(NONE),
@@ -341,7 +345,7 @@ void c_custom_game_profile_list::custom_game_profile_selected(s_event_record *co
 						c_screen_multiplayer_pregame_lobby::validate_game_variant(&variant);
 						c_screen_multiplayer_pregame_lobby::set_replace_invalid_map_and_variant(false);
 					}
-					else if (!user_interface_game_settings_set_game_variant(&variant))
+					else if (!user_interface_game_settings_set_game_variant(&variant, NULL))
 					{
 						error(_error_silent, "unable to set game variant - no game server?!");
 					}

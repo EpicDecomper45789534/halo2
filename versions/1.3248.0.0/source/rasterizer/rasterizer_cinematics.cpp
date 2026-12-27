@@ -668,3 +668,12 @@ void rasterizer_set_cinematic_environment_map_bitmap(long bitmap_index)
 		}
 	}
 }
+
+void rasterizer_cinematics_initialize_for_new_map(void)
+{
+	rasterizer_cinematics_clear();
+}
+
+void rasterizer_cinematics_dispose_from_old_map(void)
+{
+}

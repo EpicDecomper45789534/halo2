@@ -51,6 +51,7 @@ extern "C"
 #include "architect/h2alang/h2alang.h"
 
 #undef memset
+#undef memcpy
 #define strlen strlen_debug
 #define strncmp strncmp_debug
 
@@ -141,8 +142,8 @@ public:
 
 /* ---------- prototypes */
 
-static FILE *console_open_init(int application_type);
-static void console_execute_commands(FILE *init);
+FILE *console_open_init(int application_type);
+void console_execute_commands(FILE *init);
 static bool console_process_command(char const *command, bool interactive);
 static void console_complete(void);
 static char *console_get_token(void);
@@ -153,7 +154,7 @@ static void status_string_internal(char const *format_string, char const *string
 static bool status_line_visible(s_status_line const *line);
 static void string_cache_initialize(e_font_id font, s_string_cache *cache);
 static bool string_cache_add(s_string_cache *cache, char const *string, real alpha, real_rgb_color const &color, e_text_justification justification);
-static void string_cache_render(s_string_cache *cache, long *row);
+void string_cache_render(s_string_cache *cache, long *row);
 
 /* ---------- globals */
 
@@ -232,7 +233,7 @@ void console_execute_file(char const *filename)
 	console_execute_commands(fopen(filename, "r"));
 }
 
-static void console_execute_commands(FILE *init)
+void console_execute_commands(FILE *init)
 {
 	if (init)
 	{
@@ -248,7 +249,7 @@ static void console_execute_commands(FILE *init)
 	}
 }
 
-static FILE *console_open_init(int application_type)
+FILE *console_open_init(int application_type)
 {
 	FILE *init = NULL;
 	c_static_string<256> filename;
@@ -584,6 +585,12 @@ char const *c_static_string<1024>::append_print(char const *format, ...)
 	return m_string;
 }
 
+template<typename t_type>
+static t_type const &minimum(t_type const &left, t_type const &right)
+{
+	return left > right ? right : left;
+}
+
 static void console_complete(void)
 {
 	bool print_suggestions = false;
@@ -626,13 +633,18 @@ static void console_complete(void)
 			{
 				short character_index;
 
-				last_similar_character_index = (short)_tmpl_MIN<int>(last_similar_character_index, (int)(strlen(matching_items[item_index]) - 1));
+				last_similar_character_index = minimum<int>(last_similar_character_index, (int)strlen(matching_items[item_index]) - 1);
 
-				for (character_index = 0;
-					tolower(matching_items[item_index][character_index]) == tolower(matching_items[0][character_index]) &&
-						character_index <= last_similar_character_index;
-					character_index++)
+				for (character_index = 0; ; character_index++)
 				{
+					int character = matching_items[item_index][character_index];
+					int current = tolower(character);
+					int first = tolower(matching_items[0][character_index]);
+
+					if (current != first || character_index > last_similar_character_index)
+					{
+						break;
+					}
 				}
 
 				if (character_index != 0)
@@ -666,7 +678,7 @@ static void console_complete(void)
 
 			match_assert(THIS_FILE, 1120, strlen(matching_items[0]) >= (last_similar_character_index+1));
 
-			csmemcpy(token, matching_items[0], last_similar_character_index + 1);
+			memcpy(token, matching_items[0], last_similar_character_index + 1);
 			token[last_similar_character_index + 1] = '\0';
 			console_globals.input_state.edit.insertion_point_index =
 				(short)(&token[last_similar_character_index + 1] - console_globals.input_state.result);
@@ -685,7 +697,7 @@ static void console_complete(void)
 			{
 				match_assert(THIS_FILE, 1140, VALID_INDEX(suggestion_current_index, NUMBEROF(matching_items)));
 
-				csmemcpy(token, matching_items[suggestion_current_index], strlen(matching_items[suggestion_current_index]));
+				memcpy(token, matching_items[suggestion_current_index], strlen(matching_items[suggestion_current_index]));
 				token[strlen(matching_items[suggestion_current_index])] = '\0';
 				console_globals.input_state.edit.insertion_point_index =
 					(short)(token + strlen(matching_items[suggestion_current_index]) - console_globals.input_state.result);
@@ -1046,28 +1058,30 @@ static bool string_cache_add(s_string_cache *cache, char const *string, real alp
 	return add;
 }
 
-static void string_cache_render(s_string_cache *cache, long *row)
+void string_cache_render(s_string_cache *cache, long *row)
 {
-	rectangle2d bounds;
-
 	if (!cache->string.is_empty())
 	{
-		real_argb_color color;
-		real_argb_color shadow_color;
+		struct
+		{
+			real_argb_color shadow_color;
+			real_argb_color color;
+			rectangle2d bounds;
+		} draw;
 
-		color.rgb = cache->color;
-		color.alpha = cache->alpha * 0.8f;
-		shadow_color.rgb = *global_real_rgb_black;
-		shadow_color.alpha = color.alpha;
+		draw.color.rgb = cache->color;
+		draw.color.alpha = cache->alpha * 0.8f;
+		draw.shadow_color.rgb = *global_real_rgb_black;
+		draw.shadow_color.alpha = draw.color.alpha;
 
-		bounds.x0 = render.camera.window_bounds.x0;
-		bounds.x1 = render.camera.window_bounds.x1;
-		bounds.y0 = render.camera.window_bounds.y0 + (*row + 1) * cache->line_height;
-		bounds.y1 = bounds.y0 + cache->line_count * cache->line_height;
-		offset_rectangle2d(&bounds, -render.camera.viewport_bounds.x0, -render.camera.viewport_bounds.y0);
+		draw.bounds.x0 = render.camera.window_bounds.x0;
+		draw.bounds.x1 = render.camera.window_bounds.x1;
+		draw.bounds.y0 = render.camera.window_bounds.y0 + (*row + 1) * cache->line_height;
+		draw.bounds.y1 = draw.bounds.y0 + cache->line_count * cache->line_height;
+		offset_rectangle2d(&draw.bounds, -render.camera.viewport_bounds.x0, -render.camera.viewport_bounds.y0);
 
-		draw_string_set_draw_mode(cache->font, _text_style_plain, cache->justification, 0, &color, &shadow_color, false);
-		rasterizer_draw_string(&bounds, NULL, NULL, 0, cache->string.get_string());
+		draw_string_set_draw_mode(cache->font, _text_style_plain, cache->justification, 0, &draw.color, &draw.shadow_color, false);
+		rasterizer_draw_string(&draw.bounds, NULL, NULL, 0, cache->string.get_string());
 
 		*row += cache->line_count;
 		cache->string.clear();

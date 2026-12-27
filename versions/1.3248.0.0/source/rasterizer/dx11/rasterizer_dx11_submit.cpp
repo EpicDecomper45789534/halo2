@@ -76,6 +76,8 @@ private:
 	friend void rasterizer_submit_disable_indices(void);
 	friend void rasterizer_submit_initialize(void);
 	friend void rasterizer_submit_reset(void);
+	friend void rasterizer_submit_refresh(void);
+	friend void rasterizer_submit_reset_device(void);
 	friend bool rasterizer_submit_indices(unsigned long type, long hardware_format, long start, long index_count, long min_vertex, long max_vertex, long shader_index);
 	friend bool rasterizer_submit_vertex_declaration(long vertex_declaration_index);
 	friend bool rasterizer_submit_declaration(rasterizer_vertex_declaration const *declaration, long stream_index);
@@ -1017,4 +1019,112 @@ __declspec(noinline) void c_gpu_frontend::build_declaration(s_vertex_elements *d
 	static D3D11_INPUT_ELEMENT_DESC const end= {};
 	memcpy(&declaration->elements[declaration->count], &end, sizeof(end));
 	declaration->shader_hash= m_shader_hash;
+}
+
+extern long g_rasterizer_z_target_mode;
+extern ID3D11RenderTargetView *global_d3d_surface_render_primary;
+extern ID3D11RenderTargetView *global_d3d_surface_render_z_as_target_z;
+extern bool rasterizer_defer_render_targets;
+
+bool rasterizer_submit_render_target(void const *target, void const *z_stencil, bool tiled)
+{
+	ID3D11RenderTargetView *targets[2];
+	if (target == (void const *)NONE)
+		targets[0] = (ID3D11RenderTargetView *)submit_globals.last_target;
+	else
+	{
+		targets[0] = (ID3D11RenderTargetView *)target;
+		submit_globals.last_target = target;
+	}
+
+	UINT count;
+	if (g_rasterizer_z_target_mode == 2 && target == global_d3d_surface_render_primary)
+	{
+		submit_globals.last_target1 = global_d3d_surface_render_z_as_target_z;
+		targets[1] = global_d3d_surface_render_z_as_target_z;
+		count = 2;
+	}
+	else
+	{
+		count = 1;
+		if (submit_globals.last_target1)
+		{
+			submit_globals.last_target1 = NULL;
+			targets[1] = NULL;
+			count = 2;
+		}
+	}
+
+	if (z_stencil == (void const *)NONE)
+		z_stencil = submit_globals.last_z_stencil;
+	else if (submit_globals.last_z_stencil != z_stencil)
+		submit_globals.last_z_stencil = z_stencil;
+	submit_globals.last_tiled = tiled;
+	if (!rasterizer_defer_render_targets)
+		rasterizer_get_context()->OMSetRenderTargets(count, targets, (ID3D11DepthStencilView *)z_stencil);
+	return true;
+}
+
+void rasterizer_submit_clear_render_target(void)
+{
+	D3D11_VIEWPORT viewport;
+	D3D11_VIEWPORT saved;
+	viewport.TopLeftX = 0;
+	viewport.TopLeftY = 0;
+	viewport.Width = (float)rasterizer_get_target_width();
+	viewport.Height = (float)rasterizer_get_target_height();
+	viewport.MinDepth = 0.0f;
+	viewport.MaxDepth = 1.0f;
+	UINT count = 1;
+	rasterizer_get_context()->RSGetViewports(&count, &saved);
+	rasterizer_get_context()->RSSetViewports(1, &viewport);
+	if (submit_globals.last_target)
+	{
+		float color[4] = { 0, 0, 0, 1 };
+		rasterizer_get_context()->ClearRenderTargetView((ID3D11RenderTargetView *)submit_globals.last_target, color);
+	}
+	if (submit_globals.last_z_stencil)
+		rasterizer_get_context()->ClearDepthStencilView((ID3D11DepthStencilView *)submit_globals.last_z_stencil, 3, 1.0f, 0);
+	rasterizer_get_context()->RSSetViewports(1, &saved);
+}
+
+void rasterizer_submit_refresh(void)
+{
+	rasterizer_get_context()->PSGetShaderResources(0, 8, submit_globals.last_textures);
+	for (long stage = 0; stage < 8; stage++)
+	{
+		if (submit_globals.last_textures[stage])
+			submit_globals.last_textures[stage]->Release();
+	}
+
+	c_gpu_frontend &frontend = submit_globals.gpu_frontend;
+	frontend.m_shader_dirty = true;
+	frontend.m_shader = NULL;
+	frontend.m_declarations_dirty = true;
+	frontend.m_streams_dirty = true;
+	for (long stream_index = 0; stream_index < frontend.m_submitted_decl_fast.m_submitted_stream_count; stream_index++)
+	{
+		frontend.m_stream_dirty[stream_index] = true;
+		frontend.m_stream_inputs_vb[stream_index] = NULL;
+	}
+	frontend.m_vertex_declaration = NULL;
+	for (long stream_index = 0; stream_index < 8; stream_index++)
+		frontend.m_shader_input_declarations[stream_index] = NULL;
+	memset(&frontend.m_submitted_decl_fast, 0, sizeof(frontend.m_submitted_decl_fast));
+}
+
+void rasterizer_submit_reset_device(void)
+{
+	memset(submit_globals.last_textures, 0, sizeof(submit_globals.last_textures));
+	rasterizer_get_context()->PSSetShaderResources(0, 8, submit_globals.last_textures);
+	c_gpu_frontend &frontend = submit_globals.gpu_frontend;
+	frontend.m_shader_dirty = true;
+	frontend.m_declarations_dirty = true;
+	frontend.m_streams_dirty = true;
+	for (long stream_index = 0; stream_index < frontend.m_submitted_decl_fast.m_submitted_stream_count; stream_index++)
+		frontend.m_stream_dirty[stream_index] = true;
+	frontend.m_vertex_declaration = NULL;
+	for (long stream_index = 0; stream_index < 8; stream_index++)
+		frontend.m_shader_input_declarations[stream_index] = NULL;
+	memset(&frontend.m_submitted_decl_fast, 0, sizeof(frontend.m_submitted_decl_fast));
 }

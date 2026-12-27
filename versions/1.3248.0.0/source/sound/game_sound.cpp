@@ -397,7 +397,7 @@ static void scripted_sound_new_internal(long definition_index, long source_objec
 static long scripted_sound_create_internal(long definition_index);
 static long game_sound_impulse_new_internal(long definition_index, s_game_sound_impulse_internal_parameters *internal_impulse_parameters);
 long scripted_sound_find_internal(long definition_index);
-static s_game_sound_listener *get_game_sound_listener(long user_index);
+static inline s_game_sound_listener *get_game_sound_listener(long user_index);
 static real game_sound_distance_to_portal(structure_bsp *structure, cluster_portal const *portal, real_point3d const *point);
 static void game_sound_update_listeners(real dt);
 static void game_sound_play_fog_event(long fog_definition_index, e_fog_sound_event fog_event);
@@ -544,7 +544,7 @@ static long playback_designator_from_type_and_index(e_game_sound_platform_playba
 	return (index & k_platform_playback_index_mask) | ((type << k_platform_playback_index_bits) & k_platform_playback_type_mask);
 }
 
-static s_game_sound_listener *get_game_sound_listener(long user_index)
+static inline s_game_sound_listener *get_game_sound_listener(long user_index)
 {
 	match_assert(THIS_FILE, 433, IN_RANGE(user_index, 0, k_number_of_users-1));
 
@@ -4057,7 +4057,7 @@ void game_looping_sound_get_source(long game_looping_sound_index, s_sound_source
 							sound_source_quantize_cone_angle(sound_scenery->sound_scenery.override_outer_cone_angle);
 					}
 
-					if (sound_scenery->sound_scenery.override_outer_cone_gain_db < k_maximum_sound_gain_db)
+					if (sound_scenery->sound_scenery.override_outer_cone_gain_db.to_real() < 0.0f)
 					{
 						out_source->flags.set(_sound_source_overrides_outer_cone_gain_bit, true);
 						out_source->override_outer_cone_gain_db = sound_scenery->sound_scenery.override_outer_cone_gain_db;
@@ -4458,4 +4458,48 @@ void game_sound_update(real dt)
 
 	sound_update_frame();
 	sound_effects_update();
+}
+
+bool update_impulse_sound_output(
+	long unused_object_index,
+	long definition_index,
+	s_sound_attachment_data const *attachment_data,
+	s_sound_output_parameters *in_out_output_parameters)
+{
+	match_assert(THIS_FILE, 4164, attachment_data);
+
+	if (attachment_data->extra_data_flags.test(_sound_attachment_use_location_override_bit))
+	{
+		s_sound_override_playback_location const *override_location =
+			sound_definition_try_and_get_override_location(sound_definition_get(definition_index));
+
+		if (override_location)
+		{
+			if (override_location->override_flags.test(_sound_override_location_azimuth_bit))
+			{
+				in_out_output_parameters->output_flags |= FLAG(_sound_playback_3d_bit);
+			}
+
+			if (override_location->override_flags.test(_sound_override_location_positional_gain_bit))
+			{
+				in_out_output_parameters->positional_gain_db = override_location->positional_gain_db;
+			}
+
+			if (override_location->override_flags.test(_sound_override_location_first_person_gain_bit))
+			{
+				in_out_output_parameters->output_flags |= FLAG(_sound_playback_first_person_bit);
+				in_out_output_parameters->first_person_gain_db = override_location->first_person_gain_db;
+			}
+		}
+	}
+
+	if (attachment_data->extra_data_flags.test(_sound_attachment_use_stereo_mix_bit))
+	{
+		in_out_output_parameters->output_flags = FLAG(_sound_playback_first_person_bit);
+		in_out_output_parameters->first_person_gain_db = k_maximum_sound_gain_db;
+		in_out_output_parameters->positional_gain_db = k_minimum_sound_gain_db;
+		in_out_output_parameters->stereo_mix = attachment_data->stereo_mix;
+	}
+
+	return attachment_data->extra_data_flags.get_unsafe() != 0;
 }

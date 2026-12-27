@@ -273,15 +273,29 @@ void player_training_profile_data_set_completion_count_all(s_player_training_pro
 
 void player_training_profile_data_set_completion_count(s_player_training_profile_data *data, long training_index, long value)
 {
-	match_assert(THIS_FILE, 328, data);
-	match_assert(THIS_FILE, 329, training_index>=0 && training_index<k_player_training_count);
-	match_assert(THIS_FILE, 330, value>=0 && value<4);
+	match_assert(THIS_FILE, 330, data);
+	match_assert(THIS_FILE, 331, training_index>=0 && training_index<k_player_training_count);
+	match_assert(THIS_FILE, 332, value>=0 && value<4);
 
 	bool low_bit = TEST_BIT(value, 0);
 	bool high_bit = TEST_BIT(value, 1);
 
-	SET_BIT(data->training_blob_bitvector_low, training_index, low_bit);
-	SET_BIT(data->training_blob_bitvector_high, training_index, high_bit);
+	if (low_bit)
+	{
+		data->training_blob_bitvector_low |= (1u << training_index);
+	}
+	else
+	{
+		data->training_blob_bitvector_low &= ~(1u << training_index);
+	}
+	if (high_bit)
+	{
+		data->training_blob_bitvector_high |= (1u << training_index);
+	}
+	else
+	{
+		data->training_blob_bitvector_high &= ~(1u << training_index);
+	}
 }
 
 long player_training_profile_data_get_completion_count(s_player_training_profile_data const *data, long training_index)
@@ -773,7 +787,7 @@ static bool training_is_triggerable(long user_index, long training_index)
 				{
 					unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
 					unit_definition *parent_unit_def = unit_definition_get(parent_unit->definition_index);
-					::unit_seat *unit_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1263, parent_unit_def)->unit.seats, unit->unit.parent_seat_index, ::unit_seat);
+					::unit_seat *unit_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1295, parent_unit_def)->unit.seats, unit->unit.parent_seat_index, ::unit_seat);
 
 					if (!unit_seat->flags.test(_unit_seat_driver_bit)
 						&& !unit_seat->flags.test(_unit_seat_gunner_bit)
@@ -787,7 +801,7 @@ static bool training_is_triggerable(long user_index, long training_index)
 						{
 							if (passenger_iterator.passenger_seat_index != NONE && passenger_iterator.passenger_unit_index != player->unit_index)
 							{
-								::unit_seat *other_unit_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1280, parent_unit_def)->unit.seats, passenger_iterator.passenger_seat_index, ::unit_seat);
+								::unit_seat *other_unit_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1312, parent_unit_def)->unit.seats, passenger_iterator.passenger_seat_index, ::unit_seat);
 
 								if (other_unit_seat->flags.test(_unit_seat_driver_bit))
 								{
@@ -1024,7 +1038,7 @@ static long training_get_completion_count(long user_index, long training_index)
 {
 	long completion_count = 0;
 
-	match_assert(THIS_FILE, 1139, user_index!=NONE);
+	match_assert(THIS_FILE, 1173, user_index!=NONE);
 
 	if (user_index != NONE)
 	{
@@ -1079,7 +1093,7 @@ static bool training_is_satisfied(long user_index, long training_index)
 							delta_yaw += 2.0f * _pi;
 						}
 
-						if (fabs(delta_yaw) > k_enough || fabs(delta_pitch) > k_enough)
+						if ((real)fabs(delta_yaw) > k_enough || (real)fabs(delta_pitch) > k_enough)
 						{
 							satisfied = true;
 						}
@@ -1137,7 +1151,7 @@ static bool training_is_satisfied(long user_index, long training_index)
 							delta_yaw += 2.0f * _pi;
 						}
 
-						if (fabs(delta_yaw) > k_enough || fabs(delta_pitch) > k_enough)
+						if ((real)fabs(delta_yaw) > k_enough || (real)fabs(delta_pitch) > k_enough)
 						{
 							satisfied = true;
 						}
@@ -1707,3 +1721,159 @@ void player_training_notify_grenade_pickup(long player_index)
 bool player_training_draw_box(rectangle2d const *bounds);
 
 void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long first_corner);
+
+void player_training_dispose(void)
+{
+}
+
+#undef memset
+
+void player_training_initialize_for_new_map(void)
+{
+	memset(player_training_globals, 0, sizeof(s_player_training_globals));
+	player_training_globals->player_training_enabled = true;
+
+	for (long user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		player_training_globals->users[user_index].current_active_training_index = NONE;
+		player_training_globals->users[user_index].profile_index = NONE;
+	}
+
+	player_training_globals->scripted_training_string = _string_id_empty_string;
+	player_training_globals->show_scripted_training_string = false;
+}
+
+void player_training_dispose_from_old_map(void)
+{
+	player_training_save_changes_to_profiles(_training_data_save_to_profile_and_disk);
+}
+
+#undef memcmp
+void player_training_profile_data_set_completion_count_all(s_player_training_profile_data *data, bool completed)
+{
+	match_assert(THIS_FILE, 320, data);
+
+	memset(data, completed ? 0xff : 0, sizeof(s_player_training_profile_data));
+}
+
+void player_training_load_profiles(void)
+{
+	for (long user_index = players_first_active_user(); user_index != NONE; user_index = players_next_active_user(user_index))
+	{
+		long player_index = player_index_from_user_index(user_index);
+
+		if (player_index != NONE)
+		{
+			player_datum *player = player_get(player_index);
+
+			if (player->controller_index != k_no_controller)
+			{
+				s_player_profile profile;
+				long profile_index;
+				long training_index;
+
+				user_interface_controller_get_player_profile(player->controller_index, &profile, &profile_index);
+				player_training_globals->users[user_index].user_profile_data = profile.training_profile_data;
+				player_training_globals->users[user_index].profile_index = profile_index;
+
+				console_printf("loaded a training profile");
+
+				for (training_index = 0; training_index < k_player_training_count; training_index++)
+				{
+					s_player_training_state *training_state = &player_training_globals->users[user_index].training_state[training_index];
+
+					training_state->timer = 0;
+
+					if (training_is_completed(user_index, training_index))
+					{
+						training_state->state = _player_training_state_complete;
+					}
+					else
+					{
+						training_state->state = _player_training_state_idle;
+					}
+				}
+			}
+		}
+	}
+}
+
+extern void (*g_shell_save_training_data)(long controller_index, s_player_profile const *profile, long profile_index);
+
+void player_training_save_changes_to_profiles(e_training_data_save save_type)
+{
+	for (long user_index = players_first_active_user(); user_index != NONE; user_index = players_next_active_user(user_index))
+	{
+		long player_index = player_index_from_user_index(user_index);
+
+		if (player_index != NONE)
+		{
+			player_datum *player = player_get(player_index);
+
+			if (player->controller_index != k_no_controller)
+			{
+				s_player_profile profile;
+				long profile_index;
+
+				user_interface_controller_get_player_profile(player->controller_index, &profile, &profile_index);
+
+				if (profile_index != NONE && player_training_globals->users[user_index].profile_index == profile_index)
+				{
+					bool changed = false;
+
+					if (0 != memcmp(&profile.training_profile_data, &player_training_globals->users[user_index].user_profile_data, sizeof(s_player_training_profile_data)))
+					{
+						profile.training_profile_data = player_training_globals->users[user_index].user_profile_data;
+						player_training_globals->users[user_index].training_is_dirty_and_should_be_saved_to_disk_on_map_dispose = true;
+						changed = true;
+					}
+
+					if (save_type == _training_data_save_to_profile_only)
+					{
+						if (changed)
+						{
+							user_interface_controller_update_player_profile(player->controller_index, &profile, profile_index);
+							console_printf("saved a training profile to memory");
+						}
+					}
+					else if (player_training_globals->users[user_index].training_is_dirty_and_should_be_saved_to_disk_on_map_dispose)
+					{
+						user_interface_controller_update_and_save_player_profile(player->controller_index, &profile, profile_index);
+						player_training_globals->users[user_index].training_is_dirty_and_should_be_saved_to_disk_on_map_dispose = false;
+						console_printf("saved a training profile to disk");
+					}
+
+					if (changed && g_shell_save_training_data)
+					{
+						g_shell_save_training_data(player->controller_index, &profile, profile_index);
+					}
+				}
+			}
+		}
+	}
+}
+
+void player_training_show_scripted_training_text(bool show)
+{
+	player_training_globals->show_scripted_training_string = show;
+}
+
+void player_training_set_scripted_training_text(string_id string_id_text)
+{
+	player_training_globals->scripted_training_string = string_id_text;
+}
+
+void player_training_enable_scripted(bool enable)
+{
+	player_training_globals->player_training_enabled = enable;
+}
+
+void player_training_handle_saved_game(long game_state_proc_flags)
+{
+	player_training_save_changes_to_profiles(_training_data_save_to_profile_only);
+}
+
+void player_training_notify_players_created(void)
+{
+	player_training_load_profiles();
+}

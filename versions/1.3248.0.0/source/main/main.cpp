@@ -29,11 +29,7 @@
 #include "main/console.h"
 #include "main/game_preferences.h"
 #include "main/loading.h"
-#define main_kick_startup_masking_sequence main_kick_startup_masking_sequence_vista_unused
 #include "main/main.h"
-#undef main_kick_startup_masking_sequence
-bool main_kick_startup_masking_sequence(bool starting_for_blocking_map_load);
-extern void input_update_devices(void);
 #include "main/main_game.h"
 #include "main/main_render.h"
 #include "main/main_time.h"
@@ -96,9 +92,9 @@ enum
 struct s_main_globals
 {
 	unsigned long load_complete_start_time;
-	bool unknown00;
+	bool load_complete_pending;
 	bool startup_sequence;
-	bool unknown02;
+	bool startup_sequence_started;
 	bool halted_with_errors;
 	bool exit_game;
 	bool save_core;
@@ -118,7 +114,7 @@ struct s_main_globals
 	short switch_to_structure_bsp_index;
 	bool cinematic_sound_sync_in_progress;
 	bool cinematic_sound_sync_completed;
-	bool save_map_unknown;
+	bool save_map_silently;
 	bool volatile debug_no_drawing_active;
 	bool main_loop_running;
 };
@@ -251,7 +247,7 @@ void *shell_get_game_engine(void);
 bool shell_has_external_host(void);
 void game_state_unknown_180cf80f0(void);
 void h2a2_sub_180cd6d50(void);
-void main_unknown_180d4f080(void);
+void ice_cream_flavor_update(void);
 void main_unknown_180dbe420(void);
 void main_unknown_180cf9af0(void);
 void main_unknown_180d5edb0(void);
@@ -291,8 +287,12 @@ static void (*main_loop_enter_callback)(void) = NULL;
 static void (*main_game_update_callback)(char const *) = NULL;
 static void (*main_loop_exit_callback)(void) = NULL;
 static bool main_suppress_game_ticks = false;
-static unsigned long main_unknown_c60_milliseconds = 0;
-static s_main_globals main_globals = { false };
+static_assert(offsetof(s_main_globals, core_file_name) == 0x0C);
+static_assert(offsetof(s_main_globals, switch_to_structure_bsp_index) == 0x56);
+static_assert(offsetof(s_main_globals, main_loop_running) == 0x5C);
+static_assert(sizeof(s_main_globals) == 0x60);
+
+static s_main_globals main_globals = {};
 bool debug_console_pauses_game = true;
 static bool main_first_unattended_update = true;
 static real main_unattended_seconds = 0.0f;
@@ -352,7 +352,7 @@ void main_loop(void)
 void main_loop_enter(void)
 {
 	main_globals.startup_sequence = true;
-	main_globals.unknown02 = false;
+	main_globals.startup_sequence_started = false;
 
 	main_loading_initialize();
 	system_debug_memory_internal("after main_loading_initialize()", THIS_FILE, 223);
@@ -384,11 +384,11 @@ void main_loop_enter(void)
 
 void main_loop_body(void)
 {
-	if (main_globals.unknown00)
+	if (main_globals.load_complete_pending)
 	{
-		if ((real)(unsigned long)(system_milliseconds() - main_unknown_c60_milliseconds) / 1000.0f > 2.0f)
+		if ((real)(unsigned long)(system_milliseconds() - main_globals.load_complete_start_time) / 1000.0f > 2.0f)
 		{
-			main_globals.unknown00 = false;
+			main_globals.load_complete_pending = false;
 			((c_localization_override *)shell_get_game_engine())->on_event(1);
 			scripted_player_effect_screen_fade_in(0.0f, 0.0f, 0.0f, 20);
 		}
@@ -576,7 +576,7 @@ void main_loop_body(void)
 			}
 		}
 
-		main_unknown_180d4f080();
+		ice_cream_flavor_update();
 
 		if (!main_time_is_throttled())
 		{
@@ -911,7 +911,7 @@ void main_save_map(void)
 
 void main_save_map_unknown_set(bool value)
 {
-	main_globals.save_map_unknown = value;
+	main_globals.save_map_silently = value;
 }
 
 void main_save_core(void)
@@ -1147,8 +1147,8 @@ static void main_events_process(void)
 			{
 				((c_localization_override *)shell_get_game_engine())->get_sub()->call_4a8();
 			}
-			game_state_save(main_globals.save_map_unknown, true);
-			main_globals.save_map_unknown = false;
+			game_state_save(main_globals.save_map_silently, true);
+			main_globals.save_map_silently = false;
 		}
 
 		hud_autosave(false);
@@ -1248,7 +1248,7 @@ bool main_halted_with_errors(void)
 
 bool main_unknown_c66_get(void)
 {
-	return main_globals.unknown02;
+	return main_globals.startup_sequence_started;
 }
 
 void main_verify_memory(void)
@@ -1311,6 +1311,23 @@ void main_prepare_for_xlaunch_new_image(void)
 	saved_game_files_finish_pending_io();
 }
 
+bool main_kick_startup_masking_sequence(bool starting_for_blocking_map_load)
+{
+	if (main_globals.startup_sequence)
+	{
+		if (starting_for_blocking_map_load)
+		{
+			input_update_devices();
+		}
+		main_globals.startup_sequence = false;
+		main_globals.startup_sequence_started = true;
+		return true;
+	}
+
+	main_globals.startup_sequence_started = true;
+	return false;
+}
+
 bool main_startup_sequence(void)
 {
 	bool suppress_main_menu_ui = false;
@@ -1320,7 +1337,7 @@ bool main_startup_sequence(void)
 		if (!bink_playback_active())
 		{
 			main_globals.startup_sequence = false;
-			main_globals.unknown02 = true;
+			main_globals.startup_sequence_started = true;
 		}
 		suppress_main_menu_ui = bink_playback_active();
 
@@ -1370,25 +1387,8 @@ void main_loop_running_set(bool value)
 
 void main_unknown_c64_set(bool value)
 {
-	main_globals.unknown00 = value;
-	main_unknown_c60_milliseconds = system_milliseconds();
-}
-
-bool main_kick_startup_masking_sequence(bool starting_for_blocking_map_load)
-{
-	if (main_globals.startup_sequence)
-	{
-		if (starting_for_blocking_map_load)
-		{
-			input_update_devices();
-		}
-		main_globals.startup_sequence = false;
-		main_globals.unknown02 = true;
-		return true;
-	}
-
-	main_globals.unknown02 = true;
-	return false;
+	main_globals.load_complete_pending = value;
+	main_globals.load_complete_start_time = system_milliseconds();
 }
 
 void main_sound_idle(void)

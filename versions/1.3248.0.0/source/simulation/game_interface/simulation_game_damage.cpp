@@ -94,7 +94,7 @@ void c_simulation_damage_aftermath_event_definition::write_description_to_string
 void c_simulation_damage_aftermath_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_damage_aftermath_event_data const *damage_aftermath_data = (s_simulation_damage_aftermath_event_data const *)payload;
 
@@ -130,7 +130,7 @@ void c_simulation_damage_aftermath_event_definition::event_payload_encode(
 bool c_simulation_damage_aftermath_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_damage_aftermath_event_data *damage_aftermath_data = (s_simulation_damage_aftermath_event_data *)payload;
 
@@ -217,7 +217,7 @@ void c_simulation_damage_section_response_event_definition::write_description_to
 void c_simulation_damage_section_response_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_damage_section_response_data const *simulation_damage_section_response_data = (s_simulation_damage_section_response_data const *)payload;
 
@@ -233,7 +233,7 @@ void c_simulation_damage_section_response_event_definition::event_payload_encode
 bool c_simulation_damage_section_response_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_damage_section_response_data *simulation_damage_section_response_data = (s_simulation_damage_section_response_data *)payload;
 
@@ -291,7 +291,7 @@ void c_simulation_breakable_surface_damage_event_definition::write_description_t
 void c_simulation_breakable_surface_damage_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_breakable_surface_damage_event_data const *simulation_breakable_surface_damage_event_data = (s_simulation_breakable_surface_damage_event_data const *)payload;
 
@@ -315,7 +315,7 @@ void c_simulation_breakable_surface_damage_event_definition::event_payload_encod
 bool c_simulation_breakable_surface_damage_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_breakable_surface_damage_event_data *simulation_breakable_surface_damage_event_data = (s_simulation_breakable_surface_damage_event_data *)payload;
 

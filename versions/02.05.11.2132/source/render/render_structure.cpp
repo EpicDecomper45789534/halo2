@@ -119,7 +119,7 @@ bool render_structure_find_mirror(render_camera const *camera, render_projection
 	return result;
 }
 
-void render_structure_build_visible_geometry(void)
+void render_structure_build_visible_geometry(long depth_range)
 {
 	static profile_section profile_section_visibility_build_visible_strips = { "visibility_build_visible_strips", NONE, true };
 

@@ -67,10 +67,11 @@ def source_sizes(image):
 
 def discovered_sizes(image):
     from mcc_hs import script_sizes
+    from mcc_systems import system_sizes
     from mcc_vtables import vtable_sizes
 
     sizes = source_sizes(image)
-    for table in (vtable_sizes(image, sizes), script_sizes(image)):
+    for table in (vtable_sizes(image, sizes), script_sizes(image), system_sizes(image)):
         for va, size in table.items():
             if sizes.setdefault(va, size) != size:
                 raise ValueError(f"Conflicting method size at {va:#x}")
@@ -78,7 +79,7 @@ def discovered_sizes(image):
 
 
 def inventory(cache=False):
-    """Combine the source, class, script, map and direct call inventories by address."""
+    """Combine source, class, script, game system, map and call evidence by address."""
     from mcc_calls import call_sizes
 
     image = Image(DLL)
@@ -88,7 +89,7 @@ def inventory(cache=False):
         key.update(Path(__file__).read_bytes())
         from mcc_inventory import VISTA
 
-        for filename in ("pe64_survey.py", "mcc_inventory.py", "mcc_vtables.py", "mcc_hs.py"):
+        for filename in ("pe64_survey.py", "mcc_inventory.py", "mcc_vtables.py", "mcc_hs.py", "mcc_systems.py"):
             key.update(Path(__file__).with_name(filename).read_bytes())
         for filename in ("objects.json", "map.txt"):
             key.update((VISTA / filename).read_bytes())

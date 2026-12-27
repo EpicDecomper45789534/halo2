@@ -275,3 +275,196 @@ long render_section_visibility_get_camera_sections_last_count(void)
 {
 	return g_render_visible_globals.camera_section_count;
 }
+
+short render_visible_geometry_add_section(
+	long flags,
+	long render_model_index,
+	unsigned long section_index,
+	long skinning_memory_index,
+	unsigned long skinning_matrix_count,
+	short lightmap_instance_index,
+	unsigned long region_index,
+	shader_extern_info *extern_info,
+	short region_cluster_memory,
+	byte alpha,
+	real_matrix4x3 const *world_transform,
+	long effect_shader_index,
+	real screen_pixels,
+	long model_group_index,
+	long model_group_type,
+	bool merge_nothing,
+	bool merge_everything,
+	bool effect_is_active_camouflage,
+	real active_camouflage_amount,
+	real effect_amount,
+	real zsort_key,
+	word model_zsort_offset_enum,
+	real_point3d const *center,
+	real radius)
+{
+	static long maximum_section_usage = 300;
+	static bool warned_about_extern_shaders = false;
+
+	long array_index = g_render_visible_globals.render_visible_section_count++;
+
+	if (array_index < k_maximum_render_visible_sections && section_index != NONE)
+	{
+		s_render_visible_section *section = render_visible_geometry_get_section(array_index);
+
+		match_assert(THIS_FILE, 144, section_index<1<<k_packed_section_bit_count);
+		match_assert(THIS_FILE, 145, lightmap_instance_index<1<<k_packed_lightmap_instance_bit_count);
+		match_assert(THIS_FILE, 146, region_index<1<<k_packed_model_region_bit_count);
+		match_assert(THIS_FILE, 147, model_group_index<1<<k_packed_model_group_bit_count);
+		match_assert(THIS_FILE, 148, model_zsort_offset_enum<1<<k_packed_zsort_enum_bit_count);
+
+		if (array_index > maximum_section_usage)
+		{
+			maximum_section_usage = array_index + 100;
+		}
+
+		section->flags = flags;
+		section->geometry_index = render_model_index;
+		section->section_index = section_index;
+		section->skinning_memory_index = skinning_memory_index;
+		section->skinning_matrix_count = skinning_matrix_count;
+		section->lightmap_instance_index = lightmap_instance_index;
+		section->region_index = region_index;
+		section->extern_info = extern_info;
+		section->alpha = alpha;
+		section->world_transform = world_transform;
+		section->model_group_index = model_group_index;
+		section->model_zsort_offset_enum = model_zsort_offset_enum;
+
+		if (section->model_group_index != k_render_visible_section_model_group_none)
+		{
+			g_render_visible_globals.model_group_count = MAX(g_render_visible_globals.model_group_count, section->model_group_index + 1);
+			match_vassert(THIS_FILE, 181, g_render_visible_globals.model_group_count<=NUMBEROF(g_render_visible_globals.model_group_info), "too many groups - see render_visible_geometry.cpp and talk to Bernie or Ben");
+			g_render_visible_globals.model_group_info[section->model_group_index].type = model_group_type;
+		}
+
+		if (section->model_group_index != k_render_visible_section_model_group_none && effect_shader_index != NONE)
+		{
+			s_render_visible_model_group_info *model_group_info = &g_render_visible_globals.model_group_info[section->model_group_index];
+
+			model_group_info->zsort_key = zsort_key;
+			model_group_info->center = *center;
+			model_group_info->type = model_group_type;
+
+			if (!merge_nothing && !g_debug_model_groups_merge_nothing)
+			{
+				if (!merge_everything && !g_debug_model_groups_merge_everything)
+				{
+					render_camera_world_sphere_to_screen_extents(&render.camera, &render.projection, center, radius, &model_group_info->screen_extents);
+				}
+				else
+				{
+					model_group_info->screen_extents.x0 = k_real_max;
+					model_group_info->screen_extents.y0 = k_real_max;
+					model_group_info->screen_extents.x1 = k_real_min;
+					model_group_info->screen_extents.y1 = k_real_min;
+				}
+			}
+			else
+			{
+				model_group_info->screen_extents.x0 = k_real_min;
+				model_group_info->screen_extents.y0 = k_real_min;
+				model_group_info->screen_extents.x1 = k_real_max;
+				model_group_info->screen_extents.y1 = k_real_max;
+			}
+		}
+
+		match_assert(THIS_FILE, 225, region_cluster_memory>=NONE && region_cluster_memory<k_maximum_region_memory_items);
+		match_assert(THIS_FILE, 227, region_cluster_memory==NONE || TEST_BIT(flags, _render_visible_section_has_subpart_visibilty_bit));
+		match_assert(THIS_FILE, 229, !(region_cluster_memory==NONE && TEST_BIT(flags, _render_visible_section_has_subpart_visibilty_bit)));
+
+		section->visibility_region_cluster_memory = region_cluster_memory;
+		g_render_visible_globals.section_extern_shader_index_indices[array_index] = (byte)NONE;
+
+		if (effect_shader_index != NONE)
+		{
+			if (g_render_visible_globals.section_extern_shader_count < k_maximum_section_extern_shaders)
+			{
+				g_render_visible_globals.section_extern_shader_index_indices[array_index] = g_render_visible_globals.section_extern_shader_count;
+				g_render_visible_globals.section_extern_shader_indices[g_render_visible_globals.section_extern_shader_count] = effect_shader_index;
+				g_render_visible_globals.section_extern_shader_count++;
+			}
+			else if (!warned_about_extern_shaders)
+			{
+				error(_error_silent, "ran out of section extern shader overrides. tell ben");
+				warned_about_extern_shaders = true;
+			}
+		}
+
+		g_render_visible_globals.section_screen_pixels_div_4[array_index] = PIN(real_to_long_floor(screen_pixels * 0.25f), 0, UNSIGNED_CHAR_MAX);
+
+		if (section->extern_info && effect_shader_index != NONE)
+		{
+			if (effect_is_active_camouflage)
+			{
+				section->extern_info->active_camo_amount = PIN((long)(active_camouflage_amount * 256.0f), 0, UNSIGNED_CHAR_MAX);
+			}
+			else
+			{
+				section->extern_info->effect_amount = PIN((long)(effect_amount * 256.0f), 0, UNSIGNED_CHAR_MAX);
+			}
+		}
+
+		{
+			geometry_section_info *info = render_visible_geometry_get_geometry_section_info(array_index, TEST_BIT(flags, _render_visible_section_instanced_geometry_bit));
+			match_assert(THIS_FILE, 278, info);
+
+			section->geometry_classification = info->geometry_classification_OLD;
+		}
+
+		section->lighting_model = render_visible_geometry_get_lighting_model(section->geometry_index, section->lightmap_instance_index, section->extern_info ? (long)section->extern_info->context : NONE);
+		geometry_section *geometry_section = render_visible_geometry_get_geometry_section(array_index, TEST_BIT(section->flags, _render_visible_section_instanced_geometry_bit), section->geometry_index == NONE);
+
+		if (geometry_section)
+		{
+			if (g_render_visible_globals.visibility_collection->get_collection_type() == _visibility_collection_type_camera)
+			{
+				g_render_visible_globals.camera_section_count++;
+			}
+
+			if (TEST_BIT(section->flags, _render_visible_section_has_subpart_visibilty_bit))
+			{
+				bool is_instance = TEST_BIT(section->flags, _render_visible_section_instanced_geometry_bit);
+				geometry_section_info *info = render_visible_geometry_get_geometry_section_info(array_index, is_instance);
+				c_visibility_collection *visibility_collection = g_render_visible_globals.visibility_collection;
+
+				section->subpart_visible_bitvector = NULL;
+
+				if (info->total_subpart_count > 0)
+				{
+					section->subpart_visible_bitvector = visibility_collection->get_subpart_bitvector_space(info->total_subpart_count);
+				}
+
+				if (!section->subpart_visible_bitvector)
+				{
+					section->flags &= ~FLAG(_render_visible_section_has_subpart_visibilty_bit);
+					section->flags |= FLAG(_render_visible_section_visible_bit);
+				}
+			}
+
+			if (debug_visible_section_info)
+			{
+				char text[256];
+
+				sprintf_s(text, sizeof(text), "Added %d, model %d, sec %d", array_index, section->geometry_index, section->section_index);
+				display_debug_string(text);
+			}
+		}
+		else
+		{
+			array_index = NONE;
+			g_render_visible_globals.render_visible_section_count--;
+		}
+	}
+	else
+	{
+		array_index = NONE;
+		g_render_visible_globals.render_visible_section_count--;
+	}
+
+	return array_index;
+}

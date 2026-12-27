@@ -240,3 +240,11 @@ void game_state_save_core(char const *name)
 	bug_notify_core_creation(name, core_creation_success);
 	game_state_call_after_save_procs(gamestate_proc_flags);
 }
+
+void game_state_dispose_from_old_map(void)
+{
+}
+
+void game_state_dispose_from_old_structure_bsp(void)
+{
+}

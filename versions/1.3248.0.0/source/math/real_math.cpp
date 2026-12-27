@@ -1,18 +1,6 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 #include "math/real_math.h"
-
-extern "C" unsigned int _mm_getcsr(void);
-extern "C" void _mm_setcsr(unsigned int);
-#pragma intrinsic(_mm_getcsr, _mm_setcsr)
-extern "C" __declspec(dllimport) int _set_FMA3_enable(int flag);
-extern "C" __declspec(dllimport) int _controlfp_s(unsigned int *currentControl, unsigned int newControl, unsigned int mask);
-#define _MM_MASK_MASK 0x1f80
-#define _MM_SET_EXCEPTION_MASK(mask) _mm_setcsr((_mm_getcsr() & ~_MM_MASK_MASK) | (mask))
-
-extern void periodic_functions_initialize(void);
-extern void periodic_functions_dispose(void);
-extern int shell_application_type(void);
-
-__declspec(noinline) real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result);
+#include "math/periodic_functions.h"
 
 inline bool real_near_equal(real x, real y)
 {
@@ -20,112 +8,6 @@ inline bool real_near_equal(real x, real y)
 }
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\real_math.cpp"
-
-/* Some functions in this unit require the nested `if (!(expression))` assert wrapper
-   (matching the original macro expansion) to reproduce MSVC's exact register allocation
-   and code layout without modifying the shared cseries.h / real_math.h headers. */
-#define match_assert_nested(file, line, expression) \
-	do \
-	{ \
-		if (!(expression)) \
-		{ \
-			match_display_assert(file, line, false, #expression, true); \
-		} \
-	} while (0)
-
-#define match_vassert_nested(file, line, expression, string) \
-	do \
-	{ \
-		if (!(expression)) \
-		{ \
-			match_display_assert(file, line, false, string, true); \
-		} \
-	} while (0)
-
-#define match_assert_valid_real_sine_cosine_nested(file, line, sine, cosine) \
-	match_vassert_nested(file, line, valid_real_sine_cosine(sine, cosine), csnzprintf(temporary, sizeof(temporary), sizeof(temporary), \
-		"%s, %s: assert_valid_real_sine_cosine(%f, %f)", #sine, #cosine, sine, cosine))
-
-#define match_assert_valid_real_normal3d_nested(file, line, normal) \
-	match_vassert_nested(file, line, valid_real_normal3d(normal), csnzprintf(temporary, sizeof(temporary), sizeof(temporary), \
-		"%s: assert_valid_real_normal3d(%f, %f, %f)", #normal, (normal)->i, (normal)->j, (normal)->k))
-
-static inline real_vector2d *vector_from_points2d_nested(real_point2d const *a, real_point2d const *b, real_vector2d *result)
-{
-	match_assert_nested(REAL_MATH_H, 967, a && b && result);
-
-	result->i = b->x - a->x;
-	result->j = b->y - a->y;
-	return result;
-}
-
-static inline real_vector3d *vector_from_points3d_nested(real_point3d const *a, real_point3d const *b, real_vector3d *result)
-{
-	match_assert_nested(REAL_MATH_H, 1272, a && b && result);
-
-	result->i = b->n[0] - a->n[0];
-	result->j = b->n[1] - a->n[1];
-	result->k = b->n[2] - a->n[2];
-	return result;
-}
-
-static inline real_vector3d *add_vectors3d_nested(real_vector3d const *a, real_vector3d const *b, real_vector3d *result)
-{
-	match_assert_nested(REAL_MATH_H, 1461, a && b);
-
-	result->n[0] = a->n[0] + b->n[0];
-	result->n[1] = a->n[1] + b->n[1];
-	result->n[2] = a->n[2] + b->n[2];
-	return result;
-}
-
-static inline real square_root_nested(real x)
-{
-	return (real)sqrt(x);
-}
-
-static inline real reciprocal_square_root_nested(real x)
-{
-	return 1.0f / square_root_nested(x);
-}
-
-static inline bool limit3d_nested(real_vector3d *vector, real length)
-{
-	real magnitude_squared = magnitude_squared3d(vector);
-	if (magnitude_squared > length * length)
-	{
-		scale_vector3d(vector, length * reciprocal_square_root_nested(magnitude_squared), vector);
-		return true;
-	}
-	return false;
-}
-
-static inline long real_to_long_round_nested(real x)
-{
-	return (long)(x >= 0.0f ? x + 0.5f : x - 0.5f);
-}
-
-static inline bool point_in_sector2d_nested(real_point2d const *point, real_point2d const *base, real_vector2d const *direction, real distance, real cosine)
-{
-	match_assert_nested(THIS_FILE, 1915, cosine>=0.0f);
-
-	real_vector2d v;
-	vector_from_points2d_nested(base, point, &v);
-
-	real vv = magnitude_squared2d(&v);
-
-	if (vv <= distance * distance)
-	{
-		real vd = dot_product2d(&v, direction);
-
-		if (vd >= 0.0f && vd * vd >= vv * cosine * cosine)
-		{
-			return true;
-		}
-	}
-
-	return false;
-}
 
 static long const k_vertices_per_cube_count = 8;
 static long const k_edges_per_cube_count = 12;
@@ -230,31 +112,6 @@ real_rectangle2d const *global_zero_rectangle2d = (real_rectangle2d const *)priv
 real_rectangle3d const *global_zero_rectangle3d = (real_rectangle3d const *)private_zero_vector;
 
 /* ---------- public code */
-
-void real_math_initialize(void)
-{
-	_set_FMA3_enable(0);
-	_controlfp_s(NULL, 0x01000000, 0x03000000);
-	real_math_reset_precision();
-	periodic_functions_initialize();
-}
-
-void real_math_dispose(void)
-{
-	periodic_functions_dispose();
-}
-
-void real_math_reset_precision(void)
-{
-	unsigned long control_word = 0x8001f;
-
-	if (shell_application_type() != 2)
-	{
-		control_word &= ~0xd;
-	}
-
-	_MM_SET_EXCEPTION_MASK(_MM_MASK_MASK);
-}
 
 real signed_angle_between_vectors2d(real_vector2d const *a, real_vector2d const *b)
 {
@@ -1301,40 +1158,6 @@ real fast_vector_intersection_with_sphere(real_point3d const *point, real_vector
 	}
 }
 
-bool point_in_triangle2d(real_point2d const *point, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2, real *s, real *t)
-{
-	real_vector2d u;
-	real_vector2d p;
-
-	vector_from_points2d_nested(p0, p1, &u);
-	vector_from_points2d_nested(p0, point, &p);
-
-	{
-		real up = cross_product2d(&u, &p);
-
-		if (up >= 0.0f)
-		{
-			real_vector2d v;
-			vector_from_points2d_nested(p0, p2, &v);
-
-			real pv = cross_product2d(&p, &v);
-			if (pv >= 0.0f)
-			{
-				real uv = cross_product2d(&u, &v);
-				if (up + pv <= uv && uv != 0.0f)
-				{
-					real oouv = 1.0f / uv;
-					*s = pv * oouv;
-					*t = up * oouv;
-					return true;
-				}
-			}
-		}
-	}
-
-	return false;
-}
-
 bool point_in_rectangle2d(real_point2d const *point, real_rectangle2d const *bounds)
 {
 	return point->n[0] >= bounds->n[0] && point->n[0] <= bounds->n[1]
@@ -1827,168 +1650,6 @@ bool vector_intersects_rectangle3d(real_point3d const *point, real_vector3d cons
 	return t_out >= 0.0f && t_in <= 1.0f;
 }
 
-bool vector_intersects_triangle2d(real_point2d const *point, real_vector2d const *vector, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2)
-{
-	real t_in = 0.0f;
-	real t_out = 1.0f;
-	real_vector2d v;
-	real_vector2d e;
-	real x;
-	real c;
-
-	vector_from_points2d_nested(p0, point, &v);
-	vector_from_points2d_nested(p0, p1, &e);
-	x = cross_product2d(&v, &e);
-	c = cross_product2d(&e, vector);
-
-	if (!real_near_equal(c, 0.0f))
-	{
-		real t = x / c;
-
-		if (c > 0.0f)
-		{
-			if (t_in < t)
-			{
-				t_in = t;
-			}
-		}
-		else
-		{
-			if (t_out > t)
-			{
-				t_out = t;
-			}
-		}
-
-		if (t_in > t_out)
-		{
-			return false;
-		}
-	}
-	else if (x > 0.0f)
-	{
-		return false;
-	}
-
-	vector_from_points2d_nested(p1, point, &v);
-	vector_from_points2d_nested(p1, p2, &e);
-	x = cross_product2d(&v, &e);
-	c = cross_product2d(&e, vector);
-
-	if (!real_near_equal(c, 0.0f))
-	{
-		real t = x / c;
-
-		if (c > 0.0f)
-		{
-			if (t_in < t)
-			{
-				t_in = t;
-			}
-		}
-		else
-		{
-			if (t_out > t)
-			{
-				t_out = t;
-			}
-		}
-
-		if (t_in > t_out)
-		{
-			return false;
-		}
-	}
-	else if (x > 0.0f)
-	{
-		return false;
-	}
-
-	vector_from_points2d_nested(p2, point, &v);
-	vector_from_points2d_nested(p2, p0, &e);
-	x = cross_product2d(&v, &e);
-	c = cross_product2d(&e, vector);
-
-	if (!real_near_equal(c, 0.0f))
-	{
-		real t = x / c;
-
-		if (c > 0.0f)
-		{
-			if (t_in < t)
-			{
-				t_in = t;
-			}
-		}
-		else
-		{
-			if (t_out > t)
-			{
-				t_out = t;
-			}
-		}
-
-		if (t_in > t_out)
-		{
-			return false;
-		}
-	}
-	else if (x > 0.0f)
-	{
-		return false;
-	}
-
-	return true;
-}
-
-bool circle_intersects_triangle2d(real_point2d const *center, real radius, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2)
-{
-	bool in = true;
-	real_vector2d v;
-	real_vector2d e;
-
-	vector_from_points2d_nested(p0, center, &v);
-	vector_from_points2d_nested(p0, p1, &e);
-
-	if (cross_product2d(&v, &e) > 0.0f)
-	{
-		if (point_in_pill2d(center, p0, &e, radius))
-		{
-			return true;
-		}
-
-		in = false;
-	}
-
-	vector_from_points2d_nested(p1, center, &v);
-	vector_from_points2d_nested(p1, p2, &e);
-
-	if (cross_product2d(&v, &e) < 0.0f)
-	{
-		if (point_in_pill2d(center, p1, &e, radius))
-		{
-			return true;
-		}
-
-		in = false;
-	}
-
-	vector_from_points2d_nested(p2, center, &v);
-	vector_from_points2d_nested(p2, p0, &e);
-
-	if (cross_product2d(&v, &e) > 0.0f)
-	{
-		if (point_in_pill2d(center, p2, &e, radius))
-		{
-			return true;
-		}
-
-		in = false;
-	}
-
-	return in;
-}
-
 bool circle_intersects_rectangle2d(real_point2d const *center, real radius, real_rectangle2d const *bounds)
 {
 	real_vector2d v;
@@ -2048,34 +1709,6 @@ bool sphere_intersects_cone3d(real_point3d const *center, real radius, real_poin
 		real vv = magnitude_squared3d(&v);
 
 		if (vd * vd + 2.0f * radius * sine * vd + radius * radius >= vv * cosine * cosine)
-		{
-			return true;
-		}
-	}
-
-	return false;
-}
-
-bool circle_intersects_sector2d(real_point2d const *center, real radius, real_point2d const *base, real_vector2d const *direction, real distance, real sine, real cosine)
-{
-	match_assert_nested(THIS_FILE, 2721, sine>0.0f && cosine>=0.0f);
-	match_assert_valid_real_sine_cosine_nested(THIS_FILE, 2722, sine, cosine);
-
-	real_vector2d v;
-	vector_from_points2d_nested(base, center, &v);
-
-	real vd = dot_product2d(&v, direction);
-
-	if (vd >= -radius && vd <= distance + radius)
-	{
-		real offset_radius = radius / sine;
-		real_point2d offset_base;
-		real offset_distance;
-
-		point_from_line2d(base, direction, -offset_radius, &offset_base);
-		offset_distance = offset_radius + distance + radius;
-
-		if (point_in_sector2d_nested(center, &offset_base, direction, offset_distance, cosine))
 		{
 			return true;
 		}
@@ -2177,54 +1810,6 @@ bool pill_intersects_rectangle2d(real_point2d const *base, real_vector2d const *
 bool pill_intersects_rectangle3d(real_point3d const *base, real_vector3d const *height, real width, real_rectangle3d const *bounds)
 {
 	return false;
-}
-
-bool pill_intersects_triangle2d(real_point2d const *base, real_vector2d const *height, real width, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2)
-{
-	bool in = true;
-	real_vector2d v;
-	real_vector2d e;
-
-	vector_from_points2d_nested(p0, base, &v);
-	vector_from_points2d_nested(p0, p1, &e);
-
-	if (cross_product2d(&v, &e) > 0.0f)
-	{
-		if (vector_intersects_pill2d(p0, &e, base, height, width))
-		{
-			return true;
-		}
-
-		in = false;
-	}
-
-	vector_from_points2d_nested(p1, base, &v);
-	vector_from_points2d_nested(p1, p2, &e);
-
-	if (cross_product2d(&v, &e) > 0.0f)
-	{
-		if (vector_intersects_pill2d(p1, &e, base, height, width))
-		{
-			return true;
-		}
-
-		in = false;
-	}
-
-	vector_from_points2d_nested(p2, base, &v);
-	vector_from_points2d_nested(p2, p0, &e);
-
-	if (cross_product2d(&v, &e) > 0.0f)
-	{
-		if (vector_intersects_pill2d(p2, &e, base, height, width))
-		{
-			return true;
-		}
-
-		in = false;
-	}
-
-	return in;
 }
 
 bool point_from_lines2d(real_point2d const *p0, real_vector2d const *v0, real_point2d const *p1, real_vector2d const *v1, real *s, real *t)
@@ -2434,57 +2019,6 @@ bool accelerate_to_position(real *position_reference, real *velocity_reference, 
 	return done;
 }
 
-bool accelerate_to_velocity3d(real_vector3d *velocity, real_vector3d const *velocity_desired, real acceleration_maximum)
-{
-	real_vector3d acceleration;
-
-	subtract_vectors3d(velocity_desired, velocity, &acceleration);
-
-	if (limit3d_nested(&acceleration, acceleration_maximum))
-	{
-		add_vectors3d_nested(velocity, &acceleration, velocity);
-
-		return false;
-	}
-	else
-	{
-		*velocity = *velocity_desired;
-
-		return true;
-	}
-}
-
-bool accerate_to_position3d(real_point3d *position, real_vector3d *velocity, real_point3d *position_desired, real velocity_maximum, real acceleration_maximum)
-{
-	real_vector3d velocity_desired;
-	real distance;
-
-	vector_from_points3d_nested(position, position_desired, &velocity_desired);
-	distance = normalize3d(&velocity_desired);
-
-	if (distance == 0.0f)
-	{
-		set_real_vector3d(&velocity_desired, 0.0f, 0.0f, 0.0f);
-	}
-	else
-	{
-		scale_vector3d(&velocity_desired, square_root_nested(2.0f * acceleration_maximum * distance), &velocity_desired);
-	}
-
-	if (accelerate_to_velocity3d(velocity, &velocity_desired, acceleration_maximum) && distance == 0.0f)
-	{
-		*position = *position_desired;
-
-		return true;
-	}
-	else
-	{
-		add_vectors3d((real_vector3d *)position, velocity, (real_vector3d *)position);
-
-		return false;
-	}
-}
-
 unsigned char quantize_real_to_byte_lower_bound(real min, real max, real value)
 {
 	unsigned char test;
@@ -2554,90 +2088,6 @@ byte_rectangle3d *quantize_real_to_byte_rectangle3d(real_rectangle3d const *pare
 	}
 
 	return result;
-}
-
-long quantize_real(real value, real min_value, real max_value, long size_in_bits, bool exact_midpoint)
-{
-	long quantized_value;
-
-	match_assert_nested(THIS_FILE, 3449, size_in_bits>0);
-	match_assert_nested(THIS_FILE, 3450, max_value>min_value);
-	match_assert_nested(THIS_FILE, 3451, !exact_midpoint || size_in_bits>1);
-	match_assert_nested(THIS_FILE, 3452, value>=min_value);
-	match_assert_nested(THIS_FILE, 3453, value<=max_value);
-
-	{
-		long step_count = MASK(size_in_bits);
-		real step;
-		real value_steps;
-
-		if (exact_midpoint)
-		{
-			step_count -= step_count % 2;
-		}
-
-		match_assert_nested(THIS_FILE, 3467, step_count>0);
-
-		step = (max_value - min_value) / step_count;
-		match_assert_nested(THIS_FILE, 3470, step>0.0f);
-
-		value_steps = (value - min_value) / step;
-		quantized_value = real_to_long_round_nested(value_steps);
-		match_assert_nested(THIS_FILE, 3474, quantized_value>=0 && quantized_value<=step_count);
-	}
-
-	return quantized_value;
-}
-
-real dequantize_real(long quantized_value, real min_value, real max_value, long size_in_bits, bool exact_midpoint)
-{
-	real value;
-	long step_count;
-
-	match_assert_nested(THIS_FILE, 3490, size_in_bits>0);
-	match_assert_nested(THIS_FILE, 3491, max_value>min_value);
-	match_assert_nested(THIS_FILE, 3492, !exact_midpoint || size_in_bits>1);
-
-	step_count = MASK(size_in_bits);
-
-	if (exact_midpoint)
-	{
-		step_count -= step_count % 2;
-	}
-
-	match_assert_nested(THIS_FILE, 3504, step_count>0);
-
-	if (quantized_value == 0)
-	{
-		value = min_value;
-	}
-	else if (quantized_value >= step_count)
-	{
-		value = max_value;
-	}
-	else
-	{
-		value = ((step_count - quantized_value) * min_value + quantized_value * max_value) / step_count;
-	}
-
-	if (exact_midpoint && quantized_value * 2 == step_count)
-	{
-		match_assert_nested(THIS_FILE, 3523, value==(max_value+min_value)/2);
-	}
-
-	return value;
-}
-
-void dequantize_real_point3d(long_point3d const *point_quantization, real_rectangle3d const *bounds, long axis_encoding_bit_count, real_point3d *point)
-{
-	long axis;
-
-	match_assert(THIS_FILE, 3543, axis_encoding_bit_count<=16);
-
-	for (axis = 0; axis < 3; axis++)
-	{
-		point->n[axis] = dequantize_real(point_quantization->n[axis], bounds->m[axis][0], bounds->m[axis][1], axis_encoding_bit_count, false);
-	}
 }
 
 
@@ -3006,47 +2456,6 @@ real polygon3d_perimeter(long point_count, real_point3d const *const points)
 	return perimeter;
 }
 
-real polygon2d_area(long point_count, real_point2d const *const points)
-{
-	real area = 0.0f;
-	long point_index;
-
-	match_assert_nested(THIS_FILE, 3983, valid_polygon2d(point_count, points));
-
-	for (point_index = 2; point_index < point_count; point_index++)
-	{
-		real_vector2d v0;
-		real_vector2d v1;
-
-		vector_from_points2d_nested(&points[0], &points[point_index - 1], &v0);
-		vector_from_points2d_nested(&points[0], &points[point_index], &v1);
-		area += cross_product2d(&v0, &v1) * 0.5f;
-	}
-
-	return area;
-}
-
-real polygon3d_area(long point_count, real_point3d const *const points, real_vector3d const *normal)
-{
-	real area = 0.0f;
-	long point_index;
-
-	match_assert_nested(THIS_FILE, 4006, valid_polygon3d(point_count, points));
-	match_assert_valid_real_normal3d_nested(THIS_FILE, 4007, normal);
-
-	for (point_index = 2; point_index < point_count; point_index++)
-	{
-		real_vector3d v0;
-		real_vector3d v1;
-
-		vector_from_points3d_nested(&points[0], &points[point_index - 1], &v0);
-		vector_from_points3d_nested(&points[0], &points[point_index], &v1);
-		area += triple_product3d(&v0, &v1, normal) * 0.5f;
-	}
-
-	return area;
-}
-
 void plane2d_distance_to_polygon(real_plane2d const *plane, long point_count, real_point2d const *const points, real *min, real *max)
 {
 	match_assert_valid_real_plane2d(THIS_FILE, 4030, plane);
@@ -3201,6 +2610,808 @@ void quaternion_from_euler_angles(real_quaternion *quaternion, real_point3d cons
 	quaternion->v.i = c1c2 * s3 - s1s2 * c3;
 	quaternion->v.j = c1 * s2 * c3 + s1 * c2 * s3;
 	quaternion->v.k = s1 * c2 * c3 - c1 * s2 * s3;
+}
+
+bool point_in_triangle2d(real_point2d const *point, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2, real *s, real *t)
+{
+	real_vector2d u;
+	real_vector2d p;
+
+	vector_from_points2d(p0, p1, &u);
+	vector_from_points2d(p0, point, &p);
+
+	{
+		real up = cross_product2d(&u, &p);
+
+		if (up >= 0.0f)
+		{
+			real_vector2d v;
+			vector_from_points2d(p0, p2, &v);
+
+			real pv = cross_product2d(&p, &v);
+			if (pv >= 0.0f)
+			{
+				real uv = cross_product2d(&u, &v);
+				if (up + pv <= uv && uv != 0.0f)
+				{
+					real oouv = 1.0f / uv;
+					*s = pv * oouv;
+					*t = up * oouv;
+					return true;
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
+bool vector_intersects_triangle2d(real_point2d const *point, real_vector2d const *vector, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2)
+{
+	real t_in = 0.0f;
+	real t_out = 1.0f;
+	real_vector2d v;
+	real_vector2d e;
+	real x;
+	real c;
+
+	vector_from_points2d(p0, point, &v);
+	vector_from_points2d(p0, p1, &e);
+	x = cross_product2d(&v, &e);
+	c = cross_product2d(&e, vector);
+
+	if (!real_near_equal(c, 0.0f))
+	{
+		real t = x / c;
+
+		if (c > 0.0f)
+		{
+			if (t_in < t)
+			{
+				t_in = t;
+			}
+		}
+		else
+		{
+			if (t_out > t)
+			{
+				t_out = t;
+			}
+		}
+
+		if (t_in > t_out)
+		{
+			return false;
+		}
+	}
+	else if (x > 0.0f)
+	{
+		return false;
+	}
+
+	vector_from_points2d(p1, point, &v);
+	vector_from_points2d(p1, p2, &e);
+	x = cross_product2d(&v, &e);
+	c = cross_product2d(&e, vector);
+
+	if (!real_near_equal(c, 0.0f))
+	{
+		real t = x / c;
+
+		if (c > 0.0f)
+		{
+			if (t_in < t)
+			{
+				t_in = t;
+			}
+		}
+		else
+		{
+			if (t_out > t)
+			{
+				t_out = t;
+			}
+		}
+
+		if (t_in > t_out)
+		{
+			return false;
+		}
+	}
+	else if (x > 0.0f)
+	{
+		return false;
+	}
+
+	vector_from_points2d(p2, point, &v);
+	vector_from_points2d(p2, p0, &e);
+	x = cross_product2d(&v, &e);
+	c = cross_product2d(&e, vector);
+
+	if (!real_near_equal(c, 0.0f))
+	{
+		real t = x / c;
+
+		if (c > 0.0f)
+		{
+			if (t_in < t)
+			{
+				t_in = t;
+			}
+		}
+		else
+		{
+			if (t_out > t)
+			{
+				t_out = t;
+			}
+		}
+
+		if (t_in > t_out)
+		{
+			return false;
+		}
+	}
+	else if (x > 0.0f)
+	{
+		return false;
+	}
+
+	return true;
+}
+
+bool circle_intersects_triangle2d(real_point2d const *center, real radius, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2)
+{
+	bool in = true;
+	real_vector2d v;
+	real_vector2d e;
+
+	vector_from_points2d(p0, center, &v);
+	vector_from_points2d(p0, p1, &e);
+
+	if (cross_product2d(&v, &e) > 0.0f)
+	{
+		if (point_in_pill2d(center, p0, &e, radius))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	vector_from_points2d(p1, center, &v);
+	vector_from_points2d(p1, p2, &e);
+
+	/* An original bug: the other two edges are tested the other way round. */
+	if (cross_product2d(&v, &e) < 0.0f)
+	{
+		if (point_in_pill2d(center, p1, &e, radius))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	vector_from_points2d(p2, center, &v);
+	vector_from_points2d(p2, p0, &e);
+
+	if (cross_product2d(&v, &e) > 0.0f)
+	{
+		if (point_in_pill2d(center, p2, &e, radius))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	return in;
+}
+
+bool circle_intersects_sector2d(real_point2d const *center, real radius, real_point2d const *base, real_vector2d const *direction, real distance, real sine, real cosine)
+{
+	match_assert(THIS_FILE, 2721, sine>0.0f && cosine>=0.0f);
+	match_assert_valid_real_sine_cosine(THIS_FILE, 2722, sine, cosine);
+
+	real_vector2d v;
+	vector_from_points2d(base, center, &v);
+
+	real vd = dot_product2d(&v, direction);
+
+	if (vd >= -radius && vd <= distance + radius)
+	{
+		real offset_radius = radius / sine;
+		real_point2d offset_base;
+		real offset_distance;
+
+		point_from_line2d(base, direction, -offset_radius, &offset_base);
+		offset_distance = offset_radius + distance + radius;
+
+		if (point_in_sector2d(center, &offset_base, direction, offset_distance, cosine))
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool pill_intersects_triangle2d(real_point2d const *base, real_vector2d const *height, real width, real_point2d const *p0, real_point2d const *p1, real_point2d const *p2)
+{
+	bool in = true;
+	real_vector2d v;
+	real_vector2d e;
+
+	vector_from_points2d(p0, base, &v);
+	vector_from_points2d(p0, p1, &e);
+
+	if (cross_product2d(&v, &e) > 0.0f)
+	{
+		if (vector_intersects_pill2d(p0, &e, base, height, width))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	vector_from_points2d(p1, base, &v);
+	vector_from_points2d(p1, p2, &e);
+
+	if (cross_product2d(&v, &e) > 0.0f)
+	{
+		if (vector_intersects_pill2d(p1, &e, base, height, width))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	vector_from_points2d(p2, base, &v);
+	vector_from_points2d(p2, p0, &e);
+
+	if (cross_product2d(&v, &e) > 0.0f)
+	{
+		if (vector_intersects_pill2d(p2, &e, base, height, width))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	return in;
+}
+
+bool accelerate_to_velocity3d(real_vector3d *velocity, real_vector3d const *velocity_desired, real acceleration_maximum)
+{
+	real_vector3d acceleration;
+
+	subtract_vectors3d(velocity_desired, velocity, &acceleration);
+
+	if (limit3d(&acceleration, acceleration_maximum))
+	{
+		add_vectors3d(velocity, &acceleration, velocity);
+
+		return false;
+	}
+	else
+	{
+		*velocity = *velocity_desired;
+
+		return true;
+	}
+}
+
+bool accerate_to_position3d(real_point3d *position, real_vector3d *velocity, real_point3d *position_desired, real velocity_maximum, real acceleration_maximum)
+{
+	real_vector3d velocity_desired;
+	real distance;
+
+	vector_from_points3d(position, position_desired, &velocity_desired);
+	distance = normalize3d(&velocity_desired);
+
+	if (distance == 0.0f)
+	{
+		set_real_vector3d(&velocity_desired, 0.0f, 0.0f, 0.0f);
+	}
+	else
+	{
+		scale_vector3d(&velocity_desired, square_root(2.0f * acceleration_maximum * distance), &velocity_desired);
+	}
+
+	if (accelerate_to_velocity3d(velocity, &velocity_desired, acceleration_maximum) && distance == 0.0f)
+	{
+		*position = *position_desired;
+
+		return true;
+	}
+	else
+	{
+		add_vectors3d((real_vector3d *)position, velocity, (real_vector3d *)position);
+
+		return false;
+	}
+}
+
+long quantize_real(real value, real min_value, real max_value, long size_in_bits, bool exact_midpoint)
+{
+	long quantized_value;
+
+	match_assert(THIS_FILE, 3449, size_in_bits>0);
+	match_assert(THIS_FILE, 3450, max_value>min_value);
+	match_assert(THIS_FILE, 3451, !exact_midpoint || size_in_bits>1);
+	match_assert(THIS_FILE, 3452, value>=min_value);
+	match_assert(THIS_FILE, 3453, value<=max_value);
+
+	{
+		long step_count = MASK(size_in_bits);
+		real step;
+		real value_steps;
+
+		if (exact_midpoint)
+		{
+			step_count -= step_count % 2;
+		}
+
+		match_assert(THIS_FILE, 3467, step_count>0);
+
+		step = (max_value - min_value) / step_count;
+		match_assert(THIS_FILE, 3470, step>0.0f);
+
+		value_steps = (value - min_value) / step;
+		quantized_value = real_to_long_round(value_steps);
+		match_assert(THIS_FILE, 3474, quantized_value>=0 && quantized_value<=step_count);
+	}
+
+	return quantized_value;
+}
+
+real dequantize_real(long quantized_value, real min_value, real max_value, long size_in_bits, bool exact_midpoint)
+{
+	real value;
+	long step_count;
+
+	match_assert(THIS_FILE, 3490, size_in_bits>0);
+	match_assert(THIS_FILE, 3491, max_value>min_value);
+	match_assert(THIS_FILE, 3492, !exact_midpoint || size_in_bits>1);
+
+	step_count = MASK(size_in_bits);
+
+	if (exact_midpoint)
+	{
+		step_count -= step_count % 2;
+	}
+
+	match_assert(THIS_FILE, 3504, step_count>0);
+
+	if (quantized_value == 0)
+	{
+		value = min_value;
+	}
+	else if (quantized_value >= step_count)
+	{
+		value = max_value;
+	}
+	else
+	{
+		value = ((step_count - quantized_value) * min_value + quantized_value * max_value) / step_count;
+	}
+
+	if (exact_midpoint && quantized_value * 2 == step_count)
+	{
+		match_assert(THIS_FILE, 3523, value==(max_value+min_value)/2);
+	}
+
+	return value;
+}
+
+void quantize_real_point3d(real_point3d const *point, real_rectangle3d const *bounds, long axis_encoding_bit_count, long_point3d *point_quantization)
+{
+	long axis;
+
+	match_assert(THIS_FILE, 3532, axis_encoding_bit_count<=SIZEOF_BITS(point->n[0]));
+
+	for (axis = 0; axis < 3; axis++)
+	{
+		point_quantization->n[axis] = quantize_real(PIN(point->n[axis], bounds->m[axis][0], bounds->m[axis][1]), bounds->m[axis][0], bounds->m[axis][1], axis_encoding_bit_count, false);
+	}
+}
+
+void dequantize_real_point3d(long_point3d const *point_quantization, real_rectangle3d const *bounds, long axis_encoding_bit_count, real_point3d *point)
+{
+	long axis;
+
+	match_assert(THIS_FILE, 3543, axis_encoding_bit_count<=16);
+
+	for (axis = 0; axis < 3; axis++)
+	{
+		point->n[axis] = dequantize_real(point_quantization->n[axis], bounds->m[axis][0], bounds->m[axis][1], axis_encoding_bit_count, false);
+	}
+}
+
+real polygon2d_area(long point_count, real_point2d const *const points)
+{
+	real area = 0.0f;
+	long point_index;
+
+	match_assert(THIS_FILE, 3983, valid_polygon2d(point_count, points));
+
+	for (point_index = 2; point_index < point_count; point_index++)
+	{
+		real_vector2d v0;
+		real_vector2d v1;
+
+		vector_from_points2d(&points[0], &points[point_index - 1], &v0);
+		vector_from_points2d(&points[0], &points[point_index], &v1);
+		area += cross_product2d(&v0, &v1) * 0.5f;
+	}
+
+	return area;
+}
+
+real polygon3d_area(long point_count, real_point3d const *const points, real_vector3d const *normal)
+{
+	real area = 0.0f;
+	long point_index;
+
+	match_assert(THIS_FILE, 4006, valid_polygon3d(point_count, points));
+	match_assert_valid_real_normal3d(THIS_FILE, 4007, normal);
+
+	for (point_index = 2; point_index < point_count; point_index++)
+	{
+		real_vector3d v0;
+		real_vector3d v1;
+
+		vector_from_points3d(&points[0], &points[point_index - 1], &v0);
+		vector_from_points3d(&points[0], &points[point_index], &v1);
+		area += triple_product3d(&v0, &v1, normal) * 0.5f;
+	}
+
+	return area;
+}
+
+long plane2d_clip_polygon(real_plane2d const *plane, bool clip_above, real epsilon, long point_count, real_point2d const *const points, long maximum_clipped_point_count, real_point2d *const clipped_points)
+{
+	long clipped_point_count = 0;
+
+	match_assert(THIS_FILE, 4114, valid_polygon2d(point_count, points));
+	match_assert(THIS_FILE, 4115, maximum_clipped_point_count>=0);
+	match_assert(THIS_FILE, 4116, maximum_clipped_point_count==0 || clipped_points);
+	match_assert(THIS_FILE, 4117, points==NULL || points!=clipped_points);
+
+	if (point_count > 0)
+	{
+		real offset = clip_above ? epsilon : -epsilon;
+
+		match_assert(THIS_FILE, 4123, points);
+
+		real_point2d const *last_point = &points[point_count - 1];
+		real last_distance = plane2d_distance_to_point(plane, last_point) - offset;
+		bool last_above = last_distance >= 0.0f;
+
+		for (long point_index = 0; point_index < point_count; point_index++)
+		{
+			real_point2d const *point = &points[point_index];
+			real distance = plane2d_distance_to_point(plane, point) - offset;
+			bool above = distance >= 0.0f;
+
+			if (above != last_above)
+			{
+				match_assert(THIS_FILE, 4139, clipped_point_count<maximum_clipped_point_count);
+
+				if (clipped_point_count >= maximum_clipped_point_count)
+				{
+					break;
+				}
+
+				intersection_point2d(last_point, point, last_distance, distance, &clipped_points[clipped_point_count++]);
+			}
+
+			if (above == clip_above)
+			{
+				match_assert(THIS_FILE, 4146, clipped_point_count<maximum_clipped_point_count);
+
+				if (clipped_point_count >= maximum_clipped_point_count)
+				{
+					break;
+				}
+
+				clipped_points[clipped_point_count++] = *point;
+			}
+
+			last_point = point;
+			last_distance = distance;
+			last_above = above;
+		}
+	}
+
+	match_assert(THIS_FILE, 4157, valid_polygon2d(clipped_point_count, clipped_points));
+
+	return clipped_point_count;
+}
+
+long plane3d_clip_polygon(real_plane3d const *plane, bool clip_above, real epsilon, long point_count, real_point3d const *const points, long maximum_clipped_point_count, real_point3d *const clipped_points)
+{
+	long clipped_point_count = 0;
+
+	match_assert(THIS_FILE, 4173, valid_polygon3d(point_count, points));
+	match_assert(THIS_FILE, 4174, maximum_clipped_point_count>=0);
+	match_assert(THIS_FILE, 4175, maximum_clipped_point_count==0 || clipped_points);
+	match_assert(THIS_FILE, 4176, points==NULL || points!=clipped_points);
+
+	if (point_count > 0)
+	{
+		real offset = clip_above ? epsilon : -epsilon;
+
+		match_assert(THIS_FILE, 4182, points);
+
+		real_point3d const *last_point = &points[point_count - 1];
+		real last_distance = plane3d_distance_to_point(plane, last_point) - offset;
+		bool last_above = last_distance >= 0.0f;
+
+		for (long point_index = 0; point_index < point_count; point_index++)
+		{
+			real_point3d const *point = &points[point_index];
+			real distance = plane3d_distance_to_point(plane, point) - offset;
+			bool above = distance >= 0.0f;
+
+			if (above != last_above)
+			{
+				match_assert(THIS_FILE, 4198, clipped_point_count<maximum_clipped_point_count);
+				if (clipped_point_count >= maximum_clipped_point_count)
+				{
+					break;
+				}
+
+				intersection_point3d(last_point, point, last_distance, distance, &clipped_points[clipped_point_count++]);
+			}
+
+			if (above == clip_above)
+			{
+				match_assert(THIS_FILE, 4205, clipped_point_count<maximum_clipped_point_count);
+				if (clipped_point_count >= maximum_clipped_point_count)
+				{
+					break;
+				}
+
+				clipped_points[clipped_point_count++] = *point;
+			}
+
+			last_point = point;
+			last_distance = distance;
+			last_above = above;
+		}
+	}
+
+	match_assert(THIS_FILE, 4216, valid_polygon3d(clipped_point_count, clipped_points));
+
+	return clipped_point_count;
+}
+
+bool point_in_triangle3d(real_point3d const *point, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2, real *s, real *t)
+{
+	real_vector3d v1;
+	real_vector3d e0;
+	real_vector3d e1;
+	real_vector3d n;
+
+	vector_from_points3d(p0, point, &v1);
+	vector_from_points3d(p0, p1, &e0);
+	vector_from_points3d(p0, p2, &e1);
+	{
+		real i = e0.j * e1.k - e0.k * e1.j;
+		real j = e0.k * e1.i - e0.i * e1.k;
+		real k = e0.i * e1.j - e0.j * e1.i;
+		set_real_vector3d(&n, i, j, k);
+	}
+
+	real dot = dot_product3d(&v1, &n);
+	if (dot * dot < k_real_epsilon * magnitude_squared3d(&n))
+	{
+		short projection_axis = projection_from_vector3d(&n);
+		bool projection_sign = projection_sign_from_vector3d(&n, projection_axis);
+		real_vector2d u;
+		real_vector2d p;
+
+		project_point3d((real_point3d const *)&e0, projection_axis, projection_sign, (real_point2d *)&u);
+		project_point3d((real_point3d const *)&v1, projection_axis, projection_sign, (real_point2d *)&p);
+
+		{
+			real up = cross_product2d(&u, &p);
+
+			if (up > -k_real_epsilon)
+			{
+				real_vector2d v2;
+				project_point3d((real_point3d const *)&e1, projection_axis, projection_sign, (real_point2d *)&v2);
+
+				real pv = cross_product2d(&p, &v2);
+				if (pv > -k_real_epsilon)
+				{
+					real uv = cross_product2d(&u, &v2);
+					if ((uv < -k_real_epsilon || uv > k_real_epsilon) && up + pv <= uv + k_real_epsilon)
+					{
+						real oouv = 1.0f / uv;
+						*s = pv * oouv;
+						*t = up * oouv;
+						return true;
+					}
+				}
+			}
+		}
+	}
+
+	return false;
+}
+
+bool vector_intersects_triangle3d(real_point3d const *point, real_vector3d const *vector, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2, real *t_reference, real *u_reference, real *v_reference)
+{
+	bool hit = false;
+	real_vector3d e0;
+	real_vector3d e1;
+	real_vector3d n;
+	real d;
+
+	vector_from_points3d(p0, p1, &e0);
+	vector_from_points3d(p0, p2, &e1);
+	{
+		real_vector3d cross;
+		cross_product3d(&e0, &e1, &cross);
+		n = cross;
+	}
+	d = dot_product3d(vector, &n);
+
+	if (!real_near_equal(d, 0.0f))
+	{
+		real ood = 1.0f / d;
+		real_vector3d x;
+		real t;
+
+		vector_from_points3d(point, p0, &x);
+		t = dot_product3d(&x, &n) * ood;
+
+		if (t >= 0.0f && t <= 1.0f)
+		{
+			real_vector3d w;
+			real u;
+
+			{
+				real_vector3d cross;
+				cross_product3d(&x, vector, &cross);
+				w = cross;
+			}
+			u = dot_product3d(&e1, &w) * ood;
+
+			if (u >= 0.0f && u <= 1.0f)
+			{
+				real v = -dot_product3d(&e0, &w) * ood;
+
+				if (v >= 0.0f && u + v <= 1.0f)
+				{
+					*t_reference = t;
+
+					if (u_reference != NULL)
+					{
+						*u_reference = u;
+					}
+
+					if (v_reference != NULL)
+					{
+						*v_reference = v;
+					}
+
+					hit = true;
+				}
+			}
+		}
+	}
+
+	return hit;
+}
+
+bool sphere_intersects_triangle3d(real_point3d const *center, real radius, real_point3d const *p0, real_point3d const *p1, real_point3d const *p2)
+{
+	bool in = true;
+	real_vector3d v;
+	real_vector3d e0;
+	real_vector3d e1;
+	real_vector3d e2;
+	real_vector3d n;
+	real vn;
+
+	vector_from_points3d(p0, center, &v);
+	vector_from_points3d(p0, p1, &e0);
+	vector_from_points3d(p1, p2, &e1);
+	{
+		real_vector3d cross;
+		cross_product3d(&e0, &e1, &cross);
+		set_real_vector3d(&n, cross.i, cross.j, cross.k);
+	}
+	vn = dot_product3d(&v, &n);
+
+	if (vn * vn > radius * radius * magnitude_squared3d(&n))
+	{
+		return false;
+	}
+
+	if (triple_product3d(&v, &e0, &n) > 0.0f)
+	{
+		if (fast_vector_intersects_sphere(p0, &e0, center, radius))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	vector_from_points3d(p1, center, &v);
+
+	if (triple_product3d(&v, &e1, &n) > 0.0f)
+	{
+		if (fast_vector_intersects_sphere(p1, &e1, center, radius))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	vector_from_points3d(p2, center, &v);
+	vector_from_points3d(p2, p0, &e2);
+
+	/* An original bug: the other two edges are tested the other way round. */
+	if (triple_product3d(&v, &e2, &n) < 0.0f)
+	{
+		if (fast_vector_intersects_sphere(p2, &e2, center, radius))
+		{
+			return true;
+		}
+
+		in = false;
+	}
+
+	return in;
+}
+
+enum e_shell_application_type
+{
+	_shell_application_tool = 0,
+	_shell_application_editor,
+	_shell_application_game,
+	k_shell_application_count
+};
+
+e_shell_application_type shell_application_type(void);
+extern "C" unsigned int _mm_getcsr(void);
+extern "C" void _mm_setcsr(unsigned int);
+extern "C" __declspec(dllimport) int _set_FMA3_enable(int);
+extern "C" __declspec(dllimport) int _controlfp_s(unsigned int *, unsigned int, unsigned int);
+
+void real_math_initialize(void)
+{
+	_set_FMA3_enable(0);
+	_controlfp_s(NULL, 0x01000000, 0x03000000);
+	real_math_reset_precision();
+	periodic_functions_initialize();
+}
+
+void real_math_dispose(void)
+{
+	periodic_functions_dispose();
+}
+
+void real_math_reset_precision(void)
+{
+	// The x87 control word calculated in the original code is unused on x64.
+	unsigned long control_word = 0x0008001f;
+	if (shell_application_type() != _shell_application_game)
+	{
+		control_word &= ~(0x10 | 0x08 | 0x04);
+	}
+
+	_mm_setcsr(_mm_getcsr() | 0x1F80);
 }
 
 void matrix4x3_inverse_kinematics_adjust_matrices(real_matrix4x3 *desired_hand_matrix, real_matrix4x3 *shoulder_matrix, real_matrix4x3 *elbow_matrix, real_matrix4x3 *hand_matrix)

@@ -9,7 +9,9 @@ struct s_mcc_level
 	unsigned short identifier;
 	byte unknown02[2];
 	s_halo_guid map_id;
-	byte unknown14[0x244];
+	byte unknown14[0x40];
+	char scenario_path[256];
+	byte unknown154[0x104];
 	signed char maximum_teams[16];
 };
 

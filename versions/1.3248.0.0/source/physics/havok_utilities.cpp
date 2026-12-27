@@ -1,6 +1,8 @@
 #include "mcc/vista.h"
 #include "physics/havok.h"
 #include "physics/havok_component.h"
+#include "havok_shape_layout.h"
+#include "physics_model_layout.h"
 #include "physics/physics_model_definitions.h"
 #include "physics/havok_utilities.h"
 #include "cseries/cseries.h"
@@ -124,22 +126,6 @@ real havok_compute_runtime_mass_from_definition_mass(real definition_mass)
 {
 	return PIN(definition_mass * k_havok_internal_mass_scale, k_havok_internal_mass_scale * k_havok_minimum_rigid_body_mass, k_havok_internal_mass_scale * k_havok_maximum_rigid_body_mass);
 }
-
-// Partial tag layouts. The rigid body block starts at 0x38 and has 0xA0-byte entries.
-struct s_physics_model_definition
-{
-	byte unknown00[0x38];
-	tag_block rigid_bodies;
-};
-
-struct s_physics_model_rigid_body
-{
-	short node_index;
-	byte unknown02[0xA0 - 2];
-};
-static_assert(sizeof(s_physics_model_rigid_body) == 0xA0);
-
-#define physics_model_definition_get(index) ((struct s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, index))
 
 long havok_object_compute_rigid_body_index_of_node(long object_index, long node_index)
 {
@@ -299,4 +285,63 @@ void hkMatrix3_from_matrix3x3(hkMatrix3 *rotation, real_matrix3x3 const *matrix)
 	hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(rotation), &matrix->forward);
 	hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(reinterpret_cast<real *>(rotation) + 4), &matrix->left);
 	hkVector4_from_real_vector3d(reinterpret_cast<hkVector4 *>(reinterpret_cast<real *>(rotation) + 8), &matrix->up);
+}
+
+// MCC uses 0x30 bytes for the code header and reads its size at +0x20.
+struct s_mopp_code_layout
+{
+	byte opaque[0x20];
+	long size;
+	byte reserved[0xC];
+};
+
+hkMoppCode *mopp_code_data_get_mopp_code(tag_data *data, long offset)
+{
+	hkMoppCode *mopp_code = TAG_DATA_GET_POINTER(data, offset, sizeof(s_mopp_code_layout), hkMoppCode);
+
+	match_vassert(THIS_FILE, 1545, offset + reinterpret_cast<s_mopp_code_layout const *>(mopp_code)->size <= data->size, "offset+mopp_code->getSize()<=data->size");
+
+	return mopp_code;
+}
+
+bool is_havok_shape_collection(hkShape const *shape)
+{
+	match_assert(THIS_FILE, 633, shape);
+
+	hkShapeType type = shape->getType();
+	bool is_collection = false;
+
+	switch (type)
+	{
+	case HK_SHAPE_COLLECTION:
+	case HK_SHAPE_LIST:
+	case HK_SHAPE_TRIANGLE_COLLECTION:
+		is_collection = true;
+		break;
+	}
+
+	return is_collection;
+}
+
+bool is_havok_convex_shape(hkShape const *shape)
+{
+	match_assert(THIS_FILE, 653, shape);
+
+	hkShapeType type = shape->getType();
+	bool is_convex = false;
+
+	switch (type)
+	{
+	case HK_SHAPE_CONVEX:
+	case HK_SHAPE_SPHERE:
+	case HK_SHAPE_TRIANGLE:
+	case HK_SHAPE_BOX:
+	case HK_SHAPE_CAPSULE:
+	case HK_SHAPE_CONVEX_VERTICES:
+	case HK_SHAPE_COLLISION_SURFACE:
+		is_convex = true;
+		break;
+	}
+
+	return is_convex;
 }

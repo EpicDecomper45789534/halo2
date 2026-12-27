@@ -885,7 +885,7 @@ c_model_animation const *c_animation_manager::get_animation(c_animation_id anima
 	return graph->get_animation_interface(animation_id);
 }
 
-bool c_animation_manager::build_model_mapping_table(long model_index, long *model_node_count, long *model_node_indices_to_animation_node_indices, unsigned long model_node_indices_to_animation_node_indices_count)
+bool c_animation_manager::build_model_mapping_table(long model_index, long *model_node_count, long *model_node_indices_to_animation_node_indices, size_t model_node_indices_to_animation_node_indices_count)
 {
 	match_assert(THIS_FILE, 1168, valid_graph());
 

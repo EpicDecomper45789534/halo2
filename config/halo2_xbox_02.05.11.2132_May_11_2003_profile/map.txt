@@ -68,6 +68,8 @@ base 00010ba0
 000182ad f ref library:- _GetFileAttributesExA@12
 0001832f f ref library:- _MoveFileA@8
 000183c5 f ref library:- _DeleteFileA@4
+000187f4 f ref library:- _XPhysicalAlloc@16
+0001887a f ref library:- _XPhysicalFree@4
 0001886a f ref library:- _XPhysicalProtect@12
 000188b0 f code blamlibXboxCache_Profile:files.obj ?file_reference_create@@YIPAUfile_reference@@PAU1@F@Z
 000188d0 f code blamlibXboxCache_Profile:files.obj ?file_reference_add_directory@@YIPAUfile_reference@@PAU1@PBD@Z
@@ -254,13 +256,13 @@ base 00010ba0
 0001fd80 fs code blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_device_initialize@@YI_NPBUrasterizer_device_parameters@@@Z
 0001ff10 f ref blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_frame_begin@@YIXPBUrasterizer_frame_begin_parameters@@@Z
 0001ffc0 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj may11_sub_0001ffc0
-00020360 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj may11_sub_00020360
+00020360 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_render_scene@@YIXXZ
 00020510 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj may11_sub_00020510
 00020590 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_global_bloom_initialize_for_new_map@@YIXXZ
 000205d0 f code blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_global_bloom_enter_cinematics@@YIX_N@Z
 000205e0 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj may11_sub_000205e0
-000206c0 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj may11_sub_000206c0
-00020790 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj may11_sub_00020790
+000206c0 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_postprocess_scene@@YIXJ_N0@Z
+00020790 f none blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_postprocess_frame@@YIXXZ
 00020830 f code blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_frame_end@@YIXXZ
 00020890 f code blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_present@@YIXPAUbitmap_data@@@Z
 00020a90 f code blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_set_vblank_callback@@YIXP6AXPBX@Z@Z
@@ -310,7 +312,7 @@ base 00010ba0
 00022820 f ref blamlibXboxCache_Profile:rasterizer_xbox_main.obj ?rasterizer_initialize@@YIXXZ
 00022b20 f code blamlibXboxCache_Profile:game_state.obj ?game_state_reset_mapping@@YIXXZ
 00022b40 f code blamlibXboxCache_Profile:game_state.obj ?game_state_dispose@@YIXXZ
-00022b60 f none blamlibXboxCache_Profile:game_state.obj may11_sub_00022b60  # maybe ?game_state_initialize_for_new_map@@YIXXZ
+00022b60 f none blamlibXboxCache_Profile:game_state.obj ?game_state_initialize_for_new_map@@YIXXZ
 00022c30 f code blamlibXboxCache_Profile:game_state.obj ?game_state_malloc@@YIPAXPBD0J@Z
 00022c60 f code blamlibXboxCache_Profile:game_state.obj ?game_state_gpu_malloc@@YIPAXPBD0J@Z
 00022ca0 f code blamlibXboxCache_Profile:game_state.obj ?game_state_data_new@@YIPAUs_data_array@@PBDJJ@Z
@@ -380,7 +382,7 @@ base 00010ba0
 00024a10 f none blamlibXboxCache_Profile:async.obj may11_sub_00024a10
 00024a80 f ref blamlibXboxCache_Profile:async.obj ?async_initialize@@YIXXZ
 00024b80 f code blamlibXboxCache_Profile:async.obj ?async_statistics_display@@YIXXZ
-00024dd0 f none blamlibXboxCache_Profile:async.obj may11_sub_00024dd0
+00024dd0 f none blamlibXboxCache_Profile:async.obj ?cos@@YAMM@Z
 00024de0 f code blamlibXboxCache_Profile:async.obj ?approximate_reciprocal@@YIMM@Z
 00024e20 f code blamlibXboxCache_Profile:async.obj ?real_to_long_round@@YIJM@Z
 00024e40 f code blamlibXboxCache_Profile:async.obj ?sine@@YIMM@Z
@@ -529,7 +531,7 @@ base 00010ba0
 0002a630 f code blamlibXboxCache_Profile:profile_render.obj ?profile_render_submit_value@@YIXKPBDJPBTreal_rgb_color@@KMJM@Z
 0002a7b0 f code blamlibXboxCache_Profile:profile_render.obj ?profile_render_submit_end@@YIXXZ
 0002a840 f ref blamlibXboxCache_Profile:profile_render.obj ?profile_render@@YIXXZ
-0002b280 f ref blamlibXboxCache_Profile:profile_render.obj ?real_argb_color_to_pixel32@@YAKPBTreal_argb_color@@@Z
+0002b280 f ref blamlibXboxCache_Profile:rasterizer_profile.obj ?real_argb_color_to_pixel32@@YAKPBTreal_argb_color@@@Z
 0002b2f0 f code blamlibXboxCache_Profile:rasterizer_profile.obj ?rasterizer_profile_set_mode@@YIXJ@Z
 0002b300 f none blamlibXboxCache_Profile:rasterizer_profile.obj may11_sub_0002b300
 0002b380 f code blamlibXboxCache_Profile:rasterizer_profile.obj ?rasterizer_profile_get_description@@YIPBDJ@Z
@@ -821,7 +823,7 @@ base 00010ba0
 00038a10 fs code blamlibXboxCache_Profile:old_render_debug.obj ?render_debug_cache_geometry@@YIXXZ
 00038bc0 fs code blamlibXboxCache_Profile:old_render_debug.obj ?render_debug_vector_palette@@YIXXZ
 00038d70 f code blamlibXboxCache_Profile:old_render_debug.obj ?render_debug@@YIXXZ
-00038e00 f code blamlibXboxCache_Profile:old_render_debug.obj ??_H@YGXPAXIHP6EPAX0@Z@Z
+00038e00 f code blamlibXboxCache_Profile:scenario.obj ??_H@YGXPAXIHP6EPAX0@Z@Z
 00038e30 f code blamlibXboxCache_Profile:scenario.obj ?scenario_initialize@@YIXXZ
 00038e60 f code blamlibXboxCache_Profile:scenario.obj ?scenario_initialize_for_new_map@@YIXXZ
 00038ea0 f code blamlibXboxCache_Profile:scenario.obj ?scenario_dispose_from_old_map@@YIXXZ
@@ -1015,7 +1017,7 @@ base 00010ba0
 00040620 fs code blamlibXboxCache_Profile:units.obj ?unit_euler_axis_doplan@@YI_NPAUeuler_axis_plan@@MMPAMM1@Z
 00040770 f code blamlibXboxCache_Profile:units.obj ?unit_euler_aiming_update@@YIXPBUreal_matrix4x3@@PATreal_vector3d@@PBT2@1PBTreal_rectangle2d@@MM@Z
 00040d00 f none blamlibXboxCache_Profile:units.obj may11_sub_00040d00  # maybe ?unit_test_seat@@YI_NJW4string_id@@@Z
-00040d50 f none blamlibXboxCache_Profile:units.obj may11_sub_00040d50
+00040d50 f none blamlibXboxCache_Profile:units.obj ?unit_get_zoom_level@@YIFJ@Z
 00040d70 f code blamlibXboxCache_Profile:units.obj ?unit_abort_animation@@YIXJ@Z
 00040d80 f none blamlibXboxCache_Profile:units.obj may11_sub_00040d80
 00040df0 f none blamlibXboxCache_Profile:units.obj may11_sub_00040df0
@@ -1028,7 +1030,7 @@ base 00010ba0
 000415e0 f code blamlibXboxCache_Profile:units.obj ?unit_get_camera_position@@YIXJPATreal_point3d@@@Z
 00041760 f none blamlibXboxCache_Profile:units.obj may11_sub_00041760
 00041840 f code blamlibXboxCache_Profile:units.obj ?unit_get_center_of_mass@@YIXJPATreal_point3d@@@Z
-00041870 f none blamlibXboxCache_Profile:units.obj may11_sub_00041870
+00041870 f none blamlibXboxCache_Profile:units.obj ?unit_get_aiming_unit_index@@YIJJ@Z
 000418f0 f ref blamlibXboxCache_Profile:units.obj ?unit_get_aiming_vector@@YIXJPATreal_vector3d@@@Z
 00041920 f ref blamlibXboxCache_Profile:units.obj ?unit_get_looking_vector@@YIXJPATreal_vector3d@@@Z
 00041950 f code blamlibXboxCache_Profile:units.obj ?unit_get_facing_vector@@YIXJPATreal_vector3d@@@Z
@@ -1073,7 +1075,7 @@ base 00010ba0
 00042ac0 f ref blamlibXboxCache_Profile:units.obj ?unit_get_weapon_count@@YIFJ@Z
 00042b30 f ref blamlibXboxCache_Profile:units.obj ?unit_approve_weapon_pickup@@YI_NJJ@Z
 00042b90 f none blamlibXboxCache_Profile:units.obj ?unit_get_grenade_count@@YIFJF@Z
-00042bc0 f none blamlibXboxCache_Profile:units.obj may11_sub_00042bc0
+00042bc0 f none blamlibXboxCache_Profile:units.obj ?unit_get_current_grenade_type@@YIFJ@Z
 00042be0 f none blamlibXboxCache_Profile:units.obj may11_sub_00042be0  # maybe ?unit_seat_update@@YIXJ@Z
 00042ed0 f code blamlibXboxCache_Profile:units.obj ?scripting_set_magic_base_seat@@YIXPBD@Z
 00042ee0 f none blamlibXboxCache_Profile:units.obj may11_sub_00042ee0
@@ -1403,7 +1405,7 @@ base 00010ba0
 0005ce00 f none blamlibXboxCache_Profile:rasterizer_xbox_water.obj ?rasterizer_water_set_visibility_for_window@@YIX_N@Z
 0005ce10 fs code blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_cinematics_time@@YIMXZ
 0005ce40 f none blamlibXboxCache_Profile:rasterizer_cinematics.obj may11_sub_0005ce40
-0005ce70 f none blamlibXboxCache_Profile:rasterizer_cinematics.obj may11_sub_0005ce70
+0005ce70 f none blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_script_screen_effect_get_value@@YIMF@Z
 0005cea0 f none blamlibXboxCache_Profile:rasterizer_cinematics.obj may11_sub_0005cea0
 0005cee0 f ref blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_screen_effect_set_convolution@@YIXFFMMM@Z
 0005cf60 f ref blamlibXboxCache_Profile:rasterizer_cinematics.obj ?rasterizer_screen_effect_set_filter@@YIXMMMM_NM@Z
@@ -1469,8 +1471,8 @@ base 00010ba0
 0005feb0 f none blamlibXboxCache_Profile:rasterizer_xbox_stencilshadow_draw.obj ?rasterizer_render_model_draw_shadow_caps@@YI_NPAGG0GPBUrender_model_section@@PBX@Z
 00060000 f none blamlibXboxCache_Profile:rasterizer_xbox_stencilshadow_draw.obj ?rasterizer_render_model_draw_stitches@@YI_NPAGGPBUrender_model_section@@PBX_N@Z
 000601c0 f none blamlibXboxCache_Profile:rasterizer_xbox_stencilshadow_draw.obj ?rasterizer_cluster_draw_stitches@@YI_NPBUstructure_cluster@@PBUstructure_cluster_data@@PAGG2G@Z
-00060250 f code blamlibXboxCache_Profile:rasterizer_xbox_submit.obj ?get_shader_start_index@c_gpu_frontend@@AAEJJP_N@Z
-00060300 f code blamlibXboxCache_Profile:rasterizer_xbox_submit.obj ?build_declarations@c_gpu_frontend@@AAEXPAUD3DVERTEXATTRIBUTEFORMAT@@@Z
+00060250 f code blamlibXboxCache_Profile:rasterizer_xbox_submit.obj ?get_shader_start_index@c_gpu_frontend@@AAEJJPA_N@Z
+00060300 f code blamlibXboxCache_Profile:rasterizer_xbox_submit.obj ?build_declarations@c_gpu_frontend@@AAEXPAU_D3DVERTEXATTRIBUTEFORMAT@@@Z
 000603f0 f code blamlibXboxCache_Profile:rasterizer_xbox_submit.obj ??0c_gpu_frontend@@QAE@XZ
 00060470 f code blamlibXboxCache_Profile:rasterizer_xbox_submit.obj ?set_shader_code@c_gpu_frontend@@QAEXJ@Z
 000604e0 f code blamlibXboxCache_Profile:rasterizer_xbox_submit.obj ?disable_streams@c_gpu_frontend@@QAEXXZ
@@ -1534,7 +1536,7 @@ base 00010ba0
 000629a0 fs none blamlibXboxCache_Profile:rasterizer_xbox_bitmaps.obj ?rasterizer_get_bitmap_type_from_texture_format@@YIXJ_NPAJPA_N@Z
 00062ad0 f code blamlibXboxCache_Profile:rasterizer_xbox_bitmaps.obj ?rasterizer_bitmap_changed@@YIXPAUbitmap_data@@@Z
 00062b10 f none blamlibXboxCache_Profile:rasterizer_xbox_bitmaps.obj ?rasterizer_build_fake_bitmap_from_texture@@YI_NPBXPAUbitmap_data@@@Z
-00062c00 f none blamlibXboxCache_Profile:rasterizer_xbox_bitmaps.obj may11_sub_00062c00
+00062c00 f none blamlibXboxCache_Profile:rasterizer_xbox_active_camouflage.obj ?rasterizer_active_camouflage_set_visibility@@YIX_N@Z
 00062c20 f none blamlibXboxCache_Profile:rasterizer_transparent_geometry.obj ?rasterizer_transparent_geometry_initialize@@YI_NXZ
 00062c80 f code blamlibXboxCache_Profile:rasterizer_transparent_geometry.obj ?rasterizer_transparent_geometry_begin@@YIXXZ
 00062ca0 f none blamlibXboxCache_Profile:rasterizer_transparent_geometry.obj ?rasterizer_transparent_geometry_new_node@@YIPAUs_rasterizer_transparent_node@@XZ
@@ -2213,7 +2215,7 @@ base 00010ba0
 00079cf0 f code blamlibXboxCache_Profile:render_visibility.obj ?rectangle_intersects_rectangle3d@@YI_NPBTreal_rectangle3d@@0@Z
 00079d50 f none blamlibXboxCache_Profile:render_visibility.obj may11_sub_00079d50
 00079d90 f code blamlibXboxCache_Profile:render_visibility.obj ?debug_pvs@@YIX_N@Z
-00079da0 f none blamlibXboxCache_Profile:render_visibility.obj may11_sub_00079da0
+00079da0 f none blamlibXboxCache_Profile:render_visibility.obj ?render_visible_clusters_iterate@@YIXP6IXJ@Z@Z
 00079dd0 f none blamlibXboxCache_Profile:render_visibility.obj may11_sub_00079dd0
 00079e20 f none blamlibXboxCache_Profile:render_visibility.obj may11_sub_00079e20
 00079e50 f ref blamlibXboxCache_Profile:render_visibility.obj ?render_lit_objects_iterate@@YIJP6IXJ_N00@Z@Z
@@ -2251,7 +2253,7 @@ base 00010ba0
 0007c3f0 f ref blamlibXboxCache_Profile:render_visibility.obj ?visit_subcluster@find_lit_or_shadow_casting_object_visitor@@QAEXJJJ_N@Z
 0007c7a0 f code blamlibXboxCache_Profile:render_visibility.obj ?render_visibility_box_should_be_carmack_reverse@@YI_NPBTreal_point3d@@PBTreal_rectangle3d@@@Z
 0007c7c0 f code blamlibXboxCache_Profile:render_visibility.obj ?visibility_cluster_visit_contents@@YIXJAAVfind_lit_or_shadow_casting_object_visitor@@_N1@Z
-0007c8d0 f none blamlibXboxCache_Profile:render_visibility.obj may11_sub_0007c8d0
+0007c8d0 f none blamlibXboxCache_Profile:render_visibility.obj ?render_visibility_compute@@YIXPBUrender_camera@@JPBUrender_projection@@@Z
 0007ca70 f code blamlibXboxCache_Profile:render_visibility.obj ?render_visibility_find_lit_objects@@YIXPBUlight_definition@@JJ@Z
 0007cbb0 f code blamlibXboxCache_Profile:render_visibility.obj ?render_visibility_find_shadow_casting_objects@@YIXPBUlight_definition@@JJ@Z
 0007ccc0 fs code blamlibXboxCache_Profile:collision_usage.obj ?collision_log_compare_users@@YAHPBX0@Z
@@ -2357,7 +2359,7 @@ base 00010ba0
 00080c50 fs code blamlibXboxCache_Profile:effects.obj ?effects_object_is_corpse@@YI_NJ@Z
 00080ca0 f none blamlibXboxCache_Profile:effects.obj may11_sub_00080ca0
 00080d70 f ref blamlibXboxCache_Profile:effects.obj ?effect_delete@@YI_NJ@Z
-00080e00 f none blamlibXboxCache_Profile:effects.obj may11_sub_00080e00
+00080e00 f none blamlibXboxCache_Profile:effects.obj ?effects_information_get@@YIXPAUeffects_information@@@Z
 00080e80 f none blamlibXboxCache_Profile:effects.obj may11_sub_00080e80
 00080f00 f none blamlibXboxCache_Profile:effects.obj may11_sub_00080f00
 00081000 f none blamlibXboxCache_Profile:effects.obj may11_sub_00081000  # maybe ?effect_random_angular_velocity@@YIXPAKPBUeffect_datum@@PATreal_vector3d@@MMKK@Z
@@ -2433,7 +2435,7 @@ base 00010ba0
 00085b60 f code blamlibXboxCache_Profile:render_objects.obj ?render_objects_initialize_for_new_map@@YIXXZ
 00085b70 f code blamlibXboxCache_Profile:render_objects.obj ?render_objects_dispose_from_old_map@@YIXXZ
 00085b90 f code blamlibXboxCache_Profile:render_objects.obj ?render_objects_dispose@@YIXXZ
-00085ba0 f none blamlibXboxCache_Profile:render_objects.obj may11_sub_00085ba0
+00085ba0 f none blamlibXboxCache_Profile:render_objects.obj ?render_objects_prepare_for_window@@YIXXZ
 00085c40 f none blamlibXboxCache_Profile:render_objects.obj may11_sub_00085c40
 00085db0 f ref blamlibXboxCache_Profile:render_objects.obj ?render_object_should_be_visible@@YI_NJPA_N@Z
 00085e10 f code blamlibXboxCache_Profile:render_objects.obj ?render_object_should_be_lit@@YI_NJPBUlight_definition@@JJPA_N@Z
@@ -2444,7 +2446,7 @@ base 00010ba0
 00086090 f none blamlibXboxCache_Profile:render_objects.obj may11_sub_00086090
 00086130 f none blamlibXboxCache_Profile:render_objects.obj may11_sub_00086130
 00086190 f none blamlibXboxCache_Profile:render_objects.obj may11_sub_00086190
-00086270 f none blamlibXboxCache_Profile:render_objects.obj may11_sub_00086270
+00086270 f none blamlibXboxCache_Profile:render_objects.obj ?render_objects_submit_visible_objects@@YIXJ@Z
 00086290 fs ref blamlibXboxCache_Profile:render_objects.obj ?render_objects_submit_lit_object@@YIXJ_N00@Z
 000864f0 f code blamlibXboxCache_Profile:render_objects.obj ?render_objects_submit_lit_objects@@YIXPBUlight_definition@@JJ@Z
 00086550 fs code blamlibXboxCache_Profile:render_objects.obj ?interpolate_pixel32@@YIXPAK0M@Z
@@ -2473,7 +2475,7 @@ base 00010ba0
 000876e0 f code blamlibXboxCache_Profile:object_lights.obj ?light_build_visibility_projections@@YIXPBUlight_state@@PBUlight_geometry@@PAUvisibility_projection@@PAJ@Z
 00087e30 fs place blamlibXboxCache_Profile:object_lights.obj ?light_submit_lens_flares@@YIXJ@Z
 00088080 fs code blamlibXboxCache_Profile:object_lights.obj ?lights_submit_cluster_lens_flares@@YIXJ@Z
-00088280 f none blamlibXboxCache_Profile:object_lights.obj may11_sub_00088280
+00088280 f none blamlibXboxCache_Profile:object_lights.obj ?lights_submit_lens_flares@@YIXXZ
 000882a0 f code blamlibXboxCache_Profile:object_lights.obj ?light_particle@@YIXPBTreal_point3d@@PATreal_rgb_color@@1_N@Z
 000882e0 f none blamlibXboxCache_Profile:object_lights.obj may11_sub_000882e0  # maybe ?lights_distant_lighting_at_point@@YIJJPBTreal_point3d@@PAUrender_radiosity@@@Z
 00088d50 f none blamlibXboxCache_Profile:object_lights.obj may11_sub_00088d50
@@ -2502,7 +2504,7 @@ base 00010ba0
 0008b490 fs ref blamlibXboxCache_Profile:object_lights.obj ?light_new_from_scenario@@YIJJJ_NPBUs_scenario_light@@@Z
 0008b740 f code blamlibXboxCache_Profile:object_lights.obj ?lights_place@@YIXJ@Z
 0008b7d0 f none blamlibXboxCache_Profile:object_lights.obj may11_sub_0008b7d0
-0008c040 f none blamlibXboxCache_Profile:object_lights.obj may11_sub_0008c040
+0008c040 f none blamlibXboxCache_Profile:object_lights.obj ?lights_update@@YIXXZ
 0008c1a0 f code blamlibXboxCache_Profile:render_sky.obj ?render_sky_prepare_for_window@@YIXXZ
 0008c220 f code blamlibXboxCache_Profile:render_sky.obj ?render_sky_submit_lens_flares@@YIXXZ
 0008c490 f code blamlibXboxCache_Profile:render_sky.obj ?render_sky@@YIXXZ
@@ -2530,16 +2532,16 @@ base 00010ba0
 0008d270 f code blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?rasterizer_decal_vertices_new@@YIJJ@Z
 0008d280 f code blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?rasterizer_decal_vertices_lock@@YIPAXJJ@Z
 0008d2c0 f code blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?rasterizer_decal_vertices_delete@@YIXJ@Z
-0008d2d0 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008d2d0
-0008d560 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008d560
-0008d770 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008d770
+0008d2d0 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?rasterizer_decals_begin@@YIXJ@Z
+0008d560 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?rasterizer_decals_draw@@YIXJ@Z
+0008d770 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?rasterizer_decals_end@@YIXXZ
 0008d7c0 f code blamlibXboxCache_Profile:rasterizer_xbox_draw.obj ?rasterizer_pass_begin@@YIXJ@Z
-0008d860 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008d860
+0008d860 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?rasterizer_environment_draw@@YIXJ@Z
 0008d9a0 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008d9a0
 0008daa0 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008daa0
 0008dd20 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008dd20
 0008de20 f code blamlibXboxCache_Profile:rasterizer_xbox_draw.obj ?rasterizer_pass_end@@YIXXZ
-0008df20 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008df20
+0008df20 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?rasterizer_pass_needs_geometry@@YI_NXZ
 0008df50 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008df50
 0008e010 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008e010
 0008e080 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008e080
@@ -2553,14 +2555,14 @@ base 00010ba0
 0008e780 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008e780
 0008e850 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008e850
 0008e920 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008e920
-0008e9a0 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008e9a0
-0008ed20 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008ed20
+0008e9a0 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?render_layer_begin@@YI_NJ@Z
+0008ed20 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?render_layer_draw@@YIXXZ
 0008ee00 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008ee00
 0008eed0 fs code blamlibXboxCache_Profile:rasterizer_xbox_models.obj ?rasterizer_stencilshadow_bumpmaps_get_register@@YI_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z
 0008eed0 fs code blamlibXboxCache_Profile:rasterizer_xbox_models.obj ?rasterizer_stencilshadow_lightmaps_get_register@@YI_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z
 0008eed0 fs code blamlibXboxCache_Profile:render_layers.obj ?rasterizer_stencilshadow_bumpmaps_get_register@@YI_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z
 0008eed0 fs code blamlibXboxCache_Profile:render_layers.obj ?render_layer_lightmap_diffuse_get_register@@YI_NJPBTreal_rectangle2d@@PBTreal_point2d@@PATreal_vector4d@@PAX@Z
-0008ef10 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj may11_sub_0008ef10
+0008ef10 f none blamlibXboxCache_Profile:rasterizer_xbox_decals.obj ?render_layer_end@@YIXXZ
 0008f210 f code blamlibXboxCache_Profile:render_cameras.obj ?render_view_compute_arrangement@@YIXJPATpoint2d@@@Z
 0008f250 f code blamlibXboxCache_Profile:render_cameras.obj ?render_view_compute_placement@@YIXJJPBTpoint2d@@PAT1@1@Z
 0008f2b0 f code blamlibXboxCache_Profile:render_cameras.obj ?render_view_compute_fullscreen_bounds@@YIXPATrectangle2d@@0@Z
@@ -2647,7 +2649,7 @@ base 00010ba0
 00096230 f none blamlibXboxCache_Profile:particle_systems.obj may11_sub_00096230  # maybe ?particle_systems_initialize_for_new_structure_bsp@@YIXXZ
 00096360 f none blamlibXboxCache_Profile:particle_systems.obj may11_sub_00096360
 00096490 f code blamlibXboxCache_Profile:particle_systems.obj ?particle_systems_update@@YIXM@Z
-000964f0 f none blamlibXboxCache_Profile:particle_systems.obj may11_sub_000964f0
+000964f0 f none blamlibXboxCache_Profile:particle_systems.obj ?particle_systems_render@@YIXXZ
 00096580 f none blamlibXboxCache_Profile:particle_systems.obj may11_sub_00096580
 00096660 f none blamlibXboxCache_Profile:particle_systems.obj may11_sub_00096660
 00096810 fs code blamlibXboxCache_Profile:render_particles.obj ?compare_rendered_particles@@YAHPBX0@Z
@@ -2669,7 +2671,7 @@ base 00010ba0
 000978e0 fs ref blamlibXboxCache_Profile:render_submit.obj ?render_submit_model@@YIXJJ@Z
 00097d70 fs code blamlibXboxCache_Profile:render_submit.obj ?render_submit_models@@YIXJ@Z
 00097dd0 f none blamlibXboxCache_Profile:render_submit.obj may11_sub_00097dd0
-000980c0 f none blamlibXboxCache_Profile:render_submit.obj may11_sub_000980c0
+000980c0 f none blamlibXboxCache_Profile:render_submit.obj ?render_submit_scene@@YIXJ@Z
 00098120 f none blamlibXboxCache_Profile:render_submit.obj may11_sub_00098120
 00098130 f code blamlibXboxCache_Profile:render_structure.obj ?render_structure_find_camera@@YI_NPBUrender_camera@@PAJ1@Z
 00098190 f code blamlibXboxCache_Profile:render_structure.obj ?render_structure_find_mirror@@YI_NPBUrender_camera@@PBUrender_projection@@JPAUrender_mirror@@@Z
@@ -2678,7 +2680,7 @@ base 00010ba0
 000985e0 f code blamlibXboxCache_Profile:render_structure.obj ?render_structure_get_clusters@@YIJJJPAJ0PAPBK1@Z
 000986f0 f code blamlibXboxCache_Profile:render_structure.obj ?structure_material_enumerate_strip_sections@@YIXPBUstructure_cluster@@PBUstructure_cluster_data@@PBUgeometry_part@@PBJP6IX012JJJPAX@Z4@Z
 000987d0 f none blamlibXboxCache_Profile:render_structure.obj may11_sub_000987d0
-00098b20 f none blamlibXboxCache_Profile:render_structure.obj may11_sub_00098b20
+00098b20 f none blamlibXboxCache_Profile:render_structure.obj ?render_structure_build_visible_geometry@@YIXJ@Z
 00098b80 f none blamlibXboxCache_Profile:render_structure.obj may11_sub_00098b80
 00098bf0 f none blamlibXboxCache_Profile:render_structure.obj may11_sub_00098bf0
 00098c00 f none blamlibXboxCache_Profile:render_structure.obj may11_sub_00098c00
@@ -2811,7 +2813,7 @@ base 00010ba0
 000a3d20 f ref blamlibXboxCache_Profile:hs_runtime.obj ?hs_runtime_reset_time@@YIXJ@Z
 000a3dc0 f code blamlibXboxCache_Profile:hs_runtime.obj ?hs_runtime_dispose@@YIXXZ
 000a3dd0 f none blamlibXboxCache_Profile:hs_runtime.obj ?expression_get_function_name@@YIPBDJJ@Z
-000a3e70 f code blamlibXboxCache_Profile:scenario.obj ?render_debug_trigger_volumes@@YIXXZ
+000a3e70 f code blamlibXboxCache_Profile:hs_runtime.obj ?render_debug_trigger_volumes@@YIXXZ
 000a4250 f none blamlibXboxCache_Profile:hs_runtime.obj may11_sub_000a4250
 000a42e0 f code blamlibXboxCache_Profile:hs_runtime.obj ?hs_thread_delete@@YIXJ@Z
 000a42f0 f none blamlibXboxCache_Profile:hs_runtime.obj ?hs_thread_format@@YIPBDJ@Z
@@ -2923,7 +2925,9 @@ base 00010ba0
 000ab0f0 f none blamlibXboxCache_Profile:physics_model_definitions.obj ??1hkBvTreeShape@@MAE@XZ
 000ab150 f none blamlibXboxCache_Profile:physics_model_definitions.obj ?castRay@hkShape@@UBEHABVhkVector4@@0AAUhkRayResults@1@@Z
 000ab160 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?current_size@c_ring_stream@@QBEJXZ
+000ab160 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?getShapeCollection@hkBvTreeShape@@QBEPBVhkShapeCollection@@XZ
 000ab160 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?trailing_edge@c_sliding_window@@QBEJXZ
+000ab160 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?getShapeCollection@hkBvTreeShape@@QBEPBVhkShapeCollection@@XZ
 000ab170 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?physics_model_get_shape_from_type_and_index@@YIPAVhkShape@@PBUs_physics_model_definition@@FF@Z
 000ab230 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?getSecondaryType@hkConvexShape@@UBE?AW4hkShapeType@@XZ
 000ab240 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?getPlaneEquations@hkConvexShape@@UBEXABVhkRotation@@ABVhkVector4@@AAV?$hkArray@VhkVector4@@@@@Z
@@ -3180,7 +3184,7 @@ base 00010ba0
 000bb810 f ref blamlibXboxCache_Profile:weapons.obj ?weapon_get_zoom_magnification@@YIMJF@Z
 000bb8f0 f code blamlibXboxCache_Profile:weapons.obj ?weapon_get_field_of_view@@YIMJMF@Z
 000bb940 f ref blamlibXboxCache_Profile:weapons.obj ?weapon_is_flag@@YI_NJ@Z
-000bb980 f none blamlibXboxCache_Profile:weapons.obj may11_sub_000bb980
+000bb980 f none blamlibXboxCache_Profile:weapons.obj ?weapon_prevents_grenade_throwing@@YI_NJ@Z
 000bb9d0 f none blamlibXboxCache_Profile:weapons.obj may11_sub_000bb9d0
 000bba00 f none blamlibXboxCache_Profile:weapons.obj may11_sub_000bba00
 000bba50 f none blamlibXboxCache_Profile:weapons.obj may11_sub_000bba50
@@ -4017,13 +4021,13 @@ base 00010ba0
 000f0d90 f code blamlibXboxCache_Profile:hud_weapon.obj ?hud_build_weapon_state@@YIXJPAJPAPAUweapon_definition@@PAUweapon_interface_state@@0PA_N@Z
 000f0f50 f code blamlibXboxCache_Profile:hud_weapon.obj ?scripted_hud_show_crosshair@@YIX_N@Z
 000f0f80 f code blamlibXboxCache_Profile:hud_weapon.obj ?scripted_hud_show_ammo@@YIX_N@Z
-000f0fb0 f none blamlibXboxCache_Profile:hud_weapon.obj may11_sub_000f0fb0
-000f1000 f none blamlibXboxCache_Profile:hud_weapon.obj may11_sub_000f1000
+000f0fb0 f none blamlibXboxCache_Profile:hud_weapon.obj ?play_weapon_hud_sounds@@YIXJJPAUweapon_interface_state@@@Z
+000f1000 f none blamlibXboxCache_Profile:hud_weapon.obj ?render_grenade_hud@@YIXJJ@Z
 000f1230 f code blamlibXboxCache_Profile:hud_weapon.obj ?hud_build_weapon_screen_effect@@YI_NJPAUrasterizer_screen_effect_parameters@@@Z
-000f1600 f none blamlibXboxCache_Profile:hud_weapon.obj may11_sub_000f1600
-000f1d70 f none blamlibXboxCache_Profile:hud_weapon.obj may11_sub_000f1d70
+000f1600 f none blamlibXboxCache_Profile:hud_weapon.obj ?crosshairs_draw@@YIXJJJJPAUweapon_interface_state@@@Z
+000f1d70 f none blamlibXboxCache_Profile:hud_weapon.obj ?crosshairs_update@@YIXJJJJPAUweapon_interface_state@@@Z
 000f21f0 f none blamlibXboxCache_Profile:hud_weapon.obj ?hud_update_weapon@@YIXJ@Z
-000f2280 f none blamlibXboxCache_Profile:hud_weapon.obj may11_sub_000f2280
+000f2280 f none blamlibXboxCache_Profile:hud_weapon.obj ?render_weapon_hud@@YIXJJPBUweapon_definition@@PBUweapon_interface_state@@PBF22@Z
 000f2e40 f none blamlibXboxCache_Profile:hud_weapon.obj ?hud_render_weapon_interface@@YIXJ@Z
 000f2f40 f code blamlibXboxCache_Profile:hud_unit.obj ?hud_initialize_unit_interface@@YIXXZ
 000f2f60 f code blamlibXboxCache_Profile:hud_unit.obj ?hud_initialize_unit_interface_for_new_map@@YIXXZ
@@ -4083,17 +4087,17 @@ base 00010ba0
 000f7dc0 f code blamlibXboxCache_Profile:collision_features.obj ?render_debug_collision_features@@YIXPBUcollision_feature_list@@@Z
 000f7e60 f code blamlibXboxCache_Profile:aim_assist.obj ?compute_attenuation@@YIMMM@Z
 000f7ec0 fs code blamlibXboxCache_Profile:aim_assist.obj ?aim_assist_clear_line_of_sight@@YI_NPBTreal_point3d@@0JJ@Z
-000f7f90 f none blamlibXboxCache_Profile:aim_assist.obj may11_sub_000f7f90
-000f8110 f none blamlibXboxCache_Profile:aim_assist.obj may11_sub_000f8110
+000f7f90 f none blamlibXboxCache_Profile:aim_assist.obj ?unit_get_aim_assist_parameters@@YI_NJFPAUaim_assist_parameters@@PAUs_aim_assist_behavior@@@Z
+000f8110 f none blamlibXboxCache_Profile:aim_assist.obj ?pin_aiming_for_player@@YI_NJ@Z
 000f8160 fs code blamlibXboxCache_Profile:aim_assist.obj ?object_compute_autoaim_target@@YIXJPBTreal_point3d@@PBTreal_vector3d@@PAT1@@Z
 000f8320 fs code blamlibXboxCache_Profile:aim_assist.obj ?compare_targets@@YAHPBX0@Z
-000f83b0 f none blamlibXboxCache_Profile:aim_assist.obj may11_sub_000f83b0
-000f8430 f none blamlibXboxCache_Profile:aim_assist.obj may11_sub_000f8430  # maybe ?player_aim_assist_find_targeted_player@@YIJJ@Z
-000f8600 f none blamlibXboxCache_Profile:aim_assist.obj may11_sub_000f8600  # maybe ?aim_assist_compute_target@@YI_NPBUaim_assist_parameters@@JPBTreal_point3d@@PBTreal_vector3d@@PAUaim_assist_target@@@Z
+000f83b0 f none blamlibXboxCache_Profile:aim_assist.obj ?find_targeted_player_callback@@YI_NJPAX@Z
+000f8430 f none blamlibXboxCache_Profile:aim_assist.obj ?player_aim_assist_find_targeted_player@@YIJJ@Z
+000f8600 f none blamlibXboxCache_Profile:aim_assist.obj ?aim_assist_compute_target@@YI_NPBUaim_assist_parameters@@JPBTreal_point3d@@PBTreal_vector3d@@PAUaim_assist_target@@@Z
 000f87b0 fs ref blamlibXboxCache_Profile:aim_assist.obj ?find_aim_assist_targets_recursive@@YIFPBUaim_assist_parameters@@JPBTreal_point3d@@PBTreal_vector3d@@MMMJFFPAUaim_assist_target@@@Z
 000f8950 fs code blamlibXboxCache_Profile:aim_assist.obj ?find_aim_assist_targets@@YIFPBUaim_assist_parameters@@FPBTreal_point3d@@PBTreal_vector3d@@JFFPAUaim_assist_target@@@Z
 000f8ab0 fs code blamlibXboxCache_Profile:aim_assist.obj ?aim_assist_compute@@YI_NPBUaim_assist_parameters@@PBTreal_point3d@@PBTreal_vector3d@@JFPAUaim_assist_target@@@Z
-000f8b80 f none blamlibXboxCache_Profile:aim_assist.obj may11_sub_000f8b80
+000f8b80 f none blamlibXboxCache_Profile:aim_assist.obj ?player_aim_projectile@@YIJJPBTreal_point3d@@PATreal_vector3d@@@Z
 000f8f60 f none blamlibXboxCache_Profile:aim_assist.obj ?player_aim_assist@@YIJJPAM0PAUs_aim_assist_result@@@Z
 000f91d0 f code blamlibXboxCache_Profile:game_statistics.obj ?game_statistics_start@@YIXXZ
 000f91e0 f code blamlibXboxCache_Profile:game_statistics.obj ?game_statistics_record_kill@@YIXJJJF@Z
@@ -5958,7 +5962,7 @@ base 00010ba0
 00140f70 fs code blamlibXboxCache_Profile:sector.obj ?recursive_traverse_sector_bsp2d_node@@YIJJPBTreal_point2d@@PBUpathfinding_data@@@Z
 00140fc0 f ref blamlibXboxCache_Profile:sector.obj ?pathfinding_find_bsp2d_ref@@YIPBUbsp2d_ref@@PBUpathfinding_data@@JJK@Z
 00141070 f code blamlibXboxCache_Profile:sector.obj ?runtime_link_iterator_new@@YIXPAUruntime_link_iterator@@PBUpathfinding_data@@J_N@Z
-001410d0 f none blamlibXboxCache_Profile:sector.obj may11_sub_001410d0  # maybe ?runtime_link_iterator_next@@YIPAUsector_link@@PAUruntime_link_iterator@@@Z
+001410d0 f none blamlibXboxCache_Profile:sector.obj ?runtime_link_iterator_next@@YIPAUsector_link@@PAUruntime_link_iterator@@@Z
 00141180 f code blamlibXboxCache_Profile:sector.obj ?sector_link_between@@YIJJJ@Z
 00141280 f code blamlibXboxCache_Profile:sector.obj ?collision_surface_get_sector@@YIJJJKPBTreal_point3d@@@Z
 00141400 f none blamlibXboxCache_Profile:sector.obj may11_sub_00141400
@@ -6114,6 +6118,7 @@ base 00010ba0
 00148f40 f ref blamlibXboxCache_Profile:hs_library_external.obj ?netdebug_upload_file@@YIXPBD0P6IXPAX@Z1@Z
 00148f50 f code blamlibXboxCache_Profile:light_volumes.obj ?light_volumes_initialize@@YIXXZ
 00148f70 f code blamlibXboxCache_Profile:light_volumes.obj ?ai_conversation_update@@YIXXZ
+00148f70 f code blamlibXboxCache_Profile:files_windows.obj ?file_activity_debug_render@@YIXXZ
 00148f70 f code blamlibXboxCache_Profile:light_volumes.obj ?debug_key_play_animation@@YIXE@Z
 00148f70 f code blamlibXboxCache_Profile:light_volumes.obj ?tag_load_missing_tags_report@@YIXXZ
 00148f70 f code blamlibXboxCache_Profile:light_volumes.obj ?periodic_functions_initialize@@YIXXZ
@@ -7045,7 +7050,7 @@ base 00010ba0
 001b31d0 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b31d0
 001b3200 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3200
 001b3230 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3230
-001b3260 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3260
+001b3260 f none blamlibXboxCache_Profile:havok_shapes.obj ??1hkMoppBvTreeShape@@UAE@XZ
 001b32c0 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b32c0
 001b3330 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3330
 001b34d0 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b34d0
@@ -7057,7 +7062,7 @@ base 00010ba0
 001b3c10 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3c10
 001b3c90 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3c90
 001b3ca0 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3ca0
-001b3cb0 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3cb0
+001b3cb0 f none blamlibXboxCache_Profile:havok_shapes.obj ??1hkListShape@@UAE@XZ
 001b3d50 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3d50
 001b3dc0 f code blamlibXboxCache_Profile:havok_math.obj ?calcAabb@hkAabbUtil@@SAXABVhkTransform@@PBMHHAAVhkAabb@@@Z
 001b3e90 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b3e90
@@ -7067,7 +7072,7 @@ base 00010ba0
 001b4f60 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b4f60
 001b51d0 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b51d0
 001b53f0 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b53f0
-001b5400 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b5400
+001b5400 f none blamlibXboxCache_Profile:havok_shapes.obj ?removeReference@hkMoppCode@@QAEXXZ
 001b5420 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b5420
 001b54b0 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b54b0
 001b6230 f none blamlibXboxCache_Profile:havok_shapes.obj may11_sub_001b6230
@@ -7348,6 +7353,7 @@ base 00010ba0
 001fe5f0 d ref -:- _D3DDevice_InsertCallback@12
 001fe720 d ref -:- _D3DDevice_GetPushDistance@4
 001ff630 d ref -:- _D3DDevice_CreateTexture2@28
+001ff710 d ref -:- _D3DTexture_GetLevelDesc@12
 001ff770 d ref -:- _D3DTexture_LockRect@20
 001ff7b0 d ref -:- _D3DCubeTexture_LockRect@24
 001ff7c0 d ref -:- _D3DVolumeTexture_LockBox@20

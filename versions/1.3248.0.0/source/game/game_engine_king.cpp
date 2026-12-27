@@ -85,6 +85,7 @@ static short king_hill_indices[k_maximum_hills];
 
 /* ---------- code */
 
+
 void c_king_engine::player_activated(long player_index) const
 {
 	s_game_engine_event_data event_data;
@@ -576,3 +577,160 @@ void king_engine_update_scoring(void)
 		}
 	}
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+void c_king_engine::build_simulation_baseline(long state_data_size, void *state_data) const
+{
+	s_king_engine_state_data *king_state_data = (s_king_engine_state_data *)state_data;
+
+	match_assert(THIS_FILE, 700, state_data_size==sizeof(struct s_king_engine_state_data));
+	match_assert(THIS_FILE, 701, state_data);
+
+	memset(king_state_data, 0, sizeof(struct s_king_engine_state_data));
+	c_game_engine::build_global_baseline(&king_state_data->global_state);
+}
+
+#pragma pop_macro("memset")
+
+void c_king_engine::build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const
+{
+	s_king_engine_state_data *king_state_data = (s_king_engine_state_data *)state_data;
+	unsigned long actual_update_mask = 0;
+
+	match_assert(THIS_FILE, 720, update_mask);
+	match_assert(THIS_FILE, 721, *update_mask!=0);
+	match_assert(THIS_FILE, 722, state_data_size==sizeof(struct s_king_engine_state_data));
+	match_assert(THIS_FILE, 723, state_data);
+
+	{
+		unsigned long global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count);
+		if (global_update_mask)
+		{
+			c_game_engine::build_global_update(global_update_mask, &actual_update_mask, &king_state_data->global_state);
+		}
+	}
+
+	if (TEST_BIT(*update_mask, _simulation_king_update_hill_index_bit))
+	{
+		if (king_state_data->hill_index != king_globals->hill_index)
+		{
+			king_state_data->hill_index = (short)king_globals->hill_index;
+			SET_BIT(actual_update_mask, _simulation_king_update_hill_index_bit, true);
+		}
+	}
+
+	if (TEST_BIT(*update_mask, _simulation_king_update_players_in_hill_bit))
+	{
+		if (king_state_data->players_in_hill != king_globals->players_in_hill)
+		{
+			king_state_data->players_in_hill = king_globals->players_in_hill;
+			SET_BIT(actual_update_mask, _simulation_king_update_players_in_hill_bit, true);
+		}
+	}
+
+	*update_mask = actual_update_mask;
+}
+
+bool c_king_engine::apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const
+{
+	s_king_engine_state_data const *king_state_data = (s_king_engine_state_data const *)state_data;
+	bool update_success = true;
+	unsigned long global_update_mask;
+	bool global_success;
+
+	match_assert(THIS_FILE, 767, update_mask!=0);
+	match_assert(THIS_FILE, 768, state_data_size==sizeof(struct s_king_engine_state_data));
+	match_assert(THIS_FILE, 769, state_data);
+
+	global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count);
+	if (global_update_mask)
+	{
+		global_success = c_game_engine::apply_global_update(global_update_mask, &king_state_data->global_state);
+		update_success = update_success && global_success;
+	}
+
+	if (TEST_BIT(update_mask, _simulation_king_update_hill_index_bit))
+	{
+		if (king_globals->hill_index != king_state_data->hill_index)
+		{
+			king_globals->hill_index = king_state_data->hill_index;
+			king_globals->hill.initialize(king_globals->hill_index);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_king_update_players_in_hill_bit))
+	{
+		if (king_globals->players_in_hill != king_state_data->players_in_hill)
+		{
+			king_globals->players_in_hill = king_state_data->players_in_hill;
+		}
+	}
+
+	return update_success;
+}
+
+void c_king_engine::game_starting() const
+{
+}
+
+void c_king_engine::score_header_string(c_static_wchar_string<512> *text) const
+{
+	game_engine_get_universal_string(_string_id_mp_time, text);
+}
+
+long c_king_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_king_engine_globals;
+}
+
+void c_king_engine::promote_to_simulation_authority() const
+{
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_king_engine::initialize_for_new_map() const
+{
+	scenario *scenario = global_scenario_get();
+	short netpoint_index;
+
+	king_globals = &game_engine_globals->king_globals;
+	memset(king_globals, 0, sizeof(s_king_globals));
+	king_hill_count = 0;
+
+	for (netpoint_index = 0; netpoint_index < scenario->netgame_flags.count; netpoint_index++)
+	{
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_flags, netpoint_index, scenario_netpoint);
+		bool already_in_list = false;
+		short index;
+
+		if (netpoint->type < _netpoint_type_hill_first || netpoint->type > _netpoint_type_hill_last)
+		{
+			continue;
+		}
+
+		for (index = 0; index < king_hill_count; index++)
+		{
+			if (king_hill_indices[index] == netpoint->type - _netpoint_type_hill_first)
+			{
+				already_in_list = true;
+				break;
+			}
+		}
+
+		if (already_in_list)
+		{
+			continue;
+		}
+
+		king_hill_indices[king_hill_count] = netpoint->type - _netpoint_type_hill_first;
+		king_hill_count++;
+	}
+
+	return true;
+}
+
+#pragma pop_macro("memset")

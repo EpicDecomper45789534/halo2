@@ -138,3 +138,22 @@ long simulation_entity_type_from_object_creation(long object_definition_index, b
 
 	return entity_type;
 }
+
+long simulation_entity_get_gamestate_index(long entity_index)
+{
+	long gamestate_index = NONE;
+	if (entity_index != NONE)
+	{
+		c_simulation_world *world = simulation_get_world();
+		if (world->is_distributed())
+		{
+			c_simulation_entity_database *entity_database = world->get_entity_database();
+			s_simulation_entity *entity = entity_database->entity_try_and_get(entity_index);
+			if (entity)
+			{
+				gamestate_index = entity->gamestate_index;
+			}
+		}
+	}
+	return gamestate_index;
+}

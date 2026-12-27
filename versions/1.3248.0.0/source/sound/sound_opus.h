@@ -14,17 +14,18 @@ enum
 struct s_sound_opus_state
 {
 	OpusDecoder *decoder = NULL;
-	long channels;
+	long channels = 0;
 	long unknown0c;
-	long use_count;
+	long use_count = 0;
 };
 
 struct s_sound_opus_globals
 {
+	~s_sound_opus_globals();
 	int error;
 	long unknown04;
-	c_ring_buffer decoder_queue;
-	long block_indices[k_sound_opus_decoder_count];
+	c_ring_buffer decoder_queue{k_sound_opus_decoder_count};
+	long tag_indices[k_sound_opus_decoder_count];
 	s_sound_opus_state states[k_sound_opus_decoder_count];
 };
 

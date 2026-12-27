@@ -3,81 +3,72 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#undef memcpy
 #undef memset
-#undef csmemset
-#define csmemset memset
+#include "architect/architect_directories.h"
+#include "cache/cache_files.h"
 #include "camera/camera_scripting.h"
 #include "camera/dead_camera.h"
+#include "camera/director.h"
 #include "camera/editor_flying_camera.h"
 #include "camera/first_person_camera.h"
 #include "camera/flying_camera.h"
 #include "camera/following_camera.h"
+#include "camera/observer.h"
 #include "camera/orbiting_camera.h"
 #include "cseries/cseries_errors.h"
+#include "editor/editor_stubs.h"
+#include "game/game.h"
+#include "game/game_globals.h"
+#include "game/game_time.h"
+#include "game/player_cached_unit_data.h"
+#include "game/player_control.h"
+#include "game/players.h"
+#include "input/controllers.h"
+#include "input/input.h"
+#include "input/input_xbox.h"
 #include "main/console.h"
 #include "math/real_math.h"
+#include "physics/collision_usage.h"
+#include "saved_games/game_state.h"
+#include "scenario/scenario.h"
 #include "tag_files/files.h"
+#include "tag_files/string_ids.h"
+#include "tag_files/tag_groups.h"
+#include "units/unit_animation.h"
+#include "units/unit_definitions.h"
+#include "units/units.h"
 
 #include <stdio.h>
 
-extern "C"
+extern "C" int fscanf_s(FILE *, const char *, ...);
+
+struct s_shell_launch_parameters
 {
-	float __cdecl powf(float x, float y);
-}
+	byte flags;
+	byte flags_high;
+};
+
+s_shell_launch_parameters const *shell_get_launch_parameters(void);
+bool shell_has_external_host(void);
+void *shell_get_game_engine(void);
+bool input_host_is_using_gamepad(e_controller_index controller_index);
+
+class c_report_directory
+{
+public:
+	c_report_directory();
+	char const *get_path();
+	char const *get_path(char const *name);
+
+private:
+	char m_path[260];
+	char m_full_path[260];
+};
 
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\camera\\director.cpp"
-#define STATIC_ARRAYS_H "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\static_arrays.h"
-
-#define UNIT_DEFINITION_TAG 'unit'
-#define k_camera_filename_format "%s%s_%s.txt"
-
-enum e_director_perspective
-{
-	_director_perspective_first_person = 0,
-	_director_perspective_third_person,
-	_director_perspective_scripted,
-	_director_perspective_neutral,
-	k_number_of_director_perspectives
-};
-
-enum e_director_mode
-{
-	_director_mode_game = 0,
-	_director_mode_netgame,
-	_director_mode_editor,
-	_director_mode_scripted,
-	_director_mode_script_camera_record,
-	k_director_game_modes_count
-};
-
-enum e_seat_state
-{
-	_not_in_seat = 0,
-	_entering_seat,
-	_seat_idle,
-	_exiting_seat,
-	_seat_third_person_weapon
-};
-
-enum e_camera_control_flags
-{
-	_camera_control_forward_bit = 0,
-	_camera_control_reverse_bit,
-	_camera_control_left_bit,
-	_camera_control_right_bit,
-	_camera_control_up_bit,
-	_camera_control_down_bit,
-	_camera_control_roll_left_bit,
-	_camera_control_roll_right_bit,
-	k_number_of_camera_control_flags
-};
-
-enum
-{
-	k_director_camera_data_size = 64
-};
 
 enum e_director_camera
 {
@@ -104,123 +95,6 @@ enum
 	k_number_of_director_script_camera_record_camera_modes = 4
 };
 
-enum e_unit_seat_flags
-{
-	_unit_seat_invisible_bit = 0,
-	_unit_seat_locked_bit,
-	_unit_seat_driver_bit,
-	_unit_seat_gunner_bit,
-	_unit_seat_third_person_camera_bit,
-	_unit_seat_allows_weapons_bit,
-	_unit_seat_third_person_on_enter_bit,
-	NUMBER_OF_UNIT_SEAT_FLAGS
-};
-
-enum
-{
-	_object_type_biped = 0,
-	_object_type_vehicle = 1,
-	_object_mask_unit = (1 << _object_type_biped) | (1 << _object_type_vehicle),
-	_object_mask_all = 0xffffffff
-};
-
-enum
-{
-	_player_initial_spawn_bit = 3
-};
-
-enum
-{
-	_collision_period_camera = 6
-};
-
-enum
-{
-	_observer_command_valid_bit = 0,
-	_observer_time_valid_bit = 0,
-	_observer_time_force_bit = 1,
-	k_observer_parameters_count = 6,
-	k_observer_real_parameters_count = 16
-};
-
-enum string_id
-{
-	_string_id_exit = 0x0400004a
-};
-
-enum e_mouse_button
-{
-	_mouse_button_left = 0,
-	_mouse_button_middle,
-	_mouse_button_right
-};
-
-enum e_input_key_code
-{
-	_key_backspace = 0x08,
-	_key_tab = 0x09,
-	_key_a = 0x41,
-	_key_d = 0x44,
-	_key_f = 0x46,
-	_key_g = 0x47,
-	_key_r = 0x52,
-	_key_s = 0x53,
-	_key_t = 0x54,
-	_key_w = 0x57,
-	_key_left_shift = 0xa2
-};
-
-enum e_controller_index
-{
-	_controller0 = 0,
-	_controller1,
-	_controller2,
-	_controller3,
-	k_number_of_controllers,
-	k_no_controller = NONE,
-	k_any_controller = 0xFF
-};
-
-enum e_gamepad_button
-{
-	FIRST_GAMEPAD_ANALOG_BUTTON = 0,
-	_gamepad_analog_button_left_trigger = FIRST_GAMEPAD_ANALOG_BUTTON,
-	_gamepad_analog_button_right_trigger,
-	NUMBER_OF_GAMEPAD_ANALOG_BUTTONS,
-
-	FIRST_GAMEPAD_BINARY_BUTTON = NUMBER_OF_GAMEPAD_ANALOG_BUTTONS,
-	_gamepad_binary_button_dpad_up = FIRST_GAMEPAD_BINARY_BUTTON,
-	_gamepad_binary_button_dpad_down,
-	_gamepad_binary_button_dpad_left,
-	_gamepad_binary_button_dpad_right,
-	_gamepad_binary_button_start,
-	_gamepad_binary_button_back,
-	_gamepad_binary_button_left_thumb,
-	_gamepad_binary_button_right_thumb,
-	_gamepad_analog_button_white,
-	_gamepad_analog_button_black,
-	_gamepad_analog_button_a,
-	_gamepad_analog_button_b,
-	_gamepad_analog_button_x,
-	_gamepad_analog_button_y,
-	NUMBER_OF_GAMEPAD_BUTTONS,
-
-	NUMBER_OF_GAMEPAD_BINARY_BUTTONS = NUMBER_OF_GAMEPAD_BUTTONS - FIRST_GAMEPAD_BINARY_BUTTON
-};
-
-enum e_gamepad_stick
-{
-	_gamepad_stick_left = 0,
-	_gamepad_stick_right,
-	NUMBER_OF_GAMEPAD_STICKS
-};
-
-enum
-{
-	k_maximum_players = 16,
-	k_number_of_users = 4
-};
-
 static real const friction = 5.0f;
 static real const acceleration_scale = 25.0f;
 
@@ -239,280 +113,9 @@ static short const director_script_camera_record_camera_modes[k_number_of_direct
 	_camera_orbiting
 };
 
-/* ---------- macros */
-
-#define TEST_FLAG(flags, bit) (((flags) & FLAG(bit)) != 0)
-#define SET_FLAG(flags, bit, value) ((value) ? ((flags) |= FLAG(bit)) : ((flags) &= ~FLAG(bit)))
-#define MAX(a, b) ((a) > (b) ? (a) : (b))
-#define NUMBEROF(arr) (sizeof(arr) / sizeof((arr)[0]))
-#define VALID_REAL(r) (((*(unsigned long const *)&(r)) & 0x7f800000UL) != 0x7f800000UL)
-
-#define TAG_BLOCK_GET_ELEMENT(block, index, type) \
-	((type *)tag_block_get_element_with_size(block, index, sizeof(type)))
-
-#define unit_definition_get(index) ((unit_definition *)tag_get(UNIT_DEFINITION_TAG, index))
-#define object_get(index) ((object_datum *)object_get_and_verify_type(index, _object_mask_all))
-#define unit_get(index) ((unit_datum *)object_get_and_verify_type(index, _object_mask_unit))
-#define unit_try_and_get(index) ((unit_datum *)object_try_and_get_and_verify_type(index, _object_mask_unit))
-#define player_get(index) ((player_datum *)datum_get(player_data, index))
-
-/* ---------- helpers */
-
-template<typename t_type, typename t_storage_type, long k_maximum_count>
-class c_director_flags
-{
-public:
-	void clear()
-	{
-		m_flags = 0;
-	}
-
-	bool valid_bit(t_type bit) const
-	{
-		return bit >= 0 && bit < k_maximum_count;
-	}
-
-	bool test(t_type bit) const
-	{
-		match_assert(STATIC_ARRAYS_H, 1454, valid_bit(bit));
-
-		return (m_flags & static_cast<t_storage_type>(static_cast<t_storage_type>(1) << bit)) != 0;
-	}
-
-	void set(t_type bit, bool value)
-	{
-		match_assert(STATIC_ARRAYS_H, 1477, valid_bit(bit));
-
-		if (value)
-		{
-			m_flags |= FLAG(bit);
-		}
-		else
-		{
-			m_flags &= ~FLAG(bit);
-		}
-	}
-
-private:
-	t_storage_type m_flags;
-};
-
-template<typename t_type, typename t_storage_type, long k_maximum_count>
-class c_director_flags_no_init
-{
-public:
-	bool test(t_type bit) const
-	{
-		return (m_flags >> bit) & 1;
-	}
-
-private:
-	t_storage_type m_flags;
-};
+#define k_camera_filename_format "%s%s_%s.txt"
 
 /* ---------- types */
-
-typedef c_director_flags<e_camera_control_flags, unsigned short, k_number_of_camera_control_flags> c_camera_control_flags;
-
-struct s_camera_control
-{
-	long user_index;
-	bool active;
-	real seconds_elapsed;
-	real_euler_angles3d facing_delta;
-	real_vector3d position_delta;
-	real wheel_delta;
-
-	/* true in the frame the button of the debug gamepad goes down */
-	bool button_a_pressed;
-	bool button_b_pressed;
-	bool button_x_pressed;
-	bool button_y_pressed;
-};
-
-typedef void (*camera_update_proc)(void *camera, s_camera_control const *controls, s_observer_command *result);
-
-struct tag_block
-{
-	long count;
-	long address;
-};
-
-struct s_data_array;
-struct scenario;
-class c_report_directory
-{
-public:
-	c_report_directory();
-	char const *get_path();
-
-private:
-	byte m_data[0x208];
-};
-
-struct s_observer_command
-{
-	long flags;
-	union
-	{
-		struct
-		{
-			real_point3d focus_position;
-			real_vector3d focus_offset;
-			real_point2d view_offset;
-			real focus_distance;
-			real horizontal_field_of_view;
-			real_vector3d forward;
-			real_vector3d up;
-		};
-		real parameters[k_observer_real_parameters_count];
-	};
-	real_vector3d focus_velocity;
-	byte focus_space[0x34];
-	long relative_space_identifier;
-	real field_of_view_override;
-	real timer;
-	union
-	{
-		struct
-		{
-			byte position_flags;
-			byte focus_offset_flags;
-			byte view_offset_flags;
-			byte distance_flags;
-			byte field_of_view_flags;
-			byte orientation_flags;
-		};
-		byte parameter_flags[k_observer_parameters_count];
-	};
-	union
-	{
-		struct
-		{
-			real position_timer;
-			real focus_offset_timer;
-			real view_offset_timer;
-			real distance_timer;
-			real field_of_view_timer;
-			real orientation_timer;
-		};
-		real parameter_timers[k_observer_parameters_count];
-	};
-};
-
-struct s_observer_result
-{
-	real_point3d position;
-	byte pad0[0x14];
-	real_vector3d forward;
-	real_vector3d up;
-	real horizontal_field_of_view;
-	byte pad1[0x24];
-};
-
-struct s_game_globals_camera
-{
-	byte pad0[0x08];
-	real default_change_pause;
-	real first_person_change_pause;
-	real following_camera_change_pause;
-};
-
-struct s_game_globals
-{
-	byte pad0[0xe8];
-	tag_block camera;
-};
-
-struct unit_seat
-{
-	c_director_flags_no_init<e_unit_seat_flags, unsigned long, NUMBER_OF_UNIT_SEAT_FLAGS> flags;
-	byte pad0[0xac];
-};
-
-struct unit_definition
-{
-	byte pad0[0x1c8];
-	struct
-	{
-		tag_block seats;
-	} unit;
-};
-
-struct object_datum
-{
-	long definition_index;
-	struct
-	{
-		byte pad0[0x10];
-		long parent_object_index;
-		byte pad1[0x92];
-		byte type;
-	} object;
-};
-
-struct unit_datum
-{
-	long definition_index;
-	struct
-	{
-		byte pad0[0x10];
-		long parent_object_index;
-	} object;
-	struct
-	{
-		byte pad0[0x120];
-		c_director_flags_no_init<long, unsigned long, 32> flags;
-		byte pad1[0x04];
-		long player_index;
-		byte pad2[0xcc];
-		short parent_seat_index;
-		byte pad3[0x14];
-		char current_weapon_index;
-	} unit;
-};
-
-struct s_cached_unit_data
-{
-	bool valid;
-	byte pad0[0x07];
-	real_point3d camera_position;
-	real_vector3d camera_forward;
-};
-
-struct player_datum
-{
-	byte pad0[0x06];
-	byte flags_byte6;
-	byte pad1[0x1d];
-	e_controller_index controller_index;
-	short user_index;
-	byte pad2[0x02];
-	long unit_index;
-};
-
-struct gamepad_state
-{
-	byte analog_buttons[NUMBER_OF_GAMEPAD_ANALOG_BUTTONS];
-	byte analog_button_thresholds[NUMBER_OF_GAMEPAD_ANALOG_BUTTONS];
-	byte button_frames[NUMBER_OF_GAMEPAD_BUTTONS];
-	word button_msec[NUMBER_OF_GAMEPAD_BUTTONS];
-	point2d sticks[NUMBER_OF_GAMEPAD_STICKS];
-};
-
-struct mouse_state
-{
-	real dx;
-	real dy;
-	real dw;
-	byte button_frames[8];
-};
-
-struct s_host_input_override
-{
-	byte pad0[0x01];
-	byte flags;
-};
 
 struct s_director_variable_definition
 {
@@ -553,6 +156,8 @@ struct s_director
 	s_director_variable_instance debug_variables[k_number_of_director_variables];
 };
 
+static_assert(sizeof(s_director) == 0x150);
+
 struct s_director_globals
 {
 	real dtime;
@@ -561,50 +166,15 @@ struct s_director_globals
 	s_director directors[k_number_of_users];
 };
 
-/* ---------- externals */
-
-extern s_data_array *player_data;
-
-extern void *datum_get(s_data_array *array, long index);
-extern void *tag_get(unsigned long group_tag, long index);
-extern void *tag_block_get_element_with_size(tag_block const *block, long index, long element_size);
-extern void *object_get_and_verify_type(long object_index, unsigned long type_mask);
-extern void *object_try_and_get_and_verify_type(long object_index, unsigned long type_mask);
-extern void *game_state_malloc(char const *name, char const *type, unsigned __int64 size);
-extern bool game_in_editor(void);
-extern bool game_is_multiplayer(void);
-extern real game_time_get_speed(void);
-extern scenario *global_scenario_try_and_get(void);
-extern s_game_globals *scenario_get_game_globals(void);
-extern char const *scenario_get_name(void);
-extern bool players_user_is_active(long user_index);
-extern long players_first_active_user(void);
-extern long player_index_from_user_index(long user_index);
-extern long player_index_from_unit_index(long unit_index);
-extern s_cached_unit_data *player_get_cached_unit_data(long player_index);
-extern string_id unit_animation_get_state(long unit_index);
-extern bool unit_is_in_entering_state(long unit_index);
-extern long unit_inventory_get_weapon(long unit_index, short slot_index);
-extern bool weapon_has_third_person_camera(long weapon_index);
-extern void collision_log_begin_period(short period);
-extern void collision_log_end_period(void);
-extern void observer_obsolete_position(long user_index);
-extern void observer_set_camera(long user_index, s_observer_command *command);
-extern s_observer_result const *observer_try_and_get_camera(long user_index);
-extern void observer_build_result_from_point_and_vectors(s_observer_result *out_observer_result, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up);
-extern bool input_has_gamepad(short gamepad_index, bool *out_virtual);
-extern gamepad_state const *input_get_gamepad_state(short gamepad_index);
-extern mouse_state const *input_get_mouse_state(void);
-extern byte input_key_frames_down(short key_code);
-extern bool input_is_controller_disabled(e_controller_index controller_index);
-extern bool shell_has_external_host(void);
-extern void *shell_get_game_engine(void);
-extern s_host_input_override *get_host_input_override(void);
-extern bool g_debug_observer_render;
+enum
+{
+	_third_person_weapon = 4
+};
 
 /* ---------- prototypes */
 
-void director_initialize_for_new_map(void);
+bool weapon_uses_third_person_camera(long weapon_index);
+
 s_director *director_get(long user_index);
 static void director_restore_camera(void);
 static void director_choose_camera(long user_index, bool initialize, bool key);
@@ -615,11 +185,8 @@ static void director_rotate_cameras(long user_index, short const *cameras, short
 static void director_choose_camera_editor(long user_index, bool initialize, bool key);
 static void director_choose_camera_script_camera_record(long user_index, bool initialize, bool key);
 void director_set_camera(long user_index, camera_update_proc camera_proc, bool interpolate);
-static bool director_update_controls(long user_index, e_controller_index controller_index, s_camera_control *controls, real dt);
+bool director_update_controls(long user_index, e_controller_index controller_index, s_camera_control *controls, real dt);
 static void director_initialize_variables(long user_index);
-static void director_process_variables(long user_index, c_camera_control_flags control_flags, real speed_delta);
-e_director_perspective director_desired_perspective(long unit_index, short *seat_state);
-void director_script_camera(bool enabled);
 
 /* ---------- globals */
 
@@ -656,7 +223,7 @@ static s_director_variable_definition const variables[k_number_of_director_varia
 
 void director_initialize(void)
 {
-	csmemset(&director_globals, 0, sizeof(director_globals));
+	memset(&director_globals, 0, sizeof(director_globals));
 
 	director_camera_scripted = (bool *)game_state_malloc("director scripting", NULL, sizeof(bool));
 	*director_camera_scripted = false;
@@ -672,7 +239,7 @@ void director_initialize_for_saved_game(long game_state_proc_flags)
 
 void director_initialize_for_new_map(void)
 {
-	csmemset(&director_globals, 0, sizeof(director_globals));
+	memset(&director_globals, 0, sizeof(director_globals));
 
 	if (g_director_persist_camera)
 	{
@@ -731,7 +298,7 @@ static void director_restore_camera(void)
 		}
 	}
 
-	csmemset(&persisted_director_globals, 0, sizeof(persisted_director_globals));
+	memset(&persisted_director_globals, 0, sizeof(persisted_director_globals));
 	g_director_persist_camera = false;
 }
 
@@ -742,7 +309,7 @@ void director_dispose_from_old_map(void)
 		persisted_director_globals = director_globals;
 	}
 
-	csmemset(&director_globals, 0, sizeof(director_globals));
+	memset(&director_globals, 0, sizeof(director_globals));
 	*director_camera_scripted = false;
 }
 
@@ -807,7 +374,7 @@ void director_update(real dt)
 			director_choose_camera(user_index, director_globals.initialize_camera, key);
 			director_globals.initialize_camera = false;
 
-			csmemset(&command, 0, sizeof(command));
+			memset(&command, 0, sizeof(command));
 
 			if (user_index == players_first_active_user() && debug_camera_director && controls.active)
 			{
@@ -815,7 +382,7 @@ void director_update(real dt)
 
 				flying_camera_update(&debug_flying_camera, &controls, &debug_command);
 				observer_build_result_from_point_and_vectors(&g_debug_camera_director_observer, &debug_command.focus_position, &debug_command.forward, &debug_command.up);
-				csmemset(&controls, 0, sizeof(controls));
+				memset(&controls, 0, sizeof(controls));
 			}
 
 			if (director->camera_proc && (director->camera_proc != scripted_camera_update || user_index == players_first_active_user()))
@@ -894,23 +461,6 @@ s_observer_result const *director_get_debug_camera_observer(void)
 	return debug_camera_director ? &g_debug_camera_director_observer : NULL;
 }
 
-bool director_get_observer_camera(real_point3d *position, real_vector3d *forward, real_vector3d *up, real *field_of_view)
-{
-	bool result = false;
-	s_observer_result const *observer = observer_try_and_get_camera(0);
-
-	if (observer)
-	{
-		*position = observer->position;
-		*forward = observer->forward;
-		*up = observer->up;
-		*field_of_view = observer->horizontal_field_of_view;
-		result = true;
-	}
-
-	return result;
-}
-
 void director_set_mode(e_director_mode mode)
 {
 	match_assert(THIS_FILE, 539, mode>=0 && mode<k_director_game_modes_count);
@@ -946,130 +496,6 @@ static void director_choose_camera(long user_index, bool initialize, bool key)
 	}
 }
 
-void director_save_camera_named(char const *name)
-{
-	if (!global_scenario_try_and_get())
-	{
-		return;
-	}
-
-	c_report_directory dump_path;
-	char filename[256];
-	FILE *camera_file;
-
-	csnzprintf(filename, sizeof(filename), k_camera_filename_format, dump_path.get_path(), name, scenario_get_name());
-	fopen_s(&camera_file, filename, "w");
-	if (camera_file)
-	{
-		long user_index = 0;
-		s_observer_result const *observer = NULL;
-
-		while (!observer && user_index < k_number_of_users)
-		{
-			observer = observer_try_and_get_camera(user_index++);
-		}
-
-		if (observer)
-		{
-			fprintf(camera_file, "%f %f %f\n", observer->position.x, observer->position.y, observer->position.z);
-			fprintf(camera_file, "%f %f %f\n", observer->forward.i, observer->forward.j, observer->forward.k);
-			fprintf(camera_file, "%f %f %f\n", observer->up.i, observer->up.j, observer->up.k);
-			fprintf(camera_file, "%f\n", observer->horizontal_field_of_view);
-			console_printf("%s written successfully", filename);
-		}
-
-		fclose(camera_file);
-	}
-}
-
-void director_save_camera(void)
-{
-	director_save_camera_named(k_camera_save_filename);
-}
-
-void director_load_camera_named(char const *name)
-{
-	if (global_scenario_try_and_get())
-	{
-		c_report_directory dump_path;
-		char filename[256];
-		s_file_reference file_ref;
-
-		csnzprintf(filename, sizeof(filename), k_camera_filename_format, dump_path.get_path(), name, scenario_get_name());
-		file_reference_create_from_path(&file_ref, filename, false);
-
-		if (file_exists(&file_ref))
-		{
-			FILE *camera_file = NULL;
-			fopen_s(&camera_file, filename, "r");
-
-			if (camera_file)
-			{
-				real_point3d position;
-				real_vector3d forward;
-				real_vector3d up;
-				real field_of_view;
-
-				fscanf(camera_file, "%f %f %f\n", &position.x, &position.y, &position.z);
-				fscanf(camera_file, "%f %f %f\n", &forward.i, &forward.j, &forward.k);
-				fscanf(camera_file, "%f %f %f\n", &up.i, &up.j, &up.k);
-				fscanf(camera_file, "%f\n", &field_of_view);
-				fclose(camera_file);
-
-				if (VALID_REAL(position.x) && VALID_REAL(position.y) && VALID_REAL(position.z) &&
-					valid_real_vector3d_axes2(&forward, &up) &&
-					VALID_REAL(field_of_view) && field_of_view > 0.0f)
-				{
-					director_set_flying_camera_direct(&position, &forward, &up, field_of_view);
-				}
-				else
-				{
-					error(_error_silent, "saved camera '%s' isn't valid", filename);
-				}
-			}
-			else
-			{
-				error(_error_silent, "saved camera '%s' couldn't be opened", filename);
-			}
-		}
-		else
-		{
-			error(_error_silent, "saved camera '%s' doesn't exist", filename);
-		}
-	}
-	else
-	{
-		error(_error_silent, "no scenario loaded");
-	}
-}
-
-void debug_camera_load_text(char const *camera_string)
-{
-	if (!global_scenario_try_and_get())
-	{
-		return;
-	}
-
-	real_point3d position;
-	real_vector3d forward;
-	real_vector3d up;
-	real field_of_view;
-
-	if (sscanf(camera_string, "%f %f %f %f %f %f %f %f %f %f",
-		&position.x, &position.y, &position.z,
-		&forward.i, &forward.j, &forward.k,
-		&up.i, &up.j, &up.k,
-		&field_of_view) == 10)
-	{
-		if (VALID_REAL(position.x) && VALID_REAL(position.y) && VALID_REAL(position.z) &&
-			valid_real_vector3d_axes2(&forward, &up) &&
-			VALID_REAL(field_of_view) && field_of_view > 0.0f)
-		{
-			director_set_flying_camera_direct(&position, &forward, &up, field_of_view);
-		}
-	}
-}
-
 void director_set_flying_camera_direct(real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real field_of_view)
 {
 	if (game_in_editor())
@@ -1101,11 +527,6 @@ void director_set_flying_camera_direct(real_point3d const *position, real_vector
 		director_set_camera(0, flying_camera_update, false);
 		director->camera_mode_index = 1;
 	}
-}
-
-void director_load_camera(void)
-{
-	director_load_camera_named(k_camera_save_filename);
 }
 
 void director_synchronize_with_remote_camera(s_observer_result const *remote_camera)
@@ -1145,7 +566,7 @@ e_director_perspective director_camera_deterministic(long unit_index, real_point
 	e_director_perspective perspective = director_desired_perspective(unit_index, &seat_state);
 	unit_datum *unit = unit_get(unit_index);
 
-	if (unit->unit.flags.test(2))
+	if (unit->unit.flags.test(_unit_exact_facing_bit))
 	{
 		s_cached_unit_data *cached_unit_data = player_get_cached_unit_data(unit->unit.player_index);
 
@@ -1182,7 +603,7 @@ e_director_perspective director_desired_perspective(long unit_index, short *seat
 			string_id animation_state = unit_animation_get_state(unit_index);
 			bool third_person_on_enter = false;
 
-			if (TEST_FLAG(_object_mask_unit, parent_object->object.type))
+			if (TEST_FLAG(_object_mask_unit, parent_object->object.object_identifier.get_type()))
 			{
 				unit_datum *parent_unit = (unit_datum *)parent_object;
 				unit_seat *seat = TAG_BLOCK_GET_ELEMENT(&_assert_return(unit_definition_get(parent_unit->definition_index), "((struct unit_definition *)tag_get((UNIT_DEFINITION_TAG), ((parent_unit->definition_index))))", THIS_FILE, 924)->unit.seats, unit->unit.parent_seat_index, unit_seat);
@@ -1208,14 +629,14 @@ e_director_perspective director_desired_perspective(long unit_index, short *seat
 			}
 		}
 
-		long weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_index);
-		if (weapon_index != NONE && weapon_has_third_person_camera(weapon_index))
+		long weapon_index = unit_get_current_primary_weapon(unit_index);
+		if (weapon_index != NONE && weapon_uses_third_person_camera(weapon_index))
 		{
-			*seat_state = _seat_third_person_weapon;
+			*seat_state = _third_person_weapon;
 		}
 	}
 
-	if (*seat_state == _entering_seat || *seat_state == _exiting_seat || *seat_state == _seat_third_person_weapon)
+	if (*seat_state == _entering_seat || *seat_state == _exiting_seat || *seat_state == _third_person_weapon)
 	{
 		perspective = _director_perspective_third_person;
 	}
@@ -1245,8 +666,7 @@ void director_script_camera(bool enabled)
 static void director_choose_game_perspective(long user_index, bool force)
 {
 	s_director *director = director_get(user_index);
-	long unit_index = players_user_is_active(user_index) ? player_get(player_index_from_user_index(user_index))->unit_index : NONE;
-
+	long unit_index = player_get_unit_index_from_user_index(user_index);
 	short seat_state;
 	e_director_perspective desired_perspective = director_desired_perspective(unit_index, &seat_state);
 
@@ -1272,19 +692,14 @@ static void director_choose_game_perspective(long user_index, bool force)
 
 void director_set_quick_death_camera(long unit_index)
 {
-	long player_index = player_index_from_unit_index(unit_index);
+	long user_index = user_index_from_unit_index(unit_index);
 
-	if (player_index != NONE)
+	if (user_index != NONE)
 	{
-		long user_index = player_get(player_index)->user_index;
+		s_director *director = director_get(user_index);
 
-		if (user_index != NONE)
-		{
-			s_director *director = director_get(user_index);
-
-			dead_camera_new_fast_switch((s_dead_camera *)director->camera_data, user_index);
-			director_set_camera(user_index, dead_camera_update, true);
-		}
+		dead_camera_new_fast_switch((s_dead_camera *)director->camera_data, user_index);
+		director_set_camera(user_index, dead_camera_update, true);
 	}
 }
 
@@ -1309,7 +724,7 @@ void director_choose_camera_game(long user_index, bool initialize, bool key)
 		}
 		else
 		{
-			player_is_dead = player_is_dead && !TEST_FLAG(player->flags_byte6, _player_initial_spawn_bit);
+			player_is_dead = player_is_dead && !TEST_FLAG(player->flags, _player_initial_spawn_bit);
 		}
 
 		if (key)
@@ -1452,25 +867,233 @@ void director_set_camera(long user_index, camera_update_proc camera_proc, bool i
 	}
 }
 
-static bool director_update_controls(long user_index, e_controller_index controller_index, s_camera_control *controls, real dt)
+static void director_initialize_variables(long user_index)
+{
+	s_director *director = director_get(user_index);
+	short variable_index;
+
+	for (variable_index = 0; variable_index < k_number_of_director_variables; variable_index++)
+	{
+		director->debug_variables[variable_index].value = variables[variable_index].initial_value;
+		director->debug_variables[variable_index].delta = 0.0f;
+		director->debug_variables[variable_index].velocity = 0.0f;
+	}
+}
+
+void director_notify_map_reset(void)
+{
+	g_director_persist_camera = true;
+}
+
+bool director_get_flying_camera_direct(real_point3d *position, real_vector3d *forward, real_vector3d *up, real *field_of_view)
+{
+	bool success = false;
+	s_observer_result const *observer = observer_try_and_get_camera(0);
+
+	if (observer)
+	{
+		*position = observer->position;
+		*forward = observer->forward;
+		*up = observer->up;
+		*field_of_view = observer->horizontal_field_of_view;
+		success = true;
+	}
+
+	return success;
+}
+
+void director_save_camera_named(char const *name)
+{
+	if (global_scenario_try_and_get())
+	{
+		c_report_directory directory;
+		char filename[256];
+		FILE *camera_file;
+
+		csnzprintf(filename, sizeof(filename), k_camera_filename_format, directory.get_path(), name, scenario_get_name());
+		fopen_s(&camera_file, filename, "w");
+
+		if (camera_file)
+		{
+			long user_index = 0;
+			s_observer_result const *observer = NULL;
+
+			while (!observer && user_index < k_number_of_users)
+			{
+				observer = observer_try_and_get_camera(user_index++);
+			}
+
+			if (observer)
+			{
+				fprintf(camera_file, "%f %f %f\n", observer->position.x, observer->position.y, observer->position.z);
+				fprintf(camera_file, "%f %f %f\n", observer->forward.i, observer->forward.j, observer->forward.k);
+				fprintf(camera_file, "%f %f %f\n", observer->up.i, observer->up.j, observer->up.k);
+				fprintf(camera_file, "%f\n", observer->horizontal_field_of_view);
+				console_printf("%s written successfully", filename);
+			}
+
+			fclose(camera_file);
+		}
+	}
+}
+
+void director_save_camera(void)
+{
+	director_save_camera_named(k_camera_save_filename);
+}
+
+void director_load_camera_named(char const *name)
+{
+	if (global_scenario_try_and_get())
+	{
+		c_report_directory directory;
+		char filename[256];
+		s_file_reference reference;
+
+		csnzprintf(filename, sizeof(filename), k_camera_filename_format, directory.get_path(), name, scenario_get_name());
+		file_reference_create_from_path(&reference, filename, false);
+		if (file_exists(&reference))
+		{
+			FILE *camera_file = NULL;
+
+			fopen_s(&camera_file, filename, "r");
+			if (camera_file)
+			{
+				real_point3d position;
+				real_vector3d forward;
+				real_vector3d up;
+				real field_of_view;
+
+				fscanf_s(camera_file, "%f %f %f\n", &position.x, &position.y, &position.z);
+				fscanf_s(camera_file, "%f %f %f\n", &forward.i, &forward.j, &forward.k);
+				fscanf_s(camera_file, "%f %f %f\n", &up.i, &up.j, &up.k);
+				fscanf_s(camera_file, "%f\n", &field_of_view);
+				fclose(camera_file);
+
+				if (valid_real_point3d(&position) && valid_real_vector3d_axes2(&forward, &up) && valid_real(field_of_view) && field_of_view > 0.0f)
+				{
+					director_set_flying_camera_direct(&position, &forward, &up, field_of_view);
+				}
+				else
+				{
+					error(_error_silent, "saved camera '%s' isn't valid", filename);
+				}
+			}
+			else
+			{
+				error(_error_silent, "saved camera '%s' couldn't be opened", filename);
+			}
+		}
+		else
+		{
+			error(_error_silent, "saved camera '%s' doesn't exist", filename);
+		}
+	}
+	else
+	{
+		error(_error_silent, "no scenario loaded");
+	}
+}
+
+void director_load_camera(void)
+{
+	director_load_camera_named(k_camera_save_filename);
+}
+
+void debug_camera_load_text(char const *text)
+{
+	if (global_scenario_try_and_get())
+	{
+		real_point3d position;
+		real_vector3d forward;
+		real_vector3d up;
+		real field_of_view;
+
+		if (sscanf(text, "%f %f %f %f %f %f %f %f %f %f", &position.x, &position.y, &position.z, &forward.i, &forward.j, &forward.k, &up.i, &up.j, &up.k, &field_of_view) == 10 &&
+			valid_real_point3d(&position) && valid_real_vector3d_axes2(&forward, &up) && valid_real(field_of_view) && field_of_view > 0.0f)
+		{
+			director_set_flying_camera_direct(&position, &forward, &up, field_of_view);
+		}
+	}
+}
+
+template<>
+inline bool c_flags_no_init<e_camera_control_flags, unsigned short, k_number_of_camera_control_flags>::test(e_camera_control_flags bit) const
+{
+	match_assert(STATIC_ARRAYS_H, 1454, valid_bit(bit));
+
+	return (m_flags & (unsigned short)FLAG(bit)) != 0;
+}
+
+void director_process_variables(long user_index, c_camera_control_flags control_flags, real speed_delta)
+{
+	s_director *director = director_get(user_index);
+	short variable_index;
+
+	director->debug_input_scale *= powf(1.3f, speed_delta);
+	director->debug_input_scale = PIN(director->debug_input_scale, 1.0f / 1024.0f, 256.0f);
+
+	for (variable_index = 0; variable_index < k_number_of_director_variables; variable_index++)
+	{
+		bool negative;
+		bool positive;
+		bool reset;
+		s_director_variable_definition const *variable_definition = &variables[variable_index];
+		s_director_variable_instance *debug_variable = &director->debug_variables[variable_index];
+		/* The first variable controls the scale for all axes. */
+		real scale = variables[0].has_hyper_scale ? director->debug_input_scale : 1.0f;
+		real velocity_scale = 1.0f - PIN(friction * director_globals.dtime, 0.0f, 1.0f);
+
+		negative = variable_definition->negative_bit != NONE && control_flags.test(variable_definition->negative_bit);
+		positive = variable_definition->positive_bit != NONE && control_flags.test(variable_definition->positive_bit);
+		reset = variable_definition->reset_bit != NONE && control_flags.test(variable_definition->reset_bit);
+
+		debug_variable->velocity *= velocity_scale;
+		if (negative && !positive)
+		{
+			debug_variable->velocity += -variable_definition->scale * scale * director_globals.dtime * acceleration_scale;
+		}
+		else if (positive && !negative)
+		{
+			debug_variable->velocity += variable_definition->scale * scale * director_globals.dtime * acceleration_scale;
+		}
+		else if (game_in_editor())
+		{
+			debug_variable->velocity = 0.0f;
+		}
+
+		debug_variable->delta = debug_variable->velocity * director_globals.dtime;
+		if (reset)
+		{
+			debug_variable->value = variable_definition->initial_value;
+		}
+		else
+		{
+			debug_variable->value = debug_variable->value + debug_variable->delta;
+		}
+		debug_variable->value = PIN(debug_variable->value, variable_definition->minimum, variable_definition->maximum);
+	}
+}
+
+bool director_update_controls(long user_index, e_controller_index controller_index, s_camera_control *controls, real dt)
 {
 	bool key = false;
 	s_director *director = director_get(user_index);
 	c_camera_control_flags control_flags;
-	bool allow_input = true;
 
 	control_flags.clear();
-	csmemset(controls, 0, sizeof(s_camera_control));
+	memset(controls, 0, sizeof(s_camera_control));
 	controls->user_index = user_index;
 	controls->seconds_elapsed = director_globals.dtime;
 
-	s_host_input_override *host_override = get_host_input_override();
-	if (host_override)
+	bool controls_enabled = true;
+	s_shell_launch_parameters const *parameters = shell_get_launch_parameters();
+	if (parameters)
 	{
-		allow_input = TEST_BIT(host_override->flags, 2);
+		controls_enabled = TEST_FLAG(parameters->flags_high, 2);
 	}
 
-	if (allow_input && controller_index != NONE && input_has_gamepad(controller_index, NULL))
+	if (controls_enabled && controller_index != NONE && input_has_gamepad(controller_index))
 	{
 		gamepad_state const *gamepad = input_get_gamepad_state(controller_index);
 
@@ -1538,121 +1161,49 @@ static bool director_update_controls(long user_index, e_controller_index control
 		}
 	}
 
-	if (allow_input && user_index == players_first_active_user() && input_get_mouse_state())
+	if (controls_enabled && user_index == players_first_active_user() && input_get_mouse_state() &&
+		(!shell_has_external_host() || !input_host_is_using_gamepad(controller_index)))
 	{
-		if (!shell_has_external_host() || !input_is_controller_disabled(controller_index))
+		mouse_state const *mouse = input_get_mouse_state();
+
+		key = input_key_frames_down(_key_backspace) == 1;
+		if ((debug_camera_director || director->camera_proc != first_person_camera_update) &&
+			(mouse->button_frames[_mouse_button_middle] || input_key_frames_down(_key_tab) == 0) &&
+			(director->camera_proc == editor_camera_update || director->camera_proc == flying_camera_update))
 		{
-			mouse_state const *mouse = input_get_mouse_state();
-
-			key = input_key_frames_down(_key_backspace) == 1;
-			if ((debug_camera_director || director->camera_proc != first_person_camera_update) &&
-				(mouse->button_frames[_mouse_button_middle] || !input_key_frames_down(_key_tab)) &&
-				(director->camera_proc == editor_camera_update || director->camera_proc == flying_camera_update))
+			real speed_scale = 5.0f;
+			if (input_key_frames_down(_key_left_control))
 			{
-				real speed_scale = 5.0f;
-
-				if (input_key_frames_down(_key_left_shift))
-				{
-					speed_scale = 50.0f;
-				}
-
-				real yaw_scale = -(_pi / 1000.0f);
-				if (shell_get_game_engine())
-				{
-					yaw_scale = -1.0f;
-				}
-
-				control_flags.set(_camera_control_forward_bit, input_key_frames_down(_key_w) > 0);
-				control_flags.set(_camera_control_reverse_bit, input_key_frames_down(_key_s) > 0);
-				control_flags.set(_camera_control_left_bit, input_key_frames_down(_key_a) > 0);
-				control_flags.set(_camera_control_right_bit, input_key_frames_down(_key_d) > 0);
-				control_flags.set(_camera_control_up_bit, input_key_frames_down(_key_r) > 0);
-				control_flags.set(_camera_control_down_bit, input_key_frames_down(_key_f) > 0);
-				control_flags.set(_camera_control_roll_left_bit, input_key_frames_down(_key_t) > 0);
-				control_flags.set(_camera_control_roll_right_bit, input_key_frames_down(_key_g) > 0);
-				director_process_variables(user_index, control_flags, mouse->dw);
-				controls->facing_delta.yaw += mouse->dx * yaw_scale;
-				controls->facing_delta.pitch += mouse->dy * yaw_scale;
-				controls->facing_delta.roll = controls->facing_delta.roll + director->debug_variables[_variable_roll].delta;
-				controls->wheel_delta += mouse->dw;
-				controls->position_delta.i = controls->position_delta.i + director->debug_variables[_variable_forward].delta;
-				controls->position_delta.j = controls->position_delta.j + director->debug_variables[_variable_right].delta;
-				controls->position_delta.k = controls->position_delta.k + director->debug_variables[_variable_height].delta;
-				scale_vector3d(&controls->position_delta, speed_scale, &controls->position_delta);
-				controls->active = true;
-				director_inhibit_input(user_index);
-				director_inhibit_facing(user_index);
+				speed_scale = 50.0f;
 			}
+			real facing_scale = -(_pi / 1000.0f);
+			if (shell_get_game_engine())
+			{
+				facing_scale = -1.0f;
+			}
+
+			control_flags.set(_camera_control_forward_bit, input_key_frames_down(_key_w) > 0);
+			control_flags.set(_camera_control_reverse_bit, input_key_frames_down(_key_s) > 0);
+			control_flags.set(_camera_control_left_bit, input_key_frames_down(_key_a) > 0);
+			control_flags.set(_camera_control_right_bit, input_key_frames_down(_key_d) > 0);
+			control_flags.set(_camera_control_up_bit, input_key_frames_down(_key_r) > 0);
+			control_flags.set(_camera_control_down_bit, input_key_frames_down(_key_f) > 0);
+			control_flags.set(_camera_control_roll_left_bit, input_key_frames_down(_key_t) > 0);
+			control_flags.set(_camera_control_roll_right_bit, input_key_frames_down(_key_g) > 0);
+			director_process_variables(user_index, control_flags, mouse->dw);
+			controls->facing_delta.yaw += mouse->dx * facing_scale;
+			controls->facing_delta.pitch += mouse->dy * facing_scale;
+			controls->facing_delta.roll = controls->facing_delta.roll + director->debug_variables[_variable_roll].delta;
+			controls->wheel_delta += mouse->dw;
+			controls->position_delta.i = controls->position_delta.i + director->debug_variables[_variable_forward].delta;
+			controls->position_delta.j = controls->position_delta.j + director->debug_variables[_variable_right].delta;
+			controls->position_delta.k = controls->position_delta.k + director->debug_variables[_variable_height].delta;
+			scale_vector3d(&controls->position_delta, speed_scale, &controls->position_delta);
+			controls->active = true;
+			director_inhibit_input(user_index);
+			director_inhibit_facing(user_index);
 		}
 	}
 
 	return key;
-}
-
-static void director_initialize_variables(long user_index)
-{
-	s_director *director = director_get(user_index);
-	short variable_index;
-
-	for (variable_index = 0; variable_index < k_number_of_director_variables; variable_index++)
-	{
-		director->debug_variables[variable_index].value = variables[variable_index].initial_value;
-		director->debug_variables[variable_index].delta = 0.0f;
-		director->debug_variables[variable_index].velocity = 0.0f;
-	}
-}
-
-static void director_process_variables(long user_index, c_camera_control_flags control_flags, real speed_delta)
-{
-	s_director *director = director_get(user_index);
-	short variable_index;
-
-	director->debug_input_scale *= powf(1.3f, speed_delta);
-	director->debug_input_scale = PIN(director->debug_input_scale, 1.0f / 1024.0f, 256.0f);
-
-	for (variable_index = 0; variable_index < k_number_of_director_variables; variable_index++)
-	{
-		bool negative;
-		bool positive;
-		bool reset;
-		s_director_variable_definition const *variable_definition = &variables[variable_index];
-		s_director_variable_instance *debug_variable = &director->debug_variables[variable_index];
-		/* The original asks the first variable, not this one. */
-		real scale = variables[0].has_hyper_scale ? director->debug_input_scale : 1.0f;
-		real velocity_scale = 1.0f - PIN(friction * director_globals.dtime, 0.0f, 1.0f);
-
-		negative = variable_definition->negative_bit != NONE && control_flags.test(variable_definition->negative_bit);
-		positive = variable_definition->positive_bit != NONE && control_flags.test(variable_definition->positive_bit);
-		reset = variable_definition->reset_bit != NONE && control_flags.test(variable_definition->reset_bit);
-
-		debug_variable->velocity *= velocity_scale;
-		if (negative && !positive)
-		{
-			debug_variable->velocity += -variable_definition->scale * scale * director_globals.dtime * acceleration_scale;
-		}
-		else if (positive && !negative)
-		{
-			debug_variable->velocity += variable_definition->scale * scale * director_globals.dtime * acceleration_scale;
-		}
-		else if (game_in_editor())
-		{
-			debug_variable->velocity = 0.0f;
-		}
-
-		debug_variable->delta = debug_variable->velocity * director_globals.dtime;
-		if (reset)
-		{
-			debug_variable->value = variable_definition->initial_value;
-		}
-		else
-		{
-			debug_variable->value = debug_variable->value + debug_variable->delta;
-		}
-		debug_variable->value = PIN(debug_variable->value, variable_definition->minimum, variable_definition->maximum);
-	}
-}
-
-void director_notify_map_reset(void)
-{
-	g_director_persist_camera = true;
 }

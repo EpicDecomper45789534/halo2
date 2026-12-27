@@ -35,6 +35,7 @@ class c_juggernaut_engine :
 	public c_game_engine
 {
 public:
+	virtual bool initialize_for_new_round() const;
 	virtual long get_type() const;
 	virtual bool initialize_for_new_map() const;
 	virtual void player_added(long player_index) const;
@@ -325,7 +326,7 @@ void choose_new_juggernaut(long excluded_player_index)
 	}
 }
 
-__declspec(noinline) void compute_juggernaut_team_bitvector(void)
+void compute_juggernaut_team_bitvector(void)
 {
 	c_player_in_game_iterator iterator;
 
@@ -339,5 +340,171 @@ __declspec(noinline) void compute_juggernaut_team_bitvector(void)
 
 			SET_BIT(juggernaut_globals->juggernaut_team_flags, team_index, true);
 		}
+	}
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+void c_juggernaut_engine::build_simulation_baseline(long state_data_size, void *state_data) const
+{
+	s_juggernaut_engine_state_data *juggernaut_state_data = (s_juggernaut_engine_state_data *)state_data;
+
+	match_assert(THIS_FILE, 512, state_data_size==sizeof(struct s_juggernaut_engine_state_data));
+	match_assert(THIS_FILE, 513, state_data);
+
+	memset(juggernaut_state_data, 0, sizeof(struct s_juggernaut_engine_state_data));
+	c_game_engine::build_global_baseline(&juggernaut_state_data->global_state);
+}
+
+#pragma pop_macro("memset")
+
+void c_juggernaut_engine::build_simulation_update(unsigned long *update_mask, long state_data_size, void *state_data) const
+{
+	s_juggernaut_engine_state_data *juggernaut_state_data = (s_juggernaut_engine_state_data *)state_data;
+	unsigned long actual_update_mask = 0;
+
+	match_assert(THIS_FILE, 532, update_mask);
+	match_assert(THIS_FILE, 533, *update_mask!=0);
+	match_assert(THIS_FILE, 534, state_data_size==sizeof(struct s_juggernaut_engine_state_data));
+	match_assert(THIS_FILE, 535, state_data);
+
+	{
+		unsigned long global_update_mask = *update_mask & MASK(k_simulation_game_engine_update_flag_count);
+		if (global_update_mask)
+		{
+			c_game_engine::build_global_update(global_update_mask, &actual_update_mask, &juggernaut_state_data->global_state);
+		}
+	}
+
+	if (TEST_BIT(*update_mask, _simulation_juggernaut_update_juggernaut_bit))
+	{
+		if (juggernaut_state_data->juggernaut_bitvector != juggernaut_globals->juggernaut_player_flags)
+		{
+			juggernaut_state_data->juggernaut_bitvector = juggernaut_globals->juggernaut_player_flags;
+			SET_BIT(actual_update_mask, _simulation_juggernaut_update_juggernaut_bit, true);
+		}
+	}
+
+	*update_mask = actual_update_mask;
+}
+
+bool c_juggernaut_engine::apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const
+{
+	s_juggernaut_engine_state_data const *juggernaut_state_data = (s_juggernaut_engine_state_data const *)state_data;
+	bool success = true;
+	unsigned long global_update_mask;
+	bool global_success;
+
+	match_assert(THIS_FILE, 569, update_mask!=0);
+	match_assert(THIS_FILE, 570, state_data_size==sizeof(struct s_juggernaut_engine_state_data));
+	match_assert(THIS_FILE, 571, state_data);
+
+	global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count);
+	if (global_update_mask)
+	{
+		global_success = c_game_engine::apply_global_update(global_update_mask, &juggernaut_state_data->global_state);
+		success = success && global_success;
+	}
+
+	if (TEST_BIT(update_mask, _simulation_juggernaut_update_juggernaut_bit))
+	{
+		if (juggernaut_globals->juggernaut_player_flags != juggernaut_state_data->juggernaut_bitvector)
+		{
+			juggernaut_globals->juggernaut_player_flags = juggernaut_state_data->juggernaut_bitvector;
+			compute_juggernaut_team_bitvector();
+		}
+	}
+
+	return success;
+}
+
+long c_juggernaut_engine::get_type() const
+{
+	return _game_engine_type_juggernaut;
+}
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_juggernaut_engine::initialize_for_new_map() const
+{
+	juggernaut_globals = &game_engine_globals->juggernaut_globals;
+	memset(juggernaut_globals, 0, sizeof(s_juggernaut_globals));
+
+	return true;
+}
+
+#pragma pop_macro("memset")
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_juggernaut_engine::initialize_for_new_round() const
+{
+	memset(juggernaut_globals->unknown4, 0, sizeof(juggernaut_globals->unknown4));
+
+	return c_game_engine::initialize_for_new_round();
+}
+
+#pragma pop_macro("memset")
+
+void c_juggernaut_engine::player_changed_indices(long player_old_index, long player_new_index) const
+{
+}
+
+void c_juggernaut_engine::game_starting() const
+{
+}
+
+void c_juggernaut_engine::render(long player_index) const
+{
+}
+
+bool c_juggernaut_engine::test_flag(long flag) const
+{
+	bool result = false;
+
+	switch (flag)
+	{
+	case _game_engine_show_kills_with_score_bit:
+		result = true;
+	}
+
+	return result;
+}
+
+long c_juggernaut_engine::get_simulation_entity_type() const
+{
+	return _simulation_entity_type_juggernaut_engine_globals;
+}
+
+void c_juggernaut_engine::promote_to_simulation_authority() const
+{
+}
+
+void c_juggernaut_engine::player_added(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		player_set_juggernaut_status(player_index, false);
+	}
+}
+
+void c_juggernaut_engine::player_left(long player_index) const
+{
+	if (!game_is_predicted())
+	{
+		player_set_juggernaut_status(player_index, false);
+	}
+}
+
+void c_juggernaut_engine::player_update(long player_index) const
+{
+	c_game_engine::player_update(player_index);
+
+	if (game_engine_in_round() && game_time_get() % game_tick_rate() == 0 && player_is_juggernaut(player_index) && player_get(player_index)->unit_index != NONE)
+	{
+		game_engine_adjust_player_results_statistic(player_index, false, _game_results_statistic_juggernaut_total_control_time, 1);
 	}
 }

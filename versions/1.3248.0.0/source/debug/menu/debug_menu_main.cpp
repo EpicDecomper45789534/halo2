@@ -216,3 +216,11 @@ static c_debug_menu *debug_menu_get_main_menu(void)
 {
 	return g_debug_menu_globals.m_main_menu;
 }
+
+void debug_menu_initialize(void)
+{
+}
+
+void debug_menu_dispose(void)
+{
+}

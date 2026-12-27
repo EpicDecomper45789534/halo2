@@ -1001,3 +1001,184 @@ void s_cache_file_header::dispose_compression()
 		compression_info.free_blocks(g_normal_allocation);
 	}
 }
+
+bool cache_files_initialize(void);
+void cache_files_dispose(void);
+
+bool tag_files_open(void)
+{
+	bool success = cache_files_initialize();
+
+	if (!success)
+	{
+		error(_error_log, "cache_files_initialize failed, are you missing required map files?");
+	}
+
+	return success;
+}
+
+void tag_files_close(void)
+{
+	cache_files_dispose();
+}
+
+char const *cache_file_tag_group_get_name(unsigned long group_tag)
+{
+	static char name[5];
+
+	name[0] = 0;
+	tag_to_string(group_tag, name);
+	return name;
+}
+
+typedef unsigned __int64 qword;
+
+unsigned long cache_file_checksum(void const *buffer, long len)
+{
+	match_assert(THIS_FILE, 1453, len%sizeof(qword)==0);
+
+	qword const *data = (qword const *)buffer;
+	qword checksum = 0;
+	unsigned long high = 0;
+	for (long i = 0; i < len / sizeof(qword); i++)
+	{
+		qword value = checksum ^ *data++;
+		checksum = value;
+		high = (unsigned long)(checksum >> 32);
+	}
+
+	return (unsigned long)(checksum ^ high);
+}
+
+bool shared_resource_database_is_external(e_shared_resource_database_type type)
+{
+	return type >= _shared_resource_database_type_bitmap && type < k_shared_resource_database_type_count;
+}
+
+int read_file_overlapped_blocking(void *file, void *buffer, unsigned long size, unsigned long *bytes_read, unsigned long offset);
+
+bool s_cache_file_header::read_compression(s_file_handle file)
+{
+	bool success = false;
+
+	if (!is_compressed())
+	{
+		success = true;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1545, compression_info.m_blocks);
+		if (compression_info.m_blocks_offset >= sizeof(s_cache_file_header))
+		{
+			unsigned long bytes_read = 0;
+			if (read_file_overlapped_blocking(file.handle, compression_info.m_blocks, compression_info.get_blocks_size(), &bytes_read, compression_info.m_blocks_offset))
+			{
+				if (bytes_read == compression_info.get_blocks_size())
+				{
+					success = true;
+				}
+			}
+		}
+	}
+
+	return success;
+}
+
+enum e_cache_file_platform
+{
+	_cache_file_platform_xbox1,
+	_cache_file_platform_win64_dx9,
+	_cache_file_platform_win64_dx11,
+	_cache_file_platform_win32_dx9,
+	_cache_file_platform_win32_dx11
+};
+
+bool shell_sound_disabled(void);
+char const *shell_get_data_directory(void);
+
+e_cache_file_platform g_cache_file_platform = _cache_file_platform_win64_dx11;
+bool g_cache_file_custom_directory;
+
+void cache_file_use_custom_map_directory(bool custom_directory)
+{
+	g_cache_file_custom_directory = custom_directory;
+}
+
+__declspec(noinline) wchar_t const *levels_get_maps_directory(void)
+{
+	wchar_t const *directory = NULL;
+	if (g_cache_file_custom_directory)
+	{
+		return L"";
+	}
+
+	e_cache_file_platform platform = g_cache_file_platform;
+	if (shell_sound_disabled())
+	{
+		platform = _cache_file_platform_win64_dx9;
+	}
+
+	switch (platform)
+	{
+	case _cache_file_platform_xbox1:
+		directory = L"h2_maps_xbox1\\";
+		break;
+	case _cache_file_platform_win64_dx9:
+		directory = L"h2_maps_win64_dx9\\";
+		break;
+	case _cache_file_platform_win64_dx11:
+		directory = L"h2_maps_win64_dx11\\";
+		break;
+	case _cache_file_platform_win32_dx9:
+		directory = L"h2_maps_win32_dx9\\";
+		break;
+	case _cache_file_platform_win32_dx11:
+		directory = L"h2_maps_win32_dx11\\";
+		break;
+	}
+
+	return directory;
+}
+
+char const *cache_get_map_directory(void)
+{
+	char const *directory = NULL;
+	if (g_cache_file_custom_directory)
+	{
+		return "";
+	}
+
+	e_cache_file_platform platform = g_cache_file_platform;
+	if (shell_sound_disabled())
+	{
+		platform = _cache_file_platform_win64_dx9;
+	}
+
+	switch (platform)
+	{
+	case _cache_file_platform_xbox1:
+		directory = "h2_maps_xbox1\\";
+		break;
+	case _cache_file_platform_win64_dx9:
+		directory = "h2_maps_win64_dx9\\";
+		break;
+	case _cache_file_platform_win64_dx11:
+		directory = "h2_maps_win64_dx11\\";
+		break;
+	case _cache_file_platform_win32_dx9:
+		directory = "h2_maps_win32_dx9\\";
+		break;
+	case _cache_file_platform_win32_dx11:
+		directory = "h2_maps_win32_dx11\\";
+		break;
+	}
+
+	return directory;
+}
+
+char const *k_cache_file_extension_ascii = ".map";
+
+void cache_file_get_path(char const *scenario_name, char *cache_file_path, long cache_file_path_size)
+{
+	csnzprintf(cache_file_path, cache_file_path_size, "%s%S%s%s", shell_get_data_directory(), levels_get_maps_directory(), scenario_name, k_cache_file_extension_ascii);
+}

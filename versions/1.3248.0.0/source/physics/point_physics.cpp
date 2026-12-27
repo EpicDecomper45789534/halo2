@@ -128,3 +128,15 @@ point_physics_definition *point_physics_definition_interpolate(
 
 	return result;
 }
+
+void point_physics_initialize(void)
+{
+}
+
+void point_physics_dispose(void)
+{
+}
+
+void point_physics_dispose_from_old_map(void)
+{
+}

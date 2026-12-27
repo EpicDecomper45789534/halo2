@@ -7,6 +7,7 @@
 #include "math/color_math.h"
 #include "memory/data.h"
 #include "memory/lruv_cache.h"
+#include "../sound/sound_opus.h"
 #include "tag_files/tag_groups.h"
 
 /* ---------- constants */
@@ -245,11 +246,6 @@ struct s_sound_ear_candy_task
 	bool last_chunk;
 };
 
-struct s_sound_opus_decoder_state
-{
-	unsigned char opaque[0x18];
-};
-
 template<long k_maximum_count>
 class c_static_string
 {
@@ -287,7 +283,6 @@ extern real_rgb_color const *global_real_rgb_red;
 extern real_rgb_color const *global_real_rgb_green;
 extern real_rgb_color const *global_real_rgb_blue;
 extern real_rgb_color const *global_real_rgb_yellow;
-extern s_sound_opus_decoder_state g_sound_opus_decoder_states[];
 
 unsigned long system_milliseconds(void);
 void *debug_malloc(unsigned __int64 size, long flags, char const *file, long line, char const *a, char const *b, char const *c);
@@ -305,10 +300,10 @@ long sound_definition_get_compression(sound_definition const *definition);
 long sound_encoding_get_channel_count(e_sound_encoding encoding);
 char const *sound_permutation_chunk_get_debug_name(s_sound_permutation_chunk *chunk);
 long xbox_adpcm_decompress(void const *compressed_data, long compressed_size, void *samples, long *samples_size, long channel_count);
-long sound_opus_get_decoded_size(long uncompressed_size, long channel_count);
+long sound_align_sample_size(long uncompressed_size, long channel_count);
 long sound_opus_get_decoder(long cache_block_index, long channel_count, long owner_tag_index);
 void sound_opus_release_decoder(long cache_idx);
-bool sound_opus_decode(s_sound_opus_decoder_state *state, void const *encoded_data, long encoded_size, long channels, void *out_pcm_data, long out_pcm_data_size_max, long *out_pcm_data_size, long *encoded_size_processed);
+bool sound_opus_decode(s_sound_opus_state *state, byte const *encoded_data, long encoded_size, long channels, void *out_pcm_data, long out_pcm_data_size_max, long *out_pcm_data_size, long *encoded_size_processed);
 
 /* ---------- prototypes */
 
@@ -654,12 +649,12 @@ void *sound_cache_sound_hardware_lock(s_sound_permutation_chunk *sound)
 			match_assert(THIS_FILE, 626, cache_idx >= 0);
 
 			bool result = sound_opus_decode(
-				&g_sound_opus_decoder_states[cache_idx],
+				&sound_opus_globals.states[cache_idx],
 				adpcm,
 				encoded_size,
 				channels,
 				base_address,
-				sound_opus_get_decoded_size(sound->get_decompressed_size(), channels),
+				sound_align_sample_size(sound->get_decompressed_size(), channels),
 				&pcm_size,
 				&encoded_size_processed);
 
@@ -735,7 +730,7 @@ static void sound_cache_start_loading_sound(long tag_index, s_sound_permutation_
 
 	if (compression == _sound_compression_opus)
 	{
-		size = sound_opus_get_decoded_size(size, channels);
+		size = sound_align_sample_size(size, channels);
 	}
 
 	long cache_block_index = lruv_block_new(xbox_sound_cache_globals.cache, size, 0);
@@ -852,7 +847,7 @@ static e_async_completion sound_cache_ear_candy_callback(s_async_task *task)
 		match_assert(THIS_FILE, 931, cache_idx >= 0);
 
 		bool result = sound_opus_decode(
-			&g_sound_opus_decoder_states[cache_idx],
+			&sound_opus_globals.states[cache_idx],
 			adpcm,
 			encoded_size,
 			channels,

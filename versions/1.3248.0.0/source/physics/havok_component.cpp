@@ -15,6 +15,8 @@
 #include "models/model_definitions.h"
 #include "physics/collision_bsp_definitions.h"
 #include "physics/havok_component.h"
+#include "havok_entity_layout.h"
+#include "physics_model_layout.h"
 #include "physics/havok_utilities.h"
 #include "units/biped_definitions.h"
 #include "units/bipeds.h"
@@ -615,30 +617,6 @@ c_havok_component::e_conveyor_belt_state c_havok_component::get_rigid_body_conve
 	return m_havok_rigid_bodies[rigid_body_index].get_conveyor_belt_state();
 }
 
-// Only the fields accessed by the game wrappers are known here.
-struct s_motion_velocity_layout
-{
-	// Only the virtual query in slot 6 is used by c_rigid_body::is_keyframed.
-	virtual void unknown_slot_00() = 0;
-	virtual void unknown_slot_08() = 0;
-	virtual void unknown_slot_10() = 0;
-	virtual void unknown_slot_18() = 0;
-	virtual void unknown_slot_20() = 0;
-	virtual void unknown_slot_28() = 0;
-	virtual long get_motion_type() const = 0;
-
-	byte unknown08[0x50 - 8];
-	byte linear_velocity[0x10];
-	byte angular_velocity[0x10];
-	byte unknown70[0x10];
-	byte center_of_mass[0x10];
-	byte unknown90[0x30];
-	byte position[0x10];
-};
-
-static_assert(offsetof(s_motion_velocity_layout, linear_velocity) == 0x50);
-static_assert(offsetof(s_motion_velocity_layout, angular_velocity) == 0x60);
-
 struct s_simulation_island_layout
 {
 	byte unknown00[0xF0];
@@ -787,4 +765,225 @@ void c_havok_component::set_rigid_body_simulation_island_flag(long rigid_body_in
 		SET_BIT(simulation_island->flags, flag, value);
 		simulation_island->flags_update_time = game_time_get();
 	}
+}
+
+void havok_components_initialize()
+{
+}
+
+void havok_components_dispose()
+{
+}
+
+enum e_havok_property
+{
+	_havok_property_havok_component_index = 0x2001,
+	_havok_property_havok_component_rigid_body_index,
+	_havok_property_surface_velocity_vector
+};
+
+__declspec(noinline) long havok_entity_get_havok_component_index(hkEntity const *entity)
+{
+	match_assert(THIS_FILE, 421, havok_can_modify_state());
+	match_assert(THIS_FILE, 422, entity != NULL);
+
+	s_entity_property_value property_value = {};
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_havok_component_index)
+		{
+			property_value = entity->properties[i].value;
+			break;
+		}
+	}
+	return property_value.asInt;
+}
+
+void havok_entity_set_havok_component_index(hkEntity *entity, long havok_component_index)
+{
+	match_assert(THIS_FILE, 435, havok_can_modify_state());
+
+	s_entity_property_value hk_property_value;
+	hk_property_value.asInt = havok_component_index;
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_havok_component_index)
+		{
+			entity->removeProperty(_havok_property_havok_component_index);
+			break;
+		}
+	}
+	entity->addProperty(_havok_property_havok_component_index, hk_property_value);
+}
+
+long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity)
+{
+	match_assert(THIS_FILE, 452, entity != NULL);
+	match_assert(THIS_FILE, 453, havok_can_modify_state());
+
+	s_entity_property_value property_value = {};
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_havok_component_rigid_body_index)
+		{
+			property_value = entity->properties[i].value;
+			break;
+		}
+	}
+	return property_value.asInt;
+}
+
+hkVector4 const *__cdecl havok_entity_get_surface_velocity_vector(hkEntity const *entity)
+{
+	match_assert(THIS_FILE, 485, entity != NULL);
+	match_assert(THIS_FILE, 486, havok_can_modify_state());
+
+	s_entity_property_value property_value = {};
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_surface_velocity_vector)
+		{
+			property_value = entity->properties[i].value;
+			break;
+		}
+	}
+	match_assert(THIS_FILE, 492, !is_havok_environment_rigid_body(static_cast<const hkRigidBody *>(entity)));
+	match_assert(THIS_FILE, 494, property_value.asPtr==NULL || !havok_component_get(havok_entity_get_havok_component_index(entity))->automatic_conveyor_motion_disabled());
+	return static_cast<hkVector4 const *>(property_value.asPtr);
+}
+
+void havok_entity_set_surface_velocity_vector(hkEntity *entity, hkVector4 *surface_velocity)
+{
+	match_assert(THIS_FILE, 507, havok_can_modify_state());
+
+	s_entity_property_value hk_property_value;
+	hk_property_value.asPtr = surface_velocity;
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_surface_velocity_vector)
+		{
+			entity->removeProperty(_havok_property_surface_velocity_vector);
+			break;
+		}
+	}
+	entity->addProperty(_havok_property_surface_velocity_vector, hk_property_value);
+}
+
+bool c_havok_component::is_active()
+{
+	bool active = false;
+	match_assert(THIS_FILE, 2649, havok_can_modify_state());
+
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+		if (rigid_body->isActive().value != 0)
+		{
+			active = true;
+			break;
+		}
+	}
+	return active;
+}
+
+bool c_havok_component::is_active(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 2669, havok_can_modify_state());
+	return get_rigid_body(rigid_body_index)->isActive().value != 0;
+}
+
+__declspec(noinline) bool c_havok_component::is_connected_to_world()
+{
+	match_assert(THIS_FILE, 2566, havok_can_modify_state());
+
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_component.h", 654, m_havok_rigid_bodies[rigid_body_index].get_rigid_body()!=NULL);
+		hkRigidBody *rigid_body = m_havok_rigid_bodies[rigid_body_index].get_rigid_body();
+		if (TEST_BIT(m_flags, _connected_to_world_bit))
+		{
+			match_vassert(THIS_FILE, 2576, rigid_body->simulation_island != NULL, "rigid_body->getSimulationIsland() != NULL");
+		}
+		else
+		{
+			match_vassert(THIS_FILE, 2580, rigid_body->simulation_island == NULL, "rigid_body->getSimulationIsland() == NULL");
+		}
+	}
+
+	match_vassert(THIS_FILE, 2584, TEST_BIT(m_flags, _connected_to_world_bit)==object_get(get_object_index())->object.physics_flags.test(_object_connected_to_physics_bit), "TEST_BIT(m_flags, _connected_to_world_bit)==TEST_FLAG(object_get(get_object_index())->object.physics_flags, _object_connected_to_physics_bit)");
+	return TEST_BIT(m_flags, _connected_to_world_bit);
+}
+
+void c_havok_component::notify_velocity_clipped(real change_in_speed, long rigid_body_index, hkContactPointAddedEvent *event)
+{
+	match_assert(THIS_FILE, 922, havok_can_modify_state());
+	match_assert(THIS_FILE, 923, event!=NULL);
+
+	short const count = 2;
+	real restitutions[count];
+	for (long body_index = 0; body_index < count; body_index++)
+	{
+		hkCdBody const *body = body_index == 0 ? event->body_a : event->body_b;
+		hkCdBody const *root = body;
+		while (root->parent)
+		{
+			root = root->parent;
+		}
+		hkCollidable const *collidable = reinterpret_cast<hkCollidable const *>(root);
+		hkRigidBody const *rigid_body = collidable->type == 1 ? collidable->rigid_body : NULL;
+		hkShape const *shape = body->shape;
+		c_global_material_type global_material_type;
+		real friction;
+		calculate_havok_shape_properties(shape, rigid_body, &friction, &restitutions[body_index], &global_material_type);
+	}
+
+	{
+		real combined_restitution = sqrtf(restitutions[0] * restitutions[1]);
+		change_in_speed *= combined_restitution;
+		if (change_in_speed > m_last_velocity_clipped_change_in_speed || !is_last_velocity_clipping_active())
+		{
+			m_last_velocity_clipped_change_in_speed = change_in_speed;
+		}
+	}
+	m_last_velocity_clipped_tick = game_time_get();
+}
+
+object_datum *object_header_get_datum(object_header_datum *object_header);
+
+bool entity_belongs_in_phantom(long havok_component_index, long body_havok_component_index, long body_rigid_body_index, long physics_model_material_index)
+{
+	bool in_phantom = false;
+
+	match_assert(THIS_FILE, 2790, havok_can_modify_state());
+
+	if (body_havok_component_index != NONE)
+	{
+		c_havok_component *havok_component = havok_component_get(havok_component_index);
+		object_datum *object = object_get(havok_component->get_object_index());
+		struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+		s_physics_model_definition *physics_model = (s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, model->physics_model.index);
+		s_physics_model_material *material = TAG_BLOCK_GET_ELEMENT(&physics_model->materials, physics_model_material_index, s_physics_model_material);
+		match_assert(THIS_FILE, 2800, material);
+		s_physics_model_phantom_type *phantom_type = TAG_BLOCK_GET_ELEMENT(&physics_model->phantom_types, material->phantom_type_block_index, s_physics_model_phantom_type);
+		c_havok_component *body_havok_component = havok_component_get(body_havok_component_index);
+		object_header_datum *body_object_header = DATUM_GET(object_header_data, body_havok_component->get_object_index(), object_header_datum);
+		object_datum *body_object = object_header_get_datum(body_object_header);
+		e_rigid_body_size rigid_body_size = body_havok_component->get_maximum_rigid_body_size();
+		bool is_player = (FLAG(body_object_header->type) & _object_mask_unit) && unit_get(body_havok_component->get_object_index())->unit.player_index != NONE ? true : false;
+		bool is_dead_biped = (FLAG(body_object_header->type) & _object_mask_biped) && body_object->object.damage_flags.test(_object_dead_bit) ? true : false;
+
+		if (rigid_body_size == _rigid_body_size_default || IN_RANGE(rigid_body_size, phantom_type->minimum_physics_size, phantom_type->maximum_physics_size))
+		{
+			if ((!is_player || !TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_ignores_players_bit)) &&
+				(is_player || !TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_ignores_nonplayers_bit)) &&
+				(!is_dead_biped || !TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_ignores_dead_bipeds_bit)) &&
+				!TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_ignores_first_object_type_bit + body_object_header->type))
+			{
+				in_phantom = true;
+			}
+		}
+	}
+
+	return in_phantom;
 }

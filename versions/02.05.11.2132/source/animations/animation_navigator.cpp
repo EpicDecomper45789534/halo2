@@ -722,7 +722,7 @@ void c_animation2_impulse_navigator::set_animation(c_animation2_graph_navigator 
 
 		navigator->get_graph_classes(NULL, &rig);
 
-		if (rig)
+		if (rig && animation_index != NONE)
 		{
 			animation const *animation = rig->get_animation(animation_index);
 

@@ -589,7 +589,7 @@ void cache_files_copy_do_work(void)
 				cache_file_globals.copy_progress.write_milliseconds = 0;
 				cache_file_globals.copy_progress.status = _async_copy_in_progress;
 				cache_file_globals.copy_progress.bytes_copied = sizeof(cache_file_globals.copy_file_header);
-				cache_file_globals.copy_progress.total_bytes = NONE;
+				((async_copy_progress *)&cache_file_globals.copy_progress)->total_bytes = NONE;
 				cache_file_globals.copy_task_id = async_background_copy_file_from_existing_file(*(file_handle *)&cache_file_globals.source_file_handle, map_file->handle,
 					_async_category_background_copy, _async_priority_background, (async_copy_progress *)&cache_file_globals.copy_progress, &cache_file_globals.copy_canceled, &cache_file_globals.copy_task_is_done);
 				next_state = _cache_copy_state_copy_map_data;

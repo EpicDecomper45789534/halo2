@@ -1,6 +1,6 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 /* ---------- headers */
 
-#define CSERIES_ASSERT_ACTION_LOOP
 #include "cseries/cseries.h"
 #include "math/convex_hulls.h"
 
@@ -8,12 +8,19 @@ void memmove_guarded(void *destination, void const *source, size_t size, void *b
 void *debug_malloc(size_t size, long alignment_bits, char const *source_file, long source_line, char const *type, char const *subtype, char const *name);
 void debug_free(void *pointer, char const *source_file, long source_line);
 
+#define TEST_FLAG(flags, bit) (((flags) & FLAG(bit)) != 0)
+#define SET_FLAG(flags, bit, value) ((value) ? ((flags) |= FLAG(bit)) : ((flags) &= ~FLAG(bit)))
 #define match_malloc(file, line, size) debug_malloc(size, false, file, line, NULL, NULL, NULL)
 #define match_free(file, line, pointer) debug_free(pointer, file, line)
 
 inline bool real_near_equal(real x, real y)
 {
 	return (real)fabs(x - y) < k_real_epsilon;
+}
+
+inline bool real_near_equal(real x, real y, real epsilon)
+{
+	return (real)fabs(x - y) < epsilon;
 }
 
 /* ---------- constants */
@@ -572,84 +579,6 @@ static short points_dimension2d(short count, real_point2d const *points)
 	return dimension;
 }
 
-/* Two vector_from_points2d calls share the origin unless the second assertion fails. */
-static inline void vectors_from_points2d(real_point2d const *a, real_point2d const *b, real_point2d const *c, real_vector2d *edge, real_vector2d *test)
-{
-	match_display_assert(REAL_MATH_H, 967, a && b && edge, "a && b && result", true);
-	real x = a->x;
-	edge->i = b->x - x;
-	real y = a->y;
-	edge->j = b->y - y;
-	if (!(a && c && test))
-	{
-		match_display_assert(REAL_MATH_H, 967, false, "a && b && result", true);
-		x = a->x;
-		y = a->y;
-	}
-	test->i = c->x - x;
-	test->j = c->y - y;
-}
-
-bool convex_hull2d_verify(short point_count, real_point2d const *points, short hull_count, short const *hull_indices, real epsilon)
-{
-	real winding = 0.0f;
-	short hull_index;
-
-	for (hull_index = 0; hull_index < hull_count; hull_index++)
-	{
-		real_point2d const *point0 = &points[hull_indices[hull_index - 1 >= 0 ? hull_index - 1 : hull_count - 1]];
-		real_point2d const *point1 = &points[hull_indices[hull_index]];
-		real_point2d const *point2 = &points[hull_indices[hull_index + 1 < hull_count ? hull_index + 1 : 0]];
-
-		real_vector2d edge0;
-		real_vector2d edge1;
-
-		vector_from_points2d(point0, point1, &edge0);
-		vector_from_points2d(point1, point2, &edge1);
-
-		if (cross_product2d(&edge0, &edge1) < -epsilon)
-		{
-			return false;
-		}
-
-		winding += angle_between_vectors2d(&edge0, &edge1);
-	}
-
-	return (real)fabs(winding - k_full_circle) < 0.001f;
-}
-
-bool convex_hull2d_test_circle(short count, real_point2d const *points, real_point2d const *p, real radius)
-{
-	bool inside = true;
-	real radius_squared = radius * radius;
-
-	for (short point_index = 0; point_index < count; point_index++)
-	{
-		real_point2d const *p0 = &points[point_index];
-		real_point2d const *p1 = &points[(point_index + 1 < count) ? point_index + 1 : 0];
-		real_vector2d p0p1;
-		real_vector2d p0p;
-
-		vector_from_points2d(p0, p1, &p0p1);
-		vector_from_points2d(p0, p, &p0p);
-
-		real magnitude_squared = magnitude_squared2d(&p0p1);
-
-		if (magnitude_squared != 0.0f)
-		{
-			real cross = cross_product2d(&p0p, &p0p1);
-
-			if (cross > 0.0f && cross * cross > radius_squared * magnitude_squared)
-			{
-				inside = false;
-				break;
-			}
-		}
-	}
-
-	return inside;
-}
-
 bool convex_hull2d_test_point(short count, real_point2d const *points, real_point2d const *point, real epsilon)
 {
 	bool inside = true;
@@ -674,64 +603,6 @@ bool convex_hull2d_test_point(short count, real_point2d const *points, real_poin
 	return inside;
 }
 
-bool convex_hull2d_test_point_indexed(short count, short const *indices, real_point2d const *points, real_point2d const *point, real epsilon)
-{
-	bool inside = true;
-
-	for (short point_index = 0; point_index < count; point_index++)
-	{
-		real_point2d const *point0 = &points[indices[point_index]];
-		real_point2d const *point1 = &points[indices[(point_index + 1 < count) ? point_index + 1 : 0]];
-		real_vector2d edge_vector;
-		real_vector2d test_vector;
-
-		vector_from_points2d(point0, point1, &edge_vector);
-		vector_from_points2d(point0, point, &test_vector);
-
-		if (cross_product2d(&edge_vector, &test_vector) < -epsilon)
-		{
-			inside = false;
-			break;
-		}
-	}
-
-	return inside;
-}
-
-bool convex_hull2d_intersects_box2d(long convex_hull_point_count, real_point2d *convex_hull_points, real_rectangle2d *bounds)
-{
-	bool intersect = false;
-	long count;
-	long const k_vertices_per_box_count = 4;
-	long const box_indices[k_vertices_per_box_count][2] = { { 0, 0 }, { 0, 1 }, { 1, 1 }, { 1, 0 } };
-
-	for (count = 0; count < convex_hull_point_count && !intersect; count++)
-	{
-		intersect |= point_in_rectangle2d(&convex_hull_points[count], bounds);
-	}
-
-	for (count = 0; count < k_vertices_per_box_count && !intersect; count++)
-	{
-		real_point2d point;
-
-		point.x = bounds->n[box_indices[count][0]];
-		point.y = bounds->n[box_indices[count][1]];
-
-		intersect |= convex_hull2d_test_point((short)convex_hull_point_count, convex_hull_points, &point, k_real_epsilon);
-	}
-
-	for (count = 0; count < convex_hull_point_count && !intersect; count++)
-	{
-		real_vector2d vec;
-
-		vector_from_points2d(&convex_hull_points[count], &convex_hull_points[(count + 1) % convex_hull_point_count], &vec);
-
-		intersect |= vector_intersects_rectangle2d(&convex_hull_points[count], &vec, bounds);
-	}
-
-	return intersect;
-}
-
 bool convex_hull2d_test_vector(short count, real_point2d const *points, real_point2d const *point, real_vector2d const *vector, real *t_in_reference, real *t_out_reference)
 {
 	bool hit = true;
@@ -746,7 +617,8 @@ bool convex_hull2d_test_vector(short count, real_point2d const *points, real_poi
 		real_vector2d edge_vector;
 		real_vector2d test_vector;
 
-		vectors_from_points2d(point0, point1, point, &edge_vector, &test_vector);
+		vector_from_points2d(point0, point1, &edge_vector);
+		vector_from_points2d(point0, point, &test_vector);
 
 		real vector_cross_edge = cross_product2d(vector, &edge_vector);
 		real edge_cross_test = cross_product2d(&edge_vector, &test_vector);
@@ -908,170 +780,6 @@ bool convex_polygon2d_verify(short count, real_point2d const *points)
 	return true;
 }
 
-short convex_polygon3d_clip_to_plane(short count, real_point3d const *points, real_plane3d const *plane, short maximum_count, real_point3d *result, bool *clipped, real epsilon, bool keep_coplanar)
-{
-	short result_count = 0;
-	bool found_in_vertex = false;
-	bool found_out_vertex = false;
-	real_point3d storage[CLIP_BUFFER_SIZE];
-	real_point3d const *last_vertex;
-	bool last_in;
-	short vertex_index;
-
-	match_assert(THIS_FILE, 1989, count>=k_vertices_per_triangle_count);
-
-	if (clipped != NULL)
-	{
-		*clipped = false;
-	}
-
-	if (points == result)
-	{
-		match_assert(THIS_FILE, 1996, count<=CLIP_BUFFER_SIZE);
-		csmemcpy(storage, points, sizeof(real_point3d) * count);
-		points = storage;
-	}
-
-	last_vertex = &points[count - 1];
-	last_in = plane3d_distance_to_point(plane, last_vertex) >= 0.0f;
-
-	for (vertex_index = 0; vertex_index < count; vertex_index++)
-	{
-		real_point3d const *vertex = &points[vertex_index];
-		real d = plane3d_distance_to_point(plane, vertex);
-		bool in = d >= 0.0f;
-
-		if (d > epsilon)
-		{
-			found_in_vertex = true;
-		}
-		else if (d < -epsilon)
-		{
-			found_out_vertex = true;
-		}
-
-		if (in != last_in)
-		{
-			if (result_count == maximum_count)
-			{
-				result_count = NONE;
-				break;
-			}
-
-			if (clipped != NULL)
-			{
-				*clipped = true;
-			}
-
-			real_vector3d v;
-
-			vector_from_points3d(vertex, last_vertex, &v);
-
-			real t = vector_intersect_plane3d(vertex, &v, plane);
-			real_point3d *r = &result[result_count++];
-
-			point_from_line3d(vertex, &v, CLAMP(t, 0.0f, 1.0f), r);
-
-			if (result_count != 1)
-			{
-				if (((real)fabs(result[result_count - 1].x - result[0].x) < epsilon && (real)fabs(result[result_count - 1].y - result[0].y) < epsilon && (real)fabs(result[result_count - 1].z - result[0].z) < epsilon)
-					|| ((real)fabs(result[result_count - 1].x - result[result_count - 2].x) < epsilon && (real)fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon && (real)fabs(result[result_count - 1].z - result[result_count - 2].z) < epsilon))
-				{
-					result_count--;
-				}
-			}
-		}
-
-		if (in)
-		{
-			if (result_count >= maximum_count)
-			{
-				result_count = NONE;
-				break;
-			}
-
-			result[result_count++] = *vertex;
-
-			if (result_count != 1)
-			{
-				if (((real)fabs(result[result_count - 1].x - result[0].x) < epsilon && (real)fabs(result[result_count - 1].y - result[0].y) < epsilon && (real)fabs(result[result_count - 1].z - result[0].z) < epsilon)
-					|| ((real)fabs(result[result_count - 1].x - result[result_count - 2].x) < epsilon && (real)fabs(result[result_count - 1].y - result[result_count - 2].y) < epsilon && (real)fabs(result[result_count - 1].z - result[result_count - 2].z) < epsilon))
-				{
-					result_count--;
-				}
-			}
-		}
-
-		last_vertex = vertex;
-		last_in = in;
-	}
-
-	if (result_count != NONE)
-	{
-		if (result_count < k_vertices_per_triangle_count)
-		{
-			result_count = 0;
-		}
-
-		if (!found_in_vertex && (found_out_vertex || !keep_coplanar))
-		{
-			result_count = 0;
-		}
-		else if (!found_out_vertex)
-		{
-			match_assert(THIS_FILE, 2080, count>=0 && count<=maximum_count);
-			csmemcpy(result, points, sizeof(real_point3d) * count);
-			result_count = count;
-		}
-	}
-	else
-	{
-		match_assert(THIS_FILE, 2087, count>=0 && count<=maximum_count);
-		csmemcpy(result, points, sizeof(real_point3d) * count);
-	}
-
-	return result_count;
-}
-
-bool convex_polygon3d_verify(short count, real_point3d const *points)
-{
-	short vertex_index;
-	real_vector3d cross;
-	real_vector3d v1v0;
-	real_vector3d v1v2;
-
-	vector_from_points3d(&points[1], &points[0], &v1v0);
-	vector_from_points3d(&points[1], &points[2], &v1v2);
-	cross_product3d(&v1v0, &v1v2, &cross);
-
-	for (vertex_index = 0; vertex_index < count; vertex_index++)
-	{
-		real_point3d const *v0 = vertex_index == 0 ? &points[count - 1] : &points[vertex_index - 1];
-		real_point3d const *v1 = &points[vertex_index];
-		real_point3d const *v2 = vertex_index == count - 1 ? &points[0] : &points[vertex_index + 1];
-
-		if (!valid_real_point3d(v1))
-		{
-			return false;
-		}
-
-		real_vector3d v1v0;
-		real_vector3d v1v2;
-		real_vector3d my_cross;
-
-		vector_from_points3d(v1, v0, &v1v0);
-		vector_from_points3d(v1, v2, &v1v2);
-		cross_product3d(&v1v0, &v1v2, &my_cross);
-
-		if (dot_product3d(&my_cross, &cross) < -0.000001f)
-		{
-			return false;
-		}
-	}
-
-	return true;
-}
-
 bool convex_hull3d_begin(short point_count, real_point3d const *points, short vertex_count, vertex3d *vertices, short edge_count, edge3d *edges, short surface_count, surface3d *surfaces)
 {
 	short point0_index = NONE;
@@ -1136,16 +844,15 @@ bool convex_hull3d_begin(short point_count, real_point3d const *points, short ve
 
 		for (point_index = 0; point_index < point_count; point_index++)
 		{
-			real_vector3d v0;
+			real_vector3d v0 = v;
 			real_vector3d v1;
 			real d2;
 
-			v0 = v;
 			vector_from_points3d(&points[point0_index], &points[point_index], &v1);
-			real dot = dot_product3d(&v1, &v0);
-			real mag = magnitude_squared3d(&v0);
-			scale_vector3d(&v0, dot / mag, &v0);
-			d2 = distance_squared3d((real_point3d const *)&v0, (real_point3d const *)&v1);
+			scale_vector3d(&v0, dot_product3d(&v1, &v0) / magnitude_squared3d(&v0), &v0);
+			real_vector3d delta;
+			subtract_vectors3d(&v1, &v0, &delta);
+			d2 = magnitude_squared3d(&delta);
 
 			if (d2 > d)
 			{
@@ -1273,6 +980,651 @@ bool convex_hull3d_begin(short point_count, real_point3d const *points, short ve
 	for (short surface_index = 4; surface_index < surface_count; surface_index++)
 	{
 		surfaces[surface_index].extant = false;
+	}
+
+	return true;
+}
+
+bool convex_hull3d(short point_count, real_point3d const *points, short vertex_count, vertex3d *vertices, short edge_count, edge3d *edges, short surface_count, surface3d *surfaces)
+{
+	match_assert(THIS_FILE, 2782, points);
+	match_assert(THIS_FILE, 2783, vertices);
+	match_assert(THIS_FILE, 2784, edges);
+	match_assert(THIS_FILE, 2785, surfaces);
+
+	if (!convex_hull3d_begin(point_count, points, vertex_count, vertices, edge_count, edges, surface_count, surfaces))
+	{
+		return false;
+	}
+
+	for (short point_index = 0; point_index < point_count; point_index++)
+	{
+		if (!convex_hull3d_expand(point_count, points, vertex_count, vertices, edge_count, edges, surface_count, surfaces, point_index))
+		{
+			return false;
+		}
+	}
+
+	return true;
+}
+
+bool convex_hull3d_test_point(short point_count, real_point3d const *points, short vertex_count, vertex3d const *vertices, short edge_count, edge3d const *edges, short surface_count, surface3d const *surfaces, real_point3d const *point)
+{
+	bool inside = true;
+
+	for (short surface_index = 0; surface_index < surface_count; surface_index++)
+	{
+		surface3d const *surface = &surfaces[surface_index];
+
+		if (surface->extant && plane3d_distance_to_point(&surface->plane, point) > global_convex_hull3d_epsilon)
+		{
+			inside = false;
+			break;
+		}
+	}
+
+	return inside;
+}
+
+bool convex_hull3d_test_vector(short point_count, real_point3d const *points, short vertex_count, vertex3d const *vertices, short edge_count, edge3d const *edges, short surface_count, surface3d const *surfaces, real_point3d const *point, real_vector3d const *vector, real *t_in_reference, real *t_out_reference)
+{
+	bool hit = true;
+	real t_in = k_real_min;
+	real t_out = k_real_max;
+
+	for (short surface_index = 0; surface_index < surface_count; surface_index++)
+	{
+		surface3d const *surface = &surfaces[surface_index];
+
+		if (surface->extant)
+		{
+			real distance = plane3d_distance_to_point(&surface->plane, point);
+			real vector_dot_normal = dot_product3d(vector, &surface->plane.n);
+
+			if (!real_near_equal(vector_dot_normal, 0.0f))
+			{
+				real t = -distance / vector_dot_normal;
+
+				if (vector_dot_normal > 0.0f)
+				{
+					if (t_in < t)
+					{
+						t_in = t;
+					}
+				}
+				else if (t_out > t)
+				{
+					t_out = t;
+				}
+
+				if (t_in > t_out)
+				{
+					hit = false;
+					break;
+				}
+			}
+			else if (distance > global_convex_hull3d_epsilon)
+			{
+				hit = false;
+				break;
+			}
+		}
+	}
+
+	if (hit)
+	{
+		if (t_in_reference != NULL)
+		{
+			*t_in_reference = t_in;
+		}
+
+		if (t_out_reference != NULL)
+		{
+			*t_out_reference = t_out;
+		}
+	}
+
+	return hit;
+}
+bool convex_hull2d_verify(short point_count, real_point2d const *points, short hull_count, short const *hull_indices, real epsilon)
+{
+	real winding = 0.0f;
+	short hull_index;
+
+	for (hull_index = 0; hull_index < hull_count; hull_index++)
+	{
+		real_point2d const *point0 = &points[hull_indices[hull_index - 1 >= 0 ? hull_index - 1 : hull_count - 1]];
+		real_point2d const *point1 = &points[hull_indices[hull_index]];
+		real_point2d const *point2 = &points[hull_indices[hull_index + 1 < hull_count ? hull_index + 1 : 0]];
+
+		real_vector2d edge0;
+		real_vector2d edge1;
+
+		vector_from_points2d(point0, point1, &edge0);
+		vector_from_points2d(point1, point2, &edge1);
+
+		if (cross_product2d(&edge0, &edge1) < -epsilon)
+		{
+			return false;
+		}
+
+		winding += angle_between_vectors2d(&edge0, &edge1);
+	}
+
+	return (real)fabs(winding - k_full_circle) < 0.001f;
+}
+
+bool convex_hull2d_test_circle(short count, real_point2d const *points, real_point2d const *p, real radius)
+{
+	bool inside = true;
+	real radius_squared = radius * radius;
+
+	for (short point_index = 0; point_index < count; point_index++)
+	{
+		real_point2d const *p0 = &points[point_index];
+		real_point2d const *p1 = &points[(point_index + 1 < count) ? point_index + 1 : 0];
+		real_vector2d p0p1;
+		real_vector2d p0p;
+
+		vector_from_points2d(p0, p1, &p0p1);
+		vector_from_points2d(p0, p, &p0p);
+
+		real magnitude_squared = magnitude_squared2d(&p0p1);
+
+		if (magnitude_squared != 0.0f)
+		{
+			real cross = cross_product2d(&p0p, &p0p1);
+
+			if (cross > 0.0f && cross * cross > radius_squared * magnitude_squared)
+			{
+				inside = false;
+				break;
+			}
+		}
+	}
+
+	return inside;
+}
+
+bool convex_hull2d_test_point_indexed(short count, short const *indices, real_point2d const *points, real_point2d const *point, real epsilon)
+{
+	bool inside = true;
+
+	for (short point_index = 0; point_index < count; point_index++)
+	{
+		real_point2d const *point0 = &points[indices[point_index]];
+		real_point2d const *point1 = &points[indices[(point_index + 1 < count) ? point_index + 1 : 0]];
+		real_vector2d edge_vector;
+		real_vector2d test_vector;
+
+		vector_from_points2d(point0, point1, &edge_vector);
+		vector_from_points2d(point0, point, &test_vector);
+
+		if (cross_product2d(&edge_vector, &test_vector) < -epsilon)
+		{
+			inside = false;
+			break;
+		}
+	}
+
+	return inside;
+}
+
+bool convex_hull2d_intersects_box2d(long convex_hull_point_count, real_point2d *convex_hull_points, real_rectangle2d *bounds)
+{
+	bool intersect = false;
+	long count;
+	long const k_vertices_per_box_count = 4;
+	long const box_indices[k_vertices_per_box_count][2] = { { 0, 0 }, { 0, 1 }, { 1, 1 }, { 1, 0 } };
+
+	for (count = 0; count < convex_hull_point_count && !intersect; count++)
+	{
+		intersect |= point_in_rectangle2d(&convex_hull_points[count], bounds);
+	}
+
+	for (count = 0; count < k_vertices_per_box_count && !intersect; count++)
+	{
+		real_point2d point;
+
+		point.x = bounds->n[box_indices[count][0]];
+		point.y = bounds->n[box_indices[count][1]];
+
+		intersect |= convex_hull2d_test_point((short)convex_hull_point_count, convex_hull_points, &point, k_real_epsilon);
+	}
+
+	for (count = 0; count < convex_hull_point_count && !intersect; count++)
+	{
+		real_vector2d vec;
+
+		vector_from_points2d(&convex_hull_points[count], &convex_hull_points[(count + 1) % convex_hull_point_count], &vec);
+
+		intersect |= vector_intersects_rectangle2d(&convex_hull_points[count], &vec, bounds);
+	}
+
+	return intersect;
+}
+
+short convex_polygon2d_clip_to_plane_new(short count, real_point2d const *points, real_plane2d const *plane, short maximum_count, real_point2d *outputs, real epsilon)
+{
+	enum inout_flag
+	{
+		e_p_in = 1,
+		e_p_out = 0,
+		e_p_boundary = -1,
+	};
+
+	long const MAX_COUNT = 128;
+	real_point2d storage[MAX_COUNT];
+	long positive;
+	long negative;
+	inout_flag inouts[MAX_COUNT];
+
+	match_assert(THIS_FILE, 1578, count < MAX_COUNT);
+	match_assert(THIS_FILE, 1579, maximum_count >= count+1);
+
+	if (points == outputs)
+	{
+		match_assert(THIS_FILE, 1585, count<=MAX_COUNT);
+		csmemcpy(storage, points, sizeof(real_point2d) * count);
+		points = storage;
+	}
+
+	positive = 0;
+	negative = 0;
+
+	for (long a = 0; a < count; a++)
+	{
+		real d = plane2d_distance_to_point(plane, &points[a]);
+
+		if (d > epsilon)
+		{
+			inouts[a] = e_p_in;
+			positive++;
+		}
+		else if (d < -epsilon)
+		{
+			inouts[a] = e_p_out;
+			negative++;
+		}
+		else
+		{
+			inouts[a] = e_p_boundary;
+		}
+	}
+
+	long out_count = 0;
+
+	if (negative == 0)
+	{
+		out_count = count;
+		csmemcpy(outputs, points, sizeof(real_point2d) * out_count);
+		return (short)out_count;
+	}
+	else if (positive == 0)
+	{
+		return 0;
+	}
+
+	long previous = count - 1;
+
+	for (long index = 0; index < count; index++)
+	{
+		long loc = inouts[index];
+
+		if (loc == e_p_out)
+		{
+			if (inouts[previous] == e_p_in)
+			{
+				real_point2d const *v1 = &points[previous];
+				real_point2d const *v2 = &points[index];
+				real_vector2d dv;
+
+				real_vector2d delta;
+				vector_from_points2d(v1, v2, &delta);
+				dv = delta;
+
+				real dot = dot_product2d(&plane->n, &dv);
+
+				if ((dot < -k_real_epsilon || dot > k_real_epsilon) && out_count < maximum_count)
+				{
+					real t = plane2d_distance_to_point(plane, v2) / dot;
+
+					outputs[out_count].x = v2->x - dv.i * t;
+					outputs[out_count].y = v2->y - dv.j * t;
+					out_count++;
+				}
+			}
+		}
+		else
+		{
+			real_point2d const *v1 = &points[index];
+
+			if (loc == e_p_in && inouts[previous] == e_p_out)
+			{
+				real_point2d const *v2 = &points[previous];
+				real_vector2d dv;
+
+				real_vector2d delta;
+				vector_from_points2d(v1, v2, &delta);
+				dv = delta;
+
+				real dot = dot_product2d(&plane->n, &dv);
+
+				if ((dot < -k_real_epsilon || dot > k_real_epsilon) && out_count < maximum_count)
+				{
+					real t = plane2d_distance_to_point(plane, v2) / dot;
+
+					outputs[out_count].x = v2->x - dv.i * t;
+					outputs[out_count].y = v2->y - dv.j * t;
+					out_count++;
+				}
+			}
+
+			if (out_count < maximum_count)
+			{
+				outputs[out_count] = *v1;
+				out_count++;
+			}
+		}
+
+		previous = index;
+	}
+
+	return (short)out_count;
+}
+
+short convex_polygon2d_clip_to_plane(short count, real_point2d const *points, real_plane2d const *plane, short maximum_count, real_point2d *result, unsigned long *clip_flags, bool *clipped, real epsilon)
+{
+	short result_count = 0;
+	bool found_in_vertex = false;
+	bool found_out_vertex = false;
+	real_point2d storage[CLIP_BUFFER_SIZE];
+	real_point2d const *last_vertex;
+	bool last_in;
+	unsigned long clip_flags_out = 0;
+	short vertex_index;
+
+	match_assert(THIS_FILE, 1707, count>=k_vertices_per_triangle_count);
+
+	if (clipped != NULL)
+	{
+		*clipped = false;
+	}
+
+	if (points == result)
+	{
+		match_assert(THIS_FILE, 1714, count<=CLIP_BUFFER_SIZE);
+		csmemcpy(storage, points, sizeof(real_point2d) * count);
+		points = storage;
+	}
+
+	last_vertex = &points[count - 1];
+	last_in = plane2d_distance_to_point(plane, last_vertex) >= 0.0f;
+
+	for (vertex_index = 0; vertex_index < count; vertex_index++)
+	{
+		real_point2d const *vertex = &points[vertex_index];
+		real d = plane2d_distance_to_point(plane, vertex);
+		bool in = d >= 0.0f;
+
+		if (d > epsilon)
+		{
+			found_in_vertex = true;
+		}
+		else if (d < -epsilon)
+		{
+			found_out_vertex = true;
+		}
+
+		if (in != last_in)
+		{
+			if (result_count == maximum_count)
+			{
+				result_count = NONE;
+				break;
+			}
+
+			if (clipped != NULL)
+			{
+				*clipped = true;
+			}
+
+			real_vector2d v;
+
+			vector_from_points2d(vertex, last_vertex, &v);
+
+			real t = vector_intersect_plane2d(vertex, &v, plane);
+
+			point_from_line2d(vertex, &v, CLAMP(t, 0.0f, 1.0f), &result[result_count]);
+			SET_FLAG(clip_flags_out, result_count++, true);
+
+			if (result_count != 1)
+			{
+				if ((real_near_equal(result[result_count - 1].x, result[0].x, epsilon) && real_near_equal(result[result_count - 1].y, result[0].y, epsilon))
+					|| (real_near_equal(result[result_count - 1].x, result[result_count - 2].x, epsilon) && real_near_equal(result[result_count - 1].y, result[result_count - 2].y, epsilon)))
+				{
+					result_count--;
+				}
+			}
+		}
+
+		if (in)
+		{
+			if (result_count == maximum_count)
+			{
+				result_count = NONE;
+				break;
+			}
+
+			result[result_count] = *vertex;
+			SET_FLAG(clip_flags_out, result_count++, clip_flags != NULL ? TEST_FLAG(*clip_flags, vertex_index) : false);
+
+			if (result_count != 1)
+			{
+				if ((real_near_equal(result[result_count - 1].x, result[0].x, epsilon) && real_near_equal(result[result_count - 1].y, result[0].y, epsilon))
+					|| (real_near_equal(result[result_count - 1].x, result[result_count - 2].x, epsilon) && real_near_equal(result[result_count - 1].y, result[result_count - 2].y, epsilon)))
+				{
+					result_count--;
+				}
+			}
+		}
+
+		last_vertex = vertex;
+		last_in = in;
+	}
+
+	if (result_count != NONE)
+	{
+		if (result_count < k_vertices_per_triangle_count)
+		{
+			result_count = 0;
+		}
+
+		if (!found_in_vertex)
+		{
+			result_count = 0;
+		}
+		else if (!found_out_vertex)
+		{
+			match_assert(THIS_FILE, 1797, count>=0 && count<=maximum_count);
+			csmemcpy(result, points, sizeof(real_point2d) * count);
+			result_count = count;
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 1804, count>=0 && count<=maximum_count);
+		csmemcpy(result, points, sizeof(real_point2d) * count);
+	}
+
+	if (clip_flags != NULL)
+	{
+		*clip_flags = clip_flags_out;
+	}
+
+	return result_count;
+}
+
+short convex_polygon3d_clip_to_plane(short count, real_point3d const *points, real_plane3d const *plane, short maximum_count, real_point3d *result, bool *clipped, real epsilon, bool keep_coplanar)
+{
+	short result_count = 0;
+	bool found_in_vertex = false;
+	bool found_out_vertex = false;
+	real_point3d storage[CLIP_BUFFER_SIZE];
+	real_point3d const *last_vertex;
+	bool last_in;
+	short vertex_index;
+
+	match_assert(THIS_FILE, 1989, count>=k_vertices_per_triangle_count);
+
+	if (clipped != NULL)
+	{
+		*clipped = false;
+	}
+
+	if (points == result)
+	{
+		match_assert(THIS_FILE, 1996, count<=CLIP_BUFFER_SIZE);
+		csmemcpy(storage, points, sizeof(real_point3d) * count);
+		points = storage;
+	}
+
+	last_vertex = &points[count - 1];
+	last_in = plane3d_distance_to_point(plane, last_vertex) >= 0.0f;
+
+	for (vertex_index = 0; vertex_index < count; vertex_index++)
+	{
+		real_point3d const *vertex = &points[vertex_index];
+		real d = plane3d_distance_to_point(plane, vertex);
+		bool in = d >= 0.0f;
+
+		if (d > epsilon)
+		{
+			found_in_vertex = true;
+		}
+		else if (d < -epsilon)
+		{
+			found_out_vertex = true;
+		}
+
+		if (in != last_in)
+		{
+			if (result_count == maximum_count)
+			{
+				result_count = NONE;
+				break;
+			}
+
+			if (clipped != NULL)
+			{
+				*clipped = true;
+			}
+
+			real_vector3d v;
+			real_vector3d delta;
+
+			vector_from_points3d(vertex, last_vertex, &delta);
+			set_real_vector3d(&v, delta.i, delta.j, delta.k);
+
+			real t = vector_intersect_plane3d(vertex, &v, plane);
+
+			point_from_line3d(vertex, &v, CLAMP(t, 0.0f, 1.0f), &result[result_count++]);
+
+			if (result_count != 1)
+			{
+				if ((real_near_equal(result[result_count - 1].x, result[0].x, epsilon) && real_near_equal(result[result_count - 1].y, result[0].y, epsilon) && real_near_equal(result[result_count - 1].z, result[0].z, epsilon))
+					|| (real_near_equal(result[result_count - 1].x, result[result_count - 2].x, epsilon) && real_near_equal(result[result_count - 1].y, result[result_count - 2].y, epsilon) && real_near_equal(result[result_count - 1].z, result[result_count - 2].z, epsilon)))
+				{
+					result_count--;
+				}
+			}
+		}
+
+		if (in)
+		{
+			if (result_count >= maximum_count)
+			{
+				result_count = NONE;
+				break;
+			}
+
+			result[result_count++] = *vertex;
+
+			if (result_count != 1)
+			{
+				if ((real_near_equal(result[result_count - 1].x, result[0].x, epsilon) && real_near_equal(result[result_count - 1].y, result[0].y, epsilon) && real_near_equal(result[result_count - 1].z, result[0].z, epsilon))
+					|| (real_near_equal(result[result_count - 1].x, result[result_count - 2].x, epsilon) && real_near_equal(result[result_count - 1].y, result[result_count - 2].y, epsilon) && real_near_equal(result[result_count - 1].z, result[result_count - 2].z, epsilon)))
+				{
+					result_count--;
+				}
+			}
+		}
+
+		last_vertex = vertex;
+		last_in = in;
+	}
+
+	if (result_count != NONE)
+	{
+		if (result_count < k_vertices_per_triangle_count)
+		{
+			result_count = 0;
+		}
+
+		if (!found_in_vertex && (found_out_vertex || !keep_coplanar))
+		{
+			result_count = 0;
+		}
+		else if (!found_out_vertex)
+		{
+			match_assert(THIS_FILE, 2080, count>=0 && count<=maximum_count);
+			csmemcpy(result, points, sizeof(real_point3d) * count);
+			result_count = count;
+		}
+	}
+	else
+	{
+		match_assert(THIS_FILE, 2087, count>=0 && count<=maximum_count);
+		csmemcpy(result, points, sizeof(real_point3d) * count);
+	}
+
+	return result_count;
+}
+
+bool convex_polygon3d_verify(short count, real_point3d const *points)
+{
+	short vertex_index;
+	real_vector3d cross;
+	real_vector3d v1v0;
+	real_vector3d v1v2;
+
+	vector_from_points3d(&points[1], &points[0], &v1v0);
+	vector_from_points3d(&points[1], &points[2], &v1v2);
+	cross_product3d(&v1v0, &v1v2, &cross);
+
+	for (vertex_index = 0; vertex_index < count; vertex_index++)
+	{
+		real_point3d const *v0 = vertex_index == 0 ? &points[count - 1] : &points[vertex_index - 1];
+		real_point3d const *v1 = &points[vertex_index];
+		real_point3d const *v2 = vertex_index == count - 1 ? &points[0] : &points[vertex_index + 1];
+
+		if (!valid_real_point3d(v1))
+		{
+			return false;
+		}
+
+		real_vector3d v1v0;
+		real_vector3d v1v2;
+		real_vector3d my_cross;
+
+		vector_from_points3d(v1, v0, &v1v0);
+		vector_from_points3d(v1, v2, &v1v2);
+		cross_product3d(&v1v0, &v1v2, &my_cross);
+
+		if (dot_product3d(&my_cross, &cross) < -0.000001f)
+		{
+			return false;
+		}
 	}
 
 	return true;
@@ -1536,104 +1888,7 @@ bool convex_hull3d_expand(short point_count, real_point3d const *points, short v
 	return true;
 }
 
-bool convex_hull3d(short point_count, real_point3d const *points, short vertex_count, vertex3d *vertices, short edge_count, edge3d *edges, short surface_count, surface3d *surfaces)
+bool convex_hull3d_verify(short point_count, real_point3d const *points, short vertex_count, vertex3d const *vertices, short edge_count, edge3d const *edges, short surface_count, surface3d const *surfaces)
 {
-	match_assert(THIS_FILE, 2782, points);
-	match_assert(THIS_FILE, 2783, vertices);
-	match_assert(THIS_FILE, 2784, edges);
-	match_assert(THIS_FILE, 2785, surfaces);
-
-	if (!convex_hull3d_begin(point_count, points, vertex_count, vertices, edge_count, edges, surface_count, surfaces))
-	{
-		return false;
-	}
-
-	for (short point_index = 0; point_index < point_count; point_index++)
-	{
-		if (!convex_hull3d_expand(point_count, points, vertex_count, vertices, edge_count, edges, surface_count, surfaces, point_index))
-		{
-			return false;
-		}
-	}
-
 	return true;
-}
-
-bool convex_hull3d_test_point(short point_count, real_point3d const *points, short vertex_count, vertex3d const *vertices, short edge_count, edge3d const *edges, short surface_count, surface3d const *surfaces, real_point3d const *point)
-{
-	bool inside = true;
-
-	for (short surface_index = 0; surface_index < surface_count; surface_index++)
-	{
-		surface3d const *surface = &surfaces[surface_index];
-
-		if (surface->extant && plane3d_distance_to_point(&surface->plane, point) > global_convex_hull3d_epsilon)
-		{
-			inside = false;
-			break;
-		}
-	}
-
-	return inside;
-}
-
-bool convex_hull3d_test_vector(short point_count, real_point3d const *points, short vertex_count, vertex3d const *vertices, short edge_count, edge3d const *edges, short surface_count, surface3d const *surfaces, real_point3d const *point, real_vector3d const *vector, real *t_in_reference, real *t_out_reference)
-{
-	bool hit = true;
-	real t_in = k_real_min;
-	real t_out = k_real_max;
-
-	for (short surface_index = 0; surface_index < surface_count; surface_index++)
-	{
-		surface3d const *surface = &surfaces[surface_index];
-
-		if (surface->extant)
-		{
-			real distance = plane3d_distance_to_point(&surface->plane, point);
-			real vector_dot_normal = dot_product3d(vector, &surface->plane.n);
-
-			if (!real_near_equal(vector_dot_normal, 0.0f))
-			{
-				real t = -distance / vector_dot_normal;
-
-				if (vector_dot_normal > 0.0f)
-				{
-					if (t_in < t)
-					{
-						t_in = t;
-					}
-				}
-				else if (t_out > t)
-				{
-					t_out = t;
-				}
-
-				if (t_in > t_out)
-				{
-					hit = false;
-					break;
-				}
-			}
-			else if (distance > global_convex_hull3d_epsilon)
-			{
-				hit = false;
-				break;
-			}
-		}
-	}
-
-	if (hit)
-	{
-		if (t_in_reference != NULL)
-		{
-			*t_in_reference = t_in;
-		}
-
-		if (t_out_reference != NULL)
-		{
-			*t_out_reference = t_out;
-		}
-	}
-
-	return hit;
 }

@@ -1200,3 +1200,15 @@ __declspec(noinline) void c_impact::remove_reference(long impact_datum_index)
 
 	m_reference_count--;
 }
+
+void impacts_initialize()
+{
+}
+
+void impacts_dispose()
+{
+}
+
+void impacts_dispose_from_old_structure_bsp()
+{
+}

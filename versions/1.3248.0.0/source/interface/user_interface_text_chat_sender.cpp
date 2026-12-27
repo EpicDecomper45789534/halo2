@@ -26,6 +26,17 @@ c_user_interface_text_chat_sender::c_user_interface_text_chat_sender() :
 {
 }
 
+void c_user_interface_text_chat_sender::set_destinations(e_text_chat_metadata metadata, long destinations)
+{
+	m_metadata = metadata;
+	m_destinations = destinations;
+}
+
+bool c_user_interface_text_chat_sender::can_send(long unused)
+{
+	return true;
+}
+
 long c_user_interface_text_chat_sender::get_destinations(void)
 {
 	long destinations = 0;
@@ -51,4 +62,32 @@ long c_user_interface_text_chat_sender::get_destinations(void)
 	}
 
 	return destinations;
+}
+
+long c_user_interface_text_chat_sender::get_dead_player_mask(void)
+{
+	return g_voice_observer.get_player_dead_mask();
+}
+
+void c_user_interface_text_chat_sender::send(wchar_t const *text)
+{
+	s_network_text_chat_message message = { 0 };
+
+	message.source = user_interface_squad_get_player_at_local_controller(_controller0);
+
+	/* the dead talk only to the dead */
+	if (text_entry_scenario_is_multiplayer() && c_text_entry_widget_in_game::get_without_unit())
+	{
+		message.destinations = g_voice_observer.get_player_dead_mask();
+		message.metadata = _text_chat_metadata_unknown3;
+	}
+	else
+	{
+		message.destinations = get_destinations();
+		message.metadata = m_metadata;
+	}
+
+	wcscpy_s(message.text, NUMBEROF(message.text), text);
+	network_squad_session_send_text_chat(&message);
+	user_interface_get_text_chat_receiver()->add_message(&message);
 }

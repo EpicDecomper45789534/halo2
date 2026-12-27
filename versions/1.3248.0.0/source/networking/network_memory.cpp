@@ -52,6 +52,9 @@ NETWORK_MEMORY.CPP
 #include "simulation/simulation_watcher.h"
 #include "simulation/simulation_world.h"
 
+#undef memset
+#undef memcpy
+
 /* ---------- constants */
 
 enum
@@ -224,4 +227,270 @@ void network_memory_delete_simulation_view(
 		distributed_view->~c_simulation_distributed_view();
 		datum_delete(network_shared_memory_globals.simulation_distributed_view_data_array, view_datum_index);
 	}
+}
+
+bool network_memory_base_initialize(
+	c_network_link **link,
+	c_network_message_type_collection **message_types,
+	c_network_message_gateway **message_gateway,
+	c_network_message_handler **message_handler,
+	c_network_observer **observer,
+	c_network_session **sessions,
+	c_network_session_manager **session_manager,
+	c_network_text_chat_manager **text_chat_manager)
+{
+	match_assert(THIS_FILE, 170, link);
+	match_assert(THIS_FILE, 171, message_types);
+	match_assert(THIS_FILE, 172, message_gateway);
+	match_assert(THIS_FILE, 173, message_handler);
+	match_assert(THIS_FILE, 174, observer);
+	match_assert(THIS_FILE, 175, sessions);
+
+	*link = &network_base_memory_globals.link;
+	*message_types = &network_base_memory_globals.message_types;
+	*message_gateway = &network_base_memory_globals.message_gateway;
+	*message_handler = &network_base_memory_globals.message_handler;
+	*observer = &network_base_memory_globals.observer;
+	*sessions = network_base_memory_globals.sessions;
+	*session_manager = &network_base_memory_globals.session_manager;
+	*text_chat_manager = &network_base_memory_globals.text_chat_manager;
+
+	return true;
+}
+
+void network_memory_base_dispose(
+	void)
+{
+}
+
+bool network_memory_simulation_initialize(
+	c_simulation_world **world,
+	c_simulation_watcher **watcher,
+	c_simulation_type_collection **type_collection)
+{
+	match_assert(THIS_FILE, 206, world);
+	match_assert(THIS_FILE, 207, watcher);
+	match_assert(THIS_FILE, 208, type_collection);
+
+	*world = &network_base_memory_globals.simulation_world;
+	*watcher = &network_base_memory_globals.simulation_watcher;
+	*type_collection = &network_base_memory_globals.simulation_type_collection;
+
+	return true;
+}
+
+long network_memory_get_size(
+	void)
+{
+	return network_shared_memory_globals.physical_memory_size;
+}
+
+long network_channel_new(
+	char const *name,
+	unsigned long flags)
+{
+	long new_channel_index = NONE;
+
+	if (network_initialized() && network_shared_memory_globals.maximum_channel_count > 0)
+	{
+		for (long channel_index = 0; channel_index < network_shared_memory_globals.maximum_channel_count; channel_index++)
+		{
+			if (!network_shared_memory_globals.channels[channel_index].allocated())
+			{
+				if (network_shared_memory_globals.channels[channel_index].allocate(
+					channel_index,
+					flags,
+					name,
+					&network_base_memory_globals.link,
+					&network_base_memory_globals.message_gateway,
+					&network_base_memory_globals.message_handler,
+					&g_network_configuration.delivery.channel))
+				{
+					NETWORK_EVENT(_network_event_level_message, ("channel: allocated new channel '%s' (flags 0x%08X)", name, flags));
+					new_channel_index = channel_index;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("channel: failed to allocate [%s], out of channels! (flags 0x%08X)", name, flags));
+				}
+				break;
+			}
+		}
+	}
+
+	return new_channel_index;
+}
+
+void network_channel_delete(
+	long channel_index)
+{
+	match_assert(THIS_FILE, 777, network_initialized());
+	match_assert(THIS_FILE, 778, channel_index>=0 && channel_index<network_shared_memory_globals.maximum_channel_count);
+	match_assert(THIS_FILE, 779, network_shared_memory_globals.channels[channel_index].allocated());
+
+	NETWORK_EVENT(_network_event_level_message, ("channel: deleted '%s'", network_shared_memory_globals.channels[channel_index].get_name()));
+
+	network_shared_memory_globals.channels[channel_index].deallocate();
+}
+
+c_network_channel *network_channel_get(
+	long channel_index)
+{
+	match_assert(THIS_FILE, 792, network_initialized());
+	match_assert(THIS_FILE, 793, channel_index>=0 && channel_index<network_shared_memory_globals.maximum_channel_count);
+	match_assert(THIS_FILE, 794, network_shared_memory_globals.channels[channel_index].allocated());
+
+	return &network_shared_memory_globals.channels[channel_index];
+}
+
+long network_channel_iterate(
+	long previous_channel_index)
+{
+	long result_channel_index = NONE;
+
+	if (network_initialized() && network_shared_memory_globals.maximum_channel_count > 0)
+	{
+		for (long channel_index = previous_channel_index + 1; channel_index < network_shared_memory_globals.maximum_channel_count; channel_index++)
+		{
+			if (network_shared_memory_globals.channels[channel_index].allocated())
+			{
+				result_channel_index = channel_index;
+				break;
+			}
+		}
+	}
+
+	return result_channel_index;
+}
+
+long network_connection_new(
+	char const *channel_name)
+{
+	long new_connection_index = NONE;
+
+	if (network_initialized() && network_shared_memory_globals.maximum_channel_count > 0)
+	{
+		for (long connection_index = 0; connection_index < network_shared_memory_globals.maximum_channel_count; connection_index++)
+		{
+			if (!network_shared_memory_globals.connections[connection_index].allocated())
+			{
+				network_shared_memory_globals.connections[connection_index].allocate(channel_name);
+				new_connection_index = connection_index;
+				break;
+			}
+		}
+	}
+
+	return new_connection_index;
+}
+
+void network_connection_delete(
+	long connection_index)
+{
+	match_assert(THIS_FILE, 869, network_initialized());
+	match_assert(THIS_FILE, 870, connection_index>=0 && connection_index<network_shared_memory_globals.maximum_channel_count);
+	match_assert(THIS_FILE, 871, network_shared_memory_globals.connections[connection_index].allocated());
+
+	network_shared_memory_globals.connections[connection_index].deallocate();
+}
+
+c_network_connection *network_connection_get(
+	long connection_index)
+{
+	match_assert(THIS_FILE, 882, network_initialized());
+	match_assert(THIS_FILE, 883, connection_index>=0 && connection_index<network_shared_memory_globals.maximum_channel_count);
+	match_assert(THIS_FILE, 884, network_shared_memory_globals.connections[connection_index].allocated());
+
+	return &network_shared_memory_globals.connections[connection_index];
+}
+
+long network_connection_iterate(
+	long previous_connection_index)
+{
+	long next_connection_index = NONE;
+
+	if (network_initialized() && network_shared_memory_globals.maximum_channel_count > 0)
+	{
+		for (long connection_index = previous_connection_index + 1; connection_index < network_shared_memory_globals.maximum_channel_count; connection_index++)
+		{
+			if (network_shared_memory_globals.connections[connection_index].allocated())
+			{
+				next_connection_index = connection_index;
+				break;
+			}
+		}
+	}
+
+	return next_connection_index;
+}
+
+long network_message_queue_new(
+	char const *channel_name)
+{
+	long new_message_queue_index = NONE;
+
+	if (network_initialized() && network_shared_memory_globals.maximum_channel_count > 0)
+	{
+		for (long message_queue_index = 0; message_queue_index < network_shared_memory_globals.maximum_channel_count; message_queue_index++)
+		{
+			if (!network_shared_memory_globals.message_queues[message_queue_index].allocated())
+			{
+				network_shared_memory_globals.message_queues[message_queue_index].allocate(channel_name, &network_base_memory_globals.message_types);
+				new_message_queue_index = message_queue_index;
+				break;
+			}
+		}
+	}
+
+	return new_message_queue_index;
+}
+
+void network_message_queue_delete(
+	long message_queue_index)
+{
+	match_assert(THIS_FILE, 946, network_initialized());
+	match_assert(THIS_FILE, 947, message_queue_index>=0 && message_queue_index<network_shared_memory_globals.maximum_channel_count);
+	match_assert(THIS_FILE, 948, network_shared_memory_globals.message_queues[message_queue_index].allocated());
+
+	network_shared_memory_globals.message_queues[message_queue_index].deallocate();
+}
+
+c_network_message_queue *network_message_queue_get(
+	long message_queue_index)
+{
+	match_assert(THIS_FILE, 959, network_initialized());
+	match_assert(THIS_FILE, 960, message_queue_index>=0 && message_queue_index<network_shared_memory_globals.maximum_channel_count);
+	match_assert(THIS_FILE, 961, network_shared_memory_globals.message_queues[message_queue_index].allocated());
+
+	return &network_shared_memory_globals.message_queues[message_queue_index];
+}
+
+long network_message_queue_iterate(
+	long previous_message_queue_index)
+{
+	long next_message_queue_index = NONE;
+
+	if (network_initialized() && network_shared_memory_globals.maximum_channel_count > 0)
+	{
+		for (long message_queue_index = previous_message_queue_index + 1; message_queue_index < network_shared_memory_globals.maximum_channel_count; message_queue_index++)
+		{
+			if (network_shared_memory_globals.message_queues[message_queue_index].allocated())
+			{
+				next_message_queue_index = message_queue_index;
+				break;
+			}
+		}
+	}
+
+	return next_message_queue_index;
+}
+
+c_network_channel *network_channel_try_get(long channel_index)
+{
+	if (network_initialized() && channel_index >= 0 && channel_index < network_shared_memory_globals.maximum_channel_count &&
+		network_shared_memory_globals.channels[channel_index].allocated())
+	{
+		return &network_shared_memory_globals.channels[channel_index];
+	}
+	return NULL;
 }
