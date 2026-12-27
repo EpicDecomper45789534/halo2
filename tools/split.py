@@ -27,29 +27,41 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import capstone
+from capstone import x86
 
 import folded
 from coff import Coff
-from linker_map import LinkerMap
+from linker_map import LinkerMap, Symbol
 from statics import find_statics
 from xbe import load as load_executable
 
 HEX = re.compile(r"0x([0-9a-f]+)")
 MEMORY = re.compile(r"\[([^\]]*)\]")
+MSVC_HEX_DIGITS = str.maketrans("ABCDEFGHIJKLMNOP", "0123456789abcdef")
 CHUNK = 1500
 SCAN_VERSION = 1  # of what Scanner.instructions keeps
 FILL = b"\xCC\x90"  # between functions, from the linker and, when an object has them all in one section, from the compiler
+RETURN_AND_FILL = re.compile(rb"(?:\xc3|\xc2..)\xcc", re.DOTALL)
+TRAPS = {x86.X86_INS_HLT, x86.X86_INS_UD0, x86.X86_INS_UD1, x86.X86_INS_UD2}
+BLOCK_END = {capstone.CS_GRP_JUMP, capstone.CS_GRP_RET, capstone.CS_GRP_INT, capstone.CS_GRP_IRET,
+             capstone.CS_GRP_BRANCH_RELATIVE}
 DIR32, REL32 = 6, 20
 EXECUTABLE = "executable"
 EH_HANDLER = re.compile(rb"(?:\x8B\x54\x24\x08\x8D.{1,34}?\xE8.{4})?\xB8(.{4})\xE9.{4}", re.S)
 EXCEPT_LIST = "__except_list"  # absolute symbol, value 0: the compiler writes fs:[0] as fs:[__except_list]
 
 
-RAW = re.compile(r"\S+\s*=\s*0x([0-9A-Fa-f]+)\s+\S+\s+size:0x([0-9A-Fa-f]+)\s+raw")
-FROM = re.compile(r"\S+\s*=\s*0x([0-9A-Fa-f]+)\s+\S+\s+size:0x[0-9A-Fa-f]+\s+from:0x([0-9A-Fa-f]+)")
+DATA_SYMBOL = re.compile(r"(\S+)\s*=\s*0x([0-9A-Fa-f]+)\s+(\S+)"
+                         r"(?:\s+size:0x([0-9A-Fa-f]+)(?:\s+(raw|from:0x[0-9A-Fa-f]+))?"
+                         r"(?:\s+(global))?(?:\s+(exact))?)?")
+DATA_WORD = re.compile(r"(literal|pointer)\s+0x([0-9A-Fa-f]+)\s+0x([0-9A-Fa-f]+)")
 CONSTANT = re.compile(r"constant\s+0x([0-9A-Fa-f]+)\s+(\S+)")
-OUTSIDE = re.compile(r"outside\s+0x([0-9A-Fa-f]+)\s+(\S+)\s+(\S+)\s+([+-]0x[0-9A-Fa-f]+)(?:\s+in\s+(\S+?)(?:\s+at\s+0x([0-9A-Fa-f]+))?)?")
+OUTSIDE = re.compile(r"outside\s+0x([0-9A-Fa-f]+)\s+(\S+)\s+(\S+)\s+([+-]0x[0-9A-Fa-f]+)"
+                     r"(?:\s+in\s+(\S+))?(?:\s+at\s+0x([0-9A-Fa-f]+))?")
 HOME = re.compile(r"home\s+(\S+)\s+(\S+)")
+FUNCTION = re.compile(r"function\s+0x([0-9A-Fa-f]+)\s+([^/\s]+)/([^/\s]+\.obj)\s+(global|static)\s+(\S+)")
+MOVE = re.compile(r"(?:inline|pooled)\s+0x([0-9A-Fa-f]+)\s+([^/\s]+)/([^/\s]+\.obj)"
+                  r"\s+((?:[^/\s]+/)?[^/\s]+\.obj)\s+(\S+)")
 
 
 def load_constants(path):
@@ -60,12 +72,31 @@ def load_constants(path):
     return {(int(m[1], 16), m[2]) for m in map(CONSTANT.fullmatch, lines) if m}
 
 
-def load_raw(path):
-    """[(start, end)] of the variables marked `raw`: they hold no pointers, whatever their bytes look like."""
+def load_data_words(path, xbe):
+    """Ranges without pointers, and known pointer fields the aligned-address scan would miss."""
     if not path.exists():
-        return []
-    lines = (line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines())
-    return sorted((int(m[1], 16), int(m[1], 16) + int(m[2], 16)) for m in map(RAW.fullmatch, lines) if m)
+        return [], {}
+    ranges, pointers = [], {}
+    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.split("#", 1)[0].strip()
+        if (m := DATA_SYMBOL.fullmatch(line)) and m[5] == "raw":
+            start = int(m[2], 16)
+            ranges.append((start, start + int(m[4], 16)))
+        elif m := DATA_WORD.fullmatch(line):
+            start, value = int(m[2], 16), int(m[3], 16)
+            section = xbe.section_at(start)
+            if start % 4 or not section or section.name not in (".rdata", ".data") or start + 4 > section.raw_end:
+                raise SystemExit(f"{path}:{number}: expected an aligned data word at {start:#x}")
+            if int.from_bytes(xbe.read(start, 4), "little") != value:
+                raise SystemExit(f"{path}:{number}: expected {value:#x} at {start:#x}")
+            if m[1] == "literal":
+                ranges.append((start, start + 4))
+            else:
+                pointers[start] = value
+    for field in pointers:
+        if any(start < field + 4 and field < end for start, end in ranges):
+            raise SystemExit(f"{path}: pointer at {field:#x} overlaps literal data")
+    return sorted(ranges), pointers
 
 
 def load_first_indices(path):
@@ -73,13 +104,15 @@ def load_first_indices(path):
     if not path.exists():
         return {}
     lines = (line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines())
-    return {int(m[1], 16): int(m[2], 16) for m in map(FROM.fullmatch, lines) if m}
+    return {int(m[2], 16): int(m[5][5:], 16) for m in map(DATA_SYMBOL.fullmatch, lines)
+            if m and m[5] and m[5].startswith("from:")}
 
 
 def load_outside(path):
     """{(address, object, function, place): (variable, addend)} for the lines `outside 0xADDRESS object.obj variable +0xN`: a pointer
     to the end of an array, or before its start, that a loop compares with. When another variable starts there, `in function`
-    at the end of the line says who means the array, and `at 0xOFFSET` after it which of the function's pointers."""
+    at the end of the line says who means the array, and `at 0xOFFSET` after it which of the function's pointers.
+    Without `in function`, `at` denotes the absolute address of the operand in the image."""
     if not path.exists():
         return {}
     lines = (line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines())
@@ -94,20 +127,100 @@ def load_homes(path):
     return [(m[1], m[2]) for m in map(HOME.fullmatch, lines) if m]
 
 
-def load_extra_symbols(path):
-    """Names the map lacks, and sizes: `name = 0xADDRESS object.obj [size:0xN]` per line, # comments. Functions have no size."""
-    extra = {}
+def apply_symbol_corrections(path, xbe, linker_map, libraries):
+    """Correct owners of shared definitions and restore verified starts before computing lengths."""
     if not path.exists():
-        return extra
+        return
+    lines = (line.split("#", 1)[0].strip() for line in path.read_text(encoding="utf-8").splitlines())
+    entries = [(i, m) for i, line in enumerate(lines, 1) if (m := FUNCTION.fullmatch(line) or MOVE.fullmatch(line))]
+    if not entries:
+        return
+    text = xbe.section(".text")
+    sections = [c for c in linker_map.contributions if c.name in (".text", ".text$x", ".text$yc", ".text$yd")]
+    delta = xbe.pe_base - linker_map.base
+    addresses = {s.address + delta for s in linker_map.symbols if s.segment}
+    names = {(s.library or EXECUTABLE, s.object, s.name) for s in linker_map.symbols if s.segment}
+    handler = next((s.address + delta for s in linker_map.symbols if s.name == "___CxxFrameHandler"), None)
+    for number, m in entries:
+        address, library, obj, name = int(m[1], 16), m[2], m[3], m[5]
+        if library not in libraries:
+            raise SystemExit(f"{path}:{number}: unknown library {library}")
+        pooled = m[0].startswith("pooled")
+        if pooled:
+            rdata = xbe.section(".rdata")
+            if not name.startswith("??_C@") or not rdata.va <= address < rdata.raw_end:
+                raise SystemExit(f"{path}:{number}: expected a string literal in .rdata")
+        else:
+            offset = address - text.va
+            section = next((c for c in sections if c.offset <= offset < c.offset + c.size), None)
+            if section is None or address >= text.raw_end:
+                raise SystemExit(f"{path}:{number}: {address:#x} outside .text")
+            if name.startswith("$L"):
+                raise SystemExit(f"{path}:{number}: {name} is a label, expected a function")
+        if m.re is MOVE:
+            archive, _, destination = m[4].rpartition("/")
+            archive = archive or library
+            if archive not in libraries or not any(s.function and (s.library or EXECUTABLE) == archive and
+                                                   s.object == destination for s in linker_map.symbols):
+                raise SystemExit(f"{path}:{number}: unknown destination {archive}/{destination}")
+            matches = [s for s in linker_map.symbols if (s.library or EXECUTABLE) == library and s.object == obj
+                       and s.name == name and s.address + delta == address
+                       and (not s.function if pooled else s.function and s.inline)]
+            if len(matches) != 1 or (archive, destination, name) in names:
+                kind = "pooled literal" if pooled else "inline"
+                raise SystemExit(f"{path}:{number}: expected one {kind} {name} in {library}/{obj} at {address:#x}")
+            old, = matches
+            moved = dataclasses.replace(old, library="" if archive == EXECUTABLE else archive, object=destination)
+            linker_map.symbols[linker_map.symbols.index(old)] = moved
+            names.add((archive, destination, name))
+            continue
+        if section.name == ".text$x":
+            code = xbe.read(address, 10)
+            if not name.startswith("__ehhandler$") or code[0] != 0xB8 or code[5] != 0xE9 or \
+                    address + 10 + int.from_bytes(code[6:], "little", signed=True) != handler:
+                raise SystemExit(f"{path}:{number}: expected a C++ exception handler at {address:#x}")
+        if address in addresses:
+            raise SystemExit(f"{path}:{number}: {address:#x} already has a symbol")
+        if (library, obj, name) in names:
+            raise SystemExit(f"{path}:{number}: {library}/{obj} already defines {name}")
+        addresses.add(address)
+        names.add((library, obj, name))
+        linker_map.symbols.append(Symbol(section.segment, offset, name, address - delta,
+                                         True, False, m[4] == "static", "" if library == EXECUTABLE else library, obj))
+
+
+def load_data_symbols(path, strict=True):
+    """Supplemental extents can include alignment. Only `exact` records an independently known size."""
+    extra, exported, exact = {}, set(), set()
+    if not path.exists():
+        return extra, exported, exact
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         line = line.split("#", 1)[0].strip()
-        if not line or CONSTANT.fullmatch(line) or OUTSIDE.fullmatch(line) or HOME.fullmatch(line):
+        if not line or any(pattern.fullmatch(line) for pattern in (HOME, CONSTANT, OUTSIDE, FUNCTION, MOVE, DATA_WORD)):
             continue
-        m = re.fullmatch(r"(\S+)\s*=\s*0x([0-9A-Fa-f]+)\s+(\S+)(?:\s+size:0x([0-9A-Fa-f]+))?(?:\s+raw|\s+from:0x[0-9A-Fa-f]+)?", line)
+        if line.split()[0] == "function":
+            raise SystemExit(f"{path}:{number}: expected function 0xADDRESS library/file.obj global|static name")
+        if line.split()[0] in ("inline", "pooled"):
+            raise SystemExit(f"{path}:{number}: expected {line.split()[0]} 0xADDRESS library/from.obj [library/]to.obj name")
+        m = DATA_SYMBOL.fullmatch(line)
         if not m:
-            raise SystemExit(f"{path}:{number}: expected `name = 0xADDRESS object.obj [size:0xN [raw | from:0xN]]`")
-        extra[int(m[2], 16)] = (m[1], m[3], int(m[4], 16) if m[4] else None)
-    return extra
+            raise SystemExit(f"{path}:{number}: expected `name = 0xADDRESS object.obj [size:0xN [raw | from:0xN] [global] [exact]]`")
+        address = int(m[2], 16)
+        if strict and address in extra:
+            raise SystemExit(f"{path}:{number}: {address:#x} already has a supplemental data symbol")
+        if strict and m[4] and not int(m[4], 16):
+            raise SystemExit(f"{path}:{number}: expected a positive size")
+        if m[6]:
+            exported.add(address)
+        if m[7]:
+            exact.add(address)
+        extra[address] = (m[1], m[3], int(m[4], 16) if m[4] else None)
+    return extra, exported, exact
+
+
+def load_extra_symbols(path):
+    """Names and sizes for name_statics.py and ida_import.py."""
+    return load_data_symbols(path, strict=False)[0]
 
 
 def looks_like_constant(value):
@@ -125,8 +238,9 @@ BITS_ONLY = {"test", "or", "xor", "imul"}
 class Scanner:
     """Finds the absolute addresses in code. XBEs have no relocation table."""
 
-    def __init__(self, low, high, exact, text_end, data_low, data_high, sized, plain_fs=False):
+    def __init__(self, low, high, exact, text_end, data_low, data_high, sized, plain_fs=False, reconstructed_map=False):
         self.plain_fs = plain_fs  # Visual C++ 2005 writes fs:[0] without a symbol
+        self.reconstructed_map = reconstructed_map
         self.sized, self.begins = sized, [a for a, _ in sized]
         self.low, self.high, self.exact = low, high, exact
         self.text_end, self.data_low, self.data_high = text_end, data_low, data_high
@@ -189,7 +303,8 @@ class Scanner:
                         tables.add(value)
                     elif mnemonic == "lea":
                         found += self.checked_variables(value, code[value - va:])
-                elif not in_memory and va < value < end and code[address - va] == 0xB8 and code[address - va + 5:address - va + 6] == b"\xC3":
+                elif not self.reconstructed_map and not in_memory and va < value < end and \
+                        code[address - va] == 0xB8 and code[address - va + 5:address - va + 6] == b"\xC3":
                     pass  # `mov eax, address; ret`: where a function goes on after a catch block. tools/cl.py refers to it by the function, too
                 elif self.plain_fs and mnemonic == "push" and va < value < end:
                     pass  # Visual C++ 2005 with /RTC1: the name of a variable without a value, behind the function, for __RTC_UninitUse
@@ -241,8 +356,22 @@ def _scan(functions):
     return [hit for va, code in functions for hit in _scanner.scan(va, code)], _scanner.new
 
 
-def string_size(name, data):
-    """Exact size of a string literal, whose symbol says whether it is wide."""
+def literal_size(name):
+    """VC7.1 encodes the complete byte count, including the trailing NUL, even for wide strings."""
+    if m := re.match(r"\?\?_C@_[01]([0-9]|[A-P]{1,8}@)", name):
+        length = m[1]
+        if length.isdigit():
+            return int(length) + 1
+        return int(length[:-1].translate(MSVC_HEX_DIGITS), 16)
+    if m := re.fullmatch(r"__real@([0-9a-fA-F]+)", name):
+        return len(m[1]) // 2
+    return None
+
+
+def string_size(name, data, encoded=True):
+    """Only fall back to the first terminator for labels with no encoded length."""
+    if encoded and (size := literal_size(name)):
+        return min(size, len(data))
     if name.startswith("??_C@_1"):
         for i in range(0, len(data) - 1, 2):
             if data[i:i + 2] == b"\0\0":
@@ -252,17 +381,124 @@ def string_size(name, data):
     return len(data)
 
 
-def data_size(name, data):
+def data_size(name, data, encoded=True):
     if name.startswith("??_C@"):
-        return string_size(name, data)
-    if m := re.fullmatch(r"__real@([0-9a-f]+)", name):
-        return min(len(m[1]) // 2, len(data))
+        return string_size(name, data, encoded)
+    if size := literal_size(name):
+        return min(size, len(data))
     return len(data)
 
 
+def short_branch_ends_in_fill(code, size):
+    """The displacement of a backward short jump can be 0xCC, the first apparent padding byte."""
+    if not 0 < size < len(code) or not (code[size - 1] == 0xEB or 0x70 <= code[size - 1] <= 0x7F):
+        return False
+    # Both the opcode and its destination must start instructions. An immediate can also end in 0xEB.
+    decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    starts = {address for address, _, _, _ in decoder.disasm_lite(code[:size + 1], 0)}
+    target = size + 1 + struct.unpack_from("<b", code, size)[0]
+    return size - 1 in starts and target in starts
+
+
+def ends_block(instruction):
+    # A prefix can change the printed mnemonic, e.g. "bnd jmp".
+    return instruction.id in TRAPS or not BLOCK_END.isdisjoint(instruction.groups)
+
+
+def aligned_routines(decoder, code, start, functions):
+    """Separate straight-line routines only at decoded returns followed by alignment fill."""
+    parts = []
+    begin = 0
+    while begin < len(code):
+        for insn in decoder.disasm(code[begin:], start + begin):
+            if insn.id == x86.X86_INS_RET and insn.bytes[0] in (0xC2, 0xC3):
+                end = insn.address + insn.size - start
+                parts.append((start + begin, end - begin))
+                if end == len(code):
+                    return parts if len(parts) > 1 else []
+                begin = (end + 15) & ~15
+                if end == begin or code[end:begin] != b"\xcc" * (begin - end):
+                    return []
+                break
+            if insn.group(capstone.CS_GRP_CALL):
+                if insn.bytes[0] != 0xE8 or insn.operands[0].imm not in functions:
+                    return []
+            elif ends_block(insn):
+                return []
+        else:
+            return []
+    return []
+
+
+def calls_to_candidates(decoder, code, start, candidates):
+    """Yield reachable direct calls and whether they precede the first branch."""
+    # Most functions cannot call any candidate. Decode only possible callers.
+    sites = {}
+    for m in re.finditer(rb"\xe8(?=....)", code, re.DOTALL):
+        target = start + m.end() + 4 + struct.unpack_from("<i", code, m.end())[0]
+        if target in candidates:
+            sites[start + m.start()] = target
+    pending = [start]
+    visited = set()
+    while pending and sites:
+        begin = pending.pop()
+        if begin in visited or not start <= begin < start + len(code):
+            continue
+        for insn in decoder.disasm(code[begin - start:], begin):
+            if insn.address in visited:
+                break
+            visited.add(insn.address)
+            if insn.group(capstone.CS_GRP_CALL):
+                if insn.address in sites and insn.size == 5:
+                    yield sites.pop(insn.address), begin == start
+            elif ends_block(insn):
+                if insn.group(capstone.CS_GRP_BRANCH_RELATIVE):
+                    pending.append(insn.operands[0].imm)
+                    if insn.id != x86.X86_INS_JMP:
+                        pending.append(insn.address + insn.size)
+                break
+
+
+def unwind_labels(xbe, linker_map):
+    """Some maps omit the $L labels that delimit cleanup code in .text$x."""
+    section = next((c for c in linker_map.contributions if c.name == ".text$x"), None)
+    handler = next((s for s in linker_map.symbols if s.name == "___CxxFrameHandler"), None)
+    if not section or not handler:
+        return set()
+    target = handler.address + xbe.pe_base - linker_map.base
+    text = xbe.section(".text")
+    start = text.va + section.offset
+    end = start + section.size
+    if end > text.raw_end:
+        raise SystemExit("The map's .text$x contribution extends past the file-backed .text section")
+    rdata = xbe.section(".rdata")
+    labels = set()
+    thunks = set()
+    # An unnamed handler can own the cleanup code immediately after a named handler.
+    # Identify each VC7.1 thunk by both its jump target and the FuncInfo signature.
+    for match in re.finditer(rb"\xB8(.{4})\xE9(.{4})", xbe.read(start, section.size), re.DOTALL):
+        if start + match.end() + int.from_bytes(match[2], "little", signed=True) != target:
+            continue
+        thunks.update(range(start + match.start(), start + match.end()))
+        table = int.from_bytes(match[1], "little")
+        if not rdata.va <= table <= rdata.raw_end - 12:
+            continue
+        magic, count, entries = struct.unpack("<III", xbe.read(table, 12))
+        if magic != 0x19930520 or not count or not rdata.va <= entries <= rdata.raw_end - count * 8:
+            continue
+        for _, action in struct.iter_unpack("<II", xbe.read(entries, count * 8)):
+            if start <= action < end:
+                labels.add(action)
+    return labels - thunks
+
+
 class Splitter:
-    def __init__(self, xbe, linker_map, extra, libraries, constants=(), raw=(), first=None, outside=None):
+    def __init__(self, xbe, linker_map, extra, libraries, constants=(), raw=(), first=None, outside=None,
+                 reconstructed_map=False, pointers=None, exported=(), exact_sizes=()):
         self.constants, self.raw, self.first, self.outside = constants, list(raw), first or {}, outside or {}
+        self.pointers = pointers or {}
+        self.exported = set(exported)
+        self.exact_sizes = set(exact_sizes)
         if xbe.pe_timestamp != linker_map.timestamp:
             raise SystemExit("The .map does not belong to this .xbe: their link timestamps differ")
         self.xbe = xbe
@@ -270,8 +506,9 @@ class Splitter:
         self.contributions = linker_map.contributions
         self.extra = extra
         self.libraries = libraries
+        self.reconstructed_map = reconstructed_map
         self.symbols = [s for s in linker_map.symbols if s.segment]
-        if not any(s.static for s in self.symbols):
+        if not reconstructed_map and not any(s.static for s in self.symbols):
             self.symbols += self.named(find_statics(xbe, linker_map, self.ours))
         self.text = xbe.section(".text")
         self.rdata = xbe.section(".rdata")
@@ -287,13 +524,15 @@ class Splitter:
             for address, (_, _, size) in self.extra.items():
                 if size and self.data.va <= address < self.bss < address + size and not any(xbe.read(address, self.bss - address)):
                     self.bss = address
-        if not any(s.name.startswith("__ehhandler$") for s in self.symbols):
+        if not reconstructed_map and not any(s.name.startswith("__ehhandler$") for s in self.symbols):
             self.symbols += self.handlers()
         self.names = {}  # address -> the name references use
         self.functions = {}  # address -> size
         self.sized = None  # [(begin, end, name, object)], see variable_at
         self.partly_read = {}  # address -> (name, size) of string literals with references into them
-        self.collect()
+        self.collect(unwind_labels(xbe, linker_map) if reconstructed_map else set())
+        if reconstructed_map:
+            self.recover_aligned_routines()
 
     def named(self, found):
         """The functions the map lacks, with the name and the object symbols.txt gives them."""
@@ -363,7 +602,7 @@ class Splitter:
         # objects that are linked without a library count as those of the library `executable`
         return (symbol.library or EXECUTABLE) in self.libraries and symbol.object.endswith(".obj")
 
-    def collect(self):
+    def collect(self, labels):
         def preference(s):
             # Of several names for one address, references use an ordinary public game function.
             return (not self.ours(s), s.static, s.inline, s.name.startswith(("??_E", "??_G")), s.name.startswith("??_E"), s.name == "__alloca_probe",
@@ -374,9 +613,18 @@ class Splitter:
             if not s.label:
                 by_address[s.address + self.delta].append(s)
         self.by_address = by_address
+        for address in self.exported & by_address.keys():
+            name = self.extra[address][0]
+            if not any(s.name == name and not s.function and not s.static for s in by_address[address]):
+                raise SystemExit(f"symbols.txt: cannot override map linkage at {address:#x}")
         for address, symbols in by_address.items():
             self.names[address] = min(symbols, key=preference).name
-        for address, (name, _, _) in self.extra.items():
+        for address, (name, _, size) in self.extra.items():
+            # VC7.1 emits string and real literals as external COMDATs. A
+            # name alone can also mark an operand, without defining data.
+            if self.reconstructed_map and size and address not in by_address and \
+                    self.rdata.va <= address < self.rdata.raw_end and literal_size(name):
+                self.exported.add(address)
             self.names.setdefault(address, name)
         self.names[0] = EXCEPT_LIST
 
@@ -404,17 +652,19 @@ class Splitter:
                     self.names.setdefault(table, "__ehfuncinfo$" + s.name[len("__ehhandler$"):])
 
         # A function ends where the next symbol starts, labels of funclets included.
-        starts = sorted({s.address + self.delta for s in self.symbols
-                         if self.text.va <= s.address + self.delta < self.text.end})
+        starts = sorted(labels | {s.address + self.delta for s in self.symbols
+                                  if self.text.va <= s.address + self.delta < self.text.end})
         real = {a for a, ss in by_address.items() if any(s.function for s in ss)}
         for start, end in zip(starts, starts[1:] + [self.text.end]):
             if start in real:
                 code = self.xbe.read(start, end - start)
-                size = len(code.rstrip(FILL))
+                size = len(code.rstrip(b"\xcc" if self.reconstructed_map else FILL))
                 # The last byte of a call or jump at the end can look like padding too.
                 size += next((n for n in (1, 2, 3, 4) if size + n <= len(code) and code[size + n - 5:size + n - 4] in (b"\xE8", b"\xE9")
                               and start + size + n + int.from_bytes(code[size + n - 4:size + n], "little", signed=True) in real), 0)
-                if size < len(code) and code[size - 1] == 0xEB and code[size] == 0x90:
+                if self.reconstructed_map and short_branch_ends_in_fill(code, size):
+                    size += 1
+                elif size < len(code) and code[size - 1] == 0xEB and code[size] == 0x90:
                     size += 1
                 # A `jmp short` back by 0x34 ends in the byte of an int3. Not `EB EB`, a whole jump, and only where it stays in the function.
                 # Only seen in the programs of 2004, which have no real map.
@@ -445,6 +695,59 @@ class Splitter:
                     table, = struct.unpack_from("<I", code, at - 4)
                     self.names.setdefault(table, "__sehtable$" + self.names[start])
 
+    def recover_aligned_routines(self):
+        """A reconstructed map can put several complete routines under the first name."""
+        decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+        decoder.detail = True
+        groups = []
+        candidates = set()
+        for start, size in self.functions.items():
+            code = self.xbe.read(start, size)
+            if start % 16 or not RETURN_AND_FILL.search(code):
+                continue
+            before = self.by_address[start]
+            next_start = (start + size + 15) & ~15
+            after = self.by_address.get(next_start, ())
+            if len(before) != 1 or len(after) != 1 or not self.ours(before[0]) or not after[0].function:
+                continue
+            first, last = before[0], after[0]
+            if first.inline or (first.library, first.object, first.segment) != (last.library, last.object, last.segment):
+                continue
+            parts = aligned_routines(decoder, code, start, self.functions)
+            if parts and all(a not in self.names for a, _ in parts[1:]):
+                groups.append((first, parts))
+                candidates.update(a for a, _ in parts[1:])
+        if not candidates:
+            return
+
+        # A call after a branch can establish external linkage, but cannot
+        # on its own establish a new boundary in an incomplete map.
+        confirmed = set()
+        callers = collections.defaultdict(set)
+        for start, size in self.functions.items():
+            code = self.xbe.read(start, size)
+            for target, entry_block in calls_to_candidates(decoder, code, start, candidates):
+                if entry_block:
+                    confirmed.add(target)
+                callers[target].update((s.library, s.object) for s in self.by_address[start])
+
+        recorded = set(self.names.values()) | {s.name for s in self.symbols}
+        for first, parts in groups:
+            # Keep an ambiguous run intact. No part may disappear from the comparison.
+            if any(a not in confirmed or f"sub_{a:X}" in recorded for a, _ in parts[1:]):
+                continue
+            start, size = parts[0]
+            self.functions[start] = size
+            for address, size in parts[1:]:
+                name = f"sub_{address:X}"
+                local = not callers[address] - {(first.library, first.object)}
+                offset = first.offset + address - start
+                symbol = dataclasses.replace(first, address=address - self.delta, offset=offset, name=name, static=local, inline=False)
+                self.symbols.append(symbol)
+                self.by_address[address] = [symbol]
+                self.names[address] = name
+                self.functions[address] = size
+
     def folded(self):
         """{name: the one that stands for it} of the functions and constants that share their contents with others."""
         addresses = collections.defaultdict(set)
@@ -474,8 +777,8 @@ class Splitter:
                   for i in range(0, len(ordered), CHUNK)]
         sized = sorted((a, a + size) for a, (_, _, size) in self.extra.items() if size)
         relocs = {}
-        settings = low, high, exact, self.xbe.section(".text").end, self.rdata.va, self.data.end, sized, \
-            any(s.name == "___CxxFrameHandler3" for s in self.symbols)
+        settings = (low, high, exact, self.text.end, self.rdata.va, self.data.end, sized,
+                    any(s.name == "___CxxFrameHandler3" for s in self.symbols), self.reconstructed_map)
         digest = hashlib.sha256(repr((SCAN_VERSION, low, high)).encode() + self.xbe.data).hexdigest()
         path = Path("build/cache") / f"scan-{digest[:20]}.pickle"
         kept = pickle.loads(path.read_bytes()) if path.exists() else {}
@@ -497,8 +800,17 @@ class Splitter:
             temporary.replace(path)
         by_object = collections.defaultdict(list)
         forced = set()
-        for value, obj, _, _ in self.outside:
-            by_object[obj].append(value)
+        for value, obj, function, where in self.outside:
+            if function is None and where is not None:
+                i = bisect.bisect_right(ordered, where) - 1
+                if i < 0 or where + 4 > ordered[i] + self.functions[ordered[i]] or \
+                        not any(s.object == obj for s in self.by_address[ordered[i]]) or \
+                        self.xbe.read(where, 4) != struct.pack("<I", value):
+                    raise SystemExit(f"symbols.txt: expected {value:#x} at {where:#x} in {obj}")
+                relocs[where] = value
+                forced.add(where)
+            else:
+                by_object[obj].append(value)
         for start, size in self.functions.items():
             for value in {v for s in self.by_address[start] for v in by_object.get(s.object, ())}:
                 code, at = self.xbe.read(start, size), -1
@@ -512,13 +824,14 @@ class Splitter:
                 del relocs[address]
         # Only its own object can refer to a static variable. Elsewhere it is a number that happens to be in its range.
         statics = [(a, a + size, obj) for a, (name, obj, size) in sorted(self.extra.items())
-                   if size and name.startswith("_") and a not in self.by_address]
+                   if size and name.startswith("_") and a not in self.by_address and a not in self.exported]
         begins = [a for a, _, _ in statics]
         for address, target in list(relocs.items()):
             i = bisect.bisect_right(begins, target) - 1
             if i >= 0 and target < statics[i][1] and address not in forced:
                 owner = ordered[bisect.bisect_right(ordered, address) - 1]
-                if all(s.object != statics[i][2] for s in self.by_address[owner]):
+                obj = statics[i][2]
+                if all(obj not in (s.object, f"{s.library or EXECUTABLE}/{s.object}") for s in self.by_address[owner]):
                     del relocs[address]
 
         # Pointers in data: aligned words holding exactly the address of something named, or an aligned one inside
@@ -526,22 +839,28 @@ class Splitter:
         inside = {a + i for a, (_, _, size) in self.extra.items() if size and a >= self.rdata.va
                   for i in range(0, size, 4)}
         targets = exact | inside
-        skip = [(a, a + data_size(n, self.xbe.read(a, 0x1000))) for a, n in self.names.items()
+        skip = [(a, a + data_size(n, self.xbe.read(a, 0x1000), self.reconstructed_map)) for a, n in self.names.items()
                 if n.startswith(("??_C@", "__real@")) and self.rdata.va <= a < self.rdata.end] + self.raw
         skip.sort()
         begins = [a for a, _ in skip]
-        # A table from symbols.txt can also point into the middle of a variable from there.
+        # For the reconstructed Xbox map, pointers to unaligned members must be named by field.
         firsts = [a for a, _ in sized]
         contains = lambda a: (j := bisect.bisect_right(firsts, a) - 1) >= 0 and a < sized[j][1]
         for section in (self.rdata, self.data):
             raw = self.xbe.read(section.va, section.raw_size & ~3)
             for i, (value,) in enumerate(struct.iter_unpack("<I", raw)):
                 address = section.va + i * 4
-                if low <= value < high and (value in targets or contains(address) and contains(value)) and \
+                if low <= value < high and (value in targets or not self.reconstructed_map and contains(address) and contains(value)) and \
                         not (value < self.rdata.va and looks_like_constant(value)):
                     j = bisect.bisect_right(begins, address) - 1
                     if j < 0 or address >= skip[j][1]:
                         relocs[address] = value
+        # A script descriptor can point to a single bool within a larger variable.
+        # Only the specified field is a pointer, even if other words have the same value.
+        for address, value in self.pointers.items():
+            if value not in self.functions and not self.variable_at(value):
+                raise SystemExit(f"symbols.txt: unknown pointer destination {value:#x} at {address:#x}")
+            relocs[address] = value
         return relocs
 
     def before_arrays(self, relocs):
@@ -620,7 +939,7 @@ class Splitter:
             if j >= 0 and target - strings[j] < 0x1000:
                 # Copying a string literal to an array reads it four bytes at a time.
                 name = self.names[strings[j]]
-                size = string_size(name, self.xbe.read(strings[j], 0x1000))
+                size = string_size(name, self.xbe.read(strings[j], 0x1000), self.reconstructed_map)
                 if target < strings[j] + size:
                     self.partly_read[strings[j]] = (name, size)
                     continue
@@ -630,8 +949,13 @@ class Splitter:
 
     def units(self):
         units = collections.defaultdict(dict)
-        data_addresses = sorted(a for a, ss in self.by_address.items()
-                                if any(not s.function for s in ss) and self.rdata.va <= a < self.data.end)
+        starts = {a for a, ss in self.by_address.items()
+                  if any(not s.function for s in ss) and self.rdata.va <= a < self.data.end}
+        # A reconstructed map can omit whole objects between two globals. In the original maps a
+        # supplemental name can also describe an interior label, so keep their existing boundaries.
+        if self.reconstructed_map:
+            starts.update(a for a in self.extra if self.rdata.va <= a < self.data.end)
+        data_addresses = sorted(starts)
         data_end = dict(zip(data_addresses, data_addresses[1:]))
         skipped = 0
 
@@ -657,23 +981,51 @@ class Splitter:
                 end = min(data_end.get(address, section.end), section.end)
                 if section is self.data and address < self.bss:
                     end = min(end, self.bss)
-                size = data_size(s.name, self.xbe.read(address, end - address))
+                size = data_size(s.name, self.xbe.read(address, end - address), self.reconstructed_map)
                 if size:
                     kind = ".rdata" if section is self.rdata else ".data" if address < self.bss else ".bss"
                     add(unit, s.name, {"address": address, "size": size, "scope": scope, "section": kind})
+        homes = collections.defaultdict(list)
+        for unit in units:
+            homes[unit.split("/")[-1]].append(unit)
+            homes[unit].append(unit)
         for address, (name, obj, size) in self.extra.items():
-            unit = next((u for u in units if u.endswith("/" + obj)), None)
+            if self.reconstructed_map and len(homes[obj]) > 1:
+                raise SystemExit(f"symbols.txt: {name}: qualify {obj} with its library")
+            unit = next(iter(homes[obj]), None)
             if unit is None and address in self.by_address:
                 continue  # a variable of another library: the size is there for references into it
+            if unit is None and address in self.exported:
+                # An SDK global can be referenced by the game without contributing an object.
+                library, _, member = obj.partition("/")
+                section = self.xbe.section_at(address)
+                if library not in self.libraries and section and section.writable and \
+                        section not in (self.text, self.rdata, self.data) and address + size <= section.end and \
+                        any(s.library == library and s.object == member and not s.function and
+                            self.xbe.section_at(s.address + self.delta) == section for s in self.symbols):
+                    continue
             if unit is None:
                 raise SystemExit(f"symbols.txt: {name}: no object named {obj}")
             if size:
                 kind = (".rdata" if address < self.rdata.end else
                         ".data" if address < self.bss else ".bss")
+                if self.reconstructed_map:
+                    section = self.xbe.section_at(address)
+                    if section not in (self.rdata, self.data):
+                        raise SystemExit(f"symbols.txt: {name}: {address:#x} is not game data")
+                    limit = section.end if kind == ".bss" else section.raw_end
+                    if address + size > min(limit, data_end.get(address, limit)):
+                        raise SystemExit(f"symbols.txt: {name}: range at {address:#x} crosses a data boundary")
+                    if name in units[unit] and (units[unit][name]["address"] != address or
+                                                units[unit][name].get("section") != kind):
+                        raise SystemExit(f"symbols.txt: {name}: conflicting address or section in {unit}")
                 if name in units[unit]:  # known from the map: only the size is new
                     units[unit][name]["size"] = size
                 else:
-                    add(unit, name, {"address": address, "size": size, "scope": "static", "section": kind})
+                    scope = "global" if address in self.exported else "static"
+                    add(unit, name, {"address": address, "size": size, "scope": scope, "section": kind})
+                if address in self.exact_sizes:
+                    units[unit][name]["exact_size"] = True
         return units, skipped
 
     def model(self, relocs):
@@ -687,24 +1039,42 @@ class Splitter:
         segment(".rdata", self.rdata.va, self.rdata.end, "CONST")
         segment(".data", self.data.va, self.bss, "DATA", write=True)
         segment(".bss", self.bss, self.data.end, "BSS", write=True)
-        public = {s.address + self.delta for s in self.symbols if not s.static}
+        # The linker can fold a private game function and a public library function together.
+        # delink needs one name per address; the compiler can refer to any of the public names.
+        public = {(s.address + self.delta, s.name if self.reconstructed_map else None)
+                  for s in self.symbols if not s.static and not (self.reconstructed_map and s.label)}
+        public.update((a, self.extra[a][0]) for a in self.exported)
+
+        def is_public(address, name):
+            return (address, name) in public or (address, None) in public
+
+        names = []
+        for address, name in sorted(self.names.items()):
+            entry = {"addr": address, "name": name, "public": is_public(address, name),
+                     "weak": False, "is_func": address in self.functions}
+            aliases = {s.name for s in self.by_address.get(address, ()) if not s.static and s.name != name}
+            if self.reconstructed_map and aliases:
+                entry["public_aliases"] = sorted(aliases)
+            names.append(entry)
+
+        def definition(address, name, size):
+            exported = is_public(address, name)
+            return {"start": address, "end": address + size, "name": name, "thunk": False, "lib": False,
+                    "static": not exported, "public": exported, "thunk_target": None}
+
         return {
             "delink_ida_version": 1,
             "meta": {"arch": "x86", "procname": "metapc", "bits": 32, "endian": "little",
                      "image_base": self.xbe.base, "min_ea": self.text.va, "max_ea": self.data.end,
-                     "filetype": "PE", "input_file": "halo2symbols.xbe"},
+                     "filetype": "PE", "input_file": self.xbe.name},
             "segments": segments,
-            "functions": [{"start": a, "end": a + size, "name": self.names[a], "thunk": False, "lib": False,
-                           "static": a not in public, "public": a in public, "thunk_target": None}
-                          for a, size in sorted(self.functions.items())] +
+            "functions": [definition(a, self.names[a], size) for a, size in sorted(self.functions.items())] +
                          [{"start": a, "end": a + 5, "name": self.names[t], "thunk": True, "lib": False, "static": False,
                            "public": True, "thunk_target": t} for a, t in sorted(self.jumps.items())] +
-                         [{"start": a, "end": a + size, "name": name, "thunk": False, "lib": False,
-                           "static": a not in public, "public": a in public, "thunk_target": None}
+                         [definition(a, name, size)
                           for a, name, size in sorted([(a, name, size) for a, (name, _, size) in self.extra.items() if size] +
                                                       [(a, *v) for a, v in self.partly_read.items()])],
-            "names": [{"addr": a, "name": n, "public": a in public, "weak": False, "is_func": a in self.functions}
-                      for a, n in sorted(self.names.items())],
+            "names": names,
             "relocations": [{"addr": a, "type": "OFF32", "size": 4, "target": t} for a, t in sorted(relocs.items())],
         }
 
@@ -816,6 +1186,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="directory for the objects")
     parser.add_argument("--jobs", type=int, default=None)
     parser.add_argument("--folded", action="store_true", help="the linker folded functions with the same code")
+    parser.add_argument("--reconstructed-map", action="store_true",
+                        help="recover exception cleanup labels and bound globals at supplemental data starts")
     parser.add_argument("--homes", type=Path, help="map of a version that is not folded, for the objects of static functions")
     parser.add_argument("--home-symbols", type=Path, help="symbols.txt of that version, for static functions its map lacks")
     args = parser.parse_args()
@@ -825,9 +1197,13 @@ def main():
     if args.homes:
         more = [(name, obj) for name, obj, size in load_extra_symbols(args.home_symbols).values() if size is None] if args.home_symbols else []
         linker_map.correct_homes(LinkerMap(args.homes), more + load_homes(args.symbols))
-    splitter = Splitter(xbe, linker_map, load_extra_symbols(args.symbols), set(args.library),
-                        load_constants(args.symbols), load_raw(args.symbols),
-                        load_first_indices(args.symbols), load_outside(args.symbols))
+    apply_symbol_corrections(args.symbols, xbe, linker_map, args.library)
+    raw, pointers = load_data_words(args.symbols, xbe)
+    extra, exported, exact = load_data_symbols(args.symbols, strict=args.reconstructed_map)
+    splitter = Splitter(xbe, linker_map, extra, set(args.library),
+                        constants=load_constants(args.symbols), raw=raw, first=load_first_indices(args.symbols),
+                        outside=load_outside(args.symbols), reconstructed_map=args.reconstructed_map, pointers=pointers,
+                        exported=exported, exact_sizes=exact)
     relocs = splitter.relocations(args.jobs)
     before = splitter.before_arrays(relocs)
     unnamed = splitter.name_unnamed(relocs)
@@ -874,13 +1250,14 @@ def main():
                 continue
             for a in inside(e):
                 place = relocs[a], unit.split("/")[-1]
-                outside = (splitter.outside.get((*place, name, a - e["address"])) or splitter.outside.get((*place, name, None))
+                outside = (splitter.outside.get((*place, None, a)) or splitter.outside.get((*place, name, a - e["address"]))
+                           or splitter.outside.get((*place, name, None))
                            or splitter.outside.get((*place, None, None)))
                 if outside:
                     targets[name, a - e["address"]] = outside
                     continue
                 variable = splitter.variable_at(relocs[a]) if own and a not in before else None
-                if variable and variable[1] + ".obj" != unit.split("/")[-1] and variable[2]:
+                if variable and variable[1] + ".obj" not in (unit, unit.split("/")[-1]) and variable[2]:
                     i = bisect.bisect_right(own, relocs[a])
                     if i < len(own) and own[i] - relocs[a] <= 0x1000:
                         targets[name, a - e["address"]] = variable[0], variable[2]

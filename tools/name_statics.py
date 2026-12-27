@@ -187,6 +187,11 @@ def find(compiled, unit, model, units, xbe, known):
             if not named.startswith("data_") and named != symbol.name:
                 print(f"  {address:#x}: {symbol.name} contradicts {named}")
                 continue
+            # The gap to the next COFF symbol can include alignment after an array.
+            if address in known:
+                name, owner, extent = known[address]
+                if extent and name == symbol.name and owner in (unit, unit.split("/")[1]):
+                    size = min(size, extent)
             if not same_value(compiled, symbol, size, xbe, address):
                 print(f"  {address:#x}: not {symbol.name}, because its value differs")
                 continue
@@ -207,7 +212,7 @@ def main():
     parser.add_argument("sources", nargs="*")
     parser.add_argument("--inlines", metavar="HEADER", help="learn from the inline functions of a header")
     parser.add_argument("-u", "--unit", help="source path of the unit the given files are parts of")
-    parser.add_argument("-v", "--version", help="symbols (the default) or profile")
+    parser.add_argument("-v", "--version", help="version of the game: " + ", ".join(bootstrap.versions()))
     parser.add_argument("-b", "--built", action="store_true", help="use the objects ninja built, which is faster")
     parser.add_argument("-n", "--dry-run", action="store_true")
     args = parser.parse_args()

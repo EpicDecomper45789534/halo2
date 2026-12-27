@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
 """Summarize the objdiff reports of all versions: print them, or with --readme write them into README.md.
 
-`ninja progress` and `ninja readme` run this.
+`ninja progress` and `ninja readme` run this. After `ninja -k 0 VERSION`, use
+`--built VERSION` for a local comparison that counts unbuilt objects as unmatched.
 """
 
 import argparse
 import collections
 import json
+import os
 import re
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 START = "<!-- progress: written by `ninja readme`, do not edit -->"
@@ -58,6 +63,71 @@ def collect(report):
     return overall, dict(sorted(folders.items()))
 
 
+def built_project(folder, version, plan, project):
+    """Keep every target, comparing only objects that Ninja would leave alone."""
+    units = project["units"]
+    sources = {u["metadata"]["source_path"] for u in units}
+    stale = set()
+    prefix = f"CL {version} "
+    for line in plan.splitlines():
+        line = line.replace("\\", "/")
+        if line == "ninja: no work to do.":
+            continue
+        # The standalone VC2005 PCH rule has no version in its description.
+        # Ninja lists its dependent object jobs separately.
+        if line.startswith("CL  versions/") and line.endswith(".h"):
+            continue
+        source = line.removeprefix(prefix)
+        if not line.startswith(prefix) or source not in sources:
+            raise SystemExit(f"Unexpected Ninja output: {line}")
+        stale.add(source)
+
+    # The temporary project sits one directory below the original one.
+    project["build_base"] = project["build_target"] = False
+    for unit in units:
+        unit["target_path"] = "../" + unit["target_path"]
+        if "base_path" in unit:
+            if unit["metadata"]["source_path"] in stale or not (folder / unit["base_path"]).is_file():
+                del unit["base_path"]
+            else:
+                unit["base_path"] = "../" + unit["base_path"]
+    return project
+
+
+def compare_built(version, verify=False):
+    os.chdir(ROOT)
+    sys.path.insert(0, str(ROOT))
+    import bootstrap
+
+    bootstrap.select(version)
+    folder = bootstrap.BUILD_DIR
+    config = config_of(folder / "report.json")
+    if verify:
+        import verify_matches
+        if version != verify_matches.TU_VERSION:
+            raise SystemExit(f"--verify is only supported for {verify_matches.TU_VERSION}")
+    if not (folder / "objdiff.json").is_file():
+        raise SystemExit(f"Run bootstrap.py with the originals for {version} first")
+    generation = bootstrap.split_generation()
+    plan = subprocess.check_output(["ninja", "-n", version], text=True, env={**os.environ, "NINJA_STATUS": ""})
+    project = built_project(folder, version, plan, bootstrap.comparison_project())
+    units = project["units"]
+    built = sum("base_path" in u for u in units)
+    with tempfile.TemporaryDirectory(dir=folder) as work:
+        path = Path(work) / "report.json"
+        (path.parent / "objdiff.json").write_text(json.dumps(project), encoding="utf-8")
+        subprocess.run([bootstrap.tool("objdiff-cli"), "report", "generate", "-p", work, "-o", path], check=True)
+        report = json.loads(path.read_text(encoding="utf-8"))
+        if sorted(u["name"] for u in units) != sorted(u["name"] for u in report["units"]):
+            raise SystemExit("Object inventory changed during comparison")
+        if verify:
+            verify_matches.verify(project, report, work)
+    if generation != bootstrap.split_generation():
+        raise SystemExit(f"{version}: the split changed during comparison. Rerun after bootstrap.py finishes.")
+    print(f"Local comparison: {built} / {len(units)} objects up to date. Missing or stale objects count as unmatched.")
+    return config, *collect(report)
+
+
 def config_of(report):
     """The config.json of a report's version: its folder in build/ has the name of the one in config/."""
     text = (ROOT / "config" / report.parent.name / "config.json").read_text(encoding="utf-8")
@@ -70,7 +140,8 @@ def markdown(results):
     for config, t, _ in results:
         number, day, program = config["title"].split(" (")[0].split(", ", 2)
         if t.matched_code == t.code and t.matched_functions == t.functions and t.matched_files == t.files:
-            complete[number, day, "Windows" if program.endswith(".exe") else "Xbox"].append((config["name"], t))
+            system = "Windows" if program.endswith(".exe") else "Xbox"
+            complete[number, day, system].append((config["name"], t.functions, config.get("reconstructed_map", False)))
         else:
             open_.append(f"| **{config['name']}** | `{program}`, {day} | `{bar(t)}` **{percent_text(t, 1)}** "
                          f"| {t.matched_functions:,} / {t.functions:,} |")
@@ -80,9 +151,10 @@ def markdown(results):
     if complete:
         lines += ["### Complete", "", "| Build | | Versions | Functions |", "|---|---|---|--:|"]
         for (number, day, system), found in sorted(complete.items()):
-            names = " ".join(f"`{name}`" for name, _ in sorted(found))
-            lines.append(f"| **{day}** [`{number}`](versions/{number}/source) | {system} | {names} "
-                         f"| {sum(t.functions for _, t in found):,} |")
+            names = " ".join(f"`{name}`" for name, _, _ in sorted(found))
+            count = sum(functions for _, functions, _ in found)
+            note = " identified" if any(reconstructed for _, _, reconstructed in found) else ""
+            lines.append(f"| **{day}** [`{number}`](versions/{number}/source) | {system} | {names} | {count:,}{note} |")
     return "\n".join(lines).rstrip(), sum(map(len, complete.values()))
 
 
@@ -103,10 +175,20 @@ def update_readme(path, text, badge):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("reports", type=Path, nargs="+")
-    parser.add_argument("--readme", type=Path, help="write the summary into this file instead of printing it")
+    parser.add_argument("reports", type=Path, nargs="*")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--readme", type=Path, help="write the summary into this file instead of printing it")
+    mode.add_argument("--built", metavar="VERSION", help="compare the up-to-date objects of this version")
+    parser.add_argument("--verify", action="store_true", help="check --built tu15_debug matches against the original XBE bytes")
     args = parser.parse_args()
-    results = [(config_of(path), *collect(json.loads(path.read_text(encoding="utf-8")))) for path in args.reports]
+    if bool(args.built) == bool(args.reports):
+        parser.error("specify report paths or --built VERSION")
+    if args.verify and not args.built:
+        parser.error("--verify requires --built VERSION")
+    if args.built:
+        results = [compare_built(args.built, args.verify)]
+    else:
+        results = [(config_of(path), *collect(json.loads(path.read_text(encoding="utf-8")))) for path in args.reports]
     if args.readme:
         text, complete = markdown(results)
         update_readme(args.readme, text, f"{complete}%20of%20{len(results)}")

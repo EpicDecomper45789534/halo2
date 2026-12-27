@@ -48,6 +48,7 @@ class Library:
 
 class Xbe:
     def __init__(self, path):
+        self.name = Path(path).name
         self.data = data = Path(path).read_bytes()
         if data[:4] != b"XBEH":
             raise ValueError(f"{path} is not an XBE")
@@ -115,6 +116,7 @@ class Pe(Xbe):
     """A Windows program."""
 
     def __init__(self, path):
+        self.name = Path(path).name
         self.data = data = Path(path).read_bytes()
         header = self._u32(0x3C)
         if data[:2] != b"MZ" or data[header:header + 4] != b"PE\0\0":

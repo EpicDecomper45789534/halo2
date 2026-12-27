@@ -30,7 +30,7 @@ os.chdir(ROOT)  # bootstrap.py works from there
 
 import bootstrap  # noqa: E402
 from linker_map import LinkerMap  # noqa: E402
-from split import load_extra_symbols  # noqa: E402
+from split import apply_symbol_corrections, load_extra_symbols  # noqa: E402
 from xbe import load  # noqa: E402
 
 
@@ -47,8 +47,17 @@ def version():
 def main():
     folder, config = version()
     bootstrap.select(config["name"])
-    xbe = load(ROOT / bootstrap.executable(config))
-    linker_map = LinkerMap(ROOT / bootstrap.original(config, "map"))
+    image, path = ROOT / bootstrap.executable(config), ROOT / bootstrap.original(config, "map")
+    symbols_path = ROOT / "config" / folder / "symbols.txt"
+    if config.get("reconstructed_map"):
+        for kind, original in (("xbe", image), ("map", path)):
+            if bootstrap.sha256(original) != config["sha256"][kind]:
+                raise RuntimeError(f"Unexpected input for {config['name']}: {original}")
+    xbe = load(image)
+    linker_map = LinkerMap(path)
+    if config.get("reconstructed_map"):
+        apply_symbol_corrections(symbols_path, xbe, linker_map, config["libraries"])
+    extra = load_extra_symbols(symbols_path)
     delta = xbe.pe_base - linker_map.base
     text = ida_segment.get_segm_by_name(".text")
     if text is None or text.start_ea != xbe.section(".text").va:
@@ -77,7 +86,6 @@ def main():
             if s.object:
                 idc.set_func_cmt(address, f"{s.library}:{s.object}", 0)
         named += bool(ida_name.set_name(address, s.name, flags))
-    extra = load_extra_symbols(ROOT / "config" / folder / "symbols.txt")
     for address, (name, _, _) in extra.items():
         named += bool(ida_name.set_name(address, name, flags))
     print(f"ida_import: {named} names, {functions} functions")

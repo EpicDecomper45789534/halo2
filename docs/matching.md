@@ -20,6 +20,68 @@ The tools take a path inside the source folder, such as `math/real_math.cpp`, an
 `build/scratch/` is a good place for experiments: git ignores it. When a function will not budge, compile small
 variants there and look at what the compiler makes of each.
 
+## TU 1.5 Debug
+
+The [March 2007 Xbox build](../versions/02.09.27.09809_TU1.5/source) keeps assertions and frame pointers with
+`/O2 /Oy-`. The compiler can change its choice of registers when the declarations before a function change.
+Keep the TU line numbers and assertion strings even where the September 27 version uses different ones.
+
+After [setup](setup.md#xbox-tu-15-debug), use these checks:
+
+```shell
+ninja tu15_debug
+python tools/match.py -v tu15_debug math/integer_math.cpp
+python tools/progress.py --built tu15_debug --verify
+python tools/check_data.py -v tu15_debug --all-symbols
+python tools/check_unwind.py -v tu15_debug
+```
+
+With some SDKs missing, `ninja -k 0 tu15_debug` tries every object and reports the compilation failures. `--built`
+asks Ninja which objects need rebuilding and compares only current ones in a temporary project. Missing and stale
+objects stay in the totals as unmatched. The regular report and README stay untouched.
+
+`--verify` is for `tu15_debug`. It checks every reported function name and size against the split, then replays the
+compiler's relocations for each match and compares the bytes, jump tables and pooled literals with `halo2debug.xbe`.
+An unresolved reference fails the check. `tools/match.py` uses the project's name mappings when scoring callers and
+also shows the raw score where it differs. Try `python tools/match.py -v tu15_debug ai/behavior.cpp test_child_entry`.
+
+The data and cleanup checks read compiled objects on disk. Rebuild first. `check_data.py` compares initial values
+and reports unresolved pointers and short declarations separately. `--all-symbols` includes compiler-generated data
+and checks the section and linkage of each definition. Look at the coverage counts even when no value differs.
+The [CodeView reader](../tools/codeview.py) uses type records in the rebuilt objects to distinguish a declared value
+from the alignment bytes before the next symbol. The same storage can occur in more than one named range.
+
+### Corrections to the reconstructed map
+
+The [TU map](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.txt) was generated with Claude Opus 5.6.
+It retains the section ranges and inline flags that the Xbox splitter uses to check the corrections below.
+It has no per-name evidence column and can omit functions or assign them to the wrong objects.
+Check calls, independent table entries, instruction boundaries and adjacent functions against the XBE. Keep the
+input map unchanged. Record confirmed corrections in [symbols.txt](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/symbols.txt):
+
+- `function 0xADDRESS library/file.obj global|static name` adds a function at an Xbox virtual address. Use
+  `executable/` for a directly linked object. Add any newly identified object to `objects.json` exactly once.
+- `inline 0xADDRESS library/from.obj [library/]to.obj name` moves an existing inline definition to the object
+  that emitted it. `pooled` does the same for a pooled string in `.rdata`. Check the owner and all uses first.
+- Append `global` to a sized variable for external linkage and `exact` when an independent reference establishes
+  its exact size. For example, the animation cache walks all 19 entries of `g_stat_names`.
+- `literal 0xADDRESS 0xVALUE` and `pointer 0xADDRESS 0xVALUE` classify a data word. Both require the recorded value
+  at that address. For a reference to a boundary between arrays, `outside 0xADDRESS file.obj variable +0xN`
+  accepts `in function at 0xOFFSET` for a relative operand location, or `at 0xADDRESS` for an absolute one.
+
+Run `python bootstrap.py` after changing a split. For TU it passes `--reconstructed-map` to the splitter and
+`--strict` to the split verifier. It checks the object list and publishes the split stamp after generating
+the includes and project. Finish bootstrap before comparing objects. The tests use synthetic inputs:
+`python -m unittest discover -s tools -p "test_*.py"`.
+
+### C++ exception cleanup
+
+The named VC7.1 exception handlers are part of the ordinary report. The cleanup routines before them have labels
+in `.text$x`. `tools/check_unwind.py` follows each parent function's handler registration to its unwind table,
+compares the predecessor states and cleanup actions, and checks the compiled code and relocations against the XBE.
+It fails on a missing object with a named handler, a mismatch or an unsupported table layout. Its counts are
+separate from `ninja progress`.
+
 ## The compiler: cl 13.10.3077, `/Od`
 
 Nothing is optimized, so the code follows the source closely. That makes most differences easy to read.
@@ -136,7 +198,8 @@ in `source_cflags` in `config.json`. If a function there or elsewhere differs on
 - The mangled name says how a method is declared: access, `static`, `virtual` and `const`. `tools/match.py` shows it, and
   `llvm-undname` or `undname` spells it out.
 - `__ehhandler$name` exists when a function has objects to destroy, such as a `c_profile_section_scoped`, or uses `new`. It
-  matches by itself once the function does. Its exception table is compared by name only, not by content.
+  matches by itself once the function does. The ordinary report compares its exception table by name. TU 1.5 also
+  [checks the contents](#c-exception-cleanup).
 - Implicit destructors do not store the virtual table pointer again. If the original does, the destructor was written out.
 - With `/GS`, the cookie is placed just before the first array of its scope, so other variables can be nearer to `ebp`.
 - `/GS` does not see an array inside an anonymous union. If the original has a cookie where ours has none, or has it on the other
@@ -164,7 +227,7 @@ in `source_cflags` in `config.json`. If a function there or elsewhere differs on
   goes before the arguments to its right.
 - `x++` on a bit-field or a `byte` works in the byte register, `x += 1` extends it first.
 - `FLAG_RANGE(0, n - 1)` loads the shift count before the 1, `MASK(n)` after it.
-- `!realcmp(a, b)` and `!realcmp_epsilon(a, b, e)` give `fld / fcomip / jbe`, `fabs(a - b) >= e` has one more `fxch`.
+- `!realcmp(a, b)` and `!_realcmp(a, b, e)` give `fld / fcomip / jbe`, `fabs(a - b) >= e` has one more `fxch`.
 - `!(x < a || x > b)` has two jumps to one exit that are both `ja`, `x >= a && x <= b` has a `jb`.
 - `if (a || b) { } else if (c)` is a short `jne` to a lone `jmp`. `if (x != A && x != B) { } else` is `je / je / jmp` and looks like
   a `switch`. A real `switch` copies its value to a temporary and tests the cases in order of value.

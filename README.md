@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-14%20of%2016-brightgreen?style=for-the-badge" alt="Programs matched"></a>
+  <a href="#progress"><img src="https://img.shields.io/badge/Programs_matched-15%20of%2017-brightgreen?style=for-the-badge" alt="Programs matched"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=for-the-badge" alt="License: AGPL-3.0"></a>
 </p>
 
@@ -35,12 +35,14 @@
 | **Sep 15 2004** [`02.09.15.09656`](versions/02.09.15.09656/source) | Xbox | `profile` `symbols` | 46,239 |
 | **Sep 27 2004** [`02.09.27.09809`](versions/02.09.27.09809/source) | Windows | `blam04` `guerilla04` `sapien04` `tool04` | 105,920 |
 | **Sep 27 2004** [`02.09.27.09809`](versions/02.09.27.09809/source) | Xbox | `sep27` | 19,368 |
+| **Mar 20 2007** [`02.09.27.09809_TU1.5`](versions/02.09.27.09809_TU1.5/source) | Xbox | `tu15_debug` | 26,662 identified |
 | **Aug 24 2007** [`07.08.24.1808`](versions/07.08.24.1808/source) | Windows | `guerilla07` `tool07` | 66,983 |
 <!-- /progress -->
 
 [What each version is](docs/project.md#the-versions). Code in the 2003 and 2004 Windows programs that had to be reconstructed is marked and listed
 for [2003](docs/windows_programs.md#what-is-open) and [2004](docs/windows_programs_2004_open.md); [what a match does not say](docs/vista_2007.md#what-a-match-does-not-say)
-for the Vista tools. The project does not link a playable game yet.
+for the Vista tools. [Xbox TU 1.5 Debug](versions/02.09.27.09809_TU1.5/source#function-coverage) counts the functions
+identified by the reconstructed map and its corrections. The project does not link a playable game yet.
 
 ## Getting started
 
@@ -53,12 +55,14 @@ ninja symbols    # any version from the tables, or just ninja for all
 ```
 
 Complete builds also need the Havok, Xbox and Rockall SDKs: see [docs/setup.md](docs/setup.md).
+For [TU 1.5 Debug](docs/setup.md#xbox-tu-15-debug), supply `halo2debug.xbe` and use `ninja tu15_debug`.
+The [reconstructed map](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.txt) is included.
 
 ## Contributing
 
 Pick a file in `versions/<build>/source`, open this folder in [objdiff](https://github.com/encounter/objdiff) 3.x or run
 `python tools/match.py <file>`, and check with `ninja progress` that everything else still matches.
-All versions match, function by function. What is left: linking the programs, and better names where ours are guesses. Questions are welcome on
+The comparison covers individual functions. Work continues on the Vista programs, linking and better names where ours are guesses. Questions are welcome on
 [Discord](https://discord.gg/opence).
 
 **Guides:** [Matching](docs/matching.md) · [Setup](docs/setup.md) · [About the project](docs/project.md) ·

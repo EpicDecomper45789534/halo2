@@ -17,6 +17,7 @@ You have the right layout when these files exist:
 external_libraries/atlmfc/include/afxver_.h
 external_libraries/havok2/sdk/include/hkbase/config/hkConfigVersion.h
 external_libraries/rockall/interface/rockallbackend.hpp
+external_libraries/rockall/interface/rockallfrontend.hpp
 external_libraries/wtl/include/atlapp.h
 external_libraries/xdk/xbox/include/XTL.h
 ```
