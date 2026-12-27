@@ -1209,17 +1209,17 @@ void geometry_section_create_index_buffer(geometry_section *section)
 	{
 		if (section->indices.count != 0)
 		{
-			if (section->index_buffer == NULL)
+			if (section->run_time_dx9_index_buffer == NULL)
 			{
 				void const *indices = tag_block_get_address(&section->indices);
 
 				geometry_section_index_buffer_new(section);
-				rasterizer_index_buffer_new(section->indices.count, indices, &section->index_buffer->hardware_index_buffer);
+				rasterizer_index_buffer_new(section->indices.count, indices, &section->run_time_dx9_index_buffer->ib);
 			}
 		}
 		else
 		{
-			section->index_buffer = NULL;
+			section->run_time_dx9_index_buffer = NULL;
 		}
 	}
 }
@@ -1390,10 +1390,10 @@ void geometry_cache_unload_structure_bsp(short structure_bsp_index, scenario_str
 
 				match_assert(THIS_FILE, 1842, section);
 
-				if (section->index_buffer)
+				if (section->run_time_dx9_index_buffer)
 				{
-					rasterizer_index_buffer_delete(section->index_buffer->hardware_index_buffer);
-					section->index_buffer->hardware_index_buffer = NONE;
+					rasterizer_index_buffer_delete(section->run_time_dx9_index_buffer->ib);
+					section->run_time_dx9_index_buffer->ib = NONE;
 					geometry_section_index_buffer_delete(section);
 				}
 			}

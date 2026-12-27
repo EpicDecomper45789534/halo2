@@ -29,7 +29,11 @@
 #include "main/console.h"
 #include "main/game_preferences.h"
 #include "main/loading.h"
+#define main_kick_startup_masking_sequence main_kick_startup_masking_sequence_vista_unused
 #include "main/main.h"
+#undef main_kick_startup_masking_sequence
+bool main_kick_startup_masking_sequence(bool starting_for_blocking_map_load);
+extern void input_update_devices(void);
 #include "main/main_game.h"
 #include "main/main_render.h"
 #include "main/main_time.h"
@@ -91,6 +95,7 @@ enum
 
 struct s_main_globals
 {
+	unsigned long load_complete_start_time;
 	bool unknown00;
 	bool startup_sequence;
 	bool unknown02;
@@ -1367,6 +1372,23 @@ void main_unknown_c64_set(bool value)
 {
 	main_globals.unknown00 = value;
 	main_unknown_c60_milliseconds = system_milliseconds();
+}
+
+bool main_kick_startup_masking_sequence(bool starting_for_blocking_map_load)
+{
+	if (main_globals.startup_sequence)
+	{
+		if (starting_for_blocking_map_load)
+		{
+			input_update_devices();
+		}
+		main_globals.startup_sequence = false;
+		main_globals.unknown02 = true;
+		return true;
+	}
+
+	main_globals.unknown02 = true;
+	return false;
 }
 
 void main_sound_idle(void)
