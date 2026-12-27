@@ -36,6 +36,7 @@ struct s_halo_guid
 	bool IsNotNull() const;
 	bool IsBuiltInMapAndInsertionPointPair() const;
 	bool is_valid() const;
+	bool operator!=(s_halo_guid const &other) const;
 	bool is_campaign() const;
 	bool is_built_in_map_id() const;
 
@@ -48,6 +49,36 @@ struct s_halo_guid
 		return is_valid();
 	}
 };
+
+inline int compare_halo_guids(s_halo_guid const &a, s_halo_guid const &b)
+{
+	if (a.data1 != b.data1)
+	{
+		return a.data1 < b.data1 ? -1 : 1;
+	}
+	if (a.data2 != b.data2)
+	{
+		return a.data2 < b.data2 ? -1 : 1;
+	}
+	if (a.data3 != b.data3)
+	{
+		return a.data3 < b.data3 ? -1 : 1;
+	}
+	for (size_t index = 0; index < 8; index++)
+	{
+		if (a.data4[index] != b.data4[index])
+		{
+			return a.data4[index] < b.data4[index] ? -1 : 1;
+		}
+	}
+
+	return 0;
+}
+
+__declspec(noinline) inline bool s_halo_guid::operator!=(s_halo_guid const &other) const
+{
+	return compare_halo_guids(*this, other) != 0;
+}
 
 static_assert(sizeof(s_halo_guid) == 16, "s_halo_guid");
 extern s_halo_guid const k_empty_campaign_id;
