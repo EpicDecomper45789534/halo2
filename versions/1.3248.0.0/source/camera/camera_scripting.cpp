@@ -34,6 +34,10 @@
 #include "units/unit_scripting.h"
 #include "units/units.h"
 
+inline c_animation_manager::~c_animation_manager()
+{
+}
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\camera\\camera_scripting.cpp"
@@ -515,4 +519,172 @@ void scripted_camera_cinematic_stop(void)
 long scripted_camera_object_relative_to(void)
 {
 	return g_camera_script_globals->relative_object_index;
+}
+
+static void scripted_camera_initialize_for_animation(void)
+{
+	g_camera_script_globals->mode = _camera_script_mode_animation;
+	g_camera_script_globals->first_update = true;
+}
+
+void scripted_camera_set_animation_relative(long animation_graph_index, string_id animation_name_id, long unit_index, short flag_index)
+{
+	if (animation_graph_index != NONE)
+	{
+		c_animation_manager temp_manager;
+
+		temp_manager.reset_graph(animation_graph_index, NONE, true);
+
+		c_animation_id animation_id = temp_manager.find_animation(animation_name_id);
+
+		if (animation_id.valid())
+		{
+			c_model_animation const *animation = temp_manager.get_animation(animation_id);
+
+			if (animation != NULL)
+			{
+				s_scripted_camera_animation *camera_animation;
+				real animation_seconds;
+
+				scripted_camera_initialize_for_animation();
+				camera_animation = scripted_camera_get_animation();
+				animation_seconds = (animation->get_frame_count() - 1.0f) / k_animation_frames_per_second;
+				camera_animation->animation_graph_index = animation_graph_index;
+				camera_animation->animation_name_id = animation_name_id;
+				camera_animation->relative_cutscene_flag_index = flag_index;
+				camera_animation->start_tick = game_time_get();
+				g_camera_script_globals->game_tick_timer = game_seconds_to_ticks_round(animation_seconds);
+				if (unit_index != NONE && object_try_and_get_and_verify_type(unit_index, _object_mask_unit) != NULL && unit_is_playing_custom_animation(unit_index))
+				{
+					g_camera_script_globals->relative_object_index = unit_index;
+				}
+				else
+				{
+					g_camera_script_globals->relative_object_index = NONE;
+				}
+			}
+		}
+	}
+}
+
+void scripted_camera_set_animation(long animation_graph_index, string_id animation_name_id)
+{
+	scripted_camera_set_animation_relative(animation_graph_index, animation_name_id, NONE, NONE);
+}
+
+void scripted_camera_predict_resources_at_frame(long animation_graph_index, string_id animation_name_id, long unit_index, short flag_index, long frame_index)
+{
+	if (animation_graph_index != NONE)
+	{
+		c_animation_manager temp_manager;
+
+		temp_manager.reset_graph(animation_graph_index, NONE, true);
+
+		c_animation_id animation_id = temp_manager.find_animation(animation_name_id);
+
+		if (animation_id.valid())
+		{
+			real_matrix4x3 matrix;
+
+			temp_manager.animation_get_root_matrix(animation_id, (real)frame_index / k_animation_frames_per_second, NULL, &matrix);
+			if (unit_index != NONE)
+			{
+				real_matrix4x3 desired_origin_matrix;
+				unit_datum const *unit = unit_get(unit_index);
+				unit_definition const *unit_definition = unit_definition_get(unit->definition_index);
+				render_model_definition const *render_model = model_get_render_model(unit_definition->object.model.index);
+				real_matrix4x3 const *default_root_node_inverse_matrix = model_get_default_inverse_matrix(render_model, 0);
+				real_matrix4x3 const *root_node_matrix = object_get_node_matrix(unit_index, 0);
+
+				matrix4x3_multiply(root_node_matrix, default_root_node_inverse_matrix, &desired_origin_matrix);
+				matrix4x3_multiply(&desired_origin_matrix, &matrix, &matrix);
+			}
+			if (flag_index != NONE)
+			{
+				scenario_cutscene_flag const *cutscene_flag = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 383, global_scenario_get())->cutscene_flags, flag_index, scenario_cutscene_flag const);
+				real_vector3d forward;
+				real_vector3d up;
+				real_matrix4x3 flag_space;
+
+				vector3d_from_euler_angles2d(&forward, &cutscene_flag->facing);
+				generate_up_vector3d(&forward, &up);
+				matrix4x3_from_point_and_vectors(&flag_space, &cutscene_flag->position, &forward, &up);
+				matrix4x3_multiply(&flag_space, &matrix, &matrix);
+			}
+			render_visibility_predict_resources_for_view(&matrix);
+		}
+	}
+}
+
+bool scripted_camera_get_deterministic_animated_camera_matrix(real_matrix4x3 *out_matrix, real *time)
+{
+	match_assert(THIS_FILE, 1176, out_matrix);
+
+	bool success = false;
+	s_scripted_camera_animation const *camera_animation = scripted_camera_get_animation();
+	c_animation_manager temp_manager;
+
+	temp_manager.reset_graph(camera_animation->animation_graph_index, NONE, true);
+
+	c_animation_id animation_id = temp_manager.find_animation(camera_animation->animation_name_id);
+
+	match_assert(THIS_FILE, 1182, time);
+
+	if (animation_id.valid())
+	{
+		c_model_animation const *animation = temp_manager.get_animation(animation_id);
+		real animation_time;
+		real_matrix4x3 frame_matrix;
+
+		match_assert(THIS_FILE, 1189, animation);
+
+		if (g_camera_script_globals->relative_object_index != NONE &&
+			object_try_and_get_and_verify_type(g_camera_script_globals->relative_object_index, _object_mask_unit) &&
+			unit_is_playing_custom_animation(g_camera_script_globals->relative_object_index))
+		{
+			object_datum *relative_object = object_get(g_camera_script_globals->relative_object_index);
+			c_animation_manager const *animation_manager = (c_animation_manager const *)OBJECT_HEADER_BLOCK_GET(g_camera_script_globals->relative_object_index, relative_object, &match_assert_return(THIS_FILE, 1200, relative_object)->object.animation_manager);
+
+			animation_time = animation_manager->get_state_animation_time();
+		}
+		else
+		{
+			long elapsed_ticks = game_time_get() - camera_animation->start_tick;
+
+			if (campaign_cinematic_in_progress() && main_time_get_native_tick_rate() > k_animation_frames_per_second)
+			{
+				/* the animation has a frame for every second tick */
+				elapsed_ticks -= elapsed_ticks & 1;
+			}
+
+			animation_time = game_ticks_to_seconds((real)elapsed_ticks);
+		}
+
+		*time = animation_time;
+		temp_manager.animation_get_root_matrix(animation_id, animation_time, NULL, &frame_matrix);
+
+		if (!valid_world_real_point3d(&frame_matrix.position))
+		{
+			error(_error_silent, "bad camera animation in tag %s", tag_get_name(camera_animation->animation_graph_index));
+			frame_matrix.position = *global_origin3d;
+		}
+
+		if (camera_animation->relative_cutscene_flag_index != NONE)
+		{
+			scenario_cutscene_flag const *cutscene_flag = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1228, global_scenario_get())->cutscene_flags, camera_animation->relative_cutscene_flag_index, scenario_cutscene_flag);
+			real_vector3d forward;
+			real_vector3d up;
+			real_matrix4x3 flag_space;
+
+			vector3d_from_euler_angles2d(&forward, &cutscene_flag->facing);
+			generate_up_vector3d(&forward, &up);
+			matrix4x3_from_point_and_vectors(&flag_space, &cutscene_flag->position, &forward, &up);
+			matrix4x3_multiply(&flag_space, &frame_matrix, &frame_matrix);
+		}
+
+		*out_matrix = frame_matrix;
+		success = true;
+	}
+
+	return success;
 }
