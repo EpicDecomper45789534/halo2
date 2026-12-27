@@ -20,8 +20,6 @@
 
 extern "C"
 {
-	unsigned long _byteswap_ulong(unsigned long value);
-	unsigned short _byteswap_ushort(unsigned short value);
 	__declspec(dllimport) unsigned long __stdcall htonl(unsigned long hostlong);
 	__declspec(dllimport) unsigned short __stdcall htons(unsigned short hostshort);
 	__declspec(dllimport) unsigned long __stdcall ntohl(unsigned long netlong);
@@ -36,8 +34,8 @@ void s_blf_header::setup(
 	short major,
 	short minor)
 {
-	chunk_type = _byteswap_ulong(type);
-	chunk_size = _byteswap_ulong(size);
+	chunk_type = SWAP4((unsigned long)type);
+	chunk_size = SWAP4((unsigned long)size);
 	version_major = SWAP2((word)major);
 	version_minor = SWAP2((word)minor);
 }
@@ -223,8 +221,8 @@ bool blf_read_start_of_file_chunk(
 	if (buffer_count >= sizeof(s_blf_chunk_start_of_file))
 	{
 		s_blf_chunk_start_of_file const *chunk = (s_blf_chunk_start_of_file const *)buffer;
-		long chunk_type = _byteswap_ulong(chunk->header.chunk_type);
-		long chunk_size = _byteswap_ulong(chunk->header.chunk_size);
+		long chunk_type = SWAP4((unsigned long)chunk->header.chunk_type);
+		long chunk_size = SWAP4((unsigned long)chunk->header.chunk_size);
 		short version_major = SWAP2((word)chunk->header.version_major);
 
 		if (chunk->byte_order_mark == s_blf_chunk_start_of_file::k_byte_order_mark)
@@ -270,9 +268,14 @@ bool blf_read_for_known_chunk(
 	bool *out_eof_chunk)
 {
 	bool success = false;
-	long found_chunk_size = 0;
-	byte *found_chunk_data = NULL;
 
+	match_assert(THIS_FILE, 479, out_chunk_size);
+
+	*out_chunk_size = 0;
+	if (out_found_chunk_data != NULL)
+	{
+		*out_found_chunk_data = NULL;
+	}
 	if (out_found_chunk_data_size != NULL)
 	{
 		*out_found_chunk_data_size = 0;
@@ -281,7 +284,6 @@ bool blf_read_for_known_chunk(
 	{
 		*out_found_chunk_version_minor = 0;
 	}
-
 	if (out_eof_chunk != NULL)
 	{
 		*out_eof_chunk = false;
@@ -290,14 +292,14 @@ bool blf_read_for_known_chunk(
 	if (buffer_count >= sizeof(s_blf_header))
 	{
 		s_blf_header const *header = (s_blf_header const *)buffer;
-		long chunk_type = _byteswap_ulong(header->chunk_type);
-		long chunk_size = _byteswap_ulong(header->chunk_size);
+		long chunk_type = SWAP4((unsigned long)header->chunk_type);
+		long chunk_size = SWAP4((unsigned long)header->chunk_size);
 		short version_major = SWAP2((word)header->version_major);
 		short version_minor = SWAP2((word)header->version_minor);
 
 		if (chunk_size >= sizeof(s_blf_header) && chunk_size <= buffer_count && version_major >= 0 && version_minor >= 0)
 		{
-			found_chunk_size = chunk_size;
+			*out_chunk_size = chunk_size;
 
 			if (chunk_type == desired_chunk_type && version_major == desired_version_major)
 			{
@@ -305,14 +307,18 @@ bool blf_read_for_known_chunk(
 				{
 					*out_found_chunk_version_minor = version_minor;
 				}
-				found_chunk_data = buffer + sizeof(s_blf_header);
+				if (out_found_chunk_data != NULL)
+				{
+					*out_found_chunk_data = buffer + sizeof(s_blf_header);
+				}
 				if (out_found_chunk_data_size != NULL)
 				{
 					*out_found_chunk_data_size = chunk_size - sizeof(s_blf_header);
 				}
 				if (chunk_type == s_blf_chunk_end_of_file::k_chunk_type &&
 					chunk_size >= sizeof(s_blf_chunk_end_of_file) &&
-					buffer_count >= sizeof(s_blf_chunk_end_of_file))
+					buffer_count >= sizeof(s_blf_chunk_end_of_file) &&
+					out_eof_chunk != NULL)
 				{
 					*out_eof_chunk = true;
 				}
@@ -322,8 +328,11 @@ bool blf_read_for_known_chunk(
 			{
 				if (chunk_size >= sizeof(s_blf_chunk_end_of_file) && buffer_count >= sizeof(s_blf_chunk_end_of_file))
 				{
-					*out_eof_chunk = true;
-					success = *out_eof_chunk;
+					if (out_eof_chunk != NULL)
+					{
+						*out_eof_chunk = true;
+					}
+					success = true;
 				}
 			}
 			else
@@ -343,15 +352,6 @@ bool blf_read_for_known_chunk(
 				success = true;
 			}
 		}
-	}
-
-	if (out_chunk_size != NULL)
-	{
-		*out_chunk_size = found_chunk_size;
-	}
-	if (out_found_chunk_data != NULL)
-	{
-		*out_found_chunk_data = found_chunk_data;
 	}
 
 	return success;
@@ -431,4 +431,16 @@ void c_blf_buffer_writer::start_file(void)
 
 	new (&m_buffer[m_current_buffer_byte]) s_blf_chunk_start_of_file;
 	m_current_buffer_byte += sizeof(s_blf_chunk_start_of_file);
+}
+
+long c_blf_buffer_writer::finish_file(void)
+{
+	match_assert(THIS_FILE, 987, m_current_buffer_byte != 0);
+
+	s_blf_chunk_end_of_file *chunk = new (&m_buffer[m_current_buffer_byte]) s_blf_chunk_end_of_file;
+	unsigned long file_size = m_current_buffer_byte + sizeof(s_blf_chunk_end_of_file);
+	m_current_buffer_byte = file_size;
+	chunk->total_file_size = file_size - sizeof(s_blf_chunk_end_of_file);
+
+	return m_current_buffer_byte;
 }
