@@ -17,7 +17,9 @@ struct window_data
 	long unknown20;
 	long display_width;
 	long display_height;
-	long unknown2c[7];
+	HWND__ *hWndPresentTarget;
+	int nCmdShow;
+	void *MainWndProc;
 	wchar_t class_name[64];
 	wchar_t window_title[64];
 };

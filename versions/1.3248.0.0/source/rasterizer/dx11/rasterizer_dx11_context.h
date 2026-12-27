@@ -46,6 +46,16 @@ struct ID3D11ShaderResourceView : ID3D11View
 	virtual void GetDesc(D3D11_SHADER_RESOURCE_VIEW_DESC *) = 0;
 };
 
+struct ID3D11RenderTargetView : ID3D11View
+{
+	virtual void GetDesc(D3D11_RENDER_TARGET_VIEW_DESC *) = 0;
+};
+
+struct ID3D11DepthStencilView : ID3D11View
+{
+	virtual void GetDesc(D3D11_DEPTH_STENCIL_VIEW_DESC *) = 0;
+};
+
 struct ID3D11Asynchronous : ID3D11DeviceChild
 {
 	virtual UINT GetDataSize(void) = 0;
