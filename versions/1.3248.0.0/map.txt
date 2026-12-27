@@ -212,6 +212,7 @@
 # 180cd87a0 ?deallocate by allocator vtable slot
 # 180cd8940 ?game_state_dispose_from_old_map by game_state system table 18179b2d0 slot 18179b2f0
 # 180cd8950 ?game_state_dispose_from_old_structure_bsp by game_state system table 18179b2d0 slot 18179b300
+# 180cd9640 ?game_state_is_blocking_due_to_shitty_hard_drive by main_render_window_update at 1811fc880
 # 180ce0880 ?saved_game_files_initialize_for_new_map by position between saved_game_files_initialize and saved_game_files_initialize_from_main_menu
 # 180ce1d40 ?saved_game_files_verify_storage_requirements by sign_in and update callers at 180facf80 and 180fad060
 # 180ce1d80 ?saved_game_is_default_from_saved_game_file_index by 21 callers including delete_player_profile and update_variant_description_text
@@ -226,6 +227,10 @@
 # 180ce96f0 ?thread_valid by async_initialize and thread neighbours
 # 180ce9700 ?threads_dispose by cseries_dispose
 # 180ce9710 ?threads_initialize by cseries_initialize
+# 180ce9f40 ?determinism_debug_manager_dispose by determinism_debug_manager system table 18179ad30 slot 18179ad40
+# 180ce9f60 ?determinism_debug_manager_dispose_from_old_map by determinism_debug_manager system table 18179ad30 slot 18179ad50
+# 180cea840 ?determinism_debug_manager_initialize by determinism_debug_manager system table 18179ad30 slot 18179ad38
+# 180cea8c0 ?determinism_debug_manager_initialize_for_new_map by determinism_debug_manager system table 18179ad30 slot 18179ad48
 # 180cedfd0 ?director_dispose by game system table at 18179b8d0
 # 180cf10d0 ?platform_sound_begin_scene by sound_idle at 180d34690 and sound_render at 180d366b0
 # 180cf10f0 ?platform_sound_codec_available by sound_definition_is_valid at 180d339c0
@@ -364,9 +369,13 @@
 # 180de2af0 ?async_compare_tasks_start by work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume
 # 180de5210 ?initialize by adjacent buffer methods and saved_film.cpp caller 180d50eb0
 # 180de8c70 ?rumble_dispose by vibration system table 18179bcd0 slot 18179bce0
+# 180de9370 ??_Gc_main_menu by vtable 1817d5b10 slot 0
 # 180de9490 ?debug_menu_dispose by debug_menu system table 18179bfa0 slot 18179bfb0
+# 180de94a0 ?debug_menu_dispose_from_old_map by debug_menu system table 18179bfa0 slot 18179bfc0
 # 180de96e0 ?debug_menu_initialize by debug_menu system table 18179bfa0 slot 18179bfa8
+# 180de96f0 ?debug_menu_initialize_for_new_map by debug_menu system table 18179bfa0 slot 18179bfb8
 # 180de9cf0 ?game_render by vtable 18185ef48 slot 3
+# 180de9d90 ?get_num_items_to_render@c_debug_menu_scroll by vtable 1817d5b10 slot 7
 # 180de9dc0 ?get_value_width by vtable 18185ef48 slot 9
 # 180de9dd0 ?notify_closed by vtable 18185ef48 slot 6
 # 180de9de0 ?notify_left by vtable 18185ef48 slot 14
@@ -407,6 +416,7 @@
 # 180df33d0 ?point_physics_initialize by point_physics system table 18179baf0 initialize slot
 # 180df3d00 ?game_grief_dispose by game_grief system table 18179b230 slot 18179b240
 # 180df3da0 ?game_grief_initialize by game_grief system table 18179b230 slot 18179b238
+# 180df48c0 ?scenario_kill_trigger_volumes_initialize_for_new_map by scenario_kill_trigger_volumes system table 18179b730 slot 18179b748
 # 180df87e0 ?finish_consistency_check by neighbours and Vista call graph
 # 180df8c10 ?get_current_bit_position by neighbours and Vista call graph
 # 180dfff60 ?dispose by character physics dispatch
@@ -548,6 +558,9 @@
 # 180e5e500 ??0?$c_static_flags by game_sound_calculate_obstruction at 180e5ec20
 # 180e6d160 ??0s_hs_unit_seat_mapping by hs_parse_unit_seat_mapping at 180e6b9c0 + 0x104
 # 180e70eb0 ?hs_unit_seat_mappings_match by hs_parse_unit_seat_mapping at 180e6b9c0 + 0x381
+# 180e7b6e0 ?getAabb by c_collision_geometry_shape vtable 181856c28 slot 6
+# 180e7b830 ?getAabb by c_environment_surface_shape vtable 181856d18 slot 6
+# 180e7c690 ?getType by c_collision_surface_shape vtable 181856ba0 slot 5
 # 180e7d8b0 ?get_surface_index by add_contact_point_to_havok_component
 # 180e7dcc0 ?havok_shapes_dispose_from_old_map by havok_dispose_from_old_map
 # 180e7dcd0 ?havok_shapes_dispose_mopp_object_index_array by havok_dispose_environment_rigid_bodies and neighbours
@@ -11139,6 +11152,7 @@
 180f2e490  235 render/render_objects.cpp ?render_objects_prepare_for_window@@YAXXZ
 180f2e580  112 render/render_objects.cpp ?render_objects_reset_render_state@@YAXJ@Z
 180f2e5f0    - f ?shader_initialize_for_game@@YAXXZ
+180f2e860    - f ?shader_postprocess_definition_get@@YAPEBUs_shader_postprocess_definition_new@@J@Z
 180f2e960  115 render/render_lights.cpp ??A?$c_static_array@Us_incoming_light@@$0CA@@@QEAAAEAUs_incoming_light@@J@Z
 180f2e9e0  115 render/render_lights.cpp ??A?$c_static_array@Us_incoming_light@@$0IA@@@QEAAAEAUs_incoming_light@@J@Z
 180f2ea60  217 render/render_lights.cpp ?append_print@?$c_static_string@$0BAA@@@QEAAPEBDPEBDZZ
@@ -17961,6 +17975,7 @@
 1811f20b0    - f ?rasterizer_get_shader_level_of_detail@@YA_NJMJPEAJ@Z
 1811f21f0    - f ?rasterizer_shader_submit_unused1@@YAXXZ
 1811f2930  112 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_shader_signal_new_extern_info@@YAXPEBUshader_extern_info@@@Z
+1811f2a30    - f ?rasterizer_shader_submit@@YAXJJJJJM@Z
 1811f2c90   73 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?rasterizer_shader_submit_dispose@@YAXXZ
 1811f2ce0    - f ?rasterizer_shader_submit_reset@@YAXXZ
 1811f32e0  323 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?reset@c_shader_submission_interface_new@@QEAAXXZ
@@ -18099,13 +18114,18 @@
 181201960   41 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_end@@YAXXZ
 181201990  475 rasterizer/dx11/rasterizer_dx11_text.cpp ?rasterizer_text_initialize@@YAXXZ
 181201b70  177 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_build_vertices_default@@YA_NPEAXK0@Z
+181201c40   76 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_dispose@@YAXXZ
 181201c90   74 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_draw@@YA_NJ@Z
 181201ce0   74 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_draw_indexed@@YA_NJPEAGJJ_N@Z
 181201d40   74 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_draw_subset@@YA_NJJJ@Z
 181201d90   69 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_frame_begin@@YAXXZ
+181201de0   41 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_frame_end@@YAXXZ
 181201e10   74 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_get_vertex_buffer_data@@YAPEAXJ@Z
+181201e60   26 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_get_temp_storage_buffer@@YAPEAUID3D11Buffer@@PEA_K@Z
+181201e80  180 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_initialize@@YAXXZ
 181201f40   69 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_lock_vertex_buffer@@YAXJ@Z
-181201f90    - f ?rasterizer_dynamic_geometry_new@@YAJJJJJJJP6A_NPEAXK0@ZJ10@Z
+181201f90 1027 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_new@@YAJJJJJJJP6A_NPEAXK0@ZJ10@Z
+1812023a0  459 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_submit_shaders@@YAXJJJJJ@Z
 181202570   80 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_temporary_fastpath_new@@YAJJJJJJ@Z
 1812025c0   69 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_unlock_vertex_buffer@@YAXJ@Z
 1812027a0 1278 rasterizer/dx11/rasterizer_dx11_submit.cpp ?build_declaration@c_gpu_frontend@@AEAAXPEAUs_vertex_elements@@@Z
@@ -22033,6 +22053,9 @@
 1817b3d68    - d ??_C@_0CK@PIDIAGFK@index?$DO?$DN0?5?$CG?$CG?5index?$DMNUMBER_OF_SOU@
 1817b3d98    - d ??_C@_0BH@HOPIIJNF@sound_class_data_valid@
 1817b3db0    - d ??_C@_0BB@MPOJAGHF@sound_class_data@
+1817b3e50    - d ??_C@_0FA@JBODLBKC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+1817b3ea0    - d ??_C@_0DL@HPMDOGCH@render_layer?$DO?$DN0?5?$CG?$CG?5render_layer@
+1817b3ee0    - d ??_C@_0CG@EGNEFKJM@pass?$DO?$DN0?5?$CG?$CG?5pass?$DMtemplate_layer?9@
 1817b3f70    - d ??_C@_0EJ@CAFBIHBO@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817b3ff0    - d ??_C@_0EF@EGOMEONC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1817b4038    - d ??_C@_0BA@EKFAGPLJ@postprocess_def@
@@ -30806,9 +30829,21 @@
 18190dd50    - d ??_C@_0FM@KOJBNICD@global_d3d?9?$DOCreateBuffer?$CI?$CGdesc?0@
 18190ddb0    - d ??_C@_0FK@ONDDPNFN@global_d3d?9?$DOCreateBuffer?$CI?$CGdesc?0@
 18190de70    - d ??_C@_0JG@KJMNBFEH@rasterizer_dx11_text_globals?4st@
+18190df08    - d ?rasterizer_dynamic_geometry_d3d_primitive_types@@3QBKB
+18190df20    - d ??_C@_0EA@DKJDIHGE@global_d3d?9?$DOCreateBuffer?$CI?$CGdesc?0@
 18190df60    - d ??_C@_0FM@NPIGEIGB@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18190dfc0    - d ??_C@_0DN@GKCCKMME@anyone?5using?5this?$DP?5?$CIrasterizer_@
 18190e000    - d ??_C@_0EI@NEDNCNA@anyone?5using?5this?$DP?5?$CIrasterizer_@
+18190e048    - d ??_C@_0DO@CBKFEGGB@type?$DO?$DN0?5?$CG?$CG?5type?$DMk_number_of_ras@
+18190e090    - d ??_C@_0EB@IDNIGCEF@usage?$DO?$DN0?5?$CG?$CG?5usage?$DMk_number_of_r@
+18190e0e0    - d ??_C@_0FM@GKAOEMDN@primitive_type?$DO?$DN0?5?$CG?$CG?5primitive_@
+18190e140    - d ??_C@_0DD@DKBIGDMF@vertex_count?$DO0?5?$CG?$CG?5vertex_count?$DM@
+18190e178    - d ??_C@_0DC@NJNELDBO@index_count?$DO?$DN0?5?$CG?$CG?5index_count?$DM?$DN@
+18190e1b0    - d ??_C@_0P@CIBAPPII@vertex_builder@
+18190e1c0    - d ??_C@_0HI@POEFELNB@vertex_size?$DN?$DNrasterizer_vertex_@
+18190e238    - d ??_C@_0DA@LDPPACAA@vertex_size?$DO0?5?$CG?$CG?5vertex_size?$DM?$DNU@
+18190e268    - d ??_C@_0DN@NKMCAKIM@DrawPrimitiveUP?5was?5given?5too?5m@
+18190e2a8    - d ??_C@_0BC@PFLLLFFP@not?5supported?5yet@
 18190e2c0    - d ??_C@_0EI@OHFIAICN@anyone?5using?5this?$DP?5?$CIrasterizer_@
 18190e310    - d ??_C@_0EE@BMDAPOMN@anyone?5using?5this?$DP?5?$CIrasterizer_@
 18190e360    - d ??_C@_0EG@BFOIJEJN@anyone?5using?5this?$DP?5?$CIrasterizer_@
@@ -31685,6 +31720,7 @@
 181ce9e20    - d ?magic_number@@3FA
 181ce9e28    - d ?frame_index_color@@3Treal_argb_color@@A
 181ce9e38    - d ?rasterizer_text@@3PAPEBXA
+181ce9e48    - d ?first_time@?HN@??rasterizer_dynamic_geometry_new@@YAJJJJJJJP6A_NPEAXK0@ZJ10@Z@4_NA
 181ce9e50    - d ?g_topology@@3PAIA
 181ce9e6c    - d ?first_time@?1??rasterizer_submit_initialize@@YAXXZ@4_NA
 181ce9e78    - d ?rasterizer_debug@@3PAPEBXA
@@ -34349,6 +34385,8 @@
 183e1f520    - d ?hardware_character_cache_globals@@3Us_hardware_character_cache_globals@@A
 183e22540    - d ?rasterizer_dx11_text_globals@@3Us_rasterizer_dx11_text_globals@@A
 183e29da0    - d ?text_pixel_shaders@@3PAPEAUID3D11PixelShader@@A
+183e29db0    - d ?temp_storage_buffer_index@@3JA
+183e29db8    - d ?temp_storage_buffers@@3PAPEAUID3D11Buffer@@A
 183e29dd0    - d ?rasterizer_defer_render_targets@@3_NA
 183e29de0    - d ?submit_globals@@3Us_submit_globals@@A
 183e2a010    - d ?multiple_streams_error_count@?1??build_declaration@c_gpu_frontend@@AEAAXPEAUs_vertex_elements@@@Z@4JA
