@@ -602,7 +602,7 @@ short objects_in_sphere(unsigned long class_flags, unsigned long type_flags, loc
 void object_get_region_information(long object_index, long *region_count, char **region_permutation_indices, char **region_render_permutation_indices, object_region_information **region_information);
 real_matrix4x3 *object_get_node_matrices(long object_index, long *out_node_count);
 bool object_is_prt_and_lightmapped(long object_index, long *render_model_index, long *collision_model_index);
-bool object_header_block_allocate(long object_index, short block_reference_offset, short size, short alignment_bits);
+bool object_header_block_allocate(long object_index, short block_reference_offset, size_t size, short alignment_bits);
 bool object_has_animation_manager(long object_index);
 void objects_enable_warthog_chaingun_light(bool enable);
 bool objects_is_warthog_chaingun_light_enabled(void);

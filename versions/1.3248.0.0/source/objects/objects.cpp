@@ -37,6 +37,7 @@
 #include "items/items.h"
 #include "items/weapons.h"
 #include "main/console.h"
+#include "main/halo_frame_interpolator.h"
 #include "math/color_math.h"
 #include "math/random_math.h"
 #include "math/real_math.h"
@@ -102,6 +103,11 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+
+#undef memcpy
+#undef memset
+#undef profile_enter
+#undef profile_exit
 
 /* ---------- constants */
 
@@ -172,6 +178,10 @@ enum
 };
 
 /* ---------- macros */
+
+/* it compares reals, not doubles as in 2007 */
+#undef realcmp
+#define realcmp(x, y) ((real)fabs((x) - (y)) < k_real_epsilon)
 
 /* The asserts of this file use it on c_flags. */
 #undef TEST_FLAG
@@ -291,6 +301,12 @@ struct dump_datum
 
 /* ---------- prototypes */
 
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+void memmove_guarded(void *destination, void const *source, size_t size, void *bounds_start, size_t bounds_size);
+s_memory_pool *game_state_memory_pool_new(char const *name, size_t size);
+long attached_looping_sound_new(long object_index, long definition_index, long attachment_index, string_id object_function_reference);
+
 __declspec(noinline) bool object_find_initial_location(long object_index, location *location);
 void object_debug_record_node_orientations_computed(long object_index, bool render_only_nodes, long node_count, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_flags, real elapsed_time);
 void objects_garbage_find(long mode, byte *working_memory, long working_memory_size);
@@ -301,11 +317,13 @@ void objects_garbage_verify(void);
 #else
 #define objects_garbage_verify() ((void)0)
 #endif
+void objects_process_pending_deletions(void);
+void object_store_frame_interpolation_data(long object_index);
 void object_disconnect_from_map(long object_index);
 void object_reconnect_to_map(long object_index, location const *location);
 void object_render_debug_internal(long object_index);
 #ifdef DEBUG
-void cluster_verify_object_payload(long object_index, s_object_cluster_payload const *payload);
+static void cluster_verify_object_payload(long object_index, s_object_cluster_payload const *payload);
 #else
 #define cluster_verify_object_payload(object_index, payload) ((void)0)
 #endif
@@ -334,31 +352,31 @@ void object_delete_recursive(long object_index, bool top_level_of_deletion);
 bool objects_garbage_should_collect(long mode, bool *out_garbage_critical, char *out_description, long description_size);
 long recursive_object_adder(long object_index, bool (*add_object_function)(long, void *), void *custom_data, long object_count, long maximum_count, long *object_indices);
 s_object_override *object_override_get(long override_index);
-long object_override_create(long object_index);
+static long object_override_create(long object_index);
 long object_override_find(long object_index);
 int __cdecl sort_dumps(void const *vd1, void const *vd2);
 void object_add_to_dump(long object_index, dump_datum *dump);
 void object_dump_write(FILE *stream, dump_datum *dump);
 void resursive_add_child_objects_to_list(long object_index, long object_definition_index, long object_list_index);
-void object_debug_clear_node_orientation_records(long object_index);
-void object_find_structure_bsp_fake_lightprobe_index(long object_index);
+static void object_debug_clear_node_orientation_records(long object_index);
+static void object_find_structure_bsp_fake_lightprobe_index(long object_index);
 static void object_compute_origin_matrix(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale, bool mirrored, real_matrix4x3 const *parent_node_matrix, bool parent_mirrored, real_matrix4x3 *out_matrix);
 void attachments_new(long object_index);
 static void attachments_delete(long object_index);
-void cluster_build_object_payload(long object_index, s_object_cluster_payload *payload);
+static void cluster_build_object_payload(long object_index, s_object_cluster_payload *payload);
 void object_add_to_list(long *first_object_reference, long object_index);
-void object_choose_initial_permutation(long object_index, long disabled_regions);
-void object_model_state_changed(long object_index, long old_region_count, char const *old_region_permutation_indices);
-void object_name_list_allocate(void);
+static void object_choose_initial_permutation(long object_index, long disabled_regions);
+static void object_model_state_changed(long object_index, long old_region_count, char const *old_region_permutation_indices);
+static void object_name_list_allocate(void);
 static void object_name_list_free(void);
 static void object_name_list_clear(void);
 static void object_name_list_new(long object_index, short name_index);
 long object_header_new(short size);
 static void object_header_delete(long object_index);
-bool object_update(long object_index);
+static bool object_update(long object_index);
 void object_move(long object_index);
-void object_respond_to_physics(long object_index);
-bool object_compute_change_colors(long object_index);
+static void object_respond_to_physics(long object_index);
+static bool object_compute_change_colors(long object_index);
 real compute_electrical_power(long object_index);
 real compute_all_quiet(void);
 real compute_time_hours(void);
@@ -368,9 +386,25 @@ real compute_holiday(void);
 real compute_morse_code(void);
 void object_create_attachments(long object_index);
 static void object_delete_attachments(long object_index);
-void objects_setup_structure_bsp_fake_lightprobes(void);
-void internal_object_compute_animated_node_orientations(long object_index, render_model_definition const *render_model, c_animation_manager *animation_manager, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_mask, long node_orientations_count, real_orientation *node_orientations);
+static void objects_setup_structure_bsp_fake_lightprobes(void);
+static void internal_object_compute_animated_node_orientations(long object_index, render_model_definition const *render_model, c_animation_manager *animation_manager, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_mask, long node_orientations_count, real_orientation *node_orientations);
 bool object_compute_emblem_function_value(long object_index, string_id function, real *value);
+
+/* ---------- classes */
+
+class c_mcc_profile_scope
+{
+public:
+	explicit c_mcc_profile_scope(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_mcc_profile_scope()
+	{
+		profile_exit();
+	}
+};
 
 /* ---------- globals */
 
@@ -432,17 +466,6 @@ static s_memory_pool *object_memory_pool;
 static s_object_globals *object_globals;
 static s_object_marker_globals object_marker_globals;
 
-static profile_section object_move_postprocess_matrices = { "object_move_postprocess_matrices", NONE, true };
-static profile_section object_move_object_move = { "object_move_object_move", NONE, true };
-static profile_section object_move_connect_lights = { "object_move_connect_lights", NONE, true };
-static profile_section object_move_bounding_sphere = { "object_move_bounding_sphere", NONE, true };
-static profile_section object_move_type_move = { "object_move_type_move", NONE, true };
-static profile_section object_move_compute_node_matrices = { "object_move_compute_node_matrices", NONE, true };
-static profile_section object_move_respond_to_physics = { "object_move_respond_to_physics", NONE, true };
-static profile_section object_move_collision_damage = { "object_move_collision_damage", NONE, true };
-
-static profile_section profile_section_internal_object_compute_animated_node_orientations = { "internal_object_compute_animated_node_orientations", NONE, true };
-
 static object_memory_release_function const object_memory_release_functions[] =
 {
 	{ FLAG(_garbage_collect_for_space), false, NULL, objects_garbage_compact },
@@ -455,7 +478,7 @@ static object_memory_release_function const object_memory_release_functions[] =
 
 /* ---------- code */
 
-void objects_setup_structure_bsp_fake_lightprobes(void);
+static void objects_setup_structure_bsp_fake_lightprobes(void);
 void lights_initialize_for_new_structure_bsp(void);
 
 void objects_initialize_for_new_structure_bsp(void)
@@ -593,6 +616,188 @@ bool object_should_be_active(long object_index, unsigned long const *cluster_act
 	}
 
 	return active;
+}
+
+void objects_update(void)
+{
+	c_data_iterator<object_header_datum> object_header_iterator;
+	long const *object_early_mover_indexes;
+	long object_early_mover_indexes_count;
+
+	profile_enter(L"objects_update");
+
+	object_get_early_movers(&object_early_mover_indexes, &object_early_mover_indexes_count);
+	object_profile_reset();
+
+	object_globals->garbage_collection_cannot_run = true;
+	objects_garbage_verify();
+
+	if (debug_objects_force_awake)
+	{
+		object_header_iterator.begin(object_header_data);
+		while (object_header_iterator.next())
+		{
+			object_header_datum *object_header = object_header_iterator.get_datum();
+
+			SET_BIT(object_header->flags, _object_header_awake_bit, true);
+		}
+	}
+
+	for (long object_index_array_index = 0; object_index_array_index < object_early_mover_indexes_count; object_index_array_index++)
+	{
+		long object_index = object_early_mover_indexes[object_index_array_index];
+		object_header_datum *object_header = object_header_get(object_index);
+
+		if (TEST_BIT(object_header->flags, _object_header_active_bit)
+			&& TEST_BIT(object_header->flags, _object_header_awake_bit)
+			&& !TEST_BIT(object_header->flags, _object_header_post_update_bit))
+		{
+			object_update(object_index);
+			match_assert(THIS_FILE, 907, TEST_FLAG(object_header_get_datum(object_header)->object.physics_flags, _object_is_early_mover_bit));
+
+			if (TEST_BIT(object_header->flags, _object_header_requires_motion_bit) && !TEST_BIT(object_header->flags, _object_header_post_update_bit))
+			{
+				object_early_mover_notify_local_objects(object_index);
+			}
+		}
+	}
+
+	object_header_iterator.begin(object_header_data);
+	while (object_header_iterator.next())
+	{
+		long object_index = object_header_iterator.get_index();
+		object_header_datum *object_header = object_header_iterator.get_datum();
+
+		if (TEST_BIT(object_header->flags, _object_header_active_bit)
+			&& TEST_BIT(object_header->flags, _object_header_awake_bit)
+			&& !TEST_BIT(object_header->flags, _object_header_post_update_bit))
+		{
+			object_datum *object = object_get(object_index);
+
+			match_assert(THIS_FILE, 930, object->object.parent_object_index==NONE);
+			match_assert(THIS_FILE, 931, object->object.next_object_index==NONE);
+
+			if (TEST_FLAG(object->object.flags, _object_in_limbo_bit))
+			{
+				weapon_datum *weapon = weapon_get(object_header_iterator.get_index());
+
+				match_assert(THIS_FILE, 941, TEST_FLAG(weapon->item.flags, _item_in_unit_inventory_bit));
+				match_assert(THIS_FILE, 942, TEST_FLAG(weapon->item.flags, _item_hidden_in_unit_inventory_bit));
+			}
+
+			if (!TEST_FLAG(object->object.physics_flags, _object_is_early_mover_bit))
+			{
+				object_update(object_index);
+			}
+		}
+	}
+
+	object_globals->garbage_collection_cannot_run = false;
+
+	profile_exit();
+}
+
+void objects_move(void)
+{
+	c_data_iterator<object_header_datum> object_header_iterator;
+	long const *object_early_mover_indexes;
+	long object_early_mover_indexes_count;
+
+	profile_enter(L"objects_move");
+
+	object_get_early_movers(&object_early_mover_indexes, &object_early_mover_indexes_count);
+
+	object_globals->garbage_collection_cannot_run = true;
+
+	for (long object_index_array_index = 0; object_index_array_index < object_early_mover_indexes_count; object_index_array_index++)
+	{
+		long object_index = object_early_mover_indexes[object_index_array_index];
+		object_header_datum *object_header = object_header_get(object_index);
+
+		if (TEST_BIT(object_header->flags, _object_header_requires_motion_bit) && !TEST_BIT(object_header->flags, _object_header_post_update_bit))
+		{
+			match_assert(THIS_FILE, 987, TEST_BIT(object_header->flags, _object_header_active_bit));
+			match_assert(THIS_FILE, 988, TEST_BIT(object_header->flags, _object_header_awake_bit));
+			match_assert(THIS_FILE, 989, object_get(object_index)->object.parent_object_index==NONE);
+			match_assert(THIS_FILE, 990, object_get(object_index)->object.next_object_index==NONE);
+			match_assert(THIS_FILE, 992, TEST_FLAG(object_header_get_datum(object_header)->object.physics_flags, _object_is_early_mover_bit));
+
+			object_move(object_index);
+			object_early_mover_move(object_index, object_index_array_index);
+		}
+	}
+
+	object_header_iterator.begin(object_header_data);
+	while (object_header_iterator.next())
+	{
+		long object_index = object_header_iterator.get_index();
+		object_header_datum *object_header = object_header_iterator.get_datum();
+
+		if (TEST_BIT(object_header->flags, _object_header_requires_motion_bit) && !TEST_BIT(object_header->flags, _object_header_post_update_bit))
+		{
+			match_assert(THIS_FILE, 1009, TEST_BIT(object_header->flags, _object_header_active_bit));
+			match_assert(THIS_FILE, 1010, TEST_BIT(object_header->flags, _object_header_awake_bit));
+			match_assert(THIS_FILE, 1011, object_get(object_index)->object.parent_object_index==NONE);
+			match_assert(THIS_FILE, 1012, object_get(object_index)->object.next_object_index==NONE);
+
+			if (!TEST_FLAG(object_header_get_datum(object_header)->object.physics_flags, _object_is_early_mover_bit))
+			{
+				object_move(object_index);
+			}
+		}
+	}
+
+	weapons_fire_barrels();
+
+	object_globals->garbage_collection_cannot_run = false;
+
+	profile_exit();
+}
+
+void objects_post_update(void)
+{
+	c_data_iterator<object_header_datum> object_header_iterator;
+
+	profile_enter(L"objects_post_update");
+
+	object_globals->garbage_collection_cannot_run = true;
+
+	object_header_iterator.begin(object_header_data);
+	while (object_header_iterator.next())
+	{
+		long object_index = object_header_iterator.get_index();
+		object_header_datum *object_header = object_header_iterator.get_datum();
+
+		SET_BIT(object_header->flags, _object_header_do_not_update_bit, false);
+
+		if (TEST_BIT(object_header->flags, _object_header_post_update_bit)
+			&& TEST_BIT(object_header->flags, _object_header_active_bit)
+			&& TEST_BIT(object_header->flags, _object_header_awake_bit)
+			&& !TEST_BIT(object_header->flags, _object_header_being_deleted_bit))
+		{
+			match_assert(THIS_FILE, 1060, object_get(object_index)->object.parent_object_index==NONE);
+			match_assert(THIS_FILE, 1061, object_get(object_index)->object.next_object_index==NONE);
+
+			SET_BIT(object_header->flags, _object_header_post_update_bit, false);
+			object_update(object_index);
+
+			if (TEST_BIT(object_header->flags, _object_header_requires_motion_bit))
+			{
+				match_assert(THIS_FILE, 1070, TEST_BIT(object_header->flags, _object_header_active_bit));
+				match_assert(THIS_FILE, 1071, TEST_BIT(object_header->flags, _object_header_awake_bit));
+
+				object_move(object_index);
+			}
+		}
+	}
+
+	weapons_fire_barrels();
+	objects_process_pending_deletions();
+
+	object_globals->garbage_collection_cannot_run = false;
+	objects_garbage_collection();
+
+	profile_exit();
 }
 
 void object_activate(long object_index)
@@ -1114,6 +1319,24 @@ long cluster_get_next_collideable_object(long *reference_index)
 	return next_object_index;
 }
 
+static void cluster_build_object_payload(long object_index, s_object_cluster_payload *payload)
+{
+	object_datum const *object = object_get(object_index);
+	word collision_cull_flags = 0;
+
+	if (object->object.flags.test(_object_uses_collidable_list_bit))
+	{
+		collision_cull_flags = collision_compute_object_cull_flags(object_index);
+	}
+
+	match_assert(THIS_FILE, 2736, payload);
+
+	payload->object_type = object->object.object_identifier.get_type();
+	payload->object_collision_cull_flags = collision_cull_flags;
+	payload->bounding_sphere_center = object->object.attached_bounds_center;
+	payload->bounding_sphere_radius = object->object.attached_bounds_radius;
+}
+
 long cluster_get_first_collideable_object_and_payload(long *reference_index, long cluster_reference, s_object_cluster_payload const **payload)
 {
 	long first_object_index = cluster_partition_get_first_datum_and_payload(&collideable_object_cluster_partition, reference_index, cluster_reference, sizeof(s_object_cluster_payload), (void const **)payload);
@@ -1121,6 +1344,21 @@ long cluster_get_first_collideable_object_and_payload(long *reference_index, lon
 	cluster_verify_object_payload(first_object_index, *payload);
 
 	return first_object_index;
+}
+
+static void cluster_verify_object_payload(long object_index, s_object_cluster_payload const *payload)
+{
+	if (object_index != NONE)
+	{
+		s_object_cluster_payload verify_payload;
+
+		cluster_build_object_payload(object_index, &verify_payload);
+
+		match_assert(THIS_FILE, 2850, payload->object_type==verify_payload.object_type);
+		match_assert(THIS_FILE, 2851, payload->object_collision_cull_flags==verify_payload.object_collision_cull_flags);
+		match_assert(THIS_FILE, 2852, realpoint3dcmp(&payload->bounding_sphere_center, &verify_payload.bounding_sphere_center));
+		match_assert(THIS_FILE, 2853, realcmp(payload->bounding_sphere_radius, verify_payload.bounding_sphere_radius));
+	}
 }
 
 long cluster_get_next_collideable_object_and_payload(long *reference_index, s_object_cluster_payload const **payload)
@@ -1684,6 +1922,46 @@ void object_offset_interpolation(long object_index, real_vector3d *offset)
 	}
 }
 
+void object_set_region_permutation_direct(long object_index, string_id region_name, string_id permutation_name)
+{
+	object_datum *object = object_get(object_index);
+	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 4124, object_definition);
+
+	if (object_definition->object.model.index != NONE)
+	{
+		long specified_region_index = model_find_region_by_name(object_definition->object.model.index, region_name);
+		long region_count;
+		char *region_permutation_indices;
+		object_region_information *region_information;
+		long old_region_count;
+		char old_region_permutation_indices[MAXIMUM_REGIONS_PER_MODEL];
+
+		object_get_region_information(object_index, &region_count, &region_permutation_indices, NULL, &region_information);
+		old_region_count = region_count;
+
+		match_assert(THIS_FILE, 4139, IN_RANGE(old_region_count, 0, MAXIMUM_REGIONS_PER_MODEL));
+
+		memcpy(old_region_permutation_indices, region_permutation_indices, old_region_count);
+		havok_notify_object_changing_region_permutation(object_index);
+
+		for (long region_index = 0; region_index < region_count; region_index++)
+		{
+			if (region_index == specified_region_index || region_name == _string_id_empty_string)
+			{
+				long permutation_index = model_find_permutation_by_name(object_definition->object.model.index, region_index, permutation_name);
+
+				if (permutation_index != NONE || permutation_name == _string_id_empty_string)
+				{
+					model_set_region_permutation_direct(object_definition->object.model.index, region_index, permutation_index, region_permutation_indices, region_information);
+				}
+			}
+		}
+
+		object_model_state_changed(object_index, old_region_count, old_region_permutation_indices);
+	}
+}
+
 long object_get_variant_index(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -1716,6 +1994,44 @@ void object_choose_variant(long object_index, string_id variant_name)
 	object->object.model_variant_index = (char)variant_index;
 }
 
+static void object_choose_initial_permutation(long object_index, long disabled_regions)
+{
+	object_datum *object = object_get(object_index);
+	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 4224, object_definition);
+	long region_count;
+	char *region_permutation_indices;
+	char *region_render_permutation_indices;
+	object_region_information *region_information;
+	long old_region_count;
+	char old_region_permutation_indices[MAXIMUM_REGIONS_PER_MODEL];
+
+	object_get_region_information(object_index, &region_count, &region_permutation_indices, &region_render_permutation_indices, &region_information);
+	old_region_count = region_count;
+
+	match_assert(THIS_FILE, 4235, IN_RANGE(old_region_count, 0, MAXIMUM_REGIONS_PER_MODEL));
+
+	memcpy(old_region_permutation_indices, region_permutation_indices, old_region_count);
+
+	if (object_definition->object.model.index != NONE)
+	{
+		model_select_initial_permutation(object_definition->object.model.index, object->object.model_variant_index, region_count, region_permutation_indices, region_information, disabled_regions);
+	}
+	else
+	{
+		for (long region_index = 0; region_index < region_count; region_index++)
+		{
+			region_permutation_indices[region_index] = 0;
+			region_information[region_index].variant_permutation_index = NONE;
+			region_information[region_index].region_state = 0;
+			region_information[region_index].region_state_properties = 0;
+		}
+	}
+
+	memcpy(region_render_permutation_indices, region_permutation_indices, region_count);
+	object_model_state_changed(object_index, old_region_count, old_region_permutation_indices);
+}
+
 void object_get_region_information(long object_index, long *region_count, char **region_permutation_indices, char **region_render_permutation_indices, object_region_information **region_information)
 {
 	long const k_storage_per_region = sizeof(object_region_information) + 2 * sizeof(char);
@@ -1746,6 +2062,70 @@ void object_get_region_information(long object_index, long *region_count, char *
 void object_set_model_state(long object_index, long region_index, long model_state, bool force_new_state);
 
 void object_set_model_state_property_per_region(long object_index, long region_index, long property_flag_index, short region_property_flag_value_bit_vector);
+
+static void object_model_state_changed(long object_index, long old_region_count, char const *old_region_permutation_indices)
+{
+	effects_object_model_state_changed(object_index);
+	havok_notify_object_changed_region_permutation(object_index, old_region_count, old_region_permutation_indices);
+}
+
+void object_set_model_state(long object_index, long region_index, long model_state, bool force_new_state)
+{
+	object_datum *object = object_get(object_index);
+	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 4315, object_definition);
+
+	if (object_definition->object.model.index != NONE)
+	{
+		long region_count;
+		char *region_permutation_indices;
+		object_region_information *region_information;
+		long old_region_count;
+		char old_region_permutation_indices[MAXIMUM_REGIONS_PER_MODEL];
+
+		object_get_region_information(object_index, &region_count, &region_permutation_indices, NULL, &region_information);
+
+		match_assert(THIS_FILE, 4326, region_index==NONE || (region_index>=0 && region_index<region_count));
+
+		old_region_count = region_count;
+
+		match_assert(THIS_FILE, 4328, IN_RANGE(old_region_count, 0, MAXIMUM_REGIONS_PER_MODEL));
+
+		memcpy(old_region_permutation_indices, region_permutation_indices, old_region_count);
+		havok_notify_object_changing_region_permutation(object_index);
+		model_set_state_or_property_per_region(object_index, object_definition->object.model.index, object->object.model_variant_index, region_index, model_state, force_new_state, NONE, 0, region_count, region_permutation_indices, region_information);
+		object_model_state_changed(object_index, old_region_count, old_region_permutation_indices);
+		object_wake(object_index);
+	}
+}
+
+void object_set_model_state_property_per_region(long object_index, long region_index, long property_flag_index, short region_property_flag_value_bit_vector)
+{
+	object_datum *object = object_get(object_index);
+	struct object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 4361, object_definition);
+
+	if (object_definition->object.model.index != NONE)
+	{
+		long region_count;
+		char *region_permutation_indices;
+		object_region_information *region_information;
+		long old_region_count;
+		char old_region_permutation_indices[MAXIMUM_REGIONS_PER_MODEL];
+
+		object_get_region_information(object_index, &region_count, &region_permutation_indices, NULL, &region_information);
+
+		match_assert(THIS_FILE, 4374, region_index==NONE || (region_index>=0 && region_index<region_count));
+
+		old_region_count = region_count;
+
+		match_assert(THIS_FILE, 4376, IN_RANGE(old_region_count, 0, MAXIMUM_REGIONS_PER_MODEL));
+
+		memcpy(old_region_permutation_indices, region_permutation_indices, old_region_count);
+		model_set_state_or_property_per_region(object_index, object_definition->object.model.index, object->object.model_variant_index, region_index, NONE, false, property_flag_index, region_property_flag_value_bit_vector, region_count, region_permutation_indices, region_information);
+		object_model_state_changed(object_index, old_region_count, old_region_permutation_indices);
+	}
+}
 
 void object_set_model_state_property(long object_index, long region_index, long property_flag_index, bool property_flag_value)
 {
@@ -2076,6 +2456,64 @@ short objects_in_clusters_by_indices(unsigned long class_flags, short cluster_co
 	object_marker_end();
 
 	return object_count;
+}
+
+long object_new_by_name(short name_index, bool displace_previous_object)
+{
+	scenario_object_name *name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5067, global_scenario_get())->object_names, name_index, scenario_object_name);
+	long previous_object_index = object_name_list_lookup(name_index);
+	long object_index = NONE;
+
+	if (displace_previous_object && previous_object_index != NONE)
+	{
+		object_datum *object = object_get(previous_object_index);
+		e_object_type object_type = object_get_type(previous_object_index);
+
+		object_name_list_delete(previous_object_index);
+		previous_object_index = NONE;
+
+		object->object.scenario_datum_index = NONE;
+		object->object.object_identifier.create_dynamic(object_type);
+		object->object.bsp_placement_policy = _object_bsp_placement_policy_always;
+	}
+
+	if (previous_object_index == NONE)
+	{
+		scenario *scenario = global_scenario_get();
+		scenario_object_name *object_name = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 5095, scenario)->object_names, name_index, scenario_object_name);
+		match_assert(THIS_FILE, 5097, object_name);
+
+		if (object_name->runtime_scenario_datum_index != NONE)
+		{
+			long placement_tag_block_element_size;
+			tag_block *scenario_datums = scenario_get_object_type_scenario_datums(scenario, (e_object_type)object_name->runtime_object_type, &placement_tag_block_element_size);
+			tag_block *scenario_palette = scenario_get_object_type_scenario_palette(scenario, (e_object_type)object_name->runtime_object_type);
+			s_scenario_object *scenario_object = (s_scenario_object *)tag_block_get_element_with_size(scenario_datums, object_name->runtime_scenario_datum_index, placement_tag_block_element_size);
+			match_assert(THIS_FILE, 5105, scenario_object);
+
+			match_assert(THIS_FILE, 5106, scenario_object->header.name_index == name_index);
+
+			if (displace_previous_object)
+			{
+				editor_orphan_object((e_object_type)object_name->runtime_object_type, object_name->runtime_scenario_datum_index);
+			}
+
+			object_index = object_new_from_scenario((e_object_type)object_name->runtime_object_type, object_name->runtime_scenario_datum_index, scenario_object, scenario_palette, false);
+		}
+		else
+		{
+			if (!game_in_editor())
+			{
+				error(_error_silent, "objects: object name '%s' is unused...", name->name);
+			}
+		}
+	}
+	else
+	{
+		error(_error_silent, "object_new_by_name: an object with the name '%s' already exists!", name->name);
+	}
+
+	return object_index;
 }
 
 long object_index_from_name_index(short name_index)
@@ -2490,6 +2928,105 @@ void *object_header_block_get(long object_index, object_header_block_reference c
 
 #endif
 
+static void object_respond_to_physics(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	bool object_is_at_rest;
+
+	if (object->object.physics_flags.test(_object_connected_to_physics_bit))
+	{
+		c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+		bool is_active = havok_component->is_active();
+
+		match_assert(THIS_FILE, 6178, object->object.parent_object_index==NONE || TEST_BIT(_object_mask_machine, object_get_type(object_index)));
+
+		if (is_active || object->object.physics_flags.test(_object_at_rest_bit))
+		{
+			if (is_active)
+			{
+				havok_component->notify_matrices_clean();
+			}
+
+			if (havok_component->get_rigid_body_count() > 0)
+			{
+				if (!havok_component->is_sentinal() && havok_component->has_dynamic_object_position_controlling_rigid_body())
+				{
+					real_matrix4x3 m;
+					real_point3d *position;
+					real_vector3d *forward;
+					real_vector3d *up;
+
+					havok_component->calculate_object_transform(&m);
+
+					position = &m.position;
+					forward = &m.forward;
+					up = &m.up;
+
+					if (havok_component->has_infinite_inertia_tensor())
+					{
+						forward = NULL;
+						up = NULL;
+					}
+					else
+					{
+						object_prepare_axis_vectors(object_index, forward, up);
+					}
+
+					object_set_position_internal(object_index, position, forward, up, NULL, false, false, false, true);
+
+					if (is_active)
+					{
+						real_vector3d v;
+						real_vector3d w_storage;
+						real_vector3d const *w = NULL;
+
+						havok_component->get_rigid_body_linear_velocity(0, &v);
+
+						if (!havok_component->has_infinite_inertia_tensor())
+						{
+							havok_component->get_rigid_body_angular_velocity(0, &w_storage);
+							w = &w_storage;
+						}
+
+						object_set_velocities_internal(object_index, &v, w, false);
+					}
+					else
+					{
+						object_set_velocities_internal(object_index, global_zero_vector3d, global_zero_vector3d, false);
+					}
+				}
+				else
+				{
+					object_set_velocities_internal(object_index, global_zero_vector3d, global_zero_vector3d, false);
+				}
+			}
+		}
+
+		object_is_at_rest = !is_active;
+
+		if (!game_is_predicted() && object->object.physics_flags.test(_object_collision_damage_pending_bit))
+		{
+			profile_enter(L"object_move_collision_damage");
+			havok_collision_damage_update_havok_component_collision_damage(object->object.havok_component_index);
+			profile_exit();
+
+			object->object.physics_flags.set(_object_collision_damage_pending_bit, false);
+		}
+	}
+	else if (object->object.parent_object_index != NONE)
+	{
+		object_datum *parent_object = object_get(object->object.parent_object_index);
+
+		object_is_at_rest = parent_object->object.physics_flags.test(_object_at_rest_bit);
+	}
+	else
+	{
+		object_is_at_rest = true;
+	}
+
+	object->object.physics_flags.set(_object_at_rest_bit, object_is_at_rest);
+}
+
 void object_compute_node_matrices(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -2677,6 +3214,70 @@ real object_get_function_value_simple(ptrdiff_t object_index, string_id function
 	}
 
 	return magnitude;
+}
+
+static bool object_compute_change_colors(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 8093, object_definition);
+	bool awake = false;
+
+	if (TEST_BIT(object_definition->object.runtime_flags, _object_runtime_scaled_change_colors_bit))
+	{
+		real_rgb_color *change_colors;
+		long change_color_count;
+
+		change_colors = (real_rgb_color *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.change_colors, sizeof(real_rgb_color), &change_color_count);
+
+		match_assert(THIS_FILE, 8104, change_color_count%2 == 0);
+
+		long number_of_change_colors = change_color_count / 2;
+
+		match_assert(THIS_FILE, 8106, object_definition->object.change_colors.count==number_of_change_colors);
+
+		for (long change_color_index = 0; change_color_index < number_of_change_colors; change_color_index++)
+		{
+			object_change_color_definition const *change_color = TAG_BLOCK_GET_ELEMENT(&object_definition->object.change_colors, change_color_index, object_change_color_definition);
+			real_rgb_color *object_change_color = &change_colors[number_of_change_colors + change_color_index];
+
+			*object_change_color = change_colors[change_color_index];
+
+			for (long function_index = 0; function_index < change_color->functions.count; function_index++)
+			{
+				object_change_color_function const *function = TAG_BLOCK_GET_ELEMENT(&change_color->functions, function_index, object_change_color_function);
+
+				if (function->scaled_by != _string_id_empty_string)
+				{
+					real scale = object_get_function_value_simple(object_index, function->scaled_by);
+
+					rgb_colors_interpolate(object_change_color, function->scale_flags, &function->color_lower_bound, &function->color_upper_bound, scale);
+				}
+			}
+
+			for (long function_index = 0; function_index < change_color->functions.count; function_index++)
+			{
+				object_change_color_function const *function = TAG_BLOCK_GET_ELEMENT(&change_color->functions, function_index, object_change_color_function);
+
+				if (function->darken_by != _string_id_empty_string)
+				{
+					real scale = object_get_function_value_simple(object_index, function->darken_by);
+
+					object_change_color->red *= scale;
+					object_change_color->green *= scale;
+					object_change_color->blue *= scale;
+				}
+			}
+
+			object_change_color->red = PIN(object_change_color->red, 0.0f, 1.0f);
+			object_change_color->green = PIN(object_change_color->green, 0.0f, 1.0f);
+			object_change_color->blue = PIN(object_change_color->blue, 0.0f, 1.0f);
+
+			awake = true;
+		}
+	}
+
+	return awake;
 }
 
 bool object_is_or_contains_player(long object_index)
@@ -3553,6 +4154,74 @@ s_object_override *object_override_get(long override_index)
 	return &object_override_globals.overrides[override_index];
 }
 
+static long object_override_create(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	long override_index = object_override_find(object_index);
+
+	if (override_index == NONE)
+	{
+		match_assert(THIS_FILE, 10917, !TEST_FLAG(object->object.flags, _object_has_override_bit));
+
+		for (long test_override_index = 0; test_override_index < k_maximum_object_override_count; test_override_index++)
+		{
+			s_object_override *override = object_override_get(test_override_index);
+
+			if (!override->valid)
+			{
+				override->valid = true;
+				override->object_index = object_index;
+				override->shader_index = NONE;
+				override_index = test_override_index;
+				break;
+			}
+		}
+
+		if (override_index != NONE)
+		{
+			object->object.flags.set(_object_has_override_bit, true);
+		}
+	}
+
+	if (override_index == NONE)
+	{
+		s_object_override *override = object_override_get(0);
+		object_datum *oldest_object;
+
+		match_assert(THIS_FILE, 10949, override->valid);
+		match_assert(THIS_FILE, 10950, override->object_index!=NONE);
+
+		oldest_object = (object_datum *)object_try_and_get_and_verify_type(override->object_index, _object_mask_all);
+
+		if (oldest_object != NULL)
+		{
+			oldest_object->object.flags.set(_object_has_override_bit, false);
+		}
+
+		memmove_guarded(
+			&object_override_globals.overrides[0],
+			&object_override_globals.overrides[1],
+			(k_maximum_object_override_count - 1) * sizeof(s_object_override),
+			object_override_globals.overrides,
+			sizeof(object_override_globals.overrides));
+
+		{
+			s_object_override *override = object_override_get(k_maximum_object_override_count - 1);
+
+			override->valid = true;
+			override->object_index = object_index;
+			override->shader_index = NONE;
+		}
+
+		override_index = k_maximum_object_override_count - 1;
+		object->object.flags.set(_object_has_override_bit, true);
+	}
+
+	match_assert(THIS_FILE, 10977, TEST_FLAG(object->object.flags, _object_has_override_bit)==(override_index!=NONE));
+
+	return override_index;
+}
+
 __declspec(noinline) long object_override_find(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -3899,10 +4568,6 @@ bool objects_is_warthog_chaingun_light_enabled(void)
 long object_get_ultimate_parent(long object_index);
 void object_name_list_free(void);
 
-
-
-
-
 void object_get_velocities(long object_index, real_vector3d *translational_velocity, real_vector3d *angular_velocity)
 {
 	long ulitmate_parent_index = object_get_ultimate_parent(object_index);
@@ -4005,6 +4670,38 @@ long object_get_ultimate_parent(long object_index);
 void object_name_list_free(void);
 void object_name_list_new(long object_index, short name_index);
 
+void objects_initialize(void)
+{
+	damage_initialize();
+	widgets_initialize();
+	object_types_initialize();
+	lights_initialize();
+
+	if (!game_in_editor())
+	{
+		object_header_data = data_new("object", k_maximum_objects_per_map, sizeof(object_header_datum), 0, THIS_FILE, 562, g_gamestate_allocation);
+		object_memory_pool = game_state_memory_pool_new("objects", (size_t)OBJECT_MEMORY_POOL_SIZE);
+		object_memory_non_gamestate = false;
+	}
+	else
+	{
+		object_header_data = data_new("object", k_maximum_objects_in_editor, sizeof(object_header_datum), 0, THIS_FILE, 569, g_normal_allocation);
+		object_memory_pool = memory_pool_new("objects", OBJECT_MEMORY_POOL_SIZE_IN_EDITOR, g_normal_allocation);
+		object_memory_non_gamestate = true;
+	}
+	match_assert(THIS_FILE, 573, object_header_data && object_memory_pool);
+
+	object_globals = (s_object_globals *)game_state_malloc("object globals", NULL, sizeof(s_object_globals));
+	match_malloc_assert(THIS_FILE, 576, object_globals);
+
+	memset(object_globals, 0, sizeof(s_object_globals));
+	memset(&object_marker_globals, 0, sizeof(object_marker_globals));
+
+	object_name_list_allocate();
+
+	cluster_partition_new(&collideable_object_cluster_partition, "collideable object", sizeof(s_object_cluster_payload));
+	cluster_partition_new(&noncollideable_object_cluster_partition, "noncollideable object", sizeof(s_object_cluster_payload));
+}
 
 void objects_dispose(void)
 {
@@ -4026,7 +4723,6 @@ void objects_dispose(void)
 	cluster_partition_delete(&collideable_object_cluster_partition);
 	cluster_partition_delete(&noncollideable_object_cluster_partition);
 }
-
 
 real_point3d *object_get_center_of_mass(long object_index, real_point3d *center_of_mass)
 {
@@ -4076,6 +4772,61 @@ void object_detach_simulation_entity(long object_index, long gamestate_index)
 	object_type_detach_simulation_entity(object_index);
 	object->object.gamestate_index = NONE;
 	object->object.simulation_flags.clear();
+}
+
+static void internal_object_compute_animated_node_orientations(long object_index, render_model_definition const *render_model, c_animation_manager *animation_manager, c_static_flags<MAXIMUM_NODES_PER_MODEL> const *node_mask, long node_orientations_count, real_orientation *node_orientations)
+{
+	c_mcc_profile_scope profile_scope_internal_object_compute_animated_node_orientations(L"internal_object_compute_animated_node_orientations");
+
+	match_assert(THIS_FILE, 7468, object_index != NONE);
+	match_assert(THIS_FILE, 7469, render_model);
+	match_assert(THIS_FILE, 7470, animation_manager);
+	match_assert(THIS_FILE, 7471, node_orientations);
+	match_assert(THIS_FILE, 7472, node_orientations_count>0);
+
+	if (!debug_objects_disable_node_animation)
+	{
+		if (node_mask != NULL)
+		{
+			long highest_bit = node_mask->highest_bit_set_in_range(node_orientations_count);
+
+			if (highest_bit >= 0 && highest_bit + 1 < node_orientations_count)
+			{
+				node_orientations_count = highest_bit + 1;
+			}
+		}
+
+		if (node_orientations_count != 0)
+		{
+			if (animation_manager->valid_impulse())
+			{
+				c_model_animation const *animation = animation_manager->get_current_state_animation();
+
+				match_assert(THIS_FILE, 7499, animation);
+
+				animation_manager->get_node_orientations(render_model, 1.0f, node_mask, node_orientations_count, node_orientations, object_profile_record_animation_timing, object_index);
+			}
+
+			object_apply_function_overlay_node_orientations(object_index, render_model, animation_manager, node_mask, node_orientations_count, node_orientations);
+			object_type_preprocess_node_orientations(object_index, node_mask, node_orientations_count, node_orientations);
+
+			if (animation_manager->animation_interpolator()->enabled() && !animation_manager->animation_interpolator()->finished())
+			{
+				long original_node_orientations_count;
+				real_orientation *original_node_orientations;
+				object_header_datum *object_header = object_header_get(object_index);
+				object_datum *object = object_header_get_datum(object_header);
+
+				match_assert(THIS_FILE, 7521, object_can_interpolate(object_index));
+
+				original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 7523, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientations_count);
+
+				match_assert(THIS_FILE, 7524, original_node_orientations_count>=node_orientations_count);
+
+				animation_manager->interpolate_node_orientations((short)node_orientations_count, node_mask, original_node_orientations, node_orientations);
+			}
+		}
+	}
 }
 
 void object_compute_origin_matrix(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, real scale, bool mirrored, real_matrix4x3 const *parent_node_matrix, bool parent_mirrored, real_matrix4x3 *out_matrix)
@@ -4308,6 +5059,12 @@ static void object_connect_lights_recursive(long object_index, bool disconnect, 
 	}
 }
 
+static void object_name_list_allocate(void)
+{
+	g_object_name_list = (long *)game_state_malloc("object name list", NULL, MAXIMUM_OBJECT_NAMES_PER_SCENARIO * sizeof(long));
+	match_malloc_assert(THIS_FILE, 9340, g_object_name_list);
+}
+
 void object_name_list_free(void)
 {
 }
@@ -4342,13 +5099,13 @@ void object_reconnect_to_map(long object_index, location const *location)
 	struct location computed_location;
 	bool const was_outside_of_map = object_header->cluster_index == NONE;
 
-	match_assert(THIS_FILE, 2481, DATUM_INDEX_TO_IDENTIFIER(object_index));
-	match_assert(THIS_FILE, 2482, object->object.parent_object_index==NONE);
-	match_assert(THIS_FILE, 2483, !TEST_BIT(object_header->flags, _object_header_connected_to_map_bit));
-	match_assert(THIS_FILE, 2484, !TEST_BIT(object_header->flags, _object_header_child_bit));
-	match_assert(THIS_FILE, 2485, !TEST_FLAG(object->object.flags, _object_connected_to_map_bit));
-	match_assert(THIS_FILE, 2486, !TEST_FLAG(object->object.flags, _object_in_limbo_bit));
-	match_assert(THIS_FILE, 2487, objects_can_connect_to_map());
+	match_assert(THIS_FILE, 2549, DATUM_INDEX_TO_IDENTIFIER(object_index));
+	match_assert(THIS_FILE, 2550, object->object.parent_object_index==NONE);
+	match_assert(THIS_FILE, 2551, !TEST_BIT(object_header->flags, _object_header_connected_to_map_bit));
+	match_assert(THIS_FILE, 2552, !TEST_BIT(object_header->flags, _object_header_child_bit));
+	match_assert(THIS_FILE, 2553, !TEST_FLAG(object->object.flags, _object_connected_to_map_bit));
+	match_assert(THIS_FILE, 2554, !TEST_FLAG(object->object.flags, _object_in_limbo_bit));
+	match_assert(THIS_FILE, 2555, objects_can_connect_to_map());
 
 	if (location == NULL)
 	{
@@ -4381,7 +5138,7 @@ void object_reconnect_to_map(long object_index, location const *location)
 		{
 			structure_bsp *structure_bsp = global_structure_bsp_get();
 
-			csmemset(cluster_bitvector, NONE, BIT_VECTOR_SIZE_IN_LONGS(structure_bsp->clusters.count) * sizeof(unsigned long));
+			memset(cluster_bitvector, NONE, BIT_VECTOR_SIZE_IN_LONGS(structure_bsp->clusters.count) * sizeof(unsigned long));
 			override_cluster_bitvector = cluster_bitvector;
 		}
 
@@ -4442,12 +5199,10 @@ void object_reconnect_to_map(long object_index, location const *location)
 
 /* ---------- newly matched functions */
 
-#undef memset
-
 extern bool g_havok_skip_game_state_procs;
 void game_looping_sound_delete(long object_attachment_index, long looping_sound_index, bool flag);
 void damage_dispose_from_old_map(void);
-void objects_setup_structure_bsp_fake_lightprobes(void);
+static void objects_setup_structure_bsp_fake_lightprobes(void);
 void lights_initialize_for_new_structure_bsp(void);
 void scenery_detach_from_physics(long object_index);
 void object_type_delete(long object_index);
@@ -4489,6 +5244,117 @@ bool object_predict_low(long object_index)
 void object_set_custom_animations_hold_on_last_frame(bool setting)
 {
 	object_globals->custom_animations_hold_on_last_frame = setting;
+}
+
+static void object_debug_clear_node_orientation_records(long object_index)
+{
+	if (object_index != NONE)
+	{
+		long object_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index);
+
+		match_assert(THIS_FILE, 11433, object_absolute_index>=0 && object_absolute_index<k_maximum_objects_per_map);
+
+		memset(&g_object_render_debug_data[object_absolute_index], 0, sizeof(g_object_render_debug_data[object_absolute_index]));
+	}
+}
+
+static void objects_setup_structure_bsp_fake_lightprobes(void)
+{
+	c_object_iterator<object_datum> iterator;
+#ifdef TAG_BUILD
+	long total_fake_lightprobe_count = 0;
+
+	iterator.begin(_object_mask_all, 0);
+	while (iterator.next())
+	{
+		long object_index = iterator.get_index();
+		object_datum *object = object_get(object_index);
+		object_definition const *object_definition = (::object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		match_assert(THIS_FILE, 11523, object_definition);
+
+		if (object_definition->object.flags.test(_object_use_fake_lightprobe_bit))
+		{
+			total_fake_lightprobe_count++;
+		}
+	}
+
+	structure_bsp *bsp = global_structure_bsp_get();
+	match_assert(THIS_FILE, 11045, total_fake_lightprobe_count<k_maximum_fake_lightprobes_per_structure_bsp);
+	tag_block_resize(&bsp->object_fake_lightprobes, total_fake_lightprobe_count);
+
+	long fake_lightprobe_index = 0;
+	iterator.begin(_object_mask_all, 0);
+	geometry_cache_block_for_one_frame(_geometry_block_type_all);
+	texture_cache_block_for_one_frame(_texture_cache_block_type_all);
+	while (iterator.next())
+	{
+		long object_index = iterator.get_index();
+		object_datum *object = object_get(object_index);
+		object_definition const *object_definition = (::object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+		match_assert(THIS_FILE, 11523, object_definition);
+
+		if (object_definition->object.flags.test(_object_use_fake_lightprobe_bit) && game_mode_get() != _game_mode_tool)
+		{
+			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&bsp->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
+
+			object->object.structure_bsp_fake_lightprobe_block_index = (short)fake_lightprobe_index++;
+			fake_lightprobe->object_identifier = object->object.object_identifier;
+			object_lights_setup_fake_lightprobe(object_index, fake_lightprobe);
+		}
+		else
+		{
+			object->object.structure_bsp_fake_lightprobe_block_index = NONE;
+		}
+	}
+#endif
+
+	iterator.begin(_object_mask_all, 0);
+
+	while (iterator.next())
+	{
+		long object_index = iterator.get_index();
+
+		object_find_structure_bsp_fake_lightprobe_index(object_index);
+	}
+}
+
+static void object_find_structure_bsp_fake_lightprobe_index(long object_index)
+{
+	bool found = false;
+	structure_bsp *bsp = global_structure_bsp_get();
+	object_datum *object = object_get(object_index);
+	object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 11523, object_definition);
+
+	if (object_definition->object.flags.test(_object_use_fake_lightprobe_bit))
+	{
+		for (long fake_lightprobe_index = 0; fake_lightprobe_index < bsp->object_fake_lightprobes.count; fake_lightprobe_index++)
+		{
+			s_object_fake_lightprobe *fake_lightprobe = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 11100, bsp)->object_fake_lightprobes, fake_lightprobe_index, s_object_fake_lightprobe);
+
+			if (fake_lightprobe->object_identifier.is_equal(&object->object.object_identifier))
+			{
+				object->object.structure_bsp_fake_lightprobe_block_index = (short)fake_lightprobe_index;
+				found = true;
+				break;
+			}
+		}
+
+		if (!found)
+		{
+			error(_error_silent, "Object %s @(%.2f, %.2f, %.2f) couldn't get a fake lightprobe",
+				tag_get_name(object->definition_index),
+				object->object.relative_position.x,
+				object->object.relative_position.y,
+				object->object.relative_position.z);
+
+			object->object.structure_bsp_fake_lightprobe_block_index = NONE;
+		}
+	}
+	else
+	{
+		object->object.structure_bsp_fake_lightprobe_block_index = NONE;
+	}
 }
 
 void object_set_custom_animations_prevent_lipsync_head_movement(bool setting)
@@ -4662,6 +5528,136 @@ __declspec(noinline) bool object_is_hidden(long object_index)
 	} while (object_index != NONE);
 
 	return hidden;
+}
+
+bool object_header_block_allocate(long object_index, short block_reference_offset, size_t size, short alignment_bits)
+{
+	object_header_datum *object_header = object_header_get(object_index);
+	bool success = false;
+
+	match_assert(THIS_FILE, 6005, object_header->data_size+size<=SHORT_MAX);
+	match_assert(THIS_FILE, 6006, alignment_bits>=0 && alignment_bits<8);
+
+	match_assert(THIS_FILE, 6008, block_reference_offset>=0);
+	match_assert(THIS_FILE, 6009, block_reference_offset+sizeof(struct object_header_block_reference)<=object_header->data_size);
+
+	if (size == 0)
+	{
+		object_header_block_reference *block = (object_header_block_reference *)((byte *)object_get(object_index) + block_reference_offset);
+
+		block->offset = NONE;
+		block->size = 0;
+
+		success = true;
+	}
+	else
+	{
+		long alignment_mask = FLAG(alignment_bits) - 1;
+		long padded_size = size + alignment_mask;
+
+		match_assert(THIS_FILE, 6026, padded_size>=size);
+
+		if (memory_pool_block_reallocate(object_memory_pool, &object_header->datum_ofs, object_header->data_size + padded_size))
+		{
+			short offset = object_header->data_size;
+
+			object_header->data_size += padded_size;
+
+			{
+				object_header_block_reference *block = (object_header_block_reference *)((byte *)object_get(object_index) + block_reference_offset);
+
+				block->offset = (short)((offset + alignment_mask) & ~alignment_mask);
+				block->size = (short)size;
+
+				match_assert(THIS_FILE, 6042, block->offset>= offset);
+				match_assert(THIS_FILE, 6043, (block->offset-offset) + size <= padded_size);
+			}
+
+			memset((byte *)object_header_get_datum(object_header) + offset, 0, padded_size);
+
+			success = true;
+		}
+	}
+
+	return success;
+}
+
+static bool object_update(long object_index)
+{
+	object_header_datum *object_header = object_header_get(object_index);
+	bool awake = false;
+
+	if (TEST_BIT(object_header->flags, _object_header_awake_bit))
+	{
+		if (TEST_BIT(object_header->flags, _object_header_do_not_update_bit))
+		{
+			awake = true;
+		}
+		else
+		{
+			object_datum *object = object_get(object_index);
+			long child_object_index;
+			c_object_update_watch object_definition_update_watch_keep_unique(object_index, object->object.object_identifier.get_type(), object->definition_index, _object_profile_section_update);
+
+			object_debug_clear_node_orientation_records(object_index);
+
+			SET_BIT(object_header->flags, _object_header_requires_motion_bit, false);
+
+			if (object->object.physics_flags.test(_object_in_local_physics_bit))
+			{
+				object_set_requires_motion(object_index);
+			}
+
+#ifndef TAG_BUILD
+			if (game_is_distributed() && object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit))
+			{
+				simulation_update_object_interpolation(object_index);
+			}
+#endif
+
+			if (object_has_animation_manager(object_index))
+			{
+				c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(object_index, object, &object->object.animation_manager);
+
+				if (animation_manager->valid_graph())
+				{
+					awake |= animation_manager->update_interpolators();
+				}
+			}
+
+			awake |= object_type_update(object_index);
+			awake |= object_damage_update(object_index);
+			awake |= object_compute_change_colors(object_index);
+
+			child_object_index = object->object.first_child_object_index;
+
+			while (child_object_index != NONE)
+			{
+				object_definition_update_watch_keep_unique.hold();
+				awake |= object_update(child_object_index);
+				object_definition_update_watch_keep_unique.resume();
+
+				child_object_index = object_get(child_object_index)->object.next_object_index;
+			}
+
+			if (object->object.havok_component_index != NONE && object->object.physics_flags.test(_object_connected_to_physics_bit))
+			{
+				c_havok_component *havok_component = DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component);
+
+				havok_component->pre_simulation_update();
+			}
+		}
+
+		if (debug_objects_force_awake)
+		{
+		}
+		else if (!awake && !TEST_BIT(object_header->flags, _object_header_requires_motion_bit))
+		{
+			SET_BIT(object_header->flags, _object_header_awake_bit, false);
+		}
+	}
+
+	return awake;
 }
 
 void recursive_wake_children_awoken_by_movement(long object_index)

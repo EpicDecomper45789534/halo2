@@ -208,7 +208,7 @@ extern void (*g_unit_active_camouflage_callback)(long unit_index, bool active);
 extern void (*g_unit_drop_weapon_callback)(long weapon_index);
 bool ice_cream_flavor_weapon_prohibited(long weapon_definition_index);
 bool object_has_animation_manager(long object_index);
-bool object_header_block_allocate(long object_index, short block_reference_offset, short size, short alignment_bits);
+bool object_header_block_allocate(long object_index, short block_reference_offset, size_t size, short alignment_bits);
 void unit_animation_reset(long unit_index);
 void unit_dialogue_setup(long unit_index, string_id variant_name);
 bool game_engine_running(void);

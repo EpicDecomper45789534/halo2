@@ -443,13 +443,6 @@ public:
 		csmemset(m_flags, 0, sizeof(m_flags));
 	}
 
-	void clear_range(long count)
-	{
-		match_assert(STATIC_ARRAYS_H, 887, (count >= 0) && (count <= t_type_maximum_count));
-
-		csmemset(m_flags, 0, BIT_VECTOR_SIZE_IN_LONGS(count) * sizeof(unsigned long));
-	}
-
 	void set_all()
 	{
 		csmemset(m_flags, -1, sizeof(m_flags));
@@ -476,6 +469,28 @@ public:
 			}
 
 			m_flags[flag_containing_bit] |= (unsigned long)((1ui64 << (count - LONG_BITS * flag_containing_bit)) - 1);
+		}
+	}
+
+	void clear_range(long count)
+	{
+		match_assert(STATIC_ARRAYS_H, 2051, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
+
+		if (count != 0)
+		{
+			long const total_flag_count = BIT_VECTOR_SIZE_IN_LONGS(t_type_maximum_count);
+			long flag_containing_bit = BIT_VECTOR_SIZE_IN_LONGS(count) - 1;
+			match_assert(STATIC_ARRAYS_H, 2065, VALID_INDEX(flag_containing_bit, total_flag_count));
+
+			if (flag_containing_bit != 0)
+			{
+				byte *address = (byte *)m_flags;
+				long byte_count = flag_containing_bit * sizeof(unsigned long);
+				match_assert(STATIC_ARRAYS_H, 2072, (address + byte_count) <= (byte*)&m_flags[total_flag_count]);
+				memset(address, 0, byte_count);
+			}
+
+			m_flags[flag_containing_bit] &= ~((1ULL << (count - flag_containing_bit * LONG_BITS)) - 1);
 		}
 	}
 #pragma pop_macro("memset")
@@ -585,7 +600,7 @@ public:
 
 	long highest_bit_set_in_range(long count) const
 	{
-		match_assert(STATIC_ARRAYS_H, 1033, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
+		match_assert(STATIC_ARRAYS_H, 2238, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
 
 		return bit_vector_highest_bit_set(m_flags, count);
 	}
