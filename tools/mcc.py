@@ -24,17 +24,25 @@ BUILD = Path("build/mcc_release")
 def read_map(path):
     addresses, units = {}, {}
     end = 0
+    previous = None
     for line in path.read_text(encoding="utf-8").splitlines():
         if not line or line.startswith("#"):
             continue
         va, size, unit, name = line.split()
         va = int(va, 16)
-        if name in addresses or va < end:
+        # Linker folding can leave multiple references to one constant or one function.
+        # Only the primary symbol can define code. Subsequent names are references.
+        alias = size == "-" and (va, unit) == previous
+        if name in addresses or (va < end and not alias):
             raise ValueError(f"Duplicate, overlapping or unordered map entry: {line}")
         addresses[name] = va
+        if alias:
+            continue
         if size == "-" and unit in ("d", "f"):
+            previous = va, unit
             end = va + 1
         else:
+            previous = va, "f"
             size = int(size)
             if size <= 0:
                 raise ValueError(line)
@@ -163,7 +171,7 @@ def compile_unit(source, output, *, stdout=None):
             env["WIBO_PATH"] = str(compiler.parent)
         temp = str(output.parent.resolve())
         env.update(TMPDIR=temp, TMP=temp, TEMP=temp)
-    subprocess.run([*command, "/nologo", "/c", "/O2", "/Gy", "/Zc:inline", "/fp:precise", f"/I{SOURCE}",
+    subprocess.run([*command, "/nologo", "/c", "/O2", "/std:c++17", "/Gy", "/Zc:inline", "/fp:precise", f"/I{SOURCE}",
                     f"/Fo{output}", str(source)], env=env, check=True, stdout=stdout)
 
 

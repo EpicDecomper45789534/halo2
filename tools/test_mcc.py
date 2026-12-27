@@ -95,6 +95,19 @@ class MccTest(unittest.TestCase):
             self.assertEqual(path.read_text().count(progress.MCC_ROW), 1)
             self.assertIn("| **halo07** |", path.read_text())
 
+    def test_aliases_do_not_add_code_or_hide_overlap(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "map.txt"
+            rows = "100 9 x.cpp x\n100 - f y\n100 - f z\n110 - d pi\n110 - d literal\n"
+            path.write_text(rows)
+            addresses, units = mcc.read_map(path)
+            self.assertEqual(units, {"x.cpp": {"x": 9}})
+            self.assertEqual(addresses, dict(x=256, y=256, z=256, pi=272, literal=272))
+            for invalid in ("100 9 y.cpp y", "100 - d y", "101 - f y", "105 1 x.cpp y"):
+                path.write_text(rows.replace("100 - f y", invalid))
+                with self.assertRaises(ValueError):
+                    mcc.read_map(path)
+
     def test_bad_map(self):
         with tempfile.TemporaryDirectory() as work:
             path = Path(work) / "map.txt"
