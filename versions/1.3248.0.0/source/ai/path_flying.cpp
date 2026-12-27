@@ -219,6 +219,53 @@ bool firing_position_path_3d_available(
 	real_point3d const *start_point,
 	long ignore_object_index,
 	firing_position_ref firing_position_index,
+	flight_evaluation_cache *flight_cache)
+{
+	bool result = false;
+
+	if (FIRING_POSITION_REF_STATIC(firing_position_index))
+	{
+		scenario *scenario = global_scenario_get();
+		firing_position_definition *firing_position = firing_position_ref_get_definition(firing_position_index);
+		short zone_index = firing_position_index.source_index;
+
+		if (firing_position != NULL && VALID_INDEX(zone_index, scenario->ai_zones.count))
+		{
+			zone_definition *zone = zone_definition_get(zone_index);
+
+			if (VALID_INDEX(firing_position->area_index, zone->areas.count))
+			{
+				area_definition *area = TAG_BLOCK_GET_ELEMENT(&zone->areas, firing_position->area_index, area_definition);
+				c_static_flags<k_max_flight_hints_per_area> hint_visited;
+
+				hint_visited.clear();
+
+				for (short flight_ref_index = 0; flight_ref_index < area->flight_hint_references.count; flight_ref_index++)
+				{
+					flight_hint_reference *flight_ref = TAG_BLOCK_GET_ELEMENT(&area->flight_hint_references, flight_ref_index, flight_hint_reference);
+
+					if (!hint_visited.test(flight_ref->flight_hint_index))
+					{
+						hint_visited.set(flight_ref->flight_hint_index, true);
+
+						if (flight_hint_any_point_visible(flight_ref->flight_hint_index, start_point, ignore_object_index, flight_cache))
+						{
+							result = true;
+							break;
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+bool firing_position_path_3d_available(
+	real_point3d const *start_point,
+	long ignore_object_index,
+	firing_position_ref firing_position_index,
 	flight_evaluation_cache *flight_cache);
 
 bool flight_hint_any_point_visible(

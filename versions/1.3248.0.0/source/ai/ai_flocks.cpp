@@ -782,6 +782,345 @@ void accumulate_danger_vector(
 	}
 }
 
+void boid_update(long flock_index, long creature_index)
+{
+	flock_datum *flock = FLOCK_GET(flock_index);
+	struct flock_definition *flock_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 981, global_scenario_get())->ai_flocks, flock->definition_index, struct flock_definition);
+	creature_datum *creature = creature_get(creature_index);
+	bool ground_based = false;
+	struct boid_state *boid_state = BOID_STATE_GET(creature_index, creature);
+
+	if (creature->object.parent_object_index == NONE && boid_state != NULL)
+	{
+		real total_accumulation = 0.0f;
+		real_point3d position;
+		real_vector3d throttle;
+		struct creature_definition *creature_definition;
+		s_creature_control_data control_data;
+		real_vector3d facing_vector;
+
+		object_get_origin(creature_index, &position);
+		throttle = *global_zero_vector3d;
+		creature_definition = (struct creature_definition *)tag_get(CREATURE_DEFINITION_TAG, creature->definition_index);
+		if (match_assert_return(THIS_FILE, 1000, creature_definition)->creature.physics.flags.test(s_character_physics_definition::_flying_bit))
+		{
+			ground_based = false;
+		}
+		else
+		{
+			ground_based = true;
+		}
+
+		{
+			real throttle_distance = flock_definition->neighborhood_radius / 2.0f;
+			short neighbor_count = 0;
+			real throttle_total;
+			{
+				real alignment_total;
+				real nearest_distance;
+				real_point3d nearest_neighbor_position;
+				real danger_throttle_total;
+				real_point3d average_position = *global_origin3d;
+				real_vector3d alignment_vector = *global_zero_vector3d;
+				real_vector3d avoidance_vector = *global_zero_vector3d;
+				real avoidance_total;
+				flock_boid_iterator neighbor_iterator;
+				creature_datum *neighbor;
+
+				nearest_distance = k_real_max;
+				alignment_total = 0.0f;
+				avoidance_total = 0.0f;
+				throttle_total = flock_definition->ave_throttle;
+				danger_throttle_total = 0.0f;
+
+				scale_vector3d(&creature->object.forward, flock_definition->forward_scale, &facing_vector);
+				throttle.i = 0.0f;
+				throttle.j = 0.0f;
+				throttle.k = 0.0f;
+
+				if (flock_definition->neighborhood_radius > 0.0f)
+				{
+					flock_boid_iterator_new(flock_index, &neighbor_iterator);
+					while ((neighbor = flock_boid_iterator_next(&neighbor_iterator)) != NULL)
+					{
+						if (neighbor != creature)
+						{
+							long neighbor_creature_index = neighbor_iterator.boid_index;
+							real_point3d neighbor_position;
+							real_vector3d vector_to_neighbor;
+							real distance;
+							real dot;
+
+							object_get_origin(neighbor_creature_index, &neighbor_position);
+							vector_from_points3d(&position, &neighbor_position, &vector_to_neighbor);
+							distance = normalize3d(&vector_to_neighbor);
+							dot = dot_product3d(&creature->object.forward, &vector_to_neighbor);
+							if (dot > cosine(flock_definition->perception_angle))
+							{
+								if (distance < flock_definition->neighborhood_radius && distance > 0.0f)
+								{
+									real distance_squared = distance * distance;
+									{
+										real alignment_scale = flock_definition->alignment_scale / distance_squared;
+
+										point_from_line3d((real_point3d *)&alignment_vector, &neighbor->object.forward, alignment_scale, (real_point3d *)&alignment_vector);
+										alignment_total += alignment_scale;
+									}
+
+									if (distance_squared < SQR(flock_definition->avoidance_radius))
+									{
+										real avoidance_scale = (1.0f / distance_squared - 1.0f / SQR(flock_definition->avoidance_radius)) * flock_definition->avoidance_scale;
+										point_from_line3d((real_point3d *)&avoidance_vector, &vector_to_neighbor, -avoidance_scale, (real_point3d *)&avoidance_vector);
+										avoidance_total += avoidance_scale;
+									}
+
+									add_vectors3d((real_vector3d const *)&average_position, (real_vector3d const *)&neighbor_position, (real_vector3d *)&average_position);
+									neighbor_count++;
+								}
+								else if (distance < nearest_distance)
+								{
+									nearest_distance = distance;
+									nearest_neighbor_position = neighbor_position;
+								}
+							}
+						}
+					}
+				}
+
+				{
+					real_vector3d random_offset;
+					perlin_state_update(&boid_state->perlin, flock_definition->random_offset_scale, flock_definition->random_offset_period_min, flock_definition->random_offset_period_max, ground_based, (real_point3d *)&random_offset);
+					if (ground_based)
+					{
+						real random_total = normalize3d(&random_offset);
+						if (random_total > 0.0f && total_accumulation < k_max_accumulation)
+						{
+							if (total_accumulation + random_total > k_max_accumulation)
+							{
+								random_total = k_max_accumulation - total_accumulation;
+							}
+							normalize3d(&random_offset);
+							point_from_line3d((real_point3d *)&facing_vector, &random_offset, random_total, (real_point3d *)&facing_vector);
+							total_accumulation += random_total;
+						}
+					}
+					else
+					{
+						point_from_line3d((real_point3d *)&facing_vector, &random_offset, 1.0f, (real_point3d *)&facing_vector);
+					}
+				}
+
+				{
+					bool modified_position = false;
+					real_vector3d environment_vector;
+					real environment_total;
+
+					boundary_force_bounding_volume(flock_definition, &position, &environment_total, &environment_vector, ground_based, &modified_position);
+					point_from_line3d((real_point3d *)&facing_vector, &environment_vector, environment_total, (real_point3d *)&facing_vector);
+					total_accumulation += environment_total;
+					if (modified_position)
+					{
+						object_set_position(creature_index, &position, NULL, NULL, NULL);
+					}
+
+					if (environment_total > 0.0f)
+					{
+						if (dot_product3d((real_vector3d const *)&boid_state->perlin.random_offset, &environment_vector) < 0.0f)
+						{
+							boid_state->perlin.random_offset = *global_origin3d;
+						}
+						if (dot_product3d((real_vector3d const *)&boid_state->perlin.previous_random_offset, &environment_vector) < 0.0f)
+						{
+							boid_state->perlin.previous_random_offset = *global_origin3d;
+						}
+					}
+					else if (!ground_based)
+					{
+						match_assert(THIS_FILE, 1149, environment_total == 0.0f);
+						facing_vector.k += -flock_definition->leveling_force_scale * creature->object.forward.k;
+					}
+				}
+
+				{
+					real danger_total = 0.0f;
+					real_vector3d danger_vector;
+
+					accumulate_danger_vector(flock, flock_definition, &position, &danger_total, &danger_vector, ground_based, &danger_throttle_total);
+					if (danger_total > 0.0f)
+					{
+						point_from_line3d((real_point3d *)&facing_vector, &danger_vector, danger_total, (real_point3d *)&facing_vector);
+						total_accumulation += danger_total;
+						if (dot_product3d((real_vector3d const *)&boid_state->perlin.random_offset, &danger_vector) < 0.0f)
+						{
+							boid_state->perlin.random_offset = *global_origin3d;
+						}
+						if (dot_product3d((real_vector3d const *)&boid_state->perlin.previous_random_offset, &danger_vector) < 0.0f)
+						{
+							boid_state->perlin.previous_random_offset = *global_origin3d;
+						}
+					}
+				}
+
+				if (neighbor_count > 0 && total_accumulation < k_max_accumulation)
+				{
+					if (total_accumulation + avoidance_total > k_max_accumulation)
+					{
+						avoidance_total = k_max_accumulation - total_accumulation;
+					}
+					normalize3d(&avoidance_vector);
+					point_from_line3d((real_point3d *)&facing_vector, &avoidance_vector, avoidance_total, (real_point3d *)&facing_vector);
+					total_accumulation += avoidance_total;
+				}
+
+				if (neighbor_count > 0)
+				{
+					if (total_accumulation < k_max_accumulation)
+					{
+						if (total_accumulation + alignment_total > k_max_accumulation)
+						{
+							alignment_total = k_max_accumulation - total_accumulation;
+						}
+						normalize3d(&alignment_vector);
+						point_from_line3d((real_point3d *)&facing_vector, &alignment_vector, alignment_total, (real_point3d *)&facing_vector);
+						total_accumulation += alignment_total;
+					}
+
+					if (total_accumulation < k_max_accumulation)
+					{
+						real position_total = (k_max_accumulation - total_accumulation) * flock_definition->position_scale;
+						real_vector3d position_vector;
+						real distance;
+
+						scale_vector3d((real_vector3d const *)&average_position, 1.0f / (real)neighbor_count, (real_vector3d *)&average_position);
+						vector_from_points3d(&position, &average_position, &position_vector);
+						distance = normalize3d(&position_vector);
+						if (distance > flock_definition->position_min_radius)
+						{
+							if (distance < flock_definition->position_max_radius)
+							{
+								position_total *= (distance - flock_definition->position_min_radius) / (flock_definition->position_max_radius - flock_definition->position_min_radius);
+							}
+							if (total_accumulation < k_max_accumulation)
+							{
+								if (total_accumulation + position_total > k_max_accumulation)
+								{
+									position_total = k_max_accumulation - total_accumulation;
+								}
+								normalize3d(&position_vector);
+								point_from_line3d((real_point3d *)&facing_vector, &position_vector, position_total, (real_point3d *)&facing_vector);
+								total_accumulation += position_total;
+							}
+						}
+
+						if (distance > flock_definition->neighborhood_radius)
+						{
+							throttle_total = flock_definition->max_throttle;
+						}
+						else if (distance > throttle_distance)
+						{
+							throttle_total += (flock_definition->max_throttle - throttle_total) * (distance - throttle_distance) / (flock_definition->neighborhood_radius - throttle_distance);
+						}
+					}
+				}
+				else if (nearest_distance < k_real_max)
+				{
+					real_vector3d position_vector;
+					vector_from_points3d(&position, &nearest_neighbor_position, &position_vector);
+					normalize3d(&position_vector);
+					point_from_line3d((real_point3d *)&facing_vector, &position_vector, (flock_definition->position_scale), (real_point3d *)&facing_vector);
+					throttle_total = flock_definition->max_throttle;
+				}
+				else
+				{
+					throttle_total = flock_definition->ave_throttle;
+				}
+
+				if (boid_state->sink_index >= 0 && boid_state->sink_index < flock_definition->sinks.count)
+				{
+					flock_sink *sink = TAG_BLOCK_GET_ELEMENT(&flock_definition->sinks, boid_state->sink_index, flock_sink);
+					real_vector3d sink_vector;
+					real distance;
+
+					vector_from_points3d(&position, &sink->position, &sink_vector);
+					distance = normalize3d(&sink_vector);
+					if (distance > 0.0f)
+					{
+						real sink_radius = 1.0f;
+						if (sink->radius > 0.0f)
+						{
+							sink_radius = sink->radius;
+						}
+						if (distance < sink_radius)
+						{
+							boid_state->erase = true;
+						}
+						else
+						{
+							real sink_scale = flock_definition->sink_scale;
+							if (total_accumulation < k_max_accumulation)
+							{
+								if (total_accumulation + sink_scale > k_max_accumulation)
+								{
+									sink_scale = k_max_accumulation - total_accumulation;
+								}
+								normalize3d(&sink_vector);
+								point_from_line3d((real_point3d *)&facing_vector, &sink_vector, sink_scale, (real_point3d *)&facing_vector);
+								total_accumulation += sink_scale;
+							}
+						}
+					}
+				}
+
+				throttle_total = MAX(throttle_total, danger_throttle_total);
+				throttle.i = throttle_total;
+			}
+		}
+
+		if (ground_based)
+		{
+			throttle.k = 0.0f;
+			facing_vector.k = 0.0f;
+		}
+
+		{
+			bool desire_movement = false;
+			if (boid_state->moving)
+			{
+				desire_movement = total_accumulation >= 0.7f * flock_definition->weight_movement_threshold;
+			}
+			else
+			{
+				desire_movement = total_accumulation >= flock_definition->weight_movement_threshold;
+			}
+
+			if (desire_movement)
+			{
+				if (normalize3d(&facing_vector) == 0.0f)
+				{
+					object_get_orientation(creature_index, &facing_vector, NULL);
+				}
+				boid_state->moving = true;
+			}
+			else
+			{
+				throttle = *global_zero_vector3d;
+				object_get_orientation(creature_index, &facing_vector, NULL);
+				boid_state->moving = false;
+			}
+		}
+
+		creature_control_clear(&control_data);
+		control_data.throttle = throttle;
+		control_data.forward = facing_vector;
+		generate_up_vector3d(&facing_vector, &control_data.up);
+		match_assert_valid_real_normal3d(THIS_FILE, 1317, &control_data.forward);
+		match_assert_valid_real_vector3d_axes2(THIS_FILE, 1318, &control_data.forward, &control_data.up);
+		match_vassert(THIS_FILE, 1319, ((real)fabs(control_data.throttle.i) <= 1.0f) && ((real)fabs(control_data.throttle.j) <= 1.0f) && ((real)fabs(control_data.throttle.k) <= 1.0f), "(fabs(control_data.throttle.i) <= 1.0f) && (fabs(control_data.throttle.j) <= 1.0f) && (fabs(control_data.throttle.k) <= 1.0f)");
+		creature_set_actively_controlled(creature_index, true);
+		creature_control(creature_index, &control_data);
+	}
+}
+
 void flocks_handle_weapon_detonation(real_point3d *position)
 {
 	flock_iterator iterator;
