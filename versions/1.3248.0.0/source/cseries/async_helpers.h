@@ -143,7 +143,7 @@ public:
 	bool has_pending_writes();
 	bool flush();
 	void block_until_flushed();
-	long get_file_position() const;
+	long get_position() const;
 	bool set_file_position(long file_position);
 	bool set_state(e_async_buffer_state new_state);
 

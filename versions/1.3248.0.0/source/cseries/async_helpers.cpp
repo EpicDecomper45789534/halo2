@@ -1124,7 +1124,7 @@ bool c_async_buffer_set::has_pending_writes()
 	return async_usable() && is_open() && get_buffer(m_buffer_index)->data_size > 0;
 }
 
-long c_async_buffer_set::get_file_position() const
+long c_async_buffer_set::get_position() const
 {
 	if (async_usable() && is_open())
 	{

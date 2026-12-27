@@ -1,6 +1,7 @@
 #define CSERIES_ASSERT_ACTION_LOOP
 #include "cseries/cseries.h"
 #include "cseries/allocation.h"
+#include "cseries/async.h"
 #include "cseries/async_helpers.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/directories.h"
@@ -162,6 +163,7 @@ void saved_film_dispose()
 }
 
 bool saved_film_header_valid(s_saved_film_header const *header, bool ignore_version);
+bool saved_film_write(void const *data, long data_length_bytes);
 
 bool saved_film_read(void *data, long data_length_bytes)
 {
@@ -284,4 +286,77 @@ bool saved_film_write(void const *data, long data_length_bytes)
 		saved_film_globals.current_film_offset += bytes_written;
 	}
 	return bytes_written == data_length_bytes;
+}
+
+void saved_film_write_finish()
+{
+	match_assert(THIS_FILE, 254, saved_film_globals.initialized);
+	match_assert(THIS_FILE, 255, saved_film_globals.open_film_state==_saved_film_open_for_write);
+	match_assert(THIS_FILE, 257, async_usable());
+	match_assert(THIS_FILE, 260, saved_film_globals.current_film_offset == saved_film_globals.async_double_buffer.get_position());
+
+	s_saved_film_header *header = &saved_film_globals.header;
+	long film_length_bytes = saved_film_globals.current_film_offset;
+	long position = saved_film_globals.async_double_buffer.get_position();
+	long padding_bytes = ((position + 0xFFF) & ~0xFFF) - position;
+
+	{
+		long padding = 0;
+		long padding_count = padding_bytes / sizeof(padding);
+
+		for (long index = 0; index < padding_count; index++)
+		{
+			if (!saved_film_write(&padding, sizeof(padding)))
+			{
+				error(_error_silent, "networking:saved_film: failed to write dword padding data at end of film");
+				break;
+			}
+		}
+	}
+
+	{
+		byte padding = 0;
+		long padding_count = padding_bytes % sizeof(long);
+
+		for (long index = 0; index < padding_count; index++)
+		{
+			if (!saved_film_write(&padding, sizeof(padding)))
+			{
+				error(_error_silent, "networking:saved_film: failed to write byte padding data at end of film");
+				break;
+			}
+		}
+	}
+
+	long start_time_ticks = header->length_ticks;
+
+	header->payload_size_bytes = film_length_bytes - sizeof(s_saved_film_header);
+	match_assert(THIS_FILE, 308, header->payload_size_bytes>=0);
+	match_assert(THIS_FILE, 311, game_time_get()>=start_time_ticks);
+
+	header->length_ticks = game_time_get() - start_time_ticks;
+	header->checksum = 0;
+
+	{
+		unsigned long checksum;
+
+		crc_new(&checksum);
+		crc_checksum_buffer(&checksum, header, sizeof(s_saved_film_header));
+		header->checksum = checksum;
+	}
+
+	match_assert(THIS_FILE, 326, saved_film_header_valid(header, false));
+
+	if (!saved_film_header_valid(header, false))
+	{
+		error(_error_silent, "networking:saved_film: saved_film_write_finish finished building the header, and it is invalid, film is invalid");
+	}
+	else if (!saved_film_globals.async_double_buffer.set_file_position(0))
+	{
+		error(_error_silent, "networking:saved_film: saved_film_write_finish failed to set position to write header");
+	}
+	else if (!saved_film_write(header, sizeof(s_saved_film_header)))
+	{
+		error(_error_silent, "networking:saved_film: saved_film_write_finish failed to write header");
+	}
 }
