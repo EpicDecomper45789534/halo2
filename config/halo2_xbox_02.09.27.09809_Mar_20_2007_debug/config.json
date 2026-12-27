@@ -6,7 +6,7 @@
     "reconstructed_map": true,
     "sha256": {
         "xbe": "f07b30f9e6d53786f5d5d5659579b2ac4490aefa20b31d30814c1fbe35f681aa",
-        // AI-generated map supplied with the XBE. This pins the input to make the split reproducible.
+        // map.txt is the exact reconstructed halo2debug.map, including CRLF. Record corrections in symbols.txt.
         "map": "3189cd705a993e4f0fa60d4d7fc71b43480e35d6ad44413b9c285d42f20f7099"
     },
     "libraries": [

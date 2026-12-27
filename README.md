@@ -56,8 +56,8 @@ ninja symbols    # any version from the tables, or just ninja for all
 ```
 
 Complete builds also need the Havok, Xbox and Rockall SDKs: see [docs/setup.md](docs/setup.md).
-For [TU 1.5 Debug](docs/setup.md#xbox-tu-15-debug), supply both `halo2debug.xbe` and the reconstructed `halo2debug.map`,
-then use `ninja tu15_debug`.
+For [TU 1.5 Debug](docs/setup.md#xbox-tu-15-debug), supply `halo2debug.xbe` and use `ninja tu15_debug`.
+The [reconstructed map](config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.txt) is included.
 
 ## Contributing
 

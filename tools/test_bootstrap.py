@@ -154,6 +154,36 @@ class BootstrapTest(unittest.TestCase):
             self.assertIn("sample.map", out.getvalue())
         self.assertFalse((bootstrap.ORIG_DIR / image.name).exists())
 
+    def test_pinned_reconstructed_map_comes_from_config(self):
+        source = self.root / "provided"
+        source.mkdir()
+        image = source / "sample.xbe"
+        image.write_bytes(b"this build")
+        linker_map = bootstrap.CONFIG_DIR / "map.txt"
+        linker_map.write_bytes(b"reconstruction\r\n")
+        config = {"title": "one build", "executable": "sample", "reconstructed_map": True,
+                  "sha256": {"xbe": bootstrap.sha256(image), "map": bootstrap.sha256(linker_map)}}
+        self.assertEqual(bootstrap.original(config, "map"), linker_map)
+        self.assertTrue(bootstrap.get_originals(config, source))
+        self.assertEqual(list(bootstrap.ORIG_DIR.iterdir()), [bootstrap.ORIG_DIR / image.name])
+        (bootstrap.ORIG_DIR / "sample.map").write_bytes(b"old local map")
+        self.assertTrue(bootstrap.get_originals(config, None))
+
+        # A supplied map must never replace a missing or edited file in config/.
+        (bootstrap.ORIG_DIR / image.name).unlink()
+        (source / "map.txt").write_bytes(linker_map.read_bytes())
+        linker_map.write_bytes(b"reconstruction\n")
+        with self.assertRaisesRegex(SystemExit, "map.txt.*SHA-256"):
+            bootstrap.get_originals(config, source)
+        self.assertEqual(linker_map.read_bytes(), b"reconstruction\n")
+        linker_map.unlink()
+        with self.assertRaisesRegex(SystemExit, "map.txt.*Restore"):
+            bootstrap.get_originals(config, source)
+        self.assertFalse(linker_map.exists())
+        self.assertFalse((bootstrap.ORIG_DIR / image.name).exists())
+        with patch("sys.stdout", new_callable=io.StringIO):
+            self.assertFalse(bootstrap.get_originals(config, None))
+
     def test_linked_original_directories_are_read_only(self):
         shared = self.root / "shared"
         shared.mkdir()

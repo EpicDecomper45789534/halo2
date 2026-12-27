@@ -62,11 +62,10 @@ when only part of the SDK is installed. The downloaded compiler is the same vers
 
 ## Xbox TU 1.5 Debug
 
-Put the March 20 2007 `halo2debug.xbe` and the reconstructed `halo2debug.map` together in a local folder. This build has
-no known original linker map. The [configuration](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/config.json)
-pins the SHA-256 of each input, including the particular AI-generated map used for the comparison. Neither input
-is included in the repository. A different Debug build can have the same filenames. An IDA database is optional
-and cannot take the place of either file.
+Point `--orig` at the folder containing the March 20 2007 `halo2debug.xbe`. Other Debug builds use the same filename.
+Bootstrap reads the [reconstructed map](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.txt) from the repository
+and ignores any local `halo2debug.map`. The [configuration](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/config.json)
+pins the SHA-256 of both files. No original linker map or IDA database is needed.
 
 With the [Xbox SDK](#xbox-sdk), [Havok](#havok) and [Rockall](#rockall) installed, run:
 
@@ -76,9 +75,9 @@ ninja tu15_debug
 python tools/progress.py --built tu15_debug --verify
 ```
 
-Bootstrap copies the two inputs into `orig/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/`. It leaves existing files
-in place. Move a mismatched copy aside before importing a new one. The generated includes, including the embedded font and
-dialog text, stay under `build/`. Keep those files and both inputs local.
+Bootstrap copies the XBE into `orig/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/`. Move a mismatched XBE aside before
+importing a new one. If the map fails the check, restore `map.txt` from Git with its original CRLF line endings.
+Keep the executable and the includes generated under `build/`, including the embedded font and dialog text, local.
 
 See [matching TU 1.5](matching.md#tu-15-debug) for partial builds, data and exception checks. `ninja progress` covers
 all configured programs. `ninja readme` replaces the progress tables with those results, so run it only with every

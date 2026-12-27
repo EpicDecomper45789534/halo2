@@ -26,7 +26,8 @@ The compiler is `cl` 13.10.3077 (Visual C++ 7.1) for 2004 and TU 1.5, 13.00.9466
 Halo 2 Vista. `ninja progress` prints the numbers of each version by source folder.
 
 The March 2007 Xbox executable still calls itself `02.09.27.09809`. It has a separate source folder so that changes for
-the title update leave `sep27` and the four Windows programs of September 2004 alone. Its `halo2debug.map` was generated
+the title update leave `sep27` and the four Windows programs of September 2004 alone. Its
+[map.txt](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.txt) is the exact `halo2debug.map` generated
 with Claude Opus 5.6. No original linker map or matching PDB is available. The [TU comparison](matching.md#tu-15-debug)
 checks the compiled objects against the XBE. The [object list](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/objects.json),
 function names and boundaries remain provisional. Functions missing from the reconstruction can be absent from the totals.
@@ -38,7 +39,7 @@ function names and boundaries remain provisional. Functions missing from the rec
 | `config/<build>/config.json` | the executable, libraries to split and compiler flags, with the evidence for them |
 | `config/<build>/objects.json` | source path of every original object |
 | `config/<build>/symbols.txt` | hand-made names for static variables, and corrections to the split, including [TU function starts](matching.md#tu-15-debug) |
-| `config/<build>/map.txt` | the rebuilt map of a program that came without one, with the evidence for every name |
+| `config/<build>/map.txt` | a rebuilt map. Windows maps record evidence for each name; [TU 1.5](matching.md#corrections-to-the-reconstructed-map) retains the linker map format |
 | `config/<build>/symbol_mappings.json` | `{unit: {target symbol: our symbol}}`, for names that cannot match |
 | `versions/02.09.15.09656/source` | decompiled source of Sep 15, the same for the symbols and the profile version |
 | `versions/02.09.27.09809/source` | decompiled source of Sep 27, for the game and the Windows programs of that day: see [windows_programs_2004.md](windows_programs_2004.md) |

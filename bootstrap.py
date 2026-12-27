@@ -116,9 +116,9 @@ select(os.environ.get("HALO2_VERSION", DEFAULT))
 
 
 def original(config, extension):
-    """An original file. `map` in config.json gives the linker map's name when it is not that of the executable. A program that
-    came without one has a map.txt in its config folder instead, which tools/rebuild_map.py wrote."""
-    if extension == "map" and "map" not in config["sha256"]:
+    """Programs without an original linker map use config/<build>/map.txt.
+    TU pins that file too. For original maps, `map` can override the executable's name."""
+    if extension == "map" and (config.get("reconstructed_map") or "map" not in config["sha256"]):
         return CONFIG_DIR / "map.txt"
     return ORIG_DIR / f"{config.get(extension, config['executable'])}.{extension}"
 
@@ -268,10 +268,13 @@ def copy_original(source, path, digest):
 def get_originals(config, source):
     """Check the installed and supplied files before importing any part of this build."""
     copies = {}
+    bundled = {}
     missing = []
     for extension, digest in config["sha256"].items():
         path = original(config, extension)
-        if path.is_file():
+        if path.parent == CONFIG_DIR:
+            bundled[path] = digest
+        elif path.is_file():
             if sha256(path) != digest:
                 raise SystemExit(f"{path}: SHA-256 mismatch for {config['title']}. "
                                  "Move the existing file aside before importing another copy.")
@@ -287,6 +290,10 @@ def get_originals(config, source):
             # The two Profile builds have the same file names. Keep checking the other versions.
             print(f"{VERSION}: left out, because {candidate} has a SHA-256 mismatch for {config['title']}")
             return False
+    if not missing:
+        for path, digest in bundled.items():
+            if not path.is_file() or sha256(path) != digest:
+                raise SystemExit(f"{path}: missing or SHA-256 mismatch for {config['title']}. Restore this file from Git.")
     for path, (candidate, digest) in copies.items():
         copy_original(candidate, path, digest)
     if missing:
@@ -889,7 +896,7 @@ def bootstrap_lock():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--orig", type=Path, help="folder of an original build, to copy the .xbe or .exe and .map files from")
+    parser.add_argument("--orig", type=Path, help="folder containing the .xbe or .exe and, if required, its original .map")
     parser.add_argument("--force-split", action="store_true", help="split again even if nothing changed")
     args = parser.parse_args()
     if sys.version_info < (3, 12):

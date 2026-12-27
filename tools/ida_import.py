@@ -50,8 +50,8 @@ def main():
     image, path = ROOT / bootstrap.executable(config), ROOT / bootstrap.original(config, "map")
     symbols_path = ROOT / "config" / folder / "symbols.txt"
     if config.get("reconstructed_map"):
-        for original in (image, path):
-            if bootstrap.sha256(original) != config["sha256"][original.suffix[1:]]:
+        for kind, original in (("xbe", image), ("map", path)):
+            if bootstrap.sha256(original) != config["sha256"][kind]:
                 raise RuntimeError(f"Unexpected input for {config['name']}: {original}")
     xbe = load(image)
     linker_map = LinkerMap(path)

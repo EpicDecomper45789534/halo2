@@ -53,7 +53,9 @@ from the alignment bytes before the next symbol. The same storage can occur in m
 
 ### Corrections to the reconstructed map
 
-The supplied map was generated with Claude Opus 5.6. It can omit functions or assign them to the wrong objects.
+The [TU map](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.txt) was generated with Claude Opus 5.6.
+It retains the section ranges and inline flags that the Xbox splitter uses to check the corrections below.
+It has no per-name evidence column and can omit functions or assign them to the wrong objects.
 Check calls, independent table entries, instruction boundaries and adjacent functions against the XBE. Keep the
 input map unchanged. Record confirmed corrections in [symbols.txt](../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/symbols.txt):
 

@@ -4,7 +4,8 @@ This source targets the March 20, 2007 Xbox build. The reference is
 the local `halo2debug.xbe`. Its banner identifies `02.09.27.09809` Debug
 and the build time `20:14:28`. Its assertions use `\halo2\main\source`.
 
-**The supplied `halo2debug.map` was generated with Claude Opus 5.6.**
+**The [reconstructed map](../../../config/halo2_xbox_02.09.27.09809_Mar_20_2007_debug/map.txt)
+is a byte-for-byte copy of `halo2debug.map` generated with Claude Opus 5.6.**
 No original linker map or matching PDB is available. Some names were transferred
 between Debug databases. A matching IDA label can come from the same transfer.
 Treat names, function limits, library assignments and the set of objects as
@@ -79,8 +80,8 @@ vector at byte 608, as before. The enclosing object still takes 10,980 bytes.
 
 The shared object names establish a starting point. Check individual functions,
 assertion line numbers and static data against this build before relying on them.
-The [setup guide](../../../docs/setup.md#xbox-tu-15-debug) lists the two local
-inputs and the required SDKs. Run these commands from the repository root:
+The [setup guide](../../../docs/setup.md#xbox-tu-15-debug) lists the required
+XBE and SDKs. Run these commands from the repository root:
 
 ```sh
 python bootstrap.py --orig "path/to/Halo 2 (Debug 02.09.27.09809)"
