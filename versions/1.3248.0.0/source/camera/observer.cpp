@@ -129,6 +129,7 @@ struct s_observer_gamestate_globals
 
 /* ---------- prototypes */
 
+__forceinline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result);
 real render_camera_get_scaled_field_of_view(bool secondary, real vertical, real horizontal, real *scale);
 static bool observer_collision_test_differential(real_point3d const *origin, real_point3d const *destination, real_vector3d const *differential_basis, real differential, real *t, bool ignore_media);
 
@@ -577,20 +578,28 @@ void observer_update_command(long user_index)
 	{
 		for (short parameter_index = 0; parameter_index < k_observer_parameters_count; parameter_index++)
 		{
-			if (TEST_BIT(*pending_command_flags, _observer_time_valid_bit))
+			byte flags = *pending_command_flags;
+
+			if (TEST_BIT(flags, _observer_time_valid_bit))
 			{
-				if (!TEST_BIT(*pending_command_flags, _observer_time_force_bit) && *pending_command_times < *last_command_times)
+				if (!TEST_BIT(flags, _observer_time_force_bit) && *pending_command_times < *last_command_times)
 				{
-					*pending_command_times = MIN(*last_command_times, k_maximum_time_extension);
+					real extended_time = MIN(*last_command_times, k_maximum_time_extension);
+
+					*pending_command_times = extended_time;
 				}
 			}
 			else if (observer->pending_command->timer < *last_command_times && !TEST_BIT(observer->pending_command->flags, _observer_command_force_time_bit))
 			{
-				*pending_command_times = MIN(*last_command_times, k_maximum_time_extension);
+				real extended_time = MIN(*last_command_times, k_maximum_time_extension);
+
+				*pending_command_times = extended_time;
 			}
 			else
 			{
-				*pending_command_times = observer->pending_command->timer;
+				real timer = observer->pending_command->timer;
+
+				*pending_command_times = timer;
 			}
 
 			pending_command_times++;
@@ -608,7 +617,8 @@ void observer_update_command(long user_index)
 				if (TEST_BIT(observer->pending_command->flags, _observer_command_relative_bit))
 				{
 					match_assert_valid_real_matrix4x3(THIS_FILE, 754, &observer->pending_command->focus_space);
-					matrix4x3_inverse(&observer->pending_command->focus_space, &old_to_new_transform);
+					real_matrix4x3 const *new_space = &observer->pending_command->focus_space;
+					matrix4x3_inverse(new_space, &old_to_new_transform);
 				}
 				else
 				{
@@ -634,15 +644,21 @@ void observer_update_command(long user_index)
 				matrix4x3_transform_vector(&old_to_new_transform, &observer->displacements.rotation, &observer->displacements.rotation);
 			}
 
-			observer->is_relative = TEST_BIT(observer->pending_command->flags, _observer_command_relative_bit);
+			bool is_relative = TEST_BIT(observer->pending_command->flags, _observer_command_relative_bit);
+
+			observer->is_relative = is_relative;
 
 			if (observer->is_relative)
 			{
-				observer->focus_space = observer->pending_command->focus_space;
+				real_matrix4x3 const *focus_space = &observer->pending_command->focus_space;
+
+				observer->focus_space = *focus_space;
 			}
 		}
 
-		observer->last_command = *observer->pending_command;
+		s_observer_command const *command = observer->pending_command;
+
+		observer->last_command = *command;
 	}
 }
 

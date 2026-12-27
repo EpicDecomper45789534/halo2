@@ -151,8 +151,6 @@ void h2a2_sub_180cf8210(bool enable);
 void h2a2_sub_180cd6d50(void);
 void main_skip_cinematic(void);
 void rasterizer_get_resolution(rectangle2d *bounds);
-void profile_render_enter(wchar_t const *name);
-void profile_render_exit(void);
 void new_hud_get_anchor_position(long anchor, real_point2d *out_position, bool apply_safe_area);
 e_language get_current_text_language(void);
 e_language get_active_language(void);
@@ -179,6 +177,23 @@ extern short global_structure_bsp_index;
 extern long g_game_time_ticks;
 extern long g_cinematic_log_start_time;
 extern char g_cinematic_log_name[256];
+
+void profile_render_enter(wchar_t const *name);
+void profile_render_exit(void);
+
+class c_pix_scope_event
+{
+public:
+	c_pix_scope_event(wchar_t const *name)
+	{
+		profile_render_enter(name);
+	}
+
+	~c_pix_scope_event()
+	{
+		profile_render_exit();
+	}
+};
 
 /* only what is needed of the screen, which stands in screen_network_transition_progress.cpp */
 class c_screen_network_transition_progress
@@ -728,17 +743,7 @@ void cinematic_update(void)
 
 void cinematic_render(void)
 {
-	struct s_profile_render_scope
-	{
-		s_profile_render_scope(wchar_t const *name)
-		{
-			profile_render_enter(name);
-		}
-		~s_profile_render_scope()
-		{
-			profile_render_exit();
-		}
-	} scope(L"cinematic_render");
+	c_pix_scope_event event(L"cinematic_render");
 
 	if (cinematic_globals)
 	{

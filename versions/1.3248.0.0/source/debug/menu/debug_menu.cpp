@@ -29,14 +29,38 @@ enum
 	k_value_margin = 60
 };
 
-/* ---------- private code */
+/* ---------- public code */
 
-static inline real get_scaled_inset(real size)
+/* the names of these sizes are ours */
+real debug_menu_get_title_height()
 {
-	return size * new_hud_screen_scale;
+	return k_title_height * new_hud_screen_scale;
 }
 
-/* ---------- public code */
+real debug_menu_get_item_height()
+{
+	return k_item_height * new_hud_screen_scale;
+}
+
+real debug_menu_get_item_width()
+{
+	return k_item_width * new_hud_screen_scale;
+}
+
+real debug_menu_get_item_indent_x()
+{
+	return k_item_indent_x * new_hud_screen_scale;
+}
+
+real debug_menu_get_item_indent_y()
+{
+	return k_item_indent_y * new_hud_screen_scale;
+}
+
+real debug_menu_get_item_margin()
+{
+	return k_item_margin * new_hud_screen_scale;
+}
 
 c_debug_menu::c_debug_menu(c_debug_menu *parent_ref, char const *name_ptr) :
 	m_parent_ref(parent_ref)
@@ -306,9 +330,9 @@ void c_debug_menu::render_background(point2d const &position)
 	real alpha = get_enabled() ? 0.7f : 0.1f;
 
 	debug_menu_draw_rect(
-		position.x - get_scaled_inset(k_item_margin) - get_value_width() - (get_value_width() ? get_scaled_inset(k_item_margin) : 0.0f) - k_value_margin * new_hud_screen_scale,
+		position.x - debug_menu_get_item_margin() - get_value_width() - (get_value_width() ? debug_menu_get_item_margin() : 0.0f) - k_value_margin * new_hud_screen_scale,
 		position.y,
-		position.x + k_item_width * new_hud_screen_scale + get_scaled_inset(k_item_margin),
+		position.x + debug_menu_get_item_width() + debug_menu_get_item_margin(),
 		position.y + get_title_height() + (get_num_items_to_render() + get_max_active_captions()) * get_item_height(),
 		alpha,
 		debug_real_argb_tv_blue);
@@ -323,9 +347,9 @@ void c_debug_menu::render_title(point2d const &position)
 
 	debug_menu_draw_rect(
 		position.x,
-		position.y + get_scaled_inset(k_item_indent_y),
-		position.x + k_item_width * new_hud_screen_scale,
-		position.y + get_item_height() - 2 * get_scaled_inset(k_item_indent_y),
+		position.y + debug_menu_get_item_indent_y(),
+		position.x + debug_menu_get_item_width(),
+		position.y + get_item_height() - 2 * debug_menu_get_item_indent_y(),
 		alpha,
 		debug_real_argb_grey);
 
@@ -385,9 +409,9 @@ void c_debug_menu::render_caption(point2d const &position)
 
 		debug_menu_draw_rect(
 			position.x,
-			position.y + get_title_height() + get_num_items_to_render() * get_item_height() + get_scaled_inset(k_item_indent_y),
-			position.x + k_item_width * new_hud_screen_scale,
-			position.y + get_title_height() + (get_num_items_to_render() + 1) * get_item_height() - 2 * get_scaled_inset(k_item_indent_y),
+			position.y + get_title_height() + get_num_items_to_render() * get_item_height() + debug_menu_get_item_indent_y(),
+			position.x + debug_menu_get_item_width(),
+			position.y + get_title_height() + (get_num_items_to_render() + 1) * get_item_height() - 2 * debug_menu_get_item_indent_y(),
 			alpha,
 			debug_real_argb_grey);
 	}
@@ -430,9 +454,9 @@ void c_debug_menu::render_global_caption(point2d const &position)
 
 			debug_menu_draw_rect(
 				position.x,
-				position.y + get_title_height() + (caption + get_num_items_to_render() + 1) * get_item_height() + get_scaled_inset(k_item_indent_y),
-				position.x + k_item_width * new_hud_screen_scale,
-				position.y + get_title_height() + (caption + get_num_items_to_render() + 2) * get_item_height() - 2 * get_scaled_inset(k_item_indent_y),
+				position.y + get_title_height() + (caption + get_num_items_to_render() + 1) * get_item_height() + debug_menu_get_item_indent_y(),
+				position.x + debug_menu_get_item_width(),
+				position.y + get_title_height() + (caption + get_num_items_to_render() + 2) * get_item_height() - 2 * debug_menu_get_item_indent_y(),
 				alpha,
 				debug_real_argb_grey);
 		}
@@ -462,9 +486,9 @@ void c_debug_menu::render_items(point2d const &position, short start_index, shor
 
 			debug_menu_draw_rect(
 				position.x,
-				position.y + get_title_height() + (item_index - start_index) * get_item_height() + get_scaled_inset(k_item_indent_y),
-				position.x + k_item_width * new_hud_screen_scale,
-				position.y + get_title_height() + (item_index - start_index + 1) * get_item_height() - 2 * get_scaled_inset(k_item_indent_y),
+				position.y + get_title_height() + (item_index - start_index) * get_item_height() + debug_menu_get_item_indent_y(),
+				position.x + debug_menu_get_item_width(),
+				position.y + get_title_height() + (item_index - start_index + 1) * get_item_height() - 2 * debug_menu_get_item_indent_y(),
 				alpha,
 				item->get_background_color());
 		}
@@ -541,17 +565,17 @@ void c_debug_menu::set_selection(short selection)
 
 short c_debug_menu::get_title_height()
 {
-	return (short)(k_title_height * new_hud_screen_scale);
+	return (short)debug_menu_get_title_height();
 }
 
 short c_debug_menu::get_item_indent()
 {
-	return (short)(k_item_indent_x * new_hud_screen_scale);
+	return (short)debug_menu_get_item_indent_x();
 }
 
 short c_debug_menu::get_item_height()
 {
-	return (short)(k_item_height * new_hud_screen_scale);
+	return (short)debug_menu_get_item_height();
 }
 
 void c_debug_menu::set_caption(char const *caption_ptr)
