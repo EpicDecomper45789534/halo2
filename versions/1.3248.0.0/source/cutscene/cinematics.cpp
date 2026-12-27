@@ -279,3 +279,50 @@ real cinematic_get_vertical_field_of_view(real horizontal)
 	}
 	return 2.0f * arctangent(half_tangent, 1.0f);
 }
+
+#undef memset
+extern bool g_cinematic_map_flag;
+
+void cinematic_initialize(void)
+{
+	cinematic_globals = (s_cinematic_globals_definition *)game_state_malloc("cinematic globals", NULL, sizeof(s_cinematic_globals_definition));
+	match_malloc_assert(THIS_FILE, 208, cinematic_globals);
+	memset(cinematic_globals, 0, sizeof(s_cinematic_globals_definition));
+
+	status_lines_initialize(g_time_code_status_line, &g_enable_time_code, k_time_code_status_line_count);
+}
+
+void cinematic_dispose(void)
+{
+}
+
+void cinematic_initialize_for_new_map(void)
+{
+	match_assert(THIS_FILE, 227, cinematic_globals);
+
+	memset(cinematic_globals, 0, sizeof(s_cinematic_globals_definition));
+	memset(cinematic_globals->active_titles, NONE, sizeof(cinematic_globals->active_titles));
+
+	if (!game_in_editor() && hs_running_game_scripts() && game_is_campaign())
+	{
+		cinematic_globals->letter_box = true;
+		cinematic_globals->letter_box_amount = 1.0f;
+	}
+
+	scripted_time_code_reset();
+	g_cinematic_map_flag = false;
+}
+
+void cinematic_dispose_from_old_map(void)
+{
+	match_assert(THIS_FILE, 252, cinematic_globals);
+
+	if (game_in_editor() || !hs_running_game_scripts() || !game_is_campaign())
+	{
+		cinematic_show_letterbox(false);
+	}
+
+	cinematic_globals->cinematic_in_progress = false;
+	cinematic_globals->cinematic_is_outro = false;
+	enable_render_light_suppressor();
+}

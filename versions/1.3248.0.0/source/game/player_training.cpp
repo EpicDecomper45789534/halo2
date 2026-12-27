@@ -1711,3 +1711,24 @@ void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long firs
 void player_training_dispose(void)
 {
 }
+
+#undef memset
+void player_training_initialize_for_new_map(void)
+{
+	memset(player_training_globals, 0, sizeof(s_player_training_globals));
+	player_training_globals->player_training_enabled = true;
+
+	for (long user_index = 0; user_index < k_number_of_users; user_index++)
+	{
+		player_training_globals->users[user_index].current_active_training_index = NONE;
+		player_training_globals->users[user_index].profile_index = NONE;
+	}
+
+	player_training_globals->scripted_training_string = _string_id_empty_string;
+	player_training_globals->show_scripted_training_string = false;
+}
+
+void player_training_dispose_from_old_map(void)
+{
+	player_training_save_changes_to_profiles(_training_data_save_to_profile_and_disk);
+}
