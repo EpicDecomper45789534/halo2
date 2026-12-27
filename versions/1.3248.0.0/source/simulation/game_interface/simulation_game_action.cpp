@@ -55,7 +55,13 @@ static bool const k_simulation_object_interpolation_enabled = true;
 
 /* ---------- prototypes */
 
+long simulation_gamestate_entity_create();
+void simulation_gamestate_entity_delete(long gamestate_index);
+void simulation_gamestate_entity_set_object_index(long gamestate_index, long object_index);
 long simulation_gamestate_entity_get_simulation_entity_index(long gamestate_index);
+long simulation_entity_create(long entity_type, long object_index, long gamestate_index);
+void simulation_entity_delete(long entity_index, long object_index, long gamestate_index);
+void simulation_entity_force_update(long entity_index, long object_index, unsigned long flags);
 
 bool simulation_query_predictive_control(long object_index, long query_type, long *out_player_index);
 void simulation_action_object_create_build_entity_types(long object_index, bool top_level, long maximum_entity_count, long *out_entity_count, long *out_entity_types, long *out_entity_object_indices);
@@ -186,6 +192,314 @@ bool simulation_query_predictive_event(long object_index, long query_type, long 
 	}
 
 	return generate_event;
+}
+
+void simulation_action_game_engine_globals_create()
+{
+	if (game_is_server() && game_is_distributed())
+	{
+		match_vassert(THIS_FILE, 235, game_engine_globals_get_simulation_entity()==NONE, "game_engine_globals_get_gamestate_index()==NONE");
+
+		long gamestate_index = simulation_gamestate_entity_create();
+		game_engine_globals_set_simulation_entity(gamestate_index);
+		simulation_gamestate_entity_set_object_index(gamestate_index, NONE);
+
+		if (!game_is_playback())
+		{
+			long entity_type = simulation_entity_type_from_game_engine();
+			if (entity_type != NONE)
+			{
+				long entity_index = simulation_entity_create(entity_type, NONE, gamestate_index);
+				if (entity_index != NONE)
+				{
+					c_simulation_world *world = simulation_get_world();
+					c_simulation_entity_database *entity_database = world->get_entity_database();
+					s_simulation_entity *entity = entity_database->entity_get(entity_index);
+
+					match_assert(THIS_FILE, 261, entity->gamestate_index != NONE);
+
+					entity_database->entity_capture_creation_data(entity_index);
+				}
+			}
+		}
+	}
+}
+
+void simulation_action_game_engine_globals_update(unsigned long flags)
+{
+	if (game_is_server() && game_is_distributed() && !game_is_playback())
+	{
+		long gamestate_index = game_engine_globals_get_simulation_entity();
+		if (gamestate_index == NONE)
+		{
+			if (game_is_available())
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: game engine globals does not have gamestate to update?"));
+			}
+		}
+		else
+		{
+			long entity_index = simulation_gamestate_entity_get_simulation_entity_index(gamestate_index);
+			if (entity_index == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: game engine globals has invalid entity index (gamestate 0x%08X) can't update", gamestate_index));
+			}
+			else
+			{
+				simulation_entity_update(entity_index, NONE, flags);
+			}
+		}
+	}
+}
+
+void simulation_action_game_engine_globals_delete()
+{
+	if (game_is_server() && game_is_distributed())
+	{
+		long gamestate_index = game_engine_globals_get_simulation_entity();
+		if (gamestate_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action game engine globals has invalid gamestate index, can't delete"));
+		}
+		else
+		{
+			if (!game_is_playback())
+			{
+				long entity_index = simulation_gamestate_entity_get_simulation_entity_index(gamestate_index);
+				if (entity_index == NONE)
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action game engine globals [gamestate index 0x%08X] has no entity to delete", gamestate_index));
+				}
+				else
+				{
+					simulation_entity_delete(entity_index, NONE, gamestate_index);
+				}
+			}
+
+			simulation_gamestate_entity_delete(gamestate_index);
+		}
+
+		game_engine_globals_set_simulation_entity(NONE);
+	}
+}
+
+void simulation_action_game_statborg_create()
+{
+	if (game_is_server() && game_is_distributed())
+	{
+		match_vassert(THIS_FILE, 354, game_engine_globals_get_statborg_simulation_entity() == NONE, "game_engine_globals_get_statborg_gamestate_index() == NONE");
+
+		long gamestate_index = simulation_gamestate_entity_create();
+		game_engine_globals_set_statborg_simulation_entity(gamestate_index);
+		simulation_gamestate_entity_set_object_index(gamestate_index, NONE);
+
+		if (!game_is_playback())
+		{
+			long entity_index = simulation_entity_create(_simulation_entity_type_game_statborg, NONE, gamestate_index);
+			if (entity_index != NONE)
+			{
+				c_simulation_world *world = simulation_get_world();
+				c_simulation_entity_database *entity_database = world->get_entity_database();
+				s_simulation_entity *entity = entity_database->entity_get(entity_index);
+
+				match_assert(THIS_FILE, 375, entity->gamestate_index != NONE);
+
+				entity_database->entity_capture_creation_data(entity_index);
+			}
+		}
+	}
+}
+
+void simulation_action_game_statborg_update(unsigned long flags)
+{
+	if (game_is_server() && game_is_distributed() && !game_is_playback())
+	{
+		long gamestate_index = game_engine_globals_get_statborg_simulation_entity();
+		if (gamestate_index == NONE)
+		{
+			if (game_is_available())
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:action: statborg does not have valid gamestate index to update"));
+			}
+		}
+		else
+		{
+			long entity_index = simulation_gamestate_entity_get_simulation_entity_index(gamestate_index);
+			if (entity_index == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: statborg has invalid entity, can't update (gamestate 0x%08X)", gamestate_index));
+			}
+			else
+			{
+				simulation_entity_update(entity_index, NONE, flags);
+			}
+		}
+	}
+}
+
+void simulation_action_game_statborg_delete()
+{
+	if (game_is_server() && game_is_distributed())
+	{
+		long gamestate_index = game_engine_globals_get_statborg_simulation_entity();
+		if (gamestate_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: statborg has invalid gamestate index, cannot delete"));
+		}
+		else
+		{
+			if (!game_is_playback())
+			{
+				long entity_index = simulation_gamestate_entity_get_simulation_entity_index(gamestate_index);
+				if (entity_index == NONE)
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: statborg gamestate index 0x%08X not attached to entity", gamestate_index));
+				}
+				else
+				{
+					simulation_entity_delete(entity_index, NONE, gamestate_index);
+				}
+			}
+
+			simulation_gamestate_entity_delete(gamestate_index);
+		}
+
+		game_engine_globals_set_statborg_simulation_entity(NONE);
+	}
+}
+
+void simulation_action_game_engine_player_create(short player_absolute_index)
+{
+	if (game_is_server() && game_is_distributed())
+	{
+		match_vassert(THIS_FILE, 465, game_engine_globals_get_player_entity(player_absolute_index) == NONE, "game_engine_globals_get_player_gamestate_index(player_absolute_index) == NONE");
+
+		long gamestate_index = simulation_gamestate_entity_create();
+		game_engine_globals_set_player_entity(player_absolute_index, gamestate_index);
+		simulation_gamestate_entity_set_object_index(gamestate_index, NONE);
+
+		if (!game_is_playback())
+		{
+			long entity_index = simulation_entity_create(_simulation_entity_type_game_engine_player, NONE, gamestate_index);
+			if (entity_index != NONE)
+			{
+				c_simulation_world *world = simulation_get_world();
+				c_simulation_entity_database *entity_database = world->get_entity_database();
+				s_simulation_entity *entity = entity_database->entity_get(entity_index);
+
+				match_assert(THIS_FILE, 485, entity->gamestate_index != NONE);
+
+				entity_database->entity_capture_creation_data(entity_index);
+			}
+		}
+	}
+}
+
+void simulation_action_game_engine_player_update(short player_absolute_index, unsigned long flags)
+{
+	if (game_is_server() && game_is_distributed() && !game_is_playback())
+	{
+		long gamestate_index = game_engine_globals_get_player_entity(player_absolute_index);
+		if (gamestate_index == NONE)
+		{
+			if (game_is_available())
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:action: failed to update player %d not attached to gamestate", player_absolute_index));
+			}
+		}
+		else
+		{
+			long entity_index = simulation_gamestate_entity_get_simulation_entity_index(gamestate_index);
+			if (entity_index == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: failed to update player %d gamestate 0x%08X not attached to entity", player_absolute_index, gamestate_index));
+			}
+			else
+			{
+				simulation_entity_update(entity_index, NONE, flags);
+			}
+		}
+	}
+}
+
+void simulation_action_game_engine_player_delete(short player_absolute_index)
+{
+	if (game_is_server() && game_is_distributed())
+	{
+		long gamestate_index = game_engine_globals_get_player_entity(player_absolute_index);
+		if (gamestate_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: global player %d has no gamestate representation", player_absolute_index));
+		}
+		else
+		{
+			if (!game_is_playback())
+			{
+				long entity_index = simulation_gamestate_entity_get_simulation_entity_index(gamestate_index);
+				if (entity_index == NONE)
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: global player %d gamestate index 0x%08X not attached to entity", player_absolute_index, gamestate_index));
+				}
+				else
+				{
+					simulation_entity_delete(entity_index, NONE, gamestate_index);
+				}
+			}
+
+			simulation_gamestate_entity_delete(gamestate_index);
+		}
+
+		game_engine_globals_set_player_entity(player_absolute_index, NONE);
+	}
+}
+
+void simulation_action_object_create(long object_index)
+{
+	if (game_is_server() && game_is_distributed())
+	{
+		long entity_count = 0;
+		long entity_types[4];
+		long entity_object_indices[4];
+
+		simulation_action_object_create_build_entity_types(object_index, true, NUMBEROF(entity_object_indices), &entity_count, entity_types, entity_object_indices);
+		match_assert(THIS_FILE, 587, entity_count<=NUMBEROF(entity_object_indices));
+
+		for (long index = 0; index < entity_count; index++)
+		{
+			long entity_object_index = entity_object_indices[index];
+
+			match_assert(THIS_FILE, 598, entity_object_index != NONE);
+			match_vassert(THIS_FILE, 599, object_get(entity_object_index)->object.simulation_entity_index == NONE, "object_get(entity_object_index)->object.gamestate_index == NONE");
+
+			long gamestate_index = simulation_gamestate_entity_create();
+			object_attach_simulation_entity(entity_object_index, gamestate_index);
+			simulation_gamestate_entity_set_object_index(gamestate_index, entity_object_index);
+
+			if (!game_is_playback())
+			{
+				long entity_index = simulation_entity_create(entity_types[index], entity_object_indices[index], gamestate_index);
+				if (entity_index == NONE)
+				{
+					NETWORK_EVENT(_network_event_level_error, ("networking:simulation:action: object entity creation failed! 0x%08X/%d", entity_object_indices[index], entity_types[index]));
+				}
+				else
+				{
+					c_simulation_world *world = simulation_get_world();
+					c_simulation_entity_database *entity_database = world->get_entity_database();
+					object_datum *entity_object = object_get(entity_object_index);
+					object_header_datum *object_header = DATUM_GET(object_header_data, entity_object_index, object_header_datum);
+					s_simulation_entity *entity = entity_database->entity_get(entity_index);
+
+					match_assert(THIS_FILE, 624, !TEST_BIT(object_header->flags, _object_header_being_deleted_bit));
+					match_assert(THIS_FILE, 627, entity->gamestate_index != NONE);
+
+					NETWORK_EVENT(_network_event_level_status, ("networking:simulation:objects: %s '%s' index 0x%08X created entity type %d/%s index 0x%08X", object_type_get_name(entity_object->object.object_identifier.get_type()), tag_name_strip_path(tag_get_name(entity_object->definition_index)), entity_object_index, entity_types[index], simulation_entity_type_get_name(entity_types[index]), entity_index));
+
+					entity_database->entity_capture_creation_data(entity_index);
+				}
+			}
+		}
+	}
 }
 
 void simulation_action_object_create_build_entity_types(long object_index, bool top_level, long maximum_entity_count, long *out_entity_count, long *out_entity_types, long *out_entity_object_indices)
@@ -1011,6 +1325,366 @@ void simulation_request_player_boot(long booted_player_index, long booting_playe
 	event_data.booted_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(booted_player_index);
 	event_data.booting_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(booting_player_index);
 	simulation_event_generate(_simulation_event_type_game_engine_request_boot_player, 0, NULL, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_game_engine_request_boot_player].cancel_timer_milliseconds, NONE);
+}
+
+void simulation_action_object_force_update(long object_index, unsigned long flags)
+{
+	if (game_is_distributed() && game_is_server() && !game_is_playback())
+	{
+		object_datum *object = object_get(object_index);
+		if (object->object.simulation_entity_index != NONE)
+		{
+			long entity_index = simulation_gamestate_entity_get_simulation_entity_index(object->object.simulation_entity_index);
+			if (entity_index == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:action: failed to get entity index for gamestate 0x%08X (object %s)", object->object.simulation_entity_index, object_describe(object_index)));
+			}
+			else
+			{
+				simulation_entity_force_update(entity_index, object_index, flags);
+			}
+		}
+	}
+}
+
+void simulation_action_object_delete(long object_index)
+{
+	if (game_is_server() && game_is_distributed())
+	{
+		object_datum *object = object_get(object_index);
+
+		if (object->object.simulation_entity_index != NONE)
+		{
+			if (!game_is_playback())
+			{
+				long entity_index = simulation_gamestate_entity_get_simulation_entity_index(object->object.simulation_entity_index);
+				if (entity_index == NONE)
+				{
+					NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: object 0x%08X gamestate index 0x%08X not attached to entity (can't delete entity)", object_index, object->object.simulation_entity_index));
+				}
+				else
+				{
+					simulation_entity_delete(entity_index, object_index, object->object.simulation_entity_index);
+				}
+			}
+
+			simulation_gamestate_entity_delete(object->object.simulation_entity_index);
+			object_detach_simulation_entity(object_index, object->object.simulation_entity_index);
+		}
+	}
+}
+
+void simulation_action_object_detach_from_entity_and_delete(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 793, game_is_predicted());
+
+	long gamestate_index = object->object.simulation_entity_index;
+	if (gamestate_index != NONE)
+	{
+		object_detach_simulation_entity(object_index, gamestate_index);
+		simulation_gamestate_entity_set_object_index(gamestate_index, NONE);
+		object_delete(object_index);
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("networking:simulation: attempting to detach and delete an object [0x%08X '%s'] that is not attached to a gamestate index?", object_index, object_describe(object_index)));
+		object_delete(object_index);
+	}
+}
+
+void simulation_action_actor_create(long unit_index)
+{
+	if (game_is_distributed() && game_is_server())
+	{
+		c_simulation_world *world = simulation_get_world();
+		unit_datum *unit = unit_get(unit_index);
+
+		match_assert(THIS_FILE, 831, unit->unit.simulation_actor_index==NONE);
+		match_vassert(THIS_FILE, 832, unit->object.simulation_entity_index==NONE, "unit->object.gamestate_index==NONE");
+
+		unit->unit.simulation_actor_index = world->create_actor(NONE, unit_index);
+		unit_set_actively_controlled(unit_index, true);
+		simulation_action_object_create(unit_index);
+		simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_control_bit));
+	}
+}
+
+void simulation_action_multiplayer_event(s_game_engine_event_data *in_event_data)
+{
+	if (game_is_distributed() && game_is_server())
+	{
+		s_game_engine_event_data event_data = *in_event_data;
+
+		if (event_data.audience_player_index != NONE)
+		{
+			event_data.audience_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(event_data.audience_player_index);
+		}
+		if (event_data.cause_player_index != NONE)
+		{
+			event_data.cause_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(event_data.cause_player_index);
+		}
+		if (event_data.effect_player_index != NONE)
+		{
+			event_data.effect_player_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(event_data.effect_player_index);
+		}
+
+		bool high_priority = false;
+		switch (event_data.event_type)
+		{
+		case _game_engine_event_type_general:
+			switch (event_data.event)
+			{
+			case _game_engine_general_event_kill:
+				high_priority = true;
+				break;
+			case _game_engine_general_event_kill_collision:
+				high_priority = true;
+				break;
+			case _game_engine_general_event_kill_melee:
+				high_priority = true;
+				break;
+			case _game_engine_general_event_kill_sticky_grenade:
+				high_priority = true;
+				break;
+			case _game_engine_general_event_kill_sniper:
+				high_priority = true;
+				break;
+			case _game_engine_general_event_kill_stealth_melee:
+				high_priority = true;
+				break;
+			}
+			break;
+
+		case 7:
+			high_priority = true;
+			break;
+		}
+
+		long priority_event_type = high_priority ? _simulation_event_type_unit_melee_initiate : _simulation_event_type_game_engine;
+		simulation_event_generate(_simulation_event_type_game_engine, 0, NULL, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[priority_event_type].cancel_timer_milliseconds, priority_event_type);
+	}
+}
+
+void simulation_action_weapon_effect(long weapon_index, real_point3d const *position, long effect_type)
+{
+	match_assert(THIS_FILE, 1122, weapon_index != NONE);
+	match_assert(THIS_FILE, 1123, position);
+	match_assert(THIS_FILE, 1124, IN_RANGE(effect_type, 0, k_simulation_weapon_effect_type_count-1));
+
+	if (game_is_distributed() && game_is_server())
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+
+		if (weapon->object.simulation_entity_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:weapon: attempting to create weapon-effect event with a weapon that has no entity backing 0x%08X (%s)", weapon_index, object_describe(weapon_index)));
+		}
+		else if (weapon_get_multiplayer_type(weapon_index) != _weapon_multiplayer_type_ctf_flag)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:weapon: attempting to create weapon-effect event with a weapon that is not a flag/bomb 0x%08X (%s)", weapon_index, object_describe(weapon_index)));
+		}
+		else
+		{
+			long object_reference_indices[1] = { weapon_index };
+			s_simulation_weapon_effect_event_data event_data;
+
+			event_data.position = *position;
+			event_data.effect_type = effect_type;
+
+			simulation_event_generate(_simulation_event_type_weapon_effect, NUMBEROF(object_reference_indices), object_reference_indices, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_weapon_effect].cancel_timer_milliseconds, NONE);
+		}
+	}
+}
+
+void simulation_action_breakable_surface_group_create(long group_index)
+{
+	if (game_is_distributed() && !game_is_predicted())
+	{
+		match_assert(THIS_FILE, 1848, group_index != NONE);
+		match_vassert(THIS_FILE, 1849, breakable_surface_group_get_entity_index(group_index) == NONE, "breakable_surface_group_get_gamestate_index(group_index) == NONE");
+
+		long gamestate_index = simulation_gamestate_entity_create();
+		breakable_surface_group_set_entity_index(group_index, gamestate_index);
+		simulation_gamestate_entity_set_object_index(gamestate_index, group_index);
+
+		if (game_is_distributed() && !game_is_playback())
+		{
+			long entity_index = simulation_entity_create(_simulation_entity_type_breakable_surface_group, group_index, gamestate_index);
+			if (entity_index != NONE)
+			{
+				c_simulation_world *world = simulation_get_world();
+				c_simulation_entity_database *entity_database = world->get_entity_database();
+
+				entity_database->entity_capture_creation_data(entity_index);
+			}
+		}
+	}
+}
+
+void simulation_action_breakable_surface_update(long instanced_geometry_instance_index, long breakable_surface_index)
+{
+	if (game_is_distributed() && !game_is_predicted() && !game_is_playback())
+	{
+		long gamestate_index = breakable_surface_group_get_entity_index(instanced_geometry_instance_index, breakable_surface_index);
+
+		if (gamestate_index == NONE)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:entities: breakable surface indicies 0x%08x and 0x%08x invalid entity index", instanced_geometry_instance_index, breakable_surface_index));
+		}
+		else
+		{
+			long group_index = breakable_surface_group_get_index(instanced_geometry_instance_index, breakable_surface_index);
+			long entity_index = simulation_gamestate_entity_get_simulation_entity_index(gamestate_index);
+			if (entity_index == NONE)
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:action: breakable surface group 0x%08x invalid entity index", group_index));
+			}
+			else
+			{
+				simulation_entity_update(entity_index, group_index, FLAG(_simulation_breakable_surface_group_update_bit));
+			}
+		}
+	}
+}
+
+void simulation_request_pickup_ammo(long unit_index, long weapon_index, long item_index)
+{
+}
+
+void simulation_request_pickup_equipment(long unit_index, long equipment_index)
+{
+}
+
+void simulation_request_pickup_powerup(long unit_index, long equipment_index)
+{
+}
+
+void simulation_request_pickup_weapon(long unit_index, long weapon_index, short add_weapon_mode)
+{
+	if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_weapon))
+	{
+		unit_datum *unit = unit_get(unit_index);
+		long reference_object_indices[2] = { unit_index, weapon_index };
+		s_simulation_weapon_pickup_event_data event_data;
+
+		event_data.current_weapon_set = unit->unit.current_weapon_set;
+		event_data.unit_add_weapon_mode = (e_weapon_addition_method)add_weapon_mode;
+
+		simulation_event_generate(_simulation_event_type_weapon_pickup, 2, reference_object_indices, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_weapon_pickup].cancel_timer_milliseconds, NONE);
+	}
+}
+
+void simulation_request_flip_vehicle(long unit_index, long vehicle_index)
+{
+	if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_motion))
+	{
+		long reference_object_indices[2];
+
+		reference_object_indices[0] = vehicle_index;
+		reference_object_indices[1] = unit_index;
+
+		simulation_event_generate(_simulation_event_type_vehicle_flip, 2, reference_object_indices, NONE, 0, NULL, g_network_configuration.simulation.events[_simulation_event_type_vehicle_flip].cancel_timer_milliseconds, NONE);
+	}
+}
+
+void simulation_request_unit_grenade_release(long unit_index, short grenade_type, real_point3d const *aiming_origin, real_vector3d const *aiming_vector)
+{
+	match_assert(THIS_FILE, 2069, grenade_type>=0 && grenade_type<k_unit_grenade_types_count);
+	match_assert(THIS_FILE, 2070, aiming_origin);
+	match_assert(THIS_FILE, 2071, aiming_vector);
+	match_assert_valid_real_point3d(THIS_FILE, 2072, aiming_origin);
+	match_assert_valid_real_normal3d(THIS_FILE, 2073, aiming_vector);
+
+	if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_weapon))
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->unit.current_grenade_index >= 0 && unit->unit.current_grenade_index < k_unit_grenade_types_count)
+		{
+			s_simulation_unit_grenade_release_event_data event_data;
+
+			event_data.grenade_type = grenade_type;
+			event_data.aiming_origin = *aiming_origin;
+			event_data.aiming_vector = *aiming_vector;
+			simulation_event_generate(_simulation_event_type_unit_grenade_release, 1, &unit_index, NONE, sizeof(event_data), &event_data, g_network_configuration.simulation.events[_simulation_event_type_unit_grenade_release].cancel_timer_milliseconds, NONE);
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("simulation:event: unit requested to release invalid grenade (%d)", unit->unit.current_grenade_index));
+		}
+	}
+}
+
+bool simulation_object_get_interpolation_data(long object_index, s_simulation_object_interploation_data *interpolation_data_out)
+{
+	bool interpolation_data_exists = false;
+	c_simulation_world *world = simulation_get_world();
+
+	match_assert(THIS_FILE, 2528, object_index != NONE);
+	match_assert(THIS_FILE, 2529, interpolation_data_out);
+
+	if (world->is_distributed())
+	{
+		object_datum *object = object_get(object_index);
+
+		if (object->object.simulation_entity_index != NONE)
+		{
+			c_simulation_entity_database *entity_database = world->get_entity_database();
+			c_simulation_type_collection *type_collection = simulation_get_type_collection();
+			s_simulation_entity *entity = entity_database->entity_get(simulation_gamestate_entity_get_simulation_entity_index(object->object.simulation_entity_index));
+
+			if (entity->exists_in_gameworld)
+			{
+				c_simulation_object_entity_definition *entity_definition = (c_simulation_object_entity_definition *)type_collection->get_entity_definition(entity->entity_type);
+
+				if (entity_definition->get_object_interpolation_data(entity->state_data_size, entity->state_data, interpolation_data_out))
+				{
+					interpolation_data_exists = true;
+
+					if (interpolation_data_out->flags != 0)
+					{
+						match_assert(THIS_FILE, 2554, object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit));
+					}
+				}
+			}
+		}
+	}
+
+	return interpolation_data_exists;
+}
+
+void simulation_object_set_interpolation_data(long object_index, s_simulation_object_interploation_data const *interpolation_data)
+{
+	c_simulation_world *world = simulation_get_world();
+
+	match_assert(THIS_FILE, 2635, object_index != NONE);
+	match_assert(THIS_FILE, 2636, interpolation_data);
+
+	if (world->is_distributed())
+	{
+		object_datum *object = object_get(object_index);
+
+		if (object->object.simulation_entity_index != NONE)
+		{
+			c_simulation_entity_database *entity_database = world->get_entity_database();
+			c_simulation_type_collection *type_collection = simulation_get_type_collection();
+			s_simulation_entity *entity = entity_database->entity_get(simulation_gamestate_entity_get_simulation_entity_index(object->object.simulation_entity_index));
+
+			if (entity->exists_in_gameworld)
+			{
+				c_simulation_object_entity_definition *entity_definition = (c_simulation_object_entity_definition *)type_collection->get_entity_definition(entity->entity_type);
+
+				if (interpolation_data->flags != 0)
+				{
+					match_assert(THIS_FILE, 2656, object->object.simulation_flags.test(_object_simulation_requires_interpolation_bit));
+				}
+
+				entity_definition->set_object_interpolation_data(entity->state_data_size, entity->state_data, interpolation_data);
+			}
+		}
+	}
 }
 
 void simulation_action_object_update(long object_index, unsigned long flags)
