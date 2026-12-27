@@ -484,7 +484,7 @@ void territories_update_player_territory_timers(void)
 	}
 }
 
-__declspec(noinline) void territories_update_flag_color(long weapon_index)
+void territories_update_flag_color(long weapon_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
 	long territory_index = weapon->weapon.multiplayer_weapon_identifier;
@@ -626,3 +626,139 @@ long c_territories_engine::get_simulation_entity_type() const
 void c_territories_engine::promote_to_simulation_authority() const
 {
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_territories_engine::initialize_for_new_map() const
+{
+	territories_globals = &game_engine_globals->territories_globals;
+	memset(territories_globals, 0, sizeof(s_territories_globals));
+	territories_globals->netpoint_indices.set_all(NONE);
+	territories_globals->controller_player_indices.set_all(NONE);
+	territories_globals->contest_ticks = _tmpl_MAX<int>(1, current_game_variant()->game_engine_variant.territories.territory_contest_time) * game_tick_rate();
+	territories_globals->capture_ticks = _tmpl_MAX<int>(1, current_game_variant()->game_engine_variant.territories.territory_capture_time) * game_tick_rate();
+	territories_globals->territory_count = current_game_variant()->game_engine_variant.territories.territory_count;
+
+	return true;
+}
+
+void c_territories_engine::player_activated(long player_index) const
+{
+	s_game_engine_event_data event_data;
+
+	game_engine_initialize_event(_game_engine_event_type_territories, _game_engine_territories_event_game_start, &event_data);
+	event_data.audience_player_index = player_index;
+	event_data.territory_index = NONE;
+	game_engine_send_event(&event_data);
+}
+
+bool c_territories_engine::apply_simulation_update(unsigned long update_mask, long state_data_size, void const *state_data) const
+{
+	s_territories_engine_state_data const *territories_state_data = (s_territories_engine_state_data const *)state_data;
+	bool update_success = true;
+	unsigned long global_update_mask;
+	bool global_success;
+	long absolute_player_index;
+
+	match_assert(THIS_FILE, 886, update_mask!=0);
+	match_assert(THIS_FILE, 887, state_data_size==sizeof(struct s_territories_engine_state_data));
+	match_assert(THIS_FILE, 888, state_data);
+
+	if (global_update_mask = update_mask & MASK(k_simulation_game_engine_update_flag_count))
+	{
+		global_success = c_game_engine::apply_global_update(global_update_mask, &territories_state_data->global_state);
+		update_success = update_success && global_success;
+	}
+
+	if (TEST_BIT(update_mask, _simulation_territories_update_controller_indices_bit))
+	{
+		long territory_index;
+
+		for (territory_index = 0; territory_index < territories_globals->territory_count; territory_index++)
+		{
+			if (territories_globals->netpoint_indices[territory_index] != NONE)
+			{
+				void *player = datum_try_and_get_absolute(player_data, territories_state_data->territory_controller_player_indices[territory_index]);
+				long player_index = NONE;
+
+				if (player)
+				{
+					player_index = player_index_from_absolute_player_index(territories_state_data->territory_controller_player_indices[territory_index]);
+				}
+				territories_globals->controller_player_indices[territory_index] = player_index;
+
+				s_multiplayer_weapon_tracker const *flag_tracker = game_engine_multiplayer_weapon_get((short)territory_index);
+				if (flag_tracker && flag_tracker->weapon_index != NONE)
+				{
+					territories_update_flag_color(flag_tracker->weapon_index);
+				}
+			}
+		}
+	}
+
+	for (absolute_player_index = 0; absolute_player_index < k_maximum_territory_players; absolute_player_index++)
+	{
+		if (TEST_BIT(update_mask, _simulation_territories_update_first_player_bit + absolute_player_index))
+		{
+			territories_globals->players[absolute_player_index].territory_index = territories_state_data->player_territory_indices[absolute_player_index];
+			territories_globals->players[absolute_player_index].progress = territories_state_data->player_territory_fractions[absolute_player_index];
+		}
+	}
+
+	return update_success;
+}
+
+long c_territories_engine::parse_multiplayer_string_token(wchar_t const *token, long token_length, s_game_engine_event_data const *event_data, wchar_t *destination, long available_characters_to_write) const
+{
+	long characters_written = 0;
+
+	if (ustrncmp(L"#territory_name", token, token_length) == 0 && event_data && event_data->territory_index != NONE)
+	{
+		long territory_index = event_data->territory_index;
+		string_id name;
+
+		match_assert(THIS_FILE, 734, territory_index>=0 && territory_index<k_maximum_territories_flags);
+
+		switch (territory_index)
+		{
+		case 0:
+			name = _string_id_ge_territories_territory_0;
+			break;
+		case 1:
+			name = _string_id_ge_territories_territory_1;
+			break;
+		case 2:
+			name = _string_id_ge_territories_territory_2;
+			break;
+		case 3:
+			name = _string_id_ge_territories_territory_3;
+			break;
+		case 4:
+			name = _string_id_ge_territories_territory_4;
+			break;
+		case 5:
+			name = _string_id_ge_territories_territory_5;
+			break;
+		case 6:
+			name = _string_id_ge_territories_territory_6;
+			break;
+		case 7:
+			name = _string_id_ge_territories_territory_7;
+			break;
+		}
+
+		c_static_wchar_string<512> name_string;
+
+		game_engine_get_scenario_string(name, &name_string);
+		characters_written = usnzprintf(destination, available_characters_to_write, L"%s", name_string.get_string());
+		if (characters_written < 0)
+		{
+			characters_written = available_characters_to_write - 1;
+		}
+	}
+
+	return characters_written;
+}
+
+#pragma pop_macro("memset")

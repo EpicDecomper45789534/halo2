@@ -679,3 +679,9 @@ void rasterizer_initialize_shader_constants(void)
 	g_pixel_shader_constants.update();
 	rasterizer_get_context()->PSSetConstantBuffers(0, 1, g_pixel_shader_constants.get_buffer_address());
 }
+
+void rasterizer_set_debug_object_name(ID3D11DeviceChild *object, char const *name)
+{
+	if (object)
+		object->SetPrivateData(WKPDID_D3DDebugObjectName, (UINT)strlen(name), name);
+}

@@ -253,7 +253,7 @@ struct s_cache_file_header
         text = text.replace("struct s_game_results_player_data\n{", "struct s_game_results_player_data\n{\n\ts_game_results_player_data();")
         # game_results_initialize supplies the updated statistic and medal counts.
         text = text.replace("k_game_results_statistic_count\n", "k_game_results_statistic_count = 54\n")
-        text = text.replace("k_game_results_medal_count\n", "k_game_results_medal_count = 103\n")
+        text = text.replace("k_game_results_medal_count\n", "_game_results_medal_oddball_first_pickup = 91,\n\tk_game_results_medal_count = 103\n")
         text = text.replace("struct s_game_results\n{", "struct s_game_results\n{\n\tlong unknown0;")
         text = text.replace("short score;\n};", "short score;\n\tlong ticks_played;\n};", 1)
         text += """
@@ -592,6 +592,16 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
     elif name == "game/game_engine_ctf.h":
         text = text.replace("long defensive_team_index;", "byte unknown1F4[64];\n\tlong defensive_team_index;")
         text += '\nstatic_assert(sizeof(s_ctf_globals) == 0x248, "s_ctf_globals");\n'
+    elif name == "game/game_engine_events.h":
+        # The event initializer writes a byte at +0x20 and a short at +0x22.
+        text = text.replace("short territory_index;", "byte unknown20;\n\tshort territory_index;")
+        text = text.replace("_game_engine_event_type_headhunter,", "_game_engine_event_type_medal,")
+    elif name == "game/game_engine_oddball.h":
+        text = text.replace("ball_reset_timer;", "ball_reset_timer;\n\tbool first_pickup_awarded;")
+        text += '\nstatic_assert(sizeof(s_oddball_globals) == 0x28, "s_oddball_globals");\n'
+    elif name == "game/game_engine_king.h":
+        text = text.replace("dynamic_quad_colors;", "dynamic_quad_colors;\n\tbyte unknown1DC[20];")
+        text += '\nstatic_assert(sizeof(s_king_globals) == 0x1F0, "s_king_globals");\n'
     elif name == "game/game_engine_util.h":
         text = text.replace("k_maximum_teleporters = 16", "k_maximum_teleporters = 32")
     elif name == "game/game_statborg.h":
@@ -835,6 +845,8 @@ struct simulation_update
     elif name in ("cseries/allocation.h", "saved_games/game_state_allocation.h", "cache/physical_memory_map.h"):
         text = text.replace("ALLOCATE(unsigned int size", "ALLOCATE(size_t size")
     elif name == "memory/static_arrays.h":
+        text = text.replace("cvsnzprintf(m_string + current_length, k_maximum_count - current_length",
+                            "cvsnzprintf(m_string + current_length, (size_t)k_maximum_count - current_length")
         text = text.replace("unsigned long const *arguments", "size_t const *arguments")
         # The stack checks its own count before checking the requested index.
         text = text.replace("bool valid() const\n\t{\n\t\treturn m_count >= 0",
@@ -848,6 +860,35 @@ struct simulation_update
         flags = text[start:end]
         flags = flags.replace("index>=0 && index<k_maximum_count", "VALID_INDEX(index, k_maximum_count)")
         flags = flags.replace("count>=0 && count<=k_maximum_count", "IN_RANGE_INCLUSIVE(count, 0, k_maximum_count)")
+        begin = flags.index("\tvoid set_range(long count)")
+        end_range = flags.index("\tvoid and_range(", begin)
+        # Set the leading full words and preserve bits above count in the final word.
+        flags = flags[:begin] + """#pragma push_macro("memset")
+#undef memset
+	void set_range(long count)
+	{
+		match_assert(STATIC_ARRAYS_H, 2013, IN_RANGE_INCLUSIVE(count, 0, k_maximum_count));
+
+		if (count != 0)
+		{
+			long const total_flag_count = BIT_VECTOR_SIZE_IN_LONGS(k_maximum_count);
+			long flag_containing_bit = BIT_VECTOR_SIZE_IN_LONGS(count) - 1;
+			match_assert(STATIC_ARRAYS_H, 2027, VALID_INDEX(flag_containing_bit, total_flag_count));
+
+			if (flag_containing_bit != 0)
+			{
+				byte *address = (byte *)m_flags;
+				long byte_count = flag_containing_bit * sizeof(unsigned long);
+				match_assert(STATIC_ARRAYS_H, 2034, (address + byte_count) <= (byte*)&m_flags[total_flag_count]);
+				memset(address, -1, byte_count);
+			}
+
+			m_flags[flag_containing_bit] |= (unsigned long)((1ui64 << (count - LONG_BITS * flag_containing_bit)) - 1);
+		}
+	}
+#pragma pop_macro("memset")
+
+""" + flags[end_range:]
         text = text[:start] + flags.replace("k_maximum_count", "t_type_maximum_count") + text[end:]
         lines = {19: 31, 20: 32, 38: 63, 57: 86, 58: 87, 59: 89, 61: 91, 62: 92, 64: 96, 65: 97, 89: 127, 91: 129,
                  354: 845, 381: 872, 382: 873, 555: 1306, 556: 1307, 592: 1343, 623: 1454,
@@ -997,7 +1038,7 @@ def include_options(source, build, version):
                 or 0x677 <= index <= 0x67E
                 or 0x69E <= index <= 0x6A3
                 or 0x6A8 <= index <= 0x6AB
-                or 0x6BD <= index <= 0x6C2
+                or 0x6BD <= index <= 0x6CA
                 or 0x6E7 <= index <= 0x6F0
                 or index in (
                     0x282, 0x286, 0x28E, 0x28F, 0x290, 0x2FF, 0x300, 0x41F, 0x420, 0x421, 0x428, 0x524, 0x525,

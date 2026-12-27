@@ -2,6 +2,8 @@
 #include "cseries/cseries.h"
 #include "physics/havok.h"
 #include "havok_listeners.h"
+#include "physics/havok_entity_iterator.h"
+#include "havok_entity_layout.h"
 #include "physics/havok_shapes.h"
 #include "physics/havok_debug.h"
 #include "physics/havok_collision_damage.h"
@@ -889,4 +891,120 @@ bool is_havok_environment_rigid_body(hkRigidBody const *rigid_body)
 	match_assert(THIS_FILE, 3458, g_havok_globals.environment_body!=NULL);
 
 	return g_havok_globals.environment_body == rigid_body;
+}
+
+class hkMonitorCaptureStreamUtility
+{
+public:
+	void captureFrame();
+};
+
+class hkMonitorStream
+{
+public:
+	static void resize(long size);
+	static void reset();
+};
+
+class hkBvTreeAgent
+{
+public:
+	static void setUseAabbCaching(bool enable);
+};
+
+// In MCC the monitor pointer precedes the two environment body pointers.
+extern hkMonitorCaptureStreamUtility *g_havok_monitor_capture_stream_utility;
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+void havok_update_jumping_beans();
+void havok_dump_world_record_frame();
+void havok_cleanup_large_simulation_islands();
+void DEBUG_validate_havok_components();
+void verify_mopp_objects_list();
+
+static void havok_entity_post_update(hkEntity *entity)
+{
+	long havok_component_index = havok_entity_get_havok_component_index(entity);
+	c_havok_component *havok_component = DATUM_GET(g_havok_component_data, havok_component_index, c_havok_component);
+
+	if (havok_component->is_connected_to_world())
+	{
+		object_set_requires_motion(havok_component->get_object_index());
+	}
+}
+
+void havok_update()
+{
+	profile_enter(L"havok");
+
+	if (g_havok_world)
+	{
+		real time_step = game_tick_length();
+
+		match_assert(THIS_FILE, 1941, havok_can_modify_state());
+
+		if (get_havok_constants()->havok_jumping_beans)
+		{
+			havok_update_jumping_beans();
+		}
+
+		havok_dump_world_record_frame();
+		hkBvTreeAgent::setUseAabbCaching(false);
+
+		c_entity_listener::get_global_entity_listener()->activate_deactivated_entity_queue();
+		match_assert(THIS_FILE, 1957, c_entity_listener::get_global_entity_listener()->is_deactivated_entity_queue_empty());
+
+		if (g_havok_monitor_capture_stream_utility)
+		{
+			hkMonitorStream::resize(2000000);
+			hkMonitorStream::reset();
+		}
+
+		{
+			hkStepInfo simulation_step_info;
+			simulation_step_info.m_deltaTime = time_step;
+			simulation_step_info.m_invDeltaTime = 1.0f / time_step;
+
+			havok_memory_garbage_collect();
+			havok_prepare_fpu_for_update();
+			g_havok_world->simulate(simulation_step_info);
+			havok_restore_fpu_from_update();
+		}
+		havok_simulation_island_cleanup_resources();
+		havok_cleanup_large_simulation_islands();
+		havok_memory_garbage_collect();
+		havok_debug_update();
+		DEBUG_validate_havok_components();
+		verify_mopp_objects_list();
+
+		if (g_havok_monitor_capture_stream_utility)
+		{
+			g_havok_monitor_capture_stream_utility->captureFrame();
+		}
+
+		c_entity_listener::get_global_entity_listener()->deactivate_deactivated_entity_queue();
+
+		{
+			c_havok_entity_iterator iterator(g_havok_world, c_havok_entity_iterator::_iteration_type_active_entities);
+			iterator.begin();
+			while (iterator.next())
+			{
+				havok_entity_post_update(iterator.get_entity());
+			}
+			iterator.end();
+
+			while (!c_entity_listener::get_global_entity_listener()->is_deactivated_entity_queue_empty())
+			{
+				hkEntity *entity = c_entity_listener::get_global_entity_listener()->dequeue_deactivated_entity();
+				if (!entity->isActive().value)
+				{
+					havok_entity_post_update(entity);
+				}
+			}
+
+			c_entity_listener::get_global_entity_listener()->clear_deactivated_entity_queue();
+		}
+	}
+
+	profile_exit();
 }

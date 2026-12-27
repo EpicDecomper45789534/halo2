@@ -24,7 +24,22 @@
 bool rasterizer_uses_reverse_z(void);
 bool rasterizer_submit_primitive_up(unsigned long type, unsigned long primitive_count, void const *vertex_data, UINT vertex_stride, ID3D11Buffer *vertex_buffer);
 
+enum
+{
+	_widget_shader_additive_simple,
+	_widget_shader_opaque_flatshaded,
+	_widget_shader_multiply,
+	_widget_shader_light_volume,
+	k_widget_shader_count
+};
+
+extern void const *rasterizer_widget[k_widget_shader_count];
+extern size_t const rasterizer_widget_length[k_widget_shader_count];
+extern char const *rasterizer_widget_name[k_widget_shader_count];
+static ID3D11PixelShader *widget_pixel_shaders[k_widget_shader_count];
 static ID3D11Buffer *widget_vertices_buffer;
+
+void rasterizer_set_debug_object_name(ID3D11DeviceChild *object, char const *name);
 
 enum e_rasterizer_widget_alpha_test
 {
@@ -471,4 +486,73 @@ void rasterizer_widget_submit(
 			warned= true;
 		}
 	}
+}
+
+void rasterizer_widget_set_light_volume_shader(void)
+{
+	rasterizer_get_context()->PSSetShader(widget_pixel_shaders[_widget_shader_light_volume], NULL, 0);
+}
+
+void rasterizer_widgets_dispose(void)
+{
+	if (widget_vertices_buffer)
+	{
+		widget_vertices_buffer->Release();
+		widget_vertices_buffer = NULL;
+	}
+
+	for (long i = 0; i < k_widget_shader_count; i++)
+	{
+		if (widget_pixel_shaders[i])
+		{
+			widget_pixel_shaders[i]->Release();
+			widget_pixel_shaders[i] = NULL;
+		}
+	}
+}
+
+void rasterizer_widgets_initialize(void)
+{
+	bool success = true;
+	for (long i = 0; i < k_widget_shader_count; i++)
+	{
+		HRESULT result = global_d3d->CreatePixelShader(rasterizer_widget[i], rasterizer_widget_length[i], NULL, &widget_pixel_shaders[i]);
+		success = success && result >= 0;
+		if (!success)
+			rasterizer_dx11_error(result, "global_d3d->CreatePixelShader(rasterizer_widget[i], rasterizer_widget_length[i], NULL, &local_pixel_shaders[i])");
+		rasterizer_set_debug_object_name(widget_pixel_shaders[i], rasterizer_widget_name[i]);
+	}
+
+	D3D11_BUFFER_DESC desc;
+	desc.ByteWidth = 4 * sizeof(s_widget_vertex);
+	desc.Usage = D3D11_USAGE_DYNAMIC;
+	desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+	desc.CPUAccessFlags = D3D11_CPU_ACCESS_WRITE;
+	desc.MiscFlags = 0;
+	desc.StructureByteStride = 0;
+	HRESULT result = global_d3d->CreateBuffer(&desc, NULL, &widget_vertices_buffer);
+	success = success && result >= 0;
+	if (!success)
+		rasterizer_dx11_error(result, "global_d3d->CreateBuffer(&desc, NULL, &vertices_buffer)");
+}
+
+void rasterizer_widget_draw_quad(
+	real_point3d const *points,
+	real_vector2d const *texcoords,
+	real_vector2d const *secondary_texcoords,
+	unsigned long const *colors)
+{
+	match_assert(THIS_FILE, 842, points);
+	match_assert(THIS_FILE, 843, texcoords);
+	match_assert(THIS_FILE, 844, global_d3d_device);
+
+	s_widget_vertex vertices[4];
+	for (long i = 0; i < 4; i++)
+	{
+		vertices[i].position = points[i];
+		vertices[i].texcoord.x = texcoords[i].i;
+		vertices[i].texcoord.y = texcoords[i].j;
+		vertices[i].color = colors[i];
+	}
+	rasterizer_submit_primitive_up(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(s_widget_vertex), widget_vertices_buffer);
 }

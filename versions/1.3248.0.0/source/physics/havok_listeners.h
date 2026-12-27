@@ -1,6 +1,7 @@
 #pragma once
 
 class hkEntity;
+class hkCollidable;
 class hkWorldPairwiseBackstepFilter;
 struct hkContactPointAddedEvent;
 struct hkContactPointRemovedEvent;
@@ -15,6 +16,8 @@ public:
 	virtual void entityDeactivatedCallback(hkEntity *entity);
 	virtual void entityActivatedCallback(hkEntity *entity);
 
+	void clear_deactivated_entity_queue();
+	hkEntity *dequeue_deactivated_entity();
 	void activate_deactivated_entity_queue();
 	void deactivate_deactivated_entity_queue();
 	bool is_deactivated_entity_queue_empty();
@@ -25,11 +28,20 @@ public:
 	static void dispose_from_old_map();
 
 private:
+	virtual bool should_backstep(hkCollidable const *collidable_a, hkCollidable const *collidable_b) const;
+	void queue_deactivated_entity(hkEntity *entity);
+
 	// Layout inferred from the MCC listener's activation and queue operations.
 	void *m_collision_listener_vtable;
-	hkEntity **m_deactivated_entities;
-	long m_deactivated_entity_count;
-	long m_deactivated_entity_capacity;
+	struct s_entity_queue
+	{
+		hkEntity **entries;
+		long count;
+		unsigned long capacity_and_flags;
+
+		// Provisional name for the external array growth call.
+		void reserve_more(long element_size);
+	} m_deactivated_entity_array;
 	long m_deactivated_entity_current_queue_index;
 	bool m_deactivated_entity_queue_active;
 	__declspec(align(8)) unsigned char m_world_pairwise_backstep_filter[0x18];

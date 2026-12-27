@@ -85,6 +85,7 @@ static short king_hill_indices[k_maximum_hills];
 
 /* ---------- code */
 
+
 void c_king_engine::player_activated(long player_index) const
 {
 	s_game_engine_event_data event_data;
@@ -687,3 +688,49 @@ long c_king_engine::get_simulation_entity_type() const
 void c_king_engine::promote_to_simulation_authority() const
 {
 }
+
+#pragma push_macro("memset")
+#undef memset
+
+bool c_king_engine::initialize_for_new_map() const
+{
+	scenario *scenario = global_scenario_get();
+	short netpoint_index;
+
+	king_globals = &game_engine_globals->king_globals;
+	memset(king_globals, 0, sizeof(s_king_globals));
+	king_hill_count = 0;
+
+	for (netpoint_index = 0; netpoint_index < scenario->netgame_flags.count; netpoint_index++)
+	{
+		scenario_netpoint *netpoint = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_flags, netpoint_index, scenario_netpoint);
+		bool already_in_list = false;
+		short index;
+
+		if (netpoint->type < _netpoint_type_hill_first || netpoint->type > _netpoint_type_hill_last)
+		{
+			continue;
+		}
+
+		for (index = 0; index < king_hill_count; index++)
+		{
+			if (king_hill_indices[index] == netpoint->type - _netpoint_type_hill_first)
+			{
+				already_in_list = true;
+				break;
+			}
+		}
+
+		if (already_in_list)
+		{
+			continue;
+		}
+
+		king_hill_indices[king_hill_count] = netpoint->type - _netpoint_type_hill_first;
+		king_hill_count++;
+	}
+
+	return true;
+}
+
+#pragma pop_macro("memset")

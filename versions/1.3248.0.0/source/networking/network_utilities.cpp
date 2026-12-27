@@ -27,6 +27,8 @@ NETWORK_UTILITIES.CPP
 #include "scenario/scenario.h"
 #include "shell/shell.h"
 #include "shell/shell_xbox.h"
+#include "simulation/simulation.h"
+#include "simulation/simulation_world.h"
 #include "tag_files/tag_files.h"
 #include "tag_files/tag_groups.h"
 #include "text/draw_string.h"
@@ -83,6 +85,8 @@ char const *k_network_executable_type_strings[k_network_executable_type_count] =
 bool g_bandwidth_profiler = false;
 bool g_bandwidth_profiler_initialized = false;
 s_bandwidth_profiler_globals g_bandwidth_profiler_globals;
+
+real draw_string_get_hud_scale(real scale);
 
 /* ---------- public code */
 
@@ -471,4 +475,62 @@ int __cdecl bandwidth_qsort_compare(
 void bandwidth_profiler_set_outgoing(bool outgoing)
 {
 	g_bandwidth_profiler_globals.direction = outgoing ? 0 : 1;
+}
+
+void bandwidth_profiler_render(
+	void)
+{
+	if (g_bandwidth_profiler_initialized && g_bandwidth_profiler)
+	{
+		c_static_string<3072> temp_string;
+		rectangle2d bounds = { 0 };
+		short tab_stop = (short)(draw_string_get_hud_scale(1.0f) * 500.0f);
+
+		draw_string_reset_state();
+		draw_string_set_tab_stops(&tab_stop, 1);
+		rasterizer_get_resolution(&bounds);
+		bounds.x0 += 20;
+		bounds.y0 = (short)(2 * bounds.y1 / 3);
+
+		s_bandwidth_profiler_element entries[k_bandwidth_usage_type_count];
+		for (long usage_type = 0; usage_type < k_bandwidth_usage_type_count; usage_type++)
+		{
+			entries[usage_type].usage_type = (e_bandwidth_usage_type)usage_type;
+			entries[usage_type].bandwidth_kbps = g_bandwidth_profiler_globals.bandwidth[usage_type].average_values_per_second() / 1024.0f;
+		}
+
+		qsort(entries, k_bandwidth_usage_type_count, sizeof(s_bandwidth_profiler_element), bandwidth_qsort_compare);
+
+		for (long index = 0; index < k_bandwidth_usage_type_count; index++)
+		{
+			// Read both fields before rejecting a zero bandwidth entry.
+			s_bandwidth_profiler_element volatile const &entry = entries[index];
+			real kbps = entry.bandwidth_kbps;
+			e_bandwidth_usage_type type_index = entry.usage_type;
+			if (kbps > 0.0f)
+			{
+				if (type_index == _bandwidth_usage_type_motion)
+					temp_string.append_print("[motion] :|t%4.2fkbps|n", kbps);
+				else if (type_index == _bandwidth_usage_type_prediction)
+					temp_string.append_print("[prediction] :|t%4.2fkbps|n", kbps);
+				else if (type_index == _bandwidth_usage_type_message)
+					temp_string.append_print("[message] :|t%4.2fkbps|n", kbps);
+				else if (long event_index = type_index - _bandwidth_usage_type_simulation_event;
+					(unsigned long)event_index <= _bandwidth_usage_type_simulation_entity_creation - _bandwidth_usage_type_simulation_event - 1)
+					temp_string.append_print("[event:%s] :|t%4.2fkbps|n",
+						simulation_get_world()->get_event_handler()->get_event_type_name(event_index), kbps);
+				else if (long creation_index = type_index - _bandwidth_usage_type_simulation_entity_creation;
+					(unsigned long)creation_index <= _bandwidth_usage_type_simulation_entity_update - _bandwidth_usage_type_simulation_entity_creation - 1)
+					temp_string.append_print("[entity:creation:%s] :|t%4.2fkbps|n",
+						simulation_get_world()->get_entity_database()->get_entity_type_name(creation_index), kbps);
+				else if (long update_index = type_index - _bandwidth_usage_type_simulation_entity_update;
+					(unsigned long)update_index <= k_bandwidth_usage_type_count - _bandwidth_usage_type_simulation_entity_update - 1)
+					temp_string.append_print("[entity:update:%s] :|t%4.2fkbps|n",
+						simulation_get_world()->get_entity_database()->get_entity_type_name(update_index), kbps);
+			}
+		}
+
+		rasterizer_draw_string_lite(&bounds, temp_string.get_string());
+		draw_string_reset_state();
+	}
 }

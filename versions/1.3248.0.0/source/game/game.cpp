@@ -195,6 +195,18 @@ struct s_game_system
 
 int __cdecl sort_controllers_ascending(void const *p1, void const *p2);
 
+void determinism_debug_manager_initialize(void);
+void determinism_debug_manager_dispose(void);
+void determinism_debug_manager_initialize_for_new_map(void);
+void determinism_debug_manager_dispose_from_old_map(void);
+void game_incidents_initialize(void);
+void game_incidents_dispose(void);
+void game_incidents_initialize_for_new_map(void);
+void game_incidents_dispose_from_old_map(void);
+void ice_cream_flavor_initialize(void);
+void ice_cream_flavor_dispose(void);
+void ice_cream_flavor_initialize_for_new_map(void);
+void ice_cream_flavor_dispose_from_old_map(void);
 /* ---------- globals */
 
 char const *global_campaign_difficulty_level_names[] =
@@ -227,8 +239,13 @@ static profile_section profile_game_update = { "game_update", NONE, true };
 static long g_cluster_activation_reason[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 static game_globals_storage *game_globals;
 
+void halo_frame_interpolator_initialize(void);
+void halo_frame_interpolator_dispose(void);
+void game_campaign_results_stat_initialize(void);
+
 static s_game_system const g_game_systems[] =
 {
+	{ "determinism_debug_manager", determinism_debug_manager_initialize, determinism_debug_manager_dispose, determinism_debug_manager_initialize_for_new_map, determinism_debug_manager_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "transport", transport_initialize, transport_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
 	{ "network_remote_reporting", network_remote_reporting_initialize, network_remote_reporting_dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
 	{ "runtime_state", runtime_state_initialize, runtime_state_dispose, runtime_state_initialize_for_new_map, runtime_state_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
@@ -284,6 +301,7 @@ static s_game_system const g_game_systems[] =
 	{ "interface", interface_initialize, interface_dispose, interface_initialize_for_new_map, interface_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "cheats", cheats_initialize, cheats_dispose, cheats_initialize_for_new_map, cheats_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "cinematic", cinematic_initialize, cinematic_dispose, cinematic_initialize_for_new_map, cinematic_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
+	{ "game_incidents", game_incidents_initialize, game_incidents_dispose, game_incidents_initialize_for_new_map, game_incidents_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "hs", hs_initialize, hs_dispose, hs_initialize_for_new_map, hs_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "recorded_animations", recorded_animations_initialize, recorded_animations_dispose, recorded_animations_initialize_for_new_map, recorded_animations_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "debug_menu", debug_menu_initialize, debug_menu_dispose, debug_menu_initialize_for_new_map, debug_menu_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
@@ -298,6 +316,7 @@ static s_game_system const g_game_systems[] =
 	{ "data_mine", data_mine_initialize, data_mine_dispose, data_mine_initialize_for_new_map, data_mine_dispose_from_old_map, data_mine_initialize_for_new_structure_bsp, data_mine_dispose_from_old_structure_bsp, NULL, NULL, NULL },
 	{ "game_save", game_save_initialize, game_save_dispose, game_save_initialize_for_new_map, game_save_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "achievement_manager", achievement_manager::initialize, achievement_manager::dispose, NULL, NULL, NULL, NULL, NULL, NULL, NULL },
+	{ "ice_cream_flavor", ice_cream_flavor_initialize, ice_cream_flavor_dispose, ice_cream_flavor_initialize_for_new_map, ice_cream_flavor_dispose_from_old_map, NULL, NULL, NULL, NULL, NULL },
 	{ "editor", editor_initialize, editor_dispose, editor_initialize_for_new_map, editor_dispose_from_old_map, editor_initialize_for_new_structure_bsp, editor_dispose_from_old_structure_bsp, NULL, NULL, NULL },
 };
 
@@ -306,6 +325,41 @@ static real const k_game_finished_time = 7.0f;
 static real const k_game_finished_disable_sound_time = 2.0f;
 
 /* ---------- code */
+
+#pragma push_macro("memset")
+#undef memset
+void game_initialize(void)
+{
+	game_state_initialize();
+	game_globals = (game_globals_storage *)game_state_malloc("game globals", NULL, sizeof(game_globals_storage));
+	memset(game_globals, 0, sizeof(game_globals_storage));
+	game_globals->active_structure_bsp_index = NONE;
+	real_math_reset_precision();
+
+	for (long system_index = 0; system_index < NUMBEROF(g_game_systems); system_index++)
+	{
+		system_debug_memory_internal(csnzprintf(temporary, sizeof(temporary), "before initializing %s", g_game_systems[system_index].name), THIS_FILE, 499);
+		match_assert(THIS_FILE, 501, g_game_systems[system_index].initialize_proc);
+		g_game_systems[system_index].initialize_proc();
+		system_debug_memory_internal(csnzprintf(temporary, sizeof(temporary), "after initializing %s", g_game_systems[system_index].name), THIS_FILE, 504);
+	}
+	game_campaign_results_stat_initialize();
+	halo_frame_interpolator_initialize();
+}
+
+#pragma pop_macro("memset")
+
+void game_dispose(void)
+{
+	game_globals = NULL;
+
+	for (long system_index = NUMBEROF(g_game_systems) - 1; system_index >= 0; system_index--)
+	{
+		match_assert(THIS_FILE, 530, g_game_systems[system_index].dispose_proc);
+		g_game_systems[system_index].dispose_proc();
+	}
+	halo_frame_interpolator_dispose();
+}
 
 short game_get_active_structure_bsp_index(void)
 {
@@ -480,6 +534,11 @@ bool game_is_multiplayer(void)
 bool game_is_campaign(void)
 {
 	return game_options_get()->game_mode == _game_mode_campaign;
+}
+
+bool game_is_cooperative(void)
+{
+	return game_is_campaign() && game_options_get()->campaign_is_cooperative;
 }
 
 bool game_is_playtest(void)
