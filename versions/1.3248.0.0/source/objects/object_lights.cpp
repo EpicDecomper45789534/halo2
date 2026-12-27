@@ -161,6 +161,38 @@ bool debug_object_lights = false;
 
 /* ---------- code */
 
+real object_get_self_illumination(long object_index)
+{
+	object_datum const *object = object_get(object_index);
+	real self_illumination = 0.0f;
+	s_object_attachment *object_attachment_references;
+	long attachment_count;
+
+	object_attachment_references = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 206, object)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+
+	for (long attachment_index = 0; attachment_index < attachment_count; attachment_index++)
+	{
+		if (object_attachment_references[attachment_index].attachment_type == _object_attachment_type_light && object_attachment_references[attachment_index].attachment_index != NONE)
+		{
+			light_datum *light = DATUM_GET(light_data, object_attachment_references[attachment_index].attachment_index, light_datum);
+
+			self_illumination += real_rgb_color_brightness(&light->state.diffuse_color);
+		}
+	}
+
+	if (object->object.first_child_object_index != NONE)
+	{
+		self_illumination += object_get_self_illumination(object->object.first_child_object_index);
+	}
+
+	if (object->object.next_object_index != NONE)
+	{
+		self_illumination += object_get_self_illumination(object->object.next_object_index);
+	}
+
+	return self_illumination;
+}
+
 long lights_distant_lighting_from_geometry(geometry_lightmap_lookup &geometry, render_radiosity *radiosity, unsigned long flags, bool ignore_transparent_surfaces);
 
 inline bool sample_lightmap(

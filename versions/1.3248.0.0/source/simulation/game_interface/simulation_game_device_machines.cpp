@@ -38,6 +38,46 @@ long c_simulation_device_entity_definition::state_data_size()
 	return sizeof(s_simulation_device_state_data);
 }
 
+unsigned long c_simulation_device_entity_definition::handle_object_update(
+	long device_index,
+	unsigned long update_mask,
+	long state_data_size,
+	void *state_data)
+{
+	s_simulation_device_state_data *device_state_data = (s_simulation_device_state_data *)state_data;
+	device_datum *device = device_get(device_index);
+	unsigned long update_mask_written = 0;
+	unsigned long object_update_mask;
+
+	match_assert(THIS_FILE, 149, (update_mask & ~MASK(k_simulation_device_update_flag_count))==0);
+	match_assert(THIS_FILE, 150, state_data_size==sizeof(struct s_simulation_device_state_data));
+	match_assert(THIS_FILE, 151, state_data);
+
+	object_update_mask = update_mask & MASK(k_simulation_object_update_flag_count);
+	update_mask_written |= object_handle_update(device_index, object_update_mask, &device_state_data->object);
+
+	if (TEST_BIT(update_mask, _simulation_device_update_position_bit))
+	{
+		if (device_state_data->position != device->device.position)
+		{
+			device_state_data->position = device->device.position;
+			SET_FLAG(update_mask_written, _simulation_device_update_position_bit, true);
+		}
+	}
+
+	if (TEST_BIT(update_mask, _simulation_device_update_position_group_position_bit) && device->device.position_group_index != NONE)
+	{
+		device_group_datum *device_group = device_group_get(device->device.position_group_index);
+		if (device_state_data->position_group_position != device_group->desired_value)
+		{
+			device_state_data->position_group_position = device_group->desired_value;
+			SET_FLAG(update_mask_written, _simulation_device_update_position_group_position_bit, true);
+		}
+	}
+
+	return update_mask_written;
+}
+
 void c_simulation_device_entity_definition::apply_object_update(
 	long device_index,
 	unsigned long update_mask,

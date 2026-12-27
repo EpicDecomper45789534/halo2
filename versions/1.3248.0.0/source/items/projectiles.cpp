@@ -71,6 +71,9 @@ enum
 
 /* ---------- prototypes */
 
+static void projectile_set_action(long projectile_index, short action);
+void projectile_adjust_for_angular_velocity_change(long object_index);
+long projectile_get_tracer_contrail_index(long projectile_index);
 void projectile_get_effects(real_point3d const *origin, projectile_definition *projectile_definition, e_effect_type effect_type, c_global_material_type material_type, long *base_effect_index, long *sweetener_effect_index, long *secondary_effect_index, long *base_sound_index, long *sweetener_sound_index, long *secondary_sound_index);
 
 /* ---------- globals */
@@ -100,6 +103,13 @@ static profile_section projectile_collision_section = { "projectile_collision", 
 
 /* ---------- code */
 
+void projectile_kill_tracer(long projectile_index)
+{
+	projectile_datum *projectile = projectile_get(projectile_index);
+
+	projectile->projectile.flags.set(_projectile_tracer_bit, false);
+}
+
 void projectiles_delete_all(void)
 {
 	if (!game_is_predicted())
@@ -119,124 +129,25 @@ bool projectile_targeting_data_valid(s_projectile_targeting_data const *targetin
 	return targeting_data->object_index != NONE && object_try_and_get_and_verify_type(targeting_data->object_index, _object_mask_all) != NULL;
 }
 
-bool dangerous_projectiles_near_player(long *dangerous_object_index)
+void projectile_set_targeting_data(long projectile_object_index, s_projectile_targeting_data *targeting_data)
 {
-	c_object_iterator<projectile_datum> iterator;
+	projectile_datum *projectile = projectile_get(projectile_object_index);
 
-	iterator.begin(_object_mask_projectile, 0);
-	while (iterator.next())
-	{
-		*dangerous_object_index = iterator.get_index();
-		return true;
-	}
-
-	return false;
+	projectile->projectile.targeting_data = *targeting_data;
 }
 
-void projectile_material_detonation_effect(long projectile_definition_index, real_point3d const *projectile_origin, real_vector3d const *projectile_forward, s_damage_owner const *damage_owner, c_global_material_type hit_global_material, real_vector3d const *hit_normal)
+void projectile_set_as_boarding(long projectile_index)
 {
-	projectile_definition *projectile_definition = projectile_definition_get(projectile_definition_index);
-	long effects[3];
-	long sounds[3];
-	location computed_location;
+	projectile_datum *projectile = projectile_get(projectile_index);
 
-	scenario_location_from_point(&computed_location, projectile_origin);
-	projectile_get_effects(
-		projectile_origin,
-		projectile_definition,
-		_material_effect_impact,
-		hit_global_material,
-		&effects[0],
-		&effects[1],
-		&effects[2],
-		&sounds[0],
-		&sounds[1],
-		&sounds[2]);
-
-	for (long effect_index_index = 0; effect_index_index < NUMBEROF(effects); effect_index_index++)
-	{
-		long effect_index = effects[effect_index_index];
-
-		if (effect_index != NONE)
-		{
-			s_effect_vector effect_vectors[6];
-
-			match_assert(THIS_FILE, 2841, projectile_origin);
-			match_assert(THIS_FILE, 2842, projectile_forward);
-			match_assert(THIS_FILE, 2843, hit_normal);
-
-			build_common_effect_vectors(projectile_origin, projectile_forward, hit_normal, effect_vectors);
-			effect_new_unattached_from_markers_lite(effect_index, damage_owner, NUMBEROF(effect_vectors), effect_vectors, _effect_deterministic);
-		}
-	}
-
-	for (long sound_index_index = 0; sound_index_index < NUMBEROF(sounds); sound_index_index++)
-	{
-		long sound_index = sounds[sound_index_index];
-
-		if (sound_index != NONE)
-		{
-			s_sound_location sound_location;
-
-			sound_location.position = *projectile_origin;
-			sound_location.quantized_forward = game_sound_quantize_normal3d(projectile_forward);
-			sound_location.translational_velocity = *global_zero_vector3d;
-			sound_location.game_location = computed_location;
-			unattached_impulse_sound_new(sound_index, &sound_location, 1.0f);
-		}
-	}
+	projectile->projectile.flags.set(_projectile_boarding_bit, true);
 }
 
-void projectile_get_effects(real_point3d const *origin, projectile_definition *projectile_definition, e_effect_type effect_type, c_global_material_type material_type, long *base_effect_index, long *sweetener_effect_index, long *secondary_effect_index, long *base_sound_index, long *sweetener_sound_index, long *secondary_sound_index)
+void projectile_make_tracer(long projectile_index)
 {
-	match_assert(THIS_FILE, 3202, projectile_definition);
+	projectile_datum *projectile = projectile_get(projectile_index);
 
-	long material_effects_index = projectile_definition->object.material_effects.index;
-
-	if (material_effects_index != NONE)
-	{
-		material_effect_find_effects(
-			false,
-			origin,
-			material_effects_index,
-			k_global_material_type_invalid,
-			material_type,
-			effect_type,
-			_small_sweetener,
-			base_sound_index,
-			base_effect_index,
-			sweetener_sound_index,
-			sweetener_effect_index,
-			secondary_sound_index,
-			secondary_effect_index);
-	}
-	else
-	{
-		if (base_effect_index)
-		{
-			*base_effect_index = NONE;
-		}
-		if (sweetener_effect_index)
-		{
-			*sweetener_effect_index = NONE;
-		}
-		if (secondary_effect_index)
-		{
-			*secondary_effect_index = NONE;
-		}
-		if (base_sound_index)
-		{
-			*base_sound_index = NONE;
-		}
-		if (sweetener_sound_index)
-		{
-			*sweetener_sound_index = NONE;
-		}
-		if (secondary_sound_index)
-		{
-			*secondary_sound_index = NONE;
-		}
-	}
+	projectile->projectile.flags.set(_projectile_tracer_bit, true);
 }
 
 bool projectile_aim_ballistic(
@@ -423,4 +334,206 @@ bool projectile_aim_ballistic(
 	}
 
 	return aiming_successful;
+}
+
+bool projectile_aim_linear(
+	real base_velocity,
+	real_point3d const *origin,
+	real_point3d const *target_point,
+	real_vector3d *result_aim_vector,
+	real *result_velocity,
+	real *result_time,
+	real *result_distance);
+
+bool dangerous_projectiles_near_player(long *dangerous_object_index)
+{
+	c_object_iterator<projectile_datum> iterator;
+
+	iterator.begin(_object_mask_projectile, 0);
+	while (iterator.next())
+	{
+		*dangerous_object_index = iterator.get_index();
+		return true;
+	}
+
+	return false;
+}
+
+void projectile_hide(long projectile_index)
+{
+	projectile_set_action(projectile_index, _projectile_action_disappear);
+}
+
+static void projectile_set_action(long projectile_index, short action)
+{
+	projectile_datum *projectile = projectile_get(projectile_index);
+
+	if (action > projectile->projectile.action)
+	{
+		projectile->projectile.action = action;
+	}
+}
+
+void projectile_adjust_for_angular_velocity_change(long object_index)
+{
+	projectile_datum *projectile = projectile_get(object_index);
+	real_vector3d angular_velocity_axis = projectile->object.angular_velocity;
+	real angular_velocity_magnitude = normalize3d(&angular_velocity_axis);
+
+	if (angular_velocity_magnitude > _real_epsilon)
+	{
+		real angle = game_tick_length() * angular_velocity_magnitude;
+
+		projectile->projectile.flags.set(_projectile_has_nonzero_angular_velocity_bit, true);
+		projectile->projectile.rotation_axis = angular_velocity_axis;
+		projectile->projectile.rotation_sine = sine(angle);
+		projectile->projectile.rotation_cosine = cosine(angle);
+	}
+	else
+	{
+		projectile->projectile.flags.set(_projectile_has_nonzero_angular_velocity_bit, false);
+		projectile->projectile.rotation_sine = 0.0f;
+		projectile->projectile.rotation_cosine = 1.0f;
+	}
+}
+
+void projectile_material_detonation_effect(long projectile_definition_index, real_point3d const *projectile_origin, real_vector3d const *projectile_forward, s_damage_owner const *damage_owner, c_global_material_type hit_global_material, real_vector3d const *hit_normal)
+{
+	projectile_definition *projectile_definition = projectile_definition_get(projectile_definition_index);
+	long effects[3];
+	long sounds[3];
+	location computed_location;
+
+	scenario_location_from_point(&computed_location, projectile_origin);
+	projectile_get_effects(
+		projectile_origin,
+		projectile_definition,
+		_material_effect_impact,
+		hit_global_material,
+		&effects[0],
+		&effects[1],
+		&effects[2],
+		&sounds[0],
+		&sounds[1],
+		&sounds[2]);
+
+	for (long effect_index_index = 0; effect_index_index < NUMBEROF(effects); effect_index_index++)
+	{
+		long effect_index = effects[effect_index_index];
+
+		if (effect_index != NONE)
+		{
+			s_effect_vector effect_vectors[6];
+
+			match_assert(THIS_FILE, 2841, projectile_origin);
+			match_assert(THIS_FILE, 2842, projectile_forward);
+			match_assert(THIS_FILE, 2843, hit_normal);
+
+			build_common_effect_vectors(projectile_origin, projectile_forward, hit_normal, effect_vectors);
+			effect_new_unattached_from_markers_lite(effect_index, damage_owner, NUMBEROF(effect_vectors), effect_vectors, _effect_deterministic);
+		}
+	}
+
+	for (long sound_index_index = 0; sound_index_index < NUMBEROF(sounds); sound_index_index++)
+	{
+		long sound_index = sounds[sound_index_index];
+
+		if (sound_index != NONE)
+		{
+			s_sound_location sound_location;
+
+			sound_location.position = *projectile_origin;
+			sound_location.quantized_forward = game_sound_quantize_normal3d(projectile_forward);
+			sound_location.translational_velocity = *global_zero_vector3d;
+			sound_location.game_location = computed_location;
+			unattached_impulse_sound_new(sound_index, &sound_location, 1.0f);
+		}
+	}
+}
+
+bool projectile_handle_parent_destroyed(long projectile_index)
+{
+	projectile_datum *projectile = projectile_get(projectile_index);
+
+	match_assert(THIS_FILE, 2990, projectile->object.parent_object_index != NONE);
+
+	projectile->projectile.arming_time = 1.0f;
+	projectile->projectile.detonation_timer = 1.0f;
+	projectile->projectile.flags.set(_projectile_attached_bit, false);
+	object_detach(projectile_index);
+
+	return true;
+}
+
+long projectile_get_tracer_contrail_index(long projectile_index)
+{
+	projectile_datum *projectile = projectile_get(projectile_index);
+	long contrail_index = NONE;
+
+	if (projectile->projectile.tracer_attachment_index_index != NONE)
+	{
+		long attachment_count;
+		s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(projectile_index, projectile, &match_assert_return(THIS_FILE, 2897, projectile)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+
+		if (projectile->projectile.tracer_attachment_index_index >= 0 &&
+			projectile->projectile.tracer_attachment_index_index < attachment_count &&
+			attachments[projectile->projectile.tracer_attachment_index_index].attachment_type == _object_attachment_type_contrail)
+		{
+			contrail_index = attachments[projectile->projectile.tracer_attachment_index_index].attachment_index;
+		}
+	}
+
+	return contrail_index;
+}
+
+void projectile_get_effects(real_point3d const *origin, projectile_definition *projectile_definition, e_effect_type effect_type, c_global_material_type material_type, long *base_effect_index, long *sweetener_effect_index, long *secondary_effect_index, long *base_sound_index, long *sweetener_sound_index, long *secondary_sound_index)
+{
+	match_assert(THIS_FILE, 3202, projectile_definition);
+
+	long material_effects_index = projectile_definition->object.material_effects.index;
+
+	if (material_effects_index != NONE)
+	{
+		material_effect_find_effects(
+			false,
+			origin,
+			material_effects_index,
+			k_global_material_type_invalid,
+			material_type,
+			effect_type,
+			_small_sweetener,
+			base_sound_index,
+			base_effect_index,
+			sweetener_sound_index,
+			sweetener_effect_index,
+			secondary_sound_index,
+			secondary_effect_index);
+	}
+	else
+	{
+		if (base_effect_index)
+		{
+			*base_effect_index = NONE;
+		}
+		if (sweetener_effect_index)
+		{
+			*sweetener_effect_index = NONE;
+		}
+		if (secondary_effect_index)
+		{
+			*secondary_effect_index = NONE;
+		}
+		if (base_sound_index)
+		{
+			*base_sound_index = NONE;
+		}
+		if (sweetener_sound_index)
+		{
+			*sweetener_sound_index = NONE;
+		}
+		if (secondary_sound_index)
+		{
+			*secondary_sound_index = NONE;
+		}
+	}
 }

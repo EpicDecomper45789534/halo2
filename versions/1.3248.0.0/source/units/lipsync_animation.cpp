@@ -97,6 +97,34 @@ static profile_section profile_section_animation_apply_lipsync_data = { "animati
 
 /* ---------- public code */
 
+bool unit_is_recieving_lipsync_data(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 33, unit)->unit.animation_storage);
+
+	return unit_animation_data->lipsync_data.sound_definition_index != NONE;
+}
+
+bool unit_can_animate_lipsync(long unit_index)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 42, unit)->unit.animation_storage);
+
+	return unit_animation_data->lipsync_data.mouth_phoneme_animation_id.valid();
+}
+
+void unit_lipsync_notify_sound_ending(long unit_index, long sound_definition_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 78, unit)->unit.animation_storage);
+	s_lipsync_packed_data *lipsync = &unit_animation_data->lipsync_data;
+
+	if (lipsync->sound_definition_index == sound_definition_index)
+	{
+		lipsync->sound_definition_index = NONE;
+	}
+}
+
 void lipsync_pack_track_data(s_lipsync_packed_data *packed_data, long slot_index, long track_index, real track_weight)
 {
 	match_assert(THIS_FILE, 180, slot_index>=0 && slot_index<k_lipsync_total_slots);
@@ -136,5 +164,50 @@ void lipsync_unpack_key_data(s_lipsync_header const *header, s_lipsync_key const
 	{
 		*time = key->time * header->inverse_key_time_scale;
 		*weight = key->weight * k_inverse_key_weight_scale;
+	}
+}
+
+void lipsync_animation_render_debug(long unit_index, bool verbose)
+{
+	unit_datum const *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation_data = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 622, unit)->unit.animation_storage);
+	long const max_text_length = 512;
+	char tempstring[max_text_length];
+	real_point3d head_point;
+
+	unit_get_head_position(unit_index, &head_point);
+
+	if (unit_animation_data->lipsync_data.speak_scale > k_minimum_speak_scale)
+	{
+		bool can_animate = false;
+
+		if (unit_animation_data->lipsync_data.mouth_phoneme_animation_id.valid())
+		{
+			csnzprintf(tempstring, max_text_length, ":0 \r\n");
+			can_animate = true;
+		}
+		else
+		{
+			csnzprintf(tempstring, max_text_length, ":( \r\n");
+			can_animate = false;
+		}
+
+		if (verbose)
+		{
+			csnzappendf(tempstring, max_text_length, "time= %.03f\r\n", unit_animation_data->lipsync_data.time);
+
+			for (long slot_index = 0; slot_index < k_lipsync_total_slots; slot_index++)
+			{
+				long index;
+				real weight;
+
+				lipsync_unpack_track_data(&unit_animation_data->lipsync_data, slot_index, &index, &weight);
+				csnzappendf(tempstring, max_text_length, "%i  %0.03f \r\n", index, weight);
+			}
+
+			csnzappendf(tempstring, max_text_length, "speak scale= %1.03f \r\n", unit_animation_data->lipsync_data.speak_scale);
+		}
+
+		render_debug_string_at_point(&head_point, tempstring, can_animate ? global_real_argb_green : global_real_argb_red);
 	}
 }

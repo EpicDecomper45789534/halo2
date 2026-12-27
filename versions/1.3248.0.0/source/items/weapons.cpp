@@ -72,6 +72,8 @@ static real const k_weapon_locking_time = 0.5f;
 
 /* ---------- prototypes */
 
+bool weapon_owner_submit_reload_action(long weapon_index, short magazine_index);
+string_id weapon_barrel_get_marker_name(long weapon_index, long barrel_index);
 #ifdef DEBUG
 weapon_barrel *weapon_barrel_get(weapon_datum *weapon, short barrel_index);
 weapon_trigger *weapon_trigger_get(weapon_datum *weapon, short trigger_index);
@@ -84,6 +86,9 @@ weapon_magazine *weapon_magazine_get(weapon_datum *weapon, short magazine_index)
 long weapon_get_effect_object_index(long weapon_index);
 void weapon_magazine_finish_reload(long weapon_index, short magazine_index, bool interrupted);
 void weapon_barrel_clear_empty_click_bit(long weapon_index, short barrel_index);
+long weapon_effect_new(long weapon_index, long effect_index, long effect_definition_index, real effect_scale, real effect_error);
+void weapon_reset(long weapon_index);
+bool weapon_set_state(long weapon_index, long new_state, bool immediate);
 void weapon_magazine_set_state(long weapon_index, short magazine_index, short magazine_state);
 
 /* ---------- globals */
@@ -91,6 +96,54 @@ void weapon_magazine_set_state(long weapon_index, short magazine_index, short ma
 static profile_section weapon_update_section = { "weapon_update", NONE, true };
 
 /* ---------- code */
+
+bool weapon_owner_submit_reload_action(long weapon_index, short magazine_index)
+{
+	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+	bool reloading = false;
+
+	if (owner_unit_index != NONE)
+	{
+		bool primary_weapon = weapon_index == unit_get_current_primary_weapon(owner_unit_index);
+		bool secondary_weapon = weapon_index == unit_get_current_secondary_weapon(owner_unit_index);
+
+		if (primary_weapon || secondary_weapon)
+		{
+			if (magazine_index == _weapon_magazine_primary)
+			{
+				reloading = unit_action_submit(owner_unit_index, primary_weapon ? _unit_action_primary_weapon_primary_reload : _unit_action_secondary_weapon_primary_reload);
+			}
+			else if (magazine_index == _weapon_magazine_secondary)
+			{
+				reloading = unit_action_submit(owner_unit_index, primary_weapon ? _unit_action_primary_weapon_secondary_reload : _unit_action_secondary_weapon_secondary_reload);
+			}
+		}
+	}
+
+	return reloading;
+}
+
+void weapon_unready(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+
+	weapon->weapon.control_flags.clear();
+	weapon_reset(weapon_index);
+}
+
+bool weapon_stop_put_away(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	bool stopped_put_away = false;
+
+	if (weapon->weapon.state == _weapon_state_put_away)
+	{
+		weapon_set_state(weapon_index, _weapon_state_idle, true);
+		stopped_put_away = true;
+	}
+
+	return stopped_put_away;
+}
 
 long weapon_get_rounds_loaded(long weapon_index, long magazine_index)
 {
@@ -105,6 +158,72 @@ long weapon_get_rounds_inventory(long weapon_index, long magazine_index, bool th
 long weapon_get_rounds_total(long weapon_index, long magazine_index, bool this_weapon_only)
 {
 	return weapon_get_rounds_loaded(weapon_index, magazine_index) + weapon_get_rounds_inventory(weapon_index, magazine_index, this_weapon_only);
+}
+
+bool weapon_is_controlled_by_player(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	bool controlled_by_player = false;
+
+	if (weapon->item.flags.test(_item_belongs_to_player_bit))
+	{
+		controlled_by_player = true;
+	}
+	else if (weapon->object.parent_object_index != NONE)
+	{
+		object_datum *parent = object_get(weapon->object.parent_object_index);
+
+		if (parent->object.object_identifier.get_type() == _object_type_vehicle)
+		{
+			unit_datum *vehicle = (unit_datum *)parent;
+
+			if (vehicle->unit.weapon_control_unit_index != NONE)
+			{
+				unit_datum *gunner = unit_get(vehicle->unit.weapon_control_unit_index);
+
+				if (gunner->unit.player_index != NONE)
+				{
+					controlled_by_player = true;
+				}
+			}
+		}
+	}
+
+	return controlled_by_player;
+}
+
+void weapon_set_power(long weapon_index, real power)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+
+	if (power != weapon->weapon.desired_power)
+	{
+		weapon->weapon.flags.set(_weapon_power_changing_bit, false);
+	}
+
+	weapon->weapon.desired_power = power;
+	object_wake(weapon_index);
+}
+
+bool weapon_useful(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	bool useful = true;
+
+	if (weapon->weapon.age >= 1.0f)
+	{
+		useful = false;
+	}
+
+	return useful;
+}
+
+bool weapon_overcharged(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+
+	return weapon->weapon.triggers[_weapon_trigger_primary].state == _trigger_state_charging
+		|| weapon->weapon.triggers[_weapon_trigger_primary].state == _trigger_state_charged;
 }
 
 bool weapon_is_dual_wielded(long weapon_index)
@@ -127,6 +246,72 @@ bool weapon_is_dual_wielded(long weapon_index)
 	return dual_wielded;
 }
 
+bool weapon_get_trigger_position(long weapon_index, short barrel_index, real_point3d *gun_position)
+{
+	bool result = false;
+	long weapon_object_index = weapon_get_effect_object_index(weapon_index);
+	object_marker markers[MAXIMUM_MARKERS_PER_OBJECT];
+	short marker_count;
+	string_id barrel_marker_name = weapon_barrel_get_marker_name(weapon_index, barrel_index);
+
+	match_assert(THIS_FILE, 3751, (barrel_index >= 0) && (barrel_index < k_weapon_barrel_count));
+	match_assert(THIS_FILE, 3752, gun_position);
+
+	marker_count = object_get_markers_by_string_id(weapon_object_index, barrel_marker_name, markers, NUMBEROF(markers));
+
+	if (marker_count > 0)
+	{
+		*gun_position = *global_origin3d;
+
+		for (short index = 0; index < marker_count; index++)
+		{
+			add_vectors3d((real_vector3d const *)&markers[index].matrix.position, (real_vector3d const *)gun_position, (real_vector3d *)gun_position);
+		}
+
+		scale_vector3d((real_vector3d const *)gun_position, 1.0f / marker_count, (real_vector3d *)gun_position);
+		result = true;
+	}
+
+	return result;
+}
+
+bool weapon_action_can_be_interrupted(long weapon_index)
+{
+	match_assert(THIS_FILE, 3779, weapon_index!=NONE);
+
+	weapon_datum *weapon = weapon_get(weapon_index);
+
+	return weapon->weapon.state_timer <= 0;
+}
+
+bool weapon_is_busy(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	bool busy = false;
+
+	if (weapon->weapon.control_flags.test(_weapon_control_user_busy_bit)
+		|| weapon->weapon.state_timer > 0
+		|| weapon->weapon.flags.test(_weapon_overheated_bit))
+	{
+		busy = true;
+	}
+
+	return busy;
+}
+
+long weapon_get_owner_unit_index(long weapon_index)
+{
+	weapon_datum const *weapon = weapon_get(weapon_index);
+	long owner_unit_index = NONE;
+
+	if (weapon->item.flags.test(_item_in_unit_inventory_bit))
+	{
+		owner_unit_index = weapon->item.inventory_unit_index;
+	}
+
+	return owner_unit_index;
+}
+
 long weapon_get_effect_object_index(long weapon_index)
 {
 	weapon_datum const *weapon = weapon_get(weapon_index);
@@ -140,6 +325,31 @@ long weapon_get_effect_object_index(long weapon_index)
 	}
 
 	return effect_object_index;
+}
+
+long weapon_get_owner_unit_inventory_index(long weapon_index)
+{
+	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+	long owner_unit_inventory_index = NONE;
+
+	if (owner_unit_index != NONE)
+	{
+		unit_datum const *unit = unit_get(owner_unit_index);
+		long test_inventory_index;
+
+		for (test_inventory_index = 0; test_inventory_index < MAXIMUM_WEAPONS_PER_UNIT; test_inventory_index++)
+		{
+			if (unit->unit.weapon_object_indices[test_inventory_index] == weapon_index)
+			{
+				owner_unit_inventory_index = test_inventory_index;
+				break;
+			}
+		}
+
+		match_assert(THIS_FILE, 4018, owner_unit_inventory_index!=NONE);
+	}
+
+	return owner_unit_inventory_index;
 }
 
 bool weapon_magazine_starting_continuous_reload(long weapon_index, short magazine_index)
@@ -179,6 +389,37 @@ void weapon_barrel_clear_empty_click_bit(long weapon_index, short barrel_index)
 			SET_BIT(barrel->flags, _weapon_barrel_did_empty_click_bit, false);
 		}
 	}
+}
+
+long weapon_effect_new(long weapon_index, long effect_index, long effect_definition_index, real effect_scale, real effect_error)
+{
+	long result_index = NONE;
+
+	if (effect_definition_index != NONE)
+	{
+		long effect_object_index = weapon_get_effect_object_index(weapon_index);
+		long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+
+		switch (tag_get_group_tag(effect_definition_index))
+		{
+		case EFFECT_DEFINITION_TAG:
+			result_index = effect_index;
+			if (!effect_ping(effect_index, effect_definition_index))
+			{
+				result_index = effect_new_from_object(effect_definition_index, NULL, effect_object_index, effect_scale, effect_error, NULL, NULL);
+			}
+			break;
+
+		case SOUND_DEFINITION_TAG:
+			object_impulse_sound_new(owner_unit_index, effect_definition_index, NONE, global_origin3d, global_forward3d, effect_scale);
+			break;
+
+		default:
+			match_halt(THIS_FILE, 5627);
+		}
+	}
+
+	return result_index;
 }
 
 void emulated_first_person_animation_callback(long user_param, real frame, s_animation_key_event const *key_event)

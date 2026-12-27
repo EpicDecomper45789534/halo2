@@ -309,9 +309,11 @@ void cluster_verify_object_payload(long object_index, s_object_cluster_payload c
 #else
 #define cluster_verify_object_payload(object_index, payload) ((void)0)
 #endif
+long object_get_marker_object(long object_index);
 void object_prepare_axis_vectors(long object_index, real_vector3d *forward, real_vector3d *up);
 void object_detach_internal(long child_object_index);
 bool object_set_position_internal(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool update_node_matrices, bool update_havok_component, bool is_editor_update, bool ignore_map_attachment);
+static void object_remove_from_list(long *first_object_reference, long object_index);
 static void object_connect_lights(long object_index, bool disconnect, bool reconnect);
 void object_choose_variant(long object_index, string_id variant_name);
 static long object_name_list_lookup(short name_index);
@@ -322,6 +324,7 @@ bool object_predict(long object_index, bool predict_low);
 void recursive_wake_children_awoken_by_movement(long object_index);
 void object_set_velocities_internal(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity, bool desired_velocities_only);
 bool object_compute_bounding_sphere(long object_index);
+void object_postprocess_node_matrices(long object_index);
 bool object_should_be_active(long object_index, unsigned long const *cluster_activation);
 void object_set_position_direct(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location, bool is_editor_update);
 void object_pre_delete_recursive(long object_index, bool top_level_of_deletion);
@@ -536,6 +539,15 @@ void object_set_always_active(long object_index, bool always_active)
 
 void object_wake(long object_index);
 
+void object_reset(long object_index)
+{
+	object_set_velocities(object_index, global_zero_vector3d, global_zero_vector3d);
+	object_set_at_rest(object_index, false);
+	havok_object_delete(object_index);
+	object_type_reset(object_index);
+	havok_object_new(object_index);
+}
+
 void object_set_position(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up, location const *location)
 {
 	object_set_position_direct(object_index, position, forward, up, location, false);
@@ -611,6 +623,34 @@ void object_move_position(long object_index, real_point3d const *position, real_
 
 	object_set_position_internal(object_index, position, forward, up, location, false, true, false, false);
 	object_set_requires_motion(object_index);
+}
+
+void object_set_scale(long object_index, real scale, real interpolation_time)
+{
+	if (object_index != NONE && scale > 0.0f)
+	{
+		object_datum *object = object_get(object_index);
+		real old_scale = object->object.scale;
+
+		object->object.scale = scale;
+
+		if (object_can_interpolate(object_index))
+		{
+			object_start_interpolation(object_index, interpolation_time);
+
+			long original_node_orientation_count;
+			real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 1478, object)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+			match_assert(THIS_FILE, 1508, original_node_orientations);
+			real counter_scale = old_scale / scale;
+
+			original_node_orientations->scale *= counter_scale;
+			original_node_orientations->translation.x *= counter_scale;
+			original_node_orientations->translation.y *= counter_scale;
+			original_node_orientations->translation.z *= counter_scale;
+		}
+
+		object_compute_node_matrices(object_index);
+	}
 }
 
 void object_set_velocities(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity)
@@ -901,7 +941,48 @@ short object_get_next_cluster(object_cluster_iterator *iterator, long object_ind
 
 void object_update_collision_culling(long object_index);
 
-real_matrix4x3 *object_get_node_matrix(long object_index, short node_index);
+__declspec(noinline) real_matrix4x3 *object_get_node_matrix(long object_index, short node_index)
+{
+	long node_count;
+	real_matrix4x3 *node_matrices = object_get_node_matrices(object_index, &node_count);
+
+	match_assert(THIS_FILE, 2974, node_index>=0 && node_index<node_count);
+
+	return &node_matrices[node_index];
+}
+
+real_matrix4x3 *object_get_node_matrices(long object_index, long *out_node_count)
+{
+	object_datum *object = object_get(object_index);
+
+	match_assert(THIS_FILE, 2984, out_node_count);
+
+	return (real_matrix4x3 *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &match_assert_return(THIS_FILE, 2985, object)->object.node_matrices, sizeof(real_matrix4x3), out_node_count);
+}
+
+long object_get_marker_object(long object_index)
+{
+	object_datum const *object = object_get(object_index);
+	long marker_object_index;
+
+	if (object->object.parent_object_index != NONE &&
+		((object_definition const *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index))->object.flags.test(_object_is_extension_of_parent_bit))
+	{
+		marker_object_index = object_get_marker_object(object->object.parent_object_index);
+	}
+	else if (object->object.flags.test(_object_hidden_bit) &&
+		TEST_MASK(FLAG(object->object.object_identifier.get_type()), _object_mask_item) &&
+		item_in_hand(object_index))
+	{
+		marker_object_index = ((item_datum const *)object)->item.inventory_unit_index;
+	}
+	else
+	{
+		marker_object_index = object_index;
+	}
+
+	return marker_object_index;
+}
 
 void object_prepare_axis_vectors(long object_index, real_vector3d *forward, real_vector3d *up)
 {
@@ -958,6 +1039,18 @@ void object_align_marker_to_matrix(long object_index, object_marker const *child
 	}
 }
 
+void object_detach_internal(long child_object_index)
+{
+	object_datum *child_object = object_get(child_object_index);
+	object_header_datum *child_object_header = object_header_get(child_object_index);
+	object_datum *parent_object = object_get(child_object->object.parent_object_index);
+
+	object_remove_from_list(&parent_object->object.first_child_object_index, child_object_index);
+	SET_BIT(child_object_header->flags, _object_header_child_bit, false);
+	child_object->object.parent_object_index = NONE;
+	child_object->object.parent_node_index = NONE;
+}
+
 void object_detach_from_node(long object_index, real_matrix4x3 const *parent_node_matrix)
 {
 	object_datum const *child_object = object_get(object_index);
@@ -993,7 +1086,7 @@ void object_stop_having_parent(long object_index)
 	}
 }
 
-void object_detach(long object_index)
+__declspec(noinline) void object_detach(long object_index)
 {
 	object_datum *child_object = object_get(object_index);
 	object_datum const *parent_object = object_get(child_object->object.parent_object_index);
@@ -1070,6 +1163,54 @@ bool object_is_at_rest(long object_index)
 	object_datum const *object = object_get(object_index);
 
 	return object->object.physics_flags.test(_object_at_rest_bit);
+}
+
+void object_set_hidden(long object_index, bool hidden)
+{
+	object_datum *object = object_get(object_index);
+
+#ifdef DEBUG
+	if (TEST_MASK(FLAG(object_get_type(object_index)), _object_mask_item))
+	{
+		item_datum const *item = (item_datum const *)object;
+
+		if (item->item.flags.test(_item_in_unit_inventory_bit))
+		{
+			bool hidden_in_inventory = item->item.flags.test(_item_hidden_in_unit_inventory_bit);
+
+			if (unit_does_not_show_readied_weapon(item->item.inventory_unit_index))
+			{
+				match_assert(THIS_FILE, 3635, hidden || !hidden_in_inventory);
+			}
+			else
+			{
+				match_assert(THIS_FILE, 3639, hidden==hidden_in_inventory);
+			}
+		}
+	}
+#endif
+
+	if (hidden && !object->object.flags.test(_object_hidden_bit))
+	{
+		if (object_is_connected_to_map(object_index))
+		{
+			object_connect_lights(object_index, true, false);
+		}
+
+		object->object.flags.set(_object_hidden_bit, true);
+		object_update_collision_culling(object_index);
+	}
+	else if (!hidden && object->object.flags.test(_object_hidden_bit))
+	{
+		object->object.flags.set(_object_hidden_bit, false);
+
+		if (object_is_connected_to_map(object_index))
+		{
+			object_connect_lights(object_index, false, true);
+		}
+
+		object_update_collision_culling(object_index);
+	}
 }
 
 __declspec(noinline) inline bool object_is_hidden_internal(object_header_datum const *object_header, object_datum const *object)
@@ -1174,6 +1315,8 @@ location *object_get_location(long object_index, location *location)
 	return location;
 }
 
+void object_start_interpolation(long object_index, real interpolation_time);
+
 long object_get_variant_index(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -1205,6 +1348,35 @@ void object_choose_variant(long object_index, string_id variant_name)
 
 	object->object.model_variant_index = (char)variant_index;
 }
+
+void object_get_region_information(long object_index, long *region_count, char **region_permutation_indices, char **region_render_permutation_indices, object_region_information **region_information)
+{
+	long const k_storage_per_region = sizeof(object_region_information) + 2 * sizeof(char);
+	object_datum *object = object_get(object_index);
+	char *char_data;
+
+	match_assert(THIS_FILE, 4285, region_count);
+
+	char_data = (char *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(object_index, object, &object->object.region_information, sizeof(char), region_count);
+	*region_count = *region_count / k_storage_per_region;
+
+	if (region_permutation_indices)
+	{
+		*region_permutation_indices = char_data;
+	}
+
+	if (region_render_permutation_indices)
+	{
+		*region_render_permutation_indices = char_data + *region_count;
+	}
+
+	if (region_information)
+	{
+		*region_information = (object_region_information *)(char_data + *region_count * 2);
+	}
+}
+
+void object_set_model_state(long object_index, long region_index, long model_state, bool force_new_state);
 
 void object_set_model_state_property_per_region(long object_index, long region_index, long property_flag_index, short region_property_flag_value_bit_vector);
 
@@ -1608,40 +1780,6 @@ void object_set_damage_owner(long object_index, s_damage_owner const *damage_own
 	object->object.owner_team_index = damage_owner->damage_owner_team_index;
 }
 
-bool object_force_inside_bsp(long object_index, real_point3d const *known_good_point, long ignore_object_index)
-{
-	unsigned long const flags =
-		FLAG(_collision_test_structure_bit) |
-		FLAG(_collision_test_instanced_geometry_bit) |
-		FLAG(_collision_test_front_facing_surfaces_bit) |
-		FLAG(_collision_test_try_to_keep_location_valid_bit);
-	object_datum *object = object_get(object_index);
-	collision_result collision;
-	bool success = false;
-
-	match_assert(THIS_FILE, 5880, object->object.parent_object_index==NONE);
-
-	collision_log_begin_user(THIS_FILE, 5620, _collision_user_objects);
-
-	if (collision_test_line(flags, known_good_point, &object->object.relative_position, object_index, ignore_object_index, &collision) ||
-		object->object.location.cluster_index == NONE)
-	{
-		if (collision.location.cluster_index != NONE)
-		{
-			object_set_position(object_index, &collision.point, NULL, NULL, &collision.location);
-			success = true;
-		}
-	}
-	else
-	{
-		success = true;
-	}
-
-	collision_log_end_user(THIS_FILE, 5641);
-
-	return success;
-}
-
 #ifdef DEBUG
 void *object_header_block_get(long object_index, object_header_block_reference const *reference)
 {
@@ -1679,6 +1817,114 @@ void object_compute_node_matrices(long object_index)
 	}
 }
 
+bool object_compute_bounding_sphere(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 7631, object_definition);
+	bool attached_to_map = object->object.flags.test(_object_connected_to_map_bit);
+	bool bounding_sphere_moved = false;
+	real_point3d new_attached_bounding_sphere_center;
+	real new_attached_bounds_radius;
+
+	if (object->object.havok_component_index != NONE &&
+		TEST_BIT(_object_mask_crate, object->object.object_identifier.get_type()) &&
+		object->object.physics_flags.test(_object_connected_to_physics_bit) &&
+		(DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component))->calculate_object_bounding_sphere(
+			&object->object.bounding_sphere_center, &object->object.bounding_sphere_radius))
+	{
+		/* Physics has computed the sphere of a crate. */
+	}
+	else
+	{
+		matrix4x3_transform_point(object_get_node_matrix(object_index, 0), &object_definition->object.bounding_offset, &object->object.bounding_sphere_center);
+		object->object.bounding_sphere_radius = object_definition->object.bounding_radius * object->object.scale;
+	}
+
+	if (object_definition->object.dynamic_light_bounding_sphere_radius > 0.0f)
+	{
+		point_from_line3d(&object->object.bounding_sphere_center, (real_vector3d const *)&object_definition->object.dynamic_light_bounding_sphere_offset, 1.0f, &object->object.dynamic_light_bounding_sphere_center);
+		object->object.dynamic_light_bounding_sphere_radius = object_definition->object.dynamic_light_bounding_sphere_radius * object->object.scale;
+	}
+	else
+	{
+		object->object.dynamic_light_bounding_sphere_center = object->object.bounding_sphere_center;
+		object->object.dynamic_light_bounding_sphere_radius = object->object.bounding_sphere_radius;
+	}
+
+	if (TEST_FLAG(object_definition->object.flags, _object_attach_to_clusters_using_dynamic_light_sphere_bit))
+	{
+		new_attached_bounding_sphere_center = object->object.dynamic_light_bounding_sphere_center;
+		new_attached_bounds_radius = object->object.dynamic_light_bounding_sphere_radius;
+	}
+	else
+	{
+		new_attached_bounding_sphere_center = object->object.bounding_sphere_center;
+		new_attached_bounds_radius = object->object.bounding_sphere_radius;
+	}
+
+	if (!attached_to_map ||
+		distance_squared3d(&object->object.attached_bounds_center, &new_attached_bounding_sphere_center) > k_object_bounding_sphere_motion_distance * k_object_bounding_sphere_motion_distance ||
+		object->object.attached_bounds_radius != new_attached_bounds_radius)
+	{
+		if (attached_to_map)
+		{
+			object_disconnect_from_map(object_index);
+		}
+
+		object->object.attached_bounds_center = new_attached_bounding_sphere_center;
+		object->object.attached_bounds_radius = new_attached_bounds_radius;
+
+		if (attached_to_map)
+		{
+			object_reconnect_to_map(object_index, NULL);
+		}
+
+		bounding_sphere_moved = true;
+	}
+
+	return bounding_sphere_moved;
+}
+
+void object_postprocess_node_matrices(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+	match_assert(THIS_FILE, 7710, object_definition);
+
+	if (object_definition->object.model.index != NONE)
+	{
+		s_model_definition const *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+		if (model_definition->render_model.index != NONE && model_definition->animation_graph.index != NONE)
+		{
+			long node_matrices_count;
+			real_matrix4x3 *node_matrices = object_get_node_matrices(object_index, &node_matrices_count);
+
+			object_type_postprocess_node_matrices(object_index, node_matrices_count, node_matrices);
+		}
+	}
+}
+
+static void object_remove_from_list(long *first_object_reference, long object_index)
+{
+	while (*first_object_reference != NONE)
+	{
+		object_datum *object = object_get(*first_object_reference);
+
+		if (*first_object_reference == object_index)
+		{
+			*first_object_reference = object->object.next_object_index;
+			object->object.next_object_index = NONE;
+			break;
+		}
+
+		first_object_reference = &object->object.next_object_index;
+
+		match_assert(THIS_FILE, 7932, *first_object_reference!=NONE);
+	}
+}
+
 real object_get_function_value_simple(long object_index, string_id function_name)
 {
 	real magnitude;
@@ -1690,6 +1936,62 @@ real object_get_function_value_simple(long object_index, string_id function_name
 	}
 
 	return magnitude;
+}
+
+bool object_is_or_contains_player(long object_index)
+{
+	object_datum *object = object_get(object_index);
+	bool player = false;
+
+	player = player_index_from_unit_index(object_index) != NONE;
+
+	if (!player)
+	{
+		long child_object_index = object->object.first_child_object_index;
+
+		while (child_object_index != NONE)
+		{
+			object_datum *child_object = object_get(child_object_index);
+
+			if (object_is_or_contains_player(child_object_index))
+			{
+				player = true;
+				break;
+			}
+
+			child_object_index = child_object->object.next_object_index;
+		}
+	}
+
+	if (!player)
+	{
+		long parent_object_index = object->object.parent_object_index;
+
+		while (parent_object_index != NONE)
+		{
+			object_datum *parent_object = object_get(parent_object_index);
+
+			if (player_index_from_unit_index(parent_object_index) != NONE)
+			{
+				player = true;
+				break;
+			}
+
+			parent_object_index = parent_object->object.parent_object_index;
+		}
+	}
+
+	if (!player && TEST_BIT(_object_mask_item, object->object.object_identifier.get_type()))
+	{
+		item_datum *item = (item_datum *)object;
+
+		if (item->item.flags.test(_item_belongs_to_player_bit))
+		{
+			player = true;
+		}
+	}
+
+	return player;
 }
 
 void object_marker_begin(void)
@@ -2192,6 +2494,20 @@ void object_dump_write(FILE *stream, dump_datum *dump)
 
 char const *object_describe(long object_index);
 
+bool object_has_animation_manager(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	return object->object.animation_manager.offset != NONE;
+}
+
+bool object_can_interpolate(long object_index)
+{
+	object_datum *object = object_get(object_index);
+
+	return object->object.node_orientations.offset != NONE;
+}
+
 bool c_object_identifier::is_equal(c_object_identifier const *other) const
 {
 	bool equal = true;
@@ -2288,6 +2604,23 @@ void object_set_infinite_shield_stun(long object_index)
 	object->object.shield_stun_ticks = SHORT_MAX;
 }
 
+void object_set_region_state(long object_index, long object_region_count, byte const *object_region_state)
+{
+	long region_index = 0;
+	long region_count = 0;
+
+	match_assert(THIS_FILE, 11064, object_index != NONE);
+
+	object_get_region_information(object_index, &region_count, NULL, NULL, NULL);
+
+	match_assert(THIS_FILE, 11068, region_count == object_region_count);
+
+	for (region_index = 0; region_index < region_count; region_index++)
+	{
+		object_set_model_state(object_index, region_index, object_region_state[region_index], false);
+	}
+}
+
 void object_resurrect(long object_index)
 {
 	object_datum *object = object_get(object_index);
@@ -2356,6 +2689,23 @@ bool object_node_orientations_frozen(long object_index)
 	return object->object.flags.test(_object_orientations_frozen_bit);
 }
 
+void object_freeze_node_orientations(long object_index, bool freeze)
+{
+	if (object_index != NONE && object_can_interpolate(object_index))
+	{
+		object_datum *object = object_get(object_index);
+
+		if (!freeze && object->object.flags.test(_object_orientations_frozen_bit))
+		{
+			object_reverse_compute_node_orientations_from_matrices(object_index, NULL);
+		}
+
+		object->object.flags.set(_object_orientations_frozen_bit, freeze);
+	}
+}
+
+void object_reverse_compute_node_orientations_from_matrices(long object_index, unsigned long *nodes_bit_vector);
+
 void object_make_noise(long object_index, e_sound_type effect_type, e_ai_sound_volume volume)
 {
 	/* nothing is left of it in the tools */
@@ -2423,73 +2773,4 @@ void objects_enable_warthog_chaingun_light(bool enable)
 bool objects_is_warthog_chaingun_light_enabled(void)
 {
 	return !object_globals->warthog_chaingun_light_disabled;
-}
-
-bool object_compute_bounding_sphere(long object_index)
-{
-	object_datum *object = object_get(object_index);
-	object_definition const *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
-	match_assert(THIS_FILE, 7631, object_definition);
-	bool attached_to_map = object->object.flags.test(_object_connected_to_map_bit);
-	bool bounding_sphere_moved = false;
-	real_point3d new_attached_bounding_sphere_center;
-	real new_attached_bounds_radius;
-
-	if (object->object.havok_component_index != NONE &&
-		TEST_BIT(_object_mask_crate, object->object.object_identifier.get_type()) &&
-		object->object.physics_flags.test(_object_connected_to_physics_bit) &&
-		(DATUM_GET(g_havok_component_data, object->object.havok_component_index, c_havok_component))->calculate_object_bounding_sphere(
-			&object->object.bounding_sphere_center, &object->object.bounding_sphere_radius))
-	{
-		/* Physics has computed the sphere of a crate. */
-	}
-	else
-	{
-		matrix4x3_transform_point(object_get_node_matrix(object_index, 0), &object_definition->object.bounding_offset, &object->object.bounding_sphere_center);
-		object->object.bounding_sphere_radius = object_definition->object.bounding_radius * object->object.scale;
-	}
-
-	if (object_definition->object.dynamic_light_bounding_sphere_radius > 0.0f)
-	{
-		point_from_line3d(&object->object.bounding_sphere_center, (real_vector3d const *)&object_definition->object.dynamic_light_bounding_sphere_offset, 1.0f, &object->object.dynamic_light_bounding_sphere_center);
-		object->object.dynamic_light_bounding_sphere_radius = object_definition->object.dynamic_light_bounding_sphere_radius * object->object.scale;
-	}
-	else
-	{
-		object->object.dynamic_light_bounding_sphere_center = object->object.bounding_sphere_center;
-		object->object.dynamic_light_bounding_sphere_radius = object->object.bounding_sphere_radius;
-	}
-
-	if (TEST_FLAG(object_definition->object.flags, _object_attach_to_clusters_using_dynamic_light_sphere_bit))
-	{
-		new_attached_bounding_sphere_center = object->object.dynamic_light_bounding_sphere_center;
-		new_attached_bounds_radius = object->object.dynamic_light_bounding_sphere_radius;
-	}
-	else
-	{
-		new_attached_bounding_sphere_center = object->object.bounding_sphere_center;
-		new_attached_bounds_radius = object->object.bounding_sphere_radius;
-	}
-
-	if (!attached_to_map ||
-		distance_squared3d(&object->object.attached_bounds_center, &new_attached_bounding_sphere_center) > k_object_bounding_sphere_motion_distance * k_object_bounding_sphere_motion_distance ||
-		object->object.attached_bounds_radius != new_attached_bounds_radius)
-	{
-		if (attached_to_map)
-		{
-			object_disconnect_from_map(object_index);
-		}
-
-		object->object.attached_bounds_center = new_attached_bounding_sphere_center;
-		object->object.attached_bounds_radius = new_attached_bounds_radius;
-
-		if (attached_to_map)
-		{
-			object_reconnect_to_map(object_index, NULL);
-		}
-
-		bounding_sphere_moved = true;
-	}
-
-	return bounding_sphere_moved;
 }

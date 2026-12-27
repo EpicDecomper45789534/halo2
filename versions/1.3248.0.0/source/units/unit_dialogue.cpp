@@ -47,6 +47,14 @@ static profile_section profile_section_unit_speak = { "unit_speak", NONE, true }
 
 /* ---------- public code */
 
+long unit_get_dialogue(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+	return unit_speech->dialogue_index;
+}
+
 short unit_dialogue_get_speech_duration(short priority, long sound_definition_index, s_game_sound_deterministic_permutation const *deterministic_permutation)
 {
 	short result;
@@ -67,4 +75,98 @@ short unit_dialogue_get_speech_duration(short priority, long sound_definition_in
 	}
 
 	return result;
+}
+
+bool unit_is_speaking(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+	return unit_speech->current.priority > _dialogue_priority_none;
+}
+
+void unit_dialogue_interrupt(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+	if (unit_speech->current.vocalization_record_index != NONE)
+	{
+		ai_dialogue_queue_vocalization_interrupted(unit_index, unit_speech->current.vocalization_record_index);
+	}
+
+	unit_speech->current.priority = _dialogue_priority_none;
+}
+
+void unit_dialogue_handle_unit_death(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+	if (unit_speech->current.priority > _dialogue_priority_none && unit_speech->current.priority < _dialogue_priority_death)
+	{
+		unit_dialogue_interrupt(unit_index);
+	}
+}
+
+char *unit_describe_speech(long unit_index, bool verbose, short buffer_length, char *buffer)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+	if (unit_speech->current.priority == _dialogue_priority_none)
+	{
+		csnzprintf(buffer, buffer_length, "<none>");
+	}
+	else
+	{
+		char const *name = "<none>";
+
+		if (unit_speech->current.sound_definition_index != NONE)
+		{
+			name = tag_get_name(unit_speech->current.sound_definition_index);
+		}
+
+		if (verbose)
+		{
+			short strip = 2;
+			char const *separator = name;
+
+			while (strip > 0 && separator)
+			{
+				separator = strchr(separator, '\\');
+
+				if (separator)
+				{
+					separator++;
+					name = separator;
+				}
+			}
+		}
+		else
+		{
+			char const *separator = strrchr(name, '\\');
+
+			if (separator)
+			{
+				name = separator + 1;
+			}
+		}
+
+		if (unit_speech->current.vocalization_index == NONE)
+		{
+			csnzprintf(buffer, buffer_length, "%s", name);
+		}
+	}
+
+	return buffer;
+}
+
+void unit_dialogue_set(long unit_index, long dialogue_index, string_id designator)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+	unit_speech->dialogue_index = dialogue_index;
+	unit_speech->designator = designator;
 }

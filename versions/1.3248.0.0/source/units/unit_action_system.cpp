@@ -105,10 +105,12 @@ struct s_unit_action_player_melee_strike
 /* ---------- prototypes */
 
 bool unit_action_weapon_reload_submit_helper(long unit_index, unit_action_request const *request);
+bool unit_action_weapon_reload_submit(long unit_index, long weapon_set_index, long magazine_index);
 bool unit_action_weapon_reload_update_helper(long unit_index, long action_type);
 void unit_action_weapon_reload_interrupt_helper(long unit_index, long action_type);
 bool unit_action_weapon_reaction_submit_helper(long unit_index, unit_action_request const *request);
 bool unit_action_throw_grenade_submit(long unit_index, unit_action_request const *request);
+void unit_throw_grenade_release(long unit_index, bool premature, real_point3d const *predicted_aiming_origin, real_vector3d const *predicted_aiming_vector);
 bool unit_action_throw_grenade_update(long unit_index, long action_type);
 void unit_action_throw_grenade_interrupt(long unit_index, long action_type);
 bool unit_action_weapon_switch_submit(long unit_index, unit_action_request const *request);
@@ -118,7 +120,9 @@ bool unit_action_weapon_pickup_submit(long unit_index, unit_action_request const
 bool unit_action_weapon_trade_submit(long unit_index, unit_action_request const *request);
 bool unit_action_open_submit(long unit_index, unit_action_request const *request);
 bool unit_action_vehicle_animation_submit(long unit_index, string_id animation_name);
+void go_to_last_frame_of_open_animation(long unit_index);
 bool unit_action_close_submit(long unit_index, unit_action_request const *request);
+void go_to_last_frame_of_closing_animation(long unit_index);
 bool unit_action_ai_impulse_submit(long unit_index, unit_action_request const *request);
 bool unit_action_melee_ai_submit(long unit_index, unit_action_request const *request);
 bool unit_action_melee_animation(long unit_index, long animation_name, bool align_facing, real_vector2d const *alignment_vector, c_animation_channel const **animation_channel);
@@ -132,6 +136,7 @@ bool unit_action_vehicle_exit_submit(long unit_index, unit_action_request const 
 bool unit_action_exit_seat(long unit_index);
 void unit_action_exit_seat_end(long unit_index, bool exit_to_standing);
 void unit_action_vehicle_exit_finished(long unit_index, long action_type);
+void unit_action_vehicle_exit_internal(long unit_index, bool exit_to_standing, bool kill);
 bool unit_action_vehicle_exit_immediate_submit(long unit_index, unit_action_request const *request);
 bool unit_action_vehicle_exit_update(long unit_index, long action_type);
 bool unit_action_vehicle_board_submit(long unit_index, unit_action_request const *request);
@@ -179,9 +184,13 @@ bool unit_action_berserk_update(long unit_index, long action_type);
 bool unit_action_flurry_submit(long unit_index, unit_action_request const *request);
 bool unit_action_deploy_turret_submit(long unit_index, unit_action_request const *request);
 bool unit_action_deploy_turret_update(long unit_index, long action_type);
+void deploy_turret(long unit_index);
 void unit_action_deploy_turret_finished(long unit_index, long action_type);
 void unit_align_facing(long unit_index, real_vector2d const *alignment_vector);
 void unit_align_facing_to_aiming(long unit_index);
+bool unit_action_set_posture(long unit_index, e_unit_posture posture_index, string_id mode_name, real_point3d const *position, real_vector3d const *alignment);
+bool unit_action_set_posture(long unit_index, e_unit_posture posture_index, string_id state_name, string_id mode_name, real_point3d const *position, real_vector3d const *alignment);
+bool unit_action_fix_pill(long unit_index, string_id mode_name, string_id state_name);
 void unit_action_send_message_to_first_person(long unit_index, e_unit_messages unit_message);
 
 /* ---------- globals */
@@ -568,6 +577,92 @@ static profile_section profile_section_unit_action_exit_seat_end = { "unit_actio
 
 /* ---------- code */
 
+bool unit_action_update(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	bool awake = false;
+
+	for (long action_type = 0; action_type < k_unit_action_count; action_type++)
+	{
+		if (unit_action_state->executing_actions.test(action_type))
+		{
+			s_unit_action_definition const *action_definition = unit_action_definitions[action_type];
+
+			match_assert(THIS_FILE, 289, action_definition);
+
+			if (action_definition->update)
+			{
+				if (action_definition->update(unit_index, action_type))
+				{
+					awake = true;
+				}
+				else
+				{
+					unit_action_state->executing_actions.set(action_type, false);
+				}
+			}
+		}
+	}
+
+	return awake;
+}
+
+void unit_action_finished(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	s_unit_action_definition const *action_definition = unit_action_definitions[action_type];
+
+	if (action_definition->finished)
+	{
+		action_definition->finished(unit_index, action_type);
+	}
+
+	unit_action_state->executing_actions.set(action_type, false);
+}
+
+void unit_action_interrupted(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	s_unit_action_definition const *action_definition = unit_action_definitions[action_type];
+
+	if (action_definition->interrupt)
+	{
+		action_definition->interrupt(unit_index, action_type);
+	}
+
+	unit_action_state->executing_actions.set(action_type, false);
+}
+
+void unit_action_handle_deleted_object(long unit_index, long deleted_object_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *action_state = unit_action_state_get(unit_index, unit);
+
+	if (action_state->throw_object_index == deleted_object_index)
+	{
+		action_state->throw_object_index = NONE;
+		action_state->throw_type_index = NONE;
+	}
+
+	if (action_state->smash_object_index == deleted_object_index)
+	{
+		action_state->smash_object_index = NONE;
+	}
+}
+
+bool unit_action_executing(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	match_assert(THIS_FILE, 770, action_type>=0 && action_type<k_unit_action_count);
+
+	return unit_action_state->executing_actions.test(action_type);
+}
+
 bool unit_action_validate_animation(long unit_index, string_id animation_name, bool *combat_animation)
 {
 	bool result = false;
@@ -603,6 +698,73 @@ bool unit_action_validate_animation(long unit_index, string_id animation_name, b
 				*combat_animation = true;
 			}
 		}
+	}
+
+	return result;
+}
+
+c_enum<e_unit_posture, short, _unit_posture_none, k_unit_posture_count> unit_action_get_current_posture(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	return unit_action_state->posture;
+}
+
+long unit_action_get_grenade_throw_state(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *action_state = unit_action_state_get(unit_index, unit);
+
+	return action_state->throw_state;
+}
+
+bool unit_action_weapon_reload_submit_helper(long unit_index, unit_action_request const *request)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	long weapon_set_index;
+	long magazine_index;
+	bool result = false;
+
+	switch (request->type)
+	{
+	case _unit_action_primary_weapon_primary_reload:
+	case _unit_action_primary_weapon_secondary_reload:
+		weapon_set_index = _unit_weapon_set_primary;
+		break;
+
+	case _unit_action_secondary_weapon_primary_reload:
+	case _unit_action_secondary_weapon_secondary_reload:
+		weapon_set_index = _unit_weapon_set_secondary;
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 964);
+		break;
+	}
+
+	switch (request->type)
+	{
+	case _unit_action_primary_weapon_primary_reload:
+	case _unit_action_secondary_weapon_primary_reload:
+		magazine_index = 0;
+		break;
+
+	case _unit_action_primary_weapon_secondary_reload:
+	case _unit_action_secondary_weapon_secondary_reload:
+		magazine_index = 1;
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 980);
+		break;
+	}
+
+	if (unit_action_weapon_reload_submit(unit_index, weapon_set_index, magazine_index))
+	{
+		unit_action_state->executing_actions.set(request->type, true);
+		result = true;
 	}
 
 	return result;
@@ -683,6 +845,15 @@ void unit_action_weapon_reload_interrupt_helper(long unit_index, long action_typ
 	}
 }
 
+void unit_action_throw_grenade_interrupt(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	unit_throw_grenade_release(unit_index, true, NULL, NULL);
+	unit_action_state->throw_state = _throw_idle;
+}
+
 void unit_action_weapon_put_away_end(long unit_index, bool primary_weapon)
 {
 	long weapon_set_index = primary_weapon ? _unit_weapon_set_primary : _unit_weapon_set_secondary;
@@ -700,6 +871,49 @@ void unit_action_weapon_put_away_end(long unit_index, bool primary_weapon)
 		unit_action_send_message_to_first_person(unit_index, primary_weapon ? _unit_message_unready_primary : _unit_message_unready_secondary);
 		unit_verify_inventory(unit_index);
 	}
+}
+
+bool unit_action_open_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = false;
+
+	if (unit_action_vehicle_animation_submit(unit_index, _string_id_opening))
+	{
+		result = true;
+
+		if (request->vehicle_open_or_close.immediate == true)
+		{
+			go_to_last_frame_of_open_animation(unit_index);
+
+			unit_datum *unit = unit_get(unit_index);
+			long child_object_index = unit->object.first_child_object_index;
+
+			while (child_object_index != NONE)
+			{
+				go_to_last_frame_of_open_animation(child_object_index);
+
+				object_datum *child_object = object_get(child_object_index);
+
+				child_object_index = child_object->object.next_object_index;
+			}
+		}
+		else if (request->vehicle_open_or_close.startup_only == true)
+		{
+			unit_datum *unit = unit_get(unit_index);
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2636, unit)->object.animation_manager);
+
+			animation_manager->pause_state_channel(true);
+		}
+		else
+		{
+			unit_datum *unit = unit_get(unit_index);
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2642, unit)->object.animation_manager);
+
+			animation_manager->pause_state_channel(false);
+		}
+	}
+
+	return result;
 }
 
 bool unit_action_vehicle_animation_submit(long unit_index, string_id animation_name)
@@ -720,6 +934,93 @@ bool unit_action_vehicle_animation_submit(long unit_index, string_id animation_n
 		}
 
 		child_object_index = child_object->object.next_object_index;
+	}
+
+	return result;
+}
+
+bool unit_action_close_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = false;
+
+	if (unit_action_vehicle_animation_submit(unit_index, _string_id_closing))
+	{
+		result = true;
+
+		if (request->vehicle_open_or_close.immediate == true)
+		{
+			go_to_last_frame_of_closing_animation(unit_index);
+
+			unit_datum *unit = unit_get(unit_index);
+			long child_object_index = unit->object.first_child_object_index;
+
+			while (child_object_index != NONE)
+			{
+				go_to_last_frame_of_closing_animation(child_object_index);
+
+				object_datum *child_object = object_get(child_object_index);
+
+				child_object_index = child_object->object.next_object_index;
+			}
+		}
+		else if (request->vehicle_open_or_close.startup_only == true)
+		{
+			unit_datum *unit = unit_get(unit_index);
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2677, unit)->object.animation_manager);
+
+			animation_manager->pause_state_channel(true);
+		}
+		else
+		{
+			unit_datum *unit = unit_get(unit_index);
+			c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2683, unit)->object.animation_manager);
+
+			animation_manager->pause_state_channel(false);
+		}
+	}
+
+	return result;
+}
+
+bool unit_action_ai_impulse_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = false;
+	bool combat_mode_only = false;
+
+	if (unit_action_validate_animation(unit_index, request->ai_impulse.animation, &combat_mode_only))
+	{
+		real interpolation_time = 0.0f;
+
+		switch (request->ai_impulse.interpolation_type)
+		{
+		case _ai_impulse_interpolation_short:
+			interpolation_time = 0.1f;
+			break;
+
+		case _ai_impulse_interpolation_long:
+			interpolation_time = 0.2f;
+			break;
+		}
+
+		if (combat_mode_only)
+		{
+			unit_animation_set_seat_and_state(unit_index, _string_id_combat, _string_id_idle, interpolation_time, 0);
+		}
+
+		if (unit_animation_start_action(unit_index, request->ai_impulse.animation, k_unit_animation_current_weapon_config, interpolation_time, NULL))
+		{
+			unit_datum *unit = unit_get(unit_index);
+			s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 2740, unit)->unit.animation_storage);
+
+			unit_animation->flags.set(_unit_animation_postpone_weapon_ik_until_interpolation_ends_bit, true);
+
+			if (request->ai_impulse.valid_alignment && unit->object.parent_object_index == NONE)
+			{
+				unit_align_facing(unit_index, &request->ai_impulse.alignment);
+			}
+
+			result = true;
+		}
 	}
 
 	return result;
@@ -769,6 +1070,14 @@ bool unit_action_melee_animation(long unit_index, long animation_name, bool alig
 	return result;
 }
 
+void unit_action_melee_player_interrupt(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *action_state = unit_action_state_get(unit_index, unit);
+
+	action_state->player_melee_state = _unit_action_none;
+}
+
 bool unit_action_vehicle_entry_update(long unit_index, long action_type)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -815,6 +1124,78 @@ bool unit_action_exit_seat(long unit_index)
 	return result;
 }
 
+void unit_action_vehicle_exit_finished(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	bool exit_to_standing = TEST_BIT(unit_action_state->flags, _unit_action_vehicle_exit_to_standing_bit);
+
+	unit_action_vehicle_exit_internal(unit_index, exit_to_standing, false);
+}
+
+void unit_action_vehicle_exit_internal(long unit_index, bool exit_to_standing, bool kill)
+{
+	unit_datum *unit = unit_get(unit_index);
+	match_assert(THIS_FILE, 4032, unit);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	match_assert(THIS_FILE, 4034, unit_definition);
+	render_model_definition *render_model = model_get_render_model(unit_definition->object.model.index);
+	real_vector3d exit_velocity;
+	real_matrix4x3 old_world_matrix;
+	c_animation_manager *animation_manager = (c_animation_manager *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 4046, unit)->object.animation_manager);
+	c_animation_channel const *channel = animation_manager->get_animation_channel();
+
+	animation_manager->animation_get_root_velocity(channel->get_animation_id(), channel->get_animation_time(), channel->playback_speed(), render_model, &exit_velocity);
+	matrix4x3_transform_vector(object_get_world_matrix(unit_index, &old_world_matrix), &exit_velocity, &exit_velocity);
+	unit_action_exit_seat_end(unit_index, exit_to_standing);
+	add_vectors3d(&unit->object.translational_velocity, &exit_velocity, &unit->object.translational_velocity);
+
+	if (kill)
+	{
+		unit_kill(unit_index);
+	}
+}
+
+bool unit_action_vehicle_exit_immediate_submit(long unit_index, unit_action_request const *request)
+{
+	unit_action_exit_seat_end(unit_index, false);
+
+	return true;
+}
+
+bool unit_action_vehicle_exit_update(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	bool result;
+
+	if (game_is_multiplayer() && (unit->object.parent_object_index == NONE || unit->unit.parent_seat_index == NONE))
+	{
+		result = false;
+	}
+	else
+	{
+		string_id mode_name;
+		string_id state_name;
+
+		unit_animation_get_seat_and_state(unit_index, &mode_name, &state_name);
+
+		if (state_name != _string_id_exit)
+		{
+			unit_action_exit_seat(unit_index);
+		}
+
+		if (TEST_MASK(FLAG(object_get_type(unit_index)), _object_mask_biped) && game_ticks_to_seconds(unit->unit.impulse_vehicle_from_seat_ticks) < k_vehicle_seat_impulse_time)
+		{
+			biped_impulse_vehicle_seat(unit_index, _biped_seat_impulse_exit);
+			unit->unit.impulse_vehicle_from_seat_ticks++;
+		}
+
+		result = true;
+	}
+
+	return result;
+}
+
 bool unit_action_vehicle_board_update(long unit_index, long action_type)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -835,6 +1216,201 @@ bool unit_action_vehicle_board_update(long unit_index, long action_type)
 	return true;
 }
 
+void unit_action_vehicle_ejection_finished(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+	bool should_kill = TEST_BIT(unit_action_state->flags, _unit_action_vehicle_ejection_kill_bit);
+
+	if (unit->unit.player_index != NONE)
+	{
+		player_notify_vehicle_ejection_finished(unit->unit.player_index);
+	}
+
+	unit_action_vehicle_exit_internal(unit_index, false, should_kill);
+
+	if (TEST_MASK(FLAG(object_get_type(unit_index)), _object_mask_biped))
+	{
+		biped_datum *biped = biped_get(unit_index);
+
+		biped->biped.flags.set(_biped_ejected_from_seat_bit, true);
+	}
+}
+
+bool unit_action_vehicle_ejection_update(long unit_index, long action_type)
+{
+	bool result = unit_animation_is_running_action(unit_index, _string_id_ejection);
+
+	if (!result)
+	{
+		unit_action_vehicle_ejection_finished(unit_index, action_type);
+	}
+
+	return result;
+}
+
+void unit_action_climb_attach_finished(long unit_index, long action_type)
+{
+	real_matrix4x3 world_root_matrix = *object_get_node_matrix(unit_index, MODEL_ROOT_NODE_INDEX);
+	real_matrix4x3 animation_matrix;
+
+	unit_action_posture_exit_end(unit_index, _string_id_climb, _string_id_idle);
+
+	if (unit_animation_build_root_matrix_by_seat_and_state(unit_index, _string_id_climb, _string_id_idle, false, FLAG(_allow_weapon_change_bit) | FLAG(_allow_default_state_bit), &animation_matrix))
+	{
+		real_matrix4x3 inverse_animation_matrix;
+		real_matrix4x3 new_matrix;
+
+		matrix4x3_inverse(&animation_matrix, &inverse_animation_matrix);
+		matrix4x3_multiply(&world_root_matrix, &inverse_animation_matrix, &new_matrix);
+		biped_enter_climbing_physics(unit_index, &new_matrix.position);
+
+		{
+			unit_datum *unit = unit_get(unit_index);
+			real_matrix4x3 object_matrix;
+			real_matrix4x3 object_matrix_inverse;
+			real_matrix4x3 relative_matrix;
+			real_quaternion relative_quaternion;
+			long original_node_orientation_count;
+			real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(unit_index, unit, &match_assert_return(THIS_FILE, 4712, unit)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+
+			object_get_world_matrix(unit_index, &object_matrix);
+			matrix4x3_inverse(&object_matrix, &object_matrix_inverse);
+			matrix4x3_multiply(&object_matrix_inverse, &world_root_matrix, &relative_matrix);
+			matrix4x3_rotation_to_quaternion(&relative_matrix, &relative_quaternion);
+			match_assert(THIS_FILE, 4720, MODEL_ROOT_NODE_INDEX<original_node_orientation_count);
+			original_node_orientations[MODEL_ROOT_NODE_INDEX].translation = relative_matrix.position;
+			original_node_orientations[MODEL_ROOT_NODE_INDEX].rotation = relative_quaternion;
+		}
+	}
+}
+
+bool unit_action_climb_detach_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = false;
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	if (!unit_action_state->executing_actions.test(request->type))
+	{
+		if (unit_action_set_posture(unit_index, _unit_posture_climb, _string_id_detach, _string_id_climb, &request->climb_detach.point, &request->climb_detach.alignment))
+		{
+			unit_action_state->executing_actions.set(request->type, true);
+			result = true;
+		}
+	}
+
+	return result;
+}
+
+bool unit_action_set_posture_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = false;
+	real_point3d point;
+	real_vector3d alignment;
+	unit_datum *unit = unit_get(unit_index);
+
+	object_get_origin(unit_index, &point);
+	object_get_orientation(unit_index, &alignment, NULL);
+
+	result = unit_action_set_posture(unit_index, request->posture.posture_index, request->posture.mode_name, &point, &alignment);
+
+	return result;
+}
+
+bool unit_action_posture_exit_submit(long unit_index, unit_action_request const *request)
+{
+	bool result = false;
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	if (unit_action_state->posture)
+	{
+		if (unit_animation_set_seat_and_state(unit_index, _string_id_current, _string_id_exit, k_unit_interpolation_time_short, 0))
+		{
+			result = true;
+		}
+		else
+		{
+			error(_error_category_ai, _error_silent, "AI WARNING: Failed to run exit animation for posture");
+			unit_action_posture_exit_end(unit_index);
+		}
+	}
+
+	return result;
+}
+
+__declspec(noinline) void unit_action_posture_exit_end(long unit_index)
+{
+	unit_action_posture_exit_end(unit_index, _string_id_combat, _string_id_idle);
+}
+
+__declspec(noinline) void unit_action_posture_exit_end(long unit_index, string_id mode_name, string_id state_name)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	if (unit->object.object_identifier.get_type() == _object_type_biped)
+	{
+		real_point3d world_root_position;
+		real_matrix4x3 root_node_matrix;
+		real_matrix4x3 *node_matrix = object_get_node_matrix(unit_index, MODEL_ROOT_NODE_INDEX);
+		world_root_position = node_matrix->position;
+		root_node_matrix = *node_matrix;
+
+		{
+			real_matrix4x3 pose_matrix;
+
+			if (unit_animation_build_root_matrix_by_seat_and_state(unit_index, mode_name, state_name, false, FLAG(_allow_weapon_change_bit) | FLAG(_allow_default_state_bit), &pose_matrix))
+			{
+				real_matrix4x3 inverse_pose_matrix;
+				real_matrix4x3 world_pill_matrix;
+				real_vector3d forward;
+
+				matrix4x3_inverse(&pose_matrix, &inverse_pose_matrix);
+				matrix4x3_multiply(&root_node_matrix, &inverse_pose_matrix, &world_pill_matrix);
+				forward = world_pill_matrix.forward;
+				forward.k = 0.0f;
+				if (normalize3d(&forward) > 0.0f)
+				{
+					object_set_position(unit_index, NULL, &forward, global_up3d, NULL);
+				}
+			}
+		}
+
+		biped_enter_default_physics(unit_index);
+		unit_animation_set_seat_and_state(unit_index, mode_name, state_name, 0.0f, FLAG(_allow_default_state_bit));
+
+		{
+			real_matrix4x3 object_matrix;
+			real_matrix4x3 object_matrix_inverse;
+			real_matrix4x3 relative_matrix;
+			real_quaternion relative_quaternion;
+			long original_node_orientation_count;
+			real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(unit_index, unit, &match_assert_return(THIS_FILE, 5078, unit)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+
+			object_get_world_matrix(unit_index, &object_matrix);
+			matrix4x3_inverse(&object_matrix, &object_matrix_inverse);
+			matrix4x3_multiply(&object_matrix_inverse, &root_node_matrix, &relative_matrix);
+			matrix4x3_rotation_to_quaternion(&relative_matrix, &relative_quaternion);
+			match_assert(THIS_FILE, 5078, MODEL_ROOT_NODE_INDEX<original_node_orientation_count);
+			original_node_orientations[MODEL_ROOT_NODE_INDEX].translation = relative_matrix.position;
+			original_node_orientations[MODEL_ROOT_NODE_INDEX].rotation = relative_quaternion;
+		}
+		object_compute_node_matrices(unit_index);
+	}
+	else
+	{
+		if (!unit->object.physics_flags.test(_object_connected_to_physics_bit))
+		{
+			object_reconnect_to_physics(unit_index);
+		}
+		unit_action_fix_pill(unit_index, _string_id_combat, _string_id_idle);
+	}
+
+	unit_action_state->posture = _unit_posture_none;
+}
+
 void unit_action_land_finished(long unit_index, long action_type)
 {
 	unit_action_posture_exit_end(unit_index, _string_id_combat, _string_id_idle);
@@ -842,6 +1418,30 @@ void unit_action_land_finished(long unit_index, long action_type)
 	if (object_get_type(unit_index) == _object_type_biped)
 	{
 		biped_enter_ground_physics(unit_index);
+	}
+}
+
+void unit_action_perch_jump_finished(long unit_index, long action_type)
+{
+	unit_action_posture_exit_end(unit_index, _string_id_combat, _string_id_idle);
+
+	real_vector3d aim_vector;
+	real_point3d origin;
+	real result_velocity;
+	real minimum_velocity;
+	bool success = false;
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	object_get_origin(unit_index, &origin);
+	success = projectile_aim_ballistic(1.0f, 1.0f, &origin, &unit_action_state->perch_jump_target_point, &minimum_velocity, NULL, NULL, false, &aim_vector, &result_velocity, NULL, NULL, NULL, NULL);
+	minimum_velocity += 0.01f;
+	success = projectile_aim_ballistic(minimum_velocity, 1.0f, &origin, &unit_action_state->perch_jump_target_point, NULL, NULL, NULL, false, &aim_vector, &result_velocity, NULL, NULL, NULL, NULL);
+
+	if (success)
+	{
+		scale_vector3d(&aim_vector, result_velocity, &aim_vector);
+		object_set_velocities(unit_index, &aim_vector, NULL);
 	}
 }
 
@@ -885,6 +1485,17 @@ void unit_action_leap_finished(long unit_index, long action_type)
 
 /* empty in the tools */
 
+void unit_action_deploy_turret_finished(long unit_index, long action_type)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *action_state = unit_action_state_get(unit_index, unit);
+
+	if (!action_state->turret_deployed)
+	{
+		deploy_turret(unit_index);
+	}
+}
+
 void unit_align_facing(long unit_index, real_vector2d const *alignment_vector)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -896,4 +1507,108 @@ void unit_align_facing(long unit_index, real_vector2d const *alignment_vector)
 		unit->object.up = *global_up3d;
 		match_assert_valid_real_vector3d_axes2(THIS_FILE, 6389, &unit->object.forward, &unit->object.up);
 	}
+}
+
+__declspec(noinline) void unit_align_facing_to_aiming(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	real_vector2d aiming_alignment = *(real_vector2d *)&unit->unit.aiming_vector;
+
+	if (normalize2d(&aiming_alignment) > 0.0f)
+	{
+		unit_align_facing(unit_index, &aiming_alignment);
+	}
+}
+
+bool unit_action_set_posture(long unit_index, e_unit_posture posture_index, string_id mode_name, real_point3d const *position, real_vector3d const *alignment)
+{
+	return unit_action_set_posture(unit_index, posture_index, _string_id_enter, mode_name, position, alignment);
+}
+
+bool unit_action_set_posture(long unit_index, e_unit_posture posture_index, string_id state_name, string_id mode_name, real_point3d const *position, real_vector3d const *alignment)
+{
+	bool result = false;
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_action_state *unit_action_state = unit_action_state_get(unit_index, unit);
+
+	match_assert(THIS_FILE, 6448, posture_index>_unit_posture_none && posture_index<k_unit_posture_count);
+
+	result = unit_animation_set_seat_and_state(unit_index, mode_name, state_name, k_unit_interpolation_time_short, 0);
+
+	if (!result)
+	{
+		result = unit_animation_set_seat_and_state(unit_index, mode_name, _string_id_idle, k_unit_interpolation_time_short, 0);
+	}
+
+	if (result)
+	{
+		object_stop_having_parent(unit_index);
+
+		if (unit->object.object_identifier.get_type() != _object_type_biped)
+		{
+			if (unit->object.physics_flags.test(_object_connected_to_physics_bit))
+			{
+				object_disconnect_from_physics(unit_index);
+				object_set_velocities(unit_index, global_zero_vector3d, global_zero_vector3d);
+			}
+
+			object_set_position(unit_index, position, alignment, global_up3d, NULL);
+		}
+		else
+		{
+			real_matrix4x3 object_matrix;
+			real_vector3d alignment2d = *alignment;
+
+			alignment2d.k = 0.0f;
+			object_get_world_matrix(unit_index, &object_matrix);
+			biped_enter_posture_physics(unit_index, position);
+
+			if (normalize3d(&alignment2d) > 0.0f)
+			{
+				object_set_position(unit_index, NULL, &alignment2d, global_up3d, NULL);
+			}
+
+			{
+				long original_node_orientation_count;
+				real_point3d new_position;
+				real_quaternion new_orientation;
+				real_orientation *original_node_orientations = (real_orientation *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(unit_index, unit, &match_assert_return(THIS_FILE, 6513, unit)->object.original_node_orientations, sizeof(real_orientation), &original_node_orientation_count);
+				real_matrix4x3 new_object_matrix;
+				real_quaternion object_orientation;
+				real_quaternion new_object_orientation_inverse;
+
+				match_assert(THIS_FILE, 6502, MODEL_ROOT_NODE_INDEX<original_node_orientation_count);
+
+				matrix4x3_from_point_and_vectors(&new_object_matrix, position, alignment, global_up3d);
+				matrix4x3_transform_point(&object_matrix, &original_node_orientations[MODEL_ROOT_NODE_INDEX].translation, &new_position);
+				matrix4x3_inverse_transform_point(&new_object_matrix, &new_position, &new_position);
+				matrix4x3_rotation_to_quaternion(&object_matrix, &object_orientation);
+				matrix4x3_rotation_to_quaternion(&new_object_matrix, &new_object_orientation_inverse);
+				quaternion_inverse(&new_object_orientation_inverse);
+				quaternions_multiply(&object_orientation, &original_node_orientations[MODEL_ROOT_NODE_INDEX].rotation, &new_orientation);
+				quaternions_multiply(&new_object_orientation_inverse, &new_orientation, &new_orientation);
+				original_node_orientations[MODEL_ROOT_NODE_INDEX].translation = new_position;
+				original_node_orientations[MODEL_ROOT_NODE_INDEX].rotation = new_orientation;
+			}
+		}
+
+		unit_action_state->posture = posture_index;
+	}
+
+	return result;
+}
+
+bool unit_weapon_in_overheated_loop(long unit_index, long weapon_slot)
+{
+	bool overheated = false;
+	long weapon_index = unit_inventory_get_weapon(unit_index, unit_get(unit_index)->unit.current_weapon_set.weapon_indices[weapon_slot]);
+
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+
+		overheated = weapon->weapon.flags.test(_weapon_overheated_bit) && !weapon->weapon.flags.test(_weapon_overheated_exit_bit);
+	}
+
+	return overheated;
 }

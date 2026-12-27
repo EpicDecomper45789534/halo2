@@ -520,6 +520,56 @@ bool object_is_vehicle_occupied_by_object_or_player(long object_index, bool play
 	return is_occupied_vehicle;
 }
 
+void damage_handle_vehicle_exit(long unit_index, long parent_unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (!unit->object.damage_flags.test(_object_dead_bit))
+	{
+		c_multi_unit_passenger_iterator passenger_iterator;
+		bool unoccupied = true;
+
+		passenger_iterator.begin(parent_unit_index);
+
+		while (passenger_iterator.next())
+		{
+			unit_datum *passenger = unit_get(passenger_iterator.m_passenger_unit_index);
+
+			if (TEST_BIT(_object_mask_biped, passenger->object.object_identifier.get_type()))
+			{
+				unoccupied = false;
+			}
+		}
+
+		if (unoccupied)
+		{
+			unit_datum *vehicle = unit_get(parent_unit_index);
+			real const k_minimum_body_vitality = 0.25f;
+
+			vehicle->object.damage_flags.set(_object_hanging_on_to_life_bit, false);
+
+			if (vehicle->object.body_vitality < k_minimum_body_vitality)
+			{
+				vehicle->object.body_vitality = k_minimum_body_vitality;
+			}
+
+			object_damage_section *damage_sections;
+			long damage_section_count;
+
+			damage_sections = (object_damage_section *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(unit_index, unit, &match_assert_return(THIS_FILE, 5286, (struct object_datum *)unit)->object.damage_sections, sizeof(object_damage_section), &damage_section_count);
+
+			for (long damage_section_index = 0; damage_section_index < damage_section_count; damage_section_index++)
+			{
+				if (damage_sections[damage_section_index].current_damage > 0)
+				{
+					damage_sections[damage_section_index].current_damage = 0;
+					damage_sections[damage_section_index].damage_section_recharge_ticks = 0;
+				}
+			}
+		}
+	}
+}
+
 long object_find_constraint_connected_regions(long object_index, long region_index);
 
 long object_find_constraint_search_initial_region(long object_index);

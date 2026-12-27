@@ -17,6 +17,33 @@ c_simulation_slayer_engine_globals_definition g_simulation_slayer_engine_globals
 
 /* ---------- public code */
 
+void c_simulation_slayer_engine_globals_definition::update_minimum_required_bits(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long *minimum_required_bits)
+{
+	match_assert(THIS_FILE, 61, minimum_required_bits);
+
+	*minimum_required_bits = global_update_minimum_required_bits(update_data);
+}
+
+void c_simulation_slayer_engine_globals_definition::write_update_description_to_string(
+	s_simulation_entity const *entity,
+	s_entity_update_data const *update_data,
+	long buffer_length,
+	char *buffer)
+{
+	char global_update_description[1024];
+	real relevance = 0.0f;
+	long update_period = 0;
+
+	match_assert(THIS_FILE, 91, buffer);
+
+	global_update_write_description_to_string(update_data, sizeof(global_update_description), global_update_description);
+	simulation_calculate_entity_update_priority(entity, update_data, &relevance, &update_period);
+	csnzprintf(buffer, buffer_length, "slayer update: %s relevance=%5.3f: period=%d", global_update_description, relevance, update_period);
+}
+
 bool c_simulation_slayer_engine_globals_definition::entity_update_decode(
 	bool initial_update,
 	unsigned long *update_mask,

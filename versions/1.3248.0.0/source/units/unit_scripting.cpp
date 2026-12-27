@@ -148,6 +148,24 @@ void unit_scripting_doesnt_drop_items(long object_list_index)
 	}
 }
 
+void unit_scripting_suspended(long unit_index, bool suspend)
+{
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		unit->unit.flags.set(_unit_suspended_bit, suspend);
+		unit->object.translational_velocity = *global_zero_vector3d;
+
+		if (unit->object.object_identifier.get_type() == _object_type_biped)
+		{
+			biped_datum *biped = biped_get(unit_index);
+
+			biped->biped.flags.set(_biped_airborne_bit, false);
+		}
+	}
+}
+
 void unit_scripting_can_blink(long unit_index, bool can_blink)
 {
 	if (unit_index != NONE)
@@ -227,6 +245,22 @@ bool unit_scripting_start_user_animation_list(long object_list_index, long anima
 void unit_scripting_stop_custom_animation(long unit_index)
 {
 	unit_stop_custom_animation(unit_index, _string_id_current);
+}
+
+void unit_scripting_set_emotion(long unit_index, short emotion)
+{
+	if (unit_index != NONE)
+	{
+		unit_set_emotional_state(unit_index, emotion, 1.0f, 1.0f);
+	}
+}
+
+void unit_scripting_set_emotion_animation(long unit_index, string_id emotion_name)
+{
+	if (unit_index != NONE)
+	{
+		unit_set_emotional_state_by_name(unit_index, emotion_name, 1.0f, 1.0f);
+	}
 }
 
 void unit_scripting_set_emotional_state(long unit_index, string_id emotion_name, real weight, short hs_ticks)
@@ -544,6 +578,17 @@ short vehicle_scripting_unload(long object_index, long hs_unit_seat_designator)
 	return exit_count;
 }
 
+void unit_scripting_set_animation_mode(long unit_index, string_id animation_mode_id)
+{
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 889, unit)->unit.animation_storage);
+
+		unit_animation->forced_animation_mode_name = animation_mode_id;
+	}
+}
+
 void unit_scripting_aim_without_turning(long unit_index, bool aim_without_turning)
 {
 	if (unit_index != NONE)
@@ -607,6 +652,54 @@ bool unit_custom_animation_at_frame(long unit_index, long animation_graph_index,
 bool unit_start_user_animation(long unit_index, long animation_graph_index, string_id animation_name_id, bool interpolate)
 {
 	return unit_start_user_animation_private(unit_index, animation_graph_index, animation_name_id, interpolate, NONE, false);
+}
+
+bool unit_start_user_animation_private(long unit_index, long animation_graph_index, string_id animation_name_id, bool interpolate, long relative_object_index, bool enable_looping)
+{
+	bool success = false;
+
+	if (unit_index != NONE && animation_graph_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit_animation_set_custom_animation(unit_index, animation_graph_index, animation_name_id, enable_looping, object_custom_animations_hold_on_last_frame()))
+		{
+			s_unit_animation *unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 1010, unit)->unit.animation_storage);
+
+			object_set_always_active(unit_index, true);
+			if (interpolate)
+			{
+				object_start_interpolation(unit_index, k_standard_interpolation_time);
+			}
+			else
+			{
+				object_reset_interpolation(unit_index);
+			}
+
+			unit_animation->flags.set(_unit_animation_postpone_weapon_ik_until_interpolation_ends_bit, true);
+			unit_animation->flags.set(_unit_animation_custom_bit, true);
+			unit_animation->animation_relative_object_index = relative_object_index;
+			if (relative_object_index != NONE)
+			{
+				object_stop_having_parent(unit_index);
+				if (unit->object.physics_flags.test(_object_connected_to_physics_bit))
+				{
+					object_disconnect_from_physics(unit_index);
+				}
+				object_set_position(unit_index, global_origin3d, global_forward3d, global_up3d, NULL);
+				object_set_velocities(unit_index, global_zero_vector3d, global_zero_vector3d);
+				object_wake(unit_index);
+				object_set_in_limbo(unit_index, false);
+				object_activate(unit_index);
+			}
+
+			object_set_at_rest(unit_index, true);
+			object_compute_node_matrices(unit_index);
+			success = true;
+		}
+	}
+
+	return success;
 }
 
 bool unit_start_user_animation_loop(long unit_index, long animation_graph_index, string_id animation_name_id, bool interpolate)

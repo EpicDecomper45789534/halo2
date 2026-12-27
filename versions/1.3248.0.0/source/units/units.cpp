@@ -170,11 +170,14 @@ struct euler_axis_plan
 
 bool unit_vectors_are_valid(long unit_index);
 short unit_arbiter_active_camouflage_duration(void);
+void unit_arbiter_set_active_camouflage(long unit_index, bool active);
 void unit_consider_nearby_seats(long unit_index, long parent_unit_index, long *best_unit_index, short *best_seat_index, short *best_seat_type, real *best_seat_distance, bool *best_seat_driver);
 static bool units_debug_can_select_unit(long unit_index);
 void unit_delete_all_weapons_internal(long unit_index);
 long unit_get_weapon(unit_datum *unit, short inventory_index);
 void unit_inventory_set_weapon_index(long unit_index, short inventory_index, long weapon_index, e_unit_drop_type drop_type);
+void unit_update_predicted_vehicle(long unit_index);
+void unit_update_predicted_controller(long unit_index);
 
 /* ---------- globals */
 
@@ -259,6 +262,21 @@ void unit_verify_vectors(long unit_index, char const *debugstring)
 }
 #endif
 
+__declspec(noinline) bool unit_vectors_are_valid(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	bool valid = true;
+
+	valid = valid && valid_real_normal3d(&unit->unit.desired_facing_vector);
+	valid = valid && valid_real_normal3d(&unit->unit.desired_aiming_vector);
+	valid = valid && valid_real_normal3d(&unit->unit.desired_looking_vector);
+	valid = valid && valid_real_vector3d_axes2(&unit->object.forward, &unit->object.up);
+	valid = valid && valid_real_normal3d(&unit->unit.aiming_vector);
+	valid = valid && valid_real_normal3d(&unit->unit.looking_vector);
+
+	return valid;
+}
+
 short unit_arbiter_active_camouflage_duration(void)
 {
 	real scale = 1.0f;
@@ -274,6 +292,21 @@ short unit_arbiter_active_camouflage_duration(void)
 	}
 
 	return (short)game_seconds_to_ticks_round(scale * 8.0f);
+}
+
+real unit_arbiter_active_camouflage_meter(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	switch (unit->unit.arbiter_active_camouflage_state)
+	{
+	case _arbiter_active_camouflage_active:
+		return 1.0f - (real)unit->unit.arbiter_active_camouflage_timer / unit_arbiter_active_camouflage_duration();
+	case _arbiter_active_camouflage_recharging:
+		return (real)unit->unit.arbiter_active_camouflage_timer / game_seconds_to_ticks_round(10.0f);
+	}
+
+	return 0.0f;
 }
 
 bool unit_post_update(long unit_index, unit_animation_control_data const *control_data)
@@ -367,6 +400,14 @@ bool unit_set_seat(long unit_index, string_id name)
 	return result;
 }
 
+void unit_get_head_position(long unit_index, real_point3d *head_position)
+{
+	object_marker head_marker;
+
+	object_get_markers_by_string_id(unit_index, _string_id_head, &head_marker, 1);
+	*head_position = head_marker.matrix.position;
+}
+
 void unit_get_aiming_vector(long unit_index, real_vector3d *aiming_vector)
 {
 	*aiming_vector = unit_get(unit_index)->unit.aiming_vector;
@@ -410,6 +451,29 @@ static bool units_debug_can_select_unit(long unit_index)
 	}
 
 	return can_select;
+}
+
+bool unit_can_see_point(long unit_index, real_point3d const *point, real theta)
+{
+	bool visible = false;
+
+	if (unit_index != NONE)
+	{
+		unit_datum *unit = unit_get(unit_index);
+		real_point3d head_position;
+		real_vector3d unit_to_point;
+
+		unit_get_head_position(unit_index, &head_position);
+		vector_from_points3d(&head_position, point, &unit_to_point);
+		normalize3d(&unit_to_point);
+
+		if (dot_product3d(&unit_to_point, &unit->unit.looking_vector) > cosine(theta))
+		{
+			visible = true;
+		}
+	}
+
+	return visible;
 }
 
 bool unit_driven_by_ai(long unit_index)
@@ -601,6 +665,16 @@ void unit_inventory_cycle_weapon_set_identifier(long unit_index)
 	}
 }
 
+void unit_handle_deleted_player(long unit_index, long deleted_player_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->unit.predicted_player_index == deleted_player_index)
+	{
+		unit->unit.predicted_player_index = NONE;
+	}
+}
+
 short unit_get_team_index(long unit_index)
 {
 	unit_datum *unit = unit_try_and_get(unit_index);
@@ -707,6 +781,16 @@ void unit_set_desired_weapon_set(long unit_index, s_unit_weapon_set const *weapo
 	unit->unit.current_weapon_set.set_identifier = unit->unit.desired_weapon_set.set_identifier;
 }
 
+void unit_detach_simulation_entity(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	unit->unit.predicted_vehicle_index = NONE;
+	unit->unit.predicted_seat_index = NONE;
+	unit->unit.predicted_player_index = NONE;
+	unit->unit.predicted_simulation_actor_index = NONE;
+}
+
 void unit_set_grenade_counts(long unit_index, char const *grenade_counts)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -714,6 +798,89 @@ void unit_set_grenade_counts(long unit_index, char const *grenade_counts)
 	for (long grenade_index = 0; grenade_index < k_unit_grenade_types_count; grenade_index++)
 	{
 		unit->unit.grenade_counts[grenade_index] = grenade_counts[grenade_index];
+	}
+}
+
+void unit_update_predicted_vehicle(long unit_index)
+{
+	if (game_is_predicted())
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->object.parent_object_index != NONE &&
+			unit->unit.parent_seat_index != NONE &&
+			(unit->object.parent_object_index != unit->unit.predicted_vehicle_index ||
+				unit->unit.parent_seat_index != unit->unit.predicted_seat_index))
+		{
+			if (unit_action_executing(unit_index, _unit_action_vehicle_board) && unit->unit.predicted_vehicle_index == NONE)
+			{
+				unit_action_interrupted(unit_index, _unit_action_vehicle_board);
+			}
+
+			if (!unit_action_executing(unit_index, _unit_action_vehicle_exit) &&
+				!unit_action_executing(unit_index, _unit_action_vehicle_exit_immediate) &&
+				!unit_action_executing(unit_index, _unit_action_vehicle_ejection))
+			{
+				unit_action_submit(unit_index, _unit_action_vehicle_exit_immediate);
+			}
+		}
+
+		if (unit->object.parent_object_index == NONE && unit->unit.predicted_vehicle_index != NONE)
+		{
+			unit_action_request request;
+
+			match_assert(THIS_FILE, 10753, unit->unit.predicted_seat_index!=NONE);
+
+			request.type = _unit_action_vehicle_enter;
+			request.vehicle_enter.vehicle_index = unit->unit.predicted_vehicle_index;
+			request.vehicle_enter.seat_index = unit->unit.predicted_seat_index;
+
+			if (unit_action_executing(unit_index, _unit_action_vehicle_board))
+			{
+				request.vehicle_enter.immediate = true;
+			}
+			else
+			{
+				request.vehicle_enter.immediate = false;
+			}
+
+			request.vehicle_enter.force_entry = true;
+			unit_action_submit(unit_index, &request);
+		}
+	}
+}
+
+void unit_update_predicted_controller(long unit_index)
+{
+	if (game_is_predicted())
+	{
+		unit_datum *unit = unit_get(unit_index);
+
+		if (unit->unit.player_index != unit->unit.predicted_player_index)
+		{
+			if (unit->unit.player_index != NONE)
+			{
+				simulation_request_player_detach(unit_index);
+			}
+
+			if (unit->unit.predicted_player_index != NONE && player_try_and_get(unit->unit.predicted_player_index))
+			{
+				simulation_request_player_attach(unit_index, unit->unit.predicted_player_index);
+			}
+		}
+
+		if (unit->unit.simulation_actor_index != unit->unit.predicted_simulation_actor_index)
+		{
+			if (unit->unit.simulation_actor_index != NONE)
+			{
+				simulation_request_actor_delete(unit_index);
+			}
+
+			if (unit->unit.predicted_simulation_actor_index != NONE)
+			{
+				simulation_request_actor_create(unit_index, unit->unit.predicted_simulation_actor_index);
+			}
+		}
 	}
 }
 
@@ -764,6 +931,21 @@ void unit_kill_no_statistics(long unit_index)
 	object_wake(unit_index);
 }
 
+bool unit_is_sprinting(long unit_index)
+{
+	bool is_sprinting = false;
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->object.object_identifier.get_type() == _object_type_biped)
+	{
+		biped_datum *biped = (biped_datum *)unit;
+
+		is_sprinting = biped->biped.flags.test(_biped_sprinting_bit);
+	}
+
+	return is_sprinting;
+}
+
 void unit_get_all_seats_internal(long unit_index, unit_seat_source *seat_array, short *seat_count, short max_number_of_seats);
 
 short unit_get_all_seats(long unit_index, unit_seat_source *seat_array, short max_number_of_seats)
@@ -773,6 +955,22 @@ short unit_get_all_seats(long unit_index, unit_seat_source *seat_array, short ma
 	unit_get_all_seats_internal(unit_index, seat_array, &index, max_number_of_seats);
 
 	return index;
+}
+
+void unit_resurrect(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_animation *unit_animation;
+
+	object_resurrect(unit_index);
+
+	unit_animation = (s_unit_animation *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &match_assert_return(THIS_FILE, 5734, unit)->unit.animation_storage);
+	unit_animation->flags.set(_unit_animation_ignore_translation_bit, false);
+
+	if (TEST_BIT(_object_mask_biped, unit->object.object_identifier.get_type()))
+	{
+		biped_resurrect(unit_index);
+	}
 }
 
 void unit_get_camera_position(long unit_index, real_point3d *camera_position);
@@ -903,29 +1101,6 @@ long units_debug_get_closest_unit(long unit_index)
 	}
 
 	return next_unit_index;
-}
-
-void unit_debug_ninja_rope(long unit_index)
-{
-	unit_datum *unit = unit_get(unit_index);
-	real const length = 25.0f;
-	real_point3d point;
-	real_vector3d vector;
-	collision_result collision;
-
-	unit_get_camera_position(unit_index, &point);
-	scale_vector3d(&unit->unit.aiming_vector, length, &vector);
-
-	collision_log_begin_user(THIS_FILE, 6565, _collision_user_debugging);
-
-	if (collision_test_vector(FLAG(_collision_test_structure_bit) | FLAG(_collision_test_back_facing_surfaces_bit), &point, &vector, object_get_ultimate_parent(unit_index), NONE, &collision) &&
-		collision.plane.n.k > 0.95f)
-	{
-		collision.point.z += 0.25f;
-		object_set_position(object_get_ultimate_parent(unit_index), &collision.point, NULL, NULL, NULL);
-	}
-
-	collision_log_end_user(THIS_FILE, 6574);
 }
 
 /* new in 2007; the name is made up after the flag */
@@ -1193,6 +1368,47 @@ bool c_multi_unit_passenger_iterator::next()
 	return result;
 }
 
+void unit_set_predicted_controller(long unit_index, long player_index, long simulation_actor_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 10504, game_is_predicted());
+	match_assert(THIS_FILE, 10505, simulation_query_object_is_predicted(unit_index));
+	match_assert(THIS_FILE, 10506, player_index==NONE || simulation_actor_index==NONE);
+
+	unit->unit.predicted_player_index = player_index;
+	unit->unit.predicted_simulation_actor_index = simulation_actor_index;
+	unit_update_predicted_controller(unit_index);
+}
+
+void unit_active_camouflage_ding(long unit_index, real ding_amount, real transition_time)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->unit.arbiter_active_camouflage_state != _arbiter_active_camouflage_ready)
+	{
+		unit_arbiter_set_active_camouflage(unit_index, false);
+	}
+	else
+	{
+		if (transition_time == 0.0f)
+		{
+			transition_time = 0.25f;
+		}
+
+		unit->unit.active_camouflage_regrowth = MIN(transition_time, unit->unit.active_camouflage_regrowth);
+		unit->unit.active_camouflage = unit->unit.active_camouflage - ding_amount;
+
+		if (unit->unit.flags.test(_unit_active_camouflaged_bit) && unit->unit.active_camouflage < MINIMUM_ACTIVE_CAMOUFLAGE)
+		{
+			unit->unit.active_camouflage = MINIMUM_ACTIVE_CAMOUFLAGE;
+		}
+
+		simulation_action_object_update(unit_index, FLAG(_simulation_unit_update_active_camouflage_bit));
+
+	}
+}
+
 /* The result is always false, whether an occupant was evicted or not. */
 
 bool unit_acceleration_prevent_action(long unit_index)
@@ -1245,6 +1461,68 @@ real unit_get_weapon_dual_error_theta(long unit_index, long weapon_index)
 	}
 
 	return theta;
+}
+
+void unit_adjust_projectile_ray(
+	long unit_index,
+	real_point3d *origin,
+	real_vector3d *forward,
+	real_vector3d *inherited_velocity,
+	real_point3d *first_person_weapon_offset,
+	bool offset_origin,
+	bool offset_aim,
+	bool verify_origin)
+{
+	unit_datum *unit = unit_get(unit_index);
+	real_point3d camera_position;
+
+	if (offset_origin || verify_origin)
+	{
+		unit_get_camera_position(unit_index, &camera_position);
+	}
+
+	if (offset_aim)
+	{
+		*forward = unit->unit.aiming_vector;
+	}
+
+	if (offset_origin)
+	{
+		real_vector3d camera_to_origin;
+
+		vector_from_points3d(&camera_position, origin, &camera_to_origin);
+		point_from_line3d(&camera_position, forward, (dot_product3d(&camera_to_origin, forward)), origin);
+	}
+
+	if (first_person_weapon_offset)
+	{
+		real_vector3d up;
+		real_vector3d left;
+
+		cross_product3d(global_up3d, forward, &left);
+		if (normalize3d(&left) == 0.0f)
+		{
+			left = *global_left3d;
+		}
+		cross_product3d(forward, &left, &up);
+		normalize3d(&up);
+
+		point_from_line3d(origin, forward, first_person_weapon_offset->x, origin);
+		point_from_line3d(origin, &left, first_person_weapon_offset->y, origin);
+		point_from_line3d(origin, &up, first_person_weapon_offset->z, origin);
+	}
+
+	if (verify_origin)
+	{
+		real_point3d good_point;
+
+		if (collision_find_good_projectile_point(&camera_position, origin, &good_point, object_get_root_object(unit_index), NONE))
+		{
+			*origin = good_point;
+		}
+	}
+
+	object_get_velocities(object_get_ultimate_parent(unit_index), inherited_velocity, NULL);
 }
 
 bool unit_can_zoom(long unit_index)
@@ -1378,143 +1656,6 @@ bool unit_get_gun_position(long unit_index, bool primary_trigger, real_point3d *
 	return success;
 }
 
-short unit_inventory_next_weapon(long unit_index, short current_index, short delta)
-{
-	return unit_weapon_next_index(unit_index, NONE, current_index, delta);
-}
-
-void unit_set_actively_controlled(long unit_index, bool actively_controlled)
-{
-	unit_datum *unit = unit_get(unit_index);
-
-	if (unit->unit.actor_index != NONE || unit->unit.simulation_actor_index != NONE || unit->unit.player_index != NONE)
-	{
-		actively_controlled = true;
-	}
-
-	if (unit->object.damage_flags.test(_object_dead_bit))
-	{
-		actively_controlled = false;
-	}
-
-	unit->unit.flags.set(_unit_actively_controlled_bit, actively_controlled);
-	unit->unit.flags.set(_unit_controllable_bit, actively_controlled);
-
-	for (long inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
-	{
-		if (unit->unit.weapon_object_indices[inventory_index] != NONE)
-		{
-			item_update_player_inventory(unit->unit.weapon_object_indices[inventory_index]);
-		}
-	}
-
-	unit_update_driver_and_gunner(unit_index);
-}
-
-bool unit_can_use_weapon(long unit_index, long weapon_index)
-{
-	return unit_can_use_weapon_in_seat(unit_index, NONE, weapon_index);
-}
-
-/* unit_action is the string id of the melee animation, not an e_unit_action */
-
-short unit_find_nearby_seat(long unit_index, long parent_unit_index, long *found_unit_index, short *found_seat_index)
-{
-	short return_seat_type = _unit_nearby_seat_result_none;
-	long return_unit_index = NONE;
-	short return_seat_index = NONE;
-	real best_seat_distance = k_real_max;
-	bool best_seat_driver = false;
-
-	unit_consider_nearby_seats(unit_index, parent_unit_index, &return_unit_index, &return_seat_index, &return_seat_type, &best_seat_distance, &best_seat_driver);
-
-	match_assert(THIS_FILE, 4216, found_unit_index!=NULL);
-	match_assert(THIS_FILE, 4217, found_seat_index!=NULL);
-
-	*found_unit_index = return_unit_index;
-	*found_seat_index = return_seat_index;
-
-	return return_seat_type;
-}
-
-void unit_delete_all_weapons_internal(long unit_index)
-{
-	unit_datum *unit = unit_get(unit_index);
-
-	match_assert(THIS_FILE, 7415, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]==NONE);
-	match_assert(THIS_FILE, 7416, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary]==NONE);
-
-	for (long inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
-	{
-		if (unit->unit.weapon_object_indices[inventory_index] != NONE)
-		{
-			unit_inventory_set_weapon_index(unit_index, (short)inventory_index, NONE, _unit_drop_type_delete);
-		}
-	}
-}
-
-void unit_adjust_projectile_ray(
-	long unit_index,
-	real_point3d *origin,
-	real_vector3d *forward,
-	real_vector3d *inherited_velocity,
-	real_point3d *first_person_weapon_offset,
-	bool offset_origin,
-	bool offset_aim,
-	bool verify_origin)
-{
-	unit_datum *unit = unit_get(unit_index);
-	real_point3d camera_position;
-
-	if (offset_origin || verify_origin)
-	{
-		unit_get_camera_position(unit_index, &camera_position);
-	}
-
-	if (offset_aim)
-	{
-		*forward = unit->unit.aiming_vector;
-	}
-
-	if (offset_origin)
-	{
-		real_vector3d camera_to_origin;
-
-		vector_from_points3d(&camera_position, origin, &camera_to_origin);
-		point_from_line3d(&camera_position, forward, (dot_product3d(&camera_to_origin, forward)), origin);
-	}
-
-	if (first_person_weapon_offset)
-	{
-		real_vector3d up;
-		real_vector3d left;
-
-		cross_product3d(global_up3d, forward, &left);
-		if (normalize3d(&left) == 0.0f)
-		{
-			left = *global_left3d;
-		}
-		cross_product3d(forward, &left, &up);
-		normalize3d(&up);
-
-		point_from_line3d(origin, forward, first_person_weapon_offset->x, origin);
-		point_from_line3d(origin, &left, first_person_weapon_offset->y, origin);
-		point_from_line3d(origin, &up, first_person_weapon_offset->z, origin);
-	}
-
-	if (verify_origin)
-	{
-		real_point3d good_point;
-
-		if (collision_find_good_projectile_point(&camera_position, origin, &good_point, object_get_root_object(unit_index), NONE))
-		{
-			*origin = good_point;
-		}
-	}
-
-	object_get_velocities(object_get_ultimate_parent(unit_index), inherited_velocity, NULL);
-}
-
 void unit_estimate_position(long unit_index, short estimate_mode, real_point3d const *body_position, real_vector3d const *desired_facing, real_vector3d const *desired_gun_offset, real_point3d *estimated_position)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -1583,4 +1724,155 @@ void unit_estimate_position(long unit_index, short estimate_mode, real_point3d c
 		vector_from_points3d(&current_body_position, body_position, &offset_vector);
 		point_from_line3d(estimated_position, &offset_vector, 1.0f, estimated_position);
 	}
+}
+
+short unit_inventory_next_weapon(long unit_index, short current_index, short delta)
+{
+	return unit_weapon_next_index(unit_index, NONE, current_index, delta);
+}
+
+void unit_set_actively_controlled(long unit_index, bool actively_controlled)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->unit.actor_index != NONE || unit->unit.simulation_actor_index != NONE || unit->unit.player_index != NONE)
+	{
+		actively_controlled = true;
+	}
+
+	if (unit->object.damage_flags.test(_object_dead_bit))
+	{
+		actively_controlled = false;
+	}
+
+	unit->unit.flags.set(_unit_actively_controlled_bit, actively_controlled);
+	unit->unit.flags.set(_unit_controllable_bit, actively_controlled);
+
+	for (long inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
+	{
+		if (unit->unit.weapon_object_indices[inventory_index] != NONE)
+		{
+			item_update_player_inventory(unit->unit.weapon_object_indices[inventory_index]);
+		}
+	}
+
+	unit_update_driver_and_gunner(unit_index);
+}
+
+bool unit_can_use_weapon(long unit_index, long weapon_index)
+{
+	return unit_can_use_weapon_in_seat(unit_index, NONE, weapon_index);
+}
+
+void unit_handle_deleted_object(long unit_index, long deleted_object_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	if (unit->unit.motion_control_unit_index == deleted_object_index)
+	{
+		unit->unit.motion_control_unit_index = NONE;
+	}
+
+	if (unit->unit.weapon_control_unit_index == deleted_object_index)
+	{
+		unit->unit.weapon_control_unit_index = NONE;
+	}
+
+	for (long inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
+	{
+		if (unit->unit.weapon_object_indices[inventory_index] == deleted_object_index)
+		{
+			if (inventory_index == unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary])
+			{
+				unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] = NONE;
+			}
+
+			if (inventory_index == unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary])
+			{
+				unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+			}
+
+			unit_inventory_set_weapon_index(unit_index, (short)inventory_index, NONE, _unit_drop_type_response_to_deletion);
+		}
+	}
+
+	if (unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] == NONE)
+	{
+		unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = (char)unit_weapon_next_index(unit_index, NONE, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary], 0);
+	}
+
+	if (unit->unit.equipment_object_index == deleted_object_index)
+	{
+		unit->unit.equipment_object_index = NONE;
+	}
+
+	if (unit->unit.predicted_vehicle_index == deleted_object_index)
+	{
+		unit->unit.predicted_vehicle_index = NONE;
+		unit->unit.predicted_seat_index = NONE;
+	}
+
+	unit_action_handle_deleted_object(unit_index, deleted_object_index);
+}
+
+/* unit_action is the string id of the melee animation, not an e_unit_action */
+
+short unit_find_nearby_seat(long unit_index, long parent_unit_index, long *found_unit_index, short *found_seat_index)
+{
+	short return_seat_type = _unit_nearby_seat_result_none;
+	long return_unit_index = NONE;
+	short return_seat_index = NONE;
+	real best_seat_distance = k_real_max;
+	bool best_seat_driver = false;
+
+	unit_consider_nearby_seats(unit_index, parent_unit_index, &return_unit_index, &return_seat_index, &return_seat_type, &best_seat_distance, &best_seat_driver);
+
+	match_assert(THIS_FILE, 4216, found_unit_index!=NULL);
+	match_assert(THIS_FILE, 4217, found_seat_index!=NULL);
+
+	*found_unit_index = return_unit_index;
+	*found_seat_index = return_seat_index;
+
+	return return_seat_type;
+}
+
+void unit_delete_all_weapons_internal(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	match_assert(THIS_FILE, 7415, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]==NONE);
+	match_assert(THIS_FILE, 7416, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary]==NONE);
+
+	for (long inventory_index = 0; inventory_index < k_maximum_weapons_per_unit; inventory_index++)
+	{
+		if (unit->unit.weapon_object_indices[inventory_index] != NONE)
+		{
+			unit_inventory_set_weapon_index(unit_index, (short)inventory_index, NONE, _unit_drop_type_delete);
+		}
+	}
+}
+
+void unit_delete(long unit_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	c_object_iterator<item_datum> iterator;
+
+	match_assert(THIS_FILE, 552, unit->unit.player_index==NONE);
+	match_assert(THIS_FILE, 553, unit->unit.actor_index==NONE);
+	match_assert(THIS_FILE, 554, unit->unit.simulation_actor_index==NONE);
+
+	unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_primary] = NONE;
+	unit->unit.desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+	unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary] = NONE;
+	unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
+	unit_delete_all_weapons_internal(unit_index);
+	unit_delete_current_equipment(unit_index);
+
+#ifdef DEBUG
+	iterator.begin(_object_mask_item, 0);
+	while (iterator.next())
+	{
+		match_vassert(THIS_FILE, 577, iterator.get_datum()->item.inventory_unit_index != unit_index, "unit deleted but is still holding an item");
+	}
+#endif
 }

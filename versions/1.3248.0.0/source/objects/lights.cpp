@@ -742,3 +742,57 @@ long lights_get_first_person_light_indices_for_window(long window_index, long *f
 
 	return light_count;
 }
+
+bool light_build_render_geometry(long light_index, light_geometry *geometry, bool respect_game_engine, bool *geometry_initialized)
+{
+	light_datum const *light = light_get(light_index);
+	struct light_definition const *light_definition = light_definition_get(light->definition_index);
+	match_assert(THIS_FILE, 1332, light_definition);
+	bool render_light = false;
+	bool allowed = true;
+
+	if (geometry_initialized)
+	{
+		*geometry_initialized = false;
+	}
+
+	if (!TEST_BIT(light_definition->flags, _light_render_in_multiplayer_override_bit) && respect_game_engine)
+	{
+		allowed = game_engine_allow_dynamic_lighting();
+	}
+
+	match_assert(THIS_FILE, 1347, geometry);
+
+	if (lights_game_globals->render_lights && allowed && TEST_BIT(light->flags, _light_active_bit))
+	{
+		light_get_geometry(light_index, geometry);
+		light_build_intermediate_geometry(&light->state, light_definition, geometry);
+
+		if (geometry_initialized)
+		{
+			*geometry_initialized = true;
+		}
+
+		if (light_type_is_spherical(geometry->geometry_type))
+		{
+			render_light = geometry->intermediate.spherical.maximum_radius > _real_epsilon;
+		}
+		else
+		{
+			render_light = geometry->intermediate.frustum.cutoff_distance > _real_epsilon
+				&& magnitude_squared2d(&geometry->intermediate.frustum.cutoff_size) > _real_epsilon * _real_epsilon;
+		}
+	}
+
+	return render_light;
+}
+
+long cluster_get_first_light(long *state, long cluster_index)
+{
+	return cluster_partition_get_first_datum_index(&light_cluster_partition, state, (short)cluster_index);
+}
+
+long cluster_get_next_light(long *state)
+{
+	return cluster_partition_get_next_datum_index(&light_cluster_partition, state);
+}
