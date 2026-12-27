@@ -59,6 +59,7 @@ struct s_debug_menu_globals
 	gamepad_state m_current_gamepad;
 	gamepad_state m_last_gamepad;
 	unsigned long open_menu_time;
+	bool m_rebuild;
 };
 
 /* ---------- prototypes */
@@ -266,4 +267,109 @@ void debug_menu_dispose_from_old_map(void)
 		debug_free(menu, THIS_FILE, 156);
 		g_debug_menu_globals.m_main_menu = NULL;
 	}
+}
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_debug_menu_profile_scope
+{
+public:
+	explicit c_debug_menu_profile_scope(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_debug_menu_profile_scope()
+	{
+		profile_exit();
+	}
+};
+
+void debug_menu_rebuild(void)
+{
+	g_debug_menu_globals.m_rebuild = true;
+}
+
+
+void debug_menu_update(void)
+{
+	c_debug_menu_profile_scope profile(L"debug_menu_update");
+	gamepad_state const &state = debug_menu_get_gamepad_state();
+
+	if (!state.button_frames[_gamepad_binary_button_left_thumb])
+	{
+		bool toggle_open = false;
+
+		if (!console_is_active())
+		{
+			toggle_open = input_key_frames_down(_key_home) == 1
+				|| (state.button_frames[_gamepad_binary_button_back] == 1 && state.button_frames[_gamepad_binary_button_dpad_up])
+				|| (state.button_frames[_gamepad_binary_button_back] && state.button_frames[_gamepad_binary_button_dpad_up] == 1);
+		}
+		else
+		{
+			toggle_open = input_key_frames_down(_key_home) == 1
+				|| state.button_frames[_gamepad_binary_button_back] == 1;
+		}
+
+		if (!console_is_active() && !debug_menu_enabled)
+		{
+			toggle_open = false;
+		}
+
+		if (console_is_active())
+		{
+			if (toggle_open)
+			{
+				debug_menu_close();
+			}
+		}
+		else if (toggle_open)
+		{
+			debug_menu_open();
+		}
+
+		if (debug_menu_get_active())
+		{
+			if (g_debug_menu_globals.m_rebuild)
+			{
+				debug_menu_close();
+				debug_menu_dispose_from_old_map();
+				debug_menu_initialize_for_new_map();
+				debug_menu_open();
+				g_debug_menu_globals.m_rebuild = false;
+			}
+
+			debug_menu_get_active_menu()->update();
+		}
+
+		g_debug_menu_globals.m_do_render = true;
+	}
+	else
+	{
+		g_debug_menu_globals.m_do_render = false;
+	}
+
+	g_debug_menu_globals.m_last_gamepad = debug_menu_get_gamepad_state();
+}
+
+void render_debug_debug_menu(void)
+{
+	c_debug_menu_profile_scope profile(L"render_debug_debug_menu");
+
+	if (debug_menu_get_active() && g_debug_menu_globals.m_do_render)
+	{
+		point2d position;
+
+		set_point2d(&position, 180, 60);
+		debug_menu_get_active_menu()->render(position);
+	}
+}
+
+long debug_menu_get_time(void)
+{
+	return real_to_long_round(system_milliseconds() * 30.0f / 1000.0f);
 }
