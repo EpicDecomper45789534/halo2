@@ -55731,7 +55731,6 @@ base 00400000
 01cf211c ds ref -:- _g_corrupt_variant_index
 01cf2120 d hand -:- ?global_d3d_vertex_buffers@@3PAPAUIDirect3DVertexBuffer9@@A
 01d53ba0 d hand -:- ?g_system_capabilities@@3Us_system_capabilities@@A
-01d53bb4 d hand -:- _render_cinematic_shadows_enabled
 01d53bf0 d hand -:- ?global_d3d_caps@@3UD3DCAPS9@@A
 01d53d30 ds ref -:- _global_e3_hack_palettes
 01d53db0 d hand -:- ?global_d3d_ps_white@@3PAUIDirect3DPixelShader9@@A
