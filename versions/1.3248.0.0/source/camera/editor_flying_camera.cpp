@@ -1,0 +1,266 @@
+#include "mcc/vista.h"
+
+/* ---------- headers */
+
+#include "cseries/cseries.h"
+#include "camera/camera_scripting.h"
+#include "camera/director.h"
+#include "camera/editor_flying_camera.h"
+#include "camera/flying_camera.h"
+#include "camera/observer.h"
+#include "game/player_control.h"
+#include "interface/terminal.h"
+#include "main/console.h"
+#include "math/color_math.h"
+#include "math/real_math.h"
+#include "objects/objects.h"
+#include "scenario/scenario.h"
+
+/* ---------- constants */
+
+#define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\camera\\editor_flying_camera.cpp"
+
+#define FLYING_CAMERA_MAXIMUM_PITCH 1.5676548f
+#define ORBITING_CAMERA_MAXIMUM_PITCH (72.0f * _pi / 180.0f)
+#define ORBITING_CAMERA_MINIMUM_DISTANCE 0.6f
+
+enum
+{
+	_translate_from = 0,
+	_translate_to,
+	NUMBER_OF_CAMERA_TRANSLATIONS
+};
+
+/* ---------- types */
+
+struct s_editor_camera_focus
+{
+	real_point3d position;
+	real_euler_angles2d angles;
+};
+
+struct s_persisted_camera_data
+{
+	s_flying_camera camera_data;
+	bool saved;
+};
+
+/* ---------- prototypes */
+
+void editor_camera_flying_update(s_flying_camera *camera, s_camera_control const *controls, s_observer_command *result);
+void editor_camera_orbiting_update(s_flying_camera *camera, s_camera_control const *controls, s_observer_command *result);
+/* The names are the wrong way round: the first one leaves the orbiting camera, the second one enters it. */
+void translate_flying_to_orbiting(s_flying_camera *camera);
+void translate_orbiting_to_flying(s_flying_camera *camera);
+
+/* ---------- globals */
+
+static byte reset_frame_count = 2;
+static real speed = 1.0f;
+static long unit_focus = NONE;
+
+static long const speed_multiples[] = { 1, 5, 20, 40, 100 };
+
+static void (*const update_funcs[NUMBER_OF_EDITOR_CAMERA_MODES])(s_flying_camera *, s_camera_control const *, s_observer_command *) =
+{
+	editor_camera_flying_update,
+	editor_camera_orbiting_update
+};
+
+static void (*const translate_funcs[NUMBER_OF_EDITOR_CAMERA_MODES][NUMBER_OF_CAMERA_TRANSLATIONS])(s_flying_camera *) =
+{
+	{ NULL, NULL },
+	{ translate_flying_to_orbiting, translate_orbiting_to_flying }
+};
+
+static real const orbiting_camera_latency = 0.5f;
+
+static s_observer_result editor_camera_result = { 0 };
+static bool is_scripted = false;
+static byte reset_frames_remaining = 0;
+static bool use_roll = false;
+static bool initialized = false;
+static s_editor_camera_focus editor_camera_focus = { 0 };
+static s_flying_camera *editor_camera = NULL;
+static bool reset_all = false;
+static real_point3d unit_offset = { 0 };
+static short camera_mode = _editor_camera_flying;
+static bool last_scripted = false;
+static s_persisted_camera_data persisted_cameras[NUMBER_OF_EDITOR_CAMERA_MODES] = { 0 };
+
+/* ---------- code */
+
+void editor_camera_get_focus(real_point3d *position, real_euler_angles2d *angles)
+{
+	match_assert(THIS_FILE, 154, position);
+	match_assert(THIS_FILE, 155, angles);
+
+	*position = editor_camera_focus.position;
+	*angles = editor_camera_focus.angles;
+}
+
+void editor_camera_set_focus(real_point3d const *position, real_euler_angles2d const *angles)
+{
+	match_assert(THIS_FILE, 163, position);
+	match_assert(THIS_FILE, 164, angles);
+
+	editor_camera_focus.position = *position;
+	editor_camera_focus.angles = *angles;
+}
+
+void editor_camera_set_position(real_point3d const *point, real_euler_angles2d const *angles)
+{
+	match_assert(THIS_FILE, 182, point);
+	match_assert(THIS_FILE, 183, angles);
+
+	if (!editor_camera)
+	{
+		editor_camera_set_focus(point, angles);
+		initialized = true;
+	}
+	else
+	{
+		editor_camera->position = *point;
+		editor_camera->orientation = *angles;
+	}
+}
+
+bool editor_camera_use_roll(bool new_use_roll)
+{
+	bool old_use_roll = use_roll;
+
+	use_roll = new_use_roll;
+	if (!use_roll && editor_camera)
+	{
+		editor_camera->roll = 0.0f;
+	}
+
+	return old_use_roll;
+}
+
+void editor_camera_set_unit_focus(long unit_index)
+{
+	unit_focus = unit_index;
+	if (editor_camera)
+	{
+		real_matrix4x3 object_space;
+
+		scripted_camera_get_relative_object_space(unit_focus, &object_space);
+		if (unit_index != NONE)
+		{
+			matrix4x3_inverse_transform_point(&object_space, &editor_camera->position, &unit_offset);
+		}
+		else
+		{
+			unit_offset = *global_origin3d;
+		}
+	}
+}
+
+void editor_camera_set_mode(short mode)
+{
+	static char const *mode_str[NUMBER_OF_EDITOR_CAMERA_MODES] =
+	{
+		"flying camera",
+		"orbiting camera"
+	};
+
+	if (editor_camera && camera_mode != mode)
+	{
+		if (camera_mode != _editor_camera_flying)
+		{
+			match_assert(THIS_FILE, 334, translate_funcs[camera_mode][_translate_from]);
+			translate_funcs[camera_mode][_translate_from](editor_camera);
+		}
+
+		if (mode != _editor_camera_flying)
+		{
+			match_assert(THIS_FILE, 340, translate_funcs[mode][_translate_to]);
+			translate_funcs[mode][_translate_to](editor_camera);
+		}
+	}
+
+	camera_mode = mode;
+	console_printf(mode_str[mode != _editor_camera_flying]);
+}
+
+#ifdef TAG_BUILD
+
+void editor_camera_set_scripted(bool scripted)
+{
+}
+
+#else
+
+void editor_camera_set_scripted(bool scripted)
+{
+	static char const *str[2] =
+	{
+		"exiting",
+		"entering"
+	};
+
+	if (scripted)
+	{
+		real_euler_angles2d angles;
+
+		if (camera_mode != _editor_camera_flying)
+		{
+			if (VALID_INDEX(camera_mode, NUMBEROF(translate_funcs)))
+			{
+				match_assert(THIS_FILE, 431, translate_funcs[camera_mode][_translate_from]);
+				translate_funcs[camera_mode][_translate_from](editor_camera);
+			}
+		}
+
+		euler_angles2d_from_vector3d(&angles, &editor_camera_result.forward);
+		editor_camera_set_position(&editor_camera_result.position, &angles);
+	}
+	else
+	{
+		editor_camera->position = editor_camera_result.position;
+		euler_angles2d_from_vector3d(&editor_camera->orientation, &editor_camera_result.forward);
+		editor_camera_set_unit_focus(unit_focus);
+		if (camera_mode != _editor_camera_flying)
+		{
+			if (camera_mode < NUMBER_OF_EDITOR_CAMERA_MODES)
+			{
+				match_assert(THIS_FILE, 453, translate_funcs[camera_mode][_translate_from]);
+				translate_funcs[camera_mode][_translate_to](editor_camera);
+			}
+		}
+	}
+
+	last_scripted = is_scripted;
+	is_scripted = scripted;
+	console_printf("%s scripted camera mode", str[scripted ? 1 : 0]);
+}
+
+#endif
+
+void translate_flying_to_orbiting(s_flying_camera *camera)
+{
+	persisted_cameras[_editor_camera_orbiting].camera_data = *camera;
+	persisted_cameras[_editor_camera_orbiting].saved = true;
+	camera->position = editor_camera_result.position;
+	euler_angles2d_from_vector3d(&camera->orientation, &editor_camera_result.forward);
+	editor_camera_set_unit_focus(unit_focus);
+}
+
+void translate_orbiting_to_flying(s_flying_camera *camera)
+{
+	static real const default_distance = 1.0f;
+
+	persisted_cameras[_editor_camera_flying].camera_data = *camera;
+	if (persisted_cameras[_editor_camera_orbiting].saved)
+	{
+		*camera = persisted_cameras[_editor_camera_orbiting].camera_data;
+	}
+	else
+	{
+		camera->position.x = 0.0f;
+		camera->position.y = default_distance;
+		camera->position.z = 0.0f;
+		euler_angles2d_from_vector3d(&camera->orientation, &editor_camera_result.forward);
+	}
+}
