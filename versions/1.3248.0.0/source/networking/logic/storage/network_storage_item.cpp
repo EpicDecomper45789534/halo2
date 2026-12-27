@@ -48,7 +48,7 @@ c_network_storage_item_interface::c_network_storage_item_interface()
 	m_temp_buffer_download_size = 0;
 	m_temp_buffer_extra_size = 0;
 	m_simulation_type = _network_storage_item_simulation_none;
-	csmemset(&m_source_xuid, 0, sizeof(m_source_xuid));
+	memset(&m_source_xuid, 0, sizeof(m_source_xuid));
 }
 
 c_network_storage_item_interface::c_network_storage_item_interface(
@@ -71,7 +71,7 @@ c_network_storage_item_interface::c_network_storage_item_interface(
 	m_temp_buffer_download_size = 0;
 	m_temp_buffer_extra_size = 0;
 	m_simulation_type = _network_storage_item_simulation_none;
-	csmemset(&m_source_xuid, 0, sizeof(m_source_xuid));
+	memset(&m_source_xuid, 0, sizeof(m_source_xuid));
 
 	initialize(type, definition, buffer, buffer_size);
 	SET_BIT(m_state_flags, _network_storage_item_state_static, true);
@@ -96,7 +96,7 @@ c_network_storage_item_interface::c_network_storage_item_interface(
 	m_temp_buffer_download_size = 0;
 	m_temp_buffer_extra_size = 0;
 	m_simulation_type = _network_storage_item_simulation_none;
-	csmemset(&m_source_xuid, 0, sizeof(m_source_xuid));
+	memset(&m_source_xuid, 0, sizeof(m_source_xuid));
 
 	initialize_with_temp_buffer_use(definition, download_size, extra_size);
 	SET_BIT(m_state_flags, _network_storage_item_state_static, true);
@@ -573,6 +573,65 @@ bool c_network_storage_item_interface::use_default_data_proc()
 	}
 
 	return result;
+}
+
+e_network_storage_queue_task_result c_network_storage_item_interface::validate_buffer_contents(
+	s_network_storage_file_header const *buffer,
+	unsigned long buffer_size)
+{
+	match_assert(THIS_FILE, 720, valid());
+	match_assert(THIS_FILE, 721, buffer);
+	match_assert(THIS_FILE, 722, buffer_size>=0);
+
+	e_network_storage_queue_task_result result_code = _network_storage_queue_task_result_success;
+	unsigned long crc_result = 0;
+
+	if (buffer_size < sizeof(s_network_storage_file_header))
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("logic:storage: %S validation failed: header is missing (file size %d < header size %d)", m_definition->online_filename, buffer_size, (long)sizeof(s_network_storage_file_header)));
+		result_code = _network_storage_queue_task_result_header_invalid;
+	}
+	else if (buffer->network_storage_total_size != buffer_size)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("logic:storage: %S validation failed: header invalid (header size %d != data size %d)", m_definition->online_filename, buffer->network_storage_total_size, buffer_size));
+		result_code = _network_storage_queue_task_result_header_invalid;
+	}
+	else if (buffer->network_storage_total_size != m_buffer_size && m_type != _network_storage_item_temp_buffer)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("logic:storage: %S validation failed: size mismatch, size %d != expected size %d", m_definition->online_filename, buffer->network_storage_total_size, m_buffer_size));
+		result_code = _network_storage_queue_task_result_buffer_size_mismatch;
+	}
+	else if (buffer->network_storage_total_size > m_buffer_size && m_type == _network_storage_item_temp_buffer)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("logic:storage: %S validation failed: size too great, size %d != maximum size %d", m_definition->online_filename, buffer->network_storage_total_size, m_buffer_size));
+		result_code = _network_storage_queue_task_result_buffer_size_mismatch;
+	}
+	else if (buffer->network_storage_version_number < m_definition->current_version)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("logic:storage: %S validation failed: old version, %d < %d", m_definition->online_filename, buffer->network_storage_version_number, m_definition->current_version));
+		result_code = _network_storage_queue_task_result_old_version;
+	}
+	else if (buffer->network_storage_version_number > m_definition->current_version)
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("logic:storage: %S validation failed: unknown new version, %d > %d", m_definition->online_filename, buffer->network_storage_version_number, m_definition->current_version));
+		result_code = _network_storage_queue_task_result_new_version;
+	}
+	else
+	{
+		crc_result = generate_checksum_for_network_storage_file(buffer, buffer_size);
+		if (crc_result != buffer->network_storage_crc_value)
+		{
+			NETWORK_EVENT(_network_event_level_warning, ("logic:storage: %S validation failed: crc failed, 0x%08X!=0x%08X", m_definition->online_filename, crc_result, buffer->network_storage_crc_value));
+			result_code = _network_storage_queue_task_result_crc_failed;
+		}
+	}
+
+	if (result_code == _network_storage_queue_task_result_success)
+	{
+		NETWORK_EVENT(_network_event_level_message, ("logic:storage: '%S' validation success, size %d version %d crc 0x%08X", m_definition->online_filename, buffer->network_storage_total_size, buffer->network_storage_version_number, crc_result));
+	}
+
+	return result_code;
 }
 
 unsigned long c_network_storage_item_interface::get_total_maximum_size() const
