@@ -63,6 +63,7 @@
 #include "networking/transport/transport.h"
 #include "networking/transport/transport_security.h"
 #include "saved_games/game_variant.h"
+#include "shell/halo_guid.h"
 #include "tag_files/string_ids.h"
 #include "tag_files/tag_group_tags.h"
 #include "text/font_group.h"
@@ -70,6 +71,7 @@
 #include "text/unicode.h"
 
 #include <stdlib.h>
+#undef memset
 
 /* ---------- constants */
 
@@ -220,12 +222,30 @@ void parse_squad_leader_string(e_utf32 character, c_static_wchar_string<512> *te
 void *shell_get_game_engine(void);
 bool user_interface_is_xbox_live_lobby(void);
 void user_interface_set_xbox_live_lobby(bool xbox_live_lobby);
+bool user_interface_game_settings_get_map(s_halo_guid *campaign_id, s_halo_guid *map_id, s_map_id const **custom_map_id);
+struct s_mcc_game_variant;
+bool user_interface_game_settings_set_game_variant(s_game_variant const *variant, s_mcc_game_variant const *mcc_variant);
+struct s_campaign_level_id;
+s_multiplayer_ui_level_definition *levels_get_multiplayer_ui_level(s_campaign_level_id const *map_id);
+s_campaign_ui_level_definition const *levels_get_ui_campaign_map(s_halo_guid const &campaign_id, s_halo_guid const &map_id);
 
 int __cdecl sort_network_player_indices_by_team(void const *a, void const *b);
+static bool current_map_and_game_valid();
+static __declspec(noinline) long get_maximum_teams();
+static bool should_strobe(e_session_game_start_status status);
+static void user_backing_out(e_controller_index controller_index);
 static void delay_or_cancel_countdown_if_running(e_controller_index controller_index);
+static void sign_out_now(e_controller_index controller_index);
+static void sign_out_confirm(e_controller_index controller_index);
+static void sign_out_choose_new_party_leader(e_controller_index controller_index, bool only_one_other_machine);
 bool sign_out_confirmed(e_controller_index controller_index);
 bool sign_out_confirmed_and_pick_new_leader_automatically(e_controller_index controller_index);
+static bool map_download_confirmed(e_controller_index controller_index);
+static bool map_download_overwrite_confirmed(e_controller_index controller_index);
 bool map_missing_confirmed(e_controller_index controller_index);
+static bool map_download_error_confirmed(e_controller_index controller_index);
+static __declspec(noinline) void clear_game_variant_validation();
+bool update_custom_map_validation();
 static bool can_change_teams(s_game_variant const *variant);
 
 /* ---------- globals */
@@ -250,13 +270,13 @@ static wchar_t const *player_list_button_text[k_language_count] =
 };
 
 /* The game variant and the custom map that were chosen last, while Xbox Live looks at their names. */
-static s_game_variant g_validated_game_variant;
-static s_map_id const *g_validated_custom_map_id;
-static bool g_validated_game_variant_valid;
-static bool g_validated_custom_map_valid;
-static long g_custom_map_validation_state = _name_validation_none;
-static long g_game_variant_validation_state = _name_validation_none;
-static bool g_replace_invalid_map_and_variant = false;
+s_game_variant g_validated_game_variant;
+s_map_id const *g_validated_custom_map_id;
+bool g_validated_game_variant_valid;
+bool g_validated_custom_map_valid;
+long g_custom_map_validation_state = _name_validation_none;
+long g_game_variant_validation_state = _name_validation_none;
+bool g_replace_invalid_map_and_variant = false;
 
 /* networking/online/online_cheater.cpp */
 extern bool g_cheater_test_enabled;
@@ -329,6 +349,132 @@ c_screen_multiplayer_pregame_lobby::c_screen_multiplayer_pregame_lobby(
 		THIS_FILE,
 		172,
 		_tmpl_IN_RANGE<int>(user_interface_controller_get_signed_in_non_guest_controller_count(), 1, k_number_of_controllers));
+}
+
+void c_screen_multiplayer_pregame_lobby::initialize_game_settings()
+{
+	if (!current_map_and_game_valid())
+	{
+		m_needs_default_map_and_game = true;
+	}
+
+	if (user_interface_squad_session_class_is_xbox_live() && user_interface_squad_is_leader())
+	{
+		s_halo_guid campaign_id;
+		s_halo_guid map_id;
+		s_map_id const *custom_map_id = NULL;
+		s_game_variant const *variant = user_interface_game_settings_get_game_variant();
+
+		user_interface_game_settings_get_map(&campaign_id, &map_id, &custom_map_id);
+
+		if (custom_map_id != NULL)
+		{
+			validate_custom_map(custom_map_id);
+			set_replace_invalid_map_and_variant(true);
+		}
+
+		if (!TEST_BIT(variant->flags, _game_variant_built_in_bit))
+		{
+			validate_game_variant(variant);
+			set_replace_invalid_map_and_variant(true);
+		}
+	}
+}
+
+void c_screen_multiplayer_pregame_lobby::initialize(c_screen_widget_setup_parameters *parameters)
+{
+	long tag_index = user_interface_locate_tag(m_id);
+
+	c_button_widget *buttons_with_players_and_text_entry[] = { &m_start_game_button, &m_game_setup_button, &m_find_game_button, &m_player_list_button, &m_text_entry };
+	c_button_widget *buttons_with_text_entry[] = { &m_start_game_button, &m_game_setup_button, &m_text_entry };
+	s_screen_layout_map layout_map = {
+		NULL,
+		1,
+		{
+			{
+				user_interface_is_xbox_live_lobby() ? (long)NUMBEROF(buttons_with_players_and_text_entry) : (long)NUMBEROF(buttons_with_text_entry),
+				user_interface_is_xbox_live_lobby() ? buttons_with_players_and_text_entry : buttons_with_text_entry,
+				NULL,
+				0
+			}
+		}
+	};
+	setup_from_tag(tag_index, &layout_map);
+
+	connect(&m_start_game_button.m_pressed_signal, &m_start_game_button_slot);
+	connect(&m_game_setup_button.m_pressed_signal, &m_game_setup_button_slot);
+	connect(&m_find_game_button.m_pressed_signal, &m_find_game_button_slot);
+	connect(&m_text_entry.m_pressed_signal, &m_text_entry_slot);
+	connect(&m_player_list_button.m_pressed_signal, &m_player_list_button_slot);
+	m_text_entry.clear();
+
+	m_available_squads_initialized = false;
+	m_automation_gathering = false;
+	m_automation_gather_start_time = 0;
+	m_last_available_squad_index = NONE;
+
+	c_user_interface_widget::initialize();
+
+	if (user_interface_squad_is_leader())
+	{
+		transfer_focus_to_child(&m_start_game_button);
+		m_last_focused_widget = &m_start_game_button;
+	}
+	else
+	{
+		set_focus(_user_interface_focus_controller, true);
+		m_last_focused_widget = NULL;
+	}
+
+	if ((parameters->m_flags & FLAG(_screen_widget_setup_going_backward_bit)) == 0 && !user_interface_automation_is_active())
+	{
+		initialize_game_settings();
+	}
+
+	user_interface_precache_numeric_characters(_large_body_text_font);
+	m_next_game_is_quickmatch = false;
+
+	user_interface_get_text_chat_receiver()->clear();
+	user_interface_get_text_chat_receiver()->set_changed();
+
+	m_last_map_id = k_empty_map_id;
+	memset(&m_last_custom_map_id, 0, sizeof(m_last_custom_map_id));
+	m_map_changed = true;
+	m_map_download_dialog_shown = false;
+	m_map_download_bitmap_frames = 0;
+	m_map_download_bitmap_sprite = k_map_download_bitmap_first_sprite;
+
+	c_text_widget *text_widget = try_and_get_nth_text_widget(_lobby_text_text_chat_log);
+	if (text_widget != NULL)
+	{
+		rectangle2d bounds;
+		real_argb_color color;
+
+		text_widget->get_unprojected_bounds(&bounds);
+		color.alpha = 1.0f;
+		color.rgb = text_widget->get_text()->get_color();
+		add_child_widget(&m_text_chat_log);
+		m_text_chat_log.setup_without_tag_block(
+			FLAG(_text_block_left_justify_text_bit),
+			text_widget->get_animation_index(),
+			&color,
+			text_widget->get_text()->get_font(),
+			&bounds);
+		m_text_chat_log.disable_escape_characters();
+	}
+
+	g_validated_custom_map_valid = false;
+	g_validated_custom_map_id = NULL;
+	g_custom_map_validation_state = _name_validation_none;
+	clear_game_variant_validation();
+}
+
+void c_screen_multiplayer_pregame_lobby::post_initialize()
+{
+	m_special_widgets[_special_widget_text_chat_scroll_up] = try_and_get_nth_bitmap_widget(_lobby_bitmap_text_chat_scroll_up);
+	m_special_widgets[_special_widget_text_chat_scroll_down] = try_and_get_nth_bitmap_widget(_lobby_bitmap_text_chat_scroll_down);
+
+	c_screen_widget::post_initialize();
 }
 
 void c_screen_multiplayer_pregame_lobby::dispose()
@@ -410,6 +556,403 @@ void c_screen_multiplayer_pregame_lobby::select_correct_flavor_items_pane()
 	}
 }
 
+void c_screen_multiplayer_pregame_lobby::update_header_and_button_key(
+	e_active_multiplayer_mode mode,
+	s_game_variant const *variant,
+	long network_player_indices[k_network_maximum_players_per_session],
+	long local_player_indices[k_number_of_controllers],
+	long network_player_count,
+	bool is_leader)
+{
+	match_assert(THIS_FILE, 671, user_interface_is_active_mode_coop() == (m_flavor_items_pane_index==_pane_coop_game));
+
+	c_text_widget *text_widget = try_and_get_nth_text_widget(_lobby_text_button_key);
+	if (text_widget != NULL)
+	{
+		string_id header_string;
+
+		text_widget->get_text()->set_string(L"");
+
+		if (user_interface_squad_in_or_after_countdown())
+		{
+			if (is_leader)
+			{
+				header_string = (string_id)0x27000229; /* _string_id_button_key_countdown_in_progress_cancel */
+			}
+			else
+			{
+				header_string = (string_id)0x20000228; /* _string_id_button_key_countdown_in_progress */
+			}
+		}
+		else
+		{
+			if (user_interface_squad_session_class_is_xbox_live())
+			{
+				t_xuid server = 0;
+
+				if (user_interface_squad_get_server_xuid(&server))
+				{
+					text_widget->set_string_from_string_id(user_interface_favorites_get()->is_favorite(&server) ? (string_id)0x1100091b /* _string_id_y_remove_favorite */ : (string_id)0xe00091a /* _string_id_y_add_favorite */);
+				}
+			}
+
+			if (is_leader)
+			{
+				header_string = (string_id)0x25000225; /* _string_id_button_key_squad_leader_teams_enabled */
+				if (!can_change_teams(variant))
+				{
+					header_string = (string_id)0x26000224; /* _string_id_button_key_squad_leader_teams_disabled */
+				}
+			}
+			else
+			{
+				header_string = (string_id)0x1d000227; /* _string_id_button_key_peon_teams_enabled */
+				if (!can_change_teams(variant))
+				{
+					header_string = (string_id)0x1e000226; /* _string_id_button_key_peon_teams_disabled */
+				}
+			}
+		}
+
+		text_widget->append_string_from_string_id(header_string);
+	}
+
+	build_button_key_widgets();
+}
+
+void c_screen_multiplayer_pregame_lobby::update_game_start_status_text(
+	e_active_multiplayer_mode mode,
+	s_game_variant const *variant,
+	long network_player_indices[k_network_maximum_players_per_session],
+	long local_player_indices[k_number_of_controllers],
+	long network_player_count,
+	bool is_leader)
+{
+	string_id vote_result_string = _string_id_empty_string;
+	string_id vote_string = _string_id_empty_string;
+	bool local_player_misses_map = false;
+	bool other_player_misses_map = false;
+	bool new_map = false;
+	e_ballot_type ballot_type;
+	long kicked_player_index;
+	wchar_t const *match_variant;
+	wchar_t const *match_map;
+	long decision = _vote_decision_none;
+	long sponsor_player_index;
+	short votes_for;
+	short votes_against;
+	short votes_pending;
+	long time_remaining;
+	short widget_index;
+
+	switch (m_flavor_items_pane_index)
+	{
+	case _pane_multiplayer_game:
+		widget_index = _lobby_text_game_start_status;
+		break;
+	case _pane_coop_game:
+		widget_index = _lobby_text_game_start_status;
+		break;
+	case _pane_matchmaking_game:
+		widget_index = _lobby_text_game_start_status;
+		break;
+	default:
+		widget_index = NONE;
+		break;
+	}
+
+	c_text_widget *text_widget = try_and_get_nth_text_widget(widget_index);
+	c_text_widget *vote_status_text_block = try_and_get_nth_text_widget(_lobby_text_vote_status);
+	c_text_widget *vote_tally_text_block = try_and_get_nth_text_widget(_lobby_text_vote_tally);
+	c_text_widget *vote_countdown_text_block = try_and_get_nth_text_widget(_lobby_text_vote_countdown);
+
+	if (text_widget != NULL)
+	{
+		if (!network_squad_session_get_vote_state(
+			&ballot_type,
+			&kicked_player_index,
+			&match_variant,
+			&match_map,
+			&decision,
+			&sponsor_player_index,
+			&votes_for,
+			&votes_against,
+			&votes_pending,
+			&time_remaining))
+		{
+			match_vassert(THIS_FILE, 801, false, "ballot_type && decision may be undefined");
+			return;
+		}
+
+		bool no_vote = ballot_type == _ballot_type_none;
+
+		if (no_vote && decision == _vote_decision_none)
+		{
+			g_last_ballot_type = _ballot_type_none;
+		}
+
+		if (!no_vote)
+		{
+			text_widget->set_visible(false);
+
+			switch (ballot_type)
+			{
+			case _ballot_type_none:
+				break;
+			case _ballot_type_unknown1:
+				vote_string = (string_id)0x1a00095a; /* _string_id_current_vote_proposal_skip */
+				break;
+			case _ballot_type_unknown2:
+				vote_string = (string_id)0x1d000959; /* _string_id_current_vote_proposal_rematch */
+				break;
+			case _ballot_type_custom_match:
+				vote_string = (string_id)0x1b00095c; /* _string_id_current_vote_proposal_match */
+				break;
+			case _ballot_type_boot_player:
+				vote_string = (string_id)0x1a00095b; /* _string_id_current_vote_proposal_boot */
+				break;
+			default:
+				match_unreachable(THIS_FILE, 825);
+				break;
+			}
+
+			match_assert(THIS_FILE, 828, vote_status_text_block);
+			vote_status_text_block->set_string_from_string_id(vote_string);
+			vote_status_text_block->set_visible(true);
+
+			match_assert(THIS_FILE, 834, vote_tally_text_block);
+			vote_tally_text_block->set_string_from_string_id((string_id)0x9000955); /* _string_id_yes_votes */
+			vote_tally_text_block->set_visible(true);
+
+			if (ballot_type != _ballot_type_none)
+			{
+				g_last_ballot_type = ballot_type;
+				match_assert(THIS_FILE, 846, vote_countdown_text_block);
+				vote_countdown_text_block->set_string_from_string_id((string_id)0x13000958); /* _string_id_vote_time_remaining */
+				vote_countdown_text_block->set_visible(true);
+			}
+		}
+		else
+		{
+			string_id string = _string_id_empty_string;
+			wchar_t const *missing_map_text = NULL;
+			e_session_game_start_status status = user_interface_get_session_game_start_status(NULL);
+
+			text_widget->set_visible(true);
+			if (vote_status_text_block != NULL)
+			{
+				vote_status_text_block->set_visible(false);
+			}
+			if (vote_tally_text_block != NULL)
+			{
+				vote_tally_text_block->set_visible(false);
+			}
+			if (vote_countdown_text_block != NULL)
+			{
+				vote_countdown_text_block->set_visible(false);
+			}
+
+			if (user_interface_squad_local_map_is_precached())
+			{
+				m_map_download_dialog_shown = false;
+			}
+
+			switch (status)
+			{
+			case _session_game_start_status_need_teams:
+				if (user_interface_is_active_mode_coop())
+				{
+					string = (string_id)0xe0001fa; /* _string_id_coop_takes_two */
+				}
+				else
+				{
+					long maximum_teams = get_maximum_teams();
+					switch (maximum_teams)
+					{
+					case 2:
+						string = (string_id)0xc0001f3; /* _string_id_need_2_teams */
+						break;
+					case 3:
+						string = (string_id)0xc0001f4; /* _string_id_need_3_teams */
+						break;
+					case 4:
+						string = (string_id)0xc0001f5; /* _string_id_need_4_teams */
+						break;
+					case 5:
+						string = (string_id)0xc0001f6; /* _string_id_need_5_teams */
+						break;
+					case 6:
+						string = (string_id)0xc0001f7; /* _string_id_need_6_teams */
+						break;
+					case 7:
+						string = (string_id)0xc0001f8; /* _string_id_need_7_teams */
+						break;
+					case 8:
+						string = (string_id)0xc0001f9; /* _string_id_need_8_teams */
+						break;
+					default:
+						string = (string_id)0xc0001f3; /* _string_id_need_2_teams */
+						break;
+					}
+				}
+				break;
+			case _session_game_start_status_countdown:
+				{
+					long delaying_player = user_interface_squad_get_countdown_delaying_player();
+					if (delaying_player != NONE)
+					{
+						string = user_interface_squad_is_player_leader(delaying_player) ? (string_id)0x1200021b /* _string_id_countdown_canceled */ : (string_id)0x1b00021a /* _string_id_countdown_delayed_by_player */;
+					}
+					else if (user_interface_squad_is_countdown_delayed_for_precaching())
+					{
+						string = user_interface_is_active_mode_coop() ? (string_id)0x15000161 /* _string_id_loading_large_content */ : (string_id)0xa000216 /* _string_id_precaching */;
+					}
+					else
+					{
+						string = is_leader ? (string_id)0x200001fe /* _string_id_game_start_countdown_in_progress */ : (string_id)0x2b000219 /* _string_id_game_start_countdown_in_progress_not_leader */;
+					}
+				}
+				break;
+			case _session_game_start_status_not_leader:
+				if (user_interface_squad_get_game_setup_changing())
+				{
+					string = (string_id)0x170001fc; /* _string_id_waiting_on_squad_leader */
+				}
+				else
+				{
+					string = user_interface_squad_is_hosted_by_server() ? (string_id)0x100001fb /* _string_id_not_squad_leader */ : (string_id)0xc000992 /* _string_id_party_leader */;
+				}
+				break;
+			default:
+				if (status == _session_game_start_status_local_map_load_failure)
+				{
+					show_map_download_dialog();
+				}
+				string = get_game_start_status_string_id(status);
+				if (string == (string_id)0xf00020a /* _string_id_missing_content */)
+				{
+					long map_id;
+
+					local_player_misses_map = user_interface_squad_local_peer_failed_precaching(&map_id);
+					new_map = multiplayer_map_is_new((e_map_id)map_id);
+					if (!local_player_misses_map)
+					{
+						other_player_misses_map = true;
+					}
+				}
+				break;
+			}
+
+			if (status == _session_game_start_status_ready)
+			{
+				match_vassert(THIS_FILE, 985, string == (string_id)0x240001fd, "string == _string_id_game_start_when_you_get_off_your_ass");
+				if (user_interface_squad_get_player_count() > user_interface_squad_get_best_host_estimated_maximum_player_count())
+				{
+					string = get_local_string_id(_lobby_string_list_general, _lobby_string_too_many_players_for_host);
+				}
+			}
+
+			if (local_player_misses_map)
+			{
+				missing_map_text = multiplayer_map_get_missing_map_text(true, new_map);
+			}
+			else if (other_player_misses_map)
+			{
+				missing_map_text = multiplayer_map_get_missing_map_text(false, new_map);
+			}
+
+			if (missing_map_text != NULL)
+			{
+				text_widget->set_string(missing_map_text);
+			}
+			else
+			{
+				text_widget->set_string_from_string_id(string);
+			}
+
+			text_widget->get_text()->set_pulsate(should_strobe(status));
+		}
+	}
+
+	if (decision != _vote_decision_none)
+	{
+		if (decision != _vote_decision_canceled)
+		{
+			switch (g_last_ballot_type)
+			{
+			case _ballot_type_none:
+				vote_result_string = (string_id)0x2100095d; /* _string_id_current_vote_proposal_no_proposal */
+				break;
+			case _ballot_type_unknown1:
+				if (decision == _vote_decision_passed)
+				{
+					vote_result_string = (string_id)0x10000983; /* _string_id_skip_vote_passed */
+				}
+				else if (decision == _vote_decision_denied)
+				{
+					vote_result_string = (string_id)0x10000984; /* _string_id_skip_vote_denied */
+				}
+				break;
+			case _ballot_type_unknown2:
+				if (decision == _vote_decision_passed)
+				{
+					vote_result_string = (string_id)0x13000985; /* _string_id_rematch_vote_passed */
+				}
+				else if (decision == _vote_decision_denied)
+				{
+					vote_result_string = (string_id)0x13000986; /* _string_id_rematch_vote_denied */
+				}
+				break;
+			case _ballot_type_custom_match:
+				if (decision == _vote_decision_passed)
+				{
+					vote_result_string = (string_id)0x18000987; /* _string_id_custom_match_vote_passed */
+				}
+				else if (decision == _vote_decision_denied)
+				{
+					vote_result_string = (string_id)0x18000988; /* _string_id_custom_match_vote_denied */
+				}
+				break;
+			case _ballot_type_boot_player:
+				if (decision == _vote_decision_passed)
+				{
+					vote_result_string = (string_id)0x10000981; /* _string_id_boot_vote_passed */
+				}
+				else if (decision == _vote_decision_denied)
+				{
+					vote_result_string = (string_id)0x10000982; /* _string_id_boot_vote_denied */
+				}
+				break;
+			default:
+				match_unreachable(THIS_FILE, 1073);
+				break;
+			}
+		}
+		else
+		{
+			vote_result_string = (string_id)0x14000966; /* _string_id_vote_result_canceled */
+		}
+
+		match_assert(THIS_FILE, 1079, vote_countdown_text_block);
+		vote_countdown_text_block->set_string_from_string_id(vote_result_string);
+		vote_countdown_text_block->set_visible(true);
+	}
+
+	if (user_interface_squad_is_hosted_by_server())
+	{
+		c_text_widget *leader_text = try_and_get_nth_text_widget(_lobby_text_dedicated_server_leader);
+
+		leader_text->set_string_from_string_id((string_id)0x13000993); /* _string_id_server_party_leader */
+		update_dedicated_server_bitmap(true);
+	}
+	else
+	{
+		c_text_widget *leader_text = try_and_get_nth_text_widget(_lobby_multiplayer_text_not_leader);
+
+		leader_text->set_string_from_string_id((string_id)0xc000992); /* _string_id_party_leader */
+	}
+}
+
 void c_screen_multiplayer_pregame_lobby::update_squad_permission_text(
 	e_active_multiplayer_mode mode,
 	s_game_variant const *variant,
@@ -486,6 +1029,60 @@ void c_screen_multiplayer_pregame_lobby::update_quick_options_data_fields(
 		_lobby_string_quick_option_separator);
 }
 
+void c_screen_multiplayer_pregame_lobby::update_map_bitmap()
+{
+	s_halo_guid campaign_id;
+	s_halo_guid map_id;
+	s_map_id const *custom_map_id;
+
+	if (user_interface_game_settings_get_map(&campaign_id, &map_id, &custom_map_id))
+	{
+		c_bitmap_widget *bitmap_widget = NULL;
+		bitmap_data *bitmap = NULL;
+
+		if (user_interface_is_active_mode_coop())
+		{
+			match_assert(THIS_FILE, 1196, custom_map_id==NULL);
+
+			s_campaign_ui_level_definition const *level = levels_get_ui_campaign_map(campaign_id, map_id);
+			if (level != NULL)
+			{
+				if (level->bitmap.index != 0)
+				{
+					bitmap = bitmap_group_try_and_get_bitmap(level->bitmap.index, 0);
+				}
+				bitmap_widget = try_and_get_nth_bitmap_widget(_lobby_bitmap_map);
+			}
+		}
+		else
+		{
+			bitmap_widget = try_and_get_nth_bitmap_widget(_lobby_bitmap_map);
+
+			if (custom_map_id == NULL)
+			{
+				s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&map_id));
+				if (level != NULL && level->bitmap.index != 0)
+				{
+					bitmap = bitmap_group_try_and_get_bitmap(level->bitmap.index, 0);
+				}
+			}
+			else
+			{
+				s_multiplayer_map_level_definition level;
+				if (levels_get_multiplayer_level_from_map_id(custom_map_id, &level))
+				{
+					bitmap = level.bitmap;
+				}
+			}
+		}
+
+		if (bitmap_widget != NULL)
+		{
+			bitmap_widget->set_bitmap(bitmap);
+		}
+	}
+}
+
 void c_screen_multiplayer_pregame_lobby::update_coop_data_fields(
 	e_active_multiplayer_mode mode,
 	s_game_variant const *variant,
@@ -530,6 +1127,272 @@ void c_screen_multiplayer_pregame_lobby::update_coop_data_fields(
 		{
 			difficulty_bitmap->set_bitmap_from_tag_local_bitmap(0, local_bitmap_index);
 		}
+	}
+}
+
+void c_screen_multiplayer_pregame_lobby::update_game_player_listing(
+	e_active_multiplayer_mode mode,
+	s_game_variant const *variant,
+	long network_player_indices[k_network_maximum_players_per_session],
+	long local_player_indices[k_number_of_controllers],
+	long network_player_count,
+	bool is_leader)
+{
+	long displayed_nework_player_count = network_player_count;
+	bool is_coop_mode = user_interface_is_active_mode_coop();
+	short emblem_icon_index;
+	short speaker_widget_index;
+	c_text_widget *current_text;
+	short skill_widget_index;
+	short name_widget_index;
+	c_bitmap_widget *player_bitmap;
+
+	if (mode != _active_multiplayer_mode_none)
+	{
+		c_static_array<c_player_widget_representation, k_network_maximum_players_per_session> representations;
+
+		for (long player_entry_index = 0; player_entry_index < network_player_count; player_entry_index++)
+		{
+			s_player_configuration const *player_data = user_interface_squad_get_player_data(network_player_indices[player_entry_index]);
+			c_player_widget_representation &representation = representations[player_entry_index];
+			e_bungienet_user bungienet_user = static_cast<e_bungienet_user>(player_data->bungienet_user_role);
+
+			/* the cheaters of the game show only while the test for them is on */
+			if (bungienet_user == k_bungienet_user_cheater && !g_cheater_test_enabled)
+			{
+				bungienet_user = _bungienet_user_none;
+			}
+
+			representation.clear();
+			representation.set_player_name(player_data->name);
+			representation.set_skill_level(player_data->displayed_skill);
+			representation.set_player_appearance(&player_data->appearance);
+			representation.set_bungienet_user(bungienet_user);
+
+			if (!is_coop_mode &&
+				variant != NULL &&
+				variant->game_engine_flags.test(_game_engine_teams_enabled_bit))
+			{
+				if (player_data->team_index >= 0 && player_data->team_index < k_multiplayer_team_count)
+				{
+					representation.set_team_index(player_data->team_index);
+					representation.set_observer(false);
+				}
+				else if (player_data->team_index == _game_team_none)
+				{
+					representation.set_team_index(player_data->team_index);
+					representation.set_observer(true);
+				}
+			}
+
+			for (long i = 0; i < k_number_of_controllers; i++)
+			{
+				if (network_player_indices[player_entry_index] == local_player_indices[i])
+				{
+					match_assert(THIS_FILE, 1358, IN_RANGE(i, 0, k_number_of_controllers-1));
+					e_controller_index controller = static_cast<e_controller_index>(i);
+					if (m_desired_team_modes[controller].active)
+					{
+						representation.set_team_index(m_desired_team_modes[controller].team_index);
+						representation.set_observer(m_desired_team_modes[controller].team_index == _game_team_none);
+
+						string_id override_string;
+						switch (m_desired_team_modes[controller].team_index)
+						{
+						case _multiplayer_team_red:
+							override_string = (string_id)0x500021c; /* _string_id_team0 */
+							break;
+						case _multiplayer_team_blue:
+							override_string = (string_id)0x500021d; /* _string_id_team1 */
+							break;
+						case _multiplayer_team_green:
+							override_string = (string_id)0x500021e; /* _string_id_team2 */
+							break;
+						case _multiplayer_team_yellow:
+							override_string = (string_id)0x500021f; /* _string_id_team3 */
+							break;
+						case _multiplayer_team_purple:
+							override_string = (string_id)0x5000220; /* _string_id_team4 */
+							break;
+						case _multiplayer_team_orange:
+							override_string = (string_id)0x5000221; /* _string_id_team5 */
+							break;
+						case _multiplayer_team_brown:
+							override_string = (string_id)0x5000222; /* _string_id_team6 */
+							break;
+						case _multiplayer_team_grey:
+							override_string = (string_id)0x5000223; /* _string_id_team7 */
+							break;
+						case _game_team_none:
+							override_string = (string_id)0x90001ce; /* _string_id_observers */
+							break;
+						default:
+							override_string = _string_id_empty_string;
+							break;
+						}
+						representation.set_player_name_override(override_string);
+					}
+					break;
+				}
+			}
+		}
+
+		update_player_widgets(representations.get_elements(), network_player_count);
+	}
+	else
+	{
+		update_player_widgets(NULL, 0);
+		displayed_nework_player_count = 0;
+	}
+
+	match_assert(THIS_FILE, 1396, displayed_nework_player_count<=network_player_count);
+
+	for (long player_entry_index = 0; player_entry_index < displayed_nework_player_count; player_entry_index++)
+	{
+		s_player_configuration const *squad_player = user_interface_squad_get_player_data(network_player_indices[player_entry_index]);
+		long player_team = NONE;
+		e_controller_index local_controller = k_no_controller;
+		bool is_obs = false;
+
+		for (long i = 0; i < k_number_of_controllers; i++)
+		{
+			if (network_player_indices[player_entry_index] == local_player_indices[i])
+			{
+				match_assert(THIS_FILE, 1412, 0<=i && i<k_number_of_controllers);
+				local_controller = static_cast<e_controller_index>(i);
+				break;
+			}
+		}
+
+		switch (m_flavor_items_pane_index)
+		{
+		case _pane_multiplayer_game:
+			name_widget_index = static_cast<short>(player_entry_index + _lobby_multiplayer_text_player_names);
+			skill_widget_index = static_cast<short>(player_entry_index + _lobby_multiplayer_text_player_skills);
+			emblem_icon_index = static_cast<short>(player_entry_index + _lobby_bitmap_player_emblems);
+			speaker_widget_index = static_cast<short>(player_entry_index + _lobby_bitmap_player_voices);
+			break;
+		case _pane_coop_game:
+			name_widget_index = static_cast<short>(player_entry_index + _lobby_coop_text_player_names);
+			skill_widget_index = static_cast<short>(player_entry_index + _lobby_coop_text_player_skills);
+			emblem_icon_index = static_cast<short>(player_entry_index + _lobby_bitmap_player_emblems);
+			speaker_widget_index = static_cast<short>(player_entry_index + _lobby_bitmap_player_voices);
+			break;
+		case _pane_matchmaking_game:
+			name_widget_index = static_cast<short>(player_entry_index + _lobby_multiplayer_text_player_names);
+			skill_widget_index = static_cast<short>(player_entry_index + _lobby_multiplayer_text_player_skills);
+			emblem_icon_index = static_cast<short>(player_entry_index + _lobby_bitmap_player_emblems);
+			speaker_widget_index = static_cast<short>(player_entry_index + _lobby_bitmap_player_voices);
+			break;
+		default:
+			name_widget_index = NONE;
+			skill_widget_index = NONE;
+			emblem_icon_index = NONE;
+			speaker_widget_index = NONE;
+			break;
+		}
+
+		real_rgb_color player_colors[4];
+		if (!is_coop_mode &&
+			variant != NULL &&
+			variant->game_engine_flags.test(_game_engine_teams_enabled_bit) &&
+			squad_player->team_index >= 0 &&
+			squad_player->team_index < k_multiplayer_team_count)
+		{
+			player_team = squad_player->team_index;
+			is_obs = (player_team == _game_team_none);
+		}
+		network_get_player_colors(static_cast<short>(player_team), is_obs, &squad_player->appearance, player_colors);
+
+		current_text = try_and_get_nth_text_widget(name_widget_index);
+		if (current_text != NULL)
+		{
+			current_text->set_visible(false);
+		}
+		current_text = try_and_get_nth_text_widget(skill_widget_index);
+		if (current_text != NULL)
+		{
+			current_text->set_visible(false);
+		}
+		player_bitmap = try_and_get_nth_bitmap_widget(emblem_icon_index);
+		if (player_bitmap != NULL)
+		{
+			player_bitmap->set_visible(false);
+		}
+		player_bitmap = try_and_get_nth_bitmap_widget(speaker_widget_index);
+		if (player_bitmap != NULL)
+		{
+			bool has_voice = false;
+			bool is_talking = false;
+			short sprite_frame = _voice_sprite_talking;
+
+			has_voice = voice_player_has_voice_device(network_player_indices[player_entry_index]);
+			is_talking = has_voice && voice_player_is_talking(network_player_indices[player_entry_index]);
+
+			if (is_talking)
+			{
+				sprite_frame = _voice_sprite_talking;
+			}
+			else if (has_voice)
+			{
+				sprite_frame = _voice_sprite_silent;
+			}
+			else
+			{
+				sprite_frame = _voice_sprite_no_voice;
+			}
+
+			player_bitmap->set_current_sprite_frame(sprite_frame);
+			player_bitmap->set_visible(true);
+		}
+	}
+
+	for (long i = displayed_nework_player_count; i < k_network_maximum_players_per_session; i++)
+	{
+		switch (m_flavor_items_pane_index)
+		{
+		case _pane_multiplayer_game:
+			name_widget_index = static_cast<short>(i + _lobby_multiplayer_text_player_names);
+			skill_widget_index = static_cast<short>(i + _lobby_multiplayer_text_player_skills);
+			emblem_icon_index = static_cast<short>(i + _lobby_bitmap_player_emblems);
+			speaker_widget_index = static_cast<short>(i + _lobby_bitmap_player_voices);
+			break;
+		case _pane_coop_game:
+			name_widget_index = static_cast<short>(i + _lobby_coop_text_player_names);
+			skill_widget_index = static_cast<short>(i + _lobby_coop_text_player_skills);
+			emblem_icon_index = static_cast<short>(i + _lobby_bitmap_player_emblems);
+			speaker_widget_index = static_cast<short>(i + _lobby_bitmap_player_voices);
+			break;
+		case _pane_matchmaking_game:
+			name_widget_index = static_cast<short>(i + _lobby_multiplayer_text_player_names);
+			skill_widget_index = static_cast<short>(i + _lobby_multiplayer_text_player_skills);
+			emblem_icon_index = static_cast<short>(i + _lobby_bitmap_player_emblems);
+			speaker_widget_index = static_cast<short>(i + _lobby_bitmap_player_voices);
+			break;
+		default:
+			name_widget_index = NONE;
+			skill_widget_index = NONE;
+			emblem_icon_index = NONE;
+			speaker_widget_index = NONE;
+			break;
+		}
+
+		set_nth_widget_of_type_visible(_widget_type_text, name_widget_index, false);
+		set_nth_widget_of_type_visible(_widget_type_text, skill_widget_index, false);
+		set_nth_widget_of_type_visible(_widget_type_bitmap, emblem_icon_index, false);
+		set_nth_widget_of_type_visible(_widget_type_bitmap, speaker_widget_index, false);
+		set_nth_widget_of_type_visible(_widget_type_hud, static_cast<short>(i), false);
+	}
+}
+
+void c_screen_multiplayer_pregame_lobby::update_game_setup_changing()
+{
+	if (user_interface_squad_is_leader() &&
+		user_interface_squad_get_game_setup_changing() &&
+		!user_interface_active_on_channel_in_window(_user_interface_channel_online_menu, _console_window))
+	{
+		bool in_squad_and_session = user_interface_squad_set_game_setup_changing(false);
+		match_assert(THIS_FILE, 1580, in_squad_and_session);
 	}
 }
 
@@ -630,6 +1493,309 @@ void c_screen_multiplayer_pregame_lobby::monitor_countdown_timer_status(bool is_
 	}
 }
 
+bool c_screen_multiplayer_pregame_lobby::handle_event(s_event_record *event)
+{
+	bool handled = false;
+	match_assert(THIS_FILE, 1736, event!=NULL);
+
+	if (user_interface_squad_exists() &&
+		!user_interface_active_on_channel_in_any_window(_user_interface_channel_game_error))
+	{
+		if (user_interface_controller_is_player_profile_valid(event->controller))
+		{
+			switch (event->type)
+			{
+			case _event_type_button_press:
+				switch (event->component)
+				{
+				case _controller_component_button_b:
+				case _controller_component_button_back:
+					if (m_desired_team_modes[event->controller].active)
+					{
+						m_desired_team_modes[event->controller].active = false;
+						m_desired_team_modes[event->controller].team_index = NONE;
+					}
+					else if (user_interface_squad_is_leader() && user_interface_squad_in_or_after_countdown())
+					{
+						delay_or_cancel_countdown_if_running(event->controller);
+					}
+					else
+					{
+						user_backing_out(event->controller);
+					}
+					handled = true;
+					break;
+				case _controller_component_button_a:
+				case _controller_component_button_start:
+					if (m_desired_team_modes[event->controller].active)
+					{
+						toggle_change_teams_mode_for_controller(event->controller, false);
+						handled = true;
+					}
+					else if (user_interface_squad_in_or_after_countdown())
+					{
+						start_game(event->controller);
+					}
+					break;
+				case _controller_component_button_x:
+					if (m_desired_team_modes[event->controller].active)
+					{
+						toggle_change_teams_mode_for_controller(event->controller, false);
+						handled = true;
+					}
+					else if (user_interface_squad_in_or_after_countdown() &&
+						user_interface_squad_stop_countdown_timer(event->controller, get_initial_countdown_timer()))
+					{
+						handled = true;
+					}
+					else
+					{
+						m_last_focused_widget = get_focused_widget(NULL);
+						set_focus(_user_interface_focus_controller, true);
+						toggle_change_teams_mode_for_controller(event->controller, true);
+						handled = true;
+					}
+					break;
+				case _controller_component_button_y:
+					if (user_interface_squad_session_class_is_xbox_live() && user_interface_squad_is_dedicated())
+					{
+						t_xuid server = 0;
+
+						if (user_interface_squad_get_server_xuid(&server))
+						{
+							user_interface_change_favorite(&server);
+						}
+					}
+					handled = true;
+					break;
+				case _controller_component_button_white:
+					display_previous_game_statistics(event->controller);
+					break;
+				default:
+					break;
+				}
+				break;
+			case _event_type_tab_up:
+				if (m_desired_team_modes[event->controller].active)
+				{
+					handled = true;
+				}
+				else
+				{
+					c_user_interface_widget *focused_widget = get_focused_widget(NULL);
+
+					if (focused_widget == &m_find_game_button)
+					{
+						if (m_start_game_button.get_visible())
+						{
+							transfer_focus_to_child(&m_start_game_button);
+						}
+					}
+					else if (focused_widget == &m_player_list_button)
+					{
+						if (m_game_setup_button.get_visible())
+						{
+							transfer_focus_to_child(&m_game_setup_button);
+						}
+					}
+					else if (focused_widget == &m_start_game_button)
+					{
+						transfer_focus_to_child(&m_text_entry);
+					}
+					else if (focused_widget == &m_game_setup_button)
+					{
+						transfer_focus_to_child(&m_text_entry);
+					}
+					else if (focused_widget == &m_text_entry)
+					{
+						if (m_player_list_button.get_visible())
+						{
+							transfer_focus_to_child(&m_player_list_button);
+						}
+						else if (m_game_setup_button.get_visible())
+						{
+							transfer_focus_to_child(&m_game_setup_button);
+						}
+					}
+					else
+					{
+						transfer_focus_to_child(&m_text_entry);
+					}
+					handled = true;
+				}
+				break;
+			case _event_type_tab_left:
+				if (m_desired_team_modes[event->controller].active)
+				{
+					change_desired_team_for_controller(event->controller, -1);
+					handled = true;
+				}
+				else
+				{
+					transfer_focus_to_child(&m_text_entry);
+				}
+				break;
+			case _event_type_tab_right:
+				if (m_desired_team_modes[event->controller].active)
+				{
+					change_desired_team_for_controller(event->controller, 1);
+					handled = true;
+				}
+				else
+				{
+					transfer_focus_to_child(&m_text_entry);
+				}
+				break;
+			case _event_type_tab_down:
+				if (m_desired_team_modes[event->controller].active)
+				{
+					handled = true;
+				}
+				else
+				{
+					c_user_interface_widget *focused_widget = get_focused_widget(NULL);
+
+					if (focused_widget == &m_start_game_button)
+					{
+						if (m_find_game_button.get_visible())
+						{
+							transfer_focus_to_child(&m_find_game_button);
+						}
+						else
+						{
+							transfer_focus_to_child(&m_text_entry);
+						}
+					}
+					else if (focused_widget == &m_game_setup_button)
+					{
+						if (m_player_list_button.get_visible())
+						{
+							transfer_focus_to_child(&m_player_list_button);
+						}
+						else
+						{
+							transfer_focus_to_child(&m_text_entry);
+						}
+					}
+					else if (focused_widget == &m_find_game_button || focused_widget == &m_player_list_button)
+					{
+						transfer_focus_to_child(&m_text_entry);
+					}
+					else if (focused_widget == &m_text_entry)
+					{
+						if (m_game_setup_button.get_visible())
+						{
+							transfer_focus_to_child(&m_game_setup_button);
+						}
+					}
+					else
+					{
+						transfer_focus_to_child(&m_text_entry);
+					}
+					handled = true;
+				}
+				break;
+			case _event_type_mouse_click:
+				handled = handle_text_chat_mouse_event(event);
+				if (m_text_entry.has_focus())
+				{
+					m_text_entry.set_focus(_user_interface_focus_controller, false);
+					set_focus(_user_interface_focus_controller, true);
+				}
+				break;
+			case _event_type_character:
+				if (event->component == k_tab_key_code)
+				{
+					display_previous_game_statistics(event->controller);
+				}
+				break;
+			case _event_type_automation:
+				handled = handle_automation_event(event);
+				break;
+			default:
+				break;
+			}
+		}
+		else
+		{
+			handled = true;
+			if (event->type == _event_type_button_press)
+			{
+				switch (event->component)
+				{
+				case _controller_component_button_a:
+				case _controller_component_button_start:
+					{
+						bool can_sign_in = current_game_can_accept_another_player() &&
+							!user_interface_squad_in_or_after_countdown() &&
+							user_interface_get_session_game_mode() == _session_game_mode_pregame;
+						if (can_sign_in)
+						{
+							bool online = online_connection_established();
+							user_interface_controller_sign_in(event->controller, online);
+						}
+						else
+						{
+							user_interface_play_sound(_user_interface_sound_effect_error);
+						}
+					}
+					break;
+				default:
+					break;
+				}
+			}
+		}
+
+		if (!handled)
+		{
+			handled = c_screen_widget::handle_event(event);
+		}
+	}
+	else
+	{
+		handled = true;
+	}
+
+	return handled;
+}
+
+bool c_screen_multiplayer_pregame_lobby::handle_text_chat_mouse_event(s_event_record *event)
+{
+	bool handled = false;
+
+	if (event->type != _event_type_mouse_click)
+	{
+		return false;
+	}
+
+	point2d cursor = { 0 };
+
+	user_interface_get_cursor_position(&cursor);
+
+	c_user_interface_widget *scroll_up = m_special_widgets[_special_widget_text_chat_scroll_up];
+	if (scroll_up != NULL && scroll_up->point_in_unprojected_bounds(&cursor))
+	{
+		event->type = _event_type_scroll_up;
+		handled = true;
+	}
+	else
+	{
+		c_user_interface_widget *scroll_down = m_special_widgets[_special_widget_text_chat_scroll_down];
+		if (scroll_down != NULL && scroll_down->point_in_unprojected_bounds(&cursor))
+		{
+			event->type = _event_type_scroll_down;
+			handled = true;
+		}
+	}
+
+	if (handled)
+	{
+		m_text_entry.handle_event(event);
+	}
+
+	return handled;
+}
+
 __declspec(noinline) void c_screen_multiplayer_pregame_lobby::toggle_change_teams_mode_for_controller(e_controller_index controller_index, bool active)
 {
 	s_game_variant const *variant = user_interface_game_settings_get_game_variant();
@@ -665,6 +1831,35 @@ __declspec(noinline) void c_screen_multiplayer_pregame_lobby::toggle_change_team
 	}
 }
 
+void c_screen_multiplayer_pregame_lobby::change_desired_team_for_controller(e_controller_index controller_index, long direction)
+{
+	match_assert(THIS_FILE, 2469, 0<=controller_index && controller_index<k_number_of_controllers);
+
+	if (m_desired_team_modes[controller_index].active)
+	{
+		long new_team = m_desired_team_modes[controller_index].team_index + direction;
+		long total_teams = get_maximum_teams();
+		s_game_variant const *game_variant = user_interface_game_settings_get_game_variant();
+		long min_team_index = 0;
+
+		if (game_variant != NULL && game_variant->game_engine_flags.test(_game_engine_observers_bit))
+		{
+			min_team_index = NONE;
+		}
+
+		if (new_team < min_team_index)
+		{
+			new_team = total_teams - 1;
+		}
+		else if (new_team >= total_teams)
+		{
+			new_team = min_team_index;
+		}
+
+		m_desired_team_modes[controller_index].team_index = static_cast<short>(new_team);
+	}
+}
+
 void c_screen_multiplayer_pregame_lobby::text_entry_finished()
 {
 	if (user_interface_squad_is_leader())
@@ -675,6 +1870,247 @@ void c_screen_multiplayer_pregame_lobby::text_entry_finished()
 	{
 		set_focus(_user_interface_focus_controller, true);
 		m_text_entry.set_focus(_user_interface_focus_controller, false);
+	}
+}
+
+void c_screen_multiplayer_pregame_lobby::update_text_chat()
+{
+	c_text_widget *text_widget = NULL;
+
+	if (!get_current_animation_transitioning_out())
+	{
+		switch (m_flavor_items_pane_index)
+		{
+		case _pane_multiplayer_game:
+			text_widget = try_and_get_nth_text_widget(_lobby_text_text_chat_log);
+			break;
+		case _pane_coop_game:
+			text_widget = try_and_get_nth_text_widget(_lobby_coop_text_text_chat_log);
+			break;
+		case _pane_matchmaking_game:
+			text_widget = try_and_get_nth_text_widget(_lobby_text_text_chat_log);
+			break;
+		}
+	}
+
+	user_interface_get_text_chat_receiver()->set_line_count(k_text_chat_line_count);
+	user_interface_get_text_chat_receiver()->update();
+
+	string_id notification = user_interface_get_text_chat_receiver()->get_and_clear_notification();
+	if (notification != _string_id_invalid)
+	{
+		c_text_widget *text_block = try_and_get_nth_text_widget(_lobby_text_vote_status);
+		match_assert(THIS_FILE, 2537, text_block);
+		text_block->set_string_from_string_id(notification);
+		text_block->set_visible(false);
+		user_interface_get_text_chat_receiver()->add_notification(text_block->get_text()->get_string());
+	}
+
+	if (text_widget != NULL)
+	{
+		user_interface_get_text_chat_receiver()->update_text_widget(&m_text_chat_log);
+		text_widget->set_visible(false);
+	}
+
+	if (m_text_chat_message_entered)
+	{
+		m_text_entry.get_text()->set_string(m_text_chat_message);
+		m_text_entry.send();
+		m_text_entry.clear();
+		m_text_chat_message_entered = false;
+	}
+}
+
+c_user_interface_widget *c_screen_multiplayer_pregame_lobby::get_focused_widget(c_user_interface_widget *default_widget)
+{
+	if (m_start_game_button.has_focus())
+	{
+		return &m_start_game_button;
+	}
+
+	if (m_game_setup_button.has_focus())
+	{
+		return &m_game_setup_button;
+	}
+
+	if (m_find_game_button.has_focus())
+	{
+		return &m_find_game_button;
+	}
+
+	if (m_player_list_button.has_focus())
+	{
+		return &m_player_list_button;
+	}
+
+	if (m_text_entry.has_focus())
+	{
+		return &m_text_entry;
+	}
+
+	return default_widget;
+}
+
+void c_screen_multiplayer_pregame_lobby::update_buttons()
+{
+	if (!get_current_animation_transitioning_out())
+	{
+		bool leader = user_interface_squad_is_leader();
+		bool buttons_enabled = !anyone_is_changing_teams() && !user_interface_squad_in_or_after_countdown();
+		c_text_widget *text_widget = NULL;
+
+		switch (m_flavor_items_pane_index)
+		{
+		case _pane_multiplayer_game:
+			text_widget = try_and_get_nth_text_widget(_lobby_multiplayer_text_not_leader);
+			break;
+		case _pane_coop_game:
+			text_widget = try_and_get_nth_text_widget(_lobby_coop_text_not_leader);
+			break;
+		case _pane_matchmaking_game:
+			text_widget = try_and_get_nth_text_widget(_lobby_multiplayer_text_not_leader);
+			break;
+		default:
+			break;
+		}
+
+		if (leader)
+		{
+			m_start_game_button.set_visible(true);
+			m_game_setup_button.set_visible(true);
+			m_player_list_button.set_visible(false);
+			if (user_interface_is_xbox_live_lobby() && user_interface_squad_is_leader())
+			{
+				m_find_game_button.set_visible(true);
+			}
+			else
+			{
+				m_find_game_button.set_visible(false);
+			}
+			m_start_game_button.set_accepts_events(true);
+			m_game_setup_button.set_accepts_events(true);
+			m_find_game_button.set_accepts_events(true);
+			m_player_list_button.set_accepts_events(false);
+			if (text_widget != NULL)
+			{
+				text_widget->set_visible(false);
+			}
+
+			c_user_interface_widget *focused_widget = get_focused_widget(NULL);
+			if (focused_widget != NULL && !focused_widget->can_handle_events())
+			{
+				focused_widget->set_focus(_user_interface_focus_controller, false);
+				match_assert(THIS_FILE, 2638, m_start_game_button.can_handle_events());
+				m_start_game_button.set_focus(_user_interface_focus_controller, true);
+			}
+		}
+		else
+		{
+			m_start_game_button.set_visible(false);
+			m_game_setup_button.set_visible(false);
+			m_find_game_button.set_visible(false);
+			m_player_list_button.set_visible(false);
+			m_player_list_button.set_accepts_events(false);
+			m_start_game_button.set_accepts_events(false);
+			m_game_setup_button.set_accepts_events(false);
+			m_find_game_button.set_accepts_events(false);
+			if (text_widget != NULL)
+			{
+				text_widget->set_visible(true);
+			}
+
+			c_user_interface_widget *focused_widget = get_focused_widget(NULL);
+			if (focused_widget != NULL && !focused_widget->can_handle_events())
+			{
+				focused_widget->set_focus(_user_interface_focus_controller, false);
+				set_focus(_user_interface_focus_controller, true);
+			}
+		}
+
+		if (buttons_enabled != m_buttons_were_enabled)
+		{
+			if (user_interface_squad_is_leader())
+			{
+				if (buttons_enabled)
+				{
+					transfer_focus_to_child(m_last_focused_widget);
+				}
+			}
+			else if (buttons_enabled)
+			{
+				if (m_last_focused_widget != NULL)
+				{
+					transfer_focus_to_child(m_last_focused_widget);
+				}
+				else if (!m_text_entry.has_focus())
+				{
+					set_focus(_user_interface_focus_controller, true);
+				}
+			}
+			else
+			{
+				if (m_text_entry.has_focus())
+				{
+					m_last_focused_widget = &m_text_entry;
+				}
+				else
+				{
+					m_last_focused_widget = NULL;
+				}
+
+				if (!m_text_entry.has_focus())
+				{
+					set_focus(_user_interface_focus_controller, true);
+				}
+			}
+
+			m_buttons_were_enabled = buttons_enabled;
+		}
+	}
+}
+
+void c_screen_multiplayer_pregame_lobby::update_map_download_bitmaps(long network_player_indices[], long network_player_count)
+{
+	for (long i = 0; i < k_network_maximum_players_per_session; i++)
+	{
+		c_bitmap_widget *bitmap_widget = try_and_get_nth_bitmap_widget(i + _lobby_bitmap_map_downloads);
+		if (bitmap_widget != NULL)
+		{
+			bitmap_widget->set_visible(false);
+		}
+	}
+
+	for (long i = 0; i < network_player_count; i++)
+	{
+		long player_index = network_player_indices[i];
+		long sprite;
+
+		if (user_interface_squad_is_player_valid(player_index) && user_interface_squad_is_player_downloading_map(player_index))
+		{
+			sprite = m_map_download_bitmap_sprite;
+		}
+		else
+		{
+			sprite = 0;
+		}
+
+		c_bitmap_widget *bitmap_widget = try_and_get_nth_bitmap_widget(i + _lobby_bitmap_map_downloads);
+		if (bitmap_widget != NULL)
+		{
+			bitmap_widget->set_visible(true);
+			bitmap_widget->set_current_sprite_frame((short)sprite);
+		}
+	}
+
+	m_map_download_bitmap_frames++;
+	if (m_map_download_bitmap_frames >= k_map_download_bitmap_frames_per_sprite)
+	{
+		m_map_download_bitmap_sprite++;
+		if (m_map_download_bitmap_sprite > k_map_download_bitmap_last_sprite)
+		{
+			m_map_download_bitmap_sprite = k_map_download_bitmap_first_sprite;
+		}
+		m_map_download_bitmap_frames = 0;
 	}
 }
 
@@ -698,6 +2134,41 @@ void c_screen_multiplayer_pregame_lobby::safeguard_sign_in_during_countdown()
 	{
 		m_sign_in_screens_disposed = false;
 	}
+}
+
+void c_screen_multiplayer_pregame_lobby::fix_teams_if_nescessary(s_game_variant const *variant)
+{
+	if (m_last_could_change_teams != can_change_teams(variant))
+	{
+		for (e_controller_index controller = user_interface_controller_get_next_controller(k_no_controller);
+			controller != k_no_controller;
+			controller = user_interface_controller_get_next_controller(controller))
+		{
+			long max_teams = 1;
+			if (variant != NULL && variant->game_engine_flags.test(_game_engine_teams_enabled_bit))
+			{
+				if (variant->maximum_allowable_teams == 0)
+				{
+					max_teams = k_multiplayer_team_count;
+				}
+				else
+				{
+					max_teams = variant->maximum_allowable_teams;
+				}
+			}
+			m_desired_team_modes[controller].team_index = static_cast<short>(user_interface_controller_get_desired_team_index(controller) % max_teams);
+			s_game_variant const *current_variant = user_interface_game_settings_get_game_variant();
+			e_controller_index controller_index = controller;
+			match_assert(THIS_FILE, 2427, 0<=controller_index && controller_index<k_number_of_controllers);
+			m_desired_team_modes[controller_index].active = false;
+			if (can_change_teams(current_variant))
+			{
+				user_interface_controller_set_desired_team_index(controller_index, m_desired_team_modes[controller_index].team_index);
+				user_interface_controller_update_network_properties(controller_index);
+			}
+		}
+	}
+	m_last_could_change_teams = can_change_teams(variant);
 }
 
 static c_screen_widget *load_current_session_details(c_screen_widget_setup_parameters *parameters)
@@ -826,9 +2297,282 @@ bool c_screen_multiplayer_pregame_lobby::current_game_can_accept_another_player(
 	return result;
 }
 
+void c_screen_multiplayer_pregame_lobby::map_download_dialog_closed()
+{
+	match_assert(THIS_FILE, 3019, the_lobby);
+
+	if (the_lobby != NULL)
+	{
+		the_lobby->m_map_download_dialog_shown = false;
+	}
+}
+
+bool c_screen_multiplayer_pregame_lobby::map_download_dialog_update(c_screen_error_dialog *dialog, e_ui_error error)
+{
+	if (the_lobby->m_map_changed)
+	{
+		map_download_dialog_closed();
+		return true;
+	}
+
+	return false;
+}
+
+void c_screen_multiplayer_pregame_lobby::show_map_download_dialog()
+{
+	if (!user_interface_squad_is_leader() && !m_map_download_dialog_shown)
+	{
+		m_map_download_dialog_shown = true;
+
+		switch (user_interface_squad_get_map_download_status())
+		{
+		case _squad_map_download_status_available:
+			display_error_dialog_ok_cancel(
+				_user_interface_channel_gameshell_dialog,
+				_ui_error_want_to_download_map,
+				_console_window,
+				NONE,
+				map_download_confirmed,
+				map_missing_confirmed,
+				map_download_dialog_update,
+				NULL);
+			break;
+		case _squad_map_download_status_not_xbox_live:
+			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_lan_fail_download_map, _console_window, NONE, map_missing_confirmed, NULL);
+			break;
+		case _squad_map_download_status_no_multiplayer_privilege:
+			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_not_gold_no_map_download, _console_window, NONE, map_missing_confirmed, NULL);
+			break;
+		case _squad_map_download_status_in_game:
+			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_map_download_in_game, _console_window, NONE, map_missing_confirmed, NULL);
+			break;
+		case _squad_map_download_status_map_name_rejected:
+			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, (e_ui_error)_ui_error_custom_map_name_refused, _console_window, NONE, map_missing_confirmed, NULL);
+			break;
+		case _squad_map_download_status_map_name_not_verified:
+			m_map_download_dialog_shown = false;
+			break;
+		case _squad_map_download_status_no_custom_map:
+			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, _ui_error_map_missing, _console_window, NONE, map_missing_confirmed, NULL);
+			break;
+		default:
+			match_unreachable(THIS_FILE, 3103);
+			break;
+		}
+	}
+}
+
+void c_screen_multiplayer_pregame_lobby::update_map_download_status()
+{
+	e_ui_error error = _ui_error_none;
+
+	switch (network_map_download_get_status())
+	{
+	case _map_download_result_in_progress:
+	case _map_download_result_success:
+		break;
+	case _map_download_result_connection_lost:
+	case _map_download_result_internal_error:
+		error = _ui_error_map_download_connection_lost;
+		break;
+	case _map_download_result_file_exists:
+		error = _ui_error_map_download_collision;
+		break;
+	case _map_download_result_file_error:
+	case _map_download_result_map_invalid:
+	case _map_download_result_path_error:
+		error = _ui_error_map_download_disk_write_error;
+		break;
+	case _map_download_result_cancelled:
+		network_map_download_clear_status();
+		break;
+	default:
+		match_assert(THIS_FILE, 3143, false);
+		network_map_download_clear_status();
+		break;
+	}
+
+	if (error != _ui_error_none)
+	{
+		if (error == _ui_error_map_download_collision)
+		{
+			display_error_dialog_ok_cancel(
+				_user_interface_channel_gameshell_dialog,
+				error,
+				_console_window,
+				NONE,
+				map_download_overwrite_confirmed,
+				map_missing_confirmed,
+				NULL,
+				NULL);
+		}
+		else
+		{
+			display_error_dialog_ok(_user_interface_channel_gameshell_dialog, error, _console_window, NONE, map_download_error_confirmed, NULL);
+		}
+		network_map_download_clear_status();
+	}
+
+	c_text_widget *text_widget = try_and_get_nth_text_widget(_lobby_text_map_download_status);
+	if (text_widget != NULL)
+	{
+		long progress = network_map_download_get_progress();
+		text_widget->set_visible(progress > 0 && progress < 100);
+	}
+}
+
+static bool current_map_and_game_valid()
+{
+	bool valid = false;
+	s_halo_guid campaign_id;
+	s_halo_guid map_id;
+	s_map_id const *custom_map_id = NULL;
+	s_game_variant const *game_variant = user_interface_game_settings_get_game_variant();
+	bool map_valid = user_interface_game_settings_get_map(&campaign_id, &map_id, &custom_map_id);
+
+	if (map_valid && game_variant != NULL)
+	{
+		if (campaign_id.data1 != 0 || campaign_id.data2 != 0 || campaign_id.data3 != 0 || campaign_id.tail() != 0)
+		{
+			valid = true;
+		}
+		else if (game_variant->game_engine_index >= _game_engine_type_ctf && game_variant->game_engine_index <= _game_engine_type_assault)
+		{
+			valid = true;
+		}
+	}
+
+	return valid;
+}
+
+static __declspec(noinline) long get_maximum_teams()
+{
+	long maximum_teams = 1;
+
+	if (current_map_and_game_valid())
+	{
+		s_game_variant const *game_variant = user_interface_game_settings_get_game_variant();
+		s_halo_guid campaign_id;
+		s_halo_guid map_id;
+		s_map_id const *custom_map_id;
+
+		user_interface_game_settings_get_map(&campaign_id, &map_id, &custom_map_id);
+
+		if (custom_map_id == NULL)
+		{
+			s_multiplayer_ui_level_definition const *level = levels_get_multiplayer_ui_level(reinterpret_cast<s_campaign_level_id const *>(&map_id));
+			if (level != NULL &&
+				game_variant->game_engine_index >= _game_engine_type_ctf &&
+				game_variant->game_engine_index <= _game_engine_type_assault)
+			{
+				maximum_teams = level->maximum_teams[game_variant->game_engine_index];
+			}
+		}
+		else
+		{
+			s_multiplayer_map_level_definition level;
+			if (levels_get_multiplayer_level_from_map_id(custom_map_id, &level) &&
+				game_variant->game_engine_index >= _game_engine_type_ctf &&
+				game_variant->game_engine_index <= _game_engine_type_assault)
+			{
+				maximum_teams = level.maximum_teams[game_variant->game_engine_index];
+			}
+		}
+	}
+
+	maximum_teams = MAX(maximum_teams, 1);
+	return maximum_teams;
+}
+
+static bool should_strobe(e_session_game_start_status status)
+{
+	bool strobe = false;
+
+	switch (status)
+	{
+	case _session_game_start_status_no_map_selected:
+	case _session_game_start_status_map_load_failure:
+	case _session_game_start_status_local_map_load_failure:
+	case _session_game_start_status_need_teams:
+	case _session_game_start_status_not_in_squad:
+	case _session_game_start_status_invalid_hopper:
+	case _session_game_start_status_levels_not_found:
+	case _session_game_start_status_level_spread_exceeded:
+	case _session_game_start_status_squad_too_small:
+	case _session_game_start_status_squad_too_large:
+	case _session_game_start_status_players_without_clan:
+	case _session_game_start_status_players_of_different_clan:
+	case _session_game_start_status_host_bandwidth_low:
+	case _session_game_start_status_missing_content:
+	case _session_game_start_status_guest_not_allowed:
+	case _session_game_start_status_bn_user_restriction:
+		strobe = true;
+		break;
+	default:
+		break;
+	}
+
+	return strobe;
+}
+
+static void user_backing_out(e_controller_index controller_index)
+{
+	long machine_count = user_interface_squad_get_machine_count();
+
+	if (machine_count > 1)
+	{
+		if (user_interface_squad_is_leader())
+		{
+			sign_out_choose_new_party_leader(controller_index, machine_count == 2);
+		}
+		else
+		{
+			delay_or_cancel_countdown_if_running(controller_index);
+			sign_out_confirm(controller_index);
+		}
+	}
+	else
+	{
+		sign_out_now(controller_index);
+	}
+}
+
 static void delay_or_cancel_countdown_if_running(e_controller_index controller_index)
 {
 	user_interface_squad_stop_countdown_timer(controller_index, get_initial_countdown_timer());
+}
+
+static void sign_out_now(e_controller_index controller_index)
+{
+	network_map_download_cancel();
+	user_interface_leave_squad_and_show_progress(controller_index);
+}
+
+static void sign_out_confirm(e_controller_index controller_index)
+{
+	display_confirmation_dialog(
+		_user_interface_channel_gameshell_dialog,
+		_console_window,
+		FLAG(controller_index),
+		&sign_out_confirmed,
+		_ui_error_confirm_leave_lobby);
+}
+
+static void sign_out_choose_new_party_leader(e_controller_index controller_index, bool only_one_other_machine)
+{
+	if (only_one_other_machine)
+	{
+		display_confirmation_dialog(
+			_user_interface_channel_gameshell_dialog,
+			_console_window,
+			FLAG(controller_index),
+			&sign_out_confirmed_and_pick_new_leader_automatically,
+			_ui_error_confirm_leave_lobby);
+	}
+	else
+	{
+		load_console_dialog(FLAG(controller_index), &c_screen_squad_leader_player_select::load);
+	}
 }
 
 bool sign_out_confirmed(e_controller_index controller_index)
@@ -849,10 +2593,35 @@ bool sign_out_confirmed_and_pick_new_leader_automatically(e_controller_index con
 	return true;
 }
 
+static bool map_download_confirmed(e_controller_index controller_index)
+{
+	network_map_download_start(0);
+	return true;
+}
+
+static bool map_download_overwrite_confirmed(e_controller_index controller_index)
+{
+	network_map_download_start(FLAG(_map_download_overwrite_bit));
+	return true;
+}
+
 bool map_missing_confirmed(e_controller_index controller_index)
 {
 	user_interface_leave_squad_and_show_progress(controller_index);
 	return true;
+}
+
+static bool map_download_error_confirmed(e_controller_index controller_index)
+{
+	c_screen_multiplayer_pregame_lobby::map_download_dialog_closed();
+	return true;
+}
+
+void c_screen_multiplayer_pregame_lobby::validate_game_variant(s_game_variant const *variant)
+{
+	g_validated_game_variant_valid = false;
+	g_validated_game_variant = *variant;
+	g_game_variant_validation_state = _name_validation_in_progress;
 }
 
 void c_screen_multiplayer_pregame_lobby::validate_custom_map(s_map_id const *custom_map_id)
@@ -862,11 +2631,44 @@ void c_screen_multiplayer_pregame_lobby::validate_custom_map(s_map_id const *cus
 	g_custom_map_validation_state = _name_validation_in_progress;
 }
 
+static __declspec(noinline) void clear_game_variant_validation()
+{
+	g_validated_game_variant_valid = false;
+	memset(&g_validated_game_variant, 0, sizeof(g_validated_game_variant));
+	g_game_variant_validation_state = _name_validation_none;
+}
+
+bool update_custom_map_validation()
+{
+	if (g_custom_map_validation_state != _name_validation_in_progress)
+	{
+		return true;
+	}
+
+	bool valid = false;
+	if (online_string_verify(g_validated_custom_map_id->map_name, &valid))
+	{
+		g_validated_custom_map_valid = valid;
+		g_custom_map_validation_state = _name_validation_done;
+		return true;
+	}
+
+	return false;
+}
+
 void c_screen_multiplayer_pregame_lobby::set_custom_map(s_map_id const *custom_map_id)
 {
 	if (!user_interface_game_settings_set_custom_map(custom_map_id))
 	{
 		error(_error_silent, "### ERROR unable to change map in game settings");
+	}
+}
+
+void c_screen_multiplayer_pregame_lobby::set_game_variant(s_game_variant const *variant)
+{
+	if (!user_interface_game_settings_set_game_variant(variant, NULL))
+	{
+		error(_error_silent, "unable to set game variant - no game server?!");
 	}
 }
 
