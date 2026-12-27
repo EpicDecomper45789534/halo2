@@ -16,6 +16,9 @@
 # 180de1bb0 ?crc_new by neighbours
 # 180df87e0 ?finish_consistency_check by neighbours and Vista call graph
 # 180df8c10 ?get_current_bit_position by neighbours and Vista call graph
+# 180dfff60 ?dispose by character physics dispatch
+# 180e00040 ?move by character physics dispatch
+# 180e00080 ?snap_facing by character physics dispatch
 # 180e26880 ?memory_pool_get_free_size by neighbours and Vista call graph
 # 180e2e900 ?lruv_get_age by neighbours
 # 180e2e9b0 ?lruv_get_page_count by neighbours and Vista call graph
@@ -24,9 +27,12 @@
 # 180e5d410 ?periodic_functions_initialize by neighbours and Vista call graph
 # 180eae330 ?dispose by character physics dispatch
 # 180eaf9b0 ?update_animation by character physics dispatch
+# 180eb8280 ?dispose by character physics dispatch
+# 180eb82c0 ?move by character physics dispatch
 # 180ec6ee0 ?size by neighbours and Vista call graph
 # 1810e0b40 ?dispose by message registration
 # 1810efe90 ?encode by message registration
+# 1810f7980 ?dispose by message registration
 # 1814211c0 ?initialized by neighbours and Vista call graph
 180088d90   17 cseries/cseries.cpp ??__Eg_voice_languages@@YAXXZ
 180088db0   17 cseries/cseries.cpp ??__Eg_text_languages@@YAXXZ
