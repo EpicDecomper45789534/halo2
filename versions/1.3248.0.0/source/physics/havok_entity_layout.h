@@ -48,6 +48,7 @@ enum hkMotionType
 // Only the fields accessed by the game wrappers are known here.
 class hkVector4;
 class hkMatrix3;
+class hkTransform;
 struct s_motion_velocity_layout
 {
 	// Slot 6 returns the motion type for is_keyframed and should_backstep.
@@ -165,6 +166,29 @@ inline void hkReferencedObject::removeReference() const
 	}
 }
 
+// The base of the classes without a name: only the size of the allocation and the count.
+class hkCountedObject : public hkBaseObject
+{
+public:
+	hkCountedObject()
+	{
+		reference_count = 1;
+	}
+
+	short getReferenceCount() const
+	{
+		return reference_count;
+	}
+
+	void addReference() const
+	{
+		reference_count++;
+	}
+
+	word memory_size_and_flags;
+	mutable short reference_count;
+};
+
 enum
 {
 	k_havok_memory_class_entity = 0x28,
@@ -279,6 +303,12 @@ public:
 	hkCdBody const *parent;
 
 	hkCollidable const *getRootCollidable() const;
+
+	// The transform is a part of the motion state.
+	hkTransform const &getTransform() const
+	{
+		return *reinterpret_cast<hkTransform const *>(static_cast<byte const *>(motion) + 0x20);
+	}
 };
 static_assert(offsetof(hkCdBody, shape_key) == 8);
 static_assert(offsetof(hkCdBody, parent) == 0x18);
@@ -322,11 +352,28 @@ inline hkRigidBody *hkGetRigidBody(hkCollidable const *collidable)
 	return collidable->type == 1 ? collidable->rigid_body : NULL;
 }
 
+class hkDynamicsContactMgr;
+class hkContactPointProperties;
+struct hkContactPoint;
+
+enum hkContactPointAccept
+{
+	HK_CONTACT_POINT_ACCEPT,
+	HK_CONTACT_POINT_REJECT
+};
+
 struct hkContactPointAddedEvent
 {
-	byte opaque[0x10];
+	unsigned short contact_point_id;
+	hkDynamicsContactMgr *contact_manager;
 	hkCdBody const *body_a;
 	hkCdBody const *body_b;
+	hkEntity *callback_fired_from;
+	hkContactPoint const *contact_point;
+	hkContactPointProperties *contact_point_properties;
+	byte unknown38[4];
+	hkContactPointAccept status;
 };
+static_assert(offsetof(hkContactPointAddedEvent, status) == 0x3C);
 
 long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity);
