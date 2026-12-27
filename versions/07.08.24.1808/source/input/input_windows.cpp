@@ -1622,7 +1622,7 @@ static bool input_set_mouse_cooperative_level(bool force)
 #ifdef TAG_BUILD
 	bool shared = false;
 #else
-	bool shared = user_interface_is_active() || user_interface_guide_is_open();
+	bool shared = user_interface_is_active() || user_interface_guide_get()->is_showing();
 #endif
 
 	if (input_globals.mouse_device && (input_globals.mouse_shared != shared || force))

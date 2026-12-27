@@ -83,5 +83,6 @@ string_id user_interface_get_player_model_string(e_player_character_type type);
 void user_interface_screen_point_to_widget_point(point2d *coords);
 void user_interface_screen_rectangle_to_widget_rectangle(rectangle2d *rect);
 void user_interface_global_string_get(string_id id, c_static_wchar_string<512> *text);
+void user_interface_get_game_engine_type_string(enum e_game_engine_type game_engine_type, c_static_wchar_string<512> *result);
 
 #endif // __USER_INTERFACE_UTILITIES_H__

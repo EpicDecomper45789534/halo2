@@ -24,15 +24,24 @@
     "progress_categories": {"blamlib": "blamlib", "graphicslib": "graphicslib", "networkinglib": "networkinglib", "objectslib": "objectslib", "zlib": "zlib"},
     "extracted_data": {"damaged_media_english.inl": {"symbol": "_k_damaged_media_bitmap_english", "size": "0x53D"}, "damaged_media_japanese.inl": {"symbol": "_k_damaged_media_bitmap_japanese", "size": "0xA94"}, "damaged_media_german.inl": {"symbol": "_k_damaged_media_bitmap_german", "size": "0x4EE"}, "damaged_media_french.inl": {"symbol": "_k_damaged_media_bitmap_french", "size": "0x59F"}, "damaged_media_spanish.inl": {"symbol": "_k_damaged_media_bitmap_spanish", "size": "0x4A5"}, "damaged_media_italian.inl": {"symbol": "_k_damaged_media_bitmap_italian", "size": "0x455"}, "damaged_media_korean.inl": {"symbol": "_k_damaged_media_bitmap_korean", "size": "0x787"}, "damaged_media_traditional_chinese.inl": {"symbol": "_k_damaged_media_bitmap_traditional_chinese", "size": "0x951"}, "fallback_font_data.inl": {"symbol": "?k_fallback_font_data@@3QBEB", "size": "0x4393A"}, "saved_game_image.inl": {"symbol": "_k_game_variant_metadata_image", "size": "0x1000"}},
     // Files that do not compile yet, most of them because their source is still that of September 2004. Take a line out once one does.
-    "unported": [
-        "input/input_windows.cpp",
-        "interface/screens/screen_network_squad_browser.cpp",
-        "interface/user_interface_networking.cpp"
-    ],
+    "unported": [],
     // The user interface is optimized for size
     "source_cflags": {
         "versions/07.08.24.1808/source/interface/": "interface",
         "versions/07.08.24.1808/source/sound/game_sound_definitions.cpp": "game_random_precompiled",
+        "versions/07.08.24.1808/source/rasterizer/rasterizer_liquid.cpp": "game_headers",
+        "versions/07.08.24.1808/source/physics/impacts.cpp": "game_headers",
+        "versions/07.08.24.1808/source/cseries/cseries.cpp": "game_headers",
+        "versions/07.08.24.1808/source/networking/logic/network_session_interface.cpp": "game_headers",
+        "versions/07.08.24.1808/source/objects/objects.cpp": "game_headers",
+        "versions/07.08.24.1808/source/scenario/scenario_fog.cpp": "game_headers",
+        "versions/07.08.24.1808/source/objects/damage.cpp": "game_headers",
+        "versions/07.08.24.1808/source/effects/effects.cpp": "game_headers",
+        "versions/07.08.24.1808/source/cseries/debug_memory.cpp": "game_headers",
+        "versions/07.08.24.1808/source/physics/havok_dump.cpp": "game_headers",
+        "versions/07.08.24.1808/source/game/game.cpp": "game_headers",
+        "versions/07.08.24.1808/source/physics/collision_usage.cpp": "game_headers",
+        "versions/07.08.24.1808/source/render/render_debug.cpp": "game_headers",
         "versions/07.08.24.1808/source/ai/sector.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/creatures/creatures.cpp": "game_xmmintrin",
         "versions/07.08.24.1808/source/rasterizer/rasterizer_light_volumes.cpp": "game_xmmintrin",
@@ -75,6 +84,11 @@
         "game_havok_precompiled": {
             "base": "game",
             "flags": ["/FIphysics/havok_math.h", "/Yuphysics/havok_math.h"]
+        },
+        // The original had a common precompiled header. With what is known of its contents these files match better, others worse: measured
+        "game_headers": {
+            "base": "game",
+            "flags": ["/FIcseries/headers.h", "/Yucseries/headers.h"]
         },
         "game_random_precompiled": {
             "base": "game",

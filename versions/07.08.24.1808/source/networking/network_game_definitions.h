@@ -102,6 +102,7 @@ enum e_session_game_start_status
 	_session_game_start_status_not_pregame,
 	_session_game_start_status_no_map_selected,
 	_session_game_start_status_join_in_progress,
+	_session_game_start_status_downloading_map,
 	_session_game_start_status_precaching,
 	_session_game_start_status_map_load_failure,
 	_session_game_start_status_local_map_load_failure,

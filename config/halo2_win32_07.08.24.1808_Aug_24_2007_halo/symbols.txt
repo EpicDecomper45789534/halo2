@@ -15,6 +15,9 @@ _k_game_variant_metadata_image = 0x00AC91B8 saved_game_files.obj size:0x1000 raw
 _k_compatible_builds = 0x00AB731C shell.obj size:0x10
 _k_licensing_application_id = 0x00AB733C - size:0x10
 ?k_product_sku_id@?O@??shell_get_product_id@@YAPBGXZ@4U_GUID@@B = 0x00AB73C4 shell.obj size:0x10
+_FOLDERID_LocalAppData = 0x00AB7918 - size:0x10
+_FOLDERID_SavedGames = 0x00AB7BF8 - size:0x10
+_FOLDERID_UsersFiles = 0x00AB7C58 - size:0x10
 _CLSID_KnownFolderManager = 0x00AB7C88 - size:0x10
 _k_game_explorer_class_id = 0x00AB7D6C shell_xbox.obj size:0x10
 _k_game_explorer_interface_id = 0x00AB7D7C shell_xbox.obj size:0x10
@@ -41,9 +44,15 @@ _k_licensing_application_id = 0x00AB9640 screen_postgame_statistics.obj size:0x1
 ??_7c_screen_pcr_damage_stats_pane@@6B@ = 0x00AB9F14 - size:0xA8
 ??_7c_screen_pcr@@6B@ = 0x00AB9FC4 - size:0xA4
 ?g_zero_buffer@@3QBDB = 0x00ABC248 - size:0x100
+_private_real_argb_colors = 0x00ABC348 - size:0x110
 ??_7c_allocation_base@@6B@ = 0x00ABC460 - size:0x8
+??_7c_no_allocation@@6B@ = 0x00ABC478 - size:0x8
 ??_7c_normal_allocation@@6B@ = 0x00ABC944 - size:0x8
 _k_category_constants = 0x00ABCBE0 cseries_errors.obj size:0x1E0
+_private_zero_vector = 0x00ABF1C8 - size:0x18
+_private_identity_orientation = 0x00ABF1E0 - size:0x20
+_private_identity4x3 = 0x00ABF200 - size:0x34
+_private_negative_identity4x3 = 0x00ABF234 - size:0x34
 ?global_projection3d_mappings@@3QAY112$$CBFA = 0x00ABF268 - size:0x24
 ?global_projection3d_inverse_mappings@@3QAY112$$CBFA = 0x00ABF28C - size:0x24
 __plane_normal_cross_epsilon = 0x00ABF2B0 real_math.obj size:0x8
@@ -121,9 +130,11 @@ _k_profile_colors = 0x00B28510 profile.obj size:0x84
 ??_7hkListShape@@6B@ = 0x00B2A3B4 - size:0x44
 ??_7c_convex_vertices_shape@@6B@ = 0x00B2A3FC - size:0x40
 ??_7c_list_shape@@6B@ = 0x00B2A444 - size:0x44
+??_7input_device@@6B@ = 0x00B6EE18 - size:0x18
 ??_7dinput_device@@6B@ = 0x00B6EEF0 - size:0x18
 __GUID_4590f811_1d3a_11d0_891f_00aa004b2e24 = 0x00B6F01C - size:0x10
 __GUID_dc12a687_737f_11cf_884d_00aa004b2e24 = 0x00B6F02C - size:0x10
+??_7xinput_device@@6B@ = 0x00B6F058 - size:0x18
 _g_loop_track_tracker = 0x00B6F2E4 looping_sound_manager.obj size:0x20
 _g_loop_detail_tracker = 0x00B6F304 looping_sound_manager.obj size:0x20
 _g_next_playback_state = 0x00B6F324 looping_sound_manager.obj size:0x1C
@@ -148,6 +159,12 @@ _g_multiplayer_announcer_sound_tracker = 0x00B71240 game_sound.obj size:0x20
 _k_speaker_positions = 0x00B72048 sound_math.obj size:0x3C
 __GUID_8be2d872_86aa_4d47_b776_32cca40c7018 = 0x00B73844 - size:0x10
 _global_difficulty_friend_settings = 0x00B73DF0 game_globals.obj size:0x46
+_instance_debug_real_argb_grey = 0x00B74394 - size:0x10
+_instance_debug_real_argb_tv_white = 0x00B743B4 - size:0x10
+_instance_debug_real_argb_tv_blue = 0x00B743C4 - size:0x10
+_instance_debug_real_argb_tv_magenta = 0x00B743D4 - size:0x10
+_instance_debug_real_argb_tv_orange = 0x00B743E4 - size:0x10
+_instance_debug_real_argb_tv_green = 0x00B743F4 - size:0x10
 ??_7c_main_menu@@6B@ = 0x00B7447C - size:0x40
 ??_7mf_player@@6B@ = 0x00B74C1C - size:0x1C
 __GUID_a490b1e4_ab84_4d31_a1b2_181e03b1077a = 0x00B74C8C - size:0x10
@@ -190,6 +207,7 @@ _original_multiplayer_maps = 0x00B84D58 multiplayer_map_names.obj size:0x360
 ??_7achievement_level_complete_with_difficulty@@6B@ = 0x00B85F3C - size:0xC
 ??_7c_debug_menu@@6B@ = 0x00B8604C - size:0x40
 ??_7c_convex_welder_shape@@6B@ = 0x00B86890 - size:0x28
+??_7c_game_engine@@6B@ = 0x00B877F4 - size:0xCC
 ??_7c_territories_engine@@6B@ = 0x00B8793C - size:0xCC
 ??_7c_juggernaut_engine@@6B@ = 0x00B87B04 - size:0xCC
 ??_7c_king_engine@@6B@ = 0x00B87CBC - size:0xCC
@@ -1177,6 +1195,7 @@ _disable_render_light_suppressor_definition = 0x00BB53F8 - size:0x20
 ??_7c_debug_menu_item_type_short@@6B@ = 0x00BB9030 - size:0x2C
 ??_7c_debug_menu_item_type_long@@6B@ = 0x00BB9060 - size:0x2C
 ??_7c_debug_menu_item_type_real@@6B@ = 0x00BB9090 - size:0x2C
+??_7c_debug_menu_value@@6B@ = 0x00BB90C0 - size:0x8
 ??_7c_debug_menu_value_hs_global_external@@6B@ = 0x00BB9158 - size:0x8
 ??_7c_debug_menu_item_hs_command@@6B@ = 0x00BB9194 - size:0x24
 ??_7c_debug_menu_item_numbered@@6B@ = 0x00BB9200 - size:0x24
@@ -1191,6 +1210,7 @@ _k_expected_row_block_counts = 0x00BBA750 havok_runtime_pool.obj size:0x44
 ??_7c_capped_rockall_frontend@@6B@ = 0x00BBBF9C - size:0x40
 ??_7c_fixed_memory_rockall_backend@@6B@ = 0x00BBC0F4 - size:0x10
 ??_7c_fixed_memory_rockall_frontend@@6B@ = 0x00BBC254 - size:0x40
+_k_damage_owner_unknown = 0x00BBC51C - size:0xC
 _object_memory_release_functions = 0x00BBC528 objects.obj size:0x60
 ?k_test_vectors@?DP@??projectile_detonate@@YAXJ_NM@Z@4QBTreal_vector3d@@B = 0x00BC1BE0 projectiles.obj size:0xC
 _g_maximum_scenario_object_datum_counts = 0x00BC2050 object_placement.obj size:0x34
@@ -1214,6 +1234,7 @@ _crc_table = 0x00BD0440 crc32.obj size:0x400
 _extra_lbits = 0x00BD08B8 trees.obj size:0x74
 _bl_order = 0x00BD092C trees.obj size:0x14
 _extra_dbits = 0x00BD0940 trees.obj size:0x78
+_extra_blbits = 0x00BD09B8 - size:0x50
 _static_ltree = 0x00BD0A08 trees.obj size:0x480
 _static_dtree = 0x00BD0E88 trees.obj size:0x78
 __dist_code = 0x00BD0F00 - size:0x200
@@ -1245,6 +1266,7 @@ _cpdext = 0x00BD1600 inftrees.obj size:0x78
 ??_7c_replication_telemetry_provider@@6B@ = 0x00BD2AA0 - size:0x8
 ??_7c_simulation_watcher@@6B@ = 0x00BD2AAC - size:0x18
 ??_7c_simulation_view_telemetry_provider@@6B@ = 0x00BD3134 - size:0x8
+??_7c_life_cycle_state_handler@@6B@ = 0x00BD3AE4 - size:0x10
 ??_7c_life_cycle_state_handler_none@@6B@ = 0x00BD3CD0 - size:0x10
 ??_7c_life_cycle_state_handler_pre_game@@6B@ = 0x00BD3CE4 - size:0x10
 ??_7c_life_cycle_state_handler_start_game@@6B@ = 0x00BD3D04 - size:0x10
@@ -1309,6 +1331,9 @@ _k_look_yaw_speeds = 0x00C1C2BC user_interface_controller.obj size:0x28
 ??_7c_player_profile_list_basic@@6B@ = 0x00C1C69C - size:0x78
 ??_7c_screen_single_player_profile_select@@6B@ = 0x00C1C71C - size:0xA4
 ??_7c_dialog_channel@@6B@ = 0x00C1C99C - size:0x34
+??_7c_screen_mp_alpha_legal_warning@@6B@ = 0x00C1FDF4 - size:0xA4
+??_7c_screen_multiplayer_pause_game@@6B@ = 0x00C1FE9C - size:0xA4
+??_7c_user_interface_allocation@@6B@ = 0x00C2001C - size:0x8
 _k_damaged_media_bitmap_widths = 0x00C2357C damaged_media.obj size:0x24
 _k_damaged_media_bitmap_heights = 0x00C235A0 damaged_media.obj size:0x24
 _k_damaged_media_bitmap_uncompressed_sizes = 0x00C235C4 damaged_media.obj size:0x24
@@ -1330,6 +1355,8 @@ _k_damaged_media_bitmap_compressed_sizes = 0x00C235E8 damaged_media.obj size:0x2
 ??_7c_screen_single_player_level_select@@6B@ = 0x00C24B84 - size:0xA4
 ??_7c_list_widget@@6B@ = 0x00C24D84 - size:0x68
 ??_7c_screen_game_details@@6B@ = 0x00C26404 - size:0xA4
+??_7c_network_squad_list@@6B@ = 0x00C26624 - size:0x68
+??_7c_screen_network_squad_browser@@6B@ = 0x00C2676C - size:0xA4
 ??_7c_text_widget@@6B@ = 0x00C26A94 - size:0x54
 ??_7c_bitmap_widget@@6B@ = 0x00C26C34 - size:0x54
 ??_7c_screen_loading_progress@@6B@ = 0x00C26FBC - size:0xA4
@@ -1579,6 +1606,7 @@ _shell_default_product_id = 0x00CBB030 - size:0x2C
 ?profile_section_async_task_add_free_list@?2??async_task_add@@YAJW4e_async_priority@@PAUs_async_task@@W4e_async_category@@P6A?AW4e_async_completion@@1@ZPC_N@Z@4Uprofile_section@@A = 0x00CBDDF0 async.obj size:0x618
 ?profile_section_async_task_add@?1??async_task_add@@YAJW4e_async_priority@@PAUs_async_task@@W4e_async_category@@P6A?AW4e_async_completion@@1@ZPC_N@Z@4Uprofile_section@@A = 0x00CBE408 async.obj size:0x618
 _k_async_task_priority_names = 0x00CBEA20 async.obj size:0x24
+_private_null_rectangle = 0x00CBEB08 - size:0x18
 _g_key_remap = 0x00CBEB20 input_windows.obj size:0xF0
 _virtual_code_table = 0x00CBEC10 input_windows.obj size:0xC00
 ?profile_section_sound_cqs_add_ref@?CP@??channel_queue_sound@@YAXFPAUs_cache_file_sound_permutation@@F@Z@4Uprofile_section@@A = 0x00CBF828 sound_manager.obj size:0x618
@@ -1622,6 +1650,7 @@ _g_shared_map_valid = 0x00CCD3C1 - size:0x7
 _g_multiplayer_map_filename = 0x00CCD3C8 - size:0x60
 _g_scenario_names = 0x00CCD430 - size:0x9C
 ?g_time_code_stopwatch@@3V?$c_stop_watch_template@Vc_game_time_stop_watch_traits@@@@A = 0x00CCD538 - size:0x18
+?global_campaign_difficulty_level_names@@3PAPBDA = 0x00CCD5AC - size:0x10
 ?k_game_simulation_names@@3PAPBDA = 0x00CCD5BC - size:0x18
 ?k_activation_colors@?9??game_pvs_debug_render@@YAXXZ@4PAPBQBTreal_argb_color@@A = 0x00CCD5F0 game.obj size:0x18
 _profile_game_update = 0x00CCD608 game.obj size:0x618
@@ -1683,6 +1712,8 @@ _hs_type_inspectors = 0x00CDB9C0 hs_runtime.obj size:0xF8
 _g_havok_globals = 0x00CDBAE0 havok.obj size:0x18
 ?g_havok_constants@@3Us_havok_constants@@A = 0x00CDBAF8 - size:0x24
 _g_havok_profile_section = 0x00CDBEB0 havok.obj size:0x618
+_current_playback = 0x00CDC4C8 - size:0x8
+_v1_playback = 0x00CDC4D0 - size:0x8
 _playback_codec = 0x00CDC4D8 recorded_animations.obj size:0x10
 ?hs_type_names@@3PAPBDA = 0x00CDC4F0 - size:0xF8
 ?hs_script_type_names@@3PAPBDA = 0x00CDC5E8 - size:0x18
@@ -1739,6 +1770,14 @@ _profile_section_visibility_build_portals_traverse = 0x00CEE0D0 visibility_porta
 _profile_section_visibility_build_region_from_projections = 0x00CEE6E8 visibility_portal_traversal.obj size:0x618
 _visibility_project_connected_points_clipped_section = 0x00CEED08 visibility_projections_and_volumes.obj size:0x618
 ?profile_section_internal_compute_node_orientations@?1??internal_compute_node_orientations@@YAXPBVc_model_animation_graph@@PBVc_model_animation@@PBVc_animation_data@@JMMPBUs_animation_inheritence@@PBV?$c_static_flags@$0PP@@@PAUreal_orientation@@_N6MM@Z@4Uprofile_section@@A = 0x00CEF7A0 animation_compute_orientations.obj size:0x618
+_real_vector2d_bs_codes = 0x00CEFE60 - size:0x8
+_real_vector2d_bs_definition = 0x00CEFE68 - size:0x14
+_real_vector3d_bs_codes = 0x00CEFE7C - size:0xC
+_real_vector3d_bs_definition = 0x00CEFE88 - size:0x18
+_unit_control_v1_map = 0x00CEFEA0 - size:0x90
+_unit_control_v2_map = 0x00CEFF30 - size:0x18
+_unit_control_v3_map = 0x00CEFF48 - size:0x18
+_unit_control_v4_map = 0x00CEFF60 - size:0x18
 _unit_control_data_map = 0x00CEFF78 recorded_animation_initialize.obj size:0x10
 _error_geometry_file_name = 0x00CEFFB8 error_geometry_old.obj size:0x40
 _error_geometry_transform = 0x00CEFFF8 error_geometry_old.obj size:0x34
@@ -1746,6 +1785,12 @@ _error_geometry_transform = 0x00CEFFF8 error_geometry_old.obj size:0x34
 ?g_icosahedron_face_transforms@@3PAUreal_matrix4x3@@A = 0x00CF0170 - size:0x410
 ?g_icosahedron_octant_faces@@3PAY03JA = 0x00CF0760 - size:0x80
 ?g_codec_descriptions@@3PAVc_codec_description@@A = 0x00CF0878 - size:0x168
+_byte_bs_codes = 0x00CF09E0 - size:0x10
+?byte_bs_definition@@3Ubyte_swap_definition@@A = 0x00CF09F0 - size:0x14
+_word_bs_codes = 0x00CF0A04 - size:0x10
+?word_bs_definition@@3Ubyte_swap_definition@@A = 0x00CF0A14 - size:0x14
+_long_bs_codes = 0x00CF0A28 - size:0x10
+?long_bs_definition@@3Ubyte_swap_definition@@A = 0x00CF0A38 - size:0x14
 _g_rockall_new_page_sizes = 0x00CF0A9C rockall_heap.obj size:0x14
 _g_rockall_small_caches = 0x00CF0AB0 rockall_heap.obj size:0x200
 _g_rockall_large_caches = 0x00CF0CB0 rockall_heap.obj size:0x110
@@ -1867,6 +1912,23 @@ _profile_section_unit_animation_update = 0x00D0C530 unit_animation.obj size:0x61
 _item_move_section = 0x00D0CB48 items.obj size:0x618
 _profile_section_animation_process_lipsync_data = 0x00D0D168 lipsync_animation.obj size:0x618
 _profile_section_animation_apply_lipsync_data = 0x00D0D780 lipsync_animation.obj size:0x618
+?object_data_definition@@3Uobject_type_definition@@A = 0x00D0DDA0 - size:0xC8
+?unit_data_definition@@3Uobject_type_definition@@A = 0x00D0DE68 - size:0xC8
+?biped_data_definition@@3Uobject_type_definition@@A = 0x00D0DF30 - size:0xC8
+?vehicle_data_definition@@3Uobject_type_definition@@A = 0x00D0DFF8 - size:0xC8
+?item_data_definition@@3Uobject_type_definition@@A = 0x00D0E0C0 - size:0xC8
+?weapon_data_definition@@3Uobject_type_definition@@A = 0x00D0E188 - size:0xC8
+?equipment_data_definition@@3Uobject_type_definition@@A = 0x00D0E250 - size:0xC8
+?garbage_data_definition@@3Uobject_type_definition@@A = 0x00D0E318 - size:0xC8
+?projectile_data_definition@@3Uobject_type_definition@@A = 0x00D0E3E0 - size:0xC8
+?scenery_data_definition@@3Uobject_type_definition@@A = 0x00D0E4A8 - size:0xC8
+?sound_scenery_data_definition@@3Uobject_type_definition@@A = 0x00D0E570 - size:0xC8
+?crate_data_definition@@3Uobject_type_definition@@A = 0x00D0E638 - size:0xC8
+?device_data_definition@@3Uobject_type_definition@@A = 0x00D0E700 - size:0xC8
+?machine_data_definition@@3Uobject_type_definition@@A = 0x00D0E7C8 - size:0xC8
+?control_data_definition@@3Uobject_type_definition@@A = 0x00D0E890 - size:0xC8
+?light_fixture_data_definition@@3Uobject_type_definition@@A = 0x00D0E958 - size:0xC8
+?creature_data_definition@@3Uobject_type_definition@@A = 0x00D0EA20 - size:0xC8
 ?object_type_definitions@@3PAPAUobject_type_definition@@A = 0x00D0EAE8 - size:0x34
 _profile_section_distant_lighting_at_point_tv = 0x00D0EBD8 object_lights.obj size:0x618
 _profile_section_distant_lighting_at_point = 0x00D0F1F0 object_lights.obj size:0x618
@@ -1962,6 +2024,7 @@ _inflate_mask = 0x00D2CA08 - size:0x44
 ?k_network_memory_block_names@@3PAPBDA = 0x00D2CA78 - size:0x48
 _life_cycle_globals = 0x00D2D030 - size:0x1458
 ?g_simulation_abort_reason_strings@@3PAPBDA = 0x00D2E490 - size:0x18
+?k_network_event_level_names@@3PAPBDA = 0x00D2E500 - size:0x18
 ?k_network_event_level_severity_strings@@3PAPBDA = 0x00D2E518 - size:0x18
 ?network_event_globals@@3Us_network_event_globals@@A = 0x00D2E530 - size:0x1C
 _k_bandwidth_usage_type_names = 0x00D2E550 network_utilities.obj size:0x4C
@@ -1998,6 +2061,9 @@ _network_simulation_write_quantized_position_section = 0x00D2EBC0 simulation_enc
 _g_physical_memory_allocation = 0x00D31548 user_interface_memory.obj size:0xC
 ?g_damaged_bitmap_compressed_datas@@3PAPBEA = 0x00D31558 - size:0x24
 _button_key_characters = 0x00D316EC user_interface_widget_window.obj size:0xC
+_k_player_list_titles = 0x00D31924 user_interface_networking.obj size:0x24
+_k_player_list_descriptions = 0x00D31948 user_interface_networking.obj size:0x24
+_g_header_widgets = 0x00D319A8 screen_network_squad_browser.obj size:0xB4
 ?defualt_new_hud_human_color@@3Treal_argb_color@@A = 0x00D3204C - size:0x10
 ?defualt_new_hud_elite_color@@3Treal_argb_color@@A = 0x00D3205C - size:0x10
 ??_R0?AVc_text_entry_widget@@@8 = 0x00D320A8 - size:0x22
@@ -2201,6 +2267,23 @@ _g_profile_actor_died = 0x00D47898 actors.obj size:0x618
 _profile_section_ai_dialogue_event_internal = 0x00D481E0 ai_dialogue.obj size:0x618
 _profile_section_ai_dialogue_event = 0x00D487F8 ai_dialogue.obj size:0x618
 _joint_status_names = 0x00D48E10 ai_debug.obj size:0x10
+?global_actor_type_names@@3PAPBDA = 0x00D48E30 - size:0x50
+?actor_type_brute@@3Uactor_type_definition@@A = 0x00D48E80 - size:0x8
+?actor_type_carrier@@3Uactor_type_definition@@A = 0x00D48E88 - size:0x8
+?actor_type_crew@@3Uactor_type_definition@@A = 0x00D48E90 - size:0x8
+?actor_type_elite@@3Uactor_type_definition@@A = 0x00D48E98 - size:0x8
+?actor_type_engineer@@3Uactor_type_definition@@A = 0x00D48EA0 - size:0x8
+?actor_type_flood@@3Uactor_type_definition@@A = 0x00D48EA8 - size:0x8
+?actor_type_grunt@@3Uactor_type_definition@@A = 0x00D48EB0 - size:0x8
+?actor_type_hunter@@3Uactor_type_definition@@A = 0x00D48EB8 - size:0x8
+?actor_type_infection@@3Uactor_type_definition@@A = 0x00D48EC0 - size:0x8
+?actor_type_jackal@@3Uactor_type_definition@@A = 0x00D48EC8 - size:0x8
+?actor_type_marine@@3Uactor_type_definition@@A = 0x00D48ED0 - size:0x8
+?actor_type_mounted_weapon@@3Uactor_type_definition@@A = 0x00D48ED8 - size:0x8
+?actor_type_prophet@@3Uactor_type_definition@@A = 0x00D48EE0 - size:0x8
+?actor_type_bugger@@3Uactor_type_definition@@A = 0x00D48EE8 - size:0x8
+?actor_type_sentinel@@3Uactor_type_definition@@A = 0x00D48EF0 - size:0x8
+?actor_type_juggernaut@@3Uactor_type_definition@@A = 0x00D48EF8 - size:0x8
 _actor_type_definitions = 0x00D48F00 actor_types.obj size:0x50
 ?g_atom_names@@3PAPADA = 0x00D48F50 - size:0x60
 _ai_general_command_scripts = 0x00D48FB0 cl_engine.obj size:0x618
@@ -4396,7 +4479,11 @@ _g_user_interface_initialized = 0x01CE9760 user_interface.obj size:0x7
 _g_user_interface_globals = 0x01CE9768 - size:0x3FF8
 ?g_ui_memory_status_line@@3Us_status_line@@A = 0x01CED780 - size:0x120
 ?text@?1??user_interface_get_precaching_failed_text@@YAPBGXZ@4V?$c_static_wchar_string@$0CAA@@@A = 0x01CED8B0 screen_error_dialog.obj size:0x400
+_g_player_list_users = 0x01CEDCC0 user_interface_networking.obj size:0x480
+_g_player_list_overlapped = 0x01CEE144 user_interface_networking.obj size:0x1C
+_g_player_list_result = 0x01CEE160 user_interface_networking.obj size:0x10
 ?g_user_interface_automation_globals@@3Us_automation_settings@@A = 0x01CEE178 - size:0x4A4
+?x_number@?BL@??update@c_screen_network_squad_browser@@UAEXXZ@4PAGA = 0x01CEE628 screen_network_squad_browser.obj size:0x400
 ?event@?8??initialize@c_user_interface_guide_state_manager@@QAEXXZ@4Vc_network_event@@A = 0x01CEEA28 user_interface_guide.obj size:0xC
 ?event@?CM@??update@c_user_interface_guide_state_manager@@QAEXXZ@4Vc_network_event@@A = 0x01CEEA38 user_interface_guide.obj size:0xC
 _terminal_globals = 0x01CEEA4C terminal.obj size:0x1C
@@ -4485,6 +4572,7 @@ _patchy_fog_globals = 0x01E6D898 rasterizer_dx9_fog.obj size:0x3A0
 _rasterizer_transparent_globals = 0x01E6DC3C rasterizer_transparent_geometry.obj size:0x14
 _dynamic_reflect_camera_position = 0x01E6DC58 rasterizer_dynamic_reflect.obj size:0xC
 _default_liquid_state = 0x01E6DC98 rasterizer_liquid.obj size:0x50
+_default_liquid_state_initialized = 0x01E6DCE8 rasterizer_liquid.obj size:0x8
 _rasterizer_memory_globals = 0x01E6DCF0 rasterizer_memory.obj size:0x2D044
 ?detail_level_colors@?4??rasterizer_error_report_model_end@@YAXJJJPAEJJJJPBUs_model_skinning@@J@Z@4PAPBTreal_argb_color@@A = 0x01E9AD50 rasterizer_debug_draw.obj size:0x18
 ?skinning_storage@?4??rasterizer_error_report_model_begin@@YAXJF@Z@4Us_model_skinning@@A = 0x01E9AD70 rasterizer_debug_draw.obj size:0xA814
@@ -4572,6 +4660,67 @@ _g_cached_pas = 0x01F73A40 event_handling.obj size:0x40
 _monk_volumes = 0x01F74480 sound_monk_data.obj size:0x10
 _monk_buffers = 0x01F74490 sound_monk_data.obj size:0x10
 
+constant 0x00CF0000 rasterizer_dx9_main.obj
+constant 0x00FF0000 ime_interface.obj
+constant 0x00FF0000 new_hud_draw.obj
+constant 0x00FF4060 rasterizer_dx9_main.obj
+constant 0x00FFFF00 ime_interface.obj
+constant 0x00FFFF00 new_hud_draw.obj
+constant 0x00FFFFF4 first_person_weapons.obj
+constant 0x00FFFFFB saved_game_files.obj
+constant 0x00FFFFFC first_person_weapons.obj
+constant 0x00FFFFFE first_person_weapons.obj
+constant 0x01000000 platform_sound_effect_postprocess_pc.obj
+constant 0x01000001 new_hud_draw.obj
+constant 0x0100030A tag_files.obj
+constant 0x0100030A user_interface.obj
+constant 0x0100030A user_interface_text.obj
+constant 0x0100030B screen_pause_game.obj
+constant 0x0100030B tag_files.obj
+constant 0x0100030B user_interface.obj
+constant 0x0100030B user_interface_text.obj
+constant 0x0100030C screen_pause_game.obj
+constant 0x0100030C screen_search_option_max_players.obj
+constant 0x0100030C tag_files.obj
+constant 0x0100030C user_interface.obj
+constant 0x0100030C user_interface_text.obj
+constant 0x0100030D screen_pause_game.obj
+constant 0x0100030D screen_search_option_max_players.obj
+constant 0x0100030D tag_files.obj
+constant 0x0100030D user_interface.obj
+constant 0x0100030D user_interface_text.obj
+constant 0x0100030E screen_pause_game.obj
+constant 0x0100030E screen_search_option_max_players.obj
+constant 0x0100030E tag_files.obj
+constant 0x0100030E user_interface.obj
+constant 0x0100030E user_interface_text.obj
+constant 0x0100030F screen_pause_game.obj
+constant 0x0100030F screen_search_option_max_players.obj
+constant 0x0100030F tag_files.obj
+constant 0x0100030F user_interface.obj
+constant 0x0100030F user_interface_text.obj
+constant 0x01000310 screen_search_option_max_players.obj
+constant 0x01000310 tag_files.obj
+constant 0x01000310 user_interface.obj
+constant 0x01000310 user_interface_text.obj
+constant 0x01000311 screen_search_option_max_players.obj
+constant 0x01000311 tag_files.obj
+constant 0x01000311 user_interface.obj
+constant 0x01000311 user_interface_text.obj
+constant 0x01000312 screen_search_option_max_players.obj
+constant 0x01000312 tag_files.obj
+constant 0x01000312 user_interface.obj
+constant 0x01000312 user_interface_text.obj
+constant 0x01000313 screen_search_option_max_players.obj
+constant 0x01000313 tag_files.obj
+constant 0x01000313 user_interface.obj
+constant 0x01000313 user_interface_text.obj
+constant 0x01080000 rasterizer_dx9_autoexposure.obj
+constant 0x01400000 map_file_validation.obj
+constant 0x01800038 creatures.obj
+constant 0x01808C2D actor_moving.obj
+constant 0x01808C2D actor_moving_flying_vehicle_obstacle_avoidance.obj
+constant 0x01808C2D path_flying.obj
 constant 0x01808C0D behavior.obj
 constant 0x01808C2D behavior.obj
 constant 0x00FF0000 cseries.obj

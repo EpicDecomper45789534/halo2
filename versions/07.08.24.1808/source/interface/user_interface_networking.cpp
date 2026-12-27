@@ -1899,7 +1899,7 @@ wchar_t const *user_interface_squad_status_get_map_name(s_network_squad_status_d
 		return NULL;
 	}
 
-	return status->games[game_index].secure_map_id.map_name;
+	return status->games[game_index].custom_map_id.map_name;
 }
 
 short user_interface_game_settings_get_campaign_difficulty()

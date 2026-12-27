@@ -800,7 +800,7 @@ int WINAPI shell_main(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdL
 		return 1;
 	}
 
-	if (!rasterizer_check_system_capabilities())
+	if (!rasterizer_get_video_support())
 	{
 		return 1;
 	}
