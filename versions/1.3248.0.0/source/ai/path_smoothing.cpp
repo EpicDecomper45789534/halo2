@@ -46,6 +46,8 @@ inline bool sector_index_null_local(t_type sector_index);
 
 /* ---------- prototypes */
 
+__forceinline real distance2d(real_point2d const *a, real_point2d const *b);
+
 void find_tangent_point(real_point2d const *point, real_point2d const *center, real radius, bool clockwise, real_point2d *tangent_point);
 void find_avoidance_point(real_point2d const *tangent_points, real_point2d const *center, real_point2d const *start_point, real radius, real_point2d *avoidance_point);
 bool choose_turning_point(real_point2d const *start_point, real_point2d const *clockwise_turning_point, real_point2d const *counterclockwise_turning_point, real_point2d const *unobstructed_path_point, real_point2d const *obstructed_path_point);
@@ -134,7 +136,91 @@ bool choose_turning_point(
 	real_point2d const *clockwise_turning_point,
 	real_point2d const *counterclockwise_turning_point,
 	real_point2d const *unobstructed_path_point,
-	real_point2d const *obstructed_path_point);
+	real_point2d const *obstructed_path_point)
+{
+	real_vector2d clockwise_to_unobstructed;
+	real clockwise_angle;
+	real counterclockwise_angle;
+	real_vector2d unobstructed_to_obstructed;
+	real_vector2d clockwise_to_start;
+	real_vector2d counterclockwise_to_unobstructed;
+	real_vector2d counterclockwise_to_obstructed;
+	bool clockwise;
+	real_vector2d clockwise_to_obstructed;
+	real_vector2d counterclockwise_to_start;
+
+	vector_from_points2d(unobstructed_path_point, obstructed_path_point, &unobstructed_to_obstructed);
+	if (normalize2d(&unobstructed_to_obstructed) <= 0.0f)
+	{
+		clockwise = true;
+	}
+	else
+	{
+		real cw_dot;
+		real ccw_dot;
+		real_vector2d left_vector;
+		real counterclockwise_to_unobstructed_distance;
+		real clockwise_to_unobstructed_distance;
+
+		left_vector.i = -unobstructed_to_obstructed.j;
+		left_vector.j = unobstructed_to_obstructed.i;
+
+		clockwise_to_unobstructed_distance = normalize2d(vector_from_points2d(clockwise_turning_point, unobstructed_path_point, &clockwise_to_unobstructed));
+		counterclockwise_to_unobstructed_distance = normalize2d(vector_from_points2d(counterclockwise_turning_point, unobstructed_path_point, &counterclockwise_to_unobstructed));
+
+		ccw_dot = dot_product2d(&counterclockwise_to_unobstructed, &left_vector);
+		cw_dot = dot_product2d(&clockwise_to_unobstructed, &left_vector);
+		if ((real)fabs(ccw_dot) < 0.001)
+		{
+			ccw_dot = 0.0f;
+		}
+		if ((real)fabs(cw_dot) < 0.001)
+		{
+			cw_dot = 0.0f;
+		}
+
+		if (ccw_dot * cw_dot >= 0.0f)
+		{
+			real cw2;
+			real ccw1;
+			real ccw2;
+			real cw1;
+
+			normalize2d(vector_from_points2d(clockwise_turning_point, start_point, &clockwise_to_start));
+			normalize2d(vector_from_points2d(counterclockwise_turning_point, start_point, &counterclockwise_to_start));
+			normalize2d(vector_from_points2d(clockwise_turning_point, obstructed_path_point, &clockwise_to_obstructed));
+			normalize2d(vector_from_points2d(counterclockwise_turning_point, obstructed_path_point, &counterclockwise_to_obstructed));
+
+			cw1 = signed_angle_between_vectors2d(&clockwise_to_start, &clockwise_to_unobstructed);
+			cw2 = signed_angle_between_vectors2d(&clockwise_to_unobstructed, &clockwise_to_obstructed);
+			ccw1 = signed_angle_between_vectors2d(&counterclockwise_to_start, &counterclockwise_to_unobstructed);
+			ccw2 = signed_angle_between_vectors2d(&counterclockwise_to_unobstructed, &counterclockwise_to_obstructed);
+
+			if (ccw2 > 0.0f)
+			{
+				ccw2 -= k_2pi;
+			}
+			if (cw2 < 0.0f)
+			{
+				cw2 += k_2pi;
+			}
+
+			clockwise_angle = cw1 + cw2;
+			counterclockwise_angle = -(ccw1 + ccw2);
+			clockwise = clockwise_angle < counterclockwise_angle;
+		}
+		else
+		{
+			real ccw_distance;
+			real cw_distance;
+			cw_distance = distance2d(start_point, clockwise_turning_point) + distance2d(obstructed_path_point, clockwise_turning_point);
+			ccw_distance = distance2d(start_point, counterclockwise_turning_point) + distance2d(obstructed_path_point, counterclockwise_turning_point);
+			clockwise = cw_distance < ccw_distance;
+		}
+	}
+
+	return clockwise;
+}
 
 bool find_turning_point(
 	pathfinding_data const *pf_data,
