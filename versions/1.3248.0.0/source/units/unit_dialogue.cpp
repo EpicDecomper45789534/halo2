@@ -101,6 +101,7 @@ bool unit_can_vocalize(long unit_index, short vocalization_index, long *sound_de
 		*sound_definition_index_ref = sound_definition_index;
 	}
 
+#ifndef TAG_BUILD
 	if (!result && ai_debug.dialogue_test_mode)
 	{
 		ai_dialogue_definitions const *dialogue_globals = ai_dialogue_globals_get();
@@ -112,6 +113,7 @@ bool unit_can_vocalize(long unit_index, short vocalization_index, long *sound_de
 		}
 	}
 
+#endif
 	return result;
 }
 
@@ -132,7 +134,11 @@ bool unit_test_speech(long unit_index, short priority, short vocalization_index,
 		unit_can_vocalize(unit_index, vocalization_index, &sound_definition_index);
 	}
 
+#ifdef TAG_BUILD
+	if (sound_definition_index != NONE || vocalization_index == NONE)
+#else
 	if (sound_definition_index != NONE || ai_debug.dialogue_test_mode || vocalization_index == NONE)
+#endif
 	{
 		if (!unit->object.damage_flags.test(_object_dead_bit) || priority == _dialogue_priority_death)
 		{
@@ -203,6 +209,80 @@ short unit_dialogue_get_speech_duration(short priority, long sound_definition_in
 	return result;
 }
 
+void unit_speak(long unit_index, unit_speech_item *speech_item)
+{
+	profile_enter(profile_section_unit_speak);
+
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+
+	match_assert(THIS_FILE, 318, speech_item);
+
+	if (!unit->object.damage_flags.test(_object_dead_bit) || speech_item->priority == _dialogue_priority_death)
+	{
+		if (unit_speech->current.priority > _dialogue_priority_none)
+		{
+			unit_dialogue_interrupt(unit_index);
+		}
+
+		/* The original has an empty test here. */
+		if (speech_item->sound_definition_index != NONE)
+		{
+		}
+
+		unit_speech->current = *speech_item;
+		unit_speech->played = false;
+		unit_speech->notified_ai = false;
+		unit_speech->finished = false;
+		unit_speech->impulse_sound_index = NONE;
+		unit_speech->post_delay_timer = unit_speech->current.pause_time;
+		unit_speech->ai_delay_timer = unit_speech->current.ai_notification_delay;
+		unit_speech->sound_timer = unit_dialogue_get_speech_duration(speech_item->priority, unit_speech->current.sound_definition_index, &speech_item->deterministic_permutation);
+
+#ifndef TAG_BUILD
+		if (unit_speech->current.sound_definition_index != NONE && !ai_globals->dialogue_enabled)
+		{
+			unit_speech->current.sound_definition_index = NONE;
+		}
+#endif
+	}
+
+	profile_exit(profile_section_unit_speak);
+}
+
+void unit_notify_impulse_sound(long unit_index, long sound_definition_index, long impulse_sound_index)
+{
+	unit_datum *unit = unit_get(unit_index);
+	s_unit_speech *unit_speech = (s_unit_speech *)OBJECT_HEADER_BLOCK_GET(unit_index, unit, &unit->unit.speech_storage);
+	long lookup_definition_index = sound_definition_index;
+
+	unit_test_speech(unit_index, _dialogue_priority_scripted, NONE, NULL, &lookup_definition_index);
+
+	{
+		unit_speech_item speech;
+
+		csmemset(&speech, 0, sizeof(speech));
+		speech.priority = _dialogue_priority_scripted;
+		speech.vocalization_index = NONE;
+		speech.sound_definition_index = sound_definition_index;
+		speech.pause_time = (short)game_seconds_to_ticks_round(0.8f);
+		speech.vocalization_record_index = NONE;
+#ifndef TAG_BUILD
+		ai_information_packet_new(&speech.ai);
+#endif
+		unit_speak(unit_index, &speech);
+	}
+
+	if (unit_speech->current.sound_definition_index == sound_definition_index)
+	{
+		unit_speech->impulse_sound_index = impulse_sound_index;
+		unit_speech->played = true;
+#ifndef TAG_BUILD
+		ai_dialogue_started(unit_index, _dialogue_priority_scripted, NONE, NONE, &unit_speech->current.ai);
+#endif
+	}
+}
+
 bool unit_is_speaking(long unit_index)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -218,7 +298,9 @@ __declspec(noinline) void unit_dialogue_interrupt(long unit_index)
 
 	if (unit_speech->current.vocalization_record_index != NONE)
 	{
+#ifndef TAG_BUILD
 		ai_dialogue_queue_vocalization_interrupted(unit_index, unit_speech->current.vocalization_record_index);
+#endif
 	}
 
 	unit_speech->current.priority = _dialogue_priority_none;
