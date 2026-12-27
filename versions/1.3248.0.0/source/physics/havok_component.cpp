@@ -796,3 +796,186 @@ void havok_components_initialize()
 void havok_components_dispose()
 {
 }
+
+enum e_havok_property
+{
+	_havok_property_havok_component_index = 0x2001,
+	_havok_property_havok_component_rigid_body_index,
+	_havok_property_surface_velocity_vector
+};
+
+// Partial MCC declarations for the entity property array and the external
+// entry points used by these Halo wrappers. Each property has a 16-byte stride.
+union s_entity_property_value
+{
+	long asInt;
+	void *asPtr;
+};
+
+struct s_entity_property
+{
+	long key;
+	s_entity_property_value value;
+};
+
+class hkBool
+{
+public:
+	hkBool();
+	byte value;
+};
+
+struct s_removed_property
+{
+	s_removed_property();
+	s_entity_property_value value;
+};
+
+class hkSimulationIsland;
+class hkEntity
+{
+public:
+	byte opaque[0x58];
+	s_entity_property *properties;
+	long property_count;
+	byte opaque_after_count[0x14];
+	hkSimulationIsland *simulation_island;
+
+	s_removed_property removeProperty(long key);
+	void addProperty(long key, s_entity_property_value value);
+	hkBool isActive() const;
+};
+
+class hkRigidBody : public hkEntity {};
+
+__declspec(noinline) long havok_entity_get_havok_component_index(hkEntity const *entity)
+{
+	match_assert(THIS_FILE, 421, havok_can_modify_state());
+	match_assert(THIS_FILE, 422, entity != NULL);
+
+	s_entity_property_value property_value = {};
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_havok_component_index)
+		{
+			property_value = entity->properties[i].value;
+			break;
+		}
+	}
+	return property_value.asInt;
+}
+
+void havok_entity_set_havok_component_index(hkEntity *entity, long havok_component_index)
+{
+	match_assert(THIS_FILE, 435, havok_can_modify_state());
+
+	s_entity_property_value hk_property_value;
+	hk_property_value.asInt = havok_component_index;
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_havok_component_index)
+		{
+			entity->removeProperty(_havok_property_havok_component_index);
+			break;
+		}
+	}
+	entity->addProperty(_havok_property_havok_component_index, hk_property_value);
+}
+
+long havok_entity_get_havok_component_rigid_body_index(hkEntity const *entity)
+{
+	match_assert(THIS_FILE, 452, entity != NULL);
+	match_assert(THIS_FILE, 453, havok_can_modify_state());
+
+	s_entity_property_value property_value = {};
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_havok_component_rigid_body_index)
+		{
+			property_value = entity->properties[i].value;
+			break;
+		}
+	}
+	return property_value.asInt;
+}
+
+hkVector4 const *__cdecl havok_entity_get_surface_velocity_vector(hkEntity const *entity)
+{
+	match_assert(THIS_FILE, 485, entity != NULL);
+	match_assert(THIS_FILE, 486, havok_can_modify_state());
+
+	s_entity_property_value property_value = {};
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_surface_velocity_vector)
+		{
+			property_value = entity->properties[i].value;
+			break;
+		}
+	}
+	match_assert(THIS_FILE, 492, !is_havok_environment_rigid_body(static_cast<const hkRigidBody *>(entity)));
+	match_assert(THIS_FILE, 494, property_value.asPtr==NULL || !havok_component_get(havok_entity_get_havok_component_index(entity))->automatic_conveyor_motion_disabled());
+	return static_cast<hkVector4 const *>(property_value.asPtr);
+}
+
+void havok_entity_set_surface_velocity_vector(hkEntity *entity, hkVector4 *surface_velocity)
+{
+	match_assert(THIS_FILE, 507, havok_can_modify_state());
+
+	s_entity_property_value hk_property_value;
+	hk_property_value.asPtr = surface_velocity;
+	for (long i = 0; i < entity->property_count; i++)
+	{
+		if (entity->properties[i].key == _havok_property_surface_velocity_vector)
+		{
+			entity->removeProperty(_havok_property_surface_velocity_vector);
+			break;
+		}
+	}
+	entity->addProperty(_havok_property_surface_velocity_vector, hk_property_value);
+}
+
+bool c_havok_component::is_active()
+{
+	bool active = false;
+	match_assert(THIS_FILE, 2649, havok_can_modify_state());
+
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		hkRigidBody *rigid_body = get_rigid_body(rigid_body_index);
+		if (rigid_body->isActive().value != 0)
+		{
+			active = true;
+			break;
+		}
+	}
+	return active;
+}
+
+bool c_havok_component::is_active(long rigid_body_index)
+{
+	match_assert(THIS_FILE, 2669, havok_can_modify_state());
+	return get_rigid_body(rigid_body_index)->isActive().value != 0;
+}
+
+bool c_havok_component::is_connected_to_world()
+{
+	match_assert(THIS_FILE, 2566, havok_can_modify_state());
+
+	for (long rigid_body_index = 0; rigid_body_index < get_rigid_body_count(); rigid_body_index++)
+	{
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\physics\\havok_component.h", 654, m_havok_rigid_bodies[rigid_body_index].get_rigid_body()!=NULL);
+		hkRigidBody *rigid_body = m_havok_rigid_bodies[rigid_body_index].get_rigid_body();
+		if (TEST_BIT(m_flags, _connected_to_world_bit))
+		{
+			match_vassert(THIS_FILE, 2576, rigid_body->simulation_island != NULL, "rigid_body->getSimulationIsland() != NULL");
+		}
+		else
+		{
+			match_vassert(THIS_FILE, 2580, rigid_body->simulation_island == NULL, "rigid_body->getSimulationIsland() == NULL");
+		}
+	}
+
+	match_vassert(THIS_FILE, 2584, TEST_BIT(m_flags, _connected_to_world_bit)==object_get(get_object_index())->object.physics_flags.test(_object_connected_to_physics_bit), "TEST_BIT(m_flags, _connected_to_world_bit)==TEST_FLAG(object_get(get_object_index())->object.physics_flags, _object_connected_to_physics_bit)");
+	return TEST_BIT(m_flags, _connected_to_world_bit);
+}
