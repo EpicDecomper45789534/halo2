@@ -116,7 +116,10 @@
 #include "test/memory_profiling.h"
 #include "test/test_video.h"
 #include "test/test_xcr.h"
-#include "test/web_functions.h"
+// These services are available in MCC even in a desktop build.
+void test_web_map_snapshot(char const *name);
+void test_telnet_status_enable(bool enable);
+void test_telnet_status_interval(long interval_milliseconds);
 #include "text/font_cache.h"
 #include "units/bipeds.h"
 #include "units/unit_animation.h"
@@ -1224,3 +1227,114 @@ HS_FUNCTION_1(_hs_type_void, rasterizer_debug_frame_usage, _hs_type_boolean);
 HS_FUNCTION_1(_hs_type_void, rasterizer_debug_crap_pixel_shader, _hs_type_boolean);
 HS_FUNCTION_0(_hs_type_void, enable_render_light_suppressor);
 HS_FUNCTION_0(_hs_type_void, disable_render_light_suppressor);
+
+
+// These commands still evaluate their script arguments in MCC. Only the engine action is disabled.
+#define HS_DISABLED_0(function) \
+void function##_evaluate(short function_index, long thread_index, bool initialize) \
+{ \
+	hs_return(thread_index, 0); \
+}
+
+#define HS_DISABLED_1(function, type) \
+	HS_EVALUATE_VOID(_hs_type_void, function, (void)HS_ARGUMENT(type, 0))
+
+HS_DISABLED_0(main_status_print);
+HS_DISABLED_1(data_mine_display_mission_segment, _hs_type_boolean);
+HS_DISABLED_1(data_mine_insert_generic_text_position, _hs_type_string);
+HS_DISABLED_0(data_mine_upload_to_debug_server);
+HS_DISABLED_1(data_mine_playback, _hs_type_string);
+HS_DISABLED_0(data_mine_playback_last);
+HS_DISABLED_0(data_mine_playback_exit);
+HS_DISABLED_1(data_mine_enable, _hs_type_boolean);
+HS_DISABLED_1(data_mine_track_event, _hs_type_string);
+HS_DISABLED_1(data_mine_display_event, _hs_type_string);
+HS_DISABLED_0(data_mine_list_events);
+HS_DISABLED_0(data_mine_show_tracked_events);
+HS_DISABLED_0(data_mine_show_displayed_events);
+HS_DISABLED_0(data_mine_display_session_data);
+HS_DISABLED_1(data_mine_display_disk_writes, _hs_type_boolean);
+HS_DISABLED_1(data_mine_set_user_experience_setting_and_close_debug_menu, _hs_type_string);
+HS_DISABLED_0(data_mine_open_debug_menu);
+HS_FUNCTION_1(_hs_type_void, test_web_map_snapshot, _hs_type_string);
+HS_FUNCTION_1(_hs_type_void, test_telnet_status_enable, _hs_type_boolean);
+HS_FUNCTION_1(_hs_type_void, test_telnet_status_interval, _hs_type_long_integer);
+
+// Script names identify the callbacks added after Vista.
+real objects_distance_to_position(long, real, real, real);
+HS_FUNCTION_4(_hs_type_real, objects_distance_to_position, _hs_type_object_list, _hs_type_real, _hs_type_real, _hs_type_real);
+
+void film_play(char const *);
+HS_FUNCTION_1(_hs_type_void, film_play, _hs_type_string);
+
+void breadcrumbs_activate_team_nav_point_position(short, short, real, real, real, char const *, real);
+HS_FUNCTION_7(_hs_type_void, breadcrumbs_activate_team_nav_point_position, _hs_type_navpoint, _hs_type_enum_team, _hs_type_real, _hs_type_real, _hs_type_real, _hs_type_string, _hs_type_real);
+
+void breadcrumbs_activate_team_nav_point_flag(short, short, short, real);
+HS_FUNCTION_4(_hs_type_void, breadcrumbs_activate_team_nav_point_flag, _hs_type_navpoint, _hs_type_enum_team, _hs_type_cutscene_flag, _hs_type_real);
+
+void breadcrumbs_activate_team_nav_point_object(short, short, long, real);
+HS_FUNCTION_4(_hs_type_void, breadcrumbs_activate_team_nav_point_object, _hs_type_navpoint, _hs_type_enum_team, _hs_type_object, _hs_type_real);
+
+void breadcrumbs_deactivate_team_nav_point(long, char const *);
+HS_FUNCTION_2(_hs_type_void, breadcrumbs_deactivate_team_nav_point, _hs_type_enum_team, _hs_type_string);
+
+void breadcrumbs_deactivate_team_nav_point_flag(short, short);
+HS_FUNCTION_2(_hs_type_void, breadcrumbs_deactivate_team_nav_point_flag, _hs_type_enum_team, _hs_type_cutscene_flag);
+
+void breadcrumbs_deactivate_team_nav_point_object(short, long);
+HS_FUNCTION_2(_hs_type_void, breadcrumbs_deactivate_team_nav_point_object, _hs_type_enum_team, _hs_type_object);
+
+void cinematic_start_movie(char const *);
+HS_FUNCTION_1(_hs_type_void, cinematic_start_movie, _hs_type_string);
+
+void drop_variant(char const *, char const *);
+HS_FUNCTION_2(_hs_type_void, drop_variant, _hs_type_string, _hs_type_string);
+
+void determinism_debug_manager_enable_logging(bool);
+HS_FUNCTION_1(_hs_type_void, determinism_debug_manager_enable_logging, _hs_type_boolean);
+
+void determinism_debug_manager_set_trace_flags(long);
+HS_FUNCTION_1(_hs_type_void, determinism_debug_manager_set_trace_flags, _hs_type_long_integer);
+
+void determinism_debug_manager_enable_game_state_checksum(bool);
+HS_FUNCTION_1(_hs_type_void, determinism_debug_manager_enable_game_state_checksum, _hs_type_boolean);
+
+void determinism_debug_manager_enable_trace(bool);
+HS_FUNCTION_1(_hs_type_void, determinism_debug_manager_enable_trace, _hs_type_boolean);
+
+void determinism_debug_manager_set_consumer_sample_level(char const *, long);
+HS_FUNCTION_2(_hs_type_void, determinism_debug_manager_set_consumer_sample_level, _hs_type_string, _hs_type_long_integer);
+
+void determinism_log_compare_log_files(char const *, char const *);
+HS_FUNCTION_2(_hs_type_void, determinism_log_compare_log_files, _hs_type_string, _hs_type_string);
+
+void determinism_debug_manager_enable_log_file_comparision_on_oos(bool);
+HS_FUNCTION_1(_hs_type_void, determinism_debug_manager_enable_log_file_comparision_on_oos, _hs_type_boolean);
+
+void debug_sound_channels_by_substring(char const *);
+HS_FUNCTION_1(_hs_type_void, debug_sound_channels_by_substring, _hs_type_string);
+
+void flush_ddm(void);
+HS_FUNCTION_0(_hs_type_void, flush_ddm);
+
+HS_FUNCTION_0(_hs_type_long_integer, game_time_get);
+
+HS_FUNCTION_0(_hs_type_long_integer, game_tick_rate);
+
+long game_tick_rate_scalar(void);
+HS_FUNCTION_0(_hs_type_long_integer, game_tick_rate_scalar);
+
+HS_FUNCTION_0(_hs_type_real, game_tick_length);
+
+void TestPrintBool(char const *, bool);
+HS_FUNCTION_2(_hs_type_void, TestPrintBool, _hs_type_string, _hs_type_boolean);
+
+void TestPrintReal(char const *, real);
+HS_FUNCTION_2(_hs_type_void, TestPrintReal, _hs_type_string, _hs_type_real);
+
+void debug_menu_rebuild(void);
+HS_FUNCTION_0(_hs_type_void, debug_menu_rebuild);
+
+void debug_camera_load_text(char const *);
+HS_FUNCTION_1(_hs_type_void, debug_camera_load_text, _hs_type_string);

@@ -254,7 +254,7 @@ void c_ring_stream::retrieve_block(long block_index, long block_size, void *bloc
 
 	if (block_boundaries_enforced)
 	{
-		s_ring_stream_block_signature signature = { 0 };
+		s_ring_stream_block_signature signature = { 0, 0 };
 
 		read_data_internal(block_offset, sizeof(signature), &signature);
 		match_assert(THIS_FILE, 305, signature.signature==k_ring_stream_block_signature);

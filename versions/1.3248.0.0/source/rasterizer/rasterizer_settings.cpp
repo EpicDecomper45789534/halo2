@@ -320,3 +320,20 @@ static void validate_video_settings(void)
 }
 
 /* Nothing in the tools calls it; the name is ours. */
+
+void rasterizer_settings_set_aspect_ratio(long const *value)
+{
+	long aspect_ratio = *value;
+
+	g_video_settings.aspect_ratio = aspect_ratio;
+}
+
+void rasterizer_settings_set_screen_width(long const *value)
+{
+	g_video_settings.width = *value;
+}
+
+void rasterizer_settings_set_screen_height(long const *value)
+{
+	g_video_settings.height = *value;
+}

@@ -350,8 +350,8 @@ rasterizer_screen_effect_parameters_OLD const *rasterizer_screen_effect_get_cine
 
 static void rasterizer_cinematic_modulate_color(bool modulate, real_rgb_color const *color, real intensity, real_rgb_color *result)
 {
-	match_assert(THIS_FILE, 688, color);
-	match_assert(THIS_FILE, 689, result);
+	match_assert(THIS_FILE, 355, color);
+	match_assert(THIS_FILE, 356, result);
 
 	if (modulate)
 	{
@@ -522,4 +522,55 @@ real rasterizer_get_cinematic_layer(long layer_index)
 	}
 
 	return layer;
+}
+
+void rasterizer_cinematics_dispose(void)
+{
+	rasterizer_cinematic_globals = NULL;
+}
+
+real rasterizer_get_default_near_clip_distance(void)
+{
+	return rasterizer_clip_defaults.z_near;
+}
+
+real rasterizer_get_default_far_clip_distance(void)
+{
+	return rasterizer_clip_defaults.z_far;
+}
+
+bool rasterizer_get_cinematic_environment_map_bitmap(long *out_environment_map_bitmap_index)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 808, out_environment_map_bitmap_index);
+
+	if (rasterizer_cinematic_globals && rasterizer_cinematic_globals->environment_map_bitmap_enabled)
+	{
+		*out_environment_map_bitmap_index = rasterizer_cinematic_globals->environment_map_bitmap_index;
+		result = true;
+	}
+
+	return result;
+}
+
+bool rasterizer_get_cinematic_environment_map_tint(real_rgb_color *out_perpendicular_tint, real *out_perpendicular_brightness, real_rgb_color *out_parallel_tint, real *out_parallel_brightness)
+{
+	bool result = false;
+
+	match_assert(THIS_FILE, 866, out_perpendicular_tint);
+	match_assert(THIS_FILE, 867, out_perpendicular_brightness);
+	match_assert(THIS_FILE, 868, out_parallel_tint);
+	match_assert(THIS_FILE, 869, out_parallel_brightness);
+
+	if (rasterizer_cinematic_globals && rasterizer_cinematic_globals->environment_map_tint_enabled)
+	{
+		*out_perpendicular_tint = rasterizer_cinematic_globals->environment_map_perpendicular_tint;
+		*out_perpendicular_brightness = rasterizer_cinematic_globals->environment_map_perpendicular_brightness;
+		*out_parallel_tint = rasterizer_cinematic_globals->environment_map_parallel_tint;
+		*out_parallel_brightness = rasterizer_cinematic_globals->environment_map_parallel_brightness;
+		result = true;
+	}
+
+	return result;
 }

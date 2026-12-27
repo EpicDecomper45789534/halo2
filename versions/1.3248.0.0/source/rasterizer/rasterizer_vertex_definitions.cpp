@@ -85,6 +85,10 @@ void rasterizer_vertex_write_node_weights(rasterizer_vertex_register_mapping con
 void rasterizer_vertex_write(rasterizer_vertex_declaration const *declaration, geometry_vertex const *vertex, void **data);
 bool rasterizer_vertex_type_is_always_compressed(long type);
 
+/* ---------- globals */
+
+extern rasterizer_vertex_declaration const rasterizer_vertex_declaration_table[NUMBER_OF_RASTERIZER_VERTEX_DECLARATIONS];
+
 /* ---------- public code */
 
 void rasterizer_vertex_write_skip_bytes(
@@ -244,4 +248,55 @@ real uncompress_int16_to_real(
 	short i)
 {
 	return (i*2.0f + 1.0f)/65535.0f;
+}
+
+rasterizer_vertex_declaration const *rasterizer_vertex_get_declaration(
+	long vertex_declaration_index)
+{
+	match_assert(THIS_FILE, 1154, vertex_declaration_index>=0 && vertex_declaration_index<NUMBER_OF_RASTERIZER_VERTEX_DECLARATIONS);
+	match_assert(THIS_FILE, 1155, vertex_declaration_index!=_rasterizer_vertex_declaration_none);
+
+	return &rasterizer_vertex_declaration_table[vertex_declaration_index];
+}
+
+short compress_real_to_int16(
+	real z)
+{
+	match_assert(THIS_FILE, 1513, z>=-1.0f && z<=1.0f);
+
+	return (short)real_to_long_floor(z*32767.5f);
+}
+
+void uncompress_int32_to_real_vector3d(
+	unsigned long i,
+	real_vector3d *result)
+{
+	match_assert(THIS_FILE, 1617, result);
+
+	result->i= ((real)(long)((i&0x7ff)<<21)/1048576.0f + 1.0f)/2047.0f;
+	i>>= 11;
+	result->j= ((real)(long)((i&0x7ff)<<21)/1048576.0f + 1.0f)/2047.0f;
+	i>>= 11;
+	result->k= ((real)(long)(i<<22)/2097152.0f + 1.0f)/1023.0f;
+}
+
+unsigned long rasterizer_vertex_get_attributes(
+	byte declaration_index)
+{
+	match_assert(THIS_FILE, 1628, declaration_index<NUMBEROF(rasterizer_vertex_declaration_table));
+	match_assert(THIS_FILE, 1629, rasterizer_vertex_declaration_table[declaration_index].declaration_index==declaration_index);
+
+	unsigned long result= 0;
+	rasterizer_vertex_register_mapping const *register_mapping= rasterizer_vertex_declaration_table[declaration_index].register_mappings;
+
+	while (register_mapping->attribute!=_rasterizer_vertex_attribute_terminator)
+	{
+		if (register_mapping->attribute>=0)
+		{
+			SET_FLAG(result, register_mapping->attribute, true);
+		}
+		register_mapping++;
+	}
+
+	return result;
 }

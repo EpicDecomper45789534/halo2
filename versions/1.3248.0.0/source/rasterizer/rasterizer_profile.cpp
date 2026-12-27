@@ -216,7 +216,7 @@ static real get_texture_cache_locked_size(void);
 static real get_geometry_cache_locked_size(void);
 static real get_cpu_render_total(void);
 static real get_cpu_game_total(void);
-static long rasterizer_profile_get_index_from_name(char const *profile_name);
+static __declspec(noinline) long rasterizer_profile_get_index_from_name(char const *profile_name);
 static void rasterizer_profile_warning(bool condition, long marker, char const *message);
 static bool rasterizer_profile_enabled(void);
 static void rasterizer_profile_record_stall(long stall_type, __int64 cycles);
@@ -425,8 +425,8 @@ static real get_total_pushbuffer_usage(void)
 
 	for (pushbuffer_layer = _rasterizer_profile_texture_accumulate; pushbuffer_layer <= _rasterizer_profile_sky; pushbuffer_layer++)
 	{
-		match_assert(THIS_FILE, 382, rasterizer_profile_globals.frame_index>=0 && rasterizer_profile_globals.frame_index<k_rasterizer_profile_maximum_concurrent_frames);
-		match_assert(THIS_FILE, 383, pushbuffer_layer>=0 && pushbuffer_layer<k_rasterizer_profile_count_old);
+		match_assert(THIS_FILE, 369, rasterizer_profile_globals.frame_index>=0 && rasterizer_profile_globals.frame_index<k_rasterizer_profile_maximum_concurrent_frames);
+		match_assert(THIS_FILE, 370, pushbuffer_layer>=0 && pushbuffer_layer<k_rasterizer_profile_count_old);
 		total += rasterizer_profile_globals.pushbuffer_usage[rasterizer_profile_globals.frame_index][pushbuffer_layer];
 	}
 
@@ -494,7 +494,7 @@ long rasterizer_profile_query_pushbuffer(long profile)
 		}
 		else
 		{
-			match_assert(THIS_FILE, 1263, profile>=0 && profile<k_rasterizer_profile_count_old);
+			match_assert(THIS_FILE, 819, profile>=0 && profile<k_rasterizer_profile_count_old);
 
 			rasterizer_profile_warning(rasterizer_profile_globals.marker_pending[rasterizer_profile_globals.query_frame_index][profile] == 0, RASTERIZER_PROFILE_MARKER(rasterizer_profile_globals.query_frame_index, profile), "profile query happened before completion");
 			result = (long)rasterizer_profile_globals.pushbuffer_usage[rasterizer_profile_globals.query_frame_index][profile];
@@ -674,4 +674,126 @@ static __int64 rasterizer_profile_get_time_in_cycles(void)
 	__int64 cycles = 0;
 
 	return cycles;
+}
+
+void rasterizer_profile_set_mode(long mode)
+{
+	match_assert(THIS_FILE, 488, mode>=0 && mode<k_rasterizer_profile_mode_count);
+
+	rasterizer_profile_globals.mode = mode;
+	if (mode == _rasterizer_profile_mode_none)
+	{
+		rasterizer_profile_globals.disable_count = 1;
+	}
+	else
+	{
+		rasterizer_profile_globals.disable_count = 0;
+	}
+}
+
+char const *rasterizer_profile_get_description(long profile)
+{
+	char const *description = NULL;
+
+	match_assert(THIS_FILE, 839, profile>=0 && profile<k_rasterizer_profile_count);
+	description = rasterizer_profile_descriptions[profile];
+
+	return description;
+}
+
+static __declspec(noinline) long rasterizer_profile_get_index_from_name(char const *profile_name)
+{
+	long result = NONE;
+	long profile_index;
+
+	match_assert(THIS_FILE, 965, profile_name);
+
+	for (profile_index = 0; profile_index < k_rasterizer_profile_count; profile_index++)
+	{
+		if (strcmp(profile_name, rasterizer_profile_descriptions[profile_index]) == 0)
+		{
+			result = profile_index;
+			break;
+		}
+	}
+
+	if (result == NONE)
+	{
+		error(_error_silent, "### WARNING unknown profile '%s'", profile_name);
+	}
+
+	return result;
+}
+
+void rasterizer_profile_shaders_exclude(char const *name)
+{
+	long profile_index = rasterizer_profile_get_index_from_name(name);
+
+	if (profile_index != NONE)
+	{
+		match_assert(THIS_FILE, 1022, profile_index>=0 && profile_index<k_rasterizer_profile_count);
+		BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1605, rasterizer_profile_globals.profile_exclusion_bitvector), profile_index, true);
+	}
+}
+
+void rasterizer_profile_wait_begin(unsigned long flags)
+{
+	match_assert(THIS_FILE, 1161, !rasterizer_profile_globals.wait_in_progress);
+
+	rasterizer_profile_globals.wait_in_progress = true;
+	rasterizer_profile_globals.wait_begin_cycles = rasterizer_profile_get_time_in_cycles();
+	rasterizer_profile_globals.wait_flags = flags;
+}
+
+void rasterizer_profile_wait_end(void)
+{
+	__int64 wait_cycles = rasterizer_profile_get_time_in_cycles() - rasterizer_profile_globals.wait_begin_cycles;
+
+	match_assert(THIS_FILE, 1174, rasterizer_profile_globals.wait_in_progress);
+
+	if (wait_cycles > rasterizer_profile_globals.stall_threshold && rasterizer_profile_globals.error_flags == 0)
+	{
+		long stall_type = _rasterizer_profile_stall_unknown;
+
+		rasterizer_profile_record_stall(stall_type, wait_cycles);
+
+		if (rasterizer_profile_globals.error_flags != 0)
+		{
+			rasterizer_profile_globals.error_marker = NONE;
+			rasterizer_profile_globals.error_marker_type = _rasterizer_profile_marker_wait;
+		}
+	}
+
+	rasterizer_profile_globals.wait_in_progress = false;
+}
+
+real rasterizer_profile_query_stall_max(long stall_type, long *occurrence)
+{
+	s_rasterizer_profile_stalls *stall_info = &rasterizer_profile_globals.stalls[rasterizer_profile_globals.query_frame_index];
+	__int64 largest_cycles = 0;
+	long stall_index;
+
+	match_assert(THIS_FILE, 1260, occurrence);
+
+	*occurrence = 0;
+	for (stall_index = 0; stall_index < stall_info->count; stall_index++)
+	{
+		if (stall_type == NONE || stall_info->stall_types[stall_index] == stall_type)
+		{
+			largest_cycles = MAX(stall_info->stall_cycles[stall_index], largest_cycles);
+			(*occurrence)++;
+		}
+	}
+
+	return largest_cycles * rasterizer_profile_globals.cycles_to_milliseconds;
+}
+
+char const *rasterizer_profile_get_stall_description(long stall_type)
+{
+	char const *description = NULL;
+
+	match_assert(THIS_FILE, 1281, stall_type>=0 && stall_type<k_rasterizer_profile_stall_count);
+	description = rasterizer_profile_stall_descriptions[stall_type];
+
+	return description;
 }

@@ -377,3 +377,29 @@ real screenshot_mipmap_lod_bias(void)
 	return 0.0f;
 }
 #endif
+
+void rasterizer_get_frame_bounds(rectangle2d *frame_bounds)
+{
+	match_assert(THIS_FILE, 305, frame_bounds);
+	*frame_bounds = rasterizer_globals.frame_bounds;
+}
+
+void rasterizer_get_z_planes(real *z_near, real *z_far)
+{
+	match_assert(THIS_FILE, 314, z_near && z_far);
+	*z_near = rasterizer_globals.clip_planes.z_near;
+	*z_far = rasterizer_globals.clip_planes.z_far;
+}
+
+real rasterizer_time_get_cyclic(real phase, real period)
+{
+	real cycle = global_frame_parameters.time;
+
+	if (period > 0.0f)
+	{
+		double periods = (phase + global_frame_parameters.time) / period;
+		cycle = fmod(periods, 1.0);
+	}
+	match_assert(THIS_FILE, 432, cycle>=0.0f && cycle<=1.0f);
+	return cycle;
+}

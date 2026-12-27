@@ -53,6 +53,44 @@ public:
 		set_data(data, data_length);
 	}
 
+	template<size_t count>
+	void read_integer_array(char const *name, unsigned long (&values)[count])
+	{
+		auto first = values;
+		auto last = first + count;
+		if (m_structure_descriptions_enabled)
+		{
+			push_structure_internal(name, NONE, 0, _bitstream_value_integer);
+		}
+		for (; first != last; ++first)
+		{
+			*first = read_value_internal(LONG_BITS);
+		}
+		if (m_structure_descriptions_enabled)
+		{
+			pop_structure_internal(name, NONE, _bitstream_value_integer);
+		}
+	}
+
+	template<size_t count>
+	void write_integer_array(char const *name, unsigned long const (&values)[count])
+	{
+		auto first = values;
+		auto last = first + count;
+		if (m_structure_descriptions_enabled)
+		{
+			push_structure_internal(name, NONE, 0, _bitstream_value_integer);
+		}
+		for (; first != last; ++first)
+		{
+			write_value_internal(*first, LONG_BITS);
+		}
+		if (m_structure_descriptions_enabled)
+		{
+			pop_structure_internal(name, NONE, _bitstream_value_integer);
+		}
+	}
+
 	bool read_only_for_consistency() const;
 	bool reading() const;
 	bool writing() const;

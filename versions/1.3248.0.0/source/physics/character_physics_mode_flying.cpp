@@ -37,3 +37,11 @@ bool c_character_physics_mode_flying_datum::is_turning_disabled() const
 {
 	return m_turning_disabled_counter > 0;
 }
+
+void c_character_physics_mode_flying_datum::dispose()
+{
+}
+
+void c_character_physics_mode_flying_datum::move(s_character_physics_move_output_datum *character_physics_move_output_datum, s_character_physics_move_input_datum const *character_physics_move_input_datum)
+{
+}
