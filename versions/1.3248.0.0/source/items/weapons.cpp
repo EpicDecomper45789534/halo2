@@ -1625,3 +1625,195 @@ bool weapon_is_charged_plasma_pistol(long weapon_index, bool ignore_state)
 
 	return charged_plasma_pistol;
 }
+
+bool weapon_is_tracking(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	match_assert(THIS_FILE, 3114, weapon_definition);
+	long trigger_index;
+	bool is_tracking = false;
+
+	for (trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
+	{
+		if (weapon->weapon.triggers[trigger_index].state == _trigger_state_tracking
+			|| weapon->weapon.triggers[trigger_index].state == _trigger_state_safe_tracking
+			|| weapon->weapon.triggers[trigger_index].state == _trigger_state_locking
+			|| weapon->weapon.triggers[trigger_index].state == _trigger_state_locked)
+		{
+			is_tracking = true;
+		}
+		else if (weapon->weapon.triggers[trigger_index].state == _trigger_state_charged && weapon_definition->weapon.weapon_tracking_type != _weapon_tracking_type_none)
+		{
+			is_tracking = true;
+		}
+	}
+
+	return is_tracking;
+}
+
+bool weapon_is_looking_for_tracking_target(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	match_assert(THIS_FILE, 3143, weapon_definition);
+	long trigger_index;
+	bool is_looking_for_tracking_target = false;
+
+	for (trigger_index = 0; trigger_index < weapon_definition->weapon.triggers.count; trigger_index++)
+	{
+		weapon_trigger_definition *trigger_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2902, weapon_definition)->weapon.triggers, trigger_index, weapon_trigger_definition);
+
+		if (weapon->weapon.triggers[trigger_index].state == _trigger_state_idle && trigger_definition->behavior == _weapon_trigger_behavior_latch_rocket_launcher)
+		{
+			is_looking_for_tracking_target = true;
+		}
+	}
+
+	return is_looking_for_tracking_target;
+}
+
+bool weapon_prevents_melee_attack(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	match_assert(THIS_FILE, 3197, weapon_definition);
+
+	return weapon_definition->weapon.flags.test(_weapon_prevents_melee_attack_bit);
+}
+
+bool weapon_melee_attacks_with_primary_trigger(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	match_assert(THIS_FILE, 3224, weapon_definition);
+
+	return weapon_definition->weapon.flags.test(_weapon_melee_attacks_with_primary_trigger_bit);
+}
+
+bool weapon_prevents_sprinting(long weapon_index)
+{
+	bool prevents_sprinting = false;
+
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 3238, weapon_definition);
+
+		prevents_sprinting = weapon_definition->weapon.flags.test(_weapon_prevents_sprinting_bit);
+	}
+
+	return prevents_sprinting;
+}
+
+bool weapon_prevents_driving(long weapon_index)
+{
+	bool prevents_driving = false;
+
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 3255, weapon_definition);
+
+		prevents_driving = weapon_definition->weapon.flags.test(_weapon_prevents_driving_bit);
+
+		if (game_is_multiplayer() && !game_engine_allows_weapons_disabling_vehicle_usage())
+		{
+			prevents_driving = false;
+		}
+	}
+
+	return prevents_driving;
+}
+
+bool weapon_prevents_gunning(long weapon_index)
+{
+	bool prevents_gunning = false;
+
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 3278, weapon_definition);
+
+		prevents_gunning = weapon_definition->weapon.flags.test(_weapon_prevents_gunning_bit);
+
+		if (game_is_multiplayer() && !game_engine_allows_weapons_disabling_vehicle_usage())
+		{
+			prevents_gunning = false;
+		}
+	}
+
+	return prevents_gunning;
+}
+
+bool weapon_prevents_grenade_throwing(long weapon_index)
+{
+	bool prevents_throwing = false;
+
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 3301, weapon_definition);
+
+		prevents_throwing = weapon_definition->weapon.flags.test(_weapon_prevents_grenade_throwing_bit);
+
+		switch (weapon->weapon.state)
+		{
+		case _weapon_state_primary_reload:
+		case _weapon_state_secondary_reload:
+		case _weapon_state_primary_charged:
+		case _weapon_state_secondary_charged:
+		case _weapon_state_ready:
+		case _weapon_state_put_away:
+			prevents_throwing = true;
+			break;
+		}
+	}
+
+	return prevents_throwing;
+}
+
+bool weapon_can_only_be_dual_wielded(long weapon_index)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	match_assert(THIS_FILE, 3431, weapon_definition);
+	bool can_only_be_dual_wielded = weapon_definition->weapon.flags.test(_weapon_can_only_be_dual_wielded_bit);
+
+	return can_only_be_dual_wielded;
+}
+
+bool weapon_is_age_based(long weapon_index)
+{
+	bool age_based_weapon = false;
+
+	match_assert(THIS_FILE, 3840, weapon_index != NONE);
+
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	match_assert(THIS_FILE, 3844, weapon_definition);
+
+	if (weapon_definition->weapon.magazines.count == 0)
+	{
+		age_based_weapon = true;
+	}
+	else
+	{
+		for (short barrel_index = 0; barrel_index < weapon_definition->weapon.barrels.count; barrel_index++)
+		{
+			weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 3524, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+
+			if (barrel_definition->age_generated_per_round > 0.0f)
+			{
+				age_based_weapon = true;
+				break;
+			}
+		}
+	}
+
+	return age_based_weapon;
+}
