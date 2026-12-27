@@ -1,8 +1,23 @@
 # VA (hex), size (decimal), source file, symbol. A dash marks an external function (f) or data (d).
 # Short functions with identical bytes at other aligned entries. Evidence for the chosen names:
+# 180bb9350 ?sector_render_debug by neighbours and Vista call graph
+# 180c37850 ?cs_attach_command_script by ai_attach_cs and squad_create
+# 180c39830 ?cs_queue_command_script by ai_queue_cs
+# 180c3a0f0 ?cs_stack_command_script by ai_stack_cs
 # 180c66490 ?deallocate by allocator vtable slot
 # 180c70a80 ?upload_error_file_complete by neighbours
+# 180cc4360 ?async_idle by main_loop_body and sound_cache_close
+# 180cc5f20 ?simple_yield_function by async_yield_until_done and async_yield_until_done_attributed
+# 180cc7750 ?compare_cache_file_tag_groups by cache_files_find_tag_group
 # 180cd87a0 ?deallocate by allocator vtable slot
+# 180ce9340 ?event_valid by netdebug_initialize
+# 180ce93b0 ?event_wait_timeout by netdebug_process_next_task
+# 180ce9480 ?mutex_valid by errors_initialize and async_initialize
+# 180ce9570 ?semaphore_valid by async_initialize and semaphore neighbours
+# 180ce96f0 ?thread_valid by async_initialize and thread neighbours
+# 180ce9700 ?threads_dispose by cseries_dispose
+# 180ce9710 ?threads_initialize by cseries_initialize
+# 180d1c9b0 ?game_variant_is_default by custom_game_profile_selected and reset_game_list_internal
 # 180d21b40 ?pill_intersects_rectangle3d by neighbours
 # 180d29cd0 ?valid_real_plane2d by neighbours
 # 180da2790 ?system_heap_validate by neighbours
@@ -17,11 +32,13 @@
 # 180dc7320 ?get_support_havok_component_index by character physics dispatch
 # 180dda750 ?snap_facing by character physics dispatch
 # 180de1bb0 ?crc_new by neighbours
+# 180de2af0 ?async_compare_tasks_start by work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume
 # 180df87e0 ?finish_consistency_check by neighbours and Vista call graph
 # 180df8c10 ?get_current_bit_position by neighbours and Vista call graph
 # 180dfff60 ?dispose by character physics dispatch
 # 180e00040 ?move by character physics dispatch
 # 180e00080 ?snap_facing by character physics dispatch
+# 180e1a490 ?async_task_buffer_dispose by async_dispose
 # 180e26880 ?memory_pool_get_free_size by neighbours and Vista call graph
 # 180e2e900 ?lruv_get_age by neighbours
 # 180e2e9b0 ?lruv_get_page_count by neighbours and Vista call graph
@@ -34,12 +51,23 @@
 # 180eb82c0 ?move by character physics dispatch
 # 180ec6ee0 ?size by neighbours and Vista call graph
 # 180f14880 ?get_backend_allocation_size by neighbours
+# 180ff8ae0 ?network_life_cycle_in_game_session by setup_connection and simulation_initialize_for_saved_game
 # 1810adb80 ?attach_handler by neighbours and field access
 # 1810adcb0 ?get_last_receive_time by gateway vtable and timestamp field
+# 1810b1de0 ?get_name by 39 callers including observer_channel_reset
 # 1810c7130 ?space_required_bits by queue vtable
+# 1810c9a10 ?aborted by network_life_cycle_matchmaking_aborted
+# 1810c9a20 ?get_status by network_life_cycle_get_matchmaking_status
+# 1810c9a30 ?failed by network_life_cycle_matchmaking_failed
+# 1810c9a40 ?in_progress by network_life_cycle_matchmaking_in_progress
+# 1810ca570 ?dispose by network_life_cycle_dispose and manager neighbours
+# 1810cb3a0 ?exit by handler_none vtable slot 2
+# 1810cc500 ?dispose by network_life_cycle_dispose and start_game neighbours
 # 1810e0b40 ?dispose by message registration
 # 1810efe90 ?encode by message registration
 # 1810f7980 ?dispose by message registration
+# 181130e40 ?get_status by handler_matchmaking get_status and exit
+# 1811fff60 ?rasterizer_draw_string by 28 callers including ai_debug_string and render_title
 # 1814211c0 ?initialized by neighbours and Vista call graph
 180088d90   17 cseries/cseries.cpp ??__Eg_voice_languages@@YAXXZ
 180088db0   17 cseries/cseries.cpp ??__Eg_text_languages@@YAXXZ
