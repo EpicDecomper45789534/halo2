@@ -5531,7 +5531,7 @@ static void player_update_cached_unit_data(long player_index)
 
 		memcpy(cached->weapon_object_indices, unit->unit.weapon_object_indices, sizeof(cached->weapon_object_indices));
 		cached->weapon_index = NONE;
-		cached->unknown40 = 0;
+		cached->shots_fired_after_death = 0;
 		cached->valid = true;
 	}
 }

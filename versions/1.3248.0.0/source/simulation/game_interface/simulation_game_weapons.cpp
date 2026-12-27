@@ -9,15 +9,21 @@
 #include "game/game.h"
 #include "game/game_engine.h"
 #include "game/game_globals.h"
+#include "game/game_time.h"
 #include "game/multiplayer_definitions.h"
+#include "game/player_cached_unit_data.h"
+#include "game/players.h"
 #include "items/weapon_definitions.h"
 #include "items/weapons.h"
 #include "memory/bitstream.h"
+#include "networking/network_configuration.h"
 #include "networking/network_event.h"
 #include "networking/network_utilities.h"
 #include "networking/replication/replication_encoding.h"
 #include "networking/replication/replication_entity.h"
 #include "networking/replication/replication_event.h"
+#include "objects/damage.h"
+#include "objects/damage_owner.h"
 #include "objects/objects.h"
 #include "scenario/scenario.h"
 #include "simulation/game_interface/simulation_game_action.h"
@@ -70,6 +76,15 @@ struct s_simulation_weapon_state_data
 
 __forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 
+/* items/weapons.cpp; the names of the four that Vista does not have are ours */
+bool weapon_barrel_can_fire_event(long weapon_index, short barrel_index, long *fire_count, long *recovery_ticks_remaining, long *recovery_ticks, long *firing_idle_ticks, long *firing_idle_ticks_required);
+void weapon_barrel_make_ready(long weapon_index, short barrel_index);
+bool weapon_barrel_fired_all_shots(long weapon_index, short barrel_index);
+void weapon_barrel_expect_next_shot(long weapon_index, short barrel_index);
+void weapon_barrel_fire(long weapon_index, short barrel_index, bool predicted);
+void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_recovery);
+void weapon_fire_barrels(long weapon_index, long projectile_impact, bool simulated);
+
 /* ---------- globals */
 
 c_simulation_weapon_entity_definition g_simulation_weapon_entity_definition;
@@ -82,6 +97,25 @@ c_simulation_weapon_effect_event_definition g_simulation_weapon_effect_event_def
 
 static real const k_weapon_update_age_min = 0.0f;
 static real const k_weapon_update_age_max = 1.0f;
+
+static real const k_maximum_fire_after_death_seconds = 0.16f;
+
+/* ---------- private code */
+
+static void cached_unit_data_get_weapon_placement(s_cached_unit_data const *cached_unit_data, real_point3d *position, real_vector3d *forward, real_vector3d *up)
+{
+	real_vector3d weapon_forward = cached_unit_data->camera_forward;
+	real_vector3d weapon_left = *global_zero_vector3d;
+	real_vector3d weapon_up = *global_zero_vector3d;
+
+	real_vector3d_build_axes_from_forward(&weapon_forward, &weapon_left, &weapon_up);
+
+	real_point3d weapon_position;
+	point_from_line3d(&cached_unit_data->camera_position, &cached_unit_data->weapon_offset, 1.0f, &weapon_position);
+	*position = weapon_position;
+	*forward = weapon_forward;
+	*up = weapon_up;
+}
 
 /* ---------- public code */
 
@@ -1261,6 +1295,358 @@ void c_simulation_weapon_entity_definition::apply_object_update(long weapon_inde
 			}
 		}
 	}
+}
+
+bool c_simulation_weapon_fire_event_definition::apply_game_event(long reference_gamestate_count, long const *gamestate_indices, long payload_size, void const *payload)
+{
+	s_simulation_weapon_fire_event_data const *weapon_fire_data = (s_simulation_weapon_fire_event_data const *)payload;
+	long reference_object_index = NONE;
+	bool handled = false;
+
+	match_assert(THIS_FILE, 1251, reference_gamestate_count==number_of_entity_references());
+	match_assert(THIS_FILE, 1252, gamestate_indices);
+	match_assert(THIS_FILE, 1253, payload_size==sizeof(struct s_simulation_weapon_fire_event_data));
+	match_assert(THIS_FILE, 1254, payload);
+
+	NETWORK_EVENT(_network_event_level_verbose, ("simulation:weapon: event is here"));
+
+	if (gamestate_indices[0] != NONE)
+	{
+		reference_object_index = simulation_gamestate_entity_get_object_index(gamestate_indices[0]);
+	}
+	if (reference_object_index != NONE)
+	{
+		e_object_type object_type = object_get_type(reference_object_index);
+		long gunner_unit_index = NONE;
+		long weapon_index = NONE;
+		player_datum *player = NULL;
+		unit_datum *unit = NULL;
+		bool firing_after_death = false;
+		bool weapon_created = false;
+
+		if (object_type == _object_type_weapon)
+		{
+			weapon_index = reference_object_index;
+		}
+		else if (FLAG(object_type) & _object_mask_unit)
+		{
+			if (weapon_fire_data->unit_inventory_index >= 0 && weapon_fire_data->unit_inventory_index < k_maximum_weapons_per_unit)
+			{
+				unit = unit_get(reference_object_index);
+
+				if (unit->object.damage_flags.test(_object_dead_bit))
+				{
+					if (!g_network_configuration.flags.test(_network_configuration_consider_fire_after_death_bit))
+					{
+						NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:weapons: weapon-fire event referred to entity 0x%08X unit 0x%08X that is currently dead. NOT Considering fire-after-death because the chickens won't lettuce.", gamestate_indices[0], reference_object_index));
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_warning, ("networking:simulation:weapons: weapon-fire event referred to entity 0x%08X unit 0x%08X that is currently dead.  Considering fire-after-death...", gamestate_indices[0], reference_object_index));
+
+						long last_player_index = unit->unit.last_player_index;
+						if (last_player_index != NONE)
+						{
+							player = player_try_and_get(last_player_index);
+							s_cached_unit_data *cached_unit_data = player_get_cached_unit_data(last_player_index);
+							if (player && cached_unit_data && cached_unit_data->valid && cached_unit_data->unit_index == reference_object_index)
+							{
+								real_point3d weapon_position;
+								real_vector3d weapon_forward;
+								real_vector3d weapon_up;
+
+								cached_unit_data_get_weapon_placement(cached_unit_data, &weapon_position, &weapon_forward, &weapon_up);
+
+								if (game_is_authoritative())
+								{
+									long time_of_death = unit->unit.time_of_death;
+									real seconds_since_death = game_ticks_to_seconds((real)(game_time_get() - time_of_death));
+
+									if (seconds_since_death > k_maximum_fire_after_death_seconds)
+									{
+										NETWORK_EVENT(_network_event_level_warning, ("weapon-fire event referred to entity 0x%08X unit 0x%08X can't fire after death because unit died %f seconds ago (>%f).", gamestate_indices[0], reference_object_index, seconds_since_death, k_maximum_fire_after_death_seconds));
+									}
+									else
+									{
+										long cached_weapon_index = cached_unit_data->weapon_object_indices[weapon_fire_data->unit_inventory_index];
+										if (cached_weapon_index != NONE)
+										{
+											weapon_datum *weapon = weapon_get(cached_weapon_index);
+
+											if (weapon)
+											{
+												NETWORK_EVENT(_network_event_level_message, ("weapon-fire event referred to entity 0x%08X unit 0x%08X that is currently dead.  Trying to fire-after-death!", gamestate_indices[0], reference_object_index));
+
+												if (cached_unit_data->shots_fired_after_death == 0)
+												{
+													weapon_barrel_make_ready(cached_weapon_index, (short)weapon_fire_data->barrel_index);
+												}
+
+												if (weapon->object.parent_object_index == NONE)
+												{
+													real_vector3d translational_velocity;
+													real_vector3d angular_velocity;
+
+													object_get_velocities(cached_weapon_index, &translational_velocity, &angular_velocity);
+													object_set_position(cached_weapon_index, &weapon_position, &weapon_forward, &weapon_up, NULL);
+													object_set_velocities(cached_weapon_index, &translational_velocity, &angular_velocity);
+												}
+
+												cached_unit_data->shots_fired_after_death++;
+												weapon_index = cached_weapon_index;
+											}
+											else
+											{
+												NETWORK_EVENT(_network_event_level_warning, ("weapon-fire event referred to entity 0x%08X unit 0x%08X can't fire after death because weapon %d no longer exists.", gamestate_indices[0], reference_object_index, cached_weapon_index));
+											}
+										}
+										else
+										{
+											NETWORK_EVENT(_network_event_level_warning, ("weapon-fire event referred to entity 0x%08X unit 0x%08X can't fire after death because fire refers to inventory index %d which doesn't contain a weapon in the player's cached info.", gamestate_indices[0], reference_object_index, weapon_fire_data->unit_inventory_index));
+										}
+									}
+								}
+								else
+								{
+									object_placement_data placement_data;
+									s_damage_owner damage_owner;
+
+									damage_compute_damage_owner_from_object_index(reference_object_index, &damage_owner);
+									object_placement_data_new(&placement_data, weapon_fire_data->weapon_definition_index, NONE, &damage_owner);
+									placement_data.position = weapon_position;
+									placement_data.forward = weapon_forward;
+									placement_data.up = weapon_up;
+									weapon_index = object_new(&placement_data);
+									if (weapon_index != NONE)
+									{
+										weapon_created = true;
+									}
+									else
+									{
+										NETWORK_EVENT(_network_event_level_error, ("weapon-fire-event failed to create weapon on client for a post-death-weapon-fire for unit 0x%x", reference_object_index));
+									}
+								}
+
+								if (weapon_index != NONE)
+								{
+									gunner_unit_index = reference_object_index;
+									firing_after_death = true;
+
+									match_assert(THIS_FILE, 1478, unit->unit.player_index == NONE);
+									match_assert(THIS_FILE, 1479, player->unit_index == NONE);
+
+									unit->unit.player_index = unit->unit.last_player_index;
+									player->unit_index = reference_object_index;
+									cached_unit_data->weapon_index = weapon_index;
+									unit->unit.flags.set(_unit_exact_facing_bit, true);
+								}
+							}
+						}
+						else
+						{
+							NETWORK_EVENT(_network_event_level_warning, ("weapon-fire event referred to entity 0x%08X unit 0x%08X can't fire after death because unit has no last_player_index.", gamestate_indices[0], reference_object_index));
+						}
+					}
+				}
+				else
+				{
+					weapon_index = unit->unit.weapon_object_indices[weapon_fire_data->unit_inventory_index];
+					gunner_unit_index = unit->unit.weapon_control_unit_index != NONE ? unit->unit.weapon_control_unit_index : reference_object_index;
+
+					if (weapon_index == NONE)
+					{
+						NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-fire entity 0x%08X unit 0x%08X inventory index %d has no weapon", gamestate_indices[0], reference_object_index, weapon_fire_data->unit_inventory_index));
+					}
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-fire event referred to entity [0x%08X] unit [0x%08X] with invalid inventory index [%d]", gamestate_indices[0], reference_object_index, weapon_fire_data->unit_inventory_index));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-fire event referred to entity [0x%08X] with object [0x%08X] type %d (not a unit or weapon)", gamestate_indices[0], reference_object_index, object_type));
+		}
+
+		if (weapon_index != NONE)
+		{
+			weapon_datum *weapon = weapon_get(weapon_index);
+			struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+
+			if (weapon_fire_data->weapon_definition_index == weapon->definition_index)
+			{
+				if (weapon_fire_data->barrel_index >= 0 && weapon_fire_data->barrel_index < match_assert_return(THIS_FILE, 1532, weapon_definition)->weapon.barrels.count)
+				{
+					if (gunner_unit_index != NONE)
+					{
+						unit_datum *gunner_unit = unit_get(gunner_unit_index);
+
+						if (weapon_fire_data->aim_assist.object_index != NONE)
+						{
+							gunner_unit->unit.aim_assist_data = weapon_fire_data->aim_assist;
+						}
+
+						weapon_barrel_definition *weapon_barrel_definition = TAG_BLOCK_GET_ELEMENT(&weapon_definition->weapon.barrels, weapon_fire_data->barrel_index, ::weapon_barrel_definition);
+						if (weapon_barrel_definition->flags.test(_weapon_barrel_fires_locked_projectiles_bit) && weapon_fire_data->tracked_projectile_data_valid)
+						{
+							reference_object_index = simulation_gamestate_entity_get_object_index(weapon_fire_data->tracked_gamestate_index);
+							long tracked_object_index = reference_object_index;
+
+							if (tracked_object_index == NONE)
+							{
+								NETWORK_EVENT(_network_event_level_warning, ("simulation:weapons: weapon fire event referred to entity [0x%08X] that has no object index", weapon_fire_data->tracked_gamestate_index));
+							}
+							else if (weapon_fire_data->tracked_model_target_index == NONE)
+							{
+								NETWORK_EVENT(_network_event_level_error, ("simulation:weapons: weapon-fire event received with invalid model target data (%s)", object_describe(weapon_index)));
+							}
+							else
+							{
+								weapon->weapon.tracked_model_target_index = (char)weapon_fire_data->tracked_model_target_index;
+								weapon->weapon.tracked_object_index = tracked_object_index;
+							}
+						}
+						else if (weapon_fire_data->tracked_projectile_data_valid)
+						{
+							NETWORK_EVENT(_network_event_level_error, ("simulation:weapons: weapon-fire event received with tracking data for a non-tracking weapon (%s)", object_describe(weapon_index)));
+						}
+
+						if (weapon_fire_data->projectile_impact == _weapon_fire_projectile_impact_valid)
+						{
+							if (gamestate_indices[1] == NONE)
+							{
+								NETWORK_EVENT(_network_event_level_warning, ("simulation:weapon: weapon fire w/impact entity index should be valid but is not?"));
+							}
+							else
+							{
+								long projectile_impact_object_index = simulation_gamestate_entity_get_object_index(gamestate_indices[1]);
+
+								if (projectile_impact_object_index == NONE)
+								{
+									NETWORK_EVENT(_network_event_level_warning, ("simulation:weapon: weapon fire w/impact referred to entity 0x%08X without an object", gamestate_indices[1]));
+								}
+								else
+								{
+									long object_node_matrices_count = 0;
+									real_matrix4x3 *object_node_matrices = object_get_node_matrices(projectile_impact_object_index, &object_node_matrices_count);
+
+									if (weapon_fire_data->impact_node_index < 0 || weapon_fire_data->impact_node_index >= object_node_matrices_count)
+									{
+										NETWORK_EVENT(_network_event_level_warning, ("simulation:weapon: out of range node index for object 0x%08X node index 0x%08X", projectile_impact_object_index, weapon_fire_data->impact_node_index));
+									}
+									else
+									{
+										s_aim_assist_targeting_result *aim_assist = &gunner_unit->unit.aim_assist_data;
+
+										match_assert(THIS_FILE, 1614, !TEST_BIT(aim_assist->flags, _aim_assist_targeting_result_predicted_projectile_impact_position_valid_bit));
+										matrix4x3_transform_point(&object_node_matrices[weapon_fire_data->impact_node_index], &weapon_fire_data->impact_position, &aim_assist->aiming_point);
+										SET_BIT(aim_assist->flags, _aim_assist_targeting_result_predicted_projectile_impact_position_valid_bit, true);
+									}
+								}
+							}
+						}
+
+						unit_set_aiming_vector(gunner_unit_index, &weapon_fire_data->aiming_vector);
+
+						NETWORK_EVENT(_network_event_level_verbose, ("simulation:weapon: weapon-fire apply %s %s 0x%08X gunner 0x%08X player 0x%08X predicted: paim %.2f saim %.2f at entity 0x%08X actual: paim %.2f saim %.2f at object 0x%08X",
+							game_is_predicted() ? "predicted" : "authority",
+							tag_name_strip_path(tag_get_name(weapon->definition_index)),
+							weapon_index,
+							gunner_unit_index,
+							gunner_unit->unit.player_index,
+							weapon_fire_data->predicted_aim_assist.primary_autoaim_level,
+							weapon_fire_data->predicted_aim_assist.secondary_autoaim_level,
+							weapon_fire_data->predicted_aim_assist.entity_index,
+							weapon_fire_data->aim_assist.primary_autoaim_level,
+							weapon_fire_data->aim_assist.secondary_autoaim_level,
+							weapon_fire_data->aim_assist.object_index));
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_verbose, ("simulation:weapon: weapon-fire apply %s %s 0x%08X unowned weapon", game_is_predicted() ? "predicted" : "authority", tag_name_strip_path(tag_get_name(weapon->definition_index)), weapon_index));
+					}
+
+					NETWORK_EVENT(_network_event_level_verbose, ("simulation:weapon: weapon-fire apply %s %s 0x%08X", game_is_predicted() ? "predicted" : "authority", tag_name_strip_path(tag_get_name(weapon->definition_index)), weapon_index));
+
+					bool predicted = game_is_predicted();
+					long fire_count = 0;
+					long recovery_ticks_remaining = NONE;
+					long recovery_ticks = NONE;
+					long firing_idle_ticks = NONE;
+					long firing_idle_ticks_required = NONE;
+
+					if (weapon_barrel_can_fire_event(weapon_index, (short)weapon_fire_data->barrel_index, &fire_count, &recovery_ticks_remaining, &recovery_ticks, &firing_idle_ticks, &firing_idle_ticks_required))
+					{
+						weapon_barrel_fire(weapon_index, (short)weapon_fire_data->barrel_index, predicted);
+						if (weapon_fire_data->barrel_should_recover || weapon_barrel_fired_all_shots(weapon_index, (short)weapon_fire_data->barrel_index))
+						{
+							weapon_barrel_recover(weapon_index, (short)weapon_fire_data->barrel_index, false);
+						}
+						else
+						{
+							weapon_barrel_expect_next_shot(weapon_index, (short)weapon_fire_data->barrel_index);
+						}
+						weapon_barrel_increase_error(weapon_index, weapon_fire_data->barrel_index);
+						weapon_fire_barrels(weapon_index, weapon_fire_data->projectile_impact, true);
+					}
+					else
+					{
+						NETWORK_EVENT(_network_event_level_error, ("networking:simulation:event: weapon-fire entity 0x%08X unit 0x%08X weapon 0x%08X (%s) barrel #%d cannot fire (count %d recovery-remaining %d/%d firing-idle %d/%d)",
+							gamestate_indices[0],
+							reference_object_index,
+							weapon_index,
+							object_describe(weapon_index),
+							weapon_fire_data->barrel_index,
+							fire_count,
+							recovery_ticks_remaining,
+							recovery_ticks,
+							firing_idle_ticks,
+							firing_idle_ticks_required));
+					}
+
+					if (gunner_unit_index != NONE && weapon_fire_data->projectile_impact == _weapon_fire_projectile_impact_valid)
+					{
+						unit_datum *gunner_unit = unit_get(gunner_unit_index);
+						s_aim_assist_targeting_result *aim_assist = &gunner_unit->unit.aim_assist_data;
+
+						SET_BIT(aim_assist->flags, _aim_assist_targeting_result_predicted_projectile_impact_position_valid_bit, false);
+					}
+
+					handled = true;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("simulation:event: weapon-fire no such barrel on weapon [0x%08X] definition [0x%08X] %s ([%d] barrels, specified invalid barrel [%d])", weapon_index, weapon->definition_index, tag_name_strip_path(tag_get_name(weapon->definition_index)), weapon_definition->weapon.barrels.count, weapon_fire_data->barrel_index));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-fire weapon 0x%08X definition 0x%08X %s didn't match specified definition 0x%08X", weapon_index, weapon->definition_index, tag_name_strip_path(tag_get_name(weapon->definition_index)), weapon_fire_data->weapon_definition_index));
+			}
+
+			if (weapon_created)
+			{
+				object_delete(weapon_index);
+			}
+
+			if (firing_after_death)
+			{
+				match_assert(THIS_FILE, 1732, unit);
+				match_assert(THIS_FILE, 1733, player);
+
+				unit->unit.player_index = NONE;
+				player->unit_index = NONE;
+				unit->unit.flags.set(_unit_exact_facing_bit, false);
+			}
+		}
+	}
+	else
+	{
+		NETWORK_EVENT(_network_event_level_warning, ("simulation:event: weapon-fire event referred to entity 0x%08X without an object", gamestate_indices[0]));
+	}
+
+	return handled;
 }
 
 bool c_simulation_weapon_reload_event_definition::apply_game_event(long reference_gamestate_count, long const *gamestate_indices, long payload_size, void const *payload)

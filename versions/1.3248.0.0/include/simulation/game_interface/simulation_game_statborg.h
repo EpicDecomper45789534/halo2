@@ -44,10 +44,6 @@ class c_simulation_game_statborg_entity_definition final :
 	public c_simulation_entity_definition
 {
 public:
-	~c_simulation_game_statborg_entity_definition()
-	{
-	}
-
 	virtual long entity_type();
 	virtual char const *entity_type_name();
 	virtual long state_data_size();

@@ -5,6 +5,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "memory/static_arrays.h"
 #include "game/game.h"
 #include "input/controllers.h"
 #include "networking/logic/storage/network_storage_item.h"
@@ -529,6 +530,13 @@ struct s_network_adapter_configuration
 	s_network_adapter adapters[k_network_maximum_adapters];
 };
 
+/* named after the messages of the weapon fire event */
+enum e_network_configuration_flags
+{
+	_network_configuration_consider_fire_after_death_bit = 0,
+	k_network_configuration_flag_count
+};
+
 struct s_network_configuration : s_network_storage_file_header
 {
 	s_bandwidth_configuration bandwidth;
@@ -548,7 +556,10 @@ struct s_network_configuration : s_network_storage_file_header
 	s_network_memory_configuration memory;
 	s_clan_configuration clan;
 	s_network_adapter_configuration adapter;
+	c_flags_no_init<e_network_configuration_flags, unsigned long, k_network_configuration_flag_count> flags;
 };
+
+static_assert(sizeof(s_network_configuration) == 0x2cfc, "s_network_configuration");
 
 /* ---------- prototypes */
 

@@ -15,7 +15,7 @@ struct s_cached_unit_data
 	real_vector3d weapon_offset;
 	long weapon_object_indices[4];
 	long weapon_index;
-	long unknown40;
+	long shots_fired_after_death;
 };
 
 static_assert(sizeof(s_cached_unit_data) == 0x44);

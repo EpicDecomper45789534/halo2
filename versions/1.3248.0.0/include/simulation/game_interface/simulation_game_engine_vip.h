@@ -30,10 +30,6 @@ class c_simulation_vip_engine_globals_definition :
 	public c_simulation_game_engine_globals_definition
 {
 public:
-	~c_simulation_vip_engine_globals_definition()
-	{
-	}
-
 	virtual long entity_type()
 	{
 		return _simulation_entity_type_vip_engine_globals;
