@@ -142,7 +142,9 @@ void ai_initialize_for_new_map(void)
 	csmemset(ai_globals->last_talk_time, NONE, sizeof(ai_globals->last_talk_time));
 	csmemset(ai_globals->last_shout_time, NONE, sizeof(ai_globals->last_shout_time));
 
+#ifdef DEBUG
 	ai_debug_initialize_for_new_map();
+#endif
 	ai_profile_initialize_for_new_map();
 	paths_initialize_for_new_map();
 	actors_initialize_for_new_map();
@@ -238,9 +240,11 @@ void ai_dispose_from_old_structure_bsp(void)
 			while ((actor = squad_actor_iterator_next(&iterator)) != NULL)
 			{
 				bool transition = false;
+#ifdef DEBUG
 				char aibuf[256];
 
 				ai_debug_describe_actor(iterator.index, NONE, true, aibuf, sizeof(aibuf));
+#endif
 
 				if (actor->target.target_prop_index != NONE && target_get_prop_class(actor) >= _prop_class_uninspected_orphan)
 				{
@@ -292,18 +296,22 @@ void ai_dispose_from_old_structure_bsp(void)
 
 						if (components_outside_pvs_count == 0)
 						{
+#ifdef DEBUG
 							if (ai_debug.print_bsp_transition)
 							{
 								error(_error_silent, "%s: all swarm inside PVS, transition unchanged", aibuf);
 							}
+#endif
 						}
 						else if (components_outside_pvs_count == swarm->unit_count)
 						{
 							transition = false;
+#ifdef DEBUG
 							if (ai_debug.print_bsp_transition)
 							{
 								error(_error_silent, "%s: no units inside PVS, do not transition", aibuf);
 							}
+#endif
 						}
 						else
 						{
@@ -325,21 +333,25 @@ void ai_dispose_from_old_structure_bsp(void)
 								}
 							}
 
+#ifdef DEBUG
 							if (ai_debug.print_bsp_transition)
 							{
 								error(_error_silent, "%s: %d of %d units outside PVS, reattached %d%s", aibuf, components_outside_pvs_count, original_unit_count, reattached_count,
 									reattached_count < components_outside_pvs_count ? " (deleted some)" : "");
 							}
+#endif
 						}
 					}
 				}
 
 				if (transition)
 				{
+#ifdef DEBUG
 					if (ai_debug.print_bsp_transition)
 					{
 						error(_error_silent, "%s: disconnect and transition to new bsp", aibuf);
 					}
+#endif
 
 					actor->meta.target_squad_index = actor->meta.squad_index;
 					actor_flush_position_indices(iterator.index);
@@ -741,7 +753,7 @@ short ai_test_line_of_sight(real_point3d const *p0, short p0_cluster_index, real
 		{
 			collision_test_flags |= FLAG(_collision_test_allow_early_out_bit);
 		}
-		if (!game_is_networked() && ai_debug.fast_los)
+		if (AI_BEHAVIOR(fast_los))
 		{
 			collision_test_flags &= ~(FLAG(_collision_test_objects_bit) | _collision_test_objects_all_types_flags);
 		}
@@ -1039,7 +1051,7 @@ long ai_get_responsible_unit(long object_index, bool responsible_for_weapon_fire
 			}
 		}
 
-		if (responsible_unit_index != NONE && !game_is_networked() && ai_debug.ignore_player)
+		if (responsible_unit_index != NONE && AI_BEHAVIOR(ignore_player))
 		{
 			unit_datum *responsible_unit = unit_get(responsible_unit_index);
 			if (responsible_unit->unit.player_index != NONE)
@@ -1403,8 +1415,10 @@ void ai_create_mounted_weapons_for_unit(long unit_index)
 		}
 		else
 		{
+#ifdef DEBUG
 			unit_datum *unit = unit_get(unit_index);
 			error(_error_silent, "WARNING: cannot create mounted weapons for %s, exceeded MAXIMUM_NUMBER_OF_MOUNTED_WEAPON_UNITS", tag_name_strip_path(tag_get_name(unit->definition_index)));
+#endif
 		}
 	}
 }
@@ -1657,7 +1671,7 @@ void ai_handle_unit_effect(long owner_unit_index, short effect_type, short volum
 		{
 			unit_datum *unit = unit_get(owner_unit_index);
 			long current_time = game_time_get();
-			if (!game_is_networked() && ai_debug.ignore_player && unit->unit.player_index != NONE)
+			if (AI_BEHAVIOR(ignore_player) && unit->unit.player_index != NONE)
 			{
 			}
 			else if (effect_type <= unit->unit.last_unit_effect_type && current_time <= unit->unit.game_time_at_last_unit_effect + TICKS_PER_SECOND)

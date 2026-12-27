@@ -232,11 +232,13 @@ long game_looping_sound_new(long object_index, long definition_index, char const
 
 void game_looping_sound_delete(long looping_sound_index)
 {
+#ifdef DEBUG
 	game_looping_sound_datum *sound = game_looping_sound_get(looping_sound_index);
 	long scripted_sound_index = scripted_looping_sound_get_sound_index(sound->definition_index);
 
 	match_assert(THIS_FILE, 323, scripted_sound_index!=looping_sound_index);
 	match_assert(THIS_FILE, 324, scripted_sound_index==NONE || game_looping_sound_get(scripted_sound_index));
+#endif
 
 	datum_delete(game_looping_sound_data, looping_sound_index);
 }
@@ -909,6 +911,7 @@ static long scripted_looping_sound_get_sound_index(long definition_index)
 		}
 	}
 
+#ifdef DEBUG
 	for (long checked_sound_index = data_next_index(game_looping_sound_data, sound_index);
 		checked_sound_index != NONE;
 		checked_sound_index = data_next_index(game_looping_sound_data, checked_sound_index))
@@ -921,6 +924,7 @@ static long scripted_looping_sound_get_sound_index(long definition_index)
 			error(_error_silent, "multiple scripted instances of sound '%d'", tag_name_strip_path(tag_get_name(definition_index)));
 		}
 	}
+#endif
 
 	return sound_index;
 }

@@ -563,7 +563,9 @@ bool network_game_server_remove_machine_from_game(network_game_server *server, n
 		network_event("attempted to remove an invalid machine from the game in network_game_server_remove_machine_from_game()");
 		network_event("machine name = <not implemented>");
 		network_event("machine index = %x", machine->machine_index);
+#ifdef DEBUG
 		network_game_server_dump(server);
+#endif
 	}
 
 	return success;

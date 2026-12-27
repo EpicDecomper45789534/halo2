@@ -27,6 +27,7 @@ void looping_sound_stop(long looping_sound_index, long loop_track_index, long so
 void process_looping_sounds(void);
 bool track_loop_impulse_sound(long looping_sound_index, loop_impulse_sound_tracking_data const *track_data, sound_source *source);
 void update_channel_for_looping_sound(short channel_index, real fade);
+void looping_sound_render_debug(void);
 
 /* ---------- globals */
 

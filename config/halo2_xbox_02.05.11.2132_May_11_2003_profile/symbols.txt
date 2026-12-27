@@ -1035,3 +1035,64 @@ _v1_playback = 0x00300698 recorded_animations.obj size:0x8
 
 # xbox_geometry_cache.obj
 ?last_prediction_empty@?4??geometry_cache_predict_idle@@YIXXZ@4_NA = 0x002E0F07 xbox_geometry_cache.obj size:0x1
+?network_game_server_memory_do_not_use_directly_in_use@@3_NA = 0x009C6AF8 network_server_manager.obj size:0x1
+?allow_out_of_sync@@3_NA = 0x009C8374 network_client_manager.obj size:0x1
+?g_looping_sound_controller_data@@3PAUs_data_array@@A = 0x005859D8 looping_sound_manager.obj size:0x4
+?command_script_data@@3PAUs_data_array@@A = 0x009CF4B8 cl_engine.obj size:0x4
+?cs_globals@@3Ucommand_script_globals@@A = 0x009CF4BC cl_engine.obj size:0x8
+_global_new_state_data = 0x009CF4AC cl_engine.obj size:0x4
+_global_new_behavior = 0x009CF4B0 cl_engine.obj size:0x4
+_g_list_data = 0x007CDF50 user_interface.obj size:0x4
+_g_test_screen_tag_name = 0x002E7B60 user_interface.obj size:0x4
+
+# ai.obj
+?profile_section_game_ai_line_of_sight_primary_expand_target@?1??ai_test_line_of_sight@@YIFPBTreal_point3d@@F0FF_NJ11@Z@4Uprofile_section@@A = 0x002F9420 ai.obj size:0x5F8
+?profile_section_game_ai_line_of_sight_primary_expand_source@?1??ai_test_line_of_sight@@YIFPBTreal_point3d@@F0FF_NJ11@Z@4Uprofile_section@@A = 0x002F9A18 ai.obj size:0x5F8
+?profile_section_game_ai_line_of_sight_primary@?1??ai_test_line_of_sight@@YIFPBTreal_point3d@@F0FF_NJ11@Z@4Uprofile_section@@A = 0x002FA010 ai.obj size:0x5F8
+?profile_section_game_ai_line_of_sight_early_out@?1??ai_test_line_of_sight@@YIFPBTreal_point3d@@F0FF_NJ11@Z@4Uprofile_section@@A = 0x002FA608 ai.obj size:0x5F8
+?profile_section_game_ai_line_of_sight@?1??ai_test_line_of_sight@@YIFPBTreal_point3d@@F0FF_NJ11@Z@4Uprofile_section@@A = 0x002FAC00 ai.obj size:0x5F8
+
+# cl_engine.obj
+?profile_section_ai_general_command_scripts@?1??cs_actor_update@@YIXJ@Z@4Uprofile_section@@A = 0x00311508 cl_engine.obj size:0x5F8
+?profile_section_ai_general_command_scripts_execution@?1??cs_actor_execute_command_script@@YIFJJPAFPAUbehavior_state@@@Z@4Uprofile_section@@A = 0x00311B00 cl_engine.obj size:0x5F8
+
+# looping_sound_manager.obj
+_sound_pitch_range_fade_time = 0x00272164 looping_sound_manager.obj size:0x4
+_sound_inaudible_fade_back_in_time = 0x00272168 looping_sound_manager.obj size:0x4
+
+# projectiles.obj
+_seconds_per_tick = 0x0027B384 projectiles.obj size:0x4
+?global_effect_marker_names@@3PAW4string_id@@A = 0x002FDBD0 projectiles.obj size:0x18
+?profile_section_projectile_collision_test_line@?1??projectile_collision_test_line@@YI_NJPBTreal_point3d@@PAUcollision_result@@@Z@4Uprofile_section@@A = 0x002FDBE8 projectiles.obj size:0x5F8
+?profile_section_projectile_collision@?1??projectile_collision@@YIXJPAUcollision_result@@PATreal_point3d@@PATreal_vector3d@@M@Z@4Uprofile_section@@A = 0x002FE1E0 projectiles.obj size:0x5F8
+
+# rasterizer_profile.obj
+# Omitted _rasterizer_profile_globals (0x003EBDE0 size:0x197A30) - collides with immediate constants 0x3FE07F/0x3FFFFF/0x400000/0x4000A1.
+
+# sound_manager.obj
+_sound_inaudible_fade_out_time = 0x0026C8A0 sound_manager.obj size:0x4
+_sound_inaudible_fade_back_in_time = 0x0026C8A4 sound_manager.obj size:0x4
+_sound_player_fade_out_time = 0x0026C8A8 sound_manager.obj size:0x4
+_oo_speed_of_sound = 0x0026C8AC sound_manager.obj size:0x4
+?sound_gain_under_dialog@@3MA = 0x002C6F20 sound_manager.obj size:0x4
+?profile_section_refresh_sound_find_listener@?1??refresh_sounds@@YIXXZ@4Uprofile_section@@A = 0x002C8710 sound_manager.obj size:0x5F8
+?profile_section_sound_update_impulse_get_next@?1??update_channel_for_impulse_sound@@YIXFM@Z@4Uprofile_section@@A = 0x002C8D08 sound_manager.obj size:0x5F8
+?profile_section_sound_channel_update_prop@?1??update_channel_for_impulse_sound@@YIXFM@Z@4Uprofile_section@@A = 0x002C9300 sound_manager.obj size:0x5F8
+?profile_section_sound_channel_queue@?1??update_channel_for_impulse_sound@@YIXFM@Z@4Uprofile_section@@A = 0x002C98F8 sound_manager.obj size:0x5F8
+?profile_section_sound_channel_init@?1??update_channel_for_impulse_sound@@YIXFM@Z@4Uprofile_section@@A = 0x002C9EF0 sound_manager.obj size:0x5F8
+?profile_section_sound_channel_init_prop@?1??update_channel_for_impulse_sound@@YIXFM@Z@4Uprofile_section@@A = 0x002CA4E8 sound_manager.obj size:0x5F8
+?debug_sound@@3_NA = 0x0035FBE0 sound_manager.obj size:0x1
+
+# unit_action_system.obj
+?profile_section_unit_action_exit_seat_end@?1??unit_action_exit_seat_end@@YIXJ_N@Z@4Uprofile_section@@A = 0x002F8E20 unit_action_system.obj size:0x5F8
+
+# user_interface.obj
+??_7c_test_list@@6B@ = 0x00277640 user_interface.obj size:0x44
+??_7c_screen_test@@6B@ = 0x00277788 user_interface.obj size:0x5C
+?g_user_interface_globals@@3Us_user_interface_globals@@A = 0x007CDF78 user_interface.obj size:0x9EC
+
+# vehicles.obj
+?profile_section_vehicle_update@?1??vehicle_update@@YI_NJ@Z@4Uprofile_section@@A = 0x00302050 vehicles.obj size:0x5F8
+?debug_objects_vehicle_powered_mass_points@@3_NA = 0x009C5DC8 vehicles.obj size:0x1
+?vehicle_status_meters@@3PAUstatus_line@@A = 0x009C5DD0 vehicles.obj size:0x58C
+?vehicle_status_display@@3_NA = 0x009C635C vehicles.obj size:0x3

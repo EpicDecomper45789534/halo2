@@ -234,7 +234,7 @@
             "versions/02.05.11.2132/source/networking/messages/network_messages_session.cpp": "blamlibXboxCache_Profile/network_messages_session.obj",
             "versions/02.05.11.2132/source/networking/network_client_manager.cpp": "blamlibXboxCache_Profile/network_client_manager.obj",
             "versions/02.05.11.2132/source/networking/network_client_message_handler.cpp": "blamlibXboxCache_Profile/network_client_message_handler.obj",
-            "versions/02.05.11.2132/source/networking/network_connection.cpp": "blamlibXboxCache_Profile/network_connection.obj",
+            "versions/02.05.11.2132/source/networking/delivery/network_connection.cpp": "blamlibXboxCache_Profile/network_connection.obj",
             "versions/02.05.11.2132/source/networking/network_game_globals.cpp": "blamlibXboxCache_Profile/network_game_globals.obj",
             "versions/02.05.11.2132/source/networking/network_game_manager.cpp": "blamlibXboxCache_Profile/network_game_manager.obj",
             "versions/02.05.11.2132/source/networking/network_globals.cpp": "blamlibXboxCache_Profile/network_globals.obj",

@@ -271,9 +271,6 @@ bool network_game_client_leave_game(network_game_client *client)
 		match_assert(THIS_FILE, 415, !network_game_client_channel_connected(client));
 		break;
 
-	case _network_game_client_state_joining:
-		break;
-
 	case _network_game_client_state_pregame:
 		if (network_game_client_channel_connected(client))
 		{
@@ -293,9 +290,6 @@ bool network_game_client_leave_game(network_game_client *client)
 			}
 		}
 
-		break;
-
-	case _network_game_client_state_ingame:
 		break;
 
 	case _network_game_client_state_postgame:
@@ -556,7 +550,7 @@ void network_game_client_game_out_of_sync(network_game_client *client)
 	if (!allow_out_of_sync)
 	{
 		network_event("local machine is out of sync with the server");
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 		random_seed_debug_out_of_sync();
 #endif
 
@@ -817,10 +811,12 @@ bool network_game_client_handle_game_update(network_game_client *client, message
 	}
 	else if (!global_network_game_server_get())
 	{
+#ifdef DEBUG
 		if (game_time_get() == message_packet->update_number && message_packet->debug_game_time != game_time_get())
 		{
 			network_event("not a bug, but update %d time %d our time %d", message_packet->update_number, message_packet->debug_game_time, game_time_get());
 		}
+#endif
 
 		if (game_time_get() == message_packet->debug_game_time && message_packet->debug_random_seed != get_random_seed())
 		{
@@ -834,6 +830,7 @@ bool network_game_client_handle_game_update(network_game_client *client, message
 			network_game_client_game_out_of_sync(client);
 		}
 
+#ifdef DEBUG
 		if (!(message_packet->update_number % TICKS_PER_SECOND))
 		{
 			network_event(
@@ -841,6 +838,7 @@ bool network_game_client_handle_game_update(network_game_client *client, message
 				message_packet->update_number - game_time_get(),
 				client->last_sent_update_number - message_packet->client_update_numbers[client->machine_index]);
 		}
+#endif
 	}
 
 	update.number_of_actions = message_packet->player_count;

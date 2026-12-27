@@ -24,6 +24,10 @@ enum
 
 #define lruv_cache_block_get(cache, block_index) (DATUM_GET((cache)->blocks, (block_index), lruv_cache_block))
 
+#ifndef DEBUG
+#define lruv_cache_verify(cache, verify_blocks) ((void)0)
+#endif
+
 /* ---------- types */
 
 struct lruv_cache
@@ -32,6 +36,7 @@ struct lruv_cache
 	lruv_delete_block_proc delete_block_proc;
 	lruv_locked_block_proc locked_block_proc;
 	lruv_usage_block_proc usage_block_proc;
+	e_hole_algorithm hole_algorithm;
 	long page_count;
 	long page_size_bits;
 	unsigned long frame_index;
@@ -63,7 +68,11 @@ struct lruv_cache_hole
 /* ---------- prototypes */
 
 static long lruv_cache_bytes_to_pages(lruv_cache *cache, long size_in_bytes);
+#ifdef DEBUG
 static void lruv_cache_verify(lruv_cache *cache, bool verify_blocks);
+#endif
+inline bool should_use_this_hole_fragmentation(lruv_cache const *cache, lruv_cache_hole const *hole, lruv_cache_hole const *best_hole);
+inline bool should_use_this_hole_age(lruv_cache const *cache, lruv_cache_hole const *hole, lruv_cache_hole const *best_hole);
 
 /* ---------- code */
 
@@ -121,7 +130,15 @@ void lruv_initialize(lruv_cache *cache, char const *name, long page_count, long 
 	cache->first_block_index = NONE;
 	cache->last_block_index = NONE;
 	cache->frame_index = 1;
+	cache->hole_algorithm = _lruv_hole_algorithm_age;
 	lruv_cache_verify(cache, true);
+}
+
+void lruv_set_hole_algorithm(lruv_cache *cache, e_hole_algorithm algorithm)
+{
+	match_assert(THIS_FILE, 177, cache);
+
+	cache->hole_algorithm = algorithm;
 }
 
 void lruv_update_function_pointers(lruv_cache *cache, lruv_delete_block_proc delete_block_proc, lruv_locked_block_proc locked_block_proc)
@@ -259,9 +276,29 @@ long lruv_block_new(lruv_cache *cache, long size, long minimum_age)
 
 					if (hole->page_count >= desired_page_count)
 					{
-						if (!best_hole_valid ||
-							hole->last_used_frame_index < best_hole.last_used_frame_index ||
-							(hole->last_used_frame_index == best_hole.last_used_frame_index && hole->page_count < best_hole.page_count))
+						bool use_this_hole = false;
+
+						if (!best_hole_valid)
+						{
+							use_this_hole = true;
+						}
+						else
+						{
+							switch (cache->hole_algorithm)
+							{
+							case _lruv_hole_algorithm_age:
+								use_this_hole = should_use_this_hole_age(cache, hole, &best_hole);
+								break;
+							case _lruv_hole_algorithm_fragmentation:
+								use_this_hole = should_use_this_hole_fragmentation(cache, hole, &best_hole);
+								break;
+							default:
+								use_this_hole = should_use_this_hole_age(cache, hole, &best_hole);
+								break;
+							}
+						}
+
+						if (use_this_hole)
 						{
 							best_hole = *hole;
 							best_hole_valid = true;
@@ -365,6 +402,43 @@ long lruv_block_new(lruv_cache *cache, long size, long minimum_age)
 	}
 
 	return new_block_index;
+}
+
+inline bool should_use_this_hole_fragmentation(lruv_cache const *cache, lruv_cache_hole const *hole, lruv_cache_hole const *best_hole)
+{
+	bool use_this_hole = false;
+	long max_age = 300;
+	long sizable_difference = 150;
+	long hole_age = PIN(cache->frame_index - hole->last_used_frame_index, 0, max_age);
+	long best_hole_age = PIN(cache->frame_index - best_hole->last_used_frame_index, 0, max_age);
+
+	if (hole_age + sizable_difference < best_hole_age)
+	{
+		use_this_hole = false;
+	}
+	else if (hole_age > best_hole_age + sizable_difference)
+	{
+		use_this_hole = true;
+	}
+	else if (hole->page_count < best_hole->page_count)
+	{
+		use_this_hole = true;
+	}
+
+	return use_this_hole;
+}
+
+inline bool should_use_this_hole_age(lruv_cache const *cache, lruv_cache_hole const *hole, lruv_cache_hole const *best_hole)
+{
+	bool use_this_hole = false;
+
+	if (hole->last_used_frame_index < best_hole->last_used_frame_index ||
+		(hole->last_used_frame_index == best_hole->last_used_frame_index && hole->page_count < best_hole->page_count))
+	{
+		use_this_hole = true;
+	}
+
+	return use_this_hole;
 }
 
 void lruv_block_delete(lruv_cache *cache, long block_index)
@@ -595,6 +669,36 @@ void lruv_debug_to_file(char const *path, char const *failed_allocation_name, lo
 	}
 }
 
+long lruv_get_locked_pages(lruv_cache *cache, long minimum_age)
+{
+	c_data_iterator<lruv_cache_block> iterator;
+	long locked_pages = 0;
+
+	iterator.begin(cache->blocks);
+	while (iterator.next())
+	{
+		long block_index = iterator.get_index();
+		lruv_cache_block *block = iterator.get_datum();
+		bool locked = false;
+
+		if (block->last_used_frame_index + minimum_age >= cache->frame_index)
+		{
+			locked = true;
+		}
+		else
+		{
+			locked = cache->locked_block_proc && cache->locked_block_proc(block_index);
+		}
+
+		if (locked)
+		{
+			locked_pages += block->page_count;
+		}
+	}
+
+	return locked_pages;
+}
+
 static long lruv_cache_bytes_to_pages(lruv_cache *cache, long size_in_bytes)
 {
 	long page_count = size_in_bytes >> cache->page_size_bits;
@@ -607,6 +711,7 @@ static long lruv_cache_bytes_to_pages(lruv_cache *cache, long size_in_bytes)
 	return page_count;
 }
 
+#ifdef DEBUG
 static void lruv_cache_verify(lruv_cache *cache, bool verify_blocks)
 {
 	match_assert(THIS_FILE, 825, cache);
@@ -651,3 +756,4 @@ static void lruv_cache_verify(lruv_cache *cache, bool verify_blocks)
 		}
 	}
 }
+#endif

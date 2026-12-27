@@ -555,7 +555,6 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 				case _geometry_block_resource_vertex_buffer:
 				{
 					rasterizer_vertex_buffer *vertex_buffer;
-					long vertex_stride;
 					long vertex_count;
 
 					if (resource->secondary_locator == (word)NONE)
@@ -572,12 +571,11 @@ void geometry_section_reconstruct_from_block(geometry_block_info const *block_in
 						vertex_buffer = TAG_BLOCK_GET_ELEMENT(vertex_buffers, resource->secondary_locator, rasterizer_vertex_buffer);
 					}
 
-					vertex_stride = rasterizer_vertex_buffer_get_stride(vertex_buffer);
-					match_assert(THIS_FILE, 783, vertex_stride>0);
-					match_assert(THIS_FILE, 784, resource->resource_data_size%vertex_stride == 0);
-					match_assert(THIS_FILE, 785, vertex_buffer->default_vertex_offset_bytes%vertex_stride == 0);
+					match_assert(THIS_FILE, 783, vertex_buffer->stride>0);
+					match_assert(THIS_FILE, 784, resource->resource_data_size%vertex_buffer->stride == 0);
+					match_assert(THIS_FILE, 785, vertex_buffer->default_vertex_offset_bytes%vertex_buffer->stride == 0);
 
-					vertex_count = (resource->resource_data_size - vertex_buffer->default_vertex_offset_bytes) / vertex_stride;
+					vertex_count = (resource->resource_data_size - vertex_buffer->default_vertex_offset_bytes) / vertex_buffer->stride;
 					vertex_buffer->count = (word)vertex_count;
 					vertex_buffer->base_address = resource_pointer;
 					vertex_buffer->hardware_format = &vertex_buffer->local_d3d_vertex_buffer;

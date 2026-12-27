@@ -112,14 +112,6 @@ bool debug_speaker_output_rms;
 
 /* ---------- inline code */
 
-inline sound_channel_datum *channel_get(short index)
-{
-	match_assert(THIS_FILE, 128, index>=0 && index<g_sound_manager_globals->channel_count);
-	channel_verify(&g_sound_channels[index]);
-
-	return &g_sound_channels[index];
-}
-
 inline sound_listener *listener_get(long user_index)
 {
 	match_assert(THIS_FILE, 137, user_index>=0 && user_index<k_number_of_users);
@@ -454,6 +446,11 @@ long sound_new_impulse(long definition_index, unsigned long playback_flags, soun
 
 	match_assert(THIS_FILE, 558, track_data_size<=MAXIMUM_SOUND_CALLBACK_DATA);
 	match_assert(THIS_FILE, 560, source->spatialization_mode==_sound_spatialization_mode_none || valid_real_normal3d(&source->location.forward));
+
+	if (TEST_FLAG(sound_definition_get(definition_index)->flags, _sound_definition_never_obstruct_bit))
+	{
+		SET_FLAG(source->flags, _sound_source_dont_obstruct_bit, true);
+	}
 
 	if (sound_definition_can_start_new_impulse_sound(definition_index, source, &listener_index))
 	{
@@ -1076,6 +1073,11 @@ static void refresh_sounds(void)
 		else
 		{
 			long listener_index;
+
+			if (TEST_FLAG(definition->flags, _sound_definition_never_obstruct_bit))
+			{
+				SET_FLAG(sound->source.flags, _sound_source_dont_obstruct_bit, true);
+			}
 
 			profile_enter(profile_section_refresh_sound_find_listener);
 			listener_index = source_audible(&sound->source, sound_definition_get_maximum_distance(sound->definition_index));
@@ -1829,6 +1831,7 @@ void channel_properties_initialize_from_sound_definition(short channel_index, lo
 	channel_properties->source.output_3d_gain = 1.0f;
 	channel_properties->source.output_3d_channel_index = channel->hardware_voice_index;
 	channel_properties->source.reverb_damping_factor = sound_class_get(definition->class_index)->reverb_damping_factor;
+	SET_FLAG(channel_properties->source.flags, _platform_sound_source_use_center_channel_bit, sound_class_get(definition->class_index)->speech);
 	channel_properties->voice.minimum_distance = sound_definition_get_minimum_distance(definition_index);
 	channel_properties->voice.maximum_distance = FLT_MAX;
 	channel_properties->voice.inner_cone_angle = definition->inner_cone_angle;
@@ -2114,6 +2117,7 @@ real limit_pitch(real desired_pitch, real old_pitch, real maximum_bend)
 void sound_debug_render(void)
 {
 	platform_sound_debug_render();
+	looping_sound_render_debug();
 }
 
 static void render_debug_sound(long sound_index)

@@ -163,8 +163,6 @@ struct s_sound_manager_globals
 
 /* ---------- prototypes */
 
-sound_channel_datum *channel_get(short index);
-
 /* ---------- globals */
 
 extern s_data_array *g_sound_data;
@@ -172,6 +170,13 @@ extern s_sound_manager_globals *g_sound_manager_globals;
 extern sound_channel_datum *g_sound_channels;
 
 /* ---------- inline code */
+
+inline sound_channel_datum *channel_get(short index)
+{
+	match_assert(SOUND_MANAGER_INTERNALS_H, 128, index>=0 && index<g_sound_manager_globals->channel_count);
+
+	return &g_sound_channels[index];
+}
 
 inline real sound_scale_random_value(real base_lower_bound, real base_upper_bound, real lower_bound_modifier, real upper_bound_modifier, real scale)
 {

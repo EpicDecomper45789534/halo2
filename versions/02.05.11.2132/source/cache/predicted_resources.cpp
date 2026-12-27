@@ -31,16 +31,25 @@
 
 #define SHADER_TAG 'shdr'
 
+enum
+{
+	_predicted_resource_precache_all = 0,
+	_predicted_resource_precache_low,
+	k_number_of_predicted_resource_precache_modes
+};
+
 /* ---------- prototypes */
 
 #ifdef TAG_BUILD
 static long predicted_resources_get_global_scenario_structure_bsp_block_index(structure_bsp *structure);
 static bool predicted_resources_should_predict_object_type(long type);
 #endif
-static void predicted_resources_render_model_geometry_precache(long render_model_index);
+static void predicted_resources_precache_internal(tag_block *predicted_resources, short precache_mode);
+static void predicted_resources_render_model_geometry_precache(long render_model_index, short precache_mode);
 static void predicted_resources_cluster_geometry_precache(long structure_bsp_index, long cluster_index);
 static void predicted_resources_lightmap_cluster_geometry_precache(long structure_bsp_block_index, long cluster_index);
-static void predicted_resources_lightmap_scenery_object_geometry_precache(long structure_bsp_block_index, long object_index);
+static void predicted_resources_lightmap_cluster_bitmap_precache(long structure_bsp_block_index, long cluster_index);
+static void predicted_resources_lightmap_scenery_object_geometry_precache(long object_index, long render_model_index, short precache_mode);
 static void predicted_resources_sound_precache(long sound_definition_index);
 
 /* ---------- definitions */
@@ -348,6 +357,16 @@ void predicted_resources_add_resources_from_weapon_tag(tag_block *predicted_reso
 
 void predicted_resources_precache(tag_block *predicted_resources)
 {
+	predicted_resources_precache_internal(predicted_resources, _predicted_resource_precache_all);
+}
+
+void predicted_resources_precache_low(tag_block *predicted_resources)
+{
+	predicted_resources_precache_internal(predicted_resources, _predicted_resource_precache_low);
+}
+
+static void predicted_resources_precache_internal(tag_block *predicted_resources, short precache_mode)
+{
 	short resource_index;
 
 	for (resource_index = 0; resource_index < predicted_resources->count; resource_index++)
@@ -357,13 +376,13 @@ void predicted_resources_precache(tag_block *predicted_resources)
 		switch (resource->type)
 		{
 		case _predicted_resource_bitmap:
-			texture_cache_bitmap_precache(TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(resource->tag_index)->bitmaps, resource->resource_index, bitmap_data), 0.0f);
+			if (precache_mode != _predicted_resource_precache_low)
+			{
+				texture_cache_bitmap_precache(TAG_BLOCK_GET_ELEMENT(&bitmap_group_get(resource->tag_index)->bitmaps, resource->resource_index, bitmap_data), 0.0f);
+			}
 			break;
 		case _predicted_resource_sound:
 			predicted_resources_sound_precache(resource->tag_index);
-			break;
-		case _predicted_resource_render_model_geometry:
-			predicted_resources_render_model_geometry_precache(resource->tag_index);
 			break;
 		case _predicted_resource_cluster_geometry:
 			predicted_resources_cluster_geometry_precache(resource->tag_index, resource->resource_index);
@@ -371,23 +390,47 @@ void predicted_resources_precache(tag_block *predicted_resources)
 		case _predicted_resource_lightmap_cluster_geometry:
 			predicted_resources_lightmap_cluster_geometry_precache(resource->tag_index, resource->resource_index);
 			break;
+		case _predicted_resource_lightmap_cluster_bitmap:
+			predicted_resources_lightmap_cluster_bitmap_precache(resource->tag_index, resource->resource_index);
+			break;
+		case _predicted_resource_render_model_geometry:
+			predicted_resources_render_model_geometry_precache(resource->tag_index, precache_mode);
+			break;
 		case _predicted_resource_lightmap_scenery_object_geometry:
-			predicted_resources_lightmap_scenery_object_geometry_precache(resource->tag_index, resource->resource_index);
+			predicted_resources_lightmap_scenery_object_geometry_precache(resource->resource_index, resource->tag_index, precache_mode);
 			break;
 		}
 	}
 }
 
-static void predicted_resources_render_model_geometry_precache(long render_model_index)
+static void predicted_resources_render_model_geometry_precache(long render_model_index, short precache_mode)
 {
 	render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
-	long section_index;
 
-	for (section_index = 0; section_index < render_model->sections.count; section_index++)
+	if (precache_mode != _predicted_resource_precache_low)
 	{
-		render_model_section *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
+		for (long section_index = 0; section_index < render_model->sections.count; section_index++)
+		{
+			render_model_section *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
 
-		geometry_cache_predict(&section->block_info);
+			geometry_cache_predict(&section->block_info);
+		}
+	}
+	else
+	{
+		for (long region_index = 0; region_index < render_model->regions.count; region_index++)
+		{
+			render_model_region *region = TAG_BLOCK_GET_ELEMENT(&render_model->regions, region_index, render_model_region);
+
+			for (long permutation_index = 0; permutation_index < region->permutations.count; permutation_index++)
+			{
+				render_model_permutation *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, permutation_index, render_model_permutation);
+				long super_low_section_index = permutation->section_indices[_geometry_detail_super_low];
+				render_model_section *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, super_low_section_index, render_model_section);
+
+				geometry_cache_predict(&section->block_info);
+			}
+		}
 	}
 }
 
@@ -413,7 +456,7 @@ static void predicted_resources_lightmap_cluster_geometry_precache(long structur
 	}
 }
 
-static void predicted_resources_lightmap_scenery_object_geometry_precache(long structure_bsp_block_index, long object_index)
+static void predicted_resources_lightmap_cluster_bitmap_precache(long structure_bsp_block_index, long cluster_index)
 {
 	if (rasterizer_lightmaps_available())
 	{
@@ -421,14 +464,76 @@ static void predicted_resources_lightmap_scenery_object_geometry_precache(long s
 		scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&scenario->structure_bsp_references, structure_bsp_block_index, scenario_structure_bsp_reference);
 		structure_lightmap *lightmap = (structure_lightmap *)tag_get(STRUCTURE_LIGHTMAP_TAG, reference->structure_lightmap.index);
 		structure_lightmap_group *lightmap_group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
-		structure_lightmap_scenery_object *scenery_object = TAG_BLOCK_GET_ELEMENT(&lightmap_group->scenery_objects, object_index, structure_lightmap_scenery_object);
-		long section_index;
+		structure_lightmap_section *lightmap_cluster = TAG_BLOCK_GET_ELEMENT(&lightmap_group->sections, cluster_index, structure_lightmap_section);
 
-		for (section_index = 0; section_index < scenery_object->sections.count; section_index++)
+		if (lightmap_cluster->bitmap_index != NONE)
 		{
-			structure_lightmap_section *section = TAG_BLOCK_GET_ELEMENT(&scenery_object->sections, section_index, structure_lightmap_section);
+			bitmap_group *group = bitmap_group_get(lightmap_group->bitmap_group.index);
+			bitmap_data *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, lightmap_cluster->bitmap_index, bitmap_data);
 
-			geometry_cache_block_precache(&section->block_info);
+			texture_cache_bitmap_precache(bitmap, 0.0f);
+		}
+	}
+}
+
+static void predicted_resources_lightmap_scenery_object_geometry_precache(long object_index, long render_model_index, short precache_mode)
+{
+	if (rasterizer_lightmaps_available())
+	{
+		scenario *scenario = global_scenario_get();
+		structure_bsp *structure = global_structure_bsp_get();
+		long structure_bsp_block_index = NONE;
+
+		for (long block_index = 0; block_index < scenario->structure_bsp_references.count; block_index++)
+		{
+			scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&scenario->structure_bsp_references, block_index, scenario_structure_bsp_reference);
+			structure_bsp *reference_structure = (structure_bsp *)tag_get(STRUCTURE_BSP_TAG, reference->structure_bsp.index);
+
+			if (structure == reference_structure)
+			{
+				structure_bsp_block_index = block_index;
+			}
+		}
+
+		scenario_structure_bsp_reference *reference = TAG_BLOCK_GET_ELEMENT(&scenario->structure_bsp_references, structure_bsp_block_index, scenario_structure_bsp_reference);
+		structure_lightmap *lightmap = (structure_lightmap *)tag_get(STRUCTURE_LIGHTMAP_TAG, reference->structure_lightmap.index);
+		structure_lightmap_group *lightmap_group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+		structure_lightmap_scenery_object *scenery_object = TAG_BLOCK_GET_ELEMENT(&lightmap_group->scenery_objects, object_index, structure_lightmap_scenery_object);
+
+		if (precache_mode != _predicted_resource_precache_low)
+		{
+			for (long section_index = 0; section_index < scenery_object->sections.count; section_index++)
+			{
+				structure_lightmap_section *section = TAG_BLOCK_GET_ELEMENT(&scenery_object->sections, section_index, structure_lightmap_section);
+
+				geometry_cache_predict(&section->block_info);
+			}
+		}
+		else
+		{
+			render_model_definition *render_model = (render_model_definition *)tag_get(RENDER_MODEL_DEFINITION_TAG, render_model_index);
+
+			for (long region_index = 0; region_index < render_model->regions.count; region_index++)
+			{
+				render_model_region *region = TAG_BLOCK_GET_ELEMENT(&render_model->regions, region_index, render_model_region);
+
+				for (long permutation_index = 0; permutation_index < region->permutations.count; permutation_index++)
+				{
+					render_model_permutation *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations, permutation_index, render_model_permutation);
+					long super_low_section_index = permutation->section_indices[_geometry_detail_super_low];
+
+					for (long section_index = 0; section_index < scenery_object->sections.count; section_index++)
+					{
+						structure_lightmap_section *section = TAG_BLOCK_GET_ELEMENT(&scenery_object->sections, section_index, structure_lightmap_section);
+
+						if (section->section_index == super_low_section_index)
+						{
+							geometry_cache_predict(&section->block_info);
+							break;
+						}
+					}
+				}
+			}
 		}
 	}
 }

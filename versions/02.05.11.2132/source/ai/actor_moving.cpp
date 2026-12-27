@@ -129,6 +129,7 @@ void actor_destination_update(long actor_index)
 			{
 				actor_path_clear(actor_index);
 			}
+#ifdef DEBUG
 			else if (ai_debug.print_unfinished_paths)
 			{
 				char actorbuf[512];
@@ -136,6 +137,7 @@ void actor_destination_update(long actor_index)
 				ai_debug_describe_actor(actor_index, NONE, true, actorbuf, sizeof(actorbuf));
 				error(_error_silent, "%s: fell off end of unfinished path %d/%d", actorbuf, actor->control.path.path.step_count, MAXIMUM_SMOOTHED_PATH_STEPS);
 			}
+#endif
 		}
 	}
 
@@ -497,24 +499,32 @@ bool actor_move_to_point(long actor_index, real_point3d *destination, long secto
 	match_assert(THIS_FILE, 605, destination);
 	match_assert(THIS_FILE, 606, sector_index != NONE);
 
-	actor_set_current_firing_position(actor_index, FP_REF_NONE);
-	actor_set_dormant(actor_index, false);
+	if (sector_index != NONE && destination)
+	{
+		actor_set_current_firing_position(actor_index, FP_REF_NONE);
+		actor_set_dormant(actor_index, false);
 
-	if (actor->control.path.destination_orders.destination_type != _destination_raw_location ||
-		actor->control.path.destination_orders.raw.sector_index != sector_index ||
-		distance_squared3d(destination, &actor->control.path.destination_orders.raw.point) > 0.1f * 0.1f)
-	{
-		actor->orders.move.destination.destination_type = _destination_raw_location;
-		actor->orders.move.destination.keep_moving = keep_moving;
-		actor->orders.move.destination.raw.point = *destination;
-		actor->orders.move.destination.raw.sector_index = sector_index;
-		actor->orders.move.destination.ignore_target_object_index = ignore_target_object_index;
-		actor->control.path.destination_orders = actor->orders.move.destination;
-		success = actor_path_refresh(actor_index, true, NULL);
+		if (actor->control.path.destination_orders.destination_type != _destination_raw_location ||
+			actor->control.path.destination_orders.raw.sector_index != sector_index ||
+			distance_squared3d(destination, &actor->control.path.destination_orders.raw.point) > 0.1f * 0.1f)
+		{
+			actor->orders.move.destination.destination_type = _destination_raw_location;
+			actor->orders.move.destination.keep_moving = keep_moving;
+			actor->orders.move.destination.raw.point = *destination;
+			actor->orders.move.destination.raw.sector_index = sector_index;
+			actor->orders.move.destination.ignore_target_object_index = ignore_target_object_index;
+			actor->control.path.destination_orders = actor->orders.move.destination;
+			success = actor_path_refresh(actor_index, true, NULL);
+		}
+		else if (actor->meta.timeslice && !actor->control.path.refreshed_this_tick)
+		{
+			success = actor_path_refresh(actor_index, false, NULL);
+		}
 	}
-	else if (actor->meta.timeslice && !actor->control.path.refreshed_this_tick)
+	else
 	{
-		success = actor_path_refresh(actor_index, false, NULL);
+		actor_path_clear(actor_index);
+		success = false;
 	}
 
 	return success;
@@ -1189,10 +1199,12 @@ void actor_move_calculate_movement(long actor_index, real_vector3d const *desire
 				*movement_thwarted = true;
 			}
 
+#ifdef DEBUG
 			if (!game_is_networked() && ai_debug.oversteer_disable)
 			{
 				oversteer_minimum_angle = oversteer_maximum_angle = 0.0f;
 			}
+#endif
 
 			if (steering_maximum_angle > 0.0f || oversteer_maximum_angle > 0.0f)
 			{
@@ -1233,32 +1245,40 @@ void actor_move_calculate_movement(long actor_index, real_vector3d const *desire
 					if (actor->control.face_exactly && steering_angle > oversteer_minimum_angle)
 					{
 						actor->control.face_exactly_oversteer_angle = MIN(steering_angle, oversteer_maximum_angle);
+#ifdef DEBUG
 						if (ai_debug.print_oversteer)
 						{
 							console_printf("steer %.4f (set oversteer %.4f)", steering_angle, actor->control.face_exactly_oversteer_angle);
 						}
+#endif
 					}
+#ifdef DEBUG
 					else if (ai_debug.print_oversteer)
 					{
 						console_printf("steer %.4f", steering_angle);
 					}
+#endif
 				}
 				else if (actor->control.face_exactly_oversteer_angle > 0.0f)
 				{
 					if (steering_angle < oversteer_minimum_angle)
 					{
+#ifdef DEBUG
 						if (ai_debug.print_oversteer)
 						{
 							console_printf("steer %.4f < %.4f - clear oversteer %.4f", steering_angle, oversteer_minimum_angle, actor->control.face_exactly_oversteer_angle);
 						}
+#endif
 						actor->control.face_exactly_oversteer_angle = 0.0f;
 					}
 					else
 					{
+#ifdef DEBUG
 						if (ai_debug.print_oversteer)
 						{
 							console_printf("steer %.4f - oversteer to %.4f", steering_angle, actor->control.face_exactly_oversteer_angle);
 						}
+#endif
 						steering_angle = actor->control.face_exactly_oversteer_angle;
 					}
 				}
@@ -1274,10 +1294,12 @@ void actor_move_calculate_movement(long actor_index, real_vector3d const *desire
 						if (normalize3d(&rotation_axis) > 0.0f)
 						{
 							rotate_vector_about_axis(&facing_vector, &rotation_axis, sine(angle_delta), cosine(angle_delta));
+#ifdef DEBUG
 							if (ai_debug.print_oversteer)
 							{
 								console_printf("adjust angle %.4f -> %.4f (%.4f)", current_angle, steering_angle, angle_delta);
 							}
+#endif
 						}
 					}
 				}
@@ -1296,11 +1318,14 @@ void actor_move_calculate_movement(long actor_index, real_vector3d const *desire
 
 	if (actor->input.vehicle_index == NONE)
 	{
+#ifdef DEBUG
 		if (!game_is_networked() && ai_debug.force_crouch)
 		{
 			crouch = true;
 		}
-		else if (actor_path_has_path(actor_index) && actor->control.path.destination_original_distance >= 0.0f)
+		else
+#endif
+		if (actor_path_has_path(actor_index) && actor->control.path.destination_original_distance >= 0.0f)
 		{
 			crouch = actor->orders.move.moving_crouch;
 		}
@@ -1460,7 +1485,8 @@ bool actor_path_refresh(long actor_index, bool new_destination, path_state *cach
 	}
 	else if (actor->control.path.destination_orders.destination_type == _destination_none ||
 		actor->control.path.destination_orders.destination_type == _destination_halt ||
-		(actor->control.path.destination_orders.destination_type == _destination_firing_position && actor->firing_positions.moved_away_from_firing_position))
+		(actor->control.path.destination_orders.destination_type == _destination_firing_position && actor->firing_positions.moved_away_from_firing_position) ||
+		actor->orders.move.scripted_disallow_movement)
 	{
 		actor_path_clear(actor_index);
 	}
@@ -1561,6 +1587,7 @@ bool actor_path_refresh(long actor_index, bool new_destination, path_state *cach
 					real current_distance = distance3d(&actor->input.position.body_position, &actor->control.path.destination.point);
 
 					{
+#ifdef DEBUG
 						actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 
 						actor_debug->last_path_refresh = game_time_get();
@@ -1568,6 +1595,7 @@ bool actor_path_refresh(long actor_index, bool new_destination, path_state *cach
 						{
 							/* built a path twice in one tick */
 						}
+#endif
 						ai_globals->built_path_this_tick = true;
 					}
 
@@ -1899,10 +1927,12 @@ real actor_moving_vehicle_round_turn(long actor_index, short type, real_point2d 
 		goto done;
 	}
 
+#ifdef DEBUG
 	round_turn_center.x = center.x;
 	round_turn_center.y = center.y;
 	round_turn_center.z = actor->input.position.body_position.z;
 	round_turn_radius = ideal_turning_radius;
+#endif
 
 	if (true)
 	{
@@ -1923,6 +1953,7 @@ real actor_moving_vehicle_round_turn(long actor_index, short type, real_point2d 
 			distance_to_orthogonal = dot_product2d(&v1, (real_vector2d const *)&aim_point) - d_forward;
 		}
 
+#ifdef DEBUG
 		valid_ideal_round_turn = true;
 		round_turn_center.x = center.x;
 		round_turn_center.y = center.y;
@@ -1930,6 +1961,7 @@ real actor_moving_vehicle_round_turn(long actor_index, short type, real_point2d 
 		round_turn_radius = ideal_turning_radius;
 		point_from_line2d(&aim_point, &left_v1, 0.5f * distance_to_v1, (real_point2d *)&ideal_round_aim_point);
 		ideal_round_aim_point.z = actor->input.position.body_position.z;
+#endif
 
 		if (distance_to_orthogonal > 0.11f * ideal_turning_radius)
 		{
@@ -1954,10 +1986,12 @@ real actor_moving_vehicle_round_turn(long actor_index, short type, real_point2d 
 		real distance_to_turn_point;
 		pathfinding_test_pill2d_result collision_result;
 
+#ifdef DEBUG
 		valid_round_turn = true;
 		round_aim_point.x = aim_point.x;
 		round_aim_point.y = aim_point.y;
 		round_aim_point.z = actor->input.position.body_position.z;
+#endif
 
 		vector_from_points2d(position, &aim_point, &vector_to_turn_point);
 		distance_to_turn_point = normalize2d(&vector_to_turn_point);
@@ -1965,15 +1999,19 @@ real actor_moving_vehicle_round_turn(long actor_index, short type, real_point2d 
 		if (actor->input.pathfinding_surface_index != NONE &&
 			pathfinding_test_pill2d(global_pathfinding_data_get(), false, obstacles, NONE, position, actor->input.pathfinding_sector_index, NONE, &vector_to_turn_point, vehicle_definition->vehicle.ai_pathfinding_radius, distance_to_turn_point, false, false, false, &collision_result))
 		{
+#ifdef DEBUG
 			point_from_line2d(position, &vector_to_turn_point, collision_result.distance, (real_point2d *)&round_turn_collision_point);
 			round_turn_collision_point.z = actor->input.position.body_position.z;
 			round_turn_collision_valid = true;
+#endif
 		}
 		else
 		{
 			real cos_angle;
 
+#ifdef DEBUG
 			round_turn_collision_valid = false;
+#endif
 			cos_angle = dot_product2d(&vector_to_turn_point, &v1);
 			rounding_correction = arccosine(cos_angle > 1.0f ? 1.0 : cos_angle);
 			if (left_turn_ahead)
@@ -2066,10 +2104,12 @@ real actor_moving_vehicle_desired_speed(long actor_index, real_point2d const *po
 
 	desired_speed *= skid_attenuation * MIN(direction_attenuation, MIN(waypoint_attenuation, goal_attenuation));
 
+#ifdef DEBUG
 	debug_throttle_turn_attenuation = waypoint_attenuation;
 	debug_throttle_direction_attenuation = direction_attenuation;
 	debug_throttle_goal_attenuation = goal_attenuation;
 	debug_throttle_desired_speed = desired_speed;
+#endif
 
 	return desired_speed;
 }
