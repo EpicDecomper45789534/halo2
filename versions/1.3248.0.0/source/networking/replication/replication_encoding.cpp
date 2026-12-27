@@ -12,6 +12,9 @@
 #include "units/unit_control.h"
 #include "units/units.h"
 
+/* Motions are cleared with the CRT memory intrinsic. */
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\replication\\replication_encoding.cpp"
@@ -23,6 +26,8 @@ enum
 
 /* ---------- prototypes */
 
+void simulation_gamestate_index_encode(c_bitstream *packet, long gamestate_index);
+void simulation_gamestate_index_decode(c_bitstream *packet, long *gamestate_index);
 bool predicted_aim_assist_compare(s_player_predicted_aim_assist const *aim_assist1, s_player_predicted_aim_assist *aim_assist2);
 
 /* ---------- globals */
@@ -34,6 +39,83 @@ static real const k_object_angular_velocity_magnitude_maximum = 30.0f;
 static real const k_object_angular_velocity_magnitude_minimum = 0.03f;
 
 /* ---------- public code */
+
+void player_motion_encode(c_bitstream *packet, s_player_motion const *motion)
+{
+	match_assert(THIS_FILE, 45, packet);
+	match_assert(THIS_FILE, 46, motion);
+	match_assert(THIS_FILE, 47, player_motion_valid(motion));
+
+	packet->write_quantized_real("yaw", motion->desired_facing_angles.yaw, 0.0f, 2.0f * _pi, 13, false);
+	packet->write_quantized_real("pitch", motion->desired_facing_angles.pitch, -_pi, _pi, 12, false);
+	packet->write_quantized_real("throttle-x", motion->throttle.i, -1.0f, 1.0f, 5, true);
+	packet->write_quantized_real("throttle-y", motion->throttle.j, -1.0f, 1.0f, 5, true);
+	packet->write_bool("motion-flags-exist", motion->motion_flags != 0);
+	if (motion->motion_flags != 0)
+	{
+		packet->write_integer("motion-flags", motion->motion_flags, k_player_motion_flag_count);
+	}
+	packet->write_integer("weapon-set-identifier", motion->weapon_set.set_identifier + 1, 5);
+	packet->write_integer("primary-weapon-index", motion->weapon_set.weapon_indices[0] + 1, 3);
+	packet->write_integer("secondary-weapon-index", motion->weapon_set.weapon_indices[1] + 1, 3);
+	packet->write_integer("zoom-level", motion->zoom_level + 1, 2);
+	packet->write_bool("primary-predicted-fire-primary", motion->predicted_weapon_fire[0][0]);
+	packet->write_bool("primary-predicted-fire-secondary", motion->predicted_weapon_fire[0][1]);
+	packet->write_bool("secondary-predicted-fire-primary", motion->predicted_weapon_fire[1][0]);
+	packet->write_bool("secondary-predicted-fire-secondary", motion->predicted_weapon_fire[1][1]);
+	packet->write_bool("predicted-aim-assist-exists", motion->predicted_aim_assist_valid);
+	if (motion->predicted_aim_assist_valid)
+	{
+		predicted_aim_assist_encode(packet, &motion->predicted_aim_assist);
+	}
+	packet->write_bool("weapon-fire-empty-primary", motion->weapon_fire_empty[0]);
+	packet->write_bool("weapon-fire-empty-secondary", motion->weapon_fire_empty[1]);
+	packet->write_bool("motion-sensor-velocity-threshold-exceeded", motion->player_velocity_exceeds_motion_sensor_threshold);
+}
+
+bool player_motion_decode(c_bitstream *packet, s_player_motion *motion)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 98, packet);
+	match_assert(THIS_FILE, 99, motion);
+
+	memset(motion, 0, sizeof(*motion));
+	motion->predicted_aim_assist.primary_autoaim_level = 0.0f;
+	motion->predicted_aim_assist.secondary_autoaim_level = 0.0f;
+	motion->predicted_aim_assist.entity_index = NONE;
+	motion->predicted_aim_assist.model_target_index = NONE;
+
+	motion->desired_facing_angles.yaw = packet->read_quantized_real("yaw", 0.0f, 2.0f * _pi, 13, false);
+	motion->desired_facing_angles.pitch = packet->read_quantized_real("pitch", -_pi, _pi, 12, false);
+	motion->throttle.i = packet->read_quantized_real("throttle-x", -1.0f, 1.0f, 5, true);
+	motion->throttle.j = packet->read_quantized_real("throttle-y", -1.0f, 1.0f, 5, true);
+	if (packet->read_bool("motion-flags-exist"))
+	{
+		motion->motion_flags = static_cast<word>(packet->read_integer("motion-flags", k_player_motion_flag_count));
+	}
+	motion->weapon_set.set_identifier = static_cast<short>(packet->read_integer("weapon-set-identifier", 5) - 1);
+	motion->weapon_set.weapon_indices[0] = static_cast<char>(packet->read_integer("primary-weapon-index", 3) - 1);
+	motion->weapon_set.weapon_indices[1] = static_cast<char>(packet->read_integer("secondary-weapon-index", 3) - 1);
+	motion->zoom_level = static_cast<short>(packet->read_integer("zoom-level", 2) - 1);
+	motion->predicted_weapon_fire[0][0] = packet->read_bool("primary-predicted-fire-primary");
+	motion->predicted_weapon_fire[0][1] = packet->read_bool("primary-predicted-fire-secondary");
+	motion->predicted_weapon_fire[1][0] = packet->read_bool("secondary-predicted-fire-primary");
+	motion->predicted_weapon_fire[1][1] = packet->read_bool("secondary-predicted-fire-secondary");
+	motion->predicted_aim_assist_valid = packet->read_bool("predicted-aim-assist-exists");
+	if (motion->predicted_aim_assist_valid)
+	{
+		bool aim_assist_success = predicted_aim_assist_decode(packet, &motion->predicted_aim_assist);
+		success = success && aim_assist_success;
+	}
+	motion->weapon_fire_empty[0] = packet->read_bool("weapon-fire-empty-primary");
+	motion->weapon_fire_empty[1] = packet->read_bool("weapon-fire-empty-secondary");
+	motion->player_velocity_exceeds_motion_sensor_threshold = packet->read_bool("motion-sensor-velocity-threshold-exceeded");
+
+	success = success && player_motion_valid(motion);
+
+	return success;
+}
 
 bool player_motion_compare(s_player_motion const *motion1, s_player_motion *motion2)
 {
@@ -55,6 +137,24 @@ bool player_motion_compare(s_player_motion const *motion1, s_player_motion *moti
 	}
 
 	return motions_equal;
+}
+
+bool player_motion_valid(s_player_motion const *motion)
+{
+	bool valid = true;
+
+	valid = valid && motion != NULL;
+	valid = valid && valid_real_euler_angles2d(&motion->desired_facing_angles);
+	valid = valid && valid_real_vector2d(&motion->throttle);
+	valid = valid && (real)fabs(motion->throttle.i) <= 1.0f;
+	valid = valid && (real)fabs(motion->throttle.j) <= 1.0f;
+	valid = valid && !((k_player_motion_flag_count < SIZEOF_BITS(motion->motion_flags)) && ((motion->motion_flags >> k_player_motion_flag_count) != 0));
+	valid = valid && (motion->weapon_set.weapon_indices[0] == NONE || (motion->weapon_set.weapon_indices[0] >= 0 && motion->weapon_set.weapon_indices[0] < k_maximum_weapons_per_unit));
+	valid = valid && (motion->weapon_set.weapon_indices[1] == NONE || (motion->weapon_set.weapon_indices[1] >= 0 && motion->weapon_set.weapon_indices[1] < k_maximum_weapons_per_unit));
+	valid = valid && (motion->weapon_set.weapon_indices[0] == NONE || motion->weapon_set.weapon_indices[0] != motion->weapon_set.weapon_indices[1]);
+	valid = valid && (motion->zoom_level == NONE || (motion->zoom_level >= 0 && motion->zoom_level < k_maximum_weapon_zoom_levels));
+
+	return valid;
 }
 
 void predicted_aim_assist_encode(c_bitstream *packet, s_player_predicted_aim_assist const *aim_assist)
@@ -85,6 +185,32 @@ void predicted_aim_assist_encode(c_bitstream *packet, s_player_predicted_aim_ass
 	}
 }
 
+bool predicted_aim_assist_decode(c_bitstream *packet, s_player_predicted_aim_assist *aim_assist)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 270, packet);
+	match_assert(THIS_FILE, 271, aim_assist);
+
+	memset(aim_assist, 0, sizeof(*aim_assist));
+	aim_assist->entity_index = NONE;
+	aim_assist->model_target_index = NONE;
+
+	if (packet->read_bool("predicted-aim-assist"))
+	{
+		aim_assist->primary_autoaim_level = packet->read_quantized_real("primary-autoaim-level", k_player_action_autoaim_level_minimum, 1.0f, 4, false);
+		aim_assist->secondary_autoaim_level = packet->read_quantized_real("secondary-autoaim-level", k_player_action_autoaim_level_minimum, 1.0f, 4, false);
+		replication_entity_index_decode(packet, &aim_assist->entity_index);
+		success = success && aim_assist->entity_index != NONE;
+		if (packet->read_bool("model-target-exists"))
+		{
+			aim_assist->model_target_index = packet->read_integer("model-target", 5);
+		}
+	}
+
+	return success;
+}
+
 bool predicted_aim_assist_compare(s_player_predicted_aim_assist const *aim_assist1, s_player_predicted_aim_assist *aim_assist2)
 {
 	bool aim_assists_equal = true;
@@ -102,4 +228,104 @@ bool predicted_aim_assist_compare(s_player_predicted_aim_assist const *aim_assis
 	}
 
 	return aim_assists_equal;
+}
+
+void player_prediction_encode(c_bitstream *packet, s_player_prediction const *prediction, bool use_entity_index)
+{
+	match_assert(THIS_FILE, 336, packet);
+	match_assert(THIS_FILE, 337, prediction);
+
+	if (use_entity_index)
+	{
+		match_assert(THIS_FILE, 341, prediction->predicted_entity_index != NONE);
+		replication_entity_index_encode(packet, prediction->predicted_entity_index);
+	}
+	else
+	{
+		packet->write_bool("predicted-gamestate-valid", prediction->predicted_gamestate_index != NONE);
+		if (prediction->predicted_gamestate_index != NONE)
+		{
+			simulation_gamestate_index_encode(packet, prediction->predicted_gamestate_index);
+		}
+	}
+
+	simulation_write_quantized_position(packet, &prediction->position, 16, false);
+	packet->write_axes("prediction-axes", &prediction->forward, &prediction->up);
+
+	{
+		real_vector3d limited_translational_velocity = prediction->translational_velocity;
+		limit3d(&limited_translational_velocity, k_object_translational_velocity_magnitude_maximum);
+		packet->write_vector("prediction-translational-velocity", &limited_translational_velocity, k_object_translational_velocity_magnitude_minimum, k_object_translational_velocity_magnitude_maximum, 10);
+	}
+
+	{
+		real_vector3d limited_angular_velocity = prediction->angular_velocity;
+		limit3d(&limited_angular_velocity, k_object_angular_velocity_magnitude_maximum);
+		packet->write_vector("prediction-angular-velocity", &limited_angular_velocity, k_object_angular_velocity_magnitude_minimum, k_object_angular_velocity_magnitude_maximum, 8);
+	}
+}
+
+bool player_prediction_decode(c_bitstream *packet, s_player_prediction *prediction, bool use_entity_index)
+{
+	bool success = true;
+
+	match_assert(THIS_FILE, 388, packet);
+	match_assert(THIS_FILE, 389, prediction);
+
+
+	if (use_entity_index)
+	{
+		replication_entity_index_decode(packet, &prediction->predicted_entity_index);
+	}
+	else if (packet->read_bool("predicted-gamestate-valid"))
+	{
+		simulation_gamestate_index_decode(packet, &prediction->predicted_gamestate_index);
+	}
+	else
+	{
+		prediction->predicted_gamestate_index = NONE;
+	}
+
+	simulation_read_quantized_position(packet, &prediction->position, 16);
+	packet->read_axes("prediction-axes", &prediction->forward, &prediction->up);
+	packet->read_vector("prediction-translational-velocity", &prediction->translational_velocity, k_object_translational_velocity_magnitude_minimum, k_object_translational_velocity_magnitude_maximum, 10);
+	packet->read_vector("prediction-angular-velocity", &prediction->angular_velocity, k_object_angular_velocity_magnitude_minimum, k_object_angular_velocity_magnitude_maximum, 8);
+
+	success = success && player_prediction_valid(prediction);
+
+	return success;
+}
+
+bool player_prediction_valid(s_player_prediction const *prediction)
+{
+	bool valid = true;
+
+	valid = valid && prediction != NULL;
+	valid = valid && prediction->predicted_entity_index != NONE;
+	valid = valid && valid_real_point3d(&prediction->position);
+	valid = valid && valid_real_vector3d_axes2(&prediction->forward, &prediction->up);
+	valid = valid && valid_real_vector3d(&prediction->translational_velocity);
+	valid = valid && valid_real_vector3d(&prediction->angular_velocity);
+
+	return valid;
+}
+
+bool prediction_vector_compare(real const *vector_1, real const *vector_2)
+{
+	match_assert(THIS_FILE, 434, vector_1);
+	match_assert(THIS_FILE, 435, vector_2);
+
+	return vector_1[0] == vector_2[0] && vector_1[1] == vector_2[1] && vector_1[2] == vector_2[2];
+}
+
+bool player_prediction_compare(s_player_prediction const *prediction_1, s_player_prediction const *prediction_2)
+{
+	match_assert(THIS_FILE, 448, prediction_1);
+	match_assert(THIS_FILE, 449, prediction_2);
+
+	return prediction_vector_compare(prediction_1->angular_velocity.n, prediction_2->angular_velocity.n) &&
+		prediction_vector_compare(prediction_1->forward.n, prediction_2->forward.n) &&
+		prediction_vector_compare(prediction_1->position.n, prediction_2->position.n) &&
+		prediction_vector_compare(prediction_1->translational_velocity.n, prediction_2->translational_velocity.n) &&
+		prediction_vector_compare(prediction_1->up.n, prediction_2->up.n);
 }
