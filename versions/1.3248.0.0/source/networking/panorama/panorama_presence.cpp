@@ -35,7 +35,7 @@ enum
 
 extern "C"
 {
-	unsigned long __stdcall XUserSetContext(unsigned long user_index, unsigned long context_id, unsigned long context_value);
+	void __stdcall XUserSetContext(unsigned long user_index, unsigned long context_id, unsigned long context_value);
 }
 
 /* ---------- public code */

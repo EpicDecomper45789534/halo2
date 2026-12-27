@@ -148,6 +148,105 @@ bool c_panorama_user_history::download_pending(void) const
 	return m_download_pending;
 }
 
+void c_panorama_user_history::handle_multiplayer_map_loaded(e_map_id map_id, s_map_id const *custom_map_id, s_game_variant const *game_variant)
+{
+	bool found = false;
+
+	if (!m_signed_in)
+	{
+		NETWORK_EVENT(_network_event_level_verbose, ("user history: failed to add game because user is not signed into Live"));
+	}
+	else if (!m_have_query_results)
+	{
+		NETWORK_EVENT(_network_event_level_error, ("user history: failed to add game because previous history not available"));
+	}
+	else
+	{
+		match_assert(THIS_FILE, 193, custom_map_id!=NULL);
+		match_assert(THIS_FILE, 194, game_variant!=NULL);
+		match_assert(THIS_FILE, 195, m_have_query_results);
+		match_assert(THIS_FILE, 196, !m_download_pending);
+
+		for (long game_type_index = 0; game_type_index < k_number_of_game_engine_types; game_type_index++)
+		{
+			m_local_history_block.game_type_histories[game_type_index] <<= 1;
+			match_assert(THIS_FILE, 206, (m_local_history_block.game_type_histories[game_type_index] & 0x1) == 0);
+		}
+		m_local_history_block.game_type_histories[game_variant->game_engine_index] |= 0x1;
+
+		for (long map_index = 0; map_index < m_local_history_block.map_history_count; map_index++)
+		{
+			s_panorama_map_history *map_history = &m_local_history_block.map_histories[map_index];
+
+			map_history->games <<= 1;
+			/* the parenthesis stands in the wrong place: maps of the user are never equal */
+			if (map_history->map_id == map_id)
+			{
+				if (map_history->map_id != NONE || memcmp(&map_history->custom_map_id.hash, &custom_map_id->hash, sizeof(crypto_hash) == 0))
+				{
+					map_history->games |= 0x1;
+					found = true;
+				}
+			}
+			else if (map_history->games == 0)
+			{
+				long bytes_to_move = (m_local_history_block.map_history_count - map_index - 1) * sizeof(s_panorama_map_history);
+
+				match_assert(THIS_FILE, 233, bytes_to_move >= 0);
+				if (bytes_to_move > 0)
+				{
+					memmove(map_history, &m_local_history_block.map_histories[map_index + 1], bytes_to_move);
+					memset(&m_local_history_block.map_histories[m_local_history_block.map_history_count], 0, sizeof(s_panorama_map_history));
+					map_index--;
+				}
+				m_local_history_block.map_history_count--;
+			}
+		}
+
+		if (!found)
+		{
+			if (m_local_history_block.map_history_count >= k_max_history_entry_count)
+			{
+				long oldest_map_index = 0;
+				long oldest_games = 0;
+
+				for (long map_index = 0; map_index < k_max_history_entry_count; map_index++)
+				{
+					s_panorama_map_history const *map_history = &m_local_history_block.map_histories[map_index];
+
+					if (map_history->games > oldest_games)
+					{
+						oldest_map_index = map_index;
+						oldest_games = map_history->games;
+					}
+				}
+
+				m_local_history_block.map_history_count = k_max_history_entry_count;
+
+				long bytes_to_move = (k_max_history_entry_count - oldest_map_index - 1) * sizeof(s_panorama_map_history);
+				s_panorama_map_history *oldest_map_history = &m_local_history_block.map_histories[oldest_map_index];
+				match_assert(THIS_FILE, 273, bytes_to_move >= 0);
+				if (bytes_to_move > 0)
+				{
+					memmove(oldest_map_history, &m_local_history_block.map_histories[oldest_map_index + 1], bytes_to_move);
+					memset(&m_local_history_block.map_histories[m_local_history_block.map_history_count], 0, sizeof(s_panorama_map_history));
+				}
+				m_local_history_block.map_history_count--;
+			}
+
+			match_assert(THIS_FILE, 282, m_local_history_block.map_history_count < k_max_history_entry_count);
+
+			m_local_history_block.map_histories[m_local_history_block.map_history_count].map_id = map_id;
+			m_local_history_block.map_histories[m_local_history_block.map_history_count].custom_map_id = *custom_map_id;
+			m_local_history_block.map_histories[m_local_history_block.map_history_count].games = 0x1;
+			m_local_history_block.map_history_count++;
+		}
+
+		cancel_upload();
+		start_upload();
+	}
+}
+
 bool c_panorama_user_history::add_campaign_map(e_map_id map_id, short difficulty, short *lowest_difficulty)
 {
 	bool new_difficulty_valid = false;
