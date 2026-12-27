@@ -1,5 +1,6 @@
 /* ---------- headers */
 
+#include "bitmaps/bitmaps_inlines.h"
 #include "cseries/cseries.h"
 #include "math/color_math.h"
 #include "math/real_math.h"
@@ -211,6 +212,41 @@ void rasterizer_dof_bloom_color(real_rgb_color const *color0, real_rgb_color con
 	}
 }
 
+static void filter_copy(
+	c_filter_pass const *filter,
+	bool skip_filter,
+	real filter_scale_x,
+	real filter_scale_y,
+	long source,
+	long destination,
+	real source_scale,
+	real destination_scale,
+	long mode,
+	real_rgb_color const *color0,
+	real_rgb_color const *color1,
+	real_rgb_color const *color2,
+	real_rgb_color const *color3)
+{
+	s_filter_pass_parameters parameters= { filter, skip_filter, filter_scale_x, filter_scale_y, source, destination, source_scale, destination_scale, color0, color1, color2, color3 };
+	real_rectangle2d bounds;
+	fullscreen_quad_callback setup;
+
+	set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
+	switch (mode)
+	{
+		case 0:
+			setup= filter_copy_pass_setup;
+			break;
+		case 1:
+			setup= bloom_extract_pass_setup;
+			break;
+		default:
+			setup= bloom_composite_pass_setup;
+			break;
+	}
+	rasterizer_draw_fullscreen_quad(&bounds, setup, filter_copy_pass_get_register, NULL, &parameters);
+}
+
 static void rasterizer_dof_supablur(
 	real amount,
 	long iteration_count,
@@ -244,13 +280,14 @@ static void rasterizer_dof_supablur(
 		real blend= (amount - start_amount) / (end_amount - start_amount);
 		bool last_iteration= false;
 
-		if (blend >= 1.0f || iteration_index == iteration_count - 1)
+		if (blend <= 1.0f || iteration_index == iteration_count - 1)
 		{
 			last_iteration= true;
 		}
 
 		long const subpass_count= 2;
-		for (long step_index= 0; step_index < subpass_count; step_index++)
+		long step_index;
+		for (step_index= 0; step_index < subpass_count; step_index++)
 		{
 			bool first_step= iteration_index == 0 && step_index == 0;
 			bool last_step= last_iteration && step_index > 0;
@@ -318,41 +355,6 @@ inline void c_filter_pass::scale(real scale)
 		samples[i].x= scale * samples[i].x;
 		samples[i].y= scale * samples[i].y;
 	}
-}
-
-static void filter_copy(
-	c_filter_pass const *filter,
-	bool skip_filter,
-	real filter_scale_x,
-	real filter_scale_y,
-	long source,
-	long destination,
-	real source_scale,
-	real destination_scale,
-	long mode,
-	real_rgb_color const *color0,
-	real_rgb_color const *color1,
-	real_rgb_color const *color2,
-	real_rgb_color const *color3)
-{
-	s_filter_pass_parameters parameters= { filter, skip_filter, filter_scale_x, filter_scale_y, source, destination, source_scale, destination_scale, color0, color1, color2, color3 };
-	real_rectangle2d bounds;
-	fullscreen_quad_callback setup;
-
-	set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
-	switch (mode)
-	{
-		case 0:
-			setup= filter_copy_pass_setup;
-			break;
-		case 1:
-			setup= bloom_extract_pass_setup;
-			break;
-		default:
-			setup= bloom_composite_pass_setup;
-			break;
-	}
-	rasterizer_draw_fullscreen_quad(&bounds, setup, filter_copy_pass_get_register, NULL, &parameters);
 }
 
 static bool filter_copy_pass_setup(void *data)
@@ -451,8 +453,9 @@ static bool bloom_extract_pass_setup(void *data)
 	pixel_shader.definition.PSRGBOutputs[6]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_V0, PS_COMBINEROUTPUT_SHIFTRIGHT_1);
 	pixel_shader.definition.PSRGBInputs[7]= PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R1, PS_REGISTER_ONE);
 	pixel_shader.definition.PSRGBOutputs[7]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTRIGHT_1);
-	pixel_shader.definition.PSFinalCombinerConstant0= D3DCOLOR_ARGB(0, real_to_long_round(parameters->color0->red * 255.0f) & 0xff, real_to_long_round(parameters->color0->green * 255.0f) & 0xff, real_to_long_round(parameters->color0->blue * 255.0f) & 0xff);
+	pixel_shader.definition.PSFinalCombinerConstant0= real_rgb_color_to_pixel32(parameters->color0);
 	pixel_shader.definition.PSFinalCombinerInputsABCD= PS_COMBINERINPUTS(PS_REGISTER_C0, PS_REGISTER_R0, PS_REGISTER_V0, PS_REGISTER_ZERO);
+	pixel_shader.definition.PSFinalCombinerInputsEFG= 0;
 	rasterizer_submit_pixel_shader(&pixel_shader);
 
 	return true;
@@ -462,61 +465,78 @@ static bool bloom_composite_pass_setup(void *data)
 {
 	s_filter_pass_parameters const *parameters= (s_filter_pass_parameters const *)data;
 
-	rasterizer_set_target((short)parameters->destination, 0, true);
-	rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_fullscreen_quad);
-
-	for (long stage= 0; stage < k_filter_sample_count; stage++)
+	if (true)
 	{
-		rasterizer_set_target_as_texture((short)stage, (short)parameters->source, 0);
-		rasterizer_set_texture_stage_usage(stage, _texture_stage_usage_target_linear);
-	}
+		rasterizer_set_target((short)parameters->destination, 0, true);
+		rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_fullscreen_quad);
 
-	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
-	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
-	rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-	rasterizer_submit_renderstate(D3DRS_SRCBLEND, g_bloom_use_invdestcolor ? D3DBLEND_INVDESTCOLOR : D3DBLEND_CONSTANTCOLOR);
-	rasterizer_submit_renderstate(D3DRS_BLENDCOLOR, real_rgb_color_to_pixel32(parameters->color3));
-	rasterizer_submit_renderstate(D3DRS_DESTBLEND, global_frame_parameters.frame_type == 6 ? D3DBLEND_ZERO : D3DBLEND_ONE);
-	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
-	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
-	rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
-	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
-	rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		for (long stage= 0; stage < k_filter_sample_count; stage++)
+		{
+			rasterizer_set_target_as_texture((short)stage, (short)parameters->source, 0);
+			rasterizer_set_texture_stage_usage(stage, _texture_stage_usage_target_linear);
+		}
 
-	if (parameters->skip_filter)
-	{
-		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-		pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
-		pixel_shader.definition.PSCombinerCount= PS_COMBINERCOUNT(1, PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-		pixel_shader.definition.PSConstant0[0]= real_rgb_color_to_pixel32(parameters->color1);
-		pixel_shader.definition.PSRGBInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_T0, PS_REGISTER_ONE, PS_REGISTER_T0, PS_REGISTER_C0);
-		pixel_shader.definition.PSRGBOutputs[0]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
-		pixel_shader.definition.PSFinalCombinerConstant0= real_rgb_color_to_pixel32(parameters->color3);
-		pixel_shader.definition.PSFinalCombinerInputsABCD= PS_COMBINERINPUTS(PS_REGISTER_C0, PS_REGISTER_R0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		if (g_bloom_use_invdestcolor)
+		{
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_INVDESTCOLOR);
+		}
+		else
+		{
+			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_CONSTANTCOLOR);
+		}
+		rasterizer_submit_renderstate(D3DRS_BLENDCOLOR, real_rgb_color_to_pixel32(parameters->color3));
+		if (global_frame_parameters.frame_type != 6)
+		{
+			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_ONE);
+		}
+		else
+		{
+			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_ZERO);
+		}
+		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+		rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
+		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+
+		if (parameters->skip_filter)
+		{
+			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
+			pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
+			pixel_shader.definition.PSCombinerCount= PS_COMBINERCOUNT(1, PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
+			pixel_shader.definition.PSConstant0[0]= real_rgb_color_to_pixel32(parameters->color1);
+			pixel_shader.definition.PSRGBInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_T0, PS_REGISTER_ONE, PS_REGISTER_T0, PS_REGISTER_C0);
+			pixel_shader.definition.PSRGBOutputs[0]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
+			pixel_shader.definition.PSFinalCombinerConstant0= real_rgb_color_to_pixel32(parameters->color3);
+			pixel_shader.definition.PSFinalCombinerInputsABCD= PS_COMBINERINPUTS(PS_REGISTER_C0, PS_REGISTER_R0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+		}
+		else
+		{
+			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
+			pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D);
+			pixel_shader.definition.PSCombinerCount= PS_COMBINERCOUNT(6, PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
+			pixel_shader.definition.PSRGBInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_T0, PS_REGISTER_ONE, PS_REGISTER_T1, PS_REGISTER_ONE);
+			pixel_shader.definition.PSRGBOutputs[0]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTRIGHT_1);
+			pixel_shader.definition.PSRGBInputs[1]= PS_COMBINERINPUTS(PS_REGISTER_T2, PS_REGISTER_ONE, PS_REGISTER_T3, PS_REGISTER_ONE);
+			pixel_shader.definition.PSRGBOutputs[1]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_SHIFTRIGHT_1);
+			pixel_shader.definition.PSRGBInputs[2]= PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R1, PS_REGISTER_ONE);
+			pixel_shader.definition.PSRGBOutputs[2]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTRIGHT_1);
+			pixel_shader.definition.PSConstant0[3]= real_rgb_color_to_pixel32(parameters->color1);
+			pixel_shader.definition.PSRGBInputs[3]= PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R0, PS_REGISTER_C0);
+			pixel_shader.definition.PSRGBOutputs[3]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
+			pixel_shader.definition.PSRGBInputs[4]= PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_R0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			pixel_shader.definition.PSRGBOutputs[4]= PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+			pixel_shader.definition.PSRGBInputs[5]= PS_COMBINERINPUTS(PS_REGISTER_R1, PS_REGISTER_R1, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			pixel_shader.definition.PSRGBOutputs[5]= PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+			pixel_shader.definition.PSFinalCombinerConstant0= real_rgb_color_to_pixel32(parameters->color2);
+			pixel_shader.definition.PSFinalCombinerInputsABCD= PS_COMBINERINPUTS(PS_REGISTER_C0, PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_ZERO);
+		}
+		rasterizer_submit_pixel_shader(&pixel_shader);
 	}
-	else
-	{
-		csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-		pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D);
-		pixel_shader.definition.PSCombinerCount= PS_COMBINERCOUNT(6, PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-		pixel_shader.definition.PSRGBInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_T0, PS_REGISTER_ONE, PS_REGISTER_T1, PS_REGISTER_ONE);
-		pixel_shader.definition.PSRGBOutputs[0]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTRIGHT_1);
-		pixel_shader.definition.PSRGBInputs[1]= PS_COMBINERINPUTS(PS_REGISTER_T2, PS_REGISTER_ONE, PS_REGISTER_T3, PS_REGISTER_ONE);
-		pixel_shader.definition.PSRGBOutputs[1]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_SHIFTRIGHT_1);
-		pixel_shader.definition.PSRGBInputs[2]= PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R1, PS_REGISTER_ONE);
-		pixel_shader.definition.PSRGBOutputs[2]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTRIGHT_1);
-		pixel_shader.definition.PSConstant0[3]= real_rgb_color_to_pixel32(parameters->color1);
-		pixel_shader.definition.PSRGBInputs[3]= PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R0, PS_REGISTER_C0);
-		pixel_shader.definition.PSRGBOutputs[3]= PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
-		pixel_shader.definition.PSRGBInputs[4]= PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_R0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-		pixel_shader.definition.PSRGBOutputs[4]= PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-		pixel_shader.definition.PSRGBInputs[5]= PS_COMBINERINPUTS(PS_REGISTER_R1, PS_REGISTER_R1, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-		pixel_shader.definition.PSRGBOutputs[5]= PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-		pixel_shader.definition.PSFinalCombinerConstant0= real_rgb_color_to_pixel32(parameters->color2);
-		pixel_shader.definition.PSFinalCombinerInputsABCD= PS_COMBINERINPUTS(PS_REGISTER_C0, PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_ZERO);
-	}
-	rasterizer_submit_pixel_shader(&pixel_shader);
 
 	return true;
 }
@@ -726,8 +746,7 @@ static bool crossfade_pass_setup(void *data)
 	csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 	pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
 	pixel_shader.definition.PSCombinerCount= PS_COMBINERCOUNT(1, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_SAME_C0 | PS_COMBINERCOUNT_SAME_C1);
-	real alpha= (real)pow(parameters->alpha, parameters->exponent);
-	pixel_shader.definition.PSFinalCombinerConstant0= real_to_long_round(alpha * 255.0f) << 24;
+	pixel_shader.definition.PSFinalCombinerConstant0= real_alpha_to_pixel32((real)pow(parameters->alpha, parameters->exponent));
 	pixel_shader.definition.PSFinalCombinerInputsABCD= PS_COMBINERINPUTS(PS_REGISTER_T0, PS_REGISTER_C0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 	pixel_shader.definition.PSFinalCombinerInputsEFG= PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_C0 | PS_CHANNEL_ALPHA, 0);
 	rasterizer_submit_pixel_shader(&pixel_shader);

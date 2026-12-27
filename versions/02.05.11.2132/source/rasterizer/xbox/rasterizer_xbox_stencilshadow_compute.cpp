@@ -1021,20 +1021,20 @@ void rasterizer_stencilshadow_shadows_model_section_draw(void)
 
 	match_assert(THIS_FILE, 1717, global_rasterizer_state.light.valid);
 
-	if (alpha)
+	if (alpha > 0)
 	{
 		if (alpha < UNSIGNED_CHAR_MAX)
 		{
-			rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, TRUE);
+			rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, TRUE);
 			rasterizer_submit_stipple(alpha / 255.0f);
 		}
 		else
 		{
-			rasterizer_submit_renderstate(D3DRS_STIPPLEENABLE, FALSE);
+			rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, FALSE);
 		}
 	}
 
-	if (alpha)
+	if (alpha > 0)
 	{
 		region_section_indices = global_rasterizer_state.model->region_section_indices;
 

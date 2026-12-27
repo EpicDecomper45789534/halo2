@@ -6,6 +6,7 @@ NETWORK_SERVER_MANAGER.CPP
 
 #include "cseries/cseries_platform.h"
 
+#include "cache/cache_files.h"
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
@@ -41,7 +42,7 @@ enum
 {
 	SERVER_SHUTDOWN_DELAY_MILLISECONDS = 1000,
 #ifdef _XBOX
-	CLIENT_STALL_TIMEOUT_MILLISECONDS = 10000,
+	CLIENT_STALL_TIMEOUT_MILLISECONDS = 2000,
 	LEVEL_LOADING_TIMEOUT_MILLISECONDS = 15000,
 #else
 	CLIENT_STALL_TIMEOUT_MILLISECONDS = 2000,
@@ -1133,7 +1134,7 @@ void network_game_server_handle_client_update_packet(network_game_server *server
 	if (TEST_FLAG(message_packet->bits, _client_update_out_of_sync_bit) != false)
 	{
 		network_event("client machine #%d is out of sync @ game tick #%ld; switching to post-game", machine->machine_index, game_time_get());
-#ifdef _XBOX
+#if defined(_XBOX) && defined(DEBUG)
 		random_seed_debug_out_of_sync();
 #endif
 		game_engine_switch_to_postgame();
@@ -1515,12 +1516,42 @@ void network_game_server_invalidate_network_machine(network_machine *machine)
 void network_game_generate_join_game_token(byte *const join_token)
 {
 	char const join_token_seed[19] = { 'm', 'e', 's', 's', 'a', 'g', 'e', ' ', 'i', 'n', ' ', 'a', ' ', 'b', 'o', 't', 't', 'l', 'e' };
+	char const *build_stamp = "May  8 200312:35:18"; /* __DATE__ __TIME__ */
+	long stamp_length;
+	unsigned long checksum;
+	byte *checksum_bytes;
+	unsigned long i;
+	long j;
 
 	match_assert(THIS_FILE, 1782, join_token);
 
 	/* an original bug: the size is that of the pointer */
 	csmemset(join_token, 0, sizeof(join_token));
 	csmemcpy(join_token, join_token_seed, MIN(NETWORK_JOIN_GAME_TOKEN_SIZE, sizeof(join_token_seed)));
+
+	stamp_length = (long)strlen(build_stamp);
+	checksum = tag_groups_checksum();
+	checksum_bytes = (byte *)&checksum;
+
+	for (i = 0; i < sizeof(join_token); i++)
+	{
+		for (j = 0; j < stamp_length; j++)
+		{
+			join_token[i] ^= build_stamp[j];
+		}
+	}
+
+	j = 0;
+	i = 0;
+	do
+	{
+		join_token[i] ^= checksum_bytes[j];
+		if (++j == sizeof(checksum))
+		{
+			j = 0;
+		}
+	}
+	while (++i < sizeof(join_token));
 }
 
 void network_game_server_get_nonce(network_game_server *server, s_transport_secure_nonce *nonce)

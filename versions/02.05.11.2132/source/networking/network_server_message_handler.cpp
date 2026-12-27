@@ -214,9 +214,11 @@ bool network_game_server_handle_client_message(network_game_server *server, netw
 				network_event("server received a malformed/damaged message from a client");
 			}
 			break;
+#ifdef DEBUG
 		case _message_type_data:
 			network_event("server received a bad message type from a client (_message_type_data)");
 			break;
+#endif
 		case _message_type_packet:
 		{
 			byte packet_type = GET_MESSAGE_PACKET_TYPE(message, message_buffer_size);

@@ -737,7 +737,7 @@ constant 0x005C3A64 files_windows.obj
 constant 0x0040B000 game_state_xbox.obj
 outside 0x00775500 main_render.obj _player_windows -0xE0 in ?main_render_game@@YIXM@Z
 ?debug_render_freeze@@3_NA = 0x00775B20 main_render.obj size:0x1
-?rasterizer_vertex_declaration_table@@3QBUrasterizer_vertex_declaration@@B = 0x0027DC28 rasterizer_vertex_definitions.obj
+_rasterizer_vertex_declaration_table = 0x0027DC28 rasterizer_vertex_definitions.obj
 ?profile_section_visibility_project_connected_points_clipped@?1??visibility_project_connected_points_clipped@@YI_NPBUvisibility_projection@@MPBTreal_point3d@@JPAT3@PAFJPATreal_rectangle3d@@_N55@Z@4Uprofile_section@@A = 0x0030B908 visibility.obj size:0x5F8
 ?profile_section_render_sky@?1??render_sky@@YIXXZ@4Uprofile_section@@A = 0x002EC758 render_sky.obj size:0x5F8
 ?render_old_rasterizer@@3_NA = 0x005846F4 render.obj size:0x1
@@ -1001,3 +1001,37 @@ _unit_globals = 0x005C0060 units.obj size:0x4
 
 # xbox_geometry_cache.obj
 ?next_error_time@?M@??geometry_cache_predict@@YIXPAUgeometry_block_info@@@Z@4KA = 0x005E78EC xbox_geometry_cache.obj size:0x4
+?geometry_cache_debug_options@@3Ugeometry_cache_debug_options_definition@@A = 0x002E0F00 xbox_geometry_cache.obj size:0x6
+_geometry_cache_status_lines = 0x005E7448 xbox_geometry_cache.obj size:0x470
+_geometry_cache_sorted_block_infos = 0x005E78F8 xbox_geometry_cache.obj size:0x4000
+_playback_codec = 0x003006A0 recorded_animations.obj size:0x10
+_bad_shadow_volume_warning = 0x00303F99 rasterizer_xbox_stencilshadow_compute.obj size:0x1
+
+# actor_firing_position.obj
+?FP_REF_NONE@@3Ufiring_position_ref@@A = 0x0031A1F0 actor_firing_position.obj size:0x4
+?profile_section_ai_firing_position_post_eval@?1??actor_select_firing_position@@YI?AUfiring_position_ref@@JPAUfiring_position_evaluation_context@@PAUfiring_position@@PAJPAUpath_state@@PA_N@Z@4Uprofile_section@@A = 0x0031A1F8 actor_firing_position.obj size:0x5F8
+?profile_section_ai_firing_position_line_of_sight@?1??actor_select_firing_position@@YI?AUfiring_position_ref@@JPAUfiring_position_evaluation_context@@PAUfiring_position@@PAJPAUpath_state@@PA_N@Z@4Uprofile_section@@A = 0x0031A7F0 actor_firing_position.obj size:0x5F8
+?profile_section_ai_firing_position_pre_eval@?1??actor_select_firing_position@@YI?AUfiring_position_ref@@JPAUfiring_position_evaluation_context@@PAUfiring_position@@PAJPAUpath_state@@PA_N@Z@4Uprofile_section@@A = 0x0031ADE8 actor_firing_position.obj size:0x5F8
+?profile_section_ai_firing_position_dist_to_fp_pf@?1??actor_select_firing_position@@YI?AUfiring_position_ref@@JPAUfiring_position_evaluation_context@@PAUfiring_position@@PAJPAUpath_state@@PA_N@Z@4Uprofile_section@@A = 0x0031B3E0 actor_firing_position.obj size:0x5F8
+?profile_section_ai_firing_position_dist_to_fp@?1??actor_select_firing_position@@YI?AUfiring_position_ref@@JPAUfiring_position_evaluation_context@@PAUfiring_position@@PAJPAUpath_state@@PA_N@Z@4Uprofile_section@@A = 0x0031B9D8 actor_firing_position.obj size:0x5F8
+?profile_section_ai_firing_position_dist_to_target_pf@?1??actor_select_firing_position@@YI?AUfiring_position_ref@@JPAUfiring_position_evaluation_context@@PAUfiring_position@@PAJPAUpath_state@@PA_N@Z@4Uprofile_section@@A = 0x0031BFD0 actor_firing_position.obj size:0x5F8
+?profile_section_ai_firing_position_dist_to_target@?1??actor_select_firing_position@@YI?AUfiring_position_ref@@JPAUfiring_position_evaluation_context@@PAUfiring_position@@PAJPAUpath_state@@PA_N@Z@4Uprofile_section@@A = 0x0031C5C8 actor_firing_position.obj size:0x5F8
+?profile_section_ai_general_firing_position_select@?1??actor_select_firing_position@@YI?AUfiring_position_ref@@JPAUfiring_position_evaluation_context@@PAUfiring_position@@PAJPAUpath_state@@PA_N@Z@4Uprofile_section@@A = 0x0031CBC0 actor_firing_position.obj size:0x5F8
+?fp_array@?1??actor_select_firing_position@@YI?AUfiring_position_ref@@JPAUfiring_position_evaluation_context@@PAUfiring_position@@PAJPAUpath_state@@PA_N@Z@4PAU4@A = 0x009CF8D8 actor_firing_position.obj size:0x8000
+?global_temporary_sort_firing_position_count@@3FA = 0x009D78D8 actor_firing_position.obj size:0x4
+
+# decals.obj
+_k_seconds_per_tick = 0x0027A008 decals.obj size:0x4
+
+# network_server_manager.obj
+?next_team_index@?1??network_game_server_add_player_to_game@@YI_NPAUnetwork_game_server@@PAUnetwork_client_machine@@PAUnetwork_player@@PA_N@Z@4JA = 0x009C6AFC network_server_manager.obj size:0x4
+
+# rasterizer_profile.obj
+# Omitted _rasterizer_profile_globals (0x003EBDE0 size:0x197A30) - collides with immediate constants 0x3FE07F/0x3FFFFF/0x400000/0x4000A1.
+
+# recorded_animations.obj
+_current_playback = 0x00300690 recorded_animations.obj size:0x8
+_v1_playback = 0x00300698 recorded_animations.obj size:0x8
+
+# xbox_geometry_cache.obj
+?last_prediction_empty@?4??geometry_cache_predict_idle@@YIXXZ@4_NA = 0x002E0F07 xbox_geometry_cache.obj size:0x1

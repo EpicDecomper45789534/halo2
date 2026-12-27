@@ -604,7 +604,7 @@ static void pre_evaluator_attack(long actor_index, firing_position_evaluation_co
 						if (parallel_distance > 0.0f)
 						{
 							point_from_line3d((real_point3d *)&vector_to_firing_position, &evaluation_context->attack_vectors[vector_index].vector, -parallel_distance, (real_point3d *)&vector_to_firing_position);
-							real vector_dist_sq = magnitude_squared3d(&vector_to_firing_position);
+							real vector_dist_sq = SQR(vector_to_firing_position.i) + SQR(vector_to_firing_position.j) + SQR(vector_to_firing_position.k);
 							if (vector_dist_sq < closest_attack_vector_dist_sq)
 							{
 								closest_attack_vector_dist_sq = vector_dist_sq;
@@ -1049,8 +1049,9 @@ firing_position_ref actor_select_firing_position(long actor_index, firing_positi
 		bool found_point_within_range = false;
 		short best_firing_position_index = NONE;
 		real best_firing_position_evaluation = 0.0f;
-		bool debug_evaluation = false;
 		short num_firing_positions;
+#ifdef DEBUG
+		bool debug_evaluation = false;
 		actor_debug_info *actor_debug;
 
 		if (actor->meta.squad_index == ai_debug.selected_squad_index && (ai_debug.selected_actor_index == NONE || ai_debug.selected_actor_index == actor_index))
@@ -1064,10 +1065,13 @@ firing_position_ref actor_select_firing_position(long actor_index, firing_positi
 				debug_evaluation = true;
 			}
 		}
+#endif
 
 		match_assert(THIS_FILE, 1724, !actor->input.vehicle_passenger);
+#ifdef DEBUG
 		actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
 		actor_debug->no_firing_positions = false;
+#endif
 
 		if (ai_globals->selected_firing_position_this_tick)
 		{
@@ -1078,7 +1082,9 @@ firing_position_ref actor_select_firing_position(long actor_index, firing_positi
 		num_firing_positions = actor_get_available_firing_positions(actor_index, fp_array, MAXIMUM_FIRING_POSITIONS_PER_ZONE, evaluation_context);
 		if (num_firing_positions == 0)
 		{
+#ifdef DEBUG
 			actor_debug->no_firing_positions = true;
+#endif
 			actor_clear_discarded_firing_positions(actor_index, false);
 			result = FP_REF_NONE;
 		}
@@ -1236,11 +1242,13 @@ firing_position_ref actor_select_firing_position(long actor_index, firing_positi
 				{
 					best_firing_position_index = NONE;
 				}
+#ifdef DEBUG
 				if (debug_evaluation)
 				{
 					ai_debug.firing_positions[firing_position->original_index.firing_position_index].evaluated = true;
 					ai_debug.firing_positions[firing_position->original_index.firing_position_index].last_evaluation = *firing_position;
 				}
+#endif
 			}
 			else
 			{
@@ -1288,13 +1296,13 @@ firing_position_ref actor_select_firing_position(long actor_index, firing_positi
 					if (!firing_position->valid || (evaluation_context->post_evaluation_bounded &&
 						firing_position->evaluation + evaluation_context->post_evaluation_bound <= best_firing_position_evaluation))
 					{
+#ifdef DEBUG
 						if (AI_BEHAVIOR(evaluate_all_positions))
 						{
 							expected_to_discard = true;
 						}
 						else
 						{
-#ifdef DEBUG
 							for (short skipped_itr = itr; skipped_itr < num_firing_positions; skipped_itr++)
 							{
 								if (fp_array[firing_position_indices[skipped_itr]].valid)
@@ -1303,9 +1311,11 @@ firing_position_ref actor_select_firing_position(long actor_index, firing_positi
 									evaluation_context->debug_skipped_count++;
 								}
 							}
-#endif
 							break;
 						}
+#else
+						break;
+#endif
 					}
 
 					if (firing_position->valid)
@@ -1343,6 +1353,7 @@ firing_position_ref actor_select_firing_position(long actor_index, firing_positi
 					}
 				}
 
+#ifdef DEBUG
 				if (debug_evaluation)
 				{
 					for (index = 0, firing_position = fp_array; index < num_firing_positions; index++, firing_position++)
@@ -1351,6 +1362,7 @@ firing_position_ref actor_select_firing_position(long actor_index, firing_positi
 						ai_debug.firing_positions[firing_position->original_index.firing_position_index].last_evaluation = *firing_position;
 					}
 				}
+#endif
 
 #ifdef DEBUG
 				if (ai_debug.print_evaluation_statistics)

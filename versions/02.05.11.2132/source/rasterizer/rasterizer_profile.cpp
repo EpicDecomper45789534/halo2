@@ -297,10 +297,6 @@ void rasterizer_profile_dispose(void)
 
 void rasterizer_profile_frame_begin(void)
 {
-#ifdef _XBOX
-	D3DPUSHBUFFERINFO pushbuffer_info;
-#endif
-
 	if (rasterizer_profile_globals.mode != _rasterizer_profile_mode_none && rasterizer_profile_globals.disable_count == 0)
 	{
 		rasterizer_profile_warning(rasterizer_profile_globals.profile == NONE, NONE, "rasterizer profile error");
@@ -328,6 +324,8 @@ void rasterizer_profile_frame_begin(void)
 #ifdef _XBOX
 		if (rasterizer_profile_globals.mode == _rasterizer_profile_mode_pushbuffer || rasterizer_profile_globals.mode == _rasterizer_profile_mode_overview)
 		{
+			D3DPUSHBUFFERINFO pushbuffer_info;
+
 			D3DDevice_KickPushBuffer();
 			D3DPERF_GetPushBufferInfo(&pushbuffer_info);
 			rasterizer_profile_globals.pushbuffer_begin[rasterizer_profile_globals.frame_index][_rasterizer_profile_all] = pushbuffer_info.PushBufferBytesWritten;
