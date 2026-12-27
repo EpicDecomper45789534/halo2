@@ -5,6 +5,7 @@
 #include "cseries/cseries.h"
 #include "achievements/achievement_events.h"
 #include "achievements/achievement_manager.h"
+#include "game/game.h"
 #include "game/game_time.h"
 #include "input/controllers.h"
 #include "interface/screens/screen_error_dialog.h"
@@ -39,17 +40,118 @@ enum
 /* ---------- prototypes */
 
 static string_id objectives_string_id_from_index(long index);
-bool confirm_save_and_exit_campaign_callback(e_controller_index controller_index);
-bool confirm_restart_level_callback(e_controller_index controller_index);
+static bool confirm_save_and_exit_campaign_callback(e_controller_index controller_index);
+static bool confirm_restart_level_callback(e_controller_index controller_index);
+void simulation_queue_game_global_event(long event_type);
 
 /* ---------- public code */
+
+c_pause_game_list_item::c_pause_game_list_item()
+{
+}
+
+c_pause_game_list::c_pause_game_list(short controller_mask) :
+	c_list_widget(controller_mask),
+	m_list_items(),
+	m_item_selected_slot(this, &c_pause_game_list::item_selected)
+{
+	m_list_data = user_interface_data_new_tracked("pause game list", k_number_of_pause_game_list_items, sizeof(s_list_item_datum), THIS_FILE, 91);
+	match_assert(THIS_FILE, 92, m_list_data!=NULL);
+	data_make_valid(m_list_data);
+
+	for (long index = 0; index < m_list_data->maximum_count; index++)
+	{
+		datum_new(m_list_data);
+	}
+
+	connect(&m_item_selected_signal, &m_item_selected_slot);
+}
+
+void c_pause_game_list::format_item(c_list_item_widget *item, e_list_item_skin skin)
+{
+	match_assert(THIS_FILE, 110, item!=NULL);
+
+	long datum_index = item->get_data_index();
+	short index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	c_text_widget *text = item->try_and_get_nth_text_widget(0);
+	string_id text_id;
+
+	if (text != NULL)
+	{
+		switch (index)
+		{
+		case _pause_game_list_item_continue:
+			text_id = _string_id_continue;
+			break;
+		case _pause_game_list_item_revert_to_last_save:
+			text_id = _string_id_revert_to_last_save;
+			break;
+		case _pause_game_list_item_restart_level:
+			text_id = _string_id_restart_level;
+			break;
+		case _pause_game_list_item_controller_settings:
+			text_id = _string_id_controller_settings;
+			break;
+		case _pause_game_list_item_save_and_quit:
+			if (user_interface_controller_get_signed_in_controller_count() > 1)
+			{
+				text_id = _string_id_quit;
+			}
+			else
+			{
+				text_id = _string_id_save_and_quit;
+			}
+			break;
+		default:
+			text_id = _string_id_invalid;
+			break;
+		}
+
+		text->set_string_from_string_id(text_id);
+	}
+}
+
+void c_pause_game_list::item_selected(s_event_record *const &event, long const &datum_index)
+{
+	c_screen_pause_game *parent_screen = static_cast<c_screen_pause_game *>(get_parent_screen());
+	match_assert(THIS_FILE, 151, parent_screen!=NULL);
+	match_assert(THIS_FILE, 152, parent_screen->get_id()==_screen_single_player_pause_game);
+
+	switch (DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index))
+	{
+	case _pause_game_list_item_continue:
+		parent_screen->continue_game();
+		break;
+	case _pause_game_list_item_revert_to_last_save:
+		{
+			s_achievement_event achievement_event;
+
+			achievement_event.type = _achievement_event_level_reverted;
+			achievement_manager::get()->handle_event(&achievement_event);
+			parent_screen->revert_to_last_save();
+		}
+		break;
+	case _pause_game_list_item_restart_level:
+		parent_screen->restart_level(event);
+		break;
+	case _pause_game_list_item_controller_settings:
+		parent_screen->controller_settings(event);
+		break;
+	case _pause_game_list_item_save_and_quit:
+		parent_screen->save_and_quit(event);
+		break;
+	default:
+		match_unreachable(THIS_FILE, 172);
+		break;
+	}
+}
 
 c_screen_pause_game::c_screen_pause_game(e_user_interface_channel channel, e_window_index window_index, short controller_mask) :
 	c_screen_with_menu(_screen_single_player_pause_game, channel, window_index, controller_mask, &m_list),
 	m_list(controller_mask),
 	m_objectives_string()
 {
-	if (!game_time_get_paused())
+	if (!game_time_get_paused() && (!game_is_cooperative() || game_is_server()))
 	{
 		game_time_set_paused(true);
 		sound_pause(_sound_pause_state_pausing);
@@ -58,8 +160,8 @@ c_screen_pause_game::c_screen_pause_game(e_user_interface_channel channel, e_win
 
 c_screen_widget *c_screen_pause_game::load(c_screen_widget_setup_parameters *parameters)
 {
-	c_screen_pause_game *screen = UI_NEW(THIS_FILE, 200) c_screen_pause_game(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
-	match_assert(THIS_FILE, 201, screen != NULL);
+	c_screen_pause_game *screen = UI_NEW(THIS_FILE, 206) c_screen_pause_game(parameters->m_channel, parameters->m_window_index, parameters->m_controller_mask);
+	match_assert(THIS_FILE, 207, screen != NULL);
 	screen->set_allocated(true);
 	user_interface_advance_to_screen(screen, parameters);
 	return screen;
@@ -79,6 +181,17 @@ void c_screen_pause_game::update()
 
 	c_user_interface_widget::update();
 	set_objectives();
+}
+
+void c_screen_pause_game::continue_game()
+{
+	transition_out();
+}
+
+void c_screen_pause_game::revert_to_last_save()
+{
+	simulation_queue_game_global_event(3);
+	transition_out();
 }
 
 void c_screen_pause_game::restart_level(s_event_record *const &event)
@@ -230,7 +343,9 @@ static bool confirm_save_and_exit_campaign_callback(e_controller_index controlle
 	return true;
 }
 
-void c_screen_pause_game::continue_game()
+static bool confirm_restart_level_callback(e_controller_index controller_index)
 {
-	transition_out();
+	achievement_manager::get()->start_level_chosen(true);
+	simulation_queue_game_global_event(4);
+	return true;
 }

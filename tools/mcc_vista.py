@@ -1372,6 +1372,10 @@ def include_options(source, build, version):
                 return f"{match[1]}0x{value + 14:08x}"
             if index == 0x906:
                 return f"{match[1]}0x{value + 23:08x}"
+            if index == 0x144:
+                return f"{match[1]}0x{value + 4:08x}"
+            if 0x2EA <= index <= 0x2ED:
+                return f"{match[1]}0x{value + 14:08x}"
             return match[0]
 
         header = re.sub(r"(_string_id_\w+\s*=\s*)(0x[0-9a-fA-F]+)", remap_static_id, header)

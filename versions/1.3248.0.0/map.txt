@@ -851,10 +851,14 @@
 # 180fada30 ?receive by vtable 1818840a8 slot 0
 # 180fadb10 ??_Gc_screen_xbox_live_task_progress_dialog by vtable 181884290 slot 0
 # 180fadc60 ?get_load_function by vtable 181884290 slot 38
+# 180fae140 ?$connect by the order of the functions, first of the file and in front of its caller
+# 180fae4c0 ~c_slot2<c_pause_game_list> by owner 180fae160 unwind 181c20bd4 state 2 cleanup 1815fe0c0
 # 180fae4d0 ??1c_pause_game_list by caller 180fae670
 # 180fae570 ??1c_pause_settings_list by caller 180fae6c0
 # 180fae670 ??_Gc_screen_pause_game by vtable 1818846f8 slot 0
 # 180fae6c0 ??_Gc_screen_pause_settings by vtable 181884848 slot 0
+# 180fae750 ?continue_game by the order of the functions, between confirm_save_and_exit_campaign_callback and controller_settings
+# 180fae900 ?get_list_item_array_count by vtable 181884620 slot 23
 # 180faf440 ~c_slot2<c_multiplayer_pause_game_list> by owner 180faf190 unwind 181c20ebc state 2 cleanup 1815fe240
 # 180faf450 ??1c_handicap_setting_edit_list by caller 180faf630
 # 180faf4c0 ??1c_multiplayer_change_team_list by caller 180faf680
@@ -1924,7 +1928,7 @@
 1800ba0e0   46 interface/screens/screen_controller_vibration_setting.cpp ??1c_list_item_widget@@UEAA@XZ
 1800ba110   46 interface/screens/screen_error_dialog.cpp ??1c_list_widget@@UEAA@XZ
 1800ba140  101 interface/screens/screen_main_menu.cpp ??1c_main_menu_list@@UEAA@XZ
-1800ba1b0    - f ??1c_screen_with_menu@@UEAA@XZ
+1800ba1b0    5 interface/screens/screen_pause_game.cpp ??1c_screen_with_menu@@UEAA@XZ
 1800ba1c0  101 interface/screens/screen_settings.cpp ??1c_settings_list@@UEAA@XZ
 1800ba230   52 interface/screens/screen_main_menu.cpp ??_Gc_main_menu_list@@UEAAPEAXI@Z
 1800ba270   67 interface/user_interface_dialog_callbacks.cpp ??_Gc_screen_bungie_news@@UEAAPEAXI@Z
@@ -13897,21 +13901,35 @@
 180fadfe0    7 interface/screens/screen_xbox_live_task_progress_dialog.cpp ?set_task@c_screen_xbox_live_task_progress_dialog@@QEAAXJ@Z
 180fadff0  129 interface/screens/screen_xbox_live_task_progress_dialog.cpp ?set_update_function@c_screen_xbox_live_task_progress_dialog@@QEAAXP6AXPEAV1@@Z@Z
 180fae080  177 interface/screens/screen_xbox_live_task_progress_dialog.cpp ?update@c_screen_xbox_live_task_progress_dialog@@MEAAXXZ
+180fae140   22 interface/screens/screen_pause_game.cpp ??$connect@Vc_pause_game_list@@PEAUs_event_record@@J@@YAXPEAV?$c_signal2@PEAUs_event_record@@J@@PEAV?$c_slot2@Vc_pause_game_list@@PEAUs_event_record@@J@@@Z
+180fae160  349 interface/screens/screen_pause_game.cpp ??0c_pause_game_list@@QEAA@F@Z
+180fae2c0   33 interface/screens/screen_pause_game.cpp ??0c_pause_game_list_item@@QEAA@XZ
+180fae2f0  463 interface/screens/screen_pause_game.cpp ??0c_screen_pause_game@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z
+180fae4c0    9 interface/screens/screen_pause_game.cpp ??1?$c_slot2@Vc_pause_game_list@@PEAUs_event_record@@J@@QEAA@XZ
 180fae4d0  101 interface/screens/screen_pause_game.cpp ??1c_pause_game_list@@UEAA@XZ
 180fae540   46 interface/screens/screen_pause_game.cpp ??1c_pause_game_list_item@@UEAA@XZ
 180fae570  101 interface/screens/screen_multiplayer_start_menu.cpp ??1c_pause_settings_list@@UEAA@XZ
+180fae5e0   52 interface/screens/screen_pause_game.cpp ??_Gc_pause_game_list@@UEAAPEAXI@Z
+180fae620   79 interface/screens/screen_pause_game.cpp ??_Gc_pause_game_list_item@@UEAAPEAXI@Z
 180fae670   67 interface/screens/screen_pause_game.cpp ??_Gc_screen_pause_game@@UEAAPEAXI@Z
 180fae6c0   67 interface/screens/screen_multiplayer_start_menu.cpp ??_Gc_screen_pause_settings@@UEAAPEAXI@Z
-180fae710    - f ?confirm_restart_level_callback@@YA_NW4e_controller_index@@@Z
+180fae710   36 interface/screens/screen_pause_game.cpp ?confirm_restart_level_callback@@YA_NW4e_controller_index@@@Z
 180fae740   16 interface/screens/screen_pause_game.cpp ?confirm_save_and_exit_campaign_callback@@YA_NW4e_controller_index@@@Z
+180fae750   10 interface/screens/screen_pause_game.cpp ?continue_game@c_screen_pause_game@@QEAAXXZ
 180fae760  165 interface/screens/screen_pause_game.cpp ?controller_settings@c_screen_pause_game@@QEAAXAEBQEAUs_event_record@@@Z
+180fae810  209 interface/screens/screen_pause_game.cpp ?format_item@c_pause_game_list@@UEAAXPEAVc_list_item_widget@@W4e_list_item_skin@@@Z
+180fae8f0    8 interface/screens/screen_pause_game.cpp ?get_list_item_array@c_pause_game_list@@UEAAPEAVc_list_item_widget@@XZ
+180fae900    6 interface/screens/screen_pause_game.cpp ?get_list_item_array_count@c_pause_game_list@@UEAAJXZ
 180fae910    8 interface/screens/screen_pause_game.cpp ?get_load_function@c_screen_pause_game@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
 180fae920    8 interface/screens/screen_multiplayer_start_menu.cpp ?get_load_function@c_screen_pause_settings@@UEAAP6APEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@ZXZ
 180fae930   48 interface/screens/screen_pause_game.cpp ?handle_event@c_screen_pause_game@@UEAA_NPEAUs_event_record@@@Z
 180fae960    5 interface/screens/screen_pause_game.cpp ?initialize@c_screen_pause_game@@UEAAXPEAUc_screen_widget_setup_parameters@@@Z
-180faebc0    - f ?load@c_screen_pause_game@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180fae970  583 interface/screens/screen_pause_game.cpp ?item_selected@c_pause_game_list@@QEAAXAEBQEAUs_event_record@@AEBJ@Z
+180faebc0  179 interface/screens/screen_pause_game.cpp ?load@c_screen_pause_game@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
 180faec80  240 interface/screens/screen_pause_game.cpp ?load@c_screen_pause_settings@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z
+180faed70   11 interface/screens/screen_pause_game.cpp ?receive@?$c_slot2@Vc_pause_game_list@@PEAUs_event_record@@J@@UEAAXAEBQEAUs_event_record@@AEBJ@Z
 180faed80   71 interface/screens/screen_pause_game.cpp ?restart_level@c_screen_pause_game@@QEAAXAEBQEAUs_event_record@@@Z
+180faedd0   37 interface/screens/screen_pause_game.cpp ?revert_to_last_save@c_screen_pause_game@@QEAAXXZ
 180faee00  111 interface/screens/screen_pause_game.cpp ?save_and_quit@c_screen_pause_game@@QEAAXAEBQEAUs_event_record@@@Z
 180faee70  678 interface/screens/screen_pause_game.cpp ?set_objectives@c_screen_pause_game@@QEAAXXZ
 180faf120   76 interface/screens/screen_pause_game.cpp ?update@c_screen_pause_game@@UEAAXXZ
@@ -21026,7 +21044,17 @@
 1815fde50   40 interface/screens/screen_single_player_level_select.cpp ?dtor$0@?0??load_for_coop@c_screen_single_player_difficulty_select@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fde80   40 interface/screens/screen_single_player_level_select.cpp ?dtor$0@?0??load_for_single_player@c_screen_single_player_difficulty_select@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fdf40   40 interface/screens/screen_press_start_introduction.cpp ?dtor$0@?0??load@c_screen_press_start_introduction@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+1815fe070   12 interface/screens/screen_pause_game.cpp ?dtor$0@?0???0c_pause_game_list@@QEAA@F@Z@4HA
+1815fe080   49 interface/screens/screen_pause_game.cpp ?dtor$1@?0???0c_pause_game_list@@QEAA@F@Z@4HA
+1815fe0c0   19 interface/screens/screen_pause_game.cpp ?dtor$2@?0???0c_pause_game_list@@QEAA@F@Z@4HA
+1815fe0e0   12 interface/screens/screen_pause_game.cpp ?dtor$0@?0???0c_screen_pause_game@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+1815fe0f0   19 interface/screens/screen_pause_game.cpp ?dtor$1@?0???0c_screen_pause_game@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+1815fe110   12 interface/screens/screen_pause_game.cpp ?dtor$2@?0???0c_screen_pause_game@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+1815fe120   49 interface/screens/screen_pause_game.cpp ?dtor$3@?0???0c_screen_pause_game@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+1815fe160   19 interface/screens/screen_pause_game.cpp ?dtor$4@?0???0c_screen_pause_game@@QEAA@W4e_user_interface_channel@@W4e_window_index@@F@Z@4HA
+1815fe180   40 interface/screens/screen_pause_game.cpp ?dtor$0@?0??load@c_screen_pause_game@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fe1b0   40 interface/screens/screen_pause_game.cpp ?dtor$0@?0??load@c_screen_pause_settings@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
+1815fe1e0   12 interface/screens/screen_pause_game.cpp ?dtor$1@?0??load@c_screen_pause_settings@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fe260   40 interface/screens/screen_multiplayer_start_menu.cpp ?dtor$0@?0??load@c_screen_handicap_setting_menu@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fe2a0   40 interface/screens/screen_multiplayer_start_menu.cpp ?dtor$0@?0??load@c_screen_multiplayer_change_team@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
 1815fe2e0   40 interface/screens/screen_multiplayer_start_menu.cpp ?dtor$0@?0??load@c_screen_squad_privacy_settings@@SAPEAVc_screen_widget@@PEAUc_screen_widget_setup_parameters@@@Z@4HA
@@ -30180,9 +30208,15 @@
 181884290    - d ??_7c_screen_xbox_live_task_progress_dialog@@6B@
 1818843e0    - d ??_C@_0GD@HFDKCOCD@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 181884448    - d ??_C@_0BG@GOBKPDLL@update_function?$CB?$DNNULL@
+181884558    - d ??_7c_pause_game_list_item@@6B@
+181884610    - d ??_7?$c_slot2@Vc_pause_game_list@@PEAUs_event_record@@J@@6B@
+181884620    - d ??_7c_pause_game_list@@6B@
+1818846f8    - d ??_7c_screen_pause_game@@6B@
 181884848    - d ??_7c_screen_pause_settings@@6B@
 181884990    - d ??_C@_0FB@KIBPDALN@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1818849f0    - d ??_C@_0EP@FBKAKNPJ@c?3?2mcc?2main?2h2?2prjh2a2?2original@
+181884a40    - d ??_C@_0BA@ICJPNBNL@pause?5game?5list@
+181884a50    - d ??_C@_0DK@CJNANOKA@parent_screen?9?$DOget_id?$CI?$CJ?$DN?$DN_scree@
 181884a8c    - d ?tab_stops@?1??set_objectives@c_screen_pause_game@@QEAAXXZ@4QBFB
 181884bb0    - d ??_7c_multiplayer_pause_game_list_item@@6B@
 181884c68    - d ??_7?$c_slot2@Vc_multiplayer_pause_game_list@@PEAUs_event_record@@J@@6B@
