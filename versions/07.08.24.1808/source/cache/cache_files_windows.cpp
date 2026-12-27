@@ -617,10 +617,11 @@ bool shared_cache_file_blocking_read(e_shared_resource_database_type database_ty
 	return file_handle != NULL ? cache_file_blocking_read_from_file(file_handle, tag_index, offset, size, buffer, blocking) : false;
 }
 
-bool cache_file_blocking_read(long tag_index, long offset, long size, void *buffer)
+bool cache_file_blocking_read(long tag_index, long offset, long volatile request_size, void *buffer)
 {
 	e_shared_resource_database_type database_type = cache_file_offset_get_shared_type(offset);
 	long file_offset = cache_file_offset_make_not_shared(offset);
+	long size = request_size;
 	s_file_extent extent;
 
 	extent.offset = file_offset;
@@ -675,10 +676,11 @@ long cache_file_read_from_file(s_file_handle const *file_handle, long tag_index,
 	return cache_file_read_ex(file_handle, tag_index, offset, size, buffer, NULL, completion_flag_reference, category, priority, false);
 }
 
-long cache_file_read(long tag_index, long offset, long size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
+long cache_file_read(long tag_index, long offset, long volatile request_size, void *buffer, bool volatile *completion_flag_reference, e_async_category category, e_async_priority priority)
 {
 	e_shared_resource_database_type database_type = cache_file_offset_get_shared_type(offset);
 	long file_offset = cache_file_offset_make_not_shared(offset);
+	long size = request_size;
 	s_file_extent extent;
 
 	extent.offset = file_offset;
