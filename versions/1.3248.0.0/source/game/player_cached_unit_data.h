@@ -12,9 +12,10 @@ struct s_cached_unit_data
 	long unit_index;
 	real_point3d camera_position;
 	real_vector3d camera_forward;
-	byte unknown20[0x1C];
+	real_vector3d weapon_offset;
+	long weapon_object_indices[4];
 	long weapon_index;
-	byte unknown40[4];
+	long unknown40;
 };
 
 static_assert(sizeof(s_cached_unit_data) == 0x44);

@@ -228,7 +228,7 @@ real c_simulation_weapon_fire_event_definition::calculate_relevance(c_replicatio
 	return relevance;
 }
 
-void c_simulation_weapon_fire_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_weapon_fire_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_fire_event_data const *weapon_fire_data = (s_simulation_weapon_fire_event_data const *)payload;
 
@@ -255,7 +255,7 @@ void c_simulation_weapon_fire_event_definition::event_payload_encode(long payloa
 	}
 }
 
-bool c_simulation_weapon_fire_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_weapon_fire_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_fire_event_data *weapon_fire_data = (s_simulation_weapon_fire_event_data *)payload;
 	bool decode_success = true;
@@ -316,14 +316,14 @@ real c_simulation_weapon_reload_event_definition::calculate_relevance(c_replicat
 	return relevance;
 }
 
-void c_simulation_weapon_reload_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_weapon_reload_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	match_assert(THIS_FILE, 1860, payload_size==0);
 	match_assert(THIS_FILE, 1861, payload==NULL);
 	match_assert(THIS_FILE, 1862, packet);
 }
 
-bool c_simulation_weapon_reload_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_weapon_reload_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	match_assert(THIS_FILE, 1876, payload_size==0);
 	match_assert(THIS_FILE, 1877, payload==NULL);
@@ -358,7 +358,7 @@ real c_simulation_weapon_drop_event_definition::calculate_relevance(c_replicatio
 	return relevance;
 }
 
-void c_simulation_weapon_drop_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_weapon_drop_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_drop_event_data const *weapon_drop_data = (s_simulation_weapon_drop_event_data const *)payload;
 
@@ -371,7 +371,7 @@ void c_simulation_weapon_drop_event_definition::event_payload_encode(long payloa
 	simulation_definition_index_encode("weapon-definition", packet, weapon_drop_data->weapon_definition_index);
 }
 
-bool c_simulation_weapon_drop_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_weapon_drop_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_drop_event_data *weapon_drop_data = (s_simulation_weapon_drop_event_data *)payload;
 	bool decode_success = true;
@@ -415,7 +415,7 @@ real c_simulation_weapon_put_away_event_definition::calculate_relevance(c_replic
 	return relevance;
 }
 
-void c_simulation_weapon_put_away_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_weapon_put_away_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_put_away_event_data const *weapon_put_away_data = (s_simulation_weapon_put_away_event_data const *)payload;
 
@@ -428,7 +428,7 @@ void c_simulation_weapon_put_away_event_definition::event_payload_encode(long pa
 	simulation_definition_index_encode("weapon-definition", packet, weapon_put_away_data->weapon_definition_index);
 }
 
-bool c_simulation_weapon_put_away_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_weapon_put_away_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_put_away_event_data *weapon_put_away_data = (s_simulation_weapon_put_away_event_data *)payload;
 	bool decode_success = true;
@@ -471,7 +471,7 @@ real c_simulation_weapon_pickup_event_definition::calculate_relevance(c_replicat
 	return relevance;
 }
 
-void c_simulation_weapon_pickup_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_weapon_pickup_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_pickup_event_data const *weapon_pickup_data = (s_simulation_weapon_pickup_event_data const *)payload;
 	s_unit_weapon_set const *weapon_set = &weapon_pickup_data->current_weapon_set;
@@ -490,7 +490,7 @@ void c_simulation_weapon_pickup_event_definition::event_payload_encode(long payl
 	packet->write_integer("add-weapon-type", weapon_pickup_data->unit_add_weapon_mode, 3);
 }
 
-bool c_simulation_weapon_pickup_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_weapon_pickup_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_pickup_event_data *weapon_pickup_data = (s_simulation_weapon_pickup_event_data *)payload;
 	s_unit_weapon_set *weapon_set = &weapon_pickup_data->current_weapon_set;
@@ -536,7 +536,7 @@ real c_simulation_weapon_effect_event_definition::calculate_relevance(c_replicat
 	return relevance;
 }
 
-void c_simulation_weapon_effect_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet)
+void c_simulation_weapon_effect_event_definition::event_payload_encode(long payload_size, void const *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_effect_event_data const *weapon_effect_data = (s_simulation_weapon_effect_event_data const *)payload;
 
@@ -548,7 +548,7 @@ void c_simulation_weapon_effect_event_definition::event_payload_encode(long payl
 	simulation_write_quantized_position(packet, &weapon_effect_data->position, 12, true);
 }
 
-bool c_simulation_weapon_effect_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet)
+bool c_simulation_weapon_effect_event_definition::event_payload_decode(long payload_size, void *payload, c_bitstream *packet, bool unknown)
 {
 	s_simulation_weapon_effect_event_data *weapon_effect_data = (s_simulation_weapon_effect_event_data *)payload;
 	bool decode_successful = true;

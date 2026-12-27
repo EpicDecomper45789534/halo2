@@ -577,6 +577,8 @@ void c_simulation_world::update_authority_join_initiate()
 	}
 }
 
+void simulation_queue_game_global_event(long event_type);
+
 void c_simulation_world::update_authority_join_progress()
 {
 	unsigned long machine_valid_mask = m_watcher->get_machine_valid_mask();
@@ -649,6 +651,10 @@ void c_simulation_world::update_authority_join_progress()
 			join_blocking_machine_mask,
 			join_wait_time_msec));
 
+		if (is_synchronous())
+		{
+			simulation_queue_game_global_event(8);
+		}
 		change_state_active();
 	}
 }
@@ -1228,7 +1234,7 @@ void c_simulation_world::send_player_acknowledgements(bool force_acknowledgement
 					m_watcher->get_acknowledgement_status(sizeof(acknowledgement_status), acknowledgement_status));
 			}
 
-			view->send_message(_network_message_player_acknowledge, sizeof(message), &message);
+			view->send_message(_network_message_player_acknowledge, sizeof(message), &message, false);
 		}
 	}
 }
@@ -2358,6 +2364,143 @@ void c_simulation_world::distributed_authority_dispatch_player_actions(unsigned 
 					}
 				}
 			}
+		}
+	}
+}
+
+void simulation_game_claim_authority()
+{
+	if (game_is_distributed())
+	{
+		match_assert(THIS_FILE, 3846, game_is_server());
+
+		game_create_missing_objects();
+		object_placement_create_bsp_objects();
+		breakable_surfaces_initialize_for_distributed_networking();
+
+		if (game_engine_running())
+		{
+			game_engine_promote_to_simulation_authority();
+		}
+		if (game_engine_running())
+		{
+			game_results_start_recording();
+		}
+	}
+}
+
+void simulation_gamestate_entities_reset();
+
+void c_simulation_world::reset_world()
+{
+	match_assert(THIS_FILE, 195, !is_authority());
+
+	m_time_immediate_update = false;
+	m_out_of_sync = false;
+	m_world_clean = false;
+	m_gamestate_flushed = false;
+
+	if (is_distributed())
+	{
+		match_assert(THIS_FILE, 209, m_distributed_world);
+
+		m_distributed_world->m_entity_manager.reset();
+		m_distributed_world->m_event_manager.reset();
+		m_distributed_world->m_entity_database.reset();
+		m_distributed_world->m_event_handler.reset();
+		simulation_gamestate_entities_reset();
+		delete_all_actors();
+	}
+
+	if (runs_simulation())
+	{
+		m_game_simulation_queue.clear();
+	}
+	if (time_running())
+	{
+		time_stop();
+	}
+	if (!runs_simulation())
+	{
+		update_queue_reset();
+	}
+}
+
+void simulation_queue_event_apply(s_simulation_queue_element const *element);
+void simulation_queue_entity_creation_apply(s_simulation_queue_element const *element);
+void simulation_queue_entity_update_apply(s_simulation_queue_element const *element);
+void simulation_queue_entity_deletion_apply(s_simulation_queue_element const *element);
+void simulation_queue_entity_promotion_apply(s_simulation_queue_element const *element);
+void simulation_queue_game_global_event_apply(s_simulation_queue_element const *element);
+void simulation_queue_game_global_bookkeeping_event_apply(s_simulation_queue_element const *element);
+void simulation_queue_player_event_apply(s_simulation_queue_element const *element);
+void simulation_queue_player_update_apply(s_simulation_queue_element const *element);
+void simulation_queue_gamestates_delete_apply(s_simulation_queue_element const *element);
+
+void c_simulation_world::apply_simulation_queue(c_simulation_queue const *simulation_queue)
+{
+	match_assert(THIS_FILE, 4420, simulation_queue);
+
+	if (simulation_queue->queued_count() > 0)
+	{
+		s_simulation_queue_element const *element = simulation_queue->get_first();
+		long count = 0;
+		long size = 0;
+		while (element)
+		{
+			switch (element->type)
+			{
+			case _simulation_queue_element_type_event:
+				simulation_queue_event_apply(element);
+				break;
+			case _simulation_queue_element_type_entity_creation:
+				simulation_queue_entity_creation_apply(element);
+				break;
+			case _simulation_queue_element_type_entity_update:
+				simulation_queue_entity_update_apply(element);
+				break;
+			case _simulation_queue_element_type_entity_deletion:
+				simulation_queue_entity_deletion_apply(element);
+				break;
+			case _simulation_queue_element_type_entity_promotion:
+				simulation_queue_entity_promotion_apply(element);
+				break;
+			case _simulation_queue_element_type_game_global_event:
+				simulation_queue_game_global_event_apply(element);
+				break;
+			case _simulation_queue_element_type_game_global_bookkeeping_event:
+				simulation_queue_game_global_bookkeeping_event_apply(element);
+				break;
+			case _simulation_queue_element_type_player_event:
+				simulation_queue_player_event_apply(element);
+				break;
+			case _simulation_queue_element_type_player_update:
+				simulation_queue_player_update_apply(element);
+				break;
+			case _simulation_queue_element_type_gamestates_delete:
+				simulation_queue_gamestates_delete_apply(element);
+				break;
+			case _simulation_queue_element_type_unknown11:
+				match_assert(THIS_FILE, 4463, 0);
+				break;
+			default:
+				match_assert(THIS_FILE, 4467, 0);
+				NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world: apply_simulation_queue() unknown/invalid element type %d", element->type));
+				break;
+			}
+			count++;
+			size += c_simulation_queue::get_element_size(element);
+			element = simulation_queue->get_next(element);
+		}
+
+		if (count != simulation_queue->queued_count())
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world: simulation queue from simulation update count mismatch [%d != %d]", count, simulation_queue->queued_count()));
+		}
+
+		if (size != simulation_queue->queued_size_in_bytes())
+		{
+			NETWORK_EVENT(_network_event_level_error, ("networking:simulation:world: simulation queue from simulation update size mismatch [%d != %d]", size, simulation_queue->queued_size_in_bytes()));
 		}
 	}
 }

@@ -16,6 +16,8 @@
 #include "structures/structures.h"
 #include "tag_files/tag_groups.h"
 
+__declspec(noinline) real distance3d(real_point3d const *a, real_point3d const *b);
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\render\\render_debug_structure.cpp"
@@ -369,6 +371,7 @@ static void render_debug_structure_draw_cluster_bbox(long cluster_index, s_rende
 			{
 				real_point3d centroid;
 				real_vector3d radioid;
+				real_vector3d offset;
 				real radius;
 				real distance;
 
@@ -379,7 +382,7 @@ static void render_debug_structure_draw_cluster_bbox(long cluster_index, s_rende
 				radioid.j = (cluster->bounds.y0 - cluster->bounds.y1) * 0.5f;
 				radioid.k = (cluster->bounds.z0 - cluster->bounds.z1) * 0.5f;
 				radius = magnitude3d(&radioid);
-				distance = MAX(0.0f, distance3d(&render.camera.position, &centroid) - radius);
+				distance = MAX(0.0f, magnitude3d(vector_from_points3d(&render.camera.position, &centroid, &offset)) - radius);
 				opacity = CLAMP((distance - render_debug_structure_globals.line_distance_range[1]) / (render_debug_structure_globals.line_distance_range[0] - render_debug_structure_globals.line_distance_range[1]), 0.0f, 1.0f);
 				opacity = CLAMP((render_debug_structure_globals.line_opacity_range[1] - render_debug_structure_globals.line_opacity_range[0]) * opacity + render_debug_structure_globals.line_opacity_range[0], 0.0f, 1.0f);
 			}
@@ -743,4 +746,420 @@ char const *render_debug_build_index_string(long *indices, long index_count, cha
 		csstrnzcat(string_buffer, s, string_buffer_size);
 	}
 	return string_buffer;
+}
+
+void render_debug_structure_draw(void)
+{
+	long mode = render_debug_structure_globals.mode;
+
+	if (global_structure_bsp != NULL && global_structure_bsp->fog_planes.count > 0 && mode != _render_debug_structure_mode_off)
+	{
+		s_render_debug_structure_draw_info draw_info;
+		long cluster_index = render_debug_get_cluster_index();
+		long cluster_fog_plane_index = NONE;
+		long cluster_fog_zone_index = NONE;
+		long associated_fog_plane_indices[MAXIMUM_FOG_PLANES_PER_STRUCTURE];
+		long associated_fog_plane_count = 0;
+		unsigned long associated_fog_plane_bit_vector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_FOG_PLANES_PER_STRUCTURE)];
+		long associated_visible_fog_plane_indices[MAXIMUM_FOG_PLANES_PER_STRUCTURE];
+		long associated_visible_fog_plane_count = 0;
+		unsigned long associated_visible_fog_plane_bit_vector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_FOG_PLANES_PER_STRUCTURE)];
+		long associated_fog_zone_indices[MAXIMUM_FOG_PLANES_PER_STRUCTURE];
+		long associated_fog_zone_count = 0;
+		unsigned long associated_fog_zone_bit_vector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_FOG_PLANES_PER_STRUCTURE)];
+
+		memset(&draw_info, 0, sizeof(draw_info));
+		memset(associated_fog_plane_bit_vector, 0, sizeof(associated_fog_plane_bit_vector));
+		memset(associated_visible_fog_plane_bit_vector, 0, sizeof(associated_visible_fog_plane_bit_vector));
+		memset(associated_fog_zone_bit_vector, 0, sizeof(associated_fog_zone_bit_vector));
+
+		if (global_structure_bsp != NULL && cluster_index >= 0 && cluster_index < global_structure_bsp->clusters.count)
+		{
+			s_structure_debug_info const *debug_info = render_debug_structure_get_debug_info();
+
+			if (debug_info != NULL
+				&& cluster_index >= 0
+				&& cluster_index < debug_info->clusters.count
+				&& global_structure_bsp->clusters.count == debug_info->clusters.count)
+			{
+				s_structure_cluster_debug_info const *cluster_debug_info = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 228, debug_info)->clusters, cluster_index, s_structure_cluster_debug_info);
+
+				for (long fog_zone_num = 0; fog_zone_num < cluster_debug_info->containing_fog_zone_indices.count; fog_zone_num++)
+				{
+					long fog_zone_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 236, cluster_debug_info)->containing_fog_zone_indices, fog_zone_num, long);
+
+					if (fog_zone_num == 0)
+					{
+						cluster_fog_zone_index = fog_zone_index;
+					}
+					if (fog_zone_index >= 0
+						&& fog_zone_index < debug_info->fog_zones.count
+						&& !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 245, associated_fog_zone_bit_vector), fog_zone_index))
+					{
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 247, associated_fog_zone_bit_vector), fog_zone_index, true);
+						match_assert(THIS_FILE, 248, associated_fog_zone_count<NUMBEROF(associated_fog_zone_indices));
+						associated_fog_zone_indices[associated_fog_zone_count++] = fog_zone_index;
+					}
+				}
+				for (long fog_plane_num = 0; fog_plane_num < cluster_debug_info->fog_plane_indices.count; fog_plane_num++)
+				{
+					long fog_plane_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 260, cluster_debug_info)->fog_plane_indices, fog_plane_num, long);
+					s_structure_fog_plane_debug_info const *fog_plane_debug_info = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 261, debug_info)->fog_planes, fog_plane_index, s_structure_fog_plane_debug_info);
+
+					if (fog_plane_num == 0)
+					{
+						if (cluster_fog_zone_index == NONE)
+						{
+							cluster_fog_zone_index = fog_plane_debug_info->fog_zone_index;
+						}
+						if (cluster_fog_zone_index == fog_plane_debug_info->fog_zone_index)
+						{
+							cluster_fog_plane_index = fog_plane_index;
+						}
+					}
+					if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 280, associated_fog_plane_bit_vector), fog_plane_index))
+					{
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 282, associated_fog_plane_bit_vector), fog_plane_index, true);
+						match_assert(THIS_FILE, 283, associated_fog_plane_count<NUMBEROF(associated_fog_plane_indices));
+						associated_fog_plane_indices[associated_fog_plane_count++] = fog_plane_index;
+					}
+					if (fog_plane_debug_info->fog_zone_index >= 0
+						&& fog_plane_debug_info->fog_zone_index < debug_info->fog_zones.count
+						&& !BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 289, associated_fog_zone_bit_vector), fog_plane_debug_info->fog_zone_index))
+					{
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 291, associated_fog_zone_bit_vector), fog_plane_debug_info->fog_zone_index, true);
+						match_assert(THIS_FILE, 292, associated_fog_zone_count<NUMBEROF(associated_fog_zone_indices));
+						associated_fog_zone_indices[associated_fog_zone_count++] = fog_plane_debug_info->fog_zone_index;
+					}
+				}
+				for (long visible_fog_plane_num = 0; visible_fog_plane_num < cluster_debug_info->visible_fog_plane_indices.count; visible_fog_plane_num++)
+				{
+					long fog_plane_index = *TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 304, cluster_debug_info)->visible_fog_plane_indices, visible_fog_plane_num, long);
+
+					if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 306, associated_visible_fog_plane_bit_vector), fog_plane_index))
+					{
+						BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 308, associated_visible_fog_plane_bit_vector), fog_plane_index, true);
+						match_assert(THIS_FILE, 309, associated_visible_fog_plane_count<NUMBEROF(associated_visible_fog_plane_indices));
+						associated_visible_fog_plane_indices[associated_visible_fog_plane_count++] = fog_plane_index;
+					}
+				}
+			}
+			else
+			{
+				cluster_index = NONE;
+			}
+		}
+		else
+		{
+			cluster_index = NONE;
+		}
+
+		if (mode == _render_debug_structure_mode_fog_zone_floodfill && associated_fog_zone_count > 1)
+		{
+			mode = _render_debug_structure_mode_fog_zone;
+		}
+
+		if (render_debug_structure_globals.display_new_info_flag)
+		{
+			render_debug_structure_globals.display_new_info_flag = false;
+			switch (mode)
+			{
+			case _render_debug_structure_mode_cluster_fog:
+				render_debug_structure_display_cluster_info(cluster_index, false);
+				break;
+			case _render_debug_structure_mode_cluster_visibility:
+				render_debug_structure_display_cluster_info(cluster_index, true);
+				break;
+			case _render_debug_structure_mode_fog_plane:
+			case _render_debug_structure_mode_fog_plane_infinite_extent:
+				render_debug_structure_display_fog_plane_info(cluster_fog_plane_index);
+				break;
+			case _render_debug_structure_mode_fog_zone:
+			case _render_debug_structure_mode_fog_zone_floodfill:
+				render_debug_structure_display_fog_zone_info(cluster_fog_zone_index);
+				break;
+			}
+		}
+
+		switch (mode)
+		{
+			/* never reached, but the program has this jump */
+			break;
+		case _render_debug_structure_mode_cluster_visibility:
+		{
+			render_debug_structure_draw_cluster(cluster_index, &draw_info, &k_render_debug_structure_color_white, &k_render_debug_structure_color_grey, NULL, NULL, NULL, NULL, true, false);
+			break;
+		}
+		case _render_debug_structure_mode_cluster_fog:
+		{
+			render_debug_structure_draw_cluster(
+				cluster_index,
+				&draw_info,
+				associated_visible_fog_plane_count > 1 ? &k_render_debug_structure_color_yellow : &k_render_debug_structure_color_white,
+				NULL,
+				NULL,
+				associated_visible_fog_plane_count > 1 ? NULL : &k_render_debug_structure_color_white,
+				associated_visible_fog_plane_count > 1 ? &k_render_debug_structure_color_red_orange : &k_render_debug_structure_color_cyan_blue,
+				associated_visible_fog_plane_count > 1 ? NULL : &k_render_debug_structure_color_orange,
+				true,
+				false);
+			break;
+		}
+		case _render_debug_structure_mode_fog_plane:
+		case _render_debug_structure_mode_fog_plane_infinite_extent:
+		{
+			render_debug_structure_draw_cluster(cluster_index, &draw_info, associated_fog_zone_count > 1 ? &k_render_debug_structure_color_yellow : &k_render_debug_structure_color_white, NULL, NULL, NULL, NULL, NULL, false, false);
+			for (long fog_plane_num = 0; fog_plane_num < associated_fog_plane_count; fog_plane_num++)
+			{
+				long fog_plane_index = associated_fog_plane_indices[fog_plane_num];
+
+				if (associated_fog_plane_count == 1)
+				{
+					fog_plane_index = cluster_fog_plane_index;
+				}
+
+				/* an original bug: every pass draws the plane of the cluster instead of fog_plane_index */
+				if (mode == _render_debug_structure_mode_fog_plane)
+				{
+					render_debug_structure_draw_fog_plane(
+						cluster_fog_plane_index,
+						&draw_info,
+						associated_fog_plane_count > 1 ? &k_render_debug_structure_color_red_orange : &k_render_debug_structure_color_cyan_blue,
+						associated_fog_plane_count > 1 ? NULL : &k_render_debug_structure_color_white,
+						associated_fog_plane_count > 1 ? NULL : &k_render_debug_structure_color_white_grey,
+						associated_fog_plane_count > 1 ? NULL : &k_render_debug_structure_color_grey,
+						true);
+				}
+				else if (mode == _render_debug_structure_mode_fog_plane_infinite_extent)
+				{
+					render_debug_structure_draw_fog_plane(
+						cluster_fog_plane_index,
+						&draw_info,
+						associated_fog_plane_count > 1 ? &k_render_debug_structure_color_red_orange : NULL,
+						associated_fog_plane_count > 1 ? NULL : &k_render_debug_structure_color_white,
+						associated_fog_plane_count > 1 ? NULL : &k_render_debug_structure_color_cyan_blue,
+						associated_fog_plane_count > 1 ? NULL : &k_render_debug_structure_color_grey,
+						true);
+				}
+			}
+			break;
+		}
+		case _render_debug_structure_mode_fog_zone:
+		{
+			render_debug_structure_draw_cluster(cluster_index, &draw_info, associated_fog_zone_count > 1 ? &k_render_debug_structure_color_yellow : &k_render_debug_structure_color_white, NULL, NULL, NULL, NULL, NULL, false, false);
+			for (long fog_zone_num = 0; fog_zone_num < associated_fog_zone_count; fog_zone_num++)
+			{
+				long fog_zone_index = associated_fog_zone_indices[fog_zone_num];
+
+				if (associated_fog_zone_count == 1)
+				{
+					fog_zone_index = cluster_fog_zone_index;
+				}
+				render_debug_structure_draw_fog_zone(
+					fog_zone_index,
+					&draw_info,
+					associated_fog_zone_count > 1 ? &k_render_debug_structure_color_red_orange : &k_render_debug_structure_color_cyan_blue,
+					associated_fog_zone_count > 1 ? NULL : &k_render_debug_structure_color_white,
+					associated_fog_zone_count > 1 ? NULL : &k_render_debug_structure_color_orange_yellow,
+					associated_fog_zone_count > 1 ? NULL : &k_render_debug_structure_color_grey);
+			}
+			break;
+		}
+		case _render_debug_structure_mode_fog_zone_floodfill:
+		{
+			render_debug_structure_draw_fog_zone_floodfill(
+				cluster_fog_zone_index,
+				&draw_info,
+				&k_render_debug_structure_color_cyan_blue,
+				&k_render_debug_structure_color_green,
+				&k_render_debug_structure_color_black,
+				&k_render_debug_structure_color_grey,
+				&k_render_debug_structure_color_white,
+				&k_render_debug_structure_color_darkgreen,
+				&k_render_debug_structure_color_green,
+				&k_render_debug_structure_color_aqua,
+				&k_render_debug_structure_color_red_orange,
+				&k_render_debug_structure_color_red_orange,
+				&k_render_debug_structure_color_red_orange,
+				&k_render_debug_structure_color_red_orange);
+			break;
+		}
+		case _render_debug_structure_mode_all_fog_planes:
+		{
+			s_structure_debug_info const *debug_info = render_debug_structure_get_debug_info();
+
+			if (debug_info != NULL)
+			{
+				for (long fog_plane_index = 0; fog_plane_index < debug_info->fog_planes.count; fog_plane_index++)
+				{
+					real_argb_color k_super_translucent_argb_color;
+					s_render_debug_structure_color super_translucent_color;
+
+					k_super_translucent_argb_color.alpha = 0.25f;
+					k_super_translucent_argb_color.red = 1.0f;
+					k_super_translucent_argb_color.green = 1.0f;
+					k_super_translucent_argb_color.blue = 1.0f;
+					super_translucent_color.primary = &k_super_translucent_argb_color;
+					super_translucent_color.secondary = &k_super_translucent_argb_color;
+					render_debug_structure_draw_fog_plane(fog_plane_index, &draw_info, &k_render_debug_structure_color_cyan_blue, &super_translucent_color, NULL, NULL, true);
+				}
+			}
+			break;
+		}
+		case _render_debug_structure_mode_all_cluster_errors:
+		{
+			s_structure_debug_info const *debug_info = render_debug_structure_get_debug_info();
+
+			if (debug_info != NULL)
+			{
+				for (cluster_index = 0; cluster_index < debug_info->clusters.count; cluster_index++)
+				{
+					s_structure_cluster_debug_info const *cluster_debug_info = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 549, debug_info)->clusters, cluster_index, s_structure_cluster_debug_info);
+					s_render_debug_structure_color const *cluster_color = NULL;
+
+					if (cluster_debug_info->error_flags != 0)
+					{
+						cluster_color = &k_render_debug_structure_color_red_orange;
+					}
+					else if (cluster_debug_info->warning_flags != 0)
+					{
+						cluster_color = &k_render_debug_structure_color_yellow;
+					}
+					if (cluster_color != NULL)
+					{
+						render_debug_structure_draw_cluster(cluster_index, &draw_info, cluster_color, NULL, NULL, NULL, NULL, NULL, true, true);
+					}
+				}
+			}
+			break;
+		}
+		}
+	}
+}
+
+static void render_debug_structure_draw_fog_zone_floodfill(long fog_zone_index, s_render_debug_structure_draw_info *draw_info, s_render_debug_structure_color const *fog_zone_color, s_render_debug_structure_color const *floodfill_color, s_render_debug_structure_color const *cluster_color0, s_render_debug_structure_color const *cluster_color1, s_render_debug_structure_color const *cluster_color2, s_render_debug_structure_color const *portal_color0, s_render_debug_structure_color const *portal_color1, s_render_debug_structure_color const *portal_color2, s_render_debug_structure_color const *portal_color3, s_render_debug_structure_color const *portal_color4, s_render_debug_structure_color const *portal_color5, s_render_debug_structure_color const *portal_color6)
+{
+	s_structure_debug_info const *debug_info = render_debug_structure_get_debug_info();
+
+	match_assert(THIS_FILE, 1315, draw_info);
+	if (debug_info != NULL && fog_zone_index >= 0 && fog_zone_index < debug_info->fog_zones.count)
+	{
+		s_structure_fog_zone_debug_info const *fog_zone_debug_info = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1321, debug_info)->fog_zones, fog_zone_index, s_structure_fog_zone_debug_info);
+
+		if (fog_zone_color != NULL)
+		{
+			render_debug_structure_draw_fog_zone(fog_zone_index, draw_info, fog_zone_color, NULL, NULL, NULL);
+		}
+		for (long line_index = 0; line_index < fog_zone_debug_info->render_lines.count; line_index++)
+		{
+			s_structure_debug_info_render_line const *render_line = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1341, fog_zone_debug_info)->render_lines, line_index, s_structure_debug_info_render_line);
+			real_argb_color const *color = NULL;
+
+			switch (render_line->type)
+			{
+			case _structure_debug_info_render_line_type_fog_zone_floodfill:
+				color = floodfill_color != NULL ? floodfill_color->primary : NULL;
+				break;
+			case _structure_debug_info_render_line_type_fog_zone_cluster_centroid:
+				switch (render_line->code)
+				{
+				case 0:
+					color = cluster_color0 != NULL ? cluster_color0->primary : NULL;
+					break;
+				case 1:
+					color = cluster_color1 != NULL ? cluster_color1->primary : NULL;
+					break;
+				case 2:
+					color = cluster_color2 != NULL ? cluster_color2->primary : NULL;
+					break;
+				}
+				break;
+			case _structure_debug_info_render_line_type_fog_zone_cluster_geometry:
+				switch (render_line->code)
+				{
+				case 0:
+					color = cluster_color0 != NULL ? cluster_color0->secondary : NULL;
+					break;
+				case 1:
+					color = cluster_color1 != NULL ? cluster_color1->secondary : NULL;
+					break;
+				case 2:
+					color = cluster_color2 != NULL ? cluster_color2->secondary : NULL;
+					break;
+				}
+				break;
+			case _structure_debug_info_render_line_type_fog_zone_portal_centroid:
+				switch (render_line->code)
+				{
+				case 0:
+					color = portal_color0 != NULL ? portal_color0->primary : NULL;
+					break;
+				case 1:
+					color = portal_color1 != NULL ? portal_color1->primary : NULL;
+					break;
+				case 2:
+					color = portal_color2 != NULL ? portal_color2->primary : NULL;
+					break;
+				case 3:
+					color = portal_color3 != NULL ? portal_color3->primary : NULL;
+					break;
+				case 4:
+					color = portal_color4 != NULL ? portal_color4->primary : NULL;
+					break;
+				case 5:
+					color = portal_color5 != NULL ? portal_color5->primary : NULL;
+					break;
+				case 6:
+					color = portal_color6 != NULL ? portal_color6->primary : NULL;
+					break;
+				}
+				break;
+			case _structure_debug_info_render_line_type_fog_zone_portal_geometry:
+				switch (render_line->code)
+				{
+				case 0:
+					color = portal_color0 != NULL ? portal_color0->secondary : NULL;
+					break;
+				case 1:
+					color = portal_color1 != NULL ? portal_color1->secondary : NULL;
+					break;
+				case 2:
+					color = portal_color2 != NULL ? portal_color2->secondary : NULL;
+					break;
+				case 3:
+					color = portal_color3 != NULL ? portal_color3->secondary : NULL;
+					break;
+				case 4:
+					color = portal_color4 != NULL ? portal_color4->secondary : NULL;
+					break;
+				case 5:
+					color = portal_color5 != NULL ? portal_color5->secondary : NULL;
+					break;
+				case 6:
+					color = portal_color6 != NULL ? portal_color6->secondary : NULL;
+					break;
+				}
+				break;
+			}
+			render_debug_structure_draw_line(render_line, color, 1.0f, false);
+		}
+	}
+}
+
+static void render_debug_structure_display_fog_plane_info(long fog_plane_index)
+{
+	error(_error_log, ">>> fog plane index= #%d", fog_plane_index);
+	if (fog_plane_index != NONE)
+	{
+		s_structure_debug_info const *debug_info = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1637, global_structure_bsp)->debug_info, 0, s_structure_debug_info);
+		s_structure_fog_plane_debug_info const *fog_plane_debug_info = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1638, debug_info)->fog_planes, fog_plane_index, s_structure_fog_plane_debug_info);
+		match_assert(THIS_FILE, 1641, fog_plane_debug_info);
+		char buffer[256];
+
+		error(_error_log, "    fog zone index= #%d", fog_plane_debug_info->fog_zone_index);
+		if (fog_plane_debug_info->intersected_cluster_indices.count > 0)
+		{
+			error(_error_log, "    intersected clusters= {%s}", render_debug_build_index_string((long *)tag_block_get_address(&fog_plane_debug_info->intersected_cluster_indices), fog_plane_debug_info->intersected_cluster_indices.count, buffer, sizeof(buffer)));
+		}
+	}
 }

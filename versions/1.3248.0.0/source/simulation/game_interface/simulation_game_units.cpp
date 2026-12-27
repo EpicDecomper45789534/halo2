@@ -200,7 +200,7 @@ real c_simulation_unit_enter_vehicle_event_definition::calculate_relevance(
 void c_simulation_unit_enter_vehicle_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_enter_vehicle_event_data const *unit_enter_vehicle_data = (s_simulation_unit_enter_vehicle_event_data const *)payload;
 
@@ -214,7 +214,7 @@ void c_simulation_unit_enter_vehicle_event_definition::event_payload_encode(
 bool c_simulation_unit_enter_vehicle_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_enter_vehicle_event_data *unit_enter_vehicle_data = (s_simulation_unit_enter_vehicle_event_data *)payload;
 
@@ -261,7 +261,7 @@ real c_simulation_unit_exit_vehicle_event_definition::calculate_relevance(
 void c_simulation_unit_exit_vehicle_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_exit_vehicle_event_data const *unit_exit_vehicle_data = (s_simulation_unit_exit_vehicle_event_data const *)payload;
 
@@ -275,7 +275,7 @@ void c_simulation_unit_exit_vehicle_event_definition::event_payload_encode(
 bool c_simulation_unit_exit_vehicle_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_exit_vehicle_event_data *unit_exit_vehicle_data = (s_simulation_unit_exit_vehicle_event_data *)payload;
 
@@ -321,7 +321,7 @@ real c_simulation_unit_board_vehicle_event_definition::calculate_relevance(
 void c_simulation_unit_board_vehicle_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_board_vehicle_event_data const *unit_board_vehicle_data = (s_simulation_unit_board_vehicle_event_data const *)payload;
 
@@ -335,7 +335,7 @@ void c_simulation_unit_board_vehicle_event_definition::event_payload_encode(
 bool c_simulation_unit_board_vehicle_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_board_vehicle_event_data *unit_board_vehicle_data = (s_simulation_unit_board_vehicle_event_data *)payload;
 
@@ -382,7 +382,7 @@ real c_simulation_unit_grenade_initiate_event_definition::calculate_relevance(
 void c_simulation_unit_grenade_initiate_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_grenade_initiate_event_data const *unit_grenade_initiate_data = (s_simulation_unit_grenade_initiate_event_data const *)payload;
 
@@ -397,7 +397,7 @@ void c_simulation_unit_grenade_initiate_event_definition::event_payload_encode(
 bool c_simulation_unit_grenade_initiate_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_grenade_initiate_event_data *unit_grenade_initiate_data = (s_simulation_unit_grenade_initiate_event_data *)payload;
 	bool decode_success = true;
@@ -446,7 +446,7 @@ real c_simulation_unit_grenade_release_event_definition::calculate_relevance(
 void c_simulation_unit_grenade_release_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_grenade_release_event_data const *unit_grenade_release_data = (s_simulation_unit_grenade_release_event_data const *)payload;
 
@@ -463,7 +463,7 @@ void c_simulation_unit_grenade_release_event_definition::event_payload_encode(
 bool c_simulation_unit_grenade_release_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_grenade_release_event_data *unit_grenade_release_data = (s_simulation_unit_grenade_release_event_data *)payload;
 	bool decode_success = true;
@@ -515,7 +515,7 @@ real c_simulation_unit_melee_damage_event_definition::calculate_relevance(
 void c_simulation_unit_melee_damage_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_melee_damage_event_data const *unit_melee_damage_data = (s_simulation_unit_melee_damage_event_data const *)payload;
 
@@ -544,7 +544,7 @@ void c_simulation_unit_melee_damage_event_definition::event_payload_encode(
 bool c_simulation_unit_melee_damage_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_melee_damage_event_data *unit_melee_damage_data = (s_simulation_unit_melee_damage_event_data *)payload;
 	bool success = true;
@@ -614,7 +614,7 @@ real c_simulation_unit_melee_initiate_event_definition::calculate_relevance(
 void c_simulation_unit_melee_initiate_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_melee_initiate_event_data const *unit_melee_initiate_data = (s_simulation_unit_melee_initiate_event_data const *)payload;
 
@@ -629,7 +629,7 @@ void c_simulation_unit_melee_initiate_event_definition::event_payload_encode(
 bool c_simulation_unit_melee_initiate_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_melee_initiate_event_data *unit_melee_initiate_data = (s_simulation_unit_melee_initiate_event_data *)payload;
 	bool success = true;
@@ -678,7 +678,7 @@ real c_simulation_vehicle_flip_event_definition::calculate_relevance(
 void c_simulation_vehicle_flip_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	match_assert(THIS_FILE, 3458, payload_size==0);
 	match_assert(THIS_FILE, 3459, payload==NULL);
@@ -688,7 +688,7 @@ void c_simulation_vehicle_flip_event_definition::event_payload_encode(
 bool c_simulation_vehicle_flip_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	match_assert(THIS_FILE, 3474, payload_size==0);
 	match_assert(THIS_FILE, 3475, payload==NULL);
@@ -731,7 +731,7 @@ real c_simulation_vehicle_trick_event_definition::calculate_relevance(
 void c_simulation_vehicle_trick_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_vehicle_trick_event_data const *simulation_vehicle_trick_event_data = (s_simulation_vehicle_trick_event_data const *)payload;
 
@@ -744,7 +744,7 @@ void c_simulation_vehicle_trick_event_definition::event_payload_encode(
 bool c_simulation_vehicle_trick_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_vehicle_trick_event_data *simulation_vehicle_trick_event_data = (s_simulation_vehicle_trick_event_data *)payload;
 
@@ -800,7 +800,7 @@ real c_simulation_unit_pickup_event_definition::calculate_relevance(
 void c_simulation_unit_pickup_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_pickup_event_data const *simulation_unit_pickup_event_data = (s_simulation_unit_pickup_event_data const *)payload;
 
@@ -818,7 +818,7 @@ void c_simulation_unit_pickup_event_definition::event_payload_encode(
 bool c_simulation_unit_pickup_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_unit_pickup_event_data *simulation_unit_pickup_event_data = (s_simulation_unit_pickup_event_data *)payload;
 

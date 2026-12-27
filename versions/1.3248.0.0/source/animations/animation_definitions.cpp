@@ -1341,3 +1341,48 @@ void animation_graph_flag_deterministic_nodes(long animation_graph_index, c_stat
 }
 
 /* the animations are no longer loaded from the disk while the game runs, only these functions are left of that */
+
+bool c_model_animation_graph::build_model_mapping_table(long model_index, long *model_node_count, long *model_node_indices_to_animation_node_indices, size_t model_node_indices_to_animation_node_indices_count) const
+{
+	render_model_definition const *model = (render_model_definition const *)tag_get(RENDER_MODEL_DEFINITION_TAG, model_index);
+	long model_node_index;
+
+	match_assert(THIS_FILE, 4557, model);
+
+	bool success = true;
+
+	match_assert(THIS_FILE, 4562, model_node_count);
+	match_assert(THIS_FILE, 4563, model_node_indices_to_animation_node_indices);
+
+	*model_node_count = model->nodes.count;
+	match_assert(THIS_FILE, 4567, model->nodes.count <= model_node_indices_to_animation_node_indices_count);
+
+	for (model_node_index = 0; model_node_index < model->nodes.count; model_node_index++)
+	{
+		render_model_node const *model_node = TAG_BLOCK_GET_ELEMENT(&model->nodes, model_node_index, render_model_node const);
+		long matching_animation_graph_node_index = NONE;
+
+		for (long animation_graph_node_index = 0; animation_graph_node_index < resources.node_list.count; animation_graph_node_index++)
+		{
+			struct animation_graph_node const *animation_graph_node = get_node(animation_graph_node_index);
+
+			if (*(string_id const *)&model_node->name == animation_graph_node->name)
+			{
+				matching_animation_graph_node_index = animation_graph_node_index;
+				break;
+			}
+		}
+
+		match_assert(THIS_FILE, 4591, model_node_index >=0 && model_node_index < model_node_indices_to_animation_node_indices_count);
+		model_node_indices_to_animation_node_indices[model_node_index] = matching_animation_graph_node_index;
+
+		if (matching_animation_graph_node_index == NONE)
+		{
+			error(_error_category_animation, _error_silent, "### WARNING first-person model %s node %s couldn't find a matching node in animation rig and will animate incorrectly!",
+				tag_name_strip_path(tag_get_name(model_index)), model_node->name.get_string());
+			success = false;
+		}
+	}
+
+	return success;
+}

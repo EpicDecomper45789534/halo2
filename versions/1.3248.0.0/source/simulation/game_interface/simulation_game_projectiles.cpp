@@ -216,7 +216,7 @@ real c_simulation_projectile_attached_event_definition::calculate_relevance(
 void c_simulation_projectile_attached_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_projectile_attached_event_data const *projectile_attached_data = (s_simulation_projectile_attached_event_data const *)payload;
 
@@ -236,7 +236,7 @@ void c_simulation_projectile_attached_event_definition::event_payload_encode(
 bool c_simulation_projectile_attached_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_projectile_attached_event_data *projectile_attached_data = (s_simulation_projectile_attached_event_data *)payload;
 
@@ -372,7 +372,7 @@ real c_simulation_projectile_effect_event_definition::calculate_relevance(
 void c_simulation_projectile_effect_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_projectile_effect_event_data const *projectile_effect_data = (s_simulation_projectile_effect_event_data const *)payload;
 
@@ -394,7 +394,7 @@ void c_simulation_projectile_effect_event_definition::event_payload_encode(
 bool c_simulation_projectile_effect_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_projectile_effect_event_data *projectile_effect_data = (s_simulation_projectile_effect_event_data *)payload;
 
@@ -505,7 +505,7 @@ real c_simulation_projectile_impact_effect_event_definition::calculate_relevance
 void c_simulation_projectile_impact_effect_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_projectile_impact_effect_event_data const *projectile_impact_effect_data = (s_simulation_projectile_impact_effect_event_data const *)payload;
 
@@ -525,7 +525,7 @@ void c_simulation_projectile_impact_effect_event_definition::event_payload_encod
 bool c_simulation_projectile_impact_effect_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_projectile_impact_effect_event_data *projectile_impact_effect_data = (s_simulation_projectile_impact_effect_event_data *)payload;
 
@@ -631,7 +631,7 @@ real c_simulation_projectile_object_impact_effect_event_definition::calculate_re
 void c_simulation_projectile_object_impact_effect_event_definition::event_payload_encode(
 	long payload_size,
 	void const *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_projectile_object_impact_effect_event_data const *projectile_object_impact_effect_data = (s_simulation_projectile_object_impact_effect_event_data const *)payload;
 
@@ -653,7 +653,7 @@ void c_simulation_projectile_object_impact_effect_event_definition::event_payloa
 bool c_simulation_projectile_object_impact_effect_event_definition::event_payload_decode(
 	long payload_size,
 	void *payload,
-	c_bitstream *packet)
+	c_bitstream *packet, bool unknown)
 {
 	s_simulation_projectile_object_impact_effect_event_data *projectile_object_impact_effect_data = (s_simulation_projectile_object_impact_effect_event_data *)payload;
 

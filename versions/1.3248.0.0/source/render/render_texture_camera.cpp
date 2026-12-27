@@ -224,3 +224,21 @@ bool render_texture_camera_is_active(void)
 {
 	return render_texture_camera_globals.object_index != NONE && render_texture_camera_globals.object_index != 0;
 }
+
+long render_texture_camera_get_target(void)
+{
+	long const k_mcc_texture_camera_target = 20;
+	long const k_mcc_render_secondary_target = 18;
+	long rasterizer_target = NONE;
+
+	if (rasterizer_target_is_usable(k_mcc_texture_camera_target))
+	{
+		rasterizer_target = k_mcc_texture_camera_target;
+	}
+	else if (rasterizer_target_is_usable(k_mcc_render_secondary_target))
+	{
+		rasterizer_target = k_mcc_render_secondary_target;
+	}
+
+	return rasterizer_target;
+}

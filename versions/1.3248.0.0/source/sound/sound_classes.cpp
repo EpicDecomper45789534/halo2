@@ -150,6 +150,7 @@ char const *sound_class_names[NUMBER_OF_SOUND_CLASSES] =
 
 sound_class_datum *sound_class_data;
 static bool sound_class_data_valid;
+static char g_debug_sound_channel_substring[256];
 s_sound_class_debug_definition g_sound_class_debug_info[NUMBER_OF_SOUND_CLASSES];
 
 /* ---------- public code */
@@ -206,6 +207,43 @@ void sound_classes_dispose(void)
 {
 	sound_class_data = NULL;
 }
+
+#pragma inline_depth(0)
+void sound_classes_update(real seconds_elapsed)
+{
+	if (seconds_elapsed > 0.0f)
+	{
+		for (short class_index = 0; class_index < NUMBER_OF_SOUND_CLASSES; class_index++)
+		{
+			sound_class_datum *class_datum = sound_class_datum_get(class_index);
+
+			if (class_datum->seconds > seconds_elapsed)
+			{
+				class_datum->gain_db = real_decibel_interpolate(_sound_gain_scale_linear, class_datum->gain_db, class_datum->desired_gain_db, seconds_elapsed / class_datum->seconds);
+				class_datum->seconds -= seconds_elapsed;
+			}
+			else
+			{
+				class_datum->gain_db = class_datum->desired_gain_db;
+				class_datum->seconds = 0.0f;
+			}
+
+			if (class_datum->active)
+			{
+				class_datum->active_seconds += seconds_elapsed;
+				class_datum->inactive_seconds = 0.0f;
+			}
+			else
+			{
+				class_datum->inactive_seconds += seconds_elapsed;
+				class_datum->active_seconds = 0.0f;
+			}
+
+			class_datum->ducker_transition = MAX(0.0f, class_datum->ducker_transition - seconds_elapsed);
+		}
+	}
+}
+#pragma inline_depth()
 
 bool sound_class_is_music(short class_index)
 {
@@ -413,4 +451,9 @@ sound_class_datum *sound_class_datum_get(short index)
 	match_assert(THIS_FILE, 1321, sound_class_data);
 
 	return &sound_class_data[index];
+}
+
+void debug_sound_channels_by_substring(char const *substring)
+{
+	csstrnzcpy(g_debug_sound_channel_substring, substring, sizeof(g_debug_sound_channel_substring));
 }

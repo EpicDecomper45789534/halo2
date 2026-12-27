@@ -82,6 +82,7 @@ USER_INTERFACE.CPP
 #include "saved_games/player_profile.h"
 #include "saved_games/saved_game_files.h"
 #include "scenario/scenario.h"
+#include "shell/halo_guid.h"
 #include "simulation/simulation.h"
 #include "sound/sound_manager.h"
 #include "tag_files/files.h"
@@ -176,6 +177,9 @@ struct s_user_interface_globals
 };
 
 /* ---------- prototypes */
+
+e_campaign_id campaign_id_from_guid(s_halo_guid const &campaign);
+long legacy_map_id_from_guid(s_halo_guid const &map);
 
 bool user_interface_update_mouse_focus(void);
 c_user_interface_channel *user_interface_get_channel(e_user_interface_channel channel_type, e_window_index window_index);
@@ -663,6 +667,78 @@ void user_interface_save_edit_player_profile_nonblocking()
 long user_interface_get_player_profile_storage_block_size()
 {
 	return saved_game_files_compute_storage_block_count(_saved_game_file_type_player_profile);
+}
+
+void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id)
+{
+	g_user_interface_globals.selected_campaign_id = campaign_id;
+}
+
+void user_interface_set_selected_campaign_map_id(s_halo_guid const &map_id)
+{
+	g_user_interface_globals.selected_campaign_map_id = map_id;
+}
+
+s_halo_guid user_interface_get_selected_campaign_guid()
+{
+	return g_user_interface_globals.selected_campaign_id;
+}
+
+s_halo_guid user_interface_get_selected_campaign_map_guid()
+{
+	return g_user_interface_globals.selected_campaign_map_id;
+}
+
+s_campaign_runtime_level_definition const *levels_get_selected_campaign_map()
+{
+	s_halo_guid mcc_campaign_id = user_interface_get_selected_campaign_guid();
+	s_halo_guid mcc_map_id = user_interface_get_selected_campaign_map_guid();
+
+	match_vassert(THIS_FILE, 2644,
+		(mcc_map_id.data3 == 0x8888 && !mcc_map_id.tail()) ||
+		(!mcc_map_id.data1 && !mcc_map_id.data2 && !mcc_map_id.data3 && !mcc_map_id.tail()),
+		"!mcc_map_id.IsMapGuid()");
+
+	e_campaign_id campaign_id = campaign_id_from_guid(mcc_campaign_id);
+	e_map_id map_id = (e_map_id)legacy_map_id_from_guid(mcc_map_id);
+	s_campaign_runtime_level_definition const *result = levels_get_runtime_campaign_map(campaign_id, map_id);
+
+	return result;
+}
+
+long user_interface_get_selected_campaign_difficulty()
+{
+	return g_user_interface_globals.selected_campaign_difficulty;
+}
+
+bool user_interface_get_reload_from_persistent_storage()
+{
+	return g_user_interface_globals.reload_from_persistent_storage;
+}
+
+char const *user_interface_get_selected_campaign_path()
+{
+	char const *selected_campaign_path = NULL;
+	s_campaign_runtime_level_definition const *level_definition = levels_get_selected_campaign_map();
+	char const *path = level_definition->scenario_file;
+
+	if (level_definition != NULL)
+	{
+		if (path != NULL && path[0] != '\0')
+		{
+			selected_campaign_path = path;
+		}
+		else
+		{
+			error(_error_silent, "### ERROR retrieved single-player level with invalid scenario path");
+		}
+	}
+	else
+	{
+		error(_error_silent, "### ERROR couldn't retrieve single-player level");
+	}
+
+	return selected_campaign_path;
 }
 
 void user_interface_set_selected_campaign_difficulty(long difficulty)
@@ -1464,16 +1540,6 @@ static __forceinline bool _assert_valid(bool condition, char const *string, char
 	}
 
 	return condition;
-}
-
-void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id)
-{
-	g_user_interface_globals.selected_campaign_id = campaign_id;
-}
-
-void user_interface_set_selected_campaign_map_id(s_halo_guid const &map_id)
-{
-	g_user_interface_globals.selected_campaign_map_id = map_id;
 }
 
 #undef memset

@@ -22,6 +22,10 @@ def assert_paths(text):
 
 def adapt_header(name, text):
     text = assert_paths(text).replace("__asm int 3;", "__debugbreak();")
+    if name in ("animations/animation_manager.h", "animations/animation_definitions.h"):
+        # MCC passes the table capacity as a qword and compares it unsigned at 0x180e872cc.
+        text = text.replace("unsigned long model_node_indices_to_animation_node_indices_count",
+                            "size_t model_node_indices_to_animation_node_indices_count")
     if name == "ai/path.h":
         # ai_debug_render_failed_link compares the full dword before reading the sector index.
         text = text.replace("struct path_step_source\n{\n\tshort type;", "struct path_step_source\n{\n\tlong type;")
@@ -305,7 +309,12 @@ def adapt_header(name, text):
         text += "\nvoid simulation_game_resolve_player_prediction(s_player_prediction *player_prediction);\n"
     if name == "simulation/game_interface/simulation_game_entities.h":
         text += "\nlong simulation_entity_get_gamestate_index(long entity_index);\n"
+    if name == "simulation/simulation_watcher.h":
+        text = text.replace("bool boot_machine(s_machine_identifier const *machine_identifier, bool notify)",
+                            "bool boot_machine(s_machine_identifier const *machine_identifier, bool notify, long reason)")
     if name == "simulation/simulation.h":
+        text = text.replace("bool simulation_boot_machine(s_machine_identifier const *machine_identifier, bool notify)",
+                            "bool simulation_boot_machine(s_machine_identifier const *machine_identifier, bool notify, long reason)")
         text = re.sub(r"void simulation_build_player_updates\(.*\);", "void simulation_build_player_updates();", text)
     if name == "simulation/simulation_entity_definition.h" or name.startswith("simulation/game_interface/"):
         # Slots 20, 26..29 receive a game-state index in EDX, including
@@ -324,6 +333,8 @@ def adapt_header(name, text):
                 "simulation/game_interface/simulation_game_damage.h"):
         text = text.replace("virtual bool entity_can_be_created(",
                             "virtual bool check_gameworld_attachment(long gamestate_index);\n\tvirtual bool entity_can_be_created(")
+    if name.startswith("simulation/") and name.endswith(".h"):
+        text = re.sub(r"(virtual (?:bool|void) event_payload_(?:decode|encode)\([^;]+?c_bitstream \*packet)\)", r"\1, bool unknown)", text)
     if name == "simulation/game_interface/simulation_game_statborg.h":
         text = text.replace("class c_simulation_game_statborg_entity_definition :",
                             "class c_simulation_game_statborg_entity_definition final :")
@@ -331,7 +342,7 @@ def adapt_header(name, text):
         text = text.replace("short model_target_index;", "long model_target_index;")
     if name == "simulation/simulation_event_definition.h":
         text = text.replace("virtual bool apply_game_event(",
-                            "virtual void unknown_slot_11();\n\tvirtual bool apply_game_event(")
+                            "virtual void prepare_event_payload(long payload_size, void *payload);\n\tvirtual bool apply_game_event(")
     if name == "interface/screens/screen_postgame_statistics.h":
         text = text.replace("long m_unknown7F80;", "byte unknown_end[12];")
         text += '\nstatic_assert(sizeof(c_screen_pcr) == 0x9b38);\n'
@@ -370,6 +381,7 @@ struct s_cache_file_header
         text = text.replace("long m_event_type;\n\tlong m_event;", "long m_event_type;\n\tlong m_event;\n\tlong m_mode;")
     if name == "achievements/achievement_manager.h":
         text = text.replace("void update_player_minimum(void);", "void update_player_minimum(void);\n\tvoid update_local_player_indices(void);")
+        text = text.replace("void send_event_to_achievements(s_achievement_event const *event);", "void send_event_to_achievements(s_achievement_event const *event, long player_index);")
         # The constructor and disable loop address 144 pointers starting at 0x18.
         text = '#include "memory/static_arrays.h"\n' + text
         text = text.replace("achievement_base *m_achievements[k_achievement_count];\n\tachievement_live_interface *m_live_interface;",
@@ -442,10 +454,10 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
     elif name == "rasterizer/rasterizer_globals.h":
         text = text.replace("void rasterizer_get_screen_bounds(",
                             "void rasterizer_get_resolution(rectangle2d *resolution);\nvoid rasterizer_get_screen_bounds(")
-        # The 40.0f clip scale is at 0xA0. The window fog members moved by 0x74.
+        # The 40.0f clip scale is at 0xA0. The window stores a second camera before the projection.
         text = text.replace("\tbyte unknown90[0x5A]; /* 0x90 */\n", "")
         text = text.replace("\trender_projection projection;\n\ts_render_fog fog;",
-                            "\tbyte unknown_before_projection[0x74];\n\trender_projection projection;\n\ts_render_fog fog;")
+                            "\trender_camera saved_camera;\n\trender_projection projection;\n\ts_render_fog fog;")
         # Two semaphore handles follow initialized. The target dimensions begin at +0x18.
         text = '#include "cseries/threads.h"\n' + text
         start = text.index("\tbool use_d3d9_ex;")
@@ -719,10 +731,10 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         datum = re.sub(r"\tword latched_action_flags;[^\n]*\n", "", datum)
         datum = datum.replace("word flags;", "short spawn_count;\n\tword latched_action_flags;\n\tword flags;")
         datum = datum[:datum.index("\tbyte illegal_position_timer;")] + datum[datum.index("\ts_player_configuration configuration;"):]
-        datum = datum.replace("long aim_assist_object_index;", "byte unknown154[4];\n\tlong aim_assist_object_index;")
+        datum = datum.replace("long aim_assist_object_index;", "long ticks_without_unit;\n\tlong aim_assist_object_index;")
         datum = datum.replace("\tshort vehicle_ban_timer;\n", "")
         datum = datum.replace("long cached_target_untargeted_ticks;", "short vehicle_ban_timer;\n\tlong cached_target_untargeted_ticks;")
-        datum = datum.replace("multiplayer_player_info multiplayer;", "byte unknown17C[20];\n\tmultiplayer_player_info multiplayer;")
+        datum = datum.replace("multiplayer_player_info multiplayer;", "long travel_vehicle_index;\n\tlong last_travel_tick;\n\treal_point3d last_travel_position;\n\tmultiplayer_player_info multiplayer;")
         datum = datum.replace("byte unknown1BC[0x8];", "byte unknown1B0[0x14];")
         datum = datum.replace("long text_chat_destination;", "byte illegal_position_timer;\n\tchar sword_exploit_timer;\n\tshort melee_suppression_timer;\n\tlong text_chat_destination;")
         text = text[:start] + datum + text[end:]
@@ -792,6 +804,7 @@ static_assert(sizeof(s_game_results) == 0xE7E8);
         text = text.replace("byte staggered_marker_offset;\n\tbyte pad;", "byte staggered_marker_offset;\n\tbyte unknown2f;")
         text = text.replace("void weapon_barrel_recover(long weapon_index, short barrel_index);",
                             "void weapon_barrel_recover(long weapon_index, short barrel_index, bool soft_recovery);")
+        text = text.replace("bool fired;\n\treal barrel_spin;", "bool fired;\n\tbool infinite_ammo;\n\treal barrel_spin;")
         # weapon_build_weapon_interface_state clears 0x3C bytes and writes
         # the first 10-byte magazine record at +0x28 after the count at +0x24.
         text = text.replace("short magazine_count;\n\tweapon_interface_magazine_state",
@@ -908,6 +921,8 @@ struct s_game_engine_globals""", 1)
     elif name == "game/materials.h":
         text = text.replace("MATERIALS_H, 282,", "MATERIALS_H, 281,")
     elif name == "simulation/simulation_world.h":
+        text = text.replace("void process_pending_updates();", "void process_pending_updates();\n\tvoid send_synchronous_updates();")
+        text = text.replace("void create_player(long player_index);", "void create_player(long player_index, long game_simulation);")
         # The playback world follows local in get_type_string. Both are
         # local, but only playback and synchronous clients skip simulation.
         text = text.replace("_simulation_world_type_synchronous_authority,",
@@ -943,10 +958,12 @@ struct s_game_engine_globals""", 1)
                             "s_simulation_queued_update *m_update_queue_tail;\n"
                             "\tc_simulation_queue m_bookkeeping_simulation_queue;\n\tc_simulation_queue m_game_simulation_queue;")
         text = text.replace("long get_world_type() const", """bool simulation_queues_empty() const;
+	void simulation_queue_allocate(long type, long data_size, s_simulation_queue_element **element_out);
 	void simulation_queue_enqueue(s_simulation_queue_element *element);
 	void simulation_queue_deallocate(s_simulation_queue_element *element);
 	void build_update_queues(struct simulation_update *update);
 	static void dispose_update(struct simulation_update *update);
+	static void apply_simulation_queue(c_simulation_queue const *simulation_queue);
 
 	long get_world_type() const""")
         text = text.replace("bool is_distributed() const", r"""bool is_synchronous() const
@@ -956,6 +973,8 @@ struct s_game_engine_globals""", 1)
 	}
 
 	bool is_distributed() const""")
+        text = text.replace("void send_player_acknowledgements(bool",
+                            "friend void simulation_notify_reset_complete();\n\tvoid send_player_acknowledgements(bool")
         text = text.replace("void build_update(struct simulation_update *update);",
                             "void build_update(bool in_progress, struct simulation_update *update);")
     elif name == "simulation/simulation_update.h":
@@ -999,6 +1018,8 @@ struct simulation_update
 	mutable c_simulation_queue bookkeeping_simulation_queue;""" + text[end:]
         text += '\nstatic_assert(sizeof(struct simulation_update) == 0x14B0, "simulation_update");\n'
     elif name == "simulation/simulation_view.h":
+        text = text.replace("void send_message(long message_type, long message_size, void const *message_payload) const;",
+                            "void send_message(long message_type, long message_size, void const *message_payload, bool out_of_band) const;")
         text = re.sub(r"(SIMULATION_VIEW_H, )(\d+)",
                       lambda m: m[1] + str(int(m[2]) + 12) if 379 <= int(m[2]) <= 619 else m[0], text)
     elif name == "ai/actors.h":
@@ -1016,6 +1037,11 @@ struct simulation_update
     elif name == "effects/particle_states.h":
         text = '#include "math/integer_math.h"\n' + re.sub(
             r"__asm\s*\{\s*bsf ecx, states\s*mov state_index, ecx\s*\}", "_BitScanForward(&state_index, states);", text)
+    elif name == "shaders/shader_postprocess_definitions.h":
+        text = text.replace("SHADER_POSTPROCESS_DEFINITIONS_H, 1120,", "SHADER_POSTPROCESS_DEFINITIONS_H, 1128,")
+        text = text.replace("/* ---------- inline code */", "extern long g_vertex_shader_platform;")
+        text = text.replace("&shader_template->postprocess_definition, 0, s_shader_template_postprocess_definition_new",
+                            "&shader_template->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new")
     elif name == "render/render_objects.h":
         text = text.replace("unsigned long region_section_indices_count", "size_t region_section_indices_count")
     elif name == "interface/first_person_weapons.h":
@@ -1153,6 +1179,8 @@ inline int least_significant_bit(int value)
     elif name == "tag_files/tag_group_access.h":
         access = Path("versions/1.3248.0.0/source/tag_files/tag_group_access.h")
         text = access.read_text().replace('#include "tag_files/tag_groups.h"\n', '')
+    elif name == "render/render_visibility_collection.h":
+        text = text.replace("long forced_object_index);", "long forced_object_index, long user_index);")
     elif name == "math/real_math.h":
         # After the 2D vector routines the MCC header lines advance by one.
         text = re.sub(r"(match_header_line_base\(|REAL_MATH_H, )(\d{4})",
