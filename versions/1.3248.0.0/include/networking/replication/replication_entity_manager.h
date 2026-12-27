@@ -137,7 +137,7 @@ private:
 	}
 
 	void notify_entity_collision(long old_entity_index, long entity_index, long entity_type, s_replication_allocation_block const *block);
-	void notify_delete_remote_entity(long entity_index);
+	void notify_delete_remote_entity(long entity_index, bool force_cleanup);
 	void notify_delete_remote_entity_collection(long entity_count, long const *entity_indices);
 	void calculate_creation_requirements(long entity_index, unsigned long update_mask, void const *telemetry_data, real *priority, long *minimum_required_bits);
 	void write_creation_description_to_string(long entity_index, void const *telemetry_data, long buffer_length, char *buffer);
