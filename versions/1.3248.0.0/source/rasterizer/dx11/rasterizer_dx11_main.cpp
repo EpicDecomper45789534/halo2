@@ -18,11 +18,22 @@
 #include "cseries/cseries_errors.h"
 #include "rasterizer/dx9/rasterizer_dx9_fullscreen_passes.h"
 #include "rasterizer_dx11_targets.h"
+#include "rasterizer_dx11_window.h"
+#include "shell/shell_pc.h"
 #include "rasterizer/rasterizer_text.h"
 #include "rasterizer/rasterizer_profile.h"
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "render/render.h"
+#include "models/model_skinning.h"
+#include "rasterizer/rasterizer_memory.h"
+#include "rasterizer/xbox/rasterizer_xbox_shader_submit_new.h"
+#include "render/render_layers.h"
+#include "render/render_lights.h"
+#include "scenario/scenario.h"
+#include "shaders/shader_postprocess_definitions.h"
 #undef memset
+#undef profile_enter
+#undef profile_exit
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_main.cpp"
 
@@ -899,6 +910,22 @@ void rasterizer_preload_texture_later(bitmap_data *bitmap)
 	}
 }
 
+/* Ten in one frame. Nothing is left of the preloading itself. */
+void rasterizer_preload_queued_textures(void)
+{
+	if (global_rasterizer_data && rasterizer_globals.texture_preload_queue.count > 0)
+	{
+		long texture_count= MIN(10, MIN(rasterizer_globals.texture_preload_queue.count, NUMBEROF(rasterizer_globals.texture_preload_queue.bitmaps) - rasterizer_globals.texture_preload_queue.first_index));
+
+		rasterizer_globals.texture_preload_queue.first_index+= texture_count;
+		rasterizer_globals.texture_preload_queue.count-= texture_count;
+		if (rasterizer_globals.texture_preload_queue.first_index >= NUMBEROF(rasterizer_globals.texture_preload_queue.bitmaps))
+		{
+			rasterizer_globals.texture_preload_queue.first_index= 0;
+		}
+	}
+}
+
 static rectangle2d dirty_message_bounds;
 static byte const *dirty_message;
 static long dirty_message_pixel_intensity_scale;
@@ -962,38 +989,54 @@ void rasterizer_window_end(void)
 	}
 }
 
+enum
+{
+	VSH_CONSTANTS__SCREENPROJ_START_INDEX = 177,
+	VSH_CONSTANTS__SCREENPROJ_COUNT = 5
+};
+
 void rasterizer_restore_screen_projection(void)
 {
-	real_vector4d constants[5];
+	__declspec(align(8)) real constants[VSH_CONSTANTS__SCREENPROJ_COUNT][4];
+
 	real width= (real)(short)(global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0);
-	constants[0].i= 2.0f / width;
-	constants[0].j= 0.0f;
-	constants[0].k= 0.0f;
-	constants[0].l= -1.0f - 1.0f / width - (real)(2 * global_window_parameters.camera.viewport_bounds.x0) / width;
-
+	constants[0][0]= 2.0f / width;
+	constants[0][1]= 0.0f;
+	constants[0][2]= 0.0f;
+	constants[0][3]= -1.0f - 1.0f / width - (real)(2 * global_window_parameters.camera.viewport_bounds.x0) / width;
 	real height= (real)(short)(global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0);
-	constants[1].i= 0.0f;
-	constants[1].j= -2.0f / height;
-	constants[1].k= 0.0f;
-	constants[1].l= (real)(2 * global_window_parameters.camera.viewport_bounds.y0) / height + (1.0f / height + 1.0f);
-
-	real_vector4d identity= { 1.0f, 0.0f, 0.0f, 0.0f };
-	constants[2]= identity;
-	constants[3]= constants[2];
-	constants[4]= constants[2];
-
-	g_vertex_shader_constants.set(0xb1, constants, 5);
+	constants[1][0]= 0.0f;
+	constants[1][1]= -2.0f / height;
+	constants[1][2]= 0.0f;
+	constants[1][3]= 1.0f + 1.0f / height + (real)(2 * global_window_parameters.camera.viewport_bounds.y0) / height;
+	constants[2][0]= 0.0f;
+	constants[2][1]= 0.0f;
+	constants[2][2]= 0.0f;
+	constants[2][3]= 1.0f;
+	constants[3][0]= 0.0f;
+	constants[3][1]= 0.0f;
+	constants[3][2]= 0.0f;
+	constants[3][3]= 1.0f;
+	constants[4][0]= 0.0f;
+	constants[4][1]= 0.0f;
+	constants[4][2]= 0.0f;
+	constants[4][3]= 1.0f;
+	g_vertex_shader_constants.set(VSH_CONSTANTS__SCREENPROJ_START_INDEX, constants, VSH_CONSTANTS__SCREENPROJ_COUNT);
 }
 
 extern bool g_rasterizer_letterbox;
 long rasterizer_settings_get_level_of_detail(void);
-long rasterizer_settings_get_aspect_ratio(void);
+long rasterizer_settings_get_screen_aspect_ratio(void);
 void render_set_quality(long quality);
 
 void rasterizer_set_display_resolution(long width, long height)
 {
-	real scale;
+	short border_x= 0;
+	short border_y= 0;
+	short offset_x= 0;
 	short offset_y= 0;
+	real scale= 1.0f;
+	real aspect_scale= 1.0f;
 
 	if (g_rasterizer_letterbox)
 	{
@@ -1002,26 +1045,27 @@ void rasterizer_set_display_resolution(long width, long height)
 
 		if (aspect < target_aspect)
 		{
-			long border= (long)((width * 0.5f) * (aspect / target_aspect - 1.0f));
-			offset_y= -(short)border;
+			real half_width= width * 0.5f;
+			border_x= -(word)(half_width * (aspect / target_aspect - 1.0f));
 		}
 	}
 
-	scale= (real)height / 1200.0f;
+	aspect_scale= height / 1200.0f;
+	offset_x= (short)((aspect_scale * 1920.0f - width) * 0.5);
 	rasterizer_globals_set_bounds(
 		width,
 		height,
+		border_x,
+		border_y,
+		offset_x,
 		offset_y,
-		0,
-		(short)((scale * 1920.0f - (real)width) * 0.5),
-		0,
-		scale,
-		1.0f);
+		aspect_scale,
+		scale);
 	rasterizer_globals.display_width= (short)width;
 	rasterizer_globals.display_height= (short)height;
 	rasterizer_globals_unused(NONE, NONE);
 	render_set_quality(rasterizer_settings_get_level_of_detail());
-	rasterizer_globals.widescreen= rasterizer_settings_get_aspect_ratio() != 0;
+	rasterizer_globals.widescreen= rasterizer_settings_get_screen_aspect_ratio() != 0;
 }
 
 extern ID3D11ShaderResourceView *global_d3d_texture_depth_buffer;
@@ -1324,20 +1368,9 @@ void rasterizer_present(bitmap_data *bitmap, bool force)
 	}
 	rasterizer_globals.frame_index++;
 	rasterizer_particles_frame_end();
-	if (!rasterizer_loading_screen_active() && global_rasterizer_data)
+	if (!rasterizer_loading_screen_active())
 	{
-		long count= rasterizer_globals.texture_preload_queue.count;
-		if (count > 0)
-		{
-			long first= rasterizer_globals.texture_preload_queue.first_index;
-			long n= (long)MIN((size_t)10, MIN((size_t)count, (size_t)NUMBEROF(rasterizer_globals.texture_preload_queue.bitmaps) - (size_t)first));
-			first+= n;
-			count-= n;
-			rasterizer_globals.texture_preload_queue.count= count;
-			if (first >= (long)NUMBEROF(rasterizer_globals.texture_preload_queue.bitmaps))
-				first= 0;
-			rasterizer_globals.texture_preload_queue.first_index= first;
-		}
+		rasterizer_preload_queued_textures();
 	}
 }
 
@@ -1464,11 +1497,11 @@ bool rasterizer_allocate_vertex_buffer(long vertex_count, long vertex_size, long
 
 	success= success && pVertexBuffer != NULL;
 	if (pVertexBuffer && rasterizer_texture_alloc_callback)
-		rasterizer_texture_alloc_callback(pVertexBuffer, (long long)byte_size, THIS_FILE, 6154, 2);
+		rasterizer_texture_alloc_callback(pVertexBuffer, byte_size, THIS_FILE, 6154, 2);
 
 	*out_hardware_format= pVertexBuffer;
 	if (success)
-		debug_track_nonheap_alloc(pVertexBuffer, (long long)byte_size, (debug_memory_type)0, THIS_FILE, 6160, "DX11", "VertexBuffer", NULL);
+		debug_track_nonheap_alloc(pVertexBuffer, byte_size, (debug_memory_type)0, THIS_FILE, 6160, "DX11", "VertexBuffer", NULL);
 
 	return success;
 }
@@ -1765,4 +1798,298 @@ void rasterizer_setup_window(rasterizer_window_begin_parameters const *parameter
 	{
 		rasterizer_window_set_fog(&parameters->fog);
 	}
+}
+
+bool rasterizer_is_windowed(void)
+{
+	return rasterizer_globals.display_mode == _rasterizer_display_mode_windowed;
+}
+
+DWORD rasterizer_get_window_style(long display_mode, DWORD *extended_style)
+{
+	if (extended_style)
+	{
+		*extended_style= 0;
+	}
+
+	if (display_mode == _rasterizer_display_mode_windowed)
+	{
+		return WS_OVERLAPPEDWINDOW;
+	}
+	else if (display_mode == _rasterizer_display_mode_borderless)
+	{
+		if (extended_style)
+		{
+			*extended_style= WS_EX_TOPMOST;
+		}
+
+		return WS_POPUP;
+	}
+	else
+	{
+		return 0;
+	}
+}
+
+void rasterizer_preload_created_textures(void)
+{
+}
+
+unsigned long rasterizer_sample_hack_palette(long palette_index, long color_index)
+{
+	return 0x00FF4060;
+}
+
+bool rasterizer_dump_target_to_bmp_file_safe(short rasterizer_target, char const *file_name)
+{
+	match_unreachable(THIS_FILE, 3364);
+
+	return false;
+}
+
+enum
+{
+	MAXIMUM_NODES_PER_RENDER_MODEL_SECTION = 40,
+	VSH_CONSTANTS__NODE_MATRICES_START_INDEX = 50
+};
+
+void rasterizer_set_model_skinning(long region_index)
+{
+	long count= 0;
+
+	if (region_index != NONE)
+	{
+		s_model_skinning_matrix const *matrices= model_skinning_get_region_matrices(global_rasterizer_state.model_skinning, region_index, &count);
+
+		match_assert(THIS_FILE, 5320, count>0 && count<=MAXIMUM_NODES_PER_RENDER_MODEL_SECTION);
+		g_vertex_shader_constants.set(VSH_CONSTANTS__NODE_MATRICES_START_INDEX, matrices, count * 3);
+		rasterizer_globals.particle_constants_dirty= true;
+	}
+	else
+	{
+		s_model_skinning_matrix identity=
+		{
+			{ 1.0f, 0.0f, 0.0f },
+			{ 0.0f, 1.0f, 0.0f },
+			{ 0.0f, 0.0f, 1.0f }
+		};
+
+		count= 1;
+		g_vertex_shader_constants.set(VSH_CONSTANTS__NODE_MATRICES_START_INDEX, &identity, count * 3);
+	}
+}
+
+void rasterizer_set_model_skinning_new(long model_skinning_memory_index, long region_index)
+{
+	long count= 0;
+
+	if (region_index != NONE)
+	{
+		s_model_skinning_matrix const *matrices= model_skinning_get_region_matrices((s_model_skinning const *)rasterizer_memory_get(model_skinning_memory_index), region_index, &count);
+
+		match_assert(THIS_FILE, 5358, count>0 && count<=MAXIMUM_NODES_PER_RENDER_MODEL_SECTION);
+		g_vertex_shader_constants.copy(VSH_CONSTANTS__NODE_MATRICES_START_INDEX, matrices, count * 3);
+		rasterizer_globals.particle_constants_dirty= true;
+	}
+	else
+	{
+		s_model_skinning_matrix identity=
+		{
+			{ 1.0f, 0.0f, 0.0f },
+			{ 0.0f, 1.0f, 0.0f },
+			{ 0.0f, 0.0f, 1.0f }
+		};
+
+		count= 1;
+		g_vertex_shader_constants.copy(VSH_CONSTANTS__NODE_MATRICES_START_INDEX, &identity, count * 3);
+	}
+}
+
+void rasterizer_set_frustum_z(real z_near, real z_far)
+{
+	bool success= true;
+
+	match_assert(THIS_FILE, 5409, global_d3d_device);
+	if (!success)
+	{
+		error(_error_silent, "### ERROR rasterizer_set_frustum_z failed");
+	}
+}
+
+void rasterizer_surface_clear(void const *surface, unsigned long color)
+{
+	match_unreachable(THIS_FILE, 5722);
+}
+
+void rasterizer_surface_unlock(void const *surface)
+{
+	match_unreachable(THIS_FILE, 5754);
+}
+
+long rasterizer_xbox_get_default_shader_implementation_index(long shader_index, long level_of_detail, long pass_index, long render_layer, bool skinned, bool first_person)
+{
+	long default_implementation_index= 0;
+	s_shader_definition const *shader= (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+	long pass_count= shader_get_pass_count(shader_index, level_of_detail, render_layer);
+
+	if (pass_count > 0)
+	{
+		switch (render_layer)
+		{
+		case _render_layer_shadow_buffer_generate:
+			default_implementation_index= render_light_get_implementation_shadow_buffer_generate(skinned, first_person);
+			break;
+		case _render_layer_shadow_buffer_apply:
+			default_implementation_index= render_light_get_implementation_shadow_buffer_apply(shader->specular_type != 0, true, first_person);
+			break;
+		case _render_layer_lightaccum_diffuse:
+			default_implementation_index= render_light_get_implementation_lightaccum(shader->specular_type != 0, true, first_person);
+			break;
+		case _render_layer_lightaccum_specular:
+			default_implementation_index= render_light_get_implementation_lightaccum_specular(shader->specular_type != 0, true);
+			break;
+		case _render_layer_lightmap_indirect:
+			default_implementation_index= rasterizer_lightmaps_available() ? NONE : 3;
+			break;
+		}
+	}
+	else
+	{
+		default_implementation_index= NONE;
+	}
+
+	return default_implementation_index;
+}
+
+static HWND blackness_hwnd;
+
+static LRESULT CALLBACK blackness_window_proc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
+{
+	switch (message)
+	{
+	case WM_ERASEBKGND:
+		return TRUE;
+	case WM_PAINT:
+	{
+		PAINTSTRUCT paint;
+		RECT client_rect;
+		HDC hdc= BeginPaint(hwnd, &paint);
+
+		GetClientRect(hwnd, &client_rect);
+		PatBlt(hdc, client_rect.left, client_rect.top, client_rect.right - client_rect.left, client_rect.bottom - client_rect.top, BLACKNESS);
+		EndPaint(hwnd, &paint);
+		return 0;
+	}
+	case WM_CREATE:
+		SetWindowLongW(hwnd, GWL_STYLE, GetWindowLongW(hwnd, GWL_STYLE) & ~WS_CAPTION);
+		return TRUE;
+	case WM_DESTROY:
+		match_assert(THIS_FILE, 1208, blackness_hwnd);
+		if (blackness_hwnd)
+		{
+			DestroyWindow(blackness_hwnd);
+			blackness_hwnd= NULL;
+		}
+		return 0;
+	}
+
+	return DefWindowProcW(hwnd, message, wParam, lParam);
+}
+
+/* A black window over the whole screen while a movie starts. The name is a guess after the texts. */
+void rasterizer_blackness_window_initialize(void)
+{
+	static WNDCLASSEXW window_class;
+	static bool registered;
+	short width= rasterizer_globals.screen_bounds.x1 - rasterizer_globals.screen_bounds.x0;
+	short height= rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
+
+	match_assert(THIS_FILE, 1230, !blackness_hwnd);
+	if (!blackness_hwnd)
+	{
+		if (!registered)
+		{
+			HICON icon= LoadIconA(GetModuleHandleA(NULL), MAKEINTRESOURCEA(101));
+
+			if (!icon)
+			{
+				icon= LoadIconA(NULL, IDI_APPLICATION);
+			}
+
+			memset(&window_class, 0, sizeof(window_class));
+			window_class.cbSize= sizeof(window_class);
+			window_class.style= 0;
+			window_class.lpfnWndProc= blackness_window_proc;
+			window_class.cbClsExtra= 0;
+			window_class.cbWndExtra= 0;
+			window_class.hInstance= window_globals.hInstance;
+			window_class.hIcon= icon;
+			window_class.hCursor= LoadCursorA(NULL, IDC_ARROW);
+			window_class.hbrBackground= NULL;
+			window_class.lpszMenuName= NULL;
+			window_class.lpszClassName= L"blackness window";
+			window_class.hIconSm= NULL;
+			registered= RegisterClassExW(&window_class)>0;
+		}
+
+		long screen_width;
+		long screen_height;
+
+		if (registered)
+		{
+			blackness_hwnd= CreateWindowExW(WS_EX_TOPMOST, L"blackness window", window_globals.window_title, WS_POPUP, 0, 0, width, height, GetDesktopWindow(), NULL, window_class.hInstance, NULL);
+		}
+		screen_width= GetSystemMetrics(SM_CXSCREEN);
+		screen_height= GetSystemMetrics(SM_CYSCREEN);
+		SetWindowPos(window_globals.hWnd, NULL, 0, 0, screen_width, screen_height, SWP_SHOWWINDOW);
+		if (blackness_hwnd)
+		{
+			RECT client_rect;
+			HDC hdc;
+
+			ShowWindow(blackness_hwnd, SW_RESTORE);
+			SetWindowPos(blackness_hwnd, NULL, 0, 0, screen_width, screen_height, SWP_SHOWWINDOW);
+			hdc= GetDC(blackness_hwnd);
+			GetClientRect(blackness_hwnd, &client_rect);
+			PatBlt(hdc, client_rect.left, client_rect.top, client_rect.right - client_rect.left, client_rect.bottom - client_rect.top, BLACKNESS);
+			ReleaseDC(blackness_hwnd, hdc);
+			SendMessageA(blackness_hwnd, WM_PAINT, 0, 0);
+			PostMessageA(blackness_hwnd, WM_DESTROY, 0, 0);
+		}
+	}
+}
+
+/* the name is a guess: rasterizer_flush_palettes_for_new_bsp follows it */
+void rasterizer_flush_palettes_for_bsp_load(void)
+{
+}
+
+bool rasterizer_reset_device(bool unused)
+{
+	rasterizer_globals.device_lost= false;
+
+	return true;
+}
+
+bool rasterizer_surface_lock(void const *surface, long *width, long *height, long *pitch, void **data)
+{
+	return false;
+}
+
+void rasterizer_ui_begin(void)
+{
+}
+
+void rasterizer_ui_end(void)
+{
+}
+
+long rasterizer_vblank_callback(void const *data)
+{
+	return 0;
+}
+
+bool rasterizer_wait_complete(void)
+{
+	return true;
 }
