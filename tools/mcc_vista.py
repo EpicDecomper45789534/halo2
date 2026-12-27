@@ -28,7 +28,6 @@ def adapt_header(name, text):
     elif name == "sound/sound_manager.h":
         text = text.replace("MAXIMUM_SOUND_SOURCES = 128,", "MAXIMUM_SOUND_SOURCES = 256,")
     elif name == "sound/sound_manager_internals.h":
-        text = text.replace("long start_time;", "byte unknown94[8];\n\tlong start_time;")
         for line in (327, 338, 349, 370, 381, 461, 480, 508, 515):
             text = text.replace(f"SOUND_MANAGER_INTERNALS_H, {line},", f"SOUND_MANAGER_INTERNALS_H, {line + 10},")
     elif name == "sound/sound_definitions.h":
@@ -42,6 +41,19 @@ def adapt_header(name, text):
         text = text.replace("inline real_decibel sound_definition_map_gain_db", "real_decibel sound_manager_master_gain_db(sound_definition const *sound);\ninline real_decibel sound_definition_map_gain_db", 1)
     if name == "sound/game_sound_transmission.h":
         text = text.replace("k_maximum_number_of_game_sound_transmission_sources = 72", "k_maximum_number_of_game_sound_transmission_sources = 256")
+    if name == "sound/sound_preferences.h":
+        text = text.replace("long stereo_count;", "long stereo_count;\n\tlong codec_count;")
+    if name == "sound/sound_manager.h":
+        text = text.replace("MAXIMUM_SOUND_CALLBACK_DATA = 48", "MAXIMUM_SOUND_CALLBACK_DATA = 56")
+    if name == "sound/sound_manager_internals.h":
+        text = text.replace("long fade_upper_time;", "long fade_upper_time;\n\tbool reflection_started;")
+        text = text.replace("SOUND_MANAGER_INTERNALS_H, 508)", "SOUND_MANAGER_INTERNALS_H, 518)").replace("SOUND_MANAGER_INTERNALS_H, 517,", "SOUND_MANAGER_INTERNALS_H, 527,")
+    if name == "memory/static_arrays.h":
+        text = text.replace("bool result = (m_flags >> (k_maximum_count - 1)) <= 1;\n\n\t\treturn result;", """if constexpr (k_maximum_count < 32)
+		{
+			return (m_flags & ~MASK(k_maximum_count)) == 0;
+		}
+		return (m_flags >> (k_maximum_count - 1)) <= 1;""")
     if name == "saved_games/game_state.h":
         text = text.replace("long unaligned_size", "size_t unaligned_size").replace("long in_size", "size_t in_size")
     elif name == "rasterizer/rasterizer_globals.h":
@@ -86,6 +98,11 @@ def adapt_header(name, text):
         text = text.replace("unsigned int ustrlen(", "size_t ustrlen(")
         text = text.replace("ugets(wchar_t *string, long size)", "ugets(wchar_t *string, size_t size)")
         text = text.replace("int utmpnam(wchar_t *string, long size)", "bool utmpnam(wchar_t *string, size_t size)")
+    elif name == "input/input_dx9_mouse_cursor.h":
+        text = text.replace("\t\tIDirect3DTexture9 **textures;\n\t\tIDirect3DSurface9 **surfaces;\n", "")
+        text += '\nstatic_assert(sizeof(c_dx9_mouse_cursor) == 0x50);\n'
+    elif name == "input/input_xbox.h":
+        text = text.replace("word left_speed, word right_speed);", "word left_speed, word right_speed, real left_trigger, real right_trigger);")
     elif name == "input/controllers.h":
         text = text.replace("CONTROLLERS_H, 43,", "CONTROLLERS_H, 45,")
     elif name == "input/input_abstraction.h":
