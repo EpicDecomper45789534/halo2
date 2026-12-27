@@ -646,6 +646,7 @@ bool simulation_boot_machine(s_machine_identifier const *machine_identifier, boo
 }
 
 #undef memset
+#undef memcmp
 bool simulation_update_read_from_buffer(struct simulation_update *update, long buffer_size, byte const *buffer)
 {
 	c_bitstream decoded_update((byte *)buffer, buffer_size);
@@ -724,7 +725,56 @@ bool simulation_update_write_to_buffer(struct simulation_update const *update, l
 	return success;
 }
 
-bool simulation_record_film_update(struct simulation_update const *update);
+bool saved_film_write(void const *data, long data_length_bytes);
+void saved_film_stop_recording();
+
+bool simulation_record_film_update(struct simulation_update const *update)
+{
+	bool success = false;
+
+	match_assert(THIS_FILE, 1878, update);
+	if (simulation_globals.recording_film)
+	{
+		byte buffer[k_unsigned_short_max];
+		long encoded_length;
+		if (simulation_update_write_to_buffer(update, sizeof(buffer), buffer, &encoded_length))
+		{
+			match_assert(THIS_FILE, 1891, encoded_length>0 && encoded_length<=k_unsigned_short_max);
+			unsigned short update_size = static_cast<unsigned short>(encoded_length);
+			if (saved_film_write(&update_size, sizeof(update_size)))
+			{
+				if (saved_film_write(buffer, update_size))
+				{
+					success = true;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, ("simulation:film: failed to write simulation update #%d (%d bytes) to saved film", update->update_number, update_size));
+				}
+			}
+			else
+			{
+				NETWORK_EVENT(_network_event_level_error, ("simulation:film: failed to write simulation update #%d header to saved film", update->update_number));
+			}
+		}
+		else
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:film: failed to encode simulation update #%d to buffer", update->update_number));
+		}
+
+		if (!success)
+		{
+			NETWORK_EVENT(_network_event_level_error, ("simulation:film: aborting saved film at update #%d", update->update_number));
+			if (simulation_globals.recording_film)
+			{
+				saved_film_stop_recording();
+				simulation_globals.recording_film = false;
+			}
+		}
+	}
+
+	return success;
+}
 
 void simulation_record_update(struct simulation_update const *update)
 {
@@ -873,9 +923,560 @@ void simulation_dispose_from_old_map()
 	network_memory_verify();
 }
 
-void simulation_status_lines_update();
+bool levels_path_is_ugc(wchar_t const *path);
+wchar_t const *tag_name_strip_path(wchar_t const *path);
+
+void simulation_get_film_description(c_static_string<260> *game_description)
+{
+	wchar_t const *scenario_path = game_options_get()->scenario_path;
+	wchar_t const *scenario_name;
+	if (levels_path_is_ugc(scenario_path))
+	{
+		wchar_t const *map_uuid = wcsrchr(scenario_path, L'/');
+		match_assert(THIS_FILE, 2422, map_uuid != nullptr);
+		scenario_name = map_uuid + 1;
+	}
+	else
+	{
+		scenario_name = tag_name_strip_path(scenario_path);
+	}
+	wchar_t short_map_name[8];
+	csstrnzcpy(short_map_name, scenario_name, NUMBEROF(short_map_name));
+	match_assert(THIS_FILE, 2432, game_description);
+	game_description->print("lastfilm");
+}
+
+void simulation_status_lines_update()
+{
+	if (g_simulation_status_world && simulation_globals.initialized)
+	{
+		s_status_line *line = &g_simulation_world_status_line;
+		c_simulation_world *world = simulation_globals.world;
+
+		match_assert(THIS_FILE, 2465, world);
+		if (world->exists())
+		{
+			long world_type = world->get_world_type();
+			long world_state = world->get_state();
+			char textbuf[256];
+
+			line->flags.set(_status_line_inhibit_drawing_bit, false);
+			line->flags.set(_status_line_left_justify_bit, true);
+			csnzprintf(textbuf, sizeof(textbuf), "%s", c_simulation_world::get_type_string(world_type));
+
+			if (world_state == _simulation_world_state_joining)
+			{
+				long join_time_elapsed;
+				long join_time_to_abort;
+				long join_attempt_count;
+				long join_attempt_maximum;
+				long join_client_establishing_count;
+				long join_client_waiting_count;
+				long join_client_joining_count;
+				long join_client_complete_count;
+				long join_client_total_count;
+				long join_time_to_failure;
+
+				world->get_join_status(&join_time_elapsed, &join_time_to_abort, &join_attempt_count, &join_attempt_maximum, &join_client_establishing_count, &join_client_waiting_count, &join_client_joining_count, &join_client_complete_count, &join_client_total_count, &join_time_to_failure);
+				csnzappendf(textbuf, sizeof(textbuf), " %s@%d", c_simulation_world::get_state_string(world_state), join_time_elapsed);
+				if (world->is_authority())
+				{
+					csnzappendf(textbuf, sizeof(textbuf), " cli-%d/%d/%d/%d/%d", join_client_establishing_count, join_client_waiting_count, join_client_joining_count, join_client_complete_count, join_client_total_count);
+				}
+			}
+			else if (world_state == _simulation_world_state_disconnected)
+			{
+				long time_elapsed;
+				long time_to_failure;
+
+				world->get_disconnected_status(&time_elapsed, &time_to_failure);
+				csnzappendf(textbuf, sizeof(textbuf), " %s@%d", c_simulation_world::get_state_string(world_state), time_elapsed);
+			}
+			else
+			{
+				csnzappendf(textbuf, sizeof(textbuf), " %s", c_simulation_world::get_state_string(world_state));
+			}
+
+			{
+				long failure_count;
+				long failure_timeout;
+
+				if (world->get_failure_status(&failure_count, &failure_timeout))
+				{
+					csnzappendf(textbuf, sizeof(textbuf), " fail-%d time-%d", failure_count, failure_timeout);
+				}
+			}
+
+			csnzappendf(textbuf, sizeof(textbuf), " %d view%s", world->get_view_count(), world->get_view_count() == 1 ? "" : "s");
+
+			if (!world->runs_simulation())
+			{
+				long next_update_dequeue;
+				long last_update_received;
+
+				world->get_update_queue_status(&next_update_dequeue, &last_update_received);
+				csnzappendf(textbuf, sizeof(textbuf), " upd %d/%d", next_update_dequeue, last_update_received);
+			}
+
+			if (world_type == _simulation_world_type_synchronous_client)
+			{
+				long gamestate_write_progress;
+
+				world->get_synchronous_client_status(&gamestate_write_progress);
+				if (gamestate_write_progress != NONE)
+				{
+					csnzappendf(textbuf, sizeof(textbuf), " gs%.1fk", gamestate_write_progress / 1024.0f);
+				}
+			}
+
+			line->text.print("world: %s", textbuf);
+		}
+		else
+		{
+			line->flags.set(_status_line_inhibit_drawing_bit, true);
+		}
+	}
+
+	if (g_simulation_status_views && simulation_globals.initialized)
+	{
+		for (long view_index = 0; view_index < k_simulation_world_maximum_views; view_index++)
+		{
+			s_status_line *line = &g_simulation_view_status_lines[view_index];
+			s_status_line *send_line = &g_simulation_view_send_status_lines[view_index];
+
+			line->flags.set(_status_line_inhibit_drawing_bit, true);
+			send_line->flags.set(_status_line_inhibit_drawing_bit, true);
+		}
+
+		if (simulation_globals.world->exists())
+		{
+			s_simulation_world_view_iterator iterator;
+			c_simulation_view *view;
+
+			simulation_globals.world->iterator_begin(&iterator, UNSIGNED_LONG_MAX);
+			while (simulation_globals.world->iterator_next(&iterator, &view))
+			{
+				long view_index = view->get_world_view_index();
+				long view_type = view->view_type();
+				s_status_line *line = &g_simulation_view_status_lines[view_index];
+				s_status_line *send_line = &g_simulation_view_send_status_lines[view_index];
+				s_simulation_view_statistics statistics;
+				char textbuf[256];
+
+				match_assert(THIS_FILE, 2586, view_index>=0 && view_index<k_simulation_world_maximum_views);
+
+				line->flags.set(_status_line_inhibit_drawing_bit, false);
+				line->flags.set(_status_line_left_justify_bit, true);
+				send_line->flags.set(_status_line_inhibit_drawing_bit, false);
+				send_line->flags.set(_status_line_left_justify_bit, true);
+
+				view->get_statistics(&statistics);
+				csnzprintf(textbuf, sizeof(textbuf), "%s mode%d/%d remote%d/%d", c_simulation_view::get_type_string(view_type), view->get_view_establishment_mode(), view->get_view_establishment_identifier(), view->get_remote_establishment_mode(), view->get_remote_establishment_identifier());
+				line->text.print("view %s: %s", view->get_view_description(), textbuf);
+				send_line->text.print("events%d/%d/%d updates%d/%d creations%d/%d deletions%d/%d",
+					statistics.event.events_pending,
+					statistics.event.events_in_transit,
+					statistics.event.events_sent,
+					statistics.entity.updates_pending,
+					statistics.entity.updates_sent,
+					statistics.entity.creations_pending,
+					statistics.entity.creations_sent,
+					statistics.entity.deletions_pending,
+					statistics.entity.deletions_sent);
+			}
+		}
+	}
+}
 void simulation_update_out_of_sync();
 bool simulation_fill_film_updates();
+void simulation_build_update(bool force_pregame, struct simulation_update *update);
+void simulation_gamestate_entities_initialize();
+bool saved_film_read(void *data, long data_length_bytes);
+bool saved_film_write(void const *data, long data_length_bytes);
+
+void simulation_initialize()
+{
+	match_assert(THIS_FILE, 191, !simulation_globals.initialized);
+
+	simulation_gamestate_entities_initialize();
+	if (network_memory_simulation_initialize(&simulation_globals.world, &simulation_globals.watcher, &simulation_globals.type_collection))
+	{
+		match_assert(THIS_FILE, 197, simulation_globals.world);
+		match_assert(THIS_FILE, 198, simulation_globals.watcher);
+		match_assert(THIS_FILE, 199, simulation_globals.type_collection);
+
+		simulation_globals.type_collection->clear_types();
+
+		long entity_type_count;
+		long event_type_count;
+		simulation_game_register_types(simulation_globals.type_collection, &entity_type_count, &event_type_count);
+		simulation_globals.type_collection->finish_types(entity_type_count, event_type_count);
+
+		status_lines_initialize(&g_simulation_world_status_line, &g_simulation_status_world, 1);
+		for (long view_index = 0; view_index < k_simulation_world_maximum_views; view_index++)
+		{
+			status_lines_initialize(&g_simulation_view_status_lines[view_index], &g_simulation_status_views, 1);
+			status_lines_initialize(&g_simulation_view_send_status_lines[view_index], &g_simulation_status_views, 1);
+		}
+
+		simulation_globals.recording_film = false;
+		simulation_globals.initialized = true;
+	}
+}
+
+long simulation_time_get_maximum_available(bool *match_remote_time)
+{
+	long time_available = LONG_MAX;
+
+	match_assert(THIS_FILE, 707, match_remote_time);
+	*match_remote_time = false;
+
+	if (simulation_globals.initialized)
+	{
+		match_assert(THIS_FILE, 712, simulation_globals.world);
+		if (simulation_globals.world->exists())
+		{
+			if (simulation_globals.world->is_out_of_sync())
+			{
+				time_available = 0;
+			}
+			else
+			{
+				time_available = simulation_globals.world->time_get_available(match_remote_time);
+			}
+		}
+	}
+
+	return time_available;
+}
+
+bool simulation_in_progress()
+{
+	bool in_progress = false;
+
+	if (simulation_globals.initialized)
+	{
+		in_progress = game_in_progress();
+		in_progress = in_progress && game_get_active_structure_bsp_index() != NONE;
+		in_progress = in_progress && !simulation_globals.simulation_aborted;
+
+		match_assert(THIS_FILE, 945, simulation_globals.world);
+		in_progress = in_progress && simulation_globals.world->get_state() == _simulation_world_state_active;
+	}
+
+	return in_progress;
+}
+
+void simulation_update_pregame()
+{
+	match_assert(THIS_FILE, 830, !simulation_in_progress());
+
+	if (simulation_globals.initialized && game_in_progress() && !simulation_globals.simulation_aborted && simulation_globals.watcher->need_to_generate_updates())
+	{
+		struct simulation_update update;
+		update.flags.clear();
+		simulation_build_update(false, &update);
+		match_assert(THIS_FILE, 848, !update.flags.test(_simulation_update_simulation_in_progress_bit));
+		random_seed_allow_use();
+		simulation_apply_before_game(&update);
+		simulation_record_update(&update);
+		random_seed_disallow_use();
+		c_simulation_world::dispose_update(&update);
+	}
+}
+
+bool simulation_get_machine_active_in_game(s_machine_identifier const *machine_identifier)
+{
+	bool active = false;
+
+	match_assert(THIS_FILE, 1613, machine_identifier);
+
+	if (simulation_globals.initialized)
+	{
+		match_assert(THIS_FILE, 1617, simulation_globals.world);
+		if (simulation_globals.world->exists())
+		{
+			s_machine_identifier local_machine_identifier;
+
+			match_assert(THIS_FILE, 1623, simulation_globals.world->is_authority());
+			simulation_globals.world->get_machine_identifier(&local_machine_identifier);
+			if (memcmp(machine_identifier, &local_machine_identifier, sizeof(s_machine_identifier)) == 0)
+			{
+				active = true;
+			}
+			else
+			{
+				c_simulation_view *view = simulation_globals.world->get_client_view_by_machine_identifier(machine_identifier);
+				if (view)
+				{
+					active = view->active();
+				}
+			}
+		}
+	}
+	else
+	{
+		active = true;
+	}
+
+	return active;
+}
+
+static bool simulation_get_view_netdebug_data(c_simulation_view *view, long *rtt_msec, long *packet_rate, long *bandwidth_bps, long *packet_loss)
+{
+	c_network_observer *observer = simulation_globals.watcher->get_observer();
+	bool retrieved_data = false;
+
+	match_assert(THIS_FILE, 2171, rtt_msec);
+	match_assert(THIS_FILE, 2172, packet_rate);
+	match_assert(THIS_FILE, 2173, bandwidth_bps);
+	match_assert(THIS_FILE, 2174, packet_loss);
+
+	if (view && observer)
+	{
+		long observer_index = view->get_observer_channel();
+		long current_rtt_msec;
+		real current_packet_rate;
+		long current_throughput_bps;
+		long current_packet_loss_percentage;
+
+		if (observer->get_simple_status(observer_index, &current_rtt_msec, &current_packet_rate, &current_throughput_bps, &current_packet_loss_percentage))
+		{
+			*rtt_msec = current_rtt_msec;
+			*packet_rate = real_to_long_round(10.0f * current_packet_rate);
+			*bandwidth_bps = current_throughput_bps * 10 / 1024;
+			*packet_loss = real_to_long_round((real)current_packet_loss_percentage);
+			retrieved_data = true;
+		}
+	}
+
+	return retrieved_data;
+}
+
+bool simulation_update_player_netdebug_data(long player_index, s_simulation_player_netdebug_data *netdebug_data)
+{
+	bool updated = false;
+
+	match_assert(THIS_FILE, 2205, netdebug_data);
+
+	if (simulation_globals.initialized)
+	{
+		player_datum *player = player_get(player_index);
+		s_simulation_player_netdebug_data previous_data = *netdebug_data;
+
+		memset(netdebug_data, 0, sizeof(s_simulation_player_netdebug_data));
+		if (!TEST_FLAG(player->flags, _player_left_game_bit))
+		{
+			s_machine_identifier const *machine_identifier = players_get_machine_identifier(player->machine_index);
+			long simulation_machine_index = simulation_globals.watcher->get_machine_index_by_identifier(machine_identifier);
+
+			if (simulation_machine_index != NONE && simulation_globals.world->is_authority())
+			{
+				if (simulation_machine_index == simulation_globals.world->get_machine_index())
+				{
+					{
+						c_network_observer *observer = simulation_globals.watcher->get_observer();
+						long estimated_bps;
+						bool estimate_valid;
+						long maximum_throughput_bps;
+						long congestion_bps;
+						real transmission_rate;
+						long transmission_bps;
+
+						netdebug_data->is_host = true;
+						if (observer)
+						{
+							if (observer->get_global_status(&estimated_bps, &estimate_valid, &maximum_throughput_bps, &congestion_bps, &transmission_rate, &transmission_bps))
+							{
+								netdebug_data->host_estimated_bps = estimated_bps * 10 / 1024;
+								netdebug_data->host_transmission_rate = real_to_long_round(10.0f * transmission_rate);
+								netdebug_data->host_transmission_bps = transmission_bps * 10 / 1024;
+							}
+						}
+					}
+
+					{
+						long client_count = 0;
+						long client_rtt_msec[k_network_maximum_machines_per_session];
+						long client_packet_rate[k_network_maximum_machines_per_session];
+						long client_bandwidth_bps[k_network_maximum_machines_per_session];
+						long client_packet_loss[k_network_maximum_machines_per_session];
+						s_simulation_world_view_iterator iterator;
+						c_simulation_view *client_view;
+
+						simulation_globals.world->iterator_begin(&iterator, UNSIGNED_LONG_MAX);
+						while (simulation_globals.world->iterator_next(&iterator, &client_view))
+						{
+							match_assert(THIS_FILE, 2267, client_count<k_network_maximum_machines_per_session);
+							if (simulation_get_view_netdebug_data(client_view, &client_rtt_msec[client_count], &client_packet_rate[client_count], &client_bandwidth_bps[client_count], &client_packet_loss[client_count]))
+							{
+								client_count++;
+							}
+						}
+
+						if (client_count > 0)
+						{
+							netdebug_data->client_rtt_msec = network_bandwidth_compute_average(client_count, client_rtt_msec);
+							netdebug_data->client_packet_rate = network_bandwidth_compute_average(client_count, client_packet_rate);
+							netdebug_data->client_bandwidth_bps = network_bandwidth_compute_average(client_count, client_bandwidth_bps);
+							netdebug_data->client_packet_loss = network_bandwidth_compute_average(client_count, client_packet_loss);
+						}
+					}
+				}
+				else
+				{
+					c_simulation_view *view = simulation_globals.world->get_client_view_by_machine_index(simulation_machine_index);
+					long client_rtt_msec;
+					long client_packet_rate;
+					long client_bandwidth_bps;
+					long client_packet_loss;
+
+					if (simulation_get_view_netdebug_data(view, &client_rtt_msec, &client_packet_rate, &client_bandwidth_bps, &client_packet_loss))
+					{
+						netdebug_data->client_rtt_msec = client_rtt_msec;
+						netdebug_data->client_packet_rate = client_packet_rate;
+						netdebug_data->client_bandwidth_bps = client_bandwidth_bps;
+						netdebug_data->client_packet_loss = client_packet_loss;
+					}
+				}
+			}
+		}
+
+		updated = memcmp(&previous_data, netdebug_data, sizeof(s_simulation_player_netdebug_data)) != 0;
+	}
+
+	return updated;
+}
+
+bool simulation_format_player_netdebug_data(long player_index, s_simulation_player_netdebug_data const *netdebug_data, long *filled_bar_count)
+{
+	bool display_status = false;
+	long bar_count = g_network_configuration.simulation.netdebug.bar_maximum_count;
+
+	match_assert(THIS_FILE, 2319, netdebug_data);
+
+	if (simulation_globals.initialized && simulation_globals.watcher->in_online_networked_session())
+	{
+		display_status = true;
+	}
+
+	for (long axis_index = 0; axis_index < NUMBEROF(g_network_configuration.simulation.netdebug.axis_bounds); axis_index++)
+	{
+		long const *axis_bounds = g_network_configuration.simulation.netdebug.axis_bounds[axis_index];
+		real axis_value;
+		real axis_strength;
+
+		switch (axis_index)
+		{
+		case _simulation_netdebug_axis_round_trip_time:
+			axis_value = (real)netdebug_data->client_rtt_msec;
+			break;
+		case _simulation_netdebug_axis_packet_rate:
+			axis_value = (real)netdebug_data->client_packet_rate / 10.0f;
+			break;
+		case _simulation_netdebug_axis_bandwidth_bps:
+			axis_value = ((real)netdebug_data->client_bandwidth_bps / 10.0f) * 1024.0f;
+			break;
+		case _simulation_netdebug_axis_packet_loss:
+			axis_value = (real)netdebug_data->client_packet_loss;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 2360);
+		}
+
+		if (axis_bounds[0] > axis_bounds[1])
+		{
+			if (axis_value >= (real)axis_bounds[0])
+			{
+				axis_strength = 1.0f;
+			}
+			else if (axis_value <= (real)axis_bounds[1])
+			{
+				axis_strength = 0.0f;
+			}
+			else
+			{
+				axis_strength = (axis_value - (real)axis_bounds[1]) / (real)(axis_bounds[0] - axis_bounds[1]);
+			}
+		}
+		else
+		{
+			if (axis_value <= (real)axis_bounds[0])
+			{
+				axis_strength = 1.0f;
+			}
+			else if (axis_value >= (real)axis_bounds[1])
+			{
+				axis_strength = 0.0f;
+			}
+			else
+			{
+				axis_strength = ((real)axis_bounds[1] - axis_value) / (real)(axis_bounds[1] - axis_bounds[0]);
+			}
+		}
+
+		long axis_bars = real_to_long_round((real)(g_network_configuration.simulation.netdebug.bar_maximum_count - 1) * axis_strength) + 1;
+		bar_count = MIN(bar_count, axis_bars);
+	}
+
+	match_assert(THIS_FILE, 2403, filled_bar_count);
+	*filled_bar_count = bar_count;
+
+	return display_status;
+}
+
+bool simulation_fill_film_updates()
+{
+	byte buffer[k_unsigned_short_max + 1];
+	struct simulation_update update;
+	bool match_remote_time;
+	long updates_read = 0;
+	long desired_ticks = game_seconds_to_ticks_round(game_time_get_speed() * 0.25f);
+
+	while (updates_read < 30)
+	{
+		if (simulation_globals.world->time_get_available(&match_remote_time) >= desired_ticks)
+		{
+			break;
+		}
+
+		unsigned short update_size;
+		if (!saved_film_read(&update_size, sizeof(update_size)))
+		{
+			error(_error_silent, "### ERROR saved film failed to read update header at time %d", game_time_get());
+			return false;
+		}
+		if (update_size == 0)
+		{
+			error(_error_silent, "### ERROR saved film read invalid update size (%d bytes) at time %d", update_size, game_time_get());
+			return false;
+		}
+
+		if (!saved_film_read(buffer, update_size))
+		{
+			error(_error_silent, "### ERROR saved film failed to read update (%d bytes) at time %d", update_size, game_time_get());
+			return false;
+		}
+
+		update.flags.clear();
+		if (!simulation_update_read_from_buffer(&update, update_size, buffer))
+		{
+			error(_error_silent, "### ERROR saved film update (%d bytes) failed decode at time %d", update_size, game_time_get());
+			return false;
+		}
+
+		if (!simulation_globals.world->handle_playback_update(&update))
+		{
+			error(_error_silent, "### ERROR saved film update #%d failed insert into world at time %d", update.update_number, game_time_get());
+			c_simulation_world::dispose_update(&update);
+			return false;
+		}
+
+		updates_read++;
+	}
+
+	return true;
+}
 
 void simulation_update()
 {
