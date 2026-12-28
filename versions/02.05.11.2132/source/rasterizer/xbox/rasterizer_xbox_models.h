@@ -64,6 +64,7 @@ void rasterizer_stencilshadow_dof_prepare_model_end(void);
 void rasterizer_stencilshadow_dof_prepare_end(void);
 void rasterizer_model_transparent_geometry_draw(void);
 long rasterizer_get_light_type(void);
+bool prepare_model_part(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long part_reference, s_rasterizer_primitive_sort_key *sort_key);
 void rasterize_model_part(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long part_reference, s_rasterizer_primitive_sort_key const *sort_key);
 
 #endif // __RASTERIZER_XBOX_MODELS_H__

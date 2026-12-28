@@ -33,6 +33,7 @@
 #include "render/old_render_debug.h"
 #include "render/render.h"
 #include "render/render_debug.h"
+#include "render/render_lights.h"
 #include "render/render_visibility.h"
 #include "saved_games/game_state.h"
 #include "scenario/scenario.h"
@@ -766,6 +767,41 @@ static void light_update_state(long light_index)
 		light->state.bloom = light_definition->color.bloom_upper_bound;
 	}
 
+	{
+		light_animation_parameters const *animation_parameters = &light_definition->animation;
+		real time;
+
+		if (TEST_FLAG(animation_parameters->flags, _light_animation_synchronized_bit))
+		{
+			time = (real)game_time_get() * SECONDS_PER_TICK;
+		}
+		else
+		{
+			long time_offset = (light_index * 4999) & LONG_MAX;
+
+			time_offset %= TICKS_PER_MINUTE;
+			time = (real)(game_time_get() + time_offset) * SECONDS_PER_TICK;
+		}
+
+		if (animation_parameters->brightness_animations.count > 0)
+		{
+			light_brightness_animation const *brightness_animation = TAG_BLOCK_GET_ELEMENT(&animation_parameters->brightness_animations, 0, light_brightness_animation const);
+			real brightness = brightness_animation->function.map_to_output_range(brightness_animation->function.evaluate(time, light->state.current_scale));
+
+			light->state.brightness *= brightness;
+		}
+
+		if (animation_parameters->color_animations.count > 0)
+		{
+			light_color_animation const *color_animation = TAG_BLOCK_GET_ELEMENT(&animation_parameters->color_animations, 0, light_color_animation const);
+			pixel32 color = color_animation->function.evaluate_color(color_animation->function.evaluate(time, light->state.current_scale));
+
+			light->state.diffuse_color.red *= ((color >> 16) & 0xFF) / 255.0f;
+			light->state.diffuse_color.green *= ((color >> 8) & 0xFF) / 255.0f;
+			light->state.diffuse_color.blue *= (color & 0xFF) / 255.0f;
+		}
+	}
+
 	light->state.fade = 0.0f;
 	if (object)
 	{
@@ -805,6 +841,11 @@ static void light_update_state(long light_index)
 
 	light->state.illumination_fade = light_get_fade_distance_value(&light->bounding_center, light->bounding_radius, light_definition->distance_fading.illumination_fade, 10.0f, k_light_illumination_fade_distances);
 	light->state.shadow_fade = light_get_fade_distance_value(&light->bounding_center, light->bounding_radius, light_definition->distance_fading.shadow_fade, 5.0f, k_light_shadow_fade_distances);
+	light->state.specular_fade = light_get_fade_distance_value(&light->bounding_center, light->bounding_radius, light_definition->distance_fading.specular_fade, 1.0f, k_light_specular_fade_distances);
+	if (render_lights_specular_fade_disable)
+	{
+		light->state.specular_fade = 1.0f;
+	}
 }
 
 bool light_is_static_light(long object_type)

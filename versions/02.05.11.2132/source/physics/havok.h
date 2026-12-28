@@ -28,6 +28,7 @@ enum
 
 /* ---------- forward declarations */
 
+class hkEntity;
 class hkRigidBody;
 struct collision_model;
 struct physics_definition;
@@ -53,7 +54,7 @@ void havok_collision_model_delete(collision_model *model);
 void havok_object_new(long object_index);
 void havok_object_update(long object_index);
 void havok_object_delete(long object_index);
-hkRigidBody *havok_object_get_entity(long object_index);
+hkEntity *havok_object_get_entity(long object_index);
 bool havok_object_is_active(long object_index);
 void havok_object_connect_entity(long object_index, hkRigidBody *entity);
 hkRigidBody *havok_object_disconnect_entity(long object_index);

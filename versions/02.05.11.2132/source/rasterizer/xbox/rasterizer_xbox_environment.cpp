@@ -907,7 +907,7 @@ static bool environment_debug_view_begin_cluster(structure_cluster const *cluste
 		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
 		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_ALWAYS);
 		rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-		rasterizer_submit_renderstate(D3DRS_CULLMODE, _cull_front);
+		rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
 	}
 
 	return true;
@@ -1015,8 +1015,8 @@ static bool environment_dpndnt_light_begin_material(structure_cluster const *clu
 		{
 			_shader_environment const *environment = &((shader_environment const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_environment))->environment;
 			bool draw_specular = !TEST_FLAG(global_rasterizer_state.light.definition->flags, _light_no_specular_bit);
-			real_rgb_color diffuse_color;
 			real_rgb_color specular_color;
+			real_rgb_color diffuse_color;
 			real diffuse_bloom;
 			real specular_bloom;
 
@@ -1359,8 +1359,8 @@ static bool environment_transparent_begin_material(structure_cluster const *clus
 
 	match_assert(THIS_FILE, 2235, cluster);
 
-	if (rasterizer_transparent_geometry_BAGEL_DOG(&cluster_data->geometry, &cluster->section_info, part, NULL, material->shader.index, 0)
-		|| rasterizer_transparent_geometry_TACO_SALAD(&cluster_data->geometry, &cluster->section_info, part, NULL, material->old_shader.index, 0))
+	if (rasterizer_transparent_geometry_BAGEL_DOG(&cluster_data->geometry, &cluster->section_info, part, NULL, NULL, material->shader.index, 0)
+		|| rasterizer_transparent_geometry_TACO_SALAD(&cluster_data->geometry, &cluster->section_info, part, NULL, NULL, material->old_shader.index, 0))
 	{
 		draw = true;
 	}
@@ -1456,110 +1456,79 @@ void rasterize_environment_strip(long shader_index, long scene_type, long level_
 	structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, strip->cluster_index, structure_cluster);
 	structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
 	geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&cluster_data->geometry.parts, strip->part_index, geometry_part);
+	s_shader_definition const *shader_tag = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+	s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader_tag->shader_template.index);
+	s_shader_postprocess_global_lighting_model const *postprocess_definition = TAG_BLOCK_GET_ELEMENT(&shader_tag->postprocess_definition, level_of_detail, s_shader_postprocess_global_lighting_model);
+	structure_lightmap_section *lightmap_section = NULL;
+	structure_lightmap_section_data const *section_data = NULL;
 	real lod_ratio = 0.0f;
+
+	global_rasterizer_state.model = NULL;
+	global_rasterizer_state.lightmap_bitmap_index = NONE;
+
+	if (layer_index == _render_layer_lightmap_indirect)
+	{
+		structure_lightmap const *lightmap = global_structure_lightmap_get();
+		structure_lightmap_group const *lightmap_group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+
+		lightmap_section = TAG_BLOCK_GET_ELEMENT(&lightmap_group->sections, strip->cluster_index, structure_lightmap_section);
+		section_data = structure_lightmap_section_get_cached_data(lightmap_section);
+		global_rasterizer_state.lightmap_bitmap_index = lightmap_section->bitmap_index;
+	}
+	else if (layer_index == _render_layer_bumpaccum || layer_index == _render_layer_texaccum)
+	{
+		rasterizer_submit_stipple(1.0f);
+	}
 
 	if (part->uv_space_per_world_unit_magic_number != 0.0f)
 	{
 		lod_ratio = built_geometry->diameter_in_pixels / part->uv_space_per_world_unit_magic_number;
 	}
 
-	global_rasterizer_state.lightmap_bitmap_index = NONE;
-
-	if ((layer_index == _render_layer_lightmap_indirect || layer_index == _render_layer_lightmap_diffuse) && rasterizer_lightmaps_available())
+	if (!geometry_part_type_is_transparent(part->type))
 	{
-		structure_lightmap const *lightmap = global_structure_lightmap_get();
-		structure_lightmap_group const *lightmap_group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+		bool use_alt_envmap = false;
 
-		if (strip->cluster_index >= 0 && strip->cluster_index < lightmap_group->sections.count)
+		if (layer_index == _render_layer_environment_map && TEST_FLAG(shader_tag->pad22, 0))
 		{
-			structure_lightmap_section const *lightmap_section = TAG_BLOCK_GET_ELEMENT(&lightmap_group->sections, strip->cluster_index, structure_lightmap_section);
-
-			global_rasterizer_state.lightmap_bitmap_index = lightmap_section->bitmap_index;
+			use_alt_envmap = true;
 		}
+
+		rasterizer_shader_program_frontend(layer_index, postprocess_definition->lighting_model, 0, &cluster->section_info, &cluster_data->geometry, NULL, NULL, use_alt_envmap);
+	}
+	else
+	{
+		rasterizer_transparent_geometry_TIMBITS(&cluster_data->geometry, &cluster->section_info, part, NULL, NULL, shader_index, 0);
 	}
 
-	if (g_valid_part_types_from_render_layer[layer_index] & FLAG(part->type))
+	rasterizer_shader_submit(shader_index, level_of_detail, layer_index, pass_index, sort_key->pad2, lod_ratio, shader_template->pad1e, 0, true);
+
+	if (layer_index == _render_layer_lightmap_indirect)
 	{
-		s_shader_definition const *shader_tag = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-		s_shader_postprocess_global_lighting_model const *postprocess_definition = TAG_BLOCK_GET_ELEMENT(&shader_tag->postprocess_definition, level_of_detail, s_shader_postprocess_global_lighting_model);
-		s_shader_postprocess_layer const *layer = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->layers, layer_index, s_shader_postprocess_layer);
-		structure_lightmap_section *lightmap_section = NULL;
-		structure_lightmap_section_data const *section_data = NULL;
-		bool draw_strip = true;
+		long first_triangle_index;
+		long part_index;
 
-		global_rasterizer_state.model = NULL;
-
-		match_assert(THIS_FILE, 2509, pass_index<layer->pass_count);
-
-		if (layer_index == _render_layer_lightmap_indirect)
+		if (lightmap_section->section_palette.count == 1)
 		{
-			draw_strip = false;
-
-			if (rasterizer_lightmaps_available())
-			{
-				structure_lightmap const *lightmap = global_structure_lightmap_get();
-				structure_lightmap_group const *lightmap_group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
-
-				if (strip->cluster_index >= 0 && strip->cluster_index < lightmap_group->sections.count)
-				{
-					lightmap_section = TAG_BLOCK_GET_ELEMENT(&lightmap_group->sections, strip->cluster_index, structure_lightmap_section);
-
-					if (lightmap_section->bitmap_index != NONE && geometry_cache_block_load(&lightmap_section->block_info))
-					{
-						section_data = structure_lightmap_section_get_cached_data(lightmap_section);
-						draw_strip = true;
-					}
-				}
-			}
+			rasterizer_set_hack_palette(0, lightmap_section->hack_palette_index);
 		}
 
-		if (!geometry_part_type_is_transparent(part->type))
+		first_triangle_index = 0;
+
+		for (part_index = 0; part_index < strip->part_index; part_index++)
 		{
-			rasterizer_shader_program_frontend(layer_index, postprocess_definition->lighting_model, 0, &cluster->section_info, &cluster_data->geometry, NULL, NULL);
-		}
-		else
-		{
-			rasterizer_transparent_geometry_TIMBITS(&cluster_data->geometry, &cluster->section_info, part, NULL, shader_index, 0);
+			geometry_part const *previous_part = TAG_BLOCK_GET_ELEMENT(&cluster_data->geometry.parts, part_index, geometry_part);
+
+			first_triangle_index += previous_part->triangle_count;
 		}
 
-		if (draw_strip)
-		{
-			s_shader_setup_data data;
-
-			shader_setup(shader_index, level_of_detail, layer_index, pass_index, 0, lod_ratio, &data);
-			rasterizer_shader_submit(&data);
-
-			if (layer_index == _render_layer_lightmap_indirect)
-			{
-				long first_triangle_index;
-				long part_index;
-
-				match_assert(THIS_FILE, 2569, lightmap_section);
-
-				if (lightmap_section->section_palette.count == 1)
-				{
-					rasterizer_set_hack_palette(0, lightmap_section->hack_palette_index);
-				}
-
-				first_triangle_index = 0;
-
-				for (part_index = 0; part_index < strip->part_index; part_index++)
-				{
-					geometry_part const *previous_part = TAG_BLOCK_GET_ELEMENT(&cluster_data->geometry.parts, part_index, geometry_part);
-
-					first_triangle_index += previous_part->triangle_count;
-				}
-
-				rasterizer_submit_indices(D3DPT_TRIANGLELIST, (word const *)section_data->raw_indices.address + first_triangle_index * 3, part->triangle_count * 3, shader_index);
-				render_submit_profile_increment(scene_type, _render_submit_geometry_type_environment, _render_submit_attribute_calls);
-				render_submit_profile_add(scene_type, _render_submit_geometry_type_environment, _render_submit_attribute_indices, strip->strip_index_count);
-			}
-			else
-			{
-				rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, &built_geometry->strip_indices[strip->first_strip_index_offset], strip->strip_index_count, shader_index);
-				render_submit_profile_increment(scene_type, _render_submit_geometry_type_environment, _render_submit_attribute_calls);
-				render_submit_profile_add(scene_type, _render_submit_geometry_type_environment, _render_submit_attribute_indices, strip->strip_index_count);
-			}
-		}
+		rasterizer_submit_indices(D3DPT_TRIANGLELIST, (word const *)section_data->raw_indices.address + first_triangle_index * 3, part->triangle_count * 3, shader_index);
 	}
+	else
+	{
+		rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, &built_geometry->strip_indices[strip->first_strip_index_offset], strip->strip_index_count, shader_index);
+	}
+
+	render_submit_profile_increment(scene_type, _render_submit_geometry_type_environment, _render_submit_attribute_calls);
+	render_submit_profile_add(scene_type, _render_submit_geometry_type_environment, _render_submit_attribute_indices, strip->strip_index_count);
 }

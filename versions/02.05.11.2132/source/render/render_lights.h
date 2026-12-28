@@ -18,5 +18,6 @@ extern bool render_default_lighting_at_console;
 extern bool render_default_lighting_automatic;
 extern long render_light_restrict_by_light_index;
 extern bool render_light_traversal;
+extern bool render_lights_specular_fade_disable;
 
 #endif // __RENDER_LIGHTS_H__

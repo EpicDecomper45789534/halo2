@@ -1440,8 +1440,8 @@ void rasterizer_stencilshadow_fog_begin(void)
 
 			color.alpha= (1.0f - planar_density) * global_window_parameters.fog.planar_maximum_density;
 			color.red= planar_density * global_window_parameters.fog.planar_maximum_density;
-			color.green= color.red;
-			color.blue= color.red;
+			color.green= planar_density * global_window_parameters.fog.planar_maximum_density;
+			color.blue= planar_density * global_window_parameters.fog.planar_maximum_density;
 			pixel_shader.definition.PSConstant1[0]= real_argb_color_to_pixel32(&color);
 		}
 		pixel_shader.definition.PSAlphaInputs[0]= PS_COMBINERINPUTS(PS_REGISTER_C1, PS_REGISTER_T1 | PS_CHANNEL_ALPHA, PS_REGISTER_C1 | PS_CHANNEL_ALPHA, PS_REGISTER_T1);
@@ -1924,8 +1924,8 @@ void rasterizer_model_transparent_geometry_draw(void)
 
 			match_assert(THIS_FILE, 2950, part->type==_geometry_part_type_transparent);
 
-			if (rasterizer_transparent_geometry_BAGEL_DOG(&section_data->geometry, &section->section_info, part, NULL, material->shader.index, 0) ||
-				rasterizer_transparent_geometry_TACO_SALAD(&section_data->geometry, &section->section_info, part, NULL, material->old_shader.index, 0))
+			if (rasterizer_transparent_geometry_BAGEL_DOG(&section_data->geometry, &section->section_info, part, global_rasterizer_state.model, NULL, material->shader.index, 0) ||
+				rasterizer_transparent_geometry_TACO_SALAD(&section_data->geometry, &section->section_info, part, global_rasterizer_state.model, NULL, material->old_shader.index, 0))
 			{
 				rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&section_data->geometry.strip_indices, part->strip_start_index, word), part->indices_length, material->shader.index);
 			}
@@ -1981,8 +1981,8 @@ static void transparent_geometry_node_draw(byte *data)
 
 	match_assert(THIS_FILE, 2894, part->type==_geometry_part_type_transparent);
 
-	if (rasterizer_transparent_geometry_BAGEL_DOG(&node_data->section_data->geometry, &node_data->section->section_info, part, NULL, material->shader.index, 0) ||
-		rasterizer_transparent_geometry_TACO_SALAD(&node_data->section_data->geometry, &node_data->section->section_info, part, NULL, material->old_shader.index, 0))
+	if (rasterizer_transparent_geometry_BAGEL_DOG(&node_data->section_data->geometry, &node_data->section->section_info, part, node_data->model, NULL, material->shader.index, 0) ||
+		rasterizer_transparent_geometry_TACO_SALAD(&node_data->section_data->geometry, &node_data->section->section_info, part, node_data->model, NULL, material->old_shader.index, 0))
 	{
 		IDirect3DDevice8_SetVertexData4f(global_d3d_device, 12, node_data->matrix.x.i, node_data->matrix.x.j, node_data->matrix.x.k, node_data->matrix.x.l);
 		IDirect3DDevice8_SetVertexData4f(global_d3d_device, 13, node_data->matrix.y.i, node_data->matrix.y.j, node_data->matrix.y.k, node_data->matrix.y.l);
@@ -2135,7 +2135,7 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 					switch (shader_template->pad1e)
 					{
 						case 0:
-							break;
+							return false;
 						case 1:
 							has_env_map= model->unused_pad0;
 							break;
@@ -2161,11 +2161,14 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 							match_unreachable(THIS_FILE, 3200);
 					}
 
-					if (shader_template->pad1e != 0 && !(has_env_map && stencilshadow_control.objects_env_map_enabled))
+					if (has_env_map && stencilshadow_control.objects_env_map_enabled)
+					{
+						draw= true;
+					}
+					else
 					{
 						return false;
 					}
-					draw= true;
 				}
 				break;
 
@@ -2219,122 +2222,125 @@ void rasterize_model_part(long shader_index, long scene_type, long level_of_deta
 	render_model_section_data const *section_data= render_model_section_get_cached_section_data(section);
 	geometry_part const *part= TAG_BLOCK_GET_ELEMENT(&section_data->geometry.parts, packed.part_index, geometry_part);
 	geometry_material const *material= TAG_BLOCK_GET_ELEMENT(&render_model->materials, part->material_index, geometry_material);
+	s_shader_definition const *shader_definition= (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+	s_shader_template_definition const *shader_template= (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader_definition->shader_template.index);
+	s_shader_postprocess_global_lighting_model const *postprocess_definition= TAG_BLOCK_GET_ELEMENT(&shader_definition->postprocess_definition, level_of_detail, s_shader_postprocess_global_lighting_model);
+	real pixel_ratio;
+	structure_lightmap_section *lightmap_section= NULL;
+	rasterizer_vertex_buffer const *region_vertex_buffer= NULL;
+	long region_index;
 
-	if (g_valid_part_types_from_render_layer[layer_index] & FLAG(part->type) && section_data)
+	pixel_ratio= 0.0f;
+	region_index= packed.region_index;
+	global_rasterizer_state.model= model;
+	global_rasterizer_state.model_region_index= region_index;
+	global_rasterizer_state.model_skinning= rasterizer_model_get_skinning(model);
+	global_rasterizer_state.model_section= section;
+	global_rasterizer_state.model_section_index= packed.section_index;
+
+	if (layer_index == _render_layer_lightmap_indirect)
 	{
-		s_shader_definition const *shader_definition= (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-		s_shader_postprocess_global_lighting_model const *postprocess_definition= TAG_BLOCK_GET_ELEMENT(&shader_definition->postprocess_definition, level_of_detail, s_shader_postprocess_global_lighting_model);
-		real pixel_ratio= 0.0f;
+		global_rasterizer_state.lighting= model->lighting;
+	}
+	else
+	{
+		global_rasterizer_state.lighting= NULL;
+	}
 
-		if (material->uv_space_per_world_unit_magic_number != 0.0f)
+	if (model->regions[global_rasterizer_state.model_region_index].vertex_buffer_index != NONE)
+	{
+		region_vertex_buffer= rasterizer_memory_get_vertex_buffer(model->regions[global_rasterizer_state.model_region_index].vertex_buffer_index);
+	}
+
+	if (section->rigid_node_index != NONE)
+	{
+		s_model_skinning_matrix const *node_matrix= model_skinning_get_node_matrix(global_rasterizer_state.model_skinning, section->rigid_node_index, NULL);
+
+		D3DDevice::SetVertexData4f(12, node_matrix->x.i, node_matrix->x.j, node_matrix->x.k, node_matrix->x.l);
+		D3DDevice::SetVertexData4f(13, node_matrix->y.i, node_matrix->y.j, node_matrix->y.k, node_matrix->y.l);
+		D3DDevice::SetVertexData4f(14, node_matrix->z.i, node_matrix->z.j, node_matrix->z.k, node_matrix->z.l);
+	}
+
+	if (material->uv_space_per_world_unit_magic_number != 0.0f)
+	{
+		pixel_ratio= model->diameter_in_pixels / material->uv_space_per_world_unit_magic_number;
+	}
+
+	if (layer_index == _render_layer_bumpaccum || layer_index == _render_layer_texaccum)
+	{
+		rasterizer_submit_stipple(model->model_alpha / 255.0f);
+	}
+
+	if (sort_key->pass_index == 2)
+	{
+		rasterizer_set_model_skinning(region_index);
+	}
+
+	if (layer_index == _render_layer_lightmap_indirect && sort_key->pad2 == 1)
+	{
+		structure_lightmap const *lightmap= global_structure_lightmap_get();
+		structure_lightmap_group const *lightmap_group= TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+		structure_lightmap_scenery_object const *lightmap_object= TAG_BLOCK_GET_ELEMENT(&lightmap_group->scenery_objects, global_rasterizer_state.model->lightmap_index, structure_lightmap_scenery_object);
+		long search_index;
+
+		for (search_index= 0; search_index < lightmap_object->sections.count; search_index++)
 		{
-			pixel_ratio= model->diameter_in_pixels / material->uv_space_per_world_unit_magic_number;
-		}
+			structure_lightmap_section *object_section= TAG_BLOCK_GET_ELEMENT(&lightmap_object->sections, search_index, structure_lightmap_section);
 
-		global_rasterizer_state.model= model;
-		global_rasterizer_state.model_region_index= packed.region_index;
-		global_rasterizer_state.model_skinning= rasterizer_model_get_skinning(model);
-		global_rasterizer_state.model_section= section;
-		global_rasterizer_state.model_section_index= packed.section_index;
-
-		if (layer_index == _render_layer_bumpaccum ||
-			layer_index == _render_layer_lightaccum_utility ||
-			layer_index == _render_layer_lightmap_indirect ||
-			layer_index == _render_layer_environment_map ||
-			layer_index == _render_layer_transparent ||
-			section->section_info.geometry_classification_OLD == _geometry_classification_rigid_boned)
-		{
-			rasterizer_set_model_skinning(packed.region_index);
-		}
-
-		if (layer_index == _render_layer_bumpaccum || layer_index == _render_layer_texaccum || layer_index == _render_layer_transparent)
-		{
-			rasterizer_submit_stipple(model->model_alpha / 255.0f);
-		}
-
-		if (layer_index == _render_layer_lightmap_indirect)
-		{
-			global_rasterizer_state.lighting= model->lighting;
-		}
-
-		if (section->rigid_node_index != NONE)
-		{
-			s_model_skinning_matrix const *node_matrix= model_skinning_get_node_matrix(global_rasterizer_state.model_skinning, section->rigid_node_index, NULL);
-
-			D3DDevice::SetVertexData4f(12, node_matrix->x.i, node_matrix->x.j, node_matrix->x.k, node_matrix->x.l);
-			D3DDevice::SetVertexData4f(13, node_matrix->y.i, node_matrix->y.j, node_matrix->y.k, node_matrix->y.l);
-			D3DDevice::SetVertexData4f(14, node_matrix->z.i, node_matrix->z.j, node_matrix->z.k, node_matrix->z.l);
-		}
-
-		{
-			s_shader_postprocess_layer const *layer= TAG_BLOCK_GET_ELEMENT(&postprocess_definition->layers, layer_index, s_shader_postprocess_layer);
-			structure_lightmap_section *lightmap_section= NULL;
-			rasterizer_vertex_buffer const *region_vertex_buffer= NULL;
-			long implementation_index= 0;
-
-			if (model && model->regions[global_rasterizer_state.model_region_index].vertex_buffer_index != NONE)
+			if (object_section->section_index == packed.section_index)
 			{
-				region_vertex_buffer= rasterizer_memory_get_vertex_buffer(model->regions[global_rasterizer_state.model_region_index].vertex_buffer_index);
+				lightmap_section= object_section;
+				break;
 			}
-
-			if (layer_index == _render_layer_lightmap_indirect)
-			{
-				implementation_index= 2;
-
-				if (rasterizer_lightmaps_available() &&
-					global_rasterizer_state.model->lightmap_index != NONE &&
-					global_rasterizer_state.model_section->section_info.geometry_classification_OLD == _geometry_classification_rigid)
-				{
-					structure_lightmap const *lightmap= global_structure_lightmap_get();
-					structure_lightmap_group const *lightmap_group= TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
-					structure_lightmap_scenery_object const *lightmap_object= TAG_BLOCK_GET_ELEMENT(&lightmap_group->scenery_objects, global_rasterizer_state.model->lightmap_index, structure_lightmap_scenery_object);
-					long search_index;
-
-					for (search_index= 0; search_index < lightmap_object->sections.count; search_index++)
-					{
-						structure_lightmap_section *object_section= TAG_BLOCK_GET_ELEMENT(&lightmap_object->sections, search_index, structure_lightmap_section);
-
-						if (object_section->section_index == global_rasterizer_state.model_section_index)
-						{
-							lightmap_section= object_section;
-							break;
-						}
-					}
-
-					if (lightmap_section &&
-						(lightmap_section->type == _structure_lightmap_section_raw || lightmap_section->type == _structure_lightmap_section_vertex_buffers) &&
-						geometry_cache_block_load(&lightmap_section->block_info))
-					{
-						implementation_index= 1;
-					}
-				}
-			}
-
-			if (layer->pass_count > pass_index)
-			{
-				s_shader_setup_data data;
-
-				if (!geometry_part_type_is_transparent(part->type))
-				{
-					rasterizer_shader_program_frontend(layer_index, postprocess_definition->lighting_model, implementation_index, &section->section_info, &section_data->geometry, region_vertex_buffer, lightmap_section);
-				}
-				else
-				{
-					rasterizer_transparent_geometry_TIMBITS(&section_data->geometry, &section->section_info, part, NULL, shader_index, 0);
-				}
-
-				shader_setup(shader_index, level_of_detail, layer_index, pass_index, implementation_index, pixel_ratio, &data);
-				rasterizer_shader_submit(&data);
-				rasterizer_submit_indices(D3DPT_TRIANGLESTRIP, TAG_BLOCK_GET_ELEMENT(&section_data->geometry.strip_indices, part->strip_start_index, word), part->indices_length, shader_index);
-				render_submit_profile_increment(scene_type, 0, 2);
-				render_submit_profile_add(scene_type, 0, 3, part->indices_length);
-			}
-
-			global_rasterizer_state.model= NULL;
-			global_rasterizer_state.model_region_index= NONE;
-			global_rasterizer_state.model_skinning= NULL;
-			global_rasterizer_state.model_section= NULL;
-			global_rasterizer_state.model_section_index= NONE;
 		}
 	}
+
+	if (!geometry_part_type_is_transparent(part->type))
+	{
+		rasterizer_shader_program_frontend(
+			layer_index,
+			postprocess_definition->lighting_model,
+			sort_key->pad2,
+			&section->section_info,
+			&section_data->geometry,
+			region_vertex_buffer,
+			lightmap_section,
+			false);
+	}
+	else
+	{
+		rasterizer_transparent_geometry_TIMBITS(
+			&section_data->geometry,
+			&section->section_info,
+			part,
+			model,
+			NULL,
+			shader_index,
+			0);
+	}
+
+	rasterizer_shader_submit(
+		shader_index,
+		level_of_detail,
+		layer_index,
+		pass_index,
+		sort_key->pad2,
+		pixel_ratio,
+		shader_template->pad1e,
+		model->level_of_detail,
+		model->unused_pad0);
+	rasterizer_submit_indices(
+		D3DPT_TRIANGLESTRIP,
+		TAG_BLOCK_GET_ELEMENT(&section_data->geometry.strip_indices, part->strip_start_index, word),
+		part->indices_length,
+		shader_index);
+
+	global_rasterizer_state.model= NULL;
+	global_rasterizer_state.model_region_index= NONE;
+	global_rasterizer_state.model_skinning= NULL;
+	global_rasterizer_state.model_section= NULL;
+	global_rasterizer_state.model_section_index= NONE;
+
+	render_submit_profile_increment(scene_type, 0, 2);
+	render_submit_profile_add(scene_type, 0, 3, part->indices_length);
 }

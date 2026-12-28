@@ -647,7 +647,7 @@ void havok_object_delete(long object_index)
 	}
 }
 
-hkRigidBody *havok_object_get_entity(long object_index)
+hkEntity *havok_object_get_entity(long object_index)
 {
 	return object_get(object_index)->object.havok_entity;
 }
@@ -681,7 +681,7 @@ hkRigidBody *havok_object_disconnect_entity(long object_index)
 
 void havok_object_set_position(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up)
 {
-	hkRigidBody *entity = havok_object_get_entity(object_index);
+	hkRigidBody *entity = (hkRigidBody *)havok_object_get_entity(object_index);
 
 	if (entity)
 	{
@@ -712,7 +712,7 @@ void havok_object_set_position(long object_index, real_point3d const *position, 
 
 void havok_object_set_velocities(long object_index, real_vector3d const *translational_velocity, real_vector3d const *angular_velocity)
 {
-	hkRigidBody *entity = havok_object_get_entity(object_index);
+	hkRigidBody *entity = (hkRigidBody *)havok_object_get_entity(object_index);
 
 	if (entity)
 	{

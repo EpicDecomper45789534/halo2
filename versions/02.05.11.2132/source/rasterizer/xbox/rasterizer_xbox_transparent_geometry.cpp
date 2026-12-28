@@ -36,7 +36,7 @@ static void TACO_SALAD_set_vertex_shader(long type, geometry_section const *sect
 
 /* ---------- public code */
 
-bool rasterizer_transparent_geometry_BAGEL_DOG(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, render_animation const *animation, long shader_index, long shader_depth)
+bool rasterizer_transparent_geometry_BAGEL_DOG(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, s_rasterizer_model const *model, render_animation const *animation, long shader_index, long shader_depth)
 {
 	bool success = false;
 
@@ -194,7 +194,7 @@ static void TACO_SALAD_set_vertex_shader(long type, geometry_section const *sect
 	rasterizer_submit_stream_and_declaration_flush();
 }
 
-void rasterizer_transparent_geometry_TIMBITS(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, render_animation const *animation, long shader_index, long shader_depth)
+void rasterizer_transparent_geometry_TIMBITS(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, s_rasterizer_model const *model, render_animation const *animation, long shader_index, long shader_depth)
 {
 	if (shader_index != NONE)
 	{
@@ -215,7 +215,7 @@ void rasterizer_transparent_geometry_TIMBITS(geometry_section const *section, ge
 	}
 }
 
-bool rasterizer_transparent_geometry_TACO_SALAD(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, render_animation const *animation, long shader_index, long shader_depth)
+bool rasterizer_transparent_geometry_TACO_SALAD(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, s_rasterizer_model const *model, render_animation const *animation, long shader_index, long shader_depth)
 {
 	static char shader_name[32];
 	bool success = true;
@@ -552,9 +552,9 @@ bool rasterizer_structure_transparent_geometry_draw(structure_cluster const *clu
 	match_assert(THIS_FILE, 641, cluster);
 	match_assert(THIS_FILE, 642, cluster_data);
 
-	if (!rasterizer_transparent_geometry_BAGEL_DOG(&cluster_data->geometry, &cluster->section_info, part, NULL, shader_index, 0))
+	if (!rasterizer_transparent_geometry_BAGEL_DOG(&cluster_data->geometry, &cluster->section_info, part, NULL, NULL, shader_index, 0))
 	{
-		success = rasterizer_transparent_geometry_TACO_SALAD(&cluster_data->geometry, &cluster->section_info, part, NULL, shader_index, 0);
+		success = rasterizer_transparent_geometry_TACO_SALAD(&cluster_data->geometry, &cluster->section_info, part, NULL, NULL, shader_index, 0);
 	}
 
 	return success;

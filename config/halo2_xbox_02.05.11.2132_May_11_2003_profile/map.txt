@@ -2973,7 +2973,7 @@ base 00010ba0
 000ab160 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?getShapeCollection@hkBvTreeShape@@QBEPBVhkShapeCollection@@XZ
 000ab170 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?physics_model_get_shape_from_type_and_index@@YIPAVhkShape@@PBUs_physics_model_definition@@FF@Z
 000ab230 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?getSecondaryType@hkConvexShape@@UBE?AW4hkShapeType@@XZ
-000ab240 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?game_statistics_record_damage@@YIXJMJJF@Z
+000ab240 f code library:- ?game_statistics_record_damage@@YIXJMJJF@Z
 000ab250 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?getPrimaryType@hkSphereShape@@UBE?AW4hkShapeType@@XZ
 000ab260 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?getPrimaryType@hkLineSegmentShape@@UBE?AW4hkShapeType@@XZ
 000ab270 f code blamlibXboxCache_Profile:physics_model_definitions.obj ?getPrimaryType@hkTriangleShape@@UBE?AW4hkShapeType@@XZ

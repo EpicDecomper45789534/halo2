@@ -240,7 +240,7 @@ void scenery_accelerate(long object_index, real_vector3d const *velocity)
 {
 	real const angular_velocity_scale = _pi;
 	object_datum *object = object_get(object_index);
-	hkRigidBody *entity = havok_object_get_entity(object_index);
+	hkEntity *entity = havok_object_get_entity(object_index);
 
 	if (entity && magnitude3d(velocity) > _real_epsilon)
 	{

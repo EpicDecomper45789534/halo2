@@ -141,7 +141,7 @@ void rasterizer_sky_draw(long render_model_index, real_matrix4x3 const *node_mat
 								}
 								else
 								{
-									rasterizer_transparent_geometry_TIMBITS(&geometry_data->geometry, &section->section_info, part, NULL, material->shader.index, 0);
+									rasterizer_transparent_geometry_TIMBITS(&geometry_data->geometry, &section->section_info, part, NULL, NULL, material->shader.index, 0);
 								}
 
 								rasterizer_shader_submit_initialize();

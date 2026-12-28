@@ -320,7 +320,7 @@ protected:
 class hkAgentRegisterUtil
 {
 public:
-	static void registerAllAgents(hkCollisionDispatcher *dispatcher);
+	static void __cdecl registerAllAgents(hkCollisionDispatcher *dispatcher);
 };
 
 /* ---------- world */

@@ -182,6 +182,30 @@ struct light_distance_fading_parameters
 	short pad;
 };
 
+/* light_animation_parameters.flags */
+enum
+{
+	_light_animation_synchronized_bit = 0,
+	NUMBER_OF_LIGHT_ANIMATION_FLAGS
+};
+
+struct light_brightness_animation
+{
+	c_function_definition function;
+};
+
+struct light_color_animation
+{
+	c_function_definition function;
+};
+
+struct light_animation_parameters
+{
+	unsigned long flags;
+	tag_block brightness_animations;              /* light_brightness_animation */
+	tag_block color_animations;                   /* light_color_animation */
+};
+
 struct light_definition
 {
 	unsigned long flags;
@@ -209,7 +233,9 @@ struct light_definition
 	light_radiosity_parameters radiosity;
 	light_effect_parameters effect;
 	light_distance_fading_parameters distance_fading;
-	long unused[31];
+	long animation_pad[2];
+	light_animation_parameters animation;
+	long unused[22];
 };
 
 /* ---------- inline code */

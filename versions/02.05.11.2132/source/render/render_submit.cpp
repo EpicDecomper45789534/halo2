@@ -67,8 +67,6 @@ static void transparent_geometry_node_draw(byte *user_data);
 static void transparent_environment_node_draw(byte *user_data);
 bool prepare_model_part(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key *sort_key);
 bool prepare_environment_strip(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long user_data, s_rasterizer_primitive_sort_key *sort_key);
-void rasterizer_shader_submit(long shader_index, long global_lighting_model_index, long layer_index, long pass_index, long implementation_index, real projected_size, long check_mode, long check_pass, bool check_flag);
-void rasterizer_transparent_geometry_TIMBITS(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, s_rasterizer_model const *model, render_animation const *animation, long shader_index, long shader_depth);
 #endif // _XBOX
 
 /* ---------- globals */
