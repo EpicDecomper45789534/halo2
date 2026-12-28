@@ -2,6 +2,7 @@
 #include <string.h>
 #include "cseries/cseries.h"
 #include "game/cheats.h"
+#include "memory/static_arrays.h"
 #include "networking/tools/network_blf.h"
 #include "saved_games/game_variant.h"
 #include "shell/halo_guid.h"
@@ -26,6 +27,7 @@ enum
 
 	k_levels_b_item_count = 9,
 	k_levels_b_flag_item_count = 0xc,
+	k_levels_b_flag_count = 11,
 	k_levels_b_byte_count = 0xe,
 	k_levels_b_blf_size = 0x511,
 };
@@ -1158,6 +1160,31 @@ s_halo_interface_flags_11 c_levels_b_wrapper::get_flags_11(void)
 	s_halo_interface_flags_11 result;
 	result.bits = out.value;
 	return result;
+}
+
+void c_levels_b_wrapper::set_flags_11(s_halo_interface_flags_11 flags)
+{
+	typedef c_flags_no_init<long, unsigned long, k_levels_b_flag_count> c_levels_b_flags;
+
+	c_levels_b_flags const &src = *reinterpret_cast<c_levels_b_flags const *>(&flags);
+	c_levels_b_flags &out = *reinterpret_cast<c_levels_b_flags *>(&m_data.flags);
+
+	auto copy_flag = [&](long bit)
+	{
+		out.set(bit, src.test(bit));
+	};
+
+	copy_flag(0);
+	copy_flag(1);
+	copy_flag(2);
+	copy_flag(3);
+	copy_flag(4);
+	copy_flag(5);
+	copy_flag(6);
+	copy_flag(7);
+	copy_flag(8);
+	copy_flag(9);
+	copy_flag(10);
 }
 
 void *c_levels_b_wrapper::get_flag_item(unsigned long index)

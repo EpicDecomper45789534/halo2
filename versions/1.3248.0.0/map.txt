@@ -3633,6 +3633,7 @@
 1800ce9e0    3 shell/shell_halo_interface_data_access.cpp ?v4@c_default_variant_wrapper@@UEAAXXZ
 1800ce9f0  866 shell/shell_halo_interface_data_access.cpp ?write_end_of_file@c_blf_data_access@@UEAAJPEAEJJJCPEBEJ@Z
 1800ced60   10 shell/shell_halo_interface_data_access.cpp ?set_flags@c_levels_b_flag_item_wrapper@@UEAAXUs_halo_interface_flag_out@@@Z
+1800ced70  259 shell/shell_halo_interface_data_access.cpp ?set_flags_11@c_levels_b_wrapper@@UEAAXUs_halo_interface_flags_11@@@Z
 1800cee80   26 shell/shell_halo_interface_data_access.cpp ?set_byte@c_levels_b_wrapper@@UEAA_NJC@Z
 1800ceea0   78 shell/shell_halo_interface_data_access.cpp ?set_name@c_halo2_game_variant@@UEAAXPEB_W@Z
 1800ceef0    3 shell/shell_halo_interface_data_access.cpp ?v2@c_default_variant_wrapper@@UEAAXXZ
