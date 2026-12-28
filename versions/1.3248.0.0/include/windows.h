@@ -113,6 +113,7 @@ extern "C" {
 __declspec(dllimport) DWORD WINAPI GetFileAttributesW(LPCWSTR);
 __declspec(dllimport) DWORD WINAPI GetLastError();
 __declspec(dllimport) DWORD WINAPI WaitForSingleObject(HANDLE, DWORD);
+__declspec(dllimport) BOOL WINAPI SetEvent(HANDLE);
 __declspec(dllimport) HCURSOR WINAPI SetCursor(HCURSOR);
 }
 struct SYSTEMTIME

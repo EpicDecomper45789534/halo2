@@ -1746,7 +1746,7 @@ void rasterizer_copy_surface(ID3D11RenderTargetView *src, RECT const *src_rect, 
 void *rasterizer_get_current_render_target(void);
 void *rasterizer_get_current_depth_stencil(void);
 unsigned long rasterizer_get_renderstate(unsigned long state);
-void rasterizer_submit_pixel_shader_18121e750(long index);
+void rasterizer_screen_effect_set_pixel_shader(long index);
 void rasterizer_submit_sampler_state(unsigned long stage, unsigned long state, unsigned long value);
 bool rasterizer_submit_render_target(void const *surface, void const *depth_stencil, bool force);
 bool rasterizer_viewport_get_register(long register_index, real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output, void *data);
@@ -1786,7 +1786,7 @@ void rasterizer_copy_texture_to_target(ID3D11ShaderResourceView *src, RECT const
 	rasterizer_submit_texture(0, src);
 	unsigned long saved_colorwrite= rasterizer_get_renderstate(0xa8);
 	rasterizer_submit_renderstate(0xa8, 0xf);
-	rasterizer_submit_pixel_shader_18121e750(1);
+	rasterizer_screen_effect_set_pixel_shader(1);
 	rasterizer_submit_renderstate(0x1b, 0);
 	rasterizer_submit_sampler_state(0, 5, 2);
 	rasterizer_submit_sampler_state(0, 6, 2);

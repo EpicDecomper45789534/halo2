@@ -53,7 +53,7 @@
 #include "rasterizer/rasterizer_transparent_geometry.h"
 #include "main/main_screenshot.h"
 #include "rasterizer/dx9/rasterizer_dx9_submit.h"
-#include "rasterizer/dx11/rasterizer_dx11_constants.inl"
+#include "rasterizer/dx11/rasterizer_dx11_set_constants.inl"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_screen_effect.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit_new.h"
@@ -120,6 +120,7 @@ void render_view_visibility_compute(long user_index);
 static void render_submit_lens_flares(bool draw_lens_flares);
 void render_submit_lens_flare_occlusion_tests(bool draw_lens_flares);
 static void render_decals(long layer);
+void rasterizer_apply_pending_settings(void);
 __declspec(noinline) void render_frame_begin(long player_window_count);
 __declspec(noinline) void render_nonplayer_window(render_window *window);
 static void render_fullscreen_text(char const *text, real_rgb_color const *text_color, real_rgb_color const *shadow_color);
@@ -917,6 +918,11 @@ void render_ui_view(short x0, short y0, short x1, short y1, real_vector3d *camer
 
 extern ID3D11RenderTargetView *global_d3d_surface_render_z_as_target_z;
 
+void render_frame_begin(void)
+{
+	rasterizer_apply_pending_settings();
+}
+
 void render_frame_begin(long player_window_count)
 {
 	bool repeating_frame = false;
@@ -1354,11 +1360,6 @@ public:
 		profile_exit(); \
 	} while (0)
 
-static __forceinline bool render_set_pixel_shader_constant(unsigned int index, void const *values, unsigned int count)
-{
-	return g_pixel_shader_constants.set(index, values, count);
-}
-
 void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_lens_flares, bool draw_bloom, long render_pass, long depth_range, real depth)
 {
 	profile_enter(L"render_scene");
@@ -1381,7 +1382,7 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 		profile_exit();
 
 		real FogCalcInAlphaTrue[4] = { 1.0f, 0.0f, global_window_parameters.camera.z_far - global_window_parameters.camera.z_near, 1.0f };
-		g_pixel_shader_constants.set(16, FogCalcInAlphaTrue, 1);
+		rasterizer_set_pixel_shader_constants(16, FogCalcInAlphaTrue, 1, true);
 
 		if (scene_type == _render_scene_type_debug_view)
 		{
@@ -1499,7 +1500,7 @@ void render_scene(long scene_type, bool draw_transparent_geometry, bool draw_len
 						rasterizer_set_target(_rasterizer_target_z, 0, true);
 						rasterizer_clear(FLAG(_rasterizer_clear_target_bit) | FLAG(_rasterizer_clear_z_bit), 0xFFFFFFFF, 1.0f, 0);
 						g_rasterizer_z_target_mode = 1;
-						render_set_pixel_shader_constant(16, FogCalcInAlphaTrue, 1);
+						rasterizer_set_pixel_shader_constants(16, FogCalcInAlphaTrue, 1, true);
 						mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_lightmap_indirect);
 						mcc_render_scene_geometry_profile(_visibility_collection_type_camera, _render_layer_sh_prt);
 					}

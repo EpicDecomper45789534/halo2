@@ -159,11 +159,8 @@ public:
 
 	void dispose(char const *file, long line)
 	{
-		if (m_hash_table)
-		{
-			hash_table_dispose(m_hash_table, file, line);
-			m_hash_table = NULL;
-		}
+		hash_table_dispose(m_hash_table, file, line);
+		m_hash_table = NULL;
 	}
 
 	void set_functions(hash_table_hash_function hash_function, hash_table_compare_function compare_function)

@@ -15,10 +15,12 @@ inline bool c_shader_constants<size>::set(unsigned int index, void const *values
 
 	for (int i = 0; i < count; i++)
 	{
-		if ((destination[i].x ^ source[i].x) |
+		unsigned int difference = (destination[i].x ^ source[i].x) |
 			(destination[i].y ^ source[i].y) |
 			(destination[i].z ^ source[i].z) |
-			(destination[i].w ^ source[i].w))
+			(destination[i].w ^ source[i].w);
+
+		if (difference)
 		{
 			unsigned int remaining = count - i;
 

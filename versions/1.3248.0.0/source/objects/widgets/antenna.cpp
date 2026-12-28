@@ -222,7 +222,7 @@ void antennas_render_transparent(long object_index, long antenna_index)
 
 		antenna->updates_since_last_render = 0;
 
-		rasterizer_widget_begin(_rasterizer_widget_type_world_space, _rasterizer_widget_blend_mode_alpha_test_vertex_alpha, FLAG(_rasterizer_widget_two_sided_bit) | FLAG(_rasterizer_widget_zbuffer_bit));
+		rasterizer_widget_begin(_rasterizer_widget_type_world_space, _rasterizer_widget_blend_mode_alpha_blend, FLAG(_rasterizer_widget_two_sided_bit) | FLAG(_rasterizer_widget_zbuffer_bit));
 		valid = !rasterizer_widget_set_texture(0, definition->texture.index, 0, FLAG(_rasterizer_widget_texture_point_sample_bit));
 
 		for (x = 0; x < definition->vertices.count && valid; x++)

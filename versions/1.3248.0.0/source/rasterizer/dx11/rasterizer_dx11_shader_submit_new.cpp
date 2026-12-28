@@ -115,10 +115,18 @@ static real const k_natural_log_2 = 0.6931472f;
 
 enum
 {
-	MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_TOTAL = 20000,
+	MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_TOTAL = 32000,
 	MAXIMUM_SHADER_SUBMITS_PER_FRAME = 14336,
 	k_shader_submit_record_level_of_detail_count = 4
 };
+
+enum
+{
+	/* bitmap_group.flags; the mipmap levels of such bitmaps follow the height of the screen */
+	_bitmap_group_unknown13_bit = 13
+};
+
+#define D3D_OK ((HRESULT)0)
 
 /* s_shader_pass_postprocess_texture_new.flags */
 enum
@@ -181,6 +189,8 @@ public:
 	void get_pixel_shader_code(void **code, long *code_size) const { *code = m_unknown1A80; *code_size = m_unknown1A88; }
 
 private:
+	void prepare_extern_texture(long texture_extern_index);
+	void prepare_extern_textures(long shader_index, long level_of_detail, long layer_index, long pass_index, long implementation_index);
 	void submit_bitmaps(s_tag_block_index const &bitmaps);
 	void submit_vertex_constants(s_tag_block_index const &vertex_constants);
 	void submit_pixel_constants(s_tag_block_index const &pixel_constants);
@@ -271,10 +281,44 @@ struct s_shader_submit_record_globals
 	long implementation_change_count;
 };
 
+/* The interface of the program around the game. Only the place of this function is known; its name is a guess. */
+struct s_shader_game_engine
+{
+#define SHADER_ENGINE_SLOT(n) virtual void unknown_##n() = 0
+#define SHADER_ENGINE_SLOTS(n) \
+	SHADER_ENGINE_SLOT(n##0); SHADER_ENGINE_SLOT(n##1); SHADER_ENGINE_SLOT(n##2); SHADER_ENGINE_SLOT(n##3); SHADER_ENGINE_SLOT(n##4); \
+	SHADER_ENGINE_SLOT(n##5); SHADER_ENGINE_SLOT(n##6); SHADER_ENGINE_SLOT(n##7); SHADER_ENGINE_SLOT(n##8); SHADER_ENGINE_SLOT(n##9)
+	SHADER_ENGINE_SLOTS(0);
+	SHADER_ENGINE_SLOTS(1);
+	SHADER_ENGINE_SLOTS(2);
+	SHADER_ENGINE_SLOTS(3);
+	SHADER_ENGINE_SLOTS(4);
+	SHADER_ENGINE_SLOTS(5);
+	SHADER_ENGINE_SLOTS(6);
+	SHADER_ENGINE_SLOTS(7);
+	SHADER_ENGINE_SLOTS(8);
+	SHADER_ENGINE_SLOT(90);
+	SHADER_ENGINE_SLOT(91);
+	SHADER_ENGINE_SLOT(92);
+	SHADER_ENGINE_SLOT(93);
+	SHADER_ENGINE_SLOT(94);
+	SHADER_ENGINE_SLOT(95);
+	SHADER_ENGINE_SLOT(96);
+	virtual unsigned long override_color(long user_index, unsigned long color) = 0;
+#undef SHADER_ENGINE_SLOTS
+#undef SHADER_ENGINE_SLOT
+};
+
 /* ---------- prototypes */
 
 static void rasterizer_shader_submit_profile_mode(long profile_mode, long shader_index, long level_of_detail, long layer_index, long pass_index, long implementation_index, long lod_screen_pixels);
 unsigned long FtoDW(real value);
+void rasterizer_copy_texture_to_target(ID3D11ShaderResourceView *source, struct tagRECT const *source_bounds, short target, struct tagRECT const *target_bounds);
+void profile_render_marker(char const *format, ...);
+bool rasterizer_disable_volume_and_cube_textures(void);
+unsigned long rasterizer_get_sampler_state(unsigned long stage, unsigned long state);
+
+extern ID3D11ShaderResourceView *global_d3d_texture_render_primary;
 
 /* ---------- globals */
 
@@ -377,6 +421,283 @@ c_shader_submission_interface_new g_shader_submit_interface;
 static bool g_shader_submit_report; /* the name is made up */
 
 /* ---------- code */
+
+void record_shader_submit_info(
+	long shader_index,
+	long layer_index,
+	long level_of_detail,
+	bool shader_changed,
+	bool implementation_changed)
+{
+	if (shader_submit_record_frame_index == NONE)
+	{
+		shader_submit_record_frame_index = render_globals.frame_index;
+		memset(&shader_submit_record_globals, 0, sizeof(shader_submit_record_globals));
+		memset(shader_submit_record_globals.maximum_level_of_detail, k_shader_submit_record_level_of_detail_count, sizeof(shader_submit_record_globals.maximum_level_of_detail));
+		if (shader_submit_record_globals_active_verbose)
+		{
+			error(_error_silent, "");
+			error(_error_silent, "Shader submit verbose report. Shaders submitted:");
+		}
+	}
+
+	if (shader_submit_record_frame_index == render_globals.frame_index)
+	{
+		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(shader_index);
+
+		match_assert(THIS_FILE, 227, absolute_index>=0 && absolute_index<MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_TOTAL);
+
+		SET_FLAG(shader_submit_record_globals.layer_flags[absolute_index], layer_index, true);
+		shader_submit_record_globals.maximum_level_of_detail[absolute_index] = (byte)MIN(level_of_detail, shader_submit_record_globals.maximum_level_of_detail[absolute_index]);
+		if (shader_submit_record_globals_active_verbose)
+		{
+			error(_error_silent, "add sh %d %s, layer %d", shader_index, tag_get_name(shader_index), layer_index);
+		}
+
+		shader_submit_record_globals.level_of_detail_counts[PIN(level_of_detail, 0, k_shader_submit_record_level_of_detail_count - 1)]++;
+		shader_submit_record_globals.implementation_change_count += implementation_changed ? 1 : 0;
+		shader_submit_record_globals.shader_change_count += shader_changed ? 1 : 0;
+		shader_submit_record_globals.submit_count++;
+	}
+	else
+	{
+		tag_iterator iterator;
+
+		shader_submit_record_globals.submit_count = PIN(shader_submit_record_globals.submit_count, 1, MAXIMUM_SHADER_SUBMITS_PER_FRAME);
+		error(_error_silent, "");
+		error(_error_silent, "");
+		error(_error_silent, "Shader frame report summary frame %d:", shader_submit_record_frame_index);
+		error(_error_silent, "");
+		error(_error_silent, " total shader submits: %d. lods H:%d, %d, %d, L:%d",
+			shader_submit_record_globals.submit_count,
+			shader_submit_record_globals.level_of_detail_counts[0],
+			shader_submit_record_globals.level_of_detail_counts[1],
+			shader_submit_record_globals.level_of_detail_counts[2],
+			shader_submit_record_globals.level_of_detail_counts[3]);
+		error(_error_silent, " Shader changes (cheap) %d, implementation changes (expensive) %d",
+			shader_submit_record_globals.shader_change_count,
+			shader_submit_record_globals.implementation_change_count);
+		error(_error_silent, " shader reuse .%.2f  implementation reuse .%.2f",
+			(real)(shader_submit_record_globals.submit_count - shader_submit_record_globals.shader_change_count) / shader_submit_record_globals.submit_count * 100.0f,
+			(real)(shader_submit_record_globals.submit_count - shader_submit_record_globals.implementation_change_count) / shader_submit_record_globals.submit_count * 100.0f);
+
+		tag_iterator_new(&iterator, SHADER_DEFINITION_TAG);
+		while (tag_iterator_next(&iterator) != NONE)
+		{
+			long absolute_index = iterator.data_iterator.get_absolute_index();
+
+			match_assert(THIS_FILE, 265, absolute_index>=0 && absolute_index<MAXIMUM_SIMULTANEOUS_TAG_INSTANCES_TOTAL);
+
+			if (shader_submit_record_globals.layer_flags[absolute_index] != 0)
+			{
+				s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, iterator.data_iterator.get_index());
+
+				error(_error_silent, "%d %s max lod %d: ",
+					iterator.data_iterator.get_index(),
+					tag_get_name(iterator.data_iterator.get_index()),
+					shader_submit_record_globals.maximum_level_of_detail[absolute_index]);
+				error(_error_silent, "    template %s", shader->shader_template.index != NONE ? tag_get_name(shader->shader_template.index) : "<unknown>");
+				for (long layer = 0; layer < k_number_of_render_layers; layer++)
+				{
+					if (shader_submit_record_globals.layer_flags[absolute_index] & FLAG(layer))
+					{
+						error(_error_silent, "  %s ", render_layer_names[layer]);
+					}
+				}
+
+				error(_error_silent, "");
+			}
+		}
+
+		shader_submit_record_frame_index = NONE;
+		shader_submit_record_globals_active = false;
+		shader_submit_record_globals_active_verbose = false;
+	}
+}
+
+/* The names of these two are guesses. */
+inline void c_shader_submission_interface_new::prepare_extern_texture(long texture_extern_index)
+{
+	switch (texture_extern_index)
+	{
+	case _shader_texture_extern_particle_distortion:
+		rasterizer_copy_texture_to_target(global_d3d_texture_render_primary, NULL, _rasterizer_target_particle_distortion, NULL);
+		break;
+	}
+}
+
+/* Copies the frame for the textures of the pass that need it. */
+void c_shader_submission_interface_new::prepare_extern_textures(long shader_index, long level_of_detail, long layer_index, long pass_index, long implementation_index)
+{
+	s_shader_pass_postprocess_definition_new const *pass_definition = shader_get_pass_postprocess_definition(shader_index, level_of_detail, layer_index, pass_index);
+	s_shader_pass_postprocess_implementation_new const *pass_implementation = pass_definition->get_implementation(implementation_index);
+
+	if (pass_implementation->textures.count != 0)
+	{
+		s_shader_pass_postprocess_texture_new const *textures = pass_definition->get_texture(pass_implementation->textures.start_index);
+
+		for (long i = 0; i < pass_implementation->textures.count; i++)
+		{
+			match_assert(THIS_FILE, 488, textures);
+
+			if (textures->bitmap_parameter_index == NONE)
+			{
+				switch (textures->texture_extern_index)
+				{
+				case _shader_texture_extern_none:
+					break;
+
+				case _shader_texture_extern_lightmap:
+					break;
+
+				default:
+					prepare_extern_texture(textures->texture_extern_index);
+					break;
+				}
+			}
+
+			textures++;
+		}
+	}
+}
+
+void c_shader_submission_interface_new::submit(long shader_index, long level_of_detail, long layer_index, long pass_index, long implementation_index, real lod_screen_pixels)
+{
+	prepare_extern_textures(shader_index, level_of_detail, layer_index, pass_index, implementation_index);
+
+	m_submitted_level_of_detail = level_of_detail;
+	m_submitted_layer_index = layer_index;
+	m_submitted_pass_index = pass_index;
+	m_submitted_implementation_index = implementation_index;
+
+	char const *shader_name = tag_get_name(shader_index);
+
+	if (g_shader_submit_report)
+	{
+		error(_error_silent, "shader %s lod %d layer %d pass %d imp %d", shader_name, level_of_detail, layer_index, pass_index, implementation_index);
+	}
+
+	long pass_definition_index = shader_get_pass_definition_index(shader_index, level_of_detail, layer_index, pass_index);
+	s_shader_pass_postprocess_definition_new const *pass_definition = TAG_BLOCK_GET_ELEMENT(&((s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass_definition_index))->postprocess_definition, g_vertex_shader_platform, s_shader_pass_postprocess_definition_new);
+	s_shader_pass_postprocess_implementation_new const *pass_implementation = pass_definition->get_implementation(implementation_index);
+	bool implementation_changed = pass_implementation != m_shader_pass_implementation || pass_definition != m_shader_pass_definition;
+	bool shader_changed = true;
+
+	m_previous_shader_index = m_shader_index;
+	m_shader_index = shader_index;
+
+	implementation_changed = implementation_changed || rasterizer_debug_options.shader_submit_unified_super_safe;
+	shader_changed = shader_changed || rasterizer_debug_options.shader_submit_unified_safe;
+
+	if (rasterizer_debug_options.shader_submit_force_extern_refresh)
+	{
+		memset(m_dirty_value_externs, NONE, sizeof(m_dirty_value_externs));
+		memset(m_dirty_color_externs, NONE, sizeof(m_dirty_color_externs));
+		memset(m_dirty_switch_externs, NONE, sizeof(m_dirty_switch_externs));
+	}
+
+	if (shader_submit_record_globals_active || shader_submit_record_globals_active_verbose)
+	{
+		shader_submit_record_globals_active = true;
+		record_shader_submit_info(shader_index, layer_index, level_of_detail, shader_changed, implementation_changed);
+	}
+
+	if (shader_changed)
+	{
+		rasterizer_profile_increment_shader_changes();
+	}
+
+	m_mipmap_scale = lod_screen_pixels > 0.0f ? 1.0f / lod_screen_pixels : 100000.0f;
+	m_log_mipmap_scale = logf(m_mipmap_scale) * k_natural_log_2;
+	memset(m_updated_switch_externs, 0, sizeof(m_updated_switch_externs));
+	m_pixel_shader_is_new = false;
+	m_dirty_pixel_constants = 0;
+
+	if (implementation_changed || shader_changed)
+	{
+		m_shader_definition = shader_postprocess_definition_get(shader_index);
+
+		s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, m_shader_definition->shader_template_index);
+
+		m_template_definition = TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new);
+		m_template_level_of_detail = m_template_definition->get_level_of_detail(level_of_detail);
+
+		s_tag_block_index const *layer = m_template_definition->get_layer(m_template_level_of_detail->layers.start_index + layer_index);
+
+		m_template_pass = m_template_definition->get_pass(layer->start_index + pass_index);
+		m_template_implementation = m_template_definition->get_implementation(m_template_pass->implementations.start_index + implementation_index);
+
+		dirty_shader_externs();
+		submit_bitmaps(m_template_implementation->bitmaps);
+		submit_vertex_constants(m_template_implementation->vertex_constants);
+		rasterizer_profile_insert_marker("shader changed", global_real_argb_red);
+	}
+
+	if (m_previous_shader_index != m_shader_index)
+	{
+		profile_render_marker("sdr %s lod %d layer %d pass %d impl %d", tag_get_name(shader_index), level_of_detail, layer_index, pass_index, implementation_index);
+		profile_render_marker("tpl %s", tag_get_name(m_shader_definition->shader_template_index));
+		profile_render_marker("pass %s", tag_get_name(pass_definition_index));
+	}
+
+	if (implementation_changed)
+	{
+		rasterizer_disable_volume_and_cube_textures();
+		if (m_shader_pass_implementation && m_shader_pass_definition)
+		{
+			submit_render_states(m_shader_pass_implementation->default_render_states);
+		}
+
+		m_shader_pass_definition = pass_definition;
+		m_shader_pass_implementation = pass_implementation;
+		memcpy(m_active_value_externs, m_shader_pass_implementation->required_value_externs, sizeof(m_active_value_externs));
+		memcpy(m_active_color_externs, m_shader_pass_implementation->required_color_externs, sizeof(m_active_color_externs));
+		memcpy(m_active_switch_externs, m_shader_pass_implementation->required_switch_externs, sizeof(m_active_switch_externs));
+		submit_render_states(m_shader_pass_implementation->render_states);
+		submit_texture_states(m_shader_pass_implementation->texture_states);
+		rasterizer_profile_insert_marker("implementation changed", global_real_argb_red);
+	}
+
+	update_dirty_externs();
+
+	if (implementation_changed || (m_updated_switch_externs[0] & m_active_switch_externs[0]))
+	{
+		m_pixel_shader_is_new = true;
+		build_pixel_shader();
+		submit_pixel_shader();
+	}
+
+	if (implementation_changed || shader_changed || (m_updated_switch_externs[0] & m_active_switch_externs[0]))
+	{
+		submit_pixel_constants(m_template_implementation->pixel_constants);
+	}
+
+	submit_shader_volatile_bitmap_state(level_of_detail, layer_index, pass_index, implementation_index);
+	submit_textures(m_shader_pass_implementation->textures);
+	submit_pass_vertex_constants(m_shader_pass_implementation->vertex_constant_externs);
+	submit_pass_pixel_constants(m_shader_pass_implementation->pixel_constant_externs);
+	submit_pass_render_states(m_shader_pass_implementation->render_state_externs);
+	submit_pass_texture_states(m_shader_pass_implementation->texture_state_externs);
+	submit_shader_volatile_state(level_of_detail, layer_index, pass_index, implementation_index);
+	submit_dirty_vn_constants();
+	submit_dirty_cn_constants();
+	submit_dirty_bitmaps();
+	submit_dirty_pixel_shader_constants();
+
+	if (g_rasterizer_z_target_mode == 1)
+	{
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	}
+
+	if (global_rasterizer_state.light.valid && debug_light_passes)
+	{
+		char s[256];
+
+		csnzprintf(s, sizeof(s), "(%d) %s", implementation_index, tag_name_strip_path(tag_get_name(shader_get_pass_definition_index(shader_index, level_of_detail, layer_index, pass_index))));
+		rasterizer_debug_string_append(s);
+	}
+}
 
 void c_shader_submission_interface_new::submit_bitmaps(s_tag_block_index const &bitmap_indices)
 {
@@ -503,12 +824,11 @@ void c_shader_submission_interface_new::submit_pixel_constants(s_tag_block_index
 
 			if (render_layer_is_current(24))
 			{
-				void *game_engine = shell_get_game_engine();
+				s_shader_game_engine *game_engine = (s_shader_game_engine *)shell_get_game_engine();
 				if (game_engine != NULL)
 				{
-					typedef unsigned long (*t_override)(void *, long, unsigned long);
 					long user_index = render.user_index;
-					constant = ((t_override)(*(void ***)game_engine)[0x308 / sizeof(void *)])(game_engine, user_index, constant);
+					constant = game_engine->override_color(user_index, constant);
 				}
 			}
 
@@ -656,15 +976,11 @@ void c_shader_submission_interface_new::submit_volatile_pixel_constants(s_tag_bl
 
 			if (render_layer_is_current(24))
 			{
-				void *game_engine = shell_get_game_engine();
+				s_shader_game_engine *game_engine = (s_shader_game_engine *)shell_get_game_engine();
 				if (game_engine != NULL)
 				{
-					typedef unsigned long (*t_override)(void *, long, unsigned long);
-					unsigned long r = (unsigned long)(unsigned long long)(long long)(constant.i * 255.0f);
-					unsigned long g = (unsigned long)(unsigned long long)(long long)(constant.j * 255.0f);
-					unsigned long b = (unsigned long)(unsigned long long)(long long)(constant.k * 255.0f);
-					unsigned long packed = ((((0xFFFFFF00u | r) << 8) | g) << 8) | b;
-					packed = ((t_override)(*(void ***)game_engine)[0x308 / sizeof(void *)])(game_engine, render.user_index, packed);
+					long user_index = render.user_index;
+					unsigned long packed = game_engine->override_color(user_index, 0xFF000000 | ((unsigned long)(constant.i * 255.0f) << 16) | ((unsigned long)(constant.j * 255.0f) << 8) | (unsigned long)(constant.k * 255.0f));
 					constant.i = (real)((packed >> 16) & 0xFF) / 255.0f;
 					constant.j = (real)((packed >> 8) & 0xFF) / 255.0f;
 					constant.k = (real)(packed & 0xFF) / 255.0f;
@@ -919,6 +1235,100 @@ void c_shader_submission_interface_new::submit_texture_states(s_tag_block_index 
 	}
 }
 
+void c_shader_submission_interface_new::submit_textures(s_tag_block_index const &texture_indices)
+{
+	if (texture_indices.count != 0)
+	{
+		s_shader_pass_postprocess_texture_new const *textures = m_shader_pass_definition->get_texture(texture_indices.start_index);
+
+		for (long i = 0; i < texture_indices.count; i++)
+		{
+			match_assert(THIS_FILE, 1323, textures);
+
+			if (textures->bitmap_parameter_index != NONE)
+			{
+				m_textures[textures->texture_stage_index] = m_bitmaps[textures->bitmap_parameter_index];
+
+				if (TEST_FLAG(textures->flags, _shader_pass_texture_linear_dimensions_bit) && m_bitmaps[textures->bitmap_parameter_index].bitmap_group_index != NONE)
+				{
+					bitmap_group const *group = bitmap_group_get(m_bitmaps[textures->bitmap_parameter_index].bitmap_group_index);
+					match_assert(THIS_FILE, 1332, group);
+
+					if (group->bitmaps.count > m_bitmaps[textures->bitmap_parameter_index].bitmap_index)
+					{
+						/* what 2004 does here is gone */
+					}
+				}
+
+				if (m_bitmaps[textures->bitmap_parameter_index].bitmap_group_index != NONE)
+				{
+					bitmap_group const *group = bitmap_group_get(m_bitmaps[textures->bitmap_parameter_index].bitmap_group_index);
+					match_assert(THIS_FILE, 1352, group);
+
+					if (TEST_FLAG(group->flags, _bitmap_group_unknown13_bit))
+					{
+						long screen_height = rasterizer_globals.screen_bounds.y1 - rasterizer_globals.screen_bounds.y0;
+						real mipmap_lod_bias;
+
+						*(unsigned long *)&mipmap_lod_bias = rasterizer_get_sampler_state(textures->texture_stage_index, D3DSAMP_MIPMAPLODBIAS);
+						mipmap_lod_bias += logf(screen_height / 480.0f) / k_natural_log_2;
+						rasterizer_submit_sampler_state(textures->texture_stage_index, D3DSAMP_MIPMAPLODBIAS, *(unsigned long *)&mipmap_lod_bias);
+					}
+				}
+
+				m_dirty_textures[textures->texture_stage_index] = true;
+			}
+			else
+			{
+				switch (textures->texture_extern_index)
+				{
+				case _shader_texture_extern_none:
+					m_textures[textures->texture_stage_index].bitmap_group_index = NONE;
+					break;
+
+				case _shader_texture_extern_lightmap:
+					if (rasterizer_lightmaps_available() && global_rasterizer_state.lightmap_bitmap_index != NONE)
+					{
+						structure_lightmap const *lightmap = global_structure_lightmap_get();
+						structure_lightmap_group const *lightmap_group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+
+						if (m_textures[textures->texture_stage_index].bitmap_group_index != lightmap_group->bitmap_group.index ||
+							m_textures[textures->texture_stage_index].bitmap_index != global_rasterizer_state.lightmap_bitmap_index)
+						{
+							bitmap_group const *group = bitmap_group_get(lightmap_group->bitmap_group.index);
+
+							bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1395, group)->bitmaps, global_rasterizer_state.lightmap_bitmap_index, bitmap_data);
+
+							m_textures[textures->texture_stage_index].mipmap_lod = k_maximum_mipmap_lod + 1.0f;
+							m_textures[textures->texture_stage_index].bitmap_group_index = lightmap_group->bitmap_group.index;
+							m_textures[textures->texture_stage_index].bitmap_index = global_rasterizer_state.lightmap_bitmap_index;
+							m_textures[textures->texture_stage_index].log_bitmap_dimension = logf((real)MAX(bitmap->width, bitmap->height)) * k_natural_log_2;
+						}
+
+						m_dirty_textures[textures->texture_stage_index] = true;
+					}
+					else
+					{
+						m_textures[textures->texture_stage_index].bitmap_group_index = global_rasterizer_data->default_textures[_bitmap_type_2d].index;
+					}
+					break;
+
+				default:
+					m_textures[textures->texture_stage_index].bitmap_group_index = NONE;
+					submit_extern_texture(
+						textures->texture_stage_index,
+						textures->texture_extern_index,
+						&m_textures[textures->texture_stage_index].width,
+						&m_textures[textures->texture_stage_index].height);
+					break;
+				}
+			}
+
+			textures++;
+		}
+	}
+}
+
 void c_shader_submission_interface_new::submit_dirty_vn_constants()
 {
 	unsigned long dirty_constants = m_dirty_vn_constants;
@@ -980,6 +1390,237 @@ void c_shader_submission_interface_new::submit_dirty_pixel_shader_constants()
 		}
 
 		g_pixel_shader_constants.set(first_index, &values[first_index * 4], last_index - first_index + 1);
+	}
+}
+
+void c_shader_submission_interface_new::submit_extern_texture(long stage, long texture_extern_index, long *res_x, long *res_y)
+{
+	match_assert(THIS_FILE, 1528, res_x && res_y);
+
+	*res_x = 1;
+	*res_y = 1;
+
+	switch (texture_extern_index)
+	{
+	case _shader_texture_extern_vector_normalization:
+		rasterizer_set_texture_direct(stage, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
+		break;
+
+	case _shader_texture_extern_bump_accumulation:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_texture_accumulate, 0);
+		break;
+
+	case _shader_texture_extern_target_texture_accumulate:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_texture_accumulate, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_texture_accumulate, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_utility_buffer:
+		match_vwarn(THIS_FILE, 1548, false, "shader uses utility buffer but it no longer exists");
+		rasterizer_submit_texture(stage, NULL);
+		break;
+
+	case _shader_texture_extern_target_frame_buffer:
+		rasterizer_set_target_as_texture(stage, global_rasterizer_state.rasterizer_target, 0);
+		rasterizer_target_get_resolution(global_rasterizer_state.rasterizer_target, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_target_z:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_z, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_z, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_light_falloff:
+		rasterizer_set_texture_direct(stage, global_rasterizer_data->light_falloff.index, 0, 0.0f);
+		break;
+
+	case _shader_texture_extern_light_gel:
+		if (!light_type_is_spherical(global_rasterizer_state.light.type) && global_rasterizer_state.light.definition)
+		{
+			if (TEST_FLAG(global_rasterizer_state.light.definition->flags, _light_texture_camera_gel_bit))
+			{
+				submit_extern_texture(stage, _shader_texture_extern_texture_camera, res_x, res_y);
+			}
+			else if (global_rasterizer_state.light.definition->shader.index != NONE && !global_rasterizer_state.light_rendering_shader)
+			{
+				rasterizer_set_target_as_texture(stage, _rasterizer_target_auxiliary1, 0);
+			}
+			else
+			{
+				rasterizer_set_texture(stage, _bitmap_type_2d, _bitmap_usage_multiplicative, stencilshadow_control.light_gel ? global_rasterizer_state.light.definition->gel.map.index : NONE, 0, 0.0f);
+			}
+		}
+		else
+		{
+			static bool warned = false;
+
+			if (!warned)
+			{
+				match_vwarn(THIS_FILE, 1596, false, "spherical light using gel texture extern! (or no light def?)");
+				error(_error_silent, "WARNING spherical light using gel texture extern! (or no light def?)");
+				warned = true;
+			}
+
+			rasterizer_set_texture(stage, _bitmap_type_2d, _bitmap_usage_multiplicative, NONE, 0, 0.0f);
+		}
+		break;
+
+	case _shader_texture_extern_light_falloff_or_gel:
+		if (light_type_is_spherical(global_rasterizer_state.light.type))
+		{
+			rasterizer_set_texture_direct(stage, global_rasterizer_data->light_falloff.index, 0, 0.0f);
+		}
+		else
+		{
+			rasterizer_set_texture(stage, _bitmap_type_2d, _bitmap_usage_multiplicative, stencilshadow_control.light_gel ? global_rasterizer_state.light.definition->gel.map.index : NONE, 0, 0.0f);
+		}
+		break;
+
+	case _shader_texture_extern_shadow_buffer:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_shadow_buffer, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_shadow_buffer, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_target_shadow:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_shadow_primary, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_shadow_primary, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_gradient_separate:
+		rasterizer_set_texture_direct(stage, global_rasterizer_data->gradients.index, rasterizer_debug_options.linear_gradients ? 2 : 0, 0.0f);
+		break;
+
+	case _shader_texture_extern_gradient_product:
+		rasterizer_set_texture_direct(stage, global_rasterizer_data->gradients.index, rasterizer_debug_options.linear_gradients ? 3 : 1, 0.0f);
+		break;
+
+	case _shader_texture_extern_hud_bitmap:
+		rasterizer_set_texture_direct(stage, new_hud_global_shader_data.bitmap_group_index, new_hud_global_shader_data.bitmap_index, 0.0f);
+
+		if (new_hud_global_shader_data.bitmap_group_index != NONE)
+		{
+			bitmap_group const *group = bitmap_group_get(new_hud_global_shader_data.bitmap_group_index);
+
+			if (IN_RANGE(new_hud_global_shader_data.bitmap_index, 0, group->bitmaps.count - 1))
+			{
+				bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 1674, group)->bitmaps, new_hud_global_shader_data.bitmap_index, bitmap_data);
+
+				*res_x = bitmap->width;
+				*res_y = bitmap->height;
+			}
+		}
+		break;
+
+	case _shader_texture_extern_active_camo:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_active_camo, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_active_camo, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_texture_camera:
+		{
+			long target = NONE;
+
+			if (!global_window_parameters.is_texture_camera)
+			{
+				target = render_texture_camera_get_target();
+			}
+
+			if (target != NONE)
+			{
+				rasterizer_set_target_as_texture(stage, target, 0);
+				rasterizer_target_get_resolution(target, res_x, res_y);
+			}
+			else
+			{
+				rasterizer_set_texture_direct(stage, global_rasterizer_data->default_textures[_bitmap_type_2d].index, 0, 0.0f);
+			}
+		}
+		break;
+
+	case _shader_texture_extern_water_reflection:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_water_reflection, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_water_reflection, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_water_refraction:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_water_refraction, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_water_refraction, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_auxiliary1:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_auxiliary1, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_auxiliary1, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_auxiliary2:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_sun_glow_secondary, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_sun_glow_secondary, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_particle_distortion:
+		rasterizer_set_target_as_texture(stage, _rasterizer_target_particle_distortion, 0);
+		rasterizer_target_get_resolution(_rasterizer_target_particle_distortion, res_x, res_y);
+		break;
+
+	case _shader_texture_extern_convolution1:
+	case _shader_texture_extern_convolution2:
+		{
+			long convolution_target_index = texture_extern_index - _shader_texture_extern_convolution1;
+			long convolution_target = global_rasterizer_state.convolution_targets[convolution_target_index];
+
+			match_assert(THIS_FILE, 1736, IN_RANGE(convolution_target_index, 0, 1));
+
+			if (convolution_target == _rasterizer_target_convolution0 ||
+				convolution_target == _rasterizer_target_convolution1 ||
+				convolution_target == _rasterizer_target_active_camo)
+			{
+				rasterizer_set_target_as_texture(stage, convolution_target, 0);
+				rasterizer_target_get_resolution(convolution_target, res_x, res_y);
+			}
+			else
+			{
+				rasterizer_set_target_as_texture(stage, _rasterizer_target_texture_accumulate, 0);
+			}
+		}
+		break;
+
+	case _shader_texture_extern_active_camo_bump:
+		{
+			match_assert(THIS_FILE, 1754, m_extern_shader_index!=NONE);
+
+			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, m_extern_shader_index);
+			s_shader_postprocess_definition_new const *definition = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, g_vertex_shader_platform, s_shader_postprocess_definition_new);
+			long bitmap_index = definition->get_bitmap_property(_shader_bitmap_property_active_camo_bump_map)->bitmap_index;
+
+			if (bitmap_index == NONE)
+			{
+				shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, global_rasterizer_data->default_shader.index);
+				definition = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, g_vertex_shader_platform, s_shader_postprocess_definition_new);
+				bitmap_index = definition->get_bitmap_property(_shader_bitmap_property_active_camo_bump_map)->bitmap_index;
+			}
+
+			match_assert(THIS_FILE, 1765, bitmap_index!=NONE);
+
+			rasterizer_set_texture_direct(stage, definition->get_bitmap(bitmap_index)->bitmap_group_index, definition->get_bitmap(bitmap_index)->bitmap_index, 0.0f);
+		}
+		break;
+
+	case _shader_texture_extern_first_person_scope:
+		if (global_rasterizer_state.first_person)
+		{
+			rasterizer_set_target_as_texture(stage, _rasterizer_target_sun_glow_primary, 0);
+			rasterizer_target_get_resolution(_rasterizer_target_sun_glow_primary, res_x, res_y);
+		}
+		else
+		{
+			rasterizer_set_target_as_texture(stage, _rasterizer_target_active_camo, 0);
+			rasterizer_target_get_resolution(_rasterizer_target_active_camo, res_x, res_y);
+		}
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 1785);
+		break;
 	}
 }
 
@@ -1283,7 +1924,7 @@ void c_shader_submission_interface_new::submit_dirty_bitmaps()
 {
 	match_assert(THIS_FILE, 2132, m_shader_pass_implementation!=NULL);
 
-	for (unsigned long stage = 0; stage < NUMBEROF(m_dirty_textures); stage++)
+	for (long stage = 0; stage < NUMBEROF(m_dirty_textures); stage++)
 	{
 		if (!m_dirty_textures[stage])
 		{
@@ -1322,6 +1963,156 @@ void c_shader_submission_interface_new::submit_dirty_bitmaps()
 		}
 
 		m_dirty_textures[stage] = false;
+	}
+}
+
+bool rasterizer_shader_preload(long shader_index)
+{
+	static long template_index;
+	static tag_iterator iterator;
+
+	if (shader_index == 0)
+	{
+		memset(&iterator, 0, sizeof(iterator));
+		tag_iterator_new(&iterator, SHADER_TEMPLATE_DEFINITION_TAG);
+	}
+
+	template_index = tag_iterator_next(&iterator);
+	bool result;
+
+	if (template_index == NONE)
+	{
+		result = false;
+	}
+	else
+	{
+		result = true;
+
+		s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, template_index);
+		s_shader_template_postprocess_definition_new const *shader_template_def = TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new);
+		match_assert(THIS_FILE, 2208, shader_template_def);
+
+		for (long level_of_detail_index = 0; level_of_detail_index < shader_template_def->levels_of_detail.count; level_of_detail_index++)
+		{
+			s_shader_template_postprocess_level_of_detail_new const *level_of_detail = shader_template_def->get_level_of_detail(level_of_detail_index);
+
+			for (long layer_index = 0; layer_index < k_number_of_render_layers; layer_index++)
+			{
+				if (!TEST_FLAG(level_of_detail->available_layer_flags, layer_index))
+				{
+					continue;
+				}
+
+				s_tag_block_index const *layer = shader_template_def->get_layer(level_of_detail->layers.start_index + layer_index);
+
+				for (long pass_index = 0; pass_index < layer->count; pass_index++)
+				{
+					s_shader_template_postprocess_pass_new const *pass = shader_template_def->get_pass(layer->start_index + pass_index);
+					s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass->pass.index);
+					s_shader_pass_postprocess_definition_new const *shader_pass_def = TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, g_vertex_shader_platform, s_shader_pass_postprocess_definition_new);
+
+					for (long implementation_index = 0; implementation_index < shader_pass_def->implementations.count; implementation_index++)
+					{
+						s_shader_pass_postprocess_implementation_new const *implementation = shader_pass_def->get_implementation(implementation_index);
+
+						if (implementation->vertex_shader_index != NONE)
+						{
+							c_vertex_shader_definition const *vertex_shader = c_vertex_shader_definition::get(implementation->vertex_shader_index);
+
+							for (long classification_index = 0; classification_index < c_vertex_shader_definition::k_vertex_shader_classification_count; classification_index++)
+							{
+								if (vertex_shader->get_classification_exists(classification_index))
+								{
+									vertex_shader->get_classification(classification_index)->get_handle();
+								}
+							}
+						}
+
+						for (long pixel_shader_index = 0; pixel_shader_index < implementation->pixel_shaders.count; pixel_shader_index++)
+						{
+							s_pixel_shader *ps_shader = TAG_BLOCK_GET_ELEMENT(&implementation->pixel_shaders, pixel_shader_index, s_pixel_shader);
+
+							for (long i = 0; i < k_pixel_shader_version_count; i++)
+							{
+								if (!ps_shader->runtime_shaders[i])
+								{
+									void *code = tag_data_get_pointer(&ps_shader->code[i], 0, ps_shader->code[i].size);
+									ID3D11PixelShader *shader_ptr = (ID3D11PixelShader *)ps_shader->runtime_shaders[i];
+									HRESULT result = global_d3d->CreatePixelShader(code, ps_shader->code[i].size, NULL, &shader_ptr);
+
+									ps_shader->runtime_shaders[i] = shader_ptr;
+
+									match_assert(THIS_FILE, 2259, result == D3D_OK || i == MRT_pixel_shader);
+									if (result != D3D_OK && i == MRT_pixel_shader)
+									{
+										rasterizer_globals.unknownE1 = false;
+										rasterizer_globals.device_lost = true;
+									}
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
+	return result;
+}
+
+void rasterizer_shader_submit_unused1(void)
+{
+	static long template_index;
+	static tag_iterator iterator;
+
+	memset(&iterator, 0, sizeof(iterator));
+	tag_iterator_new(&iterator, SHADER_TEMPLATE_DEFINITION_TAG);
+
+	while ((template_index = tag_iterator_next(&iterator)) != NONE)
+	{
+		s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, template_index);
+		s_shader_template_postprocess_definition_new const *shader_template_def = TAG_BLOCK_GET_ELEMENT(&shader_template->postprocess_definition, g_vertex_shader_platform, s_shader_template_postprocess_definition_new);
+
+		for (long level_of_detail_index = 0; level_of_detail_index < shader_template_def->levels_of_detail.count; level_of_detail_index++)
+		{
+			s_shader_template_postprocess_level_of_detail_new const *level_of_detail = shader_template_def->get_level_of_detail(level_of_detail_index);
+
+			for (long layer_index = 0; layer_index < k_number_of_render_layers; layer_index++)
+			{
+				if (!TEST_FLAG(level_of_detail->available_layer_flags, layer_index))
+				{
+					continue;
+				}
+
+				s_tag_block_index const *layer = shader_template_def->get_layer(level_of_detail->layers.start_index + layer_index);
+
+				for (long pass_index = 0; pass_index < layer->count; pass_index++)
+				{
+					s_shader_template_postprocess_pass_new const *pass = shader_template_def->get_pass(layer->start_index + pass_index);
+					s_shader_pass_definition const *shader_pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass->pass.index);
+					s_shader_pass_postprocess_definition_new const *shader_pass_def = TAG_BLOCK_GET_ELEMENT(&shader_pass->postprocess_definition, g_vertex_shader_platform, s_shader_pass_postprocess_definition_new);
+
+					for (long implementation_index = 0; implementation_index < shader_pass_def->implementations.count; implementation_index++)
+					{
+						s_shader_pass_postprocess_implementation_new const *implementation = shader_pass_def->get_implementation(implementation_index);
+
+						for (long pixel_shader_index = 0; pixel_shader_index < implementation->pixel_shaders.count; pixel_shader_index++)
+						{
+							s_pixel_shader *ps_shader = TAG_BLOCK_GET_ELEMENT(&implementation->pixel_shaders, pixel_shader_index, s_pixel_shader);
+
+							for (long i = 0; i < k_pixel_shader_version_count; i++)
+							{
+								if (ps_shader->runtime_shaders[i])
+								{
+									((ID3D11PixelShader *)ps_shader->runtime_shaders[i])->Release();
+									ps_shader->runtime_shaders[i] = NULL;
+								}
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 }
 
@@ -1578,8 +2369,10 @@ void c_shader_submission_interface_new::build_pixel_shader()
 	if (!ps_shader->runtime_shaders[g_rasterizer_z_target_mode])
 	{
 		ID3D11PixelShader *shader_ptr = NULL;
+		bool success = true;
 		HRESULT result = global_d3d->CreatePixelShader(compiled_code, ps_shader->code[g_rasterizer_z_target_mode].size, NULL, &shader_ptr);
-		bool success = SUCCEEDED(result);
+
+		success = success && SUCCEEDED(result);
 		if (!success)
 		{
 			rasterizer_dx11_error(result, "global_d3d->CreatePixelShader(compiled_code, ps_shader->compiled_code[g_pixel_shader_variant].size, NULL, &shader_ptr)");
