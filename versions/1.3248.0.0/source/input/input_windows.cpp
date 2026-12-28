@@ -1864,16 +1864,16 @@ static void apply_radial_deadzone(real deadzone, point2d const *in, point2d *out
 
 static short remove_dead_zone(short value, short const &dead_range)
 {
-	short result = 0;
+	long result = 0;
 
 	if (value > dead_range)
 	{
-		result = (value - dead_range) * SHORT_MAX / (SHORT_MAX - dead_range);
+		result = (short)((value - dead_range) * SHORT_MAX / (SHORT_MAX - dead_range));
 	}
 
 	if (value < -dead_range)
 	{
-		result = (value + dead_range) * SHORT_MIN / (SHORT_MIN + dead_range);
+		result = (short)((value + dead_range) * SHORT_MIN / (SHORT_MIN + dead_range));
 	}
 
 	return result;
@@ -1949,16 +1949,14 @@ void input_update_gamepads(long elapsed_msec)
 
 				for (short button_index = 0; button_index < NUMBER_OF_GAMEPAD_BINARY_BUTTONS; button_index++)
 				{
-					bool down = (state.buttons & gamepad_button_flags[button_index]) > 0;
-
 					update_button(
 						&gamepad->button_frames[FIRST_GAMEPAD_BINARY_BUTTON + button_index],
 						&gamepad->button_msec[FIRST_GAMEPAD_BINARY_BUTTON + button_index],
 						NULL,
-						down,
+						(state.buttons & gamepad_button_flags[button_index]) > 0,
 						elapsed_msec);
 
-					if (down)
+					if ((state.buttons & gamepad_button_flags[button_index]) > 0)
 					{
 						in_use = true;
 					}
