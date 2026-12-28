@@ -14,6 +14,19 @@
 
 /* ---------- math */
 
+namespace hkMath
+{
+	inline real sqrt(real value)
+	{
+		return sqrtf(value);
+	}
+
+	inline real sqrtInverse(real value)
+	{
+		return 1.0f / sqrt(value);
+	}
+}
+
 class hkRotation;
 
 class alignas(16) hkVector4
@@ -129,11 +142,6 @@ public:
 		return (&m_x)[index];
 	}
 
-	real getW() const
-	{
-		return m_w;
-	}
-
 	void setZero4()
 	{
 		m_x = m_y = m_z = m_w = 0.0f;
@@ -160,7 +168,7 @@ public:
 	real lengthInverse3() const
 	{
 		real const length_squared = lengthSquared3();
-		return length_squared != 0.0f ? 1.0f / sqrtf(length_squared) : 0.0f;
+		return length_squared != 0.0f ? hkMath::sqrtInverse(length_squared) : 0.0f;
 	}
 
 	void normalize3()
@@ -168,7 +176,7 @@ public:
 		mul4(lengthInverse3());
 	}
 
-	void mul4(real scale)
+	void mul4(real const &scale)
 	{
 		m_x *= scale;
 		m_y *= scale;
@@ -692,7 +700,7 @@ public:
 
 	real getDistance() const
 	{
-		return m_position.getW();
+		return m_position(3);
 	}
 
 private:

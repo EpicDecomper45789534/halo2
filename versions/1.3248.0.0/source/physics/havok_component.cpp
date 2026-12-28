@@ -19,6 +19,7 @@
 #include "physics/collisions.h"
 #include "physics/havok.h"
 #include "models/model_definitions.h"
+#include "models/render_models.h"
 #include "physics/collision_bsp_definitions.h"
 #include "physics/havok_collision_damage.h"
 #include "physics/havok_component.h"
@@ -2227,6 +2228,89 @@ void c_havok_component::c_rigid_body::update_conveyor_belt_state(long rigid_body
 		{
 			m_conveyor_belt_state = _conveyor_belt_state_moving;
 			havok_entity_set_surface_velocity_vector(get_rigid_body(), NULL);
+		}
+	}
+}
+
+void c_havok_contact_point::update(bool new_point, hkDynamicsContactMgr *dynamics_contact_mgr, hkShape const *contact_shape, bool reversed_normal, long havok_component_index, long rigid_body_index)
+{
+	match_assert(THIS_FILE, 632, havok_can_modify_state());
+	match_assert(THIS_FILE, 633, dynamics_contact_mgr != NULL);
+	match_assert(THIS_FILE, 634, havok_component_index != NONE);
+	match_assert(THIS_FILE, 635, rigid_body_index != NONE);
+
+	hkContactPoint *havok_contact_point = dynamics_contact_mgr->getContactPoint(m_contact_point_id);
+	hkContactPointProperties *properties = dynamics_contact_mgr->getContactPointProperties(m_contact_point_id);
+	real const k_significant_acceleration = 0.4f;
+
+	match_assert(THIS_FILE, 641, havok_contact_point != NULL);
+	match_assert(THIS_FILE, 642, properties != NULL);
+
+	c_havok_component *havok_component = havok_component_get(havok_component_index);
+	m_distance = havok_contact_point->getDistance();
+	real_point3d_from_hkVector4(&m_position, &havok_contact_point->getPosition());
+	real_vector3d_from_hkVector4(&m_normal, &havok_contact_point->getNormal());
+
+	hkRigidBody *rigid_body = havok_component->get_rigid_body(rigid_body_index);
+	hkMotionType motion_type = rigid_body->getMotionType();
+	real rigid_body_mass = havok_component->get_rigid_body_mass(rigid_body_index);
+	real impulse_applied = ABS(properties->getImpulseApplied());
+	if (!valid_real(impulse_applied))
+	{
+		impulse_applied = 0.0f;
+	}
+
+	match_vassert(THIS_FILE, 665, motion_type!=MOTION_INVALID, "motion_type!=hkRigidBodyCinfo::MOTION_INVALID");
+	match_assert(THIS_FILE, 666, impulse_applied>=0.0f);
+	match_assert(THIS_FILE, 667, rigid_body_mass>_valid_real_epsilon);
+
+	m_instantaneous_acceleration_applied = impulse_applied / rigid_body_mass;
+	if (reversed_normal)
+	{
+		scale_vector3d(&m_normal, -1.0f, &m_normal);
+	}
+	if (!reversed_normal)
+	{
+		update_contact_point_properties(properties, havok_component_index);
+	}
+
+	if (m_instantaneous_acceleration_applied > k_significant_acceleration || is_breakable_surface() || havok_component->is_last_velocity_clipping_active())
+	{
+		object_datum *object = (object_datum *)object_get_and_verify_type(havok_component->get_object_index(), NONE);
+		object->object.physics_flags.set(_object_collision_damage_pending_bit, true);
+	}
+
+	{
+		real_point3d rigid_body_position;
+		havok_component->get_rigid_body_position(rigid_body_index, &rigid_body_position);
+		match_vassert(THIS_FILE, 697, distance_squared3d(&rigid_body_position, &m_position) < 1000000.0f, "sanity check: being 1000 WU from your rigid body is bad, very bad.");
+	}
+
+	if (!new_point && TEST_BIT(m_surface_flags, _collision_surface_conveyor_bit))
+	{
+		if (havok_component->get_rigid_body_conveyor_belt_state(get_rigid_body_index_a()) == c_havok_component::_conveyor_belt_state_moving && !havok_component->automatic_conveyor_motion_disabled())
+		{
+			real_vector3d conveyor_belt_velocity;
+			hkRigidBody *conveyor_rigid_body = havok_component->get_rigid_body(get_rigid_body_index_a());
+			hkVector4 rigid_body_moving_surface_velocity;
+			havok_component->get_rigid_body_conveyor_belt_velocity(get_rigid_body_index_a(), &conveyor_belt_velocity);
+			hkVector4_from_real_vector3d(&rigid_body_moving_surface_velocity, &conveyor_belt_velocity);
+			rigid_body_moving_surface_velocity.mul4(0.6f);
+			if (rigid_body_moving_surface_velocity.lengthSquared3() > _valid_real_epsilon * _valid_real_epsilon)
+			{
+				hkVector4 desired_velocity_direction(rigid_body_moving_surface_velocity);
+				hkVector4 current_point_velocity;
+				hkVector4 impulse(rigid_body_moving_surface_velocity);
+				conveyor_rigid_body->getRigidMotion()->get_point_velocity(havok_contact_point->getPosition(), current_point_velocity);
+				desired_velocity_direction.normalize3();
+				real velocity_along_conveyor = current_point_velocity.dot3(desired_velocity_direction);
+				hkVector4 component_in_velocity_direction(desired_velocity_direction);
+				component_in_velocity_direction.mul4(velocity_along_conveyor);
+				impulse.sub4(component_in_velocity_direction);
+				real const k_impulse_mass_scale = 0.2f;
+				impulse.mul4(k_impulse_mass_scale * conveyor_rigid_body->getMass());
+				conveyor_rigid_body->applyPointImpulse(impulse, havok_contact_point->getPosition());
+			}
 		}
 	}
 }
