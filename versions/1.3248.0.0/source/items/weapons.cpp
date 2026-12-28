@@ -31,6 +31,7 @@
 #include "items/weapon_scenario_definitions.h"
 #include "items/weapons.h"
 #include "main/console.h"
+#include "networking/network_configuration.h"
 #include "math/periodic_functions.h"
 #include "math/random_math.h"
 #include "math/real_math.h"
@@ -105,7 +106,7 @@ void weapon_trigger_begin_charging(long weapon_index, short trigger_index);
 void weapon_barrel_idle(long weapon_index, short barrel_index);
 __declspec(noinline) void weapon_barrel_finish_recover(long weapon_index, short barrel_index);
 static void weapon_barrel_set_fire_bit(long weapon_index, short barrel_index, bool fire);
-void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, long a2, bool a3);
+void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, long projectile_impact, bool simulated);
 void weapon_fire_barrels(long weapon_index, long a2, bool a3);
 static bool weapon_magazine_state_interruptable(short old_state, short new_state);
 static bool weapon_magazine_state_change_ok(long weapon_index);
@@ -2913,6 +2914,684 @@ void weapon_notify_trigger_released(long weapon_index)
 	}
 }
 
+bool ice_cream_flavor_get_scarab_weapon(long weapon_index, weapon_definition **definition, weapon_barrel_definition **barrel_definition);
+bool players_all_are_dead(void);
+bool players_any_are_dead(void);
+
+#undef profile_enter
+#undef profile_exit
+void profile_enter(wchar_t const *name);
+void profile_exit(void);
+
+class c_mcc_profile_scope
+{
+public:
+	explicit c_mcc_profile_scope(wchar_t const *name) { profile_enter(name); }
+	~c_mcc_profile_scope() { profile_exit(); }
+};
+
+static void projectile_distribute(real_vector3d *forward, real_vector3d *up, short distribution_function, real distribution_angle, short index, short count)
+{
+	real phase;
+	real cosine_phase;
+	real sine_phase;
+
+	if (TEST_BIT(count, 0))
+	{
+		if (index == 0)
+		{
+			phase = 0.0f;
+		}
+		else
+		{
+			short integer_phase = index - 1;
+
+			integer_phase = TEST_BIT(integer_phase, 0) ? integer_phase >> 1 : -(integer_phase >> 1);
+			phase = integer_phase;
+		}
+	}
+	else
+	{
+		phase = (index >> 1) - 0.5f;
+
+		if (TEST_BIT(index, 0))
+		{
+			phase = -phase;
+		}
+	}
+
+	phase *= distribution_angle;
+	cosine_phase = cosine(phase);
+	sine_phase = sine(phase);
+
+	switch (distribution_function)
+	{
+	case _weapon_barrel_distribution_point:
+		break;
+	case _weapon_barrel_distribution_horizontal_fan:
+		rotate_vector_about_axis(forward, up, sine_phase, cosine_phase);
+		break;
+	}
+}
+
+bool weapon_barrel_can_fire_this_tick(long weapon_index, short barrel_index, bool *can_start_recovering, bool *must_start_recovering, bool *did_empty_click);
+
+/* not in the map yet: the register use around player_first_person_projectile still differs from the original.
+   Its call of _random keeps that function out of line in weapon_barrel_fire, as in the original. */
+void weapon_barrel_create_projectiles(long weapon_index, short barrel_index, long projectile_impact, bool simulated)
+{
+	weapon_datum *weapon = weapon_get(weapon_index);
+	weapon_barrel *barrel = weapon_barrel_get(weapon, barrel_index);
+	weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+	weapon_barrel_definition *barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6046, weapon_definition)->weapon.barrels, barrel_index, weapon_barrel_definition);
+	long owner_unit_index = weapon_get_owner_unit_index(weapon_index);
+	long projectile_owner_unit_index = weapon_get_projectile_owner_unit_index(weapon_index);
+
+	if (owner_unit_index == NONE && simulated)
+	{
+		owner_unit_index = projectile_owner_unit_index = player_find_cached_unit_for_weapon(weapon_index);
+	}
+
+	ice_cream_flavor_get_scarab_weapon(weapon_index, &weapon_definition, &barrel_definition);
+
+	object_marker markers[MAXIMUM_MARKERS_PER_OBJECT];
+	short marker_index;
+	short marker_count;
+	real_point3d common_origin;
+	unsigned long skew_seed = weapon_index;
+	long skewed_marker_index = NONE;
+	bool projectiles_are_created = true;
+	bool projectiles_are_simulation_entities = false;
+	bool projectiles_are_simulation_events = false;
+	short projectile_shot_id = NONE;
+	bool dual_wielded = weapon_is_dual_wielded(weapon_index);
+	real dual_error_theta = unit_get_weapon_dual_error_theta(owner_unit_index, weapon_index);
+
+	if (simulated)
+	{
+		dual_error_theta = 0.0f;
+	}
+
+	long predicted_impact_object_index = NONE;
+	short predicted_impact_node_index = NONE;
+	long predicted_impact_result = NONE;
+	real_point3d predicted_impact_position = { 0.0f };
+
+	if (weapon_definition->weapon.flags.test(_weapon_uses_old_dual_weapon_error_bit))
+	{
+		dual_error_theta = dual_wielded ? 1.0f : 0.0f;
+	}
+
+	if (game_is_distributed())
+	{
+		match_assert(THIS_FILE, 6094, barrel_definition);
+
+		switch (barrel_definition->barrel_prediction_type)
+		{
+		case _barrel_prediction_type_instant:
+			projectiles_are_simulation_events = true;
+			break;
+
+		case _barrel_prediction_type_continuous:
+			break;
+
+		default:
+			projectiles_are_simulation_events = true;
+			projectiles_are_simulation_entities = true;
+			projectiles_are_created = !game_is_predicted();
+			break;
+		}
+	}
+
+	{
+		string_id barrel_marker_name = weapon_barrel_get_marker_name(weapon_index, barrel_index);
+
+		marker_count = object_get_markers_by_string_id(weapon_get_effect_object_index(weapon_index), barrel_marker_name, markers, MAXIMUM_MARKERS_PER_OBJECT);
+	}
+
+	if (marker_count == 0)
+	{
+		marker_count = 1;
+	}
+
+	if (!barrel_definition->flags.test(_weapon_barrel_uses_weapon_origin_bit))
+	{
+		marker_count = 1;
+	}
+
+	if (barrel_definition->flags.test(_weapon_barrel_projectiles_fire_parallel_bit))
+	{
+		common_origin = *global_origin3d;
+
+		for (short index = 0; index < marker_count; index++)
+		{
+			add_vectors3d((real_vector3d *)&markers[index].matrix.position, (real_vector3d *)&common_origin, (real_vector3d *)&common_origin);
+		}
+
+		scale_vector3d((real_vector3d *)&common_origin, 1.0f / marker_count, (real_vector3d *)&common_origin);
+	}
+
+	if (TEST_BIT(barrel->flags, _weapon_barrel_damaged_bit))
+	{
+		skewed_marker_index = _random(&skew_seed, NULL, THIS_FILE, 6143) % marker_count;
+	}
+
+	if (barrel_definition->projectile.index != NONE && projectile_owner_unit_index != NONE)
+	{
+		unit_datum const *projectile_owner_unit = unit_get(projectile_owner_unit_index);
+
+		if (projectile_owner_unit->unit.player_index != NONE)
+		{
+			projectile_definition const *projectile_definition = projectile_definition_get(barrel_definition->projectile.index);
+			byte damage_reporting_info = damage_reporting_info_build(projectile_definition->projectile.damage_reporting_type, _damage_reporting_modifier_none);
+
+			projectile_shot_id = game_engine_notify_shot_fired(projectile_owner_unit->unit.player_index, damage_reporting_info);
+		}
+	}
+
+	for (marker_index = 0; marker_index < marker_count; marker_index++)
+	{
+		real_point3d origin;
+		real_vector3d forward;
+		real_vector3d inherited_velocity = *global_zero_vector3d;
+		bool has_local_velocity_frame = false;
+		real_vector3d local_velocity_frame;
+		real inherited_velocity_magnitude = 0.0f;
+		real desired_error_angle = 0.0f;
+		real suggested_velocity = 0.0f;
+		s_projectile_targeting_data targeting_data;
+		long projectile_definition_index;
+		short projectile_count;
+		bool player_first_person_projectile = false;
+		bool fire_from_this_marker = true;
+		bool ai_aim_success = true;
+
+		if (marker_count > 1 && barrel_definition->flags.test(_weapon_barrel_stagger_across_multiple_markers_bit))
+		{
+			fire_from_this_marker = barrel->staggered_marker_offset % marker_count == marker_index;
+		}
+
+		if (!fire_from_this_marker)
+		{
+			continue;
+		}
+
+		projectile_targeting_data_new(&targeting_data);
+		origin = markers[marker_index].matrix.position;
+		forward = markers[marker_index].matrix.forward;
+
+		if (!barrel_definition->flags.test(_weapon_barrel_projectiles_cannot_be_aimed_bit) && owner_unit_index != NONE)
+		{
+			unit_datum *owner_unit = unit_get(owner_unit_index);
+			unit_definition const *owner_unit_definition = unit_definition_get(owner_unit->definition_index);
+
+			if (!owner_unit->object.damage_flags.test(_object_dead_bit) || simulated && g_network_configuration.flags.test(_network_configuration_consider_fire_after_death_bit))
+			{
+				long owner_player_index = owner_unit->unit.player_index;
+				long owner_actor_index = owner_unit->unit.actor_index;
+				s_aim_assist_targeting_result const *owner_aim_assist_targeting = &owner_unit->unit.aim_assist_data;
+				bool offset_origin = owner_unit_definition->unit.flags.test(_unit_fires_from_camera_bit);
+				bool offset_aim = true;
+				long gunner_unit_index = owner_unit_index;
+
+				if (owner_player_index != NONE)
+				{
+					player_first_person_projectile = true;
+				}
+
+				{
+					unit_datum const *gunner_unit = owner_unit;
+
+					while (gunner_unit->unit.weapon_control_unit_index != NONE)
+					{
+						gunner_unit_index = gunner_unit->unit.weapon_control_unit_index;
+						gunner_unit = unit_get(gunner_unit->unit.weapon_control_unit_index);
+						owner_player_index = gunner_unit->unit.player_index;
+						owner_actor_index = gunner_unit->unit.actor_index;
+						owner_aim_assist_targeting = &gunner_unit->unit.aim_assist_data;
+					}
+				}
+
+#ifndef TAG_BUILD
+				if (owner_actor_index != NONE && actor_firing_blindly(owner_actor_index))
+				{
+					offset_aim = false;
+				}
+#endif
+
+				if (owner_unit->unit.weapon_control_unit_index != NONE)
+				{
+					offset_aim = false;
+				}
+
+				unit_adjust_projectile_ray(
+					gunner_unit_index,
+					&origin,
+					&forward,
+					&inherited_velocity,
+					owner_player_index != NONE ? &barrel_definition->first_person_weapon_offset : NULL,
+					offset_origin,
+					offset_aim,
+					true);
+
+				has_local_velocity_frame = object_get_early_mover_local_space_velcotiy(gunner_unit_index, &local_velocity_frame, true);
+
+				inherited_velocity_magnitude = dot_product3d(&inherited_velocity, &forward);
+
+				if (inherited_velocity_magnitude < 0.0f)
+				{
+					inherited_velocity_magnitude = 0.0f;
+				}
+
+				if (barrel_definition->flags.test(_weapon_barrel_uses_weapon_origin_bit) && owner_unit_index != NONE)
+				{
+					real_point3d camera_position;
+					real_point3d good_position;
+
+					origin = markers[marker_index].matrix.position;
+					unit_get_camera_position(owner_unit_index, &camera_position);
+
+					if (collision_find_good_projectile_point(&camera_position, &origin, &good_position, object_get_root_object(owner_unit_index), NONE))
+					{
+						origin = good_position;
+					}
+				}
+
+				if (owner_player_index != NONE)
+				{
+					bool primary_weapon = unit_get_current_primary_weapon(owner_unit_index) == weapon_index;
+
+					if (barrel_definition->flags.test(_weapon_barrel_tracks_projectile_bit)
+						&& owner_aim_assist_targeting->object_index != NONE
+						&& owner_aim_assist_targeting->primary_autoaim_level > 0.0f)
+					{
+						long const k_barrel_that_fires_charged_plasma_bolts_index = _weapon_barrel_secondary;
+						bool targeting_valid = true;
+
+						if (weapon_is_charged_plasma_pistol(weapon_index, true)
+							&& barrel_index == k_barrel_that_fires_charged_plasma_bolts_index
+							&& !weapons_aim_assist_targeting_is_valid_for_plasma_pistol_lock(owner_aim_assist_targeting))
+						{
+							targeting_valid = false;
+						}
+
+						if (targeting_valid)
+						{
+							targeting_data.object_index = owner_aim_assist_targeting->object_index;
+							targeting_data.model_target_index = owner_aim_assist_targeting->model_target_index;
+						}
+					}
+					else if (barrel_definition->flags.test(_weapon_barrel_fires_locked_projectiles_bit) && weapon->weapon.tracked_object_index != NONE)
+					{
+						targeting_data.object_index = weapon->weapon.tracked_object_index;
+						targeting_data.model_target_index = weapon->weapon.tracked_model_target_index;
+					}
+					else
+					{
+						if (player_aim_projectile(owner_player_index, owner_aim_assist_targeting, primary_weapon, &origin, &forward))
+						{
+						}
+					}
+				}
+				else if (owner_actor_index != NONE)
+				{
+
+#ifndef TAG_BUILD
+					if (barrel_definition->flags.test(_weapon_barrel_projectiles_fire_parallel_bit))
+					{
+						ai_aim_success = actor_aim_projectile(owner_actor_index, &common_origin, &forward, &suggested_velocity, &desired_error_angle, &targeting_data.object_index);
+					}
+					else
+					{
+						ai_aim_success = actor_aim_projectile(owner_actor_index, &origin, &forward, &suggested_velocity, &desired_error_angle, &targeting_data.object_index);
+					}
+#endif
+
+					if (barrel_definition->flags.test(_weapon_barrel_fires_locked_projectiles_bit) && targeting_data.object_index != NONE)
+					{
+						e_object_type object_type = object_get_type(targeting_data.object_index);
+						bool disable_tracking = false;
+
+						if (object_type == _object_type_biped)
+						{
+							unit_datum const *unit = unit_get(targeting_data.object_index);
+
+							if (unit->unit.parent_seat_index == NONE)
+							{
+								disable_tracking = true;
+							}
+						}
+						else if (object_type != _object_type_vehicle)
+						{
+							disable_tracking = true;
+						}
+
+						if (disable_tracking)
+						{
+							targeting_data.object_index = NONE;
+							targeting_data.model_target_index = NONE;
+							console_printf("AI removing tracking from rocket");
+						}
+						else
+						{
+							console_printf("AI firing tracked rocket");
+						}
+					}
+
+				}
+			}
+		}
+
+		if (!ai_aim_success)
+		{
+			continue;
+		}
+
+
+		if (TEST_BIT(barrel->flags, _weapon_barrel_damaged_bit) && marker_index == skewed_marker_index)
+		{
+			real skew_min = k_degrees_to_radians * barrel_definition->damage_error_lower_bound;
+			real skew_max = k_degrees_to_radians * barrel_definition->damage_error_upper_bound;
+			real_vector3d rotation_vector = markers[marker_index].matrix.up;
+			real skew_distance = _real_random_range(&skew_seed, NULL, THIS_FILE, 6405, skew_min, skew_max);
+			real skew_rotation = _real_random_range(&skew_seed, NULL, THIS_FILE, 6406, 0.0f, 2.0f * _pi);
+
+			rotate_vector_about_axis(&rotation_vector, &forward, sine(skew_rotation), cosine(skew_rotation));
+			rotate_vector_about_axis(&forward, &rotation_vector, sine(skew_distance), cosine(skew_distance));
+		}
+
+		if (barrel_index == _weapon_barrel_primary && weapon->weapon.alternate_shots_loaded > 0)
+		{
+			weapon_barrel_definition const *secondary_barrel_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 6419, weapon_definition)->weapon.barrels, _weapon_barrel_secondary, weapon_barrel_definition);
+
+			projectile_definition_index = secondary_barrel_definition->projectile.index;
+			projectile_count = weapon->weapon.alternate_shots_loaded;
+			projectile_count *= barrel_definition->projectiles_per_shot;
+			weapon->weapon.alternate_shots_loaded = 0;
+		}
+		else
+		{
+			projectile_definition_index = barrel_definition->projectile.index;
+			projectile_count = barrel_definition->projectiles_per_shot;
+		}
+
+		if (barrel->bonus_shot_count > 0)
+		{
+			projectile_count = projectile_count * (barrel->bonus_shot_count + 1);
+			barrel->bonus_shot_count = 0;
+		}
+
+		if (projectile_definition_index != NONE)
+		{
+			long projectile_owner_unit_index = weapon_get_projectile_owner_unit_index(weapon_index);
+			short projectile_index;
+			real_vector3d first_forward;
+
+			for (projectile_index = 0; projectile_index < projectile_count; projectile_index++)
+			{
+				object_placement_data data;
+				s_damage_owner damage_owner;
+				bool tracer = false;
+
+				if (projectile_owner_unit_index != NONE)
+				{
+					unit_datum const *projectile_owner_unit = unit_get(projectile_owner_unit_index);
+
+					damage_owner.damage_owner_object_index = projectile_owner_unit_index;
+					damage_owner.damage_owner_player_index = projectile_owner_unit->unit.player_index;
+					damage_owner.damage_owner_team_index = projectile_owner_unit->unit.team_index;
+				}
+				else
+				{
+					damage_owner.damage_owner_object_index = NONE;
+					damage_owner.damage_owner_player_index = NONE;
+					damage_owner.damage_owner_team_index = NONE;
+				}
+
+				object_placement_data_new(&data, projectile_definition_index, projectile_owner_unit_index, &damage_owner);
+				data.position = origin;
+				data.forward = forward;
+
+				if (player_first_person_projectile)
+				{
+					SET_BIT(data.flags, _new_object_disable_automatic_deletion_outside_map_bit, true);
+				}
+
+				if (barrel->rate_of_fire == 0.0f || barrel->sequential_non_tracer_rounds++ >= barrel_definition->rounds_between_tracers)
+				{
+					tracer = true;
+					barrel->sequential_non_tracer_rounds = 0;
+				}
+
+				if (desired_error_angle == 0.0f)
+				{
+					real current_error = barrel->current_error;
+					real dual_lower_bound = barrel_definition->projectile_dual_error_angle_lower_bound == 0.0f ? barrel_definition->projectile_error_angle_lower_bound : barrel_definition->projectile_dual_error_angle_lower_bound;
+					real dual_upper_bound = barrel_definition->projectile_dual_error_angle_upper_bound == 0.0f ? barrel_definition->projectile_error_angle_upper_bound : barrel_definition->projectile_dual_error_angle_upper_bound;
+					real lower_bound = dual_error_theta * dual_lower_bound + (1.0f - dual_error_theta) * barrel_definition->projectile_error_angle_lower_bound;
+					real upper_bound = dual_error_theta * dual_upper_bound + (1.0f - dual_error_theta) * barrel_definition->projectile_error_angle_upper_bound;
+
+					desired_error_angle = interpolate_linear(lower_bound, upper_bound, current_error);
+				}
+
+				if (!barrel_definition->flags.test(_weapon_barrel_use_error_when_unzoomed_bit) || !weapon->weapon.control_flags.test(_weapon_control_zoomed_bit))
+				{
+					real cone_angle = dual_error_theta * barrel_definition->projectile_dual_error_inner_cone_angle + (1.0f - dual_error_theta) * barrel_definition->projectile_error_inner_cone_angle;
+
+					_random_vector_in_cone3d(get_random_seed_address(), "weapon-random-error", THIS_FILE, 6508, &data.forward, cone_angle, desired_error_angle, &data.forward);
+				}
+
+				if (barrel_definition->flags.test(_weapon_barrel_projectiles_have_identical_error_bit))
+				{
+					if (projectile_index == 0)
+					{
+						first_forward = data.forward;
+					}
+					else
+					{
+						data.forward = first_forward;
+					}
+				}
+
+				normalize3d(perpendicular3d(&data.forward, &data.up));
+				projectile_distribute(
+					&data.forward,
+					&data.up,
+					barrel_definition->projectile_distribution_function,
+					barrel_definition->projectile_distribution_angle,
+					projectile_index,
+					projectile_count);
+
+				{
+					long user_index = NONE;
+
+					if (data.creator_player_index != NONE)
+					{
+						player_datum *player = player_get(data.creator_player_index);
+
+						if (player)
+						{
+							user_index = player->user_index;
+						}
+					}
+
+					h2a2_weapon_fire(weapon_index, owner_unit_index, &data.position, &data.forward, user_index);
+				}
+
+				scale_vector3d(&data.forward, inherited_velocity_magnitude, &data.translational_velocity);
+
+				if (has_local_velocity_frame)
+				{
+					real_vector3d forward_component;
+					real_vector3d lateral_local_frame_component;
+
+					scale_vector3d(&data.forward, dot_product3d(&data.forward, &local_velocity_frame), &forward_component);
+					subtract_vectors3d(&local_velocity_frame, &forward_component, &lateral_local_frame_component);
+					add_vectors3d(&data.translational_velocity, &lateral_local_frame_component, &data.translational_velocity);
+				}
+
+				if (suggested_velocity > 0.0f)
+				{
+					projectile_definition const *projectile_definition = projectile_definition_get(barrel_definition->projectile.index);
+
+					if (suggested_velocity < projectile_definition->projectile.initial_velocity)
+					{
+						point_from_line3d(
+							(real_point3d *)&data.translational_velocity,
+							&data.forward,
+							suggested_velocity - projectile_definition->projectile.initial_velocity,
+							(real_point3d *)&data.translational_velocity);
+					}
+				}
+
+				if (projectiles_are_created)
+				{
+					long projectile_object_index = object_new(&data);
+
+					if (projectile_object_index != NONE)
+					{
+						projectile_datum *projectile = projectile_get(projectile_object_index);
+						real damage_scale = dual_error_theta * barrel_definition->dual_weapon_damage_scale + (1.0f - dual_error_theta) * 1.0f;
+
+						if (ice_cream_flavor_available(27) && owner_unit_index != NONE && unit_definition_is_brute(unit_get(owner_unit_index)->definition_index))
+						{
+							damage_scale *= 2.0f;
+						}
+
+						if (ice_cream_flavor_available(29) && !players_all_are_dead() && players_any_are_dead() && owner_unit_index != NONE && unit_get(owner_unit_index)->unit.player_index != NONE)
+						{
+							damage_scale *= 2.0f;
+						}
+
+						if (ice_cream_flavor_available(33) && owner_unit_index != NONE && TEST_BIT(_object_mask_biped, unit_get(owner_unit_index)->object.object_identifier.get_type()))
+
+						{
+							biped_datum *biped = biped_get(owner_unit_index);
+
+							if (biped && biped->biped.unknown424[0] && unit_definition_is_flood(biped->definition_index))
+							{
+								damage_scale *= 2.0f;
+							}
+						}
+
+						if (game_is_distributed()
+							&& projectiles_are_simulation_events
+							&& barrel_definition->barrel_prediction_type == _barrel_prediction_type_instant
+							&& projectile_definition_get(projectile->definition_index)->projectile.flags.test(_projectile_instantaneous_update_bit)
+							&& !projectile_impact)
+						{
+							projectile->projectile.flags.set(_projectile_does_not_collide_with_objects_bit, true);
+						}
+
+						projectile->projectile.damage_scale = damage_scale;
+						projectile->projectile.shot_id = projectile_shot_id;
+
+						if (suggested_velocity > 0.0f)
+						{
+							projectile->projectile.flags.set(_projectile_disable_deceleration_bit, true);
+						}
+
+						projectile_set_targeting_data(projectile_object_index, &targeting_data);
+
+						if (!tracer)
+						{
+							projectile_kill_tracer(projectile_object_index);
+						}
+
+#ifndef TAG_BUILD
+						if (projectiles_are_simulation_entities)
+						{
+							simulation_action_object_create(projectile_object_index);
+						}
+#endif
+
+						projectile->projectile.weapon_definition_index = weapon->definition_index;
+						real_point3d collision_point;
+
+						projectile_initial_update(projectile_object_index, &collision_point);
+
+						if (projectiles_are_simulation_events
+							&& barrel_definition->barrel_prediction_type == _barrel_prediction_type_instant
+							&& projectile->projectile.flags.test(_projectile_collided_once_anywhere_bit)
+							&& projectile_definition_get(projectile->definition_index)->projectile.flags.test(_projectile_instantaneous_update_bit))
+						{
+							if (projectile->projectile.flags.test(_projectile_collided_with_simulation_object_bit))
+							{
+								long hit_object_index = projectile->projectile.simulation_collision_object_index;
+								object_datum const *hit_object = NULL;
+
+								match_assert(THIS_FILE, 6666, hit_object_index != NONE);
+								hit_object = object_get(hit_object_index);
+
+								if (hit_object->object.simulation_entity_index != NONE)
+								{
+									long object_node_matrices_count = 0;
+									real_matrix4x3 *object_node_matrices = object_get_node_matrices(hit_object_index, &object_node_matrices_count);
+
+									if (projectile->projectile.simulation_collision_object_node_index >= 0
+										&& projectile->projectile.simulation_collision_object_node_index < object_node_matrices_count)
+									{
+										real_matrix4x3 const *node_matrix = &object_node_matrices[projectile->projectile.simulation_collision_object_node_index];
+										real_matrix4x3 hit_node_space_transform;
+
+										matrix4x3_inverse(node_matrix, &hit_node_space_transform);
+										matrix4x3_transform_point(&hit_node_space_transform, &collision_point, &predicted_impact_position);
+										predicted_impact_node_index = projectile->projectile.simulation_collision_object_node_index;
+										predicted_impact_object_index = hit_object_index;
+									}
+								}
+							}
+							else if (projectile->projectile.flags.test(_projectile_collided_with_local_object_bit))
+							{
+								predicted_impact_result = 0;
+							}
+						}
+					}
+				}
+			}
+		}
+
+		if (!game_is_predicted() && barrel_definition->damage_effect.index != NONE)
+		{
+			s_damage_data damage_data;
+
+			damage_data_new(&damage_data, barrel_definition->damage_effect.index);
+			damage_data.scale = 1.0f;
+			SET_BIT(damage_data.flags, _damage_from_weapon_bit, true);
+			damage_data.origin = origin;
+			damage_data.epicenter = damage_data.origin;
+			damage_data.area_of_effect_forward = forward;
+			damage_data.damage_creating_object_index = owner_unit_index;
+			damage_data.damage_reporting_info = damage_reporting_info_build(barrel_definition->damage_effect_reporting_type, _damage_reporting_modifier_none);
+			object_get_location(weapon_index, &damage_data.location);
+
+			if (owner_unit_index != NONE)
+			{
+				damage_compute_damage_owner_from_object_index(owner_unit_index, &damage_data.damage_owner);
+			}
+
+			area_of_effect_cause_damage(&damage_data, owner_unit_index);
+		}
+	}
+
+#ifndef TAG_BUILD
+	if (projectiles_are_simulation_events)
+	{
+		c_mcc_profile_scope profile_scope(L"weapon_barrel_simulation_action");
+		bool not_predicted = !game_is_predicted() && !simulated;
+		bool can_start_recovering = false;
+		bool must_start_recovering = false;
+		bool did_empty_click;
+
+		weapon_barrel_can_fire_this_tick(weapon_index, barrel_index, &can_start_recovering, &must_start_recovering, &did_empty_click);
+
+		bool barrel_should_recover = can_start_recovering || must_start_recovering;
+
+		simulation_action_weapon_fire(weapon_index, barrel_index, barrel_should_recover, predicted_impact_object_index, predicted_impact_node_index, predicted_impact_result, &predicted_impact_position, not_predicted);
+	}
+#endif
+}
+
 bool weapon_barrel_fired_all_shots(long weapon_index, short barrel_index)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
@@ -3796,9 +4475,7 @@ bool weapon_compute_function_value(long weapon_index, string_id function, real *
 }
 
 extern "C" float floorf(float x);
-bool ice_cream_flavor_get_scarab_weapon(long weapon_index, weapon_definition **definition, weapon_barrel_definition **barrel_definition);
 
-/* the same code as the original, but not entered in the map: its call of _random is expanded here until weapon_barrel_create_projectiles, the other caller, stands in this file */
 void weapon_barrel_fire(long weapon_index, short barrel_index, bool simulated)
 {
 	weapon_datum *weapon = weapon_get(weapon_index);
@@ -4146,11 +4823,6 @@ void weapon_barrel_fire(long weapon_index, short barrel_index, bool simulated)
 		barrel->effect_index = weapon_effect_new(weapon_index, barrel->effect_index, effect_definition_index, effect_scale, effect_error);
 	}
 }
-
-#undef profile_enter
-#undef profile_exit
-void profile_enter(wchar_t const *name);
-void profile_exit(void);
 
 static void weapon_state_key_frame(long weapon_index)
 {
