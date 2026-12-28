@@ -782,6 +782,18 @@ bool rasterizer_submit_vertex_declaration(long vertex_declaration_index)
 	return true;
 }
 
+unsigned long vertex_declaration_hash(void const *key)
+{
+	s_submitted_declaration const *declaration = (s_submitted_declaration const *)key;
+	c_murmur_hash2a hash;
+
+	hash.begin();
+	hash.add(declaration->m_declaration_indices, declaration->m_submitted_stream_count);
+	hash.add(&declaration->m_shader_hash, sizeof(declaration->m_shader_hash));
+
+	return hash.end();
+}
+
 bool vertex_declaration_compare(void const *key1, void const *key2)
 {
 	s_submitted_declaration const *declaration1= (s_submitted_declaration const *)key1;

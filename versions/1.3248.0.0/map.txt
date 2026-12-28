@@ -2730,6 +2730,7 @@
 # 1811fcc70 ?set_real by g_render_states
 # 1811fcc80 ?get_real by g_render_states
 # 1811fce50 ?rasterizer_submit_all_sampler_states by the sampler count of g_shader_submit_globals
+# 1811fde30 ?rasterizer_align_size by its place in front of rasterizer_target_allocate
 # 1811fff60 ?rasterizer_draw_string by 28 callers including ai_debug_string and render_title
 # 181200ec0 ?rasterizer_interface_draw by render_frame_pregame at 180f23750
 # 1812011e0 ?rasterizer_screen_box_end by game_engine_render_ui and game_engine_rasterize_in_game_score
@@ -5888,9 +5889,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -24028,6 +24029,7 @@
 1811fdd20  235 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_submit_stipple@@YAXM@Z
 1811fde10    7 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_set_reverse_z@@YAX_N@Z
 1811fde20    8 rasterizer/dx11/rasterizer_dx11_shader_submit.cpp ?rasterizer_uses_reverse_z@@YA_NXZ
+1811fde30   22 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_align_size@@YA_K_K0@Z
 1811fde50  970 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_allocate@@YA_NJJJ_NPEAJJ@Z
 1811fe220  199 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_deallocate@@YAXJ@Z
 1811fe2f0   92 rasterizer/dx11/rasterizer_dx11_targets.cpp ?rasterizer_target_get@@YAPEAUs_rasterizer_target@@J@Z
@@ -24098,6 +24100,7 @@
 181202570   80 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_temporary_fastpath_new@@YAJJJJJJ@Z
 1812025c0   69 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_unlock_vertex_buffer@@YAXJ@Z
 181202650    8 rasterizer/dx11/rasterizer_dx11_submit.cpp ?add@?$c_hash_table@PEAUID3D11InputLayout@@Us_submitted_declaration@@@@QEAA_NPEBUs_submitted_declaration@@PEBQEAUID3D11InputLayout@@@Z
+181202660  315 rasterizer/dx11/rasterizer_dx11_submit.cpp ?add@c_murmur_hash2a@@QEAAXPEBXJ@Z
 1812027a0 1278 rasterizer/dx11/rasterizer_dx11_submit.cpp ?build_declaration@c_gpu_frontend@@AEAAXPEAUs_vertex_elements@@@Z
 181202ca0  334 rasterizer/dx11/rasterizer_dx11_submit.cpp ?clear_streams@c_gpu_frontend@@AEAAXXZ
 181202df0    8 rasterizer/dx11/rasterizer_dx11_submit.cpp ?created@?$c_hash_table@PEAUID3D11InputLayout@@Us_submitted_declaration@@@@QEAA_NXZ
@@ -24150,7 +24153,7 @@
 181205a80  370 rasterizer/dx11/rasterizer_dx11_submit.cpp ?set_stream_and_declaration@c_gpu_frontend@@QEAAXPEAUID3D11Buffer@@KKPEBUrasterizer_vertex_declaration@@@Z
 181205c00   34 rasterizer/dx11/rasterizer_dx11_submit.cpp ?vertex_declaration_delete@@YAXPEBUs_submitted_declaration@@PEAPEAUID3D11InputLayout@@@Z
 181205c30   45 rasterizer/dx11/rasterizer_dx11_submit.cpp ?vertex_declaration_compare@@YA_NPEBX0@Z
-181205c60    - f ?vertex_declaration_hash@@YAKPEBX@Z
+181205c60  394 rasterizer/dx11/rasterizer_dx11_submit.cpp ?vertex_declaration_hash@@YAKPEBX@Z
 181205df0    8 rasterizer/dx11/rasterizer_dx11_debug.cpp ?rasterizer_debug_active@@YA_NXZ
 181205e00  381 rasterizer/dx11/rasterizer_dx11_debug.cpp ?rasterizer_debug_begin@@YAX_N@Z
 181205f80  455 rasterizer/dx11/rasterizer_dx11_debug.cpp ?rasterizer_debug_begin_screenspace@@YAXXZ
@@ -24769,10 +24772,10 @@
 18125104c    - f __report_rangecheckfailure
 1812518f4    - f __tlregdtor
 181251e90    - f ?reserve@hkArrayUtil@@SAXPEAXJJ@Z
+181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181251f20    - f ?reserve_more@s_bodies_in_phantom_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_havok_entity_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_entity_queue@c_entity_listener@@QEAAXJ@Z
-181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181252240    - f ??YhkString@@QEAAAEAV0@PEBD@Z
 1812525e0    - f ?allocate@hkString@@CAPEAUhkStringData@@J@Z
 1812526e0    - f ?deallocate@hkString@@CAXPEAUhkStringData@@@Z
@@ -25039,6 +25042,7 @@
 18141aaf0  481 math/spherical_harmonics.cpp ?sh_add@@YAPEAMPEAM_KKPEBM121@Z
 18141ace0  293 math/spherical_harmonics.cpp ?sh_dot@@YAMKPEBM_K01@Z
 18141ae10  131 math/spherical_harmonics.cpp ?sh_dot_order3@@YAMPEBM0@Z
+18141aea0    - f ?sh_eval_cone_light@@YA_NKPEBTreal_vector3d@@MMMMPEAM11@Z
 18141b4e0  994 math/spherical_harmonics.cpp ?sh_eval_direction@@YAPEAMPEAMKPEBTreal_vector3d@@@Z
 18141b8d0 1209 math/spherical_harmonics.cpp ?sh_eval_directional_light@@YA_NKPEBTreal_vector3d@@MMMPEAM11@Z
 18141bd90 1241 math/spherical_harmonics.cpp ?sh_eval_hemisphere_light@@YA_NKPEBTreal_vector3d@@AEBTreal_rgb_color@@1PEAM22@Z
