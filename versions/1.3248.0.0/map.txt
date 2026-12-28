@@ -47244,7 +47244,6 @@
 181ce85cc    - d ?debug_unit_active_camo_frequency_modulator_bias@@3MA
 181ce85d0    - d ?last_time@?4??unit_update_illumination@@YAXJ@Z@4JA
 181ce85d4    - d ?projectile_damage_effect_override@@3JA
-181ce85d4    - d ?g_projectile_effect_override_index@@3JA
 181ce85d8    - d ?cloth_vertex_shader_constant@@3PAMA
 181ce8ab0    - d ?unit_action_definitions@@3PAPEAUs_unit_action_definition@@A
 181ce8c90    - d ?k_TUNING_HACK_maximum_trick_frequency@@3MA
