@@ -51,9 +51,9 @@ private:
 /* ---------- prototypes */
 
 void update_speed_for_score(long dead_player_index, long killing_player_index);
-bool game_engine_unknown_180c9d050(void);
+bool game_engine_is_special_variant(void);
 bool game_engine_round_just_started(void);
-short game_engine_get_side_count(void);
+short get_ever_active_team_or_player_count(void);
 long shell_launch_option(void);
 
 /* ---------- globals */
@@ -87,16 +87,16 @@ void c_slayer_engine::update() const
 {
 	c_game_engine::update();
 
-	if (game_is_authoritative() && game_engine_unknown_180c9d050())
+	if (game_is_authoritative() && game_engine_is_special_variant())
 	{
 		bool round_just_started = game_engine_round_just_started();
-		bool enough_sides = game_engine_get_side_count() >= shell_launch_option();
+		bool enough_players = get_ever_active_team_or_player_count() >= shell_launch_option();
 
-		if (enough_sides && round_just_started)
+		if (enough_players && round_just_started)
 		{
 			m_waiting_for_players_ended = true;
 		}
-		else if (!m_waiting_for_players_ended && !round_just_started && enough_sides)
+		else if (!m_waiting_for_players_ended && !round_just_started && enough_players)
 		{
 			if (game_engine_get_statborg() != NULL)
 			{
