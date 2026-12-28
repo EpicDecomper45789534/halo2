@@ -3752,6 +3752,119 @@ void unit_toss_item(long unit_index, long item_index, string_id drop_marker, rea
 	}
 }
 
+static void unit_set_seat_acceleration_memory(long unit_index, real_point3d const *position)
+{
+	unit_datum *unit = unit_get(unit_index);
+
+	for (long memory_index = 0; memory_index < k_seat_acceleration_memory_length; memory_index++)
+	{
+		unit->unit.seat_acceleration_memory[memory_index] = *position;
+	}
+}
+
+/* The acceleration is the second difference of three positions: the oldest one in the memory, the one in the middle and the current one.
+   The code shows that the compiler took the unit as apart from the matrix on the stack, which __restrict does, but read it again at the end; the lambda there is our guess. */
+void unit_seat_acceleration_update(long unit_index)
+{
+	unit_datum *__restrict unit = unit_get(unit_index);
+	bool dead_on_ground;
+	real_matrix4x3 origin;
+	unit_seat_acceleration acceleration_data;
+	real_vector3d desired_acceleration;
+	real_vector3d change;
+
+	unit->unit.flags.set(_unit_acceleration_detach_unit_bit, false);
+	unit->unit.flags.set(_unit_acceleration_prevent_actions_bit, false);
+
+	dead_on_ground = unit->object.damage_flags.test(_object_dead_bit) && !unit_is_flying_through_air(unit_index);
+	if (unit_get_acceleration_origin_and_data(unit_index, &origin, &acceleration_data) && !dead_on_ground)
+	{
+		long memory_index = unit->unit.seat_acceleration_memory_index;
+		real_vector3d left;
+		real_vector3d acceleration;
+		real x_accel_scale;
+		real y_accel_scale;
+		real z_accel_scale;
+		real top_scale;
+
+		match_assert(THIS_FILE, 8398, unit->unit.seat_acceleration_memory_index >= 0 && unit->unit.seat_acceleration_memory_index < k_seat_acceleration_memory_length);
+
+		if (game_is_multiplayer())
+		{
+			long current_time = game_time_get();
+
+			if (unit->unit.seat_history_reset_tick != NONE && current_time - unit->unit.seat_history_reset_tick <= 30)
+			{
+				unit_set_seat_acceleration_memory(unit_index, &origin.position);
+			}
+		}
+
+		{
+			real_point3d *__restrict oldest_position = &unit->unit.seat_acceleration_memory[memory_index];
+			long middle_index = (memory_index + k_seat_acceleration_memory_length / 2) % k_seat_acceleration_memory_length;
+			real_point3d const *middle_position = &unit->unit.seat_acceleration_memory[middle_index];
+			real time = game_tick_length() * (k_seat_acceleration_memory_length / 2);
+			real inverse_time;
+
+			acceleration = *(real_vector3d const *)oldest_position;
+			point_from_line3d((real_point3d const *)&acceleration, (real_vector3d const *)middle_position, -2.0f, (real_point3d *)&acceleration);
+			inverse_time = 1.0f / time;
+			add_vectors3d(&acceleration, (real_vector3d const *)&origin.position, &acceleration);
+			scale_vector3d(&acceleration, inverse_time * inverse_time, &acceleration);
+
+			unit->unit.seat_acceleration_memory[memory_index] = origin.position;
+			unit->unit.seat_acceleration_memory_index = (short)((memory_index + 1) % k_seat_acceleration_memory_length);
+		}
+
+		cross_product3d(&origin.up, &origin.forward, &left);
+
+		desired_acceleration.i = dot_product3d(&origin.forward, &acceleration);
+		desired_acceleration.i *= acceleration_data.scale.i;
+		desired_acceleration.j = dot_product3d(&left, &acceleration);
+		desired_acceleration.j *= acceleration_data.scale.j;
+		desired_acceleration.k = dot_product3d(&origin.up, &acceleration);
+		desired_acceleration.k *= acceleration_data.scale.k;
+
+		x_accel_scale = fabs(desired_acceleration.i);
+		y_accel_scale = fabs(desired_acceleration.j);
+		z_accel_scale = fabs(desired_acceleration.k);
+		top_scale = MAX(x_accel_scale, MAX(y_accel_scale, z_accel_scale));
+
+		if (acceleration_data.action_limit > 0.0f && top_scale > acceleration_data.action_limit)
+		{
+			unit->unit.flags.set(_unit_acceleration_prevent_actions_bit, true);
+		}
+
+		if (acceleration_data.attachment_limit > 0.0f
+			&& top_scale > acceleration_data.attachment_limit
+			&& unit->object.parent_object_index != NONE
+			&& unit->unit.parent_seat_index != NONE
+			&& game_is_predicted())
+		{
+			unit->unit.flags.set(_unit_acceleration_detach_unit_bit, true);
+		}
+
+		desired_acceleration.i = PIN(desired_acceleration.i, -1.0f, 1.0f);
+		desired_acceleration.j = PIN(desired_acceleration.j, -1.0f, 1.0f);
+		desired_acceleration.k = PIN(desired_acceleration.k, -1.0f, 1.0f);
+	}
+	else
+	{
+		desired_acceleration = *global_zero_vector3d;
+	}
+
+	{
+		real const weight = 0.2f;
+		auto blend_seat_acceleration = [=](real_vector3d const *desired, real_vector3d *difference)
+		{
+			subtract_vectors3d(desired, &unit->unit.seat_acceleration, difference);
+			point_from_line3d((real_point3d const *)&unit->unit.seat_acceleration, difference, weight, (real_point3d *)&unit->unit.seat_acceleration);
+		};
+
+		blend_seat_acceleration(&desired_acceleration, &change);
+	}
+}
+
 void unit_melee_sound(long unit_index, long damage_definition_index, c_global_material_type material_type, real_point3d const *position, real_vector3d const *normal)
 {
 	long weapon_index = unit_get_current_primary_weapon(unit_index);
