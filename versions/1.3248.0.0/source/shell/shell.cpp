@@ -2911,7 +2911,7 @@ unsigned long generate_random_seed(void);
 long legacy_map_id_from_guid(s_halo_guid const &guid);
 char const *levels_constants_get_map_name_from_mcc_map_id(long mcc_map_id);
 wchar_t *csnzprintf(wchar_t *buffer, size_t size, wchar_t const *format, ...);
-void shell_copy_scenario_path(wchar_t const *src, char *dst, long size);
+void cache_file_get_path(wchar_t const *scenario_name, wchar_t *cache_file_path, long cache_file_path_size);
 
 void levels_load_ugc_campaign(s_campaign_level_id const *level_id);
 void user_interface_set_selected_campaign_id(s_halo_guid const &campaign_id);
@@ -3014,14 +3014,14 @@ void shell_configure_launch(s_shell_launch_parameters const *parameters)
 			map_name = host_map_name;
 			wchar_t scenario_path[0x104];
 			csnzprintf(scenario_path, NUMBEROF(scenario_path), L"%S", host_map_name);
-			shell_copy_scenario_path(scenario_path, options->scenario_path, 0x104);
+			cache_file_get_path(scenario_path, (wchar_t *)options->scenario_path, 0x104);
 		}
 		else
 		{
 			map_name = levels_constants_get_map_name_from_mcc_map_id(legacy_map_id_from_guid(launch->map_guid));
 			wchar_t scenario_path[0x104];
 			csnzprintf(scenario_path, NUMBEROF(scenario_path), L"%S", map_name);
-			shell_copy_scenario_path(scenario_path, options->scenario_path, 0x104);
+			cache_file_get_path(scenario_path, (wchar_t *)options->scenario_path, 0x104);
 		}
 		g_shell_external_launch = false;
 	}
