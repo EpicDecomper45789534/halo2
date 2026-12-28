@@ -110,6 +110,61 @@ void sound_opus_release_decoder(long idx)
 	sound_opus_globals.decoder_queue.remove_element();
 }
 
+long sound_opus_get_decoder(long unused, long channels, long tag_index)
+{
+	static unsigned long thread_id = GetCurrentThreadId();
+
+	match_assert(THIS_FILE, 183, GetCurrentThreadId() == thread_id);
+	match_assert(THIS_FILE, 185, tag_index != NONE);
+
+	long index = sound_opus_find_decoder(tag_index);
+
+	if (index == NONE)
+	{
+		if (sound_opus_globals.decoder_queue.full())
+		{
+			sound_opus_remove_decoder();
+		}
+
+		return sound_opus_add_decoder(tag_index, channels);
+	}
+
+	if (sound_opus_globals.states[index].use_count++ > 4)
+	{
+		sound_opus_globals.states[index].use_count = 0;
+
+		/* move the decoder to the end of the queue, so that it is not the next one to go */
+		long first_index = sound_opus_globals.decoder_queue.first_element();
+		s_sound_opus_state first_state = sound_opus_globals.states[sound_opus_globals.decoder_queue.first_element()];
+		long first_tag_index = sound_opus_globals.tag_indices[sound_opus_globals.decoder_queue.first_element()];
+
+		sound_opus_globals.states[sound_opus_globals.decoder_queue.first_element()] = s_sound_opus_state();
+		sound_opus_globals.tag_indices[sound_opus_globals.decoder_queue.first_element()] = NONE;
+		sound_opus_globals.decoder_queue.remove_element();
+
+		long long new_index = sound_opus_globals.decoder_queue.add_element();
+
+		if (index == first_index)
+		{
+			index = (long)new_index;
+			sound_opus_globals.states[index] = first_state;
+			sound_opus_globals.tag_indices[index] = first_tag_index;
+		}
+		else
+		{
+			long old_index = index;
+
+			index = (long)new_index;
+			sound_opus_globals.states[index] = sound_opus_globals.states[old_index];
+			sound_opus_globals.tag_indices[index] = sound_opus_globals.tag_indices[old_index];
+			sound_opus_globals.states[old_index] = first_state;
+			sound_opus_globals.tag_indices[old_index] = first_tag_index;
+		}
+	}
+
+	return index;
+}
+
 extern "C" int opus_decode(OpusDecoder *decoder, byte const *data, long length, short *pcm, int frame_size, int decode_fec);
 
 bool sound_opus_decode(s_sound_opus_state *decoder_state, byte const *encoded_data, long encoded_data_size, long channels,

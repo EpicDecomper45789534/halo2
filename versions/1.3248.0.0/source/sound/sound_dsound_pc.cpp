@@ -254,7 +254,6 @@ extern short g_debug_display_source_indices[k_number_of_debug_display_lines];
 extern char g_debug_sound_channel_substring[];
 extern GUID g_miles_device_guid;
 extern long const sound_sample_rate_samples_per_second[];
-static real_decibel const k_minimum_sound_gain_db = { -64.0f };
 extern bool debug_sound_channels_filters;
 extern bool debug_sound_channels_type;
 extern bool debug_sound_channels_sound_class;
