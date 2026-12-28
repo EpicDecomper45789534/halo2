@@ -2285,16 +2285,22 @@ long game_engine_variant_get_simulation_protocol(s_game_variant const *variant)
 	return protocol;
 }
 
-struct s_halo_variant_data
+struct s_halo_variant_strings
 {
-	s_game_variant variant;
 	wchar_t name[128];
 	wchar_t description[128];
 };
 
+struct s_halo_variant_data
+{
+	s_game_variant variant;
+	s_halo_variant_strings strings;
+};
+
 #pragma push_macro("memset")
 #undef memset
-static void clear_unused_string_data(wchar_t *string, size_t max_length)
+template<size_t max_length>
+void clear_unused_string_data(wchar_t (&string)[max_length])
 {
 	size_t length = ustrnlen(string, (long)max_length);
 
@@ -2311,26 +2317,19 @@ static void clear_unused_string_data(wchar_t *string, size_t max_length)
 
 void variant_clear_unused_string_data(s_game_variant *variant)
 {
-	clear_unused_string_data(variant->name, NUMBEROF(variant->name));
+	clear_unused_string_data(variant->name);
 }
 
-/* the name and the description behind it */
-void variant_clear_unused_string_data(wchar_t *string)
+void variant_clear_unused_string_data(s_halo_variant_strings *strings)
 {
-	clear_unused_string_data(string, 128);
-	string += 128;
-	clear_unused_string_data(string, 128);
+	clear_unused_string_data(strings->name);
+	clear_unused_string_data(strings->description);
 }
 
 void variant_clear_unused_string_data(s_halo_variant_data *variant_data)
 {
-	clear_unused_string_data(variant_data->variant.name, NUMBEROF(variant_data->variant.name));
-
-	wchar_t *string = variant_data->name;
-
-	clear_unused_string_data(string, NUMBEROF(variant_data->name));
-	string += NUMBEROF(variant_data->name);
-	clear_unused_string_data(string, NUMBEROF(variant_data->description));
+	variant_clear_unused_string_data(&variant_data->variant);
+	variant_clear_unused_string_data(&variant_data->strings);
 }
 #pragma pop_macro("memset")
 
@@ -2877,6 +2876,11 @@ void game_engine_handle_incident_event(s_game_engine_event_data const *event_dat
 			break;
 		}
 	}
+}
+
+void game_engine_award_medal(long player_index, e_game_results_medal medal)
+{
+	game_incidents_notify_medal(player_index, medal);
 }
 
 void game_engine_handle_medal_event(s_game_engine_event_data const *event_data)

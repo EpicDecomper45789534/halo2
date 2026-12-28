@@ -2940,15 +2940,34 @@ void game_results_update(void)
 
 enum
 {
-	_postgame_statistic_games_played = 1,
+	_postgame_statistic_games_started = 0,
+	_postgame_statistic_games_played,
+	_postgame_statistic_games_won = 3,
+	_postgame_statistic_games_tied,
+	_postgame_statistic_rounds_won = 6,
 	_postgame_statistic_kills = 9,
-	_postgame_statistic_deaths = 11,
+	_postgame_statistic_assists,
+	_postgame_statistic_deaths,
+	_postgame_statistic_betrayals,
+	_postgame_statistic_suicides,
+	_postgame_statistic_most_kills_in_a_row,
+	_postgame_statistic_seconds_alive,
+	_postgame_statistic_game_type_score, /* the time with the ball, the flags, ... */
+	k_postgame_team_statistic_count = 23,
 	_postgame_statistic_distance_driven = 26,
 	_postgame_statistic_distance_walked = 32,
 	k_postgame_statistic_count = 43,
 
 	_postgame_medal_winning_margin = 216,
+	k_postgame_translated_medal_count = 384,
 	k_postgame_medal_count = 434,
+
+	_postgame_weapon_statistic_kills = 0,
+	_postgame_weapon_statistic_deaths,
+	_postgame_weapon_statistic_betrayals,
+	_postgame_weapon_statistic_suicides,
+	_postgame_weapon_statistic_headshots,
+	k_postgame_weapon_statistic_count,
 
 	k_postgame_weapon_count = 819,
 	k_postgame_enemy_type_count = 49,
@@ -2956,9 +2975,37 @@ enum
 	k_postgame_campaign_player_count = 4
 };
 
+struct s_shell_player_entry_stub
+{
+	long values[2];
+
+	s_shell_player_entry_stub() throw();
+};
+
+/* the first part is s_shell_player_sub_settings of the shell */
+struct s_postgame_player_appearance
+{
+	s_postgame_player_appearance() throw();
+
+	long values[27];
+	s_shell_player_entry_stub entries[32];
+	long colors[3];
+	long elite;
+};
+
+static_assert(sizeof(s_postgame_player_appearance) == 0x17C);
+
 struct s_postgame_player
 {
-	s_postgame_player();
+	s_postgame_player() :
+		identifier(),
+		unknown10(0),
+		unknown18(NONE),
+		unknown1C(false),
+		unknown20(NONE),
+		unknown24(NONE)
+	{
+	}
 
 	bool exists;
 	byte unknown1[7];
@@ -2972,7 +3019,9 @@ struct s_postgame_player
 	long unknown2C;
 	char unknown30;
 	long unknown34;
-	byte unknown38[0x1C8 - 0x38];
+	byte unknown38[0x10];
+	real seconds_played;
+	s_postgame_player_appearance appearance;
 };
 
 static_assert(sizeof(s_postgame_player) == 0x1C8);
@@ -2980,15 +3029,14 @@ static_assert(sizeof(s_postgame_player) == 0x1C8);
 struct s_postgame_team
 {
 	bool exists;
-	byte unknown1;
-	short unknown2;
+	char standing;
+	short score;
 };
 
 struct s_postgame_weapon_statistics
 {
 	bool used;
-	long kills;
-	long unknown8[4];
+	long statistics[k_postgame_weapon_statistic_count];
 };
 
 struct s_postgame_player_statistics
@@ -3003,8 +3051,7 @@ static_assert(sizeof(s_postgame_player_statistics) == 0x5448);
 
 struct s_postgame_kills
 {
-	long kills;
-	long deaths;
+	long statistics[k_game_results_player_vs_player_statistic_count];
 };
 
 struct s_postgame_game_results
@@ -3012,14 +3059,16 @@ struct s_postgame_game_results
 	long game_type;
 	__int64 start_time;
 	__int64 finish_time;
-	bool finalized;
+	bool unreliable;
 	bool matchmade;
 	s_postgame_player players[k_maximum_players];
 	s_postgame_team teams[k_maximum_teams];
 	s_postgame_player_statistics player_statistics[k_maximum_players];
 	s_postgame_kills player_versus_player[k_maximum_players][k_maximum_players];
 	s_postgame_kills enemies[k_postgame_campaign_player_count][k_postgame_enemy_type_count][k_postgame_enemy_class_count];
-	byte unknown59A60[0x5D138 - 0x59A60];
+	byte unknown59A60[0x5CB60 - 0x59A60];
+	long team_statistics[k_maximum_teams][k_postgame_team_statistic_count];
+	byte unknown5D120[0x18];
 };
 
 static_assert(sizeof(s_postgame_game_results) == 0x5D138);
@@ -3036,7 +3085,7 @@ struct s_shell_game_engine
 };
 
 extern void *shell_get_game_engine(void);
-extern void postgame_results_populate(s_postgame_game_results *out_results, c_game_results const *in_results);
+void postgame_results_populate(s_postgame_game_results *out_results, c_game_results const *in_results);
 void postgame_results_finalize_slayer_medal(s_postgame_game_results *results);
 long game_engine_choose_winner_index(void);
 void game_engine_award_medal(long player_index, e_game_results_medal medal);
@@ -3181,6 +3230,34 @@ void game_results_finalize(void)
 	}
 }
 
+/* noinline can go as soon as postgame_results_populate, which calls it as well, stands in this file */
+__declspec(noinline) s_postgame_player_appearance::s_postgame_player_appearance() throw() :
+	values{ -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 }
+{
+}
+
+/* the numbers of the collection for ours, for postgame_results_populate; the name is ours */
+
+long postgame_statistic_from_game_results_statistic(long statistic)
+{
+	switch (statistic)
+	{
+	case _game_results_statistic_games_played: return _postgame_statistic_games_started;
+	case _game_results_statistic_games_completed: return _postgame_statistic_games_played;
+	case _game_results_statistic_games_won: return _postgame_statistic_games_won;
+	case _game_results_statistic_games_tied: return _postgame_statistic_games_tied;
+	case _game_results_statistic_rounds_won: return _postgame_statistic_rounds_won;
+	case _game_results_statistic_kills: return _postgame_statistic_kills;
+	case _game_results_statistic_assists: return _postgame_statistic_assists;
+	case _game_results_statistic_deaths: return _postgame_statistic_deaths;
+	case _game_results_statistic_betrayals: return _postgame_statistic_betrayals;
+	case _game_results_statistic_suicides: return _postgame_statistic_suicides;
+	case _game_results_statistic_most_kills_in_a_row: return _postgame_statistic_most_kills_in_a_row;
+	case _game_results_statistic_seconds_alive: return _postgame_statistic_seconds_alive;
+	default: return NONE;
+	}
+}
+
 /* a medal for the winners of a slayer game who are at least 20 kills ahead of the next */
 void postgame_results_finalize_slayer_medal(s_postgame_game_results *results)
 {
@@ -3295,7 +3372,7 @@ void game_campaign_postgame_update(void)
 					long postgame_weapon_index = game_incidents_translate_index((byte)weapon_index);
 
 					postgame_results.player_statistics[player_index].weapons[postgame_weapon_index].used |= campaign_stat_globals->players[player_index].medals[weapon_index].earned != 0;
-					postgame_results.player_statistics[player_index].weapons[postgame_weapon_index].kills += campaign_stat_globals->players[player_index].medals[weapon_index].count;
+					postgame_results.player_statistics[player_index].weapons[postgame_weapon_index].statistics[_postgame_weapon_statistic_kills] += campaign_stat_globals->players[player_index].medals[weapon_index].count;
 				}
 
 				postgame_results.player_statistics[player_index].statistics[_postgame_statistic_distance_walked] = (long)campaign_stat_globals->distance_walked[player_index];
@@ -3315,8 +3392,8 @@ void game_campaign_postgame_update(void)
 					long enemy_kills = campaign_stat_globals->enemy_kills_a[player_index][type][class_type];
 					s_postgame_kills *kills = &postgame_results.enemies[player_index][type][class_type];
 
-					kills->kills = enemy_kills;
-					kills->deaths = ally_kills;
+					kills->statistics[_game_results_player_vs_player_statistic_kills] = enemy_kills;
+					kills->statistics[_game_results_player_vs_player_statistic_deaths] = ally_kills;
 				}
 			}
 		}
@@ -3327,8 +3404,8 @@ void game_campaign_postgame_update(void)
 			{
 				long kills = campaign_stat_globals->skulls[player_index][other_player_index];
 
-				postgame_results.player_versus_player[player_index][other_player_index].kills = kills;
-				postgame_results.player_versus_player[other_player_index][player_index].deaths = kills;
+				postgame_results.player_versus_player[player_index][other_player_index].statistics[_game_results_player_vs_player_statistic_kills] = kills;
+				postgame_results.player_versus_player[other_player_index][player_index].statistics[_game_results_player_vs_player_statistic_deaths] = kills;
 			}
 		}
 
