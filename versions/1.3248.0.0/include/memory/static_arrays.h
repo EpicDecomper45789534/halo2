@@ -553,8 +553,7 @@ public:
 			m_flags[i] = ~m_flags[i];
 		}
 
-		/* an original bug: this should be t_type_maximum_count, so too many bits of the last long are cleared */
-		long remaining_bits = word_count & (LONG_BITS - 1);
+		long remaining_bits = t_type_maximum_count & (LONG_BITS - 1);
 		unsigned long mask = 0xffffffff;
 		if (remaining_bits > 0)
 		{

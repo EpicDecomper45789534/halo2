@@ -9,7 +9,7 @@
 /* ---------- macros */
 
 #define HASH_ROTATE(x, bits) (((x) >> (32 - (bits))) ^ ((x) << (bits)))
-#define HASH_ADD_MASKED(sum, index) mask_word = mask_words[index]; sum += (value_words[index] & mask_word) | (words[index] & ~mask_word)
+#define HASH_MASKED_WORD(index) ((words[index] & ~mask_words[index]) | (value_words[index] & mask_words[index]))
 
 /* ---------- prototypes */
 
@@ -70,25 +70,23 @@ __forceinline unsigned long hash_constant_size(unsigned long initial_value, void
 	return c;
 }
 
-/* The same of data in which the bits of `mask` are replaced by those of `values`. */
+/* The same of data in which the bits of `mask` are replaced by those of `values`. All cases of the original hash
+   are there: although only one of them is compiled, the others change the registers of the code. */
 template<size_t k_size>
 unsigned long hash_constant_size_masked(unsigned long initial_value, void const *data, void const *mask, void const *values)
 {
 	unsigned long const *words = (unsigned long const *)data;
 	unsigned long const *mask_words = (unsigned long const *)mask;
 	unsigned long const *value_words = (unsigned long const *)values;
-	unsigned long mask_word;
 	unsigned long a, b, c;
-
-	static_assert(k_size % sizeof(unsigned long) == 0, "only whole words");
 
 	a = b = c = 0xdeadbeef + k_size + initial_value;
 
 	for (long block_index = 0; block_index < k_size / 12; block_index++)
 	{
-		HASH_ADD_MASKED(b, 1);
-		HASH_ADD_MASKED(c, 2);
-		HASH_ADD_MASKED(a, 0);
+		a += HASH_MASKED_WORD(0);
+		b += HASH_MASKED_WORD(1);
+		c += HASH_MASKED_WORD(2);
 
 		a -= c; a ^= HASH_ROTATE(c, 4); c += b;
 		b -= a; b ^= HASH_ROTATE(a, 6); a += c;
@@ -104,13 +102,64 @@ unsigned long hash_constant_size_masked(unsigned long initial_value, void const 
 
 	switch (k_size % 12)
 	{
+		case 12:
+			a += HASH_MASKED_WORD(0);
+			b += HASH_MASKED_WORD(1);
+			c += HASH_MASKED_WORD(2);
+			break;
+
+		case 11:
+			a += HASH_MASKED_WORD(0);
+			b += HASH_MASKED_WORD(1);
+			c += HASH_MASKED_WORD(2) & 0xffffff;
+			break;
+
+		case 10:
+			a += HASH_MASKED_WORD(0);
+			b += HASH_MASKED_WORD(1);
+			c += HASH_MASKED_WORD(2) & 0xffff;
+			break;
+
+		case 9:
+			a += HASH_MASKED_WORD(0);
+			b += HASH_MASKED_WORD(1);
+			c += HASH_MASKED_WORD(2) & 0xff;
+			break;
+
 		case 8:
-			HASH_ADD_MASKED(a, 0);
-			HASH_ADD_MASKED(b, 1);
+			a += HASH_MASKED_WORD(0);
+			b += HASH_MASKED_WORD(1);
+			break;
+
+		case 7:
+			a += HASH_MASKED_WORD(0);
+			b += HASH_MASKED_WORD(1) & 0xffffff;
+			break;
+
+		case 6:
+			a += HASH_MASKED_WORD(0);
+			b += HASH_MASKED_WORD(1) & 0xffff;
+			break;
+
+		case 5:
+			a += HASH_MASKED_WORD(0);
+			b += HASH_MASKED_WORD(1) & 0xff;
 			break;
 
 		case 4:
-			HASH_ADD_MASKED(a, 0);
+			a += HASH_MASKED_WORD(0);
+			break;
+
+		case 3:
+			a += HASH_MASKED_WORD(0) & 0xffffff;
+			break;
+
+		case 2:
+			a += HASH_MASKED_WORD(0) & 0xffff;
+			break;
+
+		case 1:
+			a += HASH_MASKED_WORD(0) & 0xff;
 			break;
 
 		case 0:

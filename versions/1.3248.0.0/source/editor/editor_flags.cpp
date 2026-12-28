@@ -4,6 +4,7 @@
 
 #include "cseries/cseries.h"
 #undef memcmp
+#undef memset
 #include "camera/observer.h"
 #include "cseries/cseries_errors.h"
 #include "editor/editor_flags.h"
@@ -62,6 +63,7 @@ void memmove_guarded(void *destination, void const *source, size_t size, void *b
 
 void editor_flag_new_internal(char const *name, char const *description, real_point3d const *point);
 static editor_comment_definition const *editor_flags_get(long *flag_count);
+bool string_is_null_or_empty(char const *string);
 
 /* ---------- globals */
 
@@ -77,6 +79,7 @@ long g_cache_file_flags_count;
 static c_static_string<32> g_default_flag_name;
 static c_static_string<256> g_default_flag_description;
 static c_static_string<32> g_valid_flag_substring;
+static char g_editor_flags_unused0_string[256];
 
 /* ---------- code */
 
@@ -517,4 +520,17 @@ long editor_flag_find_next_at_position(long index, real_point3d const *point)
 	}
 
 	return result;
+}
+
+/* nothing calls this and nothing reads the string; the names are ours */
+void editor_flags_unused0(char const *string)
+{
+	if (string_is_null_or_empty(string))
+	{
+		memset(g_editor_flags_unused0_string, 0, sizeof(g_editor_flags_unused0_string));
+	}
+	else
+	{
+		csnzprintf(g_editor_flags_unused0_string, sizeof(g_editor_flags_unused0_string), sizeof(g_editor_flags_unused0_string), "%s", string);
+	}
 }
