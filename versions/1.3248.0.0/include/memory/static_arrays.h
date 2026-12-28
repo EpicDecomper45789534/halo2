@@ -531,7 +531,7 @@ public:
 	{
 		match_assert(STATIC_ARRAYS_H, 2090, vector_a);
 
-		csmemcpy(m_flags, vector_a->m_flags, sizeof(m_flags));
+		*this = *vector_a;
 	}
 
 	void and(c_static_flags const *vector_a)
@@ -563,30 +563,35 @@ public:
 		m_flags[word_count - 1] = m_flags[word_count - 1] & mask;
 	}
 
+#pragma push_macro("memset")
+#undef memset
 	void keep_range(long count)
 	{
-		match_assert(STATIC_ARRAYS_H, 958, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
+		match_assert(STATIC_ARRAYS_H, 2151, IN_RANGE_INCLUSIVE(count, 0, t_type_maximum_count));
 
-		long last_flag = BIT_VECTOR_SIZE_IN_LONGS(count) - 1;
-		long flag_count = BIT_VECTOR_SIZE_IN_LONGS(t_type_maximum_count);
-		for (long flag_index = last_flag + 1; flag_index < flag_count; flag_index++)
+		if (count == 0)
 		{
-			match_assert(STATIC_ARRAYS_H, 965, flag_index >= 0 && flag_index < _countof(m_flags));
-
-			m_flags[flag_index] = 0;
+			memset(m_flags, 0, sizeof(m_flags));
 		}
-
-		long remaining_bits = count & (LONG_BITS - 1);
-		long mask = NONE;
-		if (remaining_bits > 0)
+		else
 		{
-			mask >>= LONG_BITS - remaining_bits;
+			long const total_flag_count = BIT_VECTOR_SIZE_IN_LONGS(t_type_maximum_count);
+			long flag_containing_bit = BIT_VECTOR_SIZE_IN_LONGS(count) - 1;
+			match_assert(STATIC_ARRAYS_H, 2164, VALID_INDEX(flag_containing_bit, total_flag_count));
+			long flags_to_clear = total_flag_count - flag_containing_bit - 1;
 
-			match_assert(STATIC_ARRAYS_H, 975, last_flag >=0 && last_flag < _countof(m_flags));
+			if (flags_to_clear != 0)
+			{
+				byte *address = (byte *)&m_flags[flag_containing_bit + 1];
+				long byte_count = flags_to_clear * sizeof(unsigned long);
+				match_assert(STATIC_ARRAYS_H, 2171, (address + byte_count) == (byte*)&m_flags[total_flag_count]);
+				memset(address, 0, byte_count);
+			}
 
-			m_flags[last_flag] = m_flags[last_flag] & mask;
+			m_flags[flag_containing_bit] &= (unsigned long)((1ui64 << (count - LONG_BITS * flag_containing_bit)) - 1);
 		}
 	}
+#pragma pop_macro("memset")
 
 	bool is_clear() const
 	{

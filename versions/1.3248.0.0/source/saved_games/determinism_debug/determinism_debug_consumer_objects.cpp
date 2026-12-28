@@ -47,8 +47,10 @@ long determinism_debug_manager_get_item_buffer_size(void);
 long determinism_debug_get_object_data(long object_index, void *data_out, long max_size);
 void determinism_debug_describe_objects_size_mismatch(s_determinism_log_item const *item_1, s_determinism_log_item const *item_2);
 
-/* nothing calls these two, all uses of them are inlined */
+/* no other function in this file uses these yet */
+template void c_static_flags<k_max_nodes_per_animation>::copy(c_static_flags<k_max_nodes_per_animation> const *vector_a);
 template void c_static_flags<k_max_nodes_per_animation>::invert_bits();
+template void c_static_flags<k_max_nodes_per_animation>::keep_range(long count);
 template bool c_static_flags<k_max_nodes_per_animation>::is_clear() const;
 
 /* ---------- globals */
