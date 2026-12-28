@@ -1061,6 +1061,222 @@ long behavior_build_condition_flags(long actor_index)
 	return result;
 }
 
+void action_selection(long actor_index)
+{
+	profile_enter(L"ai_general_action_selection");
+
+	actor_datum *actor = actor_get(actor_index);
+	short layer = 0;
+	bool finished = false;
+	bool failed = false;
+	behavior_state new_state;
+
+	g_action_selection_nonce++;
+	generate_style_vector(actor_index, &global_style_vector);
+	global_condition_flags = behavior_build_condition_flags(actor_index);
+	csmemset(global_stimulus_behavior_valid_flags, 0, sizeof(global_stimulus_behavior_valid_flags));
+
+	for (short i = 0; i < MAXIMUM_BEHAVIOR_STIMULI; i++)
+	{
+		behavior_stimulus *stimulus = &actor->state.stimuli[i];
+		if (stimulus->behavior_index != NONE)
+		{
+			match_assert(THIS_FILE, 0x57b, action_valid(stimulus->parent_index) && action_valid(stimulus->behavior_index));
+			/* the vector is asserted here as elsewhere; it is an array, so the compiler drops the assertions and their lines are not known */
+			if (!BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 1404, global_stimulus_behavior_valid_flags), stimulus->parent_index))
+			{
+				BIT_VECTOR_SET_FLAG(match_assert_return(THIS_FILE, 1406, global_stimulus_behavior_valid_flags), stimulus->parent_index, true);
+				global_stimulus_behavior_num_children[stimulus->parent_index] = 0;
+			}
+			custom_child_entry *custom_entry = &global_stimulus_behavior_children[global_stimulus_behavior_num_children[stimulus->parent_index]][stimulus->parent_index];
+			custom_entry->type = stimulus->insertion_type;
+			custom_entry->behavior_index = stimulus->target_behavior_index;
+			custom_entry->entry.behavior_index = stimulus->behavior_index;
+			custom_entry->entry.override = true;
+			custom_entry->entry.timer_index = _child_entry_timer_none;
+			custom_entry->entry.seconds = 0.0f;
+			custom_entry->entry.next = NULL;
+			global_stimulus_behavior_num_children[stimulus->parent_index]++;
+		}
+	}
+
+	if (actor->state.disallow_retreating)
+	{
+		global_behavior_list[_retreat_behavior]->disallowed = g_action_selection_nonce;
+	}
+
+	behavior_log_reset();
+#ifdef DEBUG
+	actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
+	actor_debug->action_selection_failed = false;
+	actor_debug->actor_decisions[0] = '\0';
+#endif
+
+	do
+	{
+		if (layer < 0)
+		{
+#ifdef DEBUG
+			if (ai_debug.render_action_selection_failure)
+			{
+				error(_error_silent, "ERROR: Action-selection FAILED ENTIRELY (tell naimad)\n");
+				behavior_log_display();
+			}
+			actor_debug->action_selection_failed = true;
+#endif
+			failed = true;
+			break;
+		}
+
+		match_assert(THIS_FILE, 0x5b5, (layer >= 0) && (layer < MAX_BEHAVIOR_LAYERS));
+		short behavior_index = actor->state.behavior_states[layer].behavior_index;
+		behavior_log_enter("Executing layer", behavior_index, false);
+
+		if (!action_valid(behavior_index))
+		{
+			if (!actor->meta.swarm)
+			{
+				behavior_index = _root_behavior;
+			}
+			else
+			{
+				behavior_index = _swarm_root_behavior;
+			}
+			behavior_log_enter("Reverting to root behavior", behavior_index, false);
+			if (!behavior_change(actor_index, 0, behavior_index, NULL))
+			{
+				behavior_log_enter("Couldn't run root!", behavior_index, true);
+				layer--;
+				continue;
+			}
+		}
+
+		Behavior_header *header = global_behavior_list[behavior_index];
+		match_assert(THIS_FILE, 0x5d0, !IMPULSE_HEADER(header));
+		Behavior *behavior = (Behavior *)header;
+		behavior_state *bstate = (layer < MAX_BEHAVIOR_LAYERS) ? &actor->state.behavior_states[layer] : NULL;
+
+#ifdef DEBUG
+		csstrnzcat(actor_debug->actor_decisions, behavior_names[behavior_index], sizeof(actor_debug->actor_decisions));
+		csstrnzcat(actor_debug->actor_decisions, ".", sizeof(actor_debug->actor_decisions));
+#endif
+
+		if (!behavior_allowed(header, behavior_index))
+		{
+			behavior_log_enter("ERROR: Running a disallowed behavior", behavior_index, true);
+			layer--;
+			continue;
+		}
+
+		if (bstate->status == _behavior_status_finished)
+		{
+			behavior_log_enter("ERROR: Attempting to run a finished behavior", behavior_index, true);
+			header->disallowed = g_action_selection_nonce;
+			layer--;
+			continue;
+		}
+
+		if (PRIMITIVE_HEADER(behavior))
+		{
+			profile_enter(L"ai_action_selection_performance");
+			Primitive_behavior *pbehavior = (Primitive_behavior *)behavior;
+			bool success = (pbehavior->perform != NULL) ? pbehavior->perform(actor_index, bstate) : true;
+			if (success)
+			{
+				finished = true;
+			}
+			else
+			{
+				pbehavior->disallowed = g_action_selection_nonce;
+				behavior_log_enter("WARNING: Could not perform", behavior_index, true);
+				bstate->status = _behavior_status_failed;
+				layer--;
+			}
+			profile_exit();
+		}
+		else
+		{
+			match_assert(THIS_FILE, 0x601, MUTEX_HEADER(header));
+			Mutex_group *mutex = (Mutex_group *)behavior;
+			csmemset(&new_state, 0, sizeof(new_state));
+
+			profile_enter(L"ai_action_selection_decision");
+			short child = mutex->decide(actor_index, layer, &new_state);
+			profile_exit();
+
+			if (child == k_behavior_return_none)
+			{
+				behavior_log_enter("WARNING: Mutex group could not decide on a child", behavior_index, true);
+				behavior->disallowed = g_action_selection_nonce;
+				layer--;
+			}
+			else
+			{
+				Behavior_header *behavior_child;
+				long child_index;
+				if (child == k_behavior_return_continue)
+				{
+					behavior_log_enter("Continuing child", NONE, false);
+					child_index = actor->state.behavior_states[layer + 1].behavior_index;
+					behavior_child = global_behavior_list[child_index];
+				}
+				else
+				{
+					match_assert(THIS_FILE, 0x625, action_valid(child));
+					behavior_log_enter("Chose child", child, false);
+					behavior_child = global_behavior_list[child];
+					child_index = child;
+				}
+
+				if (!behavior_allowed(behavior_child, child_index))
+				{
+					behavior_log_enter(
+						csnzprintf(temporary, sizeof(temporary), "ERROR: Mutex %s chose a disallowed child", behavior_names[behavior_index]),
+						child,
+						true);
+					behavior->disallowed = g_action_selection_nonce;
+					layer--;
+				}
+				else if (child == k_behavior_return_continue)
+				{
+					layer++;
+				}
+				else
+				{
+					bool success = false;
+					match_assert(THIS_FILE, 0x63c, action_valid(child));
+					short new_layer = behavior_find_layer(actor, layer, child);
+					if (new_layer != NONE)
+					{
+						success = behavior_change(actor_index, new_layer, child, &new_state);
+					}
+					if (success)
+					{
+						behavior_log_enter("Successfully activated child", child, false);
+						layer = new_layer;
+					}
+					else
+					{
+						behavior_child->disallowed = g_action_selection_nonce;
+						behavior_log_enter("Could not activate child", child, true);
+						behavior_state *failed_state = (new_layer < MAX_BEHAVIOR_LAYERS) ? &actor->state.behavior_states[new_layer] : NULL;
+						failed_state->status = _behavior_status_failed;
+					}
+				}
+			}
+		}
+	}
+	while (!finished);
+
+	if (!failed)
+	{
+		actor_stimulus_clear(actor_index);
+		mark_executing_behaviors(actor_index);
+	}
+
+	profile_exit();
+}
+
 void generate_style_vector(long actor_index, c_static_flags<k_behavior_names_count> *style_vector)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -9219,6 +9435,66 @@ short behavior_investigate_next(long actor_index, behavior_state *data, behavior
 		}
 	}
 	return result;
+}
+
+void action_investigate_control(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	uncover_state_data *state_data = &data->uncover;
+	if (actor->target.target_prop_index != NONE)
+	{
+		prop_ref_datum *pref = prop_ref_get(actor->target.target_prop_index);
+		prop_view *view = prop_view_get(pref);
+		actor->orders.combat.raise_weapon = true;
+		if (actor->control.moving)
+		{
+			actor->orders.look.aim_type = _aim_type_facing;
+			actor->orders.look.aim_direction.type = _direction_specification_movement;
+		}
+		else
+		{
+			long minimum_look_ticks = game_seconds_to_ticks_round(3.0f);
+			long look_ticks = state_data->search_desired_time / 3;
+			look_ticks = MAX(look_ticks, minimum_look_ticks);
+			if (state_data->search_desired_time - state_data->search_ticks < look_ticks && view != NULL)
+			{
+				if (view->pursuit_location.type == _pursuit_location_target)
+				{
+					actor->orders.look.aim_type = _aim_type_facing;
+					actor->orders.look.aim_direction.type = _direction_specification_target;
+				}
+				else
+				{
+					real_point3d world_pursuit_point;
+					ai_point_get_position(&view->pursuit_location.position, &world_pursuit_point);
+					match_assert(BEHAVIOR_INVESTIGATE_INL, 0x191, view->pursuit_location.type == _pursuit_location_position);
+					actor->orders.look.aim_type = _aim_type_facing;
+					actor->orders.look.aim_direction.type = _direction_specification_point;
+					actor->orders.look.aim_direction.point = world_pursuit_point;
+				}
+			}
+		}
+
+		if (view != NULL && view->pursuit_location.type == _pursuit_location_target)
+		{
+			actor->orders.combat.shoot_at_target = target_get_prop_class(actor) >= _prop_class_certain_orphan;
+		}
+		{
+			character_search_properties *search_properties = character_definition_search_multi_properties_get(actor_index);
+			if (search_properties != NULL)
+			{
+				if (TEST_BIT(search_properties->flags, _character_search_crouch_on_investigate_bit))
+				{
+					actor->orders.move.moving_crouch = true;
+					actor->orders.move.stationary_crouch = true;
+				}
+				else if (TEST_BIT(search_properties->flags, _character_search_walk_on_pursuit_bit) && view != NULL && actor->state.combat_status <= _actor_combat_status_active)
+				{
+					actor->orders.move.walk = true;
+				}
+			}
+		}
+	}
 }
 
 short behavior_null_get_desire(long actor_index)
