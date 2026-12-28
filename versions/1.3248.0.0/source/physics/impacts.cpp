@@ -1,5 +1,6 @@
 #include "mcc/vista.h"
 #define REAL_MATH_COORDINATES_BY_INDEX
+#define REAL_MATH_SUBTRACT_BY_NAME
 
 /* ---------- headers */
 
@@ -2175,6 +2176,7 @@ void c_impact::update(long impact_datum_index)
 		{
 			real_vector3d velocity_at_collision_point_a;
 			real_vector3d velocity_at_collision_point_b;
+			real_vector3d velocity_at_collison_point;
 
 			m_normal = normal_sum;
 			normalize3d_with_default(&m_normal, global_up3d);
@@ -2188,8 +2190,11 @@ void c_impact::update(long impact_datum_index)
 				c_havok_component *havok_component_b = havok_component_get(get_havok_component_index_b());
 
 				havok_component_b->get_rigid_body_linear_velocity_at_point(rigid_body_index_b, &velocity_at_collision_point_b, &m_world_space_position);
-				real_vector3d velocity_at_collison_point;
 				subtract_vectors3d(&velocity_at_collision_point_a, &velocity_at_collision_point_b, &velocity_at_collison_point);
+			}
+			else
+			{
+				velocity_at_collison_point = velocity_at_collision_point_a;
 			}
 
 			if (m_constraint_reference.constraint_type == NONE)
@@ -2227,12 +2232,9 @@ void c_impact::update(long impact_datum_index)
 			{
 				real_vector3d net_linear_velocity = *havok_component->get_rigid_body_pre_simulation_linear_velocity(rigid_body_index_a);
 
-				if (m_havok_component_index_b != NONE)
+				if (is_between_pair_of_dynamic_rigid_bodies())
 				{
-					real_vector3d const *velocity_b = havok_component_get(m_havok_component_index_b)->get_rigid_body_pre_simulation_linear_velocity(rigid_body_index_b);
-					net_linear_velocity.i -= velocity_b->i;
-					net_linear_velocity.j -= velocity_b->j;
-					net_linear_velocity.k -= velocity_b->k;
+					subtract_vectors3d(&net_linear_velocity, havok_component_get(m_havok_component_index_b)->get_rigid_body_pre_simulation_linear_velocity(rigid_body_index_b), &net_linear_velocity);
 				}
 
 				real const current_pre_simulation_linear_velocity_squared_magnitude = magnitude_squared3d(&net_linear_velocity);
