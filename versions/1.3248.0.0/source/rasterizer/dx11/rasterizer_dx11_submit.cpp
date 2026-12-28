@@ -62,9 +62,14 @@ struct s_vertex_elements
 	long shader_hash;
 };
 
+void vertex_declaration_delete(s_submitted_declaration const *key, ID3D11InputLayout **data);
+
 class c_gpu_frontend
 {
 public:
+	c_gpu_frontend(void);
+	~c_gpu_frontend(void);
+
 	__declspec(noinline) void resolve(void);
 	void set_shader_code(long vertex_shader_index, long vertex_shader_class);
 	void set_stream_and_declaration(ID3D11Buffer *vertex_buffer, unsigned long stride, unsigned long offset, rasterizer_vertex_declaration const *declaration);
@@ -86,7 +91,8 @@ private:
 	ID3D11VertexShader *get_shader(long vertex_shader_index, unsigned long vertex_shader_class);
 	void get_shader_bytecode(long vertex_shader_index, unsigned long vertex_shader_class, void const **code, long *length, long *hash);
 
-	byte m_unknown0[8];
+	long m_unknown0;
+	byte m_unknown4[4];
 	ID3D11VertexShader *m_shader;
 	void const *m_shader_code;
 	long m_shader_code_length;
@@ -124,7 +130,7 @@ struct s_submit_globals
 	bool last_tiled;
 };
 
-__declspec(align(16)) extern s_submit_globals submit_globals;
+static s_submit_globals submit_globals;
 __declspec(noinline) long rasterizer_get_vertex_shader_class(long vertex_shader_index, long geometry_classification, long max_nodes_per_vertex);
 void rasterizer_submit_vertex_shader(long vertex_shader_index, long vertex_shader_class);
 
@@ -231,6 +237,32 @@ bool rasterizer_submit_texture(unsigned long stage, ID3D11ShaderResourceView *te
 	return true;
 }
 
+inline c_gpu_frontend::c_gpu_frontend(void)
+{
+	memset(this, 0, sizeof(*this));
+	m_declarations_dirty= false;
+	m_submitted_decl_fast.m_submitted_stream_count= 0;
+	m_submitted_decl_fast.m_shader_hash= 0;
+	m_shader_dirty= false;
+	m_unknown0= NONE;
+	m_vertex_declaration= NULL;
+	for (long stream_index= 0; stream_index<8; stream_index++)
+	{
+		m_shader_input_declarations[stream_index]= NULL;
+	}
+	memset(&m_submitted_decl_fast, 0, sizeof(m_submitted_decl_fast));
+	clear_streams();
+}
+
+inline c_gpu_frontend::~c_gpu_frontend(void)
+{
+	if (m_vertex_declarations.created())
+	{
+		m_vertex_declarations.for_each(vertex_declaration_delete);
+	}
+	m_vertex_declarations.dispose(THIS_FILE, 426);
+}
+
 inline ID3D11VertexShader *c_gpu_frontend::get_shader(long vertex_shader_index, unsigned long vertex_shader_class)
 {
 	ID3D11VertexShader *result= NULL;
@@ -256,7 +288,7 @@ inline ID3D11VertexShader *c_gpu_frontend::get_shader(long vertex_shader_index, 
 	return result;
 }
 
-__declspec(noinline) void c_gpu_frontend::clear_streams(void)
+void c_gpu_frontend::clear_streams(void)
 {
 	for (long stream_index = 0; stream_index < k_shader_input_count; stream_index++)
 	{
@@ -271,6 +303,47 @@ __declspec(noinline) void c_gpu_frontend::clear_streams(void)
 		rasterizer_get_context()->IASetIndexBuffer(NULL, 0, 0);
 	}
 	m_streams_dirty = true;
+}
+
+void c_gpu_frontend::get_shader_bytecode(long vertex_shader_index, unsigned long vertex_shader_class, void const **code, long *length, long *hash)
+{
+	static long vertex_shader_hashes[NUMBER_OF_VERTEX_SHADERS];
+	long *shader_hash;
+
+	if (vertex_shader_index==NONE)
+	{
+		match_assert(THIS_FILE, 200, vertex_shader_class < NUMBER_OF_VERTEX_SHADERS);
+		shader_hash= &vertex_shader_hashes[vertex_shader_class];
+		*code= vertex_shader_table[vertex_shader_class].bytecode;
+		*length= vertex_shader_table[vertex_shader_class].size;
+	}
+	else
+	{
+		c_vertex_shader_definition const *vertex_shader= c_vertex_shader_definition::get(vertex_shader_index);
+		match_assert(THIS_FILE, 208, vertex_shader);
+
+		c_vertex_shader_classification *shader_class= vertex_shader->get_classification(vertex_shader_class);
+		match_assert(THIS_FILE, 212, shader_class);
+
+		shader_class->get_bytecode(code, length);
+		shader_hash= shader_class->get_hash();
+	}
+
+	if (!shader_hash)
+	{
+		*hash= 0;
+		shader_hash= hash;
+	}
+
+	if (*shader_hash==0)
+	{
+		c_murmur_hash2a murmur_hash;
+
+		murmur_hash.begin();
+		murmur_hash.add(*code, *length);
+		*shader_hash= murmur_hash.end();
+	}
+	*hash= *shader_hash;
 }
 
 __declspec(noinline) void c_gpu_frontend::set_shader_code(long vertex_shader_index, long vertex_shader_class)

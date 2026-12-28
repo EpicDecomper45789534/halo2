@@ -237,6 +237,11 @@ void c_decorator_cache_block::prepare_for_cache(long owner_tag_index)
 {
 }
 
+/* Nobody calls this; the name is ours. */
+void decorators_unused0(void)
+{
+}
+
 void c_decorator_cache_block::delete_sprite_index_buffer()
 {
 	if (m_sprite_index_buffer != NONE)

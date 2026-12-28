@@ -495,7 +495,7 @@ bool blf_find_chunk(
 }
 
 bool blf_find_chunk_and_eof(
-	c_blf_buffer const &buffer,
+	c_blf_buffer buffer,
 	long desired_chunk_type,
 	short desired_version_major,
 	bool *out_must_byte_swap,

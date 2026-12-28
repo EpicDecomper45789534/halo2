@@ -107,7 +107,7 @@ void rasterizer_fullscreen_quad_draw_far(long rasterizer_target, long framebuffe
 ID3D11Buffer *rasterizer_fullscreen_quad_get_vertex_buffer(void);
 ID3D11RenderTargetView *rasterizer_get_target_surface(short rasterizer_target, short mipmap_index);
 void new_hud_get_anchor_position(long anchor, real_point2d *position, bool ignore_crosshair_offset);
-void rasterizer_submit_pixel_shader_18121e750(long index);
+void rasterizer_screen_effect_set_pixel_shader(long index);
 void rasterizer_get_texture_resolution(long stage_index, long *resolution_x, long *resolution_y);
 bool rasterizer_submit_viewport(D3D11_VIEWPORT const *viewport);
 
@@ -931,7 +931,7 @@ void rasterizer_crossfade(real alpha, real exponent)
 		rasterizer_submit_render_target(global_d3d_surface_render_primary_msaa, k_rasterizer_submit_unchanged, true);
 		rasterizer_set_target_as_texture(0, _rasterizer_target_render_secondary, 0);
 		rasterizer_set_texture_stage_usage(0, _texture_stage_usage_target_point);
-		rasterizer_submit_pixel_shader_18121e750(2);
+		rasterizer_screen_effect_set_pixel_shader(2);
 		constant_set.i= alpha;
 		constant_set.j= 0.0f;
 		constant_set.k= 0.0f;

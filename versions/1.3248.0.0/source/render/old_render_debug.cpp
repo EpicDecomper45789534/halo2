@@ -668,3 +668,19 @@ long render_debug_structure_get_instanced_surface(long instance_index, long surf
 
 	return point_count;
 }
+
+/* The names of the next two are ours. */
+
+long render_debug_structure_get_instance_count(void)
+{
+	return global_structure_bsp_get()->instanced_geometry_instances.count;
+}
+
+long render_debug_structure_get_instanced_surface_count(long instance_index)
+{
+	structure_bsp const *structure = global_structure_bsp_get();
+	structure_instanced_geometry_instance const *instance = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_instances, instance_index, structure_instanced_geometry_instance);
+	structure_instanced_geometry_definition const *definition = TAG_BLOCK_GET_ELEMENT(&structure->instanced_geometry_definitions, instance->definition_block_index, structure_instanced_geometry_definition);
+
+	return definition->bsp.surfaces.count;
+}

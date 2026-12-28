@@ -315,3 +315,153 @@ bool screen_quad_build_vertices(
 
 	return true;
 }
+
+void rasterizer_submit_legacy_shader(
+	shader const *shader,
+	long bitmap_group_index,
+	long bitmap_index,
+	unsigned long geometry_flags,
+	short sort_layer)
+{
+	bool success = true;
+
+	switch (shader->base.type)
+	{
+	case _shader_type_effect:
+	{
+		shader_effect const *effect_definition = (shader_effect const *)shader;
+		bool secondary_map_active = effect_definition->effect.secondary_map.index != NONE && effect_definition->effect.secondary_map_anchor != _shader_effect_secondary_map_zsprite;
+
+		bool contrast = TEST_BIT(effect_definition->effect.flags, _shader_effect_uses_nonlinear_tint_bit);
+
+		secondary_map_active = false;
+
+		rasterizer_set_texture_direct(0, bitmap_group_index, (short)bitmap_index, 0.0f);
+		rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, TEST_BIT(effect_definition->effect.primary_map_flags, _shader_effect_map_u_clamp_bit) ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP);
+		rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, TEST_BIT(effect_definition->effect.primary_map_flags, _shader_effect_map_v_clamp_bit) ? D3DTADDRESS_CLAMP : D3DTADDRESS_WRAP);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, TEST_BIT(effect_definition->effect.primary_map_flags, _shader_effect_map_point_sampled_bit) ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, TEST_BIT(effect_definition->effect.primary_map_flags, _shader_effect_map_point_sampled_bit) ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, TEST_BIT(effect_definition->effect.primary_map_flags, _shader_effect_map_point_sampled_bit) ? D3DTEXF_POINT : D3DTEXF_LINEAR);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+		rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+
+		rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+		if (!g_rasterizer_stencil_in_use)
+		{
+			rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
+		}
+		rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
+		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+		rasterizer_set_framebuffer_blend_function(effect_definition->effect.framebuffer_blend_function);
+		rasterizer_submit_stipple(1.0f);
+		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_effect);
+
+		{
+			real vsh_constants__inverse[VSH_CONSTANTS__INVERSE_XFORM_COUNT][4] =
+			{
+				{ 1.0f, 0.0f, 0.0f, 0.0f },
+				{ 0.0f, 1.0f, 0.0f, 0.0f },
+				{ 0.0f, 0.0f, 1.0f, 0.0f }
+			};
+
+			if (TEST_BIT(geometry_flags, _rasterizer_geometry_viewspace_bit))
+			{
+				vsh_constants__inverse[0][0] = global_window_parameters.projection.view_to_world.forward.i;
+				vsh_constants__inverse[0][1] = global_window_parameters.projection.view_to_world.left.i;
+				vsh_constants__inverse[0][2] = global_window_parameters.projection.view_to_world.up.i;
+				vsh_constants__inverse[0][3] = global_window_parameters.camera.position.x;
+				vsh_constants__inverse[1][0] = global_window_parameters.projection.view_to_world.forward.j;
+				vsh_constants__inverse[1][1] = global_window_parameters.projection.view_to_world.left.j;
+				vsh_constants__inverse[1][2] = global_window_parameters.projection.view_to_world.up.j;
+				vsh_constants__inverse[1][3] = global_window_parameters.camera.position.y;
+				vsh_constants__inverse[2][0] = global_window_parameters.projection.view_to_world.forward.k;
+				vsh_constants__inverse[2][1] = global_window_parameters.projection.view_to_world.left.k;
+				vsh_constants__inverse[2][2] = global_window_parameters.projection.view_to_world.up.k;
+				vsh_constants__inverse[2][3] = global_window_parameters.camera.position.z;
+			}
+
+			g_vertex_shader_constants.set(VSH_CONSTANTS__INVERSE_XFORM_START_INDEX, vsh_constants__inverse, VSH_CONSTANTS__INVERSE_XFORM_COUNT);
+		}
+
+		rasterizer_get_context()->PSSetShader(dynavobgeom_pixel_shaders[_shader_dynavobgeom_legacy], NULL, 0);
+
+		real pixel_shader_constants[5][4];
+
+		memset(pixel_shader_constants, 0, sizeof(pixel_shader_constants));
+
+		/* The second map is never active, so the compiler drops this. That something for it stood here shows only in the order of the comparisons in the setter below; what is set is reconstructed. */
+		if (secondary_map_active)
+		{
+			pixel_shader_constants[0][1] = 1.0f;
+			pixel_shader_constants[0][3] = 1.0f;
+		}
+
+		if (contrast)
+		{
+			pixel_shader_constants[0][0] = 1.0f;
+			pixel_shader_constants[0][1] = 1.0f;
+			pixel_shader_constants[0][2] = 1.0f;
+			pixel_shader_constants[0][3] = 1.0f;
+		}
+
+		if (rasterizer_debug_options.fog_atmosphere && !TEST_BIT(geometry_flags, _rasterizer_geometry_no_fog_bit))
+		{
+			pixel_shader_constants[4][0] = 1.0f;
+			pixel_shader_constants[4][1] = 1.0f;
+			pixel_shader_constants[4][2] = 1.0f;
+			pixel_shader_constants[4][3] = 1.0f;
+
+			switch (effect_definition->effect.framebuffer_blend_function)
+			{
+			case _shader_framebuffer_blend_function_alpha_blend:
+				pixel_shader_constants[1][0] = 1.0f;
+				pixel_shader_constants[1][1] = 1.0f;
+				pixel_shader_constants[1][2] = 1.0f;
+				pixel_shader_constants[1][3] = 1.0f;
+				break;
+			case _shader_framebuffer_blend_function_alpha_multiply_add:
+				pixel_shader_constants[1][0] = 1.0f;
+				pixel_shader_constants[1][1] = 1.0f;
+				pixel_shader_constants[1][2] = 1.0f;
+				pixel_shader_constants[1][3] = 1.0f;
+				pixel_shader_constants[2][0] = 1.0f;
+				pixel_shader_constants[2][1] = 1.0f;
+				pixel_shader_constants[2][2] = 1.0f;
+				pixel_shader_constants[2][3] = 1.0f;
+				break;
+			case _shader_framebuffer_blend_function_multiply:
+			case _shader_framebuffer_blend_function_component_min:
+				pixel_shader_constants[3][0] = 1.0f;
+				pixel_shader_constants[3][1] = 1.0f;
+				pixel_shader_constants[3][2] = 1.0f;
+				pixel_shader_constants[3][3] = 1.0f;
+				break;
+			case _shader_framebuffer_blend_function_double_multiply:
+				pixel_shader_constants[3][0] = 0.5f;
+				pixel_shader_constants[3][1] = 0.5f;
+				pixel_shader_constants[3][2] = 0.5f;
+				pixel_shader_constants[3][3] = 0.5f;
+				break;
+			case _shader_framebuffer_blend_function_add:
+			case _shader_framebuffer_blend_function_subtract:
+			case _shader_framebuffer_blend_function_component_max:
+				break;
+			default:
+				match_vassert(THIS_FILE, 481, false, "### ERROR unsupported framebuffer blend function");
+				break;
+			}
+		}
+
+		long const k_vector_size = sizeof(real) * 4;
+
+		g_pixel_shader_constants.set(0, pixel_shader_constants, sizeof(pixel_shader_constants) / k_vector_size);
+		break;
+	}
+	}
+}

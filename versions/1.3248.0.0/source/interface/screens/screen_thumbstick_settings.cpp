@@ -5,6 +5,7 @@
 #include "cseries/cseries.h"
 #include "input/input.h"
 #include "input/input_abstraction.h"
+#include "input/input_preset_options.h"
 #include "input/input_xbox.h"
 #include "interface/screens/screen_thumbstick_settings.h"
 #include "interface/user_interface_bitmap_block.h"
@@ -166,4 +167,50 @@ void c_thumbstick_settings_edit_list::format_item(c_list_item_widget *item, e_li
 		}
 		text_widget->set_string_from_string_id(string);
 	}
+}
+
+void c_thumbstick_settings_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+	short index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	e_controller_index controller = user_interface_get_edit_player_controller_index();
+	gamepad_input_preferences preferences;
+	long joystick_preset;
+	switch (index)
+	{
+	case 0:
+		joystick_preset = _joystick_preset_standard;
+		break;
+	case 1:
+		joystick_preset = _joystick_preset_south_paw;
+		break;
+	case 2:
+		joystick_preset = _joystick_preset_legacy;
+		break;
+	case 3:
+		joystick_preset = _joystick_preset_legacy_south_paw;
+		break;
+	default:
+		joystick_preset = _joystick_preset_standard;
+		break;
+	}
+	profile->controller_settings.joystick_preset = joystick_preset;
+
+	s_input_preset_options options = { false, 0 };
+	options.initialize(&profile->controller_settings);
+	input_abstraction_controller_settings_to_preferences(&preferences, &profile->controller_settings);
+	input_abstraction_get_default_preferences(
+		&preferences,
+		joystick_preset,
+		profile->controller_settings.button_preset,
+		profile->controller_settings.keyboard_preset,
+		&options,
+		controller,
+		false);
+	input_abstraction_preferences_to_controller_settings(&preferences, &profile->controller_settings);
+	if (m_immediate_save)
+	{
+		user_interface_save_edit_player_profile_nonblocking();
+	}
+	user_interface_go_back(get_channel(), get_render_window());
 }

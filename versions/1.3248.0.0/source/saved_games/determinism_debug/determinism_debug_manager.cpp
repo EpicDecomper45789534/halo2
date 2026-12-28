@@ -218,9 +218,12 @@ char const *g_determinism_log_file_extension = ".ddm";
 
 s_determinism_debug_manager_globals determinism_debug_manager_globals;
 
+template unsigned long const *c_static_flags<24>::get_bits_direct() const;
+template char const *c_static_string<260>::get_string() const;
+
 /* ---------- inline code */
 
-static void determinism_debug_close_log_file(void)
+void determinism_debug_close_log_file(void)
 {
 	if (determinism_debug_manager_globals.log_file.ready_to_write())
 	{
@@ -507,6 +510,27 @@ void determinism_debug_manager_log_reset(void)
 	determinism_debug_manager_globals.settings.log_files_saved = false;
 }
 
+/* the buffer in which the consumers put the item that is written to the log */
+void *determinism_debug_manager_get_item_buffer(void)
+{
+	return determinism_debug_manager_globals.item_buffer;
+}
+
+long determinism_debug_manager_get_item_buffer_size(void)
+{
+	return sizeof(determinism_debug_manager_globals.item_buffer);
+}
+
+/* called after the game state was saved or loaded, the name is a guess */
+void determinism_debug_manager_initialize_for_saved_game(long game_state_proc_flags)
+{
+}
+
+bool determinism_debug_trace_active(void)
+{
+	return determinism_debug_manager_globals.settings.game_state_checksum && determinism_debug_manager_globals.settings.trace;
+}
+
 s_determinism_debug_manager_globals *determinism_debug_manager_get_globals(void)
 {
 	return &determinism_debug_manager_globals;
@@ -681,6 +705,60 @@ void determinism_debug_update_for_game_state(void)
 	c_profile_section_scoped profile(L"debug_manager_update_for_game_state");
 
 	determinism_debug_update_consumers();
+}
+
+/* nothing calls it, the name is a guess */
+void determinism_debug_update_for_tick(void)
+{
+}
+
+void determinism_debug_update_cheats(void)
+{
+	c_profile_section_scoped profile(L"debug_manager_update_cheats");
+
+	if (determinism_debug_checksum_active())
+	{
+		{
+			s_determinism_log_header header;
+
+			header.entry_type = _determinism_log_entry_cheats;
+			header.game_time = game_time_get();
+			random_seed_allow_use();
+			header.random_seed = determinism_debug_get_random_seed();
+			random_seed_disallow_use();
+			determinism_debug_log_data(sizeof(header), &header);
+		}
+
+		{
+			s_determinism_log_cheats cheats;
+			s_determinism_log_cheats *log_cheats = &cheats;
+
+			log_cheats->deathless_player = cheat.deathless_player;
+			log_cheats->valhalla = cheat.valhalla;
+			log_cheats->jetpack = cheat.jetpack;
+			log_cheats->infinite_ammo = cheat.infinite_ammo;
+			log_cheats->bump_possession = cheat.bump_possession;
+			log_cheats->super_jump = cheat.super_jump;
+			log_cheats->reflexive_damage_effects = cheat.reflexive_damage_effects;
+			log_cheats->medusa = cheat.medusa;
+			log_cheats->omnipotent = cheat.omnipotent;
+			log_cheats->controller_enabled = cheat.controller_enabled;
+			log_cheats->bottomless_clip = cheat.bottomless_clip;
+			log_cheats->chevy = cheat.chevy;
+
+			struct
+			{
+				unsigned long checksum;
+			} log;
+
+			log.checksum = hash_constant_size<sizeof(cheats)>(NONE, &cheats);
+			determinism_debug_log_data(sizeof(log), &log);
+			determinism_debug_manager_globals.cheats_checksum = log.checksum;
+
+			unsigned long game_state_checksum = hash_constant_size<sizeof(log)>(determinism_debug_manager_globals.game_state_checksum, &log);
+			determinism_debug_manager_globals.game_state_checksum = game_state_checksum;
+		}
+	}
 }
 
 void determinism_debug_update_havok_memory(void)

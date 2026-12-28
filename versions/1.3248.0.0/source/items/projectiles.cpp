@@ -76,8 +76,15 @@ enum
 
 /* ---------- prototypes */
 
+__forceinline real distance_squared3d(real_point3d const *a, real_point3d const *b);
 void projectile_translate(long projectile_index, real_vector3d *unswept_velocity, bool initial_update, real_point3d *out_collision_point);
 static void projectile_set_action(long projectile_index, short action);
+static void projectile_collision(long projectile_index, collision_result *collision, real_point3d *new_position, real_vector3d *new_velocity, real_vector3d *unswept_velocity, real time_left, long collision_count);
+static void projectile_effect_new(long projectile_index, long definition_index, collision_result *collision, s_effect_creation_data *creation_data, e_effect_deterministic deterministic);
+void h2a2_projectile_collided(long projectile_index, real_point3d const *position);
+static bool projectile_collision_test_line(long projectile_index, real_point3d const *new_position, collision_result *collision_result);
+static void projectile_set_tracer_contrail_index(long projectile_index, long contrail_index);
+static void projectile_get_effects_by_projectile(long projectile_index, real_point3d const *origin, projectile_definition *projectile_definition, e_effect_type effect_type, c_global_material_type material_type, long *base_effect_index, long *sweetener_effect_index, long *secondary_effect_index, long *base_sound_index, long *sweetener_sound_index, long *secondary_sound_index);
 __declspec(noinline) void projectile_adjust_for_angular_velocity_change(long object_index);
 void projectile_calculate_maximum_damage_distance(long projectile_index);
 void projectile_detonate(long projectile_index, bool first_collision, real time_left, bool force_ground);
@@ -86,7 +93,29 @@ s_projectile_material_response_definition const *projectile_definition_find_mate
 void projectile_get_effects(real_point3d const *origin, projectile_definition *projectile_definition, e_effect_type effect_type, c_global_material_type material_type, long *base_effect_index, long *sweetener_effect_index, long *secondary_effect_index, long *base_sound_index, long *sweetener_sound_index, long *secondary_sound_index);
 real projectile_definition_get_velocity_multiplier(long projectile_definition_index, long player_index);
 
+
+bool cache_file_suppresses_weather_callback(void);
+
+/* ---------- classes */
+
+class c_mcc_profile_section_scoped
+{
+public:
+	c_mcc_profile_section_scoped(wchar_t const *name)
+	{
+		profile_enter(name);
+	}
+
+	~c_mcc_profile_section_scoped()
+	{
+		profile_exit();
+	}
+};
+
 /* ---------- globals */
+
+/* takes the place of every effect of a projectile when it is set; the name is ours */
+long g_projectile_effect_override_index = NONE;
 
 static profile_section projectile_action_update = { "projectile_action_update", NONE, true };
 static profile_section projectile_update_c = { "projectile_update_c", NONE, true };
@@ -150,6 +179,103 @@ void projectiles_delete_all(void)
 	}
 }
 
+bool projectile_new(long projectile_index, object_placement_data *data, bool *out_of_memory)
+{
+	projectile_datum *projectile = projectile_get(projectile_index);
+	projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+
+	projectile->projectile.flags.set(_projectile_tracer_bit, true);
+	projectile_targeting_data_new(&projectile->projectile.targeting_data);
+	projectile->projectile.action = _projectile_action_none;
+	projectile->projectile.hit_global_material = k_global_material_type_invalid;
+	projectile->projectile.hit_normal = *global_up3d;
+	projectile->projectile.ignore_object_index = object_get_ultimate_parent(data->creator_object_index);
+	projectile->projectile.damage_scale = 1.0f;
+	projectile->projectile.shot_id = NONE;
+	projectile->projectile.time_of_flight_ticks = 0;
+	projectile->projectile.velocity_scale = projectile_definition_get_velocity_multiplier(projectile->definition_index, data->creator_player_index);
+
+	if (projectile_definition->projectile.guided_angular_velocity_lower_bound == projectile_definition->projectile.guided_angular_velocity_upper_bound)
+	{
+		projectile->projectile.guided_angular_velocity = projectile_definition->projectile.guided_angular_velocity_lower_bound;
+	}
+	else
+	{
+		projectile->projectile.guided_angular_velocity = _real_random_range(get_random_seed_address(), "projectile-angular-velocity", THIS_FILE, 285, projectile_definition->projectile.guided_angular_velocity_lower_bound, projectile_definition->projectile.guided_angular_velocity_upper_bound);
+	}
+
+	{
+		real detonation_time_in_ticks;
+
+		if (projectile_definition->projectile.flags.test(_projectile_detonation_max_time_if_attached_bit))
+		{
+			detonation_time_in_ticks = game_seconds_to_ticks_real(projectile_definition->projectile.detonation_minimum_time);
+		}
+		else if (projectile_definition->projectile.detonation_minimum_time == projectile_definition->projectile.detonation_maximum_time)
+		{
+			detonation_time_in_ticks = game_seconds_to_ticks_real(projectile_definition->projectile.detonation_minimum_time);
+		}
+		else
+		{
+			detonation_time_in_ticks = game_seconds_to_ticks_real(_real_random_range(get_random_seed_address(), "projectile-detonation-time", THIS_FILE, 305, projectile_definition->projectile.detonation_minimum_time, projectile_definition->projectile.detonation_maximum_time));
+		}
+
+		if (detonation_time_in_ticks >= 1.0f)
+		{
+			projectile->projectile.detonation_timer_delta = 1.0f / detonation_time_in_ticks;
+		}
+	}
+
+	{
+		real arming_time_in_ticks = game_seconds_to_ticks_real(projectile_definition->projectile.arming_time);
+
+		if (arming_time_in_ticks >= 1.0f)
+		{
+			projectile->projectile.arming_time_delta = 1.0f / arming_time_in_ticks;
+		}
+	}
+
+	projectile->projectile.tracer_attachment_index_index = NONE;
+	for (short attachment_index = 0; attachment_index < projectile_definition->object.attachments.count; attachment_index++)
+	{
+		object_attachment_definition *attachment = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 332, projectile_definition)->object.attachments, attachment_index, object_attachment_definition);
+
+		if (attachment->type.group_tag == CONTRAIL_DEFINITION_TAG)
+		{
+			projectile->projectile.tracer_attachment_index_index = attachment_index;
+			break;
+		}
+	}
+
+	point_from_line3d((real_point3d *)&projectile->object.translational_velocity, &projectile->object.forward, (projectile->projectile.velocity_scale * projectile_definition->projectile.initial_velocity), (real_point3d *)&projectile->object.translational_velocity);
+	projectile->projectile.last_thrust_speed = projectile->projectile.velocity_scale * projectile_definition->projectile.initial_velocity;
+
+	projectile->projectile.flags.set(_projectile_disable_deceleration_bit, false);
+	projectile->object.flags.set(_object_wholly_under_media_bit, scenario_location_underwater(&projectile->object.location, &projectile->object.bounding_sphere_center, NULL));
+	projectile_adjust_for_angular_velocity_change(projectile_index);
+	projectile_calculate_maximum_damage_distance(projectile_index);
+	projectile->object.flags.set(_object_shadowless_bit, true);
+	projectile->object.flags.set(_object_deleted_when_deactivated_bit, true);
+	projectile->projectile.start_point = data->position;
+	projectile->projectile.weapon_definition_index = NONE;
+
+	if (data->creator_object_index != NONE)
+	{
+		long parent_index = object_get_ultimate_parent(data->creator_object_index);
+		object_header_datum const *parent_header = DATUM_GET(object_header_data, parent_index, object_header_datum);
+
+		if (TEST_FLAG(_object_mask_biped, parent_header->type) && biped_physics_are_localized(parent_index))
+		{
+			projectile->projectile.flags.set(_projectile_has_local_space_velocity_bit, true);
+			projectile->object.physics_flags.set(_object_in_local_physics_bit, object_header_get_datum(parent_header)->object.physics_flags.test(_object_in_local_physics_bit));
+			projectile->object.physics_flags.set(_object_was_in_local_physics_bit, object_header_get_datum(parent_header)->object.physics_flags.test(_object_was_in_local_physics_bit));
+			projectile->object.local_physics_space_object_index = object_header_get_datum(parent_header)->object.local_physics_space_object_index;
+		}
+	}
+
+	return true;
+}
+
 void projectile_targeting_data_new(s_projectile_targeting_data *targeting_data)
 {
 	targeting_data->object_index = NONE;
@@ -166,7 +292,7 @@ void projectile_targeting_data_get_ideal_point(s_projectile_targeting_data const
 	long target_object_index = targeting_data->object_index;
 	object_datum const *target_object = object_get(target_object_index);
 
-	if (*(long const *)&targeting_data->model_target_index == NONE)
+	if (targeting_data->model_target_index == NONE)
 	{
 		unit_get_body_position(target_object_index, ideal_point);
 	}
@@ -175,7 +301,7 @@ void projectile_targeting_data_get_ideal_point(s_projectile_targeting_data const
 		object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, target_object->definition_index);
 		match_assert(THIS_FILE, 418, object_definition);
 		s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
-		s_model_target *target = TAG_BLOCK_GET_ELEMENT(&model_definition->targets, *(long const *)&targeting_data->model_target_index, s_model_target);
+		s_model_target *target = TAG_BLOCK_GET_ELEMENT(&model_definition->targets, targeting_data->model_target_index, s_model_target);
 		match_assert(THIS_FILE, 425, target);
 		object_marker markers[2];
 		long marker_count = object_get_markers_by_string_id(target_object_index, target->marker_name, markers, 2);
@@ -194,6 +320,103 @@ void projectile_targeting_data_get_ideal_point(s_projectile_targeting_data const
 void projectile_targeting_data_get_target_velocity(s_projectile_targeting_data const *targeting_data, real_vector3d *velocity)
 {
 	object_get_velocities(targeting_data->object_index, velocity, NULL);
+}
+
+void projectile_get_target_point(long projectile_index, real_point3d *target_point)
+{
+	projectile_datum const *projectile = projectile_get(projectile_index);
+	projectile_definition const *projectile_definition = projectile_definition_get(projectile->definition_index);
+	real_point3d ideal_point;
+	real estimated_time_to_target = 1.0f;
+	real_vector3d vector_to_target_normalized;
+	real distance_to_target;
+
+	match_assert(THIS_FILE, 465, projectile_targeting_data_valid(&projectile->projectile.targeting_data));
+
+	projectile_targeting_data_get_ideal_point(&projectile->projectile.targeting_data, &ideal_point);
+	vector_from_points3d(&projectile->object.bounding_sphere_center, &ideal_point, &vector_to_target_normalized);
+	distance_to_target = normalize3d(&vector_to_target_normalized);
+
+	if (projectile_definition->projectile.leading_fraction > 0.0f)
+	{
+		real speed = magnitude3d(&projectile->object.translational_velocity);
+
+		if (speed > 0.0001f)
+		{
+			real_vector3d target_velocity;
+			real target_speed;
+			real offset;
+
+			projectile_targeting_data_get_target_velocity(&projectile->projectile.targeting_data, &target_velocity);
+			target_speed = normalize3d(&target_velocity);
+
+			estimated_time_to_target = distance_to_target / speed;
+			estimated_time_to_target = PIN(estimated_time_to_target, 0.0f, MAXIMUM_PROJECTILE_LEADING_TIME);
+
+			offset = target_speed * estimated_time_to_target * projectile_definition->projectile.leading_fraction;
+			offset = PIN(offset, 0.0f, MAXIMUM_PROJECTILE_LEADING_DISTANCE);
+
+			point_from_line3d(&ideal_point, &target_velocity, offset, &ideal_point);
+		}
+	}
+
+	if (projectile_definition->projectile.flags.test(_projectile_do_robotron_steering_bit) && distance_to_target > 0.0001f)
+	{
+		real const time_scale = 6.5f;
+		real const distance_scale = 0.05f;
+		real_vector3d basis;
+		real theta;
+		real radius;
+		real sine_theta;
+		real cosine_theta;
+
+		cross_product3d(global_up3d, &vector_to_target_normalized, &basis);
+		normalize3d(&basis);
+
+		theta = game_time_get_safe_in_seconds() * time_scale;
+		radius = PIN(distance_to_target * distance_scale, 0.0f, MAXIMUM_ROBOTRON_STEERING_RADIUS);
+		sine_theta = sine(theta);
+		cosine_theta = cosine(theta);
+
+		rotate_vector_about_axis(&basis, &vector_to_target_normalized, sine_theta, cosine_theta);
+		scale_vector3d(&basis, radius, &basis);
+		add_vectors3d((real_vector3d *)&ideal_point, &basis, (real_vector3d *)target_point);
+	}
+	else if (!projectile_definition->projectile.flags.test(_projectile_do_not_error_up_steering_bit))
+	{
+		real distance = distance3d(&ideal_point, &projectile->object.bounding_sphere_center);
+		real error_radius;
+
+		if (distance > GUIDED_PROJECTILE_RANGE_OUTER_DISTANCE)
+		{
+			error_radius = GUIDED_PROJECTILE_RANGE_OUTER_RADIUS;
+		}
+		else if (distance > GUIDED_PROJECTILE_RANGE_INNER_DISTANCE)
+		{
+			error_radius = GUIDED_PROJECTILE_RANGE_INNER_RADIUS + (distance - GUIDED_PROJECTILE_RANGE_INNER_DISTANCE) * (GUIDED_PROJECTILE_RANGE_OUTER_RADIUS - GUIDED_PROJECTILE_RANGE_INNER_RADIUS) /
+				(GUIDED_PROJECTILE_RANGE_OUTER_DISTANCE - GUIDED_PROJECTILE_RANGE_INNER_DISTANCE);
+			error_radius = PIN(error_radius, GUIDED_PROJECTILE_RANGE_INNER_RADIUS, GUIDED_PROJECTILE_RANGE_OUTER_RADIUS);
+		}
+		else
+		{
+			error_radius = GUIDED_PROJECTILE_RANGE_INNER_RADIUS;
+		}
+
+		{
+			real_euler_angles2d offset_angles;
+			real_vector3d offset_vector;
+
+			set_real_euler_angles2d(&offset_angles,
+				_pi - 0.5f * _pi * periodic_function_evaluate(_periodic_function_wander, game_ticks_to_seconds((real)((game_time_get() + DATUM_INDEX_TO_IDENTIFIER(projectile_index) * 3) & UNSIGNED_SHORT_MAX)) / GUIDED_PROJECTILE_WANDER_PERIOD),
+				2.0f * _pi * periodic_function_evaluate(_periodic_function_wander, game_ticks_to_seconds((real)((game_time_get() + DATUM_INDEX_TO_IDENTIFIER(projectile_index) * 7) & UNSIGNED_SHORT_MAX)) / GUIDED_PROJECTILE_WANDER_PERIOD));
+			vector3d_from_euler_angles2d(&offset_vector, &offset_angles);
+			point_from_line3d(&ideal_point, &offset_vector, error_radius, target_point);
+		}
+	}
+	else
+	{
+		*target_point = ideal_point;
+	}
 }
 
 void projectile_set_targeting_data(long projectile_object_index, s_projectile_targeting_data *targeting_data)
@@ -239,6 +462,456 @@ bool projectile_update(long projectile_index)
 	match_assert_valid_real_vector3d_axes2(THIS_FILE, 603, &projectile->object.forward, &projectile->object.up);
 
 	return true;
+}
+
+void projectile_translate(long projectile_index, real_vector3d *unswept_velocity, bool initial_update, real_point3d *out_collision_point)
+{
+	projectile_datum *projectile = projectile_get(projectile_index);
+	projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+	match_assert(THIS_FILE, 616, projectile_definition);
+	real time_left = game_tick_length();
+	bool flyby_sound_created = false;
+	short collision_count = 0;
+
+	profile_enter(L"projectile_update");
+	profile_enter(L"projectile_update_a");
+
+	match_assert(THIS_FILE, 625, unswept_velocity!=NULL);
+
+	if (!projectile->projectile.flags.test(_projectile_tracer_bit))
+	{
+		long contrail_index = projectile_get_tracer_contrail_index(projectile_index);
+
+		if (contrail_index != NONE)
+		{
+			contrail_delete(contrail_index);
+		}
+
+		projectile_set_tracer_contrail_index(projectile_index, NONE);
+		projectile->projectile.tracer_attachment_index_index = NONE;
+	}
+
+	projectile->projectile.arming_time += projectile->projectile.arming_time_delta;
+	projectile->projectile.time_of_flight_ticks++;
+
+	{
+		bool update;
+
+		switch (projectile_definition->projectile.detonation_timer_mode)
+		{
+		case _detonation_timer_once_bounced:
+			update = projectile->projectile.flags.test(_projectile_collided_once_on_floor_bit);
+			break;
+		case _detonation_timer_once_bounced_anywhere:
+			update = projectile->projectile.flags.test(_projectile_collided_once_anywhere_bit);
+			break;
+		case _detonation_timer_when_at_rest:
+			update = projectile->projectile.flags.test(_projectile_stopped_after_collision_bit);
+			break;
+		default:
+			update = true;
+			break;
+		}
+
+		if (projectile->projectile.flags.test(_projectile_counting_down_bit) || projectile->projectile.flags.test(_projectile_attached_bit))
+		{
+			update = true;
+		}
+
+		if (update)
+		{
+			if (!projectile->projectile.flags.test(_projectile_counting_down_bit))
+			{
+				projectile->projectile.flags.set(_projectile_counting_down_bit, true);
+			}
+
+			if ((projectile->projectile.detonation_timer += projectile->projectile.detonation_timer_delta) >= 1.0f)
+			{
+				projectile_set_action(projectile_index, _projectile_action_detonate);
+			}
+		}
+	}
+
+	profile_exit();
+	profile_enter(L"projectile_update_b");
+
+	while (time_left > 0.0f
+		&& (projectile->projectile.action == _projectile_action_none
+			|| (projectile->projectile.action == _projectile_action_detonate
+				&& projectile->projectile.arming_time_delta != 0.0f
+				&& projectile->projectile.arming_time < 1.0f))
+		&& !projectile->projectile.flags.test(_projectile_attached_bit)
+		&& !projectile->object.physics_flags.test(_object_at_rest_bit)
+		&& !projectile->projectile.flags.test(_projectile_at_rest_on_early_mover_object_bit)
+		&& projectile->object.parent_object_index == NONE)
+	{
+		profile_enter(L"projectile_inner_update");
+
+		real initial_time_left = time_left;
+		real speed = magnitude3d(&projectile->object.translational_velocity);
+		real_vector3d new_velocity = projectile->object.translational_velocity;
+		real_point3d new_position;
+		real_point3d end_position;
+		collision_result collision;
+		bool collision_valid = false;
+		real gravity;
+		real new_speed = speed;
+		real average_speed = speed;
+		real_vector3d average_velocity = projectile->object.translational_velocity;
+
+		match_assert_valid_real_vector3d(THIS_FILE, 703, &projectile->object.translational_velocity);
+
+		/* how far ahead the first update of a new projectile looks for something to hit; the name is ours */
+		real initial_update_scale = game_is_distributed() ? 100 : 2;
+
+		profile_enter(L"projectile_update_ba");
+
+		if (projectile_targeting_data_valid(&projectile->projectile.targeting_data) && projectile->projectile.guided_angular_velocity > 0.0f)
+		{
+			object_datum *target_object = object_get(projectile->projectile.targeting_data.object_index);
+			real guided_angular_velocity = projectile->projectile.guided_angular_velocity;
+			real_point3d target_point;
+			real_vector3d projectile_to_target;
+			real_vector3d axis;
+
+			if (TEST_FLAG(_object_mask_unit, target_object->object.object_identifier.get_type())
+				&& unit_get(projectile->projectile.targeting_data.object_index)->unit.player_index != NONE)
+			{
+				guided_angular_velocity *= game_difficulty_get_value(_game_difficulty_projectile_guidance_vs_player_scale);
+			}
+
+			projectile_get_target_point(projectile_index, &target_point);
+			vector_from_points3d(&projectile->object.relative_position, &target_point, &projectile_to_target);
+			cross_product3d(&projectile->object.translational_velocity, &projectile_to_target, &axis);
+
+			if ((projectile_definition->projectile.flags.test(_projectile_can_track_behind_itself_bit)
+				|| dot_product3d(&projectile->object.translational_velocity, &projectile_to_target) > 0.0f)
+				&& normalize3d(&axis) > 0.0f)
+			{
+				real angle = guided_angular_velocity * time_left;
+
+				rotate_vector_about_axis(&new_velocity, &axis, sine(angle), cosine(angle));
+
+				if (projectile_definition->projectile.flags.test(_projectile_steering_adjusts_orientation_bit))
+				{
+					real_vector3d forward_vector = projectile_to_target;
+					real_vector3d up_vector = projectile->object.up;
+					real_vector3d right;
+
+					normalize3d(&forward_vector);
+					cross_product3d(&forward_vector, &up_vector, &right);
+					cross_product3d(&right, &forward_vector, &up_vector);
+					normalize3d(&up_vector);
+					object_set_position(projectile_index, NULL, &forward_vector, &up_vector, NULL);
+				}
+			}
+		}
+
+		profile_exit();
+
+		match_vassert(THIS_FILE, 757, valid_real_vector3d(&new_velocity), "projectile velocity is bad after steering.");
+
+		profile_enter(L"projectile_update_bb");
+
+		if (projectile->projectile.flags.test(_projectile_disable_deceleration_bit))
+		{
+		}
+		else if (projectile_definition->projectile.initial_velocity != 0.0f && projectile_definition->projectile.final_velocity != 0.0f)
+		{
+			real new_thrust_speed;
+			real delta_thrust;
+			real_vector3d thrust_vector = projectile->object.forward;
+			real t = (projectile->projectile.thrust_odometer - projectile->projectile.velocity_scale * projectile_definition->projectile.initial_velocity_end_distance)
+				* projectile_definition->projectile.runtime_oo_acceleration_distance;
+
+			t = PIN(t, 0.0f, 1.0f);
+			new_thrust_speed = projectile->projectile.velocity_scale * projectile_definition->projectile.initial_velocity
+				+ t * projectile->projectile.velocity_scale * (projectile_definition->projectile.final_velocity - projectile_definition->projectile.initial_velocity);
+			delta_thrust = new_thrust_speed - projectile->projectile.last_thrust_speed;
+			projectile->projectile.last_thrust_speed = new_thrust_speed;
+			projectile->projectile.thrust_odometer += time_left * new_thrust_speed;
+
+			point_from_line3d((real_point3d *)&new_velocity, &thrust_vector, delta_thrust, (real_point3d *)&new_velocity);
+			new_speed = magnitude3d(&new_velocity);
+			average_velocity.i = (projectile->object.translational_velocity.i + new_velocity.i) * 0.5f;
+			average_velocity.j = (projectile->object.translational_velocity.j + new_velocity.j) * 0.5f;
+			average_velocity.k = (projectile->object.translational_velocity.k + new_velocity.k) * 0.5f;
+			average_speed = (speed + new_speed) * 0.5f;
+
+			if (projectile_definition->projectile.detonation_maximum_range == 0.0f
+				&& projectile_definition->projectile.detonation_maximum_time == 0.0f
+				&& projectile->projectile.odometer >= projectile->projectile.maximum_damage_distance)
+			{
+				projectile_set_action(projectile_index, _projectile_action_disappear);
+			}
+		}
+		else
+		{
+			new_speed = speed;
+			new_velocity = projectile->object.translational_velocity;
+			average_velocity = new_velocity;
+		}
+
+		profile_exit();
+
+		match_vassert(THIS_FILE, 811, valid_real_vector3d(&new_velocity), "projectile velocity is bad after deceleration.");
+
+		profile_enter(L"projectile_update_bc");
+
+		if (projectile->object.flags.test(_object_wholly_under_media_bit))
+		{
+			gravity = global_gravity_get() * projectile_definition->projectile.water_gravity_scale;
+		}
+		else
+		{
+			gravity = global_gravity_get() * projectile_definition->projectile.air_gravity_scale;
+		}
+
+		new_velocity.k = new_velocity.k - (gravity * time_left);
+		average_velocity.k -= 0.5f * gravity * time_left;
+
+		match_vassert(THIS_FILE, 827, valid_real_vector3d(&new_velocity), "projectile velocity is bad after gravity.");
+
+		profile_exit();
+		profile_enter(L"projectile_update_bd");
+
+		{
+			real t;
+
+			if (projectile_definition->projectile.detonation_maximum_range != 0.0f
+				&& average_speed * time_left + projectile->projectile.odometer > projectile_definition->projectile.detonation_maximum_range)
+			{
+				if (average_speed != 0.0f)
+				{
+					t = (projectile_definition->projectile.detonation_maximum_range - projectile->projectile.odometer) / (average_speed * time_left);
+				}
+				else
+				{
+					t = 0.0f;
+				}
+
+				projectile_set_action(projectile_index, _projectile_action_detonate);
+			}
+			else
+			{
+				t = 1.0f;
+			}
+
+			point_from_line3d(&projectile->object.relative_position, &average_velocity, t * time_left, &new_position);
+			end_position = new_position;
+
+			if (initial_update)
+			{
+				point_from_line3d(&projectile->object.relative_position, &average_velocity, t * time_left * initial_update_scale, &end_position);
+			}
+		}
+
+		profile_exit();
+
+		match_assert_valid_real_point3d(THIS_FILE, 865, &new_position);
+		match_assert_valid_real_point3d(THIS_FILE, 866, &end_position);
+
+		collision_log_begin_user(THIS_FILE, 868, _collision_user_projectiles);
+		profile_enter(L"projectile_update_be");
+
+		if (collision_count != MAXIMUM_PROJECTILE_COLLISIONS_PER_UPDATE
+			&& projectile->projectile.action != _projectile_action_disappear
+			&& (collision_valid = true) == true
+			&& projectile_collision_test_line(projectile_index, &end_position, &collision))
+		{
+			if (out_collision_point)
+			{
+				*out_collision_point = collision.point;
+			}
+
+			bool reached = true;
+
+			if (initial_update)
+			{
+				collision.t *= initial_update_scale;
+
+				if (collision.t > 1.0f)
+				{
+					reached = false;
+					collision.t = 1.0f;
+					scenario_location_from_point(&collision.location, &new_position);
+				}
+			}
+
+			projectile->projectile.flags.set(_projectile_collided_once_anywhere_bit, true);
+			time_left *= 1.0f - collision.t;
+
+			if (reached)
+			{
+				real_vector3d delta_velocity;
+
+				subtract_vectors3d(&new_velocity, &projectile->object.translational_velocity, &delta_velocity);
+				point_from_line3d((real_point3d *)&projectile->object.translational_velocity, &delta_velocity, collision.t, (real_point3d *)&new_velocity);
+				new_speed = (new_speed - speed) * collision.t + speed;
+
+				if (collision.plane.n.k > k_bounce_surface_k_threshold)
+				{
+					projectile->projectile.flags.set(_projectile_collided_once_on_floor_bit, true);
+				}
+
+				ai_handle_projectile_impact(projectile_index, collision.object_index);
+				projectile->projectile.ignore_object_index = NONE;
+			}
+
+			collision_count++;
+
+			if (game_is_distributed() && collision_count == 1)
+			{
+				if (collision.type == _collision_result_object &&
+					projectile_definition->projectile.flags.test(_projectile_instantaneous_update_bit) &&
+					!projectile->projectile.flags.test(_projectile_collided_with_simulation_object_bit) &&
+					collision.object_index != NONE &&
+					object_get(collision.object_index)->object.simulation_entity_index != NONE)
+				{
+					projectile->projectile.simulation_collision_object_index = collision.object_index;
+					projectile->projectile.simulation_collision_object_node_index = collision.node_index;
+					projectile->projectile.flags.set(_projectile_collided_with_simulation_object_bit, true);
+				}
+
+				if (projectile_definition->projectile.flags.test(_projectile_instantaneous_update_bit) &&
+					collision.object_index != NONE &&
+					!projectile->projectile.flags.test(_projectile_collided_with_simulation_object_bit) &&
+					object_get(collision.object_index)->object.simulation_entity_index == NONE)
+				{
+					projectile->projectile.flags.set(_projectile_collided_with_local_object_bit, true);
+				}
+			}
+
+			if (reached)
+			{
+				projectile_collision(projectile_index, &collision, &new_position, &new_velocity, unswept_velocity, time_left, collision_count);
+				ai_handle_spatial_effect(projectile_index, &collision.point, _sound_type_weapon_impact, projectile_definition->projectile.impact_noise, 1);
+			}
+		}
+		else
+		{
+			if (collision_count == MAXIMUM_PROJECTILE_COLLISIONS_PER_UPDATE)
+			{
+				projectile_set_action(projectile_index, _projectile_action_detonate);
+			}
+
+			time_left = 0.0f;
+		}
+
+		profile_exit();
+		collision_log_end_user(THIS_FILE, 983);
+		profile_enter(L"projectile_update_bf");
+
+		if (projectile->projectile.flags.test(_projectile_attached_bit))
+		{
+		}
+		else if (collision_valid)
+		{
+			real_vector3d forward_vector = projectile->object.forward;
+			real_vector3d up_vector = projectile->object.up;
+			real_vector3d travel;
+
+			vector_from_points3d(&projectile->object.relative_position, &new_position, &travel);
+			projectile->projectile.odometer += magnitude3d(&travel);
+
+			if (!flyby_sound_created && projectile_definition->projectile.flyby_sound.index != NONE)
+			{
+				for (long user_index = 0; user_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; user_index++)
+				{
+					if (projectile_flyby_sound_try_new(user_index, projectile->object.owner_player_index, projectile_definition->projectile.flyby_sound.index,
+						&projectile->object.relative_position, &travel, &collision.location))
+					{
+						flyby_sound_created = true;
+					}
+				}
+			}
+
+			if (projectile_definition->projectile.flags.test(_projectile_oriented_along_velocity_bit)
+				&& (new_velocity.i != 0.0f || new_velocity.j != 0.0f || new_velocity.k != 0.0f))
+			{
+				forward_vector = new_velocity;
+
+				if (normalize3d(&forward_vector) > 0.0f)
+				{
+					real_vector3d left;
+
+					cross_product3d(&up_vector, &forward_vector, &left);
+					if (normalize3d(cross_product3d(&forward_vector, &left, &up_vector)) == 0.0f)
+					{
+						normalize3d(perpendicular3d(&forward_vector, &up_vector));
+					}
+				}
+				else
+				{
+					forward_vector = projectile->object.forward;
+				}
+
+				rotate_vector_about_axis(&up_vector, &forward_vector, projectile->projectile.rotation_sine, projectile->projectile.rotation_cosine);
+			}
+			else if (projectile->projectile.flags.test(_projectile_has_nonzero_angular_velocity_bit))
+			{
+				rotate_vector_about_axis(&forward_vector, &projectile->projectile.rotation_axis, projectile->projectile.rotation_sine, projectile->projectile.rotation_cosine);
+				rotate_vector_about_axis(&up_vector, &projectile->projectile.rotation_axis, projectile->projectile.rotation_sine, projectile->projectile.rotation_cosine);
+			}
+
+			object_set_position(projectile_index, &new_position, &forward_vector, &up_vector, &collision.location);
+			object_set_velocities(projectile_index, &new_velocity, NULL);
+
+			if (time_left > 0.0f && collision_count != 0)
+			{
+				long contrail_index = projectile_get_tracer_contrail_index(projectile_index);
+
+				if (contrail_index != NONE)
+				{
+					contrail_owner_collision(contrail_index, false, initial_time_left - time_left);
+				}
+			}
+		}
+
+		profile_exit();
+		profile_exit();
+	}
+
+	profile_exit();
+	profile_enter(L"projectile_update_c");
+	profile_enter(L"projectile_action_update");
+
+	switch (projectile->projectile.action)
+	{
+	case _projectile_action_detonate:
+		if (projectile->projectile.arming_time_delta != 0.0f && projectile->projectile.arming_time < 1.0f)
+		{
+			break;
+		}
+
+		if (simulation_query_object_is_predicted(projectile_index))
+		{
+			projectile_set_action(projectile_index, _projectile_action_disappear);
+		}
+		else
+		{
+			projectile_detonate(projectile_index, collision_count == 0, time_left, false);
+		}
+		/* fall through (the original has an empty statement macro here) */
+		do {} while (0);
+	case _projectile_action_disappear:
+		if (simulation_query_object_is_predicted(projectile_index))
+		{
+			object_set_hidden(projectile_index, true);
+		}
+		else
+		{
+			object_delete(projectile_index);
+		}
+		break;
+	}
+
+	profile_exit();
+
+	match_assert_valid_real_vector3d_axes2(THIS_FILE, 1120, &projectile->object.forward, &projectile->object.up);
+
+	profile_exit();
+	profile_exit();
 }
 
 void projectile_initial_update(long projectile_index, real_point3d *out_collision_point)
@@ -594,11 +1267,9 @@ real projectile_estimate_time_to_target(long projectile_definition_index, real t
 }
 
 /* The code of the Anniversary engine shows an effect of its own where a projectile hits something. The names are ours. */
-void (*g_h2a2_projectile_collided)(long projectile_index, long weapon_index, long unit_index, real_vector3d const *velocity, long user_index);
+void (*g_h2a2_projectile_collided)(long projectile_index, long weapon_index, long unit_index, real_point3d const *position, long user_index);
 
-bool cache_file_suppresses_weather_callback(void);
-
-void h2a2_projectile_collided(long projectile_index, real_vector3d const *velocity)
+void h2a2_projectile_collided(long projectile_index, real_point3d const *position)
 {
 	if (g_h2a2_projectile_collided && !cache_file_suppresses_weather_callback())
 	{
@@ -633,7 +1304,7 @@ void h2a2_projectile_collided(long projectile_index, real_vector3d const *veloci
 			{
 				long weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]);
 
-				g_h2a2_projectile_collided(projectile_index, weapon_index, unit_index, velocity, user_index);
+				g_h2a2_projectile_collided(projectile_index, weapon_index, unit_index, position, user_index);
 			}
 		}
 	}
@@ -710,6 +1381,513 @@ static void projectile_set_action(long projectile_index, short action)
 	{
 		projectile->projectile.action = action;
 	}
+}
+
+static void projectile_collision(long projectile_index, collision_result *collision, real_point3d *new_position, real_vector3d *new_velocity, real_vector3d *unswept_velocity, real time_left, long collision_count)
+{
+	profile_enter(L"projectile_collision");
+
+	projectile_datum *projectile = projectile_get(projectile_index);
+	projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+	match_assert(THIS_FILE, 1578, projectile_definition);
+	s_projectile_material_response_definition const *material_response_definition = NULL;
+	c_global_material_type global_material_type = collision->global_material_type;
+	real material_effect_scale = 1.0f;
+	real material_effect_error = 0.0f;
+	real damage_scale;
+	real_vector3d original_direction = *new_velocity;
+	real speed = normalize3d(&original_direction);
+	real velocity_into_surface;
+	real angle_of_incidence;
+	long effects[3] = { NONE, NONE, NONE };
+	long sounds[3] = { NONE, NONE, NONE };
+	short response;
+
+	profile_enter(L"projectile_collision_a");
+
+	if (speed == 0.0f)
+	{
+		original_direction = *global_up3d;
+	}
+
+	if (projectile_definition->projectile.flags.test(_projectile_damage_scales_based_on_distance_bit))
+	{
+		real odometer = (projectile->projectile.odometer + distance3d(&projectile->object.relative_position, &collision->point));
+
+		damage_scale = 1.0f - odometer / projectile->projectile.maximum_damage_distance;
+		damage_scale = PIN(damage_scale * projectile->projectile.damage_scale, 0.0f, 1.0f);
+	}
+	else
+	{
+		damage_scale = projectile->projectile.damage_scale;
+	}
+
+	if (collision->type == _collision_result_object && projectile_definition->projectile.impact_damage.index != NONE)
+	{
+		if (game_is_predicted())
+		{
+			if (collision->object_index != NONE)
+			{
+				object_datum *object = object_get(collision->object_index);
+
+				if (object->object.shield_vitality > 0.0f &&
+					!object->object.damage_flags.test(_object_dead_bit) &&
+					projectile->object.owner_object_index != collision->object_index)
+				{
+					object_definition *object_definition = (::object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+
+					if (object_definition->object.model.index != NONE)
+					{
+						s_model_definition *model_definition = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+
+						if (model_definition->damage_info.count > 0)
+						{
+							s_model_damage_info *damage_info = TAG_BLOCK_GET_ELEMENT(&model_definition->damage_info, 0, s_model_damage_info);
+
+							global_material_type = damage_info->runtime_global_shield_material_type;
+							material_effect_error = object->object.shield_vitality;
+						}
+					}
+				}
+			}
+		}
+		else
+		{
+			s_damage_data damage_data;
+
+			match_assert(THIS_FILE, 1666, collision->object_index!=NONE);
+
+			damage_data_new(&damage_data, projectile_definition->projectile.impact_damage.index);
+			SET_FLAG(damage_data.flags, _damage_from_weapon_bit, true);
+			damage_data.scale = damage_scale;
+			damage_data.damage_reporting_info = damage_reporting_info_build(projectile_definition->projectile.damage_reporting_type, _damage_reporting_modifier_none);
+			damage_data.shot_id = projectile->projectile.shot_id;
+			object_get_damage_owner(projectile_index, &damage_data.damage_owner);
+			damage_data.epicenter = collision->point;
+			damage_data.origin = damage_data.epicenter;
+			damage_data.direction = *new_velocity;
+			normalize3d(&damage_data.direction);
+			object_cause_damage(&damage_data, collision->object_index, collision->node_index, collision->region_index, collision->material_index, &collision->plane.n);
+
+			if (global_get_material(damage_data.global_material_type) != NULL)
+			{
+				global_material_type = damage_data.global_material_type;
+			}
+
+			material_effect_error = damage_data.material_effect_scale;
+		}
+	}
+
+	profile_exit();
+	profile_enter(L"projectile_collision_b");
+
+	projectile->projectile.hit_global_material = global_material_type;
+	projectile->projectile.hit_normal = collision->plane.n;
+	material_response_definition = projectile_definition_find_material_response(projectile_definition, global_material_type);
+
+	velocity_into_surface = -dot_product3d(&collision->plane.n, new_velocity);
+	if (material_response_definition->velocity_noise > 0.0f)
+	{
+		velocity_into_surface -= _real_random_range(get_random_seed_address(), "response-velocity-noise", THIS_FILE, 1703, 0.0f, material_response_definition->velocity_noise);
+	}
+
+	angle_of_incidence = angle_between_vectors3d(&original_direction, &collision->plane.n) - _pi / 2.0f;
+	if (material_response_definition->angle_noise > 0.0f)
+	{
+		angle_of_incidence += _real_random_range(get_random_seed_address(), "response-angle-noise", THIS_FILE, 1710, -material_response_definition->angle_noise, material_response_definition->angle_noise);
+	}
+
+	{
+		bool possible_response = true;
+
+		possible_response = possible_response && material_response_definition->possible_response_chance_fraction > 0.0f;
+
+		if (material_response_definition->possible_response_maximum_angle != 0.0f)
+		{
+			possible_response = possible_response &&
+				angle_of_incidence >= material_response_definition->possible_response_minimum_angle &&
+				angle_of_incidence <= material_response_definition->possible_response_maximum_angle;
+		}
+
+		if (material_response_definition->possible_response_maximum_velocity != 0.0f)
+		{
+			possible_response = possible_response &&
+				speed >= material_response_definition->possible_response_minimum_velocity &&
+				speed <= material_response_definition->possible_response_maximum_velocity;
+		}
+
+		if (TEST_FLAG(material_response_definition->possible_response_flags, _projectile_possible_response_never_against_units_bit))
+		{
+			possible_response = possible_response &&
+				(collision->type != _collision_result_object || !(FLAG(object_get_type(collision->object_index)) & _object_mask_unit));
+		}
+
+		if (TEST_FLAG(material_response_definition->possible_response_flags, _projectile_possible_response_only_against_units_bit))
+		{
+			possible_response = possible_response &&
+				(collision->type == _collision_result_object && (FLAG(object_get_type(collision->object_index)) & _object_mask_unit));
+		}
+
+		if (material_response_definition->possible_response_chance_fraction < 1.0f)
+		{
+			possible_response = possible_response &&
+				_real_random(get_random_seed_address(), "response-chance-fraction", THIS_FILE, 1741) < material_response_definition->possible_response_chance_fraction;
+		}
+
+		if (possible_response)
+		{
+			response = material_response_definition->possible_response;
+		}
+		else
+		{
+			response = material_response_definition->default_response;
+		}
+	}
+
+	{
+		e_effect_type effect_type = _material_effect_none;
+
+		switch (response)
+		{
+		case _projectile_response_detonate:
+			projectile->projectile.flags.set(_projectile_has_created_material_detonation_effect_bit, true);
+			effect_type = _material_effect_impact;
+			break;
+		case _projectile_response_fizzle_ricochet:
+			effect_type = _material_effect_ricochet;
+			break;
+		case _projectile_response_fizzle:
+			effect_type = _material_effect_fizzle;
+			break;
+		case _projectile_response_overpenetrate:
+			effect_type = _material_effect_overpenetrate;
+			break;
+		case _projectile_response_attach:
+			effect_type = _material_effect_attach;
+			break;
+		case _projectile_response_bounce:
+			effect_type = _material_effect_bounce;
+			break;
+		case _projectile_response_bounce_dud:
+			effect_type = _material_effect_ricochet;
+			break;
+		}
+
+		if (effect_type != _material_effect_none)
+		{
+			projectile_get_effects_by_projectile(
+				projectile_index,
+				&collision->point,
+				projectile_definition,
+				effect_type,
+				global_material_type,
+				&effects[0],
+				&effects[1],
+				&effects[2],
+				&sounds[0],
+				&sounds[1],
+				&sounds[2]);
+		}
+	}
+
+	if (!game_is_predicted() &&
+		(collision->type == _collision_result_structure || collision->type == _collision_result_instanced_geometry) &&
+		TEST_FLAG(collision->flags, _collision_surface_breakable_bit))
+	{
+		s_damage_data damage_data;
+
+		damage_data_new(&damage_data, projectile_definition->projectile.impact_damage.index);
+		SET_FLAG(damage_data.flags, _damage_from_weapon_bit, true);
+		damage_data.epicenter = collision->point;
+		damage_data.origin = damage_data.epicenter;
+		damage_data.direction = *new_velocity;
+		normalize3d(&damage_data.direction);
+		damage_data.damage_reporting_info = damage_reporting_info_build(projectile_definition->projectile.damage_reporting_type, _damage_reporting_modifier_none);
+		damage_data.global_material_type = collision->global_material_type;
+		damage_data.material_response = projectile_definition_find_material_response(projectile_definition, collision->global_material_type);
+		damage_data.location = collision->location;
+		damage_data.scale = damage_scale;
+		damage_data.shot_id = projectile->projectile.shot_id;
+		breakable_surface_damage(collision->instanced_geometry_instance_index, collision->breakable_surface_index, &damage_data, collision->surface_index);
+	}
+
+	*new_position = collision->point;
+
+	profile_exit();
+	profile_enter(L"projectile_collision_c");
+
+	if (response == _projectile_response_overpenetrate)
+	{
+		if (collision->type == _collision_result_media)
+		{
+			projectile->object.flags.set(_object_wholly_under_media_bit, !projectile->object.flags.test(_object_wholly_under_media_bit));
+			projectile_calculate_maximum_damage_distance(projectile_index);
+			point_from_line3d(new_position, &collision->plane.n, -0.001f, new_position);
+		}
+		else if (collision->type == _collision_result_object)
+		{
+			scale_vector3d(new_velocity, 1.0f - material_response_definition->penetration_initial_friction, new_velocity);
+			projectile->projectile.ignore_object_index = collision->object_index;
+		}
+		else if (projectile_definition->projectile.detonation_maximum_time != 0.0f)
+		{
+			projectile->projectile.flags.set(_projectile_collided_once_on_floor_bit, true);
+			projectile->projectile.flags.set(_projectile_collided_once_anywhere_bit, true);
+			projectile->projectile.flags.set(_projectile_stopped_after_collision_bit, true);
+			response = _projectile_response_attach;
+		}
+		else
+		{
+			response = _projectile_response_detonate;
+		}
+	}
+
+	if (response == _projectile_response_bounce_dud)
+	{
+		projectile->projectile.damage_scale = 0.0f;
+	}
+
+	if (response == _projectile_response_bounce || response == _projectile_response_bounce_dud)
+	{
+		real_vector3d perpendicular_velocity;
+		real_vector3d parallel_velocity;
+		real_vector3d new_unswept_velocity;
+		real_vector3d new_unswept_velocity_delta;
+
+		component_vectors_from_plane3d(unswept_velocity, &collision->plane, &parallel_velocity, &perpendicular_velocity);
+		new_unswept_velocity.i = ((1.0f - material_response_definition->reflection_parallel_friction) * parallel_velocity.i) - ((1.0f - material_response_definition->reflection_perpendicular_friction) * perpendicular_velocity.i);
+		new_unswept_velocity.j = ((1.0f - material_response_definition->reflection_parallel_friction) * parallel_velocity.j) - ((1.0f - material_response_definition->reflection_perpendicular_friction) * perpendicular_velocity.j);
+		new_unswept_velocity.k = ((1.0f - material_response_definition->reflection_parallel_friction) * parallel_velocity.k) - ((1.0f - material_response_definition->reflection_perpendicular_friction) * perpendicular_velocity.k);
+		subtract_vectors3d(&new_unswept_velocity, unswept_velocity, &new_unswept_velocity_delta);
+		add_vectors3d(new_velocity, &new_unswept_velocity_delta, new_velocity);
+		*unswept_velocity = new_unswept_velocity;
+	}
+	else if (response != _projectile_response_overpenetrate)
+	{
+		*new_velocity = *global_zero_vector3d;
+	}
+
+	profile_exit();
+	profile_enter(L"projectile_collision_d");
+
+	if (material_response_definition->angle_noise > 0.0f)
+	{
+		_random_vector_in_cone3d(get_random_seed_address(), "response-new-angle-noise", THIS_FILE, 1946, new_velocity, 0.0f, material_response_definition->angle_noise, new_velocity);
+	}
+
+	if (material_response_definition->velocity_noise != 0.0f)
+	{
+		real new_velocity_speed = normalize3d(new_velocity);
+
+		if (new_velocity_speed != 0.0f)
+		{
+			scale_vector3d(new_velocity, new_velocity_speed + _real_random_range(get_random_seed_address(), "response-new-velocity-noise", THIS_FILE, 1954, -material_response_definition->velocity_noise, material_response_definition->velocity_noise), new_velocity);
+		}
+	}
+
+	{
+		real velocity_squared = magnitude_squared3d(new_velocity);
+
+		if (response != _projectile_response_attach &&
+			magnitude_squared3d(new_velocity) < projectile_definition->projectile.detonation_minimum_velocity * projectile_definition->projectile.detonation_minimum_velocity)
+		{
+			projectile_set_action(projectile_index, _projectile_action_detonate);
+		}
+
+		if (velocity_squared < 0.1681f)
+		{
+			projectile->projectile.flags.set(_projectile_stopped_after_collision_bit, true);
+
+			if (collision->plane.n.k > k_bounce_surface_k_threshold &&
+				(collision->object_index == NONE || collision->object_index == projectile->object.local_physics_space_object_index))
+			{
+				set_real_vector3d(new_velocity, 0.0f, 0.0f, 0.0f);
+
+				if (collision->object_index == projectile->object.local_physics_space_object_index)
+				{
+					projectile->projectile.flags.set(_projectile_at_rest_on_early_mover_object_bit, true);
+				}
+				else
+				{
+					object_set_at_rest(projectile_index, true);
+				}
+
+				if (projectile_definition->projectile.detonation_maximum_time == 0.0f)
+				{
+					projectile_set_action(projectile_index, _projectile_action_detonate);
+				}
+			}
+		}
+	}
+
+	profile_exit();
+
+	switch (material_response_definition->scale_effects_by)
+	{
+	case _projectile_material_response_scale_effects_by_angle:
+		material_effect_scale = angle_of_incidence * (2.0f / _pi);
+		material_effect_scale = PIN(material_effect_scale, 0.0f, 1.0f);
+		break;
+	case _projectile_material_response_scale_effects_by_damage:
+		material_effect_scale = damage_scale;
+		break;
+	}
+
+	profile_enter(L"projectile_collision_e");
+
+	{
+		s_effect_creation_data creation_data;
+		real_vector3d normalized_direction = original_direction;
+		s_effect_vector effect_vectors[k_common_effect_vector_count];
+		bool projectile_is_local = !simulation_query_object_is_predicted(projectile_index);
+		bool projectile_response_is_detonation = response == _projectile_response_detonate;
+		bool projectile_response_is_attach = response == _projectile_response_attach;
+		bool detonation_timer_started = !projectile->projectile.flags.test(_projectile_counting_down_bit) &&
+			(projectile->projectile.flags.test(_projectile_stopped_after_collision_bit) || response == _projectile_response_attach);
+
+		normalize3d_with_default(&normalized_direction, global_down3d);
+		build_common_effect_vectors(&collision->point, &normalized_direction, &collision->plane.n, effect_vectors);
+
+		material_effect_scale = PIN(material_effect_scale, 0.0f, 1.0f);
+		material_effect_error = PIN(material_effect_error, 0.0f, 1.0f);
+
+		effect_creation_data_initialize(&creation_data);
+		creation_data.scale_a = material_effect_scale;
+		creation_data.scale_b = material_effect_error;
+		creation_data.effect_vector_count = NUMBEROF(effect_vectors);
+		creation_data.effect_vectors = effect_vectors;
+		creation_data.collision = collision;
+
+		if (game_is_authoritative() ||
+			(game_is_predicted() && (projectile_is_local || (!projectile_response_is_detonation && !projectile_response_is_attach))))
+		{
+			if (velocity_into_surface > 0.25f)
+			{
+				c_mcc_profile_section_scoped profile_scope_projectile_collision_effect(L"projectile_collision_effect");
+				bool create_simulation_action = false;
+
+				for (long effect_index_index = 0; effect_index_index < NUMBEROF(effects); effect_index_index++)
+				{
+					long effect_index = effects[effect_index_index];
+
+					if (effect_index != NONE)
+					{
+						projectile_effect_new(projectile_index, effect_index, collision, &creation_data, _effect_not_deterministic);
+						create_simulation_action = true;
+					}
+				}
+
+				if (projectile_definition->projectile.impact_effect.index != NONE && global_material_type != k_global_material_type_invalid)
+				{
+					projectile_effect_new(projectile_index, projectile_definition->projectile.impact_effect.index, collision, &creation_data, _effect_deterministic);
+					create_simulation_action = true;
+				}
+
+				for (long sound_index_index = 0; sound_index_index < NUMBEROF(sounds); sound_index_index++)
+				{
+					long sound_index = sounds[sound_index_index];
+
+					if (sound_index != NONE)
+					{
+						s_sound_location sound_location;
+
+						sound_location.position = collision->point;
+						sound_location.quantized_forward = game_sound_quantize_normal3d(&original_direction);
+						sound_location.translational_velocity = *global_zero_vector3d;
+						sound_location.game_location = collision->location;
+						unattached_impulse_sound_new(sound_index, &sound_location, 1.0f);
+						create_simulation_action = true;
+					}
+				}
+
+				if (detonation_timer_started)
+				{
+					create_simulation_action = true;
+				}
+
+				if (create_simulation_action &&
+					game_is_authoritative() &&
+					projectile->object.simulation_entity_index != NONE &&
+					(projectile_response_is_detonation || projectile_response_is_attach))
+				{
+					simulation_action_projectile_impact(detonation_timer_started, projectile_index, material_effect_scale, material_effect_error, &normalized_direction, collision);
+				}
+			}
+
+			if (!projectile->projectile.flags.test(_projectile_counting_down_bit) &&
+				(projectile->projectile.flags.test(_projectile_stopped_after_collision_bit) || response == _projectile_response_attach))
+			{
+				c_mcc_profile_section_scoped profile_scope_projectile_collision_effect(L"projectile_collision_effect");
+
+				projectile_effect_new(projectile_index, projectile_definition->projectile.detonation_timer_started.index, collision, &creation_data, _effect_deterministic);
+			}
+		}
+	}
+
+	profile_exit();
+	profile_enter(L"projectile_collision_f");
+
+	switch (response)
+	{
+	case _projectile_response_fizzle_ricochet:
+	case _projectile_response_fizzle:
+		projectile_set_action(projectile_index, _projectile_action_disappear);
+		break;
+	case _projectile_response_detonate:
+		projectile_set_action(projectile_index, _projectile_action_detonate);
+		break;
+	case _projectile_response_attach:
+		if (!simulation_query_object_is_predicted(projectile_index))
+		{
+			projectile_attach(
+				projectile_index,
+				collision->type == _collision_result_object ? collision->object_index : NONE,
+				collision->node_index,
+				new_position,
+				&collision->location);
+		}
+		break;
+	case _projectile_response_overpenetrate:
+	case _projectile_response_bounce:
+	case _projectile_response_bounce_dud:
+		break;
+	default:
+		match_halt(THIS_FILE, 2174);
+	}
+
+	profile_exit();
+	profile_exit();
+
+	h2a2_projectile_collided(projectile_index, new_position);
+}
+
+static void projectile_effect_new(long projectile_index, long definition_index, collision_result *collision, s_effect_creation_data *creation_data, e_effect_deterministic deterministic)
+{
+	bool deterministic_value;
+
+	creation_data->definition_index = g_projectile_effect_override_index != NONE ? g_projectile_effect_override_index : definition_index;
+	object_get_damage_owner(projectile_index, &creation_data->damage_owner);
+
+	deterministic_value = false;
+	if (deterministic == _effect_deterministic)
+	{
+		deterministic_value = true;
+	}
+	else
+	{
+		match_assert(THIS_FILE, 2202, deterministic == _effect_not_deterministic);
+	}
+
+	creation_data->flags.set(_effect_creation_create_deterministic_bit, deterministic_value);
+
+	if (collision->type == _collision_result_object)
+	{
+		creation_data->flags.set(_effect_creation_create_attached_bit, true);
+		creation_data->object_index = collision->object_index;
+		creation_data->node_index = collision->node_index;
+	}
+
+	effect_new_from_creation_data(creation_data);
 }
 
 void projectile_adjust_for_angular_velocity_change(long object_index)
@@ -806,6 +1984,76 @@ void projectile_calculate_maximum_damage_distance(long projectile_index)
 	}
 
 	projectile->projectile.maximum_damage_distance = definition_maximum_damage_distance;
+}
+
+static bool projectile_collision_test_line(long projectile_index, real_point3d const *new_position, collision_result *collision_result)
+{
+	bool collided = false;
+
+	profile_enter(L"projectile_collision_test_line");
+
+	projectile_datum *projectile = projectile_get(projectile_index);
+	projectile_definition *projectile_definition = projectile_definition_get(projectile->definition_index);
+
+	unsigned long collision_flags = projectile->projectile.flags.test(_projectile_does_not_collide_with_objects_bit) ?
+		_collision_test_for_projectiles_flags & ~FLAG(_collision_test_objects_bit) :
+		_collision_test_for_projectiles_flags;
+
+	profile_enter(L"projectile_coll_simple");
+	bool collision_simple = collision_test_line(
+		collision_flags,
+		&projectile->object.relative_position,
+		new_position,
+		projectile->projectile.ignore_object_index,
+		projectile_index,
+		collision_result);
+	profile_exit();
+
+	if (collision_simple)
+	{
+		collided = true;
+	}
+	else if (match_assert_return(THIS_FILE, 2369, projectile_definition)->projectile.collision_radius < 0.0001f || projectile->object.owner_player_index == NONE)
+	{
+		collided = false;
+	}
+	else
+	{
+		real_point3d p0_left;
+		real_point3d p1_left;
+		real_point3d p0_right;
+		real_point3d p1_right;
+		real_vector3d left;
+		real_vector3d forward;
+
+		match_assert(THIS_FILE, 2378, projectile_definition);
+		vector_from_points3d(&projectile->object.relative_position, new_position, &forward);
+		if (normalize3d(cross_product3d(global_up3d, &forward, &left)) == 0.0f)
+		{
+			left = *global_left3d;
+		}
+
+		point_from_line3d(&projectile->object.relative_position, &left, (projectile_definition->projectile.collision_radius), &p0_left);
+		point_from_line3d(new_position, &left, (projectile_definition->projectile.collision_radius), &p1_left);
+		point_from_line3d(&projectile->object.relative_position, &left, -projectile_definition->projectile.collision_radius, &p0_right);
+		point_from_line3d(new_position, &left, -projectile_definition->projectile.collision_radius, &p1_right);
+
+		profile_enter(L"projectile_coll_complex");
+		if (collision_test_line(_collision_test_for_projectiles_fat_flags, &p0_left, &p1_left, projectile->projectile.ignore_object_index, NONE, collision_result) ||
+			collision_test_line(_collision_test_for_projectiles_fat_flags, &p0_right, &p1_right, projectile->projectile.ignore_object_index, NONE, collision_result))
+		{
+			collided = true;
+		}
+		else
+		{
+			collided = false;
+		}
+		profile_exit();
+	}
+
+	profile_exit();
+
+	return collided;
 }
 
 void projectile_detonate_external(long projectile_index)
@@ -1300,6 +2548,24 @@ long projectile_get_tracer_contrail_index(long projectile_index)
 	return contrail_index;
 }
 
+static void projectile_set_tracer_contrail_index(long projectile_index, long contrail_index)
+{
+	projectile_datum *projectile = projectile_get(projectile_index);
+
+	if (projectile->projectile.tracer_attachment_index_index != NONE)
+	{
+		long attachment_count;
+		s_object_attachment *attachments = (s_object_attachment *)OBJECT_HEADER_BLOCK_GET_WITH_COUNT(projectile_index, projectile, &match_assert_return(THIS_FILE, 3029, projectile)->object.attachments, sizeof(s_object_attachment), &attachment_count);
+
+		if (projectile->projectile.tracer_attachment_index_index >= 0 &&
+			projectile->projectile.tracer_attachment_index_index < attachment_count)
+		{
+			attachments[projectile->projectile.tracer_attachment_index_index].attachment_type = _object_attachment_type_contrail;
+			attachments[projectile->projectile.tracer_attachment_index_index].attachment_index = contrail_index;
+		}
+	}
+}
+
 s_projectile_material_response_definition const *projectile_definition_find_material_response(projectile_definition *projectile_definition, c_global_material_type root_global_material_type)
 {
 	s_projectile_material_response_definition const *result = NULL;
@@ -1444,6 +2710,68 @@ void projectile_get_effects(real_point3d const *origin, projectile_definition *p
 	{
 		material_effect_find_effects(
 			false,
+			origin,
+			material_effects_index,
+			k_global_material_type_invalid,
+			material_type,
+			effect_type,
+			_small_sweetener,
+			base_sound_index,
+			base_effect_index,
+			sweetener_sound_index,
+			sweetener_effect_index,
+			secondary_sound_index,
+			secondary_effect_index);
+	}
+	else
+	{
+		if (base_effect_index)
+		{
+			*base_effect_index = NONE;
+		}
+		if (sweetener_effect_index)
+		{
+			*sweetener_effect_index = NONE;
+		}
+		if (secondary_effect_index)
+		{
+			*secondary_effect_index = NONE;
+		}
+		if (base_sound_index)
+		{
+			*base_sound_index = NONE;
+		}
+		if (sweetener_sound_index)
+		{
+			*sweetener_sound_index = NONE;
+		}
+		if (secondary_sound_index)
+		{
+			*secondary_sound_index = NONE;
+		}
+	}
+}
+
+static void projectile_get_effects_by_projectile(long projectile_index, real_point3d const *origin, projectile_definition *projectile_definition, e_effect_type effect_type, c_global_material_type material_type, long *base_effect_index, long *sweetener_effect_index, long *secondary_effect_index, long *base_sound_index, long *sweetener_sound_index, long *secondary_sound_index)
+{
+	long material_effects_index = projectile_definition->object.material_effects.index;
+
+	if (material_effects_index != NONE)
+	{
+		bool always_create_effects = false;
+
+		if (projectile_index != NONE)
+		{
+			projectile_datum const *projectile = projectile_get(projectile_index);
+
+			if (game_is_multiplayer() && game_is_authoritative() && projectile->object.simulation_entity_index != NONE)
+			{
+				always_create_effects = true;
+			}
+		}
+
+		material_effect_find_effects(
+			always_create_effects,
 			origin,
 			material_effects_index,
 			k_global_material_type_invalid,

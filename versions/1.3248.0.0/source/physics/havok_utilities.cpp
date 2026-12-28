@@ -569,7 +569,7 @@ public:
 	};
 
 	byte opaque00[0x2B8];
-	GetClosestPointsFunc_layout const (*m_getClosestPointsFunc)[k_maximum_shape_types];
+	hkArray<GetClosestPointsFunc_layout[k_maximum_shape_types]> m_getClosestPointsFunc;
 
 	GetClosestPointsFunc_layout getGetClosestPointsFunc(hkShapeType a, hkShapeType b) const
 	{

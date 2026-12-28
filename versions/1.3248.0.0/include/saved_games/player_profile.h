@@ -257,7 +257,8 @@ struct s_player_profile
 	e_network_game_hopper last_used_hopper;
 	s_player_profile_search search;
 	short unknown2D8;
-	short unknown2DA;
+	bool draw_names_in_default_color; /* of the other players; the name is a guess */
+	byte unknown2DB;
 	c_static_array<e_map_id, k_campaign_difficulty_levels_count> completed_solo_levels;
 	s_controller_settings controller_settings;
 	byte unknown120C[16];

@@ -160,7 +160,9 @@ c_panorama_user_profile *panorama_user_profile_get(void)
 
 /* ---------- xlive.dll */
 
-/* MCC has no Games for Windows - LIVE: these stand in for the functions that the game imported from it. */
+/* MCC has no Games for Windows - LIVE: these stand in for the functions that the game imported from it.
+	They stand in the DLL in the order of their names. Nobody calls some of them any more: where the functions that the Vista game imported
+	fit the places between the others exactly they have those names, the others are called xlive_unused; that name is ours. */
 
 extern "C" unsigned long __stdcall XCancelOverlapped(s_xlive_overlapped *overlapped)
 {
@@ -218,7 +220,32 @@ extern "C" long __stdcall XLiveInitialize(XLIVE_INITIALIZE_INFO *info)
 	return 0;
 }
 
+extern "C" unsigned long __stdcall xlive_unused0(void)
+{
+	return 0;
+}
+
 extern "C" long __stdcall XLiveRegisterDataSection(wchar_t const *name, void *data, unsigned long data_size)
+{
+	return 0;
+}
+
+extern "C" unsigned long __stdcall xlive_unused1(void)
+{
+	return 0;
+}
+
+extern "C" unsigned long __stdcall xlive_unused2(void)
+{
+	return 0;
+}
+
+extern "C" unsigned long __stdcall xlive_unused3(void)
+{
+	return 0;
+}
+
+extern "C" unsigned long __stdcall xlive_unused4(void)
 {
 	return 0;
 }
@@ -233,6 +260,11 @@ extern "C" long __stdcall XLiveUnregisterDataSection(wchar_t const *name)
 }
 
 extern "C" long __stdcall XLiveUpdateSystem(wchar_t const *relaunch_command_line)
+{
+	return 0;
+}
+
+extern "C" long __stdcall XLocatorCreateKey(XNKID *pxnkid, XNKEY *pxnkey)
 {
 	return 0;
 }
@@ -295,6 +327,16 @@ extern "C" dword __stdcall XNetGetEthernetLinkStatus(void)
 	return 0;
 }
 
+extern "C" dword __stdcall XNetGetTitleXnAddr(XNADDR *pxna)
+{
+	return 0;
+}
+
+extern "C" int __stdcall XNetInAddrToXnAddr(in_addr const ina, XNADDR *pxna, XNKID *pxnkid)
+{
+	return 1;
+}
+
 extern "C" int __stdcall XNetQosListen(XNKID const *pxnkid, byte const *pb, unsigned int cb, dword dwBitsPerSec, dword dwFlags)
 {
 	return 0;
@@ -321,6 +363,16 @@ extern "C" int __stdcall XNetQosServiceLookup(dword dwFlags, void *hEvent, XNQOS
 	return 0;
 }
 
+extern "C" int __stdcall XNetRandom(byte *pb, unsigned int cb)
+{
+	return 1;
+}
+
+extern "C" int __stdcall XNetRegisterKey(XNKID const *pxnkid, XNKEY const *pxnkey)
+{
+	return 0;
+}
+
 extern "C" dword __stdcall XNetSetSystemLinkPort(word port)
 {
 	return 0;
@@ -329,6 +381,21 @@ extern "C" dword __stdcall XNetSetSystemLinkPort(word port)
 extern "C" int __stdcall XNetStartup(XNetStartupParams const *params)
 {
 	return 0;
+}
+
+extern "C" int __stdcall XNetUnregisterInAddr(in_addr const ina)
+{
+	return 0;
+}
+
+extern "C" int __stdcall XNetUnregisterKey(XNKID const *pxnkid)
+{
+	return 0;
+}
+
+extern "C" int __stdcall XNetXnAddrToInAddr(XNADDR const *pxna, XNKID const *pxnkid, in_addr *pina)
+{
+	return 1;
 }
 
 extern "C" void *__stdcall XNotifyCreateListener(unsigned __int64 areas)
@@ -342,6 +409,11 @@ extern "C" unsigned long __stdcall XNotifyDelayUI(unsigned long milliseconds)
 }
 
 extern "C" int __stdcall XNotifyGetNext(void *listener, unsigned long notification_filter, unsigned long *notification, size_t *param)
+{
+	return 0;
+}
+
+extern "C" unsigned long __stdcall xlive_unused5(void)
 {
 	return 0;
 }
@@ -382,6 +454,11 @@ extern "C" unsigned long __stdcall XSessionLeaveLocal(void *session_handle, unsi
 }
 
 extern "C" unsigned long __stdcall XSessionLeaveRemote(void *session_handle, unsigned long xuid_count, t_xuid const *xuids, s_xlive_overlapped *overlapped)
+{
+	return 0;
+}
+
+extern "C" unsigned long __stdcall xlive_unused6(void)
 {
 	return 0;
 }

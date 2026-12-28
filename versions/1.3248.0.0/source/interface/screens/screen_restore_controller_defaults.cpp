@@ -66,3 +66,50 @@ void c_restore_controller_defaults_setting_edit_list::format_item(c_list_item_wi
 		text_widget->set_string_from_string_id(string);
 	}
 }
+
+void c_restore_controller_defaults_setting_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+	short absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	bool restore_defaults = false;
+
+	switch (absolute_index)
+	{
+	case _restore_controller_defaults_use_default:
+		restore_defaults = true;
+		break;
+	case _restore_controller_defaults_use_current:
+		restore_defaults = false;
+		break;
+	}
+
+	if (restore_defaults)
+	{
+		if (m_mouse)
+		{
+			profile->controller_settings.mouse_look_sensitivity = k_default_look_sensitivity;
+			profile->controller_settings.keyboard_preset = 0;
+			profile->controller_settings.flags.set(_controller_settings_flag_invert_dual_wield, true);
+			profile->controller_settings.flags.set(_controller_settings_flag_mouse_invert_look, false);
+			profile->controller_settings.flags.set(_controller_settings_flag_mouse_autolevel, false);
+			build_default_controls(profile);
+		}
+		else
+		{
+			profile->controller_settings.look_sensitivity = k_default_look_sensitivity;
+			profile->controller_settings.look_sensitivity_y = k_default_look_sensitivity;
+			profile->controller_settings.flags.set(_controller_settings_flag_invert_look, false);
+			profile->controller_settings.flags.set(_controller_settings_flag_vibration_disabled, false);
+			profile->controller_settings.flags.set(_controller_settings_flag_autolevel, false);
+			profile->controller_settings.button_preset = _button_preset_standard;
+			profile->controller_settings.joystick_preset = _joystick_preset_standard;
+		}
+
+		if (m_immediate_save)
+		{
+			user_interface_save_edit_player_profile_nonblocking();
+		}
+	}
+
+	user_interface_go_back(get_channel(), get_render_window());
+}

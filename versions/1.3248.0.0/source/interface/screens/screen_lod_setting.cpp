@@ -85,3 +85,8 @@ string_id c_lod_edit_list::get_string_id_from_level_of_detail(long level_of_deta
 
 	return _string_id_empty_string;
 }
+
+/* MCC emptied this. */
+void c_lod_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+}

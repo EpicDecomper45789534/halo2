@@ -381,6 +381,20 @@ void c_text_entry_widget_in_game::set_prompt_size(long width, long height)
 	m_prompt.set_bounds(&bounds);
 }
 
+void c_text_entry_widget_in_game::set_ime_enabled(bool ime_enabled)
+{
+	if (!m_ime_enabled_valid || m_ime_enabled != ime_enabled)
+	{
+		m_ime_enabled_valid = true;
+		m_ime_enabled = ime_enabled;
+	}
+}
+
+wchar_t const **text_entry_get_commands(void)
+{
+	return g_text_chat_commands;
+}
+
 c_text_entry_widget::~c_text_entry_widget()
 {
 	g_text_entry_widget_count--;

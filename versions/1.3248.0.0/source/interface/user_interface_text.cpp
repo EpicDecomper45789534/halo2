@@ -1241,6 +1241,14 @@ void parse_variant_name_string(e_utf32 character, c_static_wchar_string<512> *te
 	text->set(g_last_known_session_state.variant_name.get_string());
 }
 
+void parse_hopper_name_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+}
+
+void parse_hopper_description_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
+}
+
 void parse_mapname_string(e_utf32 character, c_static_wchar_string<512> *text)
 {
 	wchar_t const *name = NULL;
@@ -1339,6 +1347,10 @@ void parse_teams_enabled_string(e_utf32 character, c_static_wchar_string<512> *t
 	{
 		user_interface_global_string_get(_string_id_disabled, text);
 	}
+}
+
+void parse_vehicle_set_string(e_utf32 character, c_static_wchar_string<512> *text)
+{
 }
 
 void parse_player_profile_name_string(e_utf32 character, c_static_wchar_string<512> *text)

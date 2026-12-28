@@ -15,6 +15,24 @@ struct s_hash_table_bucket
 	byte user_data[0];
 };
 
+/* The distance of a bucket from the table, 0 for none. The name is ours. */
+struct s_hash_table_bucket_offset
+{
+	void set(void const *table, void const *bucket)
+	{
+		size_t bucket_offset = (size_t)bucket - (size_t)table;
+
+		if (!bucket)
+		{
+			bucket_offset = 0;
+		}
+
+		offset = (long)bucket_offset;
+	}
+
+	long offset;
+};
+
 struct s_hash_table
 {
 	char name[32];
@@ -24,7 +42,7 @@ struct s_hash_table
 	hash_table_hash_function hash_function;
 	hash_table_compare_function compare_function;
 	c_allocation_base *allocation;
-	long free_list_ofs;
+	s_hash_table_bucket_offset free_list;
 	long buckets[1];
 };
 
@@ -94,6 +112,52 @@ static inline long bucket_next_offset(s_hash_table *table, long offset)
 	return offset;
 }
 
+static inline long bucket_free_offset(s_hash_table *table, long offset)
+{
+	s_hash_table_bucket *bucket = bucket_list_head(table, offset);
+
+	if (!offset || !bucket)
+	{
+		return 0;
+	}
+
+	return offset;
+}
+
+/* The original compiles the code of hash_table_reset in two ways: hash_table_new has this one. */
+static inline void hash_table_clear(s_hash_table *table)
+{
+	long size_of_buckets = table->number_of_buckets * sizeof(long);
+
+	{
+		unsigned int size_of_clear = table->maximum_elements * (table->user_data_size + sizeof(s_hash_table_bucket)) + table->number_of_buckets * sizeof(long);
+		void *clear_location = table + 1;
+
+		csmemset(clear_location, 0, size_of_clear);
+	}
+
+	{
+		s_hash_table_bucket *free_list_elements = (s_hash_table_bucket *)((byte *)(table + 1) + size_of_buckets);
+		__int64 free_list_count = table->maximum_elements;
+		size_t bucket_size = table->user_data_size + sizeof(s_hash_table_bucket);
+
+		table->buckets[0] = 0;
+		table->free_list.offset = 0;
+
+		for (__int64 free_list_index = 0; free_list_index < free_list_count; free_list_index++)
+		{
+			s_hash_table_bucket *next_element_to_add = (s_hash_table_bucket *)((byte *)free_list_elements + free_list_index * bucket_size);
+
+			match_assert(THIS_FILE, 194, hash_table_valid_bucket_pointer(table, next_element_to_add));
+
+			next_element_to_add->next_ofs = (long)bucket_copy_offset(table, table->free_list.offset);
+			table->free_list.offset = bucket_offset(table, next_element_to_add);
+		}
+	}
+
+	hash_table_verify(table);
+}
+
 /* ---------- public code */
 
 s_hash_table *hash_table_new(char const *name, size_t user_data_size, long number_of_buckets, long maximum_elements, hash_table_hash_function hash_function, hash_table_compare_function compare_function, char const *source_file, long source_line, c_allocation_base *allocation)
@@ -122,7 +186,7 @@ s_hash_table *hash_table_new(char const *name, size_t user_data_size, long numbe
 		new_hash_table->allocation = allocation;
 	}
 	new_hash_table->user_data_size = user_data_size;
-	hash_table_reset(new_hash_table);
+	hash_table_clear(new_hash_table);
 
 done:
 	return new_hash_table;
@@ -138,7 +202,7 @@ void hash_table_verify(s_hash_table *table)
 		}
 	}
 
-	for (s_hash_table_bucket *current_bucket = bucket_from_offset(table, table->free_list_ofs); current_bucket != NULL; current_bucket = bucket_from_offset(table, current_bucket->next_ofs))
+	for (s_hash_table_bucket *current_bucket = bucket_from_offset(table, table->free_list.offset); current_bucket != NULL; current_bucket = bucket_from_offset(table, current_bucket->next_ofs))
 	{
 		match_assert(THIS_FILE, 124, hash_table_valid_bucket_pointer(table, current_bucket));
 	}
@@ -175,7 +239,7 @@ void hash_table_reset(s_hash_table *table)
 		size_t bucket_size = table->user_data_size + sizeof(s_hash_table_bucket);
 
 		table->buckets[0] = 0;
-		table->free_list_ofs = 0;
+		table->free_list.offset = 0;
 
 		for (__int64 free_list_index = 0; free_list_index < free_list_count; free_list_index++)
 		{
@@ -183,8 +247,8 @@ void hash_table_reset(s_hash_table *table)
 
 			match_assert(THIS_FILE, 194, hash_table_valid_bucket_pointer(table, next_element_to_add));
 
-			next_element_to_add->next_ofs = (long)bucket_copy_offset(table, table->free_list_ofs);
-			table->free_list_ofs = bucket_offset(table, next_element_to_add);
+			next_element_to_add->next_ofs = bucket_free_offset(table, table->free_list.offset);
+			table->free_list.set(table, next_element_to_add);
 		}
 	}
 
@@ -199,13 +263,13 @@ bool hash_table_add(s_hash_table *table, void const *key, void const *in_user_da
 
 	match_assert(THIS_FILE, 215, hash_table_find_internal(table, key) == NULL);
 
-	if (bucket_list_head(table, table->free_list_ofs) != NULL)
+	if (bucket_list_head(table, table->free_list.offset) != NULL)
 	{
 		unsigned long new_element_hash_value = table->hash_function(key);
 		unsigned long target_bucket_index = new_element_hash_value % table->number_of_buckets;
-		s_hash_table_bucket *new_element = bucket_list_head(table, table->free_list_ofs);
+		s_hash_table_bucket *new_element = bucket_list_head(table, table->free_list.offset);
 
-		table->free_list_ofs = (long)bucket_copy_offset(table, new_element->next_ofs);
+		table->free_list.offset = (long)bucket_copy_offset(table, new_element->next_ofs);
 
 		match_assert(THIS_FILE, 227, hash_table_valid_bucket_pointer(table, new_element));
 
@@ -270,8 +334,8 @@ bool hash_table_remove(s_hash_table *table, void const *key)
 				previous_bucket->next_ofs = bucket_next_offset(table, current_bucket->next_ofs);
 			}
 
-			current_bucket->next_ofs = (long)bucket_copy_offset(table, table->free_list_ofs);
-			table->free_list_ofs = bucket_offset(table, current_bucket);
+			current_bucket->next_ofs = (long)bucket_copy_offset(table, table->free_list.offset);
+			table->free_list.offset = bucket_offset(table, current_bucket);
 
 			success = true;
 			break;

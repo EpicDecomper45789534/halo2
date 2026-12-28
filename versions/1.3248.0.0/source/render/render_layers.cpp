@@ -502,3 +502,18 @@ bool render_layer_multisampled(long layer)
 {
 	return render_layer_enabled_bits(layer, g_render_layer_multisample_bits);
 }
+
+long render_layers_multisampled(void)
+{
+	return render_layers_enabled_bits(g_render_layer_multisample_bits);
+}
+
+void render_layer_multisample(char const *render_layer_name, bool enable)
+{
+	render_layer_enable_bits(render_layer_name, enable, &g_render_layer_multisample_bits);
+}
+
+void render_layer_multisample_all(bool enable)
+{
+	render_layer_enable_all_bits(enable, &g_render_layer_multisample_bits);
+}

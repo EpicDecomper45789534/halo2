@@ -281,7 +281,10 @@ void debug_memory_manager_dispose(void)
 		constant_pool_dispose(g_debug_memory_constant_strings);
 		g_debug_memory_constant_strings = NULL;
 	}
-	g_nonheap_table.dispose(THIS_FILE, 344);
+	if (g_nonheap_table.created())
+	{
+		g_nonheap_table.dispose(THIS_FILE, 344);
+	}
 	debug_memory_globals.disposed = true;
 }
 

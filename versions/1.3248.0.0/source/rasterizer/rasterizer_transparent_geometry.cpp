@@ -55,13 +55,6 @@ public:
 	}
 };
 
-template<>
-void c_hash_table<real_plane3d, s_transparent_plane>::dispose(char const *file, long line)
-{
-	hash_table_dispose(m_hash_table, file, line);
-	m_hash_table = NULL;
-}
-
 struct s_rasterizer_transparent_globals
 {
 	long node_count;

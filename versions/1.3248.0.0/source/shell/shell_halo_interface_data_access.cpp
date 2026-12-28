@@ -1,6 +1,7 @@
 #include "mcc/vista.h"
 #include <string.h>
 #include "cseries/cseries.h"
+#include "networking/tools/network_blf.h"
 #include "saved_games/game_variant.h"
 #include "shell/halo_guid.h"
 #include "interface/user_interface_multiplayer_game_settings_group.h"
@@ -8,6 +9,7 @@
 class c_halo2_map_variant;
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\shell\\shell_halo_interface_data_access.cpp"
+#define LEVELS_DATA_ACCESS_FILE "c:\\mcc\\main\\shared\\source\\unifiedsharedlib\\haloshellinterface\\levelsdataaccessenginedefaultbasetemplates.h"
 #define WRAPPED_ARRAYS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\memory\\wrapped_arrays.h"
 #undef memset
 #undef memcpy
@@ -46,33 +48,23 @@ struct s_shida_flags32
 	}
 };
 
-struct s_blf_header
-{
-	byte bytes[0x30];
-};
-
-struct s_blf_chunk_end_of_file_union
-{
-	byte bytes[0x111];
-};
-
 struct s_levels_a_entry
 {
 	byte bytes[0x80];
 };
 
-struct s_levels_a_data
+#pragma pack(push, 1)
+struct s_blf_chunk_campaign
 {
-	byte bytes[0x420];
+	s_blf_chunk_campaign(void);
+	void initialize(void);
+
+	s_blf_header header;
+	byte bytes_00C[0x414];
 	s_levels_a_entry entries[9];
 };
-
-struct s_levels_a_blf
-{
-	s_blf_header header;
-	s_levels_a_data data;
-	s_blf_chunk_end_of_file_union eof;
-};
+static_assert(sizeof(s_blf_chunk_campaign) == 0x8A0);
+#pragma pack(pop)
 
 struct s_levels_b_entry
 {
@@ -85,21 +77,55 @@ struct s_levels_b_flag_item
 	byte pad[7];
 };
 
-struct s_levels_b_data
+#pragma pack(push, 1)
+struct s_blf_chunk_scenario
 {
-	byte bytes_000[0x120];
+	s_blf_chunk_scenario(void);
+	void initialize(void);
+
+	s_blf_header header;
+	unsigned long flags;
+	byte bytes_010[0x110];
 	signed char byte_array[14];
 	byte bytes_12e[2];
 	s_levels_b_entry entries[9];
 	s_levels_b_flag_item flag_items[12];
 };
+static_assert(sizeof(s_blf_chunk_scenario) == 0x3D0);
 
-struct s_levels_b_blf
+/* the chunk goes through a temporary */
+template<typename t_chunk>
+inline t_chunk &blf_chunk_assign(t_chunk &destination, t_chunk source)
 {
-	s_blf_header header;
-	s_levels_b_data data;
-	s_blf_chunk_end_of_file_union eof;
+	return destination = source;
+}
+
+/* a file with one chunk between its first and its last */
+template<typename t_chunk>
+struct s_blf_file_chunks
+{
+	s_blf_file_chunks(void)
+	{
+		start_of_file.initialize();
+		chunk.initialize();
+		end_of_file.initialize();
+		end_of_file.set_total_file_size(sizeof(start_of_file) + sizeof(chunk));
+	}
+
+	s_blf_chunk_start_of_file start_of_file;
+	t_chunk chunk;
+	s_blf_chunk_end_of_file_with_rsa end_of_file;
 };
+
+template<typename t_chunk>
+struct s_blf_file : s_blf_file_chunks<t_chunk>
+{
+	void set_chunk(t_chunk const &value)
+	{
+		blf_chunk_assign(this->chunk, value);
+	}
+};
+#pragma pack(pop)
 
 struct s_halo_interface_flags_11
 {
@@ -120,7 +146,7 @@ struct s_blf_buffer_view
 {
 	byte *data;
 	long size;
-	byte byte_swap;
+	bool byte_swap;
 };
 
 struct s_blf_chunk_query
@@ -146,9 +172,8 @@ struct c_wrapped_byte_array
 	byte *get_range(unsigned __int64 offset, unsigned __int64 size);
 };
 
-long blf_eof_chunk_size(long authentication_type);
-bool blf_read_start_of_file_chunk(byte *buffer, long size, byte *out_byte_swap, unsigned long *out_version);
-bool blf_verify_end_of_file_chunk(byte *buffer, long size, byte byte_swap, byte *eof_buffer, long auth_type);
+bool blf_parse_campaign_buffer(void *data, unsigned long size, s_blf_chunk_campaign **out_campaign, bool *out_must_byte_swap);
+bool blf_parse_scenario_buffer(void *data, unsigned long size, s_blf_chunk_scenario **out_scenario, bool *out_must_byte_swap);
 
 // The interface and method names are inferred from the virtual table at 0x181647b30.
 // Slots 11, 27 and 28 refer directly to this source file in their assertions.
@@ -524,6 +549,11 @@ byte *c_wrapped_byte_array::get_range(unsigned __int64 offset, unsigned __int64 
 class c_levels_a_entries_wrapper
 {
 public:
+	c_levels_a_entries_wrapper(s_levels_a_entry *entries) :
+		m_entries(entries)
+	{
+	}
+
 	virtual long get_count(void);
 	virtual long get_item_size(void);
 	virtual void *get_item(unsigned long index);
@@ -550,7 +580,41 @@ void *c_levels_a_entries_wrapper::get_item(unsigned long index)
 	return NULL;
 }
 
-class c_levels_a_wrapper
+class __declspec(novtable) c_levels_a_interface
+{
+public:
+	virtual void destroy(void) = 0;
+	virtual bool serialize(byte **out_buffer, long *out_size) = 0;
+	virtual void *get_entries(void) = 0;
+	virtual void *v3(void) = 0;
+	virtual long get_chunk_count(void) = 0;
+	virtual void *get_header_ptr(void) = 0;
+	virtual void *get_chunk(unsigned long index) = 0;
+	virtual void finalize(void) = 0;
+};
+
+class __declspec(novtable) c_levels_a_base : public c_levels_a_interface
+{
+public:
+	c_levels_a_base(void) throw() :
+		c_levels_a_interface(),
+		m_data(),
+		m_entries(m_data.entries),
+		m_blf()
+	{
+	}
+
+	void set_data(s_blf_chunk_campaign const &data)
+	{
+		blf_chunk_assign(m_data, data);
+	}
+
+	s_blf_chunk_campaign m_data;
+	c_levels_a_entries_wrapper m_entries;
+	s_blf_file<s_blf_chunk_campaign> m_blf;
+};
+
+class c_levels_a_wrapper : public c_levels_a_base
 {
 public:
 	virtual void destroy(void);
@@ -561,10 +625,6 @@ public:
 	virtual void *get_header_ptr(void);
 	virtual void *get_chunk(unsigned long index);
 	virtual void finalize(void);
-
-	s_levels_a_data m_data;
-	c_levels_a_entries_wrapper m_entries;
-	s_levels_a_blf m_blf;
 };
 
 static_assert(sizeof(c_levels_a_wrapper) == 0x12a0, "c_levels_a_wrapper");
@@ -620,9 +680,19 @@ void *c_levels_a_wrapper::get_chunk(unsigned long index)
 	return NULL;
 }
 
+void c_levels_a_wrapper::finalize(void)
+{
+	m_blf.set_chunk(m_data);
+}
+
 class c_levels_b_entries_wrapper
 {
 public:
+	c_levels_b_entries_wrapper(s_levels_b_entry *entries) :
+		m_entries(entries)
+	{
+	}
+
 	virtual long get_count(void);
 	virtual long get_item_size(void);
 	virtual void *get_item(unsigned long index);
@@ -649,9 +719,34 @@ void *c_levels_b_entries_wrapper::get_item(unsigned long index)
 	return NULL;
 }
 
-class c_levels_b_flag_item_wrapper
+class __declspec(novtable) c_levels_b_flag_item_base
 {
 public:
+	c_levels_b_flag_item_base(byte *flag) :
+		m_flag_ptr(flag)
+	{
+	}
+
+	virtual s_halo_interface_flag_out get_flags(void) = 0;
+	virtual void set_flags(s_halo_interface_flag_out flags) = 0;
+	virtual long v2(void) = 0;
+	virtual void *v3(void) = 0;
+	virtual long v4(void) = 0;
+	virtual long v5(void) = 0;
+	virtual long v6(void) = 0;
+	virtual bool v7(void) = 0;
+
+	byte *m_flag_ptr;
+};
+
+class c_levels_b_flag_item_wrapper : public c_levels_b_flag_item_base
+{
+public:
+	c_levels_b_flag_item_wrapper(byte *flag) :
+		c_levels_b_flag_item_base(flag)
+	{
+	}
+
 	virtual s_halo_interface_flag_out get_flags(void);
 	virtual void set_flags(s_halo_interface_flag_out flags);
 	virtual long v2(void);
@@ -660,9 +755,33 @@ public:
 	virtual long v5(void);
 	virtual long v6(void);
 	virtual bool v7(void);
-
-	byte *m_flag_ptr;
 };
+
+/* the bit of a flag in the interface; the names are ours */
+static inline long halo_interface_flag_bit(long flag)
+{
+	switch (flag)
+	{
+	case 0:
+		return 0;
+	default:
+		return NONE;
+	}
+}
+
+s_halo_interface_flag_out c_levels_b_flag_item_wrapper::get_flags(void)
+{
+	s_halo_interface_flag_out flags;
+	byte *bits = &flags.bits;
+
+	*bits = 0;
+	if (*m_flag_ptr)
+	{
+		*bits |= FLAG(halo_interface_flag_bit(0));
+	}
+
+	return flags;
+}
 
 void c_levels_b_flag_item_wrapper::set_flags(s_halo_interface_flag_out flags)
 {
@@ -699,7 +818,66 @@ bool c_levels_b_flag_item_wrapper::v7(void)
 	return false;
 }
 
-class c_levels_b_wrapper
+class __declspec(novtable) c_levels_b_interface
+{
+public:
+	virtual void destroy(void) = 0;
+	virtual bool serialize(byte **out_buffer, long *out_size) = 0;
+	virtual void *get_entries(void) = 0;
+	virtual void *v3(void) = 0;
+	virtual long get_flag_item_count(void) = 0;
+	virtual long get_byte_count(void) = 0;
+	virtual long v6(void) = 0;
+	virtual void *get_ptr_18(void) = 0;
+	virtual s_halo_interface_flags_11 get_flags_11(void) = 0;
+	virtual void set_flags_11(s_halo_interface_flags_11 flags) = 0;
+	virtual void *get_flag_item(unsigned long index) = 0;
+	virtual void *get_ptr_28(void) = 0;
+	virtual long get_byte(long index) = 0;
+	virtual bool set_byte(long index, signed char value) = 0;
+	virtual long v14(void) = 0;
+	virtual long v15(void) = 0;
+	virtual void finalize(void) = 0;
+};
+
+class __declspec(novtable) c_levels_b_base : public c_levels_b_interface
+{
+public:
+	c_levels_b_base(void) throw() :
+		c_levels_b_interface(),
+		m_data(),
+		m_entries(m_data.entries),
+		m_blf(),
+		m_flag_items
+		{
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[0].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[1].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[2].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[3].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[4].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[5].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[6].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[7].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[8].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[9].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[10].value),
+			c_levels_b_flag_item_wrapper(&m_data.flag_items[11].value)
+		}
+	{
+	}
+
+	void set_data(s_blf_chunk_scenario const &data)
+	{
+		blf_chunk_assign(m_data, data);
+	}
+
+	s_blf_chunk_scenario m_data;
+	c_levels_b_entries_wrapper m_entries;
+	s_blf_file<s_blf_chunk_scenario> m_blf;
+	c_levels_b_flag_item_wrapper m_flag_items[k_levels_b_flag_item_count];
+};
+
+class c_levels_b_wrapper : public c_levels_b_base
 {
 public:
 	virtual void destroy(void);
@@ -719,11 +897,6 @@ public:
 	virtual long v14(void);
 	virtual long v15(void);
 	virtual void finalize(void);
-
-	s_levels_b_data m_data;
-	c_levels_b_entries_wrapper m_entries;
-	s_levels_b_blf m_blf;
-	c_levels_b_flag_item_wrapper m_flag_items[k_levels_b_flag_item_count];
 };
 
 static_assert(sizeof(c_levels_b_wrapper) == 0x9c0, "c_levels_b_wrapper");
@@ -841,6 +1014,11 @@ long c_levels_b_wrapper::v14(void)
 long c_levels_b_wrapper::v15(void)
 {
 	return 0;
+}
+
+void c_levels_b_wrapper::finalize(void)
+{
+	m_blf.set_chunk(m_data);
 }
 
 class c_default_variant_wrapper
@@ -967,7 +1145,7 @@ long c_blf_data_access::read_start_of_file(s_blf_buffer_view const *buffer, unsi
 	else
 	{
 		unsigned long version = 0;
-		if (!blf_read_start_of_file_chunk(buffer->data, buffer->size, const_cast<byte *>(&buffer->byte_swap), &version))
+		if (!blf_read_start_of_file_chunk(buffer->data, buffer->size, (byte *)&buffer->byte_swap, &version))
 		{
 			result = 4;
 		}
@@ -980,6 +1158,178 @@ long c_blf_data_access::read_start_of_file(s_blf_buffer_view const *buffer, unsi
 			result = 0;
 		}
 	}
+	return result;
+}
+
+long c_blf_data_access::find_chunk(s_blf_buffer_view const *buffer, s_blf_chunk_query const *query, s_blf_chunk_ref *out_chunk, byte *out_unknown)
+{
+	long result;
+
+	if (out_chunk != NULL)
+	{
+		memset(out_chunk, 0, sizeof(*out_chunk));
+	}
+	if (out_unknown != NULL)
+	{
+		*out_unknown = false;
+	}
+
+	if (!blf_buffer_view_is_valid(buffer))
+	{
+		result = 3;
+	}
+	else if (query != NULL)
+	{
+		long chunk_size = 0;
+		byte *chunk_data = NULL;
+		long chunk_data_size = 0;
+		short version_minor = 0;
+		bool eof_chunk = false;
+
+		if (!blf_read_for_known_chunk(buffer->data, buffer->size, buffer->byte_swap, query->type, query->version, &chunk_size, &chunk_data, &chunk_data_size, &version_minor, &eof_chunk))
+		{
+			result = 4;
+		}
+		else if (chunk_data == NULL)
+		{
+			result = 5;
+		}
+		else
+		{
+			if (out_chunk != NULL)
+			{
+				out_chunk->type = chunk_size;
+				out_chunk->offset = (long)(chunk_data - buffer->data);
+				out_chunk->size = chunk_data_size;
+				out_chunk->version = version_minor;
+			}
+			result = 0;
+		}
+	}
+	else
+	{
+		result = 3;
+	}
+
+	return result;
+}
+
+long c_blf_data_access::find_chunk_by_type(s_blf_buffer_view const *buffer, s_blf_chunk_query const *query, s_blf_chunk_ref *out_chunk, byte *out_unknown)
+{
+	long result;
+
+	if (out_chunk != NULL)
+	{
+		memset(out_chunk, 0, sizeof(*out_chunk));
+	}
+	if (out_unknown != NULL)
+	{
+		*out_unknown = false;
+	}
+
+	if (!blf_buffer_view_is_valid(buffer))
+	{
+		result = 3;
+	}
+	else if (query != NULL)
+	{
+		long chunk_size = 0;
+		byte *chunk_data = NULL;
+		long chunk_data_size = 0;
+		short version_minor = 0;
+		bool eof_chunk = false;
+
+		if (!blf_find_chunk(buffer->data, buffer->size, buffer->byte_swap, query->type, query->version, &chunk_size, &chunk_data, &chunk_data_size, &version_minor, &eof_chunk))
+		{
+			result = 4;
+		}
+		else if (chunk_data == NULL)
+		{
+			result = 5;
+		}
+		else
+		{
+			if (out_chunk != NULL)
+			{
+				out_chunk->type = chunk_size;
+				out_chunk->offset = (long)(chunk_data - buffer->data);
+				out_chunk->size = chunk_data_size;
+				out_chunk->version = version_minor;
+			}
+			result = 0;
+		}
+	}
+	else
+	{
+		result = 3;
+	}
+
+	return result;
+}
+
+long c_blf_data_access::find_end_of_file(s_blf_buffer_view const *buffer, s_blf_chunk_query const *query, s_blf_chunk_ref *out_chunk, long *out_eof_offset, byte *out_unknown)
+{
+	long result;
+
+	if (out_chunk != NULL)
+	{
+		memset(out_chunk, 0, sizeof(*out_chunk));
+	}
+	if (out_eof_offset != NULL)
+	{
+		*out_eof_offset = NONE;
+	}
+	if (out_unknown != NULL)
+	{
+		*out_unknown = false;
+	}
+
+	if (!blf_buffer_view_is_valid(buffer))
+	{
+		result = 3;
+	}
+	else if (query != NULL ? out_chunk != NULL : true)
+	{
+		long chunk_size = 0;
+		byte *chunk_data = NULL;
+		long chunk_data_size = 0;
+		short version_minor = 0;
+		byte *eof_chunk = NULL;
+		long authentication_type = 0;
+
+		if (!blf_find_chunk_and_eof(c_blf_buffer(buffer->data, buffer->size), query != NULL ? query->type : NONE, query != NULL ? query->version : NONE, (bool *)&buffer->byte_swap, &chunk_size, &chunk_data, &chunk_data_size, &version_minor, &eof_chunk, &authentication_type))
+		{
+			result = 4;
+		}
+		else if (query != NULL && chunk_data == NULL)
+		{
+			result = 5;
+		}
+		else
+		{
+			if (out_chunk != NULL)
+			{
+				out_chunk->type = chunk_size;
+				out_chunk->offset = (long)(chunk_data - buffer->data);
+				out_chunk->size = chunk_data_size;
+				out_chunk->version = version_minor;
+			}
+			if (out_eof_offset != NULL)
+			{
+				*out_eof_offset = (long)(eof_chunk - buffer->data);
+			}
+			if (out_unknown != NULL)
+			{
+				*out_unknown = (byte)authentication_type;
+			}
+			result = 0;
+		}
+	}
+	else
+	{
+		result = 3;
+	}
+
 	return result;
 }
 
@@ -1021,6 +1371,64 @@ long c_blf_data_access::get_eof_auth_data_size(signed char auth_type)
 	return -1;
 }
 
+#pragma strict_gs_check(push, on)
+c_levels_a_wrapper *campaign_data_access_read(void *buffer, long size)
+{
+	c_levels_a_wrapper *result = NULL;
+	bool mustByteSwap = false;
+
+	if (buffer == NULL)
+	{
+		if (size == 0)
+		{
+			result = new c_levels_a_wrapper();
+		}
+	}
+	else
+	{
+		s_blf_chunk_campaign *chunk;
+		if (blf_parse_campaign_buffer(buffer, size, &chunk, &mustByteSwap))
+		{
+			match_assert(LEVELS_DATA_ACCESS_FILE, 654, !mustByteSwap);
+			if (!mustByteSwap)
+			{
+				result = new c_levels_a_wrapper();
+				result->set_data(*chunk);
+			}
+		}
+	}
+	return result;
+}
+
+c_levels_b_wrapper *scenario_data_access_read(void *buffer, long size)
+{
+	c_levels_b_wrapper *result = NULL;
+	bool mustByteSwap = false;
+
+	if (buffer == NULL)
+	{
+		if (size == 0)
+		{
+			result = new c_levels_b_wrapper();
+		}
+	}
+	else
+	{
+		s_blf_chunk_scenario *chunk;
+		if (blf_parse_scenario_buffer(buffer, size, &chunk, &mustByteSwap))
+		{
+			match_assert(LEVELS_DATA_ACCESS_FILE, 786, !mustByteSwap);
+			if (!mustByteSwap)
+			{
+				result = new c_levels_b_wrapper();
+				result->set_data(*chunk);
+			}
+		}
+	}
+	return result;
+}
+#pragma strict_gs_check(pop)
+
 // The two factories at 0x1800cd290 and 0x1800cd370 both install the variant
 // vtable above. Their own slots are in the interface at 0x181647f38.
 class c_halo2_data_access
@@ -1036,8 +1444,8 @@ public:
 	virtual void *unknown7();
 	virtual bool unknown8();
 	virtual c_blf_data_access *create_blf_data_access();
-	virtual void unknown10();
-	virtual void unknown11();
+	virtual c_levels_a_wrapper *read_campaign(void *buffer, long size);
+	virtual c_levels_b_wrapper *read_scenario(void *buffer, long size);
 	virtual bool unknown12();
 	virtual long get_engine_type(long game_type) const;
 	virtual long map_variant_kind(signed char kind);
@@ -1083,6 +1491,18 @@ c_blf_data_access *c_halo2_data_access::create_blf_data_access()
 {
 	return new c_blf_data_access();
 }
+
+#pragma strict_gs_check(push, on)
+c_levels_a_wrapper *c_halo2_data_access::read_campaign(void *buffer, long size)
+{
+	return campaign_data_access_read(buffer, size);
+}
+
+c_levels_b_wrapper *c_halo2_data_access::read_scenario(void *buffer, long size)
+{
+	return scenario_data_access_read(buffer, size);
+}
+#pragma strict_gs_check(pop)
 
 bool c_halo2_data_access::unknown12()
 {

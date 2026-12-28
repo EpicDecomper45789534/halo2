@@ -73,3 +73,34 @@ void c_auto_level_setting_edit_list::format_item(c_list_item_widget *item, e_lis
 		text_widget->set_string_from_string_id(string);
 	}
 }
+
+void c_auto_level_setting_edit_list::setting_selected(s_event_record *const &event, long const &datum_index)
+{
+	short index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index);
+	s_player_profile *profile = user_interface_get_edit_player_profile();
+	bool state;
+	switch (index)
+	{
+	case _auto_level_setting_on:
+		state = true;
+		break;
+	case _auto_level_setting_off:
+		state = false;
+		break;
+	default:
+		state = false;
+		break;
+	}
+
+	/* c_flags_no_init::set makes its mask from a signed number, this function from an unsigned one */
+	long flag = m_mouse ? _controller_settings_flag_mouse_autolevel : _controller_settings_flag_autolevel;
+	unsigned long &flags = reinterpret_cast<unsigned long &>(profile->controller_settings.flags);
+
+	flags = state ? flags | (1ul << flag) : flags & ~(1ul << flag);
+
+	if (m_immediate_save)
+	{
+		user_interface_save_edit_player_profile_nonblocking();
+	}
+	user_interface_go_back(get_channel(), get_render_window());
+}

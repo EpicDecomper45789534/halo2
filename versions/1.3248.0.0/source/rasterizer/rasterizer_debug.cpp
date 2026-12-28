@@ -26,6 +26,7 @@
 
 /* ---------- constants */
 
+#undef memset
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\rasterizer_debug.cpp"
 
 #define SCALE_AND_OFFSET(value, scale, offset) ((value) * (scale) + (offset))
@@ -203,6 +204,11 @@ void rasterizer_debug_point(real_point3d const *point, real size, real_argb_colo
 	set_real_point3d(&p0, point->x, point->y, point->z - size);
 	set_real_point3d(&p1, point->x, point->y, point->z + size);
 	rasterizer_debug_line(&p0, &p1, color, color);
+}
+
+void rasterizer_debug_string_reset(void)
+{
+	memset(&rasterizer_debug_string_globals, 0, sizeof(rasterizer_debug_string_globals));
 }
 
 void rasterizer_debug_string_append(char const *string)

@@ -3,6 +3,7 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include <windows.h>
 
 /* The singing of the loading screen. MCC does not start it any more. The names are those of vista/, where
 	only monk_data_decompressed_size_in_bytes is the original's. */
@@ -23,6 +24,8 @@ long xbox_adpcm_decompress(void const *compressed_data, long compressed_size, vo
 /* Xbox ADPCM, one channel. The sound itself is not part of this source. */
 static byte const monk_data[k_monk_data_size] = { 0 };
 
+static HANDLE monk_event;
+static HANDLE monk_thread_handle;
 static long monk_master_volume;
 
 /* ---------- public code */
@@ -38,6 +41,18 @@ long monk_data_decompressed_size_in_bytes(void)
 
 void monks_start(void)
 {
+}
+
+/* the voices themselves are gone; only the thread is left */
+void monks_stop(void)
+{
+	if (monk_thread_handle)
+	{
+		SetEvent(monk_event);
+		WaitForSingleObject(monk_thread_handle, INFINITE);
+		CloseHandle(monk_thread_handle);
+		monk_thread_handle = NULL;
+	}
 }
 
 void monks_set_volume(real volume)

@@ -103,11 +103,11 @@ void c_multiplayer_video_settings_list::item_selected(s_event_record *const &eve
 
 		switch (datum->value)
 		{
-		case _multiplayer_video_settings_menu_item_display_mode:
-			setup_parameters.m_load_function = c_screen_display_mode_menu::load_for_in_game;
-			break;
 		case _multiplayer_video_settings_menu_item_resolution:
 			setup_parameters.m_load_function = c_screen_resolution_menu::load_for_in_game;
+			break;
+		case _multiplayer_video_settings_menu_item_display_mode:
+			setup_parameters.m_load_function = c_screen_display_mode_menu::load_for_in_game;
 			break;
 		case _multiplayer_video_settings_menu_item_brightness_level:
 			setup_parameters.m_load_function = c_screen_brightness_level_menu::load_for_in_game;

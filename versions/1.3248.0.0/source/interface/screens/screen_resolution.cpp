@@ -57,7 +57,7 @@ void c_resolution_edit_list::initialize()
 	}
 }
 
-void c_resolution_edit_list::get_resolution_string(long resolution_index, wchar_t *string, unsigned long string_count)
+void c_resolution_edit_list::get_resolution_string(long resolution_index, wchar_t *string, size_t string_count)
 {
 	swprintf_s(string, string_count, L"%dx%d", rasterizer_settings_get_resolution_width(resolution_index), rasterizer_settings_get_resolution_height(resolution_index));
 }

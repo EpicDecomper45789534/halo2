@@ -43,7 +43,8 @@ void profile_exit(void);
 enum
 {
 	k_maximum_visible_weather_systems = 16,
-	MAXIMUM_WEATHER_POLYHEDRA_PER_STRUCTURE = 32
+	MAXIMUM_WEATHER_POLYHEDRA_PER_STRUCTURE = 32,
+	k_weather_max_vertices = 16384
 };
 
 /* What the callback of the background plates is asked for. */
@@ -84,7 +85,9 @@ static __forceinline real f_random_01_inline(void)
 
 struct s_weather_particle_vertex
 {
-	real_vector4d position;
+	real_point3d position;
+	real w;
+	real_point2d texture_coordinates;
 	pixel32 color;
 };
 
@@ -92,6 +95,7 @@ struct s_weather_particle_vertex
 
 static bool point_in_polyhydron(structure_weather_polyhedron *polyhedron, real_point3d const *point);
 static unsigned long FtoDW(real value);
+real render_projection_sphere_diameter_in_pixels(render_projection const *projection, real_point3d const *point, real radius, bool adjust_for_viewport);
 void rasterizer_fullscreen_quad_set_viewport_texture(real_rectangle2d const *bounds, real_point2d const *location, real_vector4d *output);
 
 /* ---------- globals */
@@ -902,8 +906,7 @@ bool c_particle_system_lite::render()
 	rasterizer_profile_insert_section_begin("weather particles", NULL);
 
 	bool success = true;
-	bool is_rain = m_type == _weather_particle_type_rain;
-	real_vector3d camera_forward;
+	short type = m_type;
 
 	if (geometry_cache_block_load(&m_block_info))
 	{
@@ -913,7 +916,7 @@ bool c_particle_system_lite::render()
 		rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_weather_particles, 0, 0);
 		rasterizer_setup_windows_vertex_shader_constants(false, global_window_parameters.camera, global_window_parameters.projection, global_rasterizer_state.rasterizer_target);
 
-		if (!is_rain)
+		if (type != _weather_particle_type_rain)
 		{
 			rasterizer_submit_renderstate(D3DRS_POINTSPRITEENABLE, TRUE);
 			rasterizer_submit_renderstate(D3DRS_POINTSCALEENABLE, TRUE);
@@ -921,10 +924,12 @@ bool c_particle_system_lite::render()
 			rasterizer_submit_renderstate(D3DRS_POINTSCALE_B, FtoDW(0.0f));
 			rasterizer_submit_renderstate(D3DRS_POINTSCALE_C, FtoDW(1.0f));
 		}
-		else
-		{
-			camera_forward = global_window_parameters.camera.forward;
-		}
+
+		real_matrix3x3 facing;
+
+		facing.up = global_window_parameters.camera.up;
+		negate_vector3d(&global_window_parameters.camera.forward, &facing.forward);
+		cross_product3d(&facing.up, &facing.forward, &facing.left);
 
 		unsigned long minimum_alpha = (long)(m_minimum_opacity * 256.0f) << 24;
 		unsigned long maximum_alpha = (long)(m_maximum_opacity * 256.0f) << 24;
@@ -939,69 +944,166 @@ bool c_particle_system_lite::render()
 		rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
 		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 
-		if (!is_rain)
+		if (type != _weather_particle_type_rain)
 		{
 			rasterizer_set_texture_direct(3, m_sprites_bitmap.index, 0, 0.0f);
 		}
 
 		long player_window_count = _tmpl_PIN<long>(players_user_active_count(), 1, k_number_of_users);
-		match_assert(THIS_FILE, 1360, player_window_count == 1);
 		long particle_count = data->particles.count / player_window_count;
-		long vertex_count = (is_rain ? 3 : 1) * particle_count;
-		s_weather_particle_vertex *vertices = new s_weather_particle_vertex[vertex_count];
-		long vertex_index = 0;
+		long first_particle_index = global_window_parameters.window_index * particle_count;
+		s_weather_particle_vertex *vertices = new s_weather_particle_vertex[6 * particle_count];
+		long used_vertices = 0;
 
-		for (long particle_index = 0; particle_index < particle_count; particle_index++)
+		/* the sizes on the screen are kept between these two */
+		real minimum_size_in_pixels = (real)(global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0) / 480.0f;
+		real maximum_size_in_pixels = minimum_size_in_pixels * 64.0f;
+		real size_scale = 1.0f;
+
+		if (type == _weather_particle_type_rain)
+		{
+			if (m_rain_line_width < 0.1f)
+			{
+				size_scale = 0.5f / 0.001f;
+			}
+		}
+		else
+		{
+			if (m_maximum_size > 0.1f)
+			{
+				size_scale = 0.0005f;
+			}
+		}
+
+		for (long particle_index = first_particle_index; particle_index < first_particle_index + particle_count; particle_index++)
 		{
 			c_particle_lite_render *particle = TAG_BLOCK_GET_ELEMENT(&data->particles, particle_index, c_particle_lite_render);
 			c_particle_lite_data *particle_state = TAG_BLOCK_GET_ELEMENT(&data->particle_states, particle_index, c_particle_lite_data);
 
 			if (particle_state->creation_time > 0.0f)
 			{
-				if (!is_rain)
+				if (type != _weather_particle_type_rain)
 				{
-					set_real_vector4d(&vertices[vertex_index].position, particle->position.x, particle->position.y, particle->position.z, particle->size);
-					vertices[vertex_index].color = particle->color;
-					vertex_index++;
+					real size = size_scale * particle->size;
+					real radius = (global_window_parameters.projection.projection_bounds.y1 - global_window_parameters.projection.projection_bounds.y0) * 0.5f / 480.0f * size * 1000.0f;
+					real size_in_pixels = render_projection_sphere_diameter_in_pixels(&global_window_parameters.projection, &particle->position, radius, false);
+
+					if (size_in_pixels < minimum_size_in_pixels)
+					{
+						radius *= minimum_size_in_pixels / size_in_pixels;
+					}
+					if (size_in_pixels > maximum_size_in_pixels)
+					{
+						radius *= maximum_size_in_pixels / size_in_pixels;
+					}
+
+					/* a square that faces the camera */
+					vertices[used_vertices].color = particle->color;
+					vertices[used_vertices].w = 1.0f;
+					vertices[used_vertices].texture_coordinates.x = 0.0f;
+					vertices[used_vertices].texture_coordinates.y = 0.0f;
+					point_from_line3d(&particle->position, &facing.left, -radius, &vertices[used_vertices].position);
+					point_from_line3d(&vertices[used_vertices].position, &facing.up, radius, &vertices[used_vertices].position);
+					used_vertices++;
+
+					vertices[used_vertices].color = particle->color;
+					vertices[used_vertices].w = 1.0f;
+					vertices[used_vertices].texture_coordinates.x = 1.0f;
+					vertices[used_vertices].texture_coordinates.y = 0.0f;
+					point_from_line3d(&particle->position, &facing.left, radius, &vertices[used_vertices].position);
+					point_from_line3d(&vertices[used_vertices].position, &facing.up, radius, &vertices[used_vertices].position);
+					used_vertices++;
+
+					vertices[used_vertices].color = particle->color;
+					vertices[used_vertices].w = 1.0f;
+					vertices[used_vertices].texture_coordinates.x = 0.0f;
+					vertices[used_vertices].texture_coordinates.y = 1.0f;
+					point_from_line3d(&particle->position, &facing.left, -radius, &vertices[used_vertices].position);
+					point_from_line3d(&vertices[used_vertices].position, &facing.up, -radius, &vertices[used_vertices].position);
+					used_vertices++;
+
+					vertices[used_vertices].color = particle->color;
+					vertices[used_vertices].w = 1.0f;
+					vertices[used_vertices].texture_coordinates.x = 1.0f;
+					vertices[used_vertices].texture_coordinates.y = 0.0f;
+					point_from_line3d(&particle->position, &facing.left, radius, &vertices[used_vertices].position);
+					point_from_line3d(&vertices[used_vertices].position, &facing.up, radius, &vertices[used_vertices].position);
+					used_vertices++;
+
+					vertices[used_vertices].color = particle->color;
+					vertices[used_vertices].w = 1.0f;
+					vertices[used_vertices].texture_coordinates.x = 1.0f;
+					vertices[used_vertices].texture_coordinates.y = 1.0f;
+					point_from_line3d(&particle->position, &facing.left, radius, &vertices[used_vertices].position);
+					point_from_line3d(&vertices[used_vertices].position, &facing.up, -radius, &vertices[used_vertices].position);
+					used_vertices++;
+
+					vertices[used_vertices].color = particle->color;
+					vertices[used_vertices].w = 1.0f;
+					vertices[used_vertices].texture_coordinates.x = 0.0f;
+					vertices[used_vertices].texture_coordinates.y = 1.0f;
+					point_from_line3d(&particle->position, &facing.left, -radius, &vertices[used_vertices].position);
+					point_from_line3d(&vertices[used_vertices].position, &facing.up, -radius, &vertices[used_vertices].position);
+					used_vertices++;
 				}
 				else
 				{
-					/* a thin triangle: the tail, the particle, and a point beside it */
-					set_real_vector4d(
-						&vertices[vertex_index].position,
-						particle->position.x - m_rain_streak_scale * particle_state->velocity.i * c_weather_renderer::m_elapsed_time_last_frame,
-						particle->position.y - m_rain_streak_scale * particle_state->velocity.j * c_weather_renderer::m_elapsed_time_last_frame,
-						particle->position.z - m_rain_streak_scale * particle_state->velocity.k * c_weather_renderer::m_elapsed_time_last_frame,
-						1.0f);
-					vertices[vertex_index].color = (particle->color & 0x00FFFFFF) | minimum_alpha;
-					vertex_index++;
-					set_real_vector4d(&vertices[vertex_index].position, particle->position.x, particle->position.y, particle->position.z, 1.0f);
-					vertices[vertex_index].color = (particle->color & 0x00FFFFFF) | maximum_alpha;
-					vertex_index++;
-					set_real_vector4d(
-						&vertices[vertex_index].position,
-						particle->position.x - m_rain_line_width * camera_forward.j,
-						particle->position.y + m_rain_line_width * camera_forward.i,
-						particle->position.z,
-						1.0f);
-					vertices[vertex_index].color = (particle->color & 0x00FFFFFF) | maximum_alpha;
-					vertex_index++;
+					/* a streak from the particle back along its way */
+					real_point3d tail;
+					real_vector3d direction;
+					real_vector3d side;
+
+					tail.x = particle->position.x - m_rain_streak_scale * particle_state->velocity.i * (1.0f / 30.0f);
+					tail.y = particle->position.y - m_rain_streak_scale * particle_state->velocity.j * (1.0f / 30.0f);
+					tail.z = particle->position.z - m_rain_streak_scale * particle_state->velocity.k * (1.0f / 30.0f);
+					vector_from_points3d(&particle->position, &tail, &direction);
+					cross_product3d(&direction, &global_window_parameters.camera.forward, &side);
+					normalize3d(&side);
+
+					real width_in_pixels = PIN(size_scale * m_rain_line_width, minimum_size_in_pixels, maximum_size_in_pixels);
+					real size_in_pixels = render_projection_sphere_diameter_in_pixels(&global_window_parameters.projection, &particle->position, 0.5f, false);
+					real half_width = width_in_pixels / size_in_pixels * 0.5f;
+
+					vertices[used_vertices].color = (particle->color & 0x00FFFFFF) | minimum_alpha;
+					vertices[used_vertices].w = 1.0f;
+					point_from_line3d(&particle->position, &side, -half_width, &vertices[used_vertices].position);
+					used_vertices++;
+					vertices[used_vertices].color = (particle->color & 0x00FFFFFF) | minimum_alpha;
+					vertices[used_vertices].w = 1.0f;
+					point_from_line3d(&particle->position, &side, half_width, &vertices[used_vertices].position);
+					used_vertices++;
+					vertices[used_vertices].color = (particle->color & 0x00FFFFFF) | maximum_alpha;
+					vertices[used_vertices].w = 1.0f;
+					point_from_line3d(&tail, &side, half_width, &vertices[used_vertices].position);
+					used_vertices++;
+					vertices[used_vertices].color = (particle->color & 0x00FFFFFF) | minimum_alpha;
+					vertices[used_vertices].w = 1.0f;
+					point_from_line3d(&particle->position, &side, -half_width, &vertices[used_vertices].position);
+					used_vertices++;
+					vertices[used_vertices].color = (particle->color & 0x00FFFFFF) | maximum_alpha;
+					vertices[used_vertices].w = 1.0f;
+					point_from_line3d(&tail, &side, half_width, &vertices[used_vertices].position);
+					used_vertices++;
+					vertices[used_vertices].color = (particle->color & 0x00FFFFFF) | maximum_alpha;
+					vertices[used_vertices].w = 1.0f;
+					point_from_line3d(&tail, &side, -half_width, &vertices[used_vertices].position);
+					used_vertices++;
 				}
 			}
 		}
 
 		rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_screen_transformed_no_color);
+		match_assert(THIS_FILE, 1273, used_vertices < k_weather_max_vertices);
 
-		if (!is_rain)
+		if (type != _weather_particle_type_rain)
 		{
 			rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_particles], NULL, 0);
-			rasterizer_submit_primitive_up(D3DPT_POINTLIST, vertex_index, vertices, sizeof(s_weather_particle_vertex), weather_vertices_buffer);
 		}
 		else
 		{
 			rasterizer_get_context()->PSSetShader(weather_pixel_shaders[_weather_pixel_shader_rain], NULL, 0);
-			rasterizer_submit_primitive_up(D3DPT_TRIANGLELIST, vertex_index / 3, vertices, sizeof(s_weather_particle_vertex), weather_vertices_buffer);
 		}
+		rasterizer_submit_primitive_up(D3DPT_TRIANGLELIST, used_vertices / 3, vertices, sizeof(s_weather_particle_vertex), weather_vertices_buffer);
 
 		delete[] vertices;
 
@@ -1132,7 +1234,7 @@ bool c_particle_system_lite::initialize()
 			real_vector3d *velocity = &particle_data->velocity;
 			velocity->i = f_random_01_inline() * m_initial_velocity.i;
 			velocity->j = f_random_01_inline() * m_initial_velocity.j;
-			velocity->k = f_random_01_inline() * m_initial_velocity.k;
+			velocity->n[2] = f_random_01_inline() * m_initial_velocity.k;
 			normalize3d(velocity);
 			particle->size = f_random_01_inline() * (m_maximum_size - m_minimum_size) + m_minimum_size;
 			particle_data->creation_time = 0.0f;

@@ -124,3 +124,34 @@ void c_settings_list::setting_selected(s_event_record *const &event, long const 
 		}
 	}
 }
+
+void c_settings_list::display_about_dialog()
+{
+	wchar_t const *product_id = shell_get_product_id();
+	unsigned long version = shell_get_title_version();
+	c_static_wchar_string<512> version_string;
+
+	if (version == NONE)
+	{
+		get_parent_screen()->get_string_by_string_id(_string_id_settings_invalid_version, &version_string);
+	}
+	else
+	{
+		version_string.print(L"%u.%u.%u.%u", shell_title_version_get_major(version), shell_title_version_get_minor(version), shell_title_version_get_build(version), shell_title_version_get_qfe(version));
+	}
+
+	c_static_wchar_string<512> format;
+	get_parent_screen()->get_string_by_string_id(_string_id_settings_about_format, &format);
+
+	c_static_wchar_string<512> about_string;
+	about_string.print(format.get_string(), product_id, version_string.get_string());
+
+	c_screen_widget_setup_parameters parameters;
+	parameters.initialize(NONE, _user_interface_channel_game_error, _console_window, &c_screen_error_dialog_ok::load);
+
+	c_screen_error_dialog *dialog = (c_screen_error_dialog *)parameters.load();
+	if (dialog != NULL)
+	{
+		dialog->set_text(NULL, about_string.get_string());
+	}
+}

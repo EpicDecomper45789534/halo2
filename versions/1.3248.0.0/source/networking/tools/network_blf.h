@@ -193,6 +193,12 @@ static_assert(sizeof(s_blf_chunk_partial) == 0x10);
 class c_blf_buffer
 {
 public:
+	c_blf_buffer(byte *elements, size_t size) :
+		m_elements(elements),
+		m_size(size)
+	{
+	}
+
 	size_t size(void) const
 	{
 		return m_size;
@@ -240,7 +246,7 @@ t_chunk *c_blf_buffer_writer::append_chunk(void)
 
 long blf_eof_chunk_size(long authentication_type);
 bool blf_find_chunk(byte *buffer, long buffer_count, bool must_byte_swap, long desired_chunk_type, short desired_version_major, long *out_chunk_size, byte **out_found_chunk_data, long *out_found_chunk_data_size, short *out_found_chunk_version_minor, bool *out_eof_chunk);
-bool blf_find_chunk_and_eof(c_blf_buffer const &buffer, long desired_chunk_type, short desired_version_major, bool *out_must_byte_swap, long *out_chunk_size, byte **out_found_chunk_data, long *out_found_chunk_data_size, short *out_found_chunk_version_minor, byte **out_eof_chunk, long *out_authentication_type);
+bool blf_find_chunk_and_eof(c_blf_buffer buffer, long desired_chunk_type, short desired_version_major, bool *out_must_byte_swap, long *out_chunk_size, byte **out_found_chunk_data, long *out_found_chunk_data_size, short *out_found_chunk_version_minor, byte **out_eof_chunk, long *out_authentication_type);
 bool blf_read_for_known_chunk(byte *buffer, long buffer_count, bool must_byte_swap, long desired_chunk_type, short desired_version_major, long *out_chunk_size, byte **out_found_chunk_data, long *out_found_chunk_data_size, short *out_found_chunk_version_minor, bool *out_eof_chunk);
 bool blf_read_start_of_file_chunk(byte *buffer, long buffer_count, byte *out_must_byte_swap, unsigned long *out_chunk_size);
 bool blf_verify_end_of_file_chunk(byte *buffer, long buffer_count, byte must_byte_swap, byte *eof_chunk_buffer, long authentication_type);
