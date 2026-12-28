@@ -93,6 +93,18 @@ bool sphere_test_vector(real_point3d const *center, real radius, real_point3d co
 
 /* ---------- code */
 
+real collision_edge_length(
+	collision_bsp const *bsp,
+	long edge_index)
+{
+	collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(&bsp->edges, edge_index, collision_edge);
+	match_assert(THIS_FILE, 125, edge);
+	real_point3d const *point0 = &TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[0], collision_vertex)->point;
+	real_point3d const *point1 = &TAG_BLOCK_GET_ELEMENT(&bsp->vertices, edge->vertex_indices[1], collision_vertex)->point;
+
+	return distance3d(point0, point1);
+}
+
 short collision_surface_edge_count(
 	collision_bsp const *bsp,
 	long surface_index)

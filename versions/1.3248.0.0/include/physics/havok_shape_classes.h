@@ -449,6 +449,13 @@ class hkMoppBvTreeShape : public hkShape
 {
 public:
 	hkMoppBvTreeShape(hkShapeCollection const *collection, hkMoppCode const *code);
+
+	hkMoppBvTreeShape(bool finish_loaded_object, void *user_data, hkShapeCollection const *collection, hkMoppCode const *code) :
+		m_collection(collection),
+		m_code(code)
+	{
+	}
+
 	virtual ~hkMoppBvTreeShape();
 
 	virtual hkShapeType getType() const;
@@ -464,6 +471,24 @@ private:
 	hkMoppCode const *m_code;
 };
 static_assert(sizeof(hkMoppBvTreeShape) == 0x28);
+
+class hkConvexWelderShape : public hkShape
+{
+public:
+	hkConvexWelderShape(hkShape const *bv_tree_shape) :
+		m_bv_tree_shape(bv_tree_shape)
+	{
+		m_bv_tree_shape->addReference();
+	}
+
+	virtual hkShapeType getType() const;
+	virtual void getAabb(hkTransform const &local_to_world, hkReal tolerance, hkAabb &out) const;
+	virtual hkBool castRay(hkShapeRayCastInput const &input, hkShapeRayCastOutput &output) const;
+
+private:
+	hkShape const *m_bv_tree_shape;
+};
+static_assert(sizeof(hkConvexWelderShape) == 0x20);
 
 class hkTransformShape : public hkShape
 {
