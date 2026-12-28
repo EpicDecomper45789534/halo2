@@ -106,8 +106,10 @@ void byte_swap_memory(void *memory, long count, byte_swap_code code)
 
 			while (count-- > 0)
 			{
-				unsigned short value = *data;
-				*data = (value << 8) | (value >> 8);
+				short value = *data >> 8;
+
+				value |= *data << 8;
+				*data = value;
 				data++;
 			}
 		}
