@@ -900,6 +900,7 @@
 # 180e72460 ?1hkIslandActivationListener by its place in front of the deleting destructor of hkIslandActivationListener
 # 180e72470 ?_GhkIslandActivationListener by vtable of hkIslandActivationListener slot 0
 # 180e724a0 ?_GhkIslandAgentCleanupListener by vtable 181855448 slot 0
+# 180e73e70 ?0hkRootCdPoint by calculate_closest_points_between_havok_components (constructor loop of the hits)
 # 180e7a520 ?1hkShapeCollection by constructor cleanup of c_collision_geometry_shape 1815fbd90
 # 180e7b3f0 ?castRay by vtable of c_null_shape (RTTI) slot 8
 # 180e7b400 ?castRay by vtable of c_null_shape (RTTI) slot 10
@@ -5785,9 +5786,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -9912,7 +9913,7 @@
 180ddc330    - f ??1hkMultiSphereShape@@UEAA@XZ
 180ddc380    - f ??1hkPhantomCallbackShape@@UEAA@XZ
 180ddc3d0    - f ??1hkSphereRepShape@@UEAA@XZ
-180ddc420    - f ??1hkSphereShape@@UEAA@XZ
+180ddc420   76 physics/havok_utilities.cpp ??1hkSphereShape@@UEAA@XZ
 180ddc470    - f ??1hkTriangleShape@@UEAA@XZ
 180ddc4c0    3 physics/physics_model_definitions.cpp ??3s_hk_shape_base@@SAXPEAX0@Z
 180ddc4c0    - f ??3hkReferencedObject@@SAXPEAX0@Z
@@ -12758,9 +12759,12 @@
 180e73620  175 game/materials.cpp ?resolve_material_name@c_global_material_type@@AEAAFPEBUs_game_globals@@W4string_id@@@Z
 180e736d0  750 physics/havok_utilities.cpp ??0c_runtime_node_to_havok_component_rigid_body_index_mapping@@QEAA@J@Z
 180e739c0 1194 physics/havok_utilities.cpp ??0c_runtime_node_to_physics_model_rigid_body_index_mapping@@QEAA@J_N@Z
-180e73e80   62 physics/havok_utilities.cpp ??1?$hkArray@UhkRootCdPoint_layout@@@@QEAA@XZ
+180e73e70    4 physics/havok_utilities.cpp ??0hkRootCdPoint@@QEAA@XZ
+180e73e80   62 physics/havok_utilities.cpp ??1?$hkArray@UhkRootCdPoint@@@@QEAA@XZ
 180e73ee0   86 physics/havok_utilities.cpp ??1hkAllCdPointCollector@@UEAA@XZ
-180e73f60    - f ??3hkQuaternion@@SAXPEAX0@Z
+180e73f60    3 physics/havok_utilities.cpp ??3hkQuaternion@@SAXPEAX0@Z
+180e73f70   43 physics/havok_utilities.cpp ??_Gc_collector@?1??havok_ray_cast_in_aabb_phantom@@YA_NPEAVhkAabbPhantom@@PEAUs_havok_ray_test@@J@Z@UEAAPEAXI@Z
+180e74110   43 physics/havok_utilities.cpp ??_GhkRayHitCollector@@UEAAPEAXI@Z
 180e74140 1193 physics/havok_utilities.cpp ?addCdPoint@c_point_collector@?6??havok_calculate_features_in_simple_shape_phantom@@YAXJMPEAUs_havok_sphere_test@@J@Z@UEAAXAEBUhkCdPoint_layout@@@Z
 180e745f0  324 physics/havok_utilities.cpp ?addRayHit@c_collector@?1??havok_ray_cast_in_aabb_phantom@@YA_NPEAVhkAabbPhantom@@PEAUs_havok_ray_test@@J@Z@UEAAXAEBUhkCdBody_layout@@AEBUhkShapeRayCastOutput_layout@@@Z
 180e74740 2204 physics/havok_utilities.cpp ?calculate_bounding_sphere_recursive@@YAMPEBVhkShape@@MAEBVhkTransform_layout@@PEAM2@Z
@@ -24495,10 +24499,10 @@
 18125104c    - f __report_rangecheckfailure
 1812518f4    - f __tlregdtor
 181251e90    - f ?reserve@hkArrayUtil@@SAXPEAXJJ@Z
-181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181251f20    - f ?reserve_more@s_bodies_in_phantom_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_havok_entity_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_entity_queue@c_entity_listener@@QEAAXJ@Z
+181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181252240    - f ??YhkString@@QEAAAEAV0@PEBD@Z
 1812525e0    - f ?allocate@hkString@@CAPEAUhkStringData@@J@Z
 1812526e0    - f ?deallocate@hkString@@CAXPEAUhkStringData@@@Z
@@ -24521,8 +24525,8 @@
 18125bed0    - f ?setTransformedPos@hkVector4@@QEAAXAEBVhkTransform@@AEBV1@@Z
 18125c010    - f ??0hkQuaternion@@QEAA@AEBVhkRotation@@@Z
 18125d1c0    - f ?setInverse@hkTransform@@QEAAXAEBV1@@Z
-18125d280    - f ?setMul@hkTransform_layout@@QEAAXAEBV1@0@Z
 18125d280    - f ?setMul@hkTransform@@QEAAXAEBV1@0@Z
+18125d280    - f ?setMul@hkTransform_layout@@QEAAXAEBV1@0@Z
 18125d4c0    - f ?setMulEq@hkTransform@@QEAAXAEBV1@@Z
 18125d500    - f ?setMulInverseMul@hkTransform@@QEAAXAEBV1@0@Z
 18125d8e0    - f ?contains@hkAabb_layout@@QEBA?AVhkBool@@AEBV1@@Z
@@ -46879,8 +46883,8 @@
 18387e2c4    - d ?$TSS0@?1??sound_opus_get_decoder@@YAJJJJ@Z@4HA
 18387e2d0    - d ?g_determinism_log_globals@@3Us_determinism_log_globals@@A
 18387f7ec    - d ?g_determinism_random_use_history@@3Us_random_use_history@@A
-1838805f0    - d ?g_determinism_compare_files@@3PAVc_determinism_compare_file@@A
 1838805f0    - d ?g_determinism_compare_files@@3PAVc_async_buffer_set@@A
+1838805f0    - d ?g_determinism_compare_files@@3PAVc_determinism_compare_file@@A
 1838805f0    - d ?g_determinism_compare_file_1@@3Vc_async_buffer_set@@A
 183880698    - d ?g_determinism_compare_file_2@@3Vc_async_buffer_set@@A
 183880740    - d ?item_1@?1??compare_items@?$c_game_state_consumer_datum_array@Uobject_header_datum@@@@UEAA_NJJPEBXJJ0@Z@4PEBUobject_header_datum@@EB

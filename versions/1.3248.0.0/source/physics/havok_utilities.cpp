@@ -353,12 +353,12 @@ struct hkCdBody_layout
 {
 	hkShape const *shape;
 	unsigned int shape_key;
-	byte opaque0c[4];
 	byte const *motion;
 	hkCdBody_layout const *parent;
-	byte opaque20[0x2C - 0x20];
+	void *unknown20;
+	long unknown28;
 	long type;
-	byte opaque30[0x38 - 0x30];
+	void *unknown30;
 	hkRigidBody *rigid_body;
 
 	hkShape const *getShape() const
@@ -443,22 +443,36 @@ public:
 	real m_earlyOutHitFraction;
 };
 
-class hkSimpleShapePhantom
+struct hkSimpleShapePhantomCinfo;
+class hkSimpleShapePhantom : public hkReferencedObject
 {
 public:
-	virtual void unknown_slot_00() = 0;
-	virtual void unknown_slot_08() = 0;
-	virtual void unknown_slot_10() = 0;
-	virtual void unknown_slot_18() = 0;
-	virtual void unknown_slot_20() = 0;
-	virtual void unknown_slot_28() = 0;
-	virtual void unknown_slot_30() = 0;
-	virtual void unknown_slot_38() = 0;
-	virtual void unknown_slot_40() = 0;
-	virtual void unknown_slot_48() = 0;
-	virtual void unknown_slot_50() = 0;
-	virtual void getClosestPoints(hkCdPointCollector &collector) = 0;
+	hkSimpleShapePhantom(hkSimpleShapePhantomCinfo const &construction_info);
+	virtual ~hkSimpleShapePhantom();
+
+	virtual void unknown_slot_08() const;
+	virtual void unknown_slot_10() const;
+	virtual void unknown_slot_18() const;
+	virtual void unknown_slot_20() const;
+	virtual void unknown_slot_28() const;
+	virtual void unknown_slot_30() const;
+	virtual void unknown_slot_38() const;
+	virtual void unknown_slot_40() const;
+	virtual void unknown_slot_48() const;
+	virtual void unknown_slot_50() const;
+	virtual void getClosestPoints(hkCdPointCollector &collector);
+
+	hkCdBody_layout *getCollidable()
+	{
+		return &m_collidable;
+	}
+
+private:
+	hkWorld *m_world;
+	hkCdBody_layout m_collidable;
+	void *unknown58[21];
 };
+static_assert(sizeof(hkSimpleShapePhantom) == 0x100);
 
 class hkAabbPhantom
 {
@@ -488,16 +502,16 @@ static inline hkRigidBody *hkGetRigidBody_layout(hkCdBody_layout const *collidab
 	return NULL;
 }
 
-struct hkRootCdPoint_layout
+struct hkRootCdPoint
 {
-	hkRootCdPoint_layout() {}
+	hkRootCdPoint() {}
 	hkContactPoint_layout m_contact;
 	hkCdBody_layout const *m_rootCollidableA;
 	unsigned int m_shapeKeyA;
 	hkCdBody_layout const *m_rootCollidableB;
 	unsigned int m_shapeKeyB;
 };
-static_assert(sizeof(hkRootCdPoint_layout) == 0x40);
+static_assert(sizeof(hkRootCdPoint) == 0x40);
 
 class hkAllCdPointCollector : public hkCdPointCollector
 {
@@ -519,13 +533,13 @@ public:
 		m_earlyOutDistance = k_real_max;
 	}
 
-	hkArray<hkRootCdPoint_layout> const &getHits() const
+	hkArray<hkRootCdPoint> const &getHits() const
 	{
 		return m_hits;
 	}
 
 private:
-	hkInplaceArray<hkRootCdPoint_layout, 8> m_hits;
+	hkInplaceArray<hkRootCdPoint, 8> m_hits;
 };
 static_assert(sizeof(hkAllCdPointCollector) == 0x220);
 
@@ -574,64 +588,37 @@ struct hkWorld_collision_layout
 	}
 };
 
-struct hkReferencedObject_inline
-{
-	void setName(char const *name);
-	virtual ~hkReferencedObject_inline()
-	{
-		if (m_memSizeAndFlags & 0x8000)
-		{
-			m_memSizeAndFlags &= 0x7FFF;
-			setName(NULL);
-		}
-	}
-	unsigned short m_memSizeAndFlags;
-	short m_referenceCount;
-};
-
-class hkSphereShape_ctor_layout : public hkReferencedObject_inline
+/* a sphere with its own destructor: only what a sphere as a local variable needs */
+class hkSphereShape : public hkReferencedObject
 {
 public:
-	hkSphereShape_ctor_layout(real radius);
-	byte opaque10[0x20 - 0x10];
-};
-static_assert(sizeof(hkSphereShape_ctor_layout) == 0x20);
+	hkSphereShape(real radius);
 
-struct hkSimpleShapePhantomCinfo_layout
+private:
+	unsigned long m_user_data;
+	__declspec(align(8)) real m_radius;
+};
+static_assert(sizeof(hkSphereShape) == 0x20);
+
+struct s_havok_property
 {
-	hkSimpleShapePhantomCinfo_layout();
-	~hkSimpleShapePhantomCinfo_layout()
-	{
-		if (m_propertiesCapacity >= 0)
-		{
-			long cap = m_propertiesCapacity & 0x7FFFFFFF;
-			g_visibility_query_memory->chunkFree(m_properties, cap * 8, 0x12);
-		}
-	}
-	byte opaque00[8];
+	unsigned long key;
+	long value;
+};
+
+struct hkSimpleShapePhantomCinfo
+{
+	hkSimpleShapePhantomCinfo();
+
+	unsigned long unknown00;
 	hkShape const *m_shape;
-	byte opaque10[8];
-	void *m_properties;
-	long m_propertiesSize;
-	long m_propertiesCapacity;
-	byte opaque28[8];
+	void *unknown10;
+	hkArray<s_havok_property> m_properties;
 	hkTransform_layout m_transform;
 };
-static_assert(offsetof(hkSimpleShapePhantomCinfo_layout, m_shape) == 0x08);
-static_assert(offsetof(hkSimpleShapePhantomCinfo_layout, m_properties) == 0x18);
-static_assert(offsetof(hkSimpleShapePhantomCinfo_layout, m_propertiesCapacity) == 0x24);
-static_assert(offsetof(hkSimpleShapePhantomCinfo_layout, m_transform) == 0x30);
-
-class hkSimpleShapePhantom_ctor_layout
-{
-public:
-	hkSimpleShapePhantom_ctor_layout(hkSimpleShapePhantomCinfo_layout const &cinfo);
-	~hkSimpleShapePhantom_ctor_layout();
-
-	byte opaque00[0x18];
-	hkCdBody_layout m_collidable;
-	byte opaque58[0x100 - 0x58];
-};
+static_assert(offsetof(hkSimpleShapePhantomCinfo, m_shape) == 0x08);
+static_assert(offsetof(hkSimpleShapePhantomCinfo, m_properties) == 0x18);
+static_assert(offsetof(hkSimpleShapePhantomCinfo, m_transform) == 0x30);
 
 static real calculate_bounding_sphere_recursive(hkShape const *shape, real current_radius, hkTransform_layout const &transform, real *minimum_dimension, real *mimimum_dimension_of_largest_shape);
 
@@ -1834,15 +1821,15 @@ bool calculate_closest_point_and_normal_on_havok_component(long havok_component_
 	{
 		havok_prepare_fpu_for_update();
 
-		hkSphereShape_ctor_layout sphere(0.05f);
-		hkSimpleShapePhantomCinfo_layout construction_info;
+		hkSphereShape sphere(0.05f);
+		hkSimpleShapePhantomCinfo construction_info;
 
 		construction_info.m_transform.m_rotation.setIdentity();
 		hkVector4_from_real_point3d(reinterpret_cast<hkVector4 *>(&construction_info.m_transform.m_translation), origin);
 		construction_info.m_shape = reinterpret_cast<hkShape const *>(&sphere);
 
-		hkSimpleShapePhantom_ctor_layout phantom(construction_info);
-		hkCdBody_layout *origin_collidable = &phantom.m_collidable;
+		hkSimpleShapePhantom phantom(construction_info);
+		hkCdBody_layout *origin_collidable = phantom.getCollidable();
 		hkShape const *origin_shape = origin_collidable->getShape();
 		real distance = k_real_max;
 
