@@ -9,6 +9,7 @@
 #include "math/integer_math.h"
 #include "memory/static_arrays.h"
 #include "rasterizer/rasterizer_swizzle.h"
+#undef memcpy
 
 /* ---------- macros */
 
@@ -453,6 +454,133 @@ bool rasterizer_xbox_bitmap_valid(
 	}
 
 	return valid;
+}
+
+bool rasterizer_xbox_bitmap_swizzle(
+	bitmap_data const *bitmap)
+{
+	bool swizzled= false;
+	short mipmap_index;
+
+	match_assert(THIS_FILE, 379, bitmap);
+	match_assert(THIS_FILE, 380, bitmap->base_address);
+
+	if (!TEST_BIT(bitmap->flags, _bitmap_compressed_bit) && !TEST_BIT(bitmap->flags, _bitmap_linear_bit))
+	{
+		match_assert(THIS_FILE, 387, TEST_BIT(bitmap->flags, _bitmap_has_power_of_two_dimensions_bit));
+
+		for (mipmap_index= 0; mipmap_index<=bitmap->mipmap_count; mipmap_index++)
+		{
+			long size= bitmap_mipmap_get_pixel_data_size(bitmap, mipmap_index);
+			void *source_pixels= bitmap_mipmap_address(bitmap, mipmap_index);
+			void *temporary_buffer= match_malloc(THIS_FILE, 393, size);
+			short width= bitmap_mipmap_get_width(bitmap, mipmap_index);
+			short height= bitmap_mipmap_get_height(bitmap, mipmap_index);
+			short depth= bitmap_mipmap_get_depth(bitmap, mipmap_index);
+
+			if (temporary_buffer)
+			{
+				short bytes_per_pixel= bitmap_format_get_bits_per_pixel((long)bitmap->format)/CHAR_BITS;
+
+				compute_swizzle_masks(width, height, depth);
+				switch (bitmap->type)
+				{
+				case _bitmap_type_2d:
+					switch (bytes_per_pixel)
+					{
+					case 1:
+						rasterizer_xbox_bitmap_swizzle2d_byte(temporary_buffer, source_pixels, width, height);
+						break;
+					case 2:
+						rasterizer_xbox_bitmap_swizzle2d_word(temporary_buffer, source_pixels, width, height);
+						break;
+					case 4:
+						rasterizer_xbox_bitmap_swizzle2d_long(temporary_buffer, source_pixels, width, height);
+						break;
+					default:
+						if (rasterizer_xbox_bitmap_valid(bitmap))
+						{
+							match_vassert(THIS_FILE, 423, false, g_temporary_string.print("### ERROR rasterizer_dx9_bitmap_valid and rasterizer_dx9_swizzle disagree on valid bitmap formats (bytes per pixel==%d)", bytes_per_pixel));
+						}
+						else
+						{
+							match_vassert(THIS_FILE, 427, false, g_temporary_string.print("### ERROR unsupported bitmap format (bytes per pixel==%d)", bytes_per_pixel));
+						}
+					}
+					break;
+				case _bitmap_type_3d:
+					switch (bytes_per_pixel)
+					{
+					case 1:
+						rasterizer_xbox_bitmap_swizzle3d_byte(temporary_buffer, source_pixels, width, height, depth);
+						break;
+					case 2:
+						rasterizer_xbox_bitmap_swizzle3d_word(temporary_buffer, source_pixels, width, height, depth);
+						break;
+					case 4:
+						rasterizer_xbox_bitmap_swizzle3d_long(temporary_buffer, source_pixels, width, height, depth);
+						break;
+					default:
+						if (rasterizer_xbox_bitmap_valid(bitmap))
+						{
+							match_vassert(THIS_FILE, 450, false, g_temporary_string.print("### ERROR rasterizer_dx9_bitmap_valid and rasterizer_dx9_swizzle disagree on valid bitmap formats (bytes per pixel==%d)", bytes_per_pixel));
+						}
+						else
+						{
+							match_vassert(THIS_FILE, 454, false, g_temporary_string.print("### ERROR unsupported bitmap format (bytes per pixel==%d)", bytes_per_pixel));
+						}
+					}
+					break;
+				case _bitmap_type_cube_map:
+				{
+					short face_index;
+					char *face_source= (char *)source_pixels;
+					char *face_buffer= (char *)temporary_buffer;
+
+					for (face_index= 0; face_index<k_cube_map_faces_count; face_index++)
+					{
+						switch (bytes_per_pixel)
+						{
+						case 1:
+							rasterizer_xbox_bitmap_swizzle2d_byte(face_buffer, face_source, width, height);
+							break;
+						case 2:
+							rasterizer_xbox_bitmap_swizzle2d_word(face_buffer, face_source, width, height);
+							break;
+						case 4:
+							rasterizer_xbox_bitmap_swizzle2d_long(face_buffer, face_source, width, height);
+							break;
+						default:
+							if (rasterizer_xbox_bitmap_valid(bitmap))
+							{
+								match_vassert(THIS_FILE, 483, false, g_temporary_string.print("### ERROR rasterizer_dx9_bitmap_valid and rasterizer_dx9_swizzle disagree on valid bitmap formats (bytes per pixel==%d)", bytes_per_pixel));
+							}
+							else
+							{
+								match_vassert(THIS_FILE, 487, false, g_temporary_string.print("### ERROR unsupported bitmap format (bytes per pixel==%d)", bytes_per_pixel));
+							}
+						}
+						face_buffer+= size/k_cube_map_faces_count;
+						face_source+= size/k_cube_map_faces_count;
+					}
+					break;
+				}
+				default:
+					match_vassert(THIS_FILE, 499, false, "### ERROR unsupported bitmap type");
+				}
+
+				memcpy(source_pixels, temporary_buffer, size);
+				match_free(THIS_FILE, 503, temporary_buffer);
+			}
+			else
+			{
+				error(_error_silent, "### ERROR failed to allocate temporary buffer for swizzling");
+			}
+		}
+		swizzled= true;
+	}
+
+	return swizzled;
 }
 
 long rasterizer_xbox_bitmap_get_pixel_data_size(
