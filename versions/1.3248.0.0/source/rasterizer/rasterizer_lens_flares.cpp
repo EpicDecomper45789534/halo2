@@ -305,7 +305,10 @@ long rasterizer_lens_flares_draw(long rasterizer_target)
 
 	rasterizer_get_context()->PSSetShader(lens_flare_pixel_shaders[_shader_lens_flare0], NULL, 0);
 
-	__declspec(align(16)) real_vector4d old_ps_constants[2] = { 0.0f };
+	struct
+	{
+		real_vector4d constants[2];
+	} old_ps_constants = { 0.0f };
 
 	g_rasterizer_lens_flare_globals.z_buffer_enabled = false;
 	if (!global_rasterizer_state.first_person)
@@ -313,7 +316,7 @@ long rasterizer_lens_flares_draw(long rasterizer_target)
 		g_rasterizer_lens_flare_globals.sun_count = 0;
 	}
 	rasterizer_occlusion_iterate(render.player_window_index, k_lens_flare_outer_occlusion_attachment_types, NULL, 0, false, rasterizer_lens_flare_draw_func);
-	rasterizer_set_pixel_shader_constants(k_lens_flare_pixel_shader_constant, old_ps_constants, NUMBEROF(old_ps_constants), true);
+	rasterizer_set_pixel_shader_constants(k_lens_flare_pixel_shader_constant, &old_ps_constants, NUMBEROF(old_ps_constants.constants), true);
 	rasterizer_widget_end();
 
 	rasterizer_profile_insert_section_end();
