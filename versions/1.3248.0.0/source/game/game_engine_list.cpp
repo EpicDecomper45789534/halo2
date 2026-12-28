@@ -30,6 +30,39 @@ enum e_scenario_game_type
 	_scenario_game_type_infection
 };
 
+/* ---------- globals */
+
+extern c_game_engine *ctf_engine;
+extern c_game_engine *slayer_engine;
+extern c_game_engine *oddball_engine;
+extern c_game_engine *king_engine;
+extern c_game_engine *headhunter_engine;
+extern c_game_engine *juggernaut_engine;
+extern c_game_engine *territories_engine;
+extern c_game_engine *unused_engine; /* never set; the name is ours */
+extern c_game_engine *medic_engine;
+extern c_game_engine *vip_engine;
+extern c_game_engine *infection_engine;
+
+/* in the order of e_game_engine_type; assault is played with the engine of ctf */
+c_game_engine *game_engines[k_number_of_game_engine_types] =
+{
+	NULL,
+	ctf_engine,
+	slayer_engine,
+	oddball_engine,
+	king_engine,
+	NULL,
+	headhunter_engine,
+	juggernaut_engine,
+	territories_engine,
+	ctf_engine,
+	unused_engine,
+	medic_engine,
+	vip_engine,
+	infection_engine
+};
+
 /* ---------- code */
 
 long game_type_to_game_engine_type(long game_type)
