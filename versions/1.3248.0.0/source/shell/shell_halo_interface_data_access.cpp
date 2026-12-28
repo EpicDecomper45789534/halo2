@@ -1528,6 +1528,83 @@ long c_blf_data_access::verify_end_of_file(s_blf_buffer_view const *buffer, long
 	}
 	return blf_verify_end_of_file_chunk(buffer->data, buffer->size, buffer->byte_swap, buffer->data + offset, auth_type) ? 0 : 1;
 }
+
+static bool blf_buffer_is_valid(byte const *data, long size)
+{
+	s_blf_buffer_view view = { (byte *)data, size };
+
+	return view.data != NULL && view.size > 0;
+}
+
+long c_blf_data_access::write_end_of_file(byte *buffer, long buffer_size, long unused_param, long offset, signed char auth_type, byte const *auth_data, long auth_data_size)
+{
+	/* 1: nothing written, 3: a wrong parameter; the original keeps it in a variable that is converted at the end */
+	__int64 result = 1;
+	byte const &type = (byte const &)auth_type;
+
+	if (blf_buffer_is_valid(buffer, buffer_size) && offset >= 0 && offset < buffer_size && type <= 3 && blf_buffer_is_valid(auth_data, auth_data_size))
+	{
+		long chunk_size = blf_eof_chunk_size(auth_type);
+		c_wrapped_byte_array range = { buffer, (unsigned __int64)buffer_size };
+
+		range.remove_from_start(offset);
+		if (range.size() < chunk_size)
+		{
+			result = 3;
+		}
+		else
+		{
+			switch (auth_type)
+			{
+			case 0:
+			{
+				s_blf_chunk_end_of_file *chunk = range.get_structure<s_blf_chunk_end_of_file>();
+
+				chunk->initialize();
+				chunk->set_total_file_size(offset);
+				result = 0;
+				break;
+			}
+			case 1:
+			{
+				s_blf_chunk_end_of_file_with_crc *chunk = range.get_structure<s_blf_chunk_end_of_file_with_crc>();
+
+				chunk->initialize();
+				chunk->set_total_file_size(offset);
+				chunk->set_checksum(*(unsigned long const *)auth_data);
+				result = 0;
+				break;
+			}
+			case 2:
+			{
+				s_blf_chunk_end_of_file_with_sha1 *chunk = range.get_structure<s_blf_chunk_end_of_file_with_sha1>();
+
+				chunk->initialize();
+				chunk->set_total_file_size(offset);
+				memcpy(chunk->signature, auth_data, 20);
+				result = 0;
+				break;
+			}
+			case 3:
+			{
+				s_blf_chunk_end_of_file_with_rsa *chunk = range.get_structure<s_blf_chunk_end_of_file_with_rsa>();
+
+				chunk->initialize();
+				chunk->set_total_file_size(offset);
+				memcpy(chunk->signature, auth_data, sizeof(chunk->signature));
+				result = 0;
+				break;
+			}
+			}
+		}
+	}
+	else
+	{
+		result = 3;
+	}
+
+	return (long)result;
+}
 #pragma strict_gs_check(pop)
 
 long c_blf_data_access::get_eof_chunk_size(signed char auth_type)
