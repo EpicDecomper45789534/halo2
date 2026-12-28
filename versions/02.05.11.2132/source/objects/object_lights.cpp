@@ -205,7 +205,7 @@ inline void sample_diffuse_texture(structure_cluster const *cluster, structure_c
 	rasterizer_debug_get_cluster_texture_coordinate(cluster, cluster_data, indices[reverse_winding ? 0 : 1], &triangle_diffuse_uvs[1]);
 	rasterizer_debug_get_cluster_texture_coordinate(cluster, cluster_data, indices[2], &triangle_diffuse_uvs[2]);
 	shade_vector2d((real_vector2d const *)&triangle_diffuse_uvs[0], (real_vector2d const *)&triangle_diffuse_uvs[1], (real_vector2d const *)&triangle_diffuse_uvs[2], s, t, (real_vector2d *)&diffuse_uv);
-	pixel32_to_real_rgb_color(bitmap_2d_get_pixel(bitmap, &diffuse_uv, 0.3f), diffuse_sample);
+	pixel32_to_real_rgb_color(bitmap_2d_get_pixel(bitmap, &diffuse_uv, 1.0f), diffuse_sample);
 }
 
 /* ---------- code */

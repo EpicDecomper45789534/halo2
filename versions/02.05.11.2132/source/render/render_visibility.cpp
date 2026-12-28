@@ -1,18 +1,22 @@
 /* ---------- headers */
 
 #include <stdio.h>
+#include "cache/geometry_cache.h"
+#include "cache/predicted_resources.h"
 #include "cseries/cseries.h"
 #include "cseries/cseries_errors.h"
 #include "cseries/cseries_windows.h"
 #include "cseries/profile.h"
 #include "game/game.h"
 #include "main/console.h"
+#include "main/main_render.h"
 #include "math/color_math.h"
 #include "math/convex_hulls.h"
 #include "math/real_math.h"
 #include "objects/light_definitions.h"
 #include "objects/lights.h"
 #include "objects/objects.h"
+#include "rasterizer/rasterizer_cinematics.h"
 #include "render/old_render_debug.h"
 #include "render/render.h"
 #include "render/render_cameras.h"
@@ -231,7 +235,7 @@ void render_visibility_compute(render_camera const *camera, long camera_cluster_
 	profile_attribute_exit_private(_profile_system_render, _profile_render_subsystem_visibility);
 }
 
-static inline bool render_visibility_object_shadow_intersects_camera(long object_index)
+static bool render_visibility_object_shadow_intersects_camera(long object_index)
 {
 	bool found = false;
 	real_point3d object_center;
@@ -360,7 +364,7 @@ void render_visibility_light_entire_visible_world(light_definition const *light,
 	profile_attribute_exit_private(_profile_system_render, _profile_render_subsystem_visibility);
 }
 
-static inline void render_visibility_test_lit_and_shadow_casting_object_simple(point_light const *light, bool casts_shadows, long object_index)
+static void render_visibility_test_lit_and_shadow_casting_object_simple(point_light const *light, bool casts_shadows, long object_index)
 {
 	if (render_visible_light.object_count < MAXIMUM_LIT_OBJECTS)
 	{
@@ -1400,5 +1404,126 @@ bool render_visibility_location_visible_in_frame(location const *location)
 	match_assert(THIS_FILE, 1844, location!=NULL);
 
 	return BIT_VECTOR_TEST_FLAG(render_visibility.frame_cluster_bitvector, location->cluster_index);
+}
+
+void render_visibility_predict_resources_for_pvs(long cluster_index)
+{
+	structure_bsp *structure = global_structure_bsp_get();
+	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
+	unsigned long *pvs = structure_bsp_get_cluster_pvs(structure, (short)cluster_index);
+
+	if (geometry_cache_debug_options.block_warning)
+	{
+		real_point3d center;
+
+		center.x = (cluster->bounds.x0 + cluster->bounds.x1) * 0.5f;
+		center.y = (cluster->bounds.y0 + cluster->bounds.y1) * 0.5f;
+		center.z = (cluster->bounds.z0 + cluster->bounds.z1) * 0.5f;
+		console_printf("pvs predict %.2f, %.2f, %.2f", center.x, center.y, center.z);
+	}
+
+	predicted_resources_precache(&cluster->predicted_resources);
+
+	for (long other_cluster_index = 0; other_cluster_index < structure->clusters.count; other_cluster_index++)
+	{
+		if (BIT_VECTOR_TEST_FLAG(pvs, other_cluster_index))
+		{
+			structure_cluster *other_cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, other_cluster_index, structure_cluster);
+
+			predicted_resources_precache_low(&other_cluster->predicted_resources);
+		}
+	}
+}
+
+void render_visibility_predict_resources_for_cluster(long cluster_index)
+{
+	structure_bsp *structure = global_structure_bsp_get();
+	structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
+	unsigned long *pvs = structure_bsp_get_cluster_pvs(structure, (short)cluster_index);
+
+	if (geometry_cache_debug_options.block_warning)
+	{
+		real_point3d center;
+
+		center.x = (cluster->bounds.x0 + cluster->bounds.x1) * 0.5f;
+		center.y = (cluster->bounds.y0 + cluster->bounds.y1) * 0.5f;
+		center.z = (cluster->bounds.z0 + cluster->bounds.z1) * 0.5f;
+		console_printf("cluster predict %.2f, %.2f, %.2f", center.x, center.y, center.z);
+	}
+
+	predicted_resources_precache(&cluster->predicted_resources);
+
+	for (long other_cluster_index = 0; other_cluster_index < structure->clusters.count; other_cluster_index++)
+	{
+		if (BIT_VECTOR_TEST_FLAG(render_visibility.frame_cluster_bitvector, other_cluster_index))
+		{
+			structure_cluster *other_cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, other_cluster_index, structure_cluster);
+
+			if ((other_cluster->bounds.z0 + other_cluster->bounds.z1) * 0.5f < 4.0f)
+			{
+				for (long index = 0; index < other_cluster->portal_indices.count; index++)
+				{
+					short portal_index = *TAG_BLOCK_GET_ELEMENT(&other_cluster->portal_indices, index, short);
+					cluster_portal *portal = TAG_BLOCK_GET_ELEMENT(&structure->cluster_portals, portal_index, cluster_portal);
+					short adjacent_cluster_index = portal->cluster_indices[0] == other_cluster_index ? portal->cluster_indices[1] : portal->cluster_indices[0];
+
+					if (BIT_VECTOR_TEST_FLAG(pvs, adjacent_cluster_index) && !BIT_VECTOR_TEST_FLAG(render_visibility.frame_cluster_bitvector, adjacent_cluster_index))
+					{
+						other_cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, adjacent_cluster_index, structure_cluster);
+						predicted_resources_precache_low(&other_cluster->predicted_resources);
+					}
+				}
+			}
+		}
+	}
+}
+
+void render_visibility_predict_resources_for_camera_point(scenario_cutscene_camera_point const *camera_point)
+{
+	render_camera camera = *main_render_get_camera();
+	location location;
+
+	scenario_location_from_point(&location, &camera_point->position);
+
+	if (geometry_cache_debug_options.block_warning)
+	{
+		console_printf(
+			"view predict %.2f, %.2f, %.2f",
+			camera_point->position.x,
+			camera_point->position.y,
+			camera_point->position.z);
+	}
+
+	if (location.cluster_index != NONE)
+	{
+		visibility_region region;
+		visibility_cluster region_clusters[MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION];
+		visibility_volume region_volumes[MAXIMUM_VOLUMES_PER_VISIBILITY_REGION];
+		long region_cluster_remap_table[MAXIMUM_CLUSTERS_PER_VISIBILITY_REGION];
+		real_rectangle2d frustum_bounds;
+		render_projection projection;
+		visibility_projection visibility_projection;
+
+		region.clusters = region_clusters;
+		region.cluster_remap_table = region_cluster_remap_table;
+		region.volumes = region_volumes;
+
+		camera.position = camera_point->position;
+		vectors3d_from_euler_angles3d(&camera.forward, &camera.up, &camera_point->orientation);
+
+		render_camera_build_viewport_frustum_bounds(&camera, &frustum_bounds);
+		render_camera_build_projection(&camera, &frustum_bounds, &projection);
+		render_visibility_build_projection(&camera, &projection, location.cluster_index, &visibility_projection);
+		visibility_build_region_from_projections(1, &visibility_projection, location.cluster_index, false, false, &region);
+
+		structure_bsp *structure = global_structure_bsp_get();
+
+		for (long region_cluster_index = 0; region_cluster_index < region.cluster_count; region_cluster_index++)
+		{
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, region.clusters[region_cluster_index].cluster_index, structure_cluster);
+
+			predicted_resources_precache_low(&cluster->predicted_resources);
+		}
+	}
 }
 

@@ -68,6 +68,7 @@ struct light_state
 	real bloom;
 	real shadow_fade;
 	real illumination_fade;
+	real specular_fade;
 };
 
 struct light_intermediate_spherical_geometry

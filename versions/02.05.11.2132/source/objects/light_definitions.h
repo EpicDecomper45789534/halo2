@@ -178,6 +178,8 @@ struct light_distance_fading_parameters
 {
 	short illumination_fade;
 	short shadow_fade;
+	short specular_fade;
+	short pad;
 };
 
 struct light_definition

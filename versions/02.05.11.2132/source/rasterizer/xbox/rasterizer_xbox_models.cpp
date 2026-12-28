@@ -878,7 +878,15 @@ void rasterizer_stencilshadow_texture_accumulate_model_section_draw(void)
 				csmemset(&pixel_shader, 0, sizeof(pixel_shader));
 				pixel_shader.definition.PSTextureModes= PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_PROJECT2D);
 				pixel_shader.definition.PSCombinerCount= PS_COMBINERCOUNT(4, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_SAME_C0 | PS_COMBINERCOUNT_SAME_C1);
-				pixel_shader.definition.PSConstant0[0]= real_alpha_intensity_to_pixel32(stencilshadow_control.texture_specular, stencilshadow_control.texture_diffuse);
+				{
+					real_argb_color color;
+
+					color.alpha= stencilshadow_control.texture_specular;
+					color.red= stencilshadow_control.texture_diffuse;
+					color.green= stencilshadow_control.texture_diffuse;
+					color.blue= stencilshadow_control.texture_diffuse;
+					pixel_shader.definition.PSConstant0[0]= real_argb_color_to_pixel32(&color);
+				}
 
 				switch (stencilshadow_control.texture_mode)
 				{
@@ -980,7 +988,7 @@ void rasterizer_stencilshadow_debug_view_model_section_draw(void)
 
 	if (rasterizer_debug_options.debug_view == _debug_view_diffuse_maps)
 	{
-		rasterizer_submit_renderstate(D3DRS_CULLMODE, _cull_front);
+		rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
 
 		for (part_index= 0; part_index < model_get_part_count(section); part_index++)
 		{

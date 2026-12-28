@@ -123,7 +123,7 @@ void rasterizer_frame_end(void);
 bool rasterizer_window_begin(rasterizer_window_begin_parameters const *parameters);
 void rasterizer_window_end(void);
 bool rasterizer_scene_begin(rasterizer_scene_begin_parameters const *parameters);
-void rasterizer_scene_end(void);
+bool rasterizer_scene_end(void);
 void rasterizer_render_scene(void);
 void rasterizer_postprocess_scene(long user_index, bool draw_lens_flares, bool draw_bloom);
 void rasterizer_postprocess_frame(void);

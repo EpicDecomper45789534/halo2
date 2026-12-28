@@ -382,7 +382,8 @@
             "versions/02.05.11.2132/source/units/units.cpp": "blamlibXboxCache_Profile/units.obj",
             "versions/02.05.11.2132/source/units/vehicles.cpp": "blamlibXboxCache_Profile/vehicles.obj",
             "versions/02.05.11.2132/source/visibility/visibility.cpp": "blamlibXboxCache_Profile/visibility.obj",
-            "versions/02.05.11.2132/source/visibility/visibility_test.cpp": "blamlibXboxCache_Profile/visibility_test.obj"
+            "versions/02.05.11.2132/source/visibility/visibility_test.cpp": "blamlibXboxCache_Profile/visibility_test.obj",
+            "versions/02.05.11.2132/source/ai/path.cpp": "blamlibXboxCache_Profile/path.obj"
         },
         "progress_category": "blamlib"
     },

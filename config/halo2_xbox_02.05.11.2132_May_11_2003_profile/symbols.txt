@@ -960,7 +960,6 @@ constant 0x00078000 rasterizer_debug.obj
 ?current_thread@@3PAUasync_queue_element@@A = 0x00367460 async.obj size:0x4
 _g_dof_downscale = 0x00274DC8 rasterizer_xbox_porn_dof.obj size:0x4
 _g_bloom_downscale = 0x00274DCC rasterizer_xbox_porn_dof.obj size:0x4
-_g_bloom_use_invdestcolor = 0x002D2BB8 rasterizer_xbox_porn_dof.obj size:0x1
 
 # ai_communication.obj
 _global_dialogue_table = 0x002ADFC8 ai_communication.obj size:0x1210
@@ -1233,3 +1232,54 @@ _communication_protagonist_default_look_priorities = 0x002ADE2C ai_communication
 ?profile_section_unit_update_navigators@?1??unit_animation_update_navigators@@YIFJ@Z@4Uprofile_section@@A = 0x002DBA38 units.obj size:0x5F8
 ?profile_section_unit_died@?1??unit_died@@YIXJ_N@Z@4Uprofile_section@@A = 0x002DC030 units.obj size:0x5F8
 ?debug_player_melee_attack@@3_NA = 0x005C0059 units.obj size:0x1
+?rasterizer_debug_options@@3U0@A = 0x002D2A70 rasterizer_globals.obj size:0x124
+?stencilshadow_control@@3Ustencilshadow_control_info@@A = 0x002D2B98 rasterizer_globals.obj size:0xF8
+?global_scene_parameters@@3Urasterizer_scene_begin_parameters@@A = 0x00583838 rasterizer_globals.obj size:0x10
+?rasterizer_clip_defaults@@3Urasterizer_clip_planes@@A = 0x002D2A68 rasterizer_globals.obj size:0x8
+?debug_objects@@3_NA = 0x0086EE61 render_objects.obj size:0x1
+?object_light_interpolate@@3_NA = 0x002EC720 object_lights.obj size:0x1
+?global_object_marker_secondary@@3JA = 0x005C10DC objects.obj size:0x4
+?debug_geometry_cache@@3_NA = 0x002E0F06 xbox_geometry_cache.obj size:0x1
+?g_valid_part_types_from_render_layer@@3PAJA = 0x002ECDD8 render_layers.obj size:0x6C
+?g_render_submit_profile@@3PAY153KA = 0x008BA828 render_submit.obj size:0x120
+?render_submit_profile_enabled@@3_NA = 0x008BA950 render_submit.obj size:0x1
+?effects_corpse_nonviolent@@3_NA = 0x002EBB08 effects.obj size:0x1
+_g_shader_submit_default_states = 0x005E58D0 rasterizer_xbox_shader_submit.obj size:0x498
+_g_shader_submit_state_cache = 0x005E5D68 rasterizer_xbox_shader_submit.obj size:0x14
+?global_zero_vector4d@@3PBTreal_vector4d@@B = 0x002D28EC real_math.obj size:0x4
+?profile_section_ai_path_approach_point_from_origin@?1??path_state_approach_point@@YI_NPAUpath_state@@PBTreal_point3d@@JPA_NPAT3@@Z@4Uprofile_section@@A = 0x00316330 path.obj size:0x5F8
+?profile_section_ai_path_distance_from_origin@?1??path_state_estimated_distance@@YI_NPAUpath_state@@PBTreal_point3d@@JPAM2PATreal_vector3d@@@Z@4Uprofile_section@@A = 0x00316928 path.obj size:0x5F8
+?profile_section_ai_general_path_build_path@?1??path_state_build_path@@YI_NJPAUpath_state@@PAUpath_result@@@Z@4Uprofile_section@@A = 0x00316F20 path.obj size:0x5F8
+?profile_section_ai_general_path_find@?1??path_state_find@@YI_NPAUpath_state@@@Z@4Uprofile_section@@A = 0x00317518 path.obj size:0x5F8
+?profile_section_havok@?1??havok_update@@YIXM@Z@4Uprofile_section@@A = 0x00300098 havok.obj size:0x5F8
+?profile_section_rasterizer_shader_submit_initialize@?2??rasterizer_shader_submit_initialize@@YIXXZ@4Uprofile_section@@A = 0x002E0908 rasterizer_xbox_shader_submit.obj size:0x5F8
+?profile_section_render_submit_environment@?1??render_submit_environment@@YIXJ@Z@4Uprofile_section@@A = 0x002F0450 render_submit.obj size:0x5F8
+
+# object_lights.obj
+_lightmap_sample_raycast_down = 0x002787C8 object_lights.obj size:0xC
+?debug_lightmap_sampling@@3_NA = 0x0086EED1 object_lights.obj size:0x1
+
+# rasterizer_primitive.obj
+?profile_section_sort@?BM@??build_rendered_geometry@c_rasterizer_primitive_list@@AAEJJJPAUs_rasterizer_primitive_sort_key@@J@Z@4Uprofile_section@@A = 0x002E1518 rasterizer_primitive.obj size:0x5F8
+?profile_section_build@?2??build_rendered_geometry@c_rasterizer_primitive_list@@AAEJJJPAUs_rasterizer_primitive_sort_key@@J@Z@4Uprofile_section@@A = 0x002E1B10 rasterizer_primitive.obj size:0x5F8
+
+# rasterizer_profile.obj
+
+# rasterizer_xbox_main.obj
+?blendop_table@?1??rasterizer_set_framebuffer_blend_function@@YIXF@Z@4QBJB = 0x0026D2F0 rasterizer_xbox_main.obj size:0x24
+?destblend_table@?1??rasterizer_set_framebuffer_blend_function@@YIXF@Z@4QBJB = 0x0026D314 rasterizer_xbox_main.obj size:0x24
+?srcblend_table@?1??rasterizer_set_framebuffer_blend_function@@YIXF@Z@4QBJB = 0x0026D338 rasterizer_xbox_main.obj size:0x24
+_current_stencil_mode = 0x002D0A6C rasterizer_xbox_main.obj size:0x2
+?global_bump_map_palette@@3PAUD3DPalette@@A = 0x003605B4 rasterizer_xbox_main.obj size:0x4
+_current_hack_palette_indices = 0x003605B8 rasterizer_xbox_main.obj size:0x10
+_global_bloom_state = 0x00360BC8 rasterizer_xbox_main.obj size:0x34
+_global_d3d_texture_sun_glow_primary = 0x00360D1C rasterizer_xbox_main.obj size:0x4
+_global_d3d_surface_sun_glow_primary = 0x00360D20 rasterizer_xbox_main.obj size:0x4
+_global_d3d_texture_sun_glow_secondary = 0x00360D24 rasterizer_xbox_main.obj size:0x4
+_global_d3d_surface_sun_glow_secondary = 0x00360D28 rasterizer_xbox_main.obj size:0x4
+
+# rasterizer_xbox_models.obj
+?warn_about_missing_shader@?4??model_get_part_info@@YI_NPBUrender_model_section@@JPAGPAPAG1PAJ3PATreal_vector2d@@@Z@4_NA = 0x0030FE49 rasterizer_xbox_models.obj size:0x1
+
+# rasterizer_xbox_shader_submit.obj
+_D3DDIRTYFROMTEXTURESTATE = 0x0026B780 rasterizer_xbox_shader_submit.obj size:0x58

@@ -13,6 +13,7 @@
 #include "math/real_math.h"
 #include "rasterizer/rasterizer_cinematics.h"
 #include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "render/render.h"
 #include "saved_games/game_state.h"
 #include "tag_files/tag_files.h"
@@ -44,6 +45,15 @@ struct s_rasterizer_cinematic_globals
 	real depth_of_field_near_blur_time[2];
 	real depth_of_field_far_blur[2];
 	real depth_of_field_far_blur_time[2];
+	real bloom_size[2];
+	real bloom_layer_intensities[k_cinematic_bloom_layer_count][2];
+	real bloom_time[2];
+	real_rgb_color bloom_layer_tints[k_cinematic_bloom_layer_count];
+	bool bloom_layer_tint_modulated[k_cinematic_bloom_layer_count];
+	real bloom_layer_unknown[k_cinematic_bloom_layer_count];
+	bool crossfade_pending;
+	real crossfade_exponent;
+	real crossfade_time[2];
 	real script_values[k_script_screen_effect_value_count];
 	real near_clip_distance;
 	real far_clip_distance;
@@ -60,14 +70,19 @@ struct s_rasterizer_cinematic_globals
 	real bloom_diffuse[2];
 	real bloom_specular[2];
 	real bloom_emissive[2];
-	real bloom_time[2];
+	real bloom_old_time[2];
 	real layer_values[k_cinematic_layer_count][2];
 	real layer_times[k_cinematic_layer_count][2];
 };
 
 /* ---------- prototypes */
 
+bool rasterizer_target_is_usable(long rasterizer_target);
+void rasterizer_target_deallocate_from_texture_cache(long rasterizer_target);
+void rasterizer_screen_effect_set_crossfade2(real crossfade_time, real crossfade_exponent);
+
 static real rasterizer_cinematics_time(void);
+static void rasterizer_cinematic_modulate_color(bool modulate, real_rgb_color const *color, real intensity, real_rgb_color *result);
 
 /* ---------- globals */
 
@@ -270,7 +285,117 @@ void rasterizer_screen_effect_stop(void)
 {
 	if (rasterizer_cinematic_globals)
 	{
-		rasterizer_cinematic_globals->has_control = false;
+		csmemset(rasterizer_cinematic_globals, 0, sizeof(s_rasterizer_cinematic_globals));
+		if (rasterizer_target_is_usable(_rasterizer_target_render_secondary))
+		{
+			rasterizer_target_deallocate_from_texture_cache(_rasterizer_target_render_secondary);
+		}
+	}
+}
+
+void rasterizer_screen_effect_set_bloom(real size, real layer0, real layer1, real layer2, real layer3)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->bloom_size[0] = size;
+		rasterizer_cinematic_globals->bloom_size[1] = size;
+		rasterizer_cinematic_globals->bloom_layer_intensities[0][0] = layer0;
+		rasterizer_cinematic_globals->bloom_layer_intensities[0][1] = layer0;
+		rasterizer_cinematic_globals->bloom_layer_intensities[1][0] = layer1;
+		rasterizer_cinematic_globals->bloom_layer_intensities[1][1] = layer1;
+		rasterizer_cinematic_globals->bloom_layer_intensities[2][0] = layer2;
+		rasterizer_cinematic_globals->bloom_layer_intensities[2][1] = layer2;
+		rasterizer_cinematic_globals->bloom_layer_intensities[3][0] = layer3;
+		rasterizer_cinematic_globals->bloom_layer_intensities[3][1] = layer3;
+		rasterizer_cinematic_globals->bloom_time[0] = 0.0f;
+		rasterizer_cinematic_globals->bloom_time[1] = 0.0f;
+	}
+}
+
+void rasterizer_screen_effect_transition_bloom(real size, real layer0, real layer1, real layer2, real layer3, real time)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->bloom_size[0] = rasterizer_cinematic_globals->bloom_size[1];
+		rasterizer_cinematic_globals->bloom_size[1] = size;
+		rasterizer_cinematic_globals->bloom_layer_intensities[0][0] = rasterizer_cinematic_globals->bloom_layer_intensities[0][1];
+		rasterizer_cinematic_globals->bloom_layer_intensities[0][1] = layer0;
+		rasterizer_cinematic_globals->bloom_layer_intensities[1][0] = rasterizer_cinematic_globals->bloom_layer_intensities[1][1];
+		rasterizer_cinematic_globals->bloom_layer_intensities[1][1] = layer1;
+		rasterizer_cinematic_globals->bloom_layer_intensities[2][0] = rasterizer_cinematic_globals->bloom_layer_intensities[2][1];
+		rasterizer_cinematic_globals->bloom_layer_intensities[2][1] = layer2;
+		rasterizer_cinematic_globals->bloom_layer_intensities[3][0] = rasterizer_cinematic_globals->bloom_layer_intensities[3][1];
+		rasterizer_cinematic_globals->bloom_layer_intensities[3][1] = layer3;
+		rasterizer_cinematic_globals->bloom_time[0] = rasterizer_cinematics_time();
+		rasterizer_cinematic_globals->bloom_time[1] = rasterizer_cinematic_globals->bloom_time[0] + time;
+	}
+}
+
+void rasterizer_screen_effect_set_bloom_layer_0_tint(real red, real green, real blue)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->bloom_layer_tints[0].red = red;
+		rasterizer_cinematic_globals->bloom_layer_tints[0].green = green;
+		rasterizer_cinematic_globals->bloom_layer_tints[0].blue = blue;
+		rasterizer_cinematic_globals->bloom_layer_tint_modulated[0] = true;
+	}
+}
+
+void rasterizer_screen_effect_set_bloom_layer_1_tint(real red, real green, real blue)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->bloom_layer_tints[1].red = red;
+		rasterizer_cinematic_globals->bloom_layer_tints[1].green = green;
+		rasterizer_cinematic_globals->bloom_layer_tints[1].blue = blue;
+		rasterizer_cinematic_globals->bloom_layer_tint_modulated[1] = true;
+	}
+}
+
+void rasterizer_screen_effect_set_bloom_layer_2_tint(real red, real green, real blue)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->bloom_layer_tints[2].red = red;
+		rasterizer_cinematic_globals->bloom_layer_tints[2].green = green;
+		rasterizer_cinematic_globals->bloom_layer_tints[2].blue = blue;
+		rasterizer_cinematic_globals->bloom_layer_tint_modulated[2] = true;
+	}
+}
+
+void rasterizer_screen_effect_set_bloom_layer_3_tint(real red, real green, real blue)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->bloom_layer_tints[3].red = red;
+		rasterizer_cinematic_globals->bloom_layer_tints[3].green = green;
+		rasterizer_cinematic_globals->bloom_layer_tints[3].blue = blue;
+		rasterizer_cinematic_globals->bloom_layer_tint_modulated[3] = true;
+	}
+}
+
+void rasterizer_screen_effect_set_crossfade(real crossfade_time)
+{
+	rasterizer_screen_effect_set_crossfade2(crossfade_time, 1.0f);
+}
+
+void rasterizer_screen_effect_set_crossfade2(real crossfade_time, real crossfade_exponent)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->crossfade_pending = true;
+		rasterizer_cinematic_globals->crossfade_exponent = crossfade_exponent;
+		rasterizer_cinematic_globals->crossfade_time[0] = rasterizer_cinematics_time();
+		rasterizer_cinematic_globals->crossfade_time[1] = rasterizer_cinematic_globals->crossfade_time[0] + crossfade_time;
+	}
+}
+
+void rasterizer_screen_effect_crossfade_capture_complete(void)
+{
+	if (rasterizer_cinematic_globals)
+	{
+		rasterizer_cinematic_globals->parameters.crossfade_capture = false;
 	}
 }
 
@@ -284,8 +409,8 @@ void rasterizer_screen_effect_bloom(real bloom_diffuse, real bloom_specular, rea
 		rasterizer_cinematic_globals->bloom_diffuse[1] = bloom_diffuse;
 		rasterizer_cinematic_globals->bloom_specular[1] = bloom_specular;
 		rasterizer_cinematic_globals->bloom_emissive[1] = bloom_emissive;
-		rasterizer_cinematic_globals->bloom_time[0] = rasterizer_cinematics_time();
-		rasterizer_cinematic_globals->bloom_time[1] = rasterizer_cinematic_globals->bloom_time[0] + bloom_time;
+		rasterizer_cinematic_globals->bloom_old_time[0] = rasterizer_cinematics_time();
+		rasterizer_cinematic_globals->bloom_old_time[1] = rasterizer_cinematic_globals->bloom_old_time[0] + bloom_time;
 	}
 }
 
@@ -303,9 +428,9 @@ void rasterizer_screen_effect_get_bloom_parameters(rasterizer_screen_effect_bloo
 	{
 		real bloom_t = 1.0f;
 
-		if (rasterizer_cinematic_globals->bloom_time[1] != rasterizer_cinematic_globals->bloom_time[0])
+		if (rasterizer_cinematic_globals->bloom_old_time[1] != rasterizer_cinematic_globals->bloom_old_time[0])
 		{
-			bloom_t = PIN((rasterizer_cinematics_time() - rasterizer_cinematic_globals->bloom_time[0]) / (rasterizer_cinematic_globals->bloom_time[1] - rasterizer_cinematic_globals->bloom_time[0]), 0.0f, 1.0f);
+			bloom_t = PIN((rasterizer_cinematics_time() - rasterizer_cinematic_globals->bloom_old_time[0]) / (rasterizer_cinematic_globals->bloom_old_time[1] - rasterizer_cinematic_globals->bloom_old_time[0]), 0.0f, 1.0f);
 		}
 		bloom_t = transition_function_evaluate(_transition_function_cosine, bloom_t);
 		scalars_interpolate(rasterizer_cinematic_globals->bloom_diffuse[0], rasterizer_cinematic_globals->bloom_diffuse[1], bloom_t, &parameters->diffuse);
@@ -437,10 +562,77 @@ rasterizer_screen_effect_parameters const *rasterizer_screen_effect_get_cinemati
 			rasterizer_cinematic_globals->depth_of_field_far_blur_time[1] = 0.0f;
 		}
 
+		if (true)
+		{
+			real bloom_t = 0.0f;
+
+			if (rasterizer_cinematic_globals->bloom_time[1] != rasterizer_cinematic_globals->bloom_time[0])
+			{
+				bloom_t = PIN((rasterizer_cinematics_time() - rasterizer_cinematic_globals->bloom_time[0]) / (rasterizer_cinematic_globals->bloom_time[1] - rasterizer_cinematic_globals->bloom_time[0]), 0.0f, 1.0f);
+			}
+
+			scalars_interpolate(rasterizer_cinematic_globals->bloom_size[0], rasterizer_cinematic_globals->bloom_size[1], bloom_t, &rasterizer_cinematic_globals->parameters.bloom_size);
+			scalars_interpolate(rasterizer_cinematic_globals->bloom_layer_intensities[0][0], rasterizer_cinematic_globals->bloom_layer_intensities[0][1], bloom_t, &rasterizer_cinematic_globals->parameters.bloom_layer_intensities[0]);
+			scalars_interpolate(rasterizer_cinematic_globals->bloom_layer_intensities[1][0], rasterizer_cinematic_globals->bloom_layer_intensities[1][1], bloom_t, &rasterizer_cinematic_globals->parameters.bloom_layer_intensities[1]);
+			scalars_interpolate(rasterizer_cinematic_globals->bloom_layer_intensities[2][0], rasterizer_cinematic_globals->bloom_layer_intensities[2][1], bloom_t, &rasterizer_cinematic_globals->parameters.bloom_layer_intensities[2]);
+			scalars_interpolate(rasterizer_cinematic_globals->bloom_layer_intensities[3][0], rasterizer_cinematic_globals->bloom_layer_intensities[3][1], bloom_t, &rasterizer_cinematic_globals->parameters.bloom_layer_intensities[3]);
+
+			if (true)
+			{
+				rasterizer_cinematic_modulate_color(rasterizer_cinematic_globals->bloom_layer_tint_modulated[0], &rasterizer_cinematic_globals->bloom_layer_tints[0], rasterizer_cinematic_globals->parameters.bloom_layer_intensities[0], &rasterizer_cinematic_globals->parameters.bloom_layer_tints[0]);
+				rasterizer_cinematic_modulate_color(rasterizer_cinematic_globals->bloom_layer_tint_modulated[1], &rasterizer_cinematic_globals->bloom_layer_tints[1], rasterizer_cinematic_globals->parameters.bloom_layer_intensities[1], &rasterizer_cinematic_globals->parameters.bloom_layer_tints[1]);
+				rasterizer_cinematic_modulate_color(rasterizer_cinematic_globals->bloom_layer_tint_modulated[2], &rasterizer_cinematic_globals->bloom_layer_tints[2], rasterizer_cinematic_globals->parameters.bloom_layer_intensities[2], &rasterizer_cinematic_globals->parameters.bloom_layer_tints[2]);
+				rasterizer_cinematic_modulate_color(rasterizer_cinematic_globals->bloom_layer_tint_modulated[3], &rasterizer_cinematic_globals->bloom_layer_tints[3], rasterizer_cinematic_globals->parameters.bloom_layer_intensities[3], &rasterizer_cinematic_globals->parameters.bloom_layer_tints[3]);
+				rasterizer_cinematic_globals->parameters.bloom_layer_unknown[0] = rasterizer_cinematic_globals->bloom_layer_unknown[0];
+				rasterizer_cinematic_globals->parameters.bloom_layer_unknown[1] = rasterizer_cinematic_globals->bloom_layer_unknown[1];
+				rasterizer_cinematic_globals->parameters.bloom_layer_unknown[2] = rasterizer_cinematic_globals->bloom_layer_unknown[2];
+				rasterizer_cinematic_globals->parameters.bloom_layer_unknown[3] = rasterizer_cinematic_globals->bloom_layer_unknown[3];
+			}
+		}
+
+		if (true)
+		{
+			real crossfade_t = 0.0f;
+			real crossfade_amount = 0.0f;
+
+			if (rasterizer_cinematic_globals->crossfade_time[1] != rasterizer_cinematic_globals->crossfade_time[0])
+			{
+				crossfade_t = PIN((rasterizer_cinematics_time() - rasterizer_cinematic_globals->crossfade_time[0]) / (rasterizer_cinematic_globals->crossfade_time[1] - rasterizer_cinematic_globals->crossfade_time[0]), 0.0f, 1.0f);
+				crossfade_amount = PIN(1.0f - crossfade_t, 0.0f, 1.0f);
+			}
+
+			if (crossfade_amount > 0.0f && rasterizer_cinematic_globals->crossfade_pending)
+			{
+				rasterizer_cinematic_globals->parameters.crossfade_capture = true;
+				rasterizer_cinematic_globals->crossfade_pending = false;
+			}
+			rasterizer_cinematic_globals->parameters.crossfade_amount = crossfade_amount;
+			rasterizer_cinematic_globals->parameters.crossfade_exponent = rasterizer_cinematic_globals->crossfade_exponent;
+		}
+
 		parameters = &rasterizer_cinematic_globals->parameters;
 	}
 
 	return parameters;
+}
+
+static void rasterizer_cinematic_modulate_color(bool modulate, real_rgb_color const *color, real intensity, real_rgb_color *result)
+{
+	match_assert(THIS_FILE, 690, color);
+	match_assert(THIS_FILE, 691, result);
+
+	if (modulate)
+	{
+		result->red = intensity * color->red;
+		result->green = intensity * color->green;
+		result->blue = intensity * color->blue;
+	}
+	else
+	{
+		result->red = intensity;
+		result->green = intensity;
+		result->blue = intensity;
+	}
 }
 
 void rasterizer_set_near_clip_distance(real near_clip_distance)

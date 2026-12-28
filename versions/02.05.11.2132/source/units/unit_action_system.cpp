@@ -532,7 +532,7 @@ static void unit_throw_grenade_release(long unit_index, bool premature)
 				if (power < 1.0f)
 				{
 					real_vector3d fumble_velocity;
-					real range = _real_random_range(get_global_random_seed_address(), THIS_FILE, 647, 0.6f * (1.0f / TICKS_PER_SECOND), 1.4f * (1.0f / TICKS_PER_SECOND));
+					real range = _real_random_range(get_global_random_seed_address(), THIS_FILE, 694, 0.6f * (1.0f / TICKS_PER_SECOND), 1.4f * (1.0f / TICKS_PER_SECOND));
 
 					scale_vector3d(&unit->unit.aiming_vector, range, &fumble_velocity);
 					scale_vector3d(&velocity, power, &velocity);
@@ -571,6 +571,18 @@ static void unit_throw_grenade_release(long unit_index, bool premature)
 	}
 }
 
+static void unit_grenade_predict(long unit_index)
+{
+	s_game_globals_grenade *grenade = scenario_get_game_globals()->grenades.count != 0 ?
+		TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->grenades, unit_get(unit_index)->unit.current_grenade_index, s_game_globals_grenade) :
+		NULL;
+
+	if (grenade && grenade->item.index != NONE)
+	{
+		object_definition_predict(grenade->item.index);
+	}
+}
+
 static bool unit_action_throw_grenade(long unit_index, unit_action_request &request)
 {
 	unit_datum *unit = unit_get(unit_index);
@@ -597,6 +609,7 @@ static bool unit_action_throw_grenade(long unit_index, unit_action_request &requ
 			s_game_globals_grenade *grenade;
 			real_vector2d aiming_alignment;
 
+			unit_grenade_predict(unit_index);
 			unit->unit.action_state.throw_state = _throw_wind_up;
 			unit->unit.action_state.throw_ticks = 0;
 			animation = unit->unit.animation.action.get_animation(&unit->object.animation);
@@ -764,6 +777,16 @@ static bool unit_action_weapon_put_away(long unit_index)
 	return finished;
 }
 
+static void unit_weapon_predict(long unit_index)
+{
+	long weapon_index = unit_get_current_weapon(unit_index);
+
+	if (weapon_index != NONE)
+	{
+		object_definition_predict(object_get(weapon_index)->definition_index);
+	}
+}
+
 static bool unit_action_weapon_ready_desired(long unit_index)
 {
 	bool success = false;
@@ -785,6 +808,7 @@ static bool unit_action_weapon_ready_desired(long unit_index)
 		first_person_weapon_message_from_unit(unit_index, _first_person_weapon_message_ready);
 		unit->unit.desired_weapon_index = NONE;
 		success = unit_action_animation_start(unit_index, _string_id_ready, 6);
+		unit_weapon_predict(unit_index);
 	}
 
 	unit_unzoom(unit_index);

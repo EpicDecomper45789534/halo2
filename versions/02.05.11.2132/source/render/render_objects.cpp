@@ -155,6 +155,7 @@ void render_objects_rendered_model_storage_reset(void)
 		object_datum *object = iterator.get_datum();
 
 		rendered_model_storage_initialize(&object->object.rendered_model_storage);
+		object->object.cached_render_state_index = NONE;
 	}
 
 	for (model_index = 0; model_index < render_object_globals.first_person_model_count; model_index++)
@@ -470,7 +471,9 @@ render_lighting *object_get_cached_render_lighting(long object_index, real level
 
 	match_assert(THIS_FILE, 722, object_index!=NONE);
 
-	render_state_index = object_get_cached_render_state(object_index, level_of_detail_pixels);
+	long ultimate_parent_index = object_get_ultimate_parent(object_index);
+
+	render_state_index = object_get_cached_render_state(ultimate_parent_index, level_of_detail_pixels);
 
 	if (render_state_index != NONE)
 	{
@@ -478,7 +481,7 @@ render_lighting *object_get_cached_render_lighting(long object_index, real level
 	}
 	else
 	{
-		object_datum const *object = object_get(object_index);
+		object_datum const *object = object_get(ultimate_parent_index);
 		unsigned long flags = 0;
 		render_radiosity radiosity;
 
@@ -492,9 +495,9 @@ render_lighting *object_get_cached_render_lighting(long object_index, real level
 			SET_FLAG(flags, _distant_lighting_artificially_bright_bit, true);
 		}
 
-		lights_prepare_for_object_static(object_index, &radiosity);
+		lights_prepare_for_object_static(ultimate_parent_index, &radiosity);
 		build_distant_lights(flags, &radiosity, &lighting_storage);
-		lights_prepare_for_object_dynamic(object_index, &lighting_storage);
+		lights_prepare_for_object_dynamic(ultimate_parent_index, &lighting_storage);
 		lighting = &lighting_storage;
 	}
 
@@ -565,6 +568,7 @@ static void object_render_state_refresh(long cache_index, long object_index, rea
 	long frames_since_render = render_globals.frame_index - state->render_frame_index;
 	long frames_since_refresh = render_globals.frame_index - state->refresh_frame_index;
 	bool refresh = false;
+	bool recompute = false;
 
 	if (frames_since_refresh < 0 || scenes_since_render < 0)
 	{
@@ -586,11 +590,13 @@ static void object_render_state_refresh(long cache_index, long object_index, rea
 		{
 			refresh = frames_since_refresh > 10;
 		}
-	}
 
-	if (refresh && frames_since_render > 1 && TEST_FLAG(object_get(object_index)->object.flags, _object_static_lighting_recompute_bit))
-	{
-		dirty = true;
+		recompute = true;
+
+		if (frames_since_render > 1)
+		{
+			dirty = true;
+		}
 	}
 
 	if (dirty || refresh)
@@ -609,7 +615,7 @@ static void object_render_state_refresh(long cache_index, long object_index, rea
 		lights_prepare_for_object_dynamic(object_index, &state->lighting);
 	}
 
-	if (dirty || refresh)
+	if (dirty || recompute)
 	{
 		if (!dirty && object_light_interpolate)
 		{
@@ -624,9 +630,9 @@ static void object_render_state_refresh(long cache_index, long object_index, rea
 				|| translational_velocity.k != 0.0f
 				|| object_try_and_get_and_verify_type(object_index, _object_mask_machine))
 			{
-				real const maximum_speed = 0.03f;
+				real const maximum_speed = 0.01f;
 
-				interpolate_vector(&current->incident_radiosity_vector, &desired->incident_radiosity_vector, maximum_speed);
+				interpolate_vector(&current->incident_radiosity_vector, &desired->incident_radiosity_vector, 0.003f);
 				interpolate_normal(&current->normal, &desired->normal, maximum_speed);
 				interpolate_pixel32(&current->lightmap_color, &desired->lightmap_color, maximum_speed);
 				interpolate_pixel32(&current->diffuse_color, &desired->diffuse_color, maximum_speed);
