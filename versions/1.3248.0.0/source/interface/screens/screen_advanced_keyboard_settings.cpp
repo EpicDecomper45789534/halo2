@@ -1263,11 +1263,12 @@ bool c_advanced_keyboard_settings_edit_list::controls_can_share_button(long cont
 	switch (control)
 	{
 	case _button_jump:
-		if (other_control == _button_trick)
+		if (!result)
 		{
-			result = true;
+			result = other_control == _button_trick;
 		}
-		else
+
+		if (!result)
 		{
 			result = other_control == _button_brake;
 		}
