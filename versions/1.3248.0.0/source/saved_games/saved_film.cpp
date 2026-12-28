@@ -399,3 +399,45 @@ void saved_film_write_finish()
 		error(_error_silent, "networking:saved_film: saved_film_write_finish failed to write header");
 	}
 }
+
+bool saved_film_header_valid(s_saved_film_header const *header, bool ignore_version)
+{
+	// the frame shows that something took the address of the parameter; the reference is ours
+	bool const &skip_version_check = ignore_version;
+
+	match_assert(THIS_FILE, 479, header);
+
+	if (!skip_version_check)
+	{
+		long executable_type = 0;
+		long executable_version = 0;
+		long compatible_version = 0;
+
+		network_get_build_identifiers(&executable_type, &executable_version, &compatible_version);
+		if (saved_film_globals.header.executable_type != executable_type)
+		{
+			error(_error_silent, "networking:saved_film: executable type mismatch [%d!=%d], film not valid", saved_film_globals.header.executable_type, executable_type);
+			return false;
+		}
+
+		if (saved_film_globals.header.executable_version != executable_version)
+		{
+			error(_error_silent, "networking:saved_film: film executable version is different than local [%d != %d]", saved_film_globals.header.executable_version, executable_version);
+			return false;
+		}
+	}
+
+	if (!game_options_verify(&saved_film_globals.header.options))
+	{
+		error(_error_silent, "networking:saved_film: film header has invalid game options");
+		return false;
+	}
+
+	if (saved_film_globals.header.length_ticks <= 0)
+	{
+		error(_error_silent, "networking:saved_film: film header has invalid length in ticks [%d]", saved_film_globals.header.length_ticks);
+		return false;
+	}
+
+	return true;
+}

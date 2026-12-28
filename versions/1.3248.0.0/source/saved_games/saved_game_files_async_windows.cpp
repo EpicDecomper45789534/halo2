@@ -989,3 +989,42 @@ static void saved_game_write_file_async_internal(
 		file_close(file);
 	}
 }
+
+void saved_game_read_file_async_internal(
+	s_file_reference *file,
+	void *data,
+	unsigned long data_size,
+	bool non_roamable,
+	s_mini_saved_game_io_completion *completion)
+{
+	unsigned long file_error_code;
+	e_saved_game_file_error *file_error = &completion->error;
+
+	match_assert(THIS_FILE, 1042, file);
+	match_assert(THIS_FILE, 1043, data);
+	match_assert(THIS_FILE, 1044, completion);
+
+	if (file_open(file, FLAG(_permission_read_bit) | FLAG(_file_open_silent_bit), &file_error_code))
+	{
+		unsigned long file_size;
+
+		*file_error = _saved_game_file_error_corrupt;
+		file_size = 0;
+		if (file_get_size(file, &file_size) && file_size)
+		{
+			void *buffer = match_malloc(THIS_FILE, 1058, file_size);
+			if (buffer)
+			{
+				if (file_read(file, file_size, true, buffer) && file_size == data_size)
+				{
+					memcpy(data, buffer, data_size);
+					completion->success = true;
+					*file_error = _saved_game_file_error_none;
+				}
+				match_free(THIS_FILE, 1084, buffer);
+			}
+		}
+		file_close(file);
+	}
+}
+
