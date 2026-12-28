@@ -493,7 +493,7 @@ s_game_variant *build_default_game_variant(s_game_variant *out_variant, e_game_v
 	variant.game_engine_flags.set(_game_engine_force_even_teams_bit, false);
 	variant.game_engine_flags.set(_game_engine_indestructible_vehicles_bit, false);
 	variant.game_engine_flags.set(_game_engine_infinite_ammo_bit, false);
-	variant.game_engine_flags.set(_game_engine_unknown17_bit, false);
+	variant.game_engine_flags.set(_game_engine_regenerating_grenades_bit, false);
 	variant.game_engine_flags.set(_game_engine_bottomless_clip_bit, false);
 	variant.game_engine_flags.set(_game_engine_special_variant_bit, false);
 

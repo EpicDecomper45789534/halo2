@@ -109,7 +109,7 @@ enum e_game_engine_flags
 	_game_engine_force_even_teams_bit,
 	_game_engine_indestructible_vehicles_bit,
 	_game_engine_infinite_ammo_bit,
-	_game_engine_unknown17_bit,
+	_game_engine_regenerating_grenades_bit,
 	_game_engine_bottomless_clip_bit,
 	_game_engine_special_variant_bit,
 	k_game_engine_flag_count

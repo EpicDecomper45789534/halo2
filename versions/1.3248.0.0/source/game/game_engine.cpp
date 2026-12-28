@@ -1207,6 +1207,19 @@ bool game_engine_player_has_bottomless_clip(long player_index)
 	return has_bottomless_clip;
 }
 
+bool game_engine_player_has_regenerating_grenades(long player_index)
+{
+	bool has_regenerating_grenades = false;
+
+	if (current_game_engine() &&
+		current_game_variant()->game_engine_flags.test(_game_engine_regenerating_grenades_bit))
+	{
+		has_regenerating_grenades = true;
+	}
+
+	return has_regenerating_grenades;
+}
+
 bool game_engine_player_has_infinite_ammo(long player_index)
 {
 	bool has_infinite_ammo = false;
