@@ -36,6 +36,22 @@ enum
 static real const k_collision_test_updates = 6.0f;
 static real const k_collision_test_fraction_per_update = 1.0f / k_collision_test_updates;
 
+/* ---------- inline code */
+
+/* The library's overload for a real, which realcmp uses. */
+inline float fabs(float x)
+{
+	return (float)fabs((double)x);
+}
+
+/* ---------- prototypes */
+
+static c_particle const *calculate_closest_neighbor(c_particle *particle, long particle_list_head, c_particle_system const *system);
+static inline void accumulate_separation_force(c_particle const *particle, c_particle const *neighbor, real separation_distance, real separation_weight, real_vector3d *force);
+static void accumulate_cohesion_force(c_particle const *particle, real_point3d const *position, real cohesion_distance, real cohesion_weight, real_vector3d *acceleration);
+static void accumulate_alignment_force(c_particle const *particle, c_particle const *neighbor, real alignment_weight, real_vector3d *acceleration);
+static void accumulate_avoidance_force(c_particle const *particle, real avoidance_distance, real_vector3d *acceleration);
+
 /* ---------- code */
 
 c_particle_controller_parameter const *c_particle_controller::get_parameter_list(void) const
@@ -260,6 +276,218 @@ void c_particle_controller::update_particles_collider(c_particle_system const *s
 			}
 		}
 	}
+}
+
+void c_particle_controller::update_particles_flocking(c_particle_system const *system, c_particle_location const *location, long particle_list_head, real delta_time) const
+{
+	c_particle_controller_parameter const *parameters = get_parameter_list();
+	long particle_index = particle_list_head;
+	c_particle_state_list state_list;
+
+	state_list.set_particle_system(system);
+	state_list.update_states(m_used_particle_states & k_states_shared_by_particles);
+
+	while (particle_index != NONE)
+	{
+		c_particle *particle = c_particle::get(particle_index);
+
+		state_list.set_particle(particle);
+		state_list.update_states(m_used_particle_states & c_particle_state::k_particle_states);
+
+		particle_index = particle->m_next_particle;
+
+		c_particle const *closest_neighbor = calculate_closest_neighbor(particle, particle_list_head, system);
+		real minimum_velocity = parameters[c_particle_movement_definition::_flocking_parameter_minimum_velocity].get_property().evaluate(&state_list);
+		real maximum_velocity = parameters[c_particle_movement_definition::_flocking_parameter_maximum_velocity].get_property().evaluate(&state_list);
+		real max_acceleration = parameters[c_particle_movement_definition::_flocking_parameter_maximum_acceleration].get_property().evaluate(&state_list);
+		real new_velocity_magnitude_squared;
+		real acceleration_magnitude;
+		real_vector3d acceleration;
+		real_vector3d old_vel;
+
+		acceleration.i = 0.0f;
+		acceleration.j = 0.0f;
+		acceleration.k = 0.0f;
+
+		if (closest_neighbor)
+		{
+			accumulate_separation_force(particle, closest_neighbor,
+				parameters[c_particle_movement_definition::_flocking_parameter_separation_distance].get_property().evaluate(&state_list),
+				parameters[c_particle_movement_definition::_flocking_parameter_separation_weight].get_property().evaluate(&state_list),
+				&acceleration);
+			accumulate_alignment_force(particle, closest_neighbor,
+				parameters[c_particle_movement_definition::_flocking_parameter_alignment_weight].get_property().evaluate(&state_list),
+				&acceleration);
+		}
+
+		accumulate_cohesion_force(particle, location->get_position(),
+			parameters[c_particle_movement_definition::_flocking_parameter_cohesion_distance].get_property().evaluate(&state_list),
+			parameters[c_particle_movement_definition::_flocking_parameter_cohesion_weight].get_property().evaluate(&state_list),
+			&acceleration);
+		accumulate_avoidance_force(particle,
+			parameters[c_particle_movement_definition::_flocking_parameter_avoidance_distance].get_property().evaluate(&state_list),
+			&acceleration);
+
+		scale_vector3d(&acceleration, delta_time, &acceleration);
+
+		acceleration_magnitude = approximate_square_root(magnitude_squared3d(&acceleration));
+
+		if (acceleration_magnitude > max_acceleration)
+		{
+			approximate_normalize3d(&acceleration);
+			scale_vector3d(&acceleration, max_acceleration, &acceleration);
+		}
+
+		old_vel = particle->m_velocity;
+		scale_vector3d(&old_vel, 0.75f, &old_vel);
+		add_vectors3d(&particle->m_velocity, &acceleration, &particle->m_velocity);
+		scale_vector3d(&particle->m_velocity, 0.25f, &particle->m_velocity);
+		add_vectors3d(&particle->m_velocity, &old_vel, &particle->m_velocity);
+
+		new_velocity_magnitude_squared = magnitude_squared3d(&particle->m_velocity);
+
+		if (new_velocity_magnitude_squared > maximum_velocity * maximum_velocity)
+		{
+			approximate_normalize3d(&particle->m_velocity);
+			scale_vector3d(&particle->m_velocity, maximum_velocity, &particle->m_velocity);
+		}
+		else if (new_velocity_magnitude_squared < minimum_velocity * minimum_velocity)
+		{
+			approximate_normalize3d(&particle->m_velocity);
+			scale_vector3d(&particle->m_velocity, minimum_velocity, &particle->m_velocity);
+		}
+	}
+}
+
+static c_particle const *calculate_closest_neighbor(c_particle *particle, long particle_list_head, c_particle_system const *system)
+{
+	long particle_index = particle_list_head;
+	real closest_distance_squared = 0.0f;
+	c_particle const *closest_neighbor = NULL;
+	real_vector3d direction = particle->m_velocity;
+
+	approximate_normalize3d(&direction);
+
+	while (particle_index != NONE)
+	{
+		c_particle const *neighbor = c_particle::get(particle_index);
+
+		particle_index = neighbor->m_next_particle;
+
+		if (neighbor != particle)
+		{
+			real_vector3d delta;
+
+			vector_from_points3d(&neighbor->m_position, &particle->m_position, &delta);
+
+			real distance_squared = magnitude_squared3d(&delta);
+
+			if (distance_squared < closest_distance_squared || closest_neighbor == NULL)
+			{
+				closest_neighbor = neighbor;
+				closest_distance_squared = distance_squared;
+			}
+		}
+	}
+
+	return closest_neighbor;
+}
+
+static inline void accumulate_separation_force(c_particle const *particle, c_particle const *neighbor, real separation_distance, real separation_weight, real_vector3d *force)
+{
+	match_assert(THIS_FILE, 424, force!=NULL);
+
+	if (!realcmp(separation_weight, 0.0f))
+	{
+		real_vector3d delta;
+
+		vector_from_points3d(&neighbor->m_position, &particle->m_position, &delta);
+
+		real distance_squared = magnitude_squared3d(&delta);
+		real ratio = approximate_square_root(distance_squared) / MAX(separation_distance, 0.1f);
+
+		vector_from_points3d(&particle->m_position, &neighbor->m_position, &delta);
+		approximate_normalize3d(&delta);
+
+		if (ratio < 1.0f)
+		{
+			scale_vector3d(&delta, -ratio * separation_weight, &delta);
+		}
+		else
+		{
+			scale_vector3d(&delta, separation_weight, &delta);
+		}
+
+		add_vectors3d(force, &delta, force);
+	}
+}
+
+static void accumulate_cohesion_force(c_particle const *particle, real_point3d const *position, real cohesion_distance, real cohesion_weight, real_vector3d *acceleration)
+{
+	if (cohesion_distance > 0.0f)
+	{
+		real_vector3d delta;
+
+		vector_from_points3d(&particle->m_position, position, &delta);
+
+		real distance = magnitude_squared3d(&delta);
+
+		distance = approximate_square_root(distance);
+		cohesion_weight = distance / cohesion_distance * cohesion_weight;
+
+		approximate_normalize3d(&delta);
+		scale_vector3d(&delta, cohesion_weight, &delta);
+		add_vectors3d(acceleration, &delta, acceleration);
+	}
+}
+
+static void accumulate_alignment_force(c_particle const *particle, c_particle const *neighbor, real alignment_weight, real_vector3d *acceleration)
+{
+	real_vector3d delta;
+	real_vector3d direction = particle->m_velocity;
+	real_vector3d neighbor_direction = neighbor->m_velocity;
+
+	approximate_normalize3d(&direction);
+	approximate_normalize3d(&neighbor_direction);
+	subtract_vectors3d(&neighbor_direction, &direction, &delta);
+	scale_vector3d(&delta, alignment_weight, &delta);
+	add_vectors3d(acceleration, &delta, acceleration);
+}
+
+static void accumulate_avoidance_force(c_particle const *particle, real avoidance_distance, real_vector3d *acceleration)
+{
+	unsigned long collision_flags = FLAG(_collision_test_front_facing_surfaces_bit);
+
+	SET_BIT(collision_flags, _collision_test_structure_bit, true);
+	SET_BIT(collision_flags, _collision_test_instanced_geometry_bit, true);
+
+	collision_log_begin_user(THIS_FILE, 522, _collision_user_particles);
+
+	collision_result collision;
+	real_vector3d displacement = particle->m_velocity;
+
+	approximate_normalize3d(&displacement);
+	scale_vector3d(&displacement, avoidance_distance, &displacement);
+
+	if (collision_test_vector(collision_flags, &particle->m_position, &displacement, NONE, NONE, &collision))
+	{
+		real_point3d new_pos;
+		real_point3d target_location;
+		real push_out_distance = 0.1f;
+
+		new_pos.x = particle->m_position.x + particle->m_velocity.i;
+		new_pos.y = particle->m_position.y + particle->m_velocity.j;
+		new_pos.z = particle->m_position.z + particle->m_velocity.k;
+		target_location.x = push_out_distance * collision.plane.n.i + collision.point.x;
+		target_location.y = push_out_distance * collision.plane.n.j + collision.point.y;
+		target_location.z = push_out_distance * collision.plane.n.k + collision.point.z;
+
+		acceleration->i += collision.plane.n.i;
+		acceleration->j += collision.plane.n.j;
+		acceleration->k += collision.plane.n.k;
+	}
+
+	collision_log_end_user(THIS_FILE, 578);
 }
 
 void c_particle_controller::update_particles_wind(c_particle_system const *system, c_particle_location const *location, long particle_list_head, real delta_time) const
