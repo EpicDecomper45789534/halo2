@@ -1299,8 +1299,8 @@ void rasterizer_stencilshadow_emissive_model_section_draw(void)
 								plasma_animation= periodic_function_evaluate(illumination->plasma_animation_function, (global_frame_parameters.time + illumination->plasma_animation_phase) / illumination->plasma_animation_period);
 								intensity= 1.0f;
 
-								scale_vector3d((real_vector3d const *)&illumination->primary_off_color, (1.0f - primary_animation) * intensity, (real_vector3d *)&primary_color);
-								scale_vector3d((real_vector3d const *)&illumination->secondary_off_color, (1.0f - secondary_animation) * intensity, (real_vector3d *)&secondary_color);
+								scale_vector3d((real_vector3d const *)&illumination->primary_off_color, ((1.0f - primary_animation) * intensity), (real_vector3d *)&primary_color);
+								scale_vector3d((real_vector3d const *)&illumination->secondary_off_color, ((1.0f - secondary_animation) * intensity), (real_vector3d *)&secondary_color);
 								point_from_line3d((real_point3d const *)&primary_color, (real_vector3d const *)&illumination->primary_on_color, intensity * primary_animation, (real_point3d *)&primary_color);
 								point_from_line3d((real_point3d const *)&secondary_color, (real_vector3d const *)&illumination->secondary_on_color, intensity * secondary_animation, (real_point3d *)&secondary_color);
 								scale_vector3d((real_vector3d const *)&illumination->plasma_on_color, intensity, (real_vector3d *)&plasma_on_color);
@@ -2099,6 +2099,51 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 			sort_key->pad2+= 3;
 		}
 	}
+	else if (layer_index == _render_layer_environment_map)
+	{
+		s_shader_template_definition const *shader_template= (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader_definition->shader_template.index);
+		bool has_env_map= false;
+
+		switch (shader_template->pad1e)
+		{
+			case 0:
+				has_env_map= false;
+				break;
+			case 1:
+				has_env_map= model->unused_pad0;
+				break;
+			case 2:
+				has_env_map= model->level_of_detail >= 5;
+				break;
+			case 3:
+				has_env_map= model->level_of_detail >= 4;
+				break;
+			case 4:
+				has_env_map= model->level_of_detail >= 3;
+				break;
+			case 5:
+				has_env_map= model->level_of_detail >= 2;
+				break;
+			case 6:
+				has_env_map= model->level_of_detail >= 1;
+				break;
+			case 7:
+				has_env_map= model->level_of_detail >= 0;
+				break;
+			default:
+				match_unreachable(THIS_FILE, 3200);
+		}
+
+		if (has_env_map && stencilshadow_control.objects_env_map_enabled)
+		{
+			draw= true;
+		}
+		else
+		{
+			draw= false;
+			return draw;
+		}
+	}
 
 	{
 		s_shader_postprocess_global_lighting_model const *postprocess_definition= TAG_BLOCK_GET_ELEMENT(&shader_definition->postprocess_definition, global_lighting_model_index, s_shader_postprocess_global_lighting_model);
@@ -2109,78 +2154,30 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 
 		switch (section->section_info.geometry_classification_OLD)
 		{
+			case _geometry_classification_rigid_boned:
+				sort_key->pass_index= 2;
+				break;
+
 			case _geometry_classification_skinned:
 				if (global_lighting_model_index == 0)
 				{
-					if (layer_index != _render_layer_bumpaccum)
+					if (layer_index == _render_layer_bumpaccum)
 					{
-						break;
+						sort_key->pass_index= 2;
 					}
 				}
 				else
 				{
-					if (layer_index != _render_layer_environment_map)
+					if (layer_index == _render_layer_bumpaccum ||
+						layer_index == _render_layer_lightaccum_utility ||
+						layer_index == _render_layer_lightaccum_diffuse ||
+						layer_index == _render_layer_lightaccum_specular ||
+						layer_index == _render_layer_lightmap_indirect ||
+						layer_index == _render_layer_environment_map ||
+						layer_index == _render_layer_transparent)
 					{
-						break;
+						sort_key->pass_index= 2;
 					}
-				}
-
-				{
-					s_shader_template_definition const *shader_template= (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader_definition->shader_template.index);
-					bool has_env_map= false;
-
-					switch (shader_template->pad1e)
-					{
-						case 0:
-							has_env_map= false;
-							break;
-						case 1:
-							has_env_map= model->unused_pad0;
-							break;
-						case 2:
-							has_env_map= model->level_of_detail >= 5;
-							break;
-						case 3:
-							has_env_map= model->level_of_detail >= 4;
-							break;
-						case 4:
-							has_env_map= model->level_of_detail >= 3;
-							break;
-						case 5:
-							has_env_map= model->level_of_detail >= 2;
-							break;
-						case 6:
-							has_env_map= model->level_of_detail >= 1;
-							break;
-						case 7:
-							has_env_map= model->level_of_detail >= 0;
-							break;
-						default:
-							match_unreachable(THIS_FILE, 3200);
-					}
-
-					if (has_env_map && stencilshadow_control.objects_env_map_enabled)
-					{
-						draw= true;
-					}
-					else
-					{
-						draw= false;
-						return draw;
-					}
-				}
-				break;
-
-			case _geometry_classification_rigid_boned:
-				if (layer_index == _render_layer_bumpaccum ||
-					layer_index == _render_layer_lightaccum_utility ||
-					layer_index == _render_layer_lightaccum_diffuse ||
-					layer_index == _render_layer_lightaccum_specular ||
-					layer_index == _render_layer_lightmap_indirect ||
-					layer_index == _render_layer_environment_map ||
-					layer_index == _render_layer_transparent)
-				{
-					sort_key->pass_index= 2;
 				}
 				break;
 		}
@@ -2191,25 +2188,25 @@ bool prepare_model_part(long shader_index, long scene_type, long global_lighting
 
 		switch (section->section_info.geometry_classification_OLD)
 		{
+			default:
+				sort_key->field_c= (packed.rendered_model_index << 16) | packed.section_index;
+				if (sort_key->pass_index == 2)
+				{
+					sort_key->field_8= (word)(packed.region_index | (packed.rendered_model_index << 4));
+				}
+				else
+				{
+					sort_key->field_8= 0xffff;
+				}
+				break;
+			case _geometry_classification_rigid_boned:
+				sort_key->field_c= (model->render_model_index << 16) | packed.section_index;
+				sort_key->field_8= (word)(packed.region_index | (packed.rendered_model_index << 4));
+				break;
 			case _geometry_classification_rigid:
 				sort_key->field_c= (model->render_model_index << 16) | packed.section_index;
 				sort_key->field_8= 0xffff;
-				return draw;
-			case _geometry_classification_rigid_boned:
-				sort_key->field_c= (model->render_model_index << 16) | packed.section_index;
 				break;
-			default:
-				sort_key->field_c= (packed.rendered_model_index << 16) | packed.section_index;
-				break;
-		}
-
-		if (sort_key->pass_index == 2)
-		{
-			sort_key->field_8= (word)(packed.region_index | (packed.rendered_model_index << 4));
-		}
-		else
-		{
-			sort_key->field_8= 0xffff;
 		}
 	}
 

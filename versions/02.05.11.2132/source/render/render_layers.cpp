@@ -263,7 +263,7 @@ bool render_layer_begin(long layer)
 			result = render_layer_texaccum(true);
 			break;
 		case _render_layer_lightmap_indirect:
-			render_layer_lightmap(true);
+			result = render_layer_lightmap(true);
 			break;
 		case _render_layer_lightmap_shadow:
 			result = render_layer_lightmap_shadow(true);
@@ -272,7 +272,6 @@ bool render_layer_begin(long layer)
 			result = render_layer_lightmap_diffuse(true);
 			break;
 		case _render_layer_lightmap_specular:
-			result = true;
 			break;
 		case _render_layer_self_illumination:
 			result = render_layer_self_illumination(true);
@@ -299,7 +298,7 @@ bool render_layer_begin(long layer)
 			result = render_layer_lightaccum_specular(true);
 			break;
 		case _render_layer_overlay:
-			render_layer_overlay(true);
+			result = render_layer_overlay(true);
 			break;
 		case _render_layer_transparent:
 			result = render_layer_transparent(true);
@@ -311,7 +310,7 @@ bool render_layer_begin(long layer)
 			result = render_layer_error_report(true);
 			break;
 		case _render_layer_debug_view:
-			render_layer_debug_view(true);
+			result = render_layer_debug_view(true);
 			break;
 #else // _XBOX
 		case _render_layer_texaccum:
@@ -671,6 +670,7 @@ static bool render_layer_shadow_buffer_apply(bool begin)
 	if (begin)
 	{
 		global_rasterizer_state.pass_index = g_render_layer_globals.current_render_layer;
+		rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
 		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
 	}
 	else

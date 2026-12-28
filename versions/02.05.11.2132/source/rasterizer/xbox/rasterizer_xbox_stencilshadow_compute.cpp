@@ -871,7 +871,7 @@ static void rasterizer_stencilshadow_build_bitvector_from_rigid_groups(geometry_
 			{
 				simd_count = 0;
 			}
-			remaining_count = group->triangle_count - simd_count * 4 - head_count;
+			remaining_count = group->triangle_count - head_count - simd_count * 4;
 
 			if (light_is_parallel)
 			{
@@ -1348,122 +1348,6 @@ static __forceinline long append_triangle_to_strip(word *indices, long index_cou
 	return index_count;
 }
 
-/* ---------- public code */
-
-void rasterizer_stencilshadow_isq_object_do_skinning_work(long object_index, long region_index)
-{
-	match_vassert(THIS_FILE, 2691, false, "unexpected rasterizer path taken");
-}
-
-void rasterizer_stencilshadow_isq_object_do_skinning_work(s_rasterizer_model *model)
-{
-	render_model_definition const *render_model = render_model_definition_get(model->render_model_index);
-	byte const *region_section_indices = model->region_section_indices;
-	long region_index;
-
-	/* Reserve a second frame register like the original build. */
-	static __declspec(align(16)) long align_frame_guard = 0;
-	if (false)
-	{
-		align_frame_guard++;
-	}
-
-	profile_attribute_enter_private(_profile_system_render, _profile_render_subsystem_skinning);
-
-	global_rasterizer_state.model_skinning = rasterizer_model_get_skinning(model);
-
-	for (region_index = 0; region_index < render_model->regions.count; region_index++)
-	{
-		s_rasterizer_model_region const *region = rasterizer_model_get_region_const(model, region_index);
-
-		if (region)
-		{
-			long section_index = region_section_indices[region_index];
-			render_model_section const *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
-			render_model_section_data const *section_data = render_model_section_get_cached_section_data(section);
-			real_point3d *skinned_vertices = NULL;
-
-			match_assert(THIS_FILE, 2719, section);
-			match_assert(THIS_FILE, 2720, section_data);
-
-			if (region->vertex_buffer_index != NONE)
-			{
-				word const *vertex_to_point_map = (word const *)section_data->point_data.vertex_point_indices.address;
-				word vertex_index;
-
-				match_assert(THIS_FILE, 2727, vertex_to_point_map);
-
-				skinned_vertices = (real_point3d *)rasterizer_memory_get_vertex_buffer_data(region->vertex_buffer_index) + 1;
-				section_skin_from_rigid_point_groups(render_model, section_data, global_rasterizer_state.model_skinning);
-
-				for (vertex_index = 0; vertex_index < section->section_info.opaque_vertex_count_OLD; vertex_index++)
-				{
-					match_assert(THIS_FILE, 2739, vertex_to_point_map[vertex_index]>=0 && vertex_to_point_map[vertex_index]<section->section_info.opaque_point_count_OLD);
-					skinned_vertices[vertex_index] = isq_globals.skinned_points[vertex_to_point_map[vertex_index]];
-				}
-			}
-
-			if (region->planes != NONE)
-			{
-				real_plane3d *planes = (real_plane3d *)rasterizer_memory_get(region->planes);
-				long soft_plane_offset = 0;
-				long group_index;
-
-				for (group_index = 0; group_index < section_data->shadow_info.rigid_plane_groups.count; group_index++)
-				{
-					geometry_rigid_plane_group const *group = TAG_BLOCK_GET_ELEMENT(&section_data->shadow_info.rigid_plane_groups, group_index, geometry_rigid_plane_group);
-
-					if (group->rigid_node_index == UNSIGNED_CHAR_MAX)
-					{
-						geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&section_data->geometry.parts, group->part_index, geometry_part);
-						word const *strip = TAG_BLOCK_GET_ELEMENT(&section_data->geometry.strip_indices, part->strip_start_index, word);
-						long plane_index = 0;
-						long strip_index = 0;
-
-						match_assert(THIS_FILE, 2762, skinned_vertices);
-
-						while (plane_index < group->triangle_count)
-						{
-							bool degenerate = TRIANGLE_IS_DEGENERATE(strip[strip_index + 0], strip[strip_index + 1], strip[strip_index + 2]);
-
-							if (!degenerate)
-							{
-								word indices[3];
-								bool flipped = strip_index & 1;
-								real_point3d const *points[3];
-								real_vector3d edge0;
-								real_vector3d edge1;
-								real_vector3d cross_product;
-
-								TRIANGLE_FROM_STRIP(indices, strip, strip_index, flipped);
-								points[0] = &skinned_vertices[indices[0]];
-								points[1] = &skinned_vertices[indices[1]];
-								points[2] = &skinned_vertices[indices[2]];
-								vector_from_points3d(points[1], points[0], &edge0);
-								vector_from_points3d(points[2], points[0], &edge1);
-								cross_product3d(&edge0, &edge1, &cross_product);
-								(planes + plane_index + soft_plane_offset)->n = cross_product;
-								(planes + plane_index + soft_plane_offset)->d = dot_product3d(&cross_product, (real_vector3d const *)points[0]);
-								plane_index++;
-							}
-
-							_mm_prefetch((char const *)&skinned_vertices[strip[strip_index + 6]], _MM_HINT_T0);
-							strip_index++;
-							match_assert(THIS_FILE, 2801, strip_index<=part->strip_start_index+part->indices_length);
-						}
-
-						soft_plane_offset += group->triangle_count;
-					}
-				}
-			}
-		}
-	}
-
-	global_rasterizer_state.model_skinning = NULL;
-
-	profile_attribute_exit_private(_profile_system_render, _profile_render_subsystem_skinning);
-}
-
 /* ---------- private code */
 
 static void section_skin_from_rigid_point_groups(render_model_definition const *render_model, render_model_section_data const *section_data, s_model_skinning const *skinning)
@@ -1732,6 +1616,128 @@ static void section_skin_from_rigid_point_groups(render_model_definition const *
 			}
 		}
 	}
+
+	static __declspec(align(16)) long align_frame_guard = 0;
+	if (false)
+	{
+		align_frame_guard++;
+	}
+}
+
+/* ---------- public code */
+
+void rasterizer_stencilshadow_isq_object_do_skinning_work(long object_index, long region_index)
+{
+	match_vassert(THIS_FILE, 2691, false, "unexpected rasterizer path taken");
+}
+
+void rasterizer_stencilshadow_isq_object_do_skinning_work(s_rasterizer_model *model)
+{
+	render_model_definition const *render_model = render_model_definition_get(model->render_model_index);
+	byte const *region_section_indices = model->region_section_indices;
+	long region_index;
+
+	/* Reserve a second frame register like the original build. */
+	static __declspec(align(16)) long align_frame_guard = 0;
+	if (false)
+	{
+		align_frame_guard++;
+	}
+
+	profile_attribute_enter_private(_profile_system_render, _profile_render_subsystem_skinning);
+
+	global_rasterizer_state.model_skinning = rasterizer_model_get_skinning(model);
+
+	for (region_index = 0; region_index < render_model->regions.count; region_index++)
+	{
+		s_rasterizer_model_region const *region = rasterizer_model_get_region_const(model, region_index);
+
+		if (region)
+		{
+			long section_index = region_section_indices[region_index];
+			render_model_section const *section = TAG_BLOCK_GET_ELEMENT(&render_model->sections, section_index, render_model_section);
+			render_model_section_data const *section_data = render_model_section_get_cached_section_data(section);
+			real_point3d *skinned_vertices = NULL;
+
+			match_assert(THIS_FILE, 2719, section);
+			match_assert(THIS_FILE, 2720, section_data);
+
+			if (region->vertex_buffer_index != NONE)
+			{
+				word const *vertex_to_point_map = (word const *)section_data->point_data.vertex_point_indices.address;
+				word vertex_index;
+
+				match_assert(THIS_FILE, 2727, vertex_to_point_map);
+
+				skinned_vertices = (real_point3d *)rasterizer_memory_get_vertex_buffer_data(region->vertex_buffer_index) + 1;
+				section_skin_from_rigid_point_groups(render_model, section_data, global_rasterizer_state.model_skinning);
+
+				for (vertex_index = 0; vertex_index < section->section_info.opaque_vertex_count_OLD; vertex_index++)
+				{
+					match_assert(THIS_FILE, 2739, vertex_to_point_map[vertex_index]>=0 && vertex_to_point_map[vertex_index]<section->section_info.opaque_point_count_OLD);
+					skinned_vertices[vertex_index] = isq_globals.skinned_points[vertex_to_point_map[vertex_index]];
+				}
+			}
+
+			if (region->planes != NONE)
+			{
+				real_plane3d *planes = (real_plane3d *)rasterizer_memory_get(region->planes);
+				long soft_plane_offset = 0;
+				long group_index;
+
+				for (group_index = 0; group_index < section_data->shadow_info.rigid_plane_groups.count; group_index++)
+				{
+					geometry_rigid_plane_group const *group = TAG_BLOCK_GET_ELEMENT(&section_data->shadow_info.rigid_plane_groups, group_index, geometry_rigid_plane_group);
+
+					if (group->rigid_node_index == UNSIGNED_CHAR_MAX)
+					{
+						geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&section_data->geometry.parts, group->part_index, geometry_part);
+						word const *strip = TAG_BLOCK_GET_ELEMENT(&section_data->geometry.strip_indices, part->strip_start_index, word);
+						long plane_index = 0;
+						long strip_index = 0;
+
+						match_assert(THIS_FILE, 2762, skinned_vertices);
+
+						while (plane_index < group->triangle_count)
+						{
+							bool degenerate = TRIANGLE_IS_DEGENERATE(strip[strip_index + 0], strip[strip_index + 1], strip[strip_index + 2]);
+
+							if (!degenerate)
+							{
+								word indices[3];
+								bool flipped = strip_index & 1;
+								real_point3d const *points[3];
+								real_vector3d edge0;
+								real_vector3d edge1;
+								real_vector3d cross_product;
+
+								TRIANGLE_FROM_STRIP(indices, strip, strip_index, flipped);
+								points[0] = &skinned_vertices[indices[0]];
+								points[1] = &skinned_vertices[indices[1]];
+								points[2] = &skinned_vertices[indices[2]];
+								vector_from_points3d(points[1], points[0], &edge0);
+								vector_from_points3d(points[2], points[0], &edge1);
+								cross_product3d(&edge0, &edge1, &cross_product);
+								(planes + plane_index + soft_plane_offset)->n = cross_product;
+								(planes + plane_index + soft_plane_offset)->d = dot_product3d(&cross_product, (real_vector3d const *)points[0]);
+								plane_index++;
+							}
+
+							_mm_prefetch((char const *)&skinned_vertices[strip[strip_index + 6]], _MM_HINT_T0);
+							strip_index++;
+							match_assert(THIS_FILE, 2801, strip_index<=part->strip_start_index+part->indices_length);
+						}
+
+						soft_plane_offset += group->triangle_count;
+					}
+				}
+			}
+		}
+	}
+
+	global_rasterizer_state.model_skinning = NULL;
+
+	profile_attribute_exit_private(_profile_system_render, _profile_render_subsystem_skinning);
 }
 
 static long cluster_generate_shadow_strip(structure_cluster const *cluster, structure_cluster_data const *cluster_data, long const *section_bitvector, unsigned long const *facing_bitvector, word *indices, long maximum_index_count)
