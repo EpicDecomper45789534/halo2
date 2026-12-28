@@ -171,6 +171,7 @@ public:
 	void write_uuid(char const *debug_string, s_uuid const *uuid);
 	void write_axes(char const *debug_string, real_vector3d const *forward, real_vector3d const *up);
 	unsigned __int64 read_integer64(char const *debug_string, long size_in_bits);
+	void read_uuid(char const *debug_string, s_uuid *uuid);
 	unsigned long read_integer(char const *debug_string, long size_in_bits);
 	long read_signed_integer(char const *debug_string, long size_in_bits);
 	void read_point3d(char const *debug_string, long_point3d *point, long axis_encoding_size_in_bits);
@@ -179,7 +180,6 @@ public:
 	void read_string(char const *debug_string, char *string, long max_string_size);
 	void read_string_utf8(char const *debug_string, char *char_string, long max_string_size);
 	void read_string_wchar(char const *debug_string, wchar_t *string, long max_string_size);
-	void read_uuid(char const *debug_string, s_uuid *uuid);
 	void read_secure_address(char const *debug_string, s_transport_secure_address *address);
 	void read_secure_map_id(void *out_void_secure_map_id);
 	real read_quantized_real(char const *debug_string, real min_value, real max_value, long size_in_bits, bool exact_midpoint);

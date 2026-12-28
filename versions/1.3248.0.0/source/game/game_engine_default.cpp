@@ -15,6 +15,7 @@
 #include "memory/data.h"
 #include "memory/static_arrays.h"
 #include "networking/network_event.h"
+#include "objects/objects.h"
 #include "saved_games/game_variant.h"
 #include "simulation/game_interface/simulation_game_engine_globals.h"
 #include "simulation/game_interface/simulation_game_engine_player.h"
@@ -31,6 +32,57 @@ enum
 };
 
 /* ---------- public code */
+
+void c_game_engine::adjust_object_gravity(long object_index, real_vector3d *gravity) const
+{
+	if (game_is_multiplayer() && current_game_variant()->vehicle_traits_movement_gravity)
+	{
+		real modifier = current_game_variant()->vehicle_traits_movement_gravity;
+
+		if (object_header_get(object_index)->type == _object_type_vehicle)
+		{
+			modifier /= 100.0f;
+
+			if (modifier > k_real_epsilon)
+			{
+				scale_vector3d(gravity, modifier, gravity);
+			}
+		}
+	}
+}
+
+void c_game_engine::adjust_player_gravity(long unit_index, real *gravity) const
+{
+	if (game_is_multiplayer() && current_game_variant()->player_traits_movement_gravity)
+	{
+		real modifier = current_game_variant()->player_traits_movement_gravity;
+
+		if (player_index_from_unit_index(unit_index) != NONE)
+		{
+			modifier /= 100.0f;
+
+			if (modifier > k_real_epsilon)
+			{
+				*gravity *= modifier;
+			}
+		}
+	}
+}
+
+void c_game_engine::adjust_world_gravity(real *gravity) const
+{
+	if (game_is_multiplayer() && current_game_variant()->world_gravity_modifier)
+	{
+		real modifier = current_game_variant()->world_gravity_modifier;
+
+		modifier /= 100.0f;
+
+		if (modifier > k_real_epsilon)
+		{
+			*gravity *= modifier;
+		}
+	}
+}
 
 void c_game_engine::render_nav_points(long user_index) const
 {

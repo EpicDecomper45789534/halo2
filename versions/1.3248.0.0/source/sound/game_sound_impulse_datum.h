@@ -19,6 +19,7 @@ struct s_game_sound_impulse_datum
 	};
 	s_game_sound_deterministic_permutation deterministic_permutation;
 	bool fake_cinematic_lipsync;
+	byte pad;
 };
 
 static_assert(sizeof(s_game_sound_impulse_datum) == 0x10, "s_game_sound_impulse_datum");

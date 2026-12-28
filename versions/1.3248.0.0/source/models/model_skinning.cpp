@@ -14,6 +14,9 @@
 #include <xmmintrin.h>
 #endif
 
+#undef memset
+#define fabsf(x) ((float)fabs((double)(x)))
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\models\\model_skinning.cpp"
@@ -26,6 +29,11 @@
 #define sse_prefetch(address) _mm_prefetch((char const *)(address), _MM_HINT_T0)
 #else
 #endif
+
+/* ---------- prototypes */
+
+static void model_skinning_matrix_from_real_matrix4x3(s_model_skinning_matrix *result, real_matrix4x3 const *matrix);
+static void real_matrix4x3_from_model_skinning_matrix(real_matrix4x3 *result, s_model_skinning_matrix const *matrix);
 
 /* ---------- globals */
 
@@ -46,6 +54,42 @@ long render_model_get_skinning_size_in_bytes(long skinning_matrix_count)
 	}
 
 	return result;
+}
+
+long render_model_build_skinning_for_base_nodes(long render_model_index, real_matrix4x3 const *object_node_matrices, s_model_skinning_matrix *base_node_matrices)
+{
+	render_model_definition const *render_model = render_model_definition_get(render_model_index);
+	match_assert(THIS_FILE, 108, render_model);
+
+	match_assert(THIS_FILE, 110, object_node_matrices);
+	match_assert(THIS_FILE, 111, base_node_matrices);
+
+	for (long node_index = 0; node_index < render_model->nodes.count; node_index++)
+	{
+		render_model_node const *node = TAG_BLOCK_GET_ELEMENT(&render_model->nodes, node_index, render_model_node);
+
+		s_model_skinning_matrix *base_node_matrix = &base_node_matrices[node_index];
+
+		if (debug_render_model_skinning_disable)
+		{
+			real_matrix4x3 default_matrix;
+			real_matrix4x3 root_to_world;
+
+			matrix4x3_translation(&root_to_world, &object_node_matrices->position);
+			matrix4x3_from_point_and_quaternion(&default_matrix, &node->default_translation, &node->default_rotation);
+			matrix4x3_multiply(&root_to_world, &default_matrix, &default_matrix);
+			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &default_matrix);
+		}
+		else
+		{
+			real_matrix4x3 node_matrix;
+
+			matrix4x3_multiply(&object_node_matrices[node_index], &node->default_inverse_matrix, &node_matrix);
+			model_skinning_matrix_from_real_matrix4x3(base_node_matrix, &node_matrix);
+		}
+	}
+
+	return render_model->nodes.count;
 }
 
 s_model_skinning_matrix const *model_skinning_get_region_matrices(s_model_skinning const *skinning, long region_index, long *count)
@@ -120,7 +164,59 @@ void model_skinning_transform_point(s_model_skinning const *skinning, long node_
 	matrix4x3_transform_point(&node_matrix, point, result);
 }
 
-__declspec(noinline) void real_matrix4x3_from_model_skinning_matrix(real_matrix4x3 *result, s_model_skinning_matrix const *matrix)
+void model_skinning_build_blended_matrix(s_model_skinning const *skinning, byte const *node_indices, real const *node_weights, long node_index_count, real_matrix4x3 *result)
+{
+	s_model_skinning_matrix temp_matrix;
+	long node_num;
+
+	match_assert(THIS_FILE, 553, skinning);
+	match_assert(THIS_FILE, 554, node_indices);
+	match_assert(THIS_FILE, 555, node_weights);
+	match_assert(THIS_FILE, 556, node_index_count>0);
+	match_assert(THIS_FILE, 557, result);
+
+	memset(&temp_matrix, 0, sizeof(temp_matrix));
+
+	for (node_num = 0; node_num < node_index_count; node_num++)
+	{
+		real node_weight = node_weights[node_num];
+
+		if (node_weight != 0.0f)
+		{
+			long node_index = node_indices[node_num];
+
+			match_assert(THIS_FILE, 569, node_index>=0 && node_index<skinning->base_node_matrix_count);
+			match_assert(THIS_FILE, 570, node_weight>=0.0f && node_weight<=1.0f);
+
+			offset_vector4d(&temp_matrix.x, &skinning->matrices[node_index].x, node_weight, &temp_matrix.x);
+			offset_vector4d(&temp_matrix.y, &skinning->matrices[node_index].y, node_weight, &temp_matrix.y);
+			offset_vector4d(&temp_matrix.z, &skinning->matrices[node_index].z, node_weight, &temp_matrix.z);
+		}
+	}
+
+	real_matrix4x3_from_model_skinning_matrix(result, &temp_matrix);
+}
+
+static void model_skinning_matrix_from_real_matrix4x3(s_model_skinning_matrix *result, real_matrix4x3 const *matrix)
+{
+	match_assert(THIS_FILE, 601, result);
+	match_assert(THIS_FILE, 602, matrix);
+
+	result->x.i = matrix->forward.i * matrix->scale;
+	result->x.j = matrix->left.i * matrix->scale;
+	result->x.k = matrix->up.i * matrix->scale;
+	result->y.i = matrix->forward.j * matrix->scale;
+	result->y.j = matrix->left.j * matrix->scale;
+	result->y.k = matrix->up.j * matrix->scale;
+	result->z.i = matrix->forward.k * matrix->scale;
+	result->z.j = matrix->left.k * matrix->scale;
+	result->z.k = matrix->up.k * matrix->scale;
+	result->x.l = matrix->position.x;
+	result->y.l = matrix->position.y;
+	result->z.l = matrix->position.z;
+}
+
+static void real_matrix4x3_from_model_skinning_matrix(real_matrix4x3 *result, s_model_skinning_matrix const *matrix)
 {
 	match_assert(THIS_FILE, 625, result);
 	match_assert(THIS_FILE, 626, matrix);

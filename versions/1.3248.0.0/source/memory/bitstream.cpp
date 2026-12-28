@@ -1,3 +1,4 @@
+#define CSERIES_ASSERT_ACTION_LOOP
 #include "memory/bitstream.h"
 #include "math/unit_vector_quantization.h"
 #include "networking/transport/transport_security.h"
@@ -340,6 +341,33 @@ bool c_bitstream::begin_consistency_check()
 	return true;
 }
 
+void c_bitstream::finish_writing(long *bits_wasted)
+{
+	match_assert(THIS_FILE, 436, writing());
+	match_vassert(THIS_FILE, 441, !overflowed(), csnzprintf(temporary, sizeof(temporary),
+		"bitstream overflowed (%d bits > %d max-size), cannot be written successfully",
+		m_current_bit_position, m_data_size_bytes * CHAR_BITS));
+
+	m_data_size_bytes = (m_current_bit_position + CHAR_BITS - 1) / CHAR_BITS;
+
+	if (m_data_size_bytes % m_data_size_alignment != 0)
+	{
+		m_data_size_bytes += m_data_size_alignment - m_data_size_bytes % m_data_size_alignment;
+	}
+
+	if (m_structure_descriptions_enabled)
+	{
+		m_structure_descriptions_available = true;
+	}
+
+	m_state = _bitstream_state_write_finished;
+
+	if (bits_wasted)
+	{
+		*bits_wasted = m_data_size_bytes * CHAR_BITS - m_current_bit_position;
+	}
+}
+
 void c_bitstream::finish_reading()
 {
 	match_assert(THIS_FILE, 473, reading());
@@ -638,6 +666,16 @@ void c_bitstream::write_secure_address(char const *debug_string, s_transport_sec
 	{
 		pop_structure_internal(debug_string, NONE, _bitstream_value_secure_address);
 	}
+}
+
+void c_bitstream::write_secure_map_id(void const *void_secure_map_id)
+{
+	match_assert(THIS_FILE, 981, void_secure_map_id != NULL);
+
+	s_bitstream_secure_map_id const *secure_map_id = (s_bitstream_secure_map_id const *)void_secure_map_id;
+
+	write_string_wchar("secure-map-name", secure_map_id->name, NUMBEROF(secure_map_id->name));
+	write_raw_data("secure-map-hash", secure_map_id->hash, SIZEOF_BITS(secure_map_id->hash));
 }
 
 void c_bitstream::axes_compute_reference_internal(real_vector3d const *up, real_vector3d *forward_reference, real_vector3d *left_reference)
@@ -1517,6 +1555,23 @@ void c_bitstream::reset(long state)
 	}
 }
 
+void c_bitstream::write_bit_internal(bool value)
+{
+	match_assert(THIS_FILE, 2485, writing());
+
+	if (get_space_left_in_bits() >= 1)
+	{
+		match_assert(THIS_FILE, 2489, (m_data[m_current_bit_position / CHAR_BITS] & (1 << (m_current_bit_position % CHAR_BITS))) == 0);
+
+		if (value)
+		{
+			m_data[m_current_bit_position / CHAR_BITS] |= 1 << (m_current_bit_position % CHAR_BITS);
+		}
+	}
+
+	m_current_bit_position++;
+}
+
 void c_bitstream::write_bits_internal(byte const *data, long size_in_bits)
 {
 	long bit_position = m_current_bit_position;
@@ -1635,6 +1690,69 @@ bool c_bitstream::read_bit_internal()
 	m_current_bit_position++;
 
 	return value;
+}
+
+void c_bitstream::read_bits_internal(byte *data, long size_in_bits)
+{
+	long bits_remaining = m_data_size_bytes * CHAR_BITS - m_current_bit_position;
+	long bits_to_read = MIN(bits_remaining, size_in_bits);
+
+	match_assert(THIS_FILE, 2639, reading());
+
+	if (bits_to_read > 0)
+	{
+		if (m_current_bit_position % CHAR_BITS == 0)
+		{
+			long partial_bits;
+
+			csmemcpy(data, m_data + (m_current_bit_position >> 3), (bits_to_read + 7) >> 3);
+
+			partial_bits = bits_to_read & 7;
+			if (partial_bits)
+			{
+				data[bits_to_read >> 3] &= 0xff >> (CHAR_BITS - partial_bits);
+			}
+		}
+		else
+		{
+			long offset = m_current_bit_position % LONG_BITS;
+			dword const *src = (dword const *)m_data + (m_current_bit_position >> LONG_BITS_BITS);
+			dword *dst = (dword *)data;
+			long last_bit = bits_to_read - 1;
+			dword *end = (dword *)data + ((last_bit >> LONG_BITS_BITS) + 1);
+			long partial_bits = bits_to_read & (LONG_BITS - 1);
+			dword saved_bits = 0;
+
+			/* the last long may reach past the end of the caller's buffer: keep what is there */
+			if (partial_bits > 0)
+			{
+				long partial_bytes = (partial_bits + 7) >> 3;
+
+				if (partial_bytes < sizeof(dword))
+				{
+					saved_bits = ((dword *)data)[bits_to_read >> LONG_BITS_BITS];
+					saved_bits &= 0xffffffff << (partial_bytes * CHAR_BITS);
+				}
+			}
+
+			while (dst < end)
+			{
+				*dst = *src++ >> offset;
+				*dst++ |= *src << (LONG_BITS - offset);
+			}
+
+			if (partial_bits)
+			{
+				dword mask = 0xffffffff;
+
+				mask >>= LONG_BITS - partial_bits;
+				((dword *)data)[bits_to_read >> LONG_BITS_BITS] &= mask;
+				((dword *)data)[bits_to_read >> LONG_BITS_BITS] |= saved_bits;
+			}
+		}
+	}
+
+	m_current_bit_position += size_in_bits;
 }
 
 bool c_bitstream::read_bool_internal()
@@ -1802,6 +1920,144 @@ void c_bitstream::push_structure_internal(char const *block_name, long instance,
 		if (m_structure_description_position < m_structure_description_count)
 		{
 			m_structure_description_position++;
+		}
+	}
+}
+
+void c_bitstream::pop_structure_internal(char const *block_name, long instance, e_bitstream_value_type value_type)
+{
+	match_assert(THIS_FILE, 2889, block_name);
+	match_assert(THIS_FILE, 2890, m_structure_descriptions_enabled);
+
+	if (writing())
+	{
+		long structure_description_index;
+		long start_bit_position;
+		unsigned long size_bits;
+
+		match_assert(THIS_FILE, 2898, m_structure_stack_depth>0);
+
+		m_structure_stack_depth--;
+		structure_description_index = m_structure_stack[m_structure_stack_depth].description_index;
+		start_bit_position = m_structure_stack[m_structure_stack_depth].bit_position;
+
+		match_assert(THIS_FILE, 2903, structure_description_index<=k_bitstream_maximum_structure_count);
+
+		size_bits = m_current_bit_position >= start_bit_position ? m_current_bit_position - start_bit_position : 0;
+
+		if (structure_description_index < k_bitstream_maximum_structure_count)
+		{
+			match_assert(THIS_FILE, 2910, m_current_bit_position>=start_bit_position);
+			match_assert(THIS_FILE, 2914, m_structure_descriptions[structure_description_index].block_name==block_name || strcmp(m_structure_descriptions[structure_description_index].block_name, block_name)==0);
+			match_assert(THIS_FILE, 2917, (e_bitstream_value_type) m_structure_descriptions[structure_description_index].value_type==value_type);
+			match_assert(THIS_FILE, 2919, size_bits<(1<<k_bitstream_structure_description_size_bits));
+
+			m_structure_descriptions[structure_description_index].size_in_bits = size_bits;
+		}
+
+		if (m_consistency_checks_stored_inline)
+		{
+			write_consistency_check_inline(convert_string_to_tag(block_name), value_type, size_bits);
+		}
+	}
+	else if (reading() && m_structure_descriptions_available)
+	{
+		long structure_description_index;
+		long start_bit_position;
+		char error_buffer[1024];
+		bool error_detected = error_occurred();
+		unsigned long size_bits;
+
+		match_assert(THIS_FILE, 2943, m_structure_stack_depth>0);
+
+		m_structure_stack_depth--;
+		structure_description_index = m_structure_stack[m_structure_stack_depth].description_index;
+		start_bit_position = m_structure_stack[m_structure_stack_depth].bit_position;
+
+		match_assert(THIS_FILE, 2948, structure_description_index<=k_bitstream_maximum_structure_count);
+
+		size_bits = m_current_bit_position >= start_bit_position ? m_current_bit_position - start_bit_position : 0;
+
+		if (!error_detected && structure_description_index < k_bitstream_maximum_structure_count)
+		{
+			match_assert(THIS_FILE, 2956, m_current_bit_position>=start_bit_position);
+			match_assert(THIS_FILE, 2960, m_structure_descriptions[structure_description_index].block_name == block_name || strcmp(m_structure_descriptions[structure_description_index].block_name, block_name)==0);
+			match_assert(THIS_FILE, 2963, (e_bitstream_value_type) m_structure_descriptions[structure_description_index].value_type==value_type);
+			match_assert(THIS_FILE, 2965, size_bits<(1<<k_bitstream_structure_description_size_bits));
+
+			if (m_structure_descriptions[structure_description_index].size_in_bits != size_bits)
+			{
+				csnzprintf(error_buffer, sizeof(error_buffer),
+					"structure mismatch: popping '%s' with %d bits used but expected %d bits used",
+					block_name, size_bits, m_structure_descriptions[structure_description_index].size_in_bits);
+				error_detected = true;
+			}
+		}
+
+		if (m_consistency_checks_stored_inline && !error_detected)
+		{
+			char check_read_buffer[256];
+			unsigned long check_tag;
+			e_bitstream_value_type check_value_type;
+			unsigned long check_value_size_in_bits;
+
+			if (read_consistency_check_inline(&check_tag, &check_value_type, &check_value_size_in_bits, check_read_buffer, sizeof(check_read_buffer)))
+			{
+				unsigned long expected_tag = convert_string_to_tag(block_name);
+
+				if (expected_tag != check_tag)
+				{
+					char tagbuf1[5];
+					char tagbuf2[5];
+
+					csnzprintf(error_buffer, sizeof(error_buffer),
+						"inline check: '%s' %s:%d: check tag mismatch '%s'!='%s'",
+						block_name, value_type_to_string(value_type), size_bits,
+						tag_to_string(expected_tag, tagbuf1), tag_to_string(check_tag, tagbuf2));
+					error_detected = true;
+				}
+
+				if (value_type != check_value_type)
+				{
+					char tagbuf[5];
+
+					csnzprintf(error_buffer, sizeof(error_buffer),
+						"inline check: '%s' %s:%d: check format mismatch (actually '%s' %s:%d)",
+						block_name, value_type_to_string(value_type), size_bits,
+						tag_to_string(check_tag, tagbuf), value_type_to_string(check_value_type), check_value_size_in_bits);
+					error_detected = true;
+				}
+
+				if (size_bits != check_value_size_in_bits)
+				{
+					char tagbuf[5];
+
+					csnzprintf(error_buffer, sizeof(error_buffer),
+						"inline check: '%s' %s:%d: check size mismatch (actually '%s' %s:%d)",
+						block_name, value_type_to_string(value_type), size_bits,
+						tag_to_string(check_tag, tagbuf), value_type_to_string(check_value_type), check_value_size_in_bits);
+					error_detected = true;
+				}
+			}
+			else
+			{
+				csnzprintf(error_buffer, sizeof(error_buffer),
+					"inline check: '%s' %s:%d: bad inline check block (%s)",
+					block_name, value_type_to_string(value_type), size_bits, check_read_buffer);
+				error_detected = true;
+			}
+		}
+
+		if (error_detected)
+		{
+			if (error_occurred())
+			{
+				/* only the first error is reported */
+			}
+			else
+			{
+				generate_read_error("read-back error: %s", error_buffer);
+			}
 		}
 	}
 }
