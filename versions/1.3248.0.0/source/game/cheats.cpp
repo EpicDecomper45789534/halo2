@@ -1234,6 +1234,8 @@ bool unit_definition_is_brute(long unit_definition_index)
 
 bool ice_cream_flavor_check_grunt_birthday(long object_index)
 {
+	bool result = false;
+
 	if (object_index != NONE && ice_cream_flavor_available(_ice_cream_flavor_grunt_birthday_party))
 	{
 		unit_datum *unit = (unit_datum *)object_get_and_verify_type(object_index, _object_mask_unit);
@@ -1241,19 +1243,21 @@ bool ice_cream_flavor_check_grunt_birthday(long object_index)
 		if (game_is_multiplayer())
 		{
 			long player_index = unit->unit.player_index;
+
 			if (player_index == NONE)
 			{
 				player_index = unit->unit.last_player_index;
 			}
-			return player_index != NONE;
+
+			result = player_index != NONE;
 		}
 		else
 		{
-			return unit_definition_is_grunt(unit->definition_index);
+			result = unit_definition_is_grunt(unit->definition_index);
 		}
 	}
 
-	return false;
+	return result;
 }
 
 bool ice_cream_flavor_check_object_destroy(long object_index, long *out_grenade_type)

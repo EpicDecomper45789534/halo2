@@ -102,6 +102,9 @@ struct s_font_pixel_datum : s_datum_header
 	long async_task_id;
 };
 
+template bool c_hash_table<e_character_data_index, s_character_key>::add(s_character_key const *, e_character_data_index const *);
+template bool c_hash_table<e_character_data_index, s_character_key>::remove(s_character_key const *);
+
 struct s_font_cache_globals
 {
 	s_status_line status_lines[k_font_cache_status_line_count];

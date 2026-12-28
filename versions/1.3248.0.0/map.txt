@@ -358,6 +358,7 @@
 # 180cc7750 ?compare_cache_file_tag_groups by cache_files_find_tag_group
 # 180cca2a0 ?tag_load_missing_tags_report by scenario_load and scenario_load_attempt
 # 180cca2b0 ?tag_load_missing_tags_reset by main_tag_load_begin at 180cd0220
+# 180ccb0d0 ?coordinate_conversion_unused0 by neighbour 180ccb0e0
 # 180ccb370 ?main_time_get_tick_limit_factor by caller 180d60130
 # 180ccb5d0 ?main_time_throttle by main_loop_pregame at 180c78f60 and main_loop_blocking_load at 180c78460
 # 180ccc0e0 ??0s_campaign_level_id by build_campaign_map_handles at 180ccc1f0 and leader_request_parameters_set_map at 18102bdd0
@@ -367,6 +368,8 @@
 # 180cd0330 ??0c_language_pack by text_group constructor before find_format_type at 180cd0350 and get_string_utf8 at 180cd03e0, just after main_tag_load_end
 # 180cd2880 ?player_control_dispose by player_control system table 18179b410 slot 18179b420
 # 180cd2890 ?player_control_dispose_from_old_map by player_control system table 18179b410 slot 18179b430
+# 180cd7330 ?get_game_engine_id by caller levels_initialize
+# 180cd7340 ?get_game_engine_name by the function that it jumps to and caller scavenger_hunt_objects_handle_pickup
 # 180cd8420 ?is_valid by legacy_map_id_from_guid at 180cd7f30
 # 180cd87a0 ?deallocate by allocator vtable slot
 # 180cd8860 ?game_state_debug_server_file_uploading_enabled by the order of the names between game_state_can_save_to_persistent_storage and game_state_dispose
@@ -397,6 +400,10 @@
 # 180cea840 ?determinism_debug_manager_initialize by determinism_debug_manager system table 18179ad30 slot 18179ad38
 # 180cea8c0 ?determinism_debug_manager_initialize_for_new_map by determinism_debug_manager system table 18179ad30 slot 18179ad48
 # 180cedfd0 ?director_dispose by game system table at 18179b8d0
+# 180cf0690 ?cache_file_verification_dispose by callers shell_dispose and shell_game_thread
+# 180cf0740 ?cache_file_verification_initialize by caller shell_initialize
+# 180cf0750 ?cache_file_verification_shared_map_done by caller main_game_change_immediate
+# 180cf0760 ?cache_file_verification_shared_map_verify by caller main_game_change_immediate
 # 180cf10d0 ?platform_sound_begin_scene by sound_idle at 180d34690 and sound_render at 180d366b0
 # 180cf10f0 ?platform_sound_codec_available by sound_definition_is_valid at 180d339c0
 # 180cf1100 ?platform_sound_codec_dispose by main_game_dispose_map_memory_configuration at 1800c1580
@@ -408,13 +415,18 @@
 # 180cf4710 ?platform_sound_set_global_doppler_factor by platform_sound_set_global_doppler_factor_evaluate at 180e64850
 # 180cf48c0 ?platform_sound_set_global_mixbin_headroom by platform_sound_set_global_mixbin_headroom_evaluate at 180e648c0
 # 180cf5690 ?platform_sound_unpause by sound_pause at 180d36230 and sound_render at 180d366b0
+# 180cf5790 ?reset_reverb by neighbours in sound_dsound_pc.cpp, the only empty function that Vista has there besides
 # 180cf5b90 ?get_map_ids by caller 180fc8a30
 # 180cf5c40 ?get_map_path by path field at offset zero in set_map_path, between get_map_details and initialize
 # 180cf5c50 ?initialize by caller 180c78e00
 # 180cf5e20 ?map_synchronize_process by caller 180c784b0
+# 180cf5ef0 ?reimport_map_from_descriptor by the order of names, in front of replace_map
 # 180cf5f00 ?replace_map by caller 1800c1890
+# 180cf5f10 ?save_maps by the order of names, between replace_map and start_map_synchronize
 # 180cf5f20 ?start_map_synchronize by caller 180c78e00
 # 180cf5f30 ?$swprintf_s by game_incidents_notify_deaths and game_incidents_notify_kills, which format a user id into 32 characters with it
+# 180cf63a0 ?game_incidents_can_notify_44 by the variable that it reads
+# 180cf63b0 ?game_incidents_disable_notify_44 by the variable that it sets
 # 180cf63c0 ?game_incidents_dispose by game_incidents system table 18179beb0 slot 18179bec0
 # 180cf63d0 ?game_incidents_dispose_from_old_map by game_incidents system table 18179beb0 slot 18179bed0
 # 180cf63e0 ?game_incidents_initialize by game_incidents system table 18179beb0 slot 18179beb8
@@ -428,10 +440,13 @@
 # 180d033a0 ??$_tmpl_IN_RANGE by game_sound_play_fog_event at 180d089f0
 # 180d11530 ?player_effect_dispose by player_effect system table 18179bd20 slot 18179bd30
 # 180d11540 ?player_effect_dispose_from_old_map by player_effect system table 18179bd20 slot 18179bd40
+# 180d12d50 ?set_screen_fade_forced_to_black by the variable that it sets
 # 180d133d0 ?swap_buttons by preset swap field at offset 0 between use_second_mode and input_abstraction_get_localized_key (inferred)
 # 180d1c9b0 ?game_variant_is_default by custom_game_profile_selected and reset_game_list_internal
 # 180d21b40 ?pill_intersects_rectangle3d by neighbours
 # 180d29cd0 ?valid_real_plane2d by neighbours
+# 180d2d640 ?add by the function that it jumps to, in front of character_data_allocate
+# 180d2ee50 ?remove by the function that it jumps to, behind pixel_data_get
 # 180d2eee0 ?runtime_state_dispose by runtime_state dispose callback in table at 18179ae20
 # 180d2eef0 ?runtime_state_dispose_from_old_map by runtime_state old map disposal callback in table at 18179ae20
 # 180d33f30 ?sound_dispose_from_old_structure_bsp by sound lifecycle table entry at 18179bbc0 following sound_initialize_for_new_structure_bsp
@@ -506,6 +521,10 @@
 # 180d5ed90 ?what by std::exception virtual table slot 1
 # 180d5f420 ?game_time_get_last_elapsed_ticks by player_control_modify_desired_angles, between the functions of game_time.cpp
 # 180d5f850 ?game_time_dispose by game systems table at 18179b330
+# 180d60ad0 ?runtime_platform_get_mcc_type by neighbours, between get_runtime_platform_type and set_runtime_platform_type
+# 180d60ae0 ?runtime_platform_is_console by neighbours, between get_runtime_platform_type and set_runtime_platform_type
+# 180d60af0 ?set_runtime_platform_type by the variable that it sets
+# 180d68c50 ?get_array by neighbours, between function_iterator and get_bitvector, and by caller 180102090, which passes the collection
 # 180d709f0 ?halo_frame_interpolator_update_camera by the order of the names in the object: between halo_frame_interpolator_update_begin and halo_frame_interpolator_update_delta, name guessed
 # 180d7fce0 ?effects_handle_tag_changes by the alphabetical order of the functions of its object
 # 180d84370 ?breakable_surfaces_dispose by breakable_surfaces system table 18179b870 dispose slot
@@ -3418,6 +3437,7 @@
 180121910    - f ??0s_main_game_launch_data@@QEAA@XZ
 180121930    - f ??0s_mcc_fileshare_metadata@@QEAA@XZ
 180121950    - f ??0s_shell_launch_parameters@@QEAA@XZ
+180121ba0    - f ?mcc_get_game_engine_name@@YAPEB_WJJ@Z
 180121dc0    - f ??0s_shell_audio_settings@@QEAA@XZ
 1801222a0    - f ?set_primary@s_variant_equipment@@QEAAXJ@Z
 180123730    - f sprintf_s
@@ -6851,6 +6871,8 @@
 180ccaf20  190 cseries/cseries_strings.cpp ?string_to_boolean@@YA_NPEBDPEA_N@Z
 180ccafe0   17 cseries/cseries_strings.cpp ?wide_string_is_null_or_empty@@YA_NPEB_W@Z
 180ccb000  201 cseries/cseries_strings.cpp ?wide_to_ascii@@YAJPEB_WJPEADJ@Z
+180ccb0d0    3 math/coordinate_conversion.cpp ?coordinate_conversion_unused0@@YAXXZ
+180ccb0e0   53 math/coordinate_conversion.cpp ?coordinate_conversion_point_to_meters@@YAXPEBTreal_point3d@@PEAT1@@Z
 180ccb120    3 main/main_time.cpp ?main_time_frame_rate_debug@@YAXXZ
 180ccb130  364 main/main_time.cpp ?main_time_frame_rate_display@@YAXXZ
 180ccb2a0    8 main/main_time.cpp ?main_time_get_absolute@@YA_JXZ
@@ -7036,8 +7058,9 @@
 180cd7000  127 shell/gameenginehelpers_input.cpp ?mcc_normalize_group_id@@YAJJ@Z
 180cd7080  414 shell/gameenginehelpers_input.cpp ?mcc_action_to_game_control@@YAJE@Z
 180cd7220  264 shell/gameenginehelpers_input.cpp ?mcc_get_group_id_range@@YAXJPEAJ0@Z
+180cd7330    6 shell/gameenginehelpers.cpp ?get_game_engine_id@GameEngineHelpers@@YAJXZ
 180cd7330    - f ?levels_get_mcc_game_id@@YAJXZ
-180cd7330    - f ?get_game_engine_id@GameEngineHelpers@@YAJXZ
+180cd7340   10 shell/gameenginehelpers.cpp ?get_game_engine_name@GameEngineHelpers@@YAPEB_WXZ
 180cd7350 2126 shell/gameenginehelpers.cpp ?legacy_map_id_to_mcc@@YA?AW4e_mcc_map_id@@J_N@Z
 180cd7ba0  776 shell/gameenginehelpers.cpp ?mcc_map_id_to_legacy@@YAJW4e_mcc_map_id@@@Z
 180cd7eb0  115 shell/gameenginehelpers.cpp ?campaign_id_from_guid@@YA?AW4e_campaign_id@@AEBUs_halo_guid@@@Z
@@ -7433,11 +7456,13 @@
 180ceff70 1492 camera/director.cpp ?director_update_controls@@YA_NJW4e_controller_index@@PEAUs_camera_control@@M@Z
 180cf0550  293 math/real_math.cpp ?valid_real_vector3d_axes2@@YA_NPEBTreal_vector3d@@0@Z
 180cf0680   14 cache/cache_file_verification.cpp ?cache_file_scenario_verify_close_file_handle@@YAXPEAX@Z
+180cf0690    3 cache/cache_file_verification.cpp ?cache_file_verification_dispose@@YAXXZ
 180cf0690    - f ?shell_dispose_before_cseries@@YAXXZ
 180cf06a0  156 cache/cache_file_verification.cpp ?cache_file_scenario_verify_get_file_handle@@YAPEAXPEBD@Z
+180cf0740    3 cache/cache_file_verification.cpp ?cache_file_verification_initialize@@YAXXZ
 180cf0740    - f ?shell_initialize_before_cseries@@YAXXZ
-180cf0750    - f ?cache_file_verification_shared_map_done@@YA_NXZ
-180cf0760    - f ?cache_file_verification_shared_map_verify@@YA_NPEAUs_cache_file_scenario_verify_failure@@@Z
+180cf0750    3 cache/cache_file_verification.cpp ?cache_file_verification_shared_map_done@@YA_NXZ
+180cf0760    3 cache/cache_file_verification.cpp ?cache_file_verification_shared_map_verify@@YA_NPEAUs_cache_file_scenario_verify_failure@@@Z
 180cf0770  113 sound/sound_dsound_pc.cpp ??A?$c_static_array@Us_sound_manager_reverb@@$01@@QEAAAEAUs_sound_manager_reverb@@J@Z
 180cf07f0  107 sound/sound_dsound_pc.cpp ??A?$c_static_array@_N$01@@QEAAAEA_NJ@Z
 180cf0860   23 sound/sound_dsound_pc.cpp ?azimuth_intersection@@YAMMMMM@Z
@@ -7507,6 +7532,7 @@
 180cf5690    3 sound/sound_dsound_pc.cpp ?platform_sound_unpause@@YAXXZ
 180cf56a0   48 sound/sound_dsound_pc.cpp ?platform_sound_speaker_configuration_changed@@YA_NXZ
 180cf56d0  179 sound/sound_dsound_pc.cpp ?platform_source_get@@YAPEAVc_dsound_source@@J@Z
+180cf5790    3 sound/sound_dsound_pc.cpp ?reset_reverb@@YAXW4_DSP_IMAGE_halofx_FX_INDICES@@@Z
 180cf57a0  248 sound/sound_dsound_pc.cpp ?dsound_reinitialize@@YA_NXZ
 180cf58a0  156 sound/sound_dsound_pc.cpp ?platform_sound_get_low_pass_cut_off@@YAMJ@Z
 180cf5940  318 sound/sound_dsound_pc.cpp ?platform_sound_reinitialize@@YAXXZ
@@ -7522,7 +7548,9 @@
 180cf5e20    3 main/map_manager.cpp ?map_synchronize_process@c_map_manager@@QEAAX_N@Z
 180cf5e30  147 main/map_manager.cpp ?open_map_file@c_map_manager@@QEAA_NPEBUs_map_id@@PEAUs_file_reference@@@Z
 180cf5ed0   22 main/map_manager.cpp ?set_map_path@c_map_manager@@QEAAXPEB_W@Z
+180cf5ef0    3 main/map_manager.cpp ?reimport_map_from_descriptor@c_map_manager@@QEAAXPEAUmap_descriptor@@@Z
 180cf5f00    3 main/map_manager.cpp ?replace_map@c_map_manager@@QEAA_NPEAUmap_descriptor@@@Z
+180cf5f10    3 main/map_manager.cpp ?save_maps@c_map_manager@@QEAAXXZ
 180cf5f20    3 main/map_manager.cpp ?start_map_synchronize@c_map_manager@@QEAAXXZ
 180cf5f30   91 game/game_incidents.cpp ??$swprintf_s@$0CA@@@YAHAEAY0CA@_WPEB_WZZ
 180cf5f90  129 game/game_incidents.cpp ?game_incidents_track_boss_attacker@@YAXJJE@Z
@@ -7532,6 +7560,8 @@
 180cf62d0   79 game/game_incidents.cpp ?game_incidents_get_timestamp@@YA_KXZ
 180cf6320  115 game/game_incidents.cpp ?game_incidents_get_display_option_0@@YA_NXZ
 180cf6320    - f ?dsound_should_mute_audio@@YA_NXZ
+180cf63a0   14 game/game_incidents.cpp ?game_incidents_can_notify_44@@YA_NXZ
+180cf63b0   11 game/game_incidents.cpp ?game_incidents_disable_notify_44@@YAXXZ
 180cf63c0    3 game/game_incidents.cpp ?game_incidents_dispose@@YAXXZ
 180cf63d0   11 game/game_incidents.cpp ?game_incidents_dispose_from_old_map@@YAXXZ
 180cf63e0   38 game/game_incidents.cpp ?game_incidents_initialize@@YAXXZ
@@ -7853,11 +7883,14 @@
 180d12a50   47 effects/player_effects.cpp ?player_telefrag_effect_stop@@YAXJ@Z
 180d12a80  126 effects/player_effects.cpp ?scripted_player_effect_screen_fade_in@@YAXMMMF@Z
 180d12b00  119 effects/player_effects.cpp ?scripted_player_effect_screen_fade_out@@YAXMMMF@Z
+180d12b80   80 effects/player_effects.cpp ?scripted_player_effect_screen_fade_out_from_color@@YAXF@Z
+180d12bd0  173 effects/player_effects.cpp ?scripted_player_effect_screen_fade_out_from_white@@YAXXZ
 180d12c80   43 effects/player_effects.cpp ?scripted_player_effect_set_rotation@@YAXMMM@Z
 180d12cb0    5 effects/player_effects.cpp ?scripted_player_effect_set_rumble@@YAXMM@Z
 180d12cc0   23 effects/player_effects.cpp ?scripted_player_effect_set_translation@@YAXMMM@Z
 180d12ce0   56 effects/player_effects.cpp ?scripted_player_effect_start@@YAXMM@Z
 180d12d20   33 effects/player_effects.cpp ?scripted_player_effect_stop@@YAXM@Z
+180d12d50    7 effects/player_effects.cpp ?set_screen_fade_forced_to_black@@YAX_N@Z
 180d12d60  105 errors/error_geometry_old.cpp ?valid_real_matrix4x3@@YA_NPEBUreal_matrix4x3@@@Z
 180d12dd0  632 math/real_math.cpp ?valid_real_vector3d_axes3@@YA_NPEBTreal_vector3d@@00@Z
 180d13050   60 math/real_math.cpp ?valid_realcmp@@YA_NMM@Z
@@ -8075,6 +8108,7 @@
 180d2cb40  544 text/font_group.cpp ?font_load_callback@@YA?AW4e_async_completion@@PEAUs_async_task@@@Z
 180d2cd60 1444 text/font_group.cpp ?font_pack_character_pixels@@YAJJPEAGPEAX@Z
 180d2d310  808 text/font_group.cpp ?font_unpack_character_pixels@@YAJJPEAXPEAG@Z
+180d2d640    8 text/font_cache.cpp ?add@?$c_hash_table@W4e_character_data_index@@Us_character_key@@@@QEAA_NPEBUs_character_key@@PEBW4e_character_data_index@@@Z
 180d2d650  591 text/font_cache.cpp ?character_data_allocate@@YA?AW4e_character_data_index@@W4e_font_index@@W4e_utf32@@@Z
 180d2d8a0  563 text/font_cache.cpp ?character_data_do_work@@YA_NW4e_character_data_index@@_N@Z
 180d2dae0  181 text/font_cache.cpp ?character_data_do_work_lifecycle_index_read@@YAXPEAUs_character_datum@@_N@Z
@@ -8105,6 +8139,7 @@
 180d2ece0   45 text/font_cache.cpp ?font_pixel_cache_locked_block_proc@@YA_NJ@Z
 180d2ed10  160 text/font_cache.cpp ?font_read_position@@YAJW4e_font_index@@PEAXJKW4e_async_priority@@PECJPEC_N@Z
 180d2edb0  145 text/font_cache.cpp ?pixel_data_get@@YAPEAXJ_N@Z
+180d2ee50    8 text/font_cache.cpp ?remove@?$c_hash_table@W4e_character_data_index@@Us_character_key@@@@QEAA_NPEBUs_character_key@@@Z
 180d2ee60  122 cseries/runtime_state.cpp ?runtime_state_data_new@@YAPEAUs_data_array@@PEBDJJ@Z
 180d2eee0    3 cseries/runtime_state.cpp ?runtime_state_dispose@@YAXXZ
 180d2eef0    3 cseries/runtime_state.cpp ?runtime_state_dispose_from_old_map@@YAXXZ
@@ -8505,6 +8540,7 @@
 180d4f7d0   31 game/cheats.cpp ?unit_definition_is_flood@@YA_NJ@Z
 180d4f7f0   31 game/cheats.cpp ?unit_definition_is_grunt@@YA_NJ@Z
 180d4f810   31 game/cheats.cpp ?unit_definition_is_brute@@YA_NJ@Z
+180d4f830  165 game/cheats.cpp ?ice_cream_flavor_check_grunt_birthday@@YA_NJ@Z
 180d4f8e0  178 game/cheats.cpp ?ice_cream_flavor_check_object_destroy@@YA_NJPEAJ@Z
 180d4f9a0   47 game/cheats.cpp ?ice_cream_flavor_is_gravity_throne@@YA_NJ@Z
 180d4f9d0  264 game/cheats.cpp ?ice_cream_flavor_weapon_prohibited@@YA_NJ@Z
@@ -8742,6 +8778,9 @@
 180d60130 2383 game/game_time.cpp ?game_time_update@@YAXMPEAMPEAJ@Z
 180d60a80   50 game/game_time.cpp ?game_time_get_interpolation_delta@@YAMXZ
 180d60ac0    7 cseries/runtime_platform.cpp ?get_runtime_platform_type@@YA?AW4e_runtime_platform_type@@XZ
+180d60ad0    6 cseries/runtime_platform.cpp ?runtime_platform_get_mcc_type@@YAJXZ
+180d60ae0    3 cseries/runtime_platform.cpp ?runtime_platform_is_console@@YA_NXZ
+180d60af0   13 cseries/runtime_platform.cpp ?set_runtime_platform_type@@YA?AW4e_runtime_platform_type@@W41@@Z
 180d60b00  635 math/matrix_math.cpp ?linear_equation_solve_3x3@@YA_NQEAY02$$CBNQEBNQEAN@Z
 180d60d80 1451 math/matrix_math.cpp ?linear_equation_solve_4x4@@YA_NQEAY03$$CBNQEBNQEAN@Z
 180d61330  161 math/matrix_math.cpp ?matrix3x3_determinant@@YAMPEBUreal_matrix3x3@@@Z
@@ -8821,6 +8860,7 @@
 180d68b50   44 visibility/visibility_collection_collection.cpp ?collection_next_item@c_index_collection@@QEAAJXZ
 180d68b80   38 visibility/visibility_collection_collection.cpp ?contains_index@c_index_collection@@QEAAFJ@Z
 180d68bb0  147 visibility/visibility_collection_collection.cpp ?function_iterator@c_index_collection@@QEAAXP6AXJF@ZJJ@Z
+180d68c50    5 visibility/visibility_collection_collection.cpp ?get_array@c_index_collection@@QEAAPEAJXZ
 180d68c60  115 visibility/visibility_collection_collection.cpp ?get_bitvector@c_index_collection@@QEAAPEAKF@Z
 180d68ce0  114 visibility/visibility_collection_collection.cpp ?get_item@c_index_collection@@QEAAJF@Z
 180d68d60  115 visibility/visibility_collection_collection.cpp ?get_region_cluster_memory_index@c_index_collection@@QEAAFF@Z
@@ -8938,6 +8978,7 @@
 180d77bc0  242 effects/decals.cpp ?decals_update@@YAXXZ
 180d77cc0  230 effects/decals.cpp ?decals_update_indices@@YAXJ@Z
 180d77db0 1138 effects/decals.cpp ?find_instances_in_sphere@@YAJJPEBTreal_point3d@@MJJPEAPEBUstructure_instanced_geometry_instance@@@Z
+180d78230  134 effects/decals.cpp ?force_debug_decal_definition@@YAXPEBD@Z
 180d782c0  234 effects/decals.cpp ?point_in_sphere@@YA_NPEBTreal_point3d@@0M@Z
 180d783b0  339 render/render_debug.cpp ?project_point2d@@YAPEATreal_point3d@@PEBTreal_point2d@@PEBUreal_plane3d@@F_NPEAT1@@Z
 180d78510  126 math/function_definitions.cpp ?real_to_long_floor@@YAJM@Z

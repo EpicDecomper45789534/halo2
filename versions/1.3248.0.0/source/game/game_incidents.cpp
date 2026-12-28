@@ -241,7 +241,7 @@ real game_incidents_get_progress_bar_time(void)
 
 struct s_game_incidents_globals
 {
-	byte unknown00;
+	bool incident_44_notified; /* the name is ours */
 };
 
 extern s_game_incidents_globals *game_incidents_globals;
@@ -252,6 +252,18 @@ void game_incidents_initialize(void)
 {
 	game_incidents_globals = (s_game_incidents_globals *)game_state_malloc("game incidents globals", NULL, sizeof(s_game_incidents_globals));
 	memset(game_incidents_globals, 0, sizeof(s_game_incidents_globals));
+}
+
+/* the names of these two are ours */
+
+bool game_incidents_can_notify_44(void)
+{
+	return !game_incidents_globals->incident_44_notified;
+}
+
+void game_incidents_disable_notify_44(void)
+{
+	game_incidents_globals->incident_44_notified = true;
 }
 
 void game_incidents_dispose(void)

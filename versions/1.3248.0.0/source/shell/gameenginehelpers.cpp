@@ -56,6 +56,23 @@ s_halo_guid g_default_campaign_id(_campaign_id_default);
 /* the first level of the campaign; the name is ours */
 s_halo_guid g_default_campaign_map_id((e_mcc_map_id)29);
 
+wchar_t const *mcc_get_game_engine_name(long game_engine_id, long unknown);
+
+namespace GameEngineHelpers
+{
+	/* the host's number of Halo 2 */
+	long get_game_engine_id(void)
+	{
+		return 1;
+	}
+
+	/* the name is ours */
+	wchar_t const *get_game_engine_name(void)
+	{
+		return mcc_get_game_engine_name(get_game_engine_id(), 0);
+	}
+}
+
 struct s_map_and_insertion_point
 {
 	short map_id;

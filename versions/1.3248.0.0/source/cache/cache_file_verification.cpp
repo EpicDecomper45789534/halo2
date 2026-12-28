@@ -19,6 +19,15 @@ static unsigned long const k_file_flag_overlapped = 0x40000000U;
 
 /* ---------- public code */
 
+void cache_file_verification_initialize(void)
+{
+}
+
+/* the name is ours */
+void cache_file_verification_dispose(void)
+{
+}
+
 void *cache_file_scenario_verify_get_file_handle(char const *scenario_name)
 {
 	c_static_string<256> path;
@@ -41,4 +50,16 @@ void cache_file_scenario_verify_close_file_handle(void *file_handle)
 	{
 		CloseHandle(file_handle);
 	}
+}
+
+/* the maps of the collection come verified */
+
+bool cache_file_verification_shared_map_done(void)
+{
+	return true;
+}
+
+bool cache_file_verification_shared_map_verify(s_cache_file_scenario_verify_failure *failure_out_ptr)
+{
+	return true;
 }

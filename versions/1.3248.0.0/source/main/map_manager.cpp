@@ -72,6 +72,14 @@ bool c_map_manager::replace_map(map_descriptor *map)
 	return true;
 }
 
+void c_map_manager::reimport_map_from_descriptor(map_descriptor *map)
+{
+}
+
+void c_map_manager::save_maps(void)
+{
+}
+
 void c_map_manager::set_map_path(wchar_t const *map_path)
 {
 	wcsncpy_s(m_map_path, map_path, (size_t)-1);

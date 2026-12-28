@@ -2461,6 +2461,29 @@ static bool decal_new_from_collision_setup(
 
 static void decal_update(long decal_index);
 
+/* every new decal gets the first definition whose name contains this text; the name is ours */
+void force_debug_decal_definition(char const *name)
+{
+	debug_decal_definition_index = NONE;
+
+	if (name && *name)
+	{
+		tag_iterator iterator;
+		long definition_index;
+
+		tag_iterator_new(&iterator, DECAL_DEFINITION_TAG);
+
+		while ((definition_index = tag_iterator_next(&iterator)) != NONE)
+		{
+			if (strstr(tag_get_name(definition_index), name))
+			{
+				debug_decal_definition_index = definition_index;
+				break;
+			}
+		}
+	}
+}
+
 void decals_initialize_for_new_structure_bsp(void)
 {
 	match_assert(THIS_FILE, 850, global_decal_data);

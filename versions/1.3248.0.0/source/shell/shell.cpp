@@ -102,8 +102,8 @@ void shell_platform_dispose(void);
 void shell_screen_pause(bool paused);
 
 // Both of these hooks are empty in this build. Names inferred from call order.
-void shell_initialize_before_cseries(void);
-void shell_dispose_before_cseries(void);
+void cache_file_verification_initialize(void);
+void cache_file_verification_dispose(void);
 
 static s_compatible_build const k_compatible_builds[] =
 {
@@ -133,7 +133,7 @@ void shell_dispose(void)
 	async_dispose();
 	shell_platform_dispose();
 	runtime_state_shell_dispose();
-	shell_dispose_before_cseries();
+	cache_file_verification_dispose();
 	cseries_dispose();
 }
 
@@ -454,7 +454,7 @@ void shell_refresh_display_resolution(void)
 bool shell_initialize(void)
 {
 	bool success = false;
-	shell_initialize_before_cseries();
+	cache_file_verification_initialize();
 	cseries_initialize();
 	runtime_state_shell_initialize();
 	system_debug_memory_internal("after cseries_initialize()", THIS_FILE, 268);

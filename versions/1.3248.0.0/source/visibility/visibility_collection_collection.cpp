@@ -121,6 +121,11 @@ void c_index_collection::function_iterator(void (*function)(long, short), long u
 	}
 }
 
+long *c_index_collection::get_array()
+{
+	return m_items;
+}
+
 short c_index_collection::contains_index(long item)
 {
 	for (long index = 0; index < m_count; index++)
