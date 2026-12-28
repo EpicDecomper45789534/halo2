@@ -87,9 +87,9 @@ enum
 struct s_model_part_reference
 {
 	unsigned long rendered_model_index : 12;
+	unsigned long region_index : 4;
 	unsigned long section_index : 10;
 	unsigned long part_index : 6;
-	unsigned long region_index : 4;
 };
 
 struct s_rasterizer_transparent_geometry_node_data
@@ -494,11 +494,11 @@ void rasterizer_stencilshadow_shadows_begin(void)
 
 void rasterizer_stencilshadow_lightmap_shadows_model_begin(void)
 {
-	rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_light(&global_rasterizer_state.lighting->distant_lights[0].direction);
+	rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_light(&global_rasterizer_state.lighting->shadow_vector);
 
 	if (stencilshadow_control.lightmap_shadow_carmack_optimization)
 	{
-		global_rasterizer_state.model_first_person= global_rasterizer_state.model->shadow_manifold;
+		global_rasterizer_state.model_first_person= global_rasterizer_state.model->lightmap_shadow_carmack_reverse;
 	}
 	else
 	{
@@ -770,7 +770,6 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 			else if (shader_index != NONE)
 			{
 				_shader_stencilshadow const *stencilshadow= &((shader_stencilshadow const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_stencilshadow))->stencilshadow;
-				rasterizer_screen_effect_bloom_parameters bloom_parameters;
 				real_rgb_color diffuse_color;
 				real_rgb_color specular_color;
 				real diffuse_bloom;
@@ -784,6 +783,8 @@ void rasterizer_stencilshadow_dpndnt_light_model_section_draw(void)
 				}
 				else
 				{
+					rasterizer_screen_effect_bloom_parameters bloom_parameters;
+
 					rasterizer_screen_effect_get_bloom_parameters(&bloom_parameters);
 					diffuse_bloom= bloom_parameters.diffuse * stencilshadow_control.bloom_diffuse * stencilshadow->bloom_diffuse;
 					specular_bloom= bloom_parameters.specular * stencilshadow_control.bloom_specular * stencilshadow->bloom_specular;
@@ -2051,9 +2052,162 @@ long rasterizer_get_light_type(void)
 {
 	match_assert(THIS_FILE, 3102, global_rasterizer_state.light.valid);
 
-	long light_type= 0;
+	long light_type= 15;
 
 	return light_type;
+}
+
+bool prepare_model_part(long shader_index, long scene_type, long global_lighting_model_index, long layer_index, long pass_index, long part_reference, s_rasterizer_primitive_sort_key *sort_key)
+{
+	bool draw= true;
+	s_model_part_reference packed= *(s_model_part_reference *)&part_reference;
+	s_rasterizer_model *model= rendered_model_get_rasterizer_model(packed.rendered_model_index);
+	render_model_definition const *render_model= render_model_definition_get(model->render_model_index);
+	render_model_section const *section= TAG_BLOCK_GET_ELEMENT(&render_model->sections, packed.section_index, render_model_section);
+	s_shader_definition const *shader_definition= (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+
+	sort_key->pad2= 0;
+
+	if (layer_index == _render_layer_lightmap_indirect)
+	{
+		sort_key->pad2= 2;
+
+		if (rasterizer_lightmaps_available() &&
+			model->lightmap_index != NONE &&
+			section->section_info.geometry_classification_OLD == _geometry_classification_rigid)
+		{
+			structure_lightmap const *lightmap= global_structure_lightmap_get();
+			structure_lightmap_group const *lightmap_group= TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+			structure_lightmap_scenery_object const *lightmap_object= TAG_BLOCK_GET_ELEMENT(&lightmap_group->scenery_objects, model->lightmap_index, structure_lightmap_scenery_object);
+			long search_index;
+
+			for (search_index= 0; search_index < lightmap_object->sections.count; search_index++)
+			{
+				structure_lightmap_section *object_section= TAG_BLOCK_GET_ELEMENT(&lightmap_object->sections, search_index, structure_lightmap_section);
+
+				if (object_section->section_index == packed.section_index)
+				{
+					if ((object_section->type == _structure_lightmap_section_raw || object_section->type == _structure_lightmap_section_vertex_buffers) &&
+						geometry_cache_block_load(&object_section->block_info))
+					{
+						sort_key->pad2= 1;
+					}
+					break;
+				}
+			}
+		}
+
+		if (model->unused_pad1[0] > 0)
+		{
+			sort_key->pad2+= 3;
+		}
+	}
+
+	{
+		s_shader_postprocess_global_lighting_model const *postprocess_definition= TAG_BLOCK_GET_ELEMENT(&shader_definition->postprocess_definition, global_lighting_model_index, s_shader_postprocess_global_lighting_model);
+		s_shader_postprocess_layer const *layer= TAG_BLOCK_GET_ELEMENT(&postprocess_definition->layers, layer_index, s_shader_postprocess_layer);
+		s_shader_postprocess_pass const *pass= TAG_BLOCK_GET_ELEMENT(&postprocess_definition->passes, layer->first_pass_index + pass_index, s_shader_postprocess_pass);
+
+		sort_key->pass_index= 1;
+
+		switch (section->section_info.geometry_classification_OLD)
+		{
+			case _geometry_classification_skinned:
+				if (global_lighting_model_index == 0)
+				{
+					if (layer_index != _render_layer_bumpaccum)
+					{
+						break;
+					}
+				}
+				else
+				{
+					if (layer_index != _render_layer_environment_map)
+					{
+						break;
+					}
+				}
+
+				{
+					s_shader_template_definition const *shader_template= (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader_definition->shader_template.index);
+					bool has_env_map= false;
+
+					switch (shader_template->pad1e)
+					{
+						case 0:
+							break;
+						case 1:
+							has_env_map= model->unused_pad0;
+							break;
+						case 2:
+							has_env_map= model->level_of_detail >= 5;
+							break;
+						case 3:
+							has_env_map= model->level_of_detail >= 4;
+							break;
+						case 4:
+							has_env_map= model->level_of_detail >= 3;
+							break;
+						case 5:
+							has_env_map= model->level_of_detail >= 2;
+							break;
+						case 6:
+							has_env_map= model->level_of_detail >= 1;
+							break;
+						case 7:
+							has_env_map= model->level_of_detail >= 0;
+							break;
+						default:
+							match_unreachable(THIS_FILE, 3200);
+					}
+
+					if (shader_template->pad1e != 0 && !(has_env_map && stencilshadow_control.objects_env_map_enabled))
+					{
+						return false;
+					}
+					draw= true;
+				}
+				break;
+
+			case _geometry_classification_rigid_boned:
+				if (layer_index == _render_layer_bumpaccum ||
+					layer_index == _render_layer_lightaccum_utility ||
+					layer_index == _render_layer_lightaccum_diffuse ||
+					layer_index == _render_layer_lightaccum_specular ||
+					layer_index == _render_layer_lightmap_indirect ||
+					layer_index == _render_layer_environment_map ||
+					layer_index == _render_layer_transparent)
+				{
+					sort_key->pass_index= 2;
+				}
+				break;
+		}
+
+		sort_key->field_6= (word)shader_index;
+		sort_key->shader_pass_index= (word)((pass->shader_pass.index << 3) | sort_key->pad2);
+		sort_key->field_a= (word)packed.rendered_model_index;
+
+		switch (section->section_info.geometry_classification_OLD)
+		{
+			case _geometry_classification_rigid:
+				sort_key->field_c= (model->render_model_index << 16) | packed.section_index;
+				sort_key->field_8= 0xffff;
+				return draw;
+			case _geometry_classification_rigid_boned:
+				sort_key->field_c= (model->render_model_index << 16) | packed.section_index;
+				break;
+			default:
+				sort_key->field_c= (packed.rendered_model_index << 16) | packed.section_index;
+				break;
+		}
+
+		if (sort_key->pass_index == 2)
+		{
+			sort_key->field_8= (word)(packed.region_index | (packed.rendered_model_index << 4));
+		}
+	}
+
+	return draw;
 }
 
 void rasterize_model_part(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long part_reference, s_rasterizer_primitive_sort_key const *sort_key)

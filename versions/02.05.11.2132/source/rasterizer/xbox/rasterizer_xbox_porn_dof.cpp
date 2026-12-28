@@ -129,10 +129,10 @@ void rasterizer_dof_blur_near_field(real amount, real z)
 		rasterizer_dof_supablur(
 			amount,
 			4,
-			_rasterizer_target_render_secondary,
-			_rasterizer_target_render_secondary,
+			_rasterizer_target_depth_of_field_near,
+			_rasterizer_target_depth_of_field_near,
 			_rasterizer_target_bump_accumulate,
-			_rasterizer_target_diffuse_accumulate,
+			_rasterizer_target_render_secondary,
 			g_dof_downscale,
 			1.5f,
 			false,
@@ -153,7 +153,7 @@ void rasterizer_dof_blur_far_field(real amount)
 			global_rasterizer_state.rasterizer_target,
 			global_rasterizer_state.rasterizer_target,
 			_rasterizer_target_bump_accumulate,
-			_rasterizer_target_diffuse_accumulate,
+			_rasterizer_target_render_secondary,
 			g_dof_downscale,
 			1.5f,
 			false,
@@ -199,8 +199,8 @@ void rasterizer_dof_bloom_color(real_rgb_color const *color0, real_rgb_color con
 			4,
 			global_rasterizer_state.rasterizer_target,
 			global_rasterizer_state.rasterizer_target,
-			_rasterizer_target_texture_accumulate,
-			_rasterizer_target_depth_of_field_near,
+			_rasterizer_target_shadow_primary,
+			_rasterizer_target_shadow_secondary,
 			g_bloom_downscale,
 			1.5f,
 			true,
@@ -209,41 +209,6 @@ void rasterizer_dof_bloom_color(real_rgb_color const *color0, real_rgb_color con
 			color2,
 			color3);
 	}
-}
-
-static void filter_copy(
-	c_filter_pass const *filter,
-	bool skip_filter,
-	real filter_scale_x,
-	real filter_scale_y,
-	long source,
-	long destination,
-	real source_scale,
-	real destination_scale,
-	long mode,
-	real_rgb_color const *color0,
-	real_rgb_color const *color1,
-	real_rgb_color const *color2,
-	real_rgb_color const *color3)
-{
-	s_filter_pass_parameters parameters= { filter, skip_filter, filter_scale_x, filter_scale_y, source, destination, source_scale, destination_scale, color0, color1, color2, color3 };
-	real_rectangle2d bounds;
-	fullscreen_quad_callback setup;
-
-	set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
-	switch (mode)
-	{
-		case 0:
-			setup= filter_copy_pass_setup;
-			break;
-		case 1:
-			setup= bloom_extract_pass_setup;
-			break;
-		default:
-			setup= bloom_composite_pass_setup;
-			break;
-	}
-	rasterizer_draw_fullscreen_quad(&bounds, setup, filter_copy_pass_get_register, NULL, &parameters);
 }
 
 static void rasterizer_dof_supablur(
@@ -308,6 +273,7 @@ static void rasterizer_dof_supablur(
 			real source_scale= first_step ? 1.0f : downscale;
 			long destination= last_step ? target : step_index > 0 ? temporary_target2 : temporary_target1;
 			long source= first_step ? source_target : step_index > 0 ? temporary_target1 : temporary_target2;
+
 			real clamped_blend_x= PIN(blend, 0.0f, 1.0f);
 			real clamped_blend_y= PIN(blend, 0.0f, 1.0f);
 
@@ -333,6 +299,41 @@ static void rasterizer_dof_supablur(
 			break;
 		}
 	}
+}
+
+static void filter_copy(
+	c_filter_pass const *filter,
+	bool skip_filter,
+	real filter_scale_x,
+	real filter_scale_y,
+	long source,
+	long destination,
+	real source_scale,
+	real destination_scale,
+	long mode,
+	real_rgb_color const *color0,
+	real_rgb_color const *color1,
+	real_rgb_color const *color2,
+	real_rgb_color const *color3)
+{
+	s_filter_pass_parameters parameters= { filter, skip_filter, filter_scale_x, filter_scale_y, source, destination, source_scale, destination_scale, color0, color1, color2, color3 };
+	real_rectangle2d bounds;
+	fullscreen_quad_callback setup;
+
+	set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
+	switch (mode)
+	{
+		case 0:
+			setup= filter_copy_pass_setup;
+			break;
+		case 1:
+			setup= bloom_extract_pass_setup;
+			break;
+		default:
+			setup= bloom_composite_pass_setup;
+			break;
+	}
+	rasterizer_draw_fullscreen_quad(&bounds, setup, filter_copy_pass_get_register, NULL, &parameters);
 }
 
 inline void c_filter_pass::build_box_filter(void)
@@ -478,14 +479,12 @@ static bool bloom_composite_pass_setup(void *data)
 		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
 		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
 		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		unsigned long src_blend= D3DBLEND_CONSTANTCOLOR;
 		if (stencilshadow_control.unknown20)
 		{
-			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_INVDESTCOLOR);
+			src_blend= D3DBLEND_INVDESTCOLOR;
 		}
-		else
-		{
-			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_CONSTANTCOLOR);
-		}
+		rasterizer_submit_renderstate(D3DRS_SRCBLEND, src_blend);
 		rasterizer_submit_renderstate(D3DRS_BLENDCOLOR, real_rgb_color_to_pixel32(parameters->color3));
 		if (global_frame_parameters.frame_type != 6)
 		{
@@ -653,7 +652,7 @@ static bool dof_composite_pass_setup(void *data)
 	{
 		rasterizer_set_target(_rasterizer_target_render_primary, 0, true);
 		rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_fullscreen_quad);
-		rasterizer_set_target_as_texture(0, _rasterizer_target_render_secondary, 0);
+		rasterizer_set_target_as_texture(0, _rasterizer_target_depth_of_field_near, 0);
 		rasterizer_set_texture_stage_usage(0, _texture_stage_usage_target_point);
 		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
 		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
@@ -701,7 +700,7 @@ void rasterizer_crossfade_capture(void)
 	real_rectangle2d bounds;
 
 	parameters.source= global_rasterizer_state.rasterizer_target;
-	parameters.destination= _rasterizer_target_render_secondary;
+	parameters.destination= _rasterizer_target_depth_of_field_near;
 	parameters.alpha= 1.0f;
 	set_real_rectangle2d(&bounds, global_window_parameters.camera.viewport_bounds.x0, global_window_parameters.camera.viewport_bounds.x1, global_window_parameters.camera.viewport_bounds.y0, global_window_parameters.camera.viewport_bounds.y1);
 	rasterizer_draw_fullscreen_quad(&bounds, crossfade_pass_setup, dof_composite_pass_get_register, NULL, &parameters);
@@ -714,7 +713,7 @@ void rasterizer_crossfade(real alpha, real exponent)
 		s_crossfade_parameters parameters;
 		real_rectangle2d bounds;
 
-		parameters.source= _rasterizer_target_render_secondary;
+		parameters.source= _rasterizer_target_depth_of_field_near;
 		parameters.destination= global_rasterizer_state.rasterizer_target;
 		parameters.alpha= alpha;
 		parameters.exponent= exponent;
@@ -766,7 +765,7 @@ static bool fixup_alpha_pass_setup(void *data)
 {
 	s_fixup_alpha_parameters const *parameters= (s_fixup_alpha_parameters const *)data;
 
-	rasterizer_set_target(_rasterizer_target_render_secondary, 0, true);
+	rasterizer_set_target(_rasterizer_target_depth_of_field_near, 0, true);
 	rasterizer_set_vertex_shader(_rasterizer_global_vertex_shader_fullscreen_quad);
 	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
 	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);

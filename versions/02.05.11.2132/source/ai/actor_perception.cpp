@@ -483,15 +483,9 @@ void actor_perception_update(long actor_index)
 		}
 	}
 
-	if (actor->target.target_prop_index != NONE)
-	{
-		prop_ref_datum *target_pref = prop_ref_get(actor->target.target_prop_index);
-
-		if (target_pref->status >= _prop_status_orphan)
-		{
-			interesting_orphan_index = NONE;
-		}
-	}
+	long new_interesting_orphan_index = (actor->target.target_prop_index != NONE && prop_ref_get(actor->target.target_prop_index)->status >= _prop_status_orphan)
+		? NONE
+		: interesting_orphan_index;
 
 	if (target_get_prop_class(actor) >= _prop_class_certain_orphan)
 	{
@@ -512,7 +506,7 @@ void actor_perception_update(long actor_index)
 	}
 
 	actor->meta.highest_prop_timer = highest_prop_timer;
-	actor->meta.interesting_orphan_index = interesting_orphan_index;
+	actor->meta.interesting_orphan_index = new_interesting_orphan_index;
 
 	profile_exit(profile_section_ai_general_perception_update);
 }

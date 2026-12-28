@@ -366,10 +366,12 @@ bool path_state_build_path(
 		actor = actor_get(actor_index);
 	}
 
+#ifdef DEBUG
 	if (state->debug)
 	{
 		state->debug->path_build_result = _path_build_result_none;
 	}
+#endif
 
 	path->valid = false;
 
@@ -446,17 +448,23 @@ bool path_state_build_path(
 				match_assert(THIS_FILE, 543, child_node->depth == 0);
 			}
 
+#ifdef DEBUG
 			if (!game_is_networked() && ai_debug.path_disable_smoothing)
 			{
 				smoothed_step_count = MIN(raw_step_count, MAXIMUM_SMOOTHED_PATH_STEPS);
 				csmemcpy(smoothed_steps, raw_steps, sizeof(*smoothed_steps) * smoothed_step_count);
 			}
 			else
+#endif
 			{
 				path_smooth(state, raw_step_count, raw_steps, &smoothed_step_count, smoothed_steps, &steps_finish_path);
 			}
 
-			if ((!game_is_networked() && ai_debug.path_disable_obstacle_avoidance) || (actor != NULL && actor->orders.move.ignore_obstacles))
+			if (
+#ifdef DEBUG
+				(!game_is_networked() && ai_debug.path_disable_obstacle_avoidance) ||
+#endif
+				(actor != NULL && actor->orders.move.ignore_obstacles))
 			{
 				avoided_step_count = MIN(smoothed_step_count, MAXIMUM_SMOOTHED_PATH_STEPS);
 				csmemcpy(avoided_steps, smoothed_steps, sizeof(*avoided_steps) * avoided_step_count);
@@ -465,10 +473,12 @@ bool path_state_build_path(
 			{
 				success = path_avoid_obstacles(actor_index, state, smoothed_step_count, smoothed_steps, &avoided_step_count, avoided_steps, &steps_finish_path);
 
+#ifdef DEBUG
 				if (state->debug && !success)
 				{
 					state->debug->path_build_result = _path_build_result_obstacle_avoidance_failed;
 				}
+#endif
 			}
 
 			if (success)
@@ -488,12 +498,15 @@ bool path_state_build_path(
 					path->endpoint.target_radius = distance3d(&path->endpoint.point, &state->destination.point);
 				}
 
+#ifdef DEBUG
 				if (state->debug)
 				{
 					state->debug->path_build_result = _path_build_result_success;
 				}
+#endif
 			}
 
+#ifdef DEBUG
 			if (state->debug)
 			{
 				state->debug->raw_step_count = raw_step_count;
@@ -503,17 +516,23 @@ bool path_state_build_path(
 				state->debug->avoided_step_count = avoided_step_count;
 				csmemcpy(state->debug->avoided_steps, avoided_steps, sizeof(*avoided_steps) * avoided_step_count);
 			}
+#endif
 		}
+#ifdef DEBUG
 		else if (state->debug)
 		{
 			state->debug->path_build_result = state->closest_node_index == NONE ? _path_build_result_cached_node_missing : _path_build_result_not_close_enough_to_destination;
 		}
+#endif
 	}
+#ifdef DEBUG
 	else if (state->debug)
 	{
 		state->debug->path_build_result = _path_build_result_no_destination;
 	}
+#endif
 
+#ifdef DEBUG
 	if (state->debug)
 	{
 		state->debug->result = *path;
@@ -525,6 +544,7 @@ bool path_state_build_path(
 
 		match_assert(THIS_FILE, 666, state->debug->path_build_result != _path_build_result_none);
 	}
+#endif
 
 	profile_exit(profile_section_ai_general_path_build_path);
 
@@ -628,7 +648,7 @@ static void path_state_reset(
 	state->closest_node_index = NONE;
 	state->closest_distance = REAL_MAX;
 	state->closest_cost_estimate = REAL_MAX;
-#ifdef _XBOX
+#ifdef DEBUG
 	csmemset(state->heap, NONE, sizeof(state->heap));
 #endif
 }
@@ -658,6 +678,7 @@ static bool path_state_begin(
 			total_cost_estimate = distance3d(&state->input.start_point, &state->destination.point);
 			quantized_cost_estimate = (long)(total_cost_estimate / PATH_COST_ESTIMATE_GRANULARITY);
 
+#ifdef DEBUG
 			if (quantized_cost_estimate >= SHORT_MAX)
 			{
 				error(
@@ -672,6 +693,7 @@ static bool path_state_begin(
 					total_cost_estimate,
 					SHORT_MAX * PATH_COST_ESTIMATE_GRANULARITY);
 			}
+#endif
 		}
 		else
 		{
@@ -697,7 +719,9 @@ static bool path_state_begin(
 			initial_node->quantized_cost_estimate = (short)quantized_cost_estimate;
 			initial_node->depth = 0;
 			initial_node->sector_link_index = NONE;
+#ifdef DEBUG
 			initial_node->debug_render_traverse_index = NONE;
+#endif
 
 			if (state->destination_valid)
 			{
@@ -721,7 +745,9 @@ static bool path_state_traverse(
 {
 	real character_radius = MAX(0.2f, state->input.pathfinding_radius);
 	bool success = true;
+#ifdef DEBUG
 	bool warned = false;
+#endif
 
 	while (true)
 	{
@@ -730,10 +756,12 @@ static bool path_state_traverse(
 
 		if (cheapest_node_index == NONE)
 		{
+#ifdef DEBUG
 			if (state->debug && state->debug->path_traverse_result == _path_traverse_result_none)
 			{
 				state->debug->path_traverse_result = _path_traverse_result_exhausted_search;
 			}
+#endif
 
 			break;
 		}
@@ -759,10 +787,12 @@ static bool path_state_traverse(
 
 			if (cheapest_node->total_cost_estimate > 10.0f * MAX(5.0f, state->closest_distance) + state->closest_cost_estimate)
 			{
+#ifdef DEBUG
 				if (state->debug && state->debug->path_traverse_result == _path_traverse_result_none)
 				{
 					state->debug->path_traverse_result = _path_traverse_result_never_close_enough;
 				}
+#endif
 
 				break;
 			}
@@ -856,6 +886,7 @@ static bool path_state_traverse(
 
 					if (quantized_cost_estimate >= SHORT_MAX)
 					{
+#ifdef DEBUG
 						if (!warned)
 						{
 							error(
@@ -865,6 +896,7 @@ static bool path_state_traverse(
 								SHORT_MAX * PATH_COST_ESTIMATE_GRANULARITY);
 							warned = true;
 						}
+#endif
 					}
 					else if (state->input.search_bounded && path_distance_from_origin > state->input.search_maximum_distance)
 					{
@@ -911,9 +943,14 @@ static bool path_state_traverse(
 									state->hash_table[hash_index] = new_node_index;
 									state->node_list[new_node_index].heap_location = NONE;
 								}
-								else if (state->debug && state->debug->path_traverse_result == _path_traverse_result_none)
+								else
 								{
-									state->debug->path_traverse_result = _path_traverse_result_overflowed_nodes;
+#ifdef DEBUG
+									if (state->debug && state->debug->path_traverse_result == _path_traverse_result_none)
+									{
+										state->debug->path_traverse_result = _path_traverse_result_overflowed_nodes;
+									}
+#endif
 								}
 
 								break;
@@ -938,7 +975,9 @@ static bool path_state_traverse(
 						new_node->quantized_cost_estimate = (short)quantized_cost_estimate;
 						new_node->depth = cheapest_node->depth + 1;
 						new_node->sector_link_index = link->sector_link_index;
+#ifdef DEBUG
 						new_node->debug_render_traverse_index = NONE;
+#endif
 #ifdef DEBUG
 						new_node->closest_distance = REAL_MAX;
 #endif
@@ -993,10 +1032,12 @@ static bool path_state_traverse(
 		success = state->closest_distance <= state->destination.target_radius;
 	}
 
+#ifdef DEBUG
 	if (state->debug && success)
 	{
 		state->debug->path_traverse_result = _path_traverse_result_success;
 	}
+#endif
 
 	return success;
 }

@@ -167,7 +167,7 @@ static void render_structure_build_geometry(long visible_cluster_count, long *vi
 	unsigned long section_visible_bitvector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_STRIP_SECTIONS_PER_CLUSTER + 1) * k_maximum_depth_bands];
 	long material_strip_count = 0;
 	long strip_index_count = 0;
-	long index;
+	long index = 0;
 
 	match_assert(THIS_FILE, 255, visible_cluster_indices);
 	match_assert(THIS_FILE, 256, visible_cluster_first_subcluster_indices);
@@ -175,101 +175,107 @@ static void render_structure_build_geometry(long visible_cluster_count, long *vi
 	match_assert(THIS_FILE, 258, visible_subcluster_bitvector);
 	match_assert(THIS_FILE, 259, out_geometry);
 
-	for (index = 0; index < visible_cluster_count; index++)
+	if (visible_cluster_count > 0)
 	{
-		long cluster_index = visible_cluster_indices[index];
-		long subcluster_base_index = visible_cluster_first_subcluster_indices[index];
-		structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
-
-		if (geometry_cache_block_load(&cluster->block_info))
+		do
 		{
-			structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
+			long cluster_index = visible_cluster_indices[index];
+			long subcluster_base_index = visible_cluster_first_subcluster_indices[index];
+			structure_cluster *cluster = TAG_BLOCK_GET_ELEMENT(&structure->clusters, cluster_index, structure_cluster);
 
-			if (subcluster_base_index != NONE)
+			if (geometry_cache_block_load(&cluster->block_info))
 			{
-				long band_section_stride = ((cluster_data->strip_section_end_indices.count + LONG_BITS - 1) / LONG_BITS) * LONG_BITS;
-				unsigned long band_visible_bitmask = 0;
+				structure_cluster_data const *cluster_data = structure_bsp_cluster_get_cached_data(cluster);
 
-				match_assert(THIS_FILE, 279, (subcluster_base_index >= 0) && (subcluster_base_index + cluster->subclusters.count <= visible_subcluster_count));
-
-				csmemset(section_visible_bitvector, 0, BIT_VECTOR_SIZE_IN_LONGS(render_visibility.depth_band_count * band_section_stride) * sizeof(long));
-
-				for (long subcluster_index = 0; subcluster_index < cluster->subclusters.count; subcluster_index++)
+				if (subcluster_base_index != NONE)
 				{
-					structure_subcluster *subcluster = TAG_BLOCK_GET_ELEMENT(&cluster->subclusters, subcluster_index, structure_subcluster);
+					long band_section_stride = ((cluster_data->strip_section_end_indices.count + LONG_BITS - 1) / LONG_BITS) * LONG_BITS;
+					unsigned long band_visible_bitmask = 0;
 
-					if (BIT_VECTOR_TEST_FLAG(visible_subcluster_bitvector, subcluster_base_index + subcluster_index))
+					match_assert(THIS_FILE, 279, (subcluster_base_index >= 0) && (subcluster_base_index + cluster->subclusters.count <= visible_subcluster_count));
+
+					csmemset(section_visible_bitvector, 0, BIT_VECTOR_SIZE_IN_LONGS(render_visibility.depth_band_count * band_section_stride) * sizeof(long));
+
+					for (long subcluster_index = 0; subcluster_index < cluster->subclusters.count; subcluster_index++)
 					{
-						bool draw = true;
+						structure_subcluster *subcluster = TAG_BLOCK_GET_ELEMENT(&cluster->subclusters, subcluster_index, structure_subcluster);
 
-						switch (depth_range)
+						if (BIT_VECTOR_TEST_FLAG(visible_subcluster_bitvector, subcluster_base_index + subcluster_index))
 						{
-						case _render_scene_depth_range_all:
-							break;
+							bool draw = true;
 
-						case _render_scene_depth_range_far:
-							draw = TEST_BIT(visible_subcluster_flags[subcluster_base_index + subcluster_index], 4);
-							break;
-
-						default:
-							draw = TEST_BIT(visible_subcluster_flags[subcluster_base_index + subcluster_index], 3);
-							break;
-						}
-
-						if (draw)
-						{
-							long depth_band_index = visible_subcluster_flags[subcluster_base_index + subcluster_index] & 0x7;
-
-							band_visible_bitmask |= FLAG(depth_band_index);
-
-							for (long reference_index = 0; reference_index < subcluster->strip_section_reference_count; reference_index++)
+							switch (depth_range)
 							{
-								structure_strip_section_reference *reference = TAG_BLOCK_GET_ELEMENT(&cluster_data->strip_section_references, subcluster->first_strip_section_reference_index + reference_index, structure_strip_section_reference);
+							case _render_scene_depth_range_all:
+								break;
 
-								long bit_index = depth_band_index * band_section_stride + reference->strip_section_index;
+							case _render_scene_depth_range_far:
+								draw = TEST_BIT(visible_subcluster_flags[subcluster_base_index + subcluster_index], 4);
+								break;
 
-								BIT_VECTOR_SET_FLAG(section_visible_bitvector, bit_index, true);
+							default:
+								draw = TEST_BIT(visible_subcluster_flags[subcluster_base_index + subcluster_index], 3);
+								break;
+							}
+
+							if (draw)
+							{
+								long depth_band_index = visible_subcluster_flags[subcluster_base_index + subcluster_index] & 0x7;
+
+								band_visible_bitmask |= FLAG(depth_band_index);
+
+								for (long reference_index = 0; reference_index < subcluster->strip_section_reference_count; reference_index++)
+								{
+									structure_strip_section_reference *reference = TAG_BLOCK_GET_ELEMENT(&cluster_data->strip_section_references, subcluster->first_strip_section_reference_index + reference_index, structure_strip_section_reference);
+
+									long bit_index = depth_band_index * band_section_stride + reference->strip_section_index;
+
+									BIT_VECTOR_SET_FLAG(section_visible_bitvector, bit_index, true);
+								}
 							}
 						}
 					}
-				}
 
-				for (long part_index = 0; part_index < cluster_data->geometry.parts.count; part_index++)
-				{
-					for (long depth_band_index = 0; depth_band_index < render_visibility.depth_band_count; depth_band_index++)
+					for (long part_index = 0; part_index < cluster_data->geometry.parts.count; part_index++)
 					{
-						if (TEST_BIT(band_visible_bitmask, depth_band_index))
+						for (long depth_band_index = 0; depth_band_index < render_visibility.depth_band_count; depth_band_index++)
 						{
-							long material_strip_index_count = render_structure_build_material_strip(
-								cluster_index,
-								part_index,
-								&section_visible_bitvector[depth_band_index * band_section_stride / LONG_BITS],
-								&out_geometry->strip_indices[strip_index_count],
-								NUMBEROF(out_geometry->strip_indices) - strip_index_count);
-
-							if (material_strip_index_count > 0 && material_strip_count < NUMBEROF(out_geometry->material_strips))
+							if (TEST_BIT(band_visible_bitmask, depth_band_index))
 							{
-								s_render_structure_material_strip *material_strip = &out_geometry->material_strips[material_strip_count++];
+								long material_strip_index_count = render_structure_build_material_strip(
+									cluster_index,
+									part_index,
+									&section_visible_bitvector[depth_band_index * band_section_stride / LONG_BITS],
+									&out_geometry->strip_indices[strip_index_count],
+									NUMBEROF(out_geometry->strip_indices) - strip_index_count);
 
-								material_strip->cluster_index = (short)cluster_index;
-								material_strip->part_index = (byte)part_index;
-								material_strip->flags = (byte)depth_band_index;
-								material_strip->first_strip_index_offset = strip_index_count;
-								material_strip->strip_index_count = material_strip_index_count;
-								strip_index_count += material_strip_index_count;
+								if (material_strip_index_count > 0 && material_strip_count < NUMBEROF(out_geometry->material_strips))
+								{
+									s_render_structure_material_strip *material_strip = &out_geometry->material_strips[material_strip_count++];
+
+									material_strip->cluster_index = (short)cluster_index;
+									material_strip->part_index = (byte)part_index;
+									material_strip->flags = (byte)depth_band_index;
+									material_strip->first_strip_index_offset = strip_index_count;
+									material_strip->strip_index_count = material_strip_index_count;
+									strip_index_count += material_strip_index_count;
+								}
 							}
 						}
 					}
 				}
 			}
-		}
-		else if (debug_geometry_cache)
-		{
-			char text[256];
+			else if (debug_geometry_cache)
+			{
+				char text[256];
 
-			csnzprintf(text, sizeof(text), "STABBED cluster %d", cluster_index);
-			OLD_render_debug_box_outline(false, &cluster->bounds, global_real_argb_red);
+				csnzprintf(text, sizeof(text), "STABBED cluster %d", cluster_index);
+				OLD_render_debug_box_outline(false, &cluster->bounds, global_real_argb_red);
+			}
+
+			index++;
 		}
+		while (index < visible_cluster_count);
 	}
 
 	match_assert(THIS_FILE, 337, material_strip_count <= NUMBEROF(out_geometry->material_strips));

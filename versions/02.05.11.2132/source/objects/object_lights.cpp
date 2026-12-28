@@ -81,7 +81,7 @@ static void find_point_lights_for_object_in_cluster(long object_index, long clus
 static real light_attenuation(real radius, real distance);
 static void brighten_real_rgb_color(real_rgb_color *color, real fraction);
 static void light_update_bounding_sphere(long light_index);
-static void real_vector3d_exclude_from_up_by_angle(real_vector3d const *vector, real_vector3d *result, real lower_angle, real upper_angle);
+void real_vector3d_exclude_from_up_by_angle(real_vector3d const *vector, real_vector3d *result, real lower_angle, real upper_angle);
 static void lightmap_sample_debug_spray_proc(collision_result *collision, void *userdata);
 
 /* ---------- globals */
@@ -2079,16 +2079,16 @@ void build_distant_lights(long flags, render_radiosity *radiosity, render_lighti
 	if (object_light_new)
 	{
 		real_vector3d radiosity_normal = radiosity->incident_radiosity_vector;
-		real_rgb_color diffuse_color;
 		real_rgb_color lightmap_color;
+		real_rgb_color diffuse_color;
 
 		normalize3d(&radiosity_normal);
 		pixel32_to_real_rgb_color(radiosity->diffuse_color, &diffuse_color);
 		pixel32_to_real_rgb_color(radiosity->lightmap_color, &lightmap_color);
 
-		lighting->ambient_color.red = object_light_ambient_brightness * diffuse_color.red * lightmap_color.red + object_light_ambient_base;
-		lighting->ambient_color.green = object_light_ambient_brightness * diffuse_color.green * lightmap_color.green + object_light_ambient_base;
-		lighting->ambient_color.blue = object_light_ambient_brightness * diffuse_color.blue * lightmap_color.blue + object_light_ambient_base;
+		lighting->ambient_color.red = object_light_ambient_brightness * lightmap_color.red * diffuse_color.red + object_light_ambient_base;
+		lighting->ambient_color.green = object_light_ambient_brightness * lightmap_color.green * diffuse_color.green + object_light_ambient_base;
+		lighting->ambient_color.blue = object_light_ambient_brightness * lightmap_color.blue * diffuse_color.blue + object_light_ambient_base;
 		lighting->ambient_color.red = PIN(lighting->ambient_color.red, 0.0f, 1.0f);
 		lighting->ambient_color.green = PIN(lighting->ambient_color.green, 0.0f, 1.0f);
 		lighting->ambient_color.blue = PIN(lighting->ambient_color.blue, 0.0f, 1.0f);
@@ -2106,7 +2106,8 @@ void build_distant_lights(long flags, render_radiosity *radiosity, render_lighti
 		negate_vector3d(&lighting->distant_lights[0].direction, &lighting->distant_lights[0].direction);
 		valid_real_normal3d(&lighting->distant_lights[0].direction);
 
-		negate_vector3d(&radiosity_normal, &lighting->shadow_vector);
+		lighting->shadow_vector = radiosity_normal;
+		negate_vector3d(&lighting->shadow_vector, &lighting->shadow_vector);
 
 		lighting->distant_lights[1].color.red = (diffuse_color.red + lightmap_color.red) * object_light_secondary_brightness * 0.5f + object_light_distant_light_base;
 		lighting->distant_lights[1].color.green = (diffuse_color.green + lightmap_color.green) * object_light_secondary_brightness * 0.5f + object_light_distant_light_base;
@@ -2129,113 +2130,90 @@ void build_distant_lights(long flags, render_radiosity *radiosity, render_lighti
 			brighten_real_rgb_color(&lighting->distant_lights[0].color, 0.3f);
 			brighten_real_rgb_color(&lighting->distant_lights[1].color, 0.2f);
 		}
-		return;
 	}
-
-	real_vector3d radiosity_normal = radiosity->incident_radiosity_vector;
-	real original_accuracy = normalize3d(&radiosity_normal);
-	real modified_accuracy = pow(original_accuracy, object_light_accuracy_exponent);
-	real direct_scale;
-	real ambient_scale;
-	real_rgb_color ambient_color;
-	real_rgb_color diffuse_color;
-	real_rgb_color lightmap_color;
-	real_vector3d secondary_light_vector;
-
-	modified_accuracy = PIN(modified_accuracy, object_light_accuracy_lower_bound, object_light_accuracy_upper_bound);
-	ambient_scale = (1.0f - modified_accuracy * modified_accuracy) * object_light_ambient_scale;
-	direct_scale = modified_accuracy;
-
-	pixel32_to_real_rgb_color(radiosity->ambient_color, &ambient_color);
-	pixel32_to_real_rgb_color(radiosity->diffuse_color, &diffuse_color);
-	pixel32_to_real_rgb_color(radiosity->lightmap_color, &lightmap_color);
-
+	else
 	{
-		real cosine_angle = dot_product3d(&radiosity_normal, &radiosity->normal);
-		real attenuation;
-		real correction;
+		real_vector3d radiosity_normal = radiosity->incident_radiosity_vector;
+		real original_accuracy = normalize3d(&radiosity_normal);
+		real modified_accuracy = pow(original_accuracy, object_light_accuracy_exponent);
+		real direct_scale;
+		real ambient_scale;
+		real_rgb_color ambient_color;
+		real_rgb_color diffuse_color;
+		real_rgb_color lightmap_color;
+		real_vector3d secondary_light_vector;
 
-		cosine_angle = PIN(cosine_angle, 0.1f, 1.0f);
-		attenuation = modified_accuracy * cosine_angle + (1.0f - modified_accuracy);
-		correction = 1.0f / attenuation;
-		lightmap_color.red *= correction;
-		lightmap_color.green *= correction;
-		lightmap_color.blue *= correction;
-	}
+		modified_accuracy = PIN(modified_accuracy, object_light_accuracy_lower_bound, object_light_accuracy_upper_bound);
+		ambient_scale = (1.0f - modified_accuracy * modified_accuracy) * object_light_ambient_scale;
+		direct_scale = modified_accuracy;
 
-	{
-		real_vector3d scaled_radiosity_vector;
+		pixel32_to_real_rgb_color(radiosity->ambient_color, &ambient_color);
+		pixel32_to_real_rgb_color(radiosity->diffuse_color, &diffuse_color);
+		pixel32_to_real_rgb_color(radiosity->lightmap_color, &lightmap_color);
 
-		scale_vector3d(&radiosity->normal, object_light_secondary_direction_lerp, &secondary_light_vector);
-		scale_vector3d(&radiosity_normal, 1.0f - object_light_secondary_direction_lerp, &scaled_radiosity_vector);
-		add_vectors3d(&secondary_light_vector, &scaled_radiosity_vector, &secondary_light_vector);
-		normalize3d(&secondary_light_vector);
-	}
-
-	lighting->ambient_color.red = (lightmap_color.red + ambient_color.red) * ambient_scale + object_light_ambient_base;
-	lighting->ambient_color.green = (lightmap_color.green + ambient_color.green) * ambient_scale + object_light_ambient_base;
-	lighting->ambient_color.blue = (lightmap_color.blue + ambient_color.blue) * ambient_scale + object_light_ambient_base;
-	lighting->ambient_color.red = PIN(lighting->ambient_color.red, 0.0f, 1.0f);
-	lighting->ambient_color.green = PIN(lighting->ambient_color.green, 0.0f, 1.0f);
-	lighting->ambient_color.blue = PIN(lighting->ambient_color.blue, 0.0f, 1.0f);
-
-	lighting->distant_lights[0].color.red = direct_scale * lightmap_color.red + object_light_distant_light_base;
-	lighting->distant_lights[0].color.green = direct_scale * lightmap_color.green + object_light_distant_light_base;
-	lighting->distant_lights[0].color.blue = direct_scale * lightmap_color.blue + object_light_distant_light_base;
-	lighting->distant_lights[0].color.red = PIN(lighting->distant_lights[0].color.red, 0.0f, 1.0f);
-	lighting->distant_lights[0].color.green = PIN(lighting->distant_lights[0].color.green, 0.0f, 1.0f);
-	lighting->distant_lights[0].color.blue = PIN(lighting->distant_lights[0].color.blue, 0.0f, 1.0f);
-	negate_vector3d(&radiosity_normal, &lighting->distant_lights[0].direction);
-
-	lighting->distant_lights[1].color.red = direct_scale * object_light_secondary_scale * (lightmap_color.red + ambient_color.red) * diffuse_color.red + object_light_distant_light_base;
-	lighting->distant_lights[1].color.green = direct_scale * object_light_secondary_scale * (lightmap_color.green + ambient_color.green) * diffuse_color.green + object_light_distant_light_base;
-	lighting->distant_lights[1].color.blue = direct_scale * object_light_secondary_scale * (lightmap_color.blue + ambient_color.blue) * diffuse_color.blue + object_light_distant_light_base;
-	lighting->distant_lights[1].color.red = PIN(lighting->distant_lights[1].color.red, 0.0f, 1.0f);
-	lighting->distant_lights[1].color.green = PIN(lighting->distant_lights[1].color.green, 0.0f, 1.0f);
-	lighting->distant_lights[1].color.blue = PIN(lighting->distant_lights[1].color.blue, 0.0f, 1.0f);
-	lighting->distant_lights[1].direction = secondary_light_vector;
-
-	/* shadow */
-	{
-		real const minimum_shadow_cosine = 0.707f;
-		real const maximum_shadow_sine = 0.707f;
-		real shadow_scale = pow(original_accuracy, 0.25f);
-		real shadow_length;
-
-		lighting->shadow_vector.i = shadow_scale * lighting->distant_lights[0].direction.i;
-		lighting->shadow_vector.j = shadow_scale * lighting->distant_lights[0].direction.j;
-		shadow_length = magnitude2d((real_vector2d *)&lighting->shadow_vector);
-
-		if (shadow_length < maximum_shadow_sine)
 		{
-			lighting->shadow_vector.k = -square_root(1.0f - shadow_length * shadow_length);
+			real cosine_angle = dot_product3d(&radiosity_normal, &radiosity->normal);
+			real attenuation;
+			real correction;
+
+			cosine_angle = PIN(cosine_angle, 0.1f, 1.0f);
+			attenuation = modified_accuracy * cosine_angle + (1.0f - modified_accuracy);
+			correction = 1.0f / attenuation;
+			lightmap_color.red *= correction;
+			lightmap_color.green *= correction;
+			lightmap_color.blue *= correction;
 		}
-		else
+
 		{
-			real scale = maximum_shadow_sine / shadow_length;
+			real_vector3d scaled_radiosity_vector;
 
-			lighting->shadow_vector.i *= scale;
-			lighting->shadow_vector.j *= scale;
-			lighting->shadow_vector.k = -minimum_shadow_cosine;
+			scale_vector3d(&radiosity->normal, object_light_secondary_direction_lerp, &secondary_light_vector);
+			scale_vector3d(&radiosity_normal, 1.0f - object_light_secondary_direction_lerp, &scaled_radiosity_vector);
+			add_vectors3d(&secondary_light_vector, &scaled_radiosity_vector, &secondary_light_vector);
+			normalize3d(&secondary_light_vector);
 		}
-	}
 
-	if (TEST_FLAG(flags, _distant_lighting_artificially_bright_bit))
-	{
-		brighten_real_rgb_color(&lighting->ambient_color, 0.2f);
-		brighten_real_rgb_color(&lighting->distant_lights[0].color, 0.3f);
-		brighten_real_rgb_color(&lighting->distant_lights[1].color, 0.2f);
+		lighting->ambient_color.red = (lightmap_color.red + ambient_color.red) * ambient_scale + object_light_ambient_base;
+		lighting->ambient_color.green = (lightmap_color.green + ambient_color.green) * ambient_scale + object_light_ambient_base;
+		lighting->ambient_color.blue = (lightmap_color.blue + ambient_color.blue) * ambient_scale + object_light_ambient_base;
+		lighting->ambient_color.red = PIN(lighting->ambient_color.red, 0.0f, 1.0f);
+		lighting->ambient_color.green = PIN(lighting->ambient_color.green, 0.0f, 1.0f);
+		lighting->ambient_color.blue = PIN(lighting->ambient_color.blue, 0.0f, 1.0f);
+
+		lighting->distant_lights[0].color.red = direct_scale * lightmap_color.red + object_light_distant_light_base;
+		lighting->distant_lights[0].color.green = direct_scale * lightmap_color.green + object_light_distant_light_base;
+		lighting->distant_lights[0].color.blue = direct_scale * lightmap_color.blue + object_light_distant_light_base;
+		lighting->distant_lights[0].color.red = PIN(lighting->distant_lights[0].color.red, 0.0f, 1.0f);
+		lighting->distant_lights[0].color.green = PIN(lighting->distant_lights[0].color.green, 0.0f, 1.0f);
+		lighting->distant_lights[0].color.blue = PIN(lighting->distant_lights[0].color.blue, 0.0f, 1.0f);
+		negate_vector3d(&radiosity_normal, &lighting->distant_lights[0].direction);
+		lighting->shadow_vector = lighting->distant_lights[0].direction;
+
+		lighting->distant_lights[1].color.red = direct_scale * object_light_secondary_scale * (lightmap_color.red + ambient_color.red) * diffuse_color.red + object_light_distant_light_base;
+		lighting->distant_lights[1].color.green = direct_scale * object_light_secondary_scale * (lightmap_color.green + ambient_color.green) * diffuse_color.green + object_light_distant_light_base;
+		lighting->distant_lights[1].color.blue = direct_scale * object_light_secondary_scale * (lightmap_color.blue + ambient_color.blue) * diffuse_color.blue + object_light_distant_light_base;
+		lighting->distant_lights[1].color.red = PIN(lighting->distant_lights[1].color.red, 0.0f, 1.0f);
+		lighting->distant_lights[1].color.green = PIN(lighting->distant_lights[1].color.green, 0.0f, 1.0f);
+		lighting->distant_lights[1].color.blue = PIN(lighting->distant_lights[1].color.blue, 0.0f, 1.0f);
+		lighting->distant_lights[1].direction = secondary_light_vector;
+
+		if (TEST_FLAG(flags, _distant_lighting_artificially_bright_bit))
+		{
+			brighten_real_rgb_color(&lighting->ambient_color, 0.2f);
+			brighten_real_rgb_color(&lighting->distant_lights[0].color, 0.3f);
+			brighten_real_rgb_color(&lighting->distant_lights[1].color, 0.2f);
+		}
 	}
 }
 
-static void real_vector3d_exclude_from_up_by_angle(real_vector3d const *vector, real_vector3d *result, real lower_angle, real upper_angle)
+void real_vector3d_exclude_from_up_by_angle(real_vector3d const *vector, real_vector3d *result, real lower_angle, real upper_angle)
 {
 	real lower_cosine = cosine(lower_angle);
 	real upper_cosine = cosine(upper_angle);
-	real k;
+	real k = lower_cosine + (upper_cosine - lower_cosine) * fabs(vector->k);
 
-	*result = *vector;
-	k = lower_cosine + (upper_cosine - lower_cosine) * fabs(vector->k);
+	result->i = vector->i;
+	result->j = vector->j;
 	result->k = vector->k < 0.0f ? -k : k;
 
 	if (normalize2d((real_vector2d *)result) == 0.0f)

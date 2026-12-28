@@ -302,7 +302,7 @@ void s_shader_submit_state::set_vs_Cn_constants(long count, char const *register
 				run_index++;
 			}
 
-			D3DDevice::SetVertexShaderConstant(start_register + 96, start_value, run_count * 4);
+			D3DDevice::SetVertexShaderConstant(start_register, start_value, run_count);
 			index = run_index;
 		}
 		else
@@ -344,7 +344,7 @@ static void rasterizer_shader_set_texture_extern(long texture_stage_index, long 
 
 	case _shader_texture_extern_target_bump_accumulate:
 	case _shader_texture_extern_target_texture_accumulate:
-		rasterizer_set_target_as_texture((short)texture_stage_index, _rasterizer_target_bump_accumulate, 0);
+		rasterizer_set_target_as_texture((short)texture_stage_index, _rasterizer_target_texture_accumulate, 0);
 		break;
 
 	case _shader_texture_extern_target_utility:
@@ -364,13 +364,18 @@ static void rasterizer_shader_set_texture_extern(long texture_stage_index, long 
 		break;
 
 	case _shader_texture_extern_light_gel:
-		rasterizer_set_texture(
-			(short)texture_stage_index,
-			light_type_is_spherical(global_rasterizer_state.light.type) ? _bitmap_type_cube_map : _bitmap_type_2d,
-			_bitmap_usage_multiplicative,
-			stencilshadow_control.light_gel ? global_rasterizer_state.light.definition->gel.map.index : NONE,
-			0,
-			lod_bias);
+		{
+			bool is_projected = !light_type_is_spherical(global_rasterizer_state.light.type);
+			long bitmap_group_index = stencilshadow_control.light_gel ? global_rasterizer_state.light.definition->gel.map.index : NONE;
+
+			rasterizer_set_texture(
+				(short)texture_stage_index,
+				is_projected ? _bitmap_type_2d : _bitmap_type_cube_map,
+				_bitmap_usage_multiplicative,
+				bitmap_group_index,
+				0,
+				lod_bias);
+		}
 		break;
 
 	case 11:
@@ -406,68 +411,6 @@ static void rasterizer_shader_set_texture_extern(long texture_stage_index, long 
 
 	default:
 		match_unreachable(THIS_FILE, 0);
-		break;
-	}
-}
-
-static void rasterizer_shader_set_texture_stage_usage(long texture_stage, long usage)
-{
-	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAXANISOTROPY, 0);
-	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPMAPLODBIAS, 0);
-	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAXMIPLEVEL, 0);
-
-	switch (usage)
-	{
-	case _texture_stage_usage_point:
-	case _texture_stage_usage_target_point:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-		break;
-
-	case _texture_stage_usage_clamp:
-	case _texture_stage_usage_target_trilinear:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-		break;
-
-	case _texture_stage_usage_wrap:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_WRAP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-		break;
-
-	case _texture_stage_usage_border:
-	case _texture_stage_usage_target_border:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_BORDER);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
-		break;
-
-	case _texture_stage_usage_target_linear:
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
-		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-		break;
-
-	default:
-		match_unreachable(THIS_FILE, 225);
 		break;
 	}
 }
@@ -510,69 +453,79 @@ static void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D
 
 	if (pixel_shader_type != 14)
 	{
-		bool is_projected = !light_type_is_spherical(global_rasterizer_state.light.type);
+		bool is_spherical = light_type_is_spherical(global_rasterizer_state.light.type);
 		unsigned long overbright = overbrighten_shifts[global_rasterizer_state.light.overbrighten_scale];
 		unsigned long specular_color = real_rgb_color_to_pixel32(&global_rasterizer_state.light.constants.specular_color);
-		long stage_count;
 
 		pixel_shader->PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_NONE);
 		pixel_shader->PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T2 | PS_INPUTMAPPING_EXPAND_NORMAL);
 		pixel_shader->PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_AB_DOT_PRODUCT | PS_COMBINEROUTPUT_CD_DOT_PRODUCT);
-		pixel_shader->PSAlphaOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_SHIFTLEFT_1);
 		pixel_shader->PSRGBInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T2 | PS_INPUTMAPPING_HALFBIAS_NEGATE);
 		pixel_shader->PSRGBOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_T0, PS_REGISTER_T1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_CD_DOT_PRODUCT);
 		pixel_shader->PSAlphaInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R0, PS_REGISTER_ONE);
-		pixel_shader->PSAlphaOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTLEFT_1);
+		pixel_shader->PSAlphaOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_SHIFTLEFT_1);
 		pixel_shader->PSRGBInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_V0, PS_REGISTER_R1 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_V1);
 		pixel_shader->PSRGBOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_IDENTITY);
 		pixel_shader->PSAlphaInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_ONE, PS_REGISTER_T1 | PS_INPUTMAPPING_SIGNED_IDENTITY, PS_REGISTER_ONE);
-		pixel_shader->PSAlphaOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+		pixel_shader->PSAlphaOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_SHIFTLEFT_1);
 		pixel_shader->PSConstant0[3] = specular_color;
 		pixel_shader->PSRGBInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R1, PS_REGISTER_C0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 		pixel_shader->PSRGBOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 
-		if (pixel_shader_type == 15 || pixel_shader_type == 16)
+		switch (pixel_shader_type)
 		{
+		case 15:
+		case 16:
 			pixel_shader->PSAlphaInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 			pixel_shader->PSAlphaOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-			pixel_shader->PSAlphaInputs[4] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			pixel_shader->PSAlphaInputs[4] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 			pixel_shader->PSAlphaOutputs[4] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 			pixel_shader->PSAlphaInputs[5] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 			pixel_shader->PSAlphaOutputs[5] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-			stage_count = 6;
-		}
-		else
-		{
+			break;
+
+		default:
+			pixel_shader->PSAlphaOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 			pixel_shader->PSAlphaInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-			pixel_shader->PSAlphaOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 			pixel_shader->PSAlphaInputs[4] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 			pixel_shader->PSAlphaOutputs[4] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-			stage_count = 5;
+			break;
 		}
 
 		pixel_shader->PSRGBInputs[6] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R1, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-		pixel_shader->PSRGBOutputs[6] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, overbright);
-		pixel_shader->PSCombinerCount = PS_COMBINERCOUNT(7, PS_COMBINERCOUNT_MUX_MSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-		pixel_shader->PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(is_projected ? (PS_REGISTER_FOG | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT) : PS_REGISTER_ONE, PS_REGISTER_EF_PROD, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+		pixel_shader->PSRGBOutputs[6] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, overbright);
+		pixel_shader->PSCombinerCount = PS_COMBINERCOUNT(7, PS_COMBINERCOUNT_MUX_LSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
+		pixel_shader->PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(is_spherical ? PS_REGISTER_ONE : (PS_REGISTER_FOG | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT), PS_REGISTER_EF_PROD, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 		pixel_shader->PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-		(void)stage_count;
 	}
 	else
 	{
-		unsigned long gel_inputs[4] =
-		{
-			PS_REGISTER_ZERO,
-			PS_REGISTER_ONE,
-			PS_REGISTER_T3 | PS_CHANNEL_ALPHA,
-			PS_REGISTER_T3
-		};
-		bool is_projected = !light_type_is_spherical(global_rasterizer_state.light.type);
+		bool is_spherical = light_type_is_spherical(global_rasterizer_state.light.type);
 		unsigned long overbright = overbrighten_shifts[global_rasterizer_state.light.overbrighten_scale];
-		unsigned long gel_mask = is_projected ? gel_inputs[global_rasterizer_state.light.definition->gel.specular_mask] : (PS_REGISTER_T3 | PS_CHANNEL_ALPHA);
+		unsigned long gel_mask;
+
+		if (is_spherical)
+		{
+			gel_mask = PS_REGISTER_T3 | PS_CHANNEL_ALPHA;
+		}
+		else
+		{
+			unsigned long gel_inputs[4] =
+			{
+				PS_REGISTER_ZERO,
+				PS_REGISTER_ONE,
+				PS_REGISTER_T3 | PS_CHANNEL_ALPHA,
+				PS_REGISTER_T3
+			};
+
+			gel_mask = gel_inputs[global_rasterizer_state.light.definition->gel.specular_mask];
+		}
+
 		unsigned long diffuse_color = real_rgb_color_to_pixel32(&global_rasterizer_state.light.constants.diffuse_color);
+		unsigned long diffuse_input = PS_REGISTER_R0;
 		long stage_count = 1;
 
-		pixel_shader->PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_PROJECT2D, is_projected ? PS_TEXTUREMODES_PROJECT3D : PS_TEXTUREMODES_PROJECT2D);
+		pixel_shader->PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_PROJECT2D, is_spherical ? PS_TEXTUREMODES_PROJECT3D : PS_TEXTUREMODES_PROJECT2D);
 		pixel_shader->PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T2, PS_REGISTER_T3);
 		pixel_shader->PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_AB_DOT_PRODUCT);
 
@@ -592,8 +545,9 @@ static void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D
 			pixel_shader->PSAlphaOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 			pixel_shader->PSAlphaInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 			pixel_shader->PSAlphaOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-			pixel_shader->PSAlphaInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ONE_HALF | PS_INPUTMAPPING_EXPAND_NORMAL);
+			pixel_shader->PSAlphaInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO | PS_INPUTMAPPING_EXPAND_NORMAL);
 			pixel_shader->PSAlphaOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
+			diffuse_input = PS_REGISTER_R0 | PS_CHANNEL_ALPHA;
 			stage_count = 4;
 			break;
 
@@ -602,7 +556,12 @@ static void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D
 			pixel_shader->PSAlphaOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 			pixel_shader->PSAlphaInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 			pixel_shader->PSAlphaOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
+			diffuse_input = PS_REGISTER_R0 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT;
 			stage_count = 3;
+			break;
+
+		default:
+			match_unreachable(THIS_FILE, 0);
 			break;
 		}
 
@@ -611,20 +570,20 @@ static void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D
 		pixel_shader->PSRGBOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 		stage_count++;
 
-		pixel_shader->PSRGBInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_R1, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+		pixel_shader->PSRGBInputs[stage_count] = PS_COMBINERINPUTS(diffuse_input, PS_REGISTER_R1, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 		pixel_shader->PSRGBOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, overbright);
 		pixel_shader->PSAlphaInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_T2 | PS_CHANNEL_ALPHA, gel_mask, PS_REGISTER_V0 | PS_CHANNEL_ALPHA, PS_REGISTER_ONE);
 		pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 		stage_count++;
 
 		pixel_shader->PSRGBInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R0, PS_REGISTER_ONE);
-		pixel_shader->PSRGBOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_IDENTITY);
+		pixel_shader->PSRGBOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, PS_COMBINEROUTPUT_AB_CD_MUX);
 		pixel_shader->PSAlphaInputs[stage_count] = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R1 | PS_CHANNEL_ALPHA, PS_REGISTER_ONE);
-		pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_IDENTITY);
+		pixel_shader->PSAlphaOutputs[stage_count] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_AB_CD_MUX);
 		stage_count++;
 
 		pixel_shader->PSCombinerCount = PS_COMBINERCOUNT(stage_count, PS_COMBINERCOUNT_MUX_MSB | PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-		pixel_shader->PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(is_projected ? (PS_REGISTER_FOG | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT) : PS_REGISTER_ONE, PS_REGISTER_R0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+		pixel_shader->PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(is_spherical ? PS_REGISTER_ONE : (PS_REGISTER_FOG | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT), PS_REGISTER_R0, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 		pixel_shader->PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, stencilshadow_control.light_specular > 0.0f ? (PS_REGISTER_R1 | PS_CHANNEL_ALPHA) : PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 	}
 }
@@ -1112,6 +1071,69 @@ static void rasterizer_shader_build_pixel_shader_internal(long pixel_shader_type
 		break;
 
 	default:
+		match_unreachable(THIS_FILE, 0);
+		break;
+	}
+}
+
+static void rasterizer_shader_set_texture_stage_usage(long texture_stage, long usage)
+{
+	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAXANISOTROPY, 0);
+	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPMAPLODBIAS, 0);
+	rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAXMIPLEVEL, 0);
+
+	switch (usage)
+	{
+	case _texture_stage_usage_point:
+	case _texture_stage_usage_target_point:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_POINT);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_POINT);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+		break;
+
+	case _texture_stage_usage_clamp:
+	case _texture_stage_usage_target_trilinear:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+		break;
+
+	case _texture_stage_usage_wrap:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_WRAP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+		break;
+
+	case _texture_stage_usage_border:
+	case _texture_stage_usage_target_border:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_BORDER);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_BORDER);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_BORDER);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+		break;
+
+	case _texture_stage_usage_target_linear:
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+		rasterizer_shader_set_texture_stage_state(texture_stage, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+		break;
+
+	default:
+		match_unreachable(THIS_FILE, 225);
 		break;
 	}
 }
@@ -1391,6 +1413,10 @@ static long rasterizer_shader_get_vertex_shader_index(long layer_index, long lig
 			result = vertex_shader_indices[vertex_shader_class];
 			break;
 		}
+
+		default:
+			match_unreachable(THIS_FILE, 0);
+			break;
 		}
 		break;
 
@@ -1649,7 +1675,7 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 
 	csmemset(&g_shader_submit_globals.pixel_shader, 0, sizeof(g_shader_submit_globals.pixel_shader));
 
-	unsigned long color = 0xffff0000;
+	unsigned long color;
 
 	switch (profile_mode)
 	{
@@ -1679,22 +1705,15 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 				}
 			}
 
-			if (count < 0)
-			{
-				count = 0;
-			}
-			else if (count > 6)
-			{
-				count = 6;
-			}
-
-			color = k_profile_layer_count_colors[count];
+			color = k_profile_layer_count_colors[PIN(count, 0, 6)];
 		}
 		break;
 
 	default:
 		{
 			long layer = stencilshadow_control.shader_profile_layer;
+
+			g_shader_submit_globals.pixel_shader.PSConstant0[0] = 0xffff0000;
 
 			if (layer < 0)
 			{

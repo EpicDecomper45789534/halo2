@@ -25,6 +25,7 @@
 #include "rasterizer/xbox/rasterizer_xbox_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "rasterizer/xbox/rasterizer_xbox_transparent_geometry.h"
+#include "render/old_render_debug.h"
 #include "render/render.h"
 #include "render/render_layers.h"
 #include "render/render_structure.h"
@@ -1167,14 +1168,17 @@ static bool environment_emissive_begin_material(structure_cluster const *cluster
 					real secondary_animation = periodic_function_evaluate(illumination->secondary_animation_function, (global_frame_parameters.time + illumination->secondary_animation_phase) / illumination->secondary_animation_period);
 					rasterizer_screen_effect_bloom_parameters bloom_parameters;
 
-					plasma_animation = periodic_function_evaluate(illumination->plasma_animation_function, (global_frame_parameters.time + illumination->plasma_animation_phase) / illumination->plasma_animation_period);
+					real intensity;
 
-					scale_vector3d((real_vector3d const *)&illumination->primary_off_color, 1.0f - primary_animation, (real_vector3d *)&primary_color);
-					scale_vector3d((real_vector3d const *)&illumination->secondary_off_color, 1.0f - secondary_animation, (real_vector3d *)&secondary_color);
-					point_from_line3d((real_point3d const *)&primary_color, (real_vector3d const *)&illumination->primary_on_color, primary_animation, (real_point3d *)&primary_color);
-					point_from_line3d((real_point3d const *)&secondary_color, (real_vector3d const *)&illumination->secondary_on_color, secondary_animation, (real_point3d *)&secondary_color);
-					scale_vector3d((real_vector3d const *)&illumination->plasma_on_color, 1.0f, (real_vector3d *)&plasma_on_color);
-					scale_vector3d((real_vector3d const *)&illumination->plasma_off_color, 1.0f, (real_vector3d *)&plasma_off_color);
+					plasma_animation = periodic_function_evaluate(illumination->plasma_animation_function, (global_frame_parameters.time + illumination->plasma_animation_phase) / illumination->plasma_animation_period);
+					intensity = 1.0f;
+
+					scale_vector3d((real_vector3d const *)&illumination->primary_off_color, (1.0f - primary_animation) * intensity, (real_vector3d *)&primary_color);
+					scale_vector3d((real_vector3d const *)&illumination->secondary_off_color, (1.0f - secondary_animation) * intensity, (real_vector3d *)&secondary_color);
+					point_from_line3d((real_point3d const *)&primary_color, (real_vector3d const *)&illumination->primary_on_color, intensity * primary_animation, (real_point3d *)&primary_color);
+					point_from_line3d((real_point3d const *)&secondary_color, (real_vector3d const *)&illumination->secondary_on_color, intensity * secondary_animation, (real_point3d *)&secondary_color);
+					scale_vector3d((real_vector3d const *)&illumination->plasma_on_color, intensity, (real_vector3d *)&plasma_on_color);
+					scale_vector3d((real_vector3d const *)&illumination->plasma_off_color, intensity, (real_vector3d *)&plasma_off_color);
 					bloom_filter = illumination->bloom_color;
 					rasterizer_screen_effect_get_bloom_parameters(&bloom_parameters);
 					bloom_intensity = bloom_parameters.emissive * stencilshadow_control.bloom_emissive;
@@ -1359,6 +1363,86 @@ static bool environment_transparent_begin_material(structure_cluster const *clus
 		|| rasterizer_transparent_geometry_TACO_SALAD(&cluster_data->geometry, &cluster->section_info, part, NULL, material->old_shader.index, 0))
 	{
 		draw = true;
+	}
+
+	return draw;
+}
+
+bool prepare_environment_strip(long shader_index, long scene_type, long level_of_detail, long layer_index, long pass_index, long strip_reference, s_rasterizer_primitive_sort_key *sort_key)
+{
+	s_shader_definition const *shader_tag = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+	bool draw = true;
+
+	if (layer_index == _render_layer_lightmap_indirect)
+	{
+		draw = false;
+
+		if (rasterizer_lightmaps_available())
+		{
+			s_render_structure_material_strip const *strip = (s_render_structure_material_strip const *)strip_reference;
+			structure_lightmap const *lightmap = global_structure_lightmap_get();
+			structure_lightmap_group const *lightmap_group = TAG_BLOCK_GET_ELEMENT(&lightmap->groups, 0, structure_lightmap_group);
+
+			if (strip->cluster_index >= 0 && strip->cluster_index < lightmap_group->sections.count)
+			{
+				structure_lightmap_section *lightmap_section = TAG_BLOCK_GET_ELEMENT(&lightmap_group->sections, strip->cluster_index, structure_lightmap_section);
+
+				if (lightmap_section->bitmap_index != NONE)
+				{
+					if (geometry_cache_block_load(&lightmap_section->block_info))
+					{
+						draw = true;
+					}
+					else if (debug_geometry_cache)
+					{
+						char string[256];
+						structure_cluster const *cluster = TAG_BLOCK_GET_ELEMENT(&global_structure_bsp_get()->clusters, strip->cluster_index, structure_cluster);
+
+						csnzprintf(string, sizeof(string), "STABBED lightmap %d", strip->cluster_index);
+						OLD_render_debug_box_outline(false, &cluster->bounds, global_real_argb_orange);
+					}
+				}
+			}
+		}
+	}
+	else if (layer_index == _render_layer_environment_map)
+	{
+		s_shader_template_definition const *shader_template = (s_shader_template_definition const *)tag_get(SHADER_TEMPLATE_DEFINITION_TAG, shader_tag->shader_template.index);
+
+		if (shader_template->pad1e != 0 && stencilshadow_control.environment_env_map_enabled)
+		{
+			draw = true;
+		}
+		else
+		{
+			draw = false;
+		}
+	}
+	else if (layer_index == _render_layer_lightaccum_specular)
+	{
+		draw = false;
+	}
+
+	if (draw)
+	{
+		s_shader_postprocess_global_lighting_model const *postprocess_definition = TAG_BLOCK_GET_ELEMENT(&shader_tag->postprocess_definition, level_of_detail, s_shader_postprocess_global_lighting_model);
+		s_shader_postprocess_layer const *layer = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->layers, layer_index, s_shader_postprocess_layer);
+		s_shader_postprocess_pass const *pass = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->passes, layer->first_pass_index + pass_index, s_shader_postprocess_pass);
+		s_render_structure_material_strip const *strip = (s_render_structure_material_strip const *)strip_reference;
+
+		sort_key->pad2 = 0;
+
+		if (layer_index == _render_layer_lightmap_indirect && strip->flags > 0)
+		{
+			sort_key->pad2 = 3;
+		}
+
+		sort_key->field_8 = 0xffff;
+		sort_key->field_a = 0xffff;
+		sort_key->pass_index = 1;
+		sort_key->field_c = (word)strip->cluster_index;
+		sort_key->shader_pass_index = (word)((pass->shader_pass.index << 3) | sort_key->pad2);
+		sort_key->field_6 = (word)shader_index;
 	}
 
 	return draw;

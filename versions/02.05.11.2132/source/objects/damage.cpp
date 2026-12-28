@@ -1124,82 +1124,90 @@ bool area_effect_damages_object(long object_index, damage_data *damage_data)
 {
 	object_datum *object = object_get(object_index);
 	damage_effect_definition *damage_effect_definition = damage_effect_definition_get(damage_data->definition_index);
+	bool result = false;
 
 	if (!TEST_FLAG(object->object.flags, _object_hidden_bit))
 	{
-		bool obstructed = true;
-
 		if (TEST_FLAG(damage_effect_definition->flags, _damage_effect_area_damage_only_affects_players_bit))
 		{
-			return player_index_from_unit_index(object_index) != NONE;
-		}
-
-		collision_log_begin_user(THIS_FILE, 1481, _collision_user_area_damage);
-
-		if (TEST_FLAG(_object_mask_unit, object->object.type) && damage_effect_definition->damage.area_of_effect_core_radius > _real_epsilon)
-		{
-			real_vector3d x_axis;
-			real_vector3d y_axis;
-			bool blocked = true;
-
-			{
-				real_vector3d core_axis;
-
-				vector_from_points3d(&damage_data->epicenter, &object->object.bounding_sphere_center, &core_axis);
-				normalize3d(perpendicular3d(&core_axis, &x_axis));
-				normalize3d(cross_product3d(&core_axis, &x_axis, &y_axis));
-			}
-
-			for (long core_index = 0; core_index < NUMBER_OF_AREA_OF_EFFECT_CORE_RAYS; core_index++)
-			{
-				real_vector3d offset;
-				real_point3d offset_point;
-				collision_result collision;
-
-				switch (core_index)
-				{
-				case 0:
-					scale_vector3d(&x_axis, damage_effect_definition->damage.area_of_effect_core_radius, &offset);
-					break;
-				case 1:
-					scale_vector3d(&x_axis, -damage_effect_definition->damage.area_of_effect_core_radius, &offset);
-					break;
-				case 2:
-					scale_vector3d(&y_axis, damage_effect_definition->damage.area_of_effect_core_radius, &offset);
-					break;
-				case 3:
-					scale_vector3d(&y_axis, -damage_effect_definition->damage.area_of_effect_core_radius, &offset);
-					break;
-				}
-
-				collision_test_vector(_damage_area_of_effect_collision_flags, &damage_data->epicenter, &offset, object_get_ultimate_parent(object_index), &collision);
-				offset_point = collision.point;
-				blocked = collision_test_line(_damage_area_of_effect_collision_flags, &offset_point, &object->object.bounding_sphere_center, object_get_ultimate_parent(object_index), &collision);
-
-				if (!blocked)
-				{
-					break;
-				}
-			}
+			result = player_index_from_unit_index(object_index) != NONE;
 		}
 		else
 		{
-			collision_result collision;
+			bool obstructed = true;
 
-			obstructed = collision_test_line(_damage_area_of_effect_collision_flags, &damage_data->epicenter, &object->object.bounding_sphere_center, object_get_ultimate_parent(object_index), &collision);
-		}
+			collision_log_begin_user(THIS_FILE, 1481, _collision_user_area_damage);
 
-		collision_log_end_user(THIS_FILE, 1551);
+			if (TEST_FLAG(_object_mask_unit, object->object.type) && damage_effect_definition->damage.area_of_effect_core_radius > _real_epsilon)
+			{
+				real_vector3d x_axis;
+				real_vector3d y_axis;
+				bool blocked = true;
+				long core_index;
 
-		if (!obstructed &&
-			(!TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_owner_bit) || object_index != damage_data->owner_object_index) &&
-			(!TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_friends_bit) || game_team_is_enemy(object->object.owner_team_index, damage_data->owner_team_index)))
-		{
-			return true;
+				{
+					real_vector3d core_axis;
+
+					vector_from_points3d(&damage_data->epicenter, &object->object.bounding_sphere_center, &core_axis);
+					normalize3d(perpendicular3d(&core_axis, &x_axis));
+					normalize3d(cross_product3d(&core_axis, &x_axis, &y_axis));
+				}
+
+				for (core_index = 0; core_index < NUMBER_OF_AREA_OF_EFFECT_CORE_RAYS; core_index++)
+				{
+					real_vector3d offset;
+					real_point3d offset_point;
+					collision_result collision;
+
+					switch (core_index)
+					{
+					case 0:
+						scale_vector3d(&x_axis, damage_effect_definition->damage.area_of_effect_core_radius, &offset);
+						break;
+					case 1:
+						scale_vector3d(&x_axis, -damage_effect_definition->damage.area_of_effect_core_radius, &offset);
+						break;
+					case 2:
+						scale_vector3d(&y_axis, damage_effect_definition->damage.area_of_effect_core_radius, &offset);
+						break;
+					case 3:
+						scale_vector3d(&y_axis, -damage_effect_definition->damage.area_of_effect_core_radius, &offset);
+						break;
+					}
+
+					collision_test_vector(_damage_area_of_effect_collision_flags, &damage_data->epicenter, &offset, object_get_ultimate_parent(object_index), &collision);
+					offset_point = collision.point;
+					blocked = collision_test_line(_damage_area_of_effect_collision_flags, &offset_point, &object->object.bounding_sphere_center, object_get_ultimate_parent(object_index), &collision);
+
+					if (!blocked)
+					{
+						break;
+					}
+				}
+			}
+			else
+			{
+				collision_result collision;
+
+				obstructed = collision_test_line(_damage_area_of_effect_collision_flags, &damage_data->epicenter, &object->object.bounding_sphere_center, object_get_ultimate_parent(object_index), &collision);
+			}
+
+			collision_log_end_user(THIS_FILE, 1551);
+
+			if (obstructed ||
+				(TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_owner_bit) && object_index == damage_data->owner_object_index) ||
+				(TEST_FLAG(damage_effect_definition->damage.flags, _damage_does_not_hurt_friends_bit) && !game_team_is_enemy(object->object.owner_team_index, damage_data->owner_team_index)))
+			{
+				result = false;
+			}
+			else
+			{
+				result = true;
+			}
 		}
 	}
 
-	return false;
+	return result;
 }
 
 static void area_of_effect_cause_damage_to_object(damage_data *damage_data, long object_index, bool damage_next_object)
@@ -1238,7 +1246,7 @@ static void area_of_effect_cause_damage_to_object(damage_data *damage_data, long
 						damage_object = false;
 					}
 
-					if (toughness > 0.0f && _real_random(get_global_random_seed_address(), THIS_FILE, 1624) < toughness / 4.0f)
+					if (toughness > 0.0f && _real_random(get_global_random_seed_address(), THIS_FILE, 1635) < toughness / 4.0f)
 					{
 						damage_object = false;
 					}

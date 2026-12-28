@@ -1535,13 +1535,14 @@ static void biped_update_turning(long biped_index, unit_animation_update_data *a
 		real facing_dot;
 		bool turn_right;
 
-		if (biped->object.animation.get_mode_name() == _string_id_asleep)
+		switch (biped->object.animation.get_mode_name())
 		{
+		case _string_id_asleep:
 			asleep = true;
-		}
-		else if (biped->object.animation.get_mode_name() == _string_id_flaming)
-		{
+			break;
+		case _string_id_flaming:
 			ignore_stationary_turning = true;
+			break;
 		}
 
 		if (!asleep)
@@ -3252,7 +3253,9 @@ static void biped_update_physics(long biped_index, biped_physics *physics)
 					point_from_line3d(&new_position, &stick_surface_plane.n, -distance, &new_position);
 					if (new_velocity_dot > -SECONDS_PER_TICK)
 					{
-						point_from_line3d((real_point3d *)&new_velocity, &stick_surface_plane.n, -(new_velocity_dot + SECONDS_PER_TICK), (real_point3d *)&new_velocity);
+						real t = -(new_velocity_dot + SECONDS_PER_TICK);
+
+						point_from_line3d((real_point3d *)&new_velocity, &stick_surface_plane.n, t, (real_point3d *)&new_velocity);
 					}
 
 					collision_count = 1;
@@ -3297,7 +3300,7 @@ static void biped_update_physics(long biped_index, biped_physics *physics)
 				{
 					bool collision_is_ladder = !TEST_FLAG(physics->in_flags, _biped_physics_in_dead_bit) && (climb_anything || TEST_FLAG(collisions[i].flags, _collision_surface_climbable_bit));
 					bool collision_is_stuck = physics->stick_surface_index != NONE && collisions[ground_collision_index].surface_index == physics->stick_surface_index;
-					real collision_dot_vel = -dot_product3d(&collisions[i].plane.n, &physics->new_velocity);
+					real collision_dot_vel = -dot_product3d(&physics->new_velocity, &collisions[i].plane.n);
 					bool replace = false;
 
 					if (collision_is_ladder && !climb_anything && rawdx * collisions[i].plane.n.i + rawdy * collisions[i].plane.n.j > 0.5f)
@@ -3772,7 +3775,10 @@ static void biped_snap_facing(long biped_index)
 		real cos_rotation;
 
 		biped_verify_object_vectors(biped_index, "pre-deadplane-snapfacing");
-		cos_rotation = dot_product3d(&biped->object.up, &biped->biped.ground_plane.n);
+		real_vector3d const *up = &biped->object.up;
+		real_vector3d const *ground_normal = &biped->biped.ground_plane.n;
+
+		cos_rotation = dot_product3d(up, ground_normal);
 		if (!(fabs(cos_rotation - 1.0f) < _real_epsilon))
 		{
 			real rotation = acos(cos_rotation);

@@ -1033,15 +1033,18 @@ void texture_cache_debug_render(void)
 			long first_index = texture_cache_debug_options.display_cache_list_page * k_texture_cache_list_lines_per_page;
 			long line_count = texture_count - first_index;
 			long i;
-			rectangle2d frame_rect;
-			short tab_stops[2];
 
 			line_count = PIN(line_count, 0, k_texture_cache_list_lines_per_page);
-			rasterizer_get_frame_bounds(&frame_rect);
-			tab_stops[0] = frame_rect.x0;
-			tab_stops[1] = frame_rect.x0 + 60;
-			draw_string_set_tab_stops(tab_stops, NUMBEROF(tab_stops));
-			draw_string_set_font(_terminal_font);
+			{
+				rectangle2d frame_rect;
+				short tab_stops[2];
+
+				rasterizer_get_frame_bounds(&frame_rect);
+				tab_stops[0] = frame_rect.x0;
+				tab_stops[1] = frame_rect.x0 + 60;
+				draw_string_set_tab_stops(tab_stops, NUMBEROF(tab_stops));
+				draw_string_set_font(_terminal_font);
+			}
 
 			for (i = 0; i < line_count; i++)
 			{

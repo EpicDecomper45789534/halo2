@@ -546,7 +546,7 @@ static bool geometry_cache_locked_block_proc(long block_index)
 	geometry_block_datum *geometry = geometry_block_datum_get(block_index);
 	bool locked = false;
 
-	if (!async_test_completion_flag(&geometry->available))
+	if (!*(bool volatile *)&geometry->available)
 	{
 		locked = true;
 	}
