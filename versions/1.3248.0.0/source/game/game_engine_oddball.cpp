@@ -71,6 +71,17 @@ public:
 
 void game_engine_send_medal_event(long cause_player_index, long effect_player_index, e_game_results_medal medal);
 
+void game_engine_send_medal_event_with_effect(long cause_player_index, long effect_player_index, e_game_results_medal medal);
+
+static void create_the_ball(long ball_index);
+static bool find_position_for_ball(long ball_index, real_point3d *position);
+static void oddball_update(long ball_index);
+static void reset_ball(long ball_index);
+static void oddball_increment_score(long player_index);
+static bool oddball_engine_add_ball_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
+static bool oddball_engine_build_ball_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color);
+static bool oddball_away_from_spawn_point(long ball_index);
+static void oddball_get_ball_color(long ball_index, real_rgb_color *color);
 static bool player_has_ball(long player_index);
 
 /* ---------- globals */
@@ -90,6 +101,301 @@ void c_oddball_engine::player_activated(long player_index) const
 		game_engine_initialize_event(_game_engine_event_type_oddball, _game_engine_oddball_event_game_start, &event_data);
 		event_data.audience_player_index = player_index;
 		game_engine_send_event(&event_data);
+	}
+}
+
+static void create_the_ball(long ball_index)
+{
+	object_placement_data placement_data;
+	long definition_index = game_engine_get_game_object_definition_index(_game_engine_game_object_ball);
+
+	match_assert(THIS_FILE, 128, !game_is_predicted());
+
+	if (definition_index == NONE)
+	{
+		error(_error_silent, "### failed to find the flag object");
+	}
+	else
+	{
+		long object_index = NONE;
+
+		object_placement_data_new(&placement_data, definition_index, NONE, NULL);
+		if (find_position_for_ball(ball_index, &placement_data.position))
+		{
+			object_index = object_new(&placement_data);
+			if (object_index != NONE)
+			{
+				s_game_engine_event_data event_data;
+
+				game_engine_multiplayer_weapon_register(object_index, ball_index);
+				game_engine_initialize_event(_game_engine_event_type_oddball, _game_engine_oddball_event_ball_spawned, &event_data);
+				game_engine_send_event(&event_data);
+				simulation_action_object_create(object_index);
+			}
+			else
+			{
+				error(_error_silent, "### failed to create the oddball object");
+			}
+		}
+		else
+		{
+			error(_error_silent, "### failed to find a spawn location for ball %d", ball_index);
+		}
+	}
+}
+
+static bool find_position_for_ball(long ball_index, real_point3d *position)
+{
+	bool success = false;
+	long netpoint_index = oddball_globals->ball_spawn_netpoint_indices[ball_index];
+
+	if (netpoint_index != NONE)
+	{
+		scenario_netpoint_get_position_and_facing(netpoint_index, position, NULL);
+		success = true;
+	}
+
+	return success;
+}
+
+static void reset_ball(long ball_index)
+{
+	s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
+
+	if (ball_tracker)
+	{
+		real_point3d ball_position;
+		bool success = find_position_for_ball(ball_index, &ball_position);
+
+		match_assert(THIS_FILE, 216, success);
+
+		game_engine_multiplayer_weapon_reset(ball_tracker->weapon_index, &ball_position);
+	}
+}
+
+void c_oddball_engine::update() const
+{
+	if (!game_is_predicted())
+	{
+		for (long ball_index = 0; ball_index < current_game_variant()->game_engine_variant.oddball.ball_count; ball_index++)
+		{
+			if (oddball_globals->ball_spawn_netpoint_indices[ball_index] != NONE)
+			{
+				s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
+
+				if (ball_tracker)
+				{
+					oddball_update(ball_index);
+				}
+				else
+				{
+					create_the_ball(ball_index);
+				}
+			}
+		}
+	}
+}
+
+static void oddball_update(long ball_index)
+{
+	s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
+
+	match_assert(THIS_FILE, 527, !game_is_predicted());
+
+	if (ball_tracker && ball_tracker->weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(ball_tracker->weapon_index);
+		unsigned long reset_time = game_seconds_integer_to_ticks(40);
+		real_point3d position;
+
+		match_assert(THIS_FILE, 537, weapon_get_multiplayer_type(ball_tracker->weapon_index)==_weapon_multiplayer_type_oddball_ball);
+
+		item_get_position_even_if_in_inventory(ball_tracker->weapon_index, &position);
+		if (ball_tracker->owner_player_index == NONE && oddball_away_from_spawn_point(ball_index))
+		{
+			oddball_globals->ball_reset_timer[ball_index] = MIN(oddball_globals->ball_reset_timer[ball_index] + 1, reset_time);
+		}
+		else
+		{
+			oddball_globals->ball_reset_timer[ball_index] = 0;
+		}
+
+		if (weapon_get_multiplayer_type(ball_tracker->weapon_index) == _weapon_multiplayer_type_oddball_ball && !weapon->item.flags.test(_item_in_unit_inventory_bit))
+		{
+			bool should_reset = false;
+
+			if (oddball_globals->ball_reset_timer[ball_index] >= reset_time || game_engine_game_object_has_fallen_too_far(ball_tracker->weapon_index))
+			{
+				should_reset = true;
+			}
+
+			if (should_reset && weapon->object.parent_object_index == NONE && weapon->object.flags.test(_object_connected_to_map_bit))
+			{
+				s_game_engine_event_data event_data;
+
+				game_engine_initialize_event(_game_engine_event_type_oddball, _game_engine_oddball_event_ball_reset, &event_data);
+				game_engine_send_event(&event_data);
+				reset_ball(ball_index);
+			}
+		}
+
+		if (ball_tracker->owner_player_index != NONE)
+		{
+			if (oddball_globals->ball_second_timer[ball_index] != NONE)
+			{
+				oddball_globals->ball_second_timer[ball_index]--;
+				if (oddball_globals->ball_second_timer[ball_index] <= 0)
+				{
+					game_results_insert_carry_event(ball_tracker->owner_player_index, _game_results_event_carry_type_ball, ball_tracker->multiplayer_weapon_identifier);
+					oddball_increment_score(ball_tracker->owner_player_index);
+					oddball_globals->ball_second_timer[ball_index] = game_tick_rate();
+					oddball_globals->ball_second_count[ball_index]++;
+					game_engine_adjust_player_results_statistic(ball_tracker->owner_player_index, game_engine_has_teams(), _game_results_statistic_oddball_time_with_ball, 1);
+
+					if (oddball_globals->ball_second_count[ball_index] % 5 == 0)
+					{
+						s_game_engine_event_data event_data;
+
+						game_engine_initialize_event(_game_engine_event_type_oddball, _game_engine_oddball_event_ball_tick, &event_data);
+						game_engine_set_event_cause_player_and_team(ball_tracker->owner_player_index, &event_data);
+						game_engine_send_event(&event_data);
+					}
+
+					if (!game_is_finished())
+					{
+						if (oddball_globals->ball_second_count[ball_index] == 10)
+						{
+							game_engine_send_medal_event(ball_tracker->owner_player_index, NONE, _game_results_medal_oddball_10_seconds_with_ball);
+						}
+						else if (oddball_globals->ball_second_count[ball_index] == 20)
+						{
+							game_engine_send_medal_event(ball_tracker->owner_player_index, NONE, _game_results_medal_oddball_20_seconds_with_ball);
+						}
+						else if (oddball_globals->ball_second_count[ball_index] == 30)
+						{
+							game_engine_send_medal_event(ball_tracker->owner_player_index, NONE, _game_results_medal_oddball_30_seconds_with_ball);
+						}
+						else if (oddball_globals->ball_second_count[ball_index] == 45)
+						{
+							game_engine_send_medal_event(ball_tracker->owner_player_index, NONE, _game_results_medal_oddball_45_seconds_with_ball);
+						}
+						else if (oddball_globals->ball_second_count[ball_index] == 60)
+						{
+							game_engine_send_medal_event(ball_tracker->owner_player_index, NONE, _game_results_medal_oddball_60_seconds_with_ball);
+						}
+					}
+				}
+			}
+			else
+			{
+				error(_error_silent, "### oddball second timer set up incorrectly!");
+			}
+		}
+		else
+		{
+			oddball_globals->ball_second_count[ball_index] = 0;
+		}
+	}
+}
+
+void c_oddball_engine::player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const
+{
+	if (player_has_ball(dead_player_index) && !friendly_fire && killing_player_index != NONE && killing_player_index != dead_player_index)
+	{
+		game_engine_adjust_player_results_statistic(killing_player_index, game_engine_has_teams(), _game_results_statistic_oddball_ball_carrier_kills, 1);
+		game_engine_send_medal_event_with_effect(killing_player_index, dead_player_index, _game_results_medal_oddball_ball_carrier_kill);
+	}
+
+	if (killing_player_index != NONE && !friendly_fire && killing_player_index != dead_player_index && player_has_ball(killing_player_index))
+	{
+		game_engine_adjust_player_results_statistic(killing_player_index, game_engine_has_teams(), _game_results_statistic_oddball_kills_as_carrier, 1);
+	}
+
+	if (killing_player_index != NONE && !friendly_fire && killing_player_index != dead_player_index && player_has_ball(killing_player_index) &&
+		kill_announcement == _kill_announcement_assassination)
+	{
+		game_engine_send_medal_event_with_effect(killing_player_index, dead_player_index, _game_results_medal_oddball_assassination_as_carrier);
+	}
+}
+
+void c_oddball_engine::render_nav_points(long user_index) const
+{
+	long player_index = player_index_from_user_index(user_index);
+	player_datum *player = player_get(player_index);
+	long waypoint_to_ball = current_game_variant()->game_engine_variant.oddball.waypoint_to_ball;
+	long ball_count = current_game_variant()->game_engine_variant.oddball.ball_count;
+	long ball_index;
+
+	for (ball_index = 0; ball_index < ball_count; ball_index++)
+	{
+		s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
+		real_rgb_color ball_color;
+
+		oddball_get_ball_color(ball_index, &ball_color);
+		if (ball_tracker)
+		{
+			bool draw_nav_point = false;
+
+			switch (waypoint_to_ball)
+			{
+			case _oddball_waypoint_to_ball_always:
+				if (ball_tracker->owner_player_index != NONE)
+				{
+					player_datum *carrier = player_get(ball_tracker->owner_player_index);
+
+					if (game_engine_team_is_enemy(carrier->configuration.team_index, player->configuration.team_index))
+					{
+						draw_nav_point = true;
+					}
+				}
+				else
+				{
+					draw_nav_point = true;
+				}
+				break;
+			case _oddball_waypoint_to_ball_when_dropped:
+				draw_nav_point = ball_tracker->owner_player_index == NONE;
+				break;
+			}
+
+			if (draw_nav_point)
+			{
+				s_waypoint_arrow_draw_data arrow_data;
+
+				if (oddball_engine_build_ball_nav_point(&arrow_data, ball_tracker->weapon_index, &ball_color))
+				{
+					draw_waypoint_group(&arrow_data);
+				}
+			}
+		}
+	}
+
+	if (player_index != NONE && game_engine_has_teams() && player->unit_index != NONE)
+	{
+		c_player_in_game_iterator iterator;
+
+		iterator.begin();
+		while (iterator.next())
+		{
+			player_datum *other_player = iterator.get_datum();
+			s_waypoint_arrow_draw_data arrow_data;
+
+			if (iterator.get_index() != player_index &&
+				!game_engine_team_is_enemy(other_player->configuration.team_index, player->configuration.team_index) &&
+				game_engine_build_player_nav_point(iterator.get_index(), &arrow_data))
+			{
+				long weapon_index = game_engine_get_carried_multiplayer_weapon_index(iterator.get_index(), _weapon_multiplayer_type_oddball_ball);
+
+				if (weapon_index != NONE && waypoint_to_ball != _oddball_waypoint_to_ball_off)
+				{
+					real_rgb_color ball_color;
+
+					oddball_get_ball_color(weapon_get(weapon_index)->weapon.multiplayer_weapon_identifier, &ball_color);
+					oddball_engine_add_ball_nav_point(&arrow_data, weapon_index, &ball_color);
+				}
+				draw_waypoint_group(&arrow_data);
+			}
+		}
 	}
 }
 
@@ -360,3 +666,105 @@ void c_oddball_engine::multiplayer_weapon_dropped(long weapon_index, long unit_i
 }
 
 #pragma pop_macro("memset")
+
+static void oddball_get_ball_color(long ball_index, real_rgb_color *color)
+{
+	s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
+
+	if (ball_tracker)
+	{
+		if (ball_tracker->owner_player_index == NONE)
+		{
+			*color = *global_real_rgb_grey;
+		}
+		else if (game_engine_has_teams())
+		{
+			player_datum *player = player_get(ball_tracker->owner_player_index);
+
+			game_engine_get_team_color(player->configuration.team_index, color);
+		}
+		else
+		{
+			*color = *default_hud_color(render.user_index);
+		}
+	}
+	else
+	{
+		*color = *global_real_rgb_grey;
+	}
+}
+
+static bool oddball_engine_add_ball_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color)
+{
+	if (VALID_INDEX(arrow_data->icon_count, k_maximum_waypoint_icons))
+	{
+		arrow_data->force_full_alpha = true;
+		arrow_data->icons[arrow_data->icon_count].waypoint_index = _waypoint_icon_oddball_ball;
+		arrow_data->icons[arrow_data->icon_count].primary_color = *color;
+		arrow_data->icons[arrow_data->icon_count].secondary_color = *color;
+		arrow_data->icons[arrow_data->icon_count].theta = 0.0f;
+		arrow_data->icons[arrow_data->icon_count].player_index = NONE;
+		arrow_data->icon_count++;
+	}
+
+	return true;
+}
+
+static bool oddball_engine_build_ball_nav_point(s_waypoint_arrow_draw_data *arrow_data, long weapon_index, real_rgb_color *color)
+{
+	arrow_data->force_full_alpha = true;
+	arrow_data->draw_border = false;
+	arrow_data->arrow_index = 1;
+	item_get_position_even_if_in_inventory(weapon_index, &arrow_data->position);
+	arrow_data->height_offset = 0.1f;
+	arrow_data->distance_height_offset_cap = 0.1f;
+	arrow_data->screen_y_offset = 0.0f;
+	arrow_data->object_index = weapon_index;
+	arrow_data->primary_color = *color;
+	arrow_data->secondary_color = *color;
+	arrow_data->alpha = 1.0f;
+	arrow_data->theta = 1.0f;
+	arrow_data->icon_count = 0;
+	oddball_engine_add_ball_nav_point(arrow_data, weapon_index, color);
+
+	return true;
+}
+
+static bool oddball_away_from_spawn_point(long ball_index)
+{
+	real away_distance_squared = 0.25f;
+	bool away = false;
+	s_multiplayer_weapon_tracker const *ball_tracker = game_engine_multiplayer_weapon_get(ball_index);
+	real_point3d spawn_location;
+	real_point3d ball_position;
+
+	if (ball_tracker && ball_tracker->owner_unit_index == NONE && find_position_for_ball(ball_index, &spawn_location))
+	{
+		object_get_origin(ball_tracker->weapon_index, &ball_position);
+		if (distance_squared3d(&ball_position, &spawn_location) > away_distance_squared)
+		{
+			away = true;
+		}
+	}
+
+	return away;
+}
+
+static void oddball_increment_score(long player_index)
+{
+	if (game_engine_in_round())
+	{
+		long old_score = player_get_composite_score(player_index);
+
+		if (game_engine_adjust_player_score(player_index, 1))
+		{
+			game_engine_adjust_player_results_statistic(player_index, game_engine_has_teams(), _game_results_statistic_oddball_time_with_ball, 1);
+		}
+
+		long new_score = player_get_composite_score(player_index);
+		if (old_score != new_score)
+		{
+			game_engine_handle_time_messages(player_index, new_score);
+		}
+	}
+}

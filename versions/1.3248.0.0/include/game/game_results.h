@@ -129,7 +129,8 @@ enum e_game_results_medal
 	_game_results_medal_ctf_first_pickup = 19,
 	/* The names of the medals of MCC are descriptions. */
 	_game_results_medal_king_5_kills_from_hill = 43,
-	_game_results_medal_juggernaut_killed_juggernaut = 45,
+	_game_results_medal_oddball_assassination_as_carrier,
+	_game_results_medal_juggernaut_killed_juggernaut,
 	_game_results_medal_juggernaut_5_kills_in_a_row,
 	_game_results_medal_juggernaut_10_kills_in_a_row,
 	_game_results_medal_king_last_player_in_hill = 80,
@@ -137,8 +138,16 @@ enum e_game_results_medal
 	_game_results_medal_king_first_player_in_hill,
 	_game_results_medal_king_killed_player_outside_hill = 83,
 	_game_results_medal_king_killed_player_longer_in_hill,
-	_game_results_medal_oddball_first_pickup = 91,
-	_game_results_medal_territories_kill_in_territory = 95,
+	_game_results_medal_oddball_10_seconds_with_ball,
+	_game_results_medal_oddball_20_seconds_with_ball,
+	_game_results_medal_oddball_30_seconds_with_ball,
+	_game_results_medal_oddball_45_seconds_with_ball,
+	_game_results_medal_oddball_60_seconds_with_ball,
+	_game_results_medal_oddball_ball_carrier_kill,
+	_game_results_medal_oddball_first_pickup,
+	_game_results_medal_territories_territory_captured = 94,
+	_game_results_medal_territories_kill_in_territory,
+	_game_results_medal_territories_3_territories_captured,
 	_game_results_medal_king_5_seconds_on_hill_in_vehicle = 102,
 	k_game_results_medal_count = 103
 };

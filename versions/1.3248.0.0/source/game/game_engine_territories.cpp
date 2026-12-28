@@ -38,6 +38,9 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\game\\game_engine_territories.cpp"
 
+/* The medal for three captured territories looks at the first ones only. */
+static unsigned long const k_medal_territory_count = 4;
+
 #define TERRITORY_RING_HEIGHT 0.4f
 
 enum
@@ -64,6 +67,7 @@ public:
 	virtual void player_update(long player_index) const;
 	virtual bool allow_weapon_pickup(long player_index, long weapon_index) const;
 	virtual void update() const;
+	virtual long object_get_emblem_player(long object_index) const;
 	virtual void multiplayer_weapon_register(long weapon_index) const;
 	virtual void player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const;
 	virtual void build_starting_location_influencers(long player_index, s_spawn_influencer_proxy_collection *influencers) const;
@@ -81,6 +85,15 @@ public:
 
 void get_territory_color(long player_index, long territory_index, real_rgb_color *color);
 void territory_opaque_render_proc(long shader_index, short part_index, long level_of_detail, long layer_index, long pass_index, long territory_index, s_rendered_geometry const *geometry);
+
+static long get_territory_controller(long territory_index);
+static long create_territory_flag(long territory_index, long player_index);
+static void update_territory(long territory_index);
+static void update_scoring(void);
+void territories_update_player_territory_indices(void);
+void territories_update_player_territory_timers(void);
+void game_engine_send_medal_event(long cause_player_index, long effect_player_index, e_game_results_medal medal);
+void game_engine_send_medal_event_with_effect(long cause_player_index, long effect_player_index, e_game_results_medal medal);
 
 /* ---------- globals */
 
@@ -307,6 +320,243 @@ void c_territories_engine::render_nav_points(long user_index) const
 					draw_waypoint_group(&arrow_data);
 				}
 			}
+		}
+	}
+}
+
+void set_territory_controller(long territory_index, long player_index, bool silent)
+{
+	long old_controller_player_index = get_territory_controller(territory_index);
+
+	match_assert(THIS_FILE, 962, !game_is_predicted());
+
+	if (old_controller_player_index != player_index)
+	{
+		territories_globals->controller_player_indices[territory_index] = player_index;
+		simulation_action_game_engine_globals_update(FLAG(_simulation_territories_update_controller_indices_bit));
+
+		s_multiplayer_weapon_tracker const *flag_tracker = game_engine_multiplayer_weapon_get((short)territory_index);
+		if (flag_tracker && flag_tracker->weapon_index != NONE)
+		{
+			long flag_index = flag_tracker->weapon_index;
+
+			game_engine_multiplayer_weapon_deregister(flag_index);
+			object_delete(flag_index);
+		}
+
+		if (!silent)
+		{
+			if (old_controller_player_index != NONE)
+			{
+				void *old_controller = datum_try_and_get(player_data, old_controller_player_index);
+				if (old_controller)
+				{
+					game_engine_adjust_player_results_statistic(old_controller_player_index, game_engine_has_teams(), _game_results_statistic_territories_lost, 1);
+				}
+			}
+
+			if (player_index != NONE)
+			{
+				void *new_controller = datum_try_and_get(player_data, player_index);
+				if (new_controller)
+				{
+					game_engine_adjust_player_results_statistic(player_index, game_engine_has_teams(), _game_results_statistic_territories_taken, 1);
+					game_engine_send_medal_event(player_index, NONE, _game_results_medal_territories_territory_captured);
+
+					long player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+
+					SET_BIT(territories_globals->players[player_absolute_index].captured_territory_flags, territory_index, true);
+
+					long captured_territory_count = 0;
+
+					long flag_index = 0;
+
+					do
+					{
+						if (TEST_BIT(territories_globals->players[player_absolute_index].captured_territory_flags, flag_index))
+						{
+							captured_territory_count++;
+						}
+						flag_index++;
+					} while (flag_index < k_medal_territory_count);
+
+					if (captured_territory_count == 3)
+					{
+						game_engine_send_medal_event(player_index, NONE, _game_results_medal_territories_3_territories_captured);
+					}
+				}
+			}
+		}
+
+		if (player_index != NONE)
+		{
+			create_territory_flag(territory_index, player_index);
+		}
+
+		if (!silent && old_controller_player_index != NONE && datum_try_and_get(player_data, old_controller_player_index))
+		{
+			s_game_engine_event_data event_data;
+
+			game_engine_initialize_event(_game_engine_event_type_territories, game_engine_has_teams() ? _game_engine_territories_event_territory_lost_team : _game_engine_territories_event_territory_lost, &event_data);
+			event_data.cause_player_index = player_index;
+			event_data.effect_player_index = old_controller_player_index;
+			if (game_engine_has_teams())
+			{
+				if (player_index != NONE)
+				{
+					event_data.cause_team_index = player_get(player_index)->configuration.team_index;
+				}
+				event_data.effect_team_index = player_get(old_controller_player_index)->configuration.team_index;
+			}
+			event_data.territory_index = (short)territory_index;
+			game_engine_send_event(&event_data);
+		}
+
+		if (!silent && player_index != NONE)
+		{
+			s_game_engine_event_data event_data;
+
+			game_engine_initialize_event(_game_engine_event_type_territories, game_engine_has_teams() ? _game_engine_territories_event_territory_captured_team : _game_engine_territories_event_territory_captured, &event_data);
+			event_data.cause_player_index = player_index;
+			if (game_engine_has_teams())
+			{
+				event_data.cause_team_index = player_get(player_index)->configuration.team_index;
+			}
+			event_data.territory_index = (short)territory_index;
+			game_engine_send_event(&event_data);
+		}
+	}
+}
+
+static long get_territory_controller(long territory_index)
+{
+	return territories_globals->controller_player_indices[territory_index];
+}
+
+static long create_territory_flag(long territory_index, long player_index)
+{
+	long flag_index = NONE;
+
+	if (territories_globals->netpoint_indices[territory_index] != NONE)
+	{
+		object_placement_data placement_data;
+		long definition_index = game_engine_get_game_object_definition_index(_game_engine_game_object_flag);
+
+		object_placement_data_new(&placement_data, definition_index, NONE, NULL);
+		scenario_netpoint_get_position_and_facing(territories_globals->netpoint_indices[territory_index], &placement_data.position, NULL);
+
+		player_datum *controller = player_get(player_index);
+
+		SET_BIT(placement_data.change_color_override_mask, _object_change_color_primary, true);
+		SET_BIT(placement_data.change_color_override_mask, _object_change_color_secondary, true);
+		SET_BIT(placement_data.change_color_override_mask, _object_change_color_tertiary, true);
+		SET_BIT(placement_data.change_color_override_mask, _object_change_color_quaternary, true);
+		game_engine_get_change_colors(&controller->configuration.appearance, controller->configuration.team_index, placement_data.change_color_overrides);
+		placement_data.emblem_info = controller->configuration.appearance.emblem_info;
+
+		flag_index = object_new(&placement_data);
+		if (flag_index != NONE)
+		{
+			simulation_action_object_create(flag_index);
+			game_engine_multiplayer_weapon_register(flag_index, (short)territory_index);
+		}
+	}
+
+	return flag_index;
+}
+
+void c_territories_engine::update() const
+{
+	if (!game_is_predicted() && !game_is_finished())
+	{
+		long territory_index;
+
+		territories_update_player_territory_indices();
+		for (territory_index = 0; territory_index < territories_globals->territory_count; territory_index++)
+		{
+			update_territory(territory_index);
+		}
+		territories_update_player_territory_timers();
+		update_scoring();
+	}
+}
+
+static void update_territory(long territory_index)
+{
+	if (territories_globals->netpoint_indices[territory_index] != NONE && territories_globals->controller_player_indices[territory_index] != NONE)
+	{
+		player_datum *controller = (player_datum *)datum_try_and_get(player_data, territories_globals->controller_player_indices[territory_index]);
+
+		if (controller)
+		{
+			if (TEST_BIT(controller->flags, _player_left_game_bit))
+			{
+				set_territory_controller(territory_index, NONE, false);
+			}
+		}
+		else
+		{
+			set_territory_controller(territory_index, NONE, false);
+		}
+	}
+}
+
+static void update_scoring(void)
+{
+	bool second_elapsed = game_time_get() % game_tick_rate() == 0;
+
+	match_assert(THIS_FILE, 1238, !game_is_predicted());
+
+	if (game_engine_in_round() && second_elapsed)
+	{
+		long territory_index;
+
+		for (territory_index = 0; territory_index < territories_globals->territory_count; territory_index++)
+		{
+			if (territories_globals->netpoint_indices[territory_index] != NONE && territories_globals->controller_player_indices[territory_index] != NONE)
+			{
+				long player_index = territories_globals->controller_player_indices[territory_index];
+				long old_score = player_get_composite_score(player_index);
+
+				game_engine_adjust_player_score(player_index, 1);
+
+				long new_score = player_get_composite_score(player_index);
+				if (new_score != old_score)
+				{
+					game_engine_handle_time_messages(player_index, new_score);
+				}
+			}
+		}
+	}
+}
+
+long c_territories_engine::object_get_emblem_player(long object_index) const
+{
+	long player_index = NONE;
+	weapon_datum *weapon = (weapon_datum *)object_try_and_get_and_verify_type(object_index, _object_mask_weapon);
+
+	if (weapon != NULL)
+	{
+		long territory_index = weapon->weapon.multiplayer_weapon_identifier;
+
+		if (territory_index >= 0 && territory_index < territories_globals->territory_count && territories_globals->controller_player_indices[territory_index] != NONE)
+		{
+			player_index = territories_globals->controller_player_indices[territory_index];
+		}
+	}
+
+	return player_index;
+}
+
+void c_territories_engine::player_killed_player(long killing_player_index, long dead_player_index, bool friendly_fire, long kill_announcement) const
+{
+	long killing_player_absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index);
+
+	if (killing_player_index != NONE)
+	{
+		if (territories_globals->players[killing_player_absolute_index].contest_ticks > 0 || territories_globals->players[killing_player_absolute_index].capture_ticks != 0)
+		{
+			game_engine_send_medal_event_with_effect(killing_player_index, dead_player_index, _game_results_medal_territories_kill_in_territory);
 		}
 	}
 }
