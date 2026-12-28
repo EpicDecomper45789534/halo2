@@ -2070,6 +2070,356 @@ inline void c_penetration_collector::addCdBodyPair(hkCdBody const &body_a, hkCdB
 	}
 }
 
+void c_havok_component::update_phantoms(real power)
+{
+	match_assert(THIS_FILE, 3083, havok_can_modify_state());
+
+	if (TEST_BIT(m_flags, _has_phantom_shape_in_at_least_one_rigid_body_bit) || TEST_BIT(m_flags, _using_rigid_body_no_phantom_power_version_bit))
+	{
+		bool const phantom_on = !((real)fabs(power - 0.0f) < _real_epsilon);
+		bool const phantom_was_on = TEST_BIT(m_flags, _phantoms_powered_bit);
+		bool const phantom_powered_up = phantom_on && !phantom_was_on;
+		bool phantom_powered = false;
+		real phantom_speed_scale = 0.0f;
+
+		if (m_bodies_in_phantom && phantom_on)
+		{
+			object_datum *object = object_get(get_object_index());
+			object_definition *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+			match_assert(THIS_FILE, 3099, object_definition);
+			s_model_definition *model = (s_model_definition *)tag_get(MODEL_DEFINITION_TAG, object_definition->object.model.index);
+			match_assert(THIS_FILE, 3101, model);
+			s_physics_model_definition *physics_model = (s_physics_model_definition *)tag_get(PHYSICS_MODEL_DEFINITION_TAG, model->physics_model.index);
+
+			for (long body_index = 0; body_index < m_bodies_in_phantom->getSize(); body_index++)
+			{
+				s_body_in_phantom *body = &(*m_bodies_in_phantom)[body_index];
+				s_physics_model_material *material = TAG_BLOCK_GET_ELEMENT(&physics_model->materials, body->physics_model_material_index, s_physics_model_material);
+				match_assert(THIS_FILE, 3108, material);
+				s_physics_model_phantom_type *phantom_type = TAG_BLOCK_GET_ELEMENT(&physics_model->phantom_types, material->phantom_type_block_index, s_physics_model_phantom_type);
+				object_datum *body_object = body->object_index != NONE ? object_try_and_get(body->object_index) : NULL;
+				bool updated = false;
+
+				if (body->object_index != NONE && body_object && body_object->object.havok_component_index != NONE)
+				{
+					c_havok_component *body_havok_component = havok_component_get(body_object->object.havok_component_index);
+
+					/* an original bug: the last valid index is the count minus one; an index equal to the count reads past the end of the rigid bodies */
+					if (IN_RANGE(body->rigid_body_index, 0, body_havok_component->get_rigid_body_count()))
+					{
+						bool const govern_velocity = true;
+						bool const acceleration_as_force = TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_treat_accelerations_as_forces_bit);
+						bool const negates_gravity = TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_negates_gravity_bit);
+						bool const apply_acceleration_at_point = false;
+						bool const force_active = (!get_rigid_body(body->self_rigid_body_index)->isFixed() && get_rigid_body(body->self_rigid_body_index)->isActive()) || phantom_powered_up;
+						bool const should_accelerate = body_havok_component->get_rigid_body(body->rigid_body_index)->isActive() || force_active;
+						bool const disable_linear_damping = TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_disable_linear_damping_bit);
+						bool const disable_angular_damping = TEST_BIT(phantom_type->flags, _physics_model_phantom_flag_disable_angular_damping_bit);
+						object_marker marker;
+						real_matrix4x3 *phantom_matrix = &marker.matrix;
+
+						if (object_get_markers_by_string_id(get_object_index(), phantom_type->marker_name, &marker, 1) == 0)
+						{
+							object_get_world_matrix(get_object_index(), phantom_matrix);
+						}
+
+						if (should_accelerate)
+						{
+							real_point3d center_of_mass;
+							real_vector3d linear_velocity;
+							real_vector3d angular_velocity;
+							real_vector3d linear_acceleration = *global_zero_vector3d;
+							real_point3d point_of_acceleration = phantom_matrix->position;
+							e_object_type object_type = object_get_type(body_havok_component->get_object_index());
+
+							if (FLAG(object_type) & _object_mask_biped)
+							{
+								biped_effected_by_shape_phantom_this_tick(body_havok_component->get_object_index());
+							}
+							else if (FLAG(object_type) & _object_mask_creature)
+							{
+								creature_effected_by_shape_phantom_this_tick(body_havok_component->get_object_index());
+							}
+
+							body_havok_component->get_rigid_body_center_of_mass(body->rigid_body_index, &center_of_mass);
+							body_havok_component->get_rigid_body_angular_velocity(body->rigid_body_index, &angular_velocity);
+							if (apply_acceleration_at_point)
+							{
+								body_havok_component->get_rigid_body_linear_velocity_at_point(body->rigid_body_index, &linear_velocity, &point_of_acceleration);
+							}
+							else
+							{
+								body_havok_component->get_rigid_body_linear_velocity(body->rigid_body_index, &linear_velocity);
+							}
+
+							if (phantom_type->acceleration_towards_center != 0.0f && phantom_type->maximum_velocity_towards_center != 0.0f)
+							{
+								real_vector3d acceleration;
+								real_vector3d vector_to_target;
+								real_vector3d normalized_vector_to_target;
+								real phantom_scale;
+
+								vector_from_points3d(&center_of_mass, &phantom_matrix->position, &vector_to_target);
+								normalized_vector_to_target = vector_to_target;
+
+								real distance = normalize3d(&normalized_vector_to_target);
+								if (distance == 0.0f)
+								{
+									normalized_vector_to_target = *global_up3d;
+								}
+
+								real velocity_towards_target = dot_product3d(&normalized_vector_to_target, &linear_velocity);
+								real acceleration_magnitude = calculate_acceleration_magnitude_from_phantom(govern_velocity, acceleration_as_force, body_havok_component->get_rigid_body_mass(body->rigid_body_index), distance, phantom_type->acceleration_towards_center * power, velocity_towards_target, phantom_type->maximum_velocity_towards_center, phantom_type->linear_acceleration_dead_radius, phantom_type->hookes_law_e, disable_linear_damping, &phantom_scale);
+								/* not a plain real in the original: only as the member of a structure it gets these registers; the name is ours */
+								struct
+								{
+									real per_tick;
+								} acceleration_towards_center = { phantom_type->acceleration_towards_center * game_tick_length() };
+
+								scale_vector3d(&normalized_vector_to_target, acceleration_magnitude, &acceleration);
+								if (!negates_gravity && acceleration_magnitude < acceleration_towards_center.per_tick)
+								{
+									real acceleration_delta = global_gravity_get() * game_tick_length();
+									real remainder = acceleration_towards_center.per_tick - acceleration_magnitude;
+
+									acceleration.k += MIN(acceleration_delta, remainder);
+								}
+
+								if (distance - phantom_type->linear_acceleration_dead_radius >= 0.0f)
+								{
+									real_vector3d velocity_towards_target_vector;
+									real_vector3d velocity_not_towards_target_vector;
+
+									scale_vector3d(&normalized_vector_to_target, velocity_towards_target, &velocity_towards_target_vector);
+									subtract_vectors3d(&linear_velocity, &velocity_towards_target_vector, &velocity_not_towards_target_vector);
+
+									real velocity_not_towards_target_vector_magnitude = magnitude3d(&velocity_not_towards_target_vector);
+									if (ABS(velocity_not_towards_target_vector_magnitude) > _valid_real_epsilon)
+									{
+										if (velocity_not_towards_target_vector_magnitude > acceleration_towards_center.per_tick)
+										{
+											real_vector3d velocity_to_dampen;
+
+											scale_vector3d(&velocity_not_towards_target_vector, 1.0f - (velocity_not_towards_target_vector_magnitude - ABS(acceleration_towards_center.per_tick)) / velocity_not_towards_target_vector_magnitude, &velocity_to_dampen);
+											subtract_vectors3d(&acceleration, &velocity_to_dampen, &acceleration);
+										}
+										else
+										{
+											subtract_vectors3d(&acceleration, &velocity_not_towards_target_vector, &acceleration);
+										}
+									}
+
+									phantom_speed_scale = MAX(phantom_speed_scale, phantom_scale);
+									phantom_powered = true;
+								}
+
+								add_vectors3d(&acceleration, &linear_acceleration, &linear_acceleration);
+							}
+
+							if (phantom_type->acceleration_towards_axis != 0.0f && phantom_type->maximum_velocity_towards_axis != 0.0f)
+							{
+								real_vector3d vector_to_target;
+								real_vector3d normalized_vector_to_target_on_plane;
+								real_vector3d vector_to_target_forward_component;
+
+								vector_from_points3d(&center_of_mass, &phantom_matrix->position, &vector_to_target);
+
+								real dot = dot_product3d(&phantom_matrix->forward, &vector_to_target);
+								scale_vector3d(&phantom_matrix->forward, dot, &vector_to_target_forward_component);
+								subtract_vectors3d(&vector_to_target, &vector_to_target_forward_component, &normalized_vector_to_target_on_plane);
+
+								real distance = normalize3d(&normalized_vector_to_target_on_plane);
+								if (distance != 0.0f)
+								{
+									real velocity_towards_axis;
+									real phantom_scale;
+									real_vector3d acceleration;
+
+									if (apply_acceleration_at_point)
+									{
+										point_from_line3d(&phantom_matrix->position, &phantom_matrix->forward, dot, &point_of_acceleration);
+										body_havok_component->get_rigid_body_linear_velocity_at_point(body->rigid_body_index, &linear_velocity, &point_of_acceleration);
+									}
+
+									velocity_towards_axis = dot_product3d(&normalized_vector_to_target_on_plane, &linear_velocity);
+									real acceleration_magnitude = calculate_acceleration_magnitude_from_phantom(govern_velocity, acceleration_as_force, body_havok_component->get_rigid_body_mass(body->rigid_body_index), distance, phantom_type->acceleration_towards_axis * power, velocity_towards_axis, phantom_type->maximum_velocity_towards_axis, phantom_type->linear_acceleration_dead_radius, phantom_type->hookes_law_e, disable_linear_damping, &phantom_scale);
+
+									scale_vector3d(&normalized_vector_to_target_on_plane, acceleration_magnitude, &acceleration);
+									if (distance - phantom_type->linear_acceleration_dead_radius >= 0.0f)
+									{
+										real dot_axis = dot_product3d(&phantom_matrix->forward, &linear_velocity);
+										real_vector3d velocity_not_on_plane;
+										real_vector3d linear_velocity_on_plane;
+										real_vector3d linear_velocity_on_plane_towards_target;
+										real_vector3d linear_velocity_on_plane_not_towards_target;
+
+										scale_vector3d(&phantom_matrix->forward, dot_axis, &velocity_not_on_plane);
+										subtract_vectors3d(&linear_velocity, &velocity_not_on_plane, &linear_velocity_on_plane);
+										scale_vector3d(&normalized_vector_to_target_on_plane, velocity_towards_axis, &linear_velocity_on_plane_towards_target);
+										subtract_vectors3d(&linear_velocity_on_plane, &linear_velocity_on_plane_towards_target, &linear_velocity_on_plane_not_towards_target);
+
+										real velocity_on_plane_to_dampen = magnitude3d(&linear_velocity_on_plane_not_towards_target);
+										if (ABS(velocity_on_plane_to_dampen) > _valid_real_epsilon)
+										{
+											if (velocity_on_plane_to_dampen > phantom_type->acceleration_towards_axis * game_tick_length())
+											{
+												real_vector3d velocity_to_dampen;
+
+												scale_vector3d(&linear_velocity_on_plane_not_towards_target, 1.0f - (velocity_on_plane_to_dampen - ABS(phantom_type->acceleration_towards_axis) * game_tick_length()) / velocity_on_plane_to_dampen, &velocity_to_dampen);
+												subtract_vectors3d(&acceleration, &velocity_to_dampen, &acceleration);
+											}
+											else
+											{
+												subtract_vectors3d(&acceleration, &linear_velocity_on_plane_not_towards_target, &acceleration);
+											}
+										}
+
+										phantom_speed_scale = MAX(phantom_speed_scale, phantom_scale);
+										phantom_powered = true;
+									}
+
+									add_vectors3d(&acceleration, &linear_acceleration, &linear_acceleration);
+								}
+							}
+
+							if (phantom_type->acceleration_towards_direction != 0.0f && phantom_type->maximum_velocity_towards_direction != 0.0f)
+							{
+								real_vector3d acceleration;
+								real phantom_scale;
+								real velocity_in_direction = dot_product3d(&phantom_matrix->forward, &linear_velocity);
+								real acceleration_magnitude = calculate_acceleration_magnitude_from_phantom(govern_velocity, acceleration_as_force, body_havok_component->get_rigid_body_mass(body->rigid_body_index), 10000.0f, phantom_type->acceleration_towards_direction * power, velocity_in_direction, phantom_type->maximum_velocity_towards_direction, phantom_type->linear_acceleration_dead_radius, phantom_type->hookes_law_e, disable_linear_damping, &phantom_scale);
+
+								scale_vector3d(&phantom_matrix->forward, acceleration_magnitude, &acceleration);
+								add_vectors3d(&acceleration, &linear_acceleration, &linear_acceleration);
+								phantom_speed_scale = MAX(phantom_speed_scale, phantom_scale);
+								phantom_powered = true;
+							}
+
+							if (negates_gravity)
+							{
+								linear_acceleration.k += global_gravity_get() * game_tick_length();
+							}
+
+							if (apply_acceleration_at_point)
+							{
+								body_havok_component->rigid_body_apply_acceleration_at_point(body->rigid_body_index, &point_of_acceleration, &linear_acceleration);
+							}
+							else
+							{
+								body_havok_component->rigid_body_apply_acceleration(body->rigid_body_index, &linear_acceleration);
+							}
+
+							if (!body_havok_component->has_infinite_inertia_tensor())
+							{
+								real_vector3d angular_acceleration;
+
+								if (phantom_type->alignment_marker_name != _string_id_default)
+								{
+									if (object_get_markers_by_string_id(get_object_index(), phantom_type->alignment_marker_name, &marker, 1) != 0)
+									{
+										phantom_matrix = &marker.matrix;
+									}
+								}
+
+								angular_acceleration = *global_zero_vector3d;
+								if (phantom_type->alignment_angular_acceleration != 0.0f && phantom_type->maximum_alignment_angular_velocity != 0.0f)
+								{
+									real_matrix3x3 const *desired_rotation = &phantom_matrix->matrix3x3;
+									real_quaternion rotation_quaternion;
+									real_matrix4x3 current_transform;
+									real_matrix3x3 rotation;
+									real_vector3d axis;
+									real angle;
+									real phantom_scale;
+
+									body_havok_component->get_rigid_body_transform(body->rigid_body_index, &current_transform);
+									matrix3x3_transpose(&current_transform.matrix3x3, &current_transform.matrix3x3);
+									matrix3x3_multiply(desired_rotation, &current_transform.matrix3x3, &rotation);
+									matrix3x3_rotation_to_quaternion(&rotation, &rotation_quaternion);
+									quaternion_to_angle_and_vector(&rotation_quaternion, &angle, &axis);
+
+									real velocity_in_direction = dot_product3d(&angular_velocity, &axis);
+									real acceleration_magnitude = calculate_acceleration_magnitude_from_phantom(govern_velocity, acceleration_as_force, body_havok_component->get_rigid_body_mass(body->rigid_body_index), angle, phantom_type->alignment_angular_acceleration * power, velocity_in_direction, phantom_type->maximum_alignment_angular_velocity, 0.0f, phantom_type->angular_hookes_law_e, disable_angular_damping, &phantom_scale);
+
+									{
+										real_vector3d velocity_in_direction_vector;
+										real_vector3d velocity_not_in_diretion_vector;
+										real_vector3d deceleration;
+
+										scale_vector3d(&axis, acceleration_magnitude, &angular_acceleration);
+										scale_vector3d(&axis, velocity_in_direction, &velocity_in_direction_vector);
+										subtract_vectors3d(&angular_velocity, &velocity_in_direction_vector, &velocity_not_in_diretion_vector);
+										limit3d(&velocity_not_in_diretion_vector, phantom_type->alignment_angular_acceleration * game_tick_length());
+										scale_vector3d(&velocity_not_in_diretion_vector, -1.0f, &deceleration);
+										add_vectors3d(&angular_acceleration, &deceleration, &angular_acceleration);
+									}
+
+									phantom_speed_scale = MAX(phantom_speed_scale, phantom_scale);
+									phantom_powered = true;
+								}
+
+								add_vectors3d(&angular_velocity, &angular_acceleration, &angular_velocity);
+								body_havok_component->set_rigid_body_angular_velocity(body->rigid_body_index, &angular_velocity);
+							}
+						}
+
+						updated = true;
+					}
+				}
+
+				if (!updated)
+				{
+					match_assert(THIS_FILE, 3449, m_bodies_in_phantom!=NULL);
+					m_bodies_in_phantom->removeAt(body_index);
+					body_index--;
+				}
+			}
+		}
+
+		if (m_bodies_in_phantom && m_bodies_in_phantom->getSize() == 0)
+		{
+			delete m_bodies_in_phantom;
+			m_bodies_in_phantom = NULL;
+		}
+
+		real const k_time_to_power_up = 0.5f;
+		real const k_time_to_speed_up = 0.5f;
+		long power_change_per_tick = game_seconds_to_ticks_round(k_time_to_power_up);
+		long speed_change_per_tick = game_seconds_to_ticks_round(k_time_to_speed_up);
+		long long_phantom_power_scale = m_phantom_power_scale;
+		long long_phantom_speed_scale = m_phantom_speed_scale;
+
+		if (phantom_powered)
+		{
+			long desired_phantom_speed_scale = (long)(PIN(phantom_speed_scale, 0.0f, 1.0f) * UNSIGNED_CHAR_MAX);
+
+			if (desired_phantom_speed_scale == long_phantom_speed_scale)
+			{
+			}
+			else if (desired_phantom_speed_scale > long_phantom_speed_scale)
+			{
+				long_phantom_speed_scale = MIN(long_phantom_speed_scale + speed_change_per_tick, desired_phantom_speed_scale);
+			}
+			else
+			{
+				/* an original bug: MAX was meant; the scale drops to the new value at once, or even below it, instead of step by step */
+				long_phantom_speed_scale = MIN(long_phantom_speed_scale - speed_change_per_tick, desired_phantom_speed_scale);
+			}
+
+			long_phantom_power_scale += power_change_per_tick;
+		}
+		else
+		{
+			long_phantom_power_scale -= power_change_per_tick;
+			long_phantom_speed_scale -= speed_change_per_tick;
+		}
+
+		m_phantom_power_scale = PIN(long_phantom_power_scale, 0, UNSIGNED_CHAR_MAX);
+		m_phantom_speed_scale = PIN(long_phantom_speed_scale, 0, UNSIGNED_CHAR_MAX);
+		SET_FLAG(m_flags, _phantoms_powered_bit, phantom_on);
+	}
+}
+
 bool c_havok_component::rigid_body_calculate_fixed_position_along_z(long rigid_body_index, e_havok_group havok_group, hkShape const *shape, real dz, long iterations_count, long *ending_iteration_index)
 {
 	hkSimpleShapePhantom *simple_shape_phantom;

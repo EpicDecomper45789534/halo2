@@ -147,6 +147,18 @@ public:
 		m_x = m_y = m_z = m_w = 0.0f;
 	}
 
+	void setCross(hkVector4 const &vector_a, hkVector4 const &vector_b)
+	{
+		real const x = vector_a.m_y * vector_b.m_z - vector_a.m_z * vector_b.m_y;
+		real const y = vector_a.m_z * vector_b.m_x - vector_a.m_x * vector_b.m_z;
+		real const z = vector_a.m_x * vector_b.m_y - vector_a.m_y * vector_b.m_x;
+
+		m_x = x;
+		m_y = y;
+		m_z = z;
+		m_w = 0.0f;
+	}
+
 	real lengthSquared3() const
 	{
 		return m_x * m_x + m_y * m_y + m_z * m_z;
@@ -209,6 +221,15 @@ public:
 		m_col1 = column_1;
 		m_col2 = column_2;
 	}
+
+	void setRows(hkVector4 const &row_0, hkVector4 const &row_1, hkVector4 const &row_2)
+	{
+		m_col0.set(row_0(0), row_1(0), row_2(0), 0.0f);
+		m_col1.set(row_0(1), row_1(1), row_2(1), 0.0f);
+		m_col2.set(row_0(2), row_1(2), row_2(2), 0.0f);
+	}
+
+	void setMul(hkMatrix3 const &matrix_a, hkMatrix3 const &matrix_b);
 
 	hkVector4 const &getColumn(long column) const
 	{
@@ -555,9 +576,9 @@ public:
 
 	hkVector4 m_pivotInA;
 	hkVector4 m_pivotInB;
-	hkVector4 m_axisInA;
-	hkVector4 unknown50;
-	hkVector4 unknown60;
+	hkVector4 m_axisInB;
+	hkVector4 m_perpendicularAxisInA;
+	hkVector4 m_crossAxisInA;
 };
 
 class hkLimitedHingeConstraintCinfo : public hkConstraintCinfo
@@ -565,7 +586,22 @@ class hkLimitedHingeConstraintCinfo : public hkConstraintCinfo
 public:
 	hkLimitedHingeConstraintCinfo();
 
-	void setInBodySpace(hkRigidBody *body_a, hkRigidBody *body_b, hkVector4 const &pivot_a, hkVector4 const &pivot_b, hkVector4 const &axis_a, hkVector4 const &axis_b, hkVector4 const &perpendicular_a, hkVector4 const &perpendicular_b);
+	void setInBodySpace(hkRigidBody *body_a, hkRigidBody *body_b, hkVector4 const &pivot_a, hkVector4 const &pivot_b, hkVector4 const &axis_a, hkVector4 const &axis_b, hkVector4 const &perpendicular_a, hkVector4 const &perpendicular_b)
+	{
+		m_entityA = body_a;
+		m_entityB = body_b;
+		m_pivotInA = pivot_a;
+		m_pivotInB = pivot_b;
+		m_axisInA = axis_a;
+		m_axisInB = axis_b;
+		m_axisInA.normalize3();
+		m_axisInB.normalize3();
+		m_perpendicularAxisInA = perpendicular_a;
+		m_perpendicularAxisInA.normalize3();
+		m_perpendicularAxisInB = perpendicular_b;
+		m_perpendicularAxisInB.normalize3();
+		m_crossAxisInA.setCross(m_perpendicularAxisInA, m_axisInA);
+	}
 
 	void setMinAngularLimit(real angle) { m_minAngularLimit = angle; }
 	void setMaxAngularLimit(real angle) { m_maxAngularLimit = angle; }
@@ -574,10 +610,10 @@ public:
 	hkVector4 m_pivotInA;
 	hkVector4 m_pivotInB;
 	hkVector4 m_axisInA;
-	hkVector4 unknown50;
-	hkVector4 unknown60;
-	hkVector4 unknown70;
-	hkVector4 unknown80;
+	hkVector4 m_axisInB;
+	hkVector4 m_crossAxisInA;
+	hkVector4 m_perpendicularAxisInA;
+	hkVector4 m_perpendicularAxisInB;
 	real m_minAngularLimit;
 	real m_maxAngularLimit;
 	real m_maxFrictionTorque;
@@ -589,7 +625,21 @@ class hkRagdollConstraintCinfo : public hkConstraintCinfo
 public:
 	hkRagdollConstraintCinfo();
 
-	void setInBodySpace(hkRigidBody *body_a, hkRigidBody *body_b, hkVector4 const &pivot_a, hkVector4 const &pivot_b, hkVector4 const &plane_axis_a, hkVector4 const &plane_axis_b, hkVector4 const &twist_axis_a, hkVector4 const &twist_axis_b);
+	void setInBodySpace(hkRigidBody *body_a, hkRigidBody *body_b, hkVector4 const &pivot_a, hkVector4 const &pivot_b, hkVector4 const &plane_axis_a, hkVector4 const &plane_axis_b, hkVector4 const &twist_axis_a, hkVector4 const &twist_axis_b)
+	{
+		m_entityA = body_a;
+		m_entityB = body_b;
+		m_pivotInA = pivot_a;
+		m_pivotInB = pivot_b;
+		m_planeAxisInA = plane_axis_a;
+		m_planeAxisInA.normalize3();
+		m_planeAxisInB = plane_axis_b;
+		m_planeAxisInB.normalize3();
+		m_twistAxisInA = twist_axis_a;
+		m_twistAxisInA.normalize3();
+		m_twistAxisInB = twist_axis_b;
+		m_twistAxisInB.normalize3();
+	}
 
 	void setTwistMinAngularLimit(real angle) { m_twistMinAngularLimit = angle; }
 	void setTwistMaxAngularLimit(real angle) { m_twistMaxAngularLimit = angle; }
@@ -600,10 +650,10 @@ public:
 
 	hkVector4 m_pivotInA;
 	hkVector4 m_pivotInB;
-	hkVector4 m_axisInA;
-	hkVector4 unknown50;
-	hkVector4 unknown60;
-	hkVector4 unknown70;
+	hkVector4 m_planeAxisInA;
+	hkVector4 m_planeAxisInB;
+	hkVector4 m_twistAxisInA;
+	hkVector4 m_twistAxisInB;
 	real m_coneMinAngularLimit;
 	real m_planeMinAngularLimit;
 	real m_planeMaxAngularLimit;
@@ -660,7 +710,32 @@ class hkPrismaticConstraintCinfo : public hkConstraintCinfo
 public:
 	hkPrismaticConstraintCinfo();
 
-	void setInBodySpace(hkRigidBody *body_a, hkRigidBody *body_b, hkVector4 const &pivot_a, hkVector4 const &pivot_b, hkVector4 const &axis_a, hkVector4 const &axis_b, hkVector4 const &perpendicular_a, hkVector4 const &perpendicular_b);
+	void setInBodySpace(hkRigidBody *body_a, hkRigidBody *body_b, hkVector4 const &pivot_a, hkVector4 const &pivot_b, hkVector4 const &axis_a, hkVector4 const &axis_b, hkVector4 const &perpendicular_a, hkVector4 const &perpendicular_b)
+	{
+		m_entityA = body_a;
+		m_entityB = body_b;
+		m_pivotInA = pivot_a;
+		m_pivotInB = pivot_b;
+		m_axisInA = axis_a;
+		m_axisInB = axis_b;
+		m_axisInA.normalize3();
+		m_axisInB.normalize3();
+
+		hkVector4 perpendicular_in_a = perpendicular_a;
+		m_perpendicularAxisInB = perpendicular_b;
+		perpendicular_in_a.normalize3();
+		m_perpendicularAxisInB.normalize3();
+
+		hkVector4 cross_in_a;
+		hkVector4 cross_in_b;
+		hkMatrix3 basis_a;
+		hkMatrix3 basis_b;
+		cross_in_a.setCross(m_axisInA, perpendicular_in_a);
+		cross_in_b.setCross(m_axisInB, m_perpendicularAxisInB);
+		basis_a.setCols(m_axisInA, perpendicular_in_a, cross_in_a);
+		basis_b.setRows(m_axisInB, m_perpendicularAxisInB, cross_in_b);
+		m_relativeOrientation.setMul(basis_a, basis_b);
+	}
 
 	void setMinLinearLimit(real limit) { m_minLinearLimit = limit; }
 	void setMaxLinearLimit(real limit) { m_maxLinearLimit = limit; }
@@ -669,11 +744,9 @@ public:
 	hkVector4 m_pivotInA;
 	hkVector4 m_pivotInB;
 	hkVector4 m_axisInA;
-	hkVector4 unknown50;
-	hkVector4 unknown60;
-	hkVector4 unknown70;
-	hkVector4 unknown80;
-	hkVector4 unknown90;
+	hkVector4 m_axisInB;
+	hkVector4 m_perpendicularAxisInB;
+	hkMatrix3 m_relativeOrientation;
 	real m_minLinearLimit;
 	real m_maxLinearLimit;
 	real m_maxFrictionForce;

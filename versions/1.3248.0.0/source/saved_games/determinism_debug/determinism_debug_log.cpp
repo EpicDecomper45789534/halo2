@@ -650,6 +650,156 @@ bool determinism_log_compare_sample_headers(s_determinism_log_header *sample_hea
 	return equal;
 }
 
+s_determinism_log_header *determinism_log_fast_forward(long file_index, s_determinism_log_header *sample_header, s_determinism_log_header const *target_header)
+{
+	s_determinism_log_header *result = NULL;
+
+	while (sample_header->game_time <= target_header->game_time)
+	{
+		if (sample_header->entry_type == target_header->entry_type && sample_header->game_time == target_header->game_time)
+		{
+			break;
+		}
+
+		switch (sample_header->entry_type)
+		{
+		case _determinism_log_entry_checkpoint:
+		{
+			long consumer_count = 0;
+
+			if (!determinism_log_read(file_index, sizeof(consumer_count), &consumer_count))
+			{
+				determinism_log_printf(_determinism_log_failure, "failed to read consumer count while fast forwarding- ran out of file?");
+				break;
+			}
+
+			if (consumer_count < 0 || consumer_count > g_determinism_consumer_count)
+			{
+				determinism_log_printf(_determinism_log_failure, "consumer count read is invalid while fast forwarding- ran out of file?");
+				break;
+			}
+
+			for (long consumer_number = 0; consumer_number < consumer_count; consumer_number++)
+			{
+				s_determinism_log_consumer consumer_header = {};
+
+				if (!determinism_log_read(file_index, sizeof(consumer_header), &consumer_header))
+				{
+					determinism_log_printf(_determinism_log_failure, "could read consumer header while fast forwarding- ran out of file?");
+					continue;
+				}
+
+				if (!determinism_debug_manager_consumer_index_valid(consumer_header.consumer_index))
+				{
+					determinism_log_printf(_determinism_log_failure, "consumer header has invalid consumer index while fast forwarding- ran out of file?");
+					continue;
+				}
+
+				if (consumer_header.sample_level == _determinism_checkpoint_sample_level_item_checksums || consumer_header.sample_level == _determinism_checkpoint_sample_level_item_data)
+				{
+					for (long item_number = 0; item_number < consumer_header.item_count; item_number++)
+					{
+						s_determinism_log_item_data item;
+
+						if (!determinism_log_read(file_index, sizeof(s_determinism_log_item), &item))
+						{
+							determinism_log_printf(_determinism_log_failure, "bad consumer item header while fast forwarding- ran out of file?");
+							continue;
+						}
+
+						if (consumer_header.sample_level == _determinism_checkpoint_sample_level_item_data)
+						{
+							if (!determinism_log_read(file_index, item.size, item.data))
+							{
+								determinism_log_printf(_determinism_log_failure, "bad consumer item data while fast forwarding- ran out of file?");
+							}
+						}
+					}
+				}
+			}
+		}
+		break;
+
+		case _determinism_log_entry_random_seed:
+		{
+			s_random_use random_use = {};
+
+			if (!determinism_log_read(file_index, sizeof(random_use), &random_use))
+			{
+				determinism_log_printf(_determinism_log_failure, "failed to read random use while fast forwarding - ran out of file?");
+			}
+		}
+		break;
+
+		case _determinism_log_entry_payload:
+		{
+			s_determinism_log_payload trace = {};
+			byte trace_payload[k_maximum_determinism_payload_size];
+
+			if (!determinism_log_read(file_index, sizeof(trace), &trace))
+			{
+				determinism_log_printf(_determinism_log_failure, "failed to read trace header while fast forwarding - ran out of file?");
+				break;
+			}
+
+			if (!determinism_log_read(file_index, trace.size, trace_payload))
+			{
+				determinism_log_printf(_determinism_log_failure, "failed to read payload for trace %s while fast forwarding- ran out of file?", trace.description);
+			}
+		}
+		break;
+
+		case _determinism_log_entry_havok_memory:
+		{
+			s_determinism_log_havok_memory havok_memory = { 0 };
+
+			if (!determinism_log_read(file_index, sizeof(havok_memory), &havok_memory))
+			{
+				determinism_log_printf(_determinism_log_failure, "failed to read havok memory chunk while fast forwarding - ran out of file?");
+			}
+		}
+		break;
+
+		case _determinism_log_entry_cheats:
+		{
+			unsigned long cheats = 0;
+
+			if (!determinism_log_read(file_index, sizeof(cheats), &cheats))
+			{
+				determinism_log_printf(_determinism_log_failure, "failed to read cheats while fast forwarding - ran out of file?");
+			}
+		}
+		break;
+
+		case _determinism_log_entry_end:
+			determinism_log_printf(_determinism_log_failure, "found end of game chunk while fast forwarding - ran out of file? Last sample read [%d]", sample_header->game_time);
+			break;
+
+		default:
+			determinism_log_printf(_determinism_log_failure, "found unknown sample type - probably not reading some sample type properly?");
+			match_assert(THIS_FILE, 648, 0);
+			break;
+		}
+
+		if (!determinism_log_read(file_index, sizeof(*sample_header), sample_header))
+		{
+			determinism_log_printf(_determinism_log_failure, "cannot read the next header while fast forwarding - ran out of file?");
+			break;
+		}
+	}
+
+	if (sample_header->game_time == target_header->game_time && sample_header->entry_type == target_header->entry_type)
+	{
+		result = sample_header;
+	}
+	else
+	{
+		determinism_log_printf(_determinism_log_failure, "could not match game time in two submitted comparison files!!!!");
+	}
+
+	return result;
+}
+
 /* False only when one of the files ends. */
 bool determinism_log_compare_random_use(char const *file_1_name, char const *file_2_name, long const *tick)
 {

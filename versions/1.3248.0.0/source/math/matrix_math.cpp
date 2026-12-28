@@ -1,10 +1,31 @@
+#include "cseries/cseries_errors.h"
 #include "math/real_math.h"
 
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\math\\matrix_math.cpp"
 
+enum
+{
+	k_maximum_svd_rows = 4096,
+	k_maximum_svd_columns = 16,
+	k_maximum_svd_iterations = 100
+};
+
+/* ---------- macros */
+
+#define SIGN(a, b) ((b) >= 0.0 ? ((a) >= 0.0 ? (a) : -(a)) : ((a) >= 0.0 ? -(a) : (a)))
+
+/* ---------- prototypes */
+
+static double nr_pythag(double a, double b);
+
 /* ---------- code */
+
+inline double nr_sign(double a, double b)
+{
+	return SIGN(a, b);
+}
 
 void matrix4x3_identity(real_matrix4x3 *matrix)
 {
@@ -1018,5 +1039,371 @@ void matrix4x3_rotation_to_angles(real_matrix4x3 *matrix, real_euler_angles3d *a
 		tr_x = matrix->left.j;
 		tr_y = matrix->forward.j;
 		angles->yaw = arctangent(tr_y, tr_x);
+	}
+}
+
+bool singular_value_decomposition(double const *matrix, long row_count, long column_count, double *out_singular_values, double *out_range_basis_matrix, double *out_nullspace_basis_matrix)
+{
+	double a[k_maximum_svd_rows][k_maximum_svd_columns];
+	double v[k_maximum_svd_columns][k_maximum_svd_columns];
+	double w[k_maximum_svd_columns];
+	long m;
+	long n;
+
+	match_assert(THIS_FILE, 1788, matrix);
+	match_assert(THIS_FILE, 1789, out_singular_values);
+	match_assert(THIS_FILE, 1790, out_range_basis_matrix);
+	match_assert(THIS_FILE, 1791, out_nullspace_basis_matrix);
+
+	if (row_count > k_maximum_svd_rows || column_count > k_maximum_svd_columns)
+	{
+		error(_error_silent, "### ERROR singular_value_decomposition: matrix (%dx%d) exceeds limits (%dx%d)",
+			row_count, column_count, k_maximum_svd_rows, k_maximum_svd_columns);
+		return false;
+	}
+
+#ifdef _XBOX
+	csmemset(a, 0xFF, sizeof(a));
+#endif
+	{
+		long row;
+
+		for (row = 0; row < row_count; row++)
+		{
+			csmemcpy(a[row], &matrix[row * column_count], column_count * sizeof(double));
+		}
+	}
+
+	m = row_count;
+	n = column_count;
+
+	/* Golub-Reinsch, from Numerical Recipes (svdcmp): a becomes u, and a = u * w * transpose(v) */
+	{
+		bool flag;
+		double rv1[k_maximum_svd_rows];
+		long i, its, j, jj, k, l, nm;
+		double anorm, c, f, g, h, s, scale, x, y, z;
+
+		/* Householder reduction to bidiagonal form */
+		g = scale = anorm = 0.0;
+		for (i = 0; i < n; i++)
+		{
+			l = i + 1;
+			rv1[i] = scale * g;
+			g = s = scale = 0.0;
+			if (i < m)
+			{
+				for (k = i; k < m; k++)
+				{
+					scale += abs(a[k][i]);
+				}
+				if (scale)
+				{
+					for (k = i; k < m; k++)
+					{
+						a[k][i] /= scale;
+						s += a[k][i] * a[k][i];
+					}
+					f = a[i][i];
+					g = -nr_sign(sqrt(s), f);
+					h = f * g - s;
+					a[i][i] = f - g;
+					for (j = l; j < n; j++)
+					{
+						for (s = 0.0, k = i; k < m; k++)
+						{
+							s += a[k][i] * a[k][j];
+						}
+						f = s / h;
+						for (k = i; k < m; k++)
+						{
+							a[k][j] += f * a[k][i];
+						}
+					}
+					for (k = i; k < m; k++)
+					{
+						a[k][i] *= scale;
+					}
+				}
+			}
+			w[i] = scale * g;
+			g = s = scale = 0.0;
+			if (i < m && i < n - 1)
+			{
+				for (k = l; k < n; k++)
+				{
+					scale += abs(a[i][k]);
+				}
+				if (scale)
+				{
+					for (k = l; k < n; k++)
+					{
+						a[i][k] /= scale;
+						s += a[i][k] * a[i][k];
+					}
+					f = a[i][l];
+					g = -nr_sign(sqrt(s), f);
+					h = f * g - s;
+					a[i][l] = f - g;
+					for (k = l; k < n; k++)
+					{
+						rv1[k] = a[i][k] / h;
+					}
+					for (j = l; j < m; j++)
+					{
+						for (s = 0.0, k = l; k < n; k++)
+						{
+							s += a[j][k] * a[i][k];
+						}
+						for (k = l; k < n; k++)
+						{
+							a[j][k] += s * rv1[k];
+						}
+					}
+					for (k = l; k < n; k++)
+					{
+						a[i][k] *= scale;
+					}
+				}
+			}
+			anorm = MAX(anorm, abs(w[i]) + abs(rv1[i]));
+		}
+
+		/* accumulation of right-hand transformations */
+		for (i = n - 1; i >= 0; i--)
+		{
+			if (i < n - 1)
+			{
+				if (g)
+				{
+					for (j = l; j < n; j++)
+					{
+						v[j][i] = (a[i][j] / a[i][l]) / g;
+					}
+					for (j = l; j < n; j++)
+					{
+						for (s = 0.0, k = l; k < n; k++)
+						{
+							s += a[i][k] * v[k][j];
+						}
+						for (k = l; k < n; k++)
+						{
+							v[k][j] += s * v[k][i];
+						}
+					}
+				}
+				for (j = l; j < n; j++)
+				{
+					v[i][j] = v[j][i] = 0.0;
+				}
+			}
+			v[i][i] = 1.0;
+			g = rv1[i];
+			l = i;
+		}
+
+		/* accumulation of left-hand transformations */
+		for (i = MIN(m, n) - 1; i >= 0; i--)
+		{
+			l = i + 1;
+			g = w[i];
+			for (j = l; j < n; j++)
+			{
+				a[i][j] = 0.0;
+			}
+			bool singular = g == 0.0;
+
+			if (singular)
+			{
+				for (j = i; j < m; j++)
+				{
+					a[j][i] = 0.0;
+				}
+			}
+			else
+			{
+				g = 1.0 / g;
+				for (j = l; j < n; j++)
+				{
+					for (s = 0.0, k = l; k < m; k++)
+					{
+						s += a[k][i] * a[k][j];
+					}
+					f = (s / a[i][i]) * g;
+					for (k = i; k < m; k++)
+					{
+						a[k][j] += f * a[k][i];
+					}
+				}
+				for (j = i; j < m; j++)
+				{
+					a[j][i] *= g;
+				}
+			}
+			++a[i][i];
+		}
+
+		/* diagonalization of the bidiagonal form */
+		for (k = n - 1; k >= 0; k--)
+		{
+			for (its = 0; its < k_maximum_svd_iterations; its++)
+			{
+				flag = true;
+				for (l = k; l >= 0; l--)
+				{
+					nm = l - 1;
+					if (abs(rv1[l]) + anorm == anorm)
+					{
+						flag = false;
+						break;
+					}
+					match_assert(THIS_FILE, 1922, nm>=0);
+					if (abs(w[nm]) + anorm == anorm)
+					{
+						break;
+					}
+				}
+				if (flag)
+				{
+					c = 0.0;
+					s = 1.0;
+					for (i = l; i <= k; i++)
+					{
+						f = s * rv1[i];
+						rv1[i] = c * rv1[i];
+						if (abs(f) + anorm == anorm)
+						{
+							break;
+						}
+						g = w[i];
+						h = nr_pythag(f, g);
+						w[i] = h;
+						match_assert(THIS_FILE, 1935, h!=0);
+						h = 1.0 / h;
+						c = g * h;
+						s = -f * h;
+						for (j = 0; j < m; j++)
+						{
+							match_assert(THIS_FILE, 1940, nm>=0);
+							y = a[j][nm];
+							z = a[j][i];
+							a[j][nm] = y * c + z * s;
+							a[j][i] = z * c - y * s;
+						}
+					}
+				}
+				z = w[k];
+				if (l == k)
+				{
+					/* converged: make the singular value nonnegative */
+					if (z < 0.0)
+					{
+						w[k] = -z;
+						for (j = 0; j < n; j++)
+						{
+							v[j][k] = -v[j][k];
+						}
+					}
+					break;
+				}
+				if (its == k_maximum_svd_iterations - 1)
+				{
+					return false;
+				}
+
+				/* shift from the bottom 2x2 minor */
+				x = w[l];
+				nm = k - 1;
+				match_assert(THIS_FILE, 1965, nm>=0);
+				y = w[nm];
+				g = rv1[nm];
+				h = rv1[k];
+				match_assert(THIS_FILE, 1969, h*y != 0);
+				double denominator = 2.0 * h * y;
+				f = ((y - z) * (y + z) + (g - h) * (g + h)) / denominator;
+				g = nr_pythag(f, 1.0);
+				f = ((x - z) * (x + z) + h * ((y / (f + SIGN(g, f))) - h)) / x;
+
+				/* next QR transformation */
+				c = s = 1.0;
+				for (j = l; j <= nm; j++)
+				{
+					i = j + 1;
+					g = rv1[i];
+					y = w[i];
+					h = s * g;
+					g = c * g;
+					z = nr_pythag(f, h);
+					match_assert(THIS_FILE, 1982, z!=0);
+					rv1[j] = z;
+					c = f / z;
+					s = h / z;
+					f = x * c + g * s;
+					g = g * c - x * s;
+					h = y * s;
+					y *= c;
+					for (jj = 0; jj < n; jj++)
+					{
+						x = v[jj][j];
+						z = v[jj][i];
+						v[jj][j] = x * c + z * s;
+						v[jj][i] = z * c - x * s;
+					}
+					z = nr_pythag(f, h);
+					w[j] = z;
+					bool rotation_defined = z != 0.0;
+
+					if (rotation_defined)
+					{
+						z = 1.0 / z;
+						c = f * z;
+						s = h * z;
+					}
+					f = c * g + s * y;
+					x = c * y - s * g;
+					for (jj = 0; jj < m; jj++)
+					{
+						y = a[jj][j];
+						z = a[jj][i];
+						a[jj][j] = y * c + z * s;
+						a[jj][i] = z * c - y * s;
+					}
+				}
+				rv1[l] = 0.0;
+				rv1[k] = f;
+				w[k] = x;
+			}
+		}
+	}
+
+	csmemcpy(out_singular_values, w, column_count * sizeof(double));
+	{
+		long row;
+
+		for (row = 0; row < row_count; row++)
+		{
+			csmemcpy(&out_range_basis_matrix[row * column_count], a[row], column_count * sizeof(double));
+		}
+		for (row = 0; row < column_count; row++)
+		{
+			csmemcpy(&out_nullspace_basis_matrix[row * column_count], v[row], column_count * sizeof(double));
+		}
+	}
+
+	return true;
+}
+
+static double nr_pythag(double a, double b)
+{
+	double absa = abs(a);
+	double absb = abs(b);
+
+	if (absa > absb)
+	{
+		return absa * sqrt(1.0 + SQR(absb / absa));
+	}
+	else
+	{
+		return absb == 0.0 ? 0.0 : absb * sqrt(1.0 + SQR(absa / absb));
 	}
 }
