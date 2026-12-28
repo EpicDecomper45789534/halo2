@@ -51,6 +51,7 @@ class hkVector4;
 class hkTransform;
 class hkMatrix3;
 class hkTransform;
+class hkQuaternion;
 struct s_motion_velocity_layout
 {
 	// Slot 6 returns the motion type for is_keyframed and should_backstep.
@@ -74,14 +75,40 @@ struct s_motion_velocity_layout
 	virtual void unknown_slot_80() = 0;
 	virtual void unknown_slot_88() = 0;
 	virtual void unknown_slot_90() = 0;
-	virtual void unknown_slot_98() = 0;
+	virtual void set_transform(hkTransform const &transform) = 0;
 	virtual void set_linear_velocity(hkVector4 const &velocity) = 0;
 	virtual void set_angular_velocity(hkVector4 const &velocity) = 0;
 	virtual void get_point_velocity(hkVector4 const &point, hkVector4 &result) const = 0;
+	virtual void unknown_slot_b8() = 0;
+	virtual void apply_point_impulse(hkVector4 const &impulse, hkVector4 const &point) = 0;
+	virtual void unknown_slot_c8() = 0;
+	virtual void unknown_slot_d0() = 0;
+	virtual void unknown_slot_d8() = 0;
+	virtual void apply_torque(hkVector4 const &torque) = 0;
+
+	real getMass() const
+	{
+		real const mass_inverse = inverse_mass;
+		real mass;
+		if (mass_inverse != 0.0f)
+		{
+			mass = 1.0f / mass_inverse;
+		}
+		else
+		{
+			mass = 0.0f;
+		}
+		return mass;
+	}
+
+	hkTransform const &getTransform() const
+	{
+		return reinterpret_cast<hkTransform const &>(transform);
+	}
 
 	byte unknown08[0x3C - 8];
 	real inverse_mass;
-	byte unknown40[0x10];
+	byte rotation[0x10];
 	byte linear_velocity[0x10];
 	byte angular_velocity[0x10];
 	byte unknown70[0x10];
@@ -94,11 +121,15 @@ static_assert(offsetof(s_motion_velocity_layout, inverse_mass) == 0x3C);
 static_assert(offsetof(s_motion_velocity_layout, linear_velocity) == 0x50);
 static_assert(offsetof(s_motion_velocity_layout, angular_velocity) == 0x60);
 
-class c_world_entity_listener;
+class hkEntityActivationListener;
+class hkCollisionListener;
 class hkShape;
 class hkPhantom;
+class hkPhantomOverlapListener;
 class hkConstraint;
+class hkEntity;
 class hkSimulationIsland;
+class hkWorld;
 class hkCollidable;
 class hkWorld;
 class hkWorldDeletionListener;
@@ -242,10 +273,45 @@ inline void havok_free_referenced_object(void *object, long memory_class)
 	g_visibility_query_memory->chunkFree(object, ((hkReferencedObject *)object)->memory_size_and_flags, memory_class);
 }
 
+/* What a phantom or a rigid body has in common, as far as it is used here. */
+class hkPhantom : public hkReferencedObject
+{
+public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_phantom)
+
+	void addPhantomOverlapListener(hkPhantomOverlapListener *listener);
+
+	bool isAddedToWorld() const
+	{
+		return m_world != NULL;
+	}
+
+private:
+	hkWorld *m_world;
+};
+
+enum
+{
+	k_havok_memory_class_deactivator = 0x26
+};
+
+class hkRigidBodyDeactivator : public hkReferencedObject
+{
+public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_deactivator)
+
+	virtual void unknown_slot_08() = 0;
+	virtual void unknown_slot_10() = 0;
+	virtual void unknown_slot_18() = 0;
+	virtual void unknown_slot_20() = 0;
+	virtual hkBool shouldDeactivateHighFrequency(hkEntity const *entity) = 0;
+	virtual hkBool shouldDeactivateLowFrequency(hkEntity const *entity) = 0;
+};
+
 class hkEntity : public hkReferencedObject
 {
 public:
-	byte unknown10[8];
+	hkWorld *world;
 	hkShape const *shape;
 	byte unknown20[0x58 - 0x20];
 	s_entity_property *properties;
@@ -258,11 +324,29 @@ public:
 
 	s_removed_property removeProperty(long key);
 	void addProperty(long key, s_entity_property_value value);
+
+	hkBool hasProperty(long key) const
+	{
+		hkBool result;
+		for (long i = 0; i < property_count; i++)
+		{
+			if (properties[i].key == key)
+			{
+				result.value = true;
+				return result;
+			}
+		}
+		result.value = false;
+		return result;
+	}
+
 	hkBool isActive() const;
 	void activate();
 	void forceDeactivate();
-	void addCollisionListener(c_world_entity_listener *listener);
-	void removeCollisionListener(c_world_entity_listener *listener);
+	void addEntityActivationListener(hkEntityActivationListener *listener);
+	void removeEntityActivationListener(hkEntityActivationListener *listener);
+	void addCollisionListener(hkCollisionListener *listener);
+	void removeCollisionListener(hkCollisionListener *listener);
 };
 
 class hkMaterial
@@ -308,6 +392,21 @@ class hkRigidBodyCinfo;
 class hkRigidBody : public hkEntity
 {
 public:
+	void setProcessContactCallbackDelay(int delay)
+	{
+		process_contact_callback_delay = (unsigned short)delay;
+	}
+
+	void setDeactivator(hkRigidBodyDeactivator *new_deactivator)
+	{
+		new_deactivator->addReference();
+		if (m_deactivator)
+		{
+			m_deactivator->removeReference();
+		}
+		m_deactivator = new_deactivator;
+	}
+
 	static void *operator new(size_t size)
 	{
 		return havok_allocate_referenced_object(size, k_havok_memory_class_entity);
@@ -320,24 +419,125 @@ public:
 
 	hkRigidBody(hkRigidBodyCinfo const &construction_info);
 
-	hkTransform const &getTransform() const
+	s_motion_velocity_layout *getRigidMotion() const
 	{
-		return *reinterpret_cast<hkTransform const *>(motion->transform);
+		return motion;
 	}
 
-	hkMaterial const &getMaterial() const
+	hkSimulationIsland *getSimulationIsland() const
 	{
-		return m_material;
+		return simulation_island;
 	}
 
-	long getMotionType() const
+	hkCollidable const *getCollidable() const
 	{
-		return motion->get_motion_type();
+		return reinterpret_cast<hkCollidable const *>(&shape);
 	}
 
 	hkBool isFixed() const
 	{
 		return hkBool(fixed != 0);
+	}
+
+	hkMotionType getMotionType() const
+	{
+		return (hkMotionType)motion->get_motion_type();
+	}
+
+	real getMass() const
+	{
+		return motion->getMass();
+	}
+
+	hkTransform const &getTransform() const
+	{
+		return motion->getTransform();
+	}
+
+	hkQuaternion const &getRotation() const
+	{
+		return reinterpret_cast<hkQuaternion const &>(motion->rotation);
+	}
+
+	hkVector4 const &getPosition() const
+	{
+		return reinterpret_cast<hkVector4 const &>(motion->position);
+	}
+
+	hkVector4 const &getCenterOfMassInWorld() const
+	{
+		return reinterpret_cast<hkVector4 const &>(motion->center_of_mass);
+	}
+
+	hkVector4 const &getLinearVelocity() const
+	{
+		return reinterpret_cast<hkVector4 const &>(motion->linear_velocity);
+	}
+
+	hkVector4 const &getAngularVelocity() const
+	{
+		return reinterpret_cast<hkVector4 const &>(motion->angular_velocity);
+	}
+
+	void getPointVelocity(hkVector4 const &point, hkVector4 &velocity) const
+	{
+		motion->get_point_velocity(point, velocity);
+	}
+
+	void getInertiaLocal(hkMatrix3 &inertia) const
+	{
+		motion->get_inertia_local(inertia);
+	}
+
+	void getInertiaInvLocal(hkMatrix3 &inertia) const
+	{
+		motion->get_inverse_inertia_local(inertia);
+	}
+
+	void setLinearVelocity(hkVector4 const &velocity)
+	{
+		activateIfInWorld();
+		motion->set_linear_velocity(velocity);
+	}
+
+	void setAngularVelocity(hkVector4 const &velocity)
+	{
+		activateIfInWorld();
+		motion->set_angular_velocity(velocity);
+	}
+
+	void activateIfInWorld()
+	{
+		if (!isActive().value && simulation_island)
+		{
+			activate();
+		}
+	}
+
+	void setTransform(hkTransform const &transform)
+	{
+		activateIfInWorld();
+		if (!fixed || !world)
+		{
+			motion->set_transform(transform);
+		}
+	}
+
+	void applyPointImpulse(hkVector4 const &impulse, hkVector4 const &point)
+	{
+		activateIfInWorld();
+		motion->apply_point_impulse(impulse, point);
+	}
+
+	void applyTorque(hkVector4 const &torque)
+	{
+		activateIfInWorld();
+		motion->apply_torque(torque);
+	}
+
+	hkMaterial const &getMaterial() const
+	{
+		return m_material;
 	}
 
 	hkRigidBodyDeactivator *getDeactivator() const
@@ -350,7 +550,9 @@ public:
 
 	hkMaterial m_material;
 	hkRigidBodyDeactivator *m_deactivator;
-	byte unknown98[0xF8 - 0x98];
+	byte unknown98[0x9C - 0x98];
+	unsigned short process_contact_callback_delay;
+	byte unknown9E[0xF8 - 0x9E];
 };
 static_assert(sizeof(hkRigidBody) == 0xF8);
 
@@ -422,6 +624,11 @@ public:
 	hkCdBody const *parent;
 
 	hkCollidable const *getRootCollidable() const;
+
+	hkShape const *getShape() const
+	{
+		return shape;
+	}
 
 	// The transform is a part of the motion state.
 	hkTransform const &getTransform() const
@@ -504,12 +711,27 @@ struct hkContactPointRemovedEvent
 	hkEntity *callback_fired_from;
 };
 
+struct hkProcessCdPoint
+{
+	byte contact[0x20];
+	unsigned short contact_point_id;
+	byte unknown22[0x30 - 0x22];
+};
+static_assert(sizeof(hkProcessCdPoint) == 0x30);
+
+struct hkProcessCollisionOutput
+{
+	hkArray<hkProcessCdPoint> *contact_points;
+};
+
+class hkDynamicsContactMgr;
+
 struct hkContactProcessEvent
 {
-	void *unknown00;
+	hkDynamicsContactMgr *contact_manager;
 	hkCollidable const *collidable_a;
 	hkCollidable const *collidable_b;
-	void *unknown18;
+	hkProcessCollisionOutput *collision_result;
 	hkEntity *callback_fired_from;
 };
 static_assert(offsetof(hkContactPointRemovedEvent, callback_fired_from) == 0x20);

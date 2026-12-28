@@ -81,20 +81,12 @@ struct hkAabbPhantomCinfo : public hkPhantomCinfo
 };
 static_assert(sizeof(hkAabbPhantomCinfo) == 0x50);
 
-class hkPhantom : public hkReferencedObject
-{
-public:
-	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_phantom)
-
-	void addPhantomOverlapListener(hkPhantomOverlapListener *listener);
-};
-
 class hkAabbPhantom : public hkPhantom
 {
 public:
 	hkAabbPhantom(hkAabbPhantomCinfo const &info);
 
-	byte unknown10[0x90 - 0x10];
+	byte unknown18[0x90 - 0x18];
 	hkAabb m_aabb;
 	hkArray<hkCollidable *> m_overlapping_collidables;
 };

@@ -54,11 +54,6 @@ static_assert(offsetof(s_hk_shape_base, reference_count) == 0xA);
 static_assert(offsetof(s_hk_shape_base, m_userData) == 0x10);
 static_assert(sizeof(s_hk_shape_base) == 0x18);
 
-inline long hkShape::getUserData() const
-{
-	return reinterpret_cast<s_hk_shape_base const *>(this)->m_userData;
-}
-
 inline void hkShape::setUserData(long data)
 {
 	reinterpret_cast<s_hk_shape_base *>(this)->m_userData = data;

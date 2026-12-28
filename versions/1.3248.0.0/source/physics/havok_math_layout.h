@@ -23,13 +23,3 @@ struct s_transform_storage
 static_assert(sizeof(s_vector_storage) == 0x10);
 static_assert(sizeof(s_matrix_storage) == 0x30);
 static_assert(sizeof(s_transform_storage) == 0x40);
-
-static real motion_mass(real inverse_mass)
-{
-	real mass = 0.0f;
-	if (inverse_mass != 0.0f)
-	{
-		mass = 1.0f / inverse_mass;
-	}
-	return mass;
-}

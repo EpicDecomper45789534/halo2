@@ -39,6 +39,16 @@ public:
 		return m_entity_b;
 	}
 
+	hkRigidBody *getRigidBodyA() const
+	{
+		return static_cast<hkRigidBody *>(m_entity_a);
+	}
+
+	hkRigidBody *getRigidBodyB() const
+	{
+		return static_cast<hkRigidBody *>(m_entity_b);
+	}
+
 private:
 	byte unknown08[0x10];
 	hkEntity *m_entity_a;
@@ -78,6 +88,7 @@ class hkLimitedHingeConstraint : public s_havok_library_constraint_layout
 {
 public:
 	hkLimitedHingeConstraint(hkLimitedHingeConstraintCinfo const &construction_info);
+	void getCinfo(hkLimitedHingeConstraintCinfo &construction_info) const;
 
 	byte unknown28[0xe8 - 0x28];
 	real m_minAngularLimit;
@@ -94,6 +105,7 @@ class hkRagdollConstraint : public s_havok_library_constraint_layout
 {
 public:
 	hkRagdollConstraint(hkRagdollConstraintCinfo const &construction_info);
+	void getCinfo(hkRagdollConstraintCinfo &construction_info) const;
 
 	byte unknown28[0xa0 - 0x28];
 	real m_coneMinAngularLimit;
@@ -117,6 +129,7 @@ class hkHingeConstraint : public s_havok_library_constraint_layout
 {
 public:
 	hkHingeConstraint(hkHingeConstraintCinfo const &construction_info);
+	void getCinfo(hkHingeConstraintCinfo &construction_info) const;
 
 private:
 	byte unknown28[0xC0 - 0x28];
@@ -127,6 +140,7 @@ class hkStiffSpringConstraint : public s_havok_library_constraint_layout
 {
 public:
 	hkStiffSpringConstraint(hkStiffSpringConstraintCinfo const &construction_info);
+	void getCinfo(hkStiffSpringConstraintCinfo &construction_info) const;
 
 private:
 	byte unknown28[0x70 - 0x28];
@@ -137,6 +151,7 @@ class hkBallAndSocketConstraint : public s_havok_library_constraint_layout
 {
 public:
 	hkBallAndSocketConstraint(hkBallAndSocketConstraintCinfo const &construction_info);
+	void getCinfo(hkBallAndSocketConstraintCinfo &construction_info) const;
 
 private:
 	byte unknown28[0x80 - 0x28];
@@ -147,6 +162,7 @@ class hkPrismaticConstraint : public s_havok_library_constraint_layout
 {
 public:
 	hkPrismaticConstraint(hkPrismaticConstraintCinfo const &construction_info);
+	void getCinfo(hkPrismaticConstraintCinfo &construction_info) const;
 
 private:
 	byte unknown28[0x110 - 0x28];

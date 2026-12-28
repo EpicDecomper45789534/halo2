@@ -117,6 +117,7 @@ public:
 private:
 	friend class c_havok_component;
 
+	void update_contact_point_properties(hkContactPointProperties *properties, long havok_component_index);
 	c_havok_contact_point(unsigned short contact_point_id, real inverse_mass_scale, unsigned int environment_shape_key, long surface_index, hkRigidBody *rigid_body_a, hkRigidBody *rigid_body_b, long contact_object_index, byte surface_flags, real friction, real restitution, c_global_material_type global_material_type_a, c_global_material_type global_material_type_b);
 
 	long m_impact_datum_index;
@@ -148,6 +149,11 @@ class c_runtime_node_to_physics_model_rigid_body_index_mapping;
 enum hkMotionType;
 
 class hkRigidBody;
+class hkVector4;
+struct hkContactPointRemovedEvent;
+struct hkContactProcessEvent;
+struct s_physics_model_instance;
+class hkCollidable;
 class hkSimpleShapePhantom;
 class hkAabbPhantom;
 class hkCollidable;
@@ -163,6 +169,8 @@ struct hkContactProcessEvent;
 class c_havok_component
 {
 public:
+	class c_constraint;
+
 	enum e_conveyor_belt_state
 	{
 		_conveyor_belt_state_none = 0,
@@ -181,9 +189,8 @@ public:
 	long calculate_rigid_body_index_from_node_index(long node_index);
 	void set_rigid_body_simulation_island_flag(long rigid_body_index, long flag, bool value);
 	void rigid_body_apply_acceleration(long rigid_body_index, real_vector3d const *acceleration);
-	void rigid_body_apply_acceleration_at_point(long rigid_body_index, real_point3d const *point, real_vector3d const *acceleration);
-	void update_rigid_body_conveyor_belt_state(long rigid_body_index);
 	void rigid_body_apply_angular_acceleration(long rigid_body_index, real_vector3d const *angular_acceleration);
+	void rigid_body_apply_acceleration_at_point(long rigid_body_index, real_point3d const *point, real_vector3d const *acceleration);
 	real rigid_body_calculate_radius(long rigid_body_index);
 	void scale_constraint_limits(long constraint_index, real scale);
 	long get_rigid_body_count() const
@@ -220,15 +227,20 @@ public:
 	enum { k_maximum_havok_component_count = 512 };
 	friend void havok_object_rebuild(long object_index, long flags);
 	void align_rigid_bodies_to_object_tranform(long havok_component_index);
-	bool has_phantom_transform() const
-	{
-		return TEST_BIT(m_flags, _has_phantom_transform_bit);
-	}
-
 	bool const records_contact_points() const
 	{
 		match_assert(HAVOK_COMPONENT_H, 768, TEST_BIT(m_flags, _records_contact_points_bit));
 		return TEST_BIT(m_flags, _records_contact_points_bit);
+	}
+
+	bool const ignores_gravity() const
+	{
+		return TEST_BIT(m_flags, _ignores_gravity_bit);
+	}
+
+	bool has_phantom_transform() const
+	{
+		return TEST_BIT(m_flags, _has_phantom_transform_bit);
 	}
 
 	bool const is_outside_broadphase() const
@@ -362,6 +374,17 @@ public:
 		return impact_array_impact_get(m_impact_array_index, impact_index);
 	}
 
+	c_constraint *get_constraint(long constraint_index)
+	{
+		match_assert(HAVOK_COMPONENT_H, 685, m_constraints[constraint_index].get_constraint()!=NULL);
+		return &m_constraints[constraint_index];
+	}
+
+	long get_constraint_impact_datum_index(long constraint_index)
+	{
+		return m_constraints[constraint_index].get_constraint_impact_datum_index();
+	}
+
 	long get_constraint_count() const
 	{
 		return m_constraints.getSize();
@@ -411,8 +434,7 @@ public:
 	void move_aabb_phantom(real_matrix4x3 const *matrix, real_rectangle3d const *aabb);
 	void clear_rigid_bodies();
 	void get_rigid_body_linear_velocity(long rigid_body_index, real_vector3d *linear_velocity);
-	void get_rigid_body_conveyor_belt_velocity(long rigid_body_index, real_vector3d *conveyor_belt_velocity);
-	__declspec(noinline) void get_rigid_body_angular_velocity(long rigid_body_index, real_vector3d *angular_velocity);
+	void get_rigid_body_angular_velocity(long rigid_body_index, real_vector3d *angular_velocity);
 	void get_rigid_body_world_center_of_mass(long rigid_body_index, real_point3d *center_of_mass);
 	void set_rigid_body_transform(long rigid_body_index, real_matrix4x3 const *matrix);
 	void set_rigid_body_linear_velocity(long rigid_body_index, real_vector3d const *linear_velocity);
@@ -462,13 +484,17 @@ public:
 	bool rigid_body_plays_impact_effects(long rigid_body_index);
 	real_vector3d const *get_rigid_body_pre_simulation_angular_velocity(long rigid_body_index);
 	real_point3d const *get_rigid_body_pre_simulation_position(long rigid_body_index);
+	void get_body_in_phantom(long body_index, long *body_object_index, long *body_rigid_body_index, long *body_physics_model_material_index);
+	void get_rigid_body_orientation(long rigid_body_index, real_orientation *orientation);
+	void get_rigid_body_conveyor_belt_velocity(long rigid_body_index, real_vector3d *conveyor_belt_velocity);
+	void update_rigid_body_conveyor_belt_state(long rigid_body_index);
 	real get_rigid_body_mass(long rigid_body_index);
 	real_vector3d const *get_rigid_body_pre_simulation_linear_velocity(long rigid_body_index);
 
 private:
 	class c_rigid_body;
-	class c_constraint;
 
+	friend class c_havok_contact_point;
 	friend class c_character_physics_component;
 	friend long havok_component_new(long object_index);
 	friend void havok_component_construct_rigid_bodies(long havok_component_index);
@@ -550,12 +576,11 @@ private:
 	void clear_contact_points();
 	void set_rigid_body_transform_internal(long rigid_body_index, hkTransform const *transform);
 	bool rigid_body_is_shape_current_shape(long rigid_body_index, hkShape const *shape);
-	hkRigidBody *get_rigid_body(long rigid_body_index);
 
-	c_constraint *get_constraint(long constraint_index)
+	hkRigidBody *get_rigid_body(long rigid_body_index)
 	{
-		match_assert(HAVOK_COMPONENT_H, 685, m_constraints[constraint_index].get_constraint()!=NULL);
-		return &m_constraints[constraint_index];
+		match_assert(HAVOK_COMPONENT_H, 654, m_havok_rigid_bodies[rigid_body_index].get_rigid_body()!=NULL);
+		return m_havok_rigid_bodies[rigid_body_index].get_rigid_body();
 	}
 
 	class c_rigid_body
@@ -577,6 +602,13 @@ private:
 		{
 			return (e_conveyor_belt_state)m_conveyor_belt_state;
 		}
+
+		hkVector4 const *get_conveyor_belt_velocity() const
+		{
+			return reinterpret_cast<hkVector4 const *>(m_conveyor_belt_velocity);
+		}
+
+		void update_conveyor_belt_state(long rigid_body_index, c_havok_component *havok_component);
 
 		long get_physics_model_rigid_body_index_count() const
 		{
@@ -667,6 +699,7 @@ private:
 			m_impact_datum_index = impact_datum_index;
 		}
 
+		void render_debug();
 		long get_result_count();
 		real get_result(long result_index);
 
