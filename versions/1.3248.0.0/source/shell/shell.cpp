@@ -607,7 +607,7 @@ struct s_shell_host
 	virtual void unknown31();
 	virtual void get_video_settings(void *settings);
 	virtual void get_audio_settings(void *settings);
-	virtual void unknown34();
+	virtual struct s_shell_player_settings const *get_player_settings(unsigned __int64 identifier);
 	virtual void unknown35();
 	virtual void unknown36();
 	virtual void unknown37();
@@ -624,6 +624,74 @@ struct s_shell_host
 	virtual void unknown48();
 	virtual void unknown49();
 	virtual void get_map_name(s_halo_guid const *map_id, char *buffer, long buffer_size);
+	virtual void unknown51();
+	virtual void unknown52();
+	virtual void unknown53();
+	virtual void unknown54();
+	virtual void unknown55();
+	virtual void unknown56();
+	virtual void unknown57();
+	virtual void unknown58();
+	virtual void unknown59();
+	virtual void unknown60();
+	virtual void unknown61();
+	virtual void unknown62();
+	virtual void unknown63();
+	virtual void unknown64();
+	virtual void unknown65();
+	virtual void unknown66();
+	virtual void unknown67();
+	virtual void unknown68();
+	virtual void unknown69();
+	virtual void unknown70();
+	virtual void unknown71();
+	virtual void unknown72();
+	virtual void unknown73();
+	virtual void unknown74();
+	virtual void unknown75();
+	virtual void unknown76();
+	virtual void unknown77();
+	virtual void unknown78();
+	virtual void unknown79();
+	virtual void unknown80();
+	virtual void unknown81();
+	virtual void unknown82();
+	virtual void unknown83();
+	virtual void unknown84();
+	virtual void unknown85();
+	virtual void unknown86();
+	virtual void unknown87();
+	virtual bool get_player_name(unsigned __int64 *identifier, wchar_t *name, size_t name_size, long controller_index);
+	virtual void unknown89();
+	virtual void unknown90();
+	virtual void unknown91();
+	virtual void unknown92();
+	virtual void unknown93();
+	virtual void unknown94();
+	virtual void unknown95();
+	virtual void unknown96();
+	virtual void unknown97();
+	virtual void unknown98();
+	virtual void unknown99();
+	virtual void unknown100();
+	virtual void unknown101();
+	virtual void unknown102();
+	virtual void unknown103();
+	virtual void unknown104();
+	virtual void unknown105();
+	virtual void unknown106();
+	virtual void unknown107();
+	virtual void unknown108();
+	virtual void unknown109();
+	virtual void unknown110();
+	virtual void unknown111();
+	virtual void unknown112();
+	virtual void unknown113();
+	virtual void unknown114();
+	virtual void unknown115();
+	virtual void unknown116();
+	virtual void unknown117();
+	virtual byte unknown118(unsigned __int64 identifier);
 };
 
 static s_shell_host *shell_host(void)
@@ -1236,7 +1304,7 @@ inline e_controller_index next_controller(e_controller_index controller_index)
 }
 
 long input_abstraction_get_button_frames(e_controller_index controller, long button);
-short virtual_code_to_key_code(byte code);
+short virtual_code_to_key_code(word code);
 
 enum
 {
@@ -1252,11 +1320,11 @@ bool shell_button_held(void)
 /* the colors of a player are numbers from 489 on in the shell */
 long shell_translate_color(long color)
 {
-	long index = color - k_shell_first_color;
+	long index = 0;
 
-	if (index < 0 || index >= k_shell_color_count)
+	if (color >= k_shell_first_color && color < k_shell_first_color + k_shell_color_count)
 	{
-		index = 0;
+		index = color - k_shell_first_color;
 	}
 
 	return index;
@@ -1277,7 +1345,7 @@ void shell_translate_key(word code, long *device, short *key)
 	else
 	{
 		*device = 1;
-		*key = virtual_code_to_key_code((byte)code);
+		*key = virtual_code_to_key_code(code);
 	}
 }
 
@@ -2368,15 +2436,75 @@ struct s_shell_player_triplet
 	s_shell_player_triplet() throw();
 };
 
+struct s_shell_service_tag
+{
+	wchar_t characters[4];
+};
+
+struct s_shell_training_data
+{
+	dword data[8];
+};
+
+/* the keys of an action; the names are ours */
+struct s_shell_key_binding
+{
+	byte action;
+	byte unknown01[3];
+	long keys[5];
+};
+
 struct s_shell_player_settings
 {
-	byte unknown000[0x14];
+	byte subtitles;
+	byte unknown001[0x13];
 	long camera_fov;
 	long vehicle_fov;
 	byte crosshair_centered;
-	byte unknown01D[0x23];
+	bool invert_look;
+	bool mouse_invert_look;
+	bool vibration_disabled;
+	byte unknown020;
+	bool flight_invert_look;
+	bool unknown022;
+	bool autolevel;
+	bool unknown024;
+	bool unknown025;
+	bool hold_to_zoom;
+	byte unknown027[0x11];
+	bool elite;
+	bool letterbox;
+	byte unknown03A[6];
 	s_shell_player_sub_settings sub_settings[1]; /* the calls of its constructor are those of an array */
-	byte unknown1AC[0xA78 - 0x1AC];
+	s_shell_service_tag service_tag;
+	byte unknown1B4;
+	byte look_sensitivity_y;
+	byte look_sensitivity;
+	byte unknown1B7;
+	float axial_dead_zone;
+	float radial_dead_zone;
+	dword unknown1C0;
+	dword unknown1C4;
+	byte button_preset;
+	byte joystick_preset;
+	byte unknown1CA;
+	byte unknown1CB[0xC];
+	bool unknown1D7;
+	byte unknown1D8;
+	byte unknown1D9;
+	bool unknown1DA;
+	bool unknown1DB;
+	byte unknown1DC[3];
+	byte draw_names_in_default_color;
+	byte unknown1E0[0x130];
+	s_shell_training_data training;
+	byte unknown330[0xFC];
+	s_shell_key_binding key_bindings[66];
+	float master_volume;
+	float music_volume;
+	float sfx_volume;
+	byte unknownA68[0xC];
+	float brightness;
 	s_shell_player_triplet triplets[5];
 	long unknownAB4;
 	float unknownAB8;
@@ -3813,4 +3941,356 @@ void shell_network_session_membership_updated(void)
 			}
 		}
 	}
+}
+
+/* s_player_profile of the game with its settings, as far as the shell fills it in */
+struct s_controller_settings_control
+{
+	bool add_button(long device, long button, long msec_held, bool return_value_handled);
+
+	long button_count;
+	struct
+	{
+		long device;
+		long button;
+		long modifier;
+	} buttons[5];
+};
+
+struct s_shell_loaded_profile
+{
+	long version;
+	dword flags;
+	wchar_t name[32];
+	byte unknown48[0x290];
+	short unknown2D8;
+	byte draw_names_in_default_color;
+	byte unknown2DB[0x11];
+	dword controller_flags;
+	byte button_preset;
+	byte joystick_preset;
+	byte look_sensitivity;
+	byte look_sensitivity_y;
+	byte unknown2F4;
+	byte unknown2F5[3];
+	float axial_dead_zone;
+	float radial_dead_zone;
+	dword unknown300;
+	dword unknown304;
+	byte unknown308;
+	byte mouse_look_sensitivity;
+	byte keyboard_preset;
+	byte unknown30B;
+	s_controller_settings_control controls[60];
+	byte unknown120C;
+	byte unknown120D[0xF];
+	char change_colors[4];
+	char character_type;
+	byte foreground_emblem_index;
+	byte unknown1222[4];
+	short pose;
+	long unknown1228;
+	s_shell_training_data training;
+	byte appear_offline;
+	byte subtitle_setting;
+	byte unknown124E[2];
+	s_shell_service_tag service_tag;
+	byte unknown1258[0x84];
+};
+static_assert(sizeof(s_shell_loaded_profile) == 0x12DC, "s_shell_loaded_profile");
+
+extern bool g_rasterizer_letterbox;
+void rasterizer_settings_set_brightness(long const *brightness);
+void platform_sound_set_master_volume(float volume);
+void platform_sound_set_music_volume(float volume);
+void platform_sound_set_sfx_volume(float volume);
+
+/* the control of an action of the shell; NONE for those that are handled below or not at all */
+static unsigned long const k_shell_action_controls[66] =
+{
+	0, 3, -1, 46, 4, 5, 6, 7, 10, 13, 14, 15, 16, -1, -1, 21, 48, 49, 50, 51, 33, 2,
+	1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+	-1, -1, -1, -1, -1, 22, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 32, -1, -1, 6, -1
+};
+
+static inline void shell_flags_set(dword &flags, long bit, bool value)
+{
+	if (value)
+	{
+		flags |= FLAG(bit);
+	}
+	else
+	{
+		flags &= ~FLAG(bit);
+	}
+}
+
+/* turns the settings that the shell keeps for a player into a profile of the game */
+bool shell_load_player_profile(e_controller_index controller, s_player_profile *player_profile)
+{
+	s_shell_loaded_profile *profile = (s_shell_loaded_profile *)player_profile;
+	memset(profile, 0, sizeof(*profile));
+
+	unsigned __int64 identifier = 0;
+	wchar_t name[32];
+
+	s_shell_host *host = shell_host();
+	if (host->get_player_name(&identifier, name, sizeof(name), controller))
+	{
+		s_shell_player_settings const *settings = host->get_player_settings(identifier);
+
+		memcpy(&g_shell_player_settings[controller], settings, sizeof(g_shell_player_settings[controller]));
+		wcsncpy_s(profile->name, 32, name, (size_t)-1);
+		profile->draw_names_in_default_color = settings->draw_names_in_default_color;
+		profile->service_tag = settings->service_tag;
+		profile->change_colors[0] = (char)PIN(shell_translate_color(settings->sub_settings[0].values[22]), NONE, 17);
+		profile->change_colors[1] = (char)PIN(shell_translate_color(settings->sub_settings[0].values[23]), NONE, 17);
+		profile->character_type = settings->elite ? 3 : 2;
+		if (settings->elite)
+		{
+			if (settings->sub_settings[0].values[26] != NONE)
+			{
+				profile->pose = (short)settings->sub_settings[0].values[26];
+			}
+			else
+			{
+				profile->pose = 0;
+			}
+		}
+		else
+		{
+			if (settings->sub_settings[0].values[25] != NONE)
+			{
+				profile->pose = (short)settings->sub_settings[0].values[25];
+			}
+			else
+			{
+				profile->pose = 0;
+			}
+		}
+		profile->foreground_emblem_index = 1;
+		profile->change_colors[2] = 1;
+		profile->change_colors[3] = 1;
+		profile->training = settings->training;
+
+		shell_flags_set(profile->controller_flags, 0, settings->invert_look);
+		shell_flags_set(profile->controller_flags, 3, settings->flight_invert_look);
+		shell_flags_set(profile->controller_flags, 4, settings->unknown022);
+		shell_flags_set(profile->controller_flags, 2, settings->vibration_disabled);
+		shell_flags_set(profile->controller_flags, 5, settings->autolevel);
+		shell_flags_set(profile->controller_flags, 9, settings->hold_to_zoom);
+		shell_flags_set(profile->controller_flags, 10, settings->unknown024);
+		shell_flags_set(profile->controller_flags, 14, settings->unknown025);
+		shell_flags_set(profile->controller_flags, 1, settings->mouse_invert_look);
+		shell_flags_set(profile->controller_flags, 7, !settings->unknown1DA);
+		shell_flags_set(profile->controller_flags, 8, settings->unknown1DB);
+
+		switch (settings->subtitles)
+		{
+		case 0:
+			profile->subtitle_setting = 0;
+			break;
+		case 2:
+			profile->subtitle_setting = 1;
+			break;
+		default:
+			profile->subtitle_setting = 2;
+			break;
+		}
+
+		profile->look_sensitivity = (unsigned long)settings->look_sensitivity + 1 < 1 ? 1 :
+			(unsigned long)settings->look_sensitivity + 1 > 19 ? 19 :
+			settings->look_sensitivity + 1;
+		profile->look_sensitivity_y = (unsigned long)settings->look_sensitivity_y + 1 < 1 ? 1 :
+			(unsigned long)settings->look_sensitivity_y + 1 > 19 ? 19 :
+			settings->look_sensitivity_y + 1;
+		profile->unknown2F4 = MIN(settings->unknown1B7, 9);
+		profile->axial_dead_zone = PIN(settings->axial_dead_zone, 0.0f, 1.0f);
+		profile->radial_dead_zone = PIN(settings->radial_dead_zone, 0.0f, 1.0f);
+		profile->unknown308 = settings->unknown1D8;
+		profile->unknown300 = settings->unknown1C0;
+		profile->unknown304 = settings->unknown1C4;
+		profile->unknown120C = host->unknown118(identifier);
+		profile->mouse_look_sensitivity = 1;
+
+		switch (settings->button_preset)
+		{
+		case 2:
+			profile->button_preset = 2;
+			break;
+		case 3:
+			profile->button_preset = 3;
+			break;
+		case 9:
+			profile->button_preset = 4;
+			break;
+		case 10:
+			profile->button_preset = 5;
+			break;
+		case 11:
+			profile->button_preset = 6;
+			break;
+		case 12:
+			profile->button_preset = 7;
+			break;
+		case 13:
+			profile->button_preset = 8;
+			break;
+		default:
+			profile->button_preset = 0;
+			break;
+		}
+
+		switch (settings->joystick_preset)
+		{
+		case 1:
+			profile->joystick_preset = 1;
+			break;
+		case 2:
+			profile->joystick_preset = 2;
+			break;
+		case 3:
+			profile->joystick_preset = 3;
+			break;
+		default:
+			profile->joystick_preset = 0;
+			break;
+		}
+
+		switch (settings->unknown1CA)
+		{
+		case 0:
+			profile->controller_flags &= ~FLAG(11);
+			profile->controller_flags &= ~FLAG(12);
+			break;
+		case 1:
+			profile->controller_flags &= ~FLAG(12);
+			profile->controller_flags |= FLAG(11);
+			break;
+		case 2:
+			profile->controller_flags |= FLAG(11);
+			profile->controller_flags |= FLAG(12);
+			break;
+		}
+		shell_flags_set(profile->controller_flags, 13, settings->unknown1D7);
+
+		if (g_rasterizer_letterbox != settings->letterbox)
+		{
+			g_rasterizer_letterbox = settings->letterbox;
+			shell_apply_display_resolution();
+			shell_refresh_display_resolution();
+		}
+
+		s_controller_settings_control *controls = profile->controls;
+		memset(controls, 0, sizeof(profile->controls));
+
+		for (long binding_index = 0; binding_index < 66; binding_index++)
+		{
+			unsigned long control = k_shell_action_controls[settings->key_bindings[binding_index].action];
+
+			for (long key_index = 0; key_index < 5; key_index++)
+			{
+				bool bound = settings->key_bindings[binding_index].keys[key_index] && control != NONE;
+
+				if (bound)
+				{
+					long device;
+					short key;
+
+					shell_translate_key((word)settings->key_bindings[binding_index].keys[key_index], &device, &key);
+					controls[control].add_button(device, key, 0, false);
+				}
+			}
+		}
+
+		for (long key_index = 0; key_index < 5; key_index++)
+		{
+			controls[54].add_button(0, 10, 0, false);
+			controls[55].add_button(0, 11, 0, false);
+			controls[52].add_button(0, 8, 0, false);
+			controls[53].add_button(0, 9, 0, false);
+
+			if (settings->key_bindings[2].keys[key_index])
+			{
+				long key = virtual_code_to_key_code((word)settings->key_bindings[2].keys[key_index]);
+
+				controls[19].add_button(1, key, 0, false);
+				controls[36].add_button(1, key, 233, false);
+				controls[37].add_button(1, key, 233, false);
+				controls[38].add_button(1, key, 233, false);
+				controls[47].add_button(1, key, 0, false);
+				controls[39].add_button(1, key, 233, false);
+				controls[34].add_button(1, key, 0, false);
+				controls[35].add_button(1, key, 233, false);
+				controls[40].add_button(1, key, 233, false);
+				controls[41].add_button(1, key, 233, false);
+			}
+
+			long device;
+			short key;
+
+			if (settings->key_bindings[4].keys[key_index])
+			{
+				shell_translate_key((word)settings->key_bindings[4].keys[key_index], &device, &key);
+				controls[44].add_button(device, key, 0, false);
+				controls[45].add_button(device, key, 0, false);
+				controls[20].add_button(device, key, 0, false);
+			}
+			if (settings->key_bindings[13].keys[key_index])
+			{
+				shell_translate_key((word)settings->key_bindings[13].keys[key_index], &device, &key);
+				controls[42].add_button(device, key, 233, false);
+				controls[43].add_button(device, key, 233, false);
+			}
+			if (settings->key_bindings[8].keys[key_index])
+			{
+				shell_translate_key((word)settings->key_bindings[8].keys[key_index], &device, &key);
+				controls[23].add_button(device, key, 0, false);
+				controls[24].add_button(device, key, 0, false);
+			}
+			if (settings->key_bindings[49].keys[key_index])
+			{
+				shell_translate_key((word)settings->key_bindings[49].keys[key_index], &device, &key);
+				controls[22].add_button(device, key, 0, false);
+			}
+			if (settings->key_bindings[24].keys[key_index])
+			{
+				shell_translate_key((word)settings->key_bindings[24].keys[key_index], &device, &key);
+				controls[25].add_button(device, key, 0, false);
+				controls[8].add_button(device, key, 0, false);
+				controls[9].add_button(device, key, 0, false);
+			}
+			if (settings->key_bindings[20].keys[key_index])
+			{
+				shell_translate_key((word)settings->key_bindings[20].keys[key_index], &device, &key);
+				controls[12].add_button(device, key, 0, false);
+			}
+		}
+
+		controls[27].add_button(1, 0x103, 0, false);
+		controls[26].add_button(1, 0x103, 0, false);
+		controls[30].add_button(1, 0x103, 0, false);
+		controls[11].add_button(1, 19, 0, false);
+		controls[11].add_button(1, 27, 0, false);
+		controls[28].add_button(0, 12, 0, false);
+		controls[29].add_button(0, 13, 0, false);
+
+		profile->keyboard_preset = 4;
+		profile->unknown2D8 = settings->unknown1B4;
+
+		if (controller == _controller0)
+		{
+			platform_sound_set_master_volume(settings->master_volume);
+			platform_sound_set_sfx_volume(settings->sfx_volume);
+			platform_sound_set_music_volume(settings->music_volume);
+		}
+
+		long brightness = (long)((settings->brightness + 1.0f) * 5.0f - 0.1f);
+		brightness = PIN(brightness, 0, 9);
+		rasterizer_settings_set_brightness(&brightness);
+
+		return true;
+	}
+
+	return false;
 }
