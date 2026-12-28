@@ -241,6 +241,10 @@ void c_particle_system::initialize_for_new_structure_bsp()
 	}
 }
 
+void c_particle_system::dispose_from_old_structure_bsp()
+{
+}
+
 long c_particle_system::create(c_particle_system_definition const *definition, long effect_index, long tag_definition_index, unsigned long definition_index, long event_index)
 {
 	c_mcc_profile_scope profile_scope_c_particle_system_create(L"c_particle_system_create");
@@ -867,6 +871,11 @@ void c_particle_system::remove_from_list(long *head, long *tail)
 	m_previous_sibling_index = NONE;
 }
 
+location const *c_particle_system::get_location() const
+{
+	return &m_location;
+}
+
 void c_particle_system::set_location(location const *location_ptr)
 {
 	match_assert(THIS_FILE, 957, location_ptr!=NULL);
@@ -879,6 +888,10 @@ void c_particle_system::set_location(location const *location_ptr)
 		attached_system->set_location(location_ptr);
 		attached_index = attached_system->get_next_sibling();
 	}
+}
+
+void c_particle_system::auto_start()
+{
 }
 
 void c_particle_system::add_attached_system(long particle_system_index)

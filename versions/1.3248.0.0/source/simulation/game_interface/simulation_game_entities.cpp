@@ -218,6 +218,34 @@ long simulation_entity_type_from_object_creation(long object_definition_index, b
 	return entity_type;
 }
 
+bool simulation_entity_indices_are_equivalent(long entity1_index, long entity2_index)
+{
+	return ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity1_index) == ENTITY_INDEX_TO_ABSOLUTE_INDEX(entity2_index);
+}
+
+/* the entity of a unit, an item or another object, not of the game engine */
+bool simulation_entity_is_object(long entity_index)
+{
+	bool is_object = false;
+
+	if (entity_index != NONE)
+	{
+		c_simulation_world *world = simulation_get_world();
+		if (world->is_distributed())
+		{
+			s_simulation_entity *entity = world->get_entity_database()->entity_try_and_get(entity_index);
+			if (entity)
+			{
+				long entity_type = entity->entity_type;
+
+				is_object = entity_type >= _simulation_entity_type_unit && entity_type <= _simulation_entity_type_device;
+			}
+		}
+	}
+
+	return is_object;
+}
+
 long simulation_entity_get_gamestate_index(long entity_index)
 {
 	long gamestate_index = NONE;

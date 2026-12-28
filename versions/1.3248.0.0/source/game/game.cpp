@@ -652,6 +652,12 @@ void game_create_players(void)
 	player_training_notify_players_created();
 }
 
+/* the names in the callers differ; by the alphabetical order it stands between game_options_setup_default_players and game_options_verify */
+bool game_options_valid(void)
+{
+	return game_globals && (game_globals->initializing || game_globals->map_active);
+}
+
 #pragma push_macro("memcmp")
 #undef memcmp
 bool game_options_verify(game_options const *options)

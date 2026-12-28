@@ -2174,12 +2174,15 @@ real spore_generate_growth_action(long colony_index, long spore_index, spore_gro
 			if (TEST_BIT(spore->flags, _spore_anchored_bit))
 			{
 				real_vector3d anchor_normal;
+				real_vector3d *normal = &anchor_normal;
 
 				spore_reconstruct_normal(spore->quantized_normal, &anchor_normal);
-				scale_vector3d(&anchor_normal, spread_distance, &offset_vector);
+				scale_vector3d(normal, spread_distance, &offset_vector);
 				if (collision_test_vector(_collision_test_for_colonies_flags, &spore->position, &offset_vector, NONE, NONE, &collision))
 				{
-					point_from_line3d(&spore->position, &offset_vector, 0.9f * collision.t, &spread_point);
+					real distance = 0.9f * collision.t;
+
+					point_from_line3d(&spore->position, &offset_vector, distance, &spread_point);
 				}
 				else
 				{
@@ -2242,13 +2245,14 @@ real spore_generate_growth_action(long colony_index, long spore_index, spore_gro
 				}
 				else
 				{
-					real magnitude = magnitude3d(&spread_vector);
+					real magnitude = (real)sqrt(magnitude_squared3d(&spread_vector));
 
 					point_from_line3d(&spread_point, &spread_vector, spread_distance / magnitude, &spore_action->position);
 					spore_action->midair_chain_count = spore->midair_chain_count + 1;
 				}
 
-				action_score = linear_ramp_pinned((real)spore_action->midair_chain_count, 1.0f, 0.8f, 10.0f, 0.25f) * growth_desire;
+				action_score = linear_ramp_pinned((real)spore_action->midair_chain_count, 1.0f, 0.8f, 10.0f, 0.25f);
+				action_score *= growth_desire;
 			}
 
 			if (colony->has_growth_target && !is_biomass)
@@ -2264,25 +2268,21 @@ real spore_generate_growth_action(long colony_index, long spore_index, spore_gro
 				{
 					real cosine = dot_product3d(&growth_target_vector, &spread_vector);
 
-					cosine /= sqrtf(magnitude_squared3d(&spread_vector) * target_distance_squared);
+					cosine /= sqrtf(magnitude_squared3d(&spread_vector) * magnitude_squared3d(&growth_target_vector));
 					action_score *= linear_ramp_pinned(cosine, -0.5f, 0.25f, 0.8f, 1.5f);
 				}
 			}
 
 			{
-				bool packing_biomass;
-				bool packing_anchored;
 				long ignore_spore_index = NONE;
-
-				packing_biomass = is_biomass;
-				packing_anchored = !is_biomass && TEST_BIT(spore_action->new_spore_flags, _spore_anchored_bit);
+				bool packing_anchored = !is_biomass && TEST_BIT(spore_action->new_spore_flags, _spore_anchored_bit);
 
 				if (!TEST_BIT(spore_action->new_spore_flags, _spore_anchored_bit))
 				{
 					ignore_spore_index = spore_index;
 				}
 
-				action_score *= spore_growth_handle_packing(&spore_action->position, packing_biomass, packing_anchored, ignore_spore_index);
+				action_score *= spore_growth_handle_packing(&spore_action->position, is_biomass, packing_anchored, ignore_spore_index);
 			}
 
 			if (debug_colonies_spread && action_score > 0.0f)

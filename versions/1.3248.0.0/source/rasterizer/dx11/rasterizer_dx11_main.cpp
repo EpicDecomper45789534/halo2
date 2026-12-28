@@ -1934,6 +1934,11 @@ void rasterizer_set_stencil_mode(short stencil_mode)
 	}
 }
 
+short rasterizer_get_stencil_mode(void)
+{
+	return current_stencil_mode;
+}
+
 void rasterizer_set_texture_stage_usage(long stage, long usage)
 {
 	rasterizer_submit_sampler_state(stage, D3DSAMP_MAXANISOTROPY, 1);

@@ -31,8 +31,8 @@ extern "C"
 void s_blf_header::setup(
 	long type,
 	long size,
-	short major,
-	short minor)
+	long major,
+	long minor)
 {
 	chunk_type = SWAP4((unsigned long)type);
 	chunk_size = SWAP4((unsigned long)size);

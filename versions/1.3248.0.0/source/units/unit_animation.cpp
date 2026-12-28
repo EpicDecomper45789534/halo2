@@ -94,6 +94,8 @@ bool enable_animation_interpolators = true;
 static real g_aim_screen_interp_on = 0.4f;
 static real g_aim_screen_interp_off = 0.2f;
 static e_interpolation_type g_aim_screen_interpolation_type = k_light_ease_in_out_interpolation;
+real slow_interpolation_aiming_velocity_maximum = 2.0f;
+real slow_interpolation_aiming_acceleration_maximum = 2.0f;
 static bool g_slow_interpolation_enabled = false;
 static bool g_slow_interpolation_light = false;
 static bool g_slow_interpolation_active = false;
@@ -1070,7 +1072,17 @@ void stop_slow_interpolation(void)
 	g_slow_interpolation_active = false;
 }
 
-static void start_slow_interpolation(void)
+/* what a unit may turn its aim at while the interpolation is slow; the names are ours */
+void slow_interpolation_get_aiming_maximums(real *aiming_velocity_maximum, real *aiming_acceleration_maximum)
+{
+	if (g_slow_interpolation_active)
+	{
+		*aiming_velocity_maximum = slow_interpolation_aiming_velocity_maximum;
+		*aiming_acceleration_maximum = slow_interpolation_aiming_acceleration_maximum;
+	}
+}
+
+void start_slow_interpolation(void)
 {
 	k_standard_interpolation_time = 0.8f;
 	k_short_interpolation_time = 0.8f;

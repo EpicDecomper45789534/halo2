@@ -4318,7 +4318,9 @@ void behavior_formation_control(long actor_index, behavior_state *data, joint_st
 					else
 					{
 						actor->orders.move.override_movement_direction = true;
-						set_real_vector3d(&actor->orders.move.override_movement_direction_vector, target_vector.i, target_vector.j, 0.0f);
+						actor->orders.move.override_movement_direction_vector.n[0] = target_vector.i;
+						actor->orders.move.override_movement_direction_vector.n[1] = target_vector.j;
+						actor->orders.move.override_movement_direction_vector.n[2] = 0.0f;
 					}
 				}
 			}

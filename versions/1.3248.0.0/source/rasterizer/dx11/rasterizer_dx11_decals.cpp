@@ -40,6 +40,14 @@ void rasterizer_shader_submit_reset(void);
 bool rasterizer_submit_stream_and_declaration(ID3D11Buffer *vertex_buffer, unsigned long stride, unsigned long offset, rasterizer_vertex_declaration const *declaration);
 #define global_d3d_device (*rasterizer_get_device_address())
 
+/* the loop has the compiler expand the setter in both of its users */
+#define SUBMIT_PIXEL_SHADER_CONSTANTS(index, values, count) \
+	do \
+	{ \
+		g_pixel_shader_constants.set(index, values, count); \
+	} \
+	while (0)
+
 enum
 {
 	D3DBLEND_ONE = 2,
@@ -54,6 +62,9 @@ enum
 	k_maximum_decal_vertices = 10240,
 	k_vertex_shader_input_constants = 192,
 	_rasterizer_global_vertex_shader_decal = 3,
+	_rasterizer_global_vertex_shader_effect,
+	VSH_CONSTANTS__INVERSE_XFORM_START_INDEX = 174,
+	VSH_CONSTANTS__INVERSE_XFORM_COUNT = 3,
 	_rasterizer_profile_decals = 43,
 	k_local_pixel_shader_count = 5
 };
@@ -427,7 +438,7 @@ void rasterizer_decals_begin(long layer)
 			rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_multiply], NULL, 0);
 
 			c0_register[0]= draw_layer == _decal_layer_double_multiply ? 0.5f : 1.0f;
-			g_pixel_shader_constants.set(0, c0_register, 1);
+			SUBMIT_PIXEL_SHADER_CONSTANTS(0, c0_register, 1);
 
 			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
 			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
@@ -471,6 +482,96 @@ void rasterizer_decals_begin(long layer)
 	{
 		error(_error_silent, "### ERROR rasterizer_decals_begin failed");
 	}
+}
+
+/* Sets up a decal layer without its vertices, for the vertices of effects. Nothing calls it; the name is a guess. */
+void rasterizer_decals_set_layer_states(long layer)
+{
+	rasterizer_shader_submit_reset();
+
+	rasterizer_set_target(global_rasterizer_state.rasterizer_target, 0, true);
+	rasterizer_set_texture(0, _bitmap_type_2d, _bitmap_usage_multiplicative, NONE, 0, 0.0f);
+
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPFILTER, D3DTEXF_LINEAR);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MIPMAPLODBIAS, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXMIPLEVEL, 0);
+	rasterizer_submit_sampler_state(0, D3DSAMP_MAXANISOTROPY, 1);
+
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+	rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
+
+	real depth_bias= rasterizer_debug_options.decal_depth_bias;
+	real depth_bias_slope_scale= rasterizer_debug_options.decal_depth_bias_slope_scale;
+
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_CCW);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_TRUE);
+	rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+	rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, *(DWORD *)&depth_bias);
+	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, *(DWORD *)&depth_bias_slope_scale);
+
+	real c0_register[4]= { 0.0f, 0.0f, 0.0f, 0.0f };
+
+	switch (layer)
+	{
+	case _decal_layer_lit_alpha_blend_prelight:
+	case _decal_layer_lit_alpha_blend:
+		rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_lit_alpha_blend], NULL, 0);
+
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+		rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ONE);
+		rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		break;
+	case _decal_layer_double_multiply:
+	case _decal_layer_multiply:
+		rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_multiply], NULL, 0);
+
+		c0_register[0]= layer == _decal_layer_double_multiply ? 0.5f : 1.0f;
+		SUBMIT_PIXEL_SHADER_CONSTANTS(0, c0_register, 1);
+
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+		rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_DESTCOLOR);
+		rasterizer_submit_renderstate(D3DRS_DESTBLEND, layer == _decal_layer_double_multiply ? D3DBLEND_SRCCOLOR : D3DBLEND_ZERO);
+		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		break;
+	case _decal_layer_max:
+		rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_max], NULL, 0);
+
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+		rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ONE);
+		rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_ONE);
+		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_MAX);
+		break;
+	case _decal_layer_add:
+		rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_add], NULL, 0);
+
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+		rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_ONE);
+		rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
+		break;
+	default:
+		rasterizer_get_context()->PSSetShader(local_pixel_shaders[_shader_decal_layer_error], NULL, 0);
+
+		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
+		break;
+	}
+
+	rasterizer_submit_global_vertex_shader(_rasterizer_global_vertex_shader_effect);
+
+	real_vector4d vsh_constants__inverse[VSH_CONSTANTS__INVERSE_XFORM_COUNT]=
+	{
+		{ 1.0f, 0.0f, 0.0f, 0.0f },
+		{ 0.0f, 1.0f, 0.0f, 0.0f },
+		{ 0.0f, 0.0f, 1.0f, 0.0f }
+	};
+
+	g_vertex_shader_constants.set(VSH_CONSTANTS__INVERSE_XFORM_START_INDEX, vsh_constants__inverse, VSH_CONSTANTS__INVERSE_XFORM_COUNT);
 }
 
 void rasterizer_decals_end(void)

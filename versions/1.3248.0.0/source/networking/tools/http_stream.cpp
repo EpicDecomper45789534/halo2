@@ -80,6 +80,11 @@ void c_http_stream::set_filename(char const *filename)
 	m_filename.set(filename);
 }
 
+void c_http_stream::clear_headers()
+{
+	m_extra_headers.clear();
+}
+
 void c_http_stream::add_header(char const *key, char const *value)
 {
 	match_assert(THIS_FILE, 121, key);
@@ -168,6 +173,11 @@ bool c_http_stream::read(byte *buffer, long buffer_max_length, long *bytes_read)
 		*bytes_read = position - buffer;
 	}
 	return success;
+}
+
+long c_http_stream::get_position()
+{
+	return m_overall_position;
 }
 
 void c_http_stream::set_position(long position)

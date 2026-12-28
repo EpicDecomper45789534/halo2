@@ -765,8 +765,8 @@ extern short const global_projection3d_inverse_mappings[3][2][3];
 
 /* ---------- inline code */
 
-/* Whether the vector helpers name the coordinates (v->i) or index them (v->n[0]) decides the order of operands in the functions that they are inlined into.
-   Named coordinates fit nearly everywhere; the few files that define REAL_MATH_COORDINATES_BY_INDEX need the other form, why is not known. */
+/* The vector helpers name the coordinates (v->i), they do not index them (v->n[0]): that decides the order of operands in the functions that they are inlined into.
+   The few files that define REAL_MATH_COORDINATES_BY_INDEX need the other form of three of them, why is not known. */
 
 inline real sine(real angle)
 {
@@ -848,32 +848,22 @@ inline void shade_vector3d(real_vector3d const *v0, real_vector3d const *v1, rea
 
 inline real_point2d *set_real_point2d(real_point2d *p, real x, real y)
 {
-	p->n[0] = x;
-	p->n[1] = y;
+	p->x = x;
+	p->y = y;
 	return p;
 }
 
 inline real_vector2d *set_real_vector2d(real_vector2d *v, real i, real j)
 {
-#ifdef REAL_MATH_COORDINATES_BY_INDEX
-	v->n[0] = i;
-	v->n[1] = j;
-#else
 	v->i = i;
 	v->j = j;
-#endif
 	return v;
 }
 
 inline real_point2d *point_from_line2d(real_point2d const *p, real_vector2d const *v, real t, real_point2d *result)
 {
-#ifdef REAL_MATH_COORDINATES_BY_INDEX
 	result->x = v->i * t + p->x;
 	result->y = v->j * t + p->y;
-#else
-	result->x = v->n[0] * t + p->x;
-	result->y = v->n[1] * t + p->y;
-#endif
 
 	return result;
 }
@@ -903,8 +893,8 @@ inline real_vector2d *add_vectors2d(real_vector2d const *v1, real_vector2d const
 
 inline real_vector2d *scale_vector2d(real_vector2d const *v, real c, real_vector2d *result)
 {
-	result->n[0] = c * v->n[0];
-	result->n[1] = c * v->n[1];
+	result->i = c * v->i;
+	result->j = c * v->j;
 	return result;
 }
 
@@ -967,11 +957,7 @@ inline real distance2d(real_point2d const *a, real_point2d const *b)
 
 inline real dot_product2d(real_vector2d const *a, real_vector2d const *b)
 {
-#ifdef REAL_MATH_COORDINATES_BY_INDEX
-	return a->n[0] * b->n[0] + a->n[1] * b->n[1];
-#else
 	return a->i * b->i + a->j * b->j;
-#endif
 }
 
 inline real cross_product2d(real_vector2d const *a, real_vector2d const *b)
@@ -981,13 +967,8 @@ inline real cross_product2d(real_vector2d const *a, real_vector2d const *b)
 
 inline real_vector2d *negate_vector2d(real_vector2d const *a, real_vector2d *result)
 {
-#ifdef REAL_MATH_COORDINATES_BY_INDEX
-	result->n[0] = -a->n[0];
-	result->n[1] = -a->n[1];
-#else
 	result->i = -a->i;
 	result->j = -a->j;
-#endif
 	return result;
 }
 
@@ -1087,17 +1068,17 @@ inline real_point3d *project_point2d(real_point2d const *p2d, real_plane3d const
 
 inline real_point3d *set_real_point3d(real_point3d *p, real x, real y, real z)
 {
-	p->n[0] = x;
-	p->n[1] = y;
-	p->n[2] = z;
+	p->x = x;
+	p->y = y;
+	p->z = z;
 	return p;
 }
 
 inline real_vector3d *set_real_vector3d(real_vector3d *v, real i, real j, real k)
 {
-	v->n[0] = i;
-	v->n[1] = j;
-	v->n[2] = k;
+	v->i = i;
+	v->j = j;
+	v->k = k;
 	return v;
 }
 
@@ -1218,9 +1199,9 @@ inline real distance3d(real_point3d const *a, real_point3d const *b)
 
 inline real_point3d *midpoint3d(real_point3d const *p0, real_point3d const *p1, real_point3d *result)
 {
-	result->n[0] = (p0->n[0] + p1->n[0]) * 0.5f;
-	result->n[1] = (p0->n[1] + p1->n[1]) * 0.5f;
-	result->n[2] = (p0->n[2] + p1->n[2]) * 0.5f;
+	result->x = (p0->x + p1->x) * 0.5f;
+	result->y = (p0->y + p1->y) * 0.5f;
+	result->z = (p0->z + p1->z) * 0.5f;
 	return result;
 }
 
@@ -1273,15 +1254,9 @@ inline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const 
 	match_header_line_base(1460);
 	match_assert(REAL_MATH_H, __LINE__Var + 1, a && b);
 
-#ifdef REAL_MATH_COORDINATES_BY_INDEX
-	result->n[0] = a->n[0] + b->n[0];
-	result->n[1] = a->n[1] + b->n[1];
-	result->n[2] = a->n[2] + b->n[2];
-#else
 	result->i = a->i + b->i;
 	result->j = a->j + b->j;
 	result->k = a->k + b->k;
-#endif
 	return result;
 }
 
@@ -1292,9 +1267,9 @@ inline real_vector3d *subtract_vectors3d(real_vector3d const *a, real_vector3d c
 	result->n[1] = a->n[1] - b->n[1];
 	result->n[2] = a->n[2] - b->n[2];
 #else
-	result->n[0] = a->n[0] - b->i;
-	result->n[1] = a->n[1] - b->j;
-	result->n[2] = a->n[2] - b->k;
+	result->i = a->i - b->i;
+	result->j = a->j - b->j;
+	result->k = a->k - b->k;
 #endif
 	return result;
 }

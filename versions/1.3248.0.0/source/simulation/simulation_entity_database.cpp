@@ -1073,6 +1073,22 @@ unsigned long c_simulation_entity_database::generate_current_entity_update_mask(
 	return update_mask;
 }
 
+void c_simulation_entity_database::entity_delete_gameworld(long entity_index, bool force_cleanup)
+{
+	s_simulation_entity *entity = entity_get(entity_index);
+
+	if (entity->gamestate_index != NONE)
+	{
+		simulation_gamestate_entity_set_simulation_entity_index(entity->gamestate_index, NONE);
+		simulation_queue_entity_deletion_insert(entity, force_cleanup);
+	}
+
+	entity->gamestate_index = NONE;
+	entity->exists_in_gameworld = false;
+	entity->pending_update_mask = 0;
+	entity->force_update_mask = 0;
+}
+
 void c_simulation_entity_database::entity_delete_internal(long entity_index)
 {
 	s_simulation_entity *entity;

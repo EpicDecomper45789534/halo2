@@ -1249,10 +1249,31 @@ bool game_incidents_get_display_option_0(void)
 	return result;
 }
 
-static __forceinline long game_incidents_get_damage_flags(byte damage_reporting_type)
+/* six bits for the type, two for the modifier; the names are ours */
+struct s_incident_damage_info
 {
-	byte const type = damage_reporting_type & 0x3f;
-	byte const modifier = damage_reporting_type >> 6;
+	s_incident_damage_info(byte damage_reporting_info) :
+		value(damage_reporting_info)
+	{
+	}
+
+	byte get_type(void) const
+	{
+		return value & 0x3f;
+	}
+
+	byte get_modifier(void) const
+	{
+		return value >> 6;
+	}
+
+	byte value;
+};
+
+static __forceinline long game_incidents_get_damage_flags(s_incident_damage_info const &info)
+{
+	byte const type = info.get_type();
+	byte const modifier = info.get_modifier();
 	switch (type)
 	{
 	case 3:
@@ -1274,9 +1295,9 @@ static __forceinline long game_incidents_get_damage_flags(byte damage_reporting_
 	}
 }
 
-static __forceinline long game_incidents_get_simple_damage_flags(byte damage_reporting_type)
+static __forceinline long game_incidents_get_simple_damage_flags(s_incident_damage_info const &info)
 {
-	byte const modifier = damage_reporting_type >> 6;
+	byte const modifier = info.get_modifier();
 	if (modifier == 3)
 	{
 		return 0x40;
@@ -1299,8 +1320,9 @@ bool game_incidents_notify_02(long player_index, long victim_player_index, byte 
 			long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
 			byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
 			long game_mode = game_incidents_get_game_mode();
-			long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
-			long flags = game_incidents_get_damage_flags(damage_info);
+			s_incident_damage_info info(damage_info);
+			long weapon_id = game_incidents_translate_index(info.get_type());
+			long flags = game_incidents_get_damage_flags(info);
 			long game_type = game_incidents_get_game_type();
 			long killer_type = NONE;
 			long victim_type = NONE;
@@ -1330,8 +1352,9 @@ bool game_incidents_notify_05(long player_index, long unused, byte damage_info, 
 			long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
 			byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
 			long game_mode = game_incidents_get_game_mode();
-			long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
-			long flags = game_incidents_get_simple_damage_flags(damage_info);
+			s_incident_damage_info info(damage_info);
+			long weapon_id = game_incidents_translate_index(info.get_type());
+			long flags = game_incidents_get_simple_damage_flags(info);
 			long game_type = game_incidents_get_game_type();
 			long killer_type = NONE;
 			long victim_type = NONE;
@@ -1398,8 +1421,9 @@ bool game_incidents_notify_deaths(long killer_player_index, long victim_player_i
 	void *session = engine->get_listener()->get_session();
 	long victim_team = game_incidents_get_team_index(victim->configuration.team_index);
 	long killer_team = game_incidents_get_team_index(killer->configuration.team_index);
-	long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
-	long flags = game_incidents_get_simple_damage_flags(damage_info);
+	s_incident_damage_info info(damage_info);
+	long weapon_id = game_incidents_translate_index(info.get_type());
+	long flags = game_incidents_get_simple_damage_flags(info);
 	wchar_t killer_buf[32] = { 0 };
 	swprintf_s(killer_buf, L"%I64d", *(unsigned __int64 *)&killer->player_identifier);
 	unsigned __int64 timestamp = game_incidents_get_timestamp();
@@ -1430,8 +1454,9 @@ bool game_incidents_notify_kills(long killer_player_index, long victim_player_in
 	void *session = engine->get_listener()->get_session();
 	long victim_team = game_incidents_get_team_index(victim->configuration.team_index);
 	long killer_team = game_incidents_get_team_index(killer->configuration.team_index);
-	long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
-	long flags = game_incidents_get_damage_flags(damage_info);
+	s_incident_damage_info info(damage_info);
+	long weapon_id = game_incidents_translate_index(info.get_type());
+	long flags = game_incidents_get_damage_flags(info);
 	wchar_t victim_buf[32] = { 0 };
 	swprintf_s(victim_buf, L"%I64d", *(unsigned __int64 *)&victim->player_identifier);
 	unsigned __int64 timestamp = game_incidents_get_timestamp();
@@ -1457,8 +1482,9 @@ bool game_incidents_notify_43(long killer_object_index, long victim_object_index
 	long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
 	byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
 	long game_mode = game_incidents_get_game_mode();
-	long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
-	long flags = game_incidents_get_damage_flags(damage_info);
+	s_incident_damage_info info(damage_info);
+	long weapon_id = game_incidents_translate_index(info.get_type());
+	long flags = game_incidents_get_damage_flags(info);
 	long game_type = game_incidents_get_game_type();
 	long killer_type = 8;
 	long victim_type = NONE;

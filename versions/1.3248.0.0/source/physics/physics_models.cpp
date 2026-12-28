@@ -306,3 +306,12 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 	break;
 	}
 }
+
+/* Two empty functions that nothing calls stand between this file and animation_definitions.cpp; the names are ours. */
+void physics_models_unused0(void)
+{
+}
+
+void physics_models_unused1(void)
+{
+}

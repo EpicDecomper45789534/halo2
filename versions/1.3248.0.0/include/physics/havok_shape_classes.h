@@ -481,6 +481,8 @@ public:
 		m_bv_tree_shape->addReference();
 	}
 
+	virtual ~hkConvexWelderShape();
+
 	virtual hkShapeType getType() const;
 	virtual void getAabb(hkTransform const &local_to_world, hkReal tolerance, hkAabb &out) const;
 	virtual hkBool castRay(hkShapeRayCastInput const &input, hkShapeRayCastOutput &output) const;

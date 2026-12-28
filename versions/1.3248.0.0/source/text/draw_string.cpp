@@ -232,6 +232,10 @@ bool font_get_host_character(wchar_t character, s_host_font_character *metrics, 
 	return false;
 }
 
+void draw_string_initialize(void)
+{
+}
+
 void draw_string_initialize_for_new_map(void)
 {
 	draw_string_reset_state();
@@ -1485,7 +1489,19 @@ real draw_string_get_hud_scale(real scale)
 	return new_hud_screen_scale * scale;
 }
 
+long font_get_scaled_line_height(e_font_id font);
+
+short draw_string_get_line_height(void)
+{
+	return (short)font_get_scaled_line_height(font_drawing_globals.current_font);
+}
+
 real draw_string_get_scale(void)
 {
 	return font_drawing_globals.scale;
+}
+
+void draw_string_set_scale(real scale)
+{
+	font_drawing_globals.scale = scale;
 }

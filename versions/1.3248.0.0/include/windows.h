@@ -38,6 +38,7 @@ __declspec(dllimport) int WINAPI MultiByteToWideChar(UINT,DWORD,LPCSTR,int,LPWST
 __declspec(dllimport) int WINAPI WideCharToMultiByte(UINT,DWORD,LPCWSTR,int,LPSTR,int,LPCSTR,BOOL *);
 __declspec(dllimport) void WINAPI Sleep(DWORD);
 __declspec(dllimport) DWORD WINAPI GetTickCount();
+__declspec(dllimport) DWORD WINAPI GetCurrentThreadId();
 __declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(LARGE_INTEGER *);
 __declspec(dllimport) BOOL WINAPI QueryPerformanceFrequency(LARGE_INTEGER *);
 __declspec(dllimport) int WINAPI MessageBoxW(HWND,LPCWSTR,LPCWSTR,UINT);

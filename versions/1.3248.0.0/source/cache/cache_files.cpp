@@ -1475,3 +1475,9 @@ void cache_file_get_path(char const *scenario_name, char *cache_file_path, long 
 {
 	csnzprintf(cache_file_path, cache_file_path_size, "%s%S%s%s", shell_get_data_directory(), levels_get_maps_directory(), scenario_name, k_cache_file_extension_ascii);
 }
+
+/* ---------- templates */
+
+/* The game keeps a copy of these two although the tags are loaded with expanded ones; only the instantiation makes cl do the same here. */
+template void c_wrapped_array<char>::set_elements(char *elements, long element_count);
+template void c_wrapped_array<long>::set_elements(long *elements, long element_count);

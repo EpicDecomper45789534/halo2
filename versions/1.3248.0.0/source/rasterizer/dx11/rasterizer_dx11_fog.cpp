@@ -266,6 +266,7 @@ void rasterizer_fog_draw_fullscreen_patchy_fog(bool composite, bool from_stencil
 
 static bool rasterizer_fog_apply_setup(void *data)
 {
+	bool success= true;
 	s_render_fog const *fog= &global_window_parameters.fog;
 
 	rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
@@ -310,22 +311,25 @@ static bool rasterizer_fog_apply_setup(void *data)
 	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
 	rasterizer_submit_renderstate(D3DRS_SLOPESCALEDEPTHBIAS, 0);
 
+	real_rgb_color const *atmospheric_color= &fog->atmospheric_color;
+	real_rgb_color const *secondary_color= &fog->secondary_color;
+	real_rgb_color const *sky_color= &fog->sky_fog_color_adjusted;
 	real_rgba_constant color_constants[3]=
 	{
 		real_rgba_constant(
-			PIN(fog->atmospheric_max_density * fog->atmospheric_color.red, 0.0f, 1.0f),
-			PIN(fog->atmospheric_max_density * fog->atmospheric_color.green, 0.0f, 1.0f),
-			PIN(fog->atmospheric_max_density * fog->atmospheric_color.blue, 0.0f, 1.0f),
+			PIN(fog->atmospheric_max_density * atmospheric_color->red, 0.0f, 1.0f),
+			PIN(fog->atmospheric_max_density * atmospheric_color->green, 0.0f, 1.0f),
+			PIN(fog->atmospheric_max_density * atmospheric_color->blue, 0.0f, 1.0f),
 			PIN(fog->atmospheric_max_density, 0.0f, 1.0f)),
 		real_rgba_constant(
-			PIN(fog->atmospheric_secondary_max_density * fog->secondary_color.red, 0.0f, 1.0f),
-			PIN(fog->atmospheric_secondary_max_density * fog->secondary_color.green, 0.0f, 1.0f),
-			PIN(fog->atmospheric_secondary_max_density * fog->secondary_color.blue, 0.0f, 1.0f),
+			PIN(fog->atmospheric_secondary_max_density * secondary_color->red, 0.0f, 1.0f),
+			PIN(fog->atmospheric_secondary_max_density * secondary_color->green, 0.0f, 1.0f),
+			PIN(fog->atmospheric_secondary_max_density * secondary_color->blue, 0.0f, 1.0f),
 			PIN(fog->atmospheric_secondary_max_density, 0.0f, 1.0f)),
 		real_rgba_constant(
-			PIN(fog->sky_fog_color_adjusted.red, 0.0f, 1.0f),
-			PIN(fog->sky_fog_color_adjusted.green, 0.0f, 1.0f),
-			PIN(fog->sky_fog_color_adjusted.blue, 0.0f, 1.0f),
+			PIN(sky_color->red, 0.0f, 1.0f),
+			PIN(sky_color->green, 0.0f, 1.0f),
+			PIN(sky_color->blue, 0.0f, 1.0f),
 			PIN(fog->sky_fog_alpha, 0.0f, 1.0f))
 	};
 
@@ -333,7 +337,7 @@ static bool rasterizer_fog_apply_setup(void *data)
 	rasterizer_fog_set_pixel_shader(_rasterizer_dx9_fog_shader_atmospheric);
 	rasterizer_submit_stream_and_declaration_flush();
 
-	return true;
+	return success;
 }
 
 static bool rasterizer_fog_apply_sky_only_setup(void *data)

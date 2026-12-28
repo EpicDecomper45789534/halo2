@@ -92,7 +92,7 @@ class hkRayHitCollector
 public:
 	virtual void addRayHit(hkCdBody const &body, hkShapeRayCastOutput const &output) = 0;
 
-	~hkRayHitCollector()
+	virtual ~hkRayHitCollector()
 	{
 	}
 

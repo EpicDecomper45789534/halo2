@@ -158,6 +158,14 @@ void rasterizer_targets_dispose(void)
 	rasterizer_target_deallocate(_rasterizer_target_render_secondary);
 }
 
+/* rounds up to a multiple of the alignment; nothing calls it, the name is ours */
+size_t rasterizer_align_size(size_t size, size_t alignment)
+{
+	size--;
+
+	return size - size % alignment + alignment;
+}
+
 bool rasterizer_target_allocate(long rasterizer_target, long width, long height, bool z_surface, long *unused, long mipmap_count)
 {
 	bool success= true;

@@ -15,7 +15,7 @@
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/dx9/rasterizer_dx9_vertex_shaders.h"
-#include "rasterizer_dx11_constants.h"
+#include "rasterizer_dx11_set_constants.inl"
 #include "rasterizer_dx11_context.h"
 #include "text/host_font.h"
 #undef memcpy
@@ -203,7 +203,7 @@ void rasterizer_screen_box_begin(void)
 		short viewport_width= global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
 		short viewport_height= global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
 		real_vector2d geometry_offset= { 0.0f, 0.0f };
-		__declspec(align(4)) real_vector4d vsh_constants__screenproj[VSH_CONSTANTS__SCREENPROJ_COUNT]=
+		real vsh_constants__screenproj[VSH_CONSTANTS__SCREENPROJ_COUNT][4]=
 		{
 			{ 2.0f / viewport_width, 0.0f, 0.0f, -1.0f - 1.0f / viewport_width + geometry_offset.i },
 			{ 0.0f, -2.0f / viewport_height, 0.0f, 1.0f + 1.0f / viewport_height + geometry_offset.j },
@@ -214,8 +214,8 @@ void rasterizer_screen_box_begin(void)
 		real vsh_constants__screenproj2[VSH_CONSTANTS__SCREENPROJ2_COUNT][4];
 
 		memset(vsh_constants__screenproj2, 0, sizeof(vsh_constants__screenproj2));
-		g_vertex_shader_constants.set(VSH_CONSTANTS__SCREENPROJ_START_INDEX, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT);
-		g_vertex_shader_constants.set(VSH_CONSTANTS__SCREENPROJ2_START_INDEX, vsh_constants__screenproj2, VSH_CONSTANTS__SCREENPROJ2_COUNT);
+		rasterizer_set_vertex_shader_constants(VSH_CONSTANTS__SCREENPROJ_START_INDEX, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT, true);
+		rasterizer_set_vertex_shader_constants(VSH_CONSTANTS__SCREENPROJ2_START_INDEX, vsh_constants__screenproj2, VSH_CONSTANTS__SCREENPROJ2_COUNT, true);
 	}
 
 	rasterizer_get_context()->PSSetShader(text_pixel_shaders[_shader_text_box], NULL, 0);

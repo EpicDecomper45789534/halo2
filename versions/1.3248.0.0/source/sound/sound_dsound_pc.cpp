@@ -554,6 +554,38 @@ void platform_sound_set_global_doppler_factor(real doppler_factor)
 {
 }
 
+/* the volumes of the settings, from 0 to 1 */
+
+real platform_sound_get_master_volume(void)
+{
+	return g_dsound_master_volume;
+}
+
+real platform_sound_get_music_volume(void)
+{
+	return g_dsound_music_volume;
+}
+
+real platform_sound_get_sfx_volume(void)
+{
+	return g_dsound_sfx_volume;
+}
+
+void platform_sound_set_master_volume(real volume)
+{
+	g_dsound_master_volume = volume;
+}
+
+void platform_sound_set_music_volume(real volume)
+{
+	g_dsound_music_volume = volume;
+}
+
+void platform_sound_set_sfx_volume(real volume)
+{
+	g_dsound_sfx_volume = volume;
+}
+
 void platform_sound_set_global_mixbin_headroom(long mixbin, long headroom_bits)
 {
 }

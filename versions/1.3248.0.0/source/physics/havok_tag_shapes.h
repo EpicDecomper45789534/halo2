@@ -65,6 +65,8 @@ public:
 	hkConvexShape(bool finish) : s_hk_shape_base(finish) {}
 	hkConvexShape(bool finish, void *user_data) : s_hk_shape_base(finish, user_data) {}
 	virtual ~hkConvexShape() {}
+
+	real m_radius;
 };
 
 class hkSphereShape : public hkConvexShape
@@ -90,8 +92,6 @@ public:
 	{
 		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 389, false, "this destructor should never be called");
 	}
-
-	byte m_pad18[0x8];
 };
 static_assert(sizeof(c_sphere_shape) == 0x20);
 
@@ -181,6 +181,8 @@ public:
 	hkCapsuleShape(bool finish) : hkConvexShape(finish) {}
 	hkCapsuleShape(bool finish, void *user_data) : hkConvexShape(finish, user_data) {}
 	virtual ~hkCapsuleShape() {}
+
+	byte m_vertices[0x20];
 };
 
 class c_capsule_shape : public hkCapsuleShape
@@ -198,8 +200,6 @@ public:
 	{
 		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 381, false, "this destructor should never be called");
 	}
-
-	byte m_pad18[0x28];
 };
 static_assert(sizeof(c_capsule_shape) == 0x40);
 
@@ -209,6 +209,8 @@ public:
 	hkBoxShape(bool finish) : hkConvexShape(finish) {}
 	hkBoxShape(bool finish, void *user_data) : hkConvexShape(finish, user_data) {}
 	virtual ~hkBoxShape() {}
+
+	byte m_halfExtents[0x10];
 };
 
 class c_box_shape : public hkBoxShape
@@ -225,8 +227,6 @@ public:
 	{
 		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 405, false, "this destructor should never be called");
 	}
-
-	byte m_pad18[0x18];
 };
 static_assert(sizeof(c_box_shape) == 0x30);
 
@@ -236,6 +236,8 @@ public:
 	hkTriangleShape(bool finish) : hkConvexShape(finish) {}
 	hkTriangleShape(bool finish, void *user_data) : hkConvexShape(finish, user_data) {}
 	virtual ~hkTriangleShape() {}
+
+	byte m_vertices[0x30];
 };
 
 class c_triangle_shape : public hkTriangleShape
@@ -253,8 +255,6 @@ public:
 	{
 		match_vassert(PHYSICS_MODEL_DEFINITIONS_H, 413, false, "this destructor should never be called");
 	}
-
-	byte m_pad18[0x38];
 };
 static_assert(sizeof(c_triangle_shape) == 0x50);
 
@@ -271,7 +271,13 @@ public:
 	{
 		s_rotated_vertices_base(bool finish) {}
 		s_rotated_vertices_base(bool finish, FourVectors *data) : m_data(data) {}
-		~s_rotated_vertices_base();
+		~s_rotated_vertices_base()
+		{
+			if ((m_capacityAndFlags & 0x80000000) == 0)
+			{
+				hkDeallocateChunk(m_data, m_capacityAndFlags & 0x7FFFFFFF, k_havok_memory_class_array);
+			}
+		}
 
 		FourVectors *m_data;
 		long m_size;
@@ -294,6 +300,13 @@ public:
 	{
 		s_plane_equations_array(bool finish) {}
 		s_plane_equations_array(bool finish, hkVector4 *data) : m_data(data) {}
+		~s_plane_equations_array()
+		{
+			if ((m_capacityAndFlags & 0x80000000) == 0)
+			{
+				hkDeallocateChunk(m_data, m_capacityAndFlags & 0x7FFFFFFF, k_havok_memory_class_array);
+			}
+		}
 
 		long getSize() const { return m_size; }
 
@@ -309,9 +322,9 @@ public:
 		m_planeEquations(finish, plane_equations)
 	{
 	}
-	virtual ~hkConvexVerticesShape();
 
-	byte m_pad18[0x28];
+	byte m_aabbHalfExtents[0x10];
+	byte m_aabbCenter[0x10];
 	s_rotated_vertices_array m_rotatedVertices;
 	byte m_padE0[0x8];
 	s_plane_equations_array m_planeEquations;
@@ -416,20 +429,36 @@ public:
 };
 static_assert(sizeof(c_list_shape) == 0x68);
 
-class hkMoppBvTreeShape : public s_hk_shape_base
+class hkBvTreeShape : public s_hk_shape_base
 {
 public:
-	hkMoppBvTreeShape(bool finish) : s_hk_shape_base(finish) {}
-	hkMoppBvTreeShape(bool finish, void *user_data, hkShapeCollection *shape_collection, hkMoppCode *mopp_code) : s_hk_shape_base(finish, user_data)
+	hkBvTreeShape(bool finish) : s_hk_shape_base(finish) {}
+	hkBvTreeShape(bool finish, void *user_data, hkShapeCollection *shape_collection) : s_hk_shape_base(finish, user_data)
 	{
 		m_shapeCollection = reinterpret_cast<hkShape const *>(shape_collection);
-		m_code = mopp_code;
 	}
-	virtual ~hkMoppBvTreeShape();
+	virtual ~hkBvTreeShape()
+	{
+		m_shapeCollection->removeReference();
+	}
 
 	hkShape const *getShapeCollection() const { return m_shapeCollection; }
 
 	hkShape const *m_shapeCollection;
+};
+static_assert(sizeof(hkBvTreeShape) == 0x20);
+
+class hkMoppBvTreeShape : public hkBvTreeShape
+{
+public:
+	hkMoppBvTreeShape(bool finish) : hkBvTreeShape(finish) {}
+	hkMoppBvTreeShape(bool finish, void *user_data, hkShapeCollection *shape_collection, hkMoppCode *mopp_code) :
+		hkBvTreeShape(finish, user_data, shape_collection)
+	{
+		m_code = mopp_code;
+	}
+	virtual ~hkMoppBvTreeShape();
+
 	hkMoppCode *m_code;
 };
 static_assert(sizeof(hkMoppBvTreeShape) == 0x28);
@@ -464,7 +493,11 @@ public:
 		m_boundingVolumeShape = bounding_volume_shape;
 		m_childShape = child_shape;
 	}
-	virtual ~hkBvShape();
+	virtual ~hkBvShape()
+	{
+		m_childShape->removeReference();
+		m_boundingVolumeShape->removeReference();
+	}
 
 	hkShape const *m_boundingVolumeShape;
 	hkShape const *m_childShape;

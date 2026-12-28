@@ -41,6 +41,12 @@ s_campaign_metagame_bucket const *character_get_metagame_bucket(long character_d
 	return result;
 }
 
+/* nothing calls it; the name is ours */
+tag_block const *character_get_metagame_buckets(long character_definition_index)
+{
+	return character_definition_metagame_buckets_find(character_definition_index);
+}
+
 /* The kind and the class of an enemy, for the scores of the campaign. The tags have them in two bytes that Vista does not use: in units
    where item_owner_size is, in creatures in the upper half of the flags. */
 s_campaign_metagame_bucket const *object_get_metagame_bucket(long object_index)

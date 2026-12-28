@@ -38,6 +38,12 @@ void profile_enter(wchar_t const *name);
 void profile_exit(void);
 extern "C" float sqrtf(float);
 
+/* the overload of <cmath> */
+static inline real real_square_root(real x)
+{
+	return sqrtf(x);
+}
+
 /* ---------- types */
 
 struct vector_avoidance_ray
@@ -282,41 +288,41 @@ bool actor_moving_nondirectional_flying_vector_avoidance(
 			if (collided[_ray_up])
 			{
 				real fraction = FLOOR(1.0f - collision_distance[_ray_up] / avoidance_distance, 0.0f);
-				real angle = steering_maximum_angle * sqrtf(fraction);
+				real angle = steering_maximum_angle * real_square_root(fraction);
 
 				angle = CLAMP(angle, 0.0f, steering_maximum_angle);
 				vertical_angle += angle;
-				avoidance_impulse->k -= sqrtf(fraction) * 1.0f;
+				avoidance_impulse->k -= real_square_root(fraction) * 1.0f;
 			}
 
 			if (collided[_ray_left])
 			{
 				real fraction = FLOOR(1.0f - collision_distance[_ray_left] / avoidance_distance, 0.0f);
-				real angle = steering_maximum_angle * sqrtf(fraction);
+				real angle = steering_maximum_angle * real_square_root(fraction);
 
 				angle = CLAMP(angle, 0.0f, steering_maximum_angle);
 				horizontal_angle -= angle;
-				avoidance_impulse->j -= sqrtf(fraction) * 1.0f;
+				avoidance_impulse->j -= real_square_root(fraction) * 1.0f;
 			}
 
 			if (collided[_ray_down])
 			{
 				real fraction = FLOOR(1.0f - collision_distance[_ray_down] / avoidance_distance, 0.0f);
-				real angle = steering_maximum_angle * sqrtf(fraction);
+				real angle = steering_maximum_angle * real_square_root(fraction);
 
 				angle = CLAMP(angle, 0.0f, steering_maximum_angle);
 				vertical_angle -= angle;
-				avoidance_impulse->k += sqrtf(fraction) * 1.0f;
+				avoidance_impulse->k += real_square_root(fraction) * 1.0f;
 			}
 
 			if (collided[_ray_right])
 			{
 				real fraction = FLOOR(1.0f - collision_distance[_ray_right] / avoidance_distance, 0.0f);
-				real angle = steering_maximum_angle * sqrtf(fraction);
+				real angle = steering_maximum_angle * real_square_root(fraction);
 
 				angle = CLAMP(angle, 0.0f, steering_maximum_angle);
 				horizontal_angle += angle;
-				avoidance_impulse->j += sqrtf(fraction) * 1.0f;
+				avoidance_impulse->j += real_square_root(fraction) * 1.0f;
 			}
 
 			rotate_vector_about_axis(&desired_facing_vector, left, sine(vertical_angle), cosine(vertical_angle));

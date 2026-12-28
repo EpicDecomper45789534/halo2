@@ -1575,14 +1575,17 @@ public:
 		const_cast<hkShape *>(shape)->reference_count++;
 	}
 
-	virtual ~hkConvexWelderShape()
-	{
-		m_compoundShapeToBeWelded->removeReference();
-	}
+	virtual ~hkConvexWelderShape();
 
 	hkShape const *m_compoundShapeToBeWelded;
 };
 static_assert(sizeof(hkConvexWelderShape) == 0x20);
+
+/* kept out of line: the deleting destructor of the original calls it */
+__declspec(noinline) hkConvexWelderShape::~hkConvexWelderShape()
+{
+	m_compoundShapeToBeWelded->removeReference();
+}
 
 class hkTransformShape : public hkShape
 {
@@ -1652,10 +1655,7 @@ struct hkWorldRayCastInput
 
 struct __declspec(align(16)) hkWorldRayCastOutput : public s_ray_cast_output_layout
 {
-	hkWorldRayCastOutput()
-	{
-		m_rootCollidable = NULL;
-	}
+	hkWorldRayCastOutput();
 
 	bool hasHit() const
 	{
@@ -1665,6 +1665,12 @@ struct __declspec(align(16)) hkWorldRayCastOutput : public s_ray_cast_output_lay
 	hkCollidable const *m_rootCollidable;
 };
 static_assert(offsetof(hkWorldRayCastOutput, m_rootCollidable) == 0x18);
+
+/* not in the class: the original has a copy of its own besides the inlined ones */
+hkWorldRayCastOutput::hkWorldRayCastOutput()
+{
+	m_rootCollidable = NULL;
+}
 
 // Construction parameters of the phantoms. Only the members that the game sets are named.
 struct hkPhantomCinfo

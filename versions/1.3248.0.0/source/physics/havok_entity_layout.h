@@ -134,12 +134,35 @@ class hkCollidable;
 class hkWorld;
 class hkWorldDeletionListener;
 class hkWorldPairwiseBackstepFilter;
+// All objects remember the size of their allocation.
+#define HAVOK_REFERENCED_OBJECT_ALLOCATOR(memory_class) \
+	static void *operator new(size_t size) \
+	{ \
+		hkBaseObject *object = static_cast<hkBaseObject *>(g_visibility_query_memory->chunkAllocate(static_cast<long>(size), memory_class)); \
+		object->memory_size_and_flags = static_cast<word>(size); \
+		return object; \
+	} \
+	static void operator delete(void *object) \
+	{ \
+		g_visibility_query_memory->chunkFree(object, static_cast<hkBaseObject *>(object)->memory_size_and_flags, memory_class); \
+	}
+
+enum
+{
+	k_havok_memory_class_listener = 0x10
+};
+
 class hkBaseObject
 {
 public:
+	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_listener)
+
 	virtual ~hkBaseObject()
 	{
 	}
+
+	word memory_size_and_flags;
+	mutable short reference_count;
 };
 
 class hkReferencedObject : public hkBaseObject
@@ -173,22 +196,7 @@ public:
 
 	void removeReference() const;
 
-	word memory_size_and_flags;
-	mutable short reference_count;
 };
-
-// Referenced objects remember the size of their allocation.
-#define HAVOK_REFERENCED_OBJECT_ALLOCATOR(memory_class) \
-	static void *operator new(size_t size) \
-	{ \
-		hkReferencedObject *object = static_cast<hkReferencedObject *>(g_visibility_query_memory->chunkAllocate(static_cast<long>(size), memory_class)); \
-		object->memory_size_and_flags = static_cast<word>(size); \
-		return object; \
-	} \
-	static void operator delete(void *object) \
-	{ \
-		g_visibility_query_memory->chunkFree(object, static_cast<hkReferencedObject *>(object)->memory_size_and_flags, memory_class); \
-	}
 
 bool halo_managed_memory_address(hkReferencedObject const *object);
 
@@ -207,17 +215,10 @@ inline void hkReferencedObject::removeReference() const
 	}
 }
 
-enum
-{
-	k_havok_memory_class_listener = 0x10
-};
-
 // The base of the classes without a name: only the size of the allocation and the count.
 class hkCountedObject : public hkBaseObject
 {
 public:
-	HAVOK_REFERENCED_OBJECT_ALLOCATOR(k_havok_memory_class_listener)
-
 	hkCountedObject()
 	{
 		reference_count = 1;
@@ -235,8 +236,6 @@ public:
 
 	void removeReference() const;
 
-	word memory_size_and_flags;
-	mutable short reference_count;
 };
 
 inline void hkCountedObject::removeReference() const

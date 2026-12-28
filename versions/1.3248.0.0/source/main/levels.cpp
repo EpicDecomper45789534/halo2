@@ -1198,8 +1198,8 @@ bool levels_enumeration_in_progress()
 
 // Inferred names for the two file loaders.
 wchar_t const *levels_get_maps_directory();
-void levels_read_campaign(s_file_reference *file, void *buffer, long size, s_blf_chunk_campaign **result, bool *must_byte_swap);
-void levels_read_mapinfo(s_file_reference *file, void *buffer, long size, s_blf_chunk_scenario **result, bool *must_byte_swap);
+bool levels_read_campaign(s_file_reference *file, void *buffer, long size, s_blf_chunk_campaign **result, bool *must_byte_swap);
+bool levels_read_mapinfo(s_file_reference *file, void *buffer, long size, s_blf_chunk_scenario **result, bool *must_byte_swap);
 
 e_async_completion levels_dvd_enumeration_callback(s_async_task *task)
 {

@@ -251,7 +251,7 @@ struct s_local_game_engine_globals
 
 void *shell_get_game_engine(void);
 ID3D11Buffer *rasterizer_dynamic_geometry_get_temp_storage_buffer(size_t *buffer_size);
-bool game_engine_unknown_180c9d050(void);
+bool game_engine_is_special_variant(void);
 enum e_language get_active_language(void);
 bool game_incidents_player_profile_enabled(long player_index);
 
@@ -1156,8 +1156,8 @@ void player_submit_event_response(long player_index, s_game_engine_event_data co
 		}
 
 		bool player_profile_enabled = game_incidents_player_profile_enabled(player_index);
-		bool pre_game_title = game_engine_unknown_180c9d050() && response_definition->event_type == _game_engine_event_type_slayer;
-		bool pre_game_over = game_engine_unknown_180c9d050() && response_definition->event == _game_engine_general_event_pre_game_over;
+		bool pre_game_title = game_engine_is_special_variant() && response_definition->event_type == _game_engine_event_type_slayer;
+		bool pre_game_over = game_engine_is_special_variant() && response_definition->event == _game_engine_general_event_pre_game_over;
 
 		if (!suppress_messages)
 		{

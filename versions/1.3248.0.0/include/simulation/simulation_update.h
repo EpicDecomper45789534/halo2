@@ -76,18 +76,8 @@ static_assert(sizeof(s_determinism_verification) == 0x64, "s_determinism_verific
 class c_synchronous_ack_mask : public c_static_flags<256>
 {
 public:
-	c_static_string<256> get_string() const
-	{
-		c_static_string<256> string;
+	c_static_string<256> get_string() const;
 
-		string.append("0x");
-		for (long index = 0; index < BIT_VECTOR_SIZE_IN_LONGS(256); index++)
-		{
-			string.append_print("%08X", get_bits_direct()[index]);
-		}
-
-		return string;
-	}
 };
 
 /* The cooperative game keeps this part of an update until the other machine acknowledges it. The names of it and of the actions are ours. */

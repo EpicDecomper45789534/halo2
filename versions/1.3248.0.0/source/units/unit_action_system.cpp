@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#define REAL_MATH_COORDINATES_BY_INDEX
 
 /* ---------- headers */
 
@@ -4658,6 +4659,11 @@ bool unit_action_weapon_switch_submit(long unit_index, unit_action_request const
 	}
 
 	return result;
+}
+
+bool unit_action_validate_parallel_impulse(long unit_index, long impulse_name, e_unit_weapon_config weapon_config)
+{
+	return unit_animation_validate_parallel_impulse(unit_index, impulse_name, weapon_config);
 }
 
 bool unit_action_submit(long unit_index, unit_action_request const *request)

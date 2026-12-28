@@ -117,6 +117,16 @@ void wind_update(void)
 	wind_globals.count = structure->weather_palette.count;
 }
 
+void scenario_get_wind(location const *location, real_point3d const *position, real_vector3d *wind_vector, unsigned long flags)
+{
+	scenario_get_current(location, position, wind_vector, flags | FLAG(_scenario_current_force_no_water_bit));
+}
+
+void scenario_get_water_current(location const *location, real_point3d const *position, real_vector3d *wind_vector, unsigned long flags)
+{
+	scenario_get_current(location, position, wind_vector, flags | FLAG(_scenario_current_force_water_bit));
+}
+
 bool scenario_get_current(location const *location, real_point3d const *position, real_vector3d *wind_vector, unsigned long flags)
 {
 	bool underwater = false;

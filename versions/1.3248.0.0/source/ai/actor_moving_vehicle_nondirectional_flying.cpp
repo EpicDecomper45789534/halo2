@@ -41,7 +41,6 @@ char *g_nondirectional_flying_movement_mode_names[k_nondirectional_flying_mode_c
 };
 
 static real max_k = 0.5f;
-__declspec(noinline) float normalize2d(union real_vector2d *v);
 
 /* ---------- public code */
 

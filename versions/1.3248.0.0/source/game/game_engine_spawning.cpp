@@ -593,7 +593,11 @@ void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone, real *
 		*lower_height = fabs(spawn_zone->lower_height);
 	}
 
-	if (spawn_zone->upper_height == 0.0f)
+	if (spawn_zone->upper_height != 0.0f)
+	{
+		*upper_height = fabs(spawn_zone->upper_height);
+	}
+	else
 	{
 		scenario *scenario = global_scenario_get();
 		s_game_globals *game_globals = scenario_get_game_globals();
@@ -619,10 +623,6 @@ void get_static_spawn_zone_heights(s_static_spawn_zone const *spawn_zone, real *
 			match_assert(THIS_FILE, 406, runtime_data);
 			*upper_height = fabs(runtime_data->dynamic_spawn_upper_height);
 		}
-	}
-	else
-	{
-		*upper_height = fabs(spawn_zone->upper_height);
 	}
 }
 

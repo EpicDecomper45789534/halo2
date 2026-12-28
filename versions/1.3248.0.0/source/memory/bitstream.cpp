@@ -102,7 +102,7 @@ struct s_uuid
 	unsigned long data1;
 	unsigned short data2;
 	unsigned short data3;
-	unsigned __int64 data4;
+	byte data4[8];
 };
 
 long c_bitstream::get_space_used_in_bits() const
@@ -2436,12 +2436,41 @@ void c_bitstream::write_uuid(char const *debug_string, s_uuid const *uuid)
 	unsigned long data1 = SWAP4(uuid->data1);
 	unsigned short data2 = SWAP2(uuid->data2);
 	unsigned short data3 = SWAP2(uuid->data3);
-	unsigned __int64 data4 = uuid->data4;
+	unsigned __int64 data4 = *(unsigned __int64 const *)uuid->data4;
 
 	write_integer("data1", data1, 32);
 	write_integer("data2", data2, 16);
 	write_integer("data3", data3, 16);
 	write_integer64("data4", SWAP8(data4), 64);
+
+	pop_structure(debug_string, NONE);
+}
+
+void c_bitstream::read_uuid(char const *debug_string, s_uuid *uuid)
+{
+	match_assert(THIS_FILE, 2119, reading());
+	match_assert(THIS_FILE, 2120, uuid);
+
+	push_structure(debug_string, NONE, 0);
+
+	long const data1_size = 32;
+	long const data2_size = 16;
+	long const data4_size = 64;
+	unsigned long data1 = read_integer("data1", data1_size);
+	unsigned short data2 = (unsigned short)read_integer("data2", data2_size);
+	unsigned short data3 = (unsigned short)read_integer("data3", data2_size);
+	unsigned __int64 data4 = read_integer64("data4", data4_size);
+
+	unsigned long swapped_data1 = SWAP4(data1);
+	unsigned short swapped_data2 = SWAP2(data2);
+	unsigned short swapped_data3 = SWAP2(data3);
+	unsigned __int64 swapped_data4 = SWAP8(data4);
+	unsigned __int64 *data4_pointer = (unsigned __int64 *)uuid->data4;
+
+	uuid->data1 = swapped_data1;
+	uuid->data2 = swapped_data2;
+	uuid->data3 = swapped_data3;
+	*data4_pointer = swapped_data4;
 
 	pop_structure(debug_string, NONE);
 }

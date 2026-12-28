@@ -3,6 +3,8 @@
 /* ---------- headers */
 
 #include "cseries/cseries.h"
+#include "animations/animation_constants.h"
+#include "memory/static_arrays.h"
 #include "objects/objects.h"
 #include "saved_games/determinism_debug/determinism_debug_consumer_objects.h"
 #include "saved_games/determinism_debug/determinism_debug_log.h"
@@ -44,6 +46,10 @@ long determinism_debug_manager_get_item_buffer_size(void);
 
 long determinism_debug_get_object_data(long object_index, void *data_out, long max_size);
 void determinism_debug_describe_objects_size_mismatch(s_determinism_log_item const *item_1, s_determinism_log_item const *item_2);
+
+/* nothing calls these two, all uses of them are inlined */
+template void c_static_flags<k_max_nodes_per_animation>::invert_bits();
+template bool c_static_flags<k_max_nodes_per_animation>::is_clear() const;
 
 /* ---------- globals */
 
