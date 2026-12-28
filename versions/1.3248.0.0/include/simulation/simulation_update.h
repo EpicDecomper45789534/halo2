@@ -65,8 +65,12 @@ enum e_simulation_update_flag
 
 struct s_determinism_verification
 {
-	unsigned long data[26];
+	c_static_flags<24> unchanged_flags;
+	unsigned long game_state_checksum;
+	unsigned long cheats_checksum;
+	unsigned long consumer_checksums[22];
 };
+static_assert(sizeof(s_determinism_verification) == 0x64, "s_determinism_verification");
 
 /* the updates after the last one in order that arrived already, one bit each; the name is ours */
 class c_synchronous_ack_mask : public c_static_flags<256>

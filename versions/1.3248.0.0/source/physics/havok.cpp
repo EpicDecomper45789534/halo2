@@ -761,7 +761,7 @@ void havok_component_notify_havok_object_deactivated(long havok_component_index)
 // Provisional names for the shared game-state guard and the determinism
 // debug callback, which validates a payload, a size and a description.
 extern bool g_havok_skip_game_state_procs;
-void determinism_debug_record_payload(long channel, void const *payload, long size, char const *description);
+void determinism_debug_record_payload(long channel, void const *payload, long size, char const *description, ...);
 
 void havok_dispose_object_rigid_bodies();
 void havok_initialize_object_rigid_bodies();

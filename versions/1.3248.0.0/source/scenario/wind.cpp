@@ -12,6 +12,8 @@
 #include "structures/structure_bsp_definitions.h"
 #include "tag_files/tag_groups.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\scenario\\wind.cpp"
@@ -37,6 +39,7 @@ struct wind_state
 
 /* ---------- prototypes */
 
+static void wind_variance_initialize(void);
 static void wind_variance_get(real_point3d const *position, real_vector3d *wind, real wind_local_variation_rate, real max_magnitude);
 
 /* ---------- globals */
@@ -53,6 +56,19 @@ struct
 } wind_globals;
 
 /* ---------- public code */
+
+void wind_initialize_for_new_map(void)
+{
+	match_assert(THIS_FILE, 65, !wind_globals.initialized);
+	memset(&wind_globals, 0, sizeof(wind_globals));
+	wind_globals.initialized = true;
+	wind_variance_initialize();
+}
+
+void wind_dispose_from_old_map(void)
+{
+	wind_globals.initialized = false;
+}
 
 void wind_update(void)
 {
@@ -161,6 +177,49 @@ void scenario_get_current_from_weather_palette(real_point3d const *position, rea
 }
 
 /* ---------- private code */
+
+static void wind_variance_initialize(void)
+{
+	short i;
+	short k;
+	real const h = 1.0f;
+	real const sample_step = 1.0f / WIND_VARIANCE_RESOLUTION_PER_CONTROL_POINT;
+	short j;
+
+	for (i = 0; i < NUMBER_OF_WIND_VARIANCE_BOX_CONTROL_POINTS; i++)
+	{
+		for (k = 0; k < 3; k++)
+		{
+			_random_direction3d(get_random_seed_address(), "wind-direction-variance", THIS_FILE, 281, &wind_globals.variance[k][i * WIND_VARIANCE_RESOLUTION_PER_CONTROL_POINT]);
+		}
+	}
+
+	for (i = 0; i < NUMBER_OF_WIND_VARIANCE_BOX_CONTROL_POINTS; i++)
+	{
+		for (j = 1; j < WIND_VARIANCE_RESOLUTION_PER_CONTROL_POINT; j++)
+		{
+			for (k = 0; k < 3; k++)
+			{
+				real t = i * h + j * sample_step;
+				word control_point_indices[4];
+
+				control_point_indices[0] = (i - 1) & (NUMBER_OF_WIND_VARIANCE_BOX_CONTROL_POINTS - 1);
+				control_point_indices[1] = i;
+				control_point_indices[2] = (i + 1) & (NUMBER_OF_WIND_VARIANCE_BOX_CONTROL_POINTS - 1);
+				control_point_indices[3] = (i + 2) & (NUMBER_OF_WIND_VARIANCE_BOX_CONTROL_POINTS - 1);
+				uniform_cubic_spline_vector3d(
+					&wind_globals.variance[k][i * WIND_VARIANCE_RESOLUTION_PER_CONTROL_POINT + j],
+					&wind_globals.variance[k][control_point_indices[0] * WIND_VARIANCE_RESOLUTION_PER_CONTROL_POINT],
+					&wind_globals.variance[k][control_point_indices[1] * WIND_VARIANCE_RESOLUTION_PER_CONTROL_POINT],
+					&wind_globals.variance[k][control_point_indices[2] * WIND_VARIANCE_RESOLUTION_PER_CONTROL_POINT],
+					&wind_globals.variance[k][control_point_indices[3] * WIND_VARIANCE_RESOLUTION_PER_CONTROL_POINT],
+					(control_point_indices[1] - 1) * h,
+					h,
+					t);
+			}
+		}
+	}
+}
 
 static void wind_variance_get(real_point3d const *position, real_vector3d *wind, real wind_local_variation_rate, real max_magnitude)
 {

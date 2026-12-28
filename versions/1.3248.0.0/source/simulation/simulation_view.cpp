@@ -103,8 +103,12 @@ struct s_simulation_view_coop_data
 	long gMyNumber;
 	long unknownC;
 	long unknown10;
-	union
+	union u_sync_queue
 	{
+		u_sync_queue()
+		{
+		}
+
 		s_synchronous_update_record sended[MaxSyncUpdatesNum];
 		s_synchronous_update_record recv[MaxSyncUpdatesNum];
 	} syncQueue;
