@@ -3985,7 +3985,7 @@ base 00010ba0
 000e7010 f none blamlibXboxCache_Profile:shader_setup.obj ?shader_setup_get_postprocess_definition@@YIPBUs_shader_postprocess_definition_flat@@JJ@Z
 000e7060 f none blamlibXboxCache_Profile:shader_setup.obj ?shader_setup_compute_mipmap_lod@@YIMFMM@Z
 000e70e0 f none blamlibXboxCache_Profile:shader_setup.obj ?shader_setup_submit_default_vs_Vn_constants@@YIXXZ
-000e7150 f none blamlibXboxCache_Profile:shader_setup.obj ?shader_setup_fill_default_vs_Cn_constants@@YIJPA_NPATreal_vector4d@@@Z
+000e7150 f none blamlibXboxCache_Profile:shader_setup.obj ?shader_setup_fill_default_vs_Cn_constants@@YIJPATreal_vector4d@@PA_N@Z
 000e71e0 f none blamlibXboxCache_Profile:shader_setup.obj ?shader_setup_submit_default_ps_constants@@YIXXZ
 000e72b0 f none blamlibXboxCache_Profile:shader_setup.obj ?shader_setup_submit_textures@@YIX_N@Z
 000e7320 f none blamlibXboxCache_Profile:shader_setup.obj ?shader_setup_submit_states@@YIXXZ

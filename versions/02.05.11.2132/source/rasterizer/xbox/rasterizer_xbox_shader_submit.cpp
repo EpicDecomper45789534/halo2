@@ -616,10 +616,10 @@ void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D3DPIXEL
 		}
 
 		unsigned long diffuse_color = real_rgb_color_to_pixel32(&global_rasterizer_state.light.constants.diffuse_color);
-		long stage_count = 1;
 		unsigned long diffuse_input;
 
 		pixel_shader->PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_PROJECT2D, is_spherical ? PS_TEXTUREMODES_PROJECT3D : PS_TEXTUREMODES_PROJECT2D);
+		long stage_count = 1;
 		pixel_shader->PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T2, PS_REGISTER_T3);
 		pixel_shader->PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_AB_DOT_PRODUCT);
 
@@ -650,8 +650,8 @@ void rasterizer_shader_build_light_pixel_shader(long pixel_shader_type, D3DPIXEL
 		case 3:
 			pixel_shader->PSAlphaInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_R0 | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
 			pixel_shader->PSAlphaOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
-			pixel_shader->PSAlphaOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 			pixel_shader->PSAlphaInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			pixel_shader->PSAlphaOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 			diffuse_input = PS_REGISTER_R0 | PS_CHANNEL_ALPHA | PS_INPUTMAPPING_UNSIGNED_INVERT;
 			stage_count = 3;
 			break;
@@ -1721,7 +1721,7 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 
 	csmemset(&g_shader_submit_globals.pixel_shader, 0, sizeof(g_shader_submit_globals.pixel_shader));
 
-	unsigned long color;
+	unsigned long color = 0xffff0000;
 
 	switch (profile_mode)
 	{
@@ -1754,7 +1754,6 @@ static void rasterizer_shader_profile_submit(long shader_index, long global_ligh
 
 	default:
 		{
-			color = 0xffff0000;
 			g_shader_submit_globals.pixel_shader.PSConstant0[0] = color;
 
 			long layer = stencilshadow_control.shader_profile_layer;
@@ -1866,7 +1865,8 @@ void s_shader_submit_state::set_pixel_shader(long hack_pixel_shader_index, D3DPI
 		D3DPIXELSHADERDEF local_pixel_shader;
 
 		rasterizer_shader_build_pixel_shader_internal(hack_pixel_shader_index, &local_pixel_shader, true, true);
-		D3DDevice::SetPixelShaderProgram(&local_pixel_shader);
+		pixel_shader = &local_pixel_shader;
+		D3DDevice::SetPixelShaderProgram(pixel_shader);
 	}
 	else
 	{

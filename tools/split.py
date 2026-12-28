@@ -313,8 +313,8 @@ class Scanner:
                     # A contiguous bit mask (0x800000, 0xFFFC00) can also coincide with a symbol.
                     if value not in self.exact or not value & (value + (value & -value)):
                         continue
-                elif self.plain_fs and not in_memory and mnemonic in BITS_ONLY:
-                    continue  # flags that lie in the image's address range, 0x1808C2D
+                elif not in_memory and mnemonic in BITS_ONLY:
+                    continue  # flags that lie in the image's address range, 0x1808C2D / 0x11000
                 elif self.plain_fs and not in_memory and value not in self.exact and value & 0xFFFF == 0xFFFF and looks_like_constant(value):
                     continue  # 0xFFFFFF, also where a large variable lies at that address
                 elif value not in self.exact and not in_memory and not self.inside(value):

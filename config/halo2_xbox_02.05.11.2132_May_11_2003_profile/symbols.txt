@@ -758,7 +758,7 @@ _global_render_debug_colors = 0x00278E10 render_debug.obj size:0x110
 _color_function_inputs = 0x002B25C8 shader_transparent_chicago_preprocessor.obj size:0x68
 _alpha_function_inputs = 0x002B2630 shader_transparent_chicago_preprocessor.obj size:0x34
 _function_input_texture_offsets = 0x002B2664 shader_transparent_chicago_preprocessor.obj size:0x34
-?render_visibility@@3Urender_visibility_globals@@A = 0x0081A8C0 render_visibility.obj
+?render_visibility@@3Urender_visibility_globals@@A = 0x0081A8C0 render_visibility.obj size:0x25020
 ?debug_player@@3_NA = 0x00585F07 old_render_debug.obj size:0x1
 ?debug_vector_palette@@3_NA = 0x00585F00 old_render_debug.obj size:0x1
 ?global_vector_palette@@3PAKA = 0x002E2108 old_render_debug.obj
@@ -1605,3 +1605,9 @@ _communication_player_rating_low_priority = 0x002ADFC4 ai_communication.obj size
 # rasterizer_profile.obj
 
 # render_visibility.obj
+
+# havok.obj
+
+# rasterizer_primitive.obj
+
+# rasterizer_profile.obj

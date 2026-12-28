@@ -247,7 +247,7 @@ s_shader_submit_state *g_submit_state;
 
 s_shader_postprocess_definition_flat const *shader_setup_get_postprocess_definition(long shader_index, long global_lighting_model_index);
 static void shader_setup_submit_default_vs_Vn_constants(void);
-static long shader_setup_fill_default_vs_Cn_constants(bool *dirty, real_vector4d *values);
+static long shader_setup_fill_default_vs_Cn_constants(real_vector4d *values, bool *dirty);
 static void shader_setup_submit_default_ps_constants(void);
 static void shader_setup_submit_textures(bool force);
 static void shader_setup_submit_states(void);
@@ -319,7 +319,7 @@ static void shader_setup_submit_default_vs_Vn_constants(void)
 	}
 }
 
-static long shader_setup_fill_default_vs_Cn_constants(bool *dirty, real_vector4d *values)
+static long shader_setup_fill_default_vs_Cn_constants(real_vector4d *values, bool *dirty)
 {
 	long count = 0;
 
@@ -1100,7 +1100,7 @@ void shader_setup_submit(long shader_index, long global_lighting_model_index, lo
 				csmemset(dirty, 0, g_vs_Cn_constant_count);
 
 				long count = shader_setup_fill_vs_Cn_constants(true, values, dirty);
-				count += shader_setup_fill_default_vs_Cn_constants(dirty, values);
+				count += shader_setup_fill_default_vs_Cn_constants(values, dirty);
 
 				if (count > 0)
 				{
