@@ -216,7 +216,7 @@ extern long g_determinism_consumer_count;
 
 char const *g_determinism_log_file_extension = ".ddm";
 
-s_determinism_debug_manager_globals determinism_debug_manager_globals;
+static s_determinism_debug_manager_globals determinism_debug_manager_globals;
 
 template unsigned long const *c_static_flags<24>::get_bits_direct() const;
 template char const *c_static_string<260>::get_string() const;
@@ -373,6 +373,74 @@ void determinism_debug_manager_finish_verification(s_determinism_verification *d
 			determinism_debug_manager_globals.last_verification.consumer_checksums[consumer_index] = determinism_verification->consumer_checksums[consumer_index];
 		}
 	}
+}
+
+static bool determinism_debug_checksums_equal(long unchanged_1, unsigned long checksum_1, long unchanged_2, unsigned long checksum_2, unsigned long last_checksum)
+{
+	if (unchanged_1)
+	{
+		checksum_1 = last_checksum;
+	}
+	if (unchanged_2)
+	{
+		checksum_2 = last_checksum;
+	}
+
+	return checksum_1 == checksum_2;
+}
+
+bool determinism_verification_compare(s_determinism_verification *determinism_verification_1, s_determinism_verification const *determinism_verification_2)
+{
+	bool equal = true;
+
+	if (!determinism_debug_manager_globals.settings.compare_on_oos)
+	{
+		return equal;
+	}
+
+	match_assert(THIS_FILE, 306, determinism_verification_1);
+	match_assert(THIS_FILE, 307, determinism_verification_2);
+	s_determinism_verification const *last_verification = &determinism_debug_manager_globals.last_verification;
+
+	if (!determinism_debug_checksums_equal(
+		determinism_verification_1->unchanged_flags.test(_determinism_verification_cheats_unchanged_bit),
+		determinism_verification_1->cheats_checksum,
+		determinism_verification_2->unchanged_flags.test(_determinism_verification_cheats_unchanged_bit),
+		determinism_verification_2->cheats_checksum,
+		last_verification->cheats_checksum))
+	{
+		error(_error_category_generic, _error_silent, "determinism: OOS CHEATS [0x%08X != 0x%08X]", determinism_verification_1->cheats_checksum, determinism_verification_2->cheats_checksum);
+		equal = false;
+	}
+
+	for (long consumer_index = 0; consumer_index < g_determinism_consumer_count; consumer_index++)
+	{
+		if (!determinism_debug_checksums_equal(
+			determinism_verification_1->unchanged_flags.test(_determinism_verification_first_consumer_unchanged_bit + consumer_index),
+			determinism_verification_1->consumer_checksums[consumer_index],
+			determinism_verification_2->unchanged_flags.test(_determinism_verification_first_consumer_unchanged_bit + consumer_index),
+			determinism_verification_2->consumer_checksums[consumer_index],
+			last_verification->consumer_checksums[consumer_index]))
+		{
+			s_determinism_debug_consumer const *consumer = &determinism_debug_manager_globals.consumers[consumer_index];
+
+			error(_error_category_generic, _error_silent, "determinism: OOS %s [0x%08X != 0x%08X]", consumer ? consumer->name.get_string() : "UNKNOWN", determinism_verification_1->consumer_checksums[consumer_index], determinism_verification_2->consumer_checksums[consumer_index]);
+			equal = false;
+		}
+	}
+
+	if (!determinism_debug_checksums_equal(
+		determinism_verification_1->unchanged_flags.test(_determinism_verification_game_state_unchanged_bit),
+		determinism_verification_1->game_state_checksum,
+		determinism_verification_2->unchanged_flags.test(_determinism_verification_game_state_unchanged_bit),
+		determinism_verification_2->game_state_checksum,
+		last_verification->game_state_checksum))
+	{
+		error(_error_category_generic, _error_silent, "determinism: OOS overall [0x%08X != 0x%08X]", determinism_verification_1->game_state_checksum, determinism_verification_2->game_state_checksum);
+		equal = false;
+	}
+
+	return equal;
 }
 
 void determinism_debug_random_seed(unsigned long *seed, char const *type, char const *purpose, char const *file, unsigned long line)

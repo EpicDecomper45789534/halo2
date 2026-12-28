@@ -1229,7 +1229,14 @@ void observer_obsolete_position(long user_index)
 
 bool valid_world_real(real x)
 {
-	bool result = valid_real(x) && IN_RANGE_INCLUSIVE(x, k_world_min, k_world_max);
+	bool result = false;
+	bool valid = valid_real(x);
+
+	if (valid)
+	{
+		result = IN_RANGE_INCLUSIVE(x, k_world_min, k_world_max);
+	}
+
 	return result;
 }
 

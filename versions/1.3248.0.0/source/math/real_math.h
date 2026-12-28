@@ -22,9 +22,17 @@ typedef float real;
 #define ASSERTS_ENABLED
 extern "C" float fabsf(float), sinf(float), cosf(float), tanf(float), atan2f(float, float), asinf(float), acosf(float), powf(float, float), sqrtf(float), fmodf(float, float);
 extern "C" double tan(double), pow(double, double), fabs(double), sqrt(double), acos(double), asin(double), atan2(double, double), sin(double), cos(double), fmod(double, double);
+/* the form of the overloads of <cmath>, the parentheses count */
+inline double double_fabs(double x)
+{
+	return (fabs(x));
+}
+
 inline double abs(double x)
 {
-	return fabs(x);
+	double result = double_fabs(x);
+
+	return result;
 }
 
 /* ---------- constants */
