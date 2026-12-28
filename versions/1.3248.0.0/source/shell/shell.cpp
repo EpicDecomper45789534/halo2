@@ -9,6 +9,8 @@
 #include "cseries/debug_memory.h"
 #include "cseries/runtime_state.h"
 
+#pragma strict_gs_check(on)
+
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\shell\\shell.cpp"
 #define BUILD_TARGET "halo2_pc_cache_"
 #define BUILD_STRING "untracked version"
@@ -908,7 +910,6 @@ int shell_is_main_window(HWND__ *window)
 	return GetWindow(window, 4) == NULL && IsWindowVisible(window);
 }
 
-#pragma strict_gs_check(push, on)
 int shell_find_window_callback(HWND__ *window, __int64 parameter)
 {
 	s_window_search *search = (s_window_search *)parameter;
@@ -930,7 +931,6 @@ HWND__ *shell_find_main_window(unsigned long process_id)
 	EnumWindows(shell_find_window_callback, (__int64)&search);
 	return search.window;
 }
-#pragma strict_gs_check(pop)
 
 // Shell events are pooled in an aligned queue of 32 entries. The two pending
 // lists are flushed in order before recycling entries on the free list.
@@ -961,7 +961,9 @@ extern "C"
 	__declspec(dllimport) void InitializeSListHead(s_shell_event_list *);
 	__declspec(dllimport) s_shell_event *InterlockedPushEntrySList(s_shell_event_list *, s_shell_event *);
 	__declspec(dllimport) s_shell_event *InterlockedPopEntrySList(s_shell_event_list *);
+	__declspec(dllimport) s_shell_event *InterlockedFlushSList(s_shell_event_list *);
 	__declspec(dllimport) char *_strdup(char const *);
+	__declspec(dllimport) void free(void *);
 }
 
 class c_shell_event_queue
@@ -995,6 +997,56 @@ public:
 	{
 		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\multithreading\\event_queue.h", 387, valid_event(event_ptr));
 		InterlockedPushEntrySList(&m_pending, event_ptr);
+	}
+
+	void release(s_shell_event *event_ptr)
+	{
+		match_assert("c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\multithreading\\event_queue.h", 395, valid_event(event_ptr));
+		InterlockedPushEntrySList(&m_free, event_ptr);
+	}
+
+	static s_shell_event *reverse(s_shell_event *list)
+	{
+		s_shell_event *result = NULL;
+
+		while (list)
+		{
+			s_shell_event *next = list->next;
+
+			list->next = result;
+			result = list;
+			list = next;
+		}
+
+		return result;
+	}
+
+	s_shell_event *get()
+	{
+		s_shell_event *list = InterlockedFlushSList(&m_deferred);
+
+		if (!list)
+		{
+			list = InterlockedFlushSList(&m_pending);
+		}
+		if (!list)
+		{
+			return NULL;
+		}
+
+		s_shell_event *event_ptr = reverse(list);
+		s_shell_event *deferred = event_ptr->next;
+
+		while (deferred)
+		{
+			s_shell_event *next = deferred->next;
+
+			InterlockedPushEntrySList(&m_deferred, deferred);
+			deferred = next;
+		}
+		event_ptr->next = NULL;
+
+		return event_ptr;
 	}
 
 	bool valid_event(s_shell_event const *event_ptr) const;
@@ -1484,7 +1536,6 @@ extern s_halo_guid const k_shell_special_map_id;
 
 __declspec(noinline) long shell_compare_guids(s_halo_guid const &a, s_halo_guid const &b);
 
-#pragma strict_gs_check(push, on)
 bool shell_get_host_map(s_halo_guid *map, short *insertion_point, wchar_t const **value, long *index)
 {
 	if (shell_host())
@@ -1508,7 +1559,6 @@ bool shell_get_host_map(s_halo_guid *map, short *insertion_point, wchar_t const 
 	}
 	return false;
 }
-#pragma strict_gs_check(pop)
 
 void network_reset_timeouts(void);
 void shell_reset_network_timeouts(void)
@@ -1958,7 +2008,6 @@ bool network_life_cycle_in_squad_session(c_network_session **session);
 long network_session_interface_get_peer_status(long *local_status);
 void user_interface_start_game(long options);
 
-#pragma strict_gs_check(push, on)
 void try_start_game(void)
 {
 	if (user_interface_squad_can_set_game_settings())
@@ -2002,7 +2051,6 @@ void try_start_game(void)
 	}
 	shell_host()->launch_progress(4, 0.0f);
 }
-#pragma strict_gs_check(pop)
 
 // Partial view of the virtual interface defined in shell_halo_interface_data_access.cpp.
 struct s_shell_data_access
@@ -2026,7 +2074,6 @@ long levels_constants_get_mcc_map_id_from_path(wchar_t const *scenario_path);
 bool game_is_multiplayer(void);
 bool game_is_authoritative(void);
 
-#pragma strict_gs_check(push, on)
 void shell_publish_map_variant(void)
 {
 	if (game_is_multiplayer() && !game_is_authoritative())
@@ -2060,7 +2107,6 @@ void shell_publish_map_variant(void)
 		access->dispose();
 	}
 }
-#pragma strict_gs_check(pop)
 
 enum
 {
@@ -2656,32 +2702,30 @@ s_game_variant const *user_interface_game_settings_get_game_variant(void);
 void shell_publish_current_game_variant(void)
 {
 	s_shell_data_access *access = (s_shell_data_access *)shell_create_data_access();
-	s_shell_game_variant_blob variant;
+
 	if (game_is_multiplayer() && !game_is_authoritative())
 	{
-		variant = *(s_shell_game_variant_blob const *)((byte const *)shell_get_launch_parameters() + 0x300);
+		s_shell_game_variant_blob variant = *(s_shell_game_variant_blob const *)((byte const *)shell_get_launch_parameters() + 0x300);
 		s_game_variant const *ui_variant = user_interface_game_settings_get_game_variant();
 		c_network_session *session = NULL;
 		s_mcc_game_variant const *net_variant = NULL;
+
 		if (network_life_cycle_in_squad_session(&session))
 		{
 			net_variant = session->get_game_variant_data();
 		}
+
 		if (ui_variant && net_variant)
 		{
 			memcpy(variant.data, ui_variant, 0x130);
 			memcpy(variant.data + 0x130, net_variant, 0x220);
 			shell_host()->set_game_variant(access->read_game_variant(&variant, 0x350));
-		}
-		else
-		{
-			shell_host()->set_game_variant(access->read_game_variant((byte const *)shell_get_launch_parameters() + 0x300, 0x350));
+			access->dispose();
+			return;
 		}
 	}
-	else
-	{
-		shell_host()->set_game_variant(access->read_game_variant((byte const *)shell_get_launch_parameters() + 0x300, 0x350));
-	}
+
+	shell_host()->set_game_variant(access->read_game_variant((byte const *)shell_get_launch_parameters() + 0x300, 0x350));
 	access->dispose();
 }
 
@@ -3092,7 +3136,6 @@ static inline void shell_swap(T &a, T &b)
 	b = temporary;
 }
 
-#pragma strict_gs_check(push, on)
 void external_launch_wait_for_players(void)
 {
 	s_shell_launch_parameters const *parameters = shell_get_launch_parameters();
@@ -3175,10 +3218,8 @@ void external_launch_wait_for_players(void)
 		}
 	}
 }
-#pragma strict_gs_check(pop)
 
 /* the name is ours */
-#pragma strict_gs_check(push, on)
 void shell_assume_squad_leadership(void)
 {
 	c_network_session *session = NULL;
@@ -3188,7 +3229,6 @@ void shell_assume_squad_leadership(void)
 		session->host_assume_leadership();
 	}
 }
-#pragma strict_gs_check(pop)
 
 struct s_event_record
 {
@@ -3274,7 +3314,28 @@ struct s_shell_video_settings
 static_assert(sizeof(s_shell_video_settings) == 0x170, "s_shell_video_settings");
 
 void shell_idle(void);
-void shell_process_events(void);
+void main_unknown_bb_begin(void);
+void main_unknown_bb_set(bool set);
+bool input_is_active(void);
+void input_activate(void);
+void input_deactivate(void);
+void player_control_update_host_weapon_state(void);
+bool cinematic_in_progress(void);
+void movie_set_unknown_180100070(bool value);
+bool user_interface_squad_is_leader(void);
+bool network_squad_session_end_game(bool end_game);
+bool network_squad_session_boot_player(long player_index, long reason);
+bool network_squad_session_delegate_leadership(long player_index);
+long user_interface_squad_get_player_index_from_xuid(unsigned __int64 xuid);
+long player_try_and_get_player_index_from_absolute_player_index(long absolute_player_index);
+void platform_sound_reinitialize(void);
+void shell_sound_unknown_1800e7850(void);
+void game_save_cancel(void);
+void scripted_player_effect_screen_fade_out_from_color(short ticks);
+extern "C" int strncmp_debug(char const *string1, char const *string2, size_t count);
+bool hs_compile_and_evaluate(char const *expression, bool interactive);
+bool hs_runtime_safe_to_gc(void);
+void hs_node_gc(void);
 bool h2a2_exit_requested(void);
 void game_results_set_default_game_end_reason(void);
 void game_results_finalize(void);
@@ -3300,6 +3361,7 @@ extern bool g_shell_reload_settings_requested;
 extern bool g_shell_reload_profiles_requested;
 extern volatile bool g_shell_start_event_requested;
 extern volatile bool g_shell_unknown_181d01014;
+extern bool g_shell_unknown_181d32306;
 extern bool g_is_allow_vsync;
 extern bool g_shell_use_anisotropic_filtering;
 extern bool main_time_limit_frame_rate;
@@ -3335,6 +3397,176 @@ static void shell_update_video_settings(void)
 		break;
 	}
 	g_shell_use_anisotropic_filtering = settings.texture_filtering >= 2;
+}
+
+char const *g_shell_bot_command_prefix = "MPBOT: ";
+char const *g_shell_script_command_prefix = "HS: ";
+
+/* the name is ours */
+void shell_process_events(void)
+{
+	s_shell_event *event_ptr = g_shell_event_queue.get();
+
+	if (event_ptr)
+	{
+		switch (event_ptr->type)
+		{
+		case 0:
+			if (input_is_active())
+			{
+				input_deactivate();
+			}
+			g_shell_console_input_suppressed = true;
+			break;
+		case 1:
+			if (!input_is_active())
+			{
+				input_activate();
+			}
+			g_shell_console_input_suppressed = false;
+			player_control_update_host_weapon_state();
+			if (!cinematic_in_progress())
+			{
+				movie_set_unknown_180100070(false);
+			}
+			break;
+		case 3:
+			simulation_queue_game_global_event(3);
+			break;
+		case 4:
+			if (g_shell_launch_parameters.flags_high & FLAG(6))
+			{
+				if (user_interface_squad_is_leader())
+				{
+					network_squad_session_end_game(true);
+				}
+			}
+			else
+			{
+				simulation_queue_game_global_event(4);
+			}
+			break;
+		case 5:
+			g_shell_reload_settings_requested = true;
+			break;
+		case 23:
+			g_shell_reload_profiles_requested = true;
+			break;
+		case 21:
+			platform_sound_reinitialize();
+			shell_sound_unknown_1800e7850();
+			break;
+		case 2:
+		case 13:
+			game_save_cancel();
+			if (shell_get_launch_parameters()->session_type == 1)
+			{
+				scripted_player_effect_screen_fade_out_from_color(30);
+				g_shell_pending_host_action_time = system_milliseconds() + 1000;
+			}
+			else
+			{
+				g_shell_pending_host_action_time = system_milliseconds();
+			}
+			g_shell_restart_reason = event_ptr->type;
+			g_shell_pending_host_action_181d01025 = true;
+			break;
+		case 10:
+			match_assert(THIS_FILE, 2753, !shell_interface_engine_is_using_s3d());
+			shell_publish_current_game_variant();
+			break;
+		case 11:
+			shell_publish_map_variant();
+			break;
+		case 6:
+			if (shell_interface_engine_is_using_legacy())
+			{
+				main_unknown_bb_begin();
+			}
+			if (shell_interface_engine_is_using_s3d())
+			{
+				g_shell_unknown_181d32306 = true;
+				main_unknown_bb_set(true);
+			}
+			break;
+		case 8:
+			g_shell_start_event_requested = true;
+			break;
+		case 9:
+			g_shell_unknown_181d01014 = true;
+			break;
+		case 14:
+			if (g_shell_use_host_resolution)
+			{
+				rasterizer_dispose_for_resolution_change();
+				shell_host()->unknown02();
+				shell_apply_display_resolution();
+				rasterizer_initialize_for_resolution_change();
+			}
+			break;
+		case 16:
+		case 17:
+		{
+			long player_index = user_interface_squad_get_player_index_from_xuid(event_ptr->value);
+
+			if (player_index != NONE && player_try_and_get_player_index_from_absolute_player_index(player_index) != NONE)
+			{
+				network_squad_session_boot_player(player_index, event_ptr->type == 16 ? 8 : 9);
+			}
+			break;
+		}
+		case 19:
+		{
+			long player_index = user_interface_squad_get_player_index_from_xuid(event_ptr->value);
+
+			if (player_index != NONE)
+			{
+				network_squad_session_delegate_leadership(player_index);
+			}
+			break;
+		}
+		case 18:
+		{
+			long player_index = user_interface_squad_get_player_index_from_xuid(event_ptr->pair.first);
+
+			shell_request_team_change_for_player(player_index, (long)event_ptr->pair.second);
+			break;
+		}
+		case 26:
+			g_shell_reload_settings_requested = true;
+		default:
+			if (event_ptr->is_command)
+			{
+				char const *command = event_ptr->command;
+
+				if (strncmp_debug(command, g_shell_bot_command_prefix, strlen_debug(g_shell_bot_command_prefix)) == 0)
+				{
+				}
+				else if (strncmp_debug(command, g_shell_script_command_prefix, strlen_debug(g_shell_script_command_prefix)) == 0)
+				{
+					if (hs_compile_and_evaluate(command + strlen_debug(g_shell_script_command_prefix), true) && hs_runtime_safe_to_gc())
+					{
+						hs_node_gc();
+					}
+				}
+			}
+			else
+			{
+				error(_error_silent, "Unhandled event passed from host to game, ID %d", event_ptr->type);
+			}
+			break;
+		}
+
+		if (event_ptr->command)
+		{
+			if (event_ptr->is_command)
+			{
+				free(event_ptr->command);
+			}
+			event_ptr->command = NULL;
+		}
+		g_shell_event_queue.release(event_ptr);
+	}
 }
 
 void shell_idle_and_update(void)
@@ -3528,7 +3760,6 @@ static inline unsigned __int64 shell_get_launch_host_identifier(void)
 	return identifier;
 }
 
-#pragma strict_gs_check(push, on)
 void shell_network_session_membership_updated(void)
 {
 	if (shell_host())
@@ -3595,4 +3826,3 @@ void shell_network_session_membership_updated(void)
 		}
 	}
 }
-#pragma strict_gs_check(pop)
