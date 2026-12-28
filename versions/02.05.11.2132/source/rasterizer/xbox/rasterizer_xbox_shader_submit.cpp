@@ -1092,8 +1092,9 @@ static void rasterizer_shader_build_pixel_shader_internal(long pixel_shader_type
 			pixel_shader->PSAlphaOutputs[5] = PS_COMBINEROUTPUTS(PS_REGISTER_T2, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_IDENTITY);
 			pixel_shader->PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_V1, PS_REGISTER_EF_PROD, PS_REGISTER_ZERO, PS_REGISTER_V0);
 			pixel_shader->PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_T2 | PS_CHANNEL_ALPHA, output_registers[mask_index], PS_REGISTER_T3, PS_REGISTER_ZERO);
+			break;
 		}
-		break;
+		/* fall through */
 
 	case _pixel_shader_type_light_utility:
 		if (build_pixel_shader)
@@ -1133,8 +1134,9 @@ static void rasterizer_shader_build_pixel_shader_internal(long pixel_shader_type
 			pixel_shader->PSAlphaOutputs[4] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_COMBINEROUTPUT_IDENTITY);
 			pixel_shader->PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_EF_PROD);
 			pixel_shader->PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_R1, PS_REGISTER_ONE, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
+			break;
 		}
-		break;
+		/* fall through */
 
 	case _pixel_shader_type_texture:
 		if (set_textures)
