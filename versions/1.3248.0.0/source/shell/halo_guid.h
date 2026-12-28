@@ -45,6 +45,7 @@ struct s_halo_guid
 	s_std_string to_string() const; /* name is ours */
 	bool IsBuiltInMapAndInsertionPointPair() const;
 	bool is_valid() const;
+	int compare(s_halo_guid const &other) const;
 	bool operator!=(s_halo_guid const &other) const;
 	bool is_campaign() const;
 	bool is_built_in_map_id() const;
@@ -82,6 +83,11 @@ inline int compare_halo_guids(s_halo_guid const &a, s_halo_guid const &b)
 	}
 
 	return 0;
+}
+
+__declspec(noinline) inline int s_halo_guid::compare(s_halo_guid const &other) const
+{
+	return compare_halo_guids(*this, other);
 }
 
 __declspec(noinline) inline bool s_halo_guid::operator!=(s_halo_guid const &other) const

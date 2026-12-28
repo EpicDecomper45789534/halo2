@@ -1538,8 +1538,6 @@ bool shell_sound_disabled(void)
 
 extern s_halo_guid const k_shell_special_map_id;
 
-__declspec(noinline) long shell_compare_guids(s_halo_guid const &a, s_halo_guid const &b);
-
 bool shell_get_host_map(s_halo_guid *map, short *insertion_point, wchar_t const **value, long *index)
 {
 	if (shell_host())
@@ -1550,7 +1548,7 @@ bool shell_get_host_map(s_halo_guid *map, short *insertion_point, wchar_t const 
 		long slot;
 		if (shell_host()->get_map(&id, &point, &data, &slot))
 		{
-			if (shell_compare_guids(id, k_shell_special_map_id) == 0)
+			if (id.compare(k_shell_special_map_id) == 0)
 			{
 				id = k_empty_map_id;
 			}
@@ -2479,30 +2477,6 @@ bool external_get_vehicle_field_of_view(long player_index, float *field_of_view)
 		}
 	}
 	return false;
-}
-
-__declspec(noinline) long shell_compare_guids(s_halo_guid const &a, s_halo_guid const &b)
-{
-	if (a.data1 != b.data1)
-	{
-		return (a.data1 < b.data1) ? -1 : 1;
-	}
-	if (a.data2 != b.data2)
-	{
-		return (a.data2 < b.data2) ? -1 : 1;
-	}
-	if (a.data3 != b.data3)
-	{
-		return (a.data3 < b.data3) ? -1 : 1;
-	}
-	for (long i = 0; i < 8; i++)
-	{
-		if (a.data4[i] != b.data4[i])
-		{
-			return (a.data4[i] < b.data4[i]) ? -1 : 1;
-		}
-	}
-	return 0;
 }
 
 // Team change request helper called from shell event dispatch.
