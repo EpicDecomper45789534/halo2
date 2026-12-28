@@ -1905,6 +1905,7 @@
 # 180fe4d60 ?online_messages_received_from_user by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
 # 180fe4d70 ?online_messages_received_from_user_includes_friend_invite by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
 # 180fe4d80 ?online_notification_retrieve by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
+# 180fe4d90 ?online_on_resume by main_unknown_bb_end, which calls it behind input_on_resume, and the order of the names; the name is ours
 # 180fe4da0 ?online_player_stats_reset by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
 # 180fe4db0 ?online_presence_add_group by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
 # 180fe4dc0 ?online_presence_clear by its place in the order of the names in online_pc.cpp, where every function of the Vista file has the expected body
@@ -2006,6 +2007,9 @@
 # 181030530 ? by position after player_space_is_available, jumps to c_network_text_chat_manager finish_passed_ballot
 # 181034fb0 ?time_set between time_release and update_reservations; the functions of the class are sorted by name
 # 1810353e0 ? by position after update_virtual_couch_host, jumps to c_network_text_chat_manager provide_custom_match
+# 1810389e0 ?get_bits_direct by its place in the order of the names of the object: every file that uses c_static_flags keeps a copy
+# 1810389f0 ?get_writable_bits_direct by its place in the order of the names of the object: every file that uses c_static_flags keeps a copy
+# 18103b410 ?h2a2_nonce_is_empty by the only copy of the code; the name is ours
 # 18103fca0 ?handle_directed_search by the order of the names (after handle_delegate_leadership) and its call of h2a2_send_session
 # 181046d40 ?packet_has_voice by Vista packet_has_voice before physical_link_available at 181046d50 and inlined false in packet processing
 # 18104f040 ?get_total_file_size by the order of the names in the object, as the four setters
@@ -2031,6 +2035,7 @@
 # 181057b30 ?xbox_connection_reset by its place in the order of the names of xbox_connection_manager.cpp
 # 181057b40 ?xbox_connection_set_xbox_name by its place in the order of the names of xbox_connection_manager.cpp
 # 18105b570 ?simulation_entity_type_from_game_engine by call at 181050e9e in 181050e10 and tail jump to 180c9bdc0
+# 18105b750 ?simulation_entity_type_is_object by the only copy of the code, between the other simulation_entity_type functions; the name is ours
 # 18105c860 ?dispose by caller panorama_dispose
 # 18105c870 ?initialize by caller panorama_initialize
 # 18105c8c0 ?enumeration_pending by place in panorama_achievements.cpp, the only copy of the code
@@ -2119,6 +2124,7 @@
 # 181101860 ?player_motion_minimum_required_bits by build_outgoing_requests
 # 181101e10 ?player_prediction_minimum_required_bits by build_outgoing_requests
 # 181102440 ?predicted_aim_assist_minimum_required_bits by place between predicted_aim_assist_encode and prediction_vector_compare, value 25
+# 181107390 ?prepare_event_payload by c_simulation_event_definition vtable slot 11
 # 1811073a0 ?event_type by vtable 1818e5f70 slot 0
 # 1811073b0 ?event_type_name by vtable 1818e5f70 slot 1
 # 1811073c0 ?payload_size by vtable 1818e5f70 slot 2
@@ -2555,6 +2561,10 @@
 # 181130e40 ?get_status by handler_matchmaking get_status and exit
 # 1811322f0 ?network_locator_property_decode_custom_map_hash by decode_search_result at 1810d4e60
 # 181132300 ?network_locator_property_encode_custom_map_hash by add_criteria at 1810d3880
+# 18113a120 ?items_dispose by its place in the order of the names of the object, four empty functions at its end
+# 18113a130 ?items_dispose_from_old_map by its place in the order of the names of the object, four empty functions at its end
+# 18113a140 ?items_initialize by its place in the order of the names of the object, four empty functions at its end
+# 18113a150 ?items_initialize_for_new_map by its place in the order of the names of the object, four empty functions at its end
 # 18113ad50 ?clear by its place before clear_for_deletion of the same class
 # 18113b7a0 ?game_state_after_load_objects_setup_structure_bsp_fake_lightprobes by its call of objects_setup_structure_bsp_fake_lightprobes and the order of the names
 # 181150600 ?objects_handle_tag_changes by its place between objects_handle_deleted_player and objects_in_clusters_by_indices
@@ -2565,7 +2575,12 @@
 # 181154cb0 ?object_placement_dispose_from_old_map by object_placement system table 18179bff0 slot 18179c010
 # 181154cc0 ?object_placement_dispose_from_old_structure_bsp by object_placement system table 18179bff0 slot 18179c020
 # 1811552e0 ?object_placement_restore by its place after object_placement_reset_from_teleport
+# 18115d920 ?lights_tick_rate_scalar by the only copy of the code, at the end of the object; the name is ours
 # 1811868d0 ?projectile_targeting_data_new by simulation projectile create_object at 1811235c0 and weapon_barrel_create_projectiles at 18115ef40
+# 1811884e0 ?projectiles_dispose by its place in the order of the names of the object, four empty functions at its end
+# 1811884f0 ?projectiles_dispose_from_old_map by its place in the order of the names of the object, four empty functions at its end
+# 181188500 ?projectiles_initialize by its place in the order of the names of the object, four empty functions at its end
+# 181188510 ?projectiles_initialize_for_new_map by its place in the order of the names of the object, four empty functions at its end
 # 181189100 ?cloth_delete by entry 'cldw' of widget_type_definitions slot 181ce8dc8
 # 181189150 ?cloth_dispose_from_old_map by entry 'cldw' of widget_type_definitions slot 181ce8db0
 # 181189730 ?cloth_initialize_for_new_map by entry 'cldw' of widget_type_definitions slot 181ce8da8
@@ -2588,6 +2603,8 @@
 # 1811dc220 ?liquid_dispose_from_old_map by entry 'tdtl' of widget_type_definitions slot 181ce8e18
 # 1811dc4a0 ?liquid_initialize_for_new_map by entry 'tdtl' of widget_type_definitions slot 181ce8e10
 # 1811dc790 ?liquid_render by its place between liquid_new and liquid_render_submit
+# 1811ddf50 ?unit_definition_get_active_hud_index by its place in the order of the names of the object
+# 1811ddfb0 ?unit_definition_get_seat_active_hud_index by its place in the order of the names of the object
 # 1811df730 ?antenna_delete by entry 'ant!' of widget_type_definitions slot 181ce8d60
 # 1811e01b0 ?antennas_dispose by entry 'ant!' of widget_type_definitions slot 181ce8d50
 # 1811e01c0 ?antennas_dispose_from_old_map by entry 'ant!' of widget_type_definitions slot 181ce8d48
@@ -2610,6 +2627,8 @@
 # 1811e5a40 ?texture_cache_debug_render by render_debug_clients at 180f15430
 # 1811e5aa0 ?texture_cache_flush by the alphabetical order of the functions of its object
 # 1811e5ad0 ?texture_cache_is_blocking by only Vista bool returning true between texture_cache_free and texture_cache_malloc
+# 1811e6180 ?texture_cache_test_malloc by its place in the order of the names of the object, behind texture_cache_reload
+# 1811e6190 ?texture_cache_update_for_render by its place in the order of the names of the object, behind texture_cache_test_malloc
 # 1811e63d0 ?rasterizer_get_video_support by g_system_capabilities.cinematic_shadow
 # 1811e7820 ?rasterizer_begin_visibility_test by its place between rasterizer_allocate_volume_texture and rasterizer_clear; the name is a guess
 # 1811e8220 ?rasterizer_current_pushbuffer by its place between rasterizer_crash_gpu and rasterizer_deallocate_index_buffer; the name is a guess
@@ -2629,6 +2648,9 @@
 # 1811f0580 ?rasterizer_ui_end by its place in front of rasterizer_unset_hack_palette: the functions of rasterizer_dx11_main.cpp stand in alphabetical order
 # 1811f0650 ?rasterizer_vblank_callback by its place in front of rasterizer_window_begin: the functions of rasterizer_dx11_main.cpp stand in alphabetical order
 # 1811f0660 ?rasterizer_wait_complete by its place in front of rasterizer_window_begin: the functions of rasterizer_dx11_main.cpp stand in alphabetical order
+# 1811f1020 ?rasterizer_preload_shaders_dispose by its place in the order of the names of the object, three empty functions behind rasterizer_preload_created_textures
+# 1811f1030 ?rasterizer_preload_shaders_initialize by its place in the order of the names of the object, three empty functions behind rasterizer_preload_created_textures
+# 1811f1040 ?rasterizer_preload_textures_end by its place in the order of the names of the object, three empty functions behind rasterizer_preload_created_textures
 # 1811f21e0 ?rasterizer_shader_submit_invalidate by the caller at 180f9f830; the name is a guess
 # 1811f2490 ?rasterizer_shader_submit_get_pixel_shader_code by the members that build_pixel_shader fills; the name is a guess
 # 1811f3430 ?signal_extern_shader_has_changed by reset and signal_light_has_changed neighbors and inlined store to g_shader_submit_interface+8 at 1811f29a0
@@ -18135,6 +18157,7 @@
 180fe4d60    3 networking/online/online_pc.cpp ?online_messages_received_from_user@@YA_NW4e_controller_index@@PEBUs_xuid@@W4e_player_selection_type@@@Z
 180fe4d70    3 networking/online/online_pc.cpp ?online_messages_received_from_user_includes_friend_invite@@YA_NW4e_controller_index@@PEBUs_xuid@@@Z
 180fe4d80    3 networking/online/online_pc.cpp ?online_notification_retrieve@@YA_NW4e_controller_index@@PEAUs_online_notification@@@Z
+180fe4d90    3 networking/online/online_pc.cpp ?online_on_resume@@YAXXZ
 180fe4d90    - f ?main_unknown_180fe4d90@@YAXXZ
 180fe4da0    3 networking/online/online_pc.cpp ?online_player_stats_reset@@YA_NPEBUs_player_identifier@@PEBUs_leaderboard_identifier@@@Z
 180fe4db0    3 networking/online/online_pc.cpp ?online_presence_add_group@@YAXJKKPEBUs_xuid@@@Z
@@ -19036,6 +19059,8 @@
 181037cc0  384 networking/logic/network_search.cpp ?network_search_update_advertisement@@YAXXZ
 181037e40  575 networking/logic/network_search.cpp ?network_search_check_strings@@YAXPEAUs_network_squad_status_data@@@Z
 181038080 2386 networking/logic/network_search.cpp ?network_search_update_qos@@YAXXZ
+1810389e0    4 simulation/simulation_queue_global_events.cpp ?get_bits_direct@?$c_static_flags@$0IAA@@@QEBAPEBKXZ
+1810389f0    4 simulation/simulation_queue_global_events.cpp ?get_writable_bits_direct@?$c_static_flags@$0IAA@@@QEAAPEAKXZ
 181038a00  654 simulation/simulation_queue_global_events.cpp ?simulation_queue_game_global_bookkeeping_event_apply@@YAXPEBUs_simulation_queue_element@@@Z
 181038c90 1029 simulation/simulation_queue_global_events.cpp ?simulation_queue_game_global_bookkeeping_event_insert@@YAXJ@Z
 1810390a0 1904 simulation/simulation_queue_global_events.cpp ?simulation_queue_game_global_event_apply@@YAXPEBUs_simulation_queue_element@@@Z
@@ -19052,6 +19077,8 @@
 18103b280   67 networking/messages/network_message_handler.cpp ?destroy_handler@c_network_message_handler@@QEAAXXZ
 18103b2d0  160 simulation/simulation_world.cpp ?get_view_establishment_identifier@c_simulation_view@@QEBAJXZ
 18103b370  160 simulation/simulation_world.cpp ?get_view_establishment_mode@c_simulation_view@@QEBAJXZ
+18103b410   87 networking/messages/network_message_handler.cpp ?h2a2_nonce_is_empty@@YA_NPEBUs_transport_secure_nonce@@@Z
+18103b470   93 networking/messages/network_message_handler.cpp ?h2a2_query_session@c_network_message_handler@@SAXPEBUtransport_address@@@Z
 18103b4d0  423 networking/messages/network_message_handler.cpp ?h2a2_send_session@c_network_message_handler@@SAXPEBUtransport_address@@@Z
 18103b680  431 networking/messages/network_message_handler.cpp ?handle_boot_machine@c_network_message_handler@@AEAAXJPEBUs_network_message_boot_machine@@@Z
 18103b830  372 networking/messages/network_message_handler.cpp ?handle_broadcast_reply@c_network_message_handler@@AEAAXPEBUtransport_address@@PEBUs_network_message_broadcast_reply@@@Z
@@ -19401,6 +19428,7 @@
 18105b570    5 simulation/game_interface/simulation_game_entities.cpp ?simulation_entity_type_from_game_engine@@YAJXZ
 18105b580  416 simulation/game_interface/simulation_game_entities.cpp ?simulation_entity_type_from_object_creation@@YAJJ_N@Z
 18105b720   36 simulation/game_interface/simulation_game_entities.cpp ?simulation_entity_type_get_name@@YAPEBDJ@Z
+18105b750   10 simulation/game_interface/simulation_game_entities.cpp ?simulation_entity_type_is_object@@YA_NJ@Z
 18105b760  109 simulation/game_interface/simulation_game_entities.cpp ?simulation_entity_update@@YAXJJK@Z
 18105b7d0  581 simulation/simulation_gamestate_entities.cpp ?simulation_gamestate_entities_build_delete_flags@@YAXPEAV?$c_static_flags@$0IAA@@@@Z
 18105ba20  562 simulation/simulation_gamestate_entities.cpp ?simulation_gamestate_entities_delete_by_flags@@YAXPEBV?$c_static_flags@$0IAA@@@@Z
@@ -19420,7 +19448,7 @@
 18105c540  210 simulation/simulation_gamestate_entities.cpp ?simulation_gamestate_index_decode@@YAXPEAVc_bitstream@@PEAJ@Z
 18105c620  201 simulation/simulation_gamestate_entities.cpp ?simulation_gamestate_index_encode@@YAXPEAVc_bitstream@@J@Z
 18105c6f0   41 simulation/simulation_gamestate_entities.cpp ?simulation_gamestate_index_valid@@YA_NJ@Z
-18105c720    - f ?simulation_gamestate_indices_are_equivalent@@YA_NJJ@Z
+18105c720    9 simulation/simulation_gamestate_entities.cpp ?simulation_gamestate_indices_are_equivalent@@YA_NJJ@Z
 18105c730  116 networking/panorama/panorama_achievements.cpp ??0c_panorama_achievements@@QEAA@XZ
 18105c7b0  124 networking/panorama/panorama_achievements.cpp ?cancel@c_panorama_achievements@@QEAAXXZ
 18105c830   44 networking/panorama/panorama_achievements.cpp ?clear@c_panorama_achievements@@QEAAXXZ
@@ -20966,6 +20994,7 @@
 181106ef0  830 simulation/simulation_priority.cpp ?simulation_calculate_entity_update_priority@@YAMPEBUs_simulation_entity@@PEBUs_entity_update_data@@PEAMPEAJ@Z
 181107230  317 simulation/simulation_priority.cpp ?simulation_calculate_event_priority@@YAMPEAVc_simulation_event_definition@@PEBVc_replication_outgoing_event@@PEBUs_simulation_view_telemetry_data@@@Z
 181107370   20 simulation/simulation_priority.cpp ?simulation_get_event_zero_relevance_distance@@YAMPEAVc_simulation_event_definition@@@Z
+181107390    3 simulation/game_interface/simulation_game_engine_globals.cpp ?prepare_event_payload@c_simulation_event_definition@@UEAAXJPEAX@Z
 1811073a0    6 simulation/game_interface/simulation_game_engine_globals.cpp ?event_type@c_simulation_game_engine_event_definition@@UEAAJXZ
 1811073b0    8 simulation/game_interface/simulation_game_engine_globals.cpp ?event_type_name@c_simulation_game_engine_event_definition@@UEAAPEBDXZ
 1811073c0    6 simulation/game_interface/simulation_game_engine_globals.cpp ?payload_size@c_simulation_game_engine_event_definition@@UEAAJXZ
@@ -21898,6 +21927,7 @@
 181135d10  380 simulation/simulation_entity_definition.cpp ?skip_component@c_entity_update_encode_helper@@QEAAXXZ
 181135e90  592 simulation/simulation_entity_definition.cpp ?write_component_header@c_entity_update_encode_helper@@QEAA_NJPEBD@Z
 1811360e0  142 items/items.cpp ?dangerous_items_near_player@@YA_NPEAJ@Z
+181136170  128 items/items.cpp ?h2a2_clip_line_to_structure@@YAJPEBTreal_point3d@@PEAT1@@Z
 1811361f0    - f ?item_accelerate@@YAXJPEBTreal_vector3d@@_N@Z
 181136a10  219 items/items.cpp ?item_adjust_for_angular_velocity_change@@YAXJ@Z
 181136af0  223 items/items.cpp ?item_adjust_scale@@YAXJ@Z
@@ -21920,6 +21950,10 @@
 181139860 1297 items/items.cpp ?item_update@@YA_NJ@Z
 181139d80  727 items/items.cpp ?item_update_collsion_effects@@YAXJPEBTreal_point3d@@PEBTreal_vector3d@@PEBUcollision_result@@@Z
 18113a060  181 items/items.cpp ?item_update_player_inventory@@YAXJ@Z
+18113a120    3 items/items.cpp ?items_dispose@@YAXXZ
+18113a130    3 items/items.cpp ?items_dispose_from_old_map@@YAXXZ
+18113a140    3 items/items.cpp ?items_initialize@@YAXXZ
+18113a150    3 items/items.cpp ?items_initialize_for_new_map@@YAXXZ
 18113a160  316 objects/objects.cpp ?objects_garbage_find@@YAXJPEAEJ@Z
 18113a2a0  588 objects/objects.cpp ?objects_garbage_release@@YAJJPEAEJPEA_NPEADJ@Z
 18113a4f0   45 objects/objects.cpp ?objects_garbage_compact@@YAJJPEAEJPEA_NPEADJ@Z
@@ -22313,6 +22347,7 @@
 18115ca00  146 objects/lights.cpp ?lights_unattached_connect_to_object@@YAJJ_N0@Z
 18115caa0  890 objects/lights.cpp ?lights_update@@YAXXZ
 18115ce20 2804 objects/lights.cpp ?render_debug_light@@YAXJJPEBUlight_state@@PEBUlight_definition@@PEBUlight_geometry@@@Z
+18115d920    5 objects/lights.cpp ?lights_tick_rate_scalar@@YAJXZ
 18115d930  321 items/weapons.cpp ?emulated_first_person_animation_callback@@YAXJMPEBUs_animation_key_event@@@Z
 18115da80   94 items/weapons.cpp ?h2a2_weapon_fire@@YAXJJPEBTreal_point3d@@PEBTreal_vector3d@@J@Z
 18115db50   97 items/weapons.cpp ?weapon_action_can_be_interrupted@@YA_NJ@Z
@@ -22616,6 +22651,7 @@
 181181070  274 units/units.cpp ?units_debug_get_closest_unit@@YAJJ@Z
 181181190  356 units/units.cpp ?units_debug_get_next_unit@@YAJJ@Z
 181181300  102 items/projectiles.cpp ?dangerous_projectiles_near_player@@YA_NPEAJ@Z
+181181370  214 items/projectiles.cpp ?h2a2_projectile_collided@@YAXJPEBTreal_vector3d@@@Z
 181181450 1097 items/projectiles.cpp ?projectile_accelerate@@YAXJPEBTreal_vector3d@@@Z
 1811818a0  204 items/projectiles.cpp ?projectile_adjust_for_angular_velocity_change@@YAXJ@Z
 181181970  604 items/projectiles.cpp ?projectile_aim@@YA_NJPEBTreal_point3d@@0PEAM111_NPEATreal_vector3d@@111PEA_N@Z
@@ -22651,6 +22687,10 @@
 181186910    - f ?projectile_translate@@YAXJPEATreal_vector3d@@_NPEATreal_point3d@@@Z
 181188120  844 items/projectiles.cpp ?projectile_update@@YA_NJ@Z
 181188470  112 items/projectiles.cpp ?projectiles_delete_all@@YAXXZ
+1811884e0    3 items/projectiles.cpp ?projectiles_dispose@@YAXXZ
+1811884f0    3 items/projectiles.cpp ?projectiles_dispose_from_old_map@@YAXXZ
+181188500    3 items/projectiles.cpp ?projectiles_initialize@@YAXXZ
+181188510    3 items/projectiles.cpp ?projectiles_initialize_for_new_map@@YAXXZ
 181188520 1422 objects/widgets/cloth.cpp ?cloth_calculate_normals@@YAXJ@Z
 181188ab0 1612 objects/widgets/cloth.cpp ?cloth_constrain_positions_relaxation@@YAXJ@Z
 181189100   14 objects/widgets/cloth.cpp ?cloth_delete@@YAXJ@Z
@@ -23261,9 +23301,11 @@
 1811d0690  149 units/unit_scripting.cpp ?units_scripting_set_maximum_vitality@@YAXJMM@Z
 1811d0730  435 units/unit_scripting.cpp ?vehicle_scripting_load_magic@@YAFJJJ@Z
 1811d08f0  201 units/unit_scripting.cpp ?vehicle_scripting_unload@@YAFJJ@Z
+1811d09c0   32 units/biped_definitions.cpp ?biped_definition_release@@YAXJ@Z
 1811d09e0  114 units/biped_definitions.cpp ?biped_definitions_fixup@@YAXJ@Z
 1811d0a60  114 units/vehicle_definitions.cpp ?vehicle_definition_fixup@@YAXJ@Z
 1811d0ae0   32 units/vehicle_definitions.cpp ?vehicle_definition_release@@YAXJ@Z
+1811d0b00   32 creatures/creature_definitions.cpp ?creature_definition_release@@YAXJ@Z
 1811d0b20  114 creatures/creature_definitions.cpp ?creature_definitions_fixup@@YAXJ@Z
 1811d0ba0  353 objects/widgets/widgets.cpp ?widget_delete_type_datum@@YAXJJ@Z
 1811d0d10   97 objects/widgets/widgets.cpp ?widget_type_definition_get@@YAPEAUwidget_type_definition@@F@Z
@@ -23395,6 +23437,10 @@
 1811ddca0   70 devices/device_controls.cpp ?control_place@@YAXJPEAUs_scenario_control@@@Z
 1811ddcf0  367 devices/device_controls.cpp ?control_toggle@@YAXJ@Z
 1811dde60  124 devices/device_controls.cpp ?control_touched@@YAXJJ@Z
+1811ddee0   98 units/unit_definitions.cpp ?unit_definition_find_seat@@YAPEAUunit_seat@@PEAUunit_definition@@W4string_id@@@Z
+1811ddf50    6 units/unit_definitions.cpp ?unit_definition_get_active_hud_index@@YAJPEBUunit_definition@@_N@Z
+1811ddf60   72 units/unit_definitions.cpp ?unit_definition_get_active_new_hud_index@@YAJPEBUunit_definition@@_N@Z
+1811ddfb0    6 units/unit_definitions.cpp ?unit_definition_get_seat_active_hud_index@@YAJPEBUunit_definition@@F_N@Z
 1811ddfc0  258 units/unit_definitions.cpp ?unit_definition_get_seat_active_new_hud_index@@YAJPEBUunit_definition@@F_N@Z
 1811de0d0   63 objects/object_deleted_procs.cpp ?object_deleted_procs_call@@YAXJ@Z
 1811de110   76 objects/objects_profile.cpp ??0c_object_update_watch@@QEAA@JJJJ@Z
@@ -23415,6 +23461,7 @@
 1811df3d0  198 objects/crates.cpp ?crate_compute_function_value@@YA_NJW4string_id@@PEAMPEA_N@Z
 1811df4a0  433 objects/crates.cpp ?crate_new@@YA_NJPEAUobject_placement_data@@PEA_N@Z
 1811df660  121 objects/crates.cpp ?crate_update@@YA_NJ@Z
+1811df6e0   74 devices/device_light_fixtures.cpp ?light_fixture_place@@YAXJPEAUs_scenario_light_fixture@@@Z
 1811df730   14 objects/widgets/antenna.cpp ?antenna_delete@@YAXJ@Z
 1811df740  747 objects/widgets/antenna.cpp ?antenna_new@@YAJJJ@Z
 1811dfa30  207 objects/widgets/antenna.cpp ?antenna_render@@YAXJJ@Z
@@ -23526,6 +23573,8 @@
 1811e5c10   30 cache/pc_texture_cache.cpp ?texture_cache_predict@@YA_NPEAUbitmap_data@@@Z
 1811e5c30 1160 cache/pc_texture_cache.cpp ?texture_cache_preload@@YA_NJPEA_N@Z
 1811e60c0  188 cache/pc_texture_cache.cpp ?texture_cache_reload@@YAXXZ
+1811e6180    3 cache/pc_texture_cache.cpp ?texture_cache_test_malloc@@YAXXZ
+1811e6190    3 cache/pc_texture_cache.cpp ?texture_cache_update_for_render@@YAXXZ
 1811e61a0  351 rasterizer/dx11/rasterizer_dx11_main.cpp ?blackness_window_proc@@YA_JPEAUHWND__@@I_K_J@Z
 1811e6300   56 rasterizer/dx11/rasterizer_dx11_main.cpp ?d3d_annotation_begin_event@@YAXPEB_W@Z
 1811e6340   46 rasterizer/dx11/rasterizer_dx11_main.cpp ?d3d_annotation_end_event@@YAXXZ
@@ -23659,7 +23708,11 @@
 1811f0f50  104 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_emblems_initialize_for_new_map@@YAXXZ
 1811f0fc0    6 rasterizer/dx11/rasterizer_dx11_main.cpp ?D3DCompile_missing@@YAJPEBX_KPEBDPEBUD3D_SHADER_MACRO@@PEAUID3DInclude@@22IIPEAPEAUID3DBlob@@5@Z
 1811f0fd0    8 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_set_texture_override@@YAXPEAX@Z
+1811f0fe0   42 rasterizer/dx11/rasterizer_dx11_main.cpp ?compare_textures_by_last_use@@YAHPEBX0@Z
 1811f1010    3 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_preload_created_textures@@YAXXZ
+1811f1020    3 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_preload_shaders_dispose@@YAXXZ
+1811f1030    3 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_preload_shaders_initialize@@YAXXZ
+1811f1040    3 rasterizer/dx11/rasterizer_dx11_main.cpp ?rasterizer_preload_textures_end@@YAXXZ
 1811f1050  276 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?apply_value_function@c_shader_submission_interface_new@@AEAAMJM@Z
 1811f1170  888 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?build_bitmap_constant@c_shader_submission_interface_new@@AEAA_NJJJPEATreal_vector4d@@@Z
 1811f14f0  425 rasterizer/dx11/rasterizer_dx11_shader_submit_new.cpp ?build_constant@c_shader_submission_interface_new@@AEAA_NPEBUs_shader_postprocess_overlay_new@@JJPEATreal_vector4d@@@Z
@@ -24704,8 +24757,8 @@
 1812d03e0    - f ?enableBackstepping@s_havok_world_extended@@QEAAXVhkBool@@@Z
 1812d0a10    - f ?getFixedRigidBody@hkWorld@@QEAAPEAVhkRigidBody@@XZ
 1812d0a10    - f ?getFixedRigidBody@s_havok_world_extended@@QEAAPEAVhkRigidBody@@XZ
-1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d0ab0    - f ?getPairwiseBackstepFilter@s_havok_world_extended@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
+1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d2e40    - f ?removeConstraint@hkWorld@@QEAA?AVhkBool@@PEAVhkConstraint@@@Z
 1812d2f50    - f ?removeEntity@hkWorld@@QEAA?AVhkBool@@PEAVhkEntity@@@Z
 1812d35e0    - f ?removeIslandActivationListener@s_havok_world_extended@@QEAAXPEAVhkIslandActivationListener@@@Z
@@ -46716,8 +46769,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A
@@ -51531,6 +51584,7 @@
 183b6c7f0    - d ?g_unit_drop_weapon_callback@@3P6AXJ@ZEA
 183b6c7f8    - d ?event@?GO@??unit_set_weapon_type@@YAXJJJFPEBUs_unit_weapon_set@@@Z@4Vc_network_event@@A
 183b6c804    - d ?$TSS0@?GO@??unit_set_weapon_type@@YAXJJJFPEBUs_unit_weapon_set@@@Z@4HA
+183b6c808    - d ?g_h2a2_projectile_collided@@3P6AXJJJPEBTreal_vector3d@@J@ZEA
 183b6c810    - d ?cloth_data@@3PEAUs_data_array@@EA
 183b6c818    - d ?cloth_vertices_buffer@@3PEAUID3D11Buffer@@EA
 183b6c820    - d ?g_h2a2_cloth_update@@3P6AXJPEBTreal_point3d@@PEBTreal_vector3d@@J@ZEA

@@ -34,7 +34,9 @@
 
 struct s_network_message_directed_search
 {
-	byte data[12];
+	word protocol_version;
+	word pad;
+	s_transport_secure_nonce search_nonce;
 };
 
 extern c_network_message_gateway *g_network_message_gateway;
@@ -1541,6 +1543,33 @@ void c_network_message_handler::handle_connect_establish(
 }
 
 #pragma function(memset)
+/* nothing calls it; the name is ours */
+bool h2a2_nonce_is_empty(s_transport_secure_nonce const *nonce)
+{
+	unsigned long sum = 0;
+
+	for (long byte_index = 0; byte_index < sizeof(*nonce); byte_index++)
+	{
+		sum += ((byte const *)nonce)[byte_index];
+	}
+
+	return sum == 0;
+}
+
+/* asks one machine for its session, which it answers with h2a2_send_session; the name is ours */
+void c_network_message_handler::h2a2_query_session(
+	transport_address const *outgoing_address)
+{
+	s_network_message_directed_search search = { 0 };
+
+	search.protocol_version = k_network_protocol_version;
+	g_network_message_gateway->send_message_directed(
+		outgoing_address,
+		_network_message_directed_search,
+		sizeof(search),
+		&search);
+}
+
 void c_network_message_handler::h2a2_send_session(
 	transport_address const *incoming_address)
 {

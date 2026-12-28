@@ -113,6 +113,22 @@ static profile_section projectile_collision_section = { "projectile_collision", 
 
 /* ---------- code */
 
+void projectiles_initialize(void)
+{
+}
+
+void projectiles_initialize_for_new_map(void)
+{
+}
+
+void projectiles_dispose_from_old_map(void)
+{
+}
+
+void projectiles_dispose(void)
+{
+}
+
 void projectile_kill_tracer(long projectile_index)
 {
 	projectile_datum *projectile = projectile_get(projectile_index);
@@ -575,6 +591,52 @@ real projectile_estimate_time_to_target(long projectile_definition_index, real t
 	}
 
 	return time;
+}
+
+/* The code of the Anniversary engine shows an effect of its own where a projectile hits something. The names are ours. */
+void (*g_h2a2_projectile_collided)(long projectile_index, long weapon_index, long unit_index, real_vector3d const *velocity, long user_index);
+
+bool cache_file_suppresses_weather_callback(void);
+
+void h2a2_projectile_collided(long projectile_index, real_vector3d const *velocity)
+{
+	if (g_h2a2_projectile_collided && !cache_file_suppresses_weather_callback())
+	{
+		s_damage_owner damage_owner;
+
+		object_get_damage_owner(projectile_index, &damage_owner);
+
+		long unit_index = NONE;
+		long user_index = NONE;
+
+		if (damage_owner.damage_owner_player_index != NONE)
+		{
+			player_datum const *player = player_try_and_get(damage_owner.damage_owner_player_index);
+
+			if (player)
+			{
+				unit_index = player->unit_index;
+				user_index = player->user_index;
+			}
+		}
+
+		if (unit_index == NONE)
+		{
+			unit_index = damage_owner.damage_owner_object_index;
+		}
+
+		if (unit_index != NONE)
+		{
+			unit_datum const *unit = (unit_datum const *)object_try_and_get_unsafe_and_verify_type(unit_index, _object_mask_unit);
+
+			if (unit)
+			{
+				long weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_set.weapon_indices[_unit_weapon_set_primary]);
+
+				g_h2a2_projectile_collided(projectile_index, weapon_index, unit_index, velocity, user_index);
+			}
+		}
+	}
 }
 
 void projectile_accelerate(long projectile_index, real_vector3d const *acceleration)

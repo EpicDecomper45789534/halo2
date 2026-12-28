@@ -139,6 +139,12 @@ char const *simulation_entity_type_get_name(long entity_type)
 	return entity_type_name;
 }
 
+/* nothing calls it; the name is ours */
+bool simulation_entity_type_is_object(long entity_type)
+{
+	return entity_type >= _simulation_entity_type_unit && entity_type <= _simulation_entity_type_device;
+}
+
 long simulation_entity_type_from_game_engine()
 {
 	return game_engine_globals_get_simulation_entity_type();

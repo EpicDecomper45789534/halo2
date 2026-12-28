@@ -18,6 +18,10 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\creatures\\creature_definitions.cpp"
 
+/* ---------- prototypes */
+
+void character_physics_definition_release(s_character_physics_definition *character_physics_definition);
+
 /* ---------- public code */
 
 void creature_definitions_fixup(long creature_definition_index)
@@ -27,4 +31,10 @@ void creature_definitions_fixup(long creature_definition_index)
 	match_assert(THIS_FILE, 142, creature_definition);
 
 	character_physics_definition_fixup(&creature_definition->creature.physics);
+}
+
+/* nothing calls it; the name is ours */
+void creature_definition_release(long creature_definition_index)
+{
+	character_physics_definition_release(&creature_definition_get(creature_definition_index)->creature.physics);
 }

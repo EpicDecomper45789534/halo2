@@ -266,3 +266,8 @@ bool simulation_gamestate_index_valid(long gamestate_index)
 		return datum_try_and_get(simulation_gamestate_entity_data, gamestate_index) != NULL;
 	return false;
 }
+
+bool simulation_gamestate_indices_are_equivalent(long gamestate_index, long other_gamestate_index)
+{
+	return DATUM_INDEX_TO_ABSOLUTE_INDEX(gamestate_index) == DATUM_INDEX_TO_ABSOLUTE_INDEX(other_gamestate_index);
+}

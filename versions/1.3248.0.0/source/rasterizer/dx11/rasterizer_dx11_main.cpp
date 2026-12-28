@@ -2104,7 +2104,39 @@ DWORD rasterizer_get_window_style(long display_mode, DWORD *extended_style)
 	}
 }
 
+/* The most recently used first. */
+int __cdecl compare_textures_by_last_use(void const *a, void const *b)
+{
+	bitmap_data const *bitmap_a= *(bitmap_data const *const *)a;
+	bitmap_data const *bitmap_b= *(bitmap_data const *const *)b;
+
+	if (!bitmap_a)
+	{
+		return 1;
+	}
+
+	if (!bitmap_b)
+	{
+		return -1;
+	}
+
+	return (int)((long)bitmap_b->frame_indices.last_used - bitmap_a->frame_indices.last_used);
+}
+
 void rasterizer_preload_created_textures(void)
+{
+}
+
+/* nothing is left of the preloading */
+void rasterizer_preload_shaders_dispose(void)
+{
+}
+
+void rasterizer_preload_shaders_initialize(void)
+{
+}
+
+void rasterizer_preload_textures_end(void)
 {
 }
 

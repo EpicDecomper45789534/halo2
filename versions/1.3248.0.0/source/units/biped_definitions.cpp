@@ -25,6 +25,10 @@
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\units\\biped_definitions.cpp"
 
+/* ---------- prototypes */
+
+void character_physics_definition_release(s_character_physics_definition *character_physics_definition);
+
 /* ---------- public code */
 
 void biped_definitions_fixup(long biped_definition_index)
@@ -33,4 +37,10 @@ void biped_definitions_fixup(long biped_definition_index)
 	match_assert(THIS_FILE, 459, biped_definition);
 
 	character_physics_definition_fixup(&biped_definition->biped.physics);
+}
+
+/* nothing calls it; the name is ours */
+void biped_definition_release(long biped_definition_index)
+{
+	character_physics_definition_release(&biped_definition_get(biped_definition_index)->biped.physics);
 }
