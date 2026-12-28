@@ -1,4 +1,5 @@
 #include "mcc/vista.h"
+#define REAL_MATH_NORMAL_BY_INDEX
 
 /* ---------- headers */
 
@@ -35,6 +36,19 @@ real wide_split_screen_field_of_view_scale = 0.785f;
 
 bool debug_no_frustum_clip = false;
 bool debug_camera_projection = false;
+
+/* ---------- private code */
+
+/* the overloads of <cmath> */
+inline real crt_fabsf(real x)
+{
+	return (real)fabs(x);
+}
+
+inline real fabs(real x) noexcept
+{
+	return (crt_fabsf(x));
+}
 
 /* ---------- public code */
 
@@ -205,16 +219,15 @@ void render_camera_mirror(render_camera const *camera, render_mirror const *mirr
 	if (mirror->index_of_refraction == 0.0f)
 	{
 		real const minimum_reflection_dot = 0.0125f;
-		real const reflection_adjust_factor = 0.005859375f;
+		real reflection_adjust_factor = 0.005859375f;
 		real_plane3d adjusted_plane;
 
-		if ((real)fabs(dot_product3d(&plane.n, &camera->forward)) < minimum_reflection_dot)
+		if (fabs(dot_product3d(&plane.n, &camera->forward)) < minimum_reflection_dot)
 		{
 			real_vector3d adjusted_normal;
 			real_point3d point;
 
-			real distance = plane3d_distance_to_point(&plane, &camera->position);
-			point_from_line3d(&camera->position, &plane.n, -distance, &point);
+			point_from_line3d(&camera->position, &plane.n, -plane3d_distance_to_point(&plane, &camera->position), &point);
 			point_from_line3d((real_point3d const *)(&plane.n), &camera->forward, reflection_adjust_factor, (real_point3d *)(&adjusted_normal));
 			normalize3d(&adjusted_normal);
 			plane3d_from_point_and_normal(&adjusted_plane, &point, &adjusted_normal);
@@ -446,15 +459,16 @@ void render_camera_build_projection(render_camera const *camera, real_rectangle2
 	}
 
 	{
-		real zn = -(clip_plane.d / clip_plane.n.k);
+		real zn = -clip_plane.d / clip_plane.n.k;
 		real zf = camera->z_far;
-		real z_scale = zf / ((zf - zn) * (1.0f + (real)fabs(clip_plane.n.i / clip_plane.n.k) + (real)fabs(clip_plane.n.j / clip_plane.n.k)));
+		real z_scale = zf / ((zf - zn) * (1.0f + fabs(clip_plane.n.i / clip_plane.n.k) + fabs(clip_plane.n.j / clip_plane.n.k)));
 
 		clip_plane.n.i = z_scale * clip_plane.n.i / clip_plane.n.k;
 		clip_plane.n.j = z_scale * clip_plane.n.j / clip_plane.n.k;
 		clip_plane.n.k = z_scale;
-		clip_plane.d = -(z_scale * zn);
-		if (clip_plane.d > 0.0f && camera->z_near == 0.0f)
+		clip_plane.d = -z_scale * zn;
+		bool flip_clip_plane = clip_plane.d > 0.0f && camera->z_near == 0.0f;
+		if (flip_clip_plane)
 		{
 			clip_plane.n.i = -clip_plane.n.i;
 			clip_plane.n.j = -clip_plane.n.j;
