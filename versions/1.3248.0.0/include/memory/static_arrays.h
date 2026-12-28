@@ -198,7 +198,7 @@ public:
 
 	bool valid() const
 	{
-		return m_count >= 0 && m_count <= k_maximum_count;
+		return count() >= 0 && count() <= k_maximum_count;
 	}
 
 private:
