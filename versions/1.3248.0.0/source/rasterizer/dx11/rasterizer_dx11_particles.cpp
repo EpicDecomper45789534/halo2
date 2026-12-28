@@ -15,7 +15,7 @@
 #include "shaders/shader_definitions.h"
 #include "shaders/shader_postprocess_definitions.h"
 #include "tag_files/tag_groups.h"
-#include "rasterizer_dx11_constants.h"
+#include "rasterizer_dx11_set_constants.inl"
 #include "rasterizer_dx11_vertex_shaders.h"
 
 #include <math.h>
@@ -27,8 +27,12 @@
 
 #define global_d3d_context rasterizer_get_context()
 
+#define VSH_CONSTANTS__PARTICLE_SYSTEM_START_INDEX 148
+#define VSH_CONSTANTS__PARTICLE_SYSTEM_COUNT 22
 #define VSH_CONSTANTS__INVERSE_XFORM_START_INDEX 174
 #define VSH_CONSTANTS__INVERSE_XFORM_COUNT 3
+
+#define PARTICLE_ROTATION_STEP_COUNT 15
 
 #define particle_vb_size 0x40000
 
@@ -61,6 +65,9 @@ enum
 };
 
 /* ---------- macros */
+
+#define PARTICLE_ROTATION(step) \
+	{ sin((real)(step) / PARTICLE_ROTATION_STEP_COUNT * 2.0f * _pi), cos((real)(step) / PARTICLE_ROTATION_STEP_COUNT * 2.0f * _pi), 0.0f, 0.0f }
 
 #define RASTERIZER_DX11_CALL_STRING(call, string) \
 	{ \
@@ -177,6 +184,17 @@ static particle_vertex_writer current_particle_vertex_writer= particle_vertex_wr
 
 /* ---------- inline code */
 
+/* the overloads of <cmath>, their parentheses and noexcept count */
+inline real sin(real x) noexcept
+{
+	return (sinf(x));
+}
+
+inline real cos(real x) noexcept
+{
+	return (cosf(x));
+}
+
 inline bool rasterizer_vertex_shader_classification_exists(
 	long vertex_shader_index,
 	unsigned long classification_index)
@@ -210,6 +228,50 @@ inline s_shader_pass_postprocess_implementation_new const *shader_get_pass_imple
 }
 
 /* ---------- public code */
+
+void rasterizer_upload_particle_system_constants(void)
+{
+	if (rasterizer_globals.particle_constants_dirty)
+	{
+		long rotation_index;
+		real_vector4d billboarded_constants[VSH_CONSTANTS__PARTICLE_SYSTEM_COUNT]=
+		{
+			{ VSH_CONSTANTS__PARTICLE_SYSTEM_START_INDEX + 1, PARTICLE_ROTATION_STEP_COUNT, 0.0f, 1.0f / (2.0f * _pi) },
+			PARTICLE_ROTATION(0),
+			PARTICLE_ROTATION(1),
+			PARTICLE_ROTATION(2),
+			PARTICLE_ROTATION(3),
+			PARTICLE_ROTATION(4),
+			PARTICLE_ROTATION(5),
+			PARTICLE_ROTATION(6),
+			PARTICLE_ROTATION(7),
+			PARTICLE_ROTATION(8),
+			PARTICLE_ROTATION(9),
+			PARTICLE_ROTATION(10),
+			PARTICLE_ROTATION(11),
+			PARTICLE_ROTATION(12),
+			PARTICLE_ROTATION(13),
+			PARTICLE_ROTATION(14),
+			PARTICLE_ROTATION(15),
+			{ global_window_parameters.projection.view_to_world.forward.i, global_window_parameters.projection.view_to_world.left.i, global_window_parameters.projection.view_to_world.up.i, 0.0f },
+			{ global_window_parameters.projection.view_to_world.forward.j, global_window_parameters.projection.view_to_world.left.j, global_window_parameters.projection.view_to_world.up.j, 0.0f },
+			{ global_window_parameters.projection.view_to_world.forward.k, global_window_parameters.projection.view_to_world.left.k, global_window_parameters.projection.view_to_world.up.k, 0.0f },
+			{ 1.0f, 0.0f, 0.99f, 42.0f },
+			{ 2.0f, 1.0f / 32767.0f, 1.0f, 42.0f }
+		};
+
+		for (rotation_index= 1; rotation_index < PARTICLE_ROTATION_STEP_COUNT + 2; rotation_index++)
+		{
+			long next_rotation_index= rotation_index == PARTICLE_ROTATION_STEP_COUNT + 1 ? 1 : rotation_index + 1;
+
+			billboarded_constants[rotation_index].k= billboarded_constants[next_rotation_index].i - billboarded_constants[rotation_index].i;
+			billboarded_constants[rotation_index].l= billboarded_constants[next_rotation_index].j - billboarded_constants[rotation_index].j;
+		}
+
+		rasterizer_set_vertex_shader_constants(VSH_CONSTANTS__PARTICLE_SYSTEM_START_INDEX, billboarded_constants, VSH_CONSTANTS__PARTICLE_SYSTEM_COUNT, true);
+		rasterizer_globals.particle_constants_dirty= false;
+	}
+}
 
 bool rasterizer_particle_group_begin(
 	long billboard_type,
