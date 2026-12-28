@@ -718,6 +718,78 @@ long transport_endpoint_read_from(transport_endpoint *endpoint, void *buffer, lo
 	return bytes_read;
 }
 
+long transport_endpoint_write_to(transport_endpoint *endpoint, void const *buffer, long length, transport_address const *destination)
+{
+	match_assert(THIS_FILE, 909, endpoint!=NULL);
+	match_assert(THIS_FILE, 910, buffer!=NULL);
+	match_assert(THIS_FILE, 911, length>0);
+	match_assert(THIS_FILE, 912, destination!=NULL);
+	match_assert(THIS_FILE, 913, endpoint->socket!=INVALID_SOCKET);
+	match_assert(THIS_FILE, 914, endpoint->type!=_transport_type_unix);
+
+	byte address_buffer[k_socket_address_size];
+	long address_length;
+
+	if (transport_available())
+	{
+		if (destination->address_length == sizeof(destination->address.host_address))
+		{
+			if (g_network_host && (endpoint->port != 4600 || endpoint->type != _transport_type_tcp))
+			{
+				return g_network_host->vtable->send(g_network_host, destination->address.host_address, buffer, length, destination->port);
+			}
+			else
+			{
+				return _transport_readwrite_error_unknown;
+			}
+		}
+		else if (transport_endpoint_get_socket_address(destination, &address_length, address_buffer))
+		{
+			/* the original has a variable here that is more than a plain long; that it is a union is a guess */
+			union
+			{
+				long bytes_written;
+				long result;
+			};
+
+			result = ENDPOINT_SOCKET_CALL(endpoint, sendto, XSocketSendTo, (endpoint->socket, (char const *)buffer, length, 0, (sockaddr const *)address_buffer, address_length));
+			if (result == SOCKET_ERROR)
+			{
+				long wsa_error = endpoint_socket_get_last_error(endpoint);
+				if (wsa_error == WSAEWOULDBLOCK)
+				{
+					return _transport_readwrite_error_would_block;
+				}
+				else if (wsa_error == WSAEHOSTUNREACH)
+				{
+					return _transport_write_error_unreachable;
+				}
+				else
+				{
+					NETWORK_EVENT(_network_event_level_error, (
+						"transport:write: sendto() '%s' failed w/ unknown error '%s'",
+						transport_address_get_string(destination),
+						winsock_error_to_string(wsa_error)));
+					return _transport_readwrite_error_unknown;
+				}
+			}
+			else
+			{
+				match_assert(THIS_FILE, 967, bytes_written>=0);
+				return bytes_written;
+			}
+		}
+		else
+		{
+			return _transport_readwrite_error_unknown;
+		}
+	}
+	else
+	{
+		return _transport_readwrite_error_unknown;
+	}
+}
+
 bool transport_endpoint_readable(transport_endpoint *endpoint)
 {
 	bool readable = false;
