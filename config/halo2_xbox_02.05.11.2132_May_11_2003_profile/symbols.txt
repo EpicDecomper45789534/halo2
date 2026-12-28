@@ -1455,3 +1455,9 @@ _lightmap_sample_raycast_sideways = 0x002787D4 object_lights.obj
 # rasterizer_profile.obj
 
 # render_visibility.obj
+
+# rasterizer_primitive.obj
+
+# rasterizer_profile.obj
+
+# render_visibility.obj

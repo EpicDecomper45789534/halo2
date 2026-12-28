@@ -1388,7 +1388,7 @@ base 00010ba0
 000581c0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_insert_profile_marker@@YGXPBDPBTreal_argb_color@@@Z
 000581d0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_set_vs_Vn_constant@@YGXJPBTreal_vector4d@@@Z
 00058200 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?set_vs_Cn_constants@s_shader_submit_state@@QBEXJPBDPB_NPBTreal_vector4d@@@Z
-000582e0 f code blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?SetPixelShaderProgram@D3DDevice@@SGJPBU_D3DPixelShaderDef@@@Z
+000582e0 f code library:- ?SetPixelShaderProgram@D3DDevice@@SGJPBU_D3DPixelShaderDef@@@Z
 000582f0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_set_ps_constant@@YGXJJK@Z
 000585e0 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_set_state@@YGXJJK@Z
 00058630 f none blamlibXboxCache_Profile:rasterizer_xbox_shader_submit.obj ?rasterizer_shader_set_texture_extern@@YIXJJM@Z
@@ -5393,9 +5393,7 @@ base 00010ba0
 00115920 f code blamlibXboxCache_Profile:hs_compile.obj ?hs_parse_cutscene_recording@@YI_NJ@Z # maybe ?hs_parse_cutscene_recording@@YI_NJ@Z
 00115940 f code blamlibXboxCache_Profile:hs_compile.obj ?hs_parse_device_group@@YI_NJ@Z # maybe ?hs_parse_device_group@@YI_NJ@Z
 00115960 f code blamlibXboxCache_Profile:hs_compile.obj ?hs_parse_ai@@YI_NJ@Z
-001159b0 f code blamlibXboxCache_Profile:hs_compile.obj ?game_in_editor@@YI_NXZ
-001159b0 f code blamlibXboxCache_Profile:hs_compile.obj ?game_state_backups_upload_to_debug_server@@YI_NXZ
-001159b0 f code blamlibXboxCache_Profile:hs_compile.obj ?user_interface_controller_get_player_profile_directory@@YI_NDQAD@Z
+001159b0 f code library:- ?game_in_editor@@YI_NXZ
 001159c0 f code blamlibXboxCache_Profile:hs_compile.obj ?hs_parse_ai_command_script@@YI_NJ@Z
 00115a40 f code blamlibXboxCache_Profile:hs_compile.obj ?hs_parse_ai_behavior@@YI_NJ@Z
 00115aa0 f code blamlibXboxCache_Profile:hs_compile.obj ?hs_parse_ai_orders@@YI_NJ@Z
@@ -6158,7 +6156,7 @@ base 00010ba0
 00148ee0 f none blamlibXboxCache_Profile:lightnings.obj may11_sub_00148ee0
 00148ef0 f none blamlibXboxCache_Profile:lightnings.obj may11_sub_00148ef0
 00148f20 f none blamlibXboxCache_Profile:lightnings.obj may11_sub_00148f20
-00148f40 f ref blamlibXboxCache_Profile:hs_library_external.obj ?netdebug_upload_file@@YIXPBD0P6IXPAX@Z1@Z
+00148f40 f ref library:- ?netdebug_upload_file@@YIXPBD0P6IXPAX@Z1@Z
 00148f50 f code blamlibXboxCache_Profile:light_volumes.obj ?light_volumes_initialize@@YIXXZ
 00148f70 f code library:- ?ai_conversation_update@@YIXXZ
 00148f70 f code blamlibXboxCache_Profile:files_windows.obj ?file_activity_debug_render@@YIXXZ
@@ -6931,21 +6929,6 @@ base 00010ba0
 001702c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ?allocate_interactive_child_widget_objects@c_screen_single_player_level_select@@UAEXXZ
 00170320 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ?dispose@c_single_player_level_list@@UAEXXZ
 001703a0 f none blamlibXboxCache_Profile:screen_settings.obj ?setting_selected@c_settings_list@@QAEXABQAUs_event_record@@ABJ@Z
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$_slot2@PAUs_event_record@@F@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$_slot2@PAUs_event_record@@J@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_custom_game_map_list@@PAUs_event_record@@J@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_custom_game_profile_list@@PAUs_event_record@@J@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_gamertag_list@@PAUs_event_record@@J@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_network_player_list@@PAUs_event_record@@J@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_network_squad_list@@PAUs_event_record@@J@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_player_profile_list@@PAUs_event_record@@J@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_screen_error_dialog_ok@@PAUs_event_record@@F@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_screen_error_dialog_ok_cancel@@PAUs_event_record@@F@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_screen_main_menu@@PAUs_event_record@@F@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_screen_pause_game@@PAUs_event_record@@F@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_screen_press_start_introduction@@PAUs_event_record@@F@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_settings_list@@PAUs_event_record@@J@@QAE@XZ
-001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_single_player_difficulty_list@@PAUs_event_record@@J@@QAE@XZ
 001703c0 f code blamlibXboxCache_Profile:screen_single_player_level_select.obj ??1?$c_slot2@Vc_single_player_level_list@@PAUs_event_record@@J@@QAE@XZ
 001703e0 f code blamlibXboxCache_Profile:screen_settings.obj ?initialize@c_settings_list@@UAEXXZ
 00170430 f ref blamlibXboxCache_Profile:screen_settings.obj ?load@c_screen_settings@@SIPAVc_screen_widget@@PAUs_screen_widget_setup_parameters@@@Z
@@ -7038,12 +7021,6 @@ base 00010ba0
 00198850 f ref library:- _BinkClose@4
 00198960 f ref library:- _RADSetMemory@8
 00199270 f ref library:- _BinkOpenDirectSound@4
-001a12e6 f none library:- _D3DDevice_SetTextureState_TexCoordIndex@8
-001a1416 f none library:- _D3DDevice_SetTextureState_BumpEnv@12
-001a1496 f none library:- _D3DDevice_SetTextureState_BorderColor@8
-001a14e6 f none library:- _D3DDevice_SetTextureState_ColorKeyColor@8
-001a259c f none library:- _D3DDevice_SetVertexShaderConstant1
-001a265c f none library:- _D3DDevice_SetVertexShaderConstant4
 001b0400 f code library:- ?_reserve@hkArrayUtil@@SAXPAXHH@Z
 001b0e50 f code library:- ?setMul3@hkVector4@@QAEXABVhkMatrix3@@ABV1@@Z
 001b0f10 f code blamlibXboxCache_Profile:havok_shapes.obj ?_setTransformedPos@hkVector4@@QAEXABVhkTransform@@ABV1@@Z
@@ -7361,6 +7338,10 @@ base 00010ba0
 001f8cf0 d ref -:- _D3DDevice_SetRenderState_BackFillMode@4
 001f8d20 d ref -:- _D3DDevice_SetRenderState_TwoSidedLighting@4
 001f8d80 d ref -:- _D3DDevice_SetRenderState_VertexBlend@4
+001f8e90 f none library:- _D3DDevice_SetTextureState_TexCoordIndex@8
+001f8fc0 f none library:- _D3DDevice_SetTextureState_BumpEnv@12
+001f9040 f none library:- _D3DDevice_SetTextureState_BorderColor@8
+001f9090 f none library:- _D3DDevice_SetTextureState_ColorKeyColor@8
 001f98f0 d ref -:- _D3DDevice_SetDepthClipPlanes@12
 001f99a0 d ref -:- _D3DDevice_SetRenderState_ZEnable@4
 001f9a40 d ref -:- _D3DDevice_SetRenderState_StencilEnable@4
@@ -7376,7 +7357,9 @@ base 00010ba0
 001f9d80 d ref -:- _D3DDevice_SetRenderState_MultiSampleAntiAlias@4
 001f9e00 d ref -:- _D3DDevice_SetRenderState_MultiSampleMask@4
 001f9e60 d ref -:- _D3DDevice_SetRenderState_SampleAlpha@4
+001fa160 f none library:- @D3DDevice_SetVertexShaderConstant1@8
 001fa1d0 d ref -:- @D3DDevice_SetVertexShaderConstant1Fast@8
+001fa220 f none library:- @D3DDevice_SetVertexShaderConstant4@8
 001fa2d0 d ref -:- @D3DDevice_SetVertexShaderConstantNotInlineFast@12
 001fa3b0 d ref -:- @D3DDevice_SetVertexShaderConstantNotInline@12
 001fab60 d ref -:- _D3DDevice_GetDeviceCaps@4
@@ -7392,6 +7375,7 @@ base 00010ba0
 001fb2a0 d ref -:- _D3DDevice_SetRenderTargetFast@12
 001fb3e0 d ref -:- _D3DDevice_GetBackBuffer2@4
 001fb770 d ref -:- _D3DDevice_GetDepthStencilSurface2@0
+001fb7a0 f none library:- _D3DDevice_SetViewport@4
 001fb9d0 d ref -:- _D3DDevice_SetTexture@8
 001fbc80 d ref -:- _D3DDevice_SetIndices@8
 001fbd20 d ref -:- _D3DDevice_IsBusy@0
@@ -7426,6 +7410,7 @@ base 00010ba0
 001ffa20 d ref -:- _D3DSurface_GetDesc@8
 001ffa50 d ref -:- _D3DSurface_LockRect@16
 001ffc50 d ref -:- _D3DResource_Release@4
+001ffd50 f none library:- _D3DResource_IsBusy@4
 001ffdf0 d ref -:- _D3DResource_Register@8
 001ffe30 d ref -:- _D3DResource_BlockUntilNotBusy@4
 001ffeb0 d ref -:- _Direct3DCreate8@4
