@@ -434,6 +434,62 @@ void hs_initialize(void)
 	hs_initialize_for_new_map();
 }
 
+/* Both failures end this way, with the same line in the assertion. That it was a macro is a guess. */
+#define HS_SCRIPTS_NOT_AVAILABLE(priority) \
+	{ \
+		error(_error_category_design, priority, "scripts have an error and are not available"); \
+		match_vassert(THIS_FILE, 473, false, "scripts have an error and are not available"); \
+		success = false; \
+	}
+
+bool hs_scenario_postprocess(bool hack)
+{
+	bool success = true;
+	char const *error_message = NULL;
+	char const *error_source = NULL;
+	scenario *scenario = global_scenario_get();
+	s_data_array *old_syntax_data = g_hs_syntax_data;
+	bool scenarios_merged;
+
+	if (TEST_BIT(g_hs_syntax_data->flags, _data_array_disconnected_bit))
+	{
+		data_connect(g_hs_syntax_data, scenario->hs_syntax_datums.count, tag_block_get_address(&scenario->hs_syntax_datums));
+	}
+
+	scenarios_merged = scenario->hs_scripts.count == 0 && scenario->hs_source_files.count > 0;
+
+	if (scenarios_merged)
+	{
+		HS_SCRIPTS_NOT_AVAILABLE(_error_silent);
+	}
+	else if (!hs_compile_postprocess_and_verify(&error_message, &error_source))
+	{
+		e_error_priority priority = _error_silent;
+
+		if (!error_message)
+		{
+			error(_error_category_design, priority, "an unspecified error occurred loading scripts");
+		}
+		else if (!error_source)
+		{
+			error(_error_category_design, priority, "%s", error_message);
+		}
+		else
+		{
+			error(_error_category_design, priority, "%s: %s", error_source, error_message);
+		}
+
+		HS_SCRIPTS_NOT_AVAILABLE(priority);
+	}
+
+	if (hack)
+	{
+		g_hs_syntax_data = old_syntax_data;
+	}
+
+	return success;
+}
+
 void hs_dispose(void)
 {
 	data_dispose(g_hs_syntax_data, THIS_FILE, 586);
