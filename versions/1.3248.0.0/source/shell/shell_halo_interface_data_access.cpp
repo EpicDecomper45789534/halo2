@@ -1,6 +1,7 @@
 #include "mcc/vista.h"
 #include <string.h>
 #include "cseries/cseries.h"
+#include "game/cheats.h"
 #include "networking/tools/network_blf.h"
 #include "saved_games/game_variant.h"
 #include "shell/halo_guid.h"
@@ -170,6 +171,29 @@ struct c_wrapped_byte_array
 	unsigned __int64 m_size;
 
 	byte *get_range(unsigned __int64 offset, unsigned __int64 size);
+
+	unsigned __int64 size() const
+	{
+		return m_size;
+	}
+
+	void remove_from_start(unsigned __int64 offset)
+	{
+		match_assert(WRAPPED_ARRAYS_FILE, 671, offset<=m_size);
+
+		unsigned __int64 new_size = m_size - offset;
+
+		m_elements += offset;
+		m_size = new_size;
+	}
+
+	template<typename T>
+	T *get_structure()
+	{
+		match_assert(WRAPPED_ARRAYS_FILE, 791, size()==sizeof(T));
+
+		return (T *)get_range(0, sizeof(T));
+	}
 };
 
 bool blf_parse_campaign_buffer(void *data, unsigned long size, s_blf_chunk_campaign **out_campaign, bool *out_must_byte_swap);
@@ -237,7 +261,17 @@ struct s_variant_value
 	byte unknown18[0x78];
 };
 
-struct s_variant_limits;
+struct s_variant_limits
+{
+	/* the names of the members are ours: 0 is a score, 1 the time as king or with the ball */
+	void set_score_limit(long value);
+	void set_time_to_win(long value);
+
+	long limit_type;
+	long limit;
+	long round_time_limit;
+	unsigned __int64 skull_flags;
+};
 
 struct s_variant_equipment
 {
@@ -436,6 +470,131 @@ long c_halo2_game_variant::get_maximum_teams(long map_id) const
 long c_halo2_game_variant::unknown17() const
 {
 	return 0;
+}
+
+bool c_halo2_game_variant::get_limits(s_variant_limits *limits) const
+{
+	long time_limit = get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_round_time_limit);
+
+	switch (m_data.variant.game_engine_index)
+	{
+	case _game_engine_type_none:
+	case _game_engine_type_race:
+	case _game_engine_type_unused:
+		break;
+	case _game_engine_type_ctf:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_ctf_score_to_win));
+		break;
+	case _game_engine_type_slayer:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_slayer_score_to_win_round));
+		break;
+	case _game_engine_type_oddball:
+		limits->set_time_to_win(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_oddball_score_to_win_round));
+		break;
+	case _game_engine_type_king:
+		limits->set_time_to_win(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_king_score_to_win_round));
+		break;
+	case _game_engine_type_headhunter:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_headhunter_score_to_win_round));
+		break;
+	case _game_engine_type_juggernaut:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_juggernaut_score_to_win_round));
+		break;
+	case _game_engine_type_territories:
+		limits->set_time_to_win(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_territories_score_to_win_round));
+		break;
+	case _game_engine_type_assault:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_assault_score_to_win_round));
+		break;
+	case _game_engine_type_medic:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_medic_score_to_win_round));
+		break;
+	case _game_engine_type_vip:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_vip_score_to_win_round));
+		break;
+	case _game_engine_type_infection:
+		limits->set_score_limit(get_text_value_pair_value_from_variant_parameter_value(&m_data.variant, _game_variant_parameter_match_infection_score_to_win_round));
+		break;
+	default:
+		match_unreachable(THIS_FILE, 349);
+		break;
+	}
+
+	if (time_limit > 0)
+	{
+		limits->round_time_limit = time_limit;
+	}
+
+	c_game_variant_ice_cream_flavor_flags flavor_flags = m_data.variant.ice_cream_flavor_flags;
+
+	if (!flavor_flags.is_clear())
+	{
+		unsigned __int64 flags = 0;
+
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_envy))
+		{
+			flags |= 1ULL << 9;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_grunt_birthday_party))
+		{
+			flags |= 1ULL << 16;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_assassin))
+		{
+			flags |= 1ULL << 11;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_thunderstorm))
+		{
+			flags |= 1ULL << 4;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_famine))
+		{
+			flags |= 1ULL << 3;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_iwhbyd))
+		{
+			flags |= 1ULL << 29;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_blind))
+		{
+			flags |= 1ULL << 6;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_ghost))
+		{
+			flags |= 1ULL << 10;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_black_eye))
+		{
+			flags |= 1ULL << 14;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_catch))
+		{
+			flags |= 1ULL << 17;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_sputnik))
+		{
+			flags |= 1ULL << 26;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_iron))
+		{
+			flags |= 1ULL << 21;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_mythic))
+		{
+			flags |= 1ULL << 30;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_angry))
+		{
+			flags |= 1ULL << 27;
+		}
+		if (flavor_flags.test((e_game_variant_ice_cream_flavor_flags)_ice_cream_flavor_whuppopotamus))
+		{
+			flags |= 1ULL << 12;
+		}
+		limits->skull_flags = flags;
+	}
+
+	return true;
 }
 
 bool c_halo2_game_variant::copy_team_settings(c_halo2_game_variant const *inGameVariant)
