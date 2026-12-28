@@ -2645,6 +2645,124 @@ bool find_closest_point_on_1plane(real_point3d const *point, real_plane3d const 
 	return true;
 }
 
+bool find_closest_point_on_2planes(real_point3d const *point, real_plane3d const *plane0, real_plane3d const *plane1, real *out_d0, real *out_d1, real_point3d *result)
+{
+	double_point3d double_point;
+	double_point.x = point->x;
+	double_point.y = point->y;
+	double_point.z = point->z;
+
+	double_vector3d normal0;
+	normal0.i = plane0->n.i;
+	normal0.j = plane0->n.j;
+	normal0.k = plane0->n.k;
+
+	double_vector3d normal1;
+	normal1.i = plane1->n.i;
+	normal1.j = plane1->n.j;
+	normal1.k = plane1->n.k;
+
+	double_vector3d l;
+	cross_product3d(&normal0, &normal1, &l);
+
+	if (magnitude_squared3d(&l) < _plane_normal_cross_epsilon * _plane_normal_cross_epsilon)
+	{
+		*result = *point;
+		return false;
+	}
+	else
+	{
+		long ax_p;
+		long ax_s0;
+		long ax_s1;
+
+		if (abs(l.n[_y]) > abs(l.n[_z]))
+		{
+			if (abs(l.n[_x]) > abs(l.n[_y]))
+			{
+				ax_p = _x;
+				ax_s0 = _y;
+				ax_s1 = _z;
+			}
+			else
+			{
+				ax_p = _y;
+				ax_s0 = _z;
+				ax_s1 = _x;
+			}
+		}
+		else
+		{
+			if (abs(l.n[_x]) > abs(l.n[_z]))
+			{
+				ax_p = _x;
+				ax_s0 = _y;
+				ax_s1 = _z;
+			}
+			else
+			{
+				ax_p = _z;
+				ax_s0 = _x;
+				ax_s1 = _y;
+			}
+		}
+
+		double denominator = l.n[ax_p];
+		match_assert(THIS_FILE, 4373, abs(denominator)>0.0);
+
+		double_point3d p;
+		double_point3d q;
+		double d0 = plane0->d - (double_point.x * normal0.i + double_point.y * normal0.j + double_point.z * normal0.k);
+		double d1 = plane1->d - (double_point.x * normal1.i + double_point.y * normal1.j + double_point.z * normal1.k);
+		double t;
+
+		p.n[ax_p] = 0.0;
+		p.n[ax_s0] = -(d1 * normal0.n[ax_s1] - d0 * normal1.n[ax_s1]) / denominator;
+		p.n[ax_s1] = (d1 * normal0.n[ax_s0] - d0 * normal1.n[ax_s0]) / denominator;
+
+		match_assert(THIS_FILE, 4385, abs(p.x*normal0.i + p.y*normal0.j + p.z*normal0.k - d0) < k_real_epsilon);
+		match_assert(THIS_FILE, 4386, abs(p.x*normal1.i + p.y*normal1.j + p.z*normal1.k - d1) < k_real_epsilon);
+
+		q.x = p.x + double_point.x;
+		q.y = p.y + double_point.y;
+		q.z = p.z + double_point.z;
+
+#ifdef ASSERTS_ENABLED
+		{
+			real_point3d real_q;
+			real_q.x = (real)q.x;
+			real_q.y = (real)q.y;
+			real_q.z = (real)q.z;
+
+			match_assert(THIS_FILE, 4400, plane3d_passes_through_point(plane0, &real_q, k_real_epsilon));
+			match_assert(THIS_FILE, 4401, plane3d_passes_through_point(plane1, &real_q, k_real_epsilon));
+		}
+#endif
+
+		/* an original bug: l is no unit vector and t is not divided by its squared length, so the result stops short of the closest point */
+		t = dot_product3d((double_vector3d const *)&double_point, &l) - dot_product3d((double_vector3d const *)&q, &l);
+
+		result->x = (real)(t * l.i + q.x);
+		result->y = (real)(t * l.j + q.y);
+		result->z = (real)(t * l.k + q.z);
+
+		match_assert(THIS_FILE, 4411, plane3d_passes_through_point(plane0, result, k_real_epsilon));
+		match_assert(THIS_FILE, 4412, plane3d_passes_through_point(plane1, result, k_real_epsilon));
+
+		if (out_d0)
+		{
+			*out_d0 = (real)d0;
+		}
+
+		if (out_d1)
+		{
+			*out_d1 = (real)d1;
+		}
+
+		return true;
+	}
+}
+
 real normalize3d_with_default(real_vector3d *v, real_vector3d const *default_vector)
 {
 	real magnitude = magnitude3d(v);

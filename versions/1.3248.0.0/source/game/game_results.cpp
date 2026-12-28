@@ -2915,14 +2915,22 @@ void game_results_update(void)
 
 							s_game_results_machine_bandwidth_events *bandwidth_events = &game_results->machine_bandwidth_events[machine_index];
 							long event_counts[NUMBEROF(bandwidth_events->event_counts)];
+							bool clear_events = false;
+
+							/* The addresses of the loop below show that a second loop stood here that the compiler dropped; its content is ours. */
+							if (clear_events)
+							{
+								for (long event_index = 0; event_index < NUMBEROF(event_counts); event_index++)
+								{
+									bandwidth_events->event_counts[event_index] = 0;
+								}
+							}
 
 							if (simulation_get_machine_bandwidth_events(&result_machine_data->identifier, NUMBEROF(event_counts), event_counts))
 							{
 								for (long event_index = 0; event_index < NUMBEROF(event_counts); event_index++)
 								{
-									short *event_count = &bandwidth_events->event_counts[event_index];
-
-									*event_count = (short)PIN(event_counts[event_index], 0, SHORT_MAX);
+									bandwidth_events->event_counts[event_index] = (short)PIN(event_counts[event_index], 0, SHORT_MAX);
 								}
 							}
 #endif
