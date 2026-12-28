@@ -71,7 +71,6 @@ enum
 	CACHE_FILE_PAGE_SIZE_MASK = CACHE_FILE_PAGE_SIZE - 1,
 
 	k_current_map_geometry_max_size = 0x6000000,
-	k_shared_map_geometry_alignment = 8192,
 
 	k_maximum_failed_maps_count = 8,
 	k_copy_polls_before_next_file = 10
@@ -163,7 +162,31 @@ struct s_cache_file_globals
 		}
 	}
 
-	__declspec(noinline) s_cache_geometry *get_geometry(e_shared_resource_database_type type);
+	/* get_geometry is this function; cache_files_open_shared_file has it expanded */
+	__forceinline s_cache_geometry *find_geometry(e_shared_resource_database_type type)
+	{
+		switch (type)
+		{
+		case _shared_resource_database_type_none:
+			return &open_map_geometry;
+		case _shared_resource_database_type_ui:
+			return &shared_ui_geometry;
+		case _shared_resource_database_type_multiplayer:
+			return &shared_multiplayer_geometry;
+		case _shared_resource_database_type_single_player:
+			return &shared_single_player_geometry;
+		case _shared_resource_database_type_bitmap:
+		case _shared_resource_database_type_sound:
+		case _shared_resource_database_type_sound_gestalt:
+		case _shared_resource_database_type_sound_alternate:
+			return NULL;
+		default:
+			match_unreachable(CACHE_WINDOWS_HEADER, 192);
+			return NULL;
+		}
+	}
+
+	s_cache_geometry *get_geometry(e_shared_resource_database_type type);
 	__declspec(noinline) s_file_handle *get_file(e_shared_resource_database_type type);
 };
 
@@ -175,6 +198,9 @@ static_assert(sizeof(s_cache_file_globals) == 0xEA0);
 
 static s_cache_file_globals cache_file_globals;
 
+static unsigned long const k_shared_map_geometry_alignment = 8192;
+
+static unsigned long const k_file_flag_no_buffering = 0x20000000U;
 static unsigned long const k_file_flag_overlapped = 0x40000000U;
 extern "C" __declspec(dllimport) HANDLE WINAPI CreateFileW(wchar_t const *path, DWORD desired_access, DWORD share_mode, void *security_attributes, DWORD creation_disposition, DWORD flags_and_attributes, HANDLE template_file);
 
@@ -644,25 +670,7 @@ void s_cache_geometry::dispose()
 
 s_cache_geometry *s_cache_file_globals::get_geometry(e_shared_resource_database_type type)
 {
-	switch (type)
-	{
-	case _shared_resource_database_type_none:
-		return &open_map_geometry;
-	case _shared_resource_database_type_ui:
-		return &shared_ui_geometry;
-	case _shared_resource_database_type_multiplayer:
-		return &shared_multiplayer_geometry;
-	case _shared_resource_database_type_single_player:
-		return &shared_single_player_geometry;
-	case _shared_resource_database_type_bitmap:
-	case _shared_resource_database_type_sound:
-	case _shared_resource_database_type_sound_gestalt:
-	case _shared_resource_database_type_sound_alternate:
-		return NULL;
-	default:
-		match_unreachable(CACHE_WINDOWS_HEADER, 192);
-		return NULL;
-	}
+	return find_geometry(type);
 }
 
 s_file_handle *s_cache_file_globals::get_file(e_shared_resource_database_type type)
@@ -748,7 +756,100 @@ bool cache_files_exit_game(void)
 
 extern "C" __declspec(dllimport) DWORD WINAPI GetFileAttributesA(char const *path);
 void set_language_override(e_language language);
-void cache_files_open_shared_file(e_shared_resource_database_type type, char const *path, bool unbuffered);
+
+static bool cache_map_blocking_read(s_cache_map const *map, long offset, long size, void *buffer)
+{
+	return cache_file_blocking_read_from_file(&map->cache_file_handle, NONE, offset, size, buffer, false);
+}
+
+void cache_files_open_shared_file(e_shared_resource_database_type shared_type, char const *path, bool unbuffered)
+{
+	match_assert(THIS_FILE, 998, shared_type!=_shared_resource_database_type_none || VALID_INDEX(shared_type, k_shared_resource_database_type_count));
+
+	s_file_handle *file_handle = cache_file_globals.get_file(shared_type);
+	if (file_handle_is_valid(*file_handle))
+	{
+		CloseHandle(file_handle->handle);
+		invalidate_file_handle(file_handle);
+	}
+
+	s_cache_geometry *old_geometry = cache_file_globals.get_geometry(shared_type);
+	if (old_geometry)
+	{
+		old_geometry->dispose();
+	}
+
+	HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+		unbuffered ? k_file_flag_overlapped | k_file_flag_no_buffering : k_file_flag_overlapped, NULL);
+	file_handle->handle = file;
+
+	if (file != INVALID_HANDLE_VALUE && !shared_resource_database_is_external(shared_type))
+	{
+		s_cache_map *map = cache_file_globals.get_map(shared_type);
+		bool opened = false;
+		unsigned long bytes_read = 0;
+
+		if (!read_file_overlapped_blocking(file, &map->header, sizeof(s_cache_file_header), &bytes_read, 0) || bytes_read != sizeof(s_cache_file_header))
+		{
+			error(_error_delayed, "### WARNING failed to read header for shared map '%s'", path);
+		}
+		else if (!map->header.initialize_compression())
+		{
+			error(_error_delayed, "### WARNING failed to init compression info for shared map '%s'", path);
+		}
+		else if (!map->header.read_compression(map->cache_file_handle))
+		{
+			error(_error_delayed, "### WARNING failed to read compression info for shared map '%s'", path);
+		}
+		else if (map->header.geometry_data_offset != NONE && map->header.geometry_data_size)
+		{
+			s_cache_geometry *geometry = cache_file_globals.find_geometry(shared_type);
+			long geometry_size = map->header.geometry_data_size & (k_shared_map_geometry_alignment - 1) ?
+				(map->header.geometry_data_size | (k_shared_map_geometry_alignment - 1)) + 1 :
+				map->header.geometry_data_size;
+
+			if (!geometry->allocate(geometry_size))
+			{
+				error(_error_silent, "### WARNING failed to allocate %d bytes for shared map '%s' geometry data", geometry_size, path);
+			}
+			else
+			{
+				bool success = false;
+
+				if (map->header.geometry_data_offset != NONE && map->header.geometry_data_size)
+				{
+					long length = map->header.geometry_data_size;
+					length = length < geometry->size ? length : geometry->size;
+					success = cache_map_blocking_read(map, map->header.geometry_data_offset, length, geometry->data);
+					if (!success)
+					{
+						geometry->size = 0;
+					}
+				}
+
+				if (!success)
+				{
+					error(_error_delayed, "### WARNING geometry load pronto failed for shared map '%s', perf will suck", path);
+					geometry->dispose();
+				}
+				else
+				{
+					opened = true;
+				}
+			}
+		}
+		else
+		{
+			error(_error_delayed, "### WARNING apparently there is no geometry data to cache for shared map '%s'", path);
+			opened = true;
+		}
+
+		if (!opened)
+		{
+			map->close();
+		}
+	}
+}
 
 __declspec(noinline) bool cache_files_open_shared_maps(void)
 {
