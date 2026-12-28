@@ -112,7 +112,9 @@
 # 1800c55e0 ?shell_application_type by errors_initialize at 180c700f0
 # 1800c55f0 ?shell_tool_type by console_open_init at 180c7a0c0
 # 1800c5b30 ?shell_sound_disabled by sound_initialize at 180d350a0
+# 1800c63e0 ?shell_unused0 between shell_get_data_directory and shell_get_game_options, nothing calls it
 # 1800c6420 ?is_dedicated_server by stream_initialize at 1810922d0 and texture_cache_preload at 1811e5c30
+# 1800c6820 ?shell_interface_dispose behind shell_interface_initialize, called first by the function of c_legacy_game_engine that undoes initialize (1800f6e20)
 # 1800c7c50 ?shell_launch_parameters_get by the address it returns and its place before shell_load_player_profile
 # 1800ca060 ?shell_translate_color by its constant 489, which shell_load_player_profile has in line for the colors
 # 1800ca5b0 ?0s_shell_player_sub_settings by s_shell_player_settings (1800ca670), which calls it
@@ -208,6 +210,7 @@
 # 180baa1d0 ?ai_handle_well_point_move by the alphabetical order of the functions of its object
 # 180baa1e0 ?ai_handle_zone_addition by the alphabetical order of the functions of its object
 # 180baa1f0 ?ai_handle_zone_deletion by the alphabetical order of the functions of its object
+# 180baca20 ?set_functions behind the vector functions of ai.cpp, at the place of its name; ai_initialize_for_saved_game has it inline
 # 180bb18f0 ?actor_mark_examined_pursuit_position by the alphabetical order of the functions of its object
 # 180bb1cf0 ?actor_pursuit_position_already_examined by the alphabetical order of the functions of its object
 # 180bb3cc0 ?add by the alphabetical order of the functions of its object
@@ -285,6 +288,7 @@
 # 180bdf500 ?sleep_impulse_get_impulse by the static data of sleep_impulse (global_behavior_list)
 # 180be1df0 ?vehicle_pickup_flush_actor by the static data of vehicle_pickup_behavior (global_behavior_list)
 # 180bee870 ?actor_is_active by the alphabetical order of the functions of its object
+# 180bf1da0 ?reset between character_definition_... and swarm_actor_create of actors.cpp, at the place of its name; actors_initialize_for_new_map has it inline
 # 180bfabf0 ?flock_iterator_next follows flock_iterator_new in the alphabetical order of ai_flocks.cpp; the same bytes at 180bfe6d0 are swarm_iterator_next by its callers
 # 180bfae20 ?flock_render by the alphabetical order of the functions of its object
 # 180c04d70 ?dialogue_priority_get_by_name by the alphabetical order of the functions of its object
@@ -318,6 +322,8 @@
 # 180c7a000 ?console_initialize_for_new_map by console unit order between console_initialize at 180c79e20 and console_is_active at 180c7a010
 # 180c7c430 ?global_preferences_set_last_used_custom_game_map by shell_prepare_session and user_interface_game_settings_set_map, which pass their pointer on without a copy
 # 180c7efc0 ?update by main_loop_body at 180c784b0
+# 180c7f020 ?$string_to_utf32_string first in the object, char before wchar_t by the mangled name
+# 180c7f080 ?$string_to_utf32_string first in the object, char before wchar_t by the mangled name
 # 180c7f180 ?ascii_string_to_utf32_string by draw_string, precache_string_for_font and rasterizer_draw_string
 # 180c82240 ?wchar_string_to_utf32_string by draw_wchar_string_compute_bounds and precache_wchar_string_for_font
 # 180c82420 ?data_mine_initialize by data_mine system table 18179c270 slot 18179c278
@@ -333,6 +339,8 @@
 # 180c83c60 ?game_is_cooperative by Vista game_is_cooperative and the separate game_is_language_neutral wrapper
 # 180c83e40 ?game_is_language_neutral by Vista game_is_language_neutral wrapper of game_is_cooperative and direct references
 # 180c85320 ?game_playback_get by game_is_playback reading the same options field and game_playback_get in Vista
+# 180c86d30 ?s3d_game_tick calls the pointer that 180c86d40 sets, in the object of game.cpp between next_controller and sort_controllers_ascending
+# 180c86d40 ?set_game_tick_callback sets the pointer that game_tick calls, in the object of game.cpp between next_controller and sort_controllers_ascending
 # 180c8d3d0 ?game_results_get_final_player_skill_level by neighbours: between game_results_get_final_player_score and game_results_get_final_player_standing
 # 180c917d0 ?game_results_render by game_engine_render at 180ca3560
 # 180c98450 ?game_engine_dispose by game_engine system table 18179b4b0 slot 18179b4c0
@@ -368,6 +376,8 @@
 # 180cc7750 ?compare_cache_file_tag_groups by cache_files_find_tag_group
 # 180cc89b0 ?set_elements by its constructor 180cc64a0 and the order of names in the object: char (@D) stands before long (@J)
 # 180cc8a50 ?set_elements by its constructor 180cc64c0 and the order of names in the object: long (@J) stands behind char (@D)
+# 180cc9670 ?tag_groups_unused0 in front of tag_reference_is_valid, the same test without its assertion; nothing calls it
+# 180cc9690 ?tag_groups_unused1 in front of tag_reference_is_valid, the same test without its assertion; nothing calls it
 # 180cca2a0 ?tag_load_missing_tags_report by scenario_load and scenario_load_attempt
 # 180cca2b0 ?tag_load_missing_tags_reset by main_tag_load_begin at 180cd0220
 # 180ccb0d0 ?coordinate_conversion_unused0 by neighbour 180ccb0e0
@@ -3428,6 +3438,7 @@
 1800c5e00   94 shell/shell.cpp ?shell_build_string_is_compatible@@YA_NPEBD@Z
 1800c5e70 1363 shell/shell.cpp ?shell_idle_and_update@@YAXXZ
 1800c63d0    8 shell/shell.cpp ?shell_get_data_directory@@YAPEBDXZ
+1800c63e0   21 shell/shell.cpp ?shell_unused0@@YAPEBUgame_options@@XZ
 1800c6400   21 shell/shell.cpp ?shell_get_game_options@@YAPEAUgame_options@@XZ
 1800c6400    - f ?main_game_unknown_1800c6400@@YAPEAUgame_options@@XZ
 1800c6420    3 shell/shell.cpp ?is_dedicated_server@@YA_NXZ
@@ -3441,6 +3452,7 @@
 1800c6610   24 shell/shell.cpp ?shell_can_use_remastered_audio@@YA_NXZ
 1800c6630   11 shell/shell.cpp ?shell_interface_engine_is_using_s3d@@YA_NXZ
 1800c6650  446 shell/shell.cpp ?shell_interface_initialize@@YAXXZ
+1800c6820    3 shell/shell.cpp ?shell_interface_dispose@@YAXXZ
 1800c6830 2068 shell/shell.cpp ?shell_process_events@@YAXXZ
 1800c7050  411 shell/shell.cpp ?shell_interface_post_event@@YAXJPEBX@Z
 1800c7200  162 shell/shell.cpp ?shell_interface_post_command@@YAXPEBD@Z
@@ -3763,6 +3775,7 @@
 180bac810  119 math/real_math.cpp ?distance3d@@YAMPEBTreal_point3d@@0@Z
 180bac890  211 math/real_math.cpp ?distance_squared3d@@YAMPEBTreal_point3d@@0@Z
 180bac970  172 math/real_math.cpp ?point_from_line3d@@YAPEATreal_point3d@@PEBT1@PEBTreal_vector3d@@MPEAT1@@Z
+180baca20    8 ai/ai.cpp ?set_functions@?$c_hash_table@JJ@@QEAAXP6AKPEBX@ZP6A_N00@Z@Z
 180baca30  158 ai/ai_reference_frame.cpp ?ai_distance3d@@YAMPEBUai_point3d@@0@Z
 180bacad0  260 ai/ai_reference_frame.cpp ?ai_distance3d@@YAMPEBUai_point3d@@PEBTreal_point3d@@@Z
 180bacbe0  156 ai/ai_reference_frame.cpp ?ai_distance_squared3d@@YAMPEBUai_point3d@@0@Z
@@ -4427,6 +4440,7 @@
 180be2540  126 ai/behavior.cpp ?verify_behavior_hierarchy@@YAXXZ
 180be25c0   33 ai/zone.cpp ?fp_qsort@@YAHPEBX0@Z
 180be25f0   39 ai/zone.cpp ?zone_definition_get@@YAPEAUzone_definition@@J@Z
+180be2620  142 ai/zone.cpp ?zone_get_by_name@@YAJPEBD@Z
 180be26b0  498 ai/zone.cpp ?zone_in_structure_bsp@@YA_NJPEAUstructure_bsp@@@Z
 180be28b0 1429 ai/zone.cpp ?zone_postprocess@@YA_NJPEAX_N@Z
 180be2e50    3 ai/zone.cpp ?zones_initialize_for_new_map@@YAXXZ
@@ -4624,6 +4638,7 @@
 180bf14a0  440 ai/actors.cpp ?actors_move_randomly@@YAXXZ
 180bf1660 1767 ai/actors.cpp ?actors_update@@YAXXZ
 180bf1d50   77 ai/actors.cpp ?character_definition_get_unit_definition_index@@YAJJ@Z
+180bf1da0    8 ai/actors.cpp ?reset@?$c_hash_table@JJ@@QEAAXXZ
 180bf1db0   32 ai/actors.cpp ?swarm_actor_create@@YAJJJJ_N@Z
 180bf1dd0 1551 ai/actor_combat.cpp ?actor_aim_grenade@@YAJJPEBTreal_point3d@@PEATreal_vector3d@@@Z
 180bf23e0 1024 ai/actor_combat.cpp ?actor_aim_projectile@@YA_NJPEBTreal_point3d@@PEATreal_vector3d@@PEAM2PEAJ@Z
@@ -5976,6 +5991,7 @@
 180c777b0   63 cache/cache_files_windows.cpp ?dispose@s_cache_geometry@@QEAAXXZ
 180c777f0  184 cache/cache_files_windows.cpp ?get_geometry@s_cache_file_globals@@QEAAPEAUs_cache_geometry@@W4e_shared_resource_database_type@@@Z
 180c778b0  237 cache/cache_files_windows.cpp ?get_file@s_cache_file_globals@@QEAAPEAUs_file_handle@@W4e_shared_resource_database_type@@@Z
+180c779a0   99 cache/cache_files_windows.cpp ?load@s_cache_geometry@@QEAA_NPEBUs_cache_map@@@Z
 180c77a10   33 cseries/async.cpp ??1c_async_profile_scope@@QEAA@XZ
 180c77a10    - f ??1c_telemetry_zone@@QEAA@XZ
 180c77a40   15 main/main.cpp ?main_debug_flag_get@@YA_NJ@Z
@@ -6050,9 +6066,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -6157,6 +6173,8 @@
 180c7ef30  135 achievements/achievement_manager.cpp ?start_level_chosen@achievement_manager@@QEAAX_N@Z
 180c7efc0    3 achievements/achievement_manager.cpp ?update@achievement_manager@@QEAAXXZ
 180c7efd0   71 achievements/achievement_manager.cpp ?update_player_minimum@achievement_manager@@AEAAXXZ
+180c7f020   91 text/unicode.cpp ??$string_to_utf32_string@D@@YAXPEBDPEAUutf32@@P6A?AU0@0PEAPEBD@ZJ@Z
+180c7f080   91 text/unicode.cpp ??$string_to_utf32_string@_W@@YAXPEB_WPEAUutf32@@P6A?AU0@0PEAPEB_W@ZJ@Z
 180c7f0e0  155 text/unicode.cpp ?ascii_string_to_utf32_character@@YA?AUutf32@@PEBDPEAPEBD@Z
 180c7f180   87 text/unicode.cpp ?ascii_string_to_utf32_string@@YAXPEBDPEAUutf32@@J@Z
 180c7f1e0   67 text/unicode.cpp ?ascii_string_to_wchar_string@@YAXPEBDPEA_WJ@Z
@@ -6328,8 +6346,11 @@
 180c864b0 1228 game/game.cpp ?game_update_pvs@@YAXXZ
 180c86980    5 game/game.cpp ?game_won@@YAXXZ
 180c86990  737 game/game.cpp ?game_won_from_simulation@@YAXXZ
+180c86c80   64 game/game.cpp ?movie_stop_in_campaign@@YAXXZ
 180c86cc0   93 game/game.cpp ?next_controller@@YA?AW4e_controller_index@@W41@@Z
-180c86d20    - f ?s3d_film_inside_determinism_system@@YA_NXZ
+180c86d20   11 game/game.cpp ?s3d_film_inside_determinism_system@@YA_NXZ
+180c86d30   16 game/game.cpp ?s3d_game_tick@@YAXXZ
+180c86d40    8 game/game.cpp ?set_game_tick_callback@@YAXP6AXXZ@Z
 180c86d50   56 game/game.cpp ?sort_controllers_ascending@@YAHPEBX0@Z
 180c86d90    - f fscanf
 180c86d90    - f fscanf_s
@@ -6999,9 +7020,11 @@
 180cc5f30   33 cseries/async.cpp ?volatile_memcpy@@YAXPEAXPECXJ@Z
 180cc5f60  402 cseries/async.cpp ?work_list_add_internal_assumes_locked_does_not_set_id_does_not_resume@@YAXPEAUs_async_queue_element@@@Z
 180cc6100  163 cseries/async.cpp ?work_list_remove_internal_assumes_locked_does_not_clear_id_does_not_suspend@@YAXPEAUs_async_queue_element@@@Z
-180cc61b0    - f ?game_engine_type_get_name@@YAPEBDJ@Z
+180cc61b0   28 game/game_engine_list.cpp ?game_engine_type_get_name@@YAPEBDJ@Z
 180cc61d0  348 game/game_engine_list.cpp ?game_engine_type_to_game_type@@YAJJ@Z
 180cc6330  364 game/game_engine_list.cpp ?game_type_to_game_engine_type@@YAJJ@Z
+180cc64a0   23 cache/cache_files.cpp ??0?$c_wrapped_array@D@@QEAA@PEADJ@Z
+180cc64c0   23 cache/cache_files.cpp ??0?$c_wrapped_array@J@@QEAA@PEAJJ@Z
 180cc64e0   83 cache/cache_files.cpp ?allocate_blocks@s_cache_file_compression_info@@QEAA_NPEAVc_allocation_base@@@Z
 180cc6540   92 cache/cache_files.cpp ?cache_file_tag_instance_get_base_address@@YAPEAXPEBUcache_file_tag_instance@@@Z
 180cc65a0  303 cache/cache_files.cpp ?cache_file_get_path@@YAXPEB_WPEA_WJ@Z
@@ -7067,6 +7090,8 @@
 180cc9580   53 filesys/pc_file_system.cpp ??0c_string_builder@@QEAA@PEBDZZ
 180cc95c0   30 tag_files/tag_groups.cpp ?get_string@c_old_string_id@@QEBAPEBDXZ
 180cc95e0  143 tag_files/tag_groups.cpp ?is_string@c_old_string_id@@QEBA_NPEBD@Z
+180cc9670   28 tag_files/tag_groups.cpp ?tag_groups_unused0@@YA_NPEBUtag_reference@@@Z
+180cc9690   28 tag_files/tag_groups.cpp ?tag_groups_unused1@@YA_NPEBUtag_reference@@@Z
 180cc96b0  103 tag_files/tag_groups.cpp ?tag_reference_is_valid@@YA_NPEBUtag_reference@@@Z
 180cc9720   48 tag_files/tag_groups.cpp ?string_id_convert_string@@YAXPEAD@Z
 180cc9750  227 tag_files/tag_groups.cpp ?string_id_exists@@YA?AW4string_id@@PEBD@Z
@@ -46643,6 +46668,7 @@
 181cc8ac8    - d ?show_warning@?DA@??debug_track_nonheap_alloc@@YAXPEBX_KW4debug_memory_type@@PEBDJ333@Z@4_NA
 181cc8ad0    - d ?initial_time@?1??system_debug_memory_internal@@YAXPEBD0J@Z@4_JA
 181cc8ae0    - d ?k_async_task_priority_names@@3PAPEBDA
+181cc8b30    - d ?game_engine_type_names@@3PAPEBDA
 181cc8ba0    - d ?k_cache_file_extension@@3PEB_WEB
 181cc8ba8    - d ?g_cache_file_platform@@3W4e_cache_file_platform@@A
 181cc8bb0    - d ?k_multiplayer_shared_scenario_tag@@3PEBDEB
@@ -47129,8 +47155,8 @@
 181ce85c8    - d ?maximum_light_count@?1??lights_update@@YAXXZ@4JA
 181ce85cc    - d ?debug_unit_active_camo_frequency_modulator_bias@@3MA
 181ce85d0    - d ?last_time@?4??unit_update_illumination@@YAXJ@Z@4JA
-181ce85d4    - d ?projectile_damage_effect_override@@3JA
 181ce85d4    - d ?g_projectile_effect_override_index@@3JA
+181ce85d4    - d ?projectile_damage_effect_override@@3JA
 181ce85d8    - d ?cloth_vertex_shader_constant@@3PAMA
 181ce8ab0    - d ?unit_action_definitions@@3PAPEAUs_unit_action_definition@@A
 181ce8c90    - d ?k_TUNING_HACK_maximum_trick_frequency@@3MA
@@ -47895,8 +47921,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A
@@ -52810,8 +52836,8 @@
 183b6c7f0    - d ?g_unit_drop_weapon_callback@@3P6AXJ@ZEA
 183b6c7f8    - d ?event@?GO@??unit_set_weapon_type@@YAXJJJFPEBUs_unit_weapon_set@@@Z@4Vc_network_event@@A
 183b6c804    - d ?$TSS0@?GO@??unit_set_weapon_type@@YAXJJJFPEBUs_unit_weapon_set@@@Z@4HA
-183b6c808    - d ?g_h2a2_projectile_collided@@3P6AXJJJPEBTreal_vector3d@@J@ZEA
 183b6c808    - d ?g_h2a2_projectile_collided@@3P6AXJJJPEBTreal_point3d@@J@ZEA
+183b6c808    - d ?g_h2a2_projectile_collided@@3P6AXJJJPEBTreal_vector3d@@J@ZEA
 183b6c810    - d ?cloth_data@@3PEAUs_data_array@@EA
 183b6c818    - d ?cloth_vertices_buffer@@3PEAUID3D11Buffer@@EA
 183b6c820    - d ?g_h2a2_cloth_update@@3P6AXJPEBTreal_point3d@@PEBTreal_vector3d@@J@ZEA

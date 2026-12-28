@@ -3302,3 +3302,5 @@ static __forceinline void actor_attach_unit(
 	unit->unit.actor_index = actor_index;
 	unit_set_actively_controlled(unit_index, true);
 }
+
+template void c_hash_table<long, long>::reset();

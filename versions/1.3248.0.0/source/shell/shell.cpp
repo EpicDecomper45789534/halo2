@@ -1085,6 +1085,10 @@ void shell_interface_initialize(void)
 	}
 }
 
+void shell_interface_dispose(void)
+{
+}
+
 bool main_is_suspending(void);
 bool main_is_suspended(void);
 void main_suspend(void);
@@ -2239,6 +2243,17 @@ extern bool g_shell_s3d_level_load_finished;
 char const *shell_get_data_directory(void)
 {
 	return g_shell_data_directory;
+}
+
+/* the same as shell_get_game_options; nothing calls it, the name is ours */
+game_options const *shell_unused0(void)
+{
+	game_options const *options = NULL;
+	if (shell_has_external_host())
+	{
+		options = &g_shell_game_options;
+	}
+	return options;
 }
 
 game_options *shell_get_game_options(void)

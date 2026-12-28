@@ -10,17 +10,9 @@ class c_wrapped_array
 public:
 	c_wrapped_array() = default;
 
-	c_wrapped_array(t_type *elements, long element_count)
-	{
-		set_elements(elements, element_count);
-	}
+	c_wrapped_array(t_type *elements, long element_count);
 
-	void set_elements(t_type *elements, long element_count)
-	{
-		match_assert(WRAPPED_ARRAYS_H, 231, element_count>=0);
-		m_elements = elements;
-		m_element_count = element_count;
-	}
+	void set_elements(t_type *elements, long element_count);
 
 	bool valid_index(long index) const
 	{
@@ -52,8 +44,7 @@ public:
 
 	void clear()
 	{
-		m_elements = NULL;
-		m_element_count = 0;
+		set_elements(NULL, 0);
 	}
 
 	long count(void) const
@@ -70,6 +61,21 @@ private:
 	long m_element_count;
 	t_type *m_elements;
 };
+
+/* defined outside the class: cache_files.cpp keeps copies of them */
+template<typename t_type>
+c_wrapped_array<t_type>::c_wrapped_array(t_type *elements, long element_count)
+{
+	set_elements(elements, element_count);
+}
+
+template<typename t_type>
+void c_wrapped_array<t_type>::set_elements(t_type *elements, long element_count)
+{
+	match_assert(WRAPPED_ARRAYS_H, 231, element_count>=0);
+	m_elements = elements;
+	m_element_count = element_count;
+}
 
 /* A range of elements that can be shortened from both ends; the assertions name m_size, size, offset and shrink_size, the other names are ours. */
 template<typename t_type>

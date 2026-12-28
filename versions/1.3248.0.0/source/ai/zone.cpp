@@ -42,6 +42,28 @@ zone_definition *zone_definition_get(long index)
 	return result;
 }
 
+long zone_get_by_name(char const *zone_name)
+{
+	long zone_index = NONE;
+	scenario *scenario = global_scenario_get();
+
+	if (scenario != NULL)
+	{
+		for (long current_index = 0; current_index < scenario->ai_zones.count; current_index++)
+		{
+			zone_definition *zone_definition = TAG_BLOCK_GET_ELEMENT(&scenario->ai_zones, current_index, struct zone_definition);
+
+			if (_strnicmp(zone_definition->name, zone_name, sizeof(zone_definition->name)) == 0)
+			{
+				zone_index = current_index;
+				break;
+			}
+		}
+	}
+
+	return zone_index;
+}
+
 bool zone_in_structure_bsp(long zone_index, structure_bsp *structure_bsp)
 {
 	zone_definition *zone_def = zone_definition_get(zone_index);

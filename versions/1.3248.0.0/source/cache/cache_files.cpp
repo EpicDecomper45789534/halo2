@@ -1526,5 +1526,3 @@ void cache_file_get_path(char const *scenario_name, char *cache_file_path, long 
 /* ---------- templates */
 
 /* The game keeps a copy of these two although the tags are loaded with expanded ones; only the instantiation makes cl do the same here. */
-template void c_wrapped_array<char>::set_elements(char *elements, long element_count);
-template void c_wrapped_array<long>::set_elements(long *elements, long element_count);

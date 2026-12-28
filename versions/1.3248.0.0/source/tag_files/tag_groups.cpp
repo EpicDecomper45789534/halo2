@@ -290,6 +290,29 @@ char const *c_old_string_id::get_string() const
 }
 
 // These names are inferred from the reference fields and shared index conversions.
+/* two copies of the test below without its assertion; nothing calls them, the names are ours */
+bool tag_groups_unused0(tag_reference const *reference)
+{
+	bool valid = false;
+	if (reference && reference->group_tag != NONE && reference->index != NONE)
+	{
+		valid = true;
+	}
+
+	return valid;
+}
+
+bool tag_groups_unused1(tag_reference const *reference)
+{
+	bool valid = false;
+	if (reference && reference->group_tag != NONE && reference->index != NONE)
+	{
+		valid = true;
+	}
+
+	return valid;
+}
+
 bool tag_reference_is_valid(tag_reference const *reference)
 {
 	match_assert(THIS_FILE, 5742, reference);
