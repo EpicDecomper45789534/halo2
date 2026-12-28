@@ -1473,3 +1473,12 @@ _D3D__RenderState = 0x00217770 rasterizer_xbox_shader_submit.obj size:0x200
 # rasterizer_profile.obj
 
 # render_visibility.obj
+
+# rasterizer_primitive.obj
+
+# rasterizer_profile.obj
+
+# rasterizer_xbox_models.obj
+?k_fake_light_distance@?1??rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_light@@YIXPBTreal_vector3d@@@Z@4MB = 0x002AD598 rasterizer_xbox_models.obj size:0x4
+
+# render_visibility.obj
