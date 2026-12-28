@@ -1025,34 +1025,38 @@ long game_seconds_to_ticks_round(real seconds);
 void main_save_map(void);
 void main_save_map_unknown_set(bool value);
 
-extern "C" unsigned __int64 *__cdecl __local_stdio_printf_options(void);
+extern "C" __declspec(noinline) inline unsigned __int64 *__cdecl __local_stdio_printf_options(void)
+{
+	static unsigned __int64 options_storage;
+	return &options_storage;
+}
+
 extern "C" __declspec(dllimport) int __cdecl __stdio_common_vswprintf_s(unsigned __int64 options, wchar_t *buffer, size_t buffer_count, wchar_t const *format, void *locale, va_list arg_list);
 
-template <size_t k_size>
-int __cdecl incident_swprintf_32(wchar_t (&buffer)[k_size], wchar_t const *format, ...)
+static __inline int _vswprintf_s_l(wchar_t *buffer, size_t buffer_count, wchar_t const *format, void *locale, va_list arguments)
 {
-	va_list args;
-	va_start(args, format);
-	int result = __stdio_common_vswprintf_s(*__local_stdio_printf_options(), buffer, k_size, format, NULL, args);
-	va_end(args);
-	if (result < 0)
-	{
-		return -1;
-	}
+	int const result = __stdio_common_vswprintf_s(*__local_stdio_printf_options(), buffer, buffer_count, format, locale, arguments);
+	return result < 0 ? -1 : result;
+}
+
+static __inline int vswprintf_s(wchar_t *buffer, size_t buffer_count, wchar_t const *format, va_list arguments)
+{
+	return _vswprintf_s_l(buffer, buffer_count, format, NULL, arguments);
+}
+
+template <size_t k_buffer_count>
+int swprintf_s(wchar_t (&buffer)[k_buffer_count], wchar_t const *format, ...)
+{
+	va_list arguments;
+	va_start(arguments, format);
+	int result = vswprintf_s(buffer, k_buffer_count, format, arguments);
+	va_end(arguments);
 	return result;
 }
 
 extern long g_simulated_controller_index;
 
-struct s_incident_event_record
-{
-	long type;
-	long controller_index;
-	long code;
-	word data;
-};
-
-bool user_interface_process_one_event(s_incident_event_record *event);
+bool user_interface_process_one_event(s_event_record *event);
 
 namespace halo_interface
 {
@@ -1099,21 +1103,28 @@ long game_incidents_resolve_attacker_player(long player_index, long unit_index)
 {
 	if (game_is_campaign() && player_index == NONE && unit_index != NONE)
 	{
-		if (object_try_and_get_and_verify_type(unit_index, _object_mask_unit) && unit_is_in_vehicle(unit_index))
+		if (!object_try_and_get_and_verify_type(unit_index, _object_mask_unit) || !unit_is_in_vehicle(unit_index))
 		{
-			unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
-			if (unit && unit->object.parent_object_index != NONE)
-			{
-				unit_datum *driver = (unit_datum *)object_try_and_get_and_verify_type(vehicle_get_driver(unit->object.parent_object_index), _object_mask_unit);
-				if (driver && driver->unit.player_index != NONE)
-				{
-					player_datum *driver_player = (player_datum *)datum_get(player_data, driver->unit.player_index);
-					game_team_is_ally(driver_player->configuration.team_index, unit->unit.team_index);
-					return driver->unit.player_index;
-				}
-			}
+			return NONE;
 		}
-		return NONE;
+		unit_datum *unit = (unit_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit);
+		if (!unit || unit->object.parent_object_index == NONE)
+		{
+			return NONE;
+		}
+		long driver_index = vehicle_get_driver(unit->object.parent_object_index);
+		unit_datum *driver = (unit_datum *)object_try_and_get_and_verify_type(driver_index, _object_mask_unit);
+		if (!driver)
+		{
+			return NONE;
+		}
+		player_index = driver->unit.player_index;
+		if (player_index == NONE)
+		{
+			return NONE;
+		}
+		player_datum *driver_player = (player_datum *)datum_get(player_data, player_index);
+		game_team_is_ally(driver_player->configuration.team_index, unit->unit.team_index);
 	}
 	return player_index;
 }
@@ -1194,15 +1205,21 @@ bool game_incidents_should_suppress_kill(long player_index, long object_index, b
 	return strcmp_debug(name, "sentinel_constructor") == 0;
 }
 
-long game_incidents_get_team_stat(long team_index, bool previous)
+long game_incidents_get_team_stat(long team_index, bool total_score)
 {
-	long stat = 0;
 	c_game_statborg *statborg = game_engine_get_statborg();
 	if (statborg)
 	{
-		stat = statborg->get_team_stat(team_index, previous ? 1 : 0);
+		if (total_score)
+		{
+			return statborg->get_team_stat(team_index, _statborg_entry_total_score);
+		}
+		else
+		{
+			return statborg->get_team_stat(team_index, _statborg_entry_round_score);
+		}
 	}
-	return stat;
+	return 0;
 }
 
 bool game_incidents_get_display_option_0(void)
@@ -1248,16 +1265,11 @@ static __forceinline long game_incidents_get_damage_flags(byte damage_reporting_
 static __forceinline long game_incidents_get_simple_damage_flags(byte damage_reporting_type)
 {
 	byte const modifier = damage_reporting_type >> 6;
-	long flags = 0;
 	if (modifier == 3)
 	{
-		flags = 0x40;
+		return 0x40;
 	}
-	else if (modifier == 2)
-	{
-		flags = 0x80;
-	}
-	return flags;
+	return modifier != 2 ? 0 : 0x80;
 }
 
 bool game_incidents_notify_02(long player_index, long victim_player_index, byte damage_info)
@@ -1270,6 +1282,7 @@ bool game_incidents_notify_02(long player_index, long victim_player_index, byte 
 		if (player && online_get_controller_xuid(player->controller_index, &xuid))
 		{
 			_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
+			wchar_t const *user = incident_user_id;
 			void *session = engine->get_listener()->get_session();
 			long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
 			byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
@@ -1284,7 +1297,7 @@ bool game_incidents_notify_02(long player_index, long victim_player_index, byte 
 				killer_type = 5;
 				victim_type = 2;
 			}
-			engine->get_listener()->notify_02(incident_user_id, map_id, session, L"", game_mode, (char)difficulty, session, game_incidents_player_is_elite(player_index), weapon_id, killer_type, flags, 0.0f, 0.0f, 0.0f, 0, L"Halo2", map_id, victim_type, game_type, 0);
+			engine->get_listener()->notify_02(user, map_id, session, L"", game_mode, (char)difficulty, session, game_incidents_player_is_elite(player_index), weapon_id, killer_type, flags, 0.0f, 0.0f, 0.0f, 0, L"Halo2", map_id, victim_type, game_type, 0);
 			return true;
 		}
 	}
@@ -1353,112 +1366,126 @@ bool game_incidents_notify_assists(long player_index)
 bool game_incidents_notify_deaths(long killer_player_index, long victim_player_index, byte damage_info)
 {
 	s_incident_host *engine = static_cast<s_incident_host *>(shell_get_game_engine());
-	if (engine && engine->get_listener())
+	if (!engine || !engine->get_listener())
 	{
-		player_datum *victim = (player_datum *)datum_try_and_get(player_data, victim_player_index);
-		unsigned __int64 xuid;
-		if (victim && online_get_controller_xuid(victim->controller_index, &xuid))
-		{
-			player_datum *killer = (player_datum *)datum_try_and_get(player_data, killer_player_index);
-			if (killer)
-			{
-				_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
-				void *session = engine->get_listener()->get_session();
-				long victim_team = game_incidents_get_team_index(victim->configuration.team_index);
-				long killer_team = game_incidents_get_team_index(killer->configuration.team_index);
-				long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
-				long flags = game_incidents_get_simple_damage_flags(damage_info);
-				wchar_t killer_buf[32] = { 0 };
-				incident_swprintf_32(killer_buf, L"%I64d", *(unsigned __int64 *)&killer->player_identifier);
-				unsigned __int64 timestamp = game_incidents_get_timestamp();
-				engine->get_listener()->notify_19(incident_user_id, session, timestamp, incident_user_id, victim_team, killer_buf, killer_team, L"", weapon_id, 0, 0, flags, game_engine_get_player_deaths(killer_player_index));
-				return true;
-			}
-		}
+		return false;
 	}
-	return false;
+	player_datum *victim = (player_datum *)datum_try_and_get(player_data, victim_player_index);
+	unsigned __int64 xuid;
+	if (!victim || !online_get_controller_xuid(victim->controller_index, &xuid))
+	{
+		return false;
+	}
+	player_datum *killer = (player_datum *)datum_try_and_get(player_data, killer_player_index);
+	if (!killer)
+	{
+		return false;
+	}
+	_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
+	wchar_t const *user = incident_user_id;
+	void *session = engine->get_listener()->get_session();
+	long victim_team = game_incidents_get_team_index(victim->configuration.team_index);
+	long killer_team = game_incidents_get_team_index(killer->configuration.team_index);
+	long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
+	long flags = game_incidents_get_simple_damage_flags(damage_info);
+	wchar_t killer_buf[32] = { 0 };
+	swprintf_s(killer_buf, L"%I64d", *(unsigned __int64 *)&killer->player_identifier);
+	unsigned __int64 timestamp = game_incidents_get_timestamp();
+	engine->get_listener()->notify_19(user, session, timestamp, user, victim_team, killer_buf, killer_team, L"", weapon_id, 0, 0, flags, game_engine_get_player_deaths(killer_player_index));
+	return true;
 }
 
 bool game_incidents_notify_kills(long killer_player_index, long victim_player_index, byte damage_info)
 {
 	s_incident_host *engine = static_cast<s_incident_host *>(shell_get_game_engine());
-	if (engine && engine->get_listener())
+	if (!engine || !engine->get_listener())
 	{
-		player_datum *killer = (player_datum *)datum_try_and_get(player_data, killer_player_index);
-		unsigned __int64 xuid;
-		if (killer && online_get_controller_xuid(killer->controller_index, &xuid))
-		{
-			player_datum *victim = (player_datum *)datum_try_and_get(player_data, victim_player_index);
-			if (victim)
-			{
-				_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
-				void *session = engine->get_listener()->get_session();
-				long victim_team = game_incidents_get_team_index(victim->configuration.team_index);
-				long killer_team = game_incidents_get_team_index(killer->configuration.team_index);
-				long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
-				long flags = game_incidents_get_damage_flags(damage_info);
-				wchar_t victim_buf[32] = { 0 };
-				incident_swprintf_32(victim_buf, L"%I64d", *(unsigned __int64 *)&victim->player_identifier);
-				unsigned __int64 timestamp = game_incidents_get_timestamp();
-				engine->get_listener()->notify_21(incident_user_id, session, timestamp, victim_buf, victim_team, incident_user_id, killer_team, L"", weapon_id, 0, 0, flags, game_engine_get_player_kills(killer_player_index));
-				return true;
-			}
-		}
+		return false;
 	}
-	return false;
+	player_datum *killer = (player_datum *)datum_try_and_get(player_data, killer_player_index);
+	unsigned __int64 xuid;
+	if (!killer || !online_get_controller_xuid(killer->controller_index, &xuid))
+	{
+		return false;
+	}
+	player_datum *victim = (player_datum *)datum_try_and_get(player_data, victim_player_index);
+	if (!victim)
+	{
+		return false;
+	}
+	_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
+	wchar_t const *user = incident_user_id;
+	void *session = engine->get_listener()->get_session();
+	long victim_team = game_incidents_get_team_index(victim->configuration.team_index);
+	long killer_team = game_incidents_get_team_index(killer->configuration.team_index);
+	long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
+	long flags = game_incidents_get_damage_flags(damage_info);
+	wchar_t victim_buf[32] = { 0 };
+	swprintf_s(victim_buf, L"%I64d", *(unsigned __int64 *)&victim->player_identifier);
+	unsigned __int64 timestamp = game_incidents_get_timestamp();
+	engine->get_listener()->notify_21(user, session, timestamp, victim_buf, victim_team, user, killer_team, L"", weapon_id, 0, 0, flags, game_engine_get_player_kills(killer_player_index));
+	return true;
 }
 
 bool game_incidents_notify_43(long killer_object_index, long victim_object_index, long player_index, byte damage_info)
 {
 	s_incident_host *engine = static_cast<s_incident_host *>(shell_get_game_engine());
-	if (engine && engine->get_listener())
+	if (!engine || !engine->get_listener())
 	{
-		player_datum *player = (player_datum *)datum_try_and_get(player_data, player_index);
-		unsigned __int64 xuid;
-		if (player && online_get_controller_xuid(player->controller_index, &xuid))
+		return false;
+	}
+	player_datum *player = (player_datum *)datum_try_and_get(player_data, player_index);
+	unsigned __int64 xuid;
+	if (!player || !online_get_controller_xuid(player->controller_index, &xuid))
+	{
+		return false;
+	}
+	_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
+	void *session = engine->get_listener()->get_session();
+	long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
+	byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
+	long game_mode = game_incidents_get_game_mode();
+	long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
+	long flags = game_incidents_get_damage_flags(damage_info);
+	long game_type = game_incidents_get_game_type();
+	long killer_type = 8;
+	long victim_type = NONE;
+	if (game_is_campaign())
+	{
+		if (victim_object_index != NONE)
 		{
-			_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
-			void *session = engine->get_listener()->get_session();
-			long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
-			byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
-			long game_mode = game_incidents_get_game_mode();
-			long weapon_id = game_incidents_translate_index(damage_info & 0x3f);
-			long flags = game_incidents_get_damage_flags(damage_info);
-			long game_type = game_incidents_get_game_type();
-			long killer_type = 8;
-			long victim_type = NONE;
-			if (game_is_campaign())
+			s_campaign_metagame_bucket const *bucket = object_get_metagame_bucket(victim_object_index);
+			if (bucket)
 			{
-				if (victim_object_index != NONE)
-				{
-					s_campaign_metagame_bucket const *bucket = object_get_metagame_bucket(victim_object_index);
-					if (bucket)
-					{
-						killer_type = bucket->type;
-						victim_type = bucket->class_type;
-					}
-				}
-				else if (killer_object_index != NONE)
-				{
-					killer_type = 5;
-					victim_type = 2;
-				}
+				killer_type = bucket->type;
+				victim_type = bucket->class_type;
 			}
-			else if (game_is_multiplayer())
-			{
-				killer_type = 5;
-				victim_type = 2;
-			}
-			real_point3d origin = { 0.0f, 0.0f, 0.0f };
-			if (player->unit_index != NONE)
-			{
-				object_get_origin(player->unit_index, &origin);
-			}
-			engine->get_listener()->notify_43(incident_user_id, map_id, session, L"", game_mode, (char)difficulty, session, game_incidents_player_is_elite(player_index), 0, killer_type, flags, origin.x, origin.y, origin.z, weapon_id, L"Halo2", map_id, victim_type, game_type, 0, 0);
-			return true;
+		}
+		else if (killer_object_index != NONE)
+		{
+			killer_type = 5;
+			victim_type = 2;
 		}
 	}
-	return false;
+	else if (game_is_multiplayer())
+	{
+		killer_type = 5;
+		victim_type = 2;
+	}
+	real_point3d origin = { 0.0f, 0.0f, 0.0f };
+	if (player->unit_index != NONE)
+	{
+		object_get_origin(player->unit_index, &origin);
+	}
+	engine->get_listener()->notify_43(incident_user_id, map_id, session, L"", game_mode, (char)difficulty, session, game_incidents_player_is_elite(player_index), 0, killer_type, flags, origin.x, origin.y, origin.z, weapon_id, L"Halo2", map_id, victim_type, game_type, 0, 0);
+	return true;
+}
+
+static __forceinline bool game_incidents_is_needler_super_detonation(long damage_effect_tag_index)
+{
+	char const *name = tag_get_name(damage_effect_tag_index);
+	return strcmp_debug(name, game_incidents_needler_super_detonation_tag) == 0 ||
+		strcmp_debug(name, game_incidents_needler_attached_super_detonation_tag) == 0;
 }
 
 bool game_incidents_report_damage_kill_internal(long player_index, long victim_object_index, byte damage_info, long damage_effect_tag_index, bool suppress_flags)
@@ -1480,6 +1507,7 @@ bool game_incidents_report_damage_kill_internal(long player_index, long victim_o
 		return false;
 	}
 	_ui64tow_s(xuid, incident_user_id, NUMBEROF(incident_user_id), 10);
+	wchar_t const *user = incident_user_id;
 	long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
 	long game_mode = game_incidents_get_game_mode();
 	byte difficulty = *(byte const *)((byte const *)game_options_get() + 0x2be);
@@ -1488,29 +1516,24 @@ bool game_incidents_report_damage_kill_internal(long player_index, long victim_o
 	long flags = game_incidents_get_damage_flags(damage_info);
 	if (game_is_campaign())
 	{
-		if (type == 7 && damage_effect_tag_index != NONE)
+		if (type == 7 && damage_effect_tag_index != NONE && game_incidents_is_needler_super_detonation(damage_effect_tag_index))
 		{
-			char const *name = tag_get_name(damage_effect_tag_index);
-			if (strcmp_debug(name, game_incidents_needler_super_detonation_tag) == 0 ||
-				strcmp_debug(name, game_incidents_needler_attached_super_detonation_tag) == 0)
-			{
-				flags |= 0x10;
-			}
+			flags |= 0x10;
 		}
 		else
 		{
 			unit_datum *victim = (unit_datum *)object_try_and_get_and_verify_type(victim_object_index, NONE);
-			if (victim && (victim->object.damage_flags.get_unsafe() >> 15) &&
+			if (victim && victim->object.damage_flags.test(_object_shield_overloaded_bit) &&
 				(game_time_get() - victim->object.shield_overloaded_time) <= game_seconds_to_ticks_round(3.0f))
 			{
 				flags |= 0x20;
 			}
 		}
 	}
-	real_point3d origin = { 0.0f, 0.0f, 0.0f };
 	long killer_type = NONE;
 	long victim_type = NONE;
-	long effective_flags = suppress_flags ? 0 : flags;
+	long effective_flags = !suppress_flags ? flags : 0;
+	real_point3d origin = { 0.0f, 0.0f, 0.0f };
 	if (game_is_campaign())
 	{
 		object_get_origin(victim_object_index, &origin);
@@ -1537,10 +1560,14 @@ bool game_incidents_report_damage_kill_internal(long player_index, long victim_o
 				if (header->type == 2)
 				{
 					object_datum *weapon = (object_datum *)object_try_and_get_and_verify_type(victim_object_index, _object_mask_weapon);
-					if (weapon && strcmp_debug(tag_get_name(weapon->definition_index), game_incidents_phantom_turret_tag) == 0)
+					if (weapon)
 					{
-						killer_type = 0x10;
-						victim_type = 4;
+						char const *name = tag_get_name(weapon->definition_index);
+						if (strcmp_debug(name, game_incidents_phantom_turret_tag) == 0)
+						{
+							killer_type = 0x10;
+							victim_type = 4;
+						}
 					}
 				}
 			}
@@ -1558,7 +1585,7 @@ bool game_incidents_report_damage_kill_internal(long player_index, long victim_o
 	}
 	long game_type = game_incidents_get_game_type();
 	void *session = engine->get_listener()->get_session();
-	engine->get_listener()->notify_47(incident_user_id, map_id, session, L"", game_mode, (char)difficulty, session, game_incidents_player_is_elite(player_index), weapon_id, killer_type, effective_flags, origin.x, origin.y, origin.z, 0, L"Halo2", map_id, victim_type, game_type, 0, 0);
+	engine->get_listener()->notify_47(user, map_id, session, L"", game_mode, (char)difficulty, session, game_incidents_player_is_elite(player_index), weapon_id, killer_type, effective_flags, origin.x, origin.y, origin.z, 0, L"Halo2", map_id, victim_type, game_type, 0, 0);
 	return true;
 }
 
@@ -1905,12 +1932,17 @@ bool game_incidents_movie_stop_notify(void)
 		return false;
 	}
 	long map_id = game_incidents_get_map_id(game_options_get()->scenario_path);
-	if (map_id != 30)
+	if (map_id == 30)
 	{
-		s_incident_event_record event = { 5, g_simulated_controller_index, 12, 0xff };
-		user_interface_process_one_event(&event);
-		movie_set_unknown_180100070(true);
-		engine->notify_21(map_id);
+		return true;
 	}
+	s_event_record event;
+	event.type = (e_event_type)5;
+	event.controller = (e_controller_index)g_simulated_controller_index;
+	event.component = (e_controller_component)12;
+	event.event_value = 0xff;
+	user_interface_process_one_event(&event);
+	movie_set_unknown_180100070(true);
+	engine->notify_21(map_id);
 	return true;
 }
