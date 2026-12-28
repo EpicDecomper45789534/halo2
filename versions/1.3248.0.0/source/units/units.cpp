@@ -8321,6 +8321,284 @@ static bool unit_update_weapons(long unit_index)
 	return awake;
 }
 
+void unit_cause_player_melee_attack(long unit_index, long unit_action, bool melee_prediction_type, real scale)
+{
+	unit_datum *unit = unit_get(unit_index);
+	unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+	long weapon_index = unit_get_current_primary_weapon(unit_index);
+	long target_object_index = NONE;
+	byte damage_reporting_info = damage_reporting_info_build(_damage_reporting_type_melee, _damage_reporting_modifier_none);
+	long damage_definition_index = NONE;
+	long damage_response_definition_index = NONE;
+	short target_breakable_surface_index = NONE;
+	c_global_material_type target_global_material_type = k_global_material_type_invalid;
+	long target_instanced_geometry_instance_index = NONE;
+	long target_surface_index = NONE;
+	real_point3d melee_collision_point = unit->object.relative_position;
+	real_vector3d melee_collision_normal = *global_up3d;
+
+	if (weapon_index != NONE)
+	{
+		weapon_datum *weapon = weapon_get(weapon_index);
+		weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+		match_assert(THIS_FILE, 9364, weapon_definition);
+		short target_object_type = NONE;
+		real target_t;
+		real_point3d head_position;
+
+		damage_reporting_info = damage_reporting_info_build(weapon_definition->weapon.melee_damage_reporting_type, _damage_reporting_modifier_none);
+		unit_get_camera_position(unit_index, &head_position);
+
+		collision_log_begin_user(THIS_FILE, 9374, _collision_user_melee);
+
+		{
+			s_melee_damage_parameters *melee_damage_parameters = &weapon_definition->weapon.melee_damage_parameters;
+			real_vector3d x_axis;
+			real_vector3d y_axis;
+
+			normalize3d(perpendicular3d(&unit->unit.aiming_vector, &x_axis));
+			cross_product3d(&unit->unit.aiming_vector, &x_axis, &y_axis);
+			scale_vector3d(&x_axis, melee_damage_parameters->damage_pyramid_angles.yaw / 2.0f, &x_axis);
+			scale_vector3d(&y_axis, melee_damage_parameters->damage_pyramid_angles.pitch / 2.0f, &y_axis);
+
+			for (long dx = -PLAYER_MELEE_VECTORS_PER_SIDE; dx <= PLAYER_MELEE_VECTORS_PER_SIDE; dx++)
+			{
+				for (long dy = -PLAYER_MELEE_VECTORS_PER_SIDE; dy <= PLAYER_MELEE_VECTORS_PER_SIDE; dy++)
+				{
+					bool hit_something = false;
+					collision_result collision;
+					real_vector3d vector;
+
+					vector.i = (real)dx * x_axis.i + (real)dy * y_axis.i + melee_damage_parameters->damage_pyramid_depth * unit->unit.aiming_vector.i;
+					vector.j = (real)dx * x_axis.j + (real)dy * y_axis.j + melee_damage_parameters->damage_pyramid_depth * unit->unit.aiming_vector.j;
+					vector.k = (real)dx * x_axis.k + (real)dy * y_axis.k + melee_damage_parameters->damage_pyramid_depth * unit->unit.aiming_vector.k;
+
+					if (collision_test_vector(_collision_test_for_projectiles_flags, &head_position, &vector, unit_index, NONE, &collision))
+					{
+						melee_collision_point = collision.point;
+						melee_collision_normal = collision.plane.n;
+
+						switch (collision.type)
+						{
+						case _collision_result_structure:
+						case _collision_result_instanced_geometry:
+							if (target_object_index == NONE)
+							{
+								target_global_material_type = collision.global_material_type;
+
+								if (collision.flags & FLAG(_collision_surface_breakable_bit))
+								{
+									target_breakable_surface_index = collision.breakable_surface_index;
+									target_instanced_geometry_instance_index = collision.instanced_geometry_instance_index;
+									target_surface_index = collision.surface_index;
+								}
+							}
+
+							if (debug_player_melee_attack)
+							{
+								hit_something = TEST_BIT(collision.flags, _collision_surface_breakable_bit);
+							}
+							break;
+						case _collision_result_object:
+							{
+								long original_collision_object_index = collision.object_index;
+								object_datum *collision_object = object_get(collision.object_index);
+
+								/* A weapon in somebody's hands counts as the one who holds it. */
+								if (collision_object->object.object_identifier.get_type() == _object_type_weapon && collision_object->object.parent_object_index != NONE)
+								{
+									original_collision_object_index = collision_object->object.parent_object_index;
+									collision_object = object_get(original_collision_object_index);
+								}
+
+								if (target_object_index == NONE
+									|| (collision_object->object.object_identifier.get_type() == _object_type_biped && target_object_type == _object_type_biped && target_t > collision.t)
+									|| (collision_object->object.object_identifier.get_type() == _object_type_biped && target_object_type != _object_type_biped))
+								{
+									target_object_index = original_collision_object_index;
+									target_object_type = (short)collision_object->object.object_identifier.get_type();
+									target_global_material_type = collision.global_material_type;
+									target_t = collision.t;
+								}
+
+								if (debug_player_melee_attack)
+								{
+									hit_something = true;
+								}
+							}
+							break;
+						}
+					}
+
+					if (debug_player_melee_attack)
+					{
+						render_debug_vector(false, &head_position, &vector, hit_something ? collision.t : 1.0f, hit_something ? global_real_argb_red : global_real_argb_black);
+					}
+				}
+			}
+		}
+
+		collision_log_end_user(THIS_FILE, 9481);
+
+		{
+			s_melee_damage_effects *melee_damage_effects = NULL;
+
+			switch (unit_action)
+			{
+			case _string_id_melee_lunge:
+			case _string_id_melee_lunge_airborne:
+				melee_damage_effects = &weapon_definition->weapon.melee_damage_parameters.melee_lunge_damage_effects;
+				break;
+			case _string_id_melee:
+			case _string_id_melee_1sthit:
+			case _string_id_melee_strike_1:
+			case _string_id_melee_strike_2:
+			case _string_id_melee_strike_3:
+			case _string_id_melee_strike_4:
+				melee_damage_effects = &weapon_definition->weapon.melee_damage_parameters.combo_damage_effects[0];
+				break;
+			case _string_id_melee_2ndhit:
+				melee_damage_effects = &weapon_definition->weapon.melee_damage_parameters.combo_damage_effects[1];
+				break;
+			case _string_id_melee_3rdhit:
+				melee_damage_effects = &weapon_definition->weapon.melee_damage_parameters.combo_damage_effects[2];
+				break;
+			}
+
+			if (melee_damage_effects)
+			{
+				damage_definition_index = melee_damage_effects->damage_effect.index;
+				damage_response_definition_index = melee_damage_effects->response_effect.index;
+			}
+		}
+
+		if (damage_definition_index == NONE)
+		{
+			damage_definition_index = weapon_definition->weapon.melee_attack_damage.index;
+		}
+
+		if (damage_response_definition_index == NONE)
+		{
+			damage_response_definition_index = weapon_definition->weapon.melee_attack_response.index;
+		}
+
+		if (damage_definition_index == NONE)
+		{
+			damage_definition_index = unit_definition->unit.melee_damage.index;
+		}
+	}
+	else if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+	{
+		unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
+		::unit_definition *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+		match_assert(THIS_FILE, 9536, parent_unit_definition);
+		unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9537, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+		if (parent_seat->flags.test(_unit_seat_boarding_bit))
+		{
+			damage_definition_index = unit_definition->unit.boarding_melee_damage.index;
+			damage_response_definition_index = unit_definition->unit.boarding_melee_response.index;
+			target_object_index = unit->object.parent_object_index;
+
+			if (parent_unit_definition->object.model.index != NONE)
+			{
+				s_model_definition *model_definition = model_definition_get(parent_unit_definition->object.model.index);
+
+				if (model_definition->damage_info.count)
+				{
+					s_model_damage_info *damage_info = TAG_BLOCK_GET_ELEMENT(&model_definition->damage_info, 0, s_model_damage_info);
+
+					target_global_material_type = damage_info->runtime_global_indirect_material_type;
+				}
+			}
+		}
+	}
+
+	if (damage_definition_index != NONE && (target_object_index != NONE || target_breakable_surface_index != NONE))
+	{
+		s_unit_player_melee_damage_target damage_target;
+		bool cause_melee_damage = true;
+
+		damage_target.object_index = target_object_index;
+		damage_target.breakable_surface_index = target_breakable_surface_index;
+		damage_target.instanced_geometry_instance_index = target_instanced_geometry_instance_index;
+		damage_target.surface_index = target_surface_index;
+		damage_target.global_material_type = target_global_material_type;
+		damage_target.damage_reporting_info = damage_reporting_info;
+		damage_target.scale = PIN(scale, 0.0f, 1.0f);
+
+		if (unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE)
+		{
+			unit_datum *parent_unit = unit_get(unit->object.parent_object_index);
+			::unit_definition const *parent_unit_definition = unit_definition_get(parent_unit->definition_index);
+			unit_seat *parent_seat = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 9586, parent_unit_definition)->unit.seats, unit->unit.parent_seat_index, unit_seat);
+
+			if (!parent_seat->flags.test(_unit_seat_boarding_bit))
+			{
+				cause_melee_damage = false;
+			}
+		}
+
+		if (!cause_melee_damage)
+		{
+		}
+		else if (melee_prediction_type)
+		{
+		}
+#ifndef TAG_BUILD
+		else if (simulation_query_local_predictive_control(unit_index, _simulation_query_control_motion))
+		{
+			simulation_request_unit_melee_damage(unit_index, damage_definition_index, &damage_target);
+		}
+#endif
+		else if (game_is_predicted())
+		{
+		}
+		else
+		{
+			unit_cause_player_melee_damage(unit_index, damage_definition_index, &damage_target);
+		}
+	}
+
+	if (global_get_material(target_global_material_type))
+	{
+		unit_melee_sound(unit_index, damage_definition_index, target_global_material_type, &melee_collision_point, &melee_collision_normal);
+
+		if (damage_response_definition_index != NONE)
+		{
+			s_damage_data damage_data;
+
+			damage_data_new(&damage_data, damage_response_definition_index);
+			SET_FLAG(damage_data.flags, _damage_from_weapon_bit, true);
+			negate_vector3d(&unit->unit.aiming_vector, &damage_data.direction);
+			damage_data.origin = damage_data.epicenter = unit->object.bounding_sphere_center;
+
+			if (!game_is_predicted())
+			{
+				object_cause_damage_simple(&damage_data, unit_index);
+			}
+			else
+			{
+				long user_index = user_index_from_unit_index(unit_index);
+
+				if (user_index != NONE)
+				{
+					s_damage_owner damage_owner = { NONE, NONE, NONE };
+
+					player_effect_start(user_index, damage_response_definition_index, &damage_owner, &damage_data.direction, 1.0f, 1.0f, false);
+				}
+			}
+		}
+	}
+
+	if (unit->unit.player_index != NONE)
+	{
+		player_datum *player = player_get(unit->unit.player_index);
+
+		player->melee_suppression_timer = (short)game_seconds_to_ticks_round(k_melee_suppression_time);
+	}
+}
+
 bool unit_update(long unit_index)
 {
 	bool awake = false;
