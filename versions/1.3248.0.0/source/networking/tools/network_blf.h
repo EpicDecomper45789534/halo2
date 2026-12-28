@@ -28,7 +28,7 @@ enum
 #pragma pack(push, 1)
 struct s_blf_header
 {
-	void setup(long type, long size, short major, short minor);
+	void setup(long type, long size, long major, long minor);
 	long get_chunk_type(void) const;
 	long get_chunk_size(void) const;
 	short get_version_major(void) const;

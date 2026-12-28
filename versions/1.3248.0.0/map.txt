@@ -489,6 +489,9 @@
 # 180d52430 ?player_training_notify_players_created by game_create_players call 180c82aa9
 # 180d53070 ?player_training_set_scripted_training_text by player_training_set_scripted_training_text_evaluate call 180e62a44
 # 180d53080 ?player_training_show_scripted_training_text by player_training_show_scripted_training_text_evaluate call 180e62a15
+# 180d55880 ?initialize by the order of names, behind the initialize functions of the two chunks
+# 180d55890 ?levels_read_campaign by the function that it jumps to and caller levels_dvd_enumeration_callback
+# 180d558b0 ?levels_read_mapinfo by the function that it jumps to and caller levels_dvd_enumeration_callback
 # 180d558d0 ??$_tmpl_IN_RANGE by calls from set_object_array_index and verify_mopp_objects_list
 # 180d559e0 ?1c_broad_phase_collector by its place among the destructors of havok.obj, which are sorted by name
 # 180d559f0 ?1c_penetration_collector by the
@@ -8629,12 +8632,23 @@
 180d53600 1892 game/player_training.cpp ?training_is_satisfied@@YA_NJJ@Z
 180d53d70 2484 game/player_training.cpp ?training_is_triggerable@@YA_NJJ@Z
 180d54730  340 game/player_training.cpp ?unit_in_driving_seat@@YA_NJJ_N@Z
+180d54890    - f ?levels_read_campaign_file@@YA_NPEAUs_file_reference@@PEAXJPEAPEAUs_blf_chunk_campaign@@PEA_N@Z
+180d54af0  958 main/levels_blf.cpp ?levels_parse_campaign_file@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z
+180d54eb0    - f ?levels_read_mapinfo_file@@YA_NPEAUs_file_reference@@PEAXJPEAPEAUs_blf_chunk_scenario@@PEA_N@Z
+180d55110 1096 main/levels_blf.cpp ?levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z
+180d55560  266 main/levels_blf.cpp ??0s_blf_chunk_campaign@@QEAA@XZ
+180d55670  168 main/levels_blf.cpp ??0s_blf_chunk_scenario@@QEAA@XZ
+180d55720  177 main/levels_blf.cpp ?initialize@s_blf_chunk_campaign@@QEAAXXZ
+180d557e0  149 main/levels_blf.cpp ?initialize@s_blf_chunk_scenario@@QEAAXXZ
+180d55880    6 main/levels_blf.cpp ?initialize@s_blf_scenario_insertion@@QEAAXXZ
+180d55890    5 main/levels_blf.cpp ?levels_read_campaign@@YA_NPEAUs_file_reference@@PEAXJPEAPEAUs_blf_chunk_campaign@@PEA_N@Z
 180d55890    - f ?levels_read_campaign@@YAXPEAUs_file_reference@@PEAXJPEAPEAUs_campaign_file@@PEA_N@Z
 180d55890    - f ?levels_read_campaign@@YAXPEAUs_file_reference@@PEAXJPEAPEAUs_blf_chunk_campaign@@PEA_N@Z
-180d558a0    - f ?blf_parse_campaign_buffer@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z
+180d558a0    5 main/levels_blf.cpp ?blf_parse_campaign_buffer@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z
+180d558b0    5 main/levels_blf.cpp ?levels_read_mapinfo@@YA_NPEAUs_file_reference@@PEAXJPEAPEAUs_blf_chunk_scenario@@PEA_N@Z
 180d558b0    - f ?levels_read_mapinfo@@YAXPEAUs_file_reference@@PEAXJPEAPEAUs_mapinfo_file@@PEA_N@Z
 180d558b0    - f ?levels_read_mapinfo@@YAXPEAUs_file_reference@@PEAXJPEAPEAUs_blf_chunk_scenario@@PEA_N@Z
-180d558c0    - f ?blf_parse_scenario_buffer@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z
+180d558c0    5 main/levels_blf.cpp ?blf_parse_scenario_buffer@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z
 180d558d0   21 physics/impacts.cpp ??$_tmpl_IN_RANGE@J@@YA_NJJJ@Z
 180d558f0   53 physics/havok.cpp ??0exception@std@@QEAA@AEBV01@@Z
 180d55930    4 physics/havok_shapes.cpp ??0hkVector4@@QEAA@XZ
@@ -19301,7 +19315,7 @@
 18104ff40   26 networking/tools/network_blf.cpp ?set_total_file_size@s_blf_chunk_end_of_file_with_sha1@@QEAAXJ@Z
 18104ff60   26 networking/tools/network_blf.cpp ?set_uncompressed_size@s_blf_chunk_compressed_data@@QEAAXJ@Z
 18104ff80   28 networking/tools/network_blf.cpp ?set_version_major@s_blf_header@@QEAAXF@Z
-18104ffa0   60 networking/tools/network_blf.cpp ?setup@s_blf_header@@QEAAXJJFF@Z
+18104ffa0   60 networking/tools/network_blf.cpp ?setup@s_blf_header@@QEAAXJJJJ@Z
 18104ffe0  143 networking/tools/network_blf.cpp ?start_file@c_blf_buffer_writer@@QEAAXXZ
 181050070  108 simulation/game_interface/simulation_game_entities.cpp ?is_distributed@c_simulation_world@@QEBA_NXZ
 1810500e0  267 simulation/game_interface/simulation_game_action.cpp ?simulation_action_actor_create@@YAXJ@Z
@@ -31412,6 +31426,13 @@
 1817bf924    - d __real@3f76f6f7
 1817bf928    - d __real@beb2b8c2
 1817bf92c    - d __real@c1000000
+1817bfa68    - d ??_C@_0CP@PKMONBG@levels?3?5failed?5to?5verify?5blf?5en@
+1817bfa98    - d ??_C@_0CN@CANPGJCD@levels?3?5failed?5to?5find?5blf?5end?5@
+1817bfad0    - d ??_C@_0EC@MEHECGFN@levels?3?5failed?5to?5verify?5blf?5st@
+1817bfb18    - d ??_C@_0DB@NHMDJNHE@levels?3?5unexpected?5buffer?5size?5@
+1817bfbd8    - d ??_C@_0DG@FEHGNPFP@levels?3?5failed?5to?5find?5expected@
+1817bfc10    - d ??_C@_0CL@NODGGLDB@levels?3?5failed?5to?5verify?5blf?5st@
+1817bfc40    - d ??_C@_0CO@MBCIDNGL@levels?3?5level?5info?5buffer?5had?5u@
 1817c0288    - d ??_7exception@std@@6B@
 1817c0298    - d ??_C@_0BC@EOODALEL@Unknown?5exception@
 1817c02b8    - d ??_7hkBaseObject@@6B@
@@ -47053,6 +47074,24 @@
 1835fa228    - d ?player_training_globals@@3PEAUs_player_training_globals@@EA
 1835fa230    - d ?g_shell_save_training_data@@3P6AXJPEBUs_player_profile@@J@ZEA
 1835fa238    - d ?player_training_debug@@3_NA
+1835fa270    - d ?event@?BE@??levels_parse_campaign_file@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z@4Vc_network_event@@A
+1835fa27c    - d ?$TSS0@?BE@??levels_parse_campaign_file@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z@4HA
+1835fa280    - d ?event@?BK@??levels_parse_campaign_file@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z@4Vc_network_event@@A
+1835fa28c    - d ?$TSS1@?BK@??levels_parse_campaign_file@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z@4HA
+1835fa290    - d ?event@?CA@??levels_parse_campaign_file@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z@4Vc_network_event@@A
+1835fa29c    - d ?$TSS2@?CA@??levels_parse_campaign_file@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z@4HA
+1835fa2a0    - d ?event@?CG@??levels_parse_campaign_file@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z@4Vc_network_event@@A
+1835fa2ac    - d ?$TSS3@?CG@??levels_parse_campaign_file@@YA_NPEAXKPEAPEAUs_blf_chunk_campaign@@PEA_N@Z@4HA
+1835fa2e0    - d ?event@?BH@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4Vc_network_event@@A
+1835fa2ec    - d ?$TSS0@?BH@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4HA
+1835fa2f0    - d ?event@?BN@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4Vc_network_event@@A
+1835fa2fc    - d ?$TSS1@?BN@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4HA
+1835fa300    - d ?event@?CD@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4Vc_network_event@@A
+1835fa30c    - d ?$TSS2@?CD@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4HA
+1835fa310    - d ?event@?CJ@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4Vc_network_event@@A
+1835fa31c    - d ?$TSS3@?CJ@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4HA
+1835fa320    - d ?event@?CP@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4Vc_network_event@@A
+1835fa32c    - d ?$TSS4@?CP@??levels_parse_mapinfo_file@@YA_NPEAXKPEAPEAUs_blf_chunk_scenario@@PEA_N@Z@4HA
 1835fa330    - d ?g_havok_world@@3PEAVhkWorld@@EA
 1835fa338    - d ?g_breakable_surface_mopp_bv_tree@@3PEAVhkMoppBvTreeShape@@EA
 1835fa340    - d ?g_havok_skip_game_state_procs@@3_NA
