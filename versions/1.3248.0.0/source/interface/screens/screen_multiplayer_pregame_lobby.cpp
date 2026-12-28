@@ -250,7 +250,7 @@ bool map_missing_confirmed(e_controller_index controller_index);
 static bool map_download_error_confirmed(e_controller_index controller_index);
 void clear_game_variant_validation();
 void clear_custom_map_validation();
-static bool update_game_variant_validation();
+bool update_game_variant_validation();
 bool update_custom_map_validation();
 static bool set_default_map_and_game();
 static bool can_change_teams(s_game_variant const *variant);
@@ -3006,9 +3006,9 @@ void clear_custom_map_validation()
 	g_name_validation_globals.custom_map_state = _name_validation_none;
 }
 
-static bool update_game_variant_validation()
+bool update_game_variant_validation()
 {
-	bool done = false;
+	bool done = true;
 
 	if (g_name_validation_globals.game_variant_state == _name_validation_in_progress)
 	{
@@ -3018,12 +3018,11 @@ static bool update_game_variant_validation()
 		{
 			g_name_validation_globals.game_variant_valid = valid;
 			g_name_validation_globals.game_variant_state = _name_validation_done;
-			done = true;
 		}
-	}
-	else
-	{
-		done = true;
+		else
+		{
+			done = false;
+		}
 	}
 
 	return done;
@@ -3084,4 +3083,9 @@ void c_screen_multiplayer_pregame_lobby::post_render(rectangle2d const *window_b
 void c_screen_multiplayer_pregame_lobby::set_replace_invalid_map_and_variant(bool replace)
 {
 	g_name_validation_globals.replace_invalid_map_and_variant = replace;
+}
+
+bool user_interface_multiplayer_pregame_lobby_unused0(void)
+{
+	return false;
 }

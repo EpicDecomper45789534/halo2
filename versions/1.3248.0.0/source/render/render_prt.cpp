@@ -19,6 +19,7 @@
 #include "rasterizer/rasterizer_vertex_buffers.h"
 #include "rasterizer/rasterizer_vertex_definitions.h"
 #include "rasterizer/dx9/rasterizer_dx9.h"
+#include "rasterizer/dx11/rasterizer_dx11_constants.h"
 #include "render/render_debug.h"
 #include "render/render_prt.h"
 #include "scenario/scenario.h"
@@ -482,6 +483,38 @@ void c_prt_manager::compute_pca_new(real const *red, real const *green, real con
 			pca_vectors[0 * info->pca_vectors_per_cluster + vector_index] = r_pca_coefficient;
 			pca_vectors[info->pca_vectors_per_cluster + vector_index] = g_pca_coefficient;
 			pca_vectors[2 * info->pca_vectors_per_cluster + vector_index] = b_pca_coefficient;
+		}
+	}
+}
+
+void c_prt_manager::set_constant_registers_new(prt_info const *info, long object_index, long region_index)
+{
+	long model_index = find_render_model(object_index);
+
+	if (model_index != NONE)
+	{
+		real *transforms = (real *)rasterizer_memory_get(m_model_info_new[model_index].memory_index);
+		transforms += m_model_info_new[model_index].region_transform_offsets[region_index];
+
+		long transform_size = info->number_of_clusters * (info->pca_vectors_per_cluster * k_prt_color_channel_count + k_reals_per_vertex_register);
+		long region_transform_count = MIN(m_model_info_new[model_index].region_transform_counts[region_index], k_maximum_prt_transforms_per_region);
+
+		if (region_transform_count > 0)
+		{
+			long const &register_count = transform_size * region_transform_count / k_reals_per_vertex_register;
+			long transforms_register = _prt_transforms_register;
+
+			real_vector4d one_cons;
+
+			one_cons.i = 1.0f;
+			one_cons.j = (real)k_prt_registers_per_cluster;
+			one_cons.k = 10200.5f;
+			one_cons.l = 1.001f / 255.0f;
+
+			/* the last component is whatever follows the direction */
+			g_vertex_shader_constants.set(_prt_bump_direction_register, &m_model_info_new[model_index].bump_direction, 1);
+			g_vertex_shader_constants.set(_prt_constants_register, &one_cons, 1);
+			g_vertex_shader_constants.set(transforms_register, transforms, register_count);
 		}
 	}
 }

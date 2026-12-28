@@ -42,6 +42,11 @@ s_user_interface_shared_globals const *user_interface_shared_globals_definition_
 	return (s_user_interface_shared_globals const *)tag_get(USER_INTERFACE_SHARED_GLOBALS_DEFINITION_TAG, index);
 }
 
+long user_interface_widget_definition_load(char const *name)
+{
+	return NONE;
+}
+
 long user_interface_widget_definition_loaded(char const *name)
 {
 	return tag_loaded(USER_INTERFACE_SCREEN_WIDGET_DEFINITION_TAG, name);

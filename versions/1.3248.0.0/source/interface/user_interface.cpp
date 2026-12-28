@@ -530,6 +530,11 @@ bool user_interface_change_favorite(unsigned __int64 const *favorite)
 	return true;
 }
 
+c_panorama_achievements *user_interface_controller_get_achievements(void)
+{
+	return panorama_achievements_get();
+}
+
 c_panorama_favorites *user_interface_favorites_get(void)
 {
 	return panorama_favorites_get();
@@ -1511,6 +1516,11 @@ long player_skill_level_to_rank_index(long skill_level)
 	}
 
 	return rank_index;
+}
+
+void user_interface_set_time(SYSTEMTIME const &time)
+{
+	g_user_interface_globals.system_time = time;
 }
 
 word user_interface_get_hour()

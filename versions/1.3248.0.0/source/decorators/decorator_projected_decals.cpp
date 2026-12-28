@@ -39,3 +39,8 @@ s_decorator_projected_decal const &c_decorator_placement_definition::get_project
 {
 	return *TAG_BLOCK_GET_ELEMENT(&m_decals, decal_index, s_decorator_projected_decal);
 }
+
+long c_decorator_placement_definition::get_decal_block_offset()
+{
+	return offsetof(c_decorator_placement_definition, m_decals);
+}

@@ -39,7 +39,7 @@ public:
 
 	static c_screen_widget *load(c_screen_widget_setup_parameters *parameters);
 	static void force_close_global_instance_if_active();
-	static bool is_global_instance_active();
+	static bool global_instance_is_active();
 
 private:
 	static c_screen_network_transition_progress *m_global_instance;
@@ -169,7 +169,14 @@ void c_screen_network_transition_progress::force_close_global_instance_if_active
 	}
 }
 
-bool c_screen_network_transition_progress::is_global_instance_active()
+/* The names of the next two are ours. The new engine asks the second one before it changes the mode of rendering. */
+
+bool c_screen_network_transition_progress::global_instance_is_active()
 {
 	return m_global_instance != NULL;
+}
+
+bool h2a2_network_transition_in_progress(void)
+{
+	return c_screen_network_transition_progress::global_instance_is_active();
 }

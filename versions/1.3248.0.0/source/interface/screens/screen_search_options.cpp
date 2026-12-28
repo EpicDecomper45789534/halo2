@@ -130,6 +130,13 @@ void c_search_options_list::item_selected(s_event_record *const &event, long con
 	}
 }
 
+long c_search_options_list::get_focused_item_value()
+{
+	s_list_item_datum *datum = (s_list_item_datum *)datum_try_and_get(m_list_data, get_focused_item_index());
+
+	return datum != NULL ? datum->value : NONE;
+}
+
 c_screen_widget *c_screen_search_options::load(c_screen_widget_setup_parameters *parameters)
 {
 	c_screen_widget *screen = UI_NEW(THIS_FILE, 195)

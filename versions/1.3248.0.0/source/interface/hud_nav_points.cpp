@@ -336,6 +336,18 @@ void hud_deactivate_nav_point_with_object(
 
 /* halo2.exe has an empty function here; that it is this one follows only from there being no other */
 
+/* MCC has an empty function here, too; that it is this one follows only from its place */
+void custom_render_nav_point(
+	long user_index,
+	real_point3d const *position,
+	short nav_index,
+	short waypoint_type,
+	real_argb_color *color,
+	long flags)
+{
+	return;
+}
+
 void hud_unit_activate_nav_point_with_flag(
 	short nav_index,
 	long unit_index,

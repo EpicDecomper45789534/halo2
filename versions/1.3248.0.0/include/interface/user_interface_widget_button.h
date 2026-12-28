@@ -71,6 +71,7 @@ public:
 	void get_unfocused_text_color(real_rgb_color *color_out);
 	void set_string(wchar_t const *string);
 	void set_string_from_string_id(string_id id);
+	class c_text_entry_widget *get_as_text_entry(); /* the name is ours */
 
 	void set_button_index(short button_index)
 	{

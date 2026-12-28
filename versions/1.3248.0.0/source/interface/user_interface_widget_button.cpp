@@ -292,13 +292,7 @@ bool c_button_widget::handle_event(s_event_record *event)
 	{
 		if (!TEST_BIT(m_flags, _button_widget_doesnt_tab_horizontally_bit))
 		{
-			c_text_entry_widget *text_entry = NULL;
-
-			if (m_is_text_entry)
-			{
-				text_entry = static_cast<c_text_entry_widget *>(this);
-			}
-
+			c_text_entry_widget *text_entry = get_as_text_entry();
 			wchar_t const *string = get_text()->get_string();
 			bool not_text_entry = text_entry == NULL;
 			bool empty_text_entry = text_entry != NULL && string[0] == L'\0';
@@ -320,13 +314,7 @@ bool c_button_widget::handle_event(s_event_record *event)
 	{
 		if (!TEST_BIT(m_flags, _button_widget_doesnt_tab_horizontally_bit))
 		{
-			c_text_entry_widget *text_entry = NULL;
-
-			if (m_is_text_entry)
-			{
-				text_entry = static_cast<c_text_entry_widget *>(this);
-			}
-
+			c_text_entry_widget *text_entry = get_as_text_entry();
 			wchar_t const *string = get_text()->get_string();
 			bool not_text_entry = text_entry == NULL;
 			bool empty_text_entry = text_entry != NULL && string[0] == L'\0';
@@ -350,6 +338,18 @@ bool c_button_widget::handle_event(s_event_record *event)
 	}
 
 	return handled;
+}
+
+c_text_entry_widget *c_button_widget::get_as_text_entry()
+{
+	c_text_entry_widget *text_entry = NULL;
+
+	if (m_is_text_entry)
+	{
+		text_entry = static_cast<c_text_entry_widget *>(this);
+	}
+
+	return text_entry;
 }
 
 short c_button_widget::get_bitmap_sprite_index()

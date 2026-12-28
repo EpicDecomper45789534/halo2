@@ -181,6 +181,11 @@ void online_task_set_for_auomtatic_disposal(long task_index)
 {
 }
 
+bool online_account_requires_passcode(_XONLINE_USER *account)
+{
+	return false;
+}
+
 long online_enumerate_accounts(
 	e_controller_index controller_index,
 	_XONLINE_USER accounts[XONLINE_MAX_STORED_ONLINE_USERS])
@@ -690,6 +695,25 @@ bool online_player_stats_reset(
 	return false;
 }
 
+long online_begin_leaderboard_query_absolute_range(
+	dword leaderboard_id,
+	word player_count,
+	word *const statids,
+	word stat_count)
+{
+	return NONE;
+}
+
+long online_begin_leaderboard_query_relative_range(
+	dword leaderboard_id,
+	_XONLINE_STAT_USER const *base_player,
+	word player_count,
+	word *const statids,
+	word stat_count)
+{
+	return NONE;
+}
+
 void online_leaderboard_query_get_results(
 	long query_task_index,
 	word maximum_player_count,
@@ -701,6 +725,44 @@ void online_leaderboard_query_get_results(
 {
 	*number_of_returned_players = 0;
 	*total_players_in_leaderboard = 0;
+}
+
+bool online_arbitration_create_round_id(s_online_arbitration_round_id *id)
+{
+	return false;
+}
+
+long online_arbitration_register(
+	s_transport_secure_identifier const *session_id,
+	s_online_arbitration_round_id const *round_id,
+	long round_length_seconds,
+	bool is_clan_based)
+{
+	return NONE;
+}
+
+long online_arbitration_report(
+	s_transport_secure_identifier const *session_id,
+	s_online_arbitration_round_id const *round_id,
+	long procedure_count,
+	s_online_stat_procedure *procedures,
+	bool is_host,
+	bool voluntarily_quitting)
+{
+	return NONE;
+}
+
+long online_arbitration_extend(
+	s_transport_secure_identifier const *session_id,
+	s_online_arbitration_round_id const *round_id,
+	long round_extension_seconds)
+{
+	return NONE;
+}
+
+bool online_arbitration_extend_is_failure_ignorable(long index)
+{
+	return false;
 }
 
 long online_get_new_logon_task(void)
@@ -937,4 +999,35 @@ bool online_get_controller_xuid(
 	}
 
 	return XUserGetXUID(controller_index, xuid) == 0;
+}
+
+c_online_message_send::c_online_message_send(void)
+{
+}
+
+void c_online_message_send::initialize(void)
+{
+}
+
+void c_online_message_send::dispose(void)
+{
+}
+
+void c_online_message_send::attach_text(wchar_t const *text)
+{
+}
+
+void c_online_message_send::clear_text_attachment(void)
+{
+}
+
+void c_online_message_send::attach_voice(
+	byte const *voice_data,
+	long voice_size_in_bytes,
+	long voice_duration_in_milliseconds)
+{
+}
+
+void c_online_message_send::clear_voice_attachment(void)
+{
 }

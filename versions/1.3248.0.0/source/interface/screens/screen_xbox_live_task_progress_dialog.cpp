@@ -181,3 +181,8 @@ void c_screen_xbox_live_task_progress_dialog::set_cancel_function(t_callback can
 {
 	m_cancel_function = cancel_function;
 }
+
+long c_screen_xbox_live_task_progress_dialog::get_task_index()
+{
+	return m_task_index;
+}

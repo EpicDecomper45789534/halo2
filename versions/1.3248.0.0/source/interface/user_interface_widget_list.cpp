@@ -1398,3 +1398,8 @@ bool c_list_widget::advance_page(bool up, long item_count)
 
 	return handle_event(&event);
 }
+
+/* Nobody calls this; the name is ours. */
+void user_interface_widget_list_unused0(void)
+{
+}

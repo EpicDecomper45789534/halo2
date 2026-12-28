@@ -108,6 +108,8 @@ void rasterizer_copy_texture_to_target(ID3D11ShaderResourceView *source, tagRECT
 inline void matrix4x3_rotation_from_vectors_up_forward(real_matrix4x3 *matrix, real_vector3d const *forward, real_vector3d const *up);
 inline void real_matrix4x3_to_s_model_skinning_matrix_scale_xy(s_model_skinning_matrix *skinning_matrix, real_matrix4x3 const *matrix, real scale_x, real scale_y);
 
+void rasterizer_copy_texture_to_target(ID3D11ShaderResourceView *source, tagRECT const *source_bounds, short target, tagRECT const *target_bounds);
+
 /* ---------- globals */
 
 bool c_water_renderer::m_render_water_enable = true;
