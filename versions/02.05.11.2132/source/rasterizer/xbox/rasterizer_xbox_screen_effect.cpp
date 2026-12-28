@@ -186,8 +186,8 @@ static void rasterizer_screen_effect_set_texture_transforms(rasterizer_screen_ef
 		{
 			match_assert(THIS_FILE, 227, render_globals.player_window_count<=1);
 
-			vsh_constants__texanim[4][3] += _real_random(get_global_local_random_seed_address(), THIS_FILE, 230) * stage2_scale.i * stage2_size.i;
-			vsh_constants__texanim[5][3] += _real_random(get_global_local_random_seed_address(), THIS_FILE, 231) * stage2_scale.j * stage2_size.j;
+			vsh_constants__texanim[4][3] += _real_random(get_global_local_random_seed_address(), THIS_FILE, 231) * stage2_scale.i * stage2_size.i;
+			vsh_constants__texanim[5][3] += _real_random(get_global_local_random_seed_address(), THIS_FILE, 232) * stage2_scale.j * stage2_size.j;
 		}
 
 		RASTERIZER_XBOX_CALL(237, IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__TEXANIM_OFFSET, vsh_constants__texanim, VSH_CONSTANTS__TEXANIM_COUNT));
@@ -647,20 +647,21 @@ void rasterizer_screen_effect(rasterizer_screen_effect_parameters const *paramet
 				}
 				else
 				{
-					vertex_bounds.x0 = vertex_bounds.y1 = -1.0f;
-					vertex_bounds.x1 = vertex_bounds.y0 = 1.0f;
+					vertex_bounds.y0 = vertex_bounds.x0 = 0.53125f;
+					vertex_bounds.x1 = (real)viewport_width + 0.53125f;
+					vertex_bounds.y1 = (real)viewport_height + 0.53125f;
 				}
 
 				rasterizer_synchronize_textures();
 				RASTERIZER_XBOX_CALL(757, IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN));
 				RASTERIZER_XBOX_CALL(758, IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 0, viewport_height));
-				RASTERIZER_XBOX_CALL(759, IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x0, vertex_bounds.y1));
+				RASTERIZER_XBOX_CALL(759, IDirect3DDevice8_SetVertexData4f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x0, vertex_bounds.y0, 16777215.0f, 16777215.0f));
 				RASTERIZER_XBOX_CALL(760, IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, viewport_width, viewport_height));
-				RASTERIZER_XBOX_CALL(761, IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x1, vertex_bounds.y1));
+				RASTERIZER_XBOX_CALL(761, IDirect3DDevice8_SetVertexData4f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x1, vertex_bounds.y0, 16777215.0f, 16777215.0f));
 				RASTERIZER_XBOX_CALL(762, IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, viewport_width, 0));
-				RASTERIZER_XBOX_CALL(763, IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x1, vertex_bounds.y0));
+				RASTERIZER_XBOX_CALL(763, IDirect3DDevice8_SetVertexData4f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x1, vertex_bounds.y1, 16777215.0f, 16777215.0f));
 				RASTERIZER_XBOX_CALL(764, IDirect3DDevice8_SetVertexData2s(global_d3d_device, _rasterizer_vertex_register_texcoord, 0, 0));
-				RASTERIZER_XBOX_CALL(765, IDirect3DDevice8_SetVertexData2f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x0, vertex_bounds.y0));
+				RASTERIZER_XBOX_CALL(765, IDirect3DDevice8_SetVertexData4f(global_d3d_device, VSDE_VERTEX, vertex_bounds.x0, vertex_bounds.y1, 16777215.0f, 16777215.0f));
 				RASTERIZER_XBOX_CALL(766, IDirect3DDevice8_End(global_d3d_device));
 			}
 		}

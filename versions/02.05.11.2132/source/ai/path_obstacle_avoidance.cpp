@@ -26,8 +26,12 @@
 
 /* ---------- prototypes */
 
+#ifdef DEBUG
 static void error_heap(error_priority priority, obstacle_path *path);
 static bool heap_verify(obstacle_path *path, char const *string);
+#else
+#define heap_verify(path, string) ((void)0)
+#endif
 static void heap_up(obstacle_path *path, short heap_index);
 static void heap_down(obstacle_path *path, short heap_index);
 static bool heap_insert(obstacle_path *path, short step_index);
@@ -93,6 +97,7 @@ inline real heap_cost(obstacle_path *path, short heap_index)
 	return step->total_distance;
 }
 
+#ifdef DEBUG
 static void error_heap(error_priority priority, obstacle_path *path)
 {
 	for (short heap_index = 0; heap_index < path->heap_count; heap_index++)
@@ -119,6 +124,7 @@ static bool heap_verify(obstacle_path *path, char const *string)
 
 	return true;
 }
+#endif
 
 static void heap_up(obstacle_path *path, short heap_index)
 {
@@ -524,6 +530,10 @@ static void path_add_steps(
 
 static bool path_iterate(pathfinding_data const *pf_data, obstacle_path *path)
 {
+	static profile_section profile_section_ai_path_obstacle_avoidance_iterate = { "ai_path_obstacle_avoidance_iterate", NONE, true };
+
+	profile_enter(profile_section_ai_path_obstacle_avoidance_iterate);
+
 	short step_index = heap_remove(path);
 
 	if (step_index != NONE)
@@ -580,6 +590,8 @@ static bool path_iterate(pathfinding_data const *pf_data, obstacle_path *path)
 		}
 	}
 
+	profile_exit(profile_section_ai_path_obstacle_avoidance_iterate);
+
 	return path->goal_step_index == NONE && path->heap_count > 0;
 }
 
@@ -613,10 +625,12 @@ static bool path_find(
 	{
 	}
 
+#ifdef DEBUG
 	if (path->step_count > 100)
 	{
 		error(_error_silent, "AI WARNING: Obstacle avoidance ran for %i steps", path->step_count);
 	}
+#endif
 
 	if (path->goal_step_index != NONE)
 	{
@@ -988,7 +1002,9 @@ void render_debug_path(obstacle_path const *path)
 					: (step->obstacle_direction_index ? global_real_argb_green : global_real_argb_red);
 
 				OLD_render_debug_line(true, &p0, &p1, color);
+#ifdef DEBUG
 				OLD_render_debug_string_at_point(&p1, csprintf(temporary, "%.4f", step->total_distance), color);
+#endif
 			}
 		}
 	}

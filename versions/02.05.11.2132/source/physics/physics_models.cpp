@@ -70,7 +70,7 @@ real_matrix4x3 const *s_physics_model_instance::get_node_matrix(long node_index)
 	}
 }
 
-void render_debug_physics_model(s_physics_model_instance const *instance)
+void render_debug_physics_model(s_physics_model_instance const *instance, real_argb_color const *color)
 {
 	object_datum *object = object_get(instance->object_index);
 	object_definition *definition = object_definition_get(object->definition_index);
@@ -99,14 +99,14 @@ void render_debug_physics_model(s_physics_model_instance const *instance)
 					real_point3d_from_hkVector4(&center_of_mass, &rigid_body->center_of_mass);
 					matrix4x3_transform_point(matrix, &center_of_mass, &center_of_mass);
 					OLD_render_debug_vectors(true, &center_of_mass, &matrix->forward, &matrix->up, definition->object.bounding_radius);
-					render_debug_physics_shape(rigid_body->shape, matrix);
+					render_debug_physics_shape(rigid_body->shape, matrix, color);
 				}
 			}
 		}
 	}
 }
 
-void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matrix)
+void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matrix, real_argb_color const *color)
 {
 	switch (shape->getPrimaryType())
 	{
@@ -114,7 +114,7 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 		{
 			hkSphereShape const *sphere_shape = static_cast<hkSphereShape const *>(shape);
 
-			OLD_render_debug_sphere(true, &matrix->position, sphere_shape->getRadius(), global_real_argb_white);
+			OLD_render_debug_sphere(true, &matrix->position, sphere_shape->getRadius(), color);
 		}
 		break;
 	case HK_SHAPE_LINE_SEGMENT:
@@ -129,7 +129,7 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 			matrix4x3_transform_point(matrix, &bottom, &bottom);
 			matrix4x3_transform_point(matrix, &top, &top);
 			vector_from_points3d(&bottom, &top, &height);
-			OLD_render_debug_pill(true, &bottom, &height, pill_shape->getRadius(), global_real_argb_white);
+			OLD_render_debug_pill(true, &bottom, &height, pill_shape->getRadius(), color);
 		}
 		break;
 	case HK_SHAPE_TRIANGLE:
@@ -145,7 +145,7 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 			matrix4x3_transform_point(matrix, &point0, &point0);
 			matrix4x3_transform_point(matrix, &point1, &point1);
 			matrix4x3_transform_point(matrix, &point2, &point2);
-			OLD_render_debug_triangle(true, &point0, &point1, &point2, global_real_argb_white);
+			OLD_render_debug_triangle(true, &point0, &point1, &point2, color);
 		}
 		break;
 	case HK_SHAPE_BOX:
@@ -154,7 +154,7 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 			real_rectangle3d bounds;
 
 			real_rectangle3d_from_hkVector4_half_extents(&bounds, &box_shape->getHalfExtent());
-			OLD_render_debug_box_outline_oriented(true, &bounds, matrix, global_real_argb_white);
+			OLD_render_debug_box_outline_oriented(true, &bounds, matrix, color);
 		}
 		break;
 	case HK_SHAPE_CONVEX_VERTICES:
@@ -173,7 +173,7 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 
 					set_real_point3d(&point, vertices.x(component_index), vertices.y(component_index), vertices.z(component_index));
 					matrix4x3_transform_point(matrix, &point, &point);
-					OLD_render_debug_point(true, &point, 0.125f, global_real_argb_white);
+					OLD_render_debug_point(true, &point, 0.125f, color);
 				}
 			}
 		}
@@ -185,7 +185,7 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 
 			matrix4x3_from_hkTransform(&shape_matrix, &transform_shape->getTransform());
 			matrix4x3_multiply(matrix, &shape_matrix, &shape_matrix);
-			render_debug_physics_shape(transform_shape->getChildShape(), &shape_matrix);
+			render_debug_physics_shape(transform_shape->getChildShape(), &shape_matrix, color);
 		}
 		break;
 	case HK_SHAPE_LIST:
@@ -195,7 +195,7 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 
 			for (child_shape_index = 0; child_shape_index < list_shape->getNumChildShapes(); child_shape_index++)
 			{
-				render_debug_physics_shape(list_shape->getChildShape(child_shape_index), matrix);
+				render_debug_physics_shape(list_shape->getChildShape(child_shape_index), matrix, color);
 			}
 		}
 		break;
@@ -203,7 +203,7 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 		{
 			hkBvTreeShape const *mopp_shape = static_cast<hkBvTreeShape const *>(shape);
 
-			render_debug_physics_shape(mopp_shape->getShapeCollection(), matrix);
+			render_debug_physics_shape(mopp_shape->getShapeCollection(), matrix, color);
 		}
 		break;
 	}

@@ -2,6 +2,7 @@
 
 #include "cseries/cseries.h"
 #include "bitmaps/bitmaps.h"
+#include "bitmaps/bitmaps_inlines.h"
 #include "cache/cache_files.h"
 #include "cseries/cseries_errors.h"
 #include "geometry/geometry_definitions_new.h"
@@ -10,6 +11,7 @@
 #include "math/real_math.h"
 #include "rasterizer/rasterizer_cinematics.h"
 #include "rasterizer/rasterizer_globals.h"
+#include "rasterizer/rasterizer_models.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_shaders.h"
@@ -39,6 +41,15 @@ static void TACO_SALAD_set_vertex_shader(long type, geometry_section const *sect
 bool rasterizer_transparent_geometry_BAGEL_DOG(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, s_rasterizer_model const *model, render_animation const *animation, long shader_index, long shader_depth)
 {
 	bool success = false;
+
+	if (model)
+	{
+		rasterizer_submit_stipple(model->model_alpha / 255.0f);
+	}
+	else
+	{
+		rasterizer_submit_stipple(1.0f);
+	}
 
 	if (shader_index != NONE)
 	{
@@ -196,6 +207,17 @@ static void TACO_SALAD_set_vertex_shader(long type, geometry_section const *sect
 
 void rasterizer_transparent_geometry_TIMBITS(geometry_section const *section, geometry_section_info const *section_info, geometry_part const *part, s_rasterizer_model const *model, render_animation const *animation, long shader_index, long shader_depth)
 {
+	if (model)
+	{
+		rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, TRUE);
+		rasterizer_submit_stipple(model->model_alpha / 255.0f);
+	}
+	else
+	{
+		rasterizer_shader_set_render_state(D3DRS_STIPPLEENABLE, FALSE);
+		rasterizer_submit_stipple(1.0f);
+	}
+
 	if (shader_index != NONE)
 	{
 		real vsh_constants__texanim[VSH_CONSTANTS__TEXANIM_COUNT][4] =
@@ -290,18 +312,27 @@ bool rasterizer_transparent_geometry_TACO_SALAD(geometry_section const *section,
 	{
 		real cinematic_layers[4];
 
+		if (model)
+		{
+			rasterizer_submit_stipple(model->model_alpha / 255.0f);
+		}
+		else
+		{
+			rasterizer_submit_stipple(1.0f);
+		}
+
 		csmemset(cinematic_layers, 0, sizeof(cinematic_layers));
 
-		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
-		rasterizer_submit_renderstate(D3DRS_CULLMODE, two_sided ? D3DCULL_NONE : _cull_front);
-		rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, alpha_tested ? true : false);
-		rasterizer_submit_renderstate(D3DRS_ALPHAREF, 128);
-		rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_USEW);
-		rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-		rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
-		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+		rasterizer_shader_set_render_state(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+		rasterizer_shader_set_render_state(D3DRS_CULLMODE, two_sided ? D3DCULL_NONE : _cull_front);
+		rasterizer_shader_set_render_state(D3DRS_ALPHATESTENABLE, alpha_tested ? true : false);
+		rasterizer_shader_set_render_state(D3DRS_ALPHAREF, 128);
+		rasterizer_shader_set_render_state(D3DRS_ZENABLE, D3DZB_USEW);
+		rasterizer_shader_set_render_state(D3DRS_ZWRITEENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		rasterizer_shader_set_render_state(D3DRS_ZBIAS, 0);
+		rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
+		rasterizer_shader_set_render_state(D3DRS_ALPHABLENDENABLE, TRUE);
 		rasterizer_set_framebuffer_blend_function((short)framebuffer_blend_function);
 		rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
 
@@ -371,8 +402,8 @@ bool rasterizer_transparent_geometry_TACO_SALAD(geometry_section const *section,
 
 			match_assert(THIS_FILE, 408, shader->type>=0 && shader->type<NUMBER_OF_SHADER_TRANSPARENT_CHICAGO_TYPES);
 
-			rasterizer_submit_renderstate(D3DRS_CULLMODE, TEST_FLAG(shader->flags, _shader_transparent_chicago_two_sided_bit) ? D3DCULL_NONE : D3DCULL_CCW);
-			rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, TEST_FLAG(shader->flags, _shader_transparent_chicago_alpha_tested_bit) ? true : false);
+			rasterizer_shader_set_render_state(D3DRS_CULLMODE, TEST_FLAG(shader->flags, _shader_transparent_chicago_two_sided_bit) ? D3DCULL_NONE : D3DCULL_CCW);
+			rasterizer_shader_set_render_state(D3DRS_ALPHATESTENABLE, TEST_FLAG(shader->flags, _shader_transparent_chicago_alpha_tested_bit) ? true : false);
 
 			for (map_index = 0; map_index < MAXIMUM_MAPS_PER_SHADER_TRANSPARENT_CHICAGO; map_index++)
 			{

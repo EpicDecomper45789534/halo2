@@ -233,7 +233,12 @@ void actor_move_calculate_nondirectional_ground_movement(long actor_index, real_
 				normal_movement = facing_angle > angle_tolerance;
 			}
 
+#ifdef DEBUG
 			obstacles = &g_obstacles_cache;
+#else
+			::obstacles obstacles_storage;
+			obstacles = &obstacles_storage;
+#endif
 			if (actor->orders.move.ignore_obstacles)
 			{
 				obstacles = NULL;

@@ -235,7 +235,7 @@ struct light_definition
 	light_distance_fading_parameters distance_fading;
 	long animation_pad[2];
 	light_animation_parameters animation;
-	long unused[22];
+	long unused[21];
 };
 
 /* ---------- inline code */

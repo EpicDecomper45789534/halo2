@@ -7,6 +7,7 @@
 #include "objects/light_definitions.h"
 #include "objects/lights.h"
 #include "objects/objects.h"
+#include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_lights.h"
 #include "rasterizer/rasterizer_primitive.h"
 #include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
@@ -109,12 +110,14 @@ static light_state const default_light_states[default_lights_count] =
 	}
 };
 
-bool render_default_lighting_at_console = true;
 bool render_default_lighting_automatic = true;
 bool render_light_traversal = true;
 long render_light_restrict_by_light_index = NONE;
+static bool render_lights_separate_passes = true;
 bool debug_lights;
 bool render_default_lighting;
+bool render_default_lighting_at_console;
+bool render_lights_specular_fade_disable;
 
 /* ---------- code */
 
@@ -140,8 +143,6 @@ void render_lights(void)
 			(render_default_lighting_automatic && lights_get_static_light_count() == 0);
 		scene_light_count = use_default_lighting ? default_lights_count : render_visibility_get_visible_light_count();
 		global_profile_lights_total = scene_light_count;
-
-		rasterizer_lights_begin();
 
 		if (visibility_debug_subcluster_lighting_text_list)
 		{
@@ -200,7 +201,7 @@ void render_lights(void)
 
 				if (valid_geometry && light_visible && (render_light_restrict_by_light_index == NONE || render_light_restrict_by_light_index == light_index))
 				{
-					bool small_light = light_index != NONE && light != NULL && light->bounding_radius < 2.05f;
+					bool small_light = light_index != NONE && light != NULL && light->bounding_radius < 3.05f;
 					bool traverse = light_index != NONE;
 
 					traverse = traverse && render_light_traversal;
@@ -264,8 +265,6 @@ void render_lights(void)
 
 						if (visible)
 						{
-							c_rasterizer_primitive_list::get_by_scene_type(_render_scene_type_lit)->reset();
-							c_rasterizer_primitive_list::get_by_scene_type(_render_scene_type_shadow_casting)->reset();
 							render_objects_submit_lit_objects(definition, light_object_index, light_parent_object_index);
 							render_dynamic_light(light_index, state, definition, &geometry, cast_shadows);
 						}
@@ -279,8 +278,6 @@ void render_lights(void)
 				}
 			}
 		}
-
-		rasterizer_lights_end();
 
 		profile_exit(profile_section_render_lights);
 	}
@@ -300,18 +297,26 @@ static void render_dynamic_light(long light_index, light_state const *state, lig
 	{
 		render_scene_geometry_profile(_render_scene_type_shadow_casting, _render_layer_stencil_shadow);
 	}
-#ifdef _XBOX
-	else
-	{
-		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
-	}
-#endif // _XBOX
 
 	render_structure_build_lit_geometry();
 	render_submit_scene(_render_scene_type_lit);
 
-	render_scene_geometry_profile(_render_scene_type_lit, _render_layer_lightaccum_utility);
-	render_scene_geometry_profile(_render_scene_type_lit, _render_layer_lightaccum);
+	if (render_lights_separate_passes)
+	{
+		render_scene_geometry_profile(_render_scene_type_lit, _render_layer_lightaccum_diffuse);
+
+		if (global_rasterizer_state.light.specular_color.red > 0.0f ||
+			global_rasterizer_state.light.specular_color.green > 0.0f ||
+			global_rasterizer_state.light.specular_color.blue > 0.0f)
+		{
+			render_scene_geometry_profile(_render_scene_type_lit, _render_layer_lightaccum_specular);
+		}
+	}
+	else
+	{
+		render_scene_geometry_profile(_render_scene_type_lit, _render_layer_lightaccum_utility);
+		render_scene_geometry_profile(_render_scene_type_lit, _render_layer_lightaccum);
+	}
 
 	rasterizer_light_end();
 

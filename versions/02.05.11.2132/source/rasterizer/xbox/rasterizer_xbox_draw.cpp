@@ -38,6 +38,7 @@ void rasterizer_pass_begin(long pass_index)
 {
 	global_rasterizer_state.pass_index = pass_index;
 
+#ifdef DEBUG
 	if (rasterizer_debug_options.karma_events)
 	{
 		char const *pass_name;
@@ -122,6 +123,7 @@ void rasterizer_pass_begin(long pass_index)
 
 		D3DPERF_BeginEvent(PROFILE_EVENT_COLOR, "pass %s", pass_name);
 	}
+#endif
 
 	switch (global_rasterizer_state.pass_index)
 	{
@@ -174,10 +176,12 @@ void rasterizer_environment_draw(long scene_type)
 
 		global_rasterizer_state.environment_scene_type = scene_type;
 
+#ifdef DEBUG
 		if (rasterizer_debug_options.karma_events)
 		{
 			D3DPERF_BeginEvent(PROFILE_EVENT_COLOR, "environment");
 		}
+#endif
 
 		switch (global_rasterizer_state.pass_index)
 		{
@@ -221,14 +225,18 @@ void rasterizer_environment_draw(long scene_type)
 			match_unreachable(THIS_FILE, 127);
 		}
 
+#ifdef DEBUG
 		if (rasterizer_debug_options.karma_events)
 		{
 			D3DPERF_EndEvent();
 		}
+#endif
 
 		global_rasterizer_state.environment_scene_type = NONE;
 
+#ifdef DEBUG
 		global_d3d_device->SetVertexShaderInput(0, 0, NULL);
+#endif
 	}
 }
 
@@ -245,12 +253,14 @@ bool rasterizer_model_begin(render_model_definition const *parameters, bool firs
 		result = false;
 	}
 
+#ifdef DEBUG
 	if (rasterizer_debug_options.karma_events)
 	{
 		char const *object_name = global_rasterizer_state.object_name ? strrchr(global_rasterizer_state.object_name, '\\') : "first person object";
 
 		D3DPERF_BeginEvent(PROFILE_EVENT_COLOR, "object: %s", object_name);
 	}
+#endif
 
 	switch (global_rasterizer_state.pass_index)
 	{
@@ -322,6 +332,7 @@ void rasterizer_model_section_draw(long region_index, long section_index)
 			|| global_rasterizer_state.pass_index == _render_layer_lightaccum_utility
 			|| global_rasterizer_state.pass_index == _render_layer_environment_map
 			|| global_rasterizer_state.pass_index == _render_layer_transparent
+			|| global_rasterizer_state.pass_index == _render_layer_debug_view
 			|| section->section_info.geometry_classification_OLD == _geometry_classification_rigid_boned)
 		{
 			rasterizer_set_model_skinning(region_index);
@@ -337,16 +348,26 @@ void rasterizer_model_section_draw(long region_index, long section_index)
 		}
 
 		if (global_rasterizer_state.pass_index != _render_layer_stencil_shadow
-			&& global_rasterizer_state.pass_index != _render_layer_lightmap_shadow)
+			&& global_rasterizer_state.pass_index != _render_layer_lightmap_shadow
+			&& global_rasterizer_state.pass_index != _render_layer_error_report
+			&& global_rasterizer_state.pass_index != _render_layer_debug_view)
 		{
 			draw_section = false;
 		}
 
 		if (draw_section)
 		{
+#ifdef DEBUG
 			if (rasterizer_debug_options.karma_events)
 			{
 				D3DPERF_BeginEvent(PROFILE_EVENT_COLOR, "section: %d", section_index);
+			}
+#endif
+
+			if (global_rasterizer_state.pass_index == _render_layer_debug_view)
+			{
+				render_model_section_data const *section_data = render_model_section_get_cached_section_data(section);
+				rasterizer_submit_geometry_section(&section_data->geometry, &section->section_info, rasterizer_get_light_type());
 			}
 
 			switch (global_rasterizer_state.pass_index)
@@ -392,10 +413,12 @@ void rasterizer_model_section_draw(long region_index, long section_index)
 				match_unreachable(THIS_FILE, 310);
 			}
 
+#ifdef DEBUG
 			if (rasterizer_debug_options.karma_events)
 			{
 				D3DPERF_EndEvent();
 			}
+#endif
 		}
 
 		global_rasterizer_state.model_region_index = NONE;
@@ -450,14 +473,18 @@ void rasterizer_model_end(void)
 		match_unreachable(THIS_FILE, 356);
 	}
 
+#ifdef DEBUG
 	if (rasterizer_debug_options.karma_events)
 	{
 		D3DPERF_EndEvent();
 	}
+#endif
 
 	global_rasterizer_state.model_first_person = false;
 
+#ifdef DEBUG
 	global_d3d_device->SetVertexShaderInput(0, 0, NULL);
+#endif
 }
 
 void rasterizer_pass_end(void)
@@ -507,10 +534,12 @@ void rasterizer_pass_end(void)
 
 	global_rasterizer_state.pass_index = _render_layer_none;
 
+#ifdef DEBUG
 	if (rasterizer_debug_options.karma_events)
 	{
 		D3DPERF_EndEvent();
 	}
+#endif
 }
 
 bool rasterizer_pass_needs_geometry(void)

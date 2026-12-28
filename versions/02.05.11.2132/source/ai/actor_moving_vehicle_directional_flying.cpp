@@ -240,10 +240,12 @@ void actor_move_calculate_directional_flying_movement(long actor_index, real_vec
 		*movement_thwarted = true;
 	}
 
+#ifdef DEBUG
 	if (!game_is_networked() && ai_debug.oversteer_disable)
 	{
 		oversteer_minimum_angle = oversteer_maximum_angle = 0.0f;
 	}
+#endif
 
 	if (steering_maximum_angle > 0.0f || oversteer_maximum_angle > 0.0f)
 	{
@@ -284,32 +286,40 @@ void actor_move_calculate_directional_flying_movement(long actor_index, real_vec
 			if (actor->control.face_exactly && steering_angle > oversteer_minimum_angle)
 			{
 				actor->control.face_exactly_oversteer_angle = MIN(steering_angle, oversteer_maximum_angle);
+#ifdef DEBUG
 				if (ai_debug.print_oversteer)
 				{
 					console_printf("steer %.4f (set oversteer %.4f)", steering_angle, actor->control.face_exactly_oversteer_angle);
 				}
+#endif
 			}
+#ifdef DEBUG
 			else if (ai_debug.print_oversteer)
 			{
 				console_printf("steer %.4f", steering_angle);
 			}
+#endif
 		}
 		else if (actor->control.face_exactly_oversteer_angle > 0.0f)
 		{
 			if (steering_angle < oversteer_minimum_angle)
 			{
+#ifdef DEBUG
 				if (ai_debug.print_oversteer)
 				{
 					console_printf("steer %.4f < %.4f - clear oversteer %.4f", steering_angle, oversteer_minimum_angle, actor->control.face_exactly_oversteer_angle);
 				}
+#endif
 				actor->control.face_exactly_oversteer_angle = 0.0f;
 			}
 			else
 			{
+#ifdef DEBUG
 				if (ai_debug.print_oversteer)
 				{
 					console_printf("steer %.4f - oversteer to %.4f", steering_angle, actor->control.face_exactly_oversteer_angle);
 				}
+#endif
 				steering_angle = actor->control.face_exactly_oversteer_angle;
 			}
 		}
@@ -325,10 +335,12 @@ void actor_move_calculate_directional_flying_movement(long actor_index, real_vec
 				if (normalize3d(&rotation_axis) > 0.0f)
 				{
 					rotate_vector_about_axis(&facing_vector, &rotation_axis, sine(angle_delta), cosine(angle_delta));
+#ifdef DEBUG
 					if (ai_debug.print_oversteer)
 					{
 						console_printf("adjust angle %.4f -> %.4f (%.4f)", current_angle, steering_angle, angle_delta);
 					}
+#endif
 				}
 			}
 		}

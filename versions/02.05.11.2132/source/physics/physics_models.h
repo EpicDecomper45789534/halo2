@@ -9,6 +9,7 @@
 /* ---------- forward declarations */
 
 class hkShape;
+union real_argb_color;
 struct s_model_definition;
 struct s_physics_model_definition;
 
@@ -30,7 +31,7 @@ struct s_physics_model_instance
 /* ---------- prototypes */
 
 bool physics_model_instance_new(s_physics_model_instance *instance, long object_index);
-void render_debug_physics_model(s_physics_model_instance const *instance);
-void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matrix);
+void render_debug_physics_model(s_physics_model_instance const *instance, real_argb_color const *color);
+void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matrix, real_argb_color const *color);
 
 #endif // __PHYSICS_MODELS_H__

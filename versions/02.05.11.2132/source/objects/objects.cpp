@@ -6,6 +6,7 @@
 #include "animations/animation_graph_definitions.h"
 #include "animations/animation_navigator.h"
 #include "cache/cache_files.h"
+#include "cache/geometry_cache.h"
 #include "cache/predicted_resources.h"
 #include "camera/observer.h"
 #include "cseries/cseries_errors.h"
@@ -54,6 +55,7 @@
 #include "physics/physics_definitions.h"
 #include "physics/physics_models.h"
 #include "render/old_render_debug.h"
+#include "render/render.h"
 #include "render/render_lod.h"
 #include "render/render_objects.h"
 #include "saved_games/game_state.h"
@@ -144,6 +146,7 @@ struct object_globals
 	unsigned long last_active_cluster_bits[16];
 	unsigned long active_cluster_bits[16];
 	long last_garbage_warn_time;
+	render_lighting cinematic_lighting;
 	short pvs_activation_type;
 	union
 	{
@@ -210,6 +213,7 @@ private:
 /* ---------- prototypes */
 
 static void object_delete_initial_recursive(long object_index, bool delete_siblings);
+static void object_predict_internal(long object_index, bool predict_low);
 static cluster_partition *object_get_cluster_partition(long object_index);
 static void object_choose_variant(long object_index, string_id variant_name);
 static void object_choose_initial_permutation(long object_index);
@@ -1447,6 +1451,22 @@ void object_set_automatic_deactivation(long object_index, bool automatic_deactiv
 	}
 }
 
+void object_set_shadowless(long object_index, bool shadowless)
+{
+	object_datum *object = object_get(object_index);
+
+	if (shadowless)
+	{
+		object->object.flags = object->object.flags | FLAG(_object_shadowless_bit);
+	}
+	else
+	{
+		object_definition *object_definition = object_definition_get(object->definition_index);
+
+		SET_FLAG(object->object.flags, _object_shadowless_bit, TEST_FLAG(object_definition->object.flags, _object_does_not_cast_shadow_bit));
+	}
+}
+
 void object_set_hidden(long object_index, bool hidden)
 {
 	object_header_datum *object_header = object_header_get(object_index);
@@ -1576,11 +1596,11 @@ void object_start_interpolation(long object_index, short frame_count)
 	{
 		s_model_definition *model_definition = model_definition_get(object_definition->object.model.index);
 
-		object->object.animation.m_interpolation_time = 0.0f;
 		object->object.animation.m_interpolation_duration = (real)frame_count;
+		object->object.animation.m_interpolation_time = 0.0f;
 		csmemcpy(
-			object_header_block_get(object_index, &object->object.original_node_orientations),
-			object_header_block_get(object_index, &object->object.node_orientations),
+			(byte *)object + object->object.original_node_orientations.offset,
+			(byte *)object + object->object.node_orientations.offset,
 			model_definition->runtime_nodes.count * sizeof(real_orientation));
 	}
 }
@@ -2291,12 +2311,107 @@ void object_predict(long object_index)
 	}
 }
 
+void hs_object_definition_predict_all(long definition_index)
+{
+	if (geometry_cache_debug_options.block_warning)
+	{
+		console_printf("predict all: %s", tag_get_name(definition_index));
+	}
+
+	object_definition_predict(definition_index);
+}
+
+static void object_predict_internal(long object_index, bool predict_low)
+{
+	while (object_index != NONE)
+	{
+		object_datum *object = object_get(object_index);
+
+		if (geometry_cache_debug_options.block_warning)
+		{
+			console_printf("object predict");
+		}
+
+		if (object->definition_index != NONE)
+		{
+			if (predict_low)
+			{
+				predicted_resources_precache_low(&object_definition_get(object->definition_index)->object.predicted_resources);
+			}
+			else
+			{
+				predicted_resources_precache(&object_definition_get(object->definition_index)->object.predicted_resources);
+			}
+		}
+
+		object_predict_internal(object->object.first_child_object_index, predict_low);
+		object_index = object->object.next_object_index;
+	}
+}
+
+void object_predict_all(long object_index)
+{
+	object_predict_internal(object_index, false);
+}
+
+void object_predict_low(long object_index)
+{
+	object_predict_internal(object_index, true);
+}
+
 void object_cinematic_lod(long object_index, bool beautiful)
 {
 	if (object_index != NONE)
 	{
 		SET_FLAG(object_get(object_index)->object.flags, _object_cinematic_lod_bit, beautiful);
 	}
+}
+
+void object_uses_cinematic_lighting(long object_index, bool uses_cinematic_lighting)
+{
+	if (object_index != NONE)
+	{
+		SET_FLAG(object_get(object_index)->object.flags, _object_uses_cinematic_lighting_bit, uses_cinematic_lighting);
+	}
+}
+
+void cinematic_lighting_set_primary_light(real pitch, real yaw, real red, real green, real blue)
+{
+	real_euler_angles2d direction;
+
+	set_real_euler_angles2d(&direction, (_pi / 180.0f) * pitch, (_pi / 180.0f) * yaw);
+	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[0].direction, &direction);
+	negate_vector3d(&object_globals->cinematic_lighting.distant_lights[0].direction, &object_globals->cinematic_lighting.distant_lights[0].direction);
+	object_globals->cinematic_lighting.distant_lights[0].color.red = red;
+	object_globals->cinematic_lighting.distant_lights[0].color.green = green;
+	object_globals->cinematic_lighting.distant_lights[0].color.blue = blue;
+	object_globals->cinematic_lighting.shadow_vector = object_globals->cinematic_lighting.distant_lights[0].direction;
+}
+
+void cinematic_lighting_set_secondary_light(real pitch, real yaw, real red, real green, real blue)
+{
+	real_euler_angles2d direction;
+
+	set_real_euler_angles2d(&direction, (_pi / 180.0f) * pitch, (_pi / 180.0f) * yaw);
+	vector3d_from_euler_angles2d(&object_globals->cinematic_lighting.distant_lights[1].direction, &direction);
+	negate_vector3d(&object_globals->cinematic_lighting.distant_lights[1].direction, &object_globals->cinematic_lighting.distant_lights[1].direction);
+	object_globals->cinematic_lighting.distant_lights[1].color.red = red;
+	object_globals->cinematic_lighting.distant_lights[1].color.green = green;
+	object_globals->cinematic_lighting.distant_lights[1].color.blue = blue;
+}
+
+void cinematic_lighting_set_ambient_light(real red, real green, real blue)
+{
+	real_rgb_color *color = &object_globals->cinematic_lighting.ambient_color;
+
+	color->red = red;
+	color->green = green;
+	color->blue = blue;
+}
+
+render_lighting *objects_get_cinematic_lighting(void)
+{
+	return &object_globals->cinematic_lighting;
 }
 
 void object_cinematic_collision(long object_index, bool beautiful)
@@ -3664,7 +3779,7 @@ void object_render_debug(long object_index)
 
 			if (physics_model_instance_new(&instance, object_index))
 			{
-				render_debug_physics_model(&instance);
+				render_debug_physics_model(&instance, global_real_argb_black);
 			}
 		}
 

@@ -1482,3 +1482,111 @@ _D3D__RenderState = 0x00217770 rasterizer_xbox_shader_submit.obj size:0x200
 ?k_fake_light_distance@?1??rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_light@@YIXPBTreal_vector3d@@@Z@4MB = 0x002AD598 rasterizer_xbox_models.obj size:0x4
 
 # render_visibility.obj
+??_C@_0CF@ILPKPMME@?$CD?$CD?$CD?5ERROR?5chicago?5shader?5has?5no?5@ = 0x002B2698 shader_transparent_chicago_preprocessor.obj size:0x25
+??_C@_0DJ@EDMAHABG@?$CD?$CD?$CD?5WARNING?5model?5?8?$CFs?8?5missing?5s@ = 0x00279938 rasterizer_sky.obj
+?debug_render_model_no_geometry@@3_NA = 0x009C6450 rasterizer_xbox_draw.obj size:0x1
+_object_globals = 0x005C10D8 objects.obj
+?global_object_marker_combined@@3JA = 0x005C10E4 objects.obj size:0x4
+?render_lights_enabled@@3_NA = 0x002D2CD9 render_lights.obj size:0x1
+?render_default_lighting_automatic@@3_NA = 0x002ED458 render_lights.obj size:0x1
+?render_light_traversal@@3_NA = 0x002ED459 render_lights.obj size:0x1
+?render_light_restrict_by_light_index@@3JA = 0x002ED45C render_lights.obj size:0x4
+_render_lights_separate_passes = 0x002ED460 render_lights.obj size:0x1
+?debug_lights@@3_NA = 0x008BA804 render_lights.obj size:0x1
+?render_default_lighting@@3_NA = 0x008BA805 render_lights.obj size:0x1
+?render_default_lighting_at_console@@3_NA = 0x008BA806 render_lights.obj size:0x1
+_debug_path = 0x009ADD38 path_obstacle_avoidance.obj size:0xAB8
+_debug_obstacles = 0x009AE7F0 path_obstacle_avoidance.obj size:0x608
+?debug_obstacle_path_radius@@3MA = 0x009AEDF8 path_obstacle_avoidance.obj size:0x4
+?debug_ignore_broken_surfaces@@3_NA = 0x009AEDFC path_obstacle_avoidance.obj size:0x1
+?debug_obstacle_path_finishing@@3_NA = 0x009AEDFD path_obstacle_avoidance.obj size:0x1
+?debug_obstacle_path_goal_sector_index@@3JA = 0x009AEE00 path_obstacle_avoidance.obj size:0x4
+?debug_obstacle_path_goal_point@@3Treal_point3d@@A = 0x009AEE04 path_obstacle_avoidance.obj size:0xC
+?debug_obstacle_path_start_sector_index@@3JA = 0x009AEE10 path_obstacle_avoidance.obj size:0x4
+?debug_obstacle_path_start_point@@3Treal_point3d@@A = 0x009AEE14 path_obstacle_avoidance.obj size:0xC
+?debug_obstacle_path_on_failure@@3_NA = 0x009AEE20 path_obstacle_avoidance.obj size:0x1
+?debug_obstacle_path@@3_NA = 0x009AEE21 path_obstacle_avoidance.obj size:0x1
+
+# actor_moving_vehicle_nondirectional_flying.obj
+_k_half_pi = 0x002B2B98 actor_moving_vehicle_nondirectional_flying.obj size:0x4
+_k_rad = 0x002B2BAC actor_moving_vehicle_nondirectional_flying.obj size:0x4
+
+# actor_moving_vehicle_nondirectional_ground.obj
+_k_half_pi = 0x002B2B58 actor_moving_vehicle_nondirectional_ground.obj size:0x4
+_k_rad = 0x002B2B6C actor_moving_vehicle_nondirectional_ground.obj size:0x4
+
+# behavior_alert.obj
+_k_behavior_return_continue = 0x00321CE4 behavior_alert.obj size:0x4
+
+# behavior_idle.obj
+_k_behavior_return_continue = 0x00321CC0 behavior_idle.obj size:0x4
+
+# collision_debug.obj
+?cube_vectors@?BJ@??collision_debug_render@@YIXXZ@4QBTreal_vector3d@@B = 0x00279F28 collision_debug.obj size:0x60
+?collision_debug_flag_front_facing_surfaces@@3_NA = 0x002F3418 collision_debug.obj size:0x1
+?collision_debug_flag_ignore_invisible_surfaces@@3_NA = 0x002F3419 collision_debug.obj size:0x1
+?collision_debug_flag_structure@@3_NA = 0x002F341A collision_debug.obj size:0x1
+?collision_debug_flag_media@@3_NA = 0x002F341B collision_debug.obj size:0x1
+?collision_debug_flag_objects@@3_NA = 0x002F341C collision_debug.obj size:0x4
+?collision_debug_ignore_object_index@@3JA = 0x002F3424 collision_debug.obj size:0x4
+?collision_debug_phantom_bsp_point@@3Treal_point3d@@A = 0x0099F2B8 collision_debug.obj size:0xC
+?collision_debug_flags@@3KA = 0x0099F2C4 collision_debug.obj size:0x4
+?collision_debug_flag_ignore_cinematic_objects@@3_NA = 0x0099F2F0 collision_debug.obj size:0x1
+?collision_debug_flag_use_vehicle_physics@@3_NA = 0x0099F2F1 collision_debug.obj size:0x1
+?collision_debug_flag_skip_passthrough_bipeds@@3_NA = 0x0099F2F2 collision_debug.obj size:0x1
+?collision_debug_flag_try_to_keep_location_valid@@3_NA = 0x0099F2F3 collision_debug.obj size:0x1
+?collision_debug_flag_objects_light_fixtures@@3_NA = 0x0099F2F4 collision_debug.obj size:0x1
+?collision_debug_flag_objects_controls@@3_NA = 0x0099F2F5 collision_debug.obj size:0x1
+?collision_debug_flag_objects_machines@@3_NA = 0x0099F2F6 collision_debug.obj size:0x1
+?collision_debug_flag_objects_scenery@@3_NA = 0x0099F2F7 collision_debug.obj size:0x1
+?collision_debug_flag_objects_projectiles@@3_NA = 0x0099F2F8 collision_debug.obj size:0x1
+?collision_debug_flag_objects_equipment@@3_NA = 0x0099F2F9 collision_debug.obj size:0x1
+?collision_debug_flag_objects_weapons@@3_NA = 0x0099F2FA collision_debug.obj size:0x1
+?collision_debug_flag_objects_vehicles@@3_NA = 0x0099F2FB collision_debug.obj size:0x1
+?collision_debug_flag_objects_bipeds@@3_NA = 0x0099F2FC collision_debug.obj size:0x1
+?collision_debug_flag_ignore_breakable_surfaces@@3_NA = 0x0099F2FD collision_debug.obj size:0x1
+?collision_debug_flag_ignore_two_sided_surfaces@@3_NA = 0x0099F2FE collision_debug.obj size:0x1
+?collision_debug_flag_back_facing_surfaces@@3_NA = 0x0099F2FF collision_debug.obj size:0x1
+?collision_debug_features@@3_NA = 0x0099F301 collision_debug.obj size:0x1
+?collision_debug_spray@@3_NA = 0x0099F302 collision_debug.obj size:0x1
+?collision_debug@@3_NA = 0x0099F303 collision_debug.obj size:0x1
+?collision_debug_phantom_bsp@@3_NA = 0x0099F30C collision_debug.obj size:0x1
+?collision_debug_phantom_bsp_found@@3_NA = 0x0099F30D collision_debug.obj size:0x3
+?saved_normals@?GA@??collision_debug_render@@YIXXZ@4PAY0CI@Treal_vector3d@@A = 0x0099F330 collision_debug.obj size:0x3840
+?saved_points@?GA@??collision_debug_render@@YIXXZ@4PAY0CI@Treal_point3d@@A = 0x009A2B70 collision_debug.obj size:0x3840
+?saved_flags@?GA@??collision_debug_render@@YIXXZ@4PAKA = 0x009A63B0 collision_debug.obj size:0x98
+
+# dead_camera.obj
+_dead_timer = 0x0027D5F8 dead_camera.obj size:0x4
+_multiplayer_switch_timer = 0x0027D5FC dead_camera.obj size:0x4
+_singleplayer_switch_timer = 0x0027D600 dead_camera.obj size:0x4
+
+# path_obstacle_avoidance.obj
+?profile_section_ai_path_obstacle_avoidance_add_step@?1??path_add_step@@YIFPAUobstacle_path@@PBTreal_point2d@@JF_NMF@Z@4Uprofile_section@@A = 0x002F3438 path_obstacle_avoidance.obj size:0x5F8
+?profile_section_ai_path_obstacle_avoidance_iterate@?1??path_iterate@@YI_NPBUpathfinding_data@@PAUobstacle_path@@@Z@4Uprofile_section@@A = 0x002F3A30 path_obstacle_avoidance.obj size:0x5F8
+?profile_section_ai_path_obstacle_avoidance@?1??path_avoid_obstacles@@YI_NJPAUpath_state@@FPBUpath_step@@PAFPAU3@PA_N@Z@4Uprofile_section@@A = 0x002F4028 path_obstacle_avoidance.obj size:0x5F8
+
+# rasterizer_primitive.obj
+
+# rasterizer_profile.obj
+
+# rasterizer_sky.obj
+?warn_about_missing_shader@?CC@??rasterizer_sky_draw@@YIXJPBUreal_matrix4x3@@@Z@4_NA = 0x0030FB60 rasterizer_sky.obj size:0x1
+
+# rasterizer_xbox_models.obj
+?directional_light@?1??rasterizer_stencilshadow_lightmap_shadows_model_begin_build_fake_light@@YIXPBTreal_vector3d@@@Z@4Ulight_definition@@A = 0x0030FBE8 rasterizer_xbox_models.obj size:0x260
+
+# rasterizer_xbox_transparent_geometry.obj
+?shader_name@?1??rasterizer_transparent_geometry_TACO_SALAD@@YI_NPBUgeometry_section@@PBUgeometry_section_info@@PBUgeometry_part@@PBUs_rasterizer_model@@PBUrender_animation@@JJ@Z@4PADA = 0x009CEF3C rasterizer_xbox_transparent_geometry.obj size:0x20
+
+# render_lights.obj
+_default_light_definitions = 0x002791C0 render_lights.obj size:0x4C0
+?profile_section_rsgp_render_layer_lightaccum@?CN@??render_dynamic_light@@YIXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@_N@Z@4Uprofile_section@@A = 0x002ED468 render_lights.obj size:0x5F8
+?profile_section_rsgp_render_layer_lightaccum_utility@?CG@??render_dynamic_light@@YIXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@_N@Z@4Uprofile_section@@A = 0x002EDA60 render_lights.obj size:0x5F8
+?profile_section_rsgp_render_layer_lightaccum_specular@?BN@??render_dynamic_light@@YIXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@_N@Z@4Uprofile_section@@A = 0x002EE058 render_lights.obj size:0x5F8
+?profile_section_rsgp_render_layer_lightaccum_diffuse@?BD@??render_dynamic_light@@YIXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@_N@Z@4Uprofile_section@@A = 0x002EE650 render_lights.obj size:0x5F8
+?profile_section_rsgp_render_layer_stencil_shadow@?8??render_dynamic_light@@YIXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@_N@Z@4Uprofile_section@@A = 0x002EEC48 render_lights.obj size:0x5F8
+?profile_section_render_dynamic_light@?1??render_dynamic_light@@YIXJPBUlight_state@@PBUlight_definition@@PBUlight_geometry@@_N@Z@4Uprofile_section@@A = 0x002EF240 render_lights.obj size:0x5F8
+?profile_section_render_lights@?4??render_lights@@YIXXZ@4Uprofile_section@@A = 0x002EF838 render_lights.obj size:0x5F8
+
+# render_visibility.obj
