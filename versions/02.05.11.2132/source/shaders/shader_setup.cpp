@@ -978,60 +978,60 @@ void shader_setup_submit(long shader_index, long global_lighting_model_index, lo
 	g_postprocess_texture_count = g_postprocess_implementation->textures.count;
 	g_postprocess_override_state_count = g_postprocess_implementation->override_states.count;
 
-	if (g_postprocess_vs_Vn_constant_count != 0)
-	{
-		g_postprocess_vs_Vn_constants = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->vs_constants, g_postprocess_implementation->vs_Vn_constants.start_index, s_shader_postprocess_vs_constant_flat);
-	}
-	else
+	if (g_postprocess_vs_Vn_constant_count == 0)
 	{
 		g_postprocess_vs_Vn_constants = NULL;
 	}
-
-	if (g_postprocess_vs_Cn_constant_count != 0)
-	{
-		g_postprocess_vs_Cn_constants = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->vs_constants, g_postprocess_implementation->vs_Cn_constants.start_index, s_shader_postprocess_vs_constant_flat);
-	}
 	else
+	{
+		g_postprocess_vs_Vn_constants = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->vs_constants, g_postprocess_implementation->vs_Vn_constants.start_index, s_shader_postprocess_vs_constant_flat);
+	}
+
+	if (g_postprocess_vs_Cn_constant_count == 0)
 	{
 		g_postprocess_vs_Cn_constants = NULL;
 	}
-
-	if (g_postprocess_ps_constant_count != 0)
-	{
-		g_postprocess_ps_constants = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->ps_constants, g_postprocess_implementation->ps_constants.start_index, s_shader_postprocess_ps_constant_flat);
-	}
 	else
+	{
+		g_postprocess_vs_Cn_constants = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->vs_constants, g_postprocess_implementation->vs_Cn_constants.start_index, s_shader_postprocess_vs_constant_flat);
+	}
+
+	if (g_postprocess_ps_constant_count == 0)
 	{
 		g_postprocess_ps_constants = NULL;
 	}
-
-	if (g_postprocess_texture_count != 0)
-	{
-		g_postprocess_textures = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->textures, g_postprocess_implementation->textures.start_index, s_shader_postprocess_texture_flat);
-	}
 	else
+	{
+		g_postprocess_ps_constants = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->ps_constants, g_postprocess_implementation->ps_constants.start_index, s_shader_postprocess_ps_constant_flat);
+	}
+
+	if (g_postprocess_texture_count == 0)
 	{
 		g_postprocess_textures = NULL;
 	}
-
-	if (g_postprocess_override_state_count != 0)
+	else
 	{
-		g_postprocess_override_states = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->override_states, g_postprocess_implementation->override_states.start_index, s_shader_postprocess_state_flat);
+		g_postprocess_textures = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->textures, g_postprocess_implementation->textures.start_index, s_shader_postprocess_texture_flat);
+	}
+
+	if (g_postprocess_override_state_count == 0)
+	{
+		g_postprocess_override_states = NULL;
 	}
 	else
 	{
-		g_postprocess_override_states = NULL;
+		g_postprocess_override_states = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->override_states, g_postprocess_implementation->override_states.start_index, s_shader_postprocess_state_flat);
 	}
 
 	g_postprocess_overlay_count = g_postprocess_implementation->overlays.count;
 
-	if (g_postprocess_overlay_count != 0)
+	if (g_postprocess_overlay_count == 0)
 	{
-		g_postprocess_overlays = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->overlays, g_postprocess_implementation->overlays.start_index, s_shader_postprocess_overlay_flat);
+		g_postprocess_overlays = NULL;
 	}
 	else
 	{
-		g_postprocess_overlays = NULL;
+		g_postprocess_overlays = TAG_BLOCK_GET_ELEMENT(&g_postprocess_definition->overlays, g_postprocess_implementation->overlays.start_index, s_shader_postprocess_overlay_flat);
 	}
 
 	csmemset(g_submit_state->vs_Vn_set, 0, g_vs_Vn_constant_count);

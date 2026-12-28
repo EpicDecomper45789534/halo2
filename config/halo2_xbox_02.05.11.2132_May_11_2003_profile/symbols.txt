@@ -1396,3 +1396,50 @@ _g_postprocess_vs_Cn_constant_count = 0x009C70C4 shader_setup.obj size:0x4
 _g_postprocess_vs_Vn_constants = 0x009C70D4 shader_setup.obj size:0x4
 _g_postprocess_vs_Cn_constants = 0x009C70D8 shader_setup.obj size:0x4
 _g_postprocess_overlays = 0x009C70EC shader_setup.obj size:0x4
+?debug_render_model_markers@@3_NA = 0x009C6451 rasterizer_debug_draw.obj size:0x1
+?debug_render_model_all_costs@@3_NA = 0x009C6452 rasterizer_debug_draw.obj size:0x1
+?debug_render_model_geometry_usage@@3_NA = 0x009C6453 rasterizer_debug_draw.obj size:0x1
+?debug_render_model_texture_usage@@3_NA = 0x009C6454 rasterizer_debug_draw.obj size:0x1
+?debug_render_model_collision_surface_counts@@3_NA = 0x009C6455 rasterizer_debug_draw.obj size:0x1
+?debug_render_model_collision_vertex_counts@@3_NA = 0x009C6456 rasterizer_debug_draw.obj size:0x1
+?debug_render_model_triangle_counts@@3_NA = 0x009C6457 rasterizer_debug_draw.obj size:0x1
+?debug_render_model_vertex_counts@@3_NA = 0x009C6458 rasterizer_debug_draw.obj size:0x1
+?debug_render_model_point_counts@@3_NA = 0x009C6459 rasterizer_debug_draw.obj size:0x1
+?debug_render_model_nodes@@3_NA = 0x009C645B rasterizer_debug_draw.obj size:0x1
+?debug_render_model_names@@3_NA = 0x009C645C rasterizer_debug_draw.obj size:0x1
+?detail_level_colors@?4??rasterizer_error_report_model_end@@YIXXZ@4PAPBTreal_argb_color@@A = 0x009CEE98 rasterizer_debug_draw.obj size:0x18
+?$S17@?4??rasterizer_error_report_model_end@@YIXXZ@4IA = 0x009CEEB0 rasterizer_debug_draw.obj size:0x4
+?non_linear_turning@@3MA = 0x00302048 vehicles.obj size:0x4
+?object_light_ambient_base@@3MA = 0x002EC700 object_lights.obj size:0x4
+?object_light_distant_light_base@@3MA = 0x002EC704 object_lights.obj size:0x4
+?object_light_ambient_scale@@3MA = 0x002EC708 object_lights.obj size:0x4
+?object_light_secondary_scale@@3MA = 0x002EC70C object_lights.obj size:0x4
+?object_light_secondary_direction_lerp@@3MA = 0x002EC710 object_lights.obj size:0x4
+?object_light_accuracy_lower_bound@@3MA = 0x002EC714 object_lights.obj size:0x4
+?object_light_accuracy_upper_bound@@3MA = 0x002EC718 object_lights.obj size:0x4
+?object_light_accuracy_exponent@@3MA = 0x002EC71C object_lights.obj size:0x4
+?global_clump_state_combat_status_mapping@@3PAFA = 0x00312760 actor_perception.obj
+?global_style_status_mapping@@3PAFA = 0x00321EE0 actor_perception.obj
+?profile_section_ai_general_perception_update@?1??actor_perception_update@@YIXJ@Z@4Uprofile_section@@A = 0x003198F0 actor_perception.obj size:0x5F8
+?collision_debug_vector@@3Treal_vector3d@@A = 0x0099F2D8 bipeds.obj size:0xC
+?collision_debug_point@@3Treal_point3d@@A = 0x0099F2E4 bipeds.obj size:0xC
+?collision_debug_repeat@@3_NA = 0x0099F300 bipeds.obj size:0x1
+?collision_debug_length@@3MA = 0x002F3420 bipeds.obj size:0x4
+?collision_debug_width@@3MA = 0x0099F304 bipeds.obj size:0x4
+?collision_debug_height@@3MA = 0x0099F308 bipeds.obj size:0x4
+_g_shader_index = 0x009C7098 shader_setup.obj size:0x4
+_g_shader_pass_index = 0x009C709C shader_setup.obj size:0x4
+_g_implementation_index = 0x009C70A0 shader_setup.obj size:0x4
+_g_postprocess_definition = 0x009C70A4 shader_setup.obj size:0x4
+_g_vs_Cn_constant_count = 0x009C70B8 shader_setup.obj size:0x4
+_g_state_count = 0x009C70BC shader_setup.obj size:0x4
+_g_postprocess_override_state_count = 0x009C70D0 shader_setup.obj size:0x4
+_g_postprocess_override_states = 0x009C70E4 shader_setup.obj size:0x4
+_g_postprocess_overlay_count = 0x009C70E8 shader_setup.obj size:0x4
+
+# rasterizer_primitive.obj
+
+# rasterizer_profile.obj
+
+# render_visibility.obj
+?profile_section_visibility_camera_region_computation@?L@??render_visibility_compute@@YIXPBUrender_camera@@JPBUrender_projection@@@Z@4Uprofile_section@@A = 0x002E9BA8 render_visibility.obj size:0x5F8

@@ -224,14 +224,10 @@ void render_visibility_compute(render_camera const *camera, long camera_cluster_
 	{
 		rasterizer_screen_effect_parameters const *parameters = rasterizer_screen_effect_get_cinematic_parameters(NULL);
 
-		if (parameters && parameters->depth_of_field_enabled)
+		render_visibility.depth_of_field_enabled = (parameters && parameters->depth_of_field_enabled);
+		if (render_visibility.depth_of_field_enabled)
 		{
-			render_visibility.depth_of_field_enabled = true;
 			render_visibility.depth_of_field_distance = parameters->depth_of_field_separation_distance - render_visibility.projection.near_distance;
-		}
-		else
-		{
-			render_visibility.depth_of_field_enabled = false;
 		}
 	}
 

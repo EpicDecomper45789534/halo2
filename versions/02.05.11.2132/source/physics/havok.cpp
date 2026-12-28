@@ -66,6 +66,9 @@ static void havok_build_environment_mopp();
 static void havok_build_environment_bsp();
 void havok_profile_display(char *string);
 bool havok_object_is_active(long object_index);
+void havok_debug_initialize_for_new_map();
+void havok_debug_dispose_from_old_map();
+void havok_debug_update();
 
 /* ---------- globals */
 
@@ -116,22 +119,7 @@ void havok_initialize_for_new_map()
 	match_assert(THIS_FILE, 139, g_world);
 
 	match_assert(THIS_FILE, 143, !g_debugger);
-#if 0
-	if (g_havok_debug_mode != _havok_debug_mode_none)
-	{
-		g_debugger = hkVisualDebugger::create(g_world);
-		match_assert(THIS_FILE, 147, g_debugger);
-
-		if (g_havok_debug_mode == _havok_debug_mode_movie)
-		{
-			g_debugger->capture("test.hkm");
-		}
-		if (g_havok_debug_mode == _havok_debug_mode_network)
-		{
-			g_debugger->serve();
-		}
-	}
-#endif
+	havok_debug_initialize_for_new_map();
 
 	hkAgentRegisterUtil::registerAllAgents(g_world->getCollisionDispatcher());
 
@@ -146,15 +134,9 @@ void havok_dispose_from_old_map()
 {
 	g_object_indices.clearAndDeallocate();
 
-#if 0
-	if (g_debugger)
-	{
-		delete g_debugger;
-		g_debugger = NULL;
-	}
-#endif
+	havok_debug_dispose_from_old_map();
 
-	if (g_world)
+	if (g_world != NULL)
 	{
 		g_world->removeReference();
 		g_world = NULL;
@@ -336,16 +318,16 @@ void havok_update(real dt)
 					hkMatrix3 inertia;
 					real_vector3d direction;
 
-					_random_vector_in_cone3d(get_global_local_random_seed_address(), THIS_FILE, 395, global_up3d, 0.0f, 0.25f * _pi, &direction);
+					_random_vector_in_cone3d(get_global_local_random_seed_address(), THIS_FILE, 370, global_up3d, 0.0f, 0.25f * _pi, &direction);
 					hkVector4_from_real_vector3d(&linear_impulse, &direction);
 					real mass = entity->getMass();
-					linear_impulse.mul4(_random_range(get_global_random_seed_address(), THIS_FILE, 397, 4, 8) * mass);
+					linear_impulse.mul4(_random_range(get_global_random_seed_address(), THIS_FILE, 372, 4, 8) * mass);
 					entity->applyLinearImpulse(linear_impulse);
 
-					_random_direction3d(get_global_local_random_seed_address(), THIS_FILE, 400, &direction);
+					_random_direction3d(get_global_local_random_seed_address(), THIS_FILE, 375, &direction);
 					hkVector4_from_real_vector3d(&angular_impulse, &direction);
 					entity->getInertiaWorld(inertia);
-					angular_impulse.mul4(_random_range(get_global_random_seed_address(), THIS_FILE, 403, 0, 0));
+					angular_impulse.mul4(_random_range(get_global_random_seed_address(), THIS_FILE, 378, 0, 0));
 					angular_impulse.setMul3(inertia, angular_impulse);
 					entity->applyAngularImpulse(angular_impulse);
 				}
@@ -363,7 +345,9 @@ void havok_update(real dt)
 		_control87(_CW_DEFAULT, _MCW_EM);
 
 		g_world->stepDeltaTime(0.5f * dt);
+		havok_debug_update();
 		g_world->stepDeltaTime(0.5f * dt);
+		havok_debug_update();
 
 		_clearfp();
 		real_math_reset_precision();

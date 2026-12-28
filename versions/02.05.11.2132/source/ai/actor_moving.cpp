@@ -1485,11 +1485,14 @@ bool actor_path_refresh(long actor_index, bool new_destination, path_state *cach
 	}
 	else if (actor->control.path.destination_orders.destination_type == _destination_none ||
 		actor->control.path.destination_orders.destination_type == _destination_halt ||
-		(actor->control.path.destination_orders.destination_type == _destination_firing_position && actor->firing_positions.moved_away_from_firing_position) ||
-		actor->orders.move.scripted_disallow_movement)
+		(actor->control.path.destination_orders.destination_type == _destination_firing_position && actor->firing_positions.moved_away_from_firing_position))
 	{
 		actor_path_clear(actor_index);
-		return success;
+	}
+	else if (actor->orders.move.scripted_disallow_movement)
+	{
+		success = true;
+		actor_path_clear(actor_index);
 	}
 	else
 	{
