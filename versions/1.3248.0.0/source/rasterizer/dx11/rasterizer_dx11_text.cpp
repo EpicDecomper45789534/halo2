@@ -12,9 +12,14 @@
 #include "rasterizer/xbox/rasterizer_xbox_debug.h"
 #include "rasterizer/xbox/rasterizer_xbox_main.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
+#include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
+#include "rasterizer/rasterizer_vertex_definitions.h"
+#include "rasterizer/dx9/rasterizer_dx9_vertex_shaders.h"
+#include "rasterizer_dx11_constants.h"
 #include "rasterizer_dx11_context.h"
 #include "text/host_font.h"
 #undef memcpy
+#undef memset
 
 #define global_d3d_device (*rasterizer_get_device_address())
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\rasterizer\\dx11\\rasterizer_dx11_text.cpp"
@@ -30,6 +35,14 @@ enum
 	_shader_text_default_text= 0,
 	_shader_text_box,
 	NUMBER_OF_TEXT_SHADERS
+};
+
+enum
+{
+	VSH_CONSTANTS__SCREENPROJ_START_INDEX = 177,
+	VSH_CONSTANTS__SCREENPROJ_COUNT = 5,
+	VSH_CONSTANTS__SCREENPROJ2_START_INDEX = 182,
+	VSH_CONSTANTS__SCREENPROJ2_COUNT = 6
 };
 
 struct s_rasterizer_dx11_text_globals
@@ -173,6 +186,43 @@ void rasterizer_text_end(void)
 		rasterizer_dx11_text_globals.restart_debug_rendering= false;
 	}
 	rasterizer_restore_screen_projection();
+}
+
+void rasterizer_screen_box_begin(void)
+{
+	rasterizer_shader_submit_reset();
+	rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
+	rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
+	rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
+	rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
+	rasterizer_submit_renderstate(D3DRS_ZENABLE, FALSE);
+	rasterizer_submit_renderstate(D3DRS_DEPTHBIAS, 0);
+	rasterizer_submit_renderstate(D3DRS_CULLMODE, D3DCULL_NONE);
+
+	{
+		short viewport_width= global_window_parameters.camera.viewport_bounds.x1 - global_window_parameters.camera.viewport_bounds.x0;
+		short viewport_height= global_window_parameters.camera.viewport_bounds.y1 - global_window_parameters.camera.viewport_bounds.y0;
+		real_vector2d geometry_offset= { 0.0f, 0.0f };
+		__declspec(align(4)) real_vector4d vsh_constants__screenproj[VSH_CONSTANTS__SCREENPROJ_COUNT]=
+		{
+			{ 2.0f / viewport_width, 0.0f, 0.0f, -1.0f - 1.0f / viewport_width + geometry_offset.i },
+			{ 0.0f, -2.0f / viewport_height, 0.0f, 1.0f + 1.0f / viewport_height + geometry_offset.j },
+			{ 0.0f, 0.0f, 0.0f, 0.5f },
+			{ 0.0f, 0.0f, 0.0f, 1.0f },
+			{ 1.0f, 1.0f, 0.0f, 1.0f }
+		};
+		real vsh_constants__screenproj2[VSH_CONSTANTS__SCREENPROJ2_COUNT][4];
+
+		memset(vsh_constants__screenproj2, 0, sizeof(vsh_constants__screenproj2));
+		g_vertex_shader_constants.set(VSH_CONSTANTS__SCREENPROJ_START_INDEX, vsh_constants__screenproj, VSH_CONSTANTS__SCREENPROJ_COUNT);
+		g_vertex_shader_constants.set(VSH_CONSTANTS__SCREENPROJ2_START_INDEX, vsh_constants__screenproj2, VSH_CONSTANTS__SCREENPROJ2_COUNT);
+	}
+
+	rasterizer_get_context()->PSSetShader(text_pixel_shaders[_shader_text_box], NULL, 0);
+
+	rasterizer_submit_hardcoded_vertex_shader(_vertex_shader_screen);
+	rasterizer_submit_vertex_declaration(_rasterizer_vertex_declaration_dynamic_screen);
+	rasterizer_submit_stream_and_declaration_flush();
 }
 
 void rasterizer_screen_box_draw(rectangle2d const *box, real_argb_color const *color)

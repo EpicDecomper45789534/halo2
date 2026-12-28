@@ -335,6 +335,12 @@ short compress_real_to_int16_clamp(
 	return (short)real_to_long_floor(PIN(z, -1.0f, 1.0f)*32767.5f);
 }
 
+real uncompress_int8_to_real(
+	byte i)
+{
+	return i/255.0f;
+}
+
 real uncompress_int16_to_real(
 	short i)
 {

@@ -105,6 +105,9 @@ private:
 	byte m_unknown1a5[3];
 	c_hash_table<ID3D11InputLayout *, s_submitted_declaration> m_vertex_declarations;
 };
+
+/* nothing calls it, all uses are inlined */
+template bool c_hash_table<ID3D11InputLayout *, s_submitted_declaration>::add(s_submitted_declaration const *, ID3D11InputLayout *const *);
 static_assert(sizeof(c_gpu_frontend) == 0x1b0, "GPU frontend size");
 
 struct s_submit_globals

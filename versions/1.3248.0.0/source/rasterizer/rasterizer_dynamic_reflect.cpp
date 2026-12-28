@@ -33,7 +33,7 @@ static void rasterizer_dynamic_reflect_copy_face(long face);
 static bool dynamic_reflect_rendering_enabled;
 static bool dynamic_reflect_filtering_enabled;
 static real_point3d dynamic_reflect_camera_position;
-static long dynamic_reflect_camera_object_index;
+long dynamic_reflect_camera_object_index;
 
 /* ---------- public code */
 
@@ -43,9 +43,56 @@ void rasterizer_dynamic_reflect_set_state(bool rendering_enabled, bool filtering
 	dynamic_reflect_filtering_enabled = filtering_enabled;
 }
 
+bool rasterizer_dynamic_reflect_rendering_enabled(void)
+{
+	return dynamic_reflect_rendering_enabled;
+}
+
+bool rasterizer_dynamic_reflect_filtering_enabled(void)
+{
+	return dynamic_reflect_filtering_enabled;
+}
+
+void rasterizer_dynamic_reflect_find_camera_position(void)
+{
+	c_object_iterator<object_datum> iterator;
+
+	rasterizer_dynamic_reflect_clear_camera_position();
+
+	iterator.begin(NONE, 0);
+	while (iterator.next())
+	{
+		object_marker marker;
+		short marker_count = object_get_markers_by_string_id(iterator.get_index(), _string_id_dynamic_source, &marker, 1);
+		if (marker_count)
+		{
+			dynamic_reflect_camera_position = marker.matrix.position;
+			dynamic_reflect_camera_object_index = iterator.get_index();
+		}
+	}
+
+	if (dynamic_reflect_camera_object_index == NONE)
+	{
+		set_real_point3d(&dynamic_reflect_camera_position, 12.24f, 11.38f, 15.81f);
+	}
+}
+
+void rasterizer_dynamic_reflect_clear_camera_position(void)
+{
+	dynamic_reflect_camera_position = *global_origin3d;
+	dynamic_reflect_camera_object_index = NONE;
+}
+
 long rasterizer_dynamic_reflect_get_camera_object(void)
 {
 	return dynamic_reflect_camera_object_index;
+}
+
+bool rasterizer_dynamic_reflect_initialize(void)
+{
+	rasterizer_dynamic_reflect_clear_camera_position();
+
+	return true;
 }
 
 void rasterizer_dynamic_reflect_begin_face(long face, long face_size, real_point3d const *position, render_camera *camera)
@@ -104,6 +151,14 @@ void rasterizer_dynamic_reflect_begin_face(long face, long face_size, real_point
 	}
 }
 
+void rasterizer_dynamic_reflect_end_face(long face)
+{
+	rasterizer_dynamic_reflect_copy_face(face);
+}
+
 /* ---------- private code */
 
 /* 2004 copied the primary render target into the face of the cube map here */
+static void rasterizer_dynamic_reflect_copy_face(long face)
+{
+}

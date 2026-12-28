@@ -2636,6 +2636,7 @@
 # 1811fff60 ?rasterizer_draw_string by 28 callers including ai_debug_string and render_title
 # 181200ec0 ?rasterizer_interface_draw by render_frame_pregame at 180f23750
 # 1812011e0 ?rasterizer_screen_box_end by game_engine_render_ui and game_engine_rasterize_in_game_score
+# 181202650 ?add by its place among the members of rasterizer_dx11_submit.cpp
 # 181206150 ?rasterizer_debug_cached_type_begin by render_debug_cache_draw at 180f1d820
 # 181206160 ?rasterizer_debug_cached_type_end by render_debug_cache_draw at 180f1d820
 # 181208030 ?rasterizer_cinematics_dispose_from_old_map by rasterizer_dispose_from_old_map at 181200b50
@@ -2650,7 +2651,15 @@
 # 181209f20 ?rasterizer_profile_query_gpu_shader_time by the order of the names between rasterizer_profile_pushbuffer_check and rasterizer_profile_query_gpu_time
 # 181209f30 ?rasterizer_profile_query_gpu_shader_times by the order of the names between rasterizer_profile_pushbuffer_check and rasterizer_profile_query_gpu_time
 # 18120a6e0 ?rasterizer_profile_set_shader_dirty_flag by rasterizer_profile_globals.shaders_dirty
+# 18120ea00 ?rasterizer_fog_amazing_incredible_shit by its place in front of rasterizer_fog_dispose
 # 1812103f0 ?bitmap_byte_swap_pixels by the alphabetical order of the functions of its object
+# 1812155a0 ?add by its place in front of compare_transparent_nodes
+# 181215750 ?created by its place behind compare_transparent_nodes
+# 181215760 ?find by its place in front of rasterizer_submit_transparent_dynamic_geometry
+# 181216510 ?reset by its place behind rasterizer_transparent_geometry_stop
+# 181219130 ?rasterizer_dynamic_reflect_end_face by its place between clear_camera_position and filtering_enabled
+# 181219140 ?rasterizer_dynamic_reflect_filtering_enabled by dynamic_reflect_filtering_enabled
+# 1812192c0 ?rasterizer_dynamic_reflect_rendering_enabled by dynamic_reflect_rendering_enabled
 # 18121c4d0 ?rasterizer_widget_end by floater_render_immediate and rasterizer_light_volume_draw_sprites
 # 18121d100 ?$particle_vertex_write by entry 0 of the table of the vertex writers at 181cea470
 # 18121d1b0 ?$particle_vertex_write by entry 1 of the table of the vertex writers at 181cea470
@@ -2661,6 +2670,7 @@
 # 1812201b0 ?rasterizer_memory_flush_cache by rasterizer_transparent_geometry_nodes_begin at 181241760
 # 181220d70 ?rasterizer_occlusion_get_count by g_rasterizer_occlusion_globals.occlusion_count
 # 181221380 ?rasterizer_occlusion_is_first_person by rasterizer_lens_flare_draw_func, which compares it with global_rasterizer_state.first_person
+# 181231eb0 ?uncompress_int8_to_real by its place behind uncompress_int32_to_real_vector3d
 # 18123ba10 ?rasterizer_bitmap_write_native_pixels by bitmap_write_pixels_to_buffer and its position between the functions of rasterizer_dx11_bitmaps.cpp
 # 1812404b0 ?rasterizer_xbox_bitmap_rebuild_hardware_format by the order of the names between rasterizer_xbox_bitmap_get_pixel_data_size and rasterizer_xbox_bitmap_size_get_max_mipmap_count
 # 181241790 ?rasterizer_transparent_geometry_nodes_end by rasterizer_transparent_geometry_draw and rasterizer_transparent_geometry_draw_unsorted
@@ -5757,9 +5767,9 @@
 180c79410   14 main/main.cpp ?main_debug_flag_set@@YAXJ_N@Z
 180c79420   24 main/console.cpp ??0s_status_string@@QEAA@XZ
 180c79440   24 main/console.cpp ??1c_pix_scope_event@@QEAA@XZ
-180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79440    - f ??1c_render_light_profile_scope@@QEAA@XZ
 180c79440    - f ??1c_render_profile_scope@@QEAA@XZ
+180c79440    - f ??1c_mcc_pix_event@@QEAA@XZ
 180c79460  217 main/console.cpp ?append_print@?$c_static_string@$0EAA@@@QEAAPEBDPEBDZZ
 180c79540    5 main/console.cpp ?console_clear@@YAXXZ
 180c79550   62 main/console.cpp ?console_close@@YAXXZ
@@ -23738,6 +23748,7 @@
 1812023a0  459 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_submit_shaders@@YAXJJJJJ@Z
 181202570   80 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_temporary_fastpath_new@@YAJJJJJJ@Z
 1812025c0   69 rasterizer/dx11/rasterizer_dx11_dynamic_geometry.cpp ?rasterizer_dynamic_geometry_unlock_vertex_buffer@@YAXJ@Z
+181202650    8 rasterizer/dx11/rasterizer_dx11_submit.cpp ?add@?$c_hash_table@PEAUID3D11InputLayout@@Us_submitted_declaration@@@@QEAA_NPEBUs_submitted_declaration@@PEBQEAUID3D11InputLayout@@@Z
 1812027a0 1278 rasterizer/dx11/rasterizer_dx11_submit.cpp ?build_declaration@c_gpu_frontend@@AEAAXPEAUs_vertex_elements@@@Z
 181202ca0  334 rasterizer/dx11/rasterizer_dx11_submit.cpp ?clear_streams@c_gpu_frontend@@AEAAXXZ
 181202e20    - f ?get_shader_bytecode@c_gpu_frontend@@AEAAXJKPEAPEBXPEAJ1@Z
@@ -23941,6 +23952,7 @@
 18120e7b0  333 rasterizer/rasterizer_lens_flares.cpp ?rasterizer_lens_flares_submit_occlusion_tests@@YAXXZ
 18120e900  118 rasterizer/rasterizer_lens_flares.cpp ?rasterizer_sun_glows_draw@@YAJJ@Z
 18120e980  118 rasterizer/rasterizer_lens_flares.cpp ?rasterizer_sun_glows_occlude@@YAJJ@Z
+18120ea00    3 rasterizer/rasterizer_fog.cpp ?rasterizer_fog_amazing_incredible_shit@@YA_NPEBXMMJ_N11PEAM@Z
 18120ea10   77 rasterizer/rasterizer_fog.cpp ?rasterizer_fog_dispose@@YA_NXZ
 18120ea60  205 rasterizer/rasterizer_fog.cpp ?rasterizer_fog_initialize@@YA_NXZ
 18120eb30  111 rasterizer/rasterizer_fog.cpp ?rasterizer_fog_set_pixel_shader@@YA_NJ@Z
@@ -24015,7 +24027,10 @@
 181215520   42 rasterizer/rasterizer_debug.cpp ?rasterizer_test_screen_off@@YAXXZ
 181215550   23 rasterizer/rasterizer_debug.cpp ?rasterizer_test_screen_set@@YAXJMM@Z
 181215570   47 rasterizer/rasterizer_debug.cpp ?rasterizer_test_screen_supablur_set@@YAXMMMMM@Z
+1812155a0    8 rasterizer/rasterizer_transparent_geometry.cpp ?add@?$c_hash_table@Ureal_plane3d@@Us_transparent_plane@@@@QEAA_NPEBUs_transparent_plane@@PEBUreal_plane3d@@@Z
 1812155b0  405 rasterizer/rasterizer_transparent_geometry.cpp ?compare_transparent_nodes@@YA_NFFPEBX@Z
+181215750    8 rasterizer/rasterizer_transparent_geometry.cpp ?created@?$c_hash_table@Ureal_plane3d@@Us_transparent_plane@@@@QEAA_NXZ
+181215760    8 rasterizer/rasterizer_transparent_geometry.cpp ?find@?$c_hash_table@Ureal_plane3d@@Us_transparent_plane@@@@QEAAPEBUs_transparent_plane@@PEBU2@PEAUreal_plane3d@@@Z
 181215770  635 rasterizer/rasterizer_transparent_geometry.cpp ?rasterizer_submit_transparent_dynamic_geometry@@YA_NP6AXPEAE@ZP6A_NPEAXK2@Z1JJJJ2JPEBTreal_point3d@@PEBD@Z
 1812159f0  672 rasterizer/rasterizer_transparent_geometry.cpp ?rasterizer_submit_transparent_geometry@@YA_NP6AXPEAE@ZPEAXJPEBTreal_point3d@@PEBD@Z
 181215c90  107 rasterizer/rasterizer_transparent_geometry.cpp ?rasterizer_transparent_geometry_begin@@YAXXZ
@@ -24033,17 +24048,33 @@
 1812164e0   10 rasterizer/rasterizer_transparent_geometry.cpp ?rasterizer_transparent_geometry_nodes_clear@@YAXXZ
 1812164f0   16 rasterizer/rasterizer_transparent_geometry.cpp ?rasterizer_transparent_geometry_reset@@YAXXZ
 181216500    3 rasterizer/rasterizer_transparent_geometry.cpp ?rasterizer_transparent_geometry_stop@@YAXXZ
+181216510    8 rasterizer/rasterizer_transparent_geometry.cpp ?reset@?$c_hash_table@Ureal_plane3d@@Us_transparent_plane@@@@QEAAXXZ
 181216520   47 rasterizer/rasterizer_transparent_geometry.cpp ?transparent_plane_hash_table_compare_function@@YA_NPEBX0@Z
 181216550   38 rasterizer/rasterizer_transparent_geometry.cpp ?transparent_plane_hash_table_hash_function@@YAKPEBX@Z
+181216580  328 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_fog_apply_get_register@@YA_NJPEBTreal_rectangle2d@@PEBTreal_point2d@@PEATreal_vector4d@@PEAX@Z
+1812166d0    - f ?rasterizer_fog_apply_setup@@YA_NPEAX@Z
 181216b20   63 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_fog_apply_sky_only_get_register@@YA_NJPEBTreal_rectangle2d@@PEBTreal_point2d@@PEATreal_vector4d@@PEAX@Z
+181216b60  489 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_fog_apply_sky_only_setup@@YA_NPEAX@Z
+181216d50  175 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_fog_draw_fullscreen_atmospheric_fog@@YAXXZ
+181216e00  239 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_fog_draw_fullscreen_patchy_fog@@YAX_N0@Z
 181216ef0  750 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_fog_scene_begin@@YAXPEBUs_render_fog@@PEBTreal_point3d@@PEBTreal_vector3d@@@Z
+1812171e0   92 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_patchy_fog_apply_from_stencil_get_register@@YA_NJPEBTreal_rectangle2d@@PEBTreal_point2d@@PEATreal_vector4d@@PEAX@Z
+181217240  369 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_patchy_fog_apply_from_stencil_setup@@YA_NPEAX@Z
+1812173c0  275 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_patchy_fog_apply_get_register@@YA_NJPEBTreal_rectangle2d@@PEBTreal_point2d@@PEATreal_vector4d@@PEAX@Z
+1812174e0 1049 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_patchy_fog_apply_setup@@YA_NPEAX@Z
 181217900 3316 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_patchy_fog_begin@@YAXXZ
 181218600  284 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_patchy_fog_composite_get_register@@YA_NJPEBTreal_rectangle2d@@PEBTreal_point2d@@PEATreal_vector4d@@PEAX@Z
+181218720    - f ?rasterizer_patchy_fog_composite_setup@@YA_NPEAX@Z
 1812189a0 1075 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_patchy_fog_wind_update@@YAMJMPEATreal_vector3d@@@Z
 181218de0  199 rasterizer/dx11/rasterizer_dx11_fog.cpp ?rasterizer_planar_fog_setup@@YAX_N@Z
 181218eb0  580 rasterizer/rasterizer_dynamic_reflect.cpp ?rasterizer_dynamic_reflect_begin_face@@YAXJJPEBTreal_point3d@@PEAUrender_camera@@@Z
+181219100   39 rasterizer/rasterizer_dynamic_reflect.cpp ?rasterizer_dynamic_reflect_clear_camera_position@@YAXXZ
+181219130    3 rasterizer/rasterizer_dynamic_reflect.cpp ?rasterizer_dynamic_reflect_end_face@@YAXJ@Z
+181219140    8 rasterizer/rasterizer_dynamic_reflect.cpp ?rasterizer_dynamic_reflect_filtering_enabled@@YA_NXZ
+181219150  295 rasterizer/rasterizer_dynamic_reflect.cpp ?rasterizer_dynamic_reflect_find_camera_position@@YAXXZ
 181219280    7 rasterizer/rasterizer_dynamic_reflect.cpp ?rasterizer_dynamic_reflect_get_camera_object@@YAJXZ
-181219290    - f ?rasterizer_dynamic_reflect_initialize@@YA_NXZ
+181219290   41 rasterizer/rasterizer_dynamic_reflect.cpp ?rasterizer_dynamic_reflect_initialize@@YA_NXZ
+1812192c0    8 rasterizer/rasterizer_dynamic_reflect.cpp ?rasterizer_dynamic_reflect_rendering_enabled@@YA_NXZ
 1812192d0   13 rasterizer/rasterizer_dynamic_reflect.cpp ?rasterizer_dynamic_reflect_set_state@@YAX_N0@Z
 1812192e0 1971 rasterizer/dx11/rasterizer_dx11_porn_dof.cpp ?rasterizer_bloom@@YAXMMMMM_N0@Z
 181219aa0  104 rasterizer/dx11/rasterizer_dx11_porn_dof.cpp ?rasterizer_bloom_override_blur_amount@@YAXM@Z
@@ -24239,6 +24270,7 @@
 181231d10  148 rasterizer/rasterizer_vertex_definitions.cpp ?rasterizer_vertex_write_skip_bytes@@YAXPEBUrasterizer_vertex_register_mapping@@PEAPEAX@Z
 181231db0   31 rasterizer/rasterizer_vertex_definitions.cpp ?uncompress_int16_to_real@@YAMF@Z
 181231dd0  212 rasterizer/rasterizer_vertex_definitions.cpp ?uncompress_int32_to_real_vector3d@@YAXKPEATreal_vector3d@@@Z
+181231eb0   19 rasterizer/rasterizer_vertex_definitions.cpp ?uncompress_int8_to_real@@YAME@Z
 181231ed0  809 bitmaps/bitmap_utilities.cpp ?bitmap_2d_alpha_bleed@@YAXPEAUbitmap_data@@F@Z
 181232200  736 bitmaps/bitmap_utilities.cpp ?bitmap_2d_compress_to_mipmap@@YAXPEBUbitmap_data@@PEAU1@FPEBK@Z
 1812324e0 2089 bitmaps/bitmap_utilities.cpp ?bitmap_2d_height_map@@YAXPEAUbitmap_data@@_N1MJ1@Z
@@ -24319,7 +24351,8 @@
 18123dde0 2572 rasterizer/rasterizer_shaders.cpp ?rasterizer_get_shader_color_extern@@YAXJPEATreal_rgb_color@@@Z
 18123e7f0  348 rasterizer/rasterizer_shaders.cpp ?rasterizer_get_shader_switch_extern@@YAJJK@Z
 18123e950  936 rasterizer/rasterizer_shaders.cpp ?rasterizer_get_shader_value_extern@@YAMJ@Z
-18123eda0    - f ??0c_rasterizer_autoexposure_settings@@QEAA@XZ
+18123eda0   45 rasterizer/dx11/rasterizer_dx11_autoexposure.cpp ??0c_rasterizer_autoexposure_settings@@QEAA@XZ
+18123edd0   37 rasterizer/dx11/rasterizer_dx11_autoexposure.cpp ?reset_to_default_state@c_rasterizer_autoexposure_settings@@QEAAXXZ
 18123ee00 1029 rasterizer/dx11/rasterizer_dx11_lens_flares.cpp ?rasterizer_sun_glow_convolve@@YAFFFF@Z
 18123f210 3040 rasterizer/dx11/rasterizer_dx11_lens_flares.cpp ?rasterizer_sun_glow_draw@@YAJJPEBTreal_point3d@@J@Z
 18123fdf0  648 rasterizer/dx11/rasterizer_dx11_lens_flares.cpp ?rasterizer_sun_glow_occlude@@YAJJPEBTreal_point3d@@J@Z
@@ -44321,6 +44354,8 @@
 181910ef0    - d ??_C@_0BN@CMOLGNNG@out_perpendicular_brightness@
 181910f10    - d ??_C@_0BC@LDACEADF@out_parallel_tint@
 181910f28    - d ??_C@_0BI@DOLIBGHH@out_parallel_brightness@
+181911010    - d ??_C@_0L@IFJLOOAC@patchy?5fog@
+181911020    - d ??_C@_0BA@KLFLHCHL@atmospheric?5fog@
 181911350    - d ??_C@_0EJ@HKIMMDPC@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1819113a0    - d ??_C@_0ID@GBAMHHKJ@rasterizer_profile_globals?4fram@
 181911430    - d ??_C@_0EH@IKBFHDOK@pushbuffer_layer?$DO?$DN0?5?$CG?$CG?5pushbuff@
@@ -44529,6 +44564,9 @@
 18191ecc0    - d ??_C@_0FB@GPBAJCPG@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 18191ed20    - d ??_C@_0FD@BFGMEMDD@face_size?$DM?$DNrasterizer_globals?4s@
 18191ed80    - d ??_C@_0FD@FKCHCNKN@face_size?$DM?$DNrasterizer_globals?4s@
+18191edd4    - d __real@4136147b
+18191edd8    - d __real@4143d70a
+18191eddc    - d __real@417cf5c3
 181922528    - d ?rasterizer_porn_dof_length@@3QB_KB
 181922560    - d ??_C@_0FE@LIHBOJFJ@c?3?2mcc?2main?2h2?2prjh2a2?2original@
 1819225b8    - d ??_C@_0BM@IFHMFBCM@g_rasterizer_bloom_override@
@@ -51166,6 +51204,8 @@
 183ed4938    - d ?transparent_plane_hash_table@@3V?$c_hash_table@Ureal_plane3d@@Us_transparent_plane@@@@A
 183ed4940    - d ?rasterizer_transparent_globals@@3Us_rasterizer_transparent_globals@@A
 183ed4960    - d ?patchy_fog_globals@@3Us_patchy_fog_globals@@A
+183ed4d00    - d ?patchy_fog_composite@@3_NA
+183ed4d01    - d ?patchy_fog_from_stencil@@3_NA
 183ed4d02    - d ?error_reported@?HA@??rasterizer_patchy_fog_begin@@YAXXZ@4_NA
 183ed4d08    - d ?dynamic_reflect_rendering_enabled@@3_NA
 183ed4d09    - d ?dynamic_reflect_filtering_enabled@@3_NA
