@@ -2335,6 +2335,76 @@ void scripted_object_function_set(long function_index, real value)
 	}
 }
 
+bool object_get_function_value(long object_index, string_id function_name, real *out_function_magnitude)
+{
+	bool active = false;
+
+	match_assert(THIS_FILE, 4521, out_function_magnitude!=NULL);
+
+	*out_function_magnitude = 0.0f;
+
+	if (object_scripting_get_function_variable(object_index, function_name, out_function_magnitude))
+	{
+		active = true;
+	}
+	else if (function_name == _string_id_empty_string || function_name == _string_id_one)
+	{
+		active = true;
+		*out_function_magnitude = 1.0f;
+	}
+	else if (function_name == _string_id_zero)
+	{
+		active = false;
+		*out_function_magnitude = 0.0f;
+	}
+	else if (object_index != NONE)
+	{
+		bool handled = object_type_compute_function_value(object_index, function_name, out_function_magnitude, &active);
+		bool function_found = handled;
+
+		if (!handled)
+		{
+			object_datum *object = object_get(object_index);
+			struct object_definition const *object_definition = (struct object_definition *)tag_get(OBJECT_DEFINITION_TAG, object->definition_index);
+			match_assert(THIS_FILE, 4549, object_definition);
+
+			for (long function_index = 0; function_index < object_definition->object.functions.count; function_index++)
+			{
+				s_object_function_definition *function = TAG_BLOCK_GET_ELEMENT(&object_definition->object.functions, function_index, s_object_function_definition);
+
+				if (function->export_name == function_name)
+				{
+					active = object_function_get_function_value(object_index, function, out_function_magnitude);
+					handled = true;
+				}
+			}
+
+			if (!handled && object->object.flags.test(_object_created_with_parent_bit) && object->object.parent_object_index != NONE)
+			{
+				active = object_get_function_value(object->object.parent_object_index, function_name, out_function_magnitude);
+				handled = true;
+			}
+
+			function_found = handled;
+		}
+
+		if (!function_found)
+		{
+			if (function_name != _string_id_0)
+			{
+				object_datum *object = object_get(object_index);
+
+				status_printf("object %s failed to find function %s", tag_name_strip_path(tag_get_name(object->definition_index)), string_id_get_string_const(function_name));
+			}
+
+			active = false;
+			*out_function_magnitude = 0.0f;
+		}
+	}
+
+	return active;
+}
+
 bool object_function_get_function_value(long object_index, s_object_function_definition *function, real *out_function_magnitude)
 {
 	bool active = false;
@@ -6672,6 +6742,7 @@ static void object_compute_node_matrices_non_recursive(long object_index)
 	real_orientation *node_orientations;
 	bool matrices_computed = false;
 	bool animate_nodes = true;
+	/* nothing of the block that it guards is left in the program, but without it the compiler chooses other registers */
 	static bool const skip_render_only_nodes = false;
 	real_orientation scratch_node_orientations[MAXIMUM_NODES_PER_MODEL];
 
