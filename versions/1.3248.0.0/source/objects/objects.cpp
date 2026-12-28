@@ -370,7 +370,7 @@ static void object_compute_origin_matrix(long object_index, real_point3d const *
 static void attachments_new(long object_index);
 static void attachments_delete(long object_index);
 static void cluster_build_object_payload(long object_index, s_object_cluster_payload *payload);
-void object_add_to_list(long *first_object_reference, long object_index);
+static void object_add_to_list(long *first_object_reference, long object_index);
 static void object_choose_initial_permutation(long object_index, long disabled_regions);
 static void object_model_state_changed(long object_index, long old_region_count, char const *old_region_permutation_indices);
 static void object_name_list_allocate(void);
@@ -1699,6 +1699,140 @@ void object_align_marker_to_matrix(long object_index, object_marker const *child
 
 		object_prepare_axis_vectors(object_index, &new_forward, &new_up);
 		object_set_position_internal(object_index, &final_matrix.position, &new_forward, &new_up, NULL, true, true, false, false);
+	}
+}
+
+/* the name is ours */
+static bool object_attachment_is_valid(object_datum const *child_object, long child_object_index, long parent_object_index)
+{
+	bool valid_attach = true;
+
+	if (child_object->object.parent_object_index != NONE || child_object->object.next_object_index != NONE)
+	{
+		match_vassert(THIS_FILE, 3282, child_object->object.parent_object_index == NONE, "cannot attach an object that is already a child");
+		match_vassert(THIS_FILE, 3283, child_object->object.next_object_index == NONE, "cannot attach an object that is already part of a sibling chain");
+		valid_attach = false;
+	}
+
+	if (TEST_BIT(_object_mask_item, child_object->object.object_identifier.get_type()))
+	{
+		item_datum const *child_item = (item_datum const *)child_object;
+
+		if (child_item->item.flags.test(_item_in_unit_inventory_bit) && child_item->item.inventory_unit_index != parent_object_index)
+		{
+			match_vassert(THIS_FILE, 3295, child_item->item.inventory_unit_index == parent_object_index, "cannot attach an item that is in some other object's inventory");
+			valid_attach = false;
+		}
+	}
+
+	for (long object_index = parent_object_index; object_index != NONE;)
+	{
+		object_datum const *object = object_get(object_index);
+
+		if (object_index == child_object_index)
+		{
+			valid_attach = false;
+			break;
+		}
+
+		object_index = object->object.parent_object_index;
+	}
+
+	return valid_attach;
+}
+
+void object_attach_to_node(long parent_object_index, long child_object_index, short parent_node_index)
+{
+	object_datum *child_object = object_get(child_object_index);
+	bool valid_attach = object_attachment_is_valid(child_object, child_object_index, parent_object_index);
+
+	match_vassert(THIS_FILE, 3317, valid_attach, "cannot attach an object to one of its children");
+
+	if (valid_attach)
+	{
+		object_header_datum *child_object_header = object_header_get(child_object_index);
+		object_datum *parent_object = object_get(parent_object_index);
+		real_matrix4x3 const *parent_node_matrix;
+		bool child_requires_motion = TEST_BIT(child_object_header->flags, _object_header_requires_motion_bit);
+
+		if (child_object->object.flags.test(_object_in_limbo_bit))
+		{
+			object_set_in_limbo(child_object_index, false);
+		}
+
+		object_deactivate(child_object_index);
+
+		if (child_object->object.flags.test(_object_connected_to_map_bit))
+		{
+			object_disconnect_from_map(child_object_index);
+		}
+
+		if (child_object->object.physics_flags.test(_object_connected_to_physics_bit) &&
+			!TEST_MASK(FLAG(child_object_header->type), _object_mask_machine))
+		{
+			object_disconnect_from_physics(child_object_index);
+		}
+
+		match_assert(THIS_FILE, 3352, !TEST_FLAG(child_object->object.flags, _object_in_limbo_bit));
+		match_assert(THIS_FILE, 3353, !TEST_FLAG(child_object->object.flags, _object_connected_to_map_bit));
+		match_assert(THIS_FILE, 3354, !TEST_BIT(child_object_header->flags, _object_header_active_bit));
+		match_assert(THIS_FILE, 3355, !TEST_BIT(child_object_header->flags, _object_header_requires_motion_bit));
+
+		parent_node_matrix = object_get_node_matrix(parent_object_index, parent_node_index);
+		child_object->object.parent_object_index = parent_object_index;
+		child_object->object.parent_node_index = parent_node_index;
+		object_add_to_list(&parent_object->object.first_child_object_index, child_object_index);
+		SET_BIT(child_object_header->flags, _object_header_child_bit, true);
+		scenario_location_clear(&child_object->object.location);
+
+		{
+			real_matrix4x3 inverted_matrix;
+			real_point3d new_position;
+			real_vector3d new_forward;
+			real_vector3d new_up;
+
+			matrix4x3_inverse(parent_node_matrix, &inverted_matrix);
+			matrix4x3_transform_point(&inverted_matrix, &child_object->object.relative_position, &new_position);
+			matrix4x3_transform_normal(&inverted_matrix, &child_object->object.forward, &new_forward);
+			matrix4x3_transform_normal(&inverted_matrix, &child_object->object.up, &new_up);
+			object_prepare_axis_vectors(child_object_index, &new_forward, &new_up);
+			object_set_position_internal(child_object_index, &new_position, &new_forward, &new_up, NULL, true, true, false, false);
+		}
+
+		object_set_at_rest(child_object_index, true);
+
+		if (object_is_connected_to_map(parent_object_index))
+		{
+			object_connect_lights(child_object_index, false, true);
+		}
+
+		object_compute_node_matrices(child_object_index);
+		SET_BIT(child_object_header->flags, _object_header_do_not_update_bit, true);
+
+		{
+			long ultimate_parent_object_index = object_get_ultimate_parent(child_object_index);
+			object_header_datum const *ultimate_parent_header = object_header_get(ultimate_parent_object_index);
+
+			if (!TEST_BIT(ultimate_parent_header->flags, _object_header_active_bit) &&
+				ultimate_parent_header->cluster_index != NONE &&
+				BIT_VECTOR_TEST_FLAG(match_assert_return(THIS_FILE, 3416, game_get_cluster_activation()), ultimate_parent_header->cluster_index))
+			{
+				object_activate(ultimate_parent_object_index);
+			}
+
+			if (child_requires_motion && !TEST_BIT(ultimate_parent_header->flags, _object_header_requires_motion_bit))
+			{
+				object_set_requires_motion(ultimate_parent_object_index);
+			}
+		}
+
+		object_wake(parent_object_index);
+		object_wake(child_object_index);
+
+		if (child_object->object.havok_component_index == NONE)
+		{
+			havok_object_new_recursive(child_object_index);
+		}
 	}
 }
 
@@ -4016,6 +4150,27 @@ void object_set_initial_change_colors(long object_index, unsigned long change_co
 	}
 
 	render_object_update_change_colors(object_index, true);
+}
+
+static void object_add_to_list(long *first_object_reference, long object_index)
+{
+#ifdef DEBUG
+	long test_object_index = *first_object_reference;
+
+	while (test_object_index != NONE)
+	{
+		object_datum *test_object = object_get(test_object_index);
+
+		match_assert(THIS_FILE, 7899, test_object_index!=object_index);
+
+		test_object_index = test_object->object.next_object_index;
+	}
+#endif
+
+	object_datum *object = object_get(object_index);
+
+	object->object.next_object_index = *first_object_reference;
+	*first_object_reference = object_index;
 }
 
 static void object_remove_from_list(long *first_object_reference, long object_index)
