@@ -56,13 +56,13 @@ struct s_shader_submit_texture
 	long bitmap_group_index;
 	long bitmap_index;
 	long texture_extern;
-	real lod_bias;
 	unsigned long states[D3DTSS_MAX];
 };
 
 struct s_shader_submit_globals
 {
 	real_vector4d vertex_shader_constants[k_maximum_shader_submit_vertex_shader_constants];
+	byte unknown_c00[16];
 
 	/* What pixel_shader was copied from, or NULL. */
 	XBOX_D3DPixelShaderDef const *pixel_shader_data;
@@ -79,10 +79,21 @@ struct s_shader_submit_default_states
 	unsigned long texture_stage_states[k_maximum_shader_submit_textures][D3DTSS_MAX];
 };
 
+struct s_shader_submit_state_cache
+{
+	bool unknown_0;
+	bool unknown_1;
+	long unknown_4;
+	long unknown_8;
+	long unknown_c;
+	long unknown_10;
+};
+
 /* ---------- globals */
 
 static s_shader_submit_globals g_shader_submit_globals;
 static s_shader_submit_default_states g_shader_submit_default_states;
+static s_shader_submit_state_cache g_shader_submit_state_cache;
 
 /* ---------- public code */
 
@@ -944,6 +955,9 @@ void rasterizer_shader_submit_initialize(void)
 		}
 	}
 
+	g_shader_submit_state_cache.unknown_8 = NONE;
+	g_shader_submit_state_cache.unknown_c = NONE;
+	g_shader_submit_state_cache.unknown_10 = NONE;
 	g_shader_submit_globals.pixel_shader_data = NULL;
 
 	profile_function_exit(rasterizer_shader_submit_initialize);

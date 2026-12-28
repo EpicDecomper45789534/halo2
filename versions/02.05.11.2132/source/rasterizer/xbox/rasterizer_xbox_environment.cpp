@@ -60,7 +60,7 @@ enum
 /* the vertex shader of the lightmaps, by its index in the table of the ones that are written in assembly */
 enum
 {
-	_vertex_shader_lightmap_environment = 131
+	_vertex_shader_lightmap_environment = 132
 };
 
 enum
@@ -349,7 +349,7 @@ void environment_dpndnt_light_shader(void)
 	rasterizer_submit_renderstate(D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP);
 	rasterizer_submit_renderstate(D3DRS_STENCILPASS, D3DSTENCILOP_KEEP);
 	rasterizer_submit_renderstate(D3DRS_STENCILFUNC, D3DCMP_EQUAL);
-	rasterizer_submit_renderstate(D3DRS_STENCILREF, 128);
+	rasterizer_submit_renderstate(D3DRS_STENCILREF, 0);
 	rasterizer_submit_renderstate(D3DRS_STENCILMASK, 255);
 	rasterizer_submit_renderstate(D3DRS_STENCILWRITEMASK, 0);
 	rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
@@ -609,7 +609,6 @@ void environment_lightmaps_begin_pass(void)
 		rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
 		rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
 		rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
-		environment_lightmap_shader(true);
 	}
 }
 
@@ -708,7 +707,6 @@ void rasterizer_xbox_stencilshadow_draw_environment_bump(void)
 
 static void environment_bump_begin_pass(void)
 {
-	rasterizer_set_target(_rasterizer_target_bump_accumulate, 0, true);
 }
 
 static bool environment_bump_begin_cluster(structure_cluster const *cluster, structure_cluster_data const *cluster_data)
@@ -720,169 +718,7 @@ static bool environment_bump_begin_cluster(structure_cluster const *cluster, str
 
 static bool environment_bump_begin_material(structure_cluster const *cluster, structure_cluster_data const *cluster_data, geometry_part const *part)
 {
-	bool draw = false;
-	long shader_index;
-	long shader_index_new;
-
-	if (!geometry_part_type_is_shadow_only(part->type)
-		&& geometry_part_type_is_opaque(part->type)
-		&& get_the_fucking_shader(part->material_index, &shader_index, &shader_index_new))
-	{
-		if (rasterizer_shader_draw_geometry(shader_index_new, 0, false, 0, 0, NULL, NULL, 0))
-		{
-			/* the shader has drawn it */
-		}
-		else if (shader_index != NONE)
-		{
-			_shader_environment const *environment = &((shader_environment const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_environment))->environment;
-			bool use_anisotropy = stencilshadow_control.bump_aniso > 0 && !(environment->diffuse.bump_map_flags & FLAG(_shader_environment_bump_map_not_anisotropic_bit));
-
-			rasterizer_set_target(_rasterizer_target_bump_accumulate, 0, true);
-			rasterizer_submit_renderstate(D3DRS_CULLMODE, _cull_front);
-			rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
-			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, FALSE);
-			rasterizer_submit_renderstate(D3DRS_ALPHAREF, 128);
-			rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_USEW);
-			rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, TRUE);
-			rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-			rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-
-			if (stencilshadow_control.bump_mode < 0 && stencilshadow_control.bump_mode_debug)
-			{
-				csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-				pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(1, 0);
-				pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
-				pixel_shader.definition.PSFinalCombinerConstant0 = 0;
-				pixel_shader.definition.PSFinalCombinerConstant1 = 0;
-
-				if (global_rasterizer_state.model)
-				{
-					if (stencilshadow_control.bump_mode == -1)
-					{
-						pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_C0);
-					}
-
-					if (stencilshadow_control.bump_mode == -2)
-					{
-						pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_C1 | PS_CHANNEL_ALPHA);
-					}
-				}
-				else
-				{
-					pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_T0);
-				}
-
-				pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_T0 | PS_CHANNEL_ALPHA, 0);
-				rasterizer_submit_pixel_shader(&pixel_shader);
-			}
-			else if (stencilshadow_control.bump_mode == 0 && stencilshadow_control.bump_mode_debug)
-			{
-				csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-				pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
-				pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(1, 0);
-				pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_T0);
-				pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_T0 | PS_CHANNEL_ALPHA, 0);
-				rasterizer_submit_pixel_shader(&pixel_shader);
-			}
-			else if (stencilshadow_control.bump_mode == 1)
-			{
-				rasterizer_set_texture_direct(1, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
-				rasterizer_set_texture_stage_usage(1, _texture_stage_usage_target_trilinear);
-
-				csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-				pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_NONE, PS_TEXTUREMODES_NONE);
-				pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(4, PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-				pixel_shader.definition.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_HALFBIAS_NORMAL, PS_REGISTER_V0 | PS_INPUTMAPPING_EXPAND_NEGATE, PS_REGISTER_T0 | PS_INPUTMAPPING_HALFBIAS_NORMAL, PS_REGISTER_V1 | PS_INPUTMAPPING_EXPAND_NEGATE);
-				pixel_shader.definition.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_BIAS | PS_COMBINEROUTPUT_AB_DOT_PRODUCT | PS_COMBINEROUTPUT_CD_DOT_PRODUCT);
-				pixel_shader.definition.PSConstant0[1] = D3DCOLOR_ARGB(0, 255, 0, 0);
-				pixel_shader.definition.PSConstant1[1] = D3DCOLOR_ARGB(0, 0, 255, 0);
-				pixel_shader.definition.PSRGBInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_SIGNED_NEGATE, PS_REGISTER_C0, PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_NEGATE, PS_REGISTER_C1);
-				pixel_shader.definition.PSRGBOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, 0);
-				pixel_shader.definition.PSRGBInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_HALFBIAS_NORMAL, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NEGATE, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-				pixel_shader.definition.PSRGBOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_BIAS | PS_COMBINEROUTPUT_AB_DOT_PRODUCT);
-				pixel_shader.definition.PSConstant0[3] = D3DCOLOR_ARGB(0, 0, 0, 255);
-				pixel_shader.definition.PSRGBInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_NEGATE, PS_REGISTER_C0);
-				pixel_shader.definition.PSRGBOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, 0);
-				pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R0);
-				pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_T0 | PS_CHANNEL_ALPHA, 0);
-				rasterizer_submit_pixel_shader(&pixel_shader);
-			}
-			else if (stencilshadow_control.bump_mode == 3)
-			{
-				rasterizer_set_texture_direct(1, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
-				rasterizer_set_texture_stage_usage(1, _texture_stage_usage_target_trilinear);
-				rasterizer_set_texture_direct(2, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
-				rasterizer_set_texture_stage_usage(2, _texture_stage_usage_target_trilinear);
-				rasterizer_set_texture_direct(3, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
-				rasterizer_set_texture_stage_usage(3, _texture_stage_usage_target_trilinear);
-
-				csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-				pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_CUBEMAP, PS_TEXTUREMODES_CUBEMAP);
-				pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(4, PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-				pixel_shader.definition.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_HALFBIAS_NORMAL, PS_REGISTER_T1 | PS_INPUTMAPPING_EXPAND_NEGATE, PS_REGISTER_T0 | PS_INPUTMAPPING_HALFBIAS_NORMAL, PS_REGISTER_T2 | PS_INPUTMAPPING_EXPAND_NEGATE);
-				pixel_shader.definition.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_BIAS | PS_COMBINEROUTPUT_AB_DOT_PRODUCT | PS_COMBINEROUTPUT_CD_DOT_PRODUCT);
-				pixel_shader.definition.PSConstant0[1] = D3DCOLOR_ARGB(0, 255, 0, 0);
-				pixel_shader.definition.PSConstant1[1] = D3DCOLOR_ARGB(0, 0, 255, 0);
-				pixel_shader.definition.PSRGBInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_SIGNED_NEGATE, PS_REGISTER_C0, PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_NEGATE, PS_REGISTER_C1);
-				pixel_shader.definition.PSRGBOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, 0);
-				pixel_shader.definition.PSRGBInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_T0 | PS_INPUTMAPPING_HALFBIAS_NORMAL, PS_REGISTER_T3 | PS_INPUTMAPPING_EXPAND_NEGATE, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-				pixel_shader.definition.PSRGBOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_BIAS | PS_COMBINEROUTPUT_AB_DOT_PRODUCT);
-				pixel_shader.definition.PSConstant0[3] = D3DCOLOR_ARGB(0, 0, 0, 255);
-				pixel_shader.definition.PSRGBInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_ONE, PS_REGISTER_R1 | PS_INPUTMAPPING_SIGNED_NEGATE, PS_REGISTER_C0);
-				pixel_shader.definition.PSRGBOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, 0);
-				pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_R0);
-				pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_T0 | PS_CHANNEL_ALPHA, 0);
-				rasterizer_submit_pixel_shader(&pixel_shader);
-			}
-			else
-			{
-				rasterizer_set_texture_direct(3, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
-				rasterizer_set_texture_stage_usage(3, _texture_stage_usage_target_trilinear);
-
-				csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-				pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_DOTPRODUCT, PS_TEXTUREMODES_DOTPRODUCT, PS_TEXTUREMODES_DOT_STR_CUBE);
-				pixel_shader.definition.PSDotMapping = PS_DOTMAPPING(0, PS_DOTMAPPING_MINUS1_TO_1_D3D, PS_DOTMAPPING_MINUS1_TO_1_D3D, PS_DOTMAPPING_MINUS1_TO_1_D3D);
-				pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(1, 0);
-				pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_T3);
-				pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_T0 | PS_CHANNEL_ALPHA, 0);
-				rasterizer_submit_pixel_shader(&pixel_shader);
-			}
-
-			rasterizer_set_texture(0, _bitmap_type_2d, _bitmap_usage_vector, environment->diffuse.bump_map.index, 0, 0.0f);
-			rasterizer_set_texture_stage_usage(0, _texture_stage_usage_wrap);
-			rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, TEST_FLAG(environment->flags, _shader_environment_alpha_tested_bit));
-
-			{
-				real vsh_constants__texscale[VSH_CONSTANTS__TEXSCALE_COUNT][4] =
-				{
-					{ 1.0f, 1.0f, 1.0f, 1.0f },
-					{ 1.0f, 0.0f, 1.0f, 0.0f },
-					{ 0.0f, 1.0f, 1.0f, 0.0f }
-				};
-
-				rasterizer_submit_vertex_shader_constant(VSH_CONSTANTS__TEXSCALE_OFFSET, vsh_constants__texscale, VSH_CONSTANTS__TEXSCALE_COUNT);
-			}
-
-			if (use_anisotropy)
-			{
-				long anisotropy = stencilshadow_control.bump_aniso < MAXIMUM_ANISOTROPY ? stencilshadow_control.bump_aniso : MAXIMUM_ANISOTROPY;
-
-				rasterizer_submit_texture_stage_state(0, D3DTSS_MAXANISOTROPY, anisotropy);
-				rasterizer_submit_texture_stage_state(0, D3DTSS_MINFILTER, D3DTEXF_ANISOTROPIC);
-			}
-
-			if (stencilshadow_control.bump_aniso == 1000)
-			{
-				rasterizer_submit_texture_stage_state(0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-				rasterizer_submit_texture_stage_state(0, D3DTSS_MINFILTER, D3DTEXF_POINT);
-				rasterizer_submit_texture_stage_state(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
-			}
-		}
-
-		draw = true;
-	}
-
-	return draw;
+	return false;
 }
 
 /* What the part is drawn with: a new shader, or an old one of the environment. */
@@ -1132,14 +968,7 @@ static bool environment_dpndnt_setup_begin_material(structure_cluster const *clu
 		&& geometry_part_type_is_opaque(part->type)
 		&& get_the_fucking_shader(part->material_index, &shader_index, &shader_index_new))
 	{
-		if (rasterizer_shader_draw_geometry(shader_index_new, 1, true, 0, 0, NULL, NULL, 0))
-		{
-			/* the shader has drawn it */
-		}
-		else if (shader_index != NONE)
-		{
-			environment_dpndnt_setup_shader();
-		}
+		rasterizer_shader_draw_geometry(shader_index_new, 1, true, 0, 0, NULL, NULL, 0);
 	}
 
 	return true;
@@ -1252,94 +1081,7 @@ static bool environment_env_dprs_begin_cluster(structure_cluster const *cluster,
 
 static bool environment_env_dprs_begin_material(structure_cluster const *cluster, structure_cluster_data const *cluster_data, geometry_part const *part)
 {
-	bool draw = false;
-	long shader_index;
-	long shader_index_new;
-
-	if (!geometry_part_type_is_shadow_only(part->type)
-		&& geometry_part_type_is_opaque(part->type)
-		&& get_the_fucking_shader(part->material_index, &shader_index, &shader_index_new))
-	{
-		if (rasterizer_shader_draw_geometry(shader_index_new, 2, false, 0, 0, NULL, NULL, 0))
-		{
-			draw = true;
-		}
-		else if (shader_index != NONE)
-		{
-			_shader_environment const *environment = &((shader_environment const *)shader_get_and_verify_type((shader const *)tag_get(OLD_SHADER_DEFINITION_TAG, shader_index), _shader_type_environment))->environment;
-			real perpendicular_brightness = environment->reflection.view_perpendicular_brightness;
-			real parallel_brightness = environment->reflection.view_parallel_brightness;
-
-			rasterizer_set_target((short)global_rasterizer_state.rasterizer_target, 0, true);
-			rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
-			rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
-			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_DESTALPHA);
-			rasterizer_submit_renderstate(D3DRS_DESTBLEND, D3DBLEND_ONE);
-			rasterizer_submit_renderstate(D3DRS_ALPHATESTENABLE, FALSE);
-			rasterizer_submit_renderstate(D3DRS_ZENABLE, D3DZB_USEW);
-			rasterizer_submit_renderstate(D3DRS_ZWRITEENABLE, TRUE);
-			rasterizer_submit_renderstate(D3DRS_ZFUNC, D3DCMP_EQUAL);
-			rasterizer_submit_renderstate(D3DRS_ZBIAS, 0);
-			rasterizer_submit_renderstate(D3DRS_CULLMODE, _cull_front);
-			rasterizer_submit_renderstate(D3DRS_STENCILENABLE, FALSE);
-
-			csmemset(&pixel_shader, 0, sizeof(pixel_shader));
-			pixel_shader.definition.PSTextureModes = PS_TEXTUREMODES(PS_TEXTUREMODES_PROJECT2D, PS_TEXTUREMODES_DOTPRODUCT, PS_TEXTUREMODES_DOT_RFLCT_DIFF, PS_TEXTUREMODES_DOT_RFLCT_SPEC);
-			pixel_shader.definition.PSDotMapping = PS_DOTMAPPING(0, PS_DOTMAPPING_MINUS1_TO_1_D3D, PS_DOTMAPPING_MINUS1_TO_1_D3D, PS_DOTMAPPING_MINUS1_TO_1_D3D);
-			pixel_shader.definition.PSCombinerCount = PS_COMBINERCOUNT(5, PS_COMBINERCOUNT_UNIQUE_C0 | PS_COMBINERCOUNT_UNIQUE_C1);
-
-			{
-				real_rgb_color eye_vector;
-
-				eye_vector.red = PIN(-global_window_parameters.camera.forward.i * 0.5f + 0.5f, 0.0f, 1.0f);
-				eye_vector.green = PIN(-global_window_parameters.camera.forward.j * 0.5f + 0.5f, 0.0f, 1.0f);
-				eye_vector.blue = PIN(-global_window_parameters.camera.forward.k * 0.5f + 0.5f, 0.0f, 1.0f);
-				pixel_shader.definition.PSConstant0[0] = real_rgb_color_to_pixel32(&eye_vector);
-			}
-
-			pixel_shader.definition.PSRGBInputs[0] = PS_COMBINERINPUTS(PS_REGISTER_T2 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_C0 | PS_INPUTMAPPING_EXPAND_NORMAL, PS_REGISTER_T3, PS_REGISTER_T3);
-			pixel_shader.definition.PSRGBOutputs[0] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, PS_COMBINEROUTPUT_AB_DOT_PRODUCT);
-			pixel_shader.definition.PSRGBInputs[1] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_R1);
-			pixel_shader.definition.PSRGBOutputs[1] = PS_COMBINEROUTPUTS(PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_DISCARD, 0);
-			pixel_shader.definition.PSRGBInputs[2] = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_R0, PS_REGISTER_R1, PS_REGISTER_R1);
-			pixel_shader.definition.PSRGBOutputs[2] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_R1, PS_REGISTER_DISCARD, 0);
-			pixel_shader.definition.PSAlphaInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_UNSIGNED_INVERT | PS_CHANNEL_BLUE, PS_REGISTER_V1 | PS_CHANNEL_ALPHA, PS_REGISTER_R0 | PS_CHANNEL_BLUE, PS_REGISTER_V0 | PS_CHANNEL_ALPHA);
-			pixel_shader.definition.PSAlphaOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, 0);
-			pixel_shader.definition.PSRGBInputs[3] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_V1, PS_REGISTER_R0, PS_REGISTER_V0);
-			pixel_shader.definition.PSRGBOutputs[3] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, 0);
-			pixel_shader.definition.PSRGBInputs[4] = PS_COMBINERINPUTS(PS_REGISTER_R0 | PS_INPUTMAPPING_UNSIGNED_INVERT, PS_REGISTER_R1, PS_REGISTER_R0, PS_REGISTER_T3);
-			pixel_shader.definition.PSRGBOutputs[4] = PS_COMBINEROUTPUTS(PS_REGISTER_DISCARD, PS_REGISTER_DISCARD, PS_REGISTER_R0, 0);
-			pixel_shader.definition.PSFinalCombinerInputsABCD = PS_COMBINERINPUTS(PS_REGISTER_R0, PS_REGISTER_R0 | PS_CHANNEL_ALPHA, PS_REGISTER_ZERO, PS_REGISTER_ZERO);
-			pixel_shader.definition.PSFinalCombinerInputsEFG = PS_COMBINERINPUTS(PS_REGISTER_ZERO, PS_REGISTER_ZERO, PS_REGISTER_ZERO, 0);
-			rasterizer_submit_pixel_shader(&pixel_shader);
-
-			rasterizer_set_target_as_texture(0, _rasterizer_target_bump_accumulate, 0);
-			rasterizer_set_texture_stage_usage(0, _texture_stage_usage_target_point);
-			rasterizer_submit_renderstate(D3DRS_CULLMODE, _cull_front);
-			rasterizer_set_texture_direct(1, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
-			rasterizer_set_texture_stage_usage(1, _texture_stage_usage_target_trilinear);
-			rasterizer_set_texture_direct(2, global_rasterizer_data->vector_normalization.index, 0, 0.0f);
-			rasterizer_set_texture_stage_usage(2, _texture_stage_usage_target_trilinear);
-			perpendicular_brightness *= stencilshadow_control.ambient_envmap;
-			parallel_brightness *= stencilshadow_control.ambient_envmap;
-
-			if (environment->reflection.map.index != NONE && (perpendicular_brightness != 0.0f || parallel_brightness != 0.0f))
-			{
-				IDirect3DDevice8_SetVertexData4f(global_d3d_device, 10, 1.0f, 1.0f, 1.0f, perpendicular_brightness);
-				IDirect3DDevice8_SetVertexData4f(global_d3d_device, 11, 1.0f, 1.0f, 1.0f, parallel_brightness);
-
-				draw = true;
-			}
-
-			if (environment->reflection.map.index != NONE)
-			{
-				rasterizer_set_texture(3, _bitmap_type_cube_map, _bitmap_usage_additive, environment->reflection.map.index, 0, 0.0f);
-				rasterizer_set_texture_stage_usage(3, _texture_stage_usage_target_trilinear);
-			}
-		}
-	}
-
-	return draw;
+	return false;
 }
 
 void rasterizer_xbox_stencilshadow_draw_environment_emissive(void)
@@ -1514,15 +1256,7 @@ static void environment_fog_begin_pass(void)
 
 	if (global_window_parameters.fog.fog_definition_flags & FLAG(_fog_definition_atmosphere_dominant_bit))
 	{
-		static short below_fog_plane_warning_count = 0;
-
 		atmospheric_density = 1.0f;
-
-		if (distance < -0.3f && below_fog_plane_warning_count < MAXIMUM_BELOW_FOG_PLANE_WARNINGS)
-		{
-			error(_error_silent, "### WARNING camera went below atmosphere-dominant fog plane");
-			below_fog_plane_warning_count++;
-		}
 	}
 
 	rasterizer_set_texture_direct(0, global_rasterizer_data->atmospheric_fog_density.index, 0, 0.0f);

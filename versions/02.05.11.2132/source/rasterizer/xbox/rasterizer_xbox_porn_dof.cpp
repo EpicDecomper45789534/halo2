@@ -75,7 +75,6 @@ struct s_fixup_alpha_parameters
 
 static real g_dof_downscale= 0.5f;
 static real g_bloom_downscale= 0.25f;
-static bool g_bloom_use_invdestcolor= true;
 
 /* ---------- prototypes */
 
@@ -479,7 +478,7 @@ static bool bloom_composite_pass_setup(void *data)
 		rasterizer_submit_renderstate(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_ALL);
 		rasterizer_submit_renderstate(D3DRS_ALPHABLENDENABLE, TRUE);
 		rasterizer_submit_renderstate(D3DRS_BLENDOP, D3DBLENDOP_ADD);
-		if (g_bloom_use_invdestcolor)
+		if (stencilshadow_control.unknown20)
 		{
 			rasterizer_submit_renderstate(D3DRS_SRCBLEND, D3DBLEND_INVDESTCOLOR);
 		}

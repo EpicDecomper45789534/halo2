@@ -61,9 +61,9 @@ enum
 
 /* ---------- macros */
 
-#define effect_get(index) ((effect_datum *)datum_get(effect_data, (index)))
+#define effect_get(index) DATUM_GET(effect_data, (index), effect_datum)
 #define effect_try_and_get(index) ((effect_datum *)datum_try_and_get(effect_data, (index)))
-#define effect_location_get(index) ((effect_location_datum *)datum_get(effect_location_data, (index)))
+#define effect_location_get(index) DATUM_GET(effect_location_data, (index), effect_location_datum)
 
 /* ---------- types */
 
@@ -308,12 +308,14 @@ long effect_new_from_object(long definition_index, long owner_object_index, long
 			SET_FLAG(effect->flags, _effect_nonviolent_bit, true);
 		}
 
+#ifdef DEBUG
 		if (debug_effects_nonviolent)
 		{
 			object_datum const *object = object_try_and_get(object_index);
 
 			error(_error_silent, "created %sviolent %s on %s", TEST_FLAG(effect->flags, _effect_nonviolent_bit) ? "non" : "", tag_name_strip_path(tag_get_name(definition_index)), !object ? "<none>" : tag_name_strip_path(tag_get_name(object->definition_index)));
 		}
+#endif
 
 		csmemset(effect->location_datum_indices, NONE, sizeof(effect->location_datum_indices));
 		effect_build_locations(effect, object_get_markers_by_string_id);
@@ -344,7 +346,7 @@ static bool effects_object_is_corpse(long object_index)
 
 long effect_new_attached_from_markers(long definition_index, long owner_object_index, long object_index, short node_index, short marker_count, string_id const *marker_names, real_point3d const *marker_points, real_vector3d const *marker_forwards, real scale_a, real scale_b, real_rgb_color const *color, effect_vector_field const *impulse_field)
 {
-	long effect_index;
+	long effect_index = NONE;
 
 	match_assert(THIS_FILE, 458, object_index!=NONE);
 	match_assert(THIS_FILE, 460, marker_count>0);
@@ -352,7 +354,11 @@ long effect_new_attached_from_markers(long definition_index, long owner_object_i
 	match_assert(THIS_FILE, 463, marker_forwards);
 	match_vassert(THIS_FILE, 464, scale_a>=0.0f && scale_a<=1.0f, csprintf(temporary, "scale_a %f not in [0,1]", scale_a));
 	match_vassert(THIS_FILE, 465, scale_b>=0.0f && scale_b<=1.0f, csprintf(temporary, "scale_b %f not in [0,1]", scale_b));
-	effect_index = effect_allocate(definition_index, owner_object_index, true);
+
+	if (first_person_weapon_get_user_index(object_index) == NONE && USER_INDEX_FROM_UNIT_INDEX(object_index) == NONE)
+	{
+		effect_index = effect_allocate(definition_index, owner_object_index, true);
+	}
 
 	if (effect_index != NONE)
 	{
@@ -367,12 +373,14 @@ long effect_new_attached_from_markers(long definition_index, long owner_object_i
 			SET_FLAG(effect->flags, _effect_nonviolent_bit, true);
 		}
 
+#ifdef DEBUG
 		if (debug_effects_nonviolent)
 		{
 			object_datum const *object = object_try_and_get(object_index);
 
 			error(_error_silent, "created %sviolent %s on %s", TEST_FLAG(effect->flags, _effect_nonviolent_bit) ? "non" : "", tag_name_strip_path(tag_get_name(definition_index)), !object ? "<none>" : tag_name_strip_path(tag_get_name(object->definition_index)));
 		}
+#endif
 
 		marker_list.count = marker_count;
 		marker_list.names = marker_names;
@@ -718,7 +726,7 @@ static void effect_random_translational_velocity(unsigned long *seed, effect_dat
 	{
 		real_vector3d random_axis;
 
-		rotate_vector_about_axis(direction, _random_direction3d(seed, THIS_FILE, 935, &random_axis), sine(cone_angle), cosine(cone_angle));
+		rotate_vector_about_axis(direction, _random_direction3d(seed, THIS_FILE, 953, &random_axis), sine(cone_angle), cosine(cone_angle));
 	}
 
 	velocity->i = speed * direction->i;
@@ -732,7 +740,7 @@ static void effect_random_angular_velocity(unsigned long *seed, effect_datum con
 
 	if (magnitude != 0.0f)
 	{
-		_random_direction3d(seed, THIS_FILE, 958, result);
+		_random_direction3d(seed, THIS_FILE, 976, result);
 		result->i = magnitude * result->i;
 		result->j = magnitude * result->j;
 		result->k = magnitude * result->k;
@@ -982,6 +990,7 @@ static void effect_update(long effect_index, real dt)
 	effect_definition const *effect_definition = effect_definition_get(effect->definition_index);
 	short event_count;
 
+#ifdef DEBUG
 	if (effect->first_person_user_index != NONE)
 	{
 		match_assert(THIS_FILE, 1271, effect->first_person_user_index>=0 && effect->first_person_user_index<k_number_of_users);
@@ -1005,6 +1014,7 @@ static void effect_update(long effect_index, real dt)
 	{
 		match_assert(THIS_FILE, 1292, !TEST_FLAG(effect->flags, _effect_potentially_first_person_bit));
 	}
+#endif
 
 	if (effect->object_index != NONE)
 	{
@@ -1383,7 +1393,7 @@ static void effect_generate_particles(effect_datum *effect)
 							particles->b_scales,
 							_effect_particle_distribution_radius_bit);
 
-						_random_direction3d(get_global_local_random_seed_address(), THIS_FILE, 1708, &random_offset);
+						_random_direction3d(get_global_local_random_seed_address(), THIS_FILE, 1726, &random_offset);
 						matrix4x3_transform_vector(&location->matrix, &particles->offset, &relative_offset);
 						data.position.x = location->matrix.position.x + relative_offset.i + random_offset.i * distribution_radius;
 						data.position.y = location->matrix.position.y + relative_offset.j + random_offset.j * distribution_radius;

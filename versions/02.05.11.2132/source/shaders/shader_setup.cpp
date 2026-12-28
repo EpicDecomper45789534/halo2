@@ -21,16 +21,19 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 
+#include <stddef.h>
+#include <xtl.h>
+
 /* ---------- constants */
 
 #define THIS_FILE "\\prophets\\source\\shaders\\shader_setup.cpp"
 
-/* s_shader_postprocess_ps_constant */
 enum
 {
-	_ps_constant_register_c0 = 0,
-	_ps_constant_register_c1,
-	k_ps_final_combiner_stage_index = 8
+	k_ps_constant_count = 18,
+	k_vs_Vn_constant_count = 16,
+	k_vs_Cn_constant_count = 191,
+	k_state_count = 128
 };
 
 /* the components that an overlay has changed */
@@ -42,35 +45,231 @@ enum
 	_shader_component_w_bit
 };
 
-/* ---------- macros */
+/* ---------- local types */
 
-#define PIXEL32_SET_RED(pixel, red) ((pixel) = ((pixel) & ~(0xff << 16)) | (((red) & 0xff) << 16))
-#define PIXEL32_SET_GREEN(pixel, green) ((pixel) = ((pixel) & ~(0xff << 8)) | (((green) & 0xff) << 8))
-#define PIXEL32_SET_BLUE(pixel, blue) ((pixel) = ((pixel) & ~0xff) | ((blue) & 0xff))
-#define PIXEL32_SET_ALPHA(pixel, alpha) ((pixel) = ((pixel) & 0x00ffffff) | (((alpha) & 0xff) << 24))
+struct s_shader_postprocess_tag_block_index
+{
+	short start_index;
+	short count;
+};
+
+struct s_shader_postprocess_animated_tag_block_index
+{
+	short start_index;
+	short animated_count;
+	short count;
+};
+
+struct s_shader_postprocess_pass_flat
+{
+	tag_reference shader_pass;
+	short first_implementation;
+	short implementation_count;
+};
+
+struct s_shader_postprocess_implementation_flat
+{
+	long pad0;
+	s_shader_postprocess_animated_tag_block_index vs_Vn_constants;
+	s_shader_postprocess_animated_tag_block_index vs_Cn_constants;
+	s_shader_postprocess_animated_tag_block_index ps_constants;
+	s_shader_postprocess_tag_block_index textures;
+	s_shader_postprocess_animated_tag_block_index override_states;
+	s_shader_postprocess_tag_block_index overlays;
+};
+
+struct s_shader_postprocess_vs_constant_flat
+{
+	char register_index;
+	byte data_index;
+	word pad2;
+	real_vector4d value;
+	short first_overlay;
+	short overlay_count;
+};
+
+struct s_shader_postprocess_ps_constant_flat
+{
+	char stage_index;
+	char register_index;
+	word pad2;
+	pixel32 value;
+	short first_overlay;
+	short overlay_count;
+};
+
+struct s_shader_postprocess_texture_flat
+{
+	tag_reference bitmap;
+	word bitmap_index;
+	word texture_extern;
+	word flags;
+	word pad16;
+};
+
+struct s_shader_postprocess_overlay_flat
+{
+	char parameter_index;
+	byte extern_index;
+	byte component_mask;
+	byte pad3;
+};
+
+struct s_shader_postprocess_state_flat
+{
+	char parameter_index;
+	byte extern_index;
+	byte state_index;
+	byte pad3;
+};
+
+struct s_shader_postprocess_definition_flat
+{
+	word lighting_model;
+	byte pad2[6];
+	tag_block layers;                /* s_shader_postprocess_tag_block_index */
+	tag_block passes;                /* s_shader_postprocess_pass_flat */
+	tag_block implementation_info;   /* unknown */
+	tag_block implementations;       /* s_shader_postprocess_implementation_flat */
+	tag_block vs_constants;          /* s_shader_postprocess_vs_constant_flat */
+	tag_block ps_constants;          /* s_shader_postprocess_ps_constant_flat */
+	tag_block textures;              /* s_shader_postprocess_texture_flat */
+	tag_block override_states;       /* s_shader_postprocess_state_flat */
+	tag_block overlays;              /* s_shader_postprocess_overlay_flat */
+};
+
+struct s_shader_pass_postprocess_implementation_flat
+{
+	byte pad0[16];
+	word pixel_shader_type;
+	word pad12;
+	unsigned long pixel_shader[60];
+	tag_block vs_Vn_constants;       /* char */
+	tag_block vs_Cn_constants;       /* char */
+	tag_block vs_Vn_constant_data;   /* real_vector4d */
+	tag_block vs_Cn_constant_data;   /* real_vector4d */
+	char bitmap_types[4];
+	word texture_count;
+	word pad13a;
+	tag_block states;                /* s_shader_pass_postprocess_state */
+};
+
+struct s_shader_submit_state
+{
+	bool force_resubmit;
+	bool force_reset;
+	word pad2;
+	real projected_size;
+	long shader_index;
+	long shader_pass_index;
+	long implementation_index;
+	bool new_pass;
+	bool vs_Vn_dirty[k_vs_Vn_constant_count];
+	bool vs_Cn_dirty[k_vs_Cn_constant_count];
+	bool ps_dirty[k_ps_constant_count];
+	bool state_dirty[k_state_count];
+	word pad176;
+	real_vector4d vs_Vn_constants[k_vs_Vn_constant_count];
+	real_vector4d vs_Cn_constants[k_vs_Cn_constant_count];
+	bool vs_Vn_set[k_vs_Vn_constant_count];
+	bool vs_Cn_set[k_vs_Cn_constant_count];
+	bool ps_set[k_ps_constant_count];
+	bool state_set[k_state_count];
+
+	void set_texture(long texture_stage_index, long bitmap_group_index, long bitmap_index, long texture_extern, unsigned long flags) const;
+	void set_ps_constant(long stage_index, long register_index, unsigned long value) const;
+	void set_vs_Cn_constants(long count, char const *register_indices, bool const *dirty, real_vector4d const *values) const;
+	void build_pixel_shader(long hack_pixel_shader_index, D3DPIXELSHADERDEF *result) const;
+	void set_pixel_shader(long hack_pixel_shader_index, D3DPIXELSHADERDEF const *pixel_shader) const;
+};
+
+/* ---------- external declarations (pending header updates) */
+
+extern real_vector4d const *global_zero_vector4d;
+
+extern void __fastcall rasterizer_profile_insert_marker(char const *text, real_argb_color const *color);
+extern void __stdcall rasterizer_shader_set_vs_Vn_constant(long register_index, real_vector4d const *value);
+extern void __stdcall rasterizer_shader_set_ps_constant(long stage_index, long register_index, unsigned long value);
+extern void __stdcall rasterizer_shader_set_state(long texture_stage, long state, unsigned long value);
+
+/* ---------- globals */
+
+static unsigned long const k_ps_constant_offsets[k_ps_constant_count] =
+{
+	offsetof(D3DPIXELSHADERDEF, PSConstant0[0]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant1[0]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant0[1]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant1[1]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant0[2]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant1[2]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant0[3]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant1[3]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant0[4]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant1[4]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant0[5]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant1[5]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant0[6]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant1[6]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant0[7]),
+	offsetof(D3DPIXELSHADERDEF, PSConstant1[7]),
+	offsetof(D3DPIXELSHADERDEF, PSFinalCombinerConstant0),
+	offsetof(D3DPIXELSHADERDEF, PSFinalCombinerConstant1)
+};
+
+static long g_shader_index;
+static long g_shader_pass_index;
+static long g_implementation_index;
+static s_shader_postprocess_definition_flat const *g_postprocess_definition;
+static s_shader_postprocess_implementation_flat const *g_postprocess_implementation;
+static s_shader_pass_postprocess_implementation_flat const *g_pass_implementation;
+static tag_block const *g_shader_parameters;
+static long g_vs_Vn_constant_count;
+static long g_vs_Cn_constant_count;
+static long g_state_count;
+static long g_postprocess_vs_Vn_constant_count;
+static long g_postprocess_vs_Cn_constant_count;
+static long g_postprocess_ps_constant_count;
+static long g_postprocess_texture_count;
+static long g_postprocess_override_state_count;
+static s_shader_postprocess_vs_constant_flat const *g_postprocess_vs_Vn_constants;
+static s_shader_postprocess_vs_constant_flat const *g_postprocess_vs_Cn_constants;
+static s_shader_postprocess_ps_constant_flat const *g_postprocess_ps_constants;
+static s_shader_postprocess_texture_flat const *g_postprocess_textures;
+static s_shader_postprocess_state_flat const *g_postprocess_override_states;
+static long g_postprocess_overlay_count;
+static s_shader_postprocess_overlay_flat const *g_postprocess_overlays;
+s_shader_submit_state *g_submit_state;
 
 /* ---------- prototypes */
 
-static unsigned long shader_setup_evaluate_overlays(tag_block const *overlays, long shader_index, bool vs_ps, real_vector4d *result);
-static unsigned long shader_setup_evaluate_overlay_animation(long shader_index, long parameter_index, long component_mask, long animation_type, bool vs_ps, real_vector4d *result);
-static unsigned long shader_setup_evaluate_overlay_simple_animation(long shader_index, long parameter_index, long component_mask, long animation_type, bool vs_ps, real_vector4d *result);
-static unsigned long shader_setup_evaluate_overlay_bitmap_xform_animation(long shader_index, long parameter_index, long component_mask, real_vector4d *result);
-static unsigned long shader_setup_evaluate_overlay_override(long extern_index, string_id name, long component_mask, long animation_type, bool vs_ps, real_vector4d *result);
+s_shader_postprocess_definition_flat const *shader_setup_get_postprocess_definition(long shader_index, long global_lighting_model_index);
+static void shader_setup_submit_default_vs_Vn_constants(void);
+static long shader_setup_fill_default_vs_Cn_constants(bool *dirty, real_vector4d *values);
+static void shader_setup_submit_default_ps_constants(void);
+static void shader_setup_submit_textures(bool force);
+static void shader_setup_submit_states(void);
 static real shader_setup_get_object_function(string_id name);
-static tag_block const *shader_setup_get_runtime_postprocess_layers(long shader_index, long global_lighting_model_index);
-static tag_block const *shader_setup_get_shader_parameters(long shader_index);
+static unsigned long shader_setup_evaluate_overlay_override(long extern_index, string_id name, long component_mask, long animation_type, bool vs_ps, real_vector4d *result);
+static unsigned long shader_setup_evaluate_overlay_simple_animation(long parameter_index, long component_mask, long animation_type, bool vs_ps, real_vector4d *result);
+static unsigned long shader_setup_evaluate_overlay_bitmap_xform_animation(long parameter_index, long component_mask, real_vector4d *result);
+static unsigned long shader_setup_evaluate_overlays(real_vector4d *result, long overlay_count, s_shader_postprocess_overlay_flat const *overlays, bool vs_ps);
+static void shader_setup_submit_vs_Vn_constants(bool all);
+static long shader_setup_fill_vs_Cn_constants(bool all, real_vector4d *values, bool *dirty);
+static unsigned long shader_setup_evaluate_ps_constant(s_shader_postprocess_ps_constant_flat const *ps_constant);
+static void shader_setup_fill_ps_constants(D3DPIXELSHADERDEF *pixel_shader);
+static void shader_setup_submit_ps_constants(bool all);
 
 /* ---------- public code */
 
 real shader_setup_compute_mipmap_lod(short bitmap_size, real texture_scale, real projected_size)
 {
 	real const maximum_lod = 4.0f;
-	real const scale = 0.5f;
+	real const bias = 0.5f;
 	real lod = 0.0f;
 
 	if (projected_size != 0.0f)
 	{
-		lod = (real)floor_log2((unsigned long)(bitmap_size * texture_scale * scale / projected_size));
+		lod = (real)floor_log2((unsigned long)(bitmap_size / (texture_scale * projected_size))) - bias;
 	}
 
 	lod = PIN(lod, 0.0f, maximum_lod);
@@ -78,508 +277,421 @@ real shader_setup_compute_mipmap_lod(short bitmap_size, real texture_scale, real
 	return lod;
 }
 
-void shader_setup(long shader_index, long global_lighting_model_index, long layer_index, long pass_index, long implementation_index, real projected_size, s_shader_setup_data *result)
+long shader_setup_get_global_lighting_model_index(long shader_index, long lighting_model_index)
 {
-	static profile_section profile_section_shader_setup = { "shader_setup", NONE, true };
-
-	profile_enter(profile_section_shader_setup);
-
-	tag_block const *postprocess_layers = shader_setup_get_runtime_postprocess_layers(shader_index, global_lighting_model_index);
-	s_shader_postprocess_layer const *postprocess_layer = TAG_BLOCK_GET_ELEMENT(postprocess_layers, layer_index, s_shader_postprocess_layer);
-	s_shader_postprocess_pass const *postprocess_pass = TAG_BLOCK_GET_ELEMENT(&postprocess_layer->passes, pass_index, s_shader_postprocess_pass);
-	s_shader_postprocess_implementation const *postprocess_implementation = TAG_BLOCK_GET_ELEMENT(&postprocess_pass->implementations, implementation_index, s_shader_postprocess_implementation);
-	s_shader_pass_definition const *pass = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, postprocess_pass->shader_pass.index);
-	s_shader_pass_postprocess_implementation const *shader_pass_postprocess_implementation = TAG_BLOCK_GET_ELEMENT(&pass->postprocess_implementations, implementation_index, s_shader_pass_postprocess_implementation);
-
-	match_assert(THIS_FILE, 85, result);
-
-	result->vs_Vn_constant_count = shader_pass_postprocess_implementation->vs_Vn_constants.count;
-	result->vs_Cn_constant_count = shader_pass_postprocess_implementation->vs_Cn_constants.count;
-	match_assert(THIS_FILE, 93, result->vs_Vn_constant_count<=NUMBEROF(result->vs_Vn_constants));
-	match_assert(THIS_FILE, 94, result->vs_Cn_constant_count<=NUMBEROF(result->vs_Cn_constants));
-
-	csmemcpy(result->vs_constants, shader_pass_postprocess_implementation->vs_constants.address, shader_pass_postprocess_implementation->vs_constants.count * sizeof(real_vector4d));
-
-	for (long constant_index = 0; constant_index < result->vs_Vn_constant_count; constant_index++)
+	switch (tag_get_group_tag(shader_index))
 	{
-		s_shader_pass_postprocess_vs_Vn_constant const *pass_constant = TAG_BLOCK_GET_ELEMENT(&shader_pass_postprocess_implementation->vs_Vn_constants, constant_index, s_shader_pass_postprocess_vs_Vn_constant);
-		s_shader_setup_vs_Vn_constant *result_constant = &result->vs_Vn_constants[constant_index];
-
-		result_constant->register_index = pass_constant->register_index;
-		result_constant->constant_index = pass_constant->data_index;
-	}
-
-	for (constant_index = 0; constant_index < result->vs_Cn_constant_count; constant_index++)
-	{
-		s_shader_pass_postprocess_vs_Cn_constant const *pass_constant = TAG_BLOCK_GET_ELEMENT(&shader_pass_postprocess_implementation->vs_Cn_constants, constant_index, s_shader_pass_postprocess_vs_Cn_constant);
-		s_shader_setup_vs_Cn_constant *result_constant = &result->vs_Cn_constants[constant_index];
-
-		result_constant->register_index = pass_constant->register_index;
-		result_constant->constant_index = pass_constant->data_index;
-		result_constant->count = pass_constant->count;
-	}
-
-	for (constant_index = 0; constant_index < postprocess_implementation->vertex_shader_constants.count; constant_index++)
-	{
-		s_shader_postprocess_vs_constant const *postprocess_constant = TAG_BLOCK_GET_ELEMENT(&postprocess_implementation->vertex_shader_constants, constant_index, s_shader_postprocess_vs_constant);
-		real_vector4d *constant_value = &result->vs_constants[postprocess_constant->data_index];
-
-		*constant_value = postprocess_constant->value;
-		shader_setup_evaluate_overlays(&postprocess_constant->overlays, shader_index, true, constant_value);
-	}
-
-	result->pixel_shader_type = shader_pass_postprocess_implementation->pixel_shader_type;
-	result->pixel_shader_data = (XBOX_D3DPixelShaderDef const *)shader_pass_postprocess_implementation->pixel_shader;
-	result->ps_constant_count = postprocess_implementation->pixel_shader_constants.count;
-
-	for (long ps_constant_index = 0; ps_constant_index < postprocess_implementation->pixel_shader_constants.count; ps_constant_index++)
-	{
-		s_shader_postprocess_ps_constant const *postprocess_constant = TAG_BLOCK_GET_ELEMENT(&postprocess_implementation->pixel_shader_constants, ps_constant_index, s_shader_postprocess_ps_constant);
-		s_shader_setup_ps_constant *result_constant = &result->ps_constants[ps_constant_index];
-		XBOX_D3DPixelShaderDef const *ps_data = (XBOX_D3DPixelShaderDef const *)result->pixel_shader_data;
-
-		if (postprocess_constant->stage_index != k_ps_final_combiner_stage_index)
+	case SHADER_DEFINITION_TAG:
 		{
-			if (postprocess_constant->register_index == _ps_constant_register_c0)
+			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+			return *TAG_BLOCK_GET_ELEMENT(&shader->lighting_model_indices, lighting_model_index, long);
+		}
+	case PARTICLE_DEFINITION_TAG:
+		{
+			c_particle_definition const *particle_definition = c_particle_definition::get(shader_index);
+			return particle_definition->get_global_lighting_model_index(lighting_model_index);
+		}
+	default:
+		match_unreachable(THIS_FILE, 855);
+	}
+
+	return NONE;
+}
+
+void shader_setup_submit(long shader_index, long global_lighting_model_index, long layer_index, long pass_index, long implementation_index, s_shader_submit_state *state)
+{
+	static profile_section profile_section_shader_submit = { "shader_submit", NONE, true };
+
+	profile_enter(profile_section_shader_submit);
+
+	s_shader_postprocess_definition_flat const *postprocess_definition = shader_setup_get_postprocess_definition(shader_index, global_lighting_model_index);
+	s_shader_postprocess_tag_block_index const *layer = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->layers, layer_index, s_shader_postprocess_tag_block_index);
+	s_shader_postprocess_pass_flat const *pass = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->passes, layer->start_index + pass_index, s_shader_postprocess_pass_flat);
+	s_shader_postprocess_implementation_flat const *postprocess_implementation = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->implementations, pass->first_implementation + implementation_index, s_shader_postprocess_implementation_flat);
+	s_shader_pass_definition const *pass_definition = (s_shader_pass_definition const *)tag_get(SHADER_PASS_DEFINITION_TAG, pass->shader_pass.index);
+	s_shader_pass_postprocess_implementation_flat const *pass_implementation = (s_shader_pass_postprocess_implementation_flat const *)((byte const *)pass_definition->postprocess_implementations.address + implementation_index * sizeof(s_shader_pass_postprocess_implementation_flat));
+
+	g_shader_index = shader_index;
+	g_shader_pass_index = pass->shader_pass.index;
+	g_implementation_index = implementation_index;
+	g_postprocess_definition = postprocess_definition;
+	g_postprocess_implementation = postprocess_implementation;
+	g_pass_implementation = pass_implementation;
+	g_submit_state = state;
+
+	switch (tag_get_group_tag(shader_index))
+	{
+	case SHADER_DEFINITION_TAG:
+		{
+			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+			g_shader_parameters = &shader->parameters;
+		}
+		break;
+	case PARTICLE_DEFINITION_TAG:
+		{
+			c_particle_definition *particle_definition = c_particle_definition::get_modifiable(shader_index);
+			g_shader_parameters = particle_definition->get_shader_parameters();
+		}
+		break;
+	default:
+		match_unreachable(THIS_FILE, 0);
+	}
+
+	g_vs_Vn_constant_count = pass_implementation->vs_Vn_constants.count;
+	g_vs_Cn_constant_count = pass_implementation->vs_Cn_constants.count;
+	g_state_count = pass_implementation->states.count;
+
+	g_postprocess_vs_Vn_constant_count = postprocess_implementation->vs_Vn_constants.count;
+	g_postprocess_vs_Cn_constant_count = postprocess_implementation->vs_Cn_constants.count;
+	g_postprocess_ps_constant_count = postprocess_implementation->ps_constants.count;
+	g_postprocess_texture_count = postprocess_implementation->textures.count;
+	g_postprocess_override_state_count = postprocess_implementation->override_states.count;
+
+	if (g_postprocess_vs_Vn_constant_count != 0)
+	{
+		g_postprocess_vs_Vn_constants = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->vs_constants, postprocess_implementation->vs_Vn_constants.start_index, s_shader_postprocess_vs_constant_flat);
+	}
+	else
+	{
+		g_postprocess_vs_Vn_constants = NULL;
+	}
+
+	if (g_postprocess_vs_Cn_constant_count != 0)
+	{
+		g_postprocess_vs_Cn_constants = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->vs_constants, postprocess_implementation->vs_Cn_constants.start_index, s_shader_postprocess_vs_constant_flat);
+	}
+	else
+	{
+		g_postprocess_vs_Cn_constants = NULL;
+	}
+
+	if (g_postprocess_ps_constant_count != 0)
+	{
+		g_postprocess_ps_constants = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->ps_constants, postprocess_implementation->ps_constants.start_index, s_shader_postprocess_ps_constant_flat);
+	}
+	else
+	{
+		g_postprocess_ps_constants = NULL;
+	}
+
+	if (g_postprocess_texture_count != 0)
+	{
+		g_postprocess_textures = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->textures, postprocess_implementation->textures.start_index, s_shader_postprocess_texture_flat);
+	}
+	else
+	{
+		g_postprocess_textures = NULL;
+	}
+
+	if (g_postprocess_override_state_count != 0)
+	{
+		g_postprocess_override_states = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->override_states, postprocess_implementation->override_states.start_index, s_shader_postprocess_state_flat);
+	}
+	else
+	{
+		g_postprocess_override_states = NULL;
+	}
+
+	g_postprocess_overlay_count = postprocess_implementation->overlays.count;
+
+	if (g_postprocess_overlay_count != 0)
+	{
+		g_postprocess_overlays = TAG_BLOCK_GET_ELEMENT(&postprocess_definition->overlays, postprocess_implementation->overlays.start_index, s_shader_postprocess_overlay_flat);
+	}
+	else
+	{
+		g_postprocess_overlays = NULL;
+	}
+
+	csmemset(g_submit_state->vs_Vn_set, 0, g_vs_Vn_constant_count);
+	csmemset(g_submit_state->vs_Cn_set, 0, g_vs_Cn_constant_count);
+	csmemset(g_submit_state->ps_set, 0, sizeof(g_submit_state->ps_set));
+	csmemset(g_submit_state->state_set, 0, g_state_count);
+
+	bool new_pass = false;
+
+	if (g_submit_state->shader_pass_index == g_shader_pass_index &&
+		g_submit_state->implementation_index == g_implementation_index &&
+		!g_submit_state->force_reset)
+	{
+		if (g_submit_state->shader_index == g_shader_index &&
+			!g_submit_state->force_resubmit)
+		{
+			rasterizer_profile_insert_marker("resubmit shader", global_real_argb_green);
+
+			if (g_postprocess_implementation->vs_Vn_constants.animated_count > 0)
 			{
-				result_constant->offset = (word)((byte const *)&ps_data->PSConstant0[postprocess_constant->stage_index] - (byte const *)ps_data);
-				result_constant->render_state = (word)(XBOX_D3DRS_PSCONSTANT0_0 + postprocess_constant->stage_index);
+				shader_setup_submit_vs_Vn_constants(false);
 			}
-			else if (postprocess_constant->register_index == _ps_constant_register_c1)
+
+			if (g_postprocess_implementation->vs_Cn_constants.animated_count > 0)
 			{
-				result_constant->offset = (word)((byte const *)&ps_data->PSConstant1[postprocess_constant->stage_index] - (byte const *)ps_data);
-				result_constant->render_state = (word)(XBOX_D3DRS_PSCONSTANT1_0 + postprocess_constant->stage_index);
+				bool dirty[k_vs_Cn_constant_count];
+				real_vector4d values[k_vs_Cn_constant_count];
+
+				csmemset(dirty, 0, g_vs_Cn_constant_count);
+
+				if (shader_setup_fill_vs_Cn_constants(false, values, dirty) > 0)
+				{
+					g_submit_state->set_vs_Cn_constants(
+						g_vs_Cn_constant_count,
+						(char const *)g_pass_implementation->vs_Cn_constants.address,
+						dirty,
+						values);
+				}
+			}
+
+			if (g_postprocess_implementation->ps_constants.animated_count > 0)
+			{
+				shader_setup_submit_ps_constants(false);
+			}
+
+			new_pass = false;
+		}
+		else
+		{
+			rasterizer_profile_insert_marker("submit new shader", global_real_argb_orange);
+
+			if (g_vs_Vn_constant_count > 0)
+			{
+				shader_setup_submit_vs_Vn_constants(true);
+				shader_setup_submit_default_vs_Vn_constants();
+			}
+
+			if (g_vs_Cn_constant_count > 0)
+			{
+				bool dirty[k_vs_Cn_constant_count];
+				real_vector4d values[k_vs_Cn_constant_count];
+
+				csmemset(dirty, 0, g_vs_Cn_constant_count);
+
+				long count = shader_setup_fill_vs_Cn_constants(true, values, dirty);
+				count += shader_setup_fill_default_vs_Cn_constants(dirty, values);
+
+				if (count > 0)
+				{
+					g_submit_state->set_vs_Cn_constants(
+						g_vs_Cn_constant_count,
+						(char const *)g_pass_implementation->vs_Cn_constants.address,
+						dirty,
+						values);
+				}
+			}
+
+			shader_setup_submit_ps_constants(true);
+			shader_setup_submit_default_ps_constants();
+
+			if (g_state_count > 0)
+			{
+				shader_setup_submit_states();
+			}
+
+			new_pass = true;
+		}
+	}
+	else
+	{
+		rasterizer_profile_insert_marker("submit new pass", global_real_argb_red);
+
+		g_submit_state->new_pass = true;
+
+		if (g_vs_Vn_constant_count > 0)
+		{
+			shader_setup_submit_vs_Vn_constants(true);
+			shader_setup_submit_default_vs_Vn_constants();
+		}
+
+		if (g_vs_Cn_constant_count > 0)
+		{
+			bool dirty[k_vs_Cn_constant_count];
+			real_vector4d values[k_vs_Cn_constant_count];
+
+			csmemcpy(values, g_pass_implementation->vs_Cn_constant_data.address, g_vs_Cn_constant_count * sizeof(real_vector4d));
+			csmemset(dirty, 1, g_vs_Cn_constant_count);
+
+			shader_setup_fill_vs_Cn_constants(true, values, dirty);
+
+			g_submit_state->set_vs_Cn_constants(
+				g_vs_Cn_constant_count,
+				(char const *)g_pass_implementation->vs_Cn_constants.address,
+				dirty,
+				values);
+		}
+
+		csmemset(g_submit_state->ps_dirty, 0, sizeof(g_submit_state->ps_dirty));
+
+		if (g_postprocess_ps_constant_count == 0)
+		{
+			if (g_pass_implementation->pixel_shader_type == _pixel_shader_type_data)
+			{
+				g_submit_state->set_pixel_shader(g_pass_implementation->pixel_shader_type, (D3DPIXELSHADERDEF const *)g_pass_implementation->pixel_shader);
 			}
 			else
 			{
-				match_unreachable(THIS_FILE, 179);
+				g_submit_state->set_pixel_shader(g_pass_implementation->pixel_shader_type, NULL);
 			}
 		}
 		else
 		{
-			if (postprocess_constant->register_index == _ps_constant_register_c0)
+			D3DPIXELSHADERDEF local_pixel_shader;
+
+			if (g_pass_implementation->pixel_shader_type == _pixel_shader_type_data)
 			{
-				result_constant->offset = (word)((byte const *)&ps_data->PSFinalCombinerConstant0 - (byte const *)ps_data);
-				result_constant->render_state = XBOX_D3DRS_PSFINALCOMBINERCONSTANT0;
-			}
-			else if (postprocess_constant->register_index == _ps_constant_register_c1)
-			{
-				result_constant->offset = (word)((byte const *)&ps_data->PSFinalCombinerConstant1 - (byte const *)ps_data);
-				result_constant->render_state = XBOX_D3DRS_PSFINALCOMBINERCONSTANT1;
+				csmemcpy(&local_pixel_shader, g_pass_implementation->pixel_shader, sizeof(local_pixel_shader));
 			}
 			else
 			{
-				match_unreachable(THIS_FILE, 196);
+				g_submit_state->build_pixel_shader(g_pass_implementation->pixel_shader_type, &local_pixel_shader);
 			}
+
+			shader_setup_fill_ps_constants(&local_pixel_shader);
+			D3DDevice::SetPixelShaderProgram(&local_pixel_shader);
 		}
 
-		result_constant->value = postprocess_constant->value;
-
+		if (g_state_count > 0)
 		{
-			real_vector4d value = { 0.0f, 0.0f, 0.0f, 0.0f };
-			unsigned long constant_color = 0;
-			unsigned long valid_components = shader_setup_evaluate_overlays(&postprocess_constant->overlays, shader_index, false, &value);
-
-			value.i = PIN(value.i, 0.0f, 1.0f);
-			value.j = PIN(value.j, 0.0f, 1.0f);
-			value.k = PIN(value.k, 0.0f, 1.0f);
-			value.l = PIN(value.l, 0.0f, 1.0f);
-			constant_color = real_a_rgb_color_to_pixel32(value.l, (real_rgb_color const *)&value);
-
-			if (TEST_FLAG(valid_components, _shader_component_x_bit))
-			{
-				PIXEL32_SET_RED(result_constant->value, PIXEL32_RED(constant_color));
-			}
-			if (TEST_FLAG(valid_components, _shader_component_y_bit))
-			{
-				PIXEL32_SET_GREEN(result_constant->value, PIXEL32_GREEN(constant_color));
-			}
-			if (TEST_FLAG(valid_components, _shader_component_z_bit))
-			{
-				PIXEL32_SET_BLUE(result_constant->value, PIXEL32_BLUE(constant_color));
-			}
-			if (TEST_FLAG(valid_components, _shader_component_w_bit))
-			{
-				PIXEL32_SET_ALPHA(result_constant->value, PIXEL32_ALPHA(constant_color));
-			}
+			shader_setup_submit_states();
 		}
+
+		new_pass = true;
 	}
 
-	result->texture_count = shader_pass_postprocess_implementation->texture_count;
-	match_assert(THIS_FILE, 237, result->texture_count<=NUMBEROF(result->textures));
-	match_assert(THIS_FILE, 238, result->texture_count==postprocess_implementation->textures.count);
+	shader_setup_submit_textures(new_pass);
 
-	for (long texture_index = 0; texture_index < result->texture_count; texture_index++)
-	{
-		s_shader_postprocess_texture const *postprocess_texture = TAG_BLOCK_GET_ELEMENT(&postprocess_implementation->textures, texture_index, s_shader_postprocess_texture);
-		s_shader_setup_texture *result_texture = &result->textures[texture_index];
+	g_submit_state->shader_pass_index = g_shader_pass_index;
+	g_submit_state->implementation_index = g_implementation_index;
+	g_submit_state->shader_index = g_shader_index;
+	g_submit_state->new_pass = false;
 
-		result_texture->lod_bias = 0.0f;
-
-		if (postprocess_texture->texture_extern == _shader_texture_extern_none)
-		{
-			result_texture->bitmap_group_index = postprocess_texture->bitmap.index;
-			result_texture->bitmap_index = postprocess_texture->bitmap_index;
-			result_texture->texture_extern = NONE;
-
-			if (!TEST_FLAG(postprocess_texture->flags, _shader_postprocess_texture_no_mipmap_lod_bit) &&
-				projected_size != 0.0f &&
-				result_texture->bitmap_group_index != NONE &&
-				result_texture->bitmap_index != NONE)
-			{
-				bitmap_group const *group = bitmap_group_get(result_texture->bitmap_group_index);
-				bitmap_data const *bitmap = TAG_BLOCK_GET_ELEMENT(&group->bitmaps, result_texture->bitmap_index, bitmap_data);
-
-				result_texture->lod_bias = shader_setup_compute_mipmap_lod(MAX(bitmap->width, bitmap->height), 1.0f, projected_size);
-			}
-		}
-		else
-		{
-			result_texture->bitmap_group_index = NONE;
-			result_texture->bitmap_index = NONE;
-			result_texture->texture_extern = postprocess_texture->texture_extern;
-		}
-	}
-
-	result->states = (s_shader_setup_state const *)shader_pass_postprocess_implementation->states.address;
-	result->state_count = shader_pass_postprocess_implementation->states.count;
-	result->override_state_count = postprocess_implementation->override_states.count;
-	match_assert(THIS_FILE, 286, result->override_state_count<=NUMBEROF(result->override_states));
-
-	for (long state_index = 0; state_index < result->override_state_count; state_index++)
-	{
-		s_shader_postprocess_state const *source_override_state = TAG_BLOCK_GET_ELEMENT(&postprocess_implementation->override_states, state_index, s_shader_postprocess_state);
-		s_shader_pass_postprocess_state const *pass_state = TAG_BLOCK_GET_ELEMENT(&shader_pass_postprocess_implementation->states, source_override_state->state_index, s_shader_pass_postprocess_state);
-		s_shader_setup_state *result_state = &result->override_states[state_index];
-
-		result_state->state = pass_state->state;
-		result_state->texture_stage = pass_state->texture_stage;
-		result_state->value = pass_state->value;
-	}
-
-	profile_exit(profile_section_shader_setup);
+	profile_exit(profile_section_shader_submit);
 }
 
 /* ---------- private code */
 
-static unsigned long shader_setup_evaluate_overlays(tag_block const *overlays, long shader_index, bool vs_ps, real_vector4d *result)
+s_shader_postprocess_definition_flat const *shader_setup_get_postprocess_definition(long shader_index, long global_lighting_model_index)
 {
-	unsigned long valid_components = 0;
-
-	match_assert(THIS_FILE, 321, overlays);
-	match_assert(THIS_FILE, 322, result);
-
-	for (long overlay_index = 0; overlay_index < overlays->count; overlay_index++)
+	switch (tag_get_group_tag(shader_index))
 	{
-		s_shader_postprocess_overlay const *overlay = TAG_BLOCK_GET_ELEMENT(overlays, overlay_index, s_shader_postprocess_overlay);
-		long shader_animation_type = NONE;
-
-		switch (overlay->component_mask)
+	case SHADER_DEFINITION_TAG:
 		{
-		case _shader_component_mask_x_value:
-		case _shader_component_mask_y_value:
-		case _shader_component_mask_z_value:
-		case _shader_component_mask_w_value:
-			shader_animation_type = _shader_animation_type_value;
-			break;
-		case _shader_component_mask_xyz_rgb_color:
-			shader_animation_type = _shader_animation_type_color;
-			break;
-		case _shader_component_mask_xy_2d_scale:
-		case _shader_component_mask_zw_2d_scale:
-		case _shader_component_mask_xyzw_2d_simple_transform:
-		case _shader_component_mask_xyw_row1_2d_affine_transform:
-		case _shader_component_mask_xyw_row2_2d_affine_transform:
-		case _shader_component_mask_xyzw_row1_3d_affine_transform:
-		case _shader_component_mask_xyzw_row2_3d_affine_transform:
-		case _shader_component_mask_xyzw_row3_3d_affine_transform:
-			shader_animation_type = NONE;
-			break;
-		default:
-			match_unreachable(THIS_FILE, 351);
+			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
+			return TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model_index, s_shader_postprocess_definition_flat);
 		}
-
-		if (overlay->extern_index != 0)
+	case PARTICLE_DEFINITION_TAG:
 		{
-			string_id name = _string_id_empty_string;
+			c_particle_definition const *particle_definition = c_particle_definition::get(shader_index);
+			return (s_shader_postprocess_definition_flat const *)particle_definition->get_runtime_postprocess_layers(global_lighting_model_index);
+		}
+	default:
+		match_unreachable(THIS_FILE, 0);
+	}
 
-			if (overlay->parameter_index != NONE)
+	return NULL;
+}
+
+static void shader_setup_submit_default_vs_Vn_constants(void)
+{
+	for (long index = 0; index < g_vs_Vn_constant_count; index++)
+	{
+		if ((g_submit_state->new_pass || g_submit_state->vs_Vn_dirty[index]) &&
+			!g_submit_state->vs_Vn_set[index])
+		{
+			char const *register_indices = (char const *)g_pass_implementation->vs_Vn_constants.address;
+			real_vector4d const *values = (real_vector4d const *)g_pass_implementation->vs_Vn_constant_data.address;
+
+			rasterizer_shader_set_vs_Vn_constant(register_indices[index], &values[index]);
+			g_submit_state->vs_Vn_dirty[index] = false;
+		}
+	}
+}
+
+static long shader_setup_fill_default_vs_Cn_constants(bool *dirty, real_vector4d *values)
+{
+	long count = 0;
+
+	for (long index = 0; index < g_vs_Cn_constant_count; index++)
+	{
+		if ((g_submit_state->new_pass || g_submit_state->vs_Cn_dirty[index]) &&
+			!g_submit_state->vs_Cn_set[index])
+		{
+			real_vector4d const *default_values = (real_vector4d const *)g_pass_implementation->vs_Cn_constant_data.address;
+
+			dirty[index] = true;
+			values[index] = default_values[index];
+			g_submit_state->vs_Cn_dirty[index] = false;
+			count++;
+		}
+	}
+
+	return count;
+}
+
+static void shader_setup_submit_default_ps_constants(void)
+{
+	D3DPIXELSHADERDEF local_pixel_shader;
+	D3DPIXELSHADERDEF const *pixel_shader = NULL;
+
+	for (long index = 0; index < k_ps_constant_count; index++)
+	{
+		if ((g_submit_state->new_pass || g_submit_state->ps_dirty[index]) &&
+			!g_submit_state->ps_set[index])
+		{
+			char stage_index = (char)(index / 2);
+			char register_index = (char)(index % 2);
+
+			if (pixel_shader == NULL)
 			{
-				tag_block const *parameters = shader_setup_get_shader_parameters(shader_index);
-				s_shader_parameter const *parameter = TAG_BLOCK_GET_ELEMENT(parameters, overlay->parameter_index, s_shader_parameter);
-
-				name = parameter->name;
+				if (g_pass_implementation->pixel_shader_type == _pixel_shader_type_data)
+				{
+					pixel_shader = (D3DPIXELSHADERDEF const *)g_pass_implementation->pixel_shader;
+				}
+				else
+				{
+					g_submit_state->build_pixel_shader(g_pass_implementation->pixel_shader_type, &local_pixel_shader);
+					pixel_shader = &local_pixel_shader;
+				}
 			}
 
-			valid_components |= shader_setup_evaluate_overlay_override(overlay->extern_index, name, overlay->component_mask, shader_animation_type, vs_ps, result);
+			unsigned long value = *(unsigned long const *)((byte const *)pixel_shader + k_ps_constant_offsets[stage_index * 2 + register_index]);
+
+			rasterizer_shader_set_ps_constant(stage_index, register_index, value);
+			g_submit_state->ps_dirty[index] = false;
 		}
-		else if (overlay->parameter_index != NONE)
+	}
+}
+
+static void shader_setup_submit_textures(bool force)
+{
+	for (long index = 0; index < g_postprocess_texture_count; index++)
+	{
+		s_shader_postprocess_texture_flat const *texture = &g_postprocess_textures[index];
+
+		if (texture->texture_extern == _shader_texture_extern_none)
 		{
-			valid_components |= shader_setup_evaluate_overlay_animation(shader_index, overlay->parameter_index, overlay->component_mask, shader_animation_type, vs_ps, result);
+			if (force)
+			{
+				g_submit_state->set_texture(index, texture->bitmap.index, texture->bitmap_index, NONE, texture->flags);
+			}
 		}
 		else
 		{
-			match_unreachable(THIS_FILE, 386);
+			g_submit_state->set_texture(index, NONE, NONE, texture->texture_extern, texture->flags);
 		}
 	}
-
-	return valid_components;
 }
 
-static unsigned long shader_setup_evaluate_overlay_animation(long shader_index, long parameter_index, long component_mask, long animation_type, bool vs_ps, real_vector4d *result)
+static void shader_setup_submit_states(void)
 {
-	unsigned long valid_components = 0;
-
-	if (animation_type != NONE)
+	for (long index = 0; index < g_pass_implementation->states.count; index++)
 	{
-		valid_components = shader_setup_evaluate_overlay_simple_animation(shader_index, parameter_index, component_mask, animation_type, vs_ps, result);
-	}
-	else
-	{
-		match_assert(THIS_FILE, 415, vs_ps);
-		valid_components = shader_setup_evaluate_overlay_bitmap_xform_animation(shader_index, parameter_index, component_mask, result);
-	}
-
-	return valid_components;
-}
-
-static unsigned long shader_setup_evaluate_overlay_simple_animation(long shader_index, long parameter_index, long component_mask, long animation_type, bool vs_ps, real_vector4d *result)
-{
-	tag_block const *shader_parameter_block = shader_setup_get_shader_parameters(shader_index);
-	s_shader_parameter const *parameter = TAG_BLOCK_GET_ELEMENT(shader_parameter_block, parameter_index, s_shader_parameter);
-	real_rgb_color color = { 0.0f, 0.0f, 0.0f };
-	bool found = false;
-	unsigned long valid_components = 0;
-
-	match_assert(THIS_FILE, 441, result);
-
-	for (long property_index = 0; property_index < parameter->animation_properties.count; property_index++)
-	{
-		s_shader_animation_property const *animation_property = TAG_BLOCK_GET_ELEMENT(&parameter->animation_properties, property_index, s_shader_animation_property);
-
-		if (animation_property->type == animation_type)
+		if ((g_submit_state->new_pass || g_submit_state->state_dirty[index]) &&
+			!g_submit_state->state_set[index])
 		{
-			c_function_definition const *function = &animation_property->function;
-			real input = shader_setup_get_object_function(animation_property->input_name);
-			real range = shader_setup_get_object_function(animation_property->range_name);
+			s_shader_pass_postprocess_state const *state = TAG_BLOCK_GET_ELEMENT(&g_pass_implementation->states, index, s_shader_pass_postprocess_state);
 
-			if (animation_property->input_name == _string_id_empty_string)
-			{
-				if (animation_property->time_period > 0.0f)
-				{
-					input = fmodf(global_frame_parameters.time / animation_property->time_period, 1.0f);
-				}
-				else
-				{
-					input = global_frame_parameters.time;
-				}
-			}
-
-			if (animation_property->type == _shader_animation_type_value)
-			{
-				real value = function->map_to_output_range(function->evaluate(input, range));
-
-				color.red = value;
-				color.green = value;
-				color.blue = value;
-			}
-			else if (animation_property->type == _shader_animation_type_color)
-			{
-				unsigned long pixel = function->evaluate_color(function->evaluate(input, range));
-
-				pixel32_to_real_rgb_color(pixel, &color);
-			}
-			else
-			{
-				match_unreachable(THIS_FILE, 486);
-			}
-
-			found = true;
-			break;
+			rasterizer_shader_set_state(state->texture_stage, state->state, state->value);
 		}
 	}
-
-	if (found)
-	{
-		switch (component_mask)
-		{
-		case _shader_component_mask_x_value:
-			result->i = color.red;
-			SET_FLAG(valid_components, _shader_component_x_bit, true);
-			break;
-		case _shader_component_mask_y_value:
-			result->j = color.red;
-			SET_FLAG(valid_components, _shader_component_y_bit, true);
-			break;
-		case _shader_component_mask_z_value:
-			result->k = color.red;
-			SET_FLAG(valid_components, _shader_component_z_bit, true);
-			break;
-		case _shader_component_mask_w_value:
-			result->l = color.red;
-			SET_FLAG(valid_components, _shader_component_w_bit, true);
-			break;
-		case _shader_component_mask_xyz_rgb_color:
-			result->i = color.red;
-			result->j = color.green;
-			result->k = color.blue;
-			SET_FLAG(valid_components, _shader_component_x_bit, true);
-			SET_FLAG(valid_components, _shader_component_y_bit, true);
-			SET_FLAG(valid_components, _shader_component_z_bit, true);
-			break;
-		default:
-			match_unreachable(THIS_FILE, 525);
-		}
-	}
-
-	return valid_components;
-}
-
-static unsigned long shader_setup_evaluate_overlay_bitmap_xform_animation(long shader_index, long parameter_index, long component_mask, real_vector4d *result)
-{
-	tag_block const *shader_parameter_block = shader_setup_get_shader_parameters(shader_index);
-	s_shader_parameter const *parameter = TAG_BLOCK_GET_ELEMENT(shader_parameter_block, parameter_index, s_shader_parameter);
-	real_matrix4x3 xform = *global_identity4x3;
-	bool found = false;
-	unsigned long valid_components = 0;
-
-	match_assert(THIS_FILE, 544, result);
-
-	{
-		real_vector3d output_scale = { 1.0f, 1.0f, 1.0f };
-		real_vector3d output_translation = { 0.0f, 0.0f, 0.0f };
-		real rotation_angle = 0.0f;
-		real cosine_amount = 1.0f;
-		real sine_amount = 0.0f;
-
-		for (long property_index = 0; property_index < parameter->animation_properties.count; property_index++)
-		{
-			s_shader_animation_property const *animation_property = TAG_BLOCK_GET_ELEMENT(&parameter->animation_properties, property_index, s_shader_animation_property);
-			c_function_definition const *function = &animation_property->function;
-			real input = shader_setup_get_object_function(animation_property->input_name);
-			real range = shader_setup_get_object_function(animation_property->range_name);
-			real value = 0.0f;
-
-			if (animation_property->input_name == _string_id_empty_string)
-			{
-				if (animation_property->time_period > 0.0f)
-				{
-					input = fmodf(global_frame_parameters.time / animation_property->time_period, 1.0f);
-				}
-				else
-				{
-					input = global_frame_parameters.time;
-				}
-			}
-
-			value = function->map_to_output_range(function->evaluate(input, range));
-
-			switch (animation_property->type)
-			{
-			case _shader_animation_type_bitmap_scale_uniform:
-				output_scale.i = output_scale.j = output_scale.k = value;
-				break;
-			case _shader_animation_type_bitmap_scale_x:
-				output_scale.i = value;
-				break;
-			case _shader_animation_type_bitmap_scale_y:
-				output_scale.j = value;
-				break;
-			case _shader_animation_type_bitmap_scale_z:
-				output_scale.k = value;
-				break;
-			case _shader_animation_type_bitmap_translation_x:
-				output_translation.i = value;
-				break;
-			case _shader_animation_type_bitmap_translation_y:
-				output_translation.j = value;
-				break;
-			case _shader_animation_type_bitmap_translation_z:
-				output_translation.k = value;
-				break;
-			case _shader_animation_type_bitmap_rotation_angle:
-				rotation_angle = value;
-				break;
-			case _shader_animation_type_bitmap_rotation_axis_x:
-			case _shader_animation_type_bitmap_rotation_axis_y:
-			case _shader_animation_type_bitmap_rotation_axis_z:
-			case _shader_animation_type_value:
-			case _shader_animation_type_color:
-				match_vassert(THIS_FILE, 612, false, "aiieee! talk to bernie");
-				break;
-			default:
-				match_unreachable(THIS_FILE, 615);
-			}
-		}
-
-		if (rotation_angle != 0.0f)
-		{
-			cosine_amount = cosine(rotation_angle);
-			sine_amount = sine(rotation_angle);
-		}
-
-		xform.forward.i = output_scale.i * cosine_amount;
-		xform.left.i = -output_scale.i * sine_amount;
-		xform.position.x = ((1.0f - cosine_amount + sine_amount) * 0.5f + output_translation.i) * output_scale.i;
-		xform.forward.j = output_scale.j * sine_amount;
-		xform.left.j = output_scale.j * cosine_amount;
-		xform.position.y = ((1.0f - cosine_amount - sine_amount) * 0.5f + output_translation.j) * output_scale.j;
-		found = true;
-	}
-
-	if (found)
-	{
-		switch (component_mask)
-		{
-		case _shader_component_mask_xy_2d_scale:
-			result->i = xform.forward.i;
-			result->j = xform.left.j;
-			SET_FLAG(valid_components, _shader_component_x_bit, true);
-			SET_FLAG(valid_components, _shader_component_y_bit, true);
-			break;
-		case _shader_component_mask_zw_2d_scale:
-			result->k = xform.forward.i;
-			result->l = xform.left.j;
-			SET_FLAG(valid_components, _shader_component_z_bit, true);
-			SET_FLAG(valid_components, _shader_component_w_bit, true);
-			break;
-		case _shader_component_mask_xyzw_2d_simple_transform:
-			result->i = xform.forward.i;
-			result->j = xform.left.j;
-			result->k = xform.position.x;
-			result->l = xform.position.y;
-			SET_FLAG(valid_components, _shader_component_x_bit, true);
-			SET_FLAG(valid_components, _shader_component_y_bit, true);
-			SET_FLAG(valid_components, _shader_component_z_bit, true);
-			SET_FLAG(valid_components, _shader_component_w_bit, true);
-			break;
-		case _shader_component_mask_xyw_row1_2d_affine_transform:
-			result->i = xform.forward.i;
-			result->j = xform.left.i;
-			result->l = xform.position.x;
-			SET_FLAG(valid_components, _shader_component_x_bit, true);
-			SET_FLAG(valid_components, _shader_component_y_bit, true);
-			SET_FLAG(valid_components, _shader_component_w_bit, true);
-			break;
-		case _shader_component_mask_xyw_row2_2d_affine_transform:
-			result->i = xform.forward.j;
-			result->j = xform.left.j;
-			result->l = xform.position.y;
-			SET_FLAG(valid_components, _shader_component_x_bit, true);
-			SET_FLAG(valid_components, _shader_component_y_bit, true);
-			SET_FLAG(valid_components, _shader_component_w_bit, true);
-			break;
-		case _shader_component_mask_xyzw_row1_3d_affine_transform:
-		case _shader_component_mask_xyzw_row2_3d_affine_transform:
-		case _shader_component_mask_xyzw_row3_3d_affine_transform:
-			match_vassert(THIS_FILE, 699, false, "aiieee! talk to bernie");
-			break;
-		default:
-			match_unreachable(THIS_FILE, 702);
-		}
-	}
-
-	return valid_components;
 }
 
 static unsigned long shader_setup_evaluate_overlay_override(long extern_index, string_id name, long component_mask, long animation_type, bool vs_ps, real_vector4d *result)
@@ -655,67 +767,419 @@ static real shader_setup_get_object_function(string_id name)
 	return 0.0f;
 }
 
-static tag_block const *shader_setup_get_runtime_postprocess_layers(long shader_index, long global_lighting_model_index)
+static unsigned long shader_setup_evaluate_overlay_simple_animation(long parameter_index, long component_mask, long animation_type, bool vs_ps, real_vector4d *result)
 {
-	switch (tag_get_group_tag(shader_index))
+	s_shader_parameter const *parameter = TAG_BLOCK_GET_ELEMENT(g_shader_parameters, parameter_index, s_shader_parameter);
+	real_rgb_color color = { 0.0f, 0.0f, 0.0f };
+	bool found = false;
+	unsigned long valid_components = 0;
+
+	for (long property_index = 0; property_index < parameter->animation_properties.count; property_index++)
 	{
-	case SHADER_DEFINITION_TAG:
+		s_shader_animation_property const *animation_property = TAG_BLOCK_GET_ELEMENT(&parameter->animation_properties, property_index, s_shader_animation_property);
+
+		if (animation_property->type == animation_type)
 		{
-			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-			s_shader_postprocess_global_lighting_model const *global_lighting_model = TAG_BLOCK_GET_ELEMENT(&shader->postprocess_definition, global_lighting_model_index, s_shader_postprocess_global_lighting_model);
-			return &global_lighting_model->layers;
+			c_function_definition const *function = &animation_property->function;
+			real input = shader_setup_get_object_function(animation_property->input_name);
+			real range = shader_setup_get_object_function(animation_property->range_name);
+
+			if (animation_property->input_name == _string_id_empty_string)
+			{
+				if (animation_property->time_period > 0.0f)
+				{
+					input = fmodf(global_frame_parameters.time / animation_property->time_period, 1.0f);
+				}
+				else
+				{
+					input = global_frame_parameters.time;
+				}
+			}
+
+			if (animation_property->type == _shader_animation_type_value)
+			{
+				real value = function->map_to_output_range(function->evaluate(input, range));
+
+				color.red = value;
+				color.green = value;
+				color.blue = value;
+			}
+			else if (animation_property->type == _shader_animation_type_color)
+			{
+				unsigned long pixel = function->evaluate_color(function->evaluate(input, range));
+
+				pixel32_to_real_rgb_color(pixel, &color);
+			}
+			else
+			{
+				match_unreachable(THIS_FILE, 0);
+			}
+
+			found = true;
+			break;
 		}
-	case PARTICLE_DEFINITION_TAG:
-		{
-			c_particle_definition const *particle_definition = c_particle_definition::get(shader_index);
-			return particle_definition->get_runtime_postprocess_layers(global_lighting_model_index);
-		}
-	default:
-		match_unreachable(THIS_FILE, 813);
 	}
 
-	return NULL;
-}
-
-static tag_block const *shader_setup_get_shader_parameters(long shader_index)
-{
-	switch (tag_get_group_tag(shader_index))
+	if (found)
 	{
-	case SHADER_DEFINITION_TAG:
+		switch (component_mask)
 		{
-			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-			return &shader->parameters;
+		case _shader_component_mask_x_value:
+			result->i = color.red;
+			SET_FLAG(valid_components, _shader_component_x_bit, true);
+			break;
+		case _shader_component_mask_y_value:
+			result->j = color.red;
+			SET_FLAG(valid_components, _shader_component_y_bit, true);
+			break;
+		case _shader_component_mask_z_value:
+			result->k = color.red;
+			SET_FLAG(valid_components, _shader_component_z_bit, true);
+			break;
+		case _shader_component_mask_w_value:
+			result->l = color.red;
+			SET_FLAG(valid_components, _shader_component_w_bit, true);
+			break;
+		case _shader_component_mask_xyz_rgb_color:
+			result->i = color.red;
+			result->j = color.green;
+			result->k = color.blue;
+			SET_FLAG(valid_components, _shader_component_x_bit, true);
+			SET_FLAG(valid_components, _shader_component_y_bit, true);
+			SET_FLAG(valid_components, _shader_component_z_bit, true);
+			break;
+		default:
+			match_unreachable(THIS_FILE, 0);
 		}
-	case PARTICLE_DEFINITION_TAG:
-		{
-			c_particle_definition const *particle_definition = c_particle_definition::get_modifiable(shader_index);
-			return particle_definition->get_shader_parameters();
-		}
-	default:
-		match_unreachable(THIS_FILE, 834);
 	}
 
-	return NULL;
+	return valid_components;
 }
 
-long shader_setup_get_global_lighting_model_index(long shader_index, long lighting_model_index)
+static unsigned long shader_setup_evaluate_overlay_bitmap_xform_animation(long parameter_index, long component_mask, real_vector4d *result)
 {
-	switch (tag_get_group_tag(shader_index))
+	s_shader_parameter const *parameter = TAG_BLOCK_GET_ELEMENT(g_shader_parameters, parameter_index, s_shader_parameter);
+	real_matrix4x3 xform;
+	bool found = false;
+	unsigned long valid_components = 0;
+
 	{
-	case SHADER_DEFINITION_TAG:
+		real_vector3d output_scale = { 1.0f, 1.0f, 1.0f };
+		real_vector3d output_translation = { 0.0f, 0.0f, 0.0f };
+		real rotation_angle = 0.0f;
+		real cosine_amount = 1.0f;
+		real sine_amount = 0.0f;
+
+		for (long property_index = 0; property_index < parameter->animation_properties.count; property_index++)
 		{
-			s_shader_definition const *shader = (s_shader_definition const *)tag_get(SHADER_DEFINITION_TAG, shader_index);
-			return *TAG_BLOCK_GET_ELEMENT(&shader->lighting_model_indices, lighting_model_index, long);
+			s_shader_animation_property const *animation_property = TAG_BLOCK_GET_ELEMENT(&parameter->animation_properties, property_index, s_shader_animation_property);
+			c_function_definition const *function = &animation_property->function;
+			real input = shader_setup_get_object_function(animation_property->input_name);
+			real range = shader_setup_get_object_function(animation_property->range_name);
+			real value = 0.0f;
+
+			if (animation_property->input_name == _string_id_empty_string)
+			{
+				if (animation_property->time_period > 0.0f)
+				{
+					input = fmodf(global_frame_parameters.time / animation_property->time_period, 1.0f);
+				}
+				else
+				{
+					input = global_frame_parameters.time;
+				}
+			}
+
+			value = function->map_to_output_range(function->evaluate(input, range));
+
+			switch (animation_property->type)
+			{
+			case _shader_animation_type_bitmap_scale_uniform:
+				output_scale.i = output_scale.j = output_scale.k = value;
+				break;
+			case _shader_animation_type_bitmap_scale_x:
+				output_scale.i = value;
+				break;
+			case _shader_animation_type_bitmap_scale_y:
+				output_scale.j = value;
+				break;
+			case _shader_animation_type_bitmap_scale_z:
+				output_scale.k = value;
+				break;
+			case _shader_animation_type_bitmap_translation_x:
+				output_translation.i = value;
+				break;
+			case _shader_animation_type_bitmap_translation_y:
+				output_translation.j = value;
+				break;
+			case _shader_animation_type_bitmap_translation_z:
+				output_translation.k = value;
+				break;
+			case _shader_animation_type_bitmap_rotation_angle:
+				rotation_angle = value;
+				break;
+			default:
+				match_unreachable(THIS_FILE, 0);
+			}
 		}
-	case PARTICLE_DEFINITION_TAG:
+
+		if (rotation_angle != 0.0f)
 		{
-			c_particle_definition const *particle_definition = c_particle_definition::get(shader_index);
-			return particle_definition->get_global_lighting_model_index(lighting_model_index);
+			cosine_amount = cosine(rotation_angle);
+			sine_amount = sine(rotation_angle);
 		}
-	default:
-		match_unreachable(THIS_FILE, 855);
+
+		xform.forward.i = output_scale.i * cosine_amount;
+		xform.left.i = -output_scale.i * sine_amount;
+		xform.position.x = ((1.0f - cosine_amount + sine_amount) * 0.5f + output_translation.i) * output_scale.i;
+		xform.forward.j = output_scale.j * sine_amount;
+		xform.left.j = output_scale.j * cosine_amount;
+		xform.position.y = ((1.0f - cosine_amount - sine_amount) * 0.5f + output_translation.j) * output_scale.j;
+		found = true;
 	}
 
-	return NONE;
+	if (found)
+	{
+		switch (component_mask)
+		{
+		case _shader_component_mask_xy_2d_scale:
+			result->i = xform.forward.i;
+			result->j = xform.left.j;
+			SET_FLAG(valid_components, _shader_component_x_bit, true);
+			SET_FLAG(valid_components, _shader_component_y_bit, true);
+			break;
+		case _shader_component_mask_zw_2d_scale:
+			result->k = xform.forward.i;
+			result->l = xform.left.j;
+			SET_FLAG(valid_components, _shader_component_z_bit, true);
+			SET_FLAG(valid_components, _shader_component_w_bit, true);
+			break;
+		case _shader_component_mask_xyzw_2d_simple_transform:
+			result->i = xform.forward.i;
+			result->j = xform.left.j;
+			result->k = xform.position.x;
+			result->l = xform.position.y;
+			SET_FLAG(valid_components, _shader_component_x_bit, true);
+			SET_FLAG(valid_components, _shader_component_y_bit, true);
+			SET_FLAG(valid_components, _shader_component_z_bit, true);
+			SET_FLAG(valid_components, _shader_component_w_bit, true);
+			break;
+		case _shader_component_mask_xyw_row1_2d_affine_transform:
+			result->i = xform.forward.i;
+			result->j = xform.left.i;
+			result->l = xform.position.x;
+			SET_FLAG(valid_components, _shader_component_x_bit, true);
+			SET_FLAG(valid_components, _shader_component_y_bit, true);
+			SET_FLAG(valid_components, _shader_component_w_bit, true);
+			break;
+		case _shader_component_mask_xyw_row2_2d_affine_transform:
+			result->i = xform.forward.j;
+			result->j = xform.left.j;
+			result->l = xform.position.y;
+			SET_FLAG(valid_components, _shader_component_x_bit, true);
+			SET_FLAG(valid_components, _shader_component_y_bit, true);
+			SET_FLAG(valid_components, _shader_component_w_bit, true);
+			break;
+		default:
+			match_unreachable(THIS_FILE, 0);
+		}
+	}
+
+	return valid_components;
 }
 
+static unsigned long shader_setup_evaluate_overlays(real_vector4d *result, long overlay_count, s_shader_postprocess_overlay_flat const *overlays, bool vs_ps)
+{
+	unsigned long valid_components = 0;
+
+	for (long overlay_index = 0; overlay_index < overlay_count; overlay_index++)
+	{
+		s_shader_postprocess_overlay_flat const *overlay = &overlays[overlay_index];
+		long shader_animation_type = NONE;
+
+		switch (overlay->component_mask)
+		{
+		case _shader_component_mask_x_value:
+		case _shader_component_mask_y_value:
+		case _shader_component_mask_z_value:
+		case _shader_component_mask_w_value:
+			shader_animation_type = _shader_animation_type_value;
+			break;
+		case _shader_component_mask_xyz_rgb_color:
+			shader_animation_type = _shader_animation_type_color;
+			break;
+		case _shader_component_mask_xy_2d_scale:
+		case _shader_component_mask_zw_2d_scale:
+		case _shader_component_mask_xyzw_2d_simple_transform:
+		case _shader_component_mask_xyw_row1_2d_affine_transform:
+		case _shader_component_mask_xyw_row2_2d_affine_transform:
+		case _shader_component_mask_xyzw_row1_3d_affine_transform:
+		case _shader_component_mask_xyzw_row2_3d_affine_transform:
+		case _shader_component_mask_xyzw_row3_3d_affine_transform:
+			shader_animation_type = NONE;
+			break;
+		default:
+			match_unreachable(THIS_FILE, 0);
+		}
+
+		if (overlay->extern_index != 0)
+		{
+			string_id name = _string_id_empty_string;
+
+			if (overlay->parameter_index != NONE)
+			{
+				s_shader_parameter const *parameter = TAG_BLOCK_GET_ELEMENT(g_shader_parameters, overlay->parameter_index, s_shader_parameter);
+
+				name = parameter->name;
+			}
+
+			valid_components |= shader_setup_evaluate_overlay_override(overlay->extern_index, name, overlay->component_mask, shader_animation_type, vs_ps, result);
+		}
+		else if (overlay->parameter_index != NONE)
+		{
+			if (shader_animation_type != NONE)
+			{
+				valid_components |= shader_setup_evaluate_overlay_simple_animation(overlay->parameter_index, overlay->component_mask, shader_animation_type, vs_ps, result);
+			}
+			else
+			{
+				valid_components |= shader_setup_evaluate_overlay_bitmap_xform_animation(overlay->parameter_index, overlay->component_mask, result);
+			}
+		}
+	}
+
+	return valid_components;
+}
+
+static void shader_setup_submit_vs_Vn_constants(bool all)
+{
+	long count = all ? g_postprocess_vs_Vn_constant_count : g_postprocess_implementation->vs_Vn_constants.animated_count;
+
+	for (long index = 0; index < count; index++)
+	{
+		s_shader_postprocess_vs_constant_flat const *constant = &g_postprocess_vs_Vn_constants[index];
+		real_vector4d value = constant->value;
+
+		if (constant->overlay_count > 0)
+		{
+			shader_setup_evaluate_overlays(&value, constant->overlay_count, &g_postprocess_overlays[constant->first_overlay], true);
+		}
+
+		if (g_submit_state->new_pass ||
+			!g_submit_state->vs_Vn_dirty[constant->data_index] ||
+			!(fabs(g_submit_state->vs_Vn_constants[constant->data_index].i - value.i) < k_real_epsilon &&
+			  fabs(g_submit_state->vs_Vn_constants[constant->data_index].j - value.j) < k_real_epsilon &&
+			  fabs(g_submit_state->vs_Vn_constants[constant->data_index].k - value.k) < k_real_epsilon &&
+			  fabs(g_submit_state->vs_Vn_constants[constant->data_index].l - value.l) < k_real_epsilon))
+		{
+			rasterizer_shader_set_vs_Vn_constant(constant->register_index, &value);
+			g_submit_state->vs_Vn_constants[constant->data_index] = value;
+		}
+
+		g_submit_state->vs_Vn_set[constant->data_index] = true;
+		g_submit_state->vs_Vn_dirty[constant->data_index] = true;
+	}
+}
+
+static long shader_setup_fill_vs_Cn_constants(bool all, real_vector4d *values, bool *dirty)
+{
+	long count = all ? g_postprocess_vs_Cn_constant_count : g_postprocess_implementation->vs_Cn_constants.animated_count;
+
+	for (long index = 0; index < count; index++)
+	{
+		s_shader_postprocess_vs_constant_flat const *constant = &g_postprocess_vs_Cn_constants[index];
+		real_vector4d value = constant->value;
+
+		if (constant->overlay_count > 0)
+		{
+			shader_setup_evaluate_overlays(&value, constant->overlay_count, &g_postprocess_overlays[constant->first_overlay], true);
+		}
+
+		if (g_submit_state->new_pass ||
+			!g_submit_state->vs_Cn_dirty[constant->data_index] ||
+			!(fabs(g_submit_state->vs_Cn_constants[constant->data_index].i - value.i) < k_real_epsilon &&
+			  fabs(g_submit_state->vs_Cn_constants[constant->data_index].j - value.j) < k_real_epsilon &&
+			  fabs(g_submit_state->vs_Cn_constants[constant->data_index].k - value.k) < k_real_epsilon &&
+			  fabs(g_submit_state->vs_Cn_constants[constant->data_index].l - value.l) < k_real_epsilon))
+		{
+			values[constant->data_index] = value;
+			dirty[constant->data_index] = true;
+			g_submit_state->vs_Cn_constants[constant->data_index] = value;
+		}
+
+		g_submit_state->vs_Cn_set[constant->data_index] = true;
+		g_submit_state->vs_Cn_dirty[constant->data_index] = true;
+	}
+
+	return count;
+}
+
+static unsigned long shader_setup_evaluate_ps_constant(s_shader_postprocess_ps_constant_flat const *ps_constant)
+{
+	unsigned long result = ps_constant->value;
+
+	if (ps_constant->overlay_count > 0)
+	{
+		real_vector4d value = *global_zero_vector4d;
+		unsigned long valid_components = shader_setup_evaluate_overlays(&value, ps_constant->overlay_count, &g_postprocess_overlays[ps_constant->first_overlay], false);
+
+		if (valid_components != 0)
+		{
+			unsigned long constant_color = real_a_rgb_color_to_pixel32(value.l, (real_rgb_color const *)&value);
+			unsigned long mask = 0;
+
+			if (TEST_FLAG(valid_components, _shader_component_x_bit))
+			{
+				mask |= 0x00ff0000;
+			}
+			if (TEST_FLAG(valid_components, _shader_component_y_bit))
+			{
+				mask |= 0x0000ff00;
+			}
+			if (TEST_FLAG(valid_components, _shader_component_z_bit))
+			{
+				mask |= 0x000000ff;
+			}
+			if (TEST_FLAG(valid_components, _shader_component_w_bit))
+			{
+				mask |= 0xff000000;
+			}
+
+			result = (result & ~mask) | (constant_color & mask);
+		}
+	}
+
+	return result;
+}
+
+static void shader_setup_fill_ps_constants(D3DPIXELSHADERDEF *pixel_shader)
+{
+	for (long index = 0; index < g_postprocess_ps_constant_count; index++)
+	{
+		s_shader_postprocess_ps_constant_flat const *ps_constant = &g_postprocess_ps_constants[index];
+		unsigned long value = shader_setup_evaluate_ps_constant(ps_constant);
+
+		*(unsigned long *)((byte *)pixel_shader + k_ps_constant_offsets[ps_constant->stage_index * 2 + ps_constant->register_index]) = value;
+
+		long slot = (byte)ps_constant->stage_index * 2 + ps_constant->register_index;
+
+		g_submit_state->ps_set[slot] = true;
+		g_submit_state->ps_dirty[slot] = true;
+	}
+}
+
+static void shader_setup_submit_ps_constants(bool all)
+{
+	long count = all ? g_postprocess_ps_constant_count : g_postprocess_implementation->ps_constants.animated_count;
+
+	for (long index = 0; index < count; index++)
+	{
+		s_shader_postprocess_ps_constant_flat const *ps_constant = &g_postprocess_ps_constants[index];
+		unsigned long value = shader_setup_evaluate_ps_constant(ps_constant);
+		long slot = (byte)ps_constant->stage_index * 2 + ps_constant->register_index;
+
+		g_submit_state->set_ps_constant((byte)ps_constant->stage_index, ps_constant->register_index, value);
+		g_submit_state->ps_set[slot] = true;
+		g_submit_state->ps_dirty[slot] = true;
+	}
+}

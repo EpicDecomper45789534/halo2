@@ -124,6 +124,11 @@ struct stencilshadow_control_info
 	bool bloom2;
 	short radiosity_hack;
 	bool radiosity_hack_shadow;
+	long shader_profile_mode;
+	long shader_profile_layer;
+	bool objects_env_map_enabled;
+	bool environment_env_map_enabled;
+	real e3_clip_scale;
 };
 
 /* rasterizer_debug_options.lens_flares_dof_region: the pass that draws the lens flares when there is depth of field */
@@ -236,6 +241,12 @@ struct rasterizer_debug_options
 	long busywork;
 	bool wbuffer_clip_enable;
 	bool far_clip_nudge;
+	bool shader_submit_unified;
+	bool shader_submit_unified_safe;
+	bool shader_submit_unified_super_safe;
+	bool sort;
+	short sort_force_layer;
+	short sort_force_order;
 };
 
 struct render_screen_effect
@@ -277,6 +288,7 @@ struct rasterizer_light_constants
 	real diffuse_color_alpha;
 	real_rgb_color specular_color;
 	real specular_color_alpha;
+	real_vector4d unknown80; /* 0x80 */
 };
 
 struct rasterizer_light

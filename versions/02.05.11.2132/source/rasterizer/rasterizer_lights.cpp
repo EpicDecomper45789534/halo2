@@ -10,6 +10,8 @@
 #include "rasterizer/rasterizer_globals.h"
 #include "rasterizer/rasterizer_lights.h"
 #include "rasterizer/xbox/rasterizer_xbox_lights.h"
+#include "rasterizer/xbox/rasterizer_xbox_main.h"
+#include "rasterizer/xbox/rasterizer_xbox_shader_submit.h"
 #include "rasterizer/xbox/rasterizer_xbox_targets.h"
 #include "render/old_render_debug.h"
 #include "render/render_visibility.h"
@@ -19,6 +21,7 @@
 #include "visibility/visibility.h"
 
 #include "cseries/cseries_platform.h"
+#include <xtl.h>
 
 /* ---------- constants */
 
@@ -416,4 +419,11 @@ void rasterizer_light_end(void)
 	match_assert(THIS_FILE, 598, global_rasterizer_state.light.valid);
 
 	global_rasterizer_state.light.valid = false;
+	rasterizer_shader_set_render_state(D3DRS_STENCILENABLE, FALSE);
+
+	if (stencilshadow_control.scissor_enable)
+	{
+		D3DDevice::SetScissors(0, FALSE, NULL);
+		rasterizer_set_z_clipping(false, 0.0f, 0.0f);
+	}
 }

@@ -113,6 +113,12 @@ struct rasterizer_debug_options rasterizer_debug_options =
 	0, /* busywork */
 	false, /* wbuffer_clip_enable */
 	false, /* far_clip_nudge */
+	true, /* shader_submit_unified */
+	false, /* shader_submit_unified_safe */
+	false, /* shader_submit_unified_super_safe */
+	true, /* sort */
+	NONE, /* sort_force_layer */
+	NONE, /* sort_force_order */
 };
 #else
 struct rasterizer_debug_options rasterizer_debug_options =
@@ -215,6 +221,12 @@ struct rasterizer_debug_options rasterizer_debug_options =
 	0, /* busywork */
 	false, /* wbuffer_clip_enable */
 	false, /* far_clip_nudge */
+	true, /* shader_submit_unified */
+	false, /* shader_submit_unified_safe */
+	false, /* shader_submit_unified_super_safe */
+	true, /* sort */
+	NONE, /* sort_force_layer */
+	NONE, /* sort_force_order */
 };
 #endif
 stencilshadow_control_info stencilshadow_control =
@@ -306,6 +318,11 @@ stencilshadow_control_info stencilshadow_control =
 	false, /* bloom2 */
 	0, /* radiosity_hack */
 	true, /* radiosity_hack_shadow */
+	0, /* shader_profile_mode */
+	0, /* shader_profile_layer */
+	true, /* objects_env_map_enabled */
+	true, /* environment_env_map_enabled */
+	1.0f, /* e3_clip_scale */
 };
 
 rasterizer_scene_begin_parameters global_scene_parameters;
