@@ -24,7 +24,26 @@ enum
 	VSH_CONSTANTS__LIGHT_START_INDEX = 31
 };
 
+/* ---------- structures */
+
+struct D3DRECT
+{
+	long x1;
+	long y1;
+	long x2;
+	long y2;
+};
+
 /* ---------- public code */
+
+/* nothing calls it any more */
+void clip_d3d_rect_to_screen(D3DRECT *rect)
+{
+	rect->x1 = MAX(rect->x1, rasterizer_globals.screen_bounds.x0);
+	rect->x2 = MIN(rect->x2, rasterizer_globals.screen_bounds.x1);
+	rect->y1 = MAX(rect->y1, rasterizer_globals.screen_bounds.y0);
+	rect->y2 = MIN(rect->y2, rasterizer_globals.screen_bounds.y1);
+}
 
 void rasterizer_light_submit(void)
 {
