@@ -136,7 +136,7 @@ void precomputed_lighting_initialize_for_new_structure_bsp(void)
 
 				for (long light_index = data_next_index(light_array, NONE); light_index != NONE; light_index = data_next_index(light_array, light_index))
 				{
-					point_light *light = (point_light *)datum_get(light_array, light_index);
+					point_light *light = DATUM_GET(light_array, light_index, point_light);
 
 					if (light->scenario_light_index == precomputed_light->scenario_datum_index)
 					{
@@ -157,12 +157,12 @@ void precomputed_lighting_initialize_for_new_structure_bsp(void)
 				{
 					if (object_header->identifier)
 					{
-						long object_index = absolute_index | (object_header->identifier << 16);
+						unsigned long object_index = BUILD_DATUM_INDEX(object_header->identifier, absolute_index);
 						object_datum *object = object_get(object_index);
 
 						if (object->object.type == precomputed_light->object_type && object->object.scenario_datum_index == precomputed_light->scenario_datum_index && object->object.attachment_indices[precomputed_light->attachment_index] != NONE)
 						{
-							point_light *light = (point_light *)datum_get(light_data, object->object.attachment_indices[precomputed_light->attachment_index]);
+							point_light *light = light_get(object->object.attachment_indices[precomputed_light->attachment_index]);
 
 							light->precomputed_structure_visibility_block_index = precomputed_lighting_index;
 							match_assert(THIS_FILE, 200, !found);

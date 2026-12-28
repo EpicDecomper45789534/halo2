@@ -102,14 +102,11 @@ static render_radiosity const default_radiosity =
 render_lighting const default_object_lighting =
 {
 	{ 0.2f, 0.2f, 0.2f },
-	2,
-	{ 0, 0 },
+	{ 0.0f, 0.0f, -1.0f },
 	{
 		{ { 1.0f, 1.0f, 1.0f }, { -0.577f, -0.577f, -0.577f } },
 		{ { 0.4f, 0.4f, 0.5f }, { 0.0f, 0.0f, 1.0f } }
-	},
-	{ 0.0f, 0.0f, -1.0f },
-	{ 0.0f, 0.0f, 0.0f }
+	}
 };
 
 static real_vector3d const lightmap_sample_raycast_down = { 0.0f, 0.0f, -10.0f };
@@ -2182,8 +2179,6 @@ void build_distant_lights(long flags, render_radiosity *radiosity, render_lighti
 	lighting->ambient_color.green = PIN(lighting->ambient_color.green, 0.0f, 1.0f);
 	lighting->ambient_color.blue = PIN(lighting->ambient_color.blue, 0.0f, 1.0f);
 
-	lighting->distant_light_count = 2;
-
 	lighting->distant_lights[0].color.red = direct_scale * lightmap_color.red + object_light_distant_light_base;
 	lighting->distant_lights[0].color.green = direct_scale * lightmap_color.green + object_light_distant_light_base;
 	lighting->distant_lights[0].color.blue = direct_scale * lightmap_color.blue + object_light_distant_light_base;
@@ -2223,15 +2218,6 @@ void build_distant_lights(long flags, render_radiosity *radiosity, render_lighti
 			lighting->shadow_vector.j *= scale;
 			lighting->shadow_vector.k = -minimum_shadow_cosine;
 		}
-	}
-
-	{
-		real ambient = (1.0f - original_accuracy) * 0.5f;
-		real shadow_color_scale = 1.3f;
-
-		lighting->shadow_color.red = PIN(1.0f - shadow_color_scale * lighting->distant_lights[0].color.red + ambient, object_light_ambient_base, 1.0f);
-		lighting->shadow_color.green = PIN(1.0f - shadow_color_scale * lighting->distant_lights[0].color.green + ambient, object_light_ambient_base, 1.0f);
-		lighting->shadow_color.blue = PIN(1.0f - shadow_color_scale * lighting->distant_lights[0].color.blue + ambient, object_light_ambient_base, 1.0f);
 	}
 
 	if (TEST_FLAG(flags, _distant_lighting_artificially_bright_bit))

@@ -69,6 +69,10 @@ enum
 	k_particle_drawprim_vertex_size = 8
 };
 
+/* ---------- external declarations (pending header updates) */
+
+void rasterizer_shader_submit(long shader_index, long global_lighting_model_index, long layer_index, long pass_index, long implementation_index, real projected_size, long check_mode, long check_pass, bool check_flag);
+
 /* ---------- globals */
 
 static s_rasterizer_particle_globals rasterizer_particle_globals;
@@ -122,10 +126,7 @@ bool rasterizer_particle_group_begin(long billboard_type, long level_of_detail, 
 		RASTERIZER_XBOX_CALL(116, IDirect3DDevice8_SetVertexShaderConstant(global_d3d_device, VSH_CONSTANTS__INVERSE_OFFSET, vsh_constants__inverse, VSH_CONSTANTS__INVERSE_COUNT));
 	}
 
-	s_shader_setup_data data;
-
-	shader_setup(shader_index, 0, layer_index, pass_index, 0, 0.0f, &data);
-	rasterizer_shader_submit(&data);
+	rasterizer_shader_submit(shader_index, 0, layer_index, pass_index, 0, 0.0f, 0, 0, false);
 
 	return true;
 }

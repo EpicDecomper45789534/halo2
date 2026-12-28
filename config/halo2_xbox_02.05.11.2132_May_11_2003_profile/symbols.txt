@@ -1374,3 +1374,25 @@ _g_postprocess_texture_count = 0x009C70CC shader_setup.obj size:0x4
 _g_postprocess_ps_constants = 0x009C70DC shader_setup.obj size:0x4
 _g_postprocess_textures = 0x009C70E0 shader_setup.obj size:0x4
 ?g_submit_state@@3PAUs_shader_submit_state@@A = 0x009C70F0 shader_setup.obj size:0x4
+?observer_meter_display@@3_NA = 0x005C1090 observer.obj size:0x1
+_decal_layer_names = 0x002ECD50 rasterizer_xbox_decals.obj size:0x14
+_local_filthy_decal_fog_hack_enabled = 0x008BA3A0 rasterizer_xbox_decals.obj size:0x1
+?k_lightmap_shadow_distance@@3MB = 0x002AD39C rasterizer_models.obj size:0x4
+?warn@?BJ@??render_submit_model@@YIXJJ@Z@4_NA = 0x002EFE50 render_submit.obj size:0x1
+?lighting_storage@?1??object_get_cached_render_lighting@@YIPAUrender_lighting@@JM@Z@4U2@A = 0x0086EE88 render_objects.obj size:0x48
+_k_light_utility_gel_inputs_projected = 0x002E08BC rasterizer_xbox_shader_submit.obj size:0x10
+_k_light_utility_gel_inputs_spherical = 0x002E08CC rasterizer_xbox_shader_submit.obj size:0x10
+?profile_section_shader_submit@?1??shader_setup_submit@@YIXJJJJJPAUs_shader_submit_state@@@Z@4Uprofile_section@@A = 0x003033A0 shader_setup.obj size:0x5F8
+
+# rasterizer_primitive.obj
+
+# rasterizer_profile.obj
+
+# render_visibility.obj
+
+# shader_setup.obj
+_g_postprocess_vs_Vn_constant_count = 0x009C70C0 shader_setup.obj size:0x4
+_g_postprocess_vs_Cn_constant_count = 0x009C70C4 shader_setup.obj size:0x4
+_g_postprocess_vs_Vn_constants = 0x009C70D4 shader_setup.obj size:0x4
+_g_postprocess_vs_Cn_constants = 0x009C70D8 shader_setup.obj size:0x4
+_g_postprocess_overlays = 0x009C70EC shader_setup.obj size:0x4

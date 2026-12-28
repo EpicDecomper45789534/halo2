@@ -382,6 +382,11 @@ tag_block const *c_particle_definition::get_runtime_postprocess_layers(long inde
 	return &postprocess->layers;
 }
 
+s_shader_postprocess_global_lighting_model const *c_particle_definition::get_postprocess_definition(long index) const
+{
+	return TAG_BLOCK_GET_ELEMENT(&m_runtime_postprocess, index, s_shader_postprocess_global_lighting_model const);
+}
+
 long c_particle_definition::get_shader_template_index(void) const
 {
 	return m_shader_template.index;

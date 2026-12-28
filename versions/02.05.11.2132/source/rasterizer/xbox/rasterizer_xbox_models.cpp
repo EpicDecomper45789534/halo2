@@ -1673,7 +1673,7 @@ void rasterizer_stencilshadow_lightmaps_model_section_draw(void)
 			rasterizer_set_texture_stage_usage(2, _texture_stage_usage_target_trilinear);
 			D3DDevice::SetVertexData4f(10, global_rasterizer_state.lighting->ambient_color.red, global_rasterizer_state.lighting->ambient_color.green, global_rasterizer_state.lighting->ambient_color.blue, 0.0f);
 
-			if (global_rasterizer_state.lighting->distant_light_count == 2)
+			if (true)
 			{
 				pixel32 color1_constant;
 				pixel32 direction0_constant;

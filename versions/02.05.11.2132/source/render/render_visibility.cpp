@@ -233,11 +233,11 @@ void render_visibility_compute(render_camera const *camera, long camera_cluster_
 		{
 			render_visibility.depth_of_field_enabled = false;
 		}
-
-		render_visibility.depth_band_count = 2;
-		render_visibility.depth_band_distances[0] = render_depth_band_distance;
-		render_visibility.depth_band_distances[1] = REAL_MAX;
 	}
+
+	render_visibility.depth_band_count = 2;
+	render_visibility.depth_band_distances[0] = render_depth_band_distance;
+	render_visibility.depth_band_distances[1] = REAL_MAX;
 
 	if (render_use_full_pvs)
 	{
@@ -406,11 +406,11 @@ static void render_visibility_test_lit_and_shadow_casting_object_simple(point_li
 
 		object_get_bounding_sphere(object_index, &center, &radius);
 
-		if (object_unmarked_function(object_index) && point_in_sphere(&light->bounding_center, &center, (light->bounding_radius) + radius))
+		if (object_unmarked(object_index) && point_in_sphere(&light->bounding_center, &center, (light->bounding_radius) + radius))
 		{
 			long lit_object_index = render_visible_light.object_count++;
 
-			object_mark_function(object_index);
+			object_mark(object_index);
 
 			match_assert(THIS_FILE, 475, (lit_object_index >= 0) && (lit_object_index < MAXIMUM_LIT_OBJECTS));
 
@@ -1194,7 +1194,7 @@ public:
 	{
 		object_datum const *object = object_get(object_index);
 		bool object_casts_shadow = !TEST_FLAG(object->object.flags, _object_shadowless_bit);
-		bool should_test = m_find_lit ? object_unmarked_function(object_index) : (object_unmarked_function_secondary(object_index) && object_casts_shadow);
+		bool should_test = m_find_lit ? object_unmarked(object_index) : (object_unmarked_secondary(object_index) && object_casts_shadow);
 
 		{
 			static profile_section profile_section_visibility_visit_object_index = { "visibility_visit_object_index", NONE, true };
@@ -1235,14 +1235,14 @@ public:
 									real_rectangle2d_clamp_bounds((real_rectangle2d *)&intersection->lit_bounds, &render_visible_light.region.projections[0]->volume.frustum_bounds);
 								}
 
-								if (object_unmarked_function_secondary(object_index))
+								if (object_unmarked_secondary(object_index))
 								{
 									if (m_find_lit)
 									{
-										object_mark_function(object_index);
+										object_mark(object_index);
 										global_profile_objects_lit++;
 									}
-									object_mark_function_secondary(object_index);
+									object_mark_secondary(object_index);
 									global_profile_objects_shadow_casting++;
 
 									if (render_visible_light.object_count < MAXIMUM_LIT_OBJECTS)
@@ -1254,7 +1254,7 @@ public:
 										{
 											BIT_VECTOR_SET_FLAG(render_visible_light.object_lit_bitvector, lit_object_index, true);
 										}
-										if (casts_shadows && m_casts_shadows)
+										if (casts_shadows && m_casts_shadows && object_casts_shadow)
 										{
 											BIT_VECTOR_SET_FLAG(render_visible_light.object_shadow_casting_bitvector, lit_object_index, true);
 										}

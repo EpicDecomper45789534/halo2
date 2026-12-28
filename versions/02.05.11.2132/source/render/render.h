@@ -113,11 +113,8 @@ struct render_animation
 struct render_lighting
 {
 	real_rgb_color ambient_color;
-	long distant_light_count;
-	unsigned long unused_pad[2];
-	render_distant_light distant_lights[2];
 	real_vector3d shadow_vector;
-	real_rgb_color shadow_color;
+	render_distant_light distant_lights[2];
 };
 
 struct render_globals

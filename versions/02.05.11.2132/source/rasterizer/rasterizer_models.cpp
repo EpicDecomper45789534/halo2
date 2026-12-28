@@ -23,6 +23,7 @@
 #include "render/render.h"
 #include "render/render_layers.h"
 #include "render/render_objects.h"
+#include "render/render_visibility.h"
 #include "scenario/scenario.h"
 #include "structures/structure_lightmap_definitions.h"
 #include "tag_files/tag_files.h"
@@ -38,6 +39,8 @@ enum
 	k_rasterizer_plane_size_in_bytes = 16,
 	k_rasterizer_memory_block_size_in_bytes = 64
 };
+
+static real const k_lightmap_shadow_distance = 800.0f;
 
 enum
 {
@@ -170,6 +173,7 @@ bool rasterizer_model_process(s_render_submission_parameters const *parameters, 
 	model->model_alpha= (byte)(info->model_alpha*UNSIGNED_CHAR_MAX);
 	model->shadow_alpha= (byte)(info->shadow_alpha*UNSIGNED_CHAR_MAX);
 	model->unused_pad0= info->object_index==NONE;
+	model->unused_pad1[0]= parameters->visibility_flags;
 	model->object_index= info->object_index;
 	rasterizer_model_compute_fake_lighting(parameters, model);
 	rasterizer_model_compute_region_section_indices(info, model->region_section_indices);
@@ -268,14 +272,40 @@ static void rasterizer_model_compute_fake_lighting(s_render_submission_parameter
 	if (parameters->object_index!=NONE)
 	{
 		long const level_of_detail_pixels= 101;
-		object_datum const *object;
+		real shadow_alpha;
 
-		model->lighting= object_get_cached_render_lighting(object_get_ultimate_parent(parameters->object_index), (real)level_of_detail_pixels);
-		object= object_get(parameters->object_index);
-		if ((object->object.type==_object_type_biped || object->object.type==_object_type_vehicle) &&
-			render_model_check_shadow_manifold(model->render_model_index, object->object.region_states))
+		model->lighting= object_get_cached_render_lighting(parameters->object_index, (real)level_of_detail_pixels);
+		if (render_object_should_cast_lightmap_shadows(parameters->object_index, &shadow_alpha))
 		{
-			model->shadow_manifold= true;
+			object_datum const *object= object_get(parameters->object_index);
+
+			if (!render_model_check_shadow_manifold(model->render_model_index, object->object.region_states))
+			{
+				shadow_alpha= 0.0f;
+			}
+			model->shadow_manifold= (byte)real_to_long_round(shadow_alpha*UNSIGNED_CHAR_MAX);
+			model->shadow_manifold= MIN(model->shadow_manifold, model->shadow_alpha);
+			if (model->shadow_manifold>0)
+			{
+				real_point3d center;
+				real radius;
+				real_rectangle3d bounds;
+				real_point3d shadow_point;
+
+				object_get_bounding_sphere(parameters->object_index, &center, &radius);
+				bounds.x0= center.x - radius;
+				bounds.x1= center.x + radius;
+				bounds.y0= center.y - radius;
+				bounds.y1= center.y + radius;
+				bounds.z0= center.z - radius;
+				bounds.z1= center.z + radius;
+				set_real_point3d(
+					&shadow_point,
+					-(k_lightmap_shadow_distance*model->lighting->shadow_vector.i),
+					-(k_lightmap_shadow_distance*model->lighting->shadow_vector.j),
+					-(k_lightmap_shadow_distance*model->lighting->shadow_vector.k));
+				model->lightmap_shadow_carmack_reverse= render_visibility_box_should_be_carmack_reverse(&shadow_point, &bounds);
+			}
 		}
 	}
 	else if (render.user_index!=NONE)

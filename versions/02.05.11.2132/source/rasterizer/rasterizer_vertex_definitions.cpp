@@ -847,6 +847,8 @@ long rasterizer_vertex_get_stride_from_format(long vertex_format)
 		match_unreachable(THIS_FILE, 876);
 	}
 
+	match_assert(THIS_FILE, 879, stride<=UNSIGNED_CHAR_MAX);
+
 	return stride;
 }
 

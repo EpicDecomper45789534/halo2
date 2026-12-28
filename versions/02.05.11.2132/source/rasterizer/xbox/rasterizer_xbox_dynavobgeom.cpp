@@ -75,6 +75,15 @@ struct s_legacy_dynamic_geometry_data
 	long bitmap_index;
 };
 
+/* ---------- external declarations (pending header updates) */
+
+struct s_shader_submit_state
+{
+	void reset(void);
+};
+
+extern s_shader_submit_state *rasterizer_shader_get_submit_state(void);
+
 /* ---------- prototypes */
 
 static void rasterizer_legacy_dynamic_geometry_draw(byte *render_func_data);
@@ -623,4 +632,5 @@ static void rasterizer_legacy_dynamic_geometry_draw(byte *render_func_data)
 	}
 
 	rasterizer_dynamic_geometry_draw_subset(data->dynamic_vertex_buffer_index, 0, data->vertex_count);
+	rasterizer_shader_get_submit_state()->reset();
 }
