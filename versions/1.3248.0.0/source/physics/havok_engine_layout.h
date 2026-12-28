@@ -25,6 +25,11 @@ namespace hkMath
 	{
 		return 1.0f / sqrt(value);
 	}
+
+	inline real fabs(real value)
+	{
+		return (real)::fabs(value);
+	}
 }
 
 class hkRotation;
@@ -161,7 +166,7 @@ public:
 
 	real lengthSquared3() const
 	{
-		return m_x * m_x + m_y * m_y + m_z * m_z;
+		return dot3(*this);
 	}
 
 	real dot3(hkVector4 const &vector) const
@@ -188,8 +193,10 @@ public:
 		mul4(lengthInverse3());
 	}
 
-	void mul4(real const &scale)
+	/* The scale is a SIMD real parameter, which the scalar build of the engine copies into a real. */
+	void mul4(real simd_scale)
 	{
+		real scale = simd_scale;
 		m_x *= scale;
 		m_y *= scale;
 		m_z *= scale;
@@ -202,6 +209,37 @@ private:
 	real m_z;
 	real m_w;
 };
+
+namespace hkVector4Util
+{
+	/* Clears the smallest of the three components and swaps the other two, negating one. */
+	inline void calculatePerpendicularVector(hkVector4 const &vector, hkVector4 &perpendicular)
+	{
+		long minimum = 0;
+		long other_0 = 1;
+		long other_1 = 2;
+		real absolute_0 = hkMath::fabs(vector(0));
+		real absolute_1 = hkMath::fabs(vector(1));
+		real absolute_2 = hkMath::fabs(vector(2));
+
+		if (absolute_1 < absolute_0)
+		{
+			other_0 = 0;
+			minimum = 1;
+			absolute_0 = absolute_1;
+		}
+
+		if (absolute_2 < absolute_0)
+		{
+			other_1 = minimum;
+			minimum = 2;
+		}
+
+		perpendicular(minimum) = 0.0f;
+		perpendicular(other_0) = vector(other_1);
+		perpendicular(other_1) = -vector(other_0);
+	}
+}
 
 class hkMatrix3
 {
@@ -582,7 +620,22 @@ class hkHingeConstraintCinfo : public hkConstraintCinfo
 public:
 	hkHingeConstraintCinfo();
 
-	void setInBodySpace(hkRigidBody *body_a, hkRigidBody *body_b, hkVector4 const &pivot_a, hkVector4 const &pivot_b, hkVector4 const &axis_a, hkVector4 const &axis_b);
+	void setInBodySpace(hkRigidBody *body_a, hkRigidBody *body_b, hkVector4 const &pivot_a, hkVector4 const &pivot_b, hkVector4 const &axis_a, hkVector4 const &axis_b)
+	{
+		m_entityA = body_a;
+		m_entityB = body_b;
+		m_pivotInA = pivot_a;
+		m_pivotInB = pivot_b;
+
+		hkVector4 axis_in_a;
+		axis_in_a = axis_a;
+		m_axisInB = axis_b;
+		axis_in_a.normalize3();
+		m_axisInB.normalize3();
+		hkVector4Util::calculatePerpendicularVector(axis_in_a, m_perpendicularAxisInA);
+		m_perpendicularAxisInA.normalize3();
+		m_crossAxisInA.setCross(axis_in_a, m_perpendicularAxisInA);
+	}
 
 	hkVector4 m_pivotInA;
 	hkVector4 m_pivotInB;
