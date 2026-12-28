@@ -268,9 +268,9 @@ static __forceinline real_point3d *animation_point_from_line3d(real_point3d cons
 {
 	match_assert(REAL_MATH_H, 1258, p && v);
 
-	result->x = v->i * t + p->x;
-	result->y = v->j * t + p->y;
-	result->z = v->k * t + p->z;
+	result->n[0] = v->n[0] * t + p->n[0];
+	result->n[1] = v->n[1] * t + p->n[1];
+	result->n[2] = v->n[2] * t + p->n[2];
 
 	return result;
 }

@@ -762,6 +762,9 @@ extern short const global_projection3d_inverse_mappings[3][2][3];
 
 /* ---------- inline code */
 
+/* Whether the vector helpers name the coordinates (v->i) or index them (v->n[0]) decides the order of operands in the functions that they are inlined into.
+   Named coordinates fit nearly everywhere; the few files that define REAL_MATH_COORDINATES_BY_INDEX need the other form, why is not known. */
+
 inline real sine(real angle)
 {
 	return sin(angle);
@@ -849,15 +852,25 @@ inline real_point2d *set_real_point2d(real_point2d *p, real x, real y)
 
 inline real_vector2d *set_real_vector2d(real_vector2d *v, real i, real j)
 {
+#ifdef REAL_MATH_COORDINATES_BY_INDEX
 	v->n[0] = i;
 	v->n[1] = j;
+#else
+	v->i = i;
+	v->j = j;
+#endif
 	return v;
 }
 
 inline real_point2d *point_from_line2d(real_point2d const *p, real_vector2d const *v, real t, real_point2d *result)
 {
+#ifdef REAL_MATH_COORDINATES_BY_INDEX
 	result->x = v->i * t + p->x;
 	result->y = v->j * t + p->y;
+#else
+	result->x = v->n[0] * t + p->x;
+	result->y = v->n[1] * t + p->y;
+#endif
 
 	return result;
 }
@@ -951,7 +964,11 @@ inline real distance2d(real_point2d const *a, real_point2d const *b)
 
 inline real dot_product2d(real_vector2d const *a, real_vector2d const *b)
 {
+#ifdef REAL_MATH_COORDINATES_BY_INDEX
 	return a->n[0] * b->n[0] + a->n[1] * b->n[1];
+#else
+	return a->i * b->i + a->j * b->j;
+#endif
 }
 
 inline real cross_product2d(real_vector2d const *a, real_vector2d const *b)
@@ -961,8 +978,13 @@ inline real cross_product2d(real_vector2d const *a, real_vector2d const *b)
 
 inline real_vector2d *negate_vector2d(real_vector2d const *a, real_vector2d *result)
 {
+#ifdef REAL_MATH_COORDINATES_BY_INDEX
 	result->n[0] = -a->n[0];
 	result->n[1] = -a->n[1];
+#else
+	result->i = -a->i;
+	result->j = -a->j;
+#endif
 	return result;
 }
 
@@ -1093,17 +1115,29 @@ inline real_vector3d *vector_from_points3d(real_point3d const *a, real_point3d c
 	match_header_line_base(1271);
 	match_assert(REAL_MATH_H, __LINE__Var + 1, a && b && result);
 
+#ifdef REAL_MATH_COORDINATES_BY_INDEX
 	result->i = b->n[0] - a->n[0];
 	result->j = b->n[1] - a->n[1];
 	result->k = b->n[2] - a->n[2];
+#else
+	result->i = b->x - a->x;
+	result->j = b->y - a->y;
+	result->k = b->z - a->z;
+#endif
 	return result;
 }
 
 inline real_vector3d *scale_vector3d(real_vector3d const *a, real c, real_vector3d *result)
 {
+#ifdef REAL_MATH_COORDINATES_BY_INDEX
 	result->n[0] = c * a->n[0];
 	result->n[1] = c * a->n[1];
 	result->n[2] = c * a->n[2];
+#else
+	result->i = c * a->i;
+	result->j = c * a->j;
+	result->k = c * a->k;
+#endif
 	return result;
 }
 
@@ -1236,17 +1270,29 @@ inline real_vector3d *add_vectors3d(real_vector3d const *a, real_vector3d const 
 	match_header_line_base(1460);
 	match_assert(REAL_MATH_H, __LINE__Var + 1, a && b);
 
+#ifdef REAL_MATH_COORDINATES_BY_INDEX
 	result->n[0] = a->n[0] + b->n[0];
 	result->n[1] = a->n[1] + b->n[1];
 	result->n[2] = a->n[2] + b->n[2];
+#else
+	result->i = a->i + b->i;
+	result->j = a->j + b->j;
+	result->k = a->k + b->k;
+#endif
 	return result;
 }
 
 inline real_vector3d *subtract_vectors3d(real_vector3d const *a, real_vector3d const *b, real_vector3d *result)
 {
+#ifdef REAL_MATH_COORDINATES_BY_INDEX
 	result->n[0] = a->n[0] - b->n[0];
 	result->n[1] = a->n[1] - b->n[1];
 	result->n[2] = a->n[2] - b->n[2];
+#else
+	result->n[0] = a->n[0] - b->i;
+	result->n[1] = a->n[1] - b->j;
+	result->n[2] = a->n[2] - b->k;
+#endif
 	return result;
 }
 

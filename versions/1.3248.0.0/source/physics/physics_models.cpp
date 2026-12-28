@@ -196,8 +196,7 @@ void render_debug_physics_shape(hkShape const *shape, real_matrix4x3 const *matr
 		real_point3d_from_hkVector4(&top, reinterpret_cast<hkVector4 const *>(pill_shape->vertices[1]));
 		matrix4x3_transform_point(matrix, &base, &base);
 		matrix4x3_transform_point(matrix, &top, &top);
-		vector_from_points3d(&base, &top, &height);
-		if (magnitude_squared3d(&height) < 0.001f * 0.001f)
+		if (magnitude_squared3d(vector_from_points3d(&base, &top, &height)) < 0.001f * 0.001f)
 		{
 			render_debug_sphere(true, &base, pill_shape->radius, color);
 		}

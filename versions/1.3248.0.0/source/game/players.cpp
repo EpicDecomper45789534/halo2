@@ -1329,7 +1329,7 @@ void player_build_facing_vector_from_throttle(
 
 			player_build_axes_from_desired_facing(desired_aiming_vector, &player_biped->object.forward, movement_axes);
 			scale_vector3d(&movement_axes[0], desired_throttle->i, &movement_vector);
-			point_from_line3d((real_point3d *)&movement_vector, &movement_axes[1], (desired_throttle->j), (real_point3d *)&movement_vector);
+			point_from_line3d((real_point3d *)&movement_vector, &movement_axes[1], desired_throttle->j, (real_point3d *)&movement_vector);
 		}
 
 		biped_move_calculate_controlled_by_aiming(&movement_vector, desired_aiming_vector, &player_biped->object.forward, NONE, false, &facing_vector, NULL);
@@ -1338,11 +1338,8 @@ void player_build_facing_vector_from_throttle(
 			real_vector3d movement_axes[2];
 
 			player_build_axes_from_desired_facing(&facing_vector, &player_biped->object.forward, movement_axes);
-			/* the first product is written out: dot_product3d adds it up in another order here */
-			throttle.n[0] = movement_vector.i * movement_axes[0].i;
-			throttle.n[0] += movement_vector.j * movement_axes[0].j;
-			throttle.n[0] += movement_vector.k * movement_axes[0].k;
-			throttle.n[1] = dot_product3d(&movement_vector, &movement_axes[1]);
+			throttle.i = dot_product3d(&movement_vector, &movement_axes[0]);
+			throttle.j = dot_product3d(&movement_vector, &movement_axes[1]);
 		}
 
 		limit2d(&throttle, 1.0f);

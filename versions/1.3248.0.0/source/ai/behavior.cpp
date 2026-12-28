@@ -7408,6 +7408,62 @@ bool behavior_cure_isolation_activate(long actor_index, behavior_state *data)
 	return true;
 }
 
+bool behavior_cure_isolation_perform(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	cure_isolation_data *state_data = &data->cure_isolation;
+	if (actor->control.persistent_movement_override_valid || actor->input.in_midair)
+	{
+	}
+	else if (actor->meta.pathfinding_timeslice)
+	{
+		actor->control.isolation_count = 1;
+		{
+			long previous_owner = NONE;
+			c_path_state path_storage;
+			bool area_path_valid = false;
+			firing_position_evaluation_context evaluation_context;
+			csmemset(&evaluation_context, 0, sizeof(evaluation_context));
+			evaluation_context.evaluation_mode = _firing_point_evaluation_mode_guard;
+			evaluation_context.allow_outside_range = true;
+			firing_position_ref position_ref = actor_select_firing_position(actor_index, &evaluation_context, NULL, &previous_owner, path_storage.m_path_state, &area_path_valid);
+			if (actor->control.isolation_count == 0)
+			{
+				state_data->finished = true;
+			}
+		}
+		if (!state_data->finished)
+		{
+			bool tried_something = false;
+			actor_find_pathfinding_location(actor_index);
+			special_movement special_movement;
+			actor_special_movement_new(actor_index, &special_movement);
+			path_input input;
+			actor_path_input_new(actor_index, &input);
+			path_input_set_search_bounds(&input, 20.0f);
+			c_path_state area_path_state;
+			bool area_path_valid = false;
+			path_state_new(&input, area_path_state.m_path_state, NULL, NULL, &special_movement);
+			area_path_valid = path_state_find(area_path_state.m_path_state);
+			if (!TEST_BIT(state_data->flags, _cure_isolation_flags_attempt_visible_enemy_bit))
+			{
+				tried_something = cure_isolation_visible_enemy(actor_index, area_path_valid ? area_path_state.m_path_state : NULL);
+				SET_BIT(state_data->flags, _cure_isolation_flags_attempt_visible_enemy_bit, true);
+			}
+			if (!tried_something && !TEST_BIT(state_data->flags, _cure_isolation_flags_attempt_undirected_bit))
+			{
+				tried_something = cure_isolation_undirected(actor_index, area_path_valid ? area_path_state.m_path_state : NULL);
+				SET_BIT(state_data->flags, _cure_isolation_flags_attempt_undirected_bit, true);
+			}
+			if (!tried_something)
+			{
+				state_data->flags = 0;
+			}
+		}
+	}
+	return true;
+}
+
 void behavior_cure_isolation_control(long actor_index, behavior_state *data)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -9437,6 +9493,143 @@ short behavior_investigate_next(long actor_index, behavior_state *data, behavior
 	return result;
 }
 
+bool action_investigate_perform(long actor_index, behavior_state *data)
+{
+	actor_datum *actor = actor_get(actor_index);
+	uncover_state_data *state_data = &data->uncover;
+	prop_ref_datum *pref = NULL;
+	prop_view *view = NULL;
+	bool result = true;
+	match_assert(BEHAVIOR_INVESTIGATE_INL, 0xca, !actor->meta.swarm);
+	match_assert(BEHAVIOR_INVESTIGATE_INL, 0xcb, !state_data->finished);
+	match_assert(BEHAVIOR_INVESTIGATE_INL, 0xcc, actor->target.target_prop_index != NONE);
+	pref = prop_ref_get(actor->target.target_prop_index);
+	view = prop_view_get(pref);
+	match_assert(BEHAVIOR_INVESTIGATE_INL, 0xd0, view);
+	if (actor_path_finished(actor_index))
+	{
+		state_data->finished = true;
+	}
+	else if (actor->meta.pathfinding_timeslice)
+	{
+		bool pathfinding_success = false;
+		ai_point3d target_point;
+		state_data->finished = false;
+		if (view->pursuit_location.type == _pursuit_location_position)
+		{
+			real dist_sq = ai_distance_squared3d(&view->pursuit_location.position, &actor->input.position.body_position);
+			if (dist_sq > k_investigate_distance * k_investigate_distance)
+			{
+				state_data->finished = false;
+			}
+			else if (actor_path_finished(actor_index))
+			{
+				state_data->finished = true;
+			}
+			else
+			{
+				real_point3d world_pursuit_position;
+				ai_point_get_position(&view->pursuit_location.position, &world_pursuit_position);
+				real_point3d calculated_head_position;
+				actor_estimate_position(actor->meta.unit_index, _unit_estimate_head_standing, &world_pursuit_position, NULL, NULL, &calculated_head_position);
+				short cluster_index;
+				if (view->pursuit_location.position.reference_frame == NONE)
+				{
+					cluster_index = view->pursuit_location.cluster_index;
+				}
+				else
+				{
+					cluster_index = ai_scenario_find_cluster_index(global_structure_bsp_get(), &world_pursuit_position);
+				}
+				short line_of_sight = ai_test_line_of_sight(
+					&actor->input.position.head_position,
+					actor->input.position.body_location.cluster_index,
+					&calculated_head_position,
+					cluster_index,
+					_ai_line_of_sight_normal,
+					false,
+					NONE,
+					actor->input.root_vehicle_index != NONE,
+					true,
+					NULL);
+				state_data->finished = line_of_sight == _ai_line_of_sight_clear;
+			}
+		}
+
+		if (state_data->finished)
+		{
+			actor_move_halt(actor_index);
+			pathfinding_success = true;
+		}
+		else if (view->pursuit_location.type == _pursuit_location_target)
+		{
+			bool found_point = false;
+			real orphan_mag = magnitude3d(&view->orphan_hint_vector);
+			prop_state *state = prop_state_get(pref);
+			if (orphan_mag > 0.0f)
+			{
+				path_collision_result collision_result;
+				long target_sector = NONE;
+				pathfinding_test_ray2d(
+					global_pathfinding_data_get(),
+					&state->pathfinding_point.point,
+					state->pathfinding_sector_index,
+					NONE,
+					&view->orphan_hint_vector,
+					1.8f,
+					&collision_result);
+				if (!collision_result.collision || collision_result.t > 0.3f)
+				{
+					collision_result.t = MIN(collision_result.t, 1.5f);
+					point_from_line3d(&state->pathfinding_point.point, &view->orphan_hint_vector, collision_result.t - 0.3f, &target_point.point);
+					target_point.reference_frame = state->pathfinding_point.reference_frame;
+					target_sector = collision_result.sector_index;
+					pathfinding_success = actor_move_to_point(actor_index, &target_point, target_sector, NONE, false);
+					found_point = true;
+				}
+			}
+			if (!found_point)
+			{
+				pathfinding_success = actor_move_to_prop(actor_index, actor->target.target_prop_index, 0.7f, false);
+				target_point = state->pathfinding_point;
+			}
+			actor->control.path.destination_orders.destination_tolerance = 0.7f;
+		}
+		else if (view->pursuit_location.type == _pursuit_location_position)
+		{
+			actor_set_current_firing_position(actor_index, FP_REF_NONE);
+			pathfinding_success = actor_move_to_point(actor_index, &view->pursuit_location.position, view->pursuit_location.sector_index, NONE, false);
+			target_point = view->pursuit_location.position;
+		}
+		else
+		{
+			actor_move_halt(actor_index);
+			pathfinding_success = true;
+		}
+
+		if (!pathfinding_success)
+		{
+			real_point3d world_target_point;
+			ai_point_get_position(&target_point, &world_target_point);
+			if (distance_squared3d(&world_target_point, &actor->input.position.body_position) < 1.0f)
+			{
+				actor_move_halt(actor_index);
+				state_data->finished = true;
+			}
+			else if (actor->state.flying ||
+				actor->control.path.path.error_info.error_stage >= (actor->input.root_vehicle_index == NONE ? k_path_error_max_error_stage : 3))
+			{
+				if (view->pursuit_location.type == _pursuit_location_target)
+				{
+					actor_prop_abandon_search(actor_index, actor->target.target_prop_index, _pursuit_failure_restricted);
+				}
+				state_data->finished = true;
+			}
+		}
+	}
+	return result;
+}
+
 void action_investigate_control(long actor_index, behavior_state *data)
 {
 	actor_datum *actor = actor_get(actor_index);
@@ -10210,6 +10403,117 @@ bool actor_action_find_escape_from_danger(long actor_index, short *escape_direct
 		*alignment_vector_reference = alignment_vector;
 	}
 	return can_escape;
+}
+
+bool actor_action_try_to_dive(long actor_index, short escape_direction, real dive_distance, real_vector2d *alignment_vector, real maximum_ledge_height)
+{
+	actor_datum *actor = actor_get(actor_index);
+#ifdef DEBUG
+	actor_debug_info *actor_debug = &actor_debug_array[DATUM_INDEX_TO_ABSOLUTE_INDEX(actor_index)];
+#endif
+	bool result = false;
+	bool dive_off_ledge = false;
+#ifdef DEBUG
+	actor_debug->dive_decision_time = game_time_get();
+#endif
+	path_collision_result collision_result;
+	if (actor->input.root_vehicle_index != NONE ||
+		!actor_move_try_evasion_direction(actor_index, alignment_vector, dive_distance, &escape_direction, maximum_ledge_height, &dive_off_ledge, &collision_result))
+	{
+#ifdef DEBUG
+		actor_debug->dive_decision = _dive_cannot_move;
+#endif
+	}
+	else
+	{
+		real animation_desire[4];
+		real_vector2d evade_vector;
+		switch (escape_direction)
+		{
+		case _actor_evade_left:
+			set_real_vector2d(&evade_vector, -alignment_vector->j, alignment_vector->i);
+			break;
+		case _actor_evade_right:
+			set_real_vector2d(&evade_vector, alignment_vector->j, -alignment_vector->i);
+			break;
+		case _actor_evade_forward:
+			set_real_vector2d(&evade_vector, alignment_vector->i, alignment_vector->j);
+			break;
+		case _actor_evade_back:
+			set_real_vector2d(&evade_vector, alignment_vector->i, alignment_vector->j);
+			break;
+		default:
+			match_unreachable(BEHAVIOR_AVOID_INL, 0xd6);
+			break;
+		}
+
+		real_vector2d left_animation_alignment;
+		set_real_vector2d(&left_animation_alignment, -actor->input.facing_vector.j, actor->input.facing_vector.i);
+		animation_desire[_actor_evade_forward] = dot_product2d((real_vector2d *)&actor->input.facing_vector, &evade_vector);
+		animation_desire[_actor_evade_left] = dot_product2d(&left_animation_alignment, &evade_vector);
+		animation_desire[_actor_evade_back] = -animation_desire[_actor_evade_forward];
+		animation_desire[_actor_evade_right] = -animation_desire[_actor_evade_left];
+
+		{
+			long best_animation_impulse = NONE;
+			short best_animation_direction = NONE;
+			real best_animation_weight = -0.5f;
+			dive_animation_possibility const *possibility;
+			for (possibility = k_dive_possibilities; possibility->animation_impulse != NONE; possibility++)
+			{
+				match_assert(BEHAVIOR_AVOID_INL, 0xf0, (possibility->animation_direction >= 0) && (possibility->animation_direction < 4));
+				if (animation_desire[possibility->animation_direction] + possibility->weight > best_animation_weight &&
+					actor_impulse_available(actor_index, possibility->animation_impulse))
+				{
+					best_animation_impulse = possibility->animation_impulse;
+					best_animation_direction = possibility->animation_direction;
+					best_animation_weight = animation_desire[possibility->animation_direction] + possibility->weight;
+				}
+			}
+			if (best_animation_impulse == NONE)
+			{
+#ifdef DEBUG
+				actor_debug->dive_decision = _dive_no_animation;
+#endif
+			}
+			else
+			{
+				real_vector2d animation_alignment_vector;
+				switch (best_animation_direction)
+				{
+				case _actor_evade_left:
+					set_real_vector2d(&animation_alignment_vector, evade_vector.j, -evade_vector.i);
+					break;
+				case _actor_evade_right:
+					set_real_vector2d(&animation_alignment_vector, -evade_vector.j, evade_vector.i);
+					break;
+				case _actor_evade_forward:
+					set_real_vector2d(&animation_alignment_vector, evade_vector.i, evade_vector.j);
+					break;
+				case _actor_evade_back:
+					set_real_vector2d(&animation_alignment_vector, evade_vector.i, evade_vector.j);
+					break;
+				default:
+					match_halt(BEHAVIOR_AVOID_INL, 0x11b);
+					break;
+				}
+				result = actor_impulse_submit(actor_index, best_animation_impulse, &animation_alignment_vector);
+				if (result)
+				{
+#ifdef DEBUG
+					actor_debug->dive_decision = _dive_success;
+#endif
+				}
+				else
+				{
+#ifdef DEBUG
+					actor_debug->dive_decision = _dive_animation_failure;
+#endif
+				}
+			}
+		}
+	}
+	return result;
 }
 
 short behavior_vehicle_ram_get_desire(long actor_index)
