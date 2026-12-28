@@ -476,6 +476,69 @@ void c_text_entry_widget_in_game::draw_text(s_hud_text_widget_definition const *
 {
 }
 
+bool c_text_entry_widget::complete_player_name(long tab_count)
+{
+	wchar_t const *string = get_text()->get_string();
+	unsigned long length = wcslen(string);
+
+	if (length == 0)
+	{
+		return false;
+	}
+
+	long separator_index = wcsrchr(string, L'@') - string;
+
+	if (separator_index < 0)
+	{
+		separator_index = wcsrchr(string, L'/') - string;
+
+		if (separator_index < 0)
+		{
+			return false;
+		}
+	}
+
+	wchar_t const *beginning = string + separator_index + 1;
+	bool completed = false;
+	long player_index = tab_count == 1 ? 0 : g_next_completed_player_index;
+
+	for (long count = 0; count < k_maximum_players; count++)
+	{
+		if (user_interface_squad_is_player_valid(player_index))
+		{
+			s_player_configuration const *net_player = user_interface_squad_get_player_data(player_index);
+
+			match_assert(THIS_FILE, 642, net_player);
+
+			if (wcsstr(net_player->name, beginning) == net_player->name &&
+				wcslen(beginning) > 0 &&
+				wcslen(net_player->name) > wcslen(beginning))
+			{
+				length += wcslen(net_player->name) + 1;
+				wchar_t *new_string = new wchar_t[length];
+
+				wcscpy_s(new_string, length, get_text()->get_string());
+				wcscat_s(new_string, length, net_player->name + wcslen(beginning));
+				get_text()->set_string(new_string);
+				long new_caret_index = wcslen(new_string);
+				m_caret_index = PIN(new_caret_index, 0, k_maximum_text_entry_length);
+				delete[] new_string;
+				completed = true;
+				g_next_completed_player_index = (player_index + 1) % k_maximum_players;
+			}
+		}
+
+		if (completed)
+		{
+			break;
+		}
+
+		player_index = (player_index + 1) % k_maximum_players;
+	}
+
+	return completed;
+}
+
 bool text_entry_scenario_is_multiplayer(void)
 {
 	scenario *scenario = global_scenario_try_and_get();
