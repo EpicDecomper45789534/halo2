@@ -16,6 +16,7 @@ enum
 	XBOX_ADPCM_SAMPLES_PER_BLOCK = 64,
 	XBOX_ADPCM_STEP_COUNT = 89,
 	XBOX_ADPCM_CODE_COUNT = 16,
+	XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT = 4,
 
 	/* an entry of the table: where the next step begins in the table, above it the difference to the next sample */
 	XBOX_ADPCM_NEXT_STEP_BITS = 14,
@@ -84,6 +85,7 @@ int MSSDecodeS16(void const *source, void *destination, size_t source_size, unsi
 int MSSDecodeMulti(void const *source, void *destination, size_t source_size, unsigned long block_alignment, unsigned long samples_per_block, long *step_index_left, long *step_index_right, long channel_count);
 
 void ADPCMDecodeM16(short **destination, byte const **source, long destination_size, long source_size, s_adpcm_state *state);
+void ADPCMDecodeMulti(short **destination, byte const **source, long destination_size, long source_size, s_adpcm_state *state);
 void ADPCMDecodeS16(short **destination, byte const **source, long destination_size, long source_size, s_adpcm_state *state);
 static word xbox_adpcm_get_block_alignment(short channel_count, long samples_per_block);
 
@@ -124,24 +126,27 @@ void ADPCMDecodeM16(short **destination, byte const **source, long destination_s
 	short *out_end = (short *)((byte *)out + destination_size);
 	byte const *in_end = in + source_size;
 	unsigned long block_alignment = state->block_alignment;
-	byte const *block_end = in + state->block_size_left;
+	size_t block_size_left = state->block_size_left;
+	byte const *block_end = in + block_size_left;
 	unsigned long code_count = state->code_count;
 	unsigned long step = state->step;
 	long sample = state->sample;
 	unsigned long codes = state->codes[0];
 	short *last_out;
 
-	if (code_count == 0)
+	if (code_count != 0)
 	{
-		if (in < block_end)
-		{
-			goto next_codes;
-		}
-		goto next_block;
+		goto decode;
 	}
+	if (in < block_end)
+	{
+		goto next_codes;
+	}
+	goto next_block;
 
 	while (true)
 	{
+decode:
 		do
 		{
 			last_out = out;
@@ -150,9 +155,10 @@ void ADPCMDecodeM16(short **destination, byte const **source, long destination_s
 				goto done;
 			}
 
+			codes >>= 4;
+
 			long entry = *(long const *)((byte const *)adpcm_table + step);
 
-			codes >>= 4;
 			sample += entry >> XBOX_ADPCM_NEXT_STEP_BITS;
 			step = (((codes & 0xf) << 2) | entry) & XBOX_ADPCM_NEXT_STEP_MASK;
 			sample = PIN(sample, SHRT_MIN, SHRT_MAX);
@@ -178,9 +184,9 @@ next_block:
 			unsigned long header = *(unsigned long const *)in;
 
 			block_end = in + block_alignment;
+			sample = (short)header;
 			*out = (short)header;
 			in += sizeof(unsigned long);
-			sample = (short)header;
 			step = (header >> 10) & 0x3fc0;
 			out++;
 		}
@@ -205,6 +211,96 @@ done:
 	state->step = step;
 	*destination = out;
 	*source = in;
+}
+
+/* four channels, whose words alternate */
+void ADPCMDecodeMulti(short **destination, byte const **source, long destination_size, long source_size, s_adpcm_state *state)
+{
+	short *out = *destination;
+	word const *in = (word const *)*source;
+	short *out_end = (short *)((byte *)out + destination_size);
+	word const *in_end = (word const *)((byte const *)in + source_size);
+	unsigned long block_alignment = state->block_alignment;
+	unsigned long steps[XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT];
+	unsigned long codes[XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT];
+	long samples[XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT];
+
+	do
+	{
+		word const *block_end = (word const *)((byte const *)in + block_alignment);
+
+		for (long channel = 0; channel < XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT; channel++)
+		{
+			steps[channel] = (in[channel + XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT] << 16) | in[channel];
+			*out++ = (short)steps[channel];
+			samples[channel] = (short)steps[channel];
+			steps[channel] = (steps[channel] >> 10) & 0x3fc0;
+		}
+		in += 2 * XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT;
+
+		do
+		{
+			if (in >= in_end)
+			{
+				return;
+			}
+
+			for (long channel = 0; channel < XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT; channel++)
+			{
+				codes[channel] = (in[channel + XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT] << 16) | in[channel];
+				steps[channel] |= (codes[channel] & 0xf) << 2;
+			}
+			in += 2 * XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT;
+
+			unsigned long code_count = 8;
+
+			do
+			{
+				if (out >= out_end)
+				{
+					return;
+				}
+
+				for (long channel = 0; channel < XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT; channel++)
+				{
+					codes[channel] >>= 4;
+
+					long entry = *(long const *)((byte const *)adpcm_table + steps[channel]);
+					word sample;
+
+					samples[channel] += entry >> XBOX_ADPCM_NEXT_STEP_BITS;
+					steps[channel] = (((codes[channel] & 0xf) << 2) | entry) & XBOX_ADPCM_NEXT_STEP_MASK;
+
+					if (samples[channel] < SHRT_MIN)
+					{
+						sample = SHRT_MIN;
+						samples[channel] = SHRT_MIN;
+					}
+					else
+					{
+						sample = (word)samples[channel];
+						if (samples[channel] > SHRT_MAX)
+						{
+							sample = SHRT_MAX;
+							samples[channel] = SHRT_MAX;
+						}
+					}
+					*out++ = sample;
+				}
+			}
+			while (--code_count);
+
+			if (out >= out_end)
+			{
+				return;
+			}
+		}
+		while (in < block_end);
+
+		/* the block has one code more than samples */
+		out -= XBOX_ADPCM_MAXIMUM_CHANNEL_COUNT;
+	}
+	while (in < in_end);
 }
 
 void ADPCMDecodeS16(short **destination, byte const **source, long destination_size, long source_size, s_adpcm_state *state)
@@ -310,6 +406,32 @@ done:
 	state->codes[1] = right_codes;
 	*destination = (short *)out;
 	*source = in;
+}
+
+int MSSDecodeM16(void const *source, void *destination, size_t source_size, unsigned long block_alignment, unsigned long samples_per_block, long *step_index_left, long *step_index_right, long channel_count)
+{
+	c_mcc_profile_section_scoped profile_scope(L"MSSDecodeM16");
+	long destination_size = (unsigned long)source_size / block_alignment * channel_count * XBOX_ADPCM_SAMPLES_PER_BLOCK * sizeof(short);
+	s_adpcm_state state;
+
+	memset(&state, 0, sizeof(state));
+	state.block_alignment = block_alignment;
+	ADPCMDecodeM16((short **)&destination, (byte const **)&source, destination_size, (long)source_size, &state);
+
+	return TRUE;
+}
+
+int MSSDecodeMulti(void const *source, void *destination, size_t source_size, unsigned long block_alignment, unsigned long samples_per_block, long *step_index_left, long *step_index_right, long channel_count)
+{
+	c_mcc_profile_section_scoped profile_scope(L"MSSDecodeMulti");
+	long destination_size = (unsigned long)source_size / block_alignment * channel_count * XBOX_ADPCM_SAMPLES_PER_BLOCK * sizeof(short);
+	s_adpcm_state state;
+
+	memset(&state, 0, sizeof(state));
+	state.block_alignment = block_alignment;
+	ADPCMDecodeMulti((short **)&destination, (byte const **)&source, destination_size, (long)source_size, &state);
+
+	return TRUE;
 }
 
 int MSSDecodeS16(void const *source, void *destination, size_t source_size, unsigned long block_alignment, unsigned long samples_per_block, long *step_index_left, long *step_index_right, long channel_count)
