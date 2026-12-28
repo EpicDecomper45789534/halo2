@@ -1851,6 +1851,7 @@
 # 180fe6a60 ?update by caller panorama_update
 # 180fe6d20 ?network_time_difference_msec by add_event at 18107de30
 # 180fe71e0 ?voice_unused0 by its place in voice.cpp between network_voice_get_data_size and voice_device_is_connected and by the Vista file
+# 180fe8360 ?bandwidth_profiler_enable by its place in the file and the variable it sets, the only copy of the code; the name is ours
 # 180fe9950 ??0simulation_player_update by simulation_build_player_updates at 180fea730
 # 180ff0bc0 ?campaign_map_completed by place in panorama_user_history.cpp, the only copy of the code
 # 180ff0c40 ?set_campaign_map_completed by place in panorama_user_history.cpp, the only copy of the code
@@ -1862,6 +1863,7 @@
 # 180ff16a0 ?set_variant_completed by place in panorama_user_history.cpp, the only copy of the code
 # 180ff3070 ?update by caller panorama_update
 # 180ff3080 ?upload_pending by place in panorama_user_history.cpp, the only copy of the code
+# 180ff3700 ?network_loading_process by the only copy of the code; Vista's function in the same file
 # 180ff5070 ?0s_network_session_player by the constructor of c_network_session at 180ff4bb0
 # 180ff5080 ?0s_player_collection_player by the constructor of s_network_base_memory_globals at 180ff4d00
 # 180ff5100 ?3c_network_channel by cleanup funclet 0 of network_memory_shared_initialize
@@ -1876,6 +1878,8 @@
 # 180ffa230 ?network_life_cycle_get_local_remastered_map_precache_status by session_interface_globals and position after network_life_cycle_get_local_map_precache_status
 # 180ffb5d0 ?network_session_get_current_map_id by g_current_map_id and position before network_session_get_membership
 # 180ffd340 ?network_squad_session_set_available_team_count by its variable g_available_team_count, which only network_squad_session_get_available_teams reads
+# 1810036e0 ?online_cheater_detected by its place between online_cheater_caught and online_cheater_update in the order of the names
+# 1810036f0 ?online_cheater_update by its place behind online_cheater_detected in the order of the names
 # 181008f40 ?attempt_channel_connection by vtable 1818997d8 slot 2
 # 18100ca90 ?channel_is_load_bearing slot 1 of the session's virtual table
 # 181013fb0 ?get_session_name by network_squad_session_get_server_name at 181001090
@@ -1899,14 +1903,21 @@
 # 18104ff40 ?set_total_file_size by the call after its initialize in 1800ce9f0
 # 1810579f0 ?telnet_console_transport_shutdown by telnet_console_initialize, which registers it as the shutdown function
 # 181057a80 ?remote_camera_force_update by remote_camera_force_update_evaluate
+# 181057a90 ?remote_command_connected by its place in the order of the names of remote_command.cpp
+# 181057aa0 ?remote_command_disconnect by its place in the order of the names of remote_command.cpp, a name of 2004
 # 181057ab0 ?remote_command_dispose by remote_command system table 18179af60 slot 18179af70
 # 181057ac0 ?remote_command_initialize by remote_command system table 18179af60 slot 18179af68
+# 181057ae0 ?remote_command_send by its place in the order of the names of remote_command.cpp
+# 181057b00 ?remote_sound_command by its place in the order of the names of remote_command.cpp, a name of 2004
 # 181057b10 ?xbox_connection_dispose by xbox_connection system table 18179af10 slot 18179af20
 # 181057b20 ?xbox_connection_initialize by xbox_connection system table 18179af10 slot 18179af18
+# 181057b30 ?xbox_connection_reset by its place in the order of the names of xbox_connection_manager.cpp
+# 181057b40 ?xbox_connection_set_xbox_name by its place in the order of the names of xbox_connection_manager.cpp
 # 18105b570 ?simulation_entity_type_from_game_engine by call at 181050e9e in 181050e10 and tail jump to 180c9bdc0
 # 18105c860 ?dispose by caller panorama_dispose
 # 18105c870 ?initialize by caller panorama_initialize
 # 18105c8c0 ?enumeration_pending by place in panorama_achievements.cpp, the only copy of the code
+# 18105d960 ?message_of_the_day_clear_ready_flag by g_message_of_the_day_interface and its place in the order of the names
 # 18105db00 ?dispose by caller panorama_dispose
 # 18105db10 ?download_pending by place in panorama_user_profile.cpp, the only copy of the code
 # 18105dda0 ?initialize by caller panorama_initialize
@@ -1926,6 +1937,7 @@
 # 1810631d0 ?0c_network_voting_manager by position directly before the destructor
 # 181063220 ?set_allowed_ballots by position before create_ballot, one of two equal functions in a row, which is which cannot be told
 # 181063230 ?network_voting_set_allowed_ballots by position before create_ballot, one of two equal functions in a row, which is which cannot be told
+# 181067380 ?online_error_to_game_error_condition by the error number of Vista and its place in the order of the names
 # 181067660 ?initialize_session_manager by network_initialize and adjacent session manager methods
 # 18106d1b0 ?get_machine_index by caller 1810a57a0
 # 181079ca0 ??0c_voice_availability by static initializer at 18008a0d0 and adjacency to voice availability dispose at 181079cb0
@@ -9018,8 +9030,8 @@
 180d9b340  391 physics/havok_component.cpp ?rigid_body_apply_acceleration@c_havok_component@@QEAAXJPEBTreal_vector3d@@@Z
 180d9b4d0    - f ?rigid_body_apply_acceleration_at_point@s_havok_component_stats_ext@@QEAAXJPEBTreal_point3d@@PEBTreal_vector3d@@@Z
 180d9b4d0    - f ?rigid_body_apply_acceleration_at_point@c_havok_component@@QEAAXJPEBTreal_point3d@@PEBTreal_vector3d@@@Z
-180d9b650    - f ?rigid_body_apply_angular_acceleration@s_havok_component_stats_ext@@QEAAXJPEBTreal_vector3d@@@Z
 180d9b650    - f ?rigid_body_apply_angular_acceleration@c_havok_component@@QEAAXJPEBTreal_vector3d@@@Z
+180d9b650    - f ?rigid_body_apply_angular_acceleration@s_havok_component_stats_ext@@QEAAXJPEBTreal_vector3d@@@Z
 180d9b760    - f ?rigid_body_apply_hard_keyframe@c_havok_component@@QEAAXJPEBUreal_matrix4x3@@@Z
 180d9b860    - f ?rigid_body_calculate_fixed_position@c_havok_component@@QEAA_NJW4e_havok_group@@PEBTreal_point3d@@PEBTreal_vector3d@@PEAT3@PEAUlocation@@MM_N1J@Z
 180d9c470    - f ?rigid_body_calculate_fixed_position_along_z@c_havok_component@@QEAA_NJW4e_havok_group@@PEBVhkShape@@MJPEAJ@Z
@@ -17859,6 +17871,7 @@
 180fe8210   95 networking/online/voice.cpp ?voice_update@@YAXXZ
 180fe8270   13 networking/network_utilities.cpp ??0c_network_time_statistics@@QEAA@XZ
 180fe8280  217 networking/network_utilities.cpp ?append_print@?$c_static_string@$0MAA@@@QEAAPEBDPEBDZZ
+180fe8360    7 networking/network_utilities.cpp ?bandwidth_profiler_enable@@YAX_N@Z
 180fe8370  440 networking/network_utilities.cpp ?bandwidth_profiler_record_pop@@YAXW4e_bandwidth_usage_type@@JPEAVc_bitstream@@@Z
 180fe8530  363 networking/network_utilities.cpp ?bandwidth_profiler_record_push@@YAXW4e_bandwidth_usage_type@@JPEAVc_bitstream@@@Z
 180fe86a0 1004 networking/network_utilities.cpp ?bandwidth_profiler_render@@YAXXZ
@@ -18004,6 +18017,7 @@
 180ff3650   24 networking/network_loading.cpp ?network_loading_lock@@YAXXZ
 180ff3670   24 networking/network_loading.cpp ?network_loading_unlock@@YAXXZ
 180ff3690  102 networking/network_loading.cpp ?network_loading_thread@@YAKPEAX@Z
+180ff3700   23 networking/network_loading.cpp ?network_loading_process@@YAXXZ
 180ff3720   21 networking/network_event.cpp ??0c_network_event@@QEAA@XZ
 180ff3740   84 networking/network_event.cpp ?generate@c_network_event@@QEAAXPEADZZ
 180ff37a0  551 networking/network_event.cpp ?network_event_category_from_name@@YAJPEBD_N@Z
@@ -18045,7 +18059,7 @@
 180ff5190    8 networking/network_memory.cpp ?get_client_name@c_network_connection@@UEBAPEBDXZ
 180ff51a0    8 networking/messages/network_message_queue.cpp ?get_client_name@c_network_message_queue@@UEBAPEBDXZ
 180ff51b0    8 networking/network_memory.cpp ?get_client_name@c_replication_scheduler@@UEBAPEBDXZ
-180ff51c0    - f ?get_networking_rockall_heap@@YAPEAVc_rockall_heap@@XZ
+180ff51c0    3 networking/network_memory.cpp ?get_networking_rockall_heap@@YAPEAVc_rockall_heap@@XZ
 180ff51d0   96 networking/network_memory.cpp ?network_allocate_simulation_distributed_world@@YAPEAVc_simulation_distributed_world@@XZ
 180ff5230  400 networking/network_memory.cpp ?network_channel_delete@@YAXJ@Z
 180ff53c0  258 networking/network_memory.cpp ?network_channel_get@@YAPEAVc_network_channel@@J@Z
@@ -18088,6 +18102,7 @@
 180ff8300    8 networking/logic/network_life_cycle.cpp ?get_state_string@c_life_cycle_state_handler_in_game@@UEAAPEBDXZ
 180ff8310    8 networking/logic/network_life_cycle.cpp ?get_state_string@c_life_cycle_state_handler_post_game@@UEAAPEBDXZ
 180ff8320    8 networking/logic/network_life_cycle.cpp ?get_state_string@c_life_cycle_state_handler_joining@@UEAAPEBDXZ
+180ff8330   47 networking/logic/network_life_cycle.cpp ?network_life_cycle_create_live_server_squad@@YA_NXZ
 180ff8360  688 networking/logic/network_life_cycle.cpp ?network_life_cycle_create_local_squad@@YA_NJ_NPEBUs_transport_secure_identifier@@PEBUs_transport_secure_key@@PEB_W@Z
 180ff8610   33 networking/logic/network_life_cycle.cpp ?network_life_cycle_create_offline_squad@@YA_NXZ
 180ff8640   50 networking/logic/network_life_cycle.cpp ?network_life_cycle_create_system_link_squad@@YA_N_N@Z
@@ -18237,6 +18252,8 @@
 1810033f0   14 networking/online/online_cheater.cpp ?cheater_field_get@@YAPEBUs_cheater_field@@K@Z
 181003400  526 networking/online/online_cheater.cpp ?online_cheater_initialize@@YA_NXZ
 181003610  200 networking/online/online_cheater.cpp ?online_cheater_caught@@YAXJK@Z
+1810036e0    8 networking/online/online_cheater.cpp ?online_cheater_detected@@YA_NXZ
+1810036f0    3 networking/online/online_cheater.cpp ?online_cheater_update@@YAXXZ
 181003700   19 networking/transport/transport_address.cpp ?network_broadcast_enabled@@YA_NXZ
 181003720    7 networking/transport/transport_address.cpp ?network_set_external_launch@@YAX_N@Z
 181003730  123 networking/transport/transport_address.cpp ?transport_address_equivalent@@YA_NPEBUtransport_address@@0_N@Z
@@ -18916,12 +18933,18 @@
 181057620  976 networking/tools/telnet_console.cpp ?telnet_console_process@@YAXXZ
 1810579f0  133 networking/tools/telnet_console.cpp ?telnet_console_transport_shutdown@@YAXPEAX@Z
 181057a80    3 networking/tools/remote_command.cpp ?remote_camera_force_update@@YAXXZ
+181057a90    3 networking/tools/remote_command.cpp ?remote_command_connected@@YA_NXZ
+181057aa0    3 networking/tools/remote_command.cpp ?remote_command_disconnect@@YAXXZ
 181057ab0    3 networking/tools/remote_command.cpp ?remote_command_dispose@@YAXXZ
 181057ac0    3 networking/tools/remote_command.cpp ?remote_command_initialize@@YAXXZ
 181057ad0    3 networking/tools/remote_command.cpp ?remote_command_process@@YAXXZ
+181057ae0    3 networking/tools/remote_command.cpp ?remote_command_send@@YA_NJPEBXJ0@Z
 181057af0    3 networking/tools/remote_command.cpp ?remote_flag_new@@YAXPEBD0PEBTreal_point3d@@@Z
+181057b00    3 networking/tools/remote_command.cpp ?remote_sound_command@@YA_NJPEAXJ@Z
 181057b10    3 networking/tools/xbox_connection_manager.cpp ?xbox_connection_dispose@@YAXXZ
 181057b20    3 networking/tools/xbox_connection_manager.cpp ?xbox_connection_initialize@@YAXXZ
+181057b30    3 networking/tools/xbox_connection_manager.cpp ?xbox_connection_reset@@YAXXZ
+181057b40    3 networking/tools/xbox_connection_manager.cpp ?xbox_connection_set_xbox_name@@YAXPEBD@Z
 181057b50    3 networking/tools/xbox_connection_manager.cpp ?xbox_connection_update@@YAXXZ
 181057d10    - f ?s3d_film_record_data@@YAX_NPEAXJJ@Z
 181058930    - f ?s3d_film_start@@YAXXZ
@@ -18977,6 +19000,7 @@
 18105c830   44 networking/panorama/panorama_achievements.cpp ?clear@c_panorama_achievements@@QEAAXXZ
 18105c860    5 networking/panorama/panorama_achievements.cpp ?dispose@c_panorama_achievements@@QEAAXXZ
 18105c870    3 networking/panorama/panorama_achievements.cpp ?initialize@c_panorama_achievements@@QEAAXXZ
+18105c880   56 networking/panorama/panorama_achievements.cpp ?achievement_earned@c_panorama_achievements@@QEBA_NW4e_achievement@@@Z
 18105c8c0    8 networking/panorama/panorama_achievements.cpp ?enumeration_pending@c_panorama_achievements@@QEBA_NXZ
 18105c8d0  578 networking/panorama/panorama_achievements.cpp ?start_enumeration@c_panorama_achievements@@QEAAXXZ
 18105cb20  368 networking/panorama/panorama_achievements.cpp ?update@c_panorama_achievements@@QEAAXXZ
@@ -18987,6 +19011,8 @@
 18105d570  102 networking/online/online_message_of_the_day.cpp ?load_faq_from_disk@@YA_NPEAUs_single_match_faq_message@@@Z
 18105d5e0  694 networking/online/online_message_of_the_day.cpp ?load_message_from_disk@@YA_NW4e_message_type@@PEAV?$c_static_wchar_string@$0BAA@@@@Z
 18105d8a0   98 networking/online/online_message_of_the_day.cpp ?load_motd_from_disk@@YA_NPEAUs_single_message_of_the_day@@@Z
+18105d910   68 networking/online/online_message_of_the_day.cpp ?message_of_the_day_begin_download@@YA_NW4e_controller_index@@@Z
+18105d960   12 networking/online/online_message_of_the_day.cpp ?message_of_the_day_clear_ready_flag@@YAXXZ
 18105d970   50 networking/online/online_message_of_the_day.cpp ?message_of_the_day_ready@@YA_NXZ
 18105d9b0   14 networking/online/online_message_of_the_day.cpp ?message_of_the_day_set_simulation_type@@YAXW4e_network_storage_item_simulation_type@@@Z
 18105d9c0   49 networking/panorama/panorama_user_profile.cpp ??0c_panorama_user_profile@@QEAA@XZ
@@ -19112,6 +19138,7 @@
 181066b10  113 networking/transport/transport_endpoint_set_winsock.cpp ?transport_endpoint_set_rewind@@YAXPEAUtransport_endpoint_set@@@Z
 181066b90 1968 networking/transport/transport_endpoint_set_winsock.cpp ?winsock_error_to_string@@YAPEBDH@Z
 181067340   64 networking/online/online_error.cpp ?online_error_get_string@@YAPEBDK@Z
+181067380    6 networking/online/online_error.cpp ?online_error_to_game_error_condition@@YA?AW4e_ui_error@@K@Z
 181067390  310 networking/session/network_session_manager.cpp ?deregister_session@c_network_session_manager@@QEAAXPEAVc_network_session@@@Z
 1810674d0  102 networking/session/network_session_manager.cpp ?destroy_session_manager@c_network_session_manager@@QEAAXXZ
 181067540  126 networking/session/network_session_manager.cpp ?get_session@c_network_session_manager@@QEAAPEAVc_network_session@@J@Z
@@ -20115,8 +20142,8 @@
 1810db6b0  227 networking/tools/http_client.cpp ?submit_buffer@c_http_client@@QEAAXPEBEJPEBD1@Z
 1810db7a0  213 networking/tools/http_client.cpp ?submit_file@c_http_client@@QEAAXPEAUs_file_reference@@PEBD1@Z
 1810db880   94 networking/tools/http_client.cpp ?transport_shutdown@c_http_client@@CAXPEAX@Z
-1810db8e0    - f ?panorama_register_data_section@@YA_NPEAX_KPEB_W@Z
-1810db920    - f ?panorama_unregister_data_section@@YA_NPEB_W@Z
+1810db8e0   53 networking/panorama/panorama_data_section.cpp ?panorama_register_data_section@@YA_NPEAX_KPEB_W@Z
+1810db920   31 networking/panorama/panorama_data_section.cpp ?panorama_unregister_data_section@@YA_NPEB_W@Z
 1810db940  392 networking/logic/storage/network_storage_item.cpp ??0c_network_storage_item_interface@@QEAA@PEAUs_network_storage_item_definition@@KK@Z
 1810dbad0   82 networking/logic/storage/network_storage_item.cpp ??0c_network_storage_item_interface@@QEAA@W4e_network_storage_item_type@@PEAUs_network_storage_item_definition@@PEAUs_network_storage_file_header@@K@Z
 1810dbb30   50 networking/logic/storage/network_storage_item.cpp ??0c_network_storage_item_interface@@QEAA@XZ
@@ -24047,10 +24074,10 @@
 18125104c    - f __report_rangecheckfailure
 1812518f4    - f __tlregdtor
 181251e90    - f ?reserve@hkArrayUtil@@SAXPEAXJJ@Z
+181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181251f20    - f ?reserve_more@s_bodies_in_phantom_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_havok_entity_array@@QEAAXJ@Z
 181251f20    - f ?reserve_more@s_entity_queue@c_entity_listener@@QEAAXJ@Z
-181251f20    - f ?reserve_more@hkArrayUtil@@SAXPEAXJ@Z
 181252240    - f ??YhkString@@QEAAAEAV0@PEBD@Z
 1812525e0    - f ?allocate@hkString@@CAPEAUhkStringData@@J@Z
 1812526e0    - f ?deallocate@hkString@@CAXPEAUhkStringData@@@Z
@@ -24163,8 +24190,8 @@
 1812d03e0    - f ?enableBackstepping@s_havok_world_extended@@QEAAXVhkBool@@@Z
 1812d0a10    - f ?getFixedRigidBody@hkWorld@@QEAAPEAVhkRigidBody@@XZ
 1812d0a10    - f ?getFixedRigidBody@s_havok_world_extended@@QEAAPEAVhkRigidBody@@XZ
-1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d0ab0    - f ?getPairwiseBackstepFilter@s_havok_world_extended@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
+1812d0ab0    - f ?getPairwiseBackstepFilter@hkWorld@@QEAAPEAVhkWorldPairwiseBackstepFilter@@XZ
 1812d2e40    - f ?removeConstraint@hkWorld@@QEAA?AVhkBool@@PEAVhkConstraint@@@Z
 1812d2f50    - f ?removeEntity@hkWorld@@QEAA?AVhkBool@@PEAVhkEntity@@@Z
 1812d35e0    - f ?removeIslandActivationListener@s_havok_world_extended@@QEAAXPEAVhkIslandActivationListener@@@Z
@@ -45610,8 +45637,8 @@
 183576c90    - d ?g_183576c90@@3_JA
 183576ca0    - d ?player_control_globals@@3PEAUs_player_control_globals@@EA
 183576ca8    - d ?g_default_campaign_id@@3Us_halo_guid@@A
-183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cb8    - d ?g_default_campaign_map_id@@3Us_halo_guid@@A
+183576cb8    - d ?g_first_campaign_map_id@@3Us_halo_guid@@A
 183576cd0    - d ?recover_saved_games_hack@@3_NA
 183576cd8    - d ?g_gamestate_allocation@@3PEAVc_gamestate_allocation@@EA
 183576ce0    - d ?game_state_globals@@3Us_game_state_globals@@A
@@ -46816,6 +46843,7 @@
 183b2efc4    - d ?k_webstats_upload_port@@3GB
 183b2efd0    - d ?g_webstats_globals@@3Us_webstats_globals@@A
 183b2fba0    - d ?g_cheater_test_enabled@@3_NA
+183b2fba8    - d ?g_cheater_detected@@3_NA
 183b2fbb0    - d ?g_cheater_globals@@3Us_cheater_globals@@A
 183b2fbc0    - d ?static_string@?1??transport_address_get_string@@YAPEBDPEBUtransport_address@@@Z@4PADA
 183b2fcc0    - d ?g_network_external_launch@@3_NA
@@ -48189,6 +48217,7 @@
 183b41b54    - d ?$TSS0@?CK@??start_enumeration@c_panorama_achievements@@QEAAXXZ@4HA
 183b41b58    - d ?event@?DA@??start_enumeration@c_panorama_achievements@@QEAAXXZ@4Vc_network_event@@A
 183b41b64    - d ?$TSS1@?DA@??start_enumeration@c_panorama_achievements@@QEAAXXZ@4HA
+183b41b70    - d ?disable_message_of_the_day_download@@3_NA
 183b41b80    - d ?g_message_of_the_day_interface@@3Vc_network_storage_item_interface@@A
 183b41bc8    - d ?event@?FN@??message_of_the_day_build_local_file@@YA_NPEAVc_network_storage_item_interface@@@Z@4Vc_network_event@@A
 183b41bd4    - d ?$TSS0@?FN@??message_of_the_day_build_local_file@@YA_NPEAVc_network_storage_item_interface@@@Z@4HA

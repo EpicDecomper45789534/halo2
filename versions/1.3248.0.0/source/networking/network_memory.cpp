@@ -1047,3 +1047,9 @@ char *network_heap_describe(
 
 	return buffer;
 }
+
+/* the heap of the network code is a pool now */
+c_rockall_heap *get_networking_rockall_heap(void)
+{
+	return NULL;
+}

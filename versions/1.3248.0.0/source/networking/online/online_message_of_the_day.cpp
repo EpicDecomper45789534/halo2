@@ -15,6 +15,8 @@
 #include "tag_files/files.h"
 #include "text/unicode.h"
 
+#undef memset
+
 /* ---------- constants */
 
 #define THIS_FILE "c:\\mcc\\main\\h2\\prjh2a2\\original\\source\\networking\\online\\online_message_of_the_day.cpp"
@@ -217,11 +219,37 @@ void build_motd_file_reference(
 #endif // _XBOX
 }
 
+bool message_of_the_day_begin_download(
+	e_controller_index controller_index)
+{
+	bool success = false;
+
+	if (disable_message_of_the_day_download)
+	{
+		g_message_of_the_day_interface.fake_successful_download_using_default_proc();
+		success = true;
+	}
+	else
+	{
+		s_xuid xuid;
+		memset(&xuid, 0, sizeof(s_xuid));
+		success = g_message_of_the_day_interface.begin_download(controller_index, &xuid, 0);
+	}
+
+	return success;
+}
+
 bool message_of_the_day_ready(
 	void)
 {
 	bool ready = g_message_of_the_day_interface.valid() && g_message_of_the_day_interface.ready();
 	return ready;
+}
+
+void message_of_the_day_clear_ready_flag(
+	void)
+{
+	g_message_of_the_day_interface.clear_ready_flag();
 }
 
 void message_of_the_day_set_simulation_type(e_network_storage_item_simulation_type simulation_type)

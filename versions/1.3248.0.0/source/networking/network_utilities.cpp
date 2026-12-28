@@ -472,6 +472,12 @@ int __cdecl bandwidth_qsort_compare(
 	return result;
 }
 
+/* nothing calls it; the name is ours */
+void bandwidth_profiler_enable(bool enable)
+{
+	g_bandwidth_profiler = enable;
+}
+
 void bandwidth_profiler_set_outgoing(bool outgoing)
 {
 	g_bandwidth_profiler_globals.direction = outgoing ? 0 : 1;

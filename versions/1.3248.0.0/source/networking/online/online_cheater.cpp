@@ -271,3 +271,12 @@ void online_cheater_caught(long cheat_type, unsigned long cheat_data)
 		}
 	}
 }
+
+bool online_cheater_detected()
+{
+	return g_cheater_detected;
+}
+
+void online_cheater_update()
+{
+}
