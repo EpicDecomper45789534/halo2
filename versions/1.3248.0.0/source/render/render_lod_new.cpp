@@ -48,12 +48,25 @@ enum
 	_render_model_use_model_object_permutations_bit
 };
 
+/* ---------- types */
+
+/* the flags are a class where they are passed on; the name is ours */
+struct s_render_model_flags
+{
+	bool test(long bit) const
+	{
+		return (m_flags & FLAG(bit)) != 0;
+	}
+
+	long m_flags;
+};
+
 /* ---------- prototypes */
 
 short render_object_get_object_render_info(long object_index, real lod_distance, render_lod_info *info, long collection_type, bool *first_person, bool ignore_first_person, char *desired_object_lod);
 void render_lod_new_get_region_zsort_offsets(long object_index, long render_model_count, long model_definition_index, render_lod_info *info);
 static short render_lod_new_find_lightmap_object_index(long object_index);
-static bool render_lod_new_find_geometry(long object_index, render_lod_info const *info, long model_flags, long model_object_index, long render_model_index, short *desired_level_of_detail, char last_level_of_detail, byte *section_indices, long *region_count, bool *using_old_permutation);
+static bool render_lod_new_find_geometry(long object_index, render_lod_info const *info, s_render_model_flags model_flags, long model_object_index, long render_model_index, short *desired_level_of_detail, char last_level_of_detail, byte *section_indices, long *region_count, bool *using_old_permutation);
 bool render_lod_new_geometry_in_cache(long render_model_index, char const *region_permutation_indices, char *last_region_permutation_indices, long level_of_detail, bool load, byte *section_indices, bool *using_old_permutation);
 long render_lod_new_compute_level_of_detail(long object_index, s_model_level_of_detail const *lod, real lod_distance, real *level_of_detail_fraction);
 bool render_lod_distances_valid(real const *max_distances);
@@ -675,7 +688,7 @@ void render_lod_new_get_model_info(
 		real_matrix4x3 const *object_skinning_matrices;
 		long object_skinning_matrix_count;
 		real_matrix4x3 sky_object_skinning_matrices[MAXIMUM_NODES_PER_MODEL];
-		long model_flags;
+		s_render_model_flags model_flags;
 		bool geometry_available;
 		bool already_rendered;
 		char last_level_of_detail;
@@ -689,7 +702,7 @@ void render_lod_new_get_model_info(
 			object_index,
 			info->first_person,
 			(short)source_render_model_index,
-			&model_flags,
+			&model_flags.m_flags,
 			&info->object_index[render_model_storage_index],
 			&info->render_model_index[render_model_storage_index],
 			&object_skinning_matrices,
@@ -698,7 +711,7 @@ void render_lod_new_get_model_info(
 		last_rendered_permutation_indices = render_object_get_render_state_last_permutations(info->object_index[render_model_storage_index]);
 		info->render_info[render_model_storage_index] = render_object_get_render_state_info(info->object_index[render_model_storage_index]);
 		match_assert(THIS_FILE, 122, !info->render_info[render_model_storage_index] || info->render_info[render_model_storage_index]->context==info->object_index[render_model_storage_index]);
-		byte first_person_scale_hack = (model_flags & FLAG(_render_model_first_person_scale_hack_bit));
+		byte first_person_scale_hack = (model_flags.m_flags & FLAG(_render_model_first_person_scale_hack_bit));
 		info->first_person_scale_hack[render_model_storage_index] = first_person_scale_hack;
 
 		already_rendered = last_level_of_detail != NONE
@@ -889,7 +902,7 @@ static short render_lod_new_find_lightmap_object_index(
 static bool render_lod_new_find_geometry(
 	long object_index,
 	render_lod_info const *info,
-	long model_flags,
+	s_render_model_flags model_flags,
 	long model_object_index,
 	long render_model_index,
 	short *desired_level_of_detail,
@@ -911,7 +924,7 @@ static bool render_lod_new_find_geometry(
 		char desired_first_person_permutations[MAXIMUM_REGIONS_PER_MODEL];
 
 		long permutation_object_index = NONE;
-		bool use_model_object_permutations = TEST_BIT(model_flags, _render_model_use_model_object_permutations_bit);
+		bool use_model_object_permutations = model_flags.test(_render_model_use_model_object_permutations_bit);
 		if (use_model_object_permutations)
 		{
 			permutation_object_index = model_object_index;
