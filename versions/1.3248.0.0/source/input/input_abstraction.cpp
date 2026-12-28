@@ -754,8 +754,8 @@ void input_abstraction_preferences_to_controller_settings(gamepad_input_preferen
 			*(s_input_button_mapping *)&controller_settings->controls[game_control].buttons[button_index] = preferences->controls[game_control].buttons[button_index];
 		}
 	}
-	controller_settings->flags.set(_controller_settings_flag_unknown14, preferences->unknown17C1);
-	controller_settings->flags.set(_controller_settings_flag_unknown10, preferences->unknown18);
+	controller_settings->flags.set(_controller_settings_flag_unknown14, preferences->mouse_toggle_crouch);
+	controller_settings->flags.set(_controller_settings_flag_unknown10, preferences->toggle_crouch);
 }
 
 void input_abstraction_get_controller_preferences(e_controller_index controller_index, gamepad_input_preferences *preferences)
@@ -973,14 +973,14 @@ void input_abstraction_controller_settings_to_preferences(gamepad_input_preferen
 		}
 	}
 
-	preferences->unknown17C1 = controller_settings->flags.test(_controller_settings_flag_unknown14);
+	preferences->mouse_toggle_crouch = controller_settings->flags.test(_controller_settings_flag_unknown14);
 	if (shell_get_game_engine() && static_cast<s_input_game_engine *>(shell_get_game_engine())->get_unknown318())
 	{
-		preferences->unknown18 = true;
+		preferences->toggle_crouch = true;
 	}
 	else
 	{
-		preferences->unknown18 = controller_settings->flags.test(_controller_settings_flag_unknown10);
+		preferences->toggle_crouch = controller_settings->flags.test(_controller_settings_flag_unknown10);
 	}
 }
 
@@ -1250,7 +1250,7 @@ void input_abstraction_update(void)
 
 		if (gamepad)
 		{
-			if (!preferences->unknown17C0)
+			if (!preferences->modern_look_response)
 			{
 				real left_angle;
 				real right_angle;
@@ -2519,20 +2519,20 @@ bool input_abstraction_get_default_preferences(gamepad_input_preferences *prefer
 	preferences->dead_zone_right[0] = RIGHT_THUMB_DEAD_ZONE;
 	// Only the left radial dead zone is cleared here.
 	preferences->dead_zone_left[2] = 0;
-	preferences->unknown17C0 = true;
+	preferences->modern_look_response = true;
 	preferences->yaw_rate = k_player_default_look_yaw_rate;
 	preferences->mouse_yaw_rate = preferences->yaw_rate - k_mouse_yaw_rate_reduction;
 	preferences->pitch_rate = k_player_default_look_pitch_rate;
 	preferences->mouse_pitch_rate = preferences->pitch_rate - k_mouse_pitch_rate_reduction;
 	preferences->mouse_acceleration = k_default_mouse_acceleration;
-	preferences->unknown17AC = 1.0f;
-	preferences->unknown17B0 = 1.0f;
+	preferences->mouse_zoom_scale = 1.0f;
+	preferences->mouse_vehicle_scale = 1.0f;
 	preferences->invert_look = false;
 	preferences->mouse_invert_look = false;
 	preferences->invert_aircraft_control = false;
 	preferences->mouse_invert_aircraft_control = false;
 	preferences->invert_dual_wield = true;
-	preferences->unknown18 = false;
+	preferences->toggle_crouch = false;
 	preferences->binary_yaw_rate = 1.0f;
 	preferences->binary_pitch_rate = 1.0f;
 	preferences->stick_threshold = 0.25f;

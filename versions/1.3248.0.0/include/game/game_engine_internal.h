@@ -199,7 +199,7 @@ struct s_medic_globals
 struct s_vip_globals
 {
 	c_static_array<word, k_multiplayer_team_count> team_bitvectors;
-	byte unknown10[32];
+	c_static_array<long, k_multiplayer_team_count> vip_player_indices;
 };
 
 struct s_infection_globals

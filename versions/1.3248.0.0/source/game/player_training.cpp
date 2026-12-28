@@ -251,13 +251,14 @@ static bool training_is_triggerable(long user_index, long training_index);
 static long training_get_completion_count(long user_index, long training_index);
 static bool training_is_satisfied(long user_index, long training_index);
 static bool training_can_be_satisfied_when_not_triggered(long user_index, long training_index);
-string_id get_training_text(long training_index);
+static string_id get_training_text(long training_index);
 s_player_training_entry_data *get_player_training_entry_data(long training_index);
 bool increment_training_completion(long training_index, s_player_training_user *user_data, s_player_training_entry_data const *training_data, s_player_training_state *training_state);
 char *player_training_get_debug_string(long training_index);
 bool unit_in_driving_seat(long unit_index, long desired_vehicle_type, bool any_valid_vehicle_type);
-bool player_training_draw_box(rectangle2d const *bounds);
-void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long first_corner);
+static bool player_training_draw_box(rectangle2d const *bounds);
+static void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long first_corner);
+bool mcc_camera_use_centered_crosshair(long user_index);
 
 /* ---------- globals */
 
@@ -871,7 +872,7 @@ static bool training_is_triggerable(long user_index, long training_index)
 					&& unit_get_current_primary_weapon(player->unit_index) != NONE
 					&& unit_get_current_secondary_weapon(player->unit_index) == NONE
 					&& weapon_is_zoomable(unit_get_current_primary_weapon(player->unit_index))
-					&& weapon_rotate_zoom_level(unit_get_current_primary_weapon(player->unit_index), 0) != NONE)
+					&& NONE != weapon_rotate_zoom_level(unit_get_current_primary_weapon(player->unit_index), 0))
 				{
 					triggerable = true;
 
@@ -1507,7 +1508,18 @@ static bool training_can_be_satisfied_when_not_triggered(long user_index, long t
 	return can_be_satisfied_when_not_triggered;
 }
 
-string_id get_training_text(long training_index);
+static string_id get_training_text(long training_index)
+{
+	string_id result = _string_id_empty_string;
+	s_player_training_entry_data *entry_data = get_player_training_entry_data(training_index);
+
+	if (entry_data)
+	{
+		result = entry_data->display_string;
+	}
+
+	return result;
+}
 
 void c_hold_watcher::check_action(long user_index, player_action const *action)
 {
@@ -1547,7 +1559,12 @@ s_player_training_entry_data *get_player_training_entry_data(long training_index
 }
 
 /* the name is a guess; in the game user_interface_text.cpp calls it for the icons of the buttons */
-s_player_training_entry_data *player_training_get_current_entry_data(void);
+s_player_training_entry_data *player_training_get_current_entry_data(long user_index)
+{
+	long training_index = player_training_globals->users[user_index].current_active_training_index;
+
+	return get_player_training_entry_data(training_index);
+}
 
 bool increment_training_completion(long training_index, s_player_training_user *user_data, s_player_training_entry_data const *training_data, s_player_training_state *training_state)
 {
@@ -1718,9 +1735,18 @@ void player_training_notify_grenade_pickup(long player_index)
 	}
 }
 
-bool player_training_draw_box(rectangle2d const *bounds);
+static void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long first_corner)
+{
+	real x0 = rect->x0;
+	real x1 = rect->x1;
+	real y0 = rect->y0;
+	real y1 = rect->y1;
 
-void corners_from_rect(rectangle2d const *rect, real_point2d *corners, long first_corner);
+	set_real_point2d(&corners[first_corner % 4], x0, y0);
+	set_real_point2d(&corners[(first_corner + 1) % 4], x1, y0);
+	set_real_point2d(&corners[(first_corner + 2) % 4], x1, y1);
+	set_real_point2d(&corners[(first_corner + 3) % 4], x0, y1);
+}
 
 void player_training_dispose(void)
 {
@@ -1876,4 +1902,302 @@ void player_training_handle_saved_game(long game_state_proc_flags)
 void player_training_notify_players_created(void)
 {
 	player_training_load_profiles();
+}
+
+void player_training_render_screen(long user_index)
+{
+	if (player_training_globals->player_training_enabled)
+	{
+		wchar_t buffer[256];
+		bool handled = false;
+
+		buffer[0] = 0;
+
+		{
+			long player_index = player_index_from_user_index(user_index);
+			long griefer_player_index;
+
+			if (player_index != NONE && game_engine_player_is_dead_and_betrayed_by_griefer(player_index, &griefer_player_index))
+			{
+				set_global_hud_betrayer_index(griefer_player_index);
+
+				c_static_wchar_string<512> betrayal_text;
+
+				if (game_grief_can_eject(player_index))
+				{
+					hud_get_string(hud_globals->boot_griefer_string, &betrayal_text);
+				}
+				else
+				{
+					hud_get_string(hud_globals->cannot_boot_griefer_string, &betrayal_text);
+				}
+
+				ustrnzcpy(buffer, betrayal_text.get_string(), NUMBEROF(buffer));
+				user_interface_parse_string(buffer, NUMBEROF(buffer));
+				set_global_hud_betrayer_index(NONE);
+				handled = true;
+			}
+		}
+
+		if (!handled)
+		{
+			string_id training_string = _string_id_empty_string;
+
+			if (player_training_globals->show_scripted_training_string
+				&& player_training_globals->scripted_training_string != _string_id_empty_string
+				&& player_training_globals->scripted_training_string != _string_id_invalid)
+			{
+				handled = true;
+				training_string = player_training_globals->scripted_training_string;
+			}
+			else if (player_training_globals->users[user_index].current_active_training_index != NONE
+				&& (player_training_globals->player_training_enabled || !player_training_disable))
+			{
+				s_player_training_state *training_state = &player_training_globals->users[user_index].training_state[player_training_globals->users[user_index].current_active_training_index];
+
+				if (training_state->state == _player_training_state_triggered_display
+					|| training_state->state == _player_training_state_untriggered_display)
+				{
+					s_player_training_entry_data *training_data = get_player_training_entry_data(player_training_globals->users[user_index].current_active_training_index);
+
+					if (training_data)
+					{
+						if (training_data->maximum_display_time == 0
+							|| training_data->maximum_display_time * game_tick_rate() > player_training_globals->users[user_index].current_active_training_display_time)
+						{
+							handled = true;
+							training_string = get_training_text(player_training_globals->users[user_index].current_active_training_index);
+						}
+					}
+				}
+			}
+
+			if (handled)
+			{
+				c_static_wchar_string<512> training_text;
+
+				training_text.clear();
+				hud_get_string(training_string, &training_text);
+				ustrnzcpy(buffer, training_text.get_string(), NUMBEROF(buffer));
+				if (player_training_globals->users[user_index].current_active_training_index == 24)
+				{
+					error(_error_silent, "h2a2: current_active_training_index (%i)", 24);
+					buffer[2] = 0xE45D; /* another button than the string has */
+				}
+				user_interface_parse_string(buffer, NUMBEROF(buffer));
+			}
+		}
+
+		if (handled && buffer[0] != 0)
+		{
+			rectangle2d dumb_bounds;
+			rectangle2d text_bounds;
+			rectangle2d cursor_bounds;
+			rectangle2d drawn_bounds;
+			real_argb_color color;
+			real_argb_color shadow_color = *global_real_argb_black;
+			bool split_screen = render_globals.player_window_count > 1;
+			e_font_id font = split_screen ? _split_screen_hud_message_font : _full_screen_hud_message_font;
+
+			if (new_hud_use_elite_hud(render.user_index))
+			{
+				color.alpha = get_global_hud_fade(render.user_index);
+				color.red = 0.964705884f;
+				color.green = 0.8627451f;
+				color.blue = 1.0f;
+			}
+			else
+			{
+				color.alpha = get_global_hud_fade(render.user_index);
+				color.red = 0.7137255f;
+				color.green = 0.85882354f;
+				color.blue = 1.0f;
+			}
+
+			shadow_color.alpha = get_global_hud_fade(render.user_index);
+			draw_string_set_draw_mode(font, _text_style_plain, _text_justification_center, 0, &color, &shadow_color, 0);
+			draw_string_set_color(&color);
+			set_rectangle2d(&dumb_bounds, SHORT_MIN, SHORT_MIN, SHORT_MAX, SHORT_MAX);
+			draw_wchar_string_compute_bounds(&dumb_bounds, buffer, &text_bounds, &cursor_bounds, HUD_SCREEN_SCALE);
+
+			{
+				long x_center = (render.camera.window_bounds.x0 + render.camera.window_bounds.x1) / 2 - render.camera.viewport_bounds.x0;
+				long y_center = (render.camera.window_bounds.y0 + render.camera.window_bounds.y1) / 2 - render.camera.viewport_bounds.y0;
+				long box_width = rectangle2d_width(&text_bounds) / 2 + 5;
+				long box_height = rectangle2d_height(&text_bounds) / 2 + 1;
+
+				if (mcc_camera_use_centered_crosshair(user_index))
+				{
+					y_center = (long)((real)y_center - (real)y_center * 0.15f);
+				}
+
+				set_rectangle2d(&drawn_bounds, x_center - box_width, y_center - box_height, x_center + box_width, y_center + box_height);
+			}
+
+			if (player_training_draw_box(&drawn_bounds))
+			{
+				rasterizer_draw_wchar_string_lite(&drawn_bounds, buffer);
+			}
+		}
+
+		if (player_training_debug)
+		{
+			rectangle2d bounds = render.camera.window_bounds;
+			char textstring[2048];
+			long training_index;
+
+			textstring[0] = 0;
+
+			for (training_index = 0; training_index < k_player_training_count; training_index++)
+			{
+				s_player_training_state *training_state = &player_training_globals->users[user_index].training_state[training_index];
+
+				switch (training_state->state)
+				{
+				case _player_training_state_idle:
+					break;
+
+				case _player_training_state_triggered_predisplay:
+					csnzappendf(textstring, sizeof(textstring), "%s (t.prdisp), %d|n", player_training_get_debug_string(training_index), training_state->timer);
+					break;
+
+				case _player_training_state_triggered_display:
+					csnzappendf(textstring, sizeof(textstring), "%s (t.disp), %d|n", player_training_get_debug_string(training_index), training_state->timer);
+					break;
+
+				case _player_training_state_untriggered_display:
+					csnzappendf(textstring, sizeof(textstring), "%s (ut.disp), %d|n", player_training_get_debug_string(training_index), training_state->timer);
+					break;
+
+				case _player_training_state_postdisplay:
+					csnzappendf(textstring, sizeof(textstring), "%s (psdisp), %d|n", player_training_get_debug_string(training_index), training_state->timer);
+					break;
+
+				case _player_training_state_complete:
+					csnzappendf(textstring, sizeof(textstring), "%s (comp)|n", player_training_get_debug_string(training_index));
+					break;
+				}
+			}
+
+			bounds.x0 += 220;
+			draw_string_set_font(_terminal_font);
+			draw_string_set_format(_text_style_plain, _text_justification_left, 0, 0);
+			draw_string_set_color(global_real_argb_white);
+			draw_string_set_shadow_color(global_real_argb_black);
+			rasterizer_draw_string(&bounds, NULL, NULL, 0, textstring);
+		}
+	}
+}
+
+static bool player_training_draw_box(rectangle2d const *bounds)
+{
+	long top_left_index = NONE;
+	long top_right_index = NONE;
+	long top_center_index = NONE;
+	long center_index = NONE;
+	long shader_index = hud_globals->training_shader.index;
+	long const vertical_inset = -8.0f * new_hud_screen_scale;
+	long const horizontal_inset = -8.0f * new_hud_screen_scale;
+	long const corner_size = 10.0f * new_hud_screen_scale;
+	bool success = true;
+
+	if (new_hud_use_elite_hud(render.user_index))
+	{
+		top_left_index = hud_globals->elite_training_top_left.index;
+		top_right_index = hud_globals->elite_training_top_right.index;
+		top_center_index = hud_globals->elite_training_top_center.index;
+		center_index = hud_globals->elite_training_middle.index;
+	}
+	else
+	{
+		top_left_index = hud_globals->human_training_top_left.index;
+		top_right_index = hud_globals->human_training_top_right.index;
+		top_center_index = hud_globals->human_training_top_center.index;
+		center_index = hud_globals->human_training_middle.index;
+	}
+
+	if (shader_index != NONE
+		&& top_left_index != NONE
+		&& top_right_index != NONE
+		&& top_center_index != NONE
+		&& center_index != NONE)
+	{
+		bitmap_data *top_left_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2500, ((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((top_left_index)))))->bitmaps, 0, bitmap_data);
+		bitmap_data *top_right_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2501, ((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((top_right_index)))))->bitmaps, 0, bitmap_data);
+		bitmap_data *top_center_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2502, ((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((top_center_index)))))->bitmaps, 0, bitmap_data);
+		bitmap_data *body_bitmap = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2503, ((struct bitmap_group *)tag_get((BITMAP_GROUP_TAG), ((center_index)))))->bitmaps, 0, bitmap_data);
+		rectangle2d box_bounds;
+		rectangle2d quad;
+		real_rectangle2d texture_coordinates;
+		real_point2d corners[4];
+
+		if (!texture_cache_bitmap_high_resolution_important_precache(top_left_bitmap))
+		{
+			success = false;
+		}
+
+		if (!texture_cache_bitmap_high_resolution_important_precache(top_right_bitmap))
+		{
+			success = false;
+		}
+
+		if (!texture_cache_bitmap_high_resolution_important_precache(top_center_bitmap))
+		{
+			success = false;
+		}
+
+		if (!texture_cache_bitmap_high_resolution_important_precache(body_bitmap))
+		{
+			success = false;
+		}
+
+		if (success)
+		{
+			set_rectangle2d(&box_bounds, bounds->x0 - horizontal_inset, bounds->y0 - vertical_inset, bounds->x1 + horizontal_inset, bounds->y1 + vertical_inset);
+			set_real_rectangle2d(&texture_coordinates, 0.0f, 1.0f, 0.0f, 1.0f);
+
+			box_bounds.x0 += render.camera.viewport_bounds.x0;
+			box_bounds.x1 += render.camera.viewport_bounds.x0;
+			box_bounds.y0 += render.camera.viewport_bounds.y0;
+			box_bounds.y1 += render.camera.viewport_bounds.y0;
+
+			quad = box_bounds;
+			corners_from_rect(&quad, corners, 0);
+			new_hud_draw_bitmap_quad(corners, center_index, 0, &texture_coordinates, shader_index);
+
+			set_rectangle2d(&quad, box_bounds.x0, box_bounds.y0 - corner_size, box_bounds.x1, box_bounds.y0);
+			corners_from_rect(&quad, corners, 0);
+			new_hud_draw_bitmap_quad(corners, top_center_index, 0, &texture_coordinates, shader_index);
+
+			set_rectangle2d(&quad, box_bounds.x0, box_bounds.y1, box_bounds.x1, box_bounds.y1 + corner_size);
+			corners_from_rect(&quad, corners, 2);
+			new_hud_draw_bitmap_quad(corners, top_center_index, 0, &texture_coordinates, shader_index);
+
+			set_rectangle2d(&quad, box_bounds.x0 - corner_size, box_bounds.y0, box_bounds.x0, box_bounds.y1);
+			corners_from_rect(&quad, corners, 1);
+			new_hud_draw_bitmap_quad(corners, top_center_index, 0, &texture_coordinates, shader_index);
+
+			set_rectangle2d(&quad, box_bounds.x1, box_bounds.y0, box_bounds.x1 + corner_size, box_bounds.y1);
+			corners_from_rect(&quad, corners, 3);
+			new_hud_draw_bitmap_quad(corners, top_center_index, 0, &texture_coordinates, shader_index);
+
+			set_rectangle2d(&quad, box_bounds.x0 - corner_size, box_bounds.y0 - corner_size, box_bounds.x0, box_bounds.y0);
+			corners_from_rect(&quad, corners, 0);
+			new_hud_draw_bitmap_quad(corners, top_left_index, 0, &texture_coordinates, shader_index);
+
+			set_rectangle2d(&quad, box_bounds.x1, box_bounds.y1, box_bounds.x1 + corner_size, box_bounds.y1 + corner_size);
+			corners_from_rect(&quad, corners, 2);
+			new_hud_draw_bitmap_quad(corners, top_left_index, 0, &texture_coordinates, shader_index);
+
+			set_rectangle2d(&quad, box_bounds.x1, box_bounds.y0 - corner_size, box_bounds.x1 + corner_size, box_bounds.y0);
+			corners_from_rect(&quad, corners, 0);
+			new_hud_draw_bitmap_quad(corners, top_right_index, 0, &texture_coordinates, shader_index);
+
+			set_rectangle2d(&quad, box_bounds.x0 - corner_size, box_bounds.y1, box_bounds.x0, box_bounds.y1 + corner_size);
+			corners_from_rect(&quad, corners, 2);
+			new_hud_draw_bitmap_quad(corners, top_right_index, 0, &texture_coordinates, shader_index);
+		}
+	}
+
+	return success;
 }

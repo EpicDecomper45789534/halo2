@@ -42,6 +42,7 @@
 #include "tag_files/tag_group_tags.h"
 #include "tag_files/tag_groups.h"
 #include "units/bipeds.h"
+#include "units/unit_animation.h"
 #include "units/unit_definitions.h"
 #include "units/units.h"
 #include "units/vehicle_definitions.h"
@@ -117,7 +118,7 @@ struct player_control
 	real pitch_minimum;
 	real pitch_maximum;
 	bool crouching;
-	byte unknown99;
+	byte crouch_button_was_down;
 	bool tracking_temporary_zoom;
 	short saved_zoom_level;
 	short tracking_temporary_zoom_ticks;
@@ -166,7 +167,7 @@ struct s_player_control_game_engine
 	virtual void slot_28(void);
 	virtual void slot_30(void);
 	virtual void slot_38(void);
-	virtual void slot_40(void);
+	virtual void show_roster(e_controller_index controller_index);
 	virtual void slot_48(void);
 	virtual void slot_50(void);
 	virtual void slot_58(void);
@@ -272,11 +273,17 @@ extern e_map_id const k_01a_tutorial_map_id;
 void *shell_get_game_engine(void);
 bool mcc_camera_get_field_of_view(long user_index, real *field_of_view);
 real_point3d *object_get_center_of_mass_interpolated(long object_index, real_point3d *center_of_mass);
-void player_control_build_action(long player_index, real world_seconds_elapsed, real game_seconds_elapsed, player_action *action, long unknown);
+void player_control_build_action(long player_index, real world_seconds_elapsed, real game_seconds_elapsed, player_action *action, long game_ticks_elapsed);
+void player_control_get_controller_input(long input_user_index, e_controller_index input_controller_index, real world_seconds_elapsed, real game_seconds_elapsed, gamepad_state const **out_input_state, input_blob *input);
+bool input_host_is_using_gamepad(e_controller_index controller_index);
+void hud_nav_points_check_no_navpoints_message(long player_index);
 bool player_control_camera_control_is_active(void);
+bool player_control_unit_in_seat(long user_index);
 player_control *player_control_get(long user_index);
 void player_control_modify_desired_angles(long user_index, real delta_yaw, real delta_pitch);
+void player_control_action_test_input(game_input_state *input_state, input_blob *input);
 real player0_get_looking_pitch(void);
+real game_time_get_last_elapsed_ticks(void);
 bool player_control_update_vehicle_state(long player_index, e_controller_index controller_index);
 /* L"all", L"team", L"propose", L"vote", 0x83646d beside the text entry widget; the name is ours */
 wchar_t const **text_entry_get_commands(void);
@@ -289,6 +296,7 @@ static wchar_t const empty_string[] = L"";
 
 bool force_player_crouching;
 bool force_player_walking;
+bool g_skip_cinematic_requested;
 
 static s_player_control_globals *player_control_globals;
 
@@ -340,7 +348,7 @@ void player_control_initialize_for_new_map(void)
 			player_control->desired_weapon_set.weapon_indices[_unit_weapon_set_secondary] = NONE;
 			player_control->desired_grenade_index = NONE;
 			player_control->desired_zoom_level = NONE;
-			player_control->unknown99 = 0;
+			player_control->crouch_button_was_down = 0;
 			player_control->tracking_temporary_zoom = false;
 			player_control->crouching = false;
 			player_control->use_autolevel = false;
@@ -405,46 +413,6 @@ real evaluate_piecewise_linear_function(short count, real *const function, real 
 
 	return negative ? -result : result;
 }
-
-void player_control_update(real world_seconds_elapsed, real game_seconds_elapsed, long unknown)
-{
-	player_action user_actions[k_number_of_users];
-	unsigned long user_action_mask = 0;
-
-	profile_enter(L"player_control_update");
-	collision_log_begin_period(_collision_period_player_input);
-
-	if (input_key_frames_down(_key_f1) == 1)
-	{
-		g_simulated_controller_index = 0;
-	}
-
-	for (long user_index = 0; user_index < k_number_of_users; user_index++)
-	{
-		long player_index = player_index_from_user_index(user_index);
-
-		if (player_index != NONE)
-		{
-			player_control_build_action(player_index, world_seconds_elapsed, game_seconds_elapsed, &user_actions[user_index], unknown);
-			SET_BIT(user_action_mask, user_index, true);
-
-			if (TEST_BIT(user_actions[user_index].action_flags, _player_action_skip_cinematic_bit))
-			{
-				g_skip_cinematic_held[user_index] = 1;
-			}
-			else if (g_skip_cinematic_held[user_index])
-			{
-				SET_BIT(user_actions[user_index].action_flags, _player_action_skip_cinematic_bit, true);
-			}
-		}
-	}
-
-	simulation_process_input(user_action_mask, user_actions);
-	collision_log_end_period();
-	profile_exit();
-}
-
-/* the name is a guess */
 
 real_euler_angles2d const *player_control_get_facing_angles(long output_user_index)
 {
@@ -1185,4 +1153,395 @@ void player_control_dispose(void)
 
 void player_control_dispose_from_old_map(void)
 {
+}
+
+void player_control_modify_desired_angles(long user_index, real delta_yaw, real delta_pitch)
+{
+	player_control *player_control = player_control_get(user_index);
+	s_game_globals_player_control *constants = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->player_control, 0, s_game_globals_player_control);
+	s_unit_camera_info camera_info;
+	real pitch_minimum = -MAXIMUM_PLAYER_PITCH;
+	real pitch_maximum = MAXIMUM_PLAYER_PITCH;
+	real limit_interpolation_rate = 1.0f / 512.0f;
+
+	match_assert_valid_real_euler_angles2d(THIS_FILE, 2491, &player_control->desired_angles);
+
+	player_control_get_unit_camera_info(user_index, &camera_info);
+	player_control->desired_angles.yaw += delta_yaw;
+
+	if (camera_info.seat_index != NONE)
+	{
+		unit_datum const *unit = unit_get(camera_info.unit_index);
+		struct unit_definition *unit_definition = unit_definition_get(unit->definition_index);
+		unit_seat const *seat_definition = TAG_BLOCK_GET_ELEMENT(&match_assert_return(THIS_FILE, 2503, unit_definition)->unit.seats, camera_info.seat_index, unit_seat);
+
+		if (seat_definition->yaw_minimum != 0.0f || seat_definition->yaw_maximum != 0.0f)
+		{
+			s_unit_animation const *unit_animation = (s_unit_animation const *)object_header_block_get(camera_info.unit_index, &unit->unit.animation_storage);
+
+			if (unit_animation && seat_definition->flags.test(_unit_seat_gunner_bit))
+			{
+				/* the seat turns with the vehicle: what the gunner can reach is known in its space */
+				real_matrix4x3 unit_matrix;
+				real_vector3d aiming_vector;
+				real_vector3d desired_vector;
+				real_vector3d local_aiming_vector;
+				real_vector3d local_desired_vector;
+				real_euler_angles2d aiming_angles;
+				real_euler_angles2d desired_aiming_angles;
+
+				unit_matrix.scale = 1.0f;
+				object_get_orientation(camera_info.unit_index, &unit_matrix.forward, &unit_matrix.up);
+				cross_product3d(&unit_matrix.up, &unit_matrix.forward, &unit_matrix.left);
+				unit_matrix.position = *global_origin3d;
+				aiming_vector = unit->unit.aiming_vector;
+				vector3d_from_euler_angles2d(&desired_vector, &player_control->desired_angles);
+				matrix4x3_inverse_transform_normal(&unit_matrix, &aiming_vector, &local_aiming_vector);
+				matrix4x3_inverse_transform_normal(&unit_matrix, &desired_vector, &local_desired_vector);
+				euler_angles2d_from_vector3d(&aiming_angles, &local_aiming_vector);
+				euler_angles2d_from_vector3d(&desired_aiming_angles, &local_desired_vector);
+
+				bool clipped = false;
+
+				if (unit_animation->aiming_screen_bounds.x1 - unit_animation->aiming_screen_bounds.x0 - 2.0f * _pi > -_real_epsilon)
+				{
+					if (desired_aiming_angles.yaw < unit_animation->aiming_screen_bounds.x0)
+					{
+						desired_aiming_angles.yaw += 2.0f * _pi;
+						match_assert(THIS_FILE, 2548, desired_aiming_angles.yaw <= unit_animation->aiming_screen_bounds.x1);
+					}
+					else if (desired_aiming_angles.yaw > unit_animation->aiming_screen_bounds.x1)
+					{
+						desired_aiming_angles.yaw -= 2.0f * _pi;
+						match_assert(THIS_FILE, 2553, desired_aiming_angles.yaw >= unit_animation->aiming_screen_bounds.x0);
+					}
+				}
+				else
+				{
+					if (desired_aiming_angles.yaw < unit_animation->aiming_screen_bounds.x0)
+					{
+						desired_aiming_angles.yaw = unit_animation->aiming_screen_bounds.x0;
+						clipped = true;
+					}
+					else if (desired_aiming_angles.yaw > unit_animation->aiming_screen_bounds.x1)
+					{
+						desired_aiming_angles.yaw = unit_animation->aiming_screen_bounds.x1;
+						clipped = true;
+					}
+				}
+
+				if (clipped)
+				{
+					real_vector3d clipped_vector;
+					real_vector3d world_vector;
+					real_euler_angles2d world_angles;
+
+					vector3d_from_euler_angles2d(&clipped_vector, &desired_aiming_angles);
+					matrix4x3_transform_normal(&unit_matrix, &clipped_vector, &world_vector);
+					normalize3d(&world_vector);
+					euler_angles2d_from_vector3d(&world_angles, &world_vector);
+					player_control->desired_angles.yaw = world_angles.yaw;
+				}
+			}
+			else
+			{
+				real minimum;
+				real maximum;
+				real minimum_error;
+				real maximum_error;
+				real range;
+				real_euler_angles2d seat_facing;
+				object_marker seat_marker;
+
+				object_get_markers_by_string_id(camera_info.unit_index, seat_definition->marker_name, &seat_marker, 1);
+				euler_angles2d_from_vector3d(&seat_facing, &seat_marker.matrix.forward);
+				minimum = seat_definition->yaw_minimum + seat_facing.yaw;
+				maximum = seat_definition->yaw_maximum + seat_facing.yaw;
+				range = signed_angular_difference(minimum, maximum);
+				maximum_error = signed_angular_difference(player_control->desired_angles.yaw, maximum);
+				minimum_error = signed_angular_difference(minimum, player_control->desired_angles.yaw);
+
+				if (range < 0.0f)
+				{
+					range += 2.0f * _pi;
+				}
+
+				if ((maximum_error >= 0.0f && maximum_error < range) || (minimum_error >= 0.0f && minimum_error < range))
+				{
+				}
+				else if ((real)fabs(minimum_error) < (real)fabs(maximum_error))
+				{
+					player_control->desired_angles.yaw = minimum;
+				}
+				else
+				{
+					player_control->desired_angles.yaw = maximum;
+				}
+			}
+		}
+	}
+
+	while (player_control->desired_angles.yaw < 0.0f)
+	{
+		player_control->desired_angles.yaw += 2.0f * _pi;
+	}
+
+	while (player_control->desired_angles.yaw > 2.0f * _pi)
+	{
+		player_control->desired_angles.yaw -= 2.0f * _pi;
+	}
+
+	if (camera_info.unit_camera)
+	{
+		unit_datum const *unit = unit_get(camera_info.unit_index);
+		real autolevel = camera_info.unit_camera->pitch_autolevel;
+
+		if (camera_info.unit_camera->pitch_maximum != 0.0f || camera_info.unit_camera->pitch_minimum != 0.0f)
+		{
+			pitch_minimum = camera_info.unit_camera->pitch_minimum;
+			pitch_maximum = camera_info.unit_camera->pitch_maximum;
+
+			if (camera_info.seat_index != NONE && unit->object.up.k > 0.2f)
+			{
+				real_euler_angles2d facing_angle;
+				real_vector3d facing;
+				real tilt;
+
+				facing_angle.yaw = player_control->desired_angles.yaw;
+				facing_angle.pitch = 0.0f;
+				vector3d_from_euler_angles2d(&facing, &facing_angle);
+				tilt = _pi / 2.0f - angle_between_vectors3d(&facing, &unit->object.up);
+				pitch_minimum -= tilt;
+				pitch_maximum -= tilt;
+				autolevel -= tilt;
+			}
+
+			pitch_minimum = PIN(pitch_minimum, -MAXIMUM_PLAYER_PITCH, MAXIMUM_PLAYER_PITCH);
+			pitch_maximum = PIN(pitch_maximum, -MAXIMUM_PLAYER_PITCH, MAXIMUM_PLAYER_PITCH);
+		}
+
+		long player_index = player_index_from_user_index(user_index);
+		e_controller_index controller_index = (e_controller_index)NONE;
+
+		if (player_index != NONE)
+		{
+			controller_index = player_get(player_index)->controller_index;
+		}
+
+		if (!input_host_is_using_gamepad(controller_index))
+		{
+			autolevel = 0.0f;
+		}
+
+		if (autolevel != 0.0f || player_control->use_autolevel)
+		{
+			real const one_over_quarter_circle = 2.0f / _pi;
+			real pitch_error = (real)fabs(player_control->desired_angles.pitch - autolevel) * one_over_quarter_circle;
+			real velocity_per_tick = game_tick_length() * magnitude3d(&unit->object.translational_velocity);
+			real velocity = game_time_get_last_elapsed_ticks() * velocity_per_tick;
+
+			match_assert_valid_real(THIS_FILE, 2676, player_control->desired_angles.pitch);
+
+			if (autolevel != 0.0f)
+			{
+				real const autolevel_factor = 0.08f;
+
+				interpolate_scalar(&player_control->desired_angles.pitch, autolevel, pitch_error * autolevel_factor * velocity);
+			}
+			else
+			{
+				interpolate_scalar(&player_control->desired_angles.pitch, autolevel, pitch_error * constants->look_autolevel_scale * velocity);
+			}
+
+			match_assert_valid_real(THIS_FILE, 2687, player_control->desired_angles.pitch);
+		}
+	}
+
+	interpolate_scalar(&player_control->pitch_minimum, pitch_minimum, 2.0f * _pi * limit_interpolation_rate);
+	interpolate_scalar(&player_control->pitch_maximum, pitch_maximum, 2.0f * _pi * limit_interpolation_rate);
+	player_control->desired_angles.pitch += delta_pitch;
+	player_control->desired_angles.pitch = PIN(player_control->desired_angles.pitch, player_control->pitch_minimum, player_control->pitch_maximum);
+
+	match_assert_valid_real_euler_angles2d(THIS_FILE, 2697, &player_control->desired_angles);
+}
+
+void player_control_action_test_input(game_input_state *input_state, input_blob *input)
+{
+	if (TEST_BIT(input->player_action_flags, _player_action_primary_initiate_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_action_bit, true);
+	}
+
+	if (TEST_BIT_64(input->unit_control_flags, _unit_control_jump_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_jump_bit, true);
+	}
+
+	if (TEST_BIT_64(input->unit_control_flags, _unit_control_throw_grenade_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_grenade_trigger_bit, true);
+	}
+
+	if (TEST_BIT_64(input->unit_control_flags, _unit_control_vision_mode_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_vision_trigger_bit, true);
+	}
+
+	if (TEST_BIT_64(input->unit_control_flags, _unit_control_melee_attack_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_melee_bit, true);
+	}
+
+	if (TEST_BIT(input->player_control_flags, _player_control_accept_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_accept_bit, true);
+	}
+
+	if (TEST_BIT(input->player_control_flags, _player_control_cancel_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_cancel_bit, true);
+	}
+
+	if (TEST_BIT(input->player_control_flags, _player_control_zoom_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_zoom_bit, true);
+	}
+
+	if (TEST_BIT(input->player_control_flags, _player_control_zoom_in_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_zoom_bit, true);
+	}
+
+	if (TEST_BIT(input->player_control_flags, _player_control_rotate_weapons_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_rotate_weapons_bit, true);
+	}
+
+	if (TEST_BIT(input->player_control_flags, _player_control_rotate_grenades_bit))
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_rotate_grenades_bit, true);
+	}
+
+	if (input->primary_trigger > 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_primary_trigger_bit, true);
+	}
+
+	if (input_state->button_frames[_button_start] > 0)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_start_bit, true);
+	}
+
+	if (input_state->button_frames[_button_back] > 0)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_back_bit, true);
+	}
+
+	if (input->facing_delta.pitch > 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_look_positive_pitch_bit, true);
+	}
+	else if (input->facing_delta.pitch < 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_look_negative_pitch_bit, true);
+	}
+
+	if (input->facing_delta.yaw > 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_look_positive_yaw_bit, true);
+	}
+	else if (input->facing_delta.yaw < 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_look_negative_yaw_bit, true);
+	}
+
+	if (input->throttle.i > 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_move_forward_bit, true);
+	}
+	else if (input->throttle.i < 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_move_backward_bit, true);
+	}
+
+	if (input->throttle.j > 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_move_right_bit, true);
+	}
+	else if (input->throttle.j < 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_move_left_bit, true);
+	}
+
+	if (input->lookstick_pitch > 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_lookstick_forward_bit, true);
+	}
+	else if (input->lookstick_pitch < 0.0f)
+	{
+		player_control_globals->action_test_flags.set(_player_control_action_test_lookstick_backward_bit, true);
+	}
+
+	if (player_control_globals->testing_for_action_flags.test(_player_control_action_test_action_bit))
+	{
+		SET_BIT(input->player_action_flags, _player_action_primary_initiate_bit, false);
+		SET_BIT(input->player_action_flags, _player_action_primary_held_bit, false);
+		SET_BIT(input->player_action_flags, _player_action_primary_release_bit, true);
+	}
+	else if (player_control_globals->inhibit_button_flags.test(_player_control_action_test_action_bit))
+	{
+		player_control_globals->inhibit_button_flags.set(_player_control_action_test_action_bit, TEST_BIT(input->player_action_flags, _player_action_primary_initiate_bit));
+		SET_BIT(input->player_action_flags, _player_action_primary_initiate_bit, false);
+		SET_BIT(input->player_action_flags, _player_action_primary_held_bit, false);
+		SET_BIT(input->player_action_flags, _player_action_primary_release_bit, true);
+	}
+
+	if (player_control_globals->testing_for_action_flags.test(_player_control_action_test_accept_bit))
+	{
+		SET_BIT(input->player_control_flags, _player_control_accept_bit, false);
+	}
+	else if (player_control_globals->inhibit_button_flags.test(_player_control_action_test_accept_bit))
+	{
+		player_control_globals->inhibit_button_flags.set(_player_control_action_test_accept_bit, TEST_BIT(input->player_control_flags, _player_control_accept_bit));
+		SET_BIT(input->player_control_flags, _player_control_accept_bit, false);
+	}
+
+	if (player_control_globals->testing_for_action_flags.test(_player_control_action_test_cancel_bit))
+	{
+		SET_BIT(input->player_control_flags, _player_control_cancel_bit, false);
+	}
+	else if (player_control_globals->inhibit_button_flags.test(_player_control_action_test_cancel_bit))
+	{
+		player_control_globals->inhibit_button_flags.set(_player_control_action_test_cancel_bit, TEST_BIT(input->player_control_flags, _player_control_cancel_bit));
+		SET_BIT(input->player_control_flags, _player_control_cancel_bit, false);
+	}
+
+	if (player_control_globals->action_test_flags.test(_player_control_action_test_look_up_training_bit))
+	{
+		input->facing_delta.pitch = (real)fabs(input->facing_delta.pitch);
+	}
+	else if (player_control_globals->action_test_flags.test(_player_control_action_test_look_down_training_bit))
+	{
+		input->facing_delta.pitch = -(real)fabs(input->facing_delta.pitch);
+	}
+
+	if (player_control_globals->inhibit_button_flags.test(_player_control_action_test_look_positive_yaw_bit))
+	{
+		input->facing_delta.yaw = MIN(input->facing_delta.yaw, 0.0f);
+	}
+
+	if (player_control_globals->inhibit_button_flags.test(_player_control_action_test_look_negative_yaw_bit))
+	{
+		input->facing_delta.yaw = MAX(input->facing_delta.yaw, 0.0f);
+	}
+
+	if (player_control_globals->inhibit_button_flags.test(_player_control_action_test_look_positive_pitch_bit))
+	{
+		input->facing_delta.pitch = MIN(input->facing_delta.pitch, 0.0f);
+	}
+
+	if (player_control_globals->inhibit_button_flags.test(_player_control_action_test_look_negative_pitch_bit))
+	{
+		input->facing_delta.pitch = MAX(input->facing_delta.pitch, 0.0f);
+	}
 }

@@ -488,6 +488,12 @@ real game_tick_length(void)
 	return game_time_globals->tick_length;
 }
 
+/* the name is ours */
+real game_time_get_last_elapsed_ticks(void)
+{
+	return game_time_globals->last_elapsed_ticks;
+}
+
 real game_ticks_to_seconds(real ticks)
 {
 	match_assert(THIS_FILE, 768, game_time_globals);
@@ -530,6 +536,12 @@ __declspec(noinline) long game_tick_rate_scalar(void)
 long game_ticks_to_scaled_ticks(long ticks)
 {
 	return ticks * game_tick_rate_scalar();
+}
+
+/* nothing calls it, the name is ours */
+long game_seconds_to_scaled_ticks(real seconds)
+{
+	return real_to_long_round(seconds * 30.0f) * game_tick_rate_scalar();
 }
 
 long game_seconds_to_ticks_ceil(real seconds)

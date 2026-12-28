@@ -327,10 +327,25 @@ public:
 	{
 		match_assert(STATIC_ARRAYS_H, 1465, valid_bit(start_bit) && valid_bit(end_bit) && (start_bit <= end_bit));
 
-		unsigned long mask = MASK(end_bit + 1 - start_bit) << start_bit;
-		bool result = TEST_MASK(m_flags, mask);
+		c_flags_no_init range;
+		c_flags_no_init flags_in_range;
 
-		return result;
+		range.set_range(start_bit, end_bit);
+		flags_in_range.set_unsafe(m_flags & range.m_flags);
+
+		return !flags_in_range.is_clear();
+	}
+
+	void set_range(t_type range_start, t_type range_end)
+	{
+		match_assert(STATIC_ARRAYS_H, 1693, valid_bit(range_start) && valid_bit(range_end) && (range_start <= range_end));
+
+		set_unsafe(((t_storage_type)~0 >> (sizeof(t_storage_type) * 8 - (range_end - range_start + 1))) << range_start);
+	}
+
+	bool is_clear() const
+	{
+		return (m_flags & MASK(k_maximum_count)) == 0;
 	}
 
 	void set(t_type bit, bool value)

@@ -2271,8 +2271,8 @@ bool set_local_player_controls_from_player_profile(e_controller_index controller
 		gamepad_preferences.yaw_rate = k_look_yaw_speeds[yaw_speed_index];
 		gamepad_preferences.mouse_yaw_rate = k_look_yaw_speeds[mouse_speed_index] - 30.0f;
 		gamepad_preferences.unknown10 = k_look_accelerations[acceleration_index];
-		gamepad_preferences.unknown17AC = controller_settings->unknown14;
-		gamepad_preferences.unknown17B0 = controller_settings->unknown18;
+		gamepad_preferences.mouse_zoom_scale = controller_settings->unknown14;
+		gamepad_preferences.mouse_vehicle_scale = controller_settings->unknown18;
 		gamepad_preferences.dead_zone_left[0] = k_default_left_dead_zone;
 		gamepad_preferences.dead_zone_left[1] = k_default_left_dead_zone;
 		gamepad_preferences.dead_zone_left[2] = 0;
@@ -2302,14 +2302,14 @@ bool set_local_player_controls_from_player_profile(e_controller_index controller
 			gamepad_preferences.dead_zone_right[2] = (short)(controller_settings->radial_dead_zone * SHORT_MAX);
 		}
 
-		gamepad_preferences.unknown17C0 = controller_settings->unknown1C;
+		gamepad_preferences.modern_look_response = controller_settings->unknown1C;
 		gamepad_preferences.invert_look = controller_settings->flags.test(_controller_settings_flag_invert_look);
 		gamepad_preferences.mouse_invert_look = controller_settings->flags.test(_controller_settings_flag_mouse_invert_look);
 		gamepad_preferences.invert_aircraft_control = controller_settings->flags.test(_controller_settings_flag_flight_invert_look);
 		gamepad_preferences.mouse_invert_aircraft_control = controller_settings->flags.test(_controller_settings_flag_unknown4);
 		gamepad_preferences.invert_dual_wield = controller_settings->flags.test(_controller_settings_flag_invert_dual_wield);
 		gamepad_preferences.gamepad_invert_dual_wield = controller_settings->flags.test(_controller_settings_flag_unknown8);
-		gamepad_preferences.unknown18 = controller_settings->flags.test(_controller_settings_flag_unknown10);
+		gamepad_preferences.toggle_crouch = controller_settings->flags.test(_controller_settings_flag_unknown10);
 	}
 
 	input_abstraction_set_controller_preferences(controller_index, &gamepad_preferences);
